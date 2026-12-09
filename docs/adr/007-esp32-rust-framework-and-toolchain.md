@@ -5,7 +5,7 @@
 Accepted — 2026-08-25. **Toolchain section executed and corrected on a real
 machine on 2026-09-02 (M9-001); the commands below are what actually ran, not
 what upstream documentation described.** The firmware Rust version is an
-explicit exception to the host workspace's 1.100.0 pin, and M9-001 resolved it:
+explicit exception to the host workspace's 1.100.1 pin, and M9-001 resolved it:
 the exception **is** required — see "Rust version: the embedded toolchain
 exception".
 
@@ -190,7 +190,7 @@ riscv32imc-esp-espidf          # ESP32-C3, std / ESP-IDF
 
 ### Rust version: the embedded toolchain exception
 
-The host workspace pins **Rust 1.100.0** (MSRV 1.100.0)
+The host workspace pins **Rust 1.100.1** (MSRV 1.100.1)
 ([ADR-001](001-rust-workspace-and-crate-boundaries.md), ROADMAP.md §6). The
 firmware workspace is **not** required to match it, and the host workspace is
 **never** downgraded to accommodate an embedded constraint. That is the reason
@@ -198,8 +198,8 @@ the firmware lives in its own Cargo workspace with its own
 `rust-toolchain.toml`.
 
 ```text
-Host workspace  (crates/*, ui/rhizo-ui)   Rust 1.100.0
-Firmware        (firmware/esp32-node)     nightly-2026-07-01
+Host workspace  (crates/*, ui/rhizo-ui)   Rust 1.100.1
+Firmware        (firmware/esp32-node)     nightly-2026-10-19 (rustc 1.101.0-nightly)
 ```
 
 Why this exception is expected rather than hypothetical:
@@ -223,6 +223,32 @@ On 2026-10-21 both host pins moved to the 1.99.1 patch release; the MSRV
 stays 1.99.0 (ADR-001).
 On 2026-11-14 both host pins and the MSRV moved to 1.100.0. The ESP nightly
 and its metadata-only `--ignore-rust-version` exception remain unchanged.
+
+**2026-12-09 — nightly moved to `nightly-2026-10-19`; `--ignore-rust-version`
+removed.** Host pins and the MSRV moved to 1.100.1. The firmware moved to
+`nightly-2026-10-19` (rustc 1.101.0-nightly, b6eeb93c9), which is newer than
+the MSRV, so Cargo accepts the shared crates' `rust-version` and the exception
+flag is gone from CI and the documented commands. Why this exact nightly:
+
+- **Nightly is still required.** The target remains tier-3 with no distributed
+  `std`; `-Z build-std` is nightly-only. `RUSTC_BOOTSTRAP` on stable is not
+  used. The image stays on `std` + ESP-IDF; a `no_std` migration is out of scope.
+- **Newer nightlies cannot build `std` for ESP-IDF.** rust-lang/rust#164555:
+  `std` was moved to libc 0.2.191, whose newlib `struct stat` exposes
+  `st_atim`/`st_mtim`/`st_ctim`, while `std/src/os/espidf/fs.rs` still reads
+  `st_atime`. Reproduced here with `nightly-2026-11-14` (E0609 in `std`).
+  `nightly-2026-10-19` still locks libc 0.2.189 and builds. This is also the
+  toolchain the official `esp-idf-template` pins for RISC-V, with the same
+  warning. Move forward only once #164555 is fixed and a release build passes.
+
+**2026-12-09 — `embuild` 0.33.4 → 0.33.7 (bindgen 0.71.1 → 0.72.1).** The
+ESP-IDF 5.5 `esp-clang` package ships no `libclang.so`, so `esp-idf-sys` falls
+back to the system libclang. On Ubuntu 26.10 that is LLVM 22, which bindgen
+0.71 cannot read correctly: it emitted 33 complete C structs as opaque
+`{ _address: u8 }` placeholders, including `spi_transaction_t` and
+`rmt_encoder_t`, and `esp-idf-hal` failed to compile in `spi.rs` and
+`rmt/encoder.rs`. bindgen 0.72.1 generates them fully. This is a build-time
+dependency only; `esp-idf-sys`/`-hal`/`-svc` are unchanged.
 The dated findings below retain the versions actually tested at M9-001.
 
 ### Resolved 2026-09-02 (M9-001): outcome 2, a pinned nightly with `build-std`
@@ -380,14 +406,14 @@ the path limit further.
 
 | Component | Version |
 |---|---|
-| Firmware toolchain | `nightly-2026-07-01` (rustc 1.98.0-nightly, f46ec5218) |
-| Host toolchain (unchanged) | 1.98.0 |
+| Firmware toolchain | `nightly-2026-10-19` (rustc 1.101.0-nightly, b6eeb93c9); was `nightly-2026-07-01` at M9-001 |
+| Host toolchain | 1.100.1 (was 1.98.0 at M9-001) |
 | Target | `riscv32imc-esp-espidf` |
 | `esp-idf-svc` | **0.52.1** |
 | `esp-idf-hal` | **0.46.2** (the ADR previously guessed 0.45) |
 | `esp-idf-sys` | **0.37.2** (previously guessed 0.36) |
 | `embedded-svc` | **0.29.0** (previously guessed 0.28) |
-| `embuild` (build-dependency) | 0.33.4 |
+| `embuild` (build-dependency) | 0.33.7 (was 0.33.4; see the 2026-12-09 note) |
 | ESP-IDF | **v5.5.1**, pinned in `.cargo/config.toml` |
 | `bindgen` (transitive) | 0.71.1 |
 | `espup` | 0.17.1 |
@@ -429,7 +455,7 @@ need no network: ESP-IDF is cloned once to a pinned tag and reused, and the
 
 ### Build without a board attached
 
-`cargo build --release --ignore-rust-version` requires no hardware. This is the CI check: the firmware
+`cargo build --locked --release` requires no hardware. This is the CI check: the firmware
 must compile on every change to the shared contract crate, so that a contract
 change that breaks `no_std`/embedded compatibility is caught immediately.
 
@@ -441,9 +467,9 @@ runs only when `firmware/**` or `crates/mqtt-contract/**` changes.
 
 ```text
 firmware/
-├── node-app/                 # WORKSPACE A -- host toolchain 1.100.0
+├── node-app/                 # WORKSPACE A -- host toolchain 1.100.1
 │   ├── Cargo.toml            #   no ESP-IDF dependency, by construction
-│   ├── rust-toolchain.toml   #   1.100.0, the host pin
+│   ├── rust-toolchain.toml   #   1.100.1, the host pin
 │   ├── src/                  #   ports, fakes, boot, persist, identity,
 │   │                         #   command, ledger, dedup, recovery, config,
 │   │                         #   policy, offline, budget, buffer, power,
@@ -452,7 +478,7 @@ firmware/
 │                             #   single_actuation_path
 └── esp32-node/               # WORKSPACE B -- nightly + build-std, ESP target
     ├── Cargo.toml            #   board-* features declared here
-    ├── rust-toolchain.toml   #   nightly-2026-07-01 (see the exception above)
+    ├── rust-toolchain.toml   #   nightly-2026-10-19 (see the exception above)
     ├── build.rs              #   embuild / esp-idf-sys
     ├── sdkconfig.defaults
     ├── .cargo/config.toml    #   target, ldproxy, espflash, build-std, MCU
@@ -477,7 +503,7 @@ same isolation is acceptable, and the isolation is the requirement."*
 Two consequences, both wanted:
 
 - the safety logic is compiled and tested by the **host** toolchain pin
-  (1.100.0), not by the nightly `riscv32imc-esp-espidf` requires;
+  (1.100.1), not by the nightly `riscv32imc-esp-espidf` requires;
 - `cargo test` in `firmware/node-app` needs no target flag, no `build-std`, and
   no ESP-IDF installation, so a contributor with none of that can still run the
   safety suite.
@@ -616,7 +642,7 @@ Negative, accepted:
   second profile; once `board-xiao-esp32c3` exists, M9-002's CI job builds both
   profiles from the same application code, and a profile that stops compiling
   fails the build rather than surfacing on a board.
-- **The firmware toolchain diverging from host 1.100.0** and the two drifting
+- **The firmware toolchain diverging from host 1.100.1** and the two drifting
   apart over time. *Mitigation:* the only shared code is the `no_std`,
   dependency-light contract crate; M1-011 checks its bare-metal build on the
   host toolchain, and M9-002 checks the full firmware build, so divergence is

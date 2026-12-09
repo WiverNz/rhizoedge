@@ -534,7 +534,7 @@ remaining work. No new extensive reports, matrices or speculative requirements.
 
 ## 6. Toolchain
 
-Use existing Rust workspaces and pinned toolchains; host MSRV is 1.100.0.
+Use existing Rust workspaces and pinned toolchains; host MSRV is 1.100.1.
 See [firmware build instructions](firmware/README.md) and ADR-007 for the ESP
 exception. Prefer proven commands and native Windows host Rust tools; use WSL2
 for Docker/hardware as documented locally. Keep files LF.

@@ -56,14 +56,26 @@ espup install --targets all --std
 . $HOME/export-esp.sh             # Windows: . $HOME\export-esp.ps1
 
 cd firmware/esp32-node
-cargo build --release --ignore-rust-version
+cargo build --locked --release
+cargo clippy --locked --release --all-targets -- -D warnings
 ```
 
-The ESP32 image retains `nightly-2026-07-01`. Its build commands use
-`--ignore-rust-version` because the shared crates and `node-app` declare the
-host MSRV, now 1.100.0. This bypasses Cargo metadata checking only; the image
-build and Clippy still verify compiler compatibility. Do not use this flag
-for the root workspace or `firmware/node-app` host checks.
+The image pins `nightly-2026-10-19` (rustc 1.101.0-nightly), which satisfies
+the shared crates' MSRV (1.100.1), so no `--ignore-rust-version` is needed. Do
+not move to a newer nightly until rust-lang/rust#164555 is fixed: later
+nightlies cannot build `std` for ESP-IDF (ADR-007).
+
+**Linux / WSL2 (verified on Ubuntu 26.10, 2026-12-09).** For this RISC-V
+target `espup` is optional. With `rustup`, `ldproxy`, `python3`/`python3-venv`
+and a system `libclang` (e.g. Ubuntu's LLVM 22), the two commands above work
+with no exported environment: `rust-toolchain.toml` selects the nightly and
+`esp-idf-sys` downloads ESP-IDF v5.5.1 and its GCC/CMake/Ninja into
+`.embuild/`. A cold build takes about 9 minutes on `/mnt/d`.
+
+```bash
+rustup toolchain install nightly-2026-10-19 --profile minimal -c rust-src,rustfmt,clippy
+cargo install ldproxy --locked
+```
 
 ### Windows: `CARGO_TARGET_DIR` must be short
 
@@ -217,7 +229,7 @@ window; `provision unlock` is a parser command, not a wired runtime entry point.
 Exactly one per build, selected by a Cargo feature:
 
 ```bash
-cargo build --release --ignore-rust-version --no-default-features --features board-devkitm1
+cargo build --locked --release --no-default-features --features board-devkitm1
 ```
 
 | Profile | Board | State |

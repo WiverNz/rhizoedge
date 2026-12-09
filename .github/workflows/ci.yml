@@ -357,19 +357,18 @@ jobs:
           echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV"
           dirname "$LIBCLANG_PATH" >> "$GITHUB_PATH"
 
-      # Shared crates declare the host MSRV (1.100.0). The retained ESP nightly
-      # predates it; bypass only Cargo metadata here and compile the code to
-      # verify embedded compatibility. Host jobs enforce the MSRV normally.
+      # The pinned nightly (1.101.0-nightly) satisfies the shared crates' MSRV
+      # (1.100.1), so Cargo's `rust-version` check is enforced here too.
       - name: Build the image
         if: steps.changed.outputs.run == 'true'
         working-directory: firmware/esp32-node
-        run: cargo build --release --ignore-rust-version --no-default-features --features ${{ matrix.profile }}
+        run: cargo build --locked --release --no-default-features --features ${{ matrix.profile }}
 
       - name: cargo clippy
         if: steps.changed.outputs.run == 'true'
         working-directory: firmware/esp32-node
         run: >-
-          cargo clippy --release --ignore-rust-version --all-targets
+          cargo clippy --locked --release --all-targets
           --no-default-features --features ${{ matrix.profile }} -- -D warnings
 
       # Zero or two board profiles must fail loudly and say why. Asserted on
@@ -381,14 +380,14 @@ jobs:
         working-directory: firmware/esp32-node
         run: |
           set -euo pipefail
-          if cargo build --release --ignore-rust-version --no-default-features 2>/tmp/none.txt; then
+          if cargo build --locked --release --no-default-features 2>/tmp/none.txt; then
             echo "building with no board profile succeeded; the guard is gone" >&2
             exit 1
           fi
           grep -q "no board profile is selected" /tmp/none.txt
           grep -q "board-devkitm1" /tmp/none.txt
 
-          if cargo build --release --ignore-rust-version --features board-devkitm1,board-xiao-esp32c3 2>/tmp/two.txt; then
+          if cargo build --locked --release --features board-devkitm1,board-xiao-esp32c3 2>/tmp/two.txt; then
             echo "building with two board profiles succeeded; the guard is gone" >&2
             exit 1
           fi

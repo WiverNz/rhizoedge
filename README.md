@@ -498,7 +498,7 @@ Controller architecture.
 Node.js, and no TypeScript anywhere in this project, and the UI's Tauri workflow
 is Cargo-based specifically to keep it that way.
 
-**MSRV is Rust 1.100.0**, and `rust-toolchain.toml` currently pins 1.100.0.
+**MSRV is Rust 1.100.1**, and `rust-toolchain.toml` currently pins 1.100.1.
 The pin may be raised to a newer stable as a deliberate change, but no change may
 silently raise the MSRV, and nothing is downgraded below it.
 

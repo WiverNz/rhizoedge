@@ -156,7 +156,7 @@ edge publishes command.water
 
 | ID | Requirement |
 |---|---|
-| F-090-01 | Own Cargo workspace, own `rust-toolchain.toml`, excluded from the root workspace. Pins **`nightly-2026-07-01`**, the ESP-compatible toolchain, recorded in [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md). The host workspace is never downgraded to match. |
+| F-090-01 | Own Cargo workspace, own `rust-toolchain.toml`, excluded from the root workspace. Pins **`nightly-2026-10-19`** (since 2026-12-09; `nightly-2026-07-01` at M9-001), the ESP-compatible toolchain, recorded in [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md). The host workspace is never downgraded to match. |
 | F-090-02 | Target `riscv32imc-esp-espidf`; `esp-idf-svc` / `esp-idf-hal` pinned to exact versions |
 | F-090-03 | `cargo build --release` succeeds **with no board attached** |
 | F-090-04 | `rhizo-mqtt-contract` and `rhizo-policy` depended on by **path**, `default-features = false` |
@@ -507,6 +507,8 @@ completed and reviewed before hardware arrives.
    which is nightly-only. The firmware image workspace pins
    `nightly-2026-07-01`. The host workspace is unchanged at 1.98.0, and so is
    `firmware/node-app`, where the safety logic and its tests live.
+   (2026-12-09: image nightly moved to `nightly-2026-10-19`, host to 1.100.1;
+   see ADR-007.)
 3. ~~**Windows toolchain friction.**~~ **Resolved 2026-09-02 (M9-001), with
    three findings**, all recorded in ADR-007: `espup install --targets esp32c3`
    installs no `libclang` and the build fails in bindgen six minutes in, so
