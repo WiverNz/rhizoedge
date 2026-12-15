@@ -22,7 +22,7 @@ closes a HIL or safety criterion by itself (see
 |---|---|
 | Windows 11, RIGOL VISA/IVI driver + UltraSigma SCPI panel `*IDN?` | VERIFIED by operator before 2026-12-15 |
 | WSL2 Ubuntu, usbipd attach + pyvisa-py/pyusb (USBTMC) | VERIFIED 2026-12-15: `*IDN?`, settings, 2 × 10 M-point RAW download |
-| LAN (`TCPIP::<host>::INSTR`) | **Preferred transport once networked**; same code path; not yet tested (scope not on LAN) |
+| LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?` and `status` (error queue empty). No waveform capture over LAN yet |
 
 Transport is chosen per run; acquisition, export and analysis are shared:
 
