@@ -22,7 +22,7 @@ closes a HIL or safety criterion by itself (see
 |---|---|
 | Windows 11, RIGOL VISA/IVI driver + UltraSigma SCPI panel `*IDN?` | VERIFIED by operator before 2026-12-15 |
 | WSL2 Ubuntu, usbipd attach + pyvisa-py/pyusb (USBTMC) | VERIFIED 2026-12-15: `*IDN?`, settings, 2 × 10 M-point RAW download |
-| LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?` and `status` (error queue empty). No waveform capture over LAN yet |
+| LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?`, `status`, triggered 1 M-point known-signal captures |
 
 Transport is chosen per run; acquisition, export and analysis are shared:
 
@@ -205,6 +205,13 @@ sequence. A timeout (exit 22) means no edge crossed the trigger level while
 armed. It is supporting evidence, not a waveform, and says nothing about
 sub-threshold activity or periods when not armed.
 
+**Threshold chatter:** the analysis (ported unchanged from PicoScope) has no
+hysteresis. At ns-scale sampling, noise on an edge passing slowly through the
+threshold produces extra regions of one to a few samples (seen as 6.4–25.6 ns
+"pulses" on the compensation square wave at 6.4 ns/sample). Inspect short
+regions at edges before calling them glitches. For GPIO5, a level that sits
+near the threshold is itself a finding.
+
 Claims must state the actual sample interval, bandwidth limit, probe/ground
 arrangement and coverage window. Do not claim GPIO5 startup safety until
 physical captures support it, with the required HIL counts.
@@ -224,6 +231,26 @@ physical captures support it, with the required HIL counts.
 | Voltage scaling | decoded on-screen extremes = scope `:MEASure` VMAX/VMIN (0.054265 vs 0.054267 V; −0.069998 vs −0.0700 V) | `dryrun-boot-config-03/` |
 | Saved-capture re-analysis | identical extremes/pulse counts from raw files | `dryrun-boot-config-03/` |
 
-Probe inputs were not connected to a defined signal (noise ≈ ±70 mV at ×10).
-Not yet physically verified: triggered capture of a known signal (pulse
-widths, trigger direction), LAN transport, any GPIO5 boot/reset capture.
+Rows above: probe inputs not connected to a defined signal (noise ≈ ±70 mV at ×10).
+
+Known-signal check, 2026-12-15, **LAN** (`rigol.fritz.box`): CH1 RIGOL passive
+probe at ×10 on the front-panel compensation output, ground clip on its
+adjacent GND terminal. Nothing connected to the ESP32.
+
+| Check | Result | Evidence (`local/evidence/dho814/`) |
+|---|---|---|
+| Amplitude (untriggered, 100 k pts, 80 ns) | plateaus −0.020 / 3.002 V (3.022 V); decoded on-screen max/min 3.0841/−0.1024 V vs scope 3.0815/−0.0971 V (PASS) | `known-signal-amplitude-01/` |
+| Threshold chosen from data | 50 % of measured amplitude: trigger and pulse threshold **1.49 V** | — |
+| Rising trigger, 1 M pts, 6.4 ns, −1.2…+5.2 ms | triggered; samples cross 1.49 V upward at the trigger index; a pulse starts at t = 0 | `known-signal-rising-01/` |
+| Falling trigger, same settings | triggered; samples cross downward at the trigger index | `known-signal-falling-01/` |
+| Pulse widths / period | 6 complete pulses per capture, 499.955–500.019 µs, starts every 1.000 ms; scope `:MEASure` PWIDth 500.02 µs, NWIDth 499.98 µs, 1.0000 kHz | both |
+| Voltage scaling | scale check PASS on both; scope VTOP/VBASe 2.990/−0.031 V vs decoded plateaus 3.002/−0.020 V | both |
+| Saved analysis | `analyze` reproduced extremes and all 14 regions (identical sample boundaries); CSV written | both |
+| Chatter | 8 extra 6.4–25.6 ns regions at edges per capture (see threshold chatter above) | both |
+
+Scope `:MEASure` widths returned `9.9E37` (not ready) when queried immediately
+after the first capture; the second query returned values. The tool records
+such results as `ok: null`, never as a pass.
+
+Not yet physically verified: LAN download of the 10 M-point boot profile
+(USB verified), any GPIO5 boot/reset capture.
