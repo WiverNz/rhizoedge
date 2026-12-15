@@ -1,0 +1,229 @@
+# RIGOL DHO814 bench runbook
+
+**Primary oscilloscope** for Rhizo Edge bench measurements from 2026-12-15.
+The [PicoScope 2205A](picoscope-2205a.md) remains a supported backup; its
+tooling, reports and evidence are unchanged. Instrument validation never
+closes a HIL or safety criterion by itself (see
+[HIL procedures](../testing/hardware-in-the-loop.md)).
+
+## Instrument
+
+| Item | Value |
+|---|---|
+| Model | RIGOL DHO814, 4 channels, 12-bit ADC |
+| USB VID:PID | `1ab1:044d` (USBTMC; Windows shows "USB Test and Measurement Device (IVI)") |
+| Serial | `DHO8A283109007` |
+| Firmware | `00.01.05`, build 2026/04/23 18:26:12, hardware revision 12 |
+| Verified IDN | `RIGOL TECHNOLOGIES,DHO814,DHO8A283109007,00.01.05` |
+
+## Connectivity status
+
+| Path | Status |
+|---|---|
+| Windows 11, RIGOL VISA/IVI driver + UltraSigma SCPI panel `*IDN?` | VERIFIED by operator before 2026-12-15 |
+| WSL2 Ubuntu, usbipd attach + pyvisa-py/pyusb (USBTMC) | VERIFIED 2026-12-15: `*IDN?`, settings, 2 × 10 M-point RAW download |
+| LAN (`TCPIP::<host>::INSTR`) | **Preferred transport once networked**; same code path; not yet tested (scope not on LAN) |
+
+Transport is chosen per run; acquisition, export and analysis are shared:
+
+1. `--resource <VISA>` / `RIGOL_RESOURCE`: explicit, used as is.
+2. `--transport auto` (default, `RIGOL_TRANSPORT`): LAN if `RIGOL_LAN_HOST`
+   is set, falling back to USB; failures are recorded in `transport_failures`.
+   Without a host, USB. `--transport lan|usb` forces one (no fallback).
+3. USB resource is built from VID:PID and `RIGOL_USB_SERIAL` (default the
+   serial above). No BUSID or IP is stored in the repository.
+
+`scripts/dho814.sh` loads optional untracked `local/dho814.env` (ignored), e.g.:
+
+```sh
+RIGOL_LAN_HOST=192.168.1.50
+```
+
+Do **not** replace the Windows RIGOL VISA driver with Zadig/WinUSB. While the
+scope is attached to WSL, Windows tools (UltraSigma) cannot use it; `detach`
+returns it. The ESP32 CP210x (`10c4:ea60`) is a separate device: the helpers
+match only `1ab1:044d` and never touch it.
+
+## One-time setup
+
+### USB (fallback / current)
+
+Windows, Administrator PowerShell, once (discover BUSID; it changes, e.g. `4-1` → `5-1`):
+
+```powershell
+usbipd list            # find 1ab1:044d
+usbipd bind --busid <BUSID>
+```
+
+WSL, from the repository root:
+
+```sh
+python3 -m venv local/venv-scope
+local/venv-scope/bin/pip install -r scripts/requirements-scope.txt   # pyvisa, pyvisa-py, pyusb
+sudo cp scripts/udev/99-rigol-dho814.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+./scripts/dho814.sh detach && ./scripts/dho814.sh attach   # re-enumerate so the rule applies
+```
+
+The rule grants `plugdev` (user must be a member) `0660` on the USB node; a
+node that existed before the rule stays `root:root 0664` until re-enumerated.
+Uses system `libusb-1.0-0`; no NI-VISA, vendor Linux driver or kernel
+`usbtmc` (the WSL kernel has none). `local/venv-scope/` is ignored by Git.
+
+### LAN (preferred, when connected)
+
+Connect the scope's LAN port to the bench network, set DHCP or a static IP in
+Utility → IO → LAN on the instrument, note the IP, then:
+
+```sh
+echo 'RIGOL_LAN_HOST=<scope-ip>' > local/dho814.env
+./scripts/dho814.sh idn --transport lan
+```
+
+VXI-11 (`TCPIP::<ip>::INSTR`) needs no extra packages. Large records may be
+faster over USB; use `--transport usb` for those. Record LAN as verified
+here only after a real capture over it.
+
+## Commands
+
+All from the repository root in WSL. Close UltraSigma before attaching.
+
+```sh
+./scripts/dho814.sh attach            # usbipd attach of 1ab1:044d only (exit 18 = needs admin bind)
+./scripts/dho814.sh idn               # *IDN? and model check (exit 0 READY, 11 NOT CONNECTED)
+./scripts/dho814.sh status --json     # IDN + acquisition/timebase/trigger/channel settings + error queue
+./scripts/dho814.sh capture ...       # configure, single shot, download, save, analyse
+./scripts/dho814.sh analyze <dir>     # re-run analysis on saved DHO814 or PicoScope evidence
+./scripts/dho814.sh detach            # return the scope to Windows
+```
+
+Exit codes follow the PicoScope tooling: 0 OK, 11 not connected, 16 multiple
+devices, 18 not shared (needs bind), 20 venv missing, 21 failure, 22 capture
+timeout (no waveform), 23 invalid capture.
+
+### What `capture` does
+
+1. `*IDN?`; refuses any model other than `--expect-model` (DHO814).
+2. Clears `:SYSTem:ERRor?`, `:STOP`, `:TIMebase:ROLL 0`, then configures DC
+   coupling, probe ratio, V/div, offset, bandwidth limit, timebase scale and
+   offset, `:ACQuire:MDEPth`, `:ACQuire:TYPE`, edge trigger source/slope/level
+   and sweep (NORMal when triggered: no auto-trigger). Any SCPI error aborts.
+3. Records settings read back from the instrument.
+4. `:SINGle`; requires the trigger status to leave `STOP` before printing
+   `ARMED` (a stale record can never be read as the capture). Untriggered runs
+   then `:TFORce`. Polls `:TRIGger:STATus?` until `STOP` within `--timeout-s`,
+   else `:STOP` and exit 22 without a waveform. Then `*OPC?`.
+5. Per channel: `:WAVeform:MODE RAW` (full acquisition memory, not the screen
+   record), `FORMat WORD`, preamble, then `STARt/STOP` + `:WAVeform:DATA?` in
+   `--chunk` (1 M) blocks over the whole `:ACQuire:MDEPth?` record. A short
+   block is an error; a briefly empty first block is retried for ≤10 s.
+6. Scales with the preamble: `volts = (raw − yorigin − yreference) × yincrement`,
+   `t = xorigin + i × xincrement` (seconds relative to the trigger).
+7. Compares decoded on-screen min/max with the scope's own
+   `:MEASure:ITEM? VMAX/VMIN` of the same stopped record. Disagreement,
+   on-screen-range clipping or SCPI errors make the capture INVALID (exit 23).
+   An invalid scope measurement (`9.9E37`) is recorded as `ok: null`, never pass.
+
+### Verified firmware 00.01.05 behaviour
+
+- Roll mode is on by default at slow timebases (e.g. 100 ms/div) and prevents
+  single triggering; `:TIMebase:ROLL OFF` is rejected (`-120 Invalid number`),
+  `:TIMebase:ROLL 0` works.
+- The preamble `points` field mirrors `:WAVeform:POINts` (100000), not the
+  record; the record length is `:ACQuire:MDEPth?`.
+- RAW memory is centred on the screen and longer than it: 10 M points at
+  100 ms/div is 6.25 MSa/s (160 ns), 1.6 s, versus a 1 s screen. Coverage is
+  taken from the preamble (`first_sample_time_s`, `sample_span_s`).
+- `:ACQuire:SRATe?` read while stopped before arming may show a stale rate;
+  the preamble `xincrement` of the captured record is authoritative.
+- Just after `STOP`, the first `:WAVeform:DATA?` can return 0 points once.
+
+The official DHO800/DHO900 programming guide could not be downloaded from the
+vendor (download host unresolvable on 2026-12-15); the behaviour above is from
+the instrument. Store the PDF under `docs/vendor/` when obtained.
+
+### Evidence format
+
+`local/evidence/dho814/<UTC>-<id>/` (ignored), or a new `--output` directory:
+
+| File | Content |
+|---|---|
+| `request.json` | Parsed CLI arguments |
+| `metadata.json` | PicoScope-compatible `captures[]` (`sample_count`, `sample_interval_s`, `analysis`, `raw_csv`, `valid`, ...), plus `idn`, `transport`, `resource`, `settings_before/after`, per-channel `preamble`, `scale_check`, coverage |
+| `capture-0001-CHn.u16le` | Lossless raw WORD samples (little-endian uint16) |
+| `capture-0001-CHn.csv` | `sample_index,offset_s,nominal_trigger_offset_s,adc,probe_tip_v` (auto when ≤ 2 M points; `--csv always/never`) |
+| `armed.txt` | Host UTC when armed (not a per-sample timestamp) |
+
+Analysis is a direct port of `MathUtil.Analyze` from the PicoScope backend:
+regions above `--pulse-v`, with left/right censoring at record boundaries.
+`analyze` reproduced the stored PicoScope analysis exactly on saved LOW and
+1 kHz known-signal evidence (pulse counts and all widths).
+
+## GPIO5 boot/reset workflow
+
+Pump, MOSFET driver and other actuator loads stay **disconnected**. Do not
+change firmware or the external 10 kΩ GPIO5 pull-down.
+
+Grounding: DHO814 BNC shells are tied to protective earth. The ESP32 powered
+from the same PC over USB already shares that reference. Put **all** ground
+clips on the ESP32 board GND only. Never clip probe grounds to different
+isolated supplies; with an isolated supply, the clip earths that domain.
+
+Wiring with the board unpowered (both probes switched ×10; the CLI sets ×10):
+
+```text
+CH1 tip → GPIO5        CH1 ground → board GND (next to GPIO5)
+CH2 tip → 3V3 rail     CH2 ground → board GND
+```
+
+### Profile `gpio5-boot` (power-up / reset window)
+
+```sh
+./scripts/dho814.sh capture --profile gpio5-boot --json
+```
+
+CH1 GPIO5 + CH2 3V3, 1 V/div, screen −2..6 V, DC, ×10, 10 M points per
+channel. Trigger CH2 rising at 1.5 V (the supply ramp). Screen 100 ms/div with
+0.1 s pre-trigger; the RAW record then covers about **−0.4 s … +1.2 s at
+160 ns** (verify `first_sample_time_s`/`sample_interval_s` per capture). After
+`ARMED` (timeout ≥ 60 s), apply board power. For a reset capture, move CH2 to
+EN (CHIP_PU) and keep the rising trigger. About 40 MB, ≈8 s to download.
+
+Coverage is only the saved record; anything before its first sample or after
+its end is unmeasured. Use `--mdepth 25M`, `--time-per-div`, `--pre-s` to
+extend. A 160 ns interval resolves pulses of tens of µs with hundreds of
+samples; it cannot exclude pulses shorter than a few samples.
+
+### Profile `gpio5-glitch` (any HIGH excursion)
+
+```sh
+./scripts/dho814.sh capture --profile gpio5-glitch --pulse-v 0.8 --timeout-s 120 --json
+```
+
+Triggers on CH1 rising through the threshold; arm, then run the power/reset
+sequence. A timeout (exit 22) means no edge crossed the trigger level while
+armed. It is supporting evidence, not a waveform, and says nothing about
+sub-threshold activity or periods when not armed.
+
+Claims must state the actual sample interval, bandwidth limit, probe/ground
+arrangement and coverage window. Do not claim GPIO5 startup safety until
+physical captures support it, with the required HIL counts.
+
+## Verification record
+
+2026-12-15, WSL2 Ubuntu, USB transport, scope firmware 00.01.05:
+
+| Check | Result | Evidence (`local/evidence/dho814/`) |
+|---|---|---|
+| WSL USB access | usbipd BUSID 5-1 attached; node `root:plugdev 0660` after re-enumeration | — |
+| `*IDN?` from WSL | `RIGOL TECHNOLOGIES,DHO814,DHO8A283109007,00.01.05` | — |
+| Settings readback | all queries accepted, error queue empty | — |
+| LAN preferred + fallback | unreachable TEST-NET host failed in ~5 s, fell back to USB, recorded | — |
+| Untriggered RAW capture CH1 | 100 k points, 80 ns, −1.5…+6.5 ms | `smoke-untriggered-03/` |
+| Boot-profile memory config (forced trigger, CH1+CH2) | 2 × 10,000,000 points, 160 ns, −0.3…+1.3 s, ~12 s total | `dryrun-boot-config-03/` |
+| Voltage scaling | decoded on-screen extremes = scope `:MEASure` VMAX/VMIN (0.054265 vs 0.054267 V; −0.069998 vs −0.0700 V) | `dryrun-boot-config-03/` |
+| Saved-capture re-analysis | identical extremes/pulse counts from raw files | `dryrun-boot-config-03/` |
+
+Probe inputs were not connected to a defined signal (noise ≈ ±70 mV at ×10).
+Not yet physically verified: triggered capture of a known signal (pulse
+widths, trigger direction), LAN transport, any GPIO5 boot/reset capture.

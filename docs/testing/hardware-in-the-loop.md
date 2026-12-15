@@ -14,7 +14,8 @@ in the order needed for the current operation. Sensor telemetry can precede
 pump checks while pump power is disconnected; essential pump checks precede
 cup watering, which precedes plant watering. The full campaign below is deferred.
 
-For reproducible scope setup and capture tooling, use the
+For reproducible scope setup and capture tooling, use the primary
+[RIGOL DHO814 runbook](../hardware/rigol-dho814.md), or the backup
 [PicoScope 2205A runbook](../hardware/picoscope-2205a.md). Instrument validation
 does not replace any stage count or safety acceptance criterion below.
 

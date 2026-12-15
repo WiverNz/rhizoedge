@@ -1,5 +1,9 @@
 # PicoScope 2205A bench runbook
 
+> **Backup instrument since 2026-12-15.** New measurements default to the
+> [RIGOL DHO814](rigol-dho814.md). This runbook, its scripts and all historical
+> evidence remain valid and supported.
+
 **Last verified:** 2026-11-01. **Preferred backend:** `windows-ps2000`.
 This is the living setup/operation reference for this instrument, including
 work after M9. Update it in the same logical phase as changes to wiring,

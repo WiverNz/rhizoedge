@@ -1,5 +1,8 @@
 # PicoScope CLI reference
 
+PicoScope 2205A is the backup instrument; the primary is the
+[RIGOL DHO814](../hardware/rigol-dho814.md) (`./scripts/dho814.sh`).
+
 The reusable setup and operation reference is now the living
 [PicoScope 2205A runbook](../hardware/picoscope-2205a.md). It covers the hardware,
 Windows ps2000 backend controlled from WSL, clean-machine setup, USB ownership,

@@ -52,6 +52,9 @@ Read only the component and failure/time/offline contracts relevant to the chang
 - Before hardware work read the local inventory in full and follow local status
   checks. Verify physical wiring, polarity, supply voltages, logic levels and
   isolation before power. Inventory is not proof of actual connections.
+- Use the RIGOL DHO814 ([runbook](docs/hardware/rigol-dho814.md),
+  `scripts/dho814.sh`) for new scope measurements; PicoScope 2205A tooling is
+  the backup. Instrument checks never close a HIL/safety criterion.
 - Keep pump power disabled until startup/reset/watchdog and control-signal safety
   have been checked on the actual driver. Establish reliable stop/power disconnect.
 - Calibrate small doses into a cup before supervised plant watering. Missing

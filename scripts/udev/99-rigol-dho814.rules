@@ -1,0 +1,3 @@
+# RIGOL DHO814 (USBTMC) for user-space pyvisa-py/libusb access from WSL2.
+# Install: sudo cp scripts/udev/99-rigol-dho814.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+SUBSYSTEM=="usb", ATTR{idVendor}=="1ab1", ATTR{idProduct}=="044d", MODE="0660", GROUP="plugdev"
