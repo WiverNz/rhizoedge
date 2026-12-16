@@ -83,3 +83,14 @@ pinned and local inventory/instructions untracked. Do not bulk regenerate issues
 ## Git rules
 
 Read-only Git inspection and requested working-tree edits are allowed. Preserve unrelated user changes. Unless the user explicitly requests it, do not run `git commit`, `git push`, `git tag`, `git rebase`, `git reset --hard`, `git cherry-pick`, force-push, create a PR/release, or rewrite history.
+
+## Bench Wiring
+
+Before Claude Code or Codex asks the user to physically connect, disconnect,
+rewire or measure hardware, automatically create or update the matching
+`docs/wiring/<slug>.json` and link to the published visual instructions.
+Consult the sibling Bench Wiring README, JSON schema and device catalog.
+Use verified pinouts, flag uncertainty and include instrument connections,
+measurement settings, power state and safety warnings as applicable.
+Diagrams do not verify physical wiring. If Bench Wiring is unavailable,
+briefly explain why and continue with safe text instructions.
