@@ -86,11 +86,27 @@ Read-only Git inspection and requested working-tree edits are allowed. Preserve 
 
 ## Bench Wiring
 
-Before Claude Code or Codex asks the user to physically connect, disconnect,
-rewire or measure hardware, automatically create or update the matching
-`docs/wiring/<slug>.json` and link to the published visual instructions.
-Consult the sibling Bench Wiring README, JSON schema and device catalog.
-Use verified pinouts, flag uncertainty and include instrument connections,
-measurement settings, power state and safety warnings as applicable.
-Diagrams do not verify physical wiring. If Bench Wiring is unavailable,
-briefly explain why and continue with safe text instructions.
+1. Before proposing any physical connection, disconnection, rewiring or
+   measurement, Claude Code and Codex must first retrieve the canonical bench
+   state with `GET /api/state/current`. Never infer the starting wiring from a
+   previous walkthrough. If Bench Wiring is unavailable, briefly explain why
+   and use a saved state only if its source and freshness are known. If the
+   state is empty, incomplete, stale or unknown, ask for the missing wiring
+   details before giving instructions that depend on them.
+2. Use that state as the starting layout. Preserve devices, connections and
+   physical placement except where the task explicitly requires changes.
+   Create or update the separate walkthrough in `docs/wiring/<slug>.json`,
+   publish it and provide a direct browser link. Consult the Bench Wiring
+   README, schema and catalog. Use verified pinouts and include applicable
+   instrument connections, settings, power state and safety warnings.
+3. Distinguish physically verified connections from proposed or unverified
+   ones. Neither a diagram nor a successful software test establishes
+   physical verification.
+4. After the user confirms completion, offer to record the final configuration.
+   Completion alone does not authorize an update. Re-read the state, reconcile
+   the actual changes with the user and obtain explicit approval to replace it.
+   Save the previous JSON in a timestamped local backup outside tracked files
+   and report its restore location. Send the complete step-free replacement
+   (`kind: "current-state"`, `steps: []`) via `PUT /api/state/current` with
+   the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
+   the revised changes before retrying.
