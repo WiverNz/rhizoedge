@@ -363,5 +363,24 @@ assignments, 3.3 V logic, supply polarity and RS485 isolation. Keep pump power
 disconnected. No physical wiring, flash or real sensor measurements were verified
 as part of this software implementation.
 
+**First real reading without the ESP32 (FIT0737 on the PC).** Verify one sensor,
+its wire colours, address and register scaling before the DFR0845/ESP path:
+SEN0601 brown/black to the 12 V adapter (polarity measured first), yellow to
+FIT0737 A, blue to B, no other connection. Attach the FIT0737 to WSL with
+usbipd (or use its Windows COM port), then:
+
+```sh
+python3 scripts/sen0601_read.py --port /dev/ttyUSB1 --address 1 --count 5 \
+  --output local/evidence/sen0601/first-read-01.json
+```
+
+It only sends function 03 (no register writes), validates address/length/CRC
+and exits 0 when every read is valid, 21 on no/invalid response, 11 when the
+port is missing. If there is no response, swap A/B once. While the ESP32-C3
+board #1 3V3 startup overshoot is unresolved (see the
+[DHO814 runbook](../docs/hardware/rigol-dho814.md)), do not power the DFR0845
+logic side from that board's 3V3.
+
 Focused hardware-free checks: in `firmware/node-app`, run
-`cargo test --lib sensors` and `cargo test --lib provision`.
+`cargo test --lib sensors` and `cargo test --lib provision`;
+`python3 scripts/test_sen0601_read.py` for the PC reader.
