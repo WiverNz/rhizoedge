@@ -244,18 +244,22 @@ and evidence in the verification record below. This exceeds the ESP32-C3 3.6 V
 supply limit. It is **not safe and not resolved**: an EN reset only avoids the
 event, and a switched USB hub port may reproduce the same input step.
 
+Board #2 does the same (1 cold plug-in, 2026-12-18 22:22 UTC, same wiring and
+settings): 3V3 peaks at **3.93 V**, ≥ 3.6 V for 57 µs, ≥ 3.4 V for 573 µs, back
+to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to board
+#1. Evidence: `local/evidence/dho814/board2-cold-plug-5v-3v3-01/`.
+
 **Temporary bench rule until a fix is verified by one focused capture:**
 
-- No USB hot plug of this board for routine work: leave it plugged in and use
+- No USB hot plug of either board for routine work: leave it plugged in and use
   EN reset (RTS pulse / RST button) or espflash for restarts. Plug in only when
   power-up itself is being measured or when unavoidable.
-- Connect no additional 3.3 V peripherals to this board's 3V3 rail (DFR0845
+- Connect no additional 3.3 V peripherals to either board's 3V3 rail (DFR0845
   logic side, INA260, OLED, …) until the startup overvoltage is addressed.
 - Pump stays disconnected.
 
-Candidate fix, smallest first (each verified with one cold plug-in capture,
-CH1 5V + CH2 3V3, as below): (1) the same capture on board #2 to see whether
-this is unit-specific; (2) if not, power the 3V3 pin from the TPS63070 set to
+Swapping to board #2 is ruled out as a fix (above). Next candidate, to be
+verified with one cold-start capture of 3V3: power the 3V3 pin from the TPS63070 set to
 3.3 V with USB disconnected (no backfeed into the on-board regulator; flashing
 then needs a temporary return to USB), after verifying its output with the
 P4390.

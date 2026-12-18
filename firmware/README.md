@@ -377,7 +377,7 @@ python3 scripts/sen0601_read.py --port /dev/ttyUSB1 --address 1 --count 5 \
 It only sends function 03 (no register writes), validates address/length/CRC
 and exits 0 when every read is valid, 21 on no/invalid response, 11 when the
 port is missing. If there is no response, swap A/B once. While the ESP32-C3
-board #1 3V3 startup overshoot is unresolved (see the
+3V3 startup overshoot (both boards) is unresolved (see the
 [DHO814 runbook](../docs/hardware/rigol-dho814.md)), do not power the DFR0845
 logic side from that board's 3V3.
 
