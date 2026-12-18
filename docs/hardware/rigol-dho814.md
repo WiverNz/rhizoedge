@@ -258,8 +258,11 @@ to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to board
   logic side, INA260, OLED, …) until the startup overvoltage is addressed.
 - Pump stays disconnected.
 
-Swapping to board #2 is ruled out as a fix (above). Next candidate, to be
-verified with one cold-start capture of 3V3: power the 3V3 pin from the TPS63070 set to
+Swapping to board #2 is ruled out as a fix (above). Candidates, each to be
+verified with one cold-start capture of 3V3: (1) one 470 µF, ≥ 10 V electrolytic
+capacitor from 3V3 to GND, which should slow the rail's rise and so shrink the
+overshoot, and keeps USB power and the console (no such part is in the inventory);
+(2) power the 3V3 pin from the TPS63070 set to
 3.3 V with USB disconnected (no backfeed into the on-board regulator; flashing
 then needs a temporary return to USB), after verifying its output with the
 P4390.

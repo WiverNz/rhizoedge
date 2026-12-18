@@ -1,0 +1,1538 @@
+{
+  "version": 1,
+  "title": {
+    "en": "M10 · ESP32-C3 #2 → DFR0845 → SEN0601",
+    "ru": "M10 · ESP32-C3 №2 → DFR0845 → SEN0601"
+  },
+  "verification": {
+    "en": "Proposed · not yet wired or measured",
+    "ru": "Предложено · ещё не собрано и не измерено"
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "board",
+      "type": "bb830",
+      "x": 0,
+      "y": 360,
+      "label": {
+        "en": "BB830 · 63 → 1",
+        "ru": "BB830 · 63 → 1"
+      },
+      "rotation": 180,
+      "reversedMarkings": true
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 101,
+      "y": 316,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "ESP32-C3 board #2 · USB left",
+        "ru": "ESP32-C3 плата №2 · USB слева"
+      },
+      "description": {
+        "en": "B/I 58–44. Estimated antenna obstruction D–G 43–41. Board #2 replaced #1 on 2026-12-18 (user-reported, same holes; no new photo).",
+        "ru": "B/I 58–44. Выступ антенны перекрывает примерно D–G 43–41. Плата №2 установлена вместо №1 2026-12-18 (со слов пользователя, те же отверстия; нового фото нет)."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 792,
+      "y": 444,
+      "label": {
+        "en": "SH1106 OLED on breadboard (visible blue PCB)",
+        "ru": "SH1106 OLED на breadboard (синяя плата)"
+      },
+      "description": {
+        "en": "VCC, GND, SCK (SCL), SDA in B10–B7. Jumpers in A10–A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10–B7. Перемычки в A10–A7."
+      },
+      "rotation": 0,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 499,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ",
+        "ru": "R1 · 10 кОм"
+      },
+      "description": {
+        "en": "SparkFun COM-10969, axial, g35 to g30.",
+        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "g35",
+        "g30"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": 984,
+      "y": 37,
+      "label": {
+        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
+        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 392,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 · 5V",
+        "ru": "CH1 · 5V"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        86
+      ]
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": 554,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 · 3V3",
+        "ru": "CH2 · 3V3"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        -30
+      ]
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": -174,
+      "y": 504,
+      "label": {
+        "en": "USB · see step",
+        "ru": "USB · см. шаг"
+      },
+      "usbPower": "off"
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": 552,
+      "y": 773,
+      "label": {
+        "en": "Shared GND",
+        "ru": "Общая GND"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "56",
+        "ru": "56"
+      }
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "57",
+        "ru": "57"
+      }
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "58",
+        "ru": "58"
+      }
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "a46",
+        "ru": "a46"
+      }
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      }
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 440,
+      "y": 1120,
+      "mode": "off",
+      "label": {
+        "en": "PeakTech P4390",
+        "ru": "PeakTech P4390"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Remove power",
+        "ru": "Снимите питание"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug the Micro-USB from ESP32 board #2. Pump and MOSFET stay disconnected. Meter on DC V: black on the black GND post, red on the metal pin of the purple jumper at a45.",
+        "ru": "Выньте Micro-USB из платы ESP32 №2. Насос и MOSFET отключены. Мультиметр на DC V: чёрный на чёрный штырь GND, красный на металл фиолетовой перемычки в a45."
+      },
+      "expected": {
+        "en": "Below 0.1 V.",
+        "ru": "Ниже 0,1 В."
+      },
+      "stop": {
+        "en": "Any higher voltage: find the remaining supply first.",
+        "ru": "Напряжение выше: сначала найдите оставшийся источник."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "m-com-post",
+        "m-v-3v3"
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "cable",
+            "mount": null,
+            "x": 50,
+            "y": 1240
+          }
+        ],
+        "removed": [
+          "dfr-t",
+          "dfr-r",
+          "dfr-gnd",
+          "dfr-3v3",
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc",
+          "instruction": {
+            "en": "Set the selector to DC V.",
+            "ru": "Поставьте переключатель на DC V."
+          }
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": 0.0,
+        "unit": "V",
+        "range": [
+          -0.1,
+          0.1
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "STOP: 3V3 startup must be fixed first",
+        "ru": "СТОП: сначала исправить старт 3V3"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Do not connect the DFR0845 yet. Apply the agreed 3V3 supply fix, then Claude takes one cold-start capture with CH2 on 3V3 (a45). Continue only after Claude reports that it passed.",
+        "ru": "Пока не подключайте DFR0845. Внесите согласованное исправление питания 3V3, затем Claude снимет один холодный старт с CH2 на 3V3 (a45). Продолжайте только после сообщения Claude об успехе."
+      },
+      "expected": {
+        "en": "3V3 never exceeds 3.6 V during startup and settles near 3.3 V.",
+        "ru": "3V3 при старте не превышает 3,6 В и устанавливается около 3,3 В."
+      },
+      "stop": {
+        "en": "No passing capture: stop here. Currently about 3.93 V on both boards, UNRESOLVED.",
+        "ru": "Нет успешного захвата: остановитесь здесь. Сейчас около 3,93 В на обеих платах, НЕ УСТРАНЕНО."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "cable",
+            "mount": null,
+            "x": 50,
+            "y": 1240
+          }
+        ],
+        "removed": [
+          "dfr-t",
+          "dfr-r",
+          "dfr-gnd",
+          "dfr-3v3",
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect the Gravity logic side",
+        "ru": "Подключите сторону логики Gravity"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "USB out. Set the small 120 Ω switch on the DFR0845 to OFF. Push one male-to-male jumper into each free hole: j56 (GPIO18), j57 (GPIO19), j58 (GND), a46 (3V3). Plug the Gravity cable into the module, then push its female ends on: T (green) to j56, R (blue) to j57, − (black) to j58, + (red) to a46. Trust the printed T, R, −, + if your colours differ.",
+        "ru": "USB вынут. Переключатель 120 Ω на DFR0845 в положение OFF. Вставьте по одной перемычке папа-папа в свободные отверстия: j56 (GPIO18), j57 (GPIO19), j58 (GND), a46 (3V3). Вставьте кабель Gravity в модуль и наденьте его гнёзда: T (зелёный) на j56, R (синий) на j57, − (чёрный) на j58, + (красный) на a46. Если цвета другие, верьте надписям T, R, −, +."
+      },
+      "expected": {
+        "en": "Four wires match the diagram. All six green screw terminals are empty.",
+        "ru": "Четыре провода совпадают со схемой. Все шесть винтовых клемм пусты."
+      },
+      "stop": {
+        "en": "+ is on a56 or a57 (5V), or a label is unreadable: do not continue.",
+        "ru": "+ попал на a56 или a57 (5V) либо надпись не читается: не продолжайте."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "No short from 3V3 to GND",
+        "ru": "Нет замыкания 3V3 на GND"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "USB out. Meter on continuity: black on the j58 pin, red on the a46 pin. Hold for 3 seconds.",
+        "ru": "USB вынут. Мультиметр на прозвонке: чёрный на штырь j58, красный на штырь a46. Держите 3 секунды."
+      },
+      "expected": {
+        "en": "No steady tone. A short chirp while capacitors charge is fine.",
+        "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+      },
+      "stop": {
+        "en": "Steady tone: unplug the Gravity cable and recheck the wiring.",
+        "ru": "Постоянный сигнал: отключите кабель Gravity и проверьте проводку."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "m-com-gnd",
+        "m-v-33"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "continuity",
+          "instruction": {
+            "en": "Set the selector to continuity.",
+            "ru": "Поставьте переключатель на прозвонку."
+          }
+        }
+      ],
+      "meter": "DMM",
+      "mode": "continuity",
+      "preview": {
+        "kind": "meter",
+        "dial": "continuity",
+        "state": "noTone"
+      }
+    },
+    {
+      "title": {
+        "en": "The two grounds are separate",
+        "ru": "Две земли разделены"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Keep the black lead on j58. Move the red lead to the RS485 GND screw.",
+        "ru": "Чёрный щуп оставьте на j58. Красный перенесите на винт GND RS485."
+      },
+      "expected": {
+        "en": "No tone.",
+        "ru": "Нет сигнала."
+      },
+      "stop": {
+        "en": "Tone: the isolation is bridged. Do not apply power.",
+        "ru": "Есть сигнал: изоляция нарушена. Не подавайте питание."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "m-com-gnd",
+        "m-v-isognd"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "continuity",
+          "instruction": {
+            "en": "Set the selector to continuity.",
+            "ru": "Поставьте переключатель на прозвонку."
+          }
+        }
+      ],
+      "meter": "DMM",
+      "mode": "continuity",
+      "preview": {
+        "kind": "meter",
+        "dial": "continuity",
+        "state": "noTone"
+      }
+    },
+    {
+      "title": {
+        "en": "Power on, check 3V3",
+        "ru": "Включите питание, проверьте 3V3"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Only if step 2 has passed. Meter on DC V: black on j58, red on a46. Apply power the way that passed in step 2 (the diagram shows USB).",
+        "ru": "Только если шаг 2 пройден. Мультиметр на DC V: чёрный на j58, красный на a46. Подайте питание тем способом, который прошёл шаг 2 (на схеме показан USB)."
+      },
+      "expected": {
+        "en": "3.2 to 3.4 V.",
+        "ru": "От 3,2 до 3,4 В."
+      },
+      "stop": {
+        "en": "Outside this range, heat or smell: remove power at once.",
+        "ru": "Вне диапазона, нагрев или запах: сразу снимите питание."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "esp-micro-usb",
+        "m-com-gnd",
+        "m-v-33"
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ],
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc",
+          "instruction": {
+            "en": "Set the selector to DC V.",
+            "ru": "Поставьте переключатель на DC V."
+          }
+        }
+      ],
+      "min": 3.2,
+      "max": 3.4,
+      "unit": "V",
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": 3.3,
+        "unit": "V",
+        "range": [
+          3.2,
+          3.4
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Measure the isolated 12 V",
+        "ru": "Измерьте изолированные 12 В"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Keep DC V. Move black to the RS485 GND screw and red to the RS485 12V screw. Do not use ESP32 GND as the reference.",
+        "ru": "Оставьте DC V. Чёрный перенесите на винт GND RS485, красный на винт 12V RS485. Не используйте GND ESP32 как опору."
+      },
+      "expected": {
+        "en": "About 12 V, positive. Accept 10.5 to 14 V with no load.",
+        "ru": "Около 12 В, положительное. Без нагрузки допустимо от 10,5 до 14 В."
+      },
+      "stop": {
+        "en": "Negative or outside the range: remove power and do not connect the sensor.",
+        "ru": "Отрицательное или вне диапазона: снимите питание и не подключайте датчик."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "esp-micro-usb",
+        "m-com-iso",
+        "m-v-iso"
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ],
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc",
+          "instruction": {
+            "en": "Set the selector to DC V.",
+            "ru": "Поставьте переключатель на DC V."
+          }
+        }
+      ],
+      "min": 10.5,
+      "max": 14,
+      "unit": "V",
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": 12.0,
+        "unit": "V",
+        "range": [
+          10.5,
+          14
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Power off, wait for 0 V",
+        "ru": "Снимите питание, дождитесь 0 В"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Remove power. Keep the meter on the RS485 12V and GND screws until the reading falls.",
+        "ru": "Снимите питание. Держите щупы на винтах 12V и GND RS485, пока показание не упадёт."
+      },
+      "expected": {
+        "en": "Below 1 V.",
+        "ru": "Ниже 1 В."
+      },
+      "stop": {
+        "en": "Still above 1 V: wait, and check that power is really removed.",
+        "ru": "Всё ещё выше 1 В: подождите и проверьте, что питание снято."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "m-com-iso",
+        "m-v-iso"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc",
+          "instruction": {
+            "en": "Set the selector to DC V.",
+            "ru": "Поставьте переключатель на DC V."
+          }
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": 0.0,
+        "unit": "V",
+        "range": [
+          -0.1,
+          1
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect the SEN0601",
+        "ru": "Подключите SEN0601"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Power off. Remove the meter leads. Screw in the sensor wires: brown to 12V, black to GND, yellow to A, blue to B, all in the RS485 group. Leave both 12V-IN screws empty. Tug each wire gently, then push the probe fully into moist soil.",
+        "ru": "Питание снято. Уберите щупы. Закрепите провода датчика: коричневый в 12V, чёрный в GND, жёлтый в A, синий в B, всё в группе RS485. Обе клеммы 12V-IN пустые. Слегка потяните каждый провод, затем полностью введите датчик во влажную почву."
+      },
+      "expected": {
+        "en": "Four wires are tight and no loose strands touch.",
+        "ru": "Четыре провода держатся, свободные жилы не касаются друг друга."
+      },
+      "stop": {
+        "en": "The cable label gives different colours: stop and send a photo.",
+        "ru": "На ярлыке кабеля другие цвета: остановитесь и пришлите фото."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ]
+    },
+    {
+      "title": {
+        "en": "Power on and take the first reading",
+        "ru": "Включите питание и снимите первое показание"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Apply power as in step 6 and tell Claude. The firmware must be set to SEN0601 at address 1. It reads over UART1 at 9600 8N1.",
+        "ru": "Подайте питание как в шаге 6 и сообщите Claude. Прошивка должна быть настроена на SEN0601 с адресом 1. Чтение идёт по UART1, 9600 8N1."
+      },
+      "expected": {
+        "en": "Temperature close to the soil temperature, plus moisture and EC values. All are uncalibrated.",
+        "ru": "Температура близка к температуре почвы, плюс влажность и EC. Все значения не откалиброваны."
+      },
+      "stop": {
+        "en": "No reply: remove power before touching any wire, then check A/B and T/R. Heat or smell: remove power at once.",
+        "ru": "Нет ответа: снимите питание, прежде чем трогать провода, затем проверьте A/B и T/R. Нагрев или запах: сразу снимите питание."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2",
+        "esp-micro-usb"
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:j53",
+      "to": "board:f35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          207,
+          687
+        ],
+        [
+          286,
+          722
+        ],
+        [
+          494,
+          709
+        ],
+        [
+          491,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Green · GPIO5 → R1",
+        "ru": "Зелёный · GPIO5 → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:j50",
+      "to": "board:f30",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          265,
+          692
+        ],
+        [
+          314,
+          742
+        ],
+        [
+          542,
+          733
+        ],
+        [
+          549,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Blue · GND → R1",
+        "ru": "Синий · GND → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:a45",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          328,
+          404
+        ],
+        [
+          380,
+          404
+        ],
+        [
+          642,
+          521
+        ]
+      ],
+      "label": {
+        "en": "Purple · 3V3 → CH2 tip",
+        "ru": "Фиолетовый · 3V3 → наконечник CH2"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:a56",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "White · 5V (J1.13, a56) → CH1 tip · user-confirmed; CH1 read 4.81 V on board #2",
+        "ru": "Белый · 5V (J1.13, a56) → наконечник CH1 · подтверждено пользователем; CH1 показал 4,81 В на плате №2"
+      },
+      "evidence": "unverified",
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": [
+        [
+          159,
+          391
+        ],
+        [
+          5,
+          391
+        ],
+        [
+          5,
+          756
+        ],
+        [
+          477,
+          756
+        ]
+      ]
+    },
+    {
+      "id": "wire-black",
+      "from": "board:h30",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · shared ground contact",
+        "ru": "Чёрный · общий контакт земли"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:a10",
+      "to": "board:a18",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          880,
+          366
+        ],
+        [
+          865,
+          352
+        ],
+        [
+          790,
+          352
+        ],
+        [
+          776,
+          366
+        ]
+      ],
+      "label": {
+        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:a9",
+      "to": "board:a16",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          896,
+          353
+        ],
+        [
+          881,
+          339
+        ],
+        [
+          770,
+          339
+        ],
+        [
+          756,
+          353
+        ]
+      ],
+      "label": {
+        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:a8",
+      "to": "board:a19",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          912,
+          340
+        ],
+        [
+          897,
+          326
+        ],
+        [
+          750,
+          326
+        ],
+        [
+          736,
+          340
+        ]
+      ],
+      "label": {
+        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
+        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:a7",
+      "to": "board:a20",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          928,
+          327
+        ],
+        [
+          913,
+          313
+        ],
+        [
+          730,
+          313
+        ],
+        [
+          716,
+          327
+        ]
+      ],
+      "label": {
+        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "lead",
+      "via": [
+        [
+          1147.929379638954,
+          932.8976350153371
+        ],
+        [
+          561.4494090951014,
+          1006.4317826275895
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "lead",
+      "via": [
+        [
+          1192.7673450109169,
+          988.4966687274085
+        ],
+        [
+          587,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Micro-USB to board #2, only in powered steps",
+        "ru": "Micro-USB к плате №2, только в шагах с питанием"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "ground-1",
+      "kind": "lead",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 ground clip",
+        "ru": "Зажим земли CH1"
+      }
+    },
+    {
+      "id": "ground-2",
+      "kind": "lead",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 ground clip",
+        "ru": "Зажим земли CH2"
+      }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      }
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      }
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      }
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      }
+    },
+    {
+      "id": "m-com-post",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "black-free:test",
+      "color": "#161c27",
+      "via": [],
+      "label": {
+        "en": "COM → black GND post",
+        "ru": "COM → чёрный штырь GND"
+      }
+    },
+    {
+      "id": "m-v-3v3",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "board:a45",
+      "color": "#ff4e59",
+      "via": [],
+      "label": {
+        "en": "VΩ → 3V3 jumper (a45)",
+        "ru": "VΩ → перемычка 3V3 (a45)"
+      }
+    },
+    {
+      "id": "m-com-gnd",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          566,
+          1500
+        ],
+        [
+          -240,
+          1500
+        ],
+        [
+          -240,
+          730
+        ],
+        [
+          100,
+          730
+        ]
+      ],
+      "label": {
+        "en": "COM → logic GND (j58)",
+        "ru": "COM → GND логики (j58)"
+      }
+    },
+    {
+      "id": "m-v-33",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "v33:test",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1520
+        ],
+        [
+          -260,
+          1520
+        ],
+        [
+          -260,
+          270
+        ],
+        [
+          312,
+          270
+        ]
+      ],
+      "label": {
+        "en": "VΩ → 3V3 (a46)",
+        "ru": "VΩ → 3V3 (a46)"
+      }
+    },
+    {
+      "id": "m-com-iso",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "iso:GND",
+      "color": "#161c27",
+      "via": [
+        [
+          566,
+          1480
+        ],
+        [
+          330,
+          1480
+        ],
+        [
+          330,
+          920
+        ],
+        [
+          154,
+          920
+        ]
+      ],
+      "label": {
+        "en": "COM → RS485 GND screw",
+        "ru": "COM → винт GND RS485"
+      }
+    },
+    {
+      "id": "m-v-iso",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "iso:12V",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1490
+        ],
+        [
+          345,
+          1490
+        ],
+        [
+          345,
+          905
+        ],
+        [
+          190,
+          905
+        ]
+      ],
+      "label": {
+        "en": "VΩ → RS485 12V screw",
+        "ru": "VΩ → винт 12V RS485"
+      }
+    },
+    {
+      "id": "m-v-isognd",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "iso:GND",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1490
+        ],
+        [
+          345,
+          1490
+        ],
+        [
+          345,
+          905
+        ],
+        [
+          154,
+          905
+        ]
+      ],
+      "label": {
+        "en": "VΩ → RS485 GND screw",
+        "ru": "VΩ → винт GND RS485"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "en": "BLOCKED AT STEP 2: both ESP32-C3 boards reach about 3.93 V on 3V3 at USB power-up (limit 3.6 V). UNRESOLVED. Do not connect the DFR0845 until one capture shows a safe 3V3 startup. EN reset or avoiding hot-plug is not a fix.",
+      "ru": "СТОП НА ШАГЕ 2: обе платы ESP32-C3 дают около 3,93 В на 3V3 при подаче USB (предел 3,6 В). НЕ УСТРАНЕНО. Не подключайте DFR0845, пока один захват не покажет безопасный старт 3V3. Сброс EN или отказ от горячего подключения не являются исправлением."
+    },
+    {
+      "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic and wiring diagram. Follow the printed position, not only the cable colour.",
+      "ru": "T принимает TX ESP32 (GPIO18), R идёт на RX ESP32 (GPIO19), по схеме DFRobot V1.0 и их рисунку подключения. Ориентируйтесь на надпись на плате, а не только на цвет провода."
+    },
+    {
+      "en": "Power + from 3V3 only, never 5V. The module is not hot-pluggable: USB out before every wiring change.",
+      "ru": "Питайте + только от 3V3, никогда от 5V. Модуль нельзя подключать под напряжением: вынимайте USB перед каждым изменением проводки."
+    },
+    {
+      "en": "RS485 GND is isolated. Never join it to ESP32 GND and never clip an oscilloscope ground to it. Both 12V-IN terminals stay empty.",
+      "ru": "GND стороны RS485 изолирована. Не соединяйте её с GND ESP32 и не цепляйте к ней землю осциллографа. Обе клеммы 12V-IN остаются пустыми."
+    },
+    {
+      "en": "Pump and MOSFET stay disconnected.",
+      "ru": "Насос и MOSFET остаются отключёнными."
+    },
+    {
+      "en": "Board #2: hole positions, R1 and OLED wiring are carried over from board #1 and not re-verified by photo or measurement record. Firmware not identified.",
+      "ru": "Плата №2: положение в отверстиях, R1 и проводка OLED перенесены с платы №1 и не перепроверены по фото или записи измерений. Прошивка не определена."
+    },
+    {
+      "en": "GPIO5 is not probed in this layout (CH1 moved to 5V); R1 10 kΩ pull-down remains.",
+      "ru": "GPIO5 в этой схеме не наблюдается (CH1 перенесён на 5V); подтяжка R1 10 кΩ остаётся."
+    },
+    {
+      "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
+      "ru": "Отверстия указаны владельцем. Между GPIO5 и GND стоит R1. Контакт не проверен измерением."
+    },
+    {
+      "en": "OLED VCC/GND/SCK/SDA are visible, with brown/red/orange/yellow wires. Their opposite terminals are close to the breadboard upper area; exact hole contact and actual supply are unknown.",
+      "ru": "На OLED видны VCC/GND/SCK/SDA и коричневый/красный/оранжевый/желтый провода. Другие концы находятся около верхней части макетной платы; точный контакт и подача питания неизвестны."
+    },
+    {
+      "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
+      "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+    }
+  ],
+  "kind": "walkthrough",
+  "description": {
+    "en": "Starts from the recorded bench state. New parts are proposed, not physically verified.",
+    "ru": "Основано на записанном состоянии стенда. Новые детали предложены, физически не проверены."
+  },
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-18T23:03:18.000Z",
+  "updatedAt": "2026-12-18T23:03:18.000Z"
+}

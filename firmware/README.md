@@ -363,23 +363,19 @@ assignments, 3.3 V logic, supply polarity and RS485 isolation. Keep pump power
 disconnected. No physical wiring, flash or real sensor measurements were verified
 as part of this software implementation.
 
-**First real reading without the ESP32 (FIT0737 on the PC).** Verify one sensor,
-its wire colours, address and register scaling before the DFR0845/ESP path:
-SEN0601 brown/black to the 12 V adapter (polarity measured first), yellow to
-FIT0737 A, blue to B, no other connection. Attach the FIT0737 to WSL with
-usbipd (or use its Windows COM port), then:
+**First real reading (selected path: ESP32-C3 → DFR0845 → SEN0601).** Follow the
+Bench Wiring walkthrough [`docs/wiring/m10-dfr0845-sen0601.json`](../docs/wiring/m10-dfr0845-sen0601.json)
+(`http://localhost:8765/diagrams/m10-dfr0845-sen0601`). Logic side, 3.3 V only:
+module **T ← GPIO18 (TX)**, **R → GPIO19 (RX)**, − to GND, + to 3V3. In the DFRobot
+V1.0 schematic T is the transceiver's driver input, so it is not crossed. One
+sensor runs from the module's isolated 12 V output (2 W, about 160 mA): brown 12V,
+black GND, yellow A, blue B; 12V-IN stays empty.
+**Blocked:** the 3V3 startup overshoot on both boards is unresolved (see the
+[DHO814 runbook](../docs/hardware/rigol-dho814.md)). Do not connect the DFR0845
+until one capture shows a safe startup.
 
-```sh
-python3 scripts/sen0601_read.py --port /dev/ttyUSB1 --address 1 --count 5 \
-  --output local/evidence/sen0601/first-read-01.json
-```
-
-It only sends function 03 (no register writes), validates address/length/CRC
-and exits 0 when every read is valid, 21 on no/invalid response, 11 when the
-port is missing. If there is no response, swap A/B once. While the ESP32-C3
-3V3 startup overshoot (both boards) is unresolved (see the
-[DHO814 runbook](../docs/hardware/rigol-dho814.md)), do not power the DFR0845
-logic side from that board's 3V3.
+Fallback only, not part of the active workflow: `scripts/sen0601_read.py` reads a
+separately powered sensor through a USB-RS485 adapter on the PC (function 03 only).
 
 Focused hardware-free checks: in `firmware/node-app`, run
 `cargo test --lib sensors` and `cargo test --lib provision`;

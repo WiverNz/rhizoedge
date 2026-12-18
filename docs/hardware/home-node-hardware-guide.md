@@ -155,14 +155,14 @@ M10 adds the selected physical soil path and proves calibration, stabilization, 
 
 ```text
 DEVKITM-1-N4X UART1 TX/RX, VCC, GND ── DFR0845 (isolated; no DE/RE pin) ── twisted A/B + bus-side reference ── probe
-12 V probe supply ──────────────────────────────────────────────────────────────────────────────────────────── probe
+DFR0845 isolated 12V/GND output (2 W, one SEN0601; 12V-IN left empty) ───────────────────────────────────────── probe
 ```
 
 The DFR0845's MCU side is **TX, RX, GND and VCC only**. The module switches RS485 direction itself, so the ESP32 drives ordinary UART TX/RX, no DE or /RE GPIO is wired, there is no firmware turnaround timing (F-100-06), and **GPIO10 stays free and unreserved**. Because the module is isolated, the probe's signal reference goes to the module's bus side, not to ESP32 GND; confirm terminal labels against DFRobot's documentation.
 
 **Do not hot-plug or disconnect/reconnect the DFR0845 while powered.** DFRobot documents the module as not hot-pluggable. Rewire only with all power removed. To test a lost probe (PRD 100 / M10-013), remove the probe's own 12 V supply instead of pulling the module or its wiring. Power-gating the module through the RS485 rail (GPIO7) is a supply cycle rather than a hot-plug, but it carries the same back-powering hazard; M10 must confirm it against DFRobot's documentation, and UART1 TX/RX stay inactive while the rail is off until M10-012 has measured the back-powering behaviour.
 
-**Reference-build electrical rule (DFR0845 ↔ ESP32-C3).** Power the DFR0845's UART/MCU side (VCC) from **3.3 V**. The module accepts a 3.3–5 V MCU-side supply, its isolated UART transceiver works at 3.3 V or 5 V logic, and its RXD output-high follows that logic-side supply. A 3.3 V supply is therefore what makes a direct connection safe. Under that condition only, connect the module's `T/TX` and `R/RX` directly to ESP32 UART1 (GPIO18 TX, GPIO19 RX), crossed as DFRobot's wiring diagram shows. **Never power the UART side from 5 V and feed its RXD/T output directly into an ESP32 GPIO**: the output would then swing to 5 V, beyond the ESP32-C3's 3.3 V I/O. The isolated RS485-side ground stays separate from ESP32 GND, as above.
+**Reference-build electrical rule (DFR0845 ↔ ESP32-C3).** Power the DFR0845's UART/MCU side (VCC) from **3.3 V**. The module accepts a 3.3–5 V MCU-side supply, its isolated UART transceiver works at 3.3 V or 5 V logic, and its RXD output-high follows that logic-side supply. A 3.3 V supply is therefore what makes a direct connection safe. Under that condition only, connect the module's `T` to GPIO18 (UART1 TX) and `R` to GPIO19 (UART1 RX), **not crossed**: in DFRobot's V1.0 schematic `T` is the transceiver's driver input, and their wiring diagram joins `T` to the controller's TX (corrected 2026-12-19). **Never power the UART side from 5 V and feed its RXD/`R` output directly into an ESP32 GPIO**: the output would then swing to 5 V, beyond the ESP32-C3's 3.3 V I/O. The isolated RS485-side ground stays separate from ESP32 GND, as above.
 
 Verify the purchased probe's wire colors, polarity, supply, Modbus address/baud rate, and register map before power-up.
 
