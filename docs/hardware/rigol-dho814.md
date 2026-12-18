@@ -22,7 +22,7 @@ closes a HIL or safety criterion by itself (see
 |---|---|
 | Windows 11, RIGOL VISA/IVI driver + UltraSigma SCPI panel `*IDN?` | VERIFIED by operator before 2026-12-15 |
 | WSL2 Ubuntu, usbipd attach + pyvisa-py/pyusb (USBTMC) | VERIFIED 2026-12-15: `*IDN?`, settings, 2 × 10 M-point RAW download |
-| LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?`, `status`, triggered 1 M-point known-signal captures |
+| LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?`, `status`, triggered 1 M-point known-signal captures; 2026-12-18 triggered 2 × 10 M-point boot capture |
 
 Transport is chosen per run; acquisition, export and analysis are shared:
 
@@ -252,5 +252,28 @@ Scope `:MEASure` widths returned `9.9E37` (not ready) when queried immediately
 after the first capture; the second query returned values. The tool records
 such results as `ok: null`, never as a pass.
 
-Not yet physically verified: LAN download of the 10 M-point boot profile
-(USB verified), any GPIO5 boot/reset capture.
+First GPIO5 boot capture, 2026-12-18, **LAN**, profile `gpio5-boot`
+(`--timeout-s 300`). ESP32-C3 powered by plugging the PC USB cable in after
+`ARMED`; pump/MOSFET disconnected; external 10 kΩ GPIO5 pull-down fitted;
+pre-power P4390 checks passed (GPIO5–GND ≈ 10 kΩ, both probe grounds
+continuous to GND, 3V3 not shorted). CH1 GPIO5, CH2 3V3, both ×10, grounds on
+board GND, BW limit OFF. Firmware image on the board was not recorded.
+
+| Check | Result | Evidence (`local/evidence/dho814/gpio5-boot-01/`) |
+|---|---|---|
+| LAN 10 M-point download | 2 × 10,000,000 points, 160 ns, −0.4…+1.2 s (t = 0 at CH2 1.5 V); ~4.7 s per channel | `metadata.json`, raw `.u16le` |
+| 3V3 ramp (CH2) | leaves 0 V at −0.088 ms, 1.5 V at 0, 3.0 V at +0.028 ms; peak 4.03 V at +0.050 ms (hot-plug overshoot/ringing, also includes probe ground-lead pickup); last 160 ms mean 3.281 V (3.18–3.38 V) | `hysteresis-analysis.txt` |
+| GPIO5 before 3V3 rise | mean −0.009 V, −0.068…+0.052 V (noise) | same |
+| GPIO5 transient | one excursion at the 3V3 ramp start: peak 0.30 V at −0.083 ms, 8.3 µs ≥ 0.15 V, 4.5 µs ≥ 0.25 V; coincides with the supply ramp (coupling/ground bounce; not distinguishable here from a pin effect) | same |
+| GPIO5 after 3V3 rise, +0…+1.2 s | mean −0.008 V, max 0.30 V (the above), otherwise ≤ 0.06 V | same |
+| HIGH pulses | **none**: 0 regions ≥ 0.8 V (tool analysis) and 0 ≥ 0.5 V with 50 mV hysteresis; no chatter at these thresholds | same |
+| Voltage scaling | CH1 scale check PASS (decoded = scope VMAX/VMIN 0.3005/−0.0775 V); CH2 `:MEASure` returned 9.9E37 → `ok: null` | `metadata.json` |
+
+Interpretation: in this single power-up, GPIO5 stayed LOW (≤ 0.30 V) from
+0.4 s before to 1.2 s after the 3V3 rise at 160 ns resolution; pulses shorter
+than a few samples (≲ 0.5 µs) are not excluded, and behaviour after +1.2 s,
+on reset (EN) and on warm reboot was not measured. This is one acceptable
+cold-start observation, not the HIL-count proof of GPIO5 startup safety.
+
+Not yet physically verified: EN/reset capture, repeated power-ups, firmware
+image identification for the capture.
