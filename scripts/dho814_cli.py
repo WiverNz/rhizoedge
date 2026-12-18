@@ -319,10 +319,17 @@ def capture(a):
         time.sleep(0.2)
         if a.trigger == 'none':
             s.w(':TFORce')  # untriggered: force one acquisition immediately
+        forced_utc = None
         while True:
             state = s.q(':TRIGger:STATus?')
             if state == 'STOP':
                 break
+            if a.force_after_s and forced_utc is None and time.monotonic() - t0 >= a.force_after_s:
+                # Event without a usable edge (e.g. EN reset): the trigger stays armed for a real
+                # threshold crossing until now, then the record is taken around this instant.
+                s.w(':TFORce')
+                forced_utc = utc()
+                print(f'FORCED {forced_utc}: no {a.trigger} edge before {a.force_after_s:g} s', file=sys.stderr, flush=True)
             if time.monotonic() - t0 > a.timeout_s:
                 s.w(':STOP')
                 res.update(status='CAPTURE TIMEOUT', exit_code=TIMEOUT,
@@ -332,7 +339,8 @@ def capture(a):
         s.q('*OPC?')
         completed = utc()
         res['settings_after'] = s.settings()
-        cap = dict(acquisition=1, armed_utc=armed, completed_utc=completed, triggered=a.trigger != 'none',
+        cap = dict(acquisition=1, armed_utc=armed, completed_utc=completed,
+                   triggered=a.trigger != 'none' and forced_utc is None, forced_utc=forced_utc,
                    trigger_direction=a.trigger, trigger_source=f'CH{trig_ch}', trigger_threshold_v=a.trigger_v,
                    pulse_threshold_v=a.pulse_v, probe_attenuation=a.probe,
                    memory_depth=res['settings_after']['memory_depth'],
@@ -476,6 +484,8 @@ def parse(argv=None):
     p.add_argument('--trigger-source', choices=['1', '2', '3', '4'], default='1')
     p.add_argument('--trigger-v', type=float, default=0.8)
     p.add_argument('--pulse-v', type=float, default=0.8, help='Analysis threshold (same meaning as picoscope_cli)')
+    p.add_argument('--force-after-s', type=float, default=0,
+                   help='Force the trigger this long after ARMED if no edge occurred (0: never)')
     p.add_argument('--timeout-s', type=float, default=10, help='Bounded wait for single-shot completion')
     p.add_argument('--chunk', type=int, default=1_000_000, help='Points per :WAVeform:DATA? read')
     p.add_argument('--csv', choices=['auto', 'always', 'never'], default='auto', help='auto: CSV if <= 2M points')
@@ -502,6 +512,8 @@ def parse(argv=None):
         p.error('Probe, scales and timeouts must be positive')
     if not 0 <= a.pre_s <= H_DIVS * a.time_per_div:
         p.error('--pre-s must lie within the 10-division window')
+    if not math.isfinite(a.force_after_s) or a.force_after_s < 0 or (a.force_after_s and a.trigger == 'none'):
+        p.error('--force-after-s must be >= 0 and needs a rising/falling trigger')
     if a.trigger == 'none' and a.pre_s:
         p.error('Pre-trigger requires a rising/falling trigger')
     if not 1000 <= a.chunk <= 25_000_000:

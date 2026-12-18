@@ -194,6 +194,24 @@ its end is unmeasured. Use `--mdepth 25M`, `--time-per-div`, `--pre-s` to
 extend. A 160 ns interval resolves pulses of tens of µs with hundreds of
 samples; it cannot exclude pulses shorter than a few samples.
 
+### EN/reset capture (no usable edge)
+
+An EN reset leaves 3V3 up, so the CH2 supply trigger never fires. Arm with a
+CH2 overvoltage trigger and a timed force, then reset at a known time:
+
+```sh
+./scripts/dho814.sh capture --channels 1,2 --time-per-div 0.2 --pre-s 0.5 --mdepth 10M \
+  --trigger rising --trigger-source 2 --trigger-v 3.6 --force-after-s 2.0 --timeout-s 60 --json
+```
+
+The record (10 M points, 400 ns, −1.5…+2.5 s around the force) is taken
+around the forced instant unless CH2 crosses 3.6 V first (`triggered: true`,
+`forced_utc: null`). Do the reset about 1 s after `ARMED`, by pulsing RTS on
+the CP210x auto-reset circuit (EN low 100 ms with DTR deasserted) from a port
+opened beforehand: opening the port itself resets the board. Do not use
+`espflash monitor` as the reset: it enters download mode, uploads its stub and
+resets again at an uncontrolled time. Note that EN reset is not a power cycle.
+
 ### Profile `gpio5-glitch` (any HIGH excursion)
 
 ```sh
@@ -275,5 +293,34 @@ than a few samples (≲ 0.5 µs) are not excluded, and behaviour after +1.2 s,
 on reset (EN) and on warm reboot was not measured. This is one acceptable
 cold-start observation, not the HIL-count proof of GPIO5 startup safety.
 
-Not yet physically verified: EN/reset capture, repeated power-ups, firmware
-image identification for the capture.
+EN reset capture, 2026-12-18, **LAN**, same wiring, board on USB power.
+Firmware from the boot log: `esp32_node`, board profile devkitm1, app
+compiled Oct 14 2026 22:10:07, ELF SHA256 `091d3744d…`; log shows
+`pump de-energised first` at 585 ms. Reset by RTS→EN pulse (host-timed,
+±~20 ms): EN low −0.987…−0.886 s relative to the forced trigger.
+
+| Check | Result | Evidence (`local/evidence/dho814/gpio5-en-reset-03/`) |
+|---|---|---|
+| Record | 2 × 10,000,000 points, 400 ns, −1.5…+2.5 s; CH2 3.6 V trigger did not fire, forced at +2.0 s after ARMED | `metadata.json` |
+| Reset inside record | ROM log `rst:0x1 (POWERON)`, app boot to console ready; CH1 blip −0.15/+0.07 V at −893 ms = EN release | `serial-boot.log`, `hysteresis-analysis.txt` |
+| GPIO5 | −0.075…+0.069 V throughout (before, during EN low, boot, app); 0 regions ≥ 0.15/0.25/0.5/0.8 V with 50 mV hysteresis | `hysteresis-analysis.txt` |
+| 3V3 | 3.17–3.42 V everywhere, mean 3.285 V; no change at reset; **4.03 V not seen** | same |
+| CH2 scaling | probe ×10, 1 V/div; scope `:MEASure` VAVG 3.2844 V vs decoded 3.2843 V (VMAX/VMIN returned 9.9E37) | — |
+
+The 4.03 V peak of the cold capture is therefore specific to USB hot-plug; an
+EN reset cannot exclude it. Ripple of ±0.12 V on 3V3 is present with the board
+idle and with Wi-Fi active and includes probe ground-lead pickup. Checking
+whether the 4.03 V peak is real needs another cold plug-in with the probe
+ground spring at the 3V3 point and BW limit 20M for comparison.
+
+`gpio5-en-reset-01/` (espflash monitor reset, timing not localized) shows the
+same levels but cannot place the reset; `-02/` failed before arming (see
+below).
+
+**Wedged `:TIMebase:MODE?`:** once after a forced capture the scope stopped
+answering `:TIMebase:MODE?` (VISA timeout, `-232 Format err` on each try) while
+other queries worked; device clear did not help, `*RST` did. The CLI
+reconfigures everything it uses, so `*RST` loses nothing it needs.
+
+Not yet physically verified: whether the 4.03 V hot-plug peak is real,
+repeated power-ups.
