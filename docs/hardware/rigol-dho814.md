@@ -322,5 +322,51 @@ answering `:TIMebase:MODE?` (VISA timeout, `-232 Format err` on each try) while
 other queries worked; device clear did not help, `*RST` did. The CLI
 reconfigures everything it uses, so `*RST` loses nothing it needs.
 
-Not yet physically verified: whether the 4.03 V hot-plug peak is real,
-repeated power-ups.
+Probe compensation check, 2026-12-18, **LAN**: CH2 probe ×10 on the
+compensation output (ESP32 unplugged), 0.5 V/div, 1 M points, 6.4 ns, rising
+trigger 1.49 V; 6 rising and 6 falling edges averaged per window, deviation from
+the 420–490 µs plateau. Compared with the CH1 capture `known-signal-rising-01/`.
+
+| Probe | 10–90 % rise | Peak deviation 10–50 µs | Settled (< 2 mV) | Verdict |
+|---|---|---|---|---|
+| CH2 (`ch2-compensation-02/`) | 3.15 µs | +7.9 mV (+0.26 %) | ~200 µs | correctly compensated (marginally over) |
+| CH1 (2026-12-15) | 2.98 µs | +48.5 mV (+1.6 %) | ~300 µs | slightly overcompensated, acceptable |
+
+The ~3 µs edge is the compensation output itself. A +0.26 % probe error cannot
+account for the cold-start 3V3 reading (3.6–3.99 V for ~156 µs, +10…+22 %), so
+compensation does not explain it; it does not prove a real regulator overshoot
+either. `ch2-compensation-01-failed-mode-query/` and `-01/` (−200 errors,
+marked INVALID by the CLI) are kept as failed attempts.
+
+The CLI no longer reads `:TIMebase:MODE?` back (it still writes `MAIN`); the
+wedged query recurred after a normal capture, and `*RST` cleared it again.
+
+Cold plug-in, 5V and 3V3 together, 2026-12-18, **LAN**: CH1 ×10 on 5V
+(J1.13 via jumper at a56), CH2 ×10 on 3V3 (J1.2 via a45), both grounds on the
+board GND post, 1 V/div, 1 M points, 1.6 ns, −650…+950 µs, trigger CH2
+rising 1.5 V, ESP32 USB plugged in by hand after `ARMED`. Scale check PASS on
+both channels (scope VMAX 5.6852/3.9295 V vs decoded 5.6859/3.9310 V).
+
+| t (µs) | −85 | −80 | −50 | 0 | +27 | +43 | +50 | +100 | +200 | +400 | +940 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5V (V) | 2.38 | 5.52 | 4.48 | 4.00 | 3.95 | 4.53 | 4.92 | 4.84 | 4.82 | 4.80 | 4.80 |
+| 3V3 (V) | 0.30 | 0.20 | 0.30 | 1.47 | 2.99 | **3.88** | 3.78 | 3.65 | 3.58 | 3.49 | 3.30 |
+
+- 5V: hot-plug ring to 5.69 V peak (≥ 5.0 V for 20 µs in total, at −80 µs, while 3V3
+  is still ≈ 0.2 V), then a sag to ≈ 4.0 V while capacitors charge, settling at 4.80 V.
+- 3V3: rises while 5V sags (regulator in dropout), overshoots to **3.93 V peak**
+  at +43 µs when 5V recovers from 4.0 to 4.9 V, then decays only slowly:
+  ≥ 3.6 V for 141 µs, ≥ 3.4 V for 608 µs, back to 3.30 V after ≈ 0.9 ms.
+- Interpretation: the overshoot is created on the board (regulator recovering
+  from dropout on a fast input step; it cannot sink, so the load discharges
+  the output slowly). 5V is 4.5–4.9 V while it happens, so it does not pass
+  USB overvoltage through. Probe compensation (CH2 +0.26 %), scale checks and
+  the slow µs–ms time scale rule out the known probe artifacts; it repeated on
+  both cold plug-ins (4.03 V, 3.93 V). It exceeds the ESP32-C3 3.6 V supply
+  limit briefly on every hot plug of this board.
+
+Evidence: `cold-plug-5v-3v3-02/` (`plug-analysis.txt`). `-01-false-trigger-comp-signal/`
+triggered on the compensation signal (CH2 not yet moved back); not a plug-in.
+
+Not yet physically verified: overshoot with another USB source or with the
+cable left in and the supply switched, repeated power-ups.

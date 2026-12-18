@@ -172,9 +172,11 @@ class Scope:
         return errs
 
     def settings(self, channels=(1, 2, 3, 4)):
+        # :TIMebase:MODE? is not queried: on fw 00.01.05 it intermittently stops answering
+        # (VISA timeout, -232 Format err) while writing :TIMebase:MODE MAIN still works.
         s = {k: self.q(c) for k, c in dict(
             acquire_type=':ACQuire:TYPE?', memory_depth=':ACQuire:MDEPth?', sample_rate=':ACQuire:SRATe?',
-            timebase_mode=':TIMebase:MODE?', roll=':TIMebase:ROLL?', timebase_scale=':TIMebase:MAIN:SCALe?', timebase_offset=':TIMebase:MAIN:OFFSet?',
+            roll=':TIMebase:ROLL?', timebase_scale=':TIMebase:MAIN:SCALe?', timebase_offset=':TIMebase:MAIN:OFFSet?',
             trigger_mode=':TRIGger:MODE?', trigger_sweep=':TRIGger:SWEep?', trigger_status=':TRIGger:STATus?',
             trigger_source=':TRIGger:EDGE:SOURce?', trigger_slope=':TRIGger:EDGE:SLOPe?',
             trigger_level=':TRIGger:EDGE:LEVel?').items()}
