@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": {
-    "en": "M10 · ESP32-C3 #2 → DFR0845 → SEN0601",
-    "ru": "M10 · ESP32-C3 №2 → DFR0845 → SEN0601"
+    "en": "M10 · ESP32-C3 #1 → DFR0845 → SEN0601",
+    "ru": "M10 · ESP32-C3 №1 → DFR0845 → SEN0601"
   },
   "verification": {
     "en": "Proposed · not yet wired or measured",
@@ -30,12 +30,12 @@
       "rotation": 90,
       "mount": "board",
       "label": {
-        "en": "ESP32-C3 board #2 · USB left",
-        "ru": "ESP32-C3 плата №2 · USB слева"
+        "en": "ESP32-C3 board #1 · USB left",
+        "ru": "ESP32-C3 плата №1 · USB слева"
       },
       "description": {
-        "en": "B/I 58–44. Estimated antenna obstruction D–G 43–41. Board #2 replaced #1 on 2026-12-18 (user-reported, same holes; no new photo).",
-        "ru": "B/I 58–44. Выступ антенны перекрывает примерно D–G 43–41. Плата №2 установлена вместо №1 2026-12-18 (со слов пользователя, те же отверстия; нового фото нет)."
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by MAC 70:af:09:57:98:14, runs esp32_node (ELF 091d3744d). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC 70:af:09:57:98:14, прошивка esp32_node (ELF 091d3744d). Отверстия считаются прежними, нового фото нет."
       },
       "evidence": "unverified"
     },
@@ -49,8 +49,8 @@
         "ru": "SH1106 OLED на breadboard (синяя плата)"
       },
       "description": {
-        "en": "VCC, GND, SCK (SCL), SDA in B10–B7. Jumpers in A10–A7.",
-        "ru": "VCC, GND, SCK (SCL), SDA в B10–B7. Перемычки в A10–A7."
+        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
       },
       "rotation": 0,
       "mount": "board",
@@ -241,8 +241,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Unplug the Micro-USB from ESP32 board #2. Pump and MOSFET stay disconnected. Meter on DC V: black on the black GND post, red on the metal pin of the purple jumper at a45.",
-        "ru": "Выньте Micro-USB из платы ESP32 №2. Насос и MOSFET отключены. Мультиметр на DC V: чёрный на чёрный штырь GND, красный на металл фиолетовой перемычки в a45."
+        "en": "Unplug the Micro-USB from ESP32 board #1. Pump and MOSFET stay disconnected. Meter on DC V: black on the black GND post, red on the metal pin of the purple jumper at a45.",
+        "ru": "Выньте Micro-USB из платы ESP32 №1. Насос и MOSFET отключены. Мультиметр на DC V: чёрный на чёрный штырь GND, красный на металл фиолетовой перемычки в a45."
       },
       "expected": {
         "en": "Below 0.1 V.",
@@ -842,8 +842,8 @@
       "color": "#dbe4ec",
       "kind": "circuit",
       "label": {
-        "en": "White · 5V (J1.13, a56) → CH1 tip · user-confirmed; CH1 read 4.81 V on board #2",
-        "ru": "Белый · 5V (J1.13, a56) → наконечник CH1 · подтверждено пользователем; CH1 показал 4,81 В на плате №2"
+        "en": "White · 5V (J1.13, a56) → CH1 tip · not re-measured since board #1 was refitted",
+        "ru": "Белый · 5V (J1.13, a56) → наконечник CH1 · после возврата платы №1 не измерялось"
       },
       "evidence": "unverified",
       "fromConnector": "pin",
@@ -1064,8 +1064,8 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "Micro-USB to board #2, only in powered steps",
-        "ru": "Micro-USB к плате №2, только в шагах с питанием"
+        "en": "Micro-USB to board #1, only in powered steps",
+        "ru": "Micro-USB к плате №1, только в шагах с питанием"
       },
       "evidence": "unverified"
     },
@@ -1505,8 +1505,8 @@
       "ru": "Насос и MOSFET остаются отключёнными."
     },
     {
-      "en": "Board #2: hole positions, R1 and OLED wiring are carried over from board #1 and not re-verified by photo or measurement record. Firmware not identified.",
-      "ru": "Плата №2: положение в отверстиях, R1 и проводка OLED перенесены с платы №1 и не перепроверены по фото или записи измерений. Прошивка не определена."
+      "en": "After refitting board #1, hole positions, R1, OLED wiring and both probe contacts are carried over and not re-verified by photo or measurement.",
+      "ru": "После возврата платы №1 положение в отверстиях, R1, проводка OLED и контакты обоих щупов перенесены без повторной проверки по фото или измерением."
     },
     {
       "en": "GPIO5 is not probed in this layout (CH1 moved to 5V); R1 10 kΩ pull-down remains.",

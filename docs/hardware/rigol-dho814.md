@@ -238,9 +238,8 @@ physical captures support it, with the required HIL counts.
 
 Measured on ESP32-C3-DevKitM-1 board #1 at USB hot plug (2 of 2 cold plug-ins):
 3V3 peaks at **4.03 V** and **3.93 V**, ≥ 3.6 V for 141–156 µs, ≥ 3.4 V for
-286–608 µs, back to 3.30 V after ≈ 0.9 ms. 5V is 4.5–4.9 V while it happens
-(the board's 3.3 V regulator recovering from dropout after a 5V sag); details
-and evidence in the verification record below. This exceeds the ESP32-C3 3.6 V
+286–608 µs, back to 3.30 V after ≈ 0.9 ms (cause: see the corrected
+interpretation in the verification record below). This exceeds the ESP32-C3 3.6 V
 supply limit. It is **not safe and not resolved**: an EN reset only avoids the
 event, and a switched USB hub port may reproduce the same input step.
 
@@ -258,14 +257,20 @@ to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to board
   logic side, INA260, OLED, …) until the startup overvoltage is addressed.
 - Pump stays disconnected.
 
-Swapping to board #2 is ruled out as a fix (above). Candidates, each to be
-verified with one cold-start capture of 3V3: (1) one 470 µF, ≥ 10 V electrolytic
-capacitor from 3V3 to GND, which should slow the rail's rise and so shrink the
-overshoot, and keeps USB power and the console (no such part is in the inventory);
-(2) power the 3V3 pin from the TPS63070 set to
-3.3 V with USB disconnected (no backfeed into the on-board regulator; flashing
-then needs a temporary return to USB), after verifying its output with the
-P4390.
+Swapping to board #2 is ruled out as a fix (above).
+
+**A 470 µF capacitor on 3V3 is not recommended** (withdrawn 2026-12-19). The
+[SGM2212 datasheet](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf)
+(Rev. A.2) recommends 1–10 µF effective output capacitance for stability; the
+[board schematic](https://dl.espressif.com/dl/schematics/SCH_ESP32-C3-DEVKITM-1_V1_20200915A.pdf)
+already has 3 × 10 µF nominal on 3V3. 470 µF would also hold the regulator in
+current limit (1.1 A typical, 0.36 A into a short) for roughly 1.4–4.3 ms.
+
+Next candidate, untested: more resistance in the USB supply path, using a longer
+USB 2.0 cable chain (5 m at most). It limits the charging current and keeps
+flashing and serial. Verify with one cold-start capture of 5V and 3V3; the
+resistance and the resulting peak are unknown until measured. A pass covers only
+that cable chain and USB port.
 
 ## Verification record
 
@@ -390,10 +395,12 @@ both channels (scope VMAX 5.6852/3.9295 V vs decoded 5.6859/3.9310 V).
 - 3V3: rises while 5V sags (regulator in dropout), overshoots to **3.93 V peak**
   at +43 µs when 5V recovers from 4.0 to 4.9 V, then decays only slowly:
   ≥ 3.6 V for 141 µs, ≥ 3.4 V for 608 µs, back to 3.30 V after ≈ 0.9 ms.
-- Interpretation: the overshoot is created on the board (regulator recovering
-  from dropout on a fast input step; it cannot sink, so the load discharges
-  the output slowly). 5V is 4.5–4.9 V while it happens, so it does not pass
-  USB overvoltage through. Probe compensation (CH2 +0.26 %), scale checks and
+- Interpretation (corrected 2026-12-19): the regulator charges the 3V3 capacitors
+  near its current limit and stops late. On board #1 3V3 crosses 3.3 V at +31 µs
+  with 5V still ≈ 4.0 V and peaks 12 µs later (board #2: +42 µs, 15 µs later).
+  5V recovers because that charging stops; its recovery is not the cause. The
+  datasheet lists no soft-start. The regulator does not pull 3V3 back down, so the
+  load discharges it slowly. Probe compensation (CH2 +0.26 %), scale checks and
   the slow µs–ms time scale rule out the known probe artifacts; it repeated on
   both cold plug-ins (4.03 V, 3.93 V). It exceeds the ESP32-C3 3.6 V supply
   limit briefly on every hot plug of this board.
