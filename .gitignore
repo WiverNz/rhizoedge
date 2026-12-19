@@ -79,3 +79,10 @@ AGENTS.override.md
 
 # Private hardware inventory and internal reference documents
 /docs/internal/
+
+# Bench Wiring: machine-specific Compose override, rolling backup, temporary
+# saves and measurement records next to the served diagrams
+/local/bench-wiring.compose.yml
+/docs/wiring/.current-bench-state.previous.json
+/docs/wiring/.????????-????-????-????-????????????
+/docs/wiring/measurements/

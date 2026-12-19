@@ -266,11 +266,13 @@ Swapping to board #2 is ruled out as a fix (above).
 already has 3 × 10 µF nominal on 3V3. 470 µF would also hold the regulator in
 current limit (1.1 A typical, 0.36 A into a short) for roughly 1.4–4.3 ms.
 
-Next candidate, untested: more resistance in the USB supply path, using a longer
-USB 2.0 cable chain (5 m at most). It limits the charging current and keeps
-flashing and serial. Verify with one cold-start capture of 5V and 3V3; the
-resistance and the resulting peak are unknown until measured. A pass covers only
-that cable chain and USB port.
+**A longer USB cable chain does not fix it** (2026-12-19, board #1, 3 m: 2 m cable
+plus 1 m extension, PC front-panel USB 3.0 port, one cold plug-in, same scope
+settings): 3V3 peaks at **4.06 V**, ≥ 3.6 V for 172 µs, ≥ 3.4 V for 629 µs, and is
+back at 3.30 V after ≈ 0.9 ms. 5V rings to 6.45 V, sags to ≈ 3.7 V while 3V3
+charges, then falls from ≈ 5.3 V to 5.0 V within the record; 4.69 V measured with
+the board running. Cable and port changed together, so their effects are not
+separated. Evidence: `local/evidence/dho814/board1-3m-cold-plug-01/`.
 
 ## Verification record
 

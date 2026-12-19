@@ -34,8 +34,8 @@
         "ru": "ESP32-C3 плата №1 · USB слева"
       },
       "description": {
-        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by MAC 70:af:09:57:98:14, runs esp32_node (ELF 091d3744d). Same holes assumed, no new photo.",
-        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC 70:af:09:57:98:14, прошивка esp32_node (ELF 091d3744d). Отверстия считаются прежними, нового фото нет."
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF 091d3744d). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF 091d3744d). Отверстия считаются прежними, нового фото нет."
       },
       "evidence": "unverified"
     },
@@ -319,8 +319,8 @@
         "ru": "3V3 при старте не превышает 3,6 В и устанавливается около 3,3 В."
       },
       "stop": {
-        "en": "No passing capture: stop here. Currently about 3.93 V on both boards, UNRESOLVED.",
-        "ru": "Нет успешного захвата: остановитесь здесь. Сейчас около 3,93 В на обеих платах, НЕ УСТРАНЕНО."
+        "en": "No passing capture: stop here. Currently 3.93-4.06 V, UNRESOLVED.",
+        "ru": "Нет успешного захвата: остановитесь здесь. Сейчас 3,93-4,06 В, НЕ УСТРАНЕНО."
       },
       "leads": [
         "rigol-ch1-bnc",
@@ -828,8 +828,8 @@
         ]
       ],
       "label": {
-        "en": "Purple · 3V3 → CH2 tip",
-        "ru": "Фиолетовый · 3V3 → наконечник CH2"
+        "en": "Purple · 3V3 → CH2 tip · CH2 read 3.26 V on 2026-12-19",
+        "ru": "Фиолетовый · 3V3 → наконечник CH2 · CH2 показал 3,26 В 2026-12-19"
       },
       "evidence": "observed",
       "fromConnector": "pin",
@@ -837,20 +837,20 @@
     },
     {
       "id": "wire-white",
-      "from": "board:a56",
+      "from": "board:a57",
       "to": "P1:tip",
       "color": "#dbe4ec",
       "kind": "circuit",
       "label": {
-        "en": "White · 5V (J1.13, a56) → CH1 tip · not re-measured since board #1 was refitted",
-        "ru": "Белый · 5V (J1.13, a56) → наконечник CH1 · после возврата платы №1 не измерялось"
+        "en": "White · 5V (J1.14, a57) → CH1 tip · moved from a56 (user-reported); CH1 read 4.69 V on 2026-12-19. a58 next to it is GND",
+        "ru": "Белый · 5V (J1.14, a57) → наконечник CH1 · перенесён с a56 (со слов пользователя); CH1 показал 4,69 В 2026-12-19. Соседнее a58 это GND"
       },
-      "evidence": "unverified",
+      "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin",
       "via": [
         [
-          159,
+          144,
           391
         ],
         [
@@ -1485,8 +1485,8 @@
   ],
   "warnings": [
     {
-      "en": "BLOCKED AT STEP 2: both ESP32-C3 boards reach about 3.93 V on 3V3 at USB power-up (limit 3.6 V). UNRESOLVED. Do not connect the DFR0845 until one capture shows a safe 3V3 startup. EN reset or avoiding hot-plug is not a fix.",
-      "ru": "СТОП НА ШАГЕ 2: обе платы ESP32-C3 дают около 3,93 В на 3V3 при подаче USB (предел 3,6 В). НЕ УСТРАНЕНО. Не подключайте DFR0845, пока один захват не покажет безопасный старт 3V3. Сброс EN или отказ от горячего подключения не являются исправлением."
+      "en": "BLOCKED AT STEP 2: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). UNRESOLVED. Do not connect the DFR0845 until one capture shows a safe 3V3 startup. EN reset or avoiding hot-plug is not a fix.",
+      "ru": "СТОП НА ШАГЕ 2: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). НЕ УСТРАНЕНО. Не подключайте DFR0845, пока один захват не покажет безопасный старт 3V3. Сброс EN или отказ от горячего подключения не являются исправлением."
     },
     {
       "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic and wiring diagram. Follow the printed position, not only the cable colour.",
@@ -1505,8 +1505,8 @@
       "ru": "Насос и MOSFET остаются отключёнными."
     },
     {
-      "en": "After refitting board #1, hole positions, R1, OLED wiring and both probe contacts are carried over and not re-verified by photo or measurement.",
-      "ru": "После возврата платы №1 положение в отверстиях, R1, проводка OLED и контакты обоих щупов перенесены без повторной проверки по фото или измерением."
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on 5V and CH2 on 3V3 were confirmed by voltage on 2026-12-19.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH1 на 5V и CH2 на 3V3 подтверждены по напряжению 2026-12-19."
     },
     {
       "en": "GPIO5 is not probed in this layout (CH1 moved to 5V); R1 10 kΩ pull-down remains.",
