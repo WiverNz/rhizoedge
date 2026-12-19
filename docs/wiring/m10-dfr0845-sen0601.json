@@ -306,21 +306,21 @@
     },
     {
       "title": {
-        "en": "STOP: 3V3 startup must be fixed first",
-        "ru": "СТОП: сначала исправить старт 3V3"
+        "en": "One approved test despite the 3V3 overshoot",
+        "ru": "Один разрешённый тест при выбросе 3V3"
       },
       "power": "off",
       "instruction": {
-        "en": "Do not connect the DFR0845 yet. Apply the agreed 3V3 supply fix, then Claude takes one cold-start capture with CH2 on 3V3 (a45). Continue only after Claude reports that it passed.",
-        "ru": "Пока не подключайте DFR0845. Внесите согласованное исправление питания 3V3, затем Claude снимет один холодный старт с CH2 на 3V3 (a45). Продолжайте только после сообщения Claude об успехе."
+        "en": "Approved 2026-12-19 for one captured start with the DFR0845 logic side only. Go back to the single Delock 83901 2 m cable, without the extension. Leave its PC end unplugged. SEN0601, external 12 V and pump stay disconnected.",
+        "ru": "Разрешено 2026-12-19: один старт с захватом, только сторона логики DFR0845. Вернитесь к одному кабелю Delock 83901 2 м, без удлинителя. Конец со стороны ПК не вставляйте. SEN0601, внешние 12 В и насос отключены."
       },
       "expected": {
-        "en": "3V3 never exceeds 3.6 V during startup and settles near 3.3 V.",
-        "ru": "3V3 при старте не превышает 3,6 В и устанавливается около 3,3 В."
+        "en": "One 2 m cable in the board, its PC end free.",
+        "ru": "Один кабель 2 м в плате, конец со стороны ПК свободен."
       },
       "stop": {
-        "en": "No passing capture: stop here. Currently 3.93-4.06 V, UNRESOLVED.",
-        "ru": "Нет успешного захвата: остановитесь здесь. Сейчас 3,93-4,06 В, НЕ УСТРАНЕНО."
+        "en": "This is not a fix. The ESP32 may see about 4 V on 3V3 at power-up and could be damaged. UNRESOLVED.",
+        "ru": "Это не исправление. При подаче питания на 3V3 ESP32 может быть около 4 В, плата может повредиться. НЕ УСТРАНЕНО."
       },
       "leads": [
         "rigol-ch1-bnc",
@@ -495,8 +495,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Only if step 2 has passed. Meter on DC V: black on j58, red on a46. Apply power the way that passed in step 2 (the diagram shows USB).",
-        "ru": "Только если шаг 2 пройден. Мультиметр на DC V: чёрный на j58, красный на a46. Подайте питание тем способом, который прошёл шаг 2 (на схеме показан USB)."
+        "en": "Wait until Claude says the oscilloscope is ARMED, then plug USB into the PC once and leave it in. Meter on DC V: black on j58, red on a46.",
+        "ru": "Дождитесь сообщения Claude, что осциллограф ВЗВЕДЁН, затем один раз вставьте USB в ПК и не вынимайте. Мультиметр на DC V: чёрный на j58, красный на a46."
       },
       "expected": {
         "en": "3.2 to 3.4 V.",
@@ -1485,8 +1485,8 @@
   ],
   "warnings": [
     {
-      "en": "BLOCKED AT STEP 2: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). UNRESOLVED. Do not connect the DFR0845 until one capture shows a safe 3V3 startup. EN reset or avoiding hot-plug is not a fix.",
-      "ru": "СТОП НА ШАГЕ 2: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). НЕ УСТРАНЕНО. Не подключайте DFR0845, пока один захват не покажет безопасный старт 3V3. Сброс EN или отказ от горячего подключения не являются исправлением."
+      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. Connect the SEN0601 only after Claude has reviewed that capture.",
+      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. SEN0601 подключайте только после разбора захвата."
     },
     {
       "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic and wiring diagram. Follow the printed position, not only the cable colour.",
