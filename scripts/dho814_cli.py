@@ -112,6 +112,25 @@ def usbipd_rows():
     return rows, None
 
 
+def remove_usbipd_mount():
+    """Unmount the leftover usbipd tools mount; see scripts/usbipd-mount-cleanup.ps1.
+
+    Returns a warning for the report, or None. Never fails the attach.
+    """
+    mount = '/run/usbipd-win'
+    if not os.path.ismount(mount):
+        return None
+    distro = os.environ.get('WSL_DISTRO_NAME')
+    cmd = ['wsl.exe'] + (['-d', distro] if distro else []) + ['-u', 'root', '--', 'umount', mount]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f'could not unmount {mount}: {e}; run: sudo umount {mount}'
+    if p.returncode:
+        return f'could not unmount {mount}: {(p.stdout + p.stderr).strip()}; run: sudo umount {mount}'
+    return None
+
+
 def usb_action(action, as_json):
     rows, err = usbipd_rows()
     res = dict(backend=BACKEND, action=action, exit_code=FAIL, status='USBIPD FAILED', message=err)
@@ -142,6 +161,10 @@ def usb_action(action, as_json):
                     # Never retry a busy/refused attach and never --force (see CLAUDE.local/ESP history).
                     res.update(status=f'{action.upper()} FAILED', exit_code=FAIL,
                                message=text + ' -- do not retry or force; close UltraSigma/VISA users, replug the scope.')
+    if action == 'attach' and res['exit_code'] == OK:
+        warning = remove_usbipd_mount()
+        if warning:
+            res['message'] += f' -- WARNING: {warning}'
     return report(res, as_json)
 
 

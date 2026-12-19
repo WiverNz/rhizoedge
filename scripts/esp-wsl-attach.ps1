@@ -23,6 +23,7 @@
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'esp-wsl-common.ps1')
+. (Join-Path $PSScriptRoot 'usbipd-mount-cleanup.ps1')
 
 Assert-Usbipd
 $dev = Get-SingleEspDevice
@@ -31,6 +32,7 @@ Write-Host "Detected: $($dev.Device)"
 Write-Host "  BUSID $($dev.BusId)   VID:PID $($dev.VidPid)   state: $($dev.State)"
 
 if ($dev.State -match 'Attached') {
+    Remove-UsbipdMount
     Write-Host "Already attached to WSL (BUSID $($dev.BusId)); nothing to do." -ForegroundColor Green
     Write-Host 'In WSL, check: ls -l /dev/ttyUSB0'
     exit 0
@@ -52,6 +54,7 @@ $out | ForEach-Object { Write-Host "  $_" }
 if ($code -ne 0) {
     # A race with another attach, or a state usbipd reports differently.
     if (($out -join "`n") -match 'already attached') {
+        Remove-UsbipdMount
         Write-Host 'Device was already attached to WSL; treating as success.' -ForegroundColor Green
         Write-Host 'In WSL, check: ls -l /dev/ttyUSB0'
         exit 0
@@ -67,6 +70,7 @@ if ($code -ne 0) {
     exit $code
 }
 
+Remove-UsbipdMount
 Write-Host "Attached BUSID $($dev.BusId) to WSL." -ForegroundColor Green
 Write-Host 'In WSL, check: ls -l /dev/ttyUSB0   (or: espflash list-ports)'
 exit 0

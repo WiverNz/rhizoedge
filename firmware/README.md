@@ -130,6 +130,9 @@ PowerShell helpers do that:
   `--busid`.
 - **Both are idempotent.** Attaching an attached board or detaching a detached
   one reports it and exits 0.
+- **Attach cleans up after usbipd.** `usbipd attach` can leave `/run/usbipd-win`
+  mounted in WSL, which makes a MicroK8s kubelet there restart in a loop. The
+  helper unmounts it as root (`wsl -u root`); the attached board does not need it.
 - **Re-run attach after a WSL restart, `wsl --shutdown`, or unplugging the
   board.** Attachment does not survive any of them.
 
