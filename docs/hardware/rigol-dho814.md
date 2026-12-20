@@ -281,6 +281,24 @@ plug-in, 160 ns/sample): 3V3 peaks at **3.77 V**, ≥ 3.6 V for 70 µs, ≥ 3.4 
 excursions (2.59–3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
 was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio5-cold-plug-01/`.
 
+**A USB power bank does not fix it** (2026-12-20 15:43 UTC, INIU 45 W, USB-A output, board
+#1, same 2 m cable, DFR0845 and SEN0601 connected, one cold start, 160 ns/sample):
+
+| Source, same load and cable | 3V3 peak | 1 µs mean | ≥ 3.6 V | ≥ 3.4 V | 5V peak |
+|---|---|---|---|---|---|
+| PC, 14:38 UTC | 3.77 V | 3.76 V | 70 µs | 386 µs | not probed |
+| Power bank, 15:43 UTC | 3.79 V | 3.71 V | 29 µs | 346 µs | 5.07 V |
+
+One capture each, so the shorter time is not shown to be repeatable. The power bank first
+holds 5V at 0.7-1.0 V for about 11 ms, then ramps to 3.9 V in about 60 µs. 5V dips to
+3.9-4.0 V several times in the first 1.5 ms, and both 3V3 peaks come after 1 ms, not at the
+first rise. The DFR0845 supply is the likely load, which was not checked. After 2 ms 3V3
+is 3.28 V and 5V 4.6-4.7 V. Evidence: `board1-powerbank-cold-plug-02/`.
+
+An earlier attempt, `board1-powerbank-cold-plug-01/`, is INVALID: it triggered on a 240 ns
+burst, identical on both channels, before power came on. For a floating source use the
+1.6 s window (`--time-per-div 0.1 --pre-s 0.1 --mdepth 10M`).
+
 ## GPIO5 pump signal, no pump connected
 
 Board #1, firmware `a18466586`, R1 10 kΩ pull-down, CH1 on h35, 2026-12-20:

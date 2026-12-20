@@ -97,8 +97,8 @@
       "y": 852,
       "ratio": 10,
       "label": {
-        "en": "CH1 · GPIO5",
-        "ru": "CH1 · GPIO5"
+        "en": "CH1 · 5V",
+        "ru": "CH1 · 5V"
       },
       "rotation": 270,
       "clipPosition": [
@@ -320,18 +320,35 @@
     },
     {
       "id": "wire-white",
-      "from": "board:h35",
+      "from": "board:a57",
       "to": "P1:tip",
       "color": "#dbe4ec",
       "kind": "circuit",
       "label": {
-        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); CH1 shows the GPIO5 stop pulses",
-        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 видны стоп-импульсы GPIO5"
+        "en": "White · 5V (J1.14, a57) → CH1 tip · moved from h35 with USB out on 2026-12-20 (user-reported); CH1 read 4.6-4.7 V. a58 next to it is GND",
+        "ru": "Белый · 5V (J1.14, a57) → наконечник CH1 · перенесён с h35 при вынутом USB 2026-12-20 (со слов пользователя); CH1 показал 4,6-4,7 В. Соседнее a58 это GND"
       },
       "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin",
-      "via": []
+      "via": [
+        [
+          144,
+          391
+        ],
+        [
+          5,
+          391
+        ],
+        [
+          5,
+          756
+        ],
+        [
+          477,
+          756
+        ]
+      ]
     },
     {
       "id": "wire-black",
@@ -530,8 +547,8 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "Single Delock 83901 2 m cable, no extension (user-reported) → board #1, powered since 2026-12-20 14:38 UTC",
-        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя) → плата №1, питание с 2026-12-20 14:38 UTC"
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported) → board #1. Normal source: PC USB. The power bank test of 2026-12-20 is finished; the return to the PC is not confirmed yet",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя) → плата №1. Обычный источник: USB ПК. Тест с повербанком 2026-12-20 завершён; возврат на ПК ещё не подтверждён"
       },
       "evidence": "observed"
     },
@@ -790,20 +807,20 @@
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: 3V3 overshoots at USB power-up (DHO814), limit 3.6 V: board #1 3.93-4.06 V earlier and 3.77 V with the DFR0845 and SEN0601 on 2026-12-20 (one capture), board #2 3.93 V. Avoid extra USB power cycles; pump disconnected.",
-      "ru": "НЕ УСТРАНЕНО: при подаче USB 3V3 даёт выброс (DHO814), предел 3,6 В: плата №1 ранее 3,93-4,06 В и 3,77 В с DFR0845 и SEN0601 2026-12-20 (одна запись), плата №2 3,93 В. Без лишних включений USB; насос отключён."
+      "en": "UNRESOLVED: 3V3 overshoots at USB power-up (DHO814), limit 3.6 V: board #1 3.93-4.06 V earlier; with the DFR0845 and SEN0601 on 2026-12-20 3.77 V from the PC and 3.79 V from a power bank; board #2 3.93 V. A power bank does not help. Avoid extra USB power cycles; pump disconnected.",
+      "ru": "НЕ УСТРАНЕНО: при подаче USB 3V3 даёт выброс (DHO814), предел 3,6 В: плата №1 ранее 3,93-4,06 В; с DFR0845 и SEN0601 2026-12-20 3,77 В от ПК и 3,79 В от повербанка; плата №2 3,93 В. Повербанк не помогает. Без лишних включений USB; насос отключён."
     },
     {
       "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
       "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
     },
     {
-      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on GPIO5 and CH2 on 3V3 were confirmed by waveform on 2026-12-20.",
-      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH1 на GPIO5 и CH2 на 3V3 подтверждены по форме сигнала 2026-12-20."
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on 5V and CH2 on 3V3 were confirmed by waveform on 2026-12-20.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH1 на 5V и CH2 на 3V3 подтверждены по форме сигнала 2026-12-20."
     },
     {
-      "en": "GPIO5 is on CH1 and sends 50 Hz servo pulses for the DFR0523, now the stop pulse. 5V is no longer probed. R1 10 kΩ pull-down remains. No pump is connected.",
-      "ru": "GPIO5 на CH1 и выдаёт сервоимпульсы 50 Гц для DFR0523, сейчас стоп-импульс. 5V больше не измеряется. Подтяжка R1 10 кОм остаётся. Насос не подключён."
+      "en": "GPIO5 is not probed now (CH1 is on 5V). The firmware sends 50 Hz servo pulses for the DFR0523 on it. R1 10 kΩ pull-down remains. No pump is connected.",
+      "ru": "GPIO5 сейчас не измеряется (CH1 на 5V). Прошивка выдаёт на нём сервоимпульсы 50 Гц для DFR0523. Подтяжка R1 10 кОм остаётся. Насос не подключён."
     },
     {
       "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
@@ -824,5 +841,5 @@
     "ru": "После перестановки на BB830. Положение по описанию владельца и трём фотографиям. Прозвонка не подтверждена."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-20T14:41:52.797Z"
+  "updatedAt": "2026-12-20T15:46:23.263Z"
 }
