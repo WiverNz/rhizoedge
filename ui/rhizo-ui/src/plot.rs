@@ -1,6 +1,7 @@
 //! Chart geometry and time labels. Pure, so it runs in host tests.
+use crate::i18n::{decimal, t};
 use crate::model::{Point, Stream};
-use chrono::{DateTime, NaiveDateTime};
+use chrono::{DateTime, Datelike, NaiveDateTime};
 use std::fmt::Write;
 
 const MINUTE: i64 = 60_000;
@@ -103,7 +104,8 @@ pub fn plot(
         .unwrap_or(4) as usize;
     for i in 0..=((high - low) / step).round() as i64 {
         let v = low + i as f64 * step;
-        out.ticks.push((out.y(v), format!("{v:.decimals$}")));
+        out.ticks
+            .push((out.y(v), decimal(format!("{v:.decimals$}"))));
     }
     // A stored summary can begin a little before the window.
     let x = |t: i64| 1000. * (t.clamp(start, end) - start) as f64 / (end - start) as f64;
@@ -233,7 +235,17 @@ pub fn wall_to_utc(wall: i64, offset: impl Fn(i64) -> i64) -> i64 {
 
 pub fn formatted(wall: i64, format: &str) -> String {
     DateTime::from_timestamp_millis(wall)
-        .map(|t| t.format(format).to_string())
+        .map(|time| {
+            if !format.contains("%b") {
+                return time.format(format).to_string();
+            }
+            let month = t("months")
+                .split_whitespace()
+                .nth(time.month0() as usize)
+                .unwrap_or_default();
+            let pattern = format.replace("%b %-d", t("date"));
+            time.format(&pattern.replace("%b", month)).to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -262,20 +274,24 @@ pub fn zone_label(offset_ms: i64) -> String {
 
 pub fn age_label(seconds: f64) -> String {
     let n = seconds as u64;
-    match n {
-        0..60 => format!("{n} s ago"),
-        60..3600 => format!("{} min ago", n / 60),
-        3600..86400 => format!("{} h {} min ago", n / 3600, n / 60 % 60),
-        _ => format!("{} d {} h ago", n / 86400, n / 3600 % 24),
-    }
+    let age = match n {
+        0..3600 => duration_label(n as i64),
+        3600..86400 => format!("{} {}", msg!("hours", n / 3600), msg!("mins", n / 60 % 60)),
+        _ => format!(
+            "{} {}",
+            msg!("days_short", n / 86400),
+            msg!("hours", n / 3600 % 24)
+        ),
+    };
+    msg!("ago", age)
 }
 
 pub fn duration_label(seconds: i64) -> String {
     match seconds {
-        0..60 => format!("{seconds} s"),
-        60..3600 => format!("{} min", seconds / 60),
-        3600..86400 => format!("{} h", seconds / 3600),
-        _ => format!("{} d", seconds / 86400),
+        0..60 => msg!("secs", seconds),
+        60..3600 => msg!("mins", seconds / 60),
+        3600..86400 => msg!("hours", seconds / 3600),
+        _ => msg!("days_short", seconds / 86400),
     }
 }
 

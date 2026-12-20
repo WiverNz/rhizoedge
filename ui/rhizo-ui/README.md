@@ -6,6 +6,26 @@ is independent of the embedded Edge page at `/`, which includes controls.
 There is no plant binding requirement, MQTT client, command or configuration
 editor in this dashboard.
 
+## Language
+
+Choose English, Русский, Deutsch or Español in the header. On first use the
+dashboard follows the primary browser or WebView2 language, including regional
+variants. Unsupported languages fall back to English. An explicit selection
+takes precedence and stays in local storage under `rhizo-ui-language` for that
+origin and browser profile. Clearing the key restores detection on reload.
+
+Dates and decimal separators follow the selection. Times use a 24-hour clock
+in the selected time zone. Native date pickers follow the browser or OS.
+Measurement units, device names, notes, free-text details and CSV data stay
+unchanged. New labels from a newer Edge are shown as received.
+
+To add a language, copy `src/locales/en.json` to a new language code, translate
+its values and register the code and native name in `LANGUAGES` in
+`src/i18n.rs`. Keep the order of `{}` arguments, the date directives and the
+12 space-separated month names. English supplies missing translations at
+runtime. Run `cargo test --locked` in this directory to check catalog parity.
+Trunk embeds the catalogs in the WASM bundle for both Docker and desktop builds.
+
 ## Events
 
 The timeline under the charts and the markers on them combine three records.
@@ -316,6 +336,7 @@ older Edge. `--url` selects another address.
 
 ```powershell
 python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
+python -X utf8 ui/rhizo-ui/tests/windows_languages.py
 ```
 
 To run the same checks in WebView2, open the desktop build from
@@ -327,6 +348,12 @@ cargo run --locked --manifest-path ui/rhizo-ui/src-tauri/Cargo.toml --features c
 # In a second window with PYTHONPATH set:
 python -X utf8 ui/rhizo-ui/tests/windows_interaction.py --cdp http://127.0.0.1:9333
 ```
+
+For the WebView2 language test, set `$env:WEBVIEW2_USER_DATA_FOLDER` to a fresh
+temporary directory before launching the desktop build with the debugging port
+above. Run `python -X utf8 ui/rhizo-ui/tests/windows_languages.py --cdp http://127.0.0.1:9333`.
+Close and relaunch the app with that same test directory, then repeat the test
+with `--restore` to verify Spanish survives a process restart.
 
 On fetch failure, a credential-free GET to `/health/live` checks whether
 the host responds. The browser hides the cause of blocked requests, so

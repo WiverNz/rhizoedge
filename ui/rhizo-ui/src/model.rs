@@ -1,4 +1,5 @@
 //! Edge responses and the rules that do not need a browser.
+use crate::i18n::{decimal, t};
 use chrono::DateTime;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -357,7 +358,7 @@ impl Key {
         self.point.is_empty()
     }
     pub fn title(&self) -> &'static str {
-        ["Moisture", "Temperature", "Conductivity (EC)"][self.kind]
+        t(["moisture", "temperature", "ec"][self.kind])
     }
     pub fn unit(&self) -> &'static str {
         ["%", "°C", "µS/cm"][self.kind]
@@ -475,28 +476,28 @@ pub fn stream_source(device: &Device, latest: &[Sample], key: &Key) -> &'static 
 /// CSS class and short badge text for a source label.
 pub fn source_badge(label: &str) -> (&'static str, &'static str) {
     if label.starts_with("SEN0601") {
-        ("hardware", "Hardware")
+        ("hardware", t("hardware"))
     } else if label == "Source unknown" {
-        ("unknown", "Unknown source")
+        ("unknown", t("unknown_source"))
     } else {
-        ("simulator", "Simulated")
+        ("simulator", t("simulated"))
     }
 }
 
 /// Text and tone for a recorded event. `None` is not shown on charts.
 pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
     Some(match kind {
-        "offline" => ("Disconnected", "bad"),
-        "stale" => ("Telemetry stale", "bad"),
-        "device.isolated" => ("Isolated", "bad"),
-        "device_wake_missed" => ("Wake missed", "bad"),
-        "sensor_invalid" => ("Invalid reading rejected", "bad"),
-        "online" => ("Connected", "good"),
-        "device.reconciled" => ("Reconciled", "good"),
-        "device_restart" => ("Restarted", "note"),
-        "boot" => ("Boot", "note"),
-        "device_slept" => ("Asleep", "note"),
-        "device_woke" => ("Awake", "note"),
+        "offline" => (t("disconnect"), "bad"),
+        "stale" => (t("stale_event"), "bad"),
+        "device.isolated" => (t("isolation"), "bad"),
+        "device_wake_missed" => (t("missed"), "bad"),
+        "sensor_invalid" => (t("rejected"), "bad"),
+        "online" => (t("connect"), "good"),
+        "device.reconciled" => (t("reconciled"), "good"),
+        "device_restart" => (t("restart"), "note"),
+        "boot" => (t("boot"), "note"),
+        "device_slept" => (t("sleep"), "note"),
+        "device_woke" => (t("wake"), "note"),
         _ => return None,
     })
 }
@@ -521,19 +522,19 @@ impl Event {
 /// Devices report 32-bit values. Print what was reported, without the digits
 /// that widening to 64 bits adds.
 pub fn exact(v: f64) -> String {
-    (v as f32).to_string()
+    decimal((v as f32).to_string())
 }
 
 /// At most two decimals, for the summary above a chart.
 pub fn brief(v: f64) -> String {
-    ((v * 100.).round() / 100.).to_string()
+    decimal(((v * 100.).round() / 100.).to_string())
 }
 
 pub fn mean(key: &Key, v: f64) -> String {
     if key.kind == 2 {
-        format!("{v:.1}")
+        decimal(format!("{v:.1}"))
     } else {
-        format!("{v:.2}")
+        decimal(format!("{v:.2}"))
     }
 }
 

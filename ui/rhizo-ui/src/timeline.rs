@@ -1,15 +1,16 @@
 //! Timeline events and how they are named, grouped and placed. Pure.
+use crate::i18n::{known, t as tr};
 use crate::model::{Event, event_label, millis};
 use serde::Deserialize;
 
 /// (id, name). The order is also the priority when markers merge.
 pub const CATEGORIES: [(&str, &str); 6] = [
-    ("automatic_watering", "Automatic watering"),
-    ("manual_watering", "Manual device watering"),
-    ("external_watering", "Manual external watering"),
-    ("suspected_watering", "Suspected watering"),
-    ("weather", "Weather"),
-    ("other", "Other events"),
+    ("automatic_watering", "auto"),
+    ("manual_watering", "manual"),
+    ("external_watering", "external"),
+    ("suspected_watering", "suspected"),
+    ("weather", "weather"),
+    ("other", "other_events"),
 ];
 
 /// The event types Edge knows, from `GET /event-types`. Names, icons and
@@ -59,7 +60,7 @@ impl Field {
         }
         match text.replace(',', ".").parse::<f64>() {
             Ok(v) if v.is_finite() => Ok(Some(v.into())),
-            _ => Err(format!("{} must be a number.", self.label)),
+            _ => Err(msg!("numeric", known(&self.label))),
         }
     }
 }
@@ -133,15 +134,15 @@ impl Item {
 
     pub fn title(&self) -> String {
         if let Some(label) = &self.label {
-            return label.clone();
+            return known(label).to_owned();
         }
         match (self.kind.as_str(), self.category.as_str()) {
-            ("pump_run", "automatic_watering") => "Automatic watering",
-            ("pump_run", "manual_watering") => "Manual device watering",
-            ("pump_run", _) => "Pump run, cause unknown",
-            ("pump_calibration", _) => "Pump calibration run",
-            ("suspected_watering", _) => "Suspected watering",
-            (kind, _) => event_label(kind).map_or("Event", |(name, _)| name),
+            ("pump_run", "automatic_watering") => tr("auto"),
+            ("pump_run", "manual_watering") => tr("manual"),
+            ("pump_run", _) => tr("pump"),
+            ("pump_calibration", _) => tr("pump_cal"),
+            ("suspected_watering", _) => tr("suspected"),
+            (kind, _) => event_label(kind).map_or(tr("event"), |(name, _)| name),
         }
         .into()
     }
@@ -153,37 +154,37 @@ impl Item {
 
     pub fn origin_text(&self) -> &'static str {
         match self.origin.as_str() {
-            "edge_automation" => "Edge automation",
-            "offline_automation" => "Device automation while offline",
-            "user" => "User",
-            "detector" => "Moisture detector",
-            "external" => "External source",
-            "device_event" => "Device event log",
-            _ => "Unknown origin",
+            "edge_automation" => tr("edge_auto"),
+            "offline_automation" => tr("offline_auto"),
+            "user" => tr("user"),
+            "detector" => tr("detector"),
+            "external" => tr("external_source"),
+            "device_event" => tr("log"),
+            _ => tr("origin"),
         }
     }
 
     pub fn verification_text(&self) -> &'static str {
         match self.verification.as_str() {
-            "device_confirmed" => "Confirmed by the device",
-            "interrupted" => "Interrupted, amount unknown",
-            "user_reported" => "Reported by you",
-            "suspected" => "Suspected, not confirmed",
-            "user_confirmed" => "Confirmed by you",
-            "dismissed" => "Dismissed",
-            "recorded" => "Recorded",
-            "source_reported" => "Reported by the source, not checked",
-            _ => "Not verified",
+            "device_confirmed" => tr("device_confirmed"),
+            "interrupted" => tr("interrupted"),
+            "user_reported" => tr("reported"),
+            "suspected" => tr("unconfirmed"),
+            "user_confirmed" => tr("confirmed"),
+            "dismissed" => tr("dismissed"),
+            "recorded" => tr("recorded"),
+            "source_reported" => tr("source_report"),
+            _ => tr("unverified"),
         }
     }
 
     /// Why the time may be off, for times nobody measured directly.
     pub fn time_note(&self) -> Option<&'static str> {
         Some(match self.time_basis.as_str() {
-            "result_receipt" => "Start worked out from the run time and the device report",
-            "command_sent" => "Time of the command. The run itself was not timed",
-            "reconnect_time" => "The device had no clock. This is when it reconnected",
-            "sensor_data" => "Time estimated from the moisture readings",
+            "result_receipt" => tr("receipt"),
+            "command_sent" => tr("sent"),
+            "reconnect_time" => tr("reconnected"),
+            "sensor_data" => tr("estimated"),
             _ => return None,
         })
     }
@@ -201,10 +202,10 @@ impl Item {
         let ml = |v: f64| crate::model::brief(v);
         match (self.volume_ml, self.requested_ml) {
             (Some(v), Some(asked)) if (v - asked).abs() >= 0.5 => {
-                Some(format!("{} of {} mL", ml(v), ml(asked)))
+                Some(msg!("of", ml(v), ml(asked)))
             }
             (Some(v), _) => Some(format!("{} mL", ml(v))),
-            (None, Some(asked)) => Some(format!("{} mL requested", ml(asked))),
+            (None, Some(asked)) => Some(msg!("requested", ml(asked))),
             (None, None) => None,
         }
     }
@@ -214,13 +215,17 @@ impl Item {
 pub fn span_label(ms: i64) -> String {
     let s = (ms + 500) / 1000;
     match s {
-        0 => format!("{ms} ms"),
-        1..60 => format!("{s} s"),
-        60..3600 if s % 60 == 0 => format!("{} min", s / 60),
-        60..3600 => format!("{} min {} s", s / 60, s % 60),
-        3600..86400 if s / 60 % 60 == 0 => format!("{} h", s / 3600),
-        3600..86400 => format!("{} h {} min", s / 3600, s / 60 % 60),
-        _ => format!("{} d {} h", s / 86400, s / 3600 % 24),
+        0 => msg!("millis", ms),
+        1..60 => msg!("secs", s),
+        60..3600 if s % 60 == 0 => msg!("mins", s / 60),
+        60..3600 => format!("{} {}", msg!("mins", s / 60), msg!("secs", s % 60)),
+        3600..86400 if s / 60 % 60 == 0 => msg!("hours", s / 3600),
+        3600..86400 => format!("{} {}", msg!("hours", s / 3600), msg!("mins", s / 60 % 60)),
+        _ => format!(
+            "{} {}",
+            msg!("days_short", s / 86400),
+            msg!("hours", s / 3600 % 24)
+        ),
     }
 }
 

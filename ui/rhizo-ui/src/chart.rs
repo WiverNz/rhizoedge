@@ -1,6 +1,7 @@
 //! One interactive chart. The cursor and the selection are shared by all charts.
 use crate::dashboard::Ctx;
 use crate::events::Markers;
+use crate::i18n::{known, t as tr};
 use crate::model::*;
 use crate::plot::*;
 use leptos::{ev, html, prelude::*};
@@ -187,7 +188,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             let name = key.with_value(|k| format!("{} {}", k.title(), k.unit()));
             let value = hovered
                 .get_untracked()
-                .map_or("no valid sample".into(), |p| exact(p.v));
+                .map_or(tr("empty_sample").into(), |p| exact(p.v));
             ctx.announce
                 .set(format!("{name} {value}, {}", zone.full(t)));
         }
@@ -210,32 +211,28 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         let zone = ctx.zone.get();
         let left = percent(t, range);
         let (value, lines) = match hovered.get() {
-            None => ("No valid sample".to_owned(), vec![zone.full(t)]),
+            None => (tr("empty_sample").to_owned(), vec![zone.full(t)]),
             Some(p) => key.with_value(|k| {
                 let unit = k.unit();
                 let quality = stream.with(|s| {
                     s.as_ref()
                         .and_then(|s| s.scales.get(p.s))
                         .map(|s| match &s.calibration_ref {
-                            Some(reference) => format!("{} · {reference}", s.quality),
-                            None => s.quality.clone(),
+                            Some(reference) => format!("{} · {reference}", known(&s.quality)),
+                            None => known(&s.quality).to_owned(),
                         })
                         .unwrap_or_default()
                 });
                 let mut lines = Vec::new();
                 let value = if let Some(n) = p.n {
-                    lines.push(format!(
-                        "{} to {}",
+                    lines.push(msg!(
+                        "range_join",
                         zone.format(p.t, "%b %-d, %H:%M:%S"),
                         zone.full(p.until())
                             .split_once(", ")
                             .map_or(String::new(), |v| v.1.into()),
                     ));
-                    lines.push(format!(
-                        "Mean of {n} · {} to {} {unit}",
-                        exact(p.low()),
-                        exact(p.high())
-                    ));
+                    lines.push(msg!("avg_range", n, exact(p.low()), exact(p.high()), unit));
                     format!("{} {unit}", mean(k, p.v))
                 } else {
                     lines.push(zone.full(p.t));
@@ -243,7 +240,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                 };
                 lines.push(quality);
                 if let Some(breaks) = p.breaks {
-                    lines.push(format!("Interrupted {breaks} times in this period"));
+                    lines.push(msg!("breaks", breaks));
                 }
                 (value, lines)
             }),
@@ -281,7 +278,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                 on:pointerdown=|e| e.stop_propagation() on:pointerup=|e| e.stop_propagation()
                 on:dblclick=|e| e.stop_propagation()
                 on:click=move |_| ctx.open_new(Some(t))>
-                {format!("Add event at {}", ctx.zone.get().format(t, "%H:%M:%S"))}
+                {msg!("add_at", ctx.zone.get().format(t, "%H:%M:%S"))}
             </button>
         })
         };
@@ -291,9 +288,9 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             let k = key.get_value();
             Some(
                 [
-                    ("Min", brief(stats.min)),
-                    ("Average", mean(&k, stats.avg)),
-                    ("Max", brief(stats.max)),
+                    (tr("min"), brief(stats.min)),
+                    (tr("avg"), mean(&k, stats.avg)),
+                    (tr("max"), brief(stats.max)),
                 ]
                 .map(|(name, v)| {
                     view! { <div><dt>{name}</dt><dd>{v}" "<small>{k.unit()}</small></dd></div> }
@@ -314,31 +311,25 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             if let Some(s) = s
                 && s.bucket_seconds > s.interval_seconds
             {
-                notes.push(format!(
-                    "Line: {} means. Band: minimum to maximum.",
-                    duration_label(s.bucket_seconds)
-                ));
+                notes.push(msg!("band", duration_label(s.bucket_seconds)));
             }
         });
         stream.with(|s| {
             let Some(s) = s else { return };
             let left_out: Vec<_> = [
-                ("fault", "sensor faults"),
-                ("invalid", "invalid"),
-                ("suspect", "suspect"),
-                ("replay", "replayed"),
+                ("fault", tr("faults")),
+                ("invalid", tr("invalid")),
+                ("suspect", tr("suspect")),
+                ("replay", tr("replayed")),
             ]
             .into_iter()
             .filter_map(|(id, label)| Some(format!("{} {label}", s.excluded.get(id)?)))
             .collect();
             if !left_out.is_empty() {
-                notes.push(format!("Samples not plotted: {}.", left_out.join(", ")));
+                notes.push(msg!("excluded", left_out.join(", ")));
             }
             if s.scales.len() > 1 {
-                notes.push(
-                    "Calibration or quality changes here. Compare values within one line section only."
-                        .into(),
-                );
+                notes.push(tr("scale_change").into());
             }
         });
         notes.join(" ")
@@ -349,15 +340,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     let path = move |pick: fn(&Plot) -> &String| {
         plotted.with(|p| p.as_ref().map(|p| pick(p).clone()).unwrap_or_default())
     };
-    let label = move || {
-        key.with_value(|k| {
-            format!(
-                "{} history in {}. Left and right arrows read samples, plus and minus zoom, Space marks a start, Enter zooms to the marked range, A records an event, Escape resets.",
-                k.title(),
-                k.unit()
-            )
-        })
-    };
+    let label = move || key.with_value(|k| msg!("chart_help", k.title(), k.unit()));
     let (title, unit, css, stream_name) = key.with_value(|k| {
         (
             k.title(),
@@ -371,7 +354,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         <article class=format!("panel chart {css}")>
             <header>
                 <h2>{title}" "<small>{unit}</small></h2>
-                <Show when=uncalibrated><b class="badge warn">"Uncalibrated"</b></Show>
+                <Show when=uncalibrated><b class="badge warn">{tr("uncal")}</b></Show>
                 <span class="muted">{stream_name}</span>
                 <dl>{stats}</dl>
             </header>
@@ -409,7 +392,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                     {tooltip}
                     {pin}
                     {move || (ctx.series.with(Option::is_some) && plotted.with(Option::is_none)).then(|| view! {
-                        <p class="empty">"No valid samples in this range"</p>
+                        <p class="empty">{tr("empty_range")}</p>
                     })}
                 </div>
                 <div class="x-axis" aria-hidden="true">

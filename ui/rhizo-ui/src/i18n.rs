@@ -1,0 +1,229 @@
+//! One locale per browser document. Catalogs are embedded in WASM so the
+//! desktop and offline builds never need to fetch a translation file.
+use std::{cell::Cell, collections::BTreeMap, sync::LazyLock};
+
+type Catalog = BTreeMap<String, String>;
+pub struct Language {
+    pub code: &'static str,
+    pub name: &'static str,
+    json: &'static str,
+}
+
+macro_rules! languages {
+    ($($code:literal => $name:literal),*) => {
+        &[$(Language {code:$code,name:$name,json:include_str!(concat!("locales/",$code,".json"))}),*]
+    };
+}
+pub const LANGUAGES: &[Language] =
+    languages!("en"=>"English","ru"=>"Русский","de"=>"Deutsch","es"=>"Español");
+static CATALOGS: LazyLock<Vec<Catalog>> = LazyLock::new(|| {
+    LANGUAGES
+        .iter()
+        .map(|l| serde_json::from_str(l.json).expect("invalid translation catalog"))
+        .collect()
+});
+thread_local! { static CURRENT:Cell<usize>=const {Cell::new(0)}; }
+
+fn resolve(saved: Option<&str>, browser: &str) -> usize {
+    let find = |tag: &str| {
+        let base = tag.split(['-', '_']).next().unwrap_or_default();
+        LANGUAGES
+            .iter()
+            .position(|l| l.code.eq_ignore_ascii_case(base))
+    };
+    saved.and_then(find).or_else(|| find(browser)).unwrap_or(0)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn init() -> usize {
+    let browser = leptos::prelude::window()
+        .navigator()
+        .language()
+        .unwrap_or_default();
+    let index = resolve(crate::browser::setting("language").as_deref(), &browser);
+    activate(index);
+    index
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn activate(index: usize) {
+    let lang = &LANGUAGES[index];
+    CURRENT.set(index);
+    let doc = leptos::prelude::document();
+    if let Some(html) = doc.document_element() {
+        let _ = html.set_attribute("lang", lang.code);
+    }
+    doc.set_title(&format!("Rhizo Edge | {}", t("title")));
+}
+
+fn lookup<'a>(catalog: &'a Catalog, english: &'a Catalog, key: &str) -> Option<&'a str> {
+    catalog
+        .get(key)
+        .filter(|s| !s.is_empty())
+        .or_else(|| english.get(key))
+        .map(String::as_str)
+}
+
+pub fn t(key: &'static str) -> &'static str {
+    lookup(&CATALOGS[CURRENT.get()], &CATALOGS[0], key).unwrap_or(key)
+}
+
+// Insert each argument exactly once. Braces in names or text are literal.
+pub fn message(key: &'static str, args: &[&dyn std::fmt::Display]) -> String {
+    let mut parts = t(key).split("{}");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for arg in args {
+        use std::fmt::Write;
+        write!(out, "{arg}").unwrap();
+        out.push_str(parts.next().unwrap_or_default());
+    }
+    out
+}
+macro_rules! msg {
+    ($key:literal,$($arg:expr),+ $(,)?) => {
+        crate::i18n::message($key,&[$(&$arg),+])
+    };
+}
+
+// Edge supplies English registry labels and diagnostics. Leave unfamiliar
+// labels intact so future event types remain usable on older dashboards.
+static ENGLISH: LazyLock<BTreeMap<&str, &str>> = LazyLock::new(|| {
+    CATALOGS[0]
+        .iter()
+        .map(|(key, value)| (value.as_str(), key.as_str()))
+        .collect()
+});
+pub fn known(value: &str) -> &str {
+    ENGLISH.get(value).map_or(value, |key| t(key))
+}
+
+pub fn decimal(value: String) -> String {
+    value.replace('.', t("decimal"))
+}
+
+/// Group large counts without changing precision or editable field values.
+pub fn count(n: i64) -> String {
+    let mut digits = n.to_string();
+    let mut pos = digits.len();
+    while pos > 3 + usize::from(n < 0) {
+        pos -= 3;
+        digits.insert_str(pos, t("group"));
+    }
+    digits
+}
+
+pub fn detail(line: &str) -> String {
+    let Some((field, value)) = line.split_once(": ") else {
+        return line.to_owned();
+    };
+    let value = match field {
+        "Condition" | "Hail" => known(value).to_owned(),
+        "Temperature" | "Wind" | "Rain" | "Snow depth" => decimal(value.to_owned()),
+        _ => value.to_owned(),
+    };
+    format!("{}: {value}", known(field))
+}
+
+pub fn edge_error(text: &str) -> String {
+    if let Some((field, range)) = text.split_once(" must be between ")
+        && let Some((lo, rest)) = range.split_once(" and ")
+        && let Some((hi, unit)) = rest.split_once(' ')
+    {
+        return msg!(
+            "bounds",
+            known(field),
+            decimal(lo.into()),
+            decimal(hi.into()),
+            unit
+        );
+    }
+    if let Some((field, limit)) = text.split_once(" can have at most ")
+        && let Some(n) = limit.strip_suffix(" characters")
+    {
+        return msg!("field_limit", known(field), n);
+    }
+    if let Some(field) = text.strip_suffix(" must be one of the listed values") {
+        return msg!("choice", known(field));
+    }
+    if let Some((kind, field)) = text.split_once(" has no detail ") {
+        return msg!("bad_field", known(kind), field);
+    }
+    known(text).to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn catalogs_match_english_and_templates() {
+        for (lang, dict) in LANGUAGES.iter().zip(CATALOGS.iter()) {
+            assert!(dict.keys().eq(CATALOGS[0].keys()), "{}", lang.code);
+            for (key, value) in dict {
+                assert!(!value.is_empty(), "{} {key}", lang.code);
+                assert_eq!(
+                    value.matches("{}").count(),
+                    CATALOGS[0][key].matches("{}").count(),
+                    "{} {key}",
+                    lang.code
+                );
+            }
+            assert_eq!(dict["months"].split_whitespace().count(), 12);
+        }
+        assert_eq!(
+            lookup(&Catalog::new(), &CATALOGS[0], "title"),
+            Some("Soil telemetry")
+        );
+    }
+    #[test]
+    fn saved_language_wins_and_unknown_locales_fall_back() {
+        for (saved, browser, expected) in [
+            (Some("ru"), "de-DE", "ru"),
+            (None, "es-MX", "es"),
+            (Some("xx"), "DE_at", "de"),
+            (None, "ja-JP", "en"),
+        ] {
+            assert_eq!(LANGUAGES[resolve(saved, browser)].code, expected);
+        }
+    }
+    #[test]
+    fn dates_counts_and_registry_fields_follow_the_language() {
+        for (index, date, rows) in [
+            (0, "Jan 1", "25,920"),
+            (1, "1 янв", "25\u{202f}920"),
+            (2, "1. Jan", "25.920"),
+            (3, "1 ene", "25.920"),
+        ] {
+            CURRENT.set(index);
+            assert_eq!(crate::plot::formatted(0, "%b %-d"), date);
+            assert_eq!(count(25920), rows);
+            assert_eq!(detail("Hail: yes"), format!("{}: {}", t("hail"), t("yes")));
+            assert_eq!(
+                edge_error("Wind must be between 0 and 500 km/h"),
+                msg!("bounds", t("wind"), 0, 500, "km/h")
+            );
+        }
+        CURRENT.set(0);
+    }
+    #[test]
+    fn switching_preserves_free_text_and_numeric_precision() {
+        for (index, title) in [
+            "Soil telemetry",
+            "Показания почвы",
+            "Bodenmesswerte",
+            "Telemetría del suelo",
+        ]
+        .iter()
+        .enumerate()
+        {
+            CURRENT.set(index);
+            assert_eq!(t("title"), *title);
+            assert_eq!(
+                decimal("21.50".into()),
+                if index == 0 { "21.50" } else { "21,50" }
+            );
+            assert!(detail("From: Rain 2.5 {}").ends_with(": Rain 2.5 {}"));
+            assert_eq!(known("Future event"), "Future event");
+        }
+        CURRENT.set(0);
+    }
+}

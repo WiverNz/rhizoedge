@@ -11,7 +11,7 @@ DRAWN = ".plot svg:has(path[d^=M])"
 
 
 def check_origin(browser, origin):
-    page = browser.new_page()
+    page = browser.new_page(locale="en-US")
     errors, requests, responses = [], [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if "CORS" in msg.text else None)
@@ -40,7 +40,7 @@ def check_origin(browser, origin):
 
 
 def check_diagnostics(browser):
-    page = browser.new_page()
+    page = browser.new_page(locale="en-US")
     # Simulate the old allowlist while leaving the liveness endpoint reachable.
     page.route(EDGE + "/api/v1/devices", lambda route: route.fulfill(
         json={"devices": []},

@@ -636,7 +636,7 @@ def check_refresh(page, edge, url):
     page.select_option("#refresh", "10")
     page.locator("summary", has_text="Storage").click()
     expect(page.locator(".storage")).to_contain_text("Low disk space")
-    expect(page.locator(".storage")).to_contain_text("25920 rows, about 13.7 MB a day")
+    expect(page.locator(".storage")).to_contain_text("25,920 rows, about 13.7 MB a day")
     expect(page.locator(".storage")).to_contain_text("about 2.5 GB")
 
 
@@ -716,5 +716,5 @@ if __name__ == "__main__":
             page.unroute_all(behavior="ignoreErrors")
         else:
             chrome = pl.chromium.launch(channel="chrome")
-            run(chrome.new_page(viewport={"width": 1280, "height": 1100}), args.url, saves_files=True)
+            run(chrome.new_page(locale="en-US", viewport={"width": 1280, "height": 1100}), args.url, saves_files=True)
             chrome.close()

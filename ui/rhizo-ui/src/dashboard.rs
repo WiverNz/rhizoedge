@@ -1,6 +1,7 @@
 use crate::browser::*;
 use crate::chart::Chart;
 use crate::events::{EventBar, EventForm, EventList, Form};
+use crate::i18n::{LANGUAGES, decimal, known, t};
 use crate::model::*;
 use crate::plot::*;
 use crate::timeline::{EventType, Item, Registry as EventTypes, Timeline, merge};
@@ -20,15 +21,15 @@ const MAX_WINDOW: i64 = 3600 * 1440 * MINUTE;
 /// How often to look for the series route again on an older Edge.
 const LEGACY_RETRY: i64 = 5 * MINUTE;
 const PRESETS: [(i64, &str, &str); 9] = [
-    (15, "15m", "15 minutes"),
-    (60, "1h", "1 hour"),
-    (360, "6h", "6 hours"),
-    (720, "12h", "12 hours"),
-    (1440, "24h", "24 hours"),
-    (4320, "3d", "3 days"),
-    (10_080, "7d", "7 days"),
-    (43_200, "30d", "30 days"),
-    (525_600, "1y", "1 year"),
+    (15, "short_15m", "range_15m"),
+    (60, "short_1h", "range_1h"),
+    (360, "short_6h", "range_6h"),
+    (720, "short_12h", "range_12h"),
+    (1440, "short_24h", "range_24h"),
+    (4320, "short_3d", "range_3d"),
+    (10_080, "short_7d", "range_7d"),
+    (43_200, "short_30d", "range_30d"),
+    (525_600, "short_1y", "range_1y"),
 ];
 
 #[derive(Deserialize)]
@@ -228,13 +229,13 @@ impl Ctx {
         self.devices.set(devices);
         self.fetched.set(now());
         if !known {
-            return Err("Waiting for device registration".into());
+            return Err(t("waiting").into());
         }
         if !id
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
         {
-            return Err("Invalid device identifier".into());
+            return Err(t("invalid_id").into());
         }
         let latest = async {
             let path = format!("/{id}/measurements/latest");
@@ -284,7 +285,7 @@ impl Ctx {
                     self.legacy_until.set(0);
                     return match series.window() {
                         Some(_) => Ok(series),
-                        None => Err("Invalid history metadata".into()),
+                        None => Err(t("invalid_meta").into()),
                     };
                 }
                 Err(Failure::NoRoute) => self.legacy_until.set(now() + LEGACY_RETRY),
@@ -297,21 +298,18 @@ impl Ctx {
             Window::Fixed(start, _) => ((now() - start) / MINUTE + 1).max(1),
         };
         if minutes > 1440 {
-            return Err(
-                "This Edge version serves the last 24 hours only. Update Edge for longer ranges."
-                    .into(),
-            );
+            return Err(t("old").into());
         }
         let path = format!("/{id}/measurements/history?minutes={minutes}");
         let history = get::<History>(&path, 8000).await.map_err(Failure::text)?;
         let (start, end) = match window {
             Window::Fixed(start, end) => (start, end),
             Window::Live(minutes) => {
-                let end = millis(&history.as_of).ok_or("Invalid history metadata")?;
+                let end = millis(&history.as_of).ok_or(t("invalid_meta"))?;
                 (end - minutes * MINUTE, end)
             }
         };
-        Series::from_history(history, start, end).ok_or("Invalid history metadata".into())
+        Series::from_history(history, start, end).ok_or(t("invalid_meta").into())
     }
 
     async fn load_timeline(self, id: &str) {
@@ -432,8 +430,8 @@ impl Ctx {
         let mut labels = labels.into_iter();
         match (labels.next(), labels.next()) {
             (Some(one), None) => Some(one),
-            (Some(_), Some(_)) => Some(("unknown", "Mixed sources")),
-            _ => Some(("unknown", "Unknown source")),
+            (Some(_), Some(_)) => Some(("unknown", t("mixed"))),
+            _ => Some(("unknown", t("unknown_source"))),
         }
     }
 
@@ -457,6 +455,7 @@ fn plot_width() -> f64 {
 
 #[component]
 pub fn Dashboard() -> impl IntoView {
+    let language = RwSignal::new(crate::i18n::init());
     let series = RwSignal::new(None::<Series>);
     let zone = RwSignal::new(if setting("zone").as_deref() == Some("utc") {
         Zone::Utc
@@ -488,6 +487,7 @@ pub fn Dashboard() -> impl IntoView {
         series,
         range,
         ticks: Memo::new(move |_| {
+            language.track();
             let zone = zone.get();
             range
                 .get()
@@ -573,76 +573,94 @@ pub fn Dashboard() -> impl IntoView {
         keys
     };
 
-    view! {
-        <main>
-            <Header ctx/>
-            <Status ctx/>
-            {move || ctx.error.get().map(|message| {
-                let shown = if ctx.latest.with(Vec::is_empty) { "" } else { " Showing the last data received." };
-                view! { <p class="banner" role="status">{message}" · Retrying automatically."{shown}</p> }
-            })}
-            <section class="cards" aria-label="Latest readings">
-                <For each=move || streams.get() key=Clone::clone children=move |key| view! { <Card key ctx/> }/>
-            </section>
-            <Toolbar ctx/>
-            <EventBar ctx/>
-            {move || ctx.series_error.get().map(|message| view! {
-                <p class="banner" role="status">"History unavailable · "{message}</p>
-            })}
-            <Coverage ctx/>
-            <section class="charts" class:loading=ctx.loading aria-label="History" aria-busy=move || ctx.loading.get().to_string()>
-                <For each=charted key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
-            </section>
-            <Legend/>
-            <EventList ctx/>
-            <Storage/>
-            {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
-            <p class="sr-only" aria-live="polite">{ctx.announce}</p>
-            <footer>
-                {if EDGE.is_empty() { "Local Edge" } else { EDGE }}
-                " · Telemetry is read only. You can add events, nothing here controls a device"
-            </footer>
-        </main>
+    // Keep polling, selection, zoom and telemetry alive across language changes.
+    move || {
+        language.track();
+        view! {
+            <main>
+                <Header ctx language/>
+                <Status ctx/>
+                {move || ctx.error.get().map(|message| {
+                    let shown = if ctx.latest.with(Vec::is_empty) { "" } else { t("last_data") };
+                    view! { <p class="banner" role="status">{message}" · "{t("retry")}" "{shown}</p> }
+                })}
+                <section class="cards" aria-label=t("latest")>
+                    <For each=move || streams.get() key=Clone::clone children=move |key| view! { <Card key ctx/> }/>
+                </section>
+                <Toolbar ctx/>
+                <EventBar ctx/>
+                {move || ctx.series_error.get().map(|message| view! {
+                    <p class="banner" role="status">{t("history_error")}" · "{message}</p>
+                })}
+                <Coverage ctx/>
+                <section class="charts" class:loading=ctx.loading aria-label=t("history") aria-busy=move || ctx.loading.get().to_string()>
+                    <For each=charted key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
+                </section>
+                <Legend/>
+                <EventList ctx/>
+                <Storage/>
+                {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
+                <p class="sr-only" aria-live="polite">{ctx.announce}</p>
+                <footer>
+                    {if EDGE.is_empty() { t("local_edge") } else { EDGE }}
+                    " · "{t("footer")}
+                </footer>
+            </main>
+        }
     }
 }
 
 #[component]
-fn Header(ctx: Ctx) -> impl IntoView {
+fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
     let theme = RwSignal::new(saved_theme());
     view! {
         <header class="top">
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
-            <h1>"Soil telemetry"</h1>
-            <label>"Time zone "
+            <h1>{t("title")}</h1>
+            <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {
+                let code=event_target_value(&e);
+                if let Some(i)=LANGUAGES.iter().position(|l|l.code==code){
+                    save_setting("language",&code);
+                    crate::i18n::activate(i);
+                    ctx.announce.set(String::new());
+                    language.set(i);
+                    if ctx.error.get_untracked().is_some() || ctx.series_error.get_untracked().is_some() || ctx.timeline_error.get_untracked().is_some() { ctx.request(); }
+                }
+            }>
+                {LANGUAGES.iter().enumerate().map(|(i,l)| view!{
+                    <option lang=l.code value=l.code selected=language.get_untracked()==i>{l.name}</option>
+                }).collect_view()}
+            </select>
+            <label>{t("zone")}" "
                 <select id="zone" on:change=move |e| {
                     let id = event_target_value(&e);
                     save_setting("zone", &id);
                     ctx.zone.set(if id == "utc" { Zone::Utc } else { Zone::Local });
                 }>
                     <option value="local" selected=ctx.zone.get_untracked() == Zone::Local>
-                        {format!("Local ({})", zone_label(Zone::Local.offset(now())))}
+                        {msg!("local", zone_label(Zone::Local.offset(now())))}
                     </option>
                     <option value="utc" selected=ctx.zone.get_untracked() == Zone::Utc>"UTC"</option>
                 </select>
             </label>
-            <label>"Refresh "
-                <select id="refresh" title="How often this page asks Edge for data. It does not change how often the device measures."
+            <label>{t("refresh")}" "
+                <select id="refresh" title=t("refresh_tip")
                     on:change=move |e| {
                         let seconds = event_target_value(&e).parse().unwrap_or(REFRESH_DEFAULT);
                         save_setting("refresh", &seconds.to_string());
                         ctx.refresh.set(seconds);
                     }>
-                    {REFRESH.map(|s| view! { <option value=s.to_string() selected=ctx.refresh.get_untracked() == s>{format!("{s} s")}</option> }).collect_view()}
+                    {REFRESH.map(|s| view! { <option value=s.to_string() selected=ctx.refresh.get_untracked() == s>{msg!("secs",s)}</option> }).collect_view()}
                 </select>
             </label>
-            <label>"Theme "
+            <label>{t("theme")}" "
                 <select id="theme" on:change=move |e| {
                     let id = event_target_value(&e);
                     save_setting("theme", &id);
                     apply_theme(&id);
                     theme.set(id);
                 }>
-                    {THEMES.map(|(id, name)| view! { <option value=id selected=theme.get_untracked() == id>{name}</option> }).collect_view()}
+                    {THEMES.map(|(id, name)| view! { <option value=id selected=theme.get_untracked() == id>{t(name)}</option> }).collect_view()}
                 </select>
             </label>
         </header>
@@ -668,11 +686,11 @@ fn Status(ctx: Ctx) -> impl IntoView {
         // A registry answer from a minute ago no longer says what is online.
         let lost = ctx.error.with(Option::is_some) && ctx.since_fetch() > 30.;
         let (tone, text) = match d.status.as_str() {
-            _ if lost => ("unknown", "Unknown, Edge not reachable"),
-            "online" if d.stale => ("bad", "Online, telemetry stale"),
-            "online" => ("good", "Online"),
-            "offline" => ("bad", "Offline"),
-            _ => ("unknown", "Unknown"),
+            _ if lost => ("unknown", t("lost")),
+            "online" if d.stale => ("bad", t("stale_online")),
+            "online" => ("good", t("online")),
+            "offline" => ("bad", t("offline")),
+            _ => ("unknown", t("unknown_state")),
         };
         Some((
             tone,
@@ -686,14 +704,14 @@ fn Status(ctx: Ctx) -> impl IntoView {
     let contact = move || {
         let d = ctx.device()?;
         let Some(at) = d.last_seen_at.as_deref().and_then(millis) else {
-            return Some("never".to_owned());
+            return Some(t("never").to_owned());
         };
         let age = d.sample_age_seconds? + ctx.since_fetch();
         Some(format!("{} · {}", age_label(age), ctx.zone.get().full(at)))
     };
     view! {
-        <section class="status" aria-label="Device">
-            <label>"Device "
+        <section class="status" aria-label=t("device")>
+            <label>{t("device")}" "
                 <select id="device" on:change=move |e| ctx.select(event_target_value(&e))
                     prop:value=move || { options.track(); ctx.selected.get() }>
                     {move || options.get().into_iter().map(|(id, label)| {
@@ -705,10 +723,10 @@ fn Status(ctx: Ctx) -> impl IntoView {
             {move || state.get().map(|(tone, text, connectivity, firmware, interval)| view! {
                 <b class=format!("badge state {tone}")>{text}</b>
                 {source.get().map(|(class, text)| view! { <b class=format!("badge source {class}")>{text}</b> })}
-                <span class="muted">{connectivity}" · Firmware "{firmware.unwrap_or("unknown".into())}
-                    {interval.map(|s| format!(" · Measures every {}", duration_label(s)))}</span>
+                <span class="muted">{known(&connectivity).to_owned()}" · "{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
+                    {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
-            <span class="contact">"Last contact "<b>{move || contact().unwrap_or("unknown".into())}</b></span>
+            <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or(t("unknown").into())}</b></span>
         </section>
     }
 }
@@ -742,22 +760,22 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
             })
         });
         match age() {
-            None => ("unknown", "No reading"),
-            Some(a) if a >= stale => ("bad", "Stale"),
-            Some(a) if a > late => ("late", "Delayed"),
-            Some(_) => ("good", "Fresh"),
+            None => ("unknown", t("no_reading")),
+            Some(a) if a >= stale => ("bad", t("stale")),
+            Some(a) if a > late => ("late", t("late")),
+            Some(_) => ("good", t("fresh")),
         }
     };
     let value = Memo::new(move |_| sample.with(|r| r.as_ref().and_then(Sample::valid)));
     let quality = move || {
         let mut text = sample.with(|r| match r {
-            None => "No reading".to_owned(),
+            None => t("no_reading").to_owned(),
             Some(r) => match (r.valid(), r.quality.as_str()) {
-                (_, "fault") => "Sensor fault".into(),
-                (None, _) => "Missing or invalid".into(),
-                (_, "uncalibrated") => "Raw value, not calibrated".into(),
-                (_, "ok") => "Quality ok".into(),
-                _ => format!("Quality {}", r.quality),
+                (_, "fault") => t("fault").into(),
+                (None, _) => t("missing").into(),
+                (_, "uncalibrated") => t("raw").into(),
+                (_, "ok") => t("quality_ok").into(),
+                _ => msg!("quality", known(&r.quality)),
             },
         });
         // The latest row has no origin. The series names it for its newest row.
@@ -776,7 +794,8 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
                     text.push_str(&format!(" · {reference}"));
                 }
                 if newest.origin != "live" {
-                    text.push_str(" · Replay");
+                    text.push_str(" · ");
+                    text.push_str(t("replay"));
                 }
             }
         });
@@ -794,23 +813,23 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
             .sensors
             .iter()
             .find(|s| s.sensor_id == key.sensor && s.point == key.point);
-        let health = sensor.map_or("health unknown".into(), |s| {
+        let health = sensor.map_or(t("health_unknown").into(), |s| {
             let state = if !s.present {
-                "not present"
+                t("absent")
             } else if !s.healthy {
-                "sensor fault"
+                t("sensor_fault")
             } else {
-                "healthy"
+                t("healthy")
             };
             match s.errors {
                 0 => state.to_owned(),
-                1 => format!("{state}, 1 error"),
-                n => format!("{state}, {n} errors"),
+                1 => msg!("one_error", state),
+                n => msg!("errors", state, n),
             }
         });
         let bad = sensor.is_some_and(|s| !s.present || !s.healthy);
         Some(view! {
-            <span title=format!("{} / {}", key.sensor, key.point)>{label}</span>
+            <span title=format!("{} / {}", key.sensor, key.point)>{known(label)}</span>
             <span class:alert=bad>{health}</span>
         })
     };
@@ -818,16 +837,16 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         <article class=format!("panel card {css}")>
             <h2>{title}</h2>
             <p class="value" class:dim=move || freshness().0 == "bad">
-                {move || value.get().map_or("N/A".into(), |v| format!("{v:.*}", usize::from(css != "ec")))}
+                {move || value.get().map_or(t("na").into(), |v| decimal(format!("{v:.*}", usize::from(css != "ec"))))}
                 " "<small>{unit}</small>
             </p>
             {if absent {
-                view! { <p class="muted">"This device reports no such sensor"</p> }.into_any()
+                view! { <p class="muted">{t("no_sensor")}</p> }.into_any()
             } else {
                 view! {
                     <p class="badges">
                         <b class=move || format!("badge state {}", freshness().0)>{move || freshness().1}</b>
-                        <Show when=uncalibrated><b class="badge warn">"Uncalibrated"</b></Show>
+                        <Show when=uncalibrated><b class="badge warn">{t("uncal")}</b></Show>
                     </p>
                     <p>{move || Some(format!("{} · {}", age_label(age()?),
                         ctx.zone.get().full(sample.with(|r| millis(&r.as_ref()?.received_at))?)))}</p>
@@ -862,11 +881,11 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
             parse_wall(&s.get_untracked()).map(|wall| wall_to_utc(wall, |t| zone.offset(t)))
         };
         let result = match (read(from), read(to)) {
-            (Some(a), Some(b)) if a >= b => Err("The end must be after the start."),
-            (Some(a), _) if a > now() => Err("The start is in the future."),
-            (Some(a), Some(b)) if b - a > MAX_WINDOW => Err("Choose at most 3600 days."),
+            (Some(a), Some(b)) if a >= b => Err(t("end_before")),
+            (Some(a), _) if a > now() => Err(t("start_future")),
+            (Some(a), Some(b)) if b - a > MAX_WINDOW => Err(t("max_days")),
             (Some(a), Some(b)) => Ok(Window::Fixed(a, b)),
-            _ => Err("Enter a start and an end."),
+            _ => Err(t("both_dates")),
         };
         problem.set(result.err());
         if let Ok(window) = result {
@@ -878,7 +897,7 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
         let zone = ctx.zone.get();
         ctx.range
             .get()
-            .map(|(a, b)| format!("{} to {}", zone.full(a), zone.full(b)))
+            .map(|(a, b)| msg!("range_join", zone.full(a), zone.full(b)))
     };
     // Export what the charts show: every stored sample, or every event.
     let export = move |route: &'static str, prefix: &'static str| {
@@ -897,43 +916,43 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
         });
     };
     view! {
-        <nav class="toolbar" aria-label="Time range">
-            <div class="presets" role="group" aria-label="Range">
+        <nav class="toolbar" aria-label=t("time_range")>
+            <div class="presets" role="group" aria-label=t("range")>
                 {PRESETS.map(|(minutes, label, name)| view! {
-                    <button aria-label=name title=name
+                    <button aria-label=t(name) title=t(name)
                         aria-pressed=move || (ctx.window.get() == Window::Live(minutes)).to_string()
                         disabled=move || { legacy() && minutes > 1440 }
-                        on:click=move |_| { custom.set(false); ctx.choose(Window::Live(minutes)) }>{label}</button>
+                        on:click=move |_| { custom.set(false); ctx.choose(Window::Live(minutes)) }>{t(label)}</button>
                 }).collect_view()}
                 <button aria-expanded=move || custom.get().to_string()
                     aria-pressed=move || (matches!(ctx.window.get(), Window::Fixed(..)) && ctx.unzoomed.get().is_none()).to_string()
-                    on:click=move |_| { fill(); problem.set(None); custom.update(|c| *c = !*c) }>"Custom"</button>
+                    on:click=move |_| { fill(); problem.set(None); custom.update(|c| *c = !*c) }>{t("custom")}</button>
             </div>
             <Show when=move || ctx.unzoomed.get().is_some()>
-                <button on:click=move |_| ctx.reset_zoom()>"Reset zoom"</button>
+                <button on:click=move |_| ctx.reset_zoom()>{t("reset_zoom")}</button>
             </Show>
             <Show when=move || matches!(ctx.window.get(), Window::Fixed(..))
-                fallback=|| view! { <b class="badge state good">"Live"</b> }>
-                <button class="primary" on:click=move |_| ctx.choose(Window::Live(ctx.preset.get_untracked()))>"Return to live"</button>
+                fallback=|| view! { <b class="badge state good">{t("live")}</b> }>
+                <button class="primary" on:click=move |_| ctx.choose(Window::Live(ctx.preset.get_untracked()))>{t("return_live")}</button>
             </Show>
             <button class="export" on:click=move |_| export("measurements", "")
                 disabled=move || saving.get() || legacy() || ctx.range.get().is_none()
-                title=move || if legacy() { "Needs a newer Edge" } else { "All stored samples in this range" }>
-                {move || if saving.get() { "Preparing…" } else { "Export CSV" }}
+                title=move || if legacy() { t("update") } else { t("export_tip") }>
+                {move || if saving.get() { t("preparing") } else { t("export") }}
             </button>
             <button on:click=move |_| export("timeline", "events-")
                 disabled=move || saving.get() || !ctx.can_write() || ctx.range.get().is_none()
-                title="All events in this range, with their origin and verification">"Export events"</button>
+                title=t("export_events_tip")>{t("export_events")}</button>
             <Show when=move || custom.get()>
                 <form on:submit=apply>
-                    <label>"From "<input type="datetime-local" required prop:value=from on:input=move |e| from.set(event_target_value(&e))/></label>
-                    <label>"To "<input type="datetime-local" required prop:value=to on:input=move |e| to.set(event_target_value(&e))/></label>
-                    <button class="primary" type="submit">"Apply"</button>
-                    <span class="muted">{move || if ctx.zone.get() == Zone::Utc { "UTC" } else { "Local time" }}</span>
+                    <label>{t("from")}" "<input type="datetime-local" required prop:value=from on:input=move |e| from.set(event_target_value(&e))/></label>
+                    <label>{t("to")}" "<input type="datetime-local" required prop:value=to on:input=move |e| to.set(event_target_value(&e))/></label>
+                    <button class="primary" type="submit">{t("apply")}</button>
+                    <span class="muted">{move || if ctx.zone.get() == Zone::Utc { "UTC" } else { t("local_time") }}</span>
                     {move || problem.get().map(|text| view! { <span class="alert" role="alert">{text}</span> })}
                 </form>
             </Show>
-            {move || save_error.get().map(|text| view! { <p class="alert" role="alert">"Export failed · "{text}</p> })}
+            {move || save_error.get().map(|text| view! { <p class="alert" role="alert">{t("export_failed")}" · "{text}</p> })}
             <p class="shown">{shown}</p>
         </nav>
     }
@@ -949,9 +968,9 @@ fn Coverage(ctx: Ctx) -> impl IntoView {
             let s = s.as_ref()?;
             let from = zone.full(millis(s.complete_from.as_deref()?)?);
             Some(if s.legacy {
-                format!("Partial history. This older Edge returned samples since {from} only.")
+                msg!("legacy_since", from)
             } else {
-                format!("Partial history. Data before {from} has passed its retention time and was deleted.")
+                msg!("expired", from)
             })
         })
     };
@@ -962,23 +981,14 @@ fn Coverage(ctx: Ctx) -> impl IntoView {
             let mut notes: Vec<_> = s
                 .coarser
                 .iter()
-                .map(|c| {
-                    format!(
-                        "Until {} only {} averages with minimum and maximum are stored.",
-                        zone.full(c.to),
-                        duration_label(c.seconds)
-                    )
-                })
+                .map(|c| msg!("coarse", zone.full(c.to), duration_label(c.seconds)))
                 .collect();
             let first = s.first_sample_at.as_deref().and_then(millis);
             if let (Some(first), Some((start, _))) = (first, s.window())
                 && first - start > s.join_ms().max(s.bucket_seconds * 1000)
                 && s.complete_from.is_none()
             {
-                notes.push(format!(
-                    "The first stored sample is from {}. Nothing was recorded before.",
-                    zone.full(first)
-                ));
+                notes.push(msg!("first", zone.full(first)));
             }
             notes.join(" ")
         })
@@ -1026,38 +1036,38 @@ fn Storage() -> impl IntoView {
     };
     let size = |bytes: f64| {
         if bytes >= 1e9 {
-            format!("{:.1} GB", bytes / 1e9)
+            format!("{} GB", decimal(format!("{:.1}", bytes / 1e9)))
         } else {
-            format!("{:.1} MB", bytes / 1e6)
+            format!("{} MB", decimal(format!("{:.1}", bytes / 1e6)))
         }
     };
     let table = move |r: StorageReport| {
         let status = match r.status.as_str() {
-            "ok" => "Within limits",
-            "low_disk" => "Low disk space. Full detail is kept for fewer days",
-            "over_limit" => "Above the size limit. Full detail is kept for fewer days",
-            _ => "Unknown",
+            "ok" => t("limits"),
+            "low_disk" => t("disk_low"),
+            "over_limit" => t("disk_over"),
+            _ => t("unknown_state"),
         };
-        let tiers = r.tiers.into_iter().map(|t| {
-            let name = if t.resolution_seconds == 0 {
-                "Every sample".to_owned()
+        let tiers = r.tiers.into_iter().map(|tier| {
+            let name = if tier.resolution_seconds == 0 {
+                t("every").to_owned()
             } else {
-                format!("{} averages", duration_label(t.resolution_seconds))
+                msg!("averages", duration_label(tier.resolution_seconds))
             };
-            let kept = t
+            let kept = tier
                 .keep_days
-                .map_or("kept for good".into(), |d| format!("kept {d} days"));
+                .map_or(t("forever").into(), |d| msg!("days", d));
             view! { <tr><td>{name}</td><td>{kept}</td></tr> }
         });
         let sources = r.growth.per_day.into_iter().map(|s| {
-            view! { <tr><td>{s.source.replace('_', " ")}</td><td>{format!("{} rows, about {} a day", s.rows, size(s.bytes))}</td></tr> }
+            view! { <tr><td>{known(&s.source.replace('_', " ")).to_owned()}</td><td>{msg!("growth", crate::i18n::count(s.rows), size(s.bytes))}</td></tr> }
         });
         view! {
             <table>
-                <tr><td>"Status"</td><td>{status}</td></tr>
-                <tr><td>"Database"</td><td>{size(r.database_bytes)}</td></tr>
-                <tr><td>"Free disk space"</td><td>{r.free_disk_bytes.map_or("unknown".into(), size)}</td></tr>
-                <tr><td>"In one year, at this rate"</td><td>{format!("about {}", size(r.growth.total_bytes_after_1_year))}</td></tr>
+                <tr><td>{t("status")}</td><td>{status}</td></tr>
+                <tr><td>{t("db")}</td><td>{size(r.database_bytes)}</td></tr>
+                <tr><td>{t("free")}</td><td>{r.free_disk_bytes.map_or(t("unknown").into(), size)}</td></tr>
+                <tr><td>{t("year")}</td><td>{msg!("about", size(r.growth.total_bytes_after_1_year))}</td></tr>
                 {tiers.collect_view()}
                 {sources.collect_view()}
             </table>
@@ -1065,12 +1075,12 @@ fn Storage() -> impl IntoView {
     };
     view! {
         <details class="panel storage" on:toggle=load>
-            <summary>"Storage"</summary>
+            <summary>{t("storage")}</summary>
             {move || report.get().map(|r| match r {
                 Ok(r) => table(r).into_any(),
                 Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
             })}
-            <p class="muted">"Events, waterings and notes are never deleted automatically."</p>
+            <p class="muted">{t("retention")}</p>
         </details>
     }
 }
@@ -1079,10 +1089,10 @@ fn Storage() -> impl IntoView {
 fn Legend() -> impl IntoView {
     view! {
         <p class="legend">
-            <span><i class="key gap"></i>"No valid sample"</span>
-            <span><i class="key fault"></i>"Sensor fault"</span>
-            <span><i class="key suspect"></i>"Suspect readings, not plotted"</span>
-            <span>"Click to add an event. Drag to zoom, double-click to reset. Keyboard: arrows, + and -, Space then Enter, A, Esc."</span>
+            <span><i class="key gap"></i>{t("empty_sample")}</span>
+            <span><i class="key fault"></i>{t("fault")}</span>
+            <span><i class="key suspect"></i>{t("suspects")}</span>
+            <span>{t("help")}</span>
         </p>
     }
 }

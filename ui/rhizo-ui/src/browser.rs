@@ -1,4 +1,5 @@
 //! REST reads and the few browser services the dashboard needs.
+use crate::i18n::{edge_error, t};
 use crate::plot::{formatted, zone_label};
 pub use gloo_net::http::Method;
 use gloo_net::http::Request;
@@ -26,7 +27,7 @@ impl Failure {
     pub fn text(self) -> String {
         match self {
             Self::Connection(text) | Self::Message(text) => text,
-            Self::NoRoute => "This Edge version lacks the requested data.".into(),
+            Self::NoRoute => t("no_route").into(),
         }
     }
 }
@@ -36,7 +37,7 @@ impl Failure {
 // Never read telemetry with this mode.
 async fn connection_error() -> String {
     if EDGE.is_empty() {
-        return "Cannot connect to the telemetry service.".into();
+        return t("connection").into();
     }
     let probe = Request::get(&format!("{EDGE}/health/live"))
         .mode(RequestMode::NoCors)
@@ -46,9 +47,9 @@ async fn connection_error() -> String {
         .await;
     if probe.is_ok() {
         let origin = window().location().origin().unwrap_or_default();
-        format!("Edge host reachable, but API access failed. Check CORS for {origin}.")
+        msg!("cors", origin)
     } else {
-        format!("Cannot connect to {EDGE}. Check Edge and the network connection.")
+        msg!("network", EDGE)
     }
 }
 
@@ -63,18 +64,16 @@ async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
 async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Response, Failure> {
     match response.status() {
         200 | 201 | 204 => Ok(response),
-        502..=504 if EDGE.is_empty() => Err(Failure::Connection(
-            "Edge unavailable. Check the Edge container and its network.".into(),
-        )),
-        408 => Err(Failure::Message("Edge took too long to answer".into())),
+        502..=504 if EDGE.is_empty() => Err(Failure::Connection(t("proxy").into())),
+        408 => Err(Failure::Message(t("slow").into())),
         status => {
             // Edge explains its own errors. A missing route has no such body.
             let body = response.json::<serde_json::Value>().await.ok();
             let message = body.as_ref().and_then(|b| b["error"]["message"].as_str());
             Err(match (status, message) {
                 (404, None) => Failure::NoRoute,
-                (_, Some(message)) => Failure::Message(format!("Edge: {message}")),
-                _ => Failure::Message(format!("Edge returned HTTP {status}")),
+                (_, Some(message)) => Failure::Message(format!("Edge: {}", edge_error(message))),
+                _ => Failure::Message(msg!("http", status)),
             })
         }
     }
@@ -95,7 +94,7 @@ pub async fn write(
             Some(body) => request.json(body),
             None => request.build(),
         }
-        .map_err(|_| "The event could not be sent".to_owned())?;
+        .map_err(|_| t("send").to_owned())?;
         let Ok(response) = request.send().await else {
             return Err(connection_error().await);
         };
@@ -103,7 +102,7 @@ pub async fn write(
     };
     match select(Box::pin(request), TimeoutFuture::new(8000)).await {
         Either::Left((result, _)) => result,
-        Either::Right(_) => Err("Edge did not answer. The event may have been saved.".into()),
+        Either::Right(_) => Err(t("unsure").into()),
     }
 }
 
@@ -127,11 +126,11 @@ pub async fn get_path<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<
             .await?
             .json()
             .await
-            .map_err(|_| Failure::Message("Malformed Edge response".into()))
+            .map_err(|_| Failure::Message(t("malformed").into()))
     };
     match select(Box::pin(request), TimeoutFuture::new(limit_ms)).await {
         Either::Left((result, _)) => result,
-        Either::Right(_) => Err(Failure::Connection("Edge request timed out".into())),
+        Either::Right(_) => Err(Failure::Connection(t("timeout").into())),
     }
 }
 
@@ -141,7 +140,7 @@ pub async fn download(path: &str, name: &str) -> Result<(), String> {
     let response = send(&format!("/devices{path}"))
         .await
         .map_err(Failure::text)?;
-    let failed = |_: JsValue| "The download was interrupted".to_owned();
+    let failed = |_: JsValue| t("download").to_owned();
     let promise = web_sys::Response::from(response).blob().map_err(failed)?;
     let blob: web_sys::Blob = wasm_bindgen_futures::JsFuture::from(promise)
         .await
@@ -182,7 +181,7 @@ pub fn save_setting(key: &str, value: &str) {
     }
 }
 
-pub const THEMES: [(&str, &str); 3] = [("system", "System"), ("light", "Light"), ("dark", "Dark")];
+pub const THEMES: [(&str, &str); 3] = [("system", "system"), ("light", "light"), ("dark", "dark")];
 
 pub fn saved_theme() -> String {
     setting("theme")

@@ -7,7 +7,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Rhizo Edge | Soil telemetry", "width": 1080, "height": 900 }
+      { "title": "Rhizo Edge", "width": 1080, "height": 900 }
     ]
   },
   "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }

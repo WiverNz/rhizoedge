@@ -1,6 +1,7 @@
 //! Event filters, the event list, and the form that records an event.
 use crate::browser::*;
 use crate::dashboard::Ctx;
+use crate::i18n::{decimal, detail, known, t as tr};
 use crate::model::SOIL;
 use crate::plot::*;
 use crate::timeline::*;
@@ -10,11 +11,11 @@ use std::collections::BTreeMap;
 
 /// How far off a remembered time may be, in seconds.
 const PRECISION: [(i64, &str); 5] = [
-    (0, "Exact"),
-    (300, "Within 5 minutes"),
-    (1800, "Within 30 minutes"),
-    (7200, "Within 2 hours"),
-    (43_200, "Within 12 hours"),
+    (0, "exact"),
+    (300, "within_5"),
+    (1800, "within_30"),
+    (7200, "within_2"),
+    (43_200, "within_12"),
 ];
 
 /// A shape per category or type, so that color is never the only difference. A
@@ -67,7 +68,7 @@ pub fn facts(item: &Item, zone: Zone) -> Vec<String> {
     }];
     let size: Vec<_> = item
         .duration_ms
-        .map(|ms| format!("{} long", span_label(ms)))
+        .map(|ms| msg!("long", span_label(ms)))
         .into_iter()
         .chain(item.amount())
         .collect();
@@ -79,12 +80,12 @@ pub fn facts(item: &Item, zone: Zone) -> Vec<String> {
         item.origin_text(),
         item.verification_text()
     ));
-    out.extend(item.detail.clone());
+    out.extend(item.detail.as_deref().map(|x| known(x).to_owned()));
     out.extend(
         item.details_text
             .as_ref()
             .filter(|d| !d.is_empty())
-            .map(|d| d.join(", ")),
+            .map(|d| d.iter().map(|s| detail(s)).collect::<Vec<_>>().join(", ")),
     );
     out.extend(item.note.clone());
     out
@@ -104,21 +105,21 @@ pub fn EventBar(ctx: Ctx) -> impl IntoView {
             .with(|all| all.iter().filter(|i| i.dismissed()).count())
     };
     view! {
-        <div class="event-bar" role="group" aria-label="Events shown on the charts">
+        <div class="event-bar" role="group" aria-label=tr("filters")>
             {CATEGORIES.map(|(id, name)| view! {
-                <button class=format!("chip {id}") title=format!("Show or hide: {name}")
+                <button class=format!("chip {id}") title=msg!("toggle",tr(name))
                     aria-pressed=move || (!ctx.hidden.with(|h| h.contains(id))).to_string()
                     on:click=move |_| ctx.toggle(id)>
-                    {icon(id)}{name}" "<small>{move || count(id)}</small>
+                    {icon(id)}{tr(name)}" "<small>{move || count(id)}</small>
                 </button>
             }).collect_view()}
             <Show when=move || { dismissed() > 0 }>
                 <button class="chip" aria-pressed=move || (!ctx.hidden.with(|h| h.contains("dismissed"))).to_string()
-                    on:click=move |_| ctx.toggle("dismissed")>"Dismissed "<small>{dismissed}</small></button>
+                    on:click=move |_| ctx.toggle("dismissed")>{tr("dismissed")}" "<small>{dismissed}</small></button>
             </Show>
             <button class="primary add" disabled=move || !ctx.can_write()
-                title=move || if ctx.can_write() { "Record something that happened" } else { "Needs a newer Edge" }
-                on:click=move |_| ctx.open_new(None)>"Add event"</button>
+                title=move || if ctx.can_write() { tr("record_tip") } else { tr("update") }
+                on:click=move |_| ctx.open_new(None)>{tr("add")}</button>
         </div>
     }
 }
@@ -146,9 +147,9 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
         .as_ref()
         .is_some_and(|i| i.kind == "suspected_watering");
     let heading = match &item {
-        None => "Add event",
-        Some(_) if suspected => "What was this?",
-        Some(_) => "Edit event",
+        None => tr("add"),
+        Some(_) if suspected => tr("classify_title"),
+        Some(_) => tr("edit_event"),
     };
     let shown = zone.format(form.t, "%Y-%m-%dT%H:%M:%S");
     let kind = RwSignal::new(
@@ -166,12 +167,14 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
     let duration = RwSignal::new(
         item.as_ref()
             .and_then(|i| i.duration_ms)
-            .map_or(String::new(), |ms| (ms as f64 / 60_000.).to_string()),
+            .map_or(String::new(), |ms| {
+                decimal((ms as f64 / 60_000.).to_string())
+            }),
     );
     let volume = RwSignal::new(
         item.as_ref()
             .and_then(|i| i.volume_ml)
-            .map_or(String::new(), |v| v.to_string()),
+            .map_or(String::new(), |v| decimal(v.to_string())),
     );
     let note = RwSignal::new(
         item.as_ref()
@@ -197,7 +200,8 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
             .map(|(k, v)| {
                 (
                     k.clone(),
-                    v.as_str().map_or_else(|| v.to_string(), Into::into),
+                    v.as_str()
+                        .map_or_else(|| decimal(v.to_string()), Into::into),
                 )
             })
             .collect::<BTreeMap<String, String>>(),
@@ -216,27 +220,32 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
             let at = if start.get_untracked() == shown {
                 form.t
             } else {
-                let wall = parse_wall(&start.get_untracked()).ok_or("Enter a date and time.")?;
+                let wall = parse_wall(&start.get_untracked()).ok_or(tr("enter_time"))?;
                 wall_to_utc(wall, |t| zone.offset(t))
             };
             if at > now() + 60_000 {
-                return Err("The time is in the future.".into());
+                return Err(tr("future").into());
             }
             let number = |text: String, name: &str| match text.trim().replace(',', ".") {
                 t if t.is_empty() => Ok(None),
                 t => match t.parse::<f64>() {
                     Ok(v) if v.is_finite() && v > 0. => Ok(Some(v)),
-                    _ => Err(format!("The {name} must be a number above 0.")),
+                    _ => Err(tr(if name == "amount" {
+                        "amount_error"
+                    } else {
+                        "duration_error"
+                    })
+                    .to_owned()),
                 },
             };
             let minutes = number(duration.get_untracked(), "duration")?;
             let end = minutes.map(|m| at + (m * 60_000.).round().max(1.) as i64);
             if end.is_some_and(|end| end > now() + 60_000) {
-                return Err("The end is in the future.".into());
+                return Err(tr("future_end").into());
             }
             let kind = kind.get_untracked();
             let Some(chosen) = chosen.get_untracked() else {
-                return Err("Choose a type.".into());
+                return Err(tr("choose_type").into());
             };
             let ml = if chosen.volume {
                 number(volume.get_untracked(), "amount")?
@@ -245,7 +254,7 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
             };
             let text = note.get_untracked().trim().to_owned();
             if chosen.needs_note && text.is_empty() {
-                return Err("Write the note.".into());
+                return Err(tr("write_note").into());
             }
             let mut given = serde_json::Map::new();
             details.with_untracked(|all| {
@@ -313,49 +322,49 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
         spawn_local(async move { finish(ctx.write(Some(path), None).await) });
     };
     let unlisted = (!PRECISION.iter().any(|(s, _)| *s == was_precise)).then(|| {
-        let name = format!("Within {}", span_label(was_precise * 1000));
+        let name = msg!("within", span_label(was_precise * 1000));
         (was_precise, name)
     });
     let precisions: Vec<(i64, String)> = PRECISION
         .iter()
-        .map(|(s, name)| (*s, (*name).to_owned()))
+        .map(|(s, name)| (*s, tr(name).to_owned()))
         .chain(unlisted)
         .collect();
     view! {
         <dialog class="panel event-form" node_ref=dialog aria-label=heading on:close=move |_| ctx.form.set(None)>
             <form on:submit=save>
                 <h2>{heading}</h2>
-                {suspected.then(|| view! { <p class="muted">"Moisture rose suddenly and stayed up. Saving records what you say it was. The detected values are kept."</p> })}
-                <label>"Type"
+                {suspected.then(|| view! { <p class="muted">{tr("classify_info")}</p> })}
+                <label>{tr("type")}
                     <select name="type" on:change=move |e| kind.set(event_target_value(&e))>
                         {types.get_value().into_iter().filter(|t| t.recordable).map(|t| {
                             let selected = kind.with_untracked(|k| *k == t.id);
-                            view! { <option value=t.id selected=selected>{t.label}</option> }
+                            view! { <option value=t.id selected=selected>{known(&t.label).to_owned()}</option> }
                         }).collect_view()}
                     </select>
                 </label>
-                <label>{format!("Time ({})", zone_label(zone.offset(form.t)))}
+                <label>{msg!("time", zone_label(zone.offset(form.t)))}
                     <input name="start" type="datetime-local" step="1" required prop:value=start on:input=move |e| start.set(event_target_value(&e))/>
                 </label>
-                <label>"Accuracy"
+                <label>{tr("accuracy")}
                     <select name="precision" on:change=move |e| precision.set(event_target_value(&e).parse().unwrap_or(0))>
                         {precisions.into_iter().map(|(s, name)| view! { <option value=s.to_string() selected=s == was_precise>{name}</option> }).collect_view()}
                     </select>
                 </label>
-                <label>"Duration in minutes (optional)"
+                <label>{tr("duration")}
                     <input name="duration" inputmode="decimal" prop:value=duration on:input=move |e| duration.set(event_target_value(&e))/>
                 </label>
                 <Show when=move || chosen.with(|t| t.as_ref().is_some_and(|t| t.volume))>
-                    <label>"Water in mL (optional)"
+                    <label>{tr("water")}
                         <input name="volume" inputmode="decimal" prop:value=volume on:input=move |e| volume.set(event_target_value(&e))/>
                     </label>
                 </Show>
-                <label>"Concerns"
+                <label>{tr("concerns")}
                     <select name="sensor" on:change={
                         let sensors = sensors.clone();
                         move |e| sensor.set(event_target_value(&e).parse::<usize>().ok().and_then(|i| sensors.get(i).cloned()))
                     }>
-                        <option value="" selected=sensor.get_untracked().is_none()>"The whole device"</option>
+                        <option value="" selected=sensor.get_untracked().is_none()>{tr("whole")}</option>
                         {sensors.iter().enumerate().map(|(i, s)| view! {
                             <option value=i.to_string() selected=sensor.get_untracked().as_ref() == Some(s)>{format!("{} / {}", s.0, s.1)}</option>
                         }).collect_view()}
@@ -366,14 +375,14 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
                     let now = details.with_untracked(|d| d.get(&id).cloned()).unwrap_or_default();
                     let set = move |text: String| details.update(|d| { d.insert(id.clone(), text); });
                     let name = format!("details.{}", field.id);
-                    let unit = if field.unit.is_empty() { String::new() } else { format!(" in {}", field.unit) };
+                    let unit = if field.unit.is_empty() { String::new() } else { msg!("in_unit", field.unit) };
                     let input = if field.kind == "choice" {
                         view! {
                             <select name=name on:change=move |e| set(event_target_value(&e))>
-                                <option value="">"Not given"</option>
+                                <option value="">{tr("not_given")}</option>
                                 {field.options.into_iter().map(|o| {
                                     let selected = o.id == now;
-                                    view! { <option value=o.id selected=selected>{o.label}</option> }
+                                    view! { <option value=o.id selected=selected>{known(&o.label).to_owned()}</option> }
                                 }).collect_view()}
                             </select>
                         }.into_any()
@@ -381,20 +390,20 @@ pub fn EventForm(form: Form, ctx: Ctx) -> impl IntoView {
                         let mode = if field.kind == "number" { "decimal" } else { "text" };
                         view! { <input name=name inputmode=mode maxlength="200" value=now on:input=move |e| set(event_target_value(&e))/> }.into_any()
                     };
-                    view! { <label>{format!("{}{unit} (optional)", field.label)}{input}</label> }
+                    view! { <label>{msg!("optional",format!("{}{unit}",known(&field.label)))}{input}</label> }
                 }).collect_view()}
-                <label class="wide">{move || if chosen.with(|t| t.as_ref().is_some_and(|t| t.needs_note)) { "Note" } else { "Note (optional)" }}
+                <label class="wide">{move || if chosen.with(|t| t.as_ref().is_some_and(|t| t.needs_note)) { tr("note") } else { tr("optional_note") }}
                     <textarea name="note" rows="3" maxlength="1000" prop:value=note on:input=move |e| note.set(event_target_value(&e))></textarea>
                 </label>
                 {move || problem.get().map(|text| view! { <p class="alert wide" role="alert">{text}</p> })}
                 <div class="wide actions">
                     {editable.then(|| view! {
                         <button type="button" class="danger" disabled=busy on:click=remove>
-                            {move || if sure.get() { "Really delete?" } else { "Delete" }}
+                            {move || if sure.get() { tr("confirm") } else { tr("delete") }}
                         </button>
                     })}
-                    <button type="button" on:click=move |_| ctx.form.set(None)>"Cancel"</button>
-                    <button type="submit" class="primary" disabled=busy>{move || if busy.get() { "Saving…" } else { "Save" }}</button>
+                    <button type="button" on:click=move |_| ctx.form.set(None)>{tr("cancel")}</button>
+                    <button type="submit" class="primary" disabled=busy>{move || if busy.get() { tr("saving") } else { tr("save") }}</button>
                 </div>
             </form>
         </dialog>
@@ -420,30 +429,27 @@ pub fn EventList(ctx: Ctx) -> impl IntoView {
         ctx.series.with(|s| {
             let Some(s) = s else { return };
             if s.legacy {
-                out.push("This Edge version provides no events.".to_owned());
+                out.push(tr("no_events_api").to_owned());
             } else if let Some(t) = s.events.complete_from {
-                out.push(format!(
-                    "Device events before {} were not searched.",
-                    zone.full(t)
-                ));
+                out.push(msg!("events_since", zone.full(t)));
             }
         });
         ctx.timeline.with(|t| {
             let Some(t) = t else { return };
             if t.truncated {
-                out.push("Only the newest 500 entries are shown.".into());
+                out.push(tr("truncated").into());
             }
             if t.watering_detector != "on" {
-                out.push("Detection of unrecorded waterings is off on this Edge.".into());
+                out.push(tr("detector_off").into());
             }
         });
         out.join(" ")
     };
     view! {
-        <section class="panel events" id="events" aria-label="Events">
-            <h2>"Events in this range "<small>{move || ctx.shown.with(Vec::len)}{move || (hidden() > 0).then(|| format!(" ({} hidden)", hidden()))}</small></h2>
+        <section class="panel events" id="events" aria-label=tr("events")>
+            <h2>{tr("events_range")}" "<small>{move || ctx.shown.with(Vec::len)}{move || (hidden() > 0).then(|| msg!("hidden", hidden()))}</small></h2>
             <p class="muted">{notes}</p>
-            {move || ctx.timeline_error.get().map(|text| view! { <p class="alert" role="status">"Events unavailable · "{text}</p> })}
+            {move || ctx.timeline_error.get().map(|text| view! { <p class="alert" role="status">{tr("events_error")}" · "{text}</p> })}
             {move || problem.get().map(|text| view! { <p class="alert" role="alert">{text}</p> })}
             <ul>
                 <For each=move || { let mut all = ctx.shown.get(); all.reverse(); all }
@@ -474,48 +480,47 @@ pub fn EventList(ctx: Ctx) -> impl IntoView {
                         };
                         let extra = item.evidence.as_ref().and_then(|e| {
                             let number = |k: &str| e[k].as_f64();
-                            let mut text = format!("Moisture went from {:.1} to {:.1}. A rise of {:.1} or more was needed.",
-                                number("moisture_before")?, number("moisture_after")?, number("threshold")?);
+                            let mut text = msg!("rise",decimal(format!("{:.1}",number("moisture_before")?)),decimal(format!("{:.1}",number("moisture_after")?)),decimal(format!("{:.1}",number("threshold")?)));
                             if let Some(t) = number("temperature_change") {
-                                text.push_str(&format!(" Temperature changed by {t:+.1} °C."));
+                                text.push_str(&msg!("temp_change",decimal(format!("{t:+.1}"))));
                             }
                             if e["scale"].as_str().is_some_and(|s| s.starts_with("uncalibrated")) {
-                                text.push_str(" The readings are uncalibrated.");
+                                text.push_str(tr("uncal_note"));
                             }
                             Some(text)
                         }).or(item.time_note().map(Into::into));
-                        let place = [item.sensor_id.clone(), item.plant_id.as_ref().map(|p| format!("plant {p}"))]
+                        let place = [item.sensor_id.clone(), item.plant_id.as_ref().map(|p| msg!("plant",p))]
                             .into_iter().flatten().collect::<Vec<_>>().join(" · ");
                         let (edit, yes, no, again) = (item.clone(), item.clone(), item.clone(), item.clone());
                         let open = item.reviewable && item.verification == "suspected";
                         let confirmed = item.reviewable && item.verification == "user_confirmed";
                         view! {
                             <li node_ref=row class=item.category.clone() class:dismissed=item.dismissed() class:picked=picked>
-                                <button class="find" title="Show on the charts" on:click=move |_| ctx.point_at(item.t, id.get_value())>{icon(item.icon())}</button>
+                                <button class="find" title=tr("locate") on:click=move |_| ctx.point_at(item.t, id.get_value())>{icon(item.icon())}</button>
                                 <div>
                                     <b>{item.title()}</b>
-                                    {move || (simulated && ctx.source().is_some_and(|s| s.0 == "simulator")).then(|| view! { " "<b class="badge simulator">"Simulated"</b> })}
+                                    {move || (simulated && ctx.source().is_some_and(|s| s.0 == "simulator")).then(|| view! { " "<b class="badge simulator">{tr("simulated")}</b> })}
                                     {detail}
                                     {(!place.is_empty()).then(|| view! { <span class="muted">{place}</span> })}
                                     {extra.map(|text| view! { <span class="muted">{text}</span> })}
                                 </div>
                                 <div class="actions">
                                     {open.then(|| view! {
-                                        <button class="primary" on:click=move |_| ctx.open_edit(yes.clone())>"Classify"</button>
-                                        <button on:click=move |_| judge(no.clone(), true)>"Dismiss"</button>
+                                        <button class="primary" on:click=move |_| ctx.open_edit(yes.clone())>{tr("classify")}</button>
+                                        <button on:click=move |_| judge(no.clone(), true)>{tr("dismiss")}</button>
                                     })}
                                     {(again.dismissed() || confirmed).then(|| view! {
-                                        <button on:click=move |_| judge(again.clone(), false)>"Undo"</button>
+                                        <button on:click=move |_| judge(again.clone(), false)>{tr("undo")}</button>
                                     })}
                                     {(edit.editable || confirmed).then(|| view! {
-                                        <button on:click=move |_| ctx.open_edit(edit.clone())>"Edit"</button>
+                                        <button on:click=move |_| ctx.open_edit(edit.clone())>{tr("edit")}</button>
                                     })}
                                 </div>
                             </li>
                         }
                     }/>
             </ul>
-            <Show when=move || ctx.shown.with(Vec::is_empty)><p class="muted">"No events to show."</p></Show>
+            <Show when=move || ctx.shown.with(Vec::is_empty)><p class="muted">{tr("no_events")}</p></Show>
         </section>
     }
 }
@@ -567,7 +572,7 @@ pub fn Markers(kind: usize, ctx: Ctx) -> impl IntoView {
             let count = c.items.len();
             let left = format!("{}%", c.left);
             let dismissed = c.items.iter().all(Item::dismissed);
-            let label = format!("{}{}", first.title(), if count > 1 { format!(" and {} more", count - 1) } else { String::new() });
+            let label = format!("{}{}", first.title(), if count > 1 { msg!("more", count - 1) } else { String::new() });
             let cluster = c.clone();
             view! {
                 <i class=format!("rule {}", c.category) class:dismissed=dismissed style:left=left.clone()></i>
@@ -592,7 +597,7 @@ pub fn Markers(kind: usize, ctx: Ctx) -> impl IntoView {
                         <strong>{i.title()}</strong>
                         {facts(i, zone).into_iter().map(|l| view! { <span>{l}</span> }).collect_view()}
                     }).collect_view()}
-                    {(more > 0).then(|| view! { <span class="event">{format!("and {more} more, see the list below")}</span> })}
+                    {(more > 0).then(|| view! { <span class="event">{msg!("more_list",more)}</span> })}
                 </div>
             }
         })}
