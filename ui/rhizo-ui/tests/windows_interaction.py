@@ -396,6 +396,37 @@ def check_keyboard(page, edge):
     plot.blur()
 
 
+def check_saved_range(page, edge):
+    def reload_with(query):
+        edge.queries.clear()
+        page.reload()
+        settle(page)
+        assert edge.queries[0] == ("node-a", "series", query), edge.queries
+
+    for bad in ("not JSON", '{"minutes":45}', '{"minutes":60,"custom":[42,1]}',
+                '{"minutes":60,"custom":[0,9223372036854775807]}'):
+        page.evaluate("value => localStorage.setItem('rhizo-ui-range', value)", bad)
+        reload_with({"minutes": "60"})
+
+    click(page, "7 days")
+    page.locator(".plot").first.press("+")
+    settle(page)
+    assert "start" in edge.queries[-1][2]
+    reload_with({"minutes": "10080"})
+    assert pressed(page) == ["7d"]
+    page.select_option("#zone", "utc")
+    page.get_by_role("button", name="Custom").click()
+    page.get_by_label("From").fill("2025-03-02T10:00")
+    page.get_by_label("To", exact=True).fill("2025-03-03T11:30")
+    click(page, "Apply")
+    page.select_option("#zone", "local")
+    reload_with({"start": "2025-03-02T10:00:00.000Z", "end": "2025-03-03T11:30:00.000Z"})
+    assert pressed(page) == ["Custom"]
+    click(page, "Return to live")
+    assert pressed(page) == ["7d"]
+    click(page, "1 hour")
+
+
 def check_custom(page, edge):
     page.select_option("#zone", "utc")
     page.get_by_role("button", name="Custom").click()
@@ -693,7 +724,8 @@ def run(page, url, saves_files):
     for name, check in (
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
             ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
-            ("keyboard", lambda: check_keyboard(page, edge)), ("custom range", lambda: check_custom(page, edge)),
+            ("keyboard", lambda: check_keyboard(page, edge)), ("saved range", lambda: check_saved_range(page, edge)),
+            ("custom range", lambda: check_custom(page, edge)),
             ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("refresh and storage", lambda: check_refresh(page, edge, url)), ("devices", lambda: check_devices(page, edge)),
             ("reconnect", lambda: check_reconnect(page, edge)),
             ("export", lambda: check_export(page, edge, saves_files)),

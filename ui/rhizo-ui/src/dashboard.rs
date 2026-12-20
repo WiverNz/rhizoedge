@@ -7,7 +7,7 @@ use crate::plot::*;
 use crate::timeline::{EventType, Item, Registry as EventTypes, Timeline, merge};
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 /// Seconds between refreshes a viewer can choose. The choice is stored in this
@@ -46,6 +46,30 @@ pub enum Window {
     /// The last so many minutes, moving with time.
     Live(i64),
     Fixed(i64, i64),
+}
+
+// Keep the last live preset for "Return to live" even in a custom range.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedRange {
+    minutes: i64,
+    custom: Option<(i64, i64)>,
+}
+
+impl SavedRange {
+    fn restore() -> (Window, i64) {
+        let saved = setting("range").and_then(|s| serde_json::from_str::<Self>(&s).ok());
+        let Some(range) = saved.filter(|r| PRESETS.iter().any(|p| p.0 == r.minutes)) else {
+            return (Window::Live(60), 60);
+        };
+        let window = match range.custom {
+            Some((a, b)) if a >= 0 && a <= now() && b > a && b - a <= MAX_WINDOW => {
+                Window::Fixed(a, b)
+            }
+            _ => Window::Live(range.minutes),
+        };
+        (window, range.minutes)
+    }
 }
 
 impl Window {
@@ -119,6 +143,17 @@ impl Ctx {
         self.unzoomed.set(None);
         if let Window::Live(minutes) = window {
             self.preset.set(minutes);
+        }
+        // Zoom and reset use show() directly and never replace this choice.
+        let range = SavedRange {
+            minutes: self.preset.get_untracked(),
+            custom: match window {
+                Window::Live(_) => None,
+                Window::Fixed(a, b) => Some((a, b)),
+            },
+        };
+        if let Ok(value) = serde_json::to_string(&range) {
+            save_setting("range", &value);
         }
         self.show(window);
     }
@@ -483,6 +518,7 @@ pub fn Dashboard() -> impl IntoView {
         });
         timeline.with(|t| merge(t.as_ref(), &device))
     });
+    let (window, preset) = SavedRange::restore();
     let ctx = Ctx {
         series,
         range,
@@ -523,9 +559,9 @@ pub fn Dashboard() -> impl IntoView {
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
         fetched: RwSignal::new(now()),
-        window: RwSignal::new(Window::Live(60)),
+        window: RwSignal::new(window),
         unzoomed: RwSignal::new(None),
-        preset: RwSignal::new(60),
+        preset: RwSignal::new(preset),
         error: RwSignal::new(None),
         series_error: RwSignal::new(None),
         loading: RwSignal::new(true),

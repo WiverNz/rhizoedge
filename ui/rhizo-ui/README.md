@@ -104,7 +104,10 @@ this computer can edit events.
 ## Using the dashboard
 
 - **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
-  The range stays when you switch devices.
+  The range stays when you switch devices. This browser or desktop profile
+  saves the selection in `rhizo-ui-range`. Presets move with the current time.
+  Custom ranges keep both UTC timestamps and the last live preset. Zoom is
+  temporary. Reloading restores the selected range before zooming.
 - **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not
   change how often a device measures. See the
   [list of intervals](../../docs/architecture/configuration-model.md#intervals-which-setting-does-what).
@@ -372,7 +375,7 @@ uses this probe to read telemetry.
 - An entry from the plant loop's own detector cannot be dismissed here.
 - Real pump runs have not been seen yet. See
   [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).
-- A selected range or device is not kept in the URL or across a reload.
+- Device selection resets on reload. The URL contains neither device nor range.
 - No table of samples in the page. Use the arrow keys or the CSV export.
 - The chart does not mark which of several sensors an isolated event concerned,
   except for rejected readings.
