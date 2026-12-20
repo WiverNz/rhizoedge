@@ -36,8 +36,8 @@
         "ru": "ESP32-C3 плата №1 · USB слева"
       },
       "description": {
-        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF 091d3744d). Same holes assumed, no new photo.",
-        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF 091d3744d). Отверстия считаются прежними, нового фото нет."
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF 03c31b028, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF 03c31b028, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
       },
       "evidence": "unverified"
     },
@@ -143,6 +143,85 @@
         "ru": "Общая GND"
       },
       "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "56",
+        "ru": "56"
+      }
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "57",
+        "ru": "57"
+      }
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "58",
+        "ru": "58"
+      }
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "a46",
+        "ru": "a46"
+      }
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      }
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
     }
   ],
   "steps": [],
@@ -468,8 +547,8 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "USB chain 3 m (user-reported): Delock 83901 2 m + Delock 83881 1 m extension, PC front-panel USB 3.0 port → board #1; powered since 2026-12-19 20:02 UTC",
-        "ru": "USB-цепочка 3 м (со слов пользователя): Delock 83901 2 м + удлинитель Delock 83881 1 м, передний порт USB 3.0 ПК → плата №1; питание с 2026-12-19 20:02 UTC"
+        "en": "Micro-USB → board #1, powered 2026-12-20. Delock 83901 2 m without extension was requested; the fitted cable was not confirmed",
+        "ru": "Micro-USB → плата №1, под питанием 2026-12-20. По инструкции Delock 83901 2 м без удлинителя; какой кабель стоит, не подтверждено"
       },
       "evidence": "observed"
     },
@@ -496,12 +575,244 @@
         "en": "CH2 ground clip",
         "ru": "Зажим земли CH2"
       }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
     }
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: both ESP32-C3 boards overshoot 3V3 at USB power-up (DHO814): #1 (fitted now) to 3.93-4.03 V earlier and 4.06 V with the 3 m USB chain (2026-12-19, above 3.6 V for 172 µs); #2 to 3.93 V. The longer chain is not a fix. No routine USB hot plug; no additional 3.3 V peripherals on the 3V3 rail; pump disconnected.",
-      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают выброс 3V3 при подаче USB (DHO814): №1 (установлена сейчас) ранее до 3,93-4,03 В и 4,06 В с USB-цепочкой 3 м (2026-12-19, выше 3,6 В в течение 172 мкс); №2 до 3,93 В. Более длинная цепочка не помогает. Без горячего подключения USB; никаких дополнительных 3,3-В устройств на шине 3V3; насос отключён."
+      "en": "UNRESOLVED: both ESP32-C3 boards overshoot 3V3 at USB power-up (DHO814): #1 3.93-4.06 V, #2 3.93 V, limit 3.6 V. The start with the DFR0845 fitted was NOT captured, so its peak is unknown. A working reading is not proof of safety. Avoid extra USB power cycles; pump disconnected.",
+      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают выброс 3V3 при подаче USB (DHO814): №1 3,93-4,06 В, №2 3,93 В, предел 3,6 В. Старт с DFR0845 НЕ записан, его пик неизвестен. Рабочее показание не доказывает безопасность. Без лишних включений USB; насос отключён."
+    },
+    {
+      "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
+      "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
     },
     {
       "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on 5V and CH2 on 3V3 were confirmed by voltage on 2026-12-19.",
@@ -530,5 +841,5 @@
     "ru": "После перестановки на BB830. Положение по описанию владельца и трём фотографиям. Прозвонка не подтверждена."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-19T20:09:19.118Z"
+  "updatedAt": "2026-12-20T13:03:25.091Z"
 }

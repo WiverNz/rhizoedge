@@ -296,13 +296,14 @@
       "preview": {
         "kind": "meter",
         "dial": "dc",
-        "value": 0.0,
+        "value": 0,
         "unit": "V",
         "range": [
           -0.1,
           0.1
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -347,7 +348,8 @@
           "sen-yellow",
           "sen-blue"
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -380,21 +382,22 @@
           "sen-yellow",
           "sen-blue"
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
-        "en": "No short from 3V3 to GND",
-        "ru": "Нет замыкания 3V3 на GND"
+        "en": "No short on the power and signal pins",
+        "ru": "Нет замыканий питания и сигналов"
       },
       "power": "off",
       "instruction": {
-        "en": "USB out. Meter on continuity: black on the j58 pin, red on the a46 pin. Hold for 3 seconds.",
-        "ru": "USB вынут. Мультиметр на прозвонке: чёрный на штырь j58, красный на штырь a46. Держите 3 секунды."
+        "en": "USB out. Meter on continuity: black on the j58 pin, red on the a46 pin. Hold for 3 seconds. Keep black on j58 and repeat with red on a57 (5V), j56 and j57. Last, check j56 against j57.",
+        "ru": "USB вынут. Мультиметр на прозвонке: чёрный на штырь j58, красный на штырь a46. Держите 3 секунды. Чёрный оставьте на j58 и повторите с красным на a57 (5V), j56 и j57. В конце проверьте j56 относительно j57."
       },
       "expected": {
-        "en": "No steady tone. A short chirp while capacitors charge is fine.",
-        "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+        "en": "No steady tone on any of the five pairs. A short chirp while capacitors charge is fine.",
+        "ru": "Нет постоянного сигнала ни на одной из пяти пар. Короткий писк при заряде конденсаторов допустим."
       },
       "stop": {
         "en": "Steady tone: unplug the Gravity cable and recheck the wiring.",
@@ -422,8 +425,8 @@
           "control": "dial",
           "value": "continuity",
           "instruction": {
-            "en": "Set the selector to continuity.",
-            "ru": "Поставьте переключатель на прозвонку."
+            "en": "Set the selector to •))) ▷│ and press SELECT until •))) appears on the display. ▷│ is the diode test, not this one. Black in COM, red in VΩ. Touch the tips together: it must beep.",
+            "ru": "Поставьте переключатель на •))) ▷│ и нажимайте SELECT, пока на экране не появится •))). Значок ▷│ это проверка диодов, она не нужна. Чёрный в COM, красный в VΩ. Соедините щупы: должен быть писк."
           }
         }
       ],
@@ -433,7 +436,8 @@
         "kind": "meter",
         "dial": "continuity",
         "state": "noTone"
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -475,8 +479,8 @@
           "control": "dial",
           "value": "continuity",
           "instruction": {
-            "en": "Set the selector to continuity.",
-            "ru": "Поставьте переключатель на прозвонку."
+            "en": "Set the selector to •))) ▷│ and press SELECT until •))) appears on the display. ▷│ is the diode test, not this one. Black in COM, red in VΩ. Touch the tips together: it must beep.",
+            "ru": "Поставьте переключатель на •))) ▷│ и нажимайте SELECT, пока на экране не появится •))). Значок ▷│ это проверка диодов, она не нужна. Чёрный в COM, красный в VΩ. Соедините щупы: должен быть писк."
           }
         }
       ],
@@ -486,7 +490,8 @@
         "kind": "meter",
         "dial": "continuity",
         "state": "noTone"
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -554,7 +559,8 @@
           3.2,
           3.4
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -616,13 +622,14 @@
       "preview": {
         "kind": "meter",
         "dial": "dc",
-        "value": 12.0,
+        "value": 12,
         "unit": "V",
         "range": [
           10.5,
           14
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -674,13 +681,14 @@
       "preview": {
         "kind": "meter",
         "dial": "dc",
-        "value": 0.0,
+        "value": 0,
         "unit": "V",
         "range": [
           -0.1,
           1
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -705,7 +713,8 @@
         "rigol-ch2-bnc",
         "ground-1",
         "ground-2"
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -739,7 +748,8 @@
             "usbPower": "on"
           }
         ]
-      }
+      },
+      "completed": true
     }
   ],
   "wires": [
@@ -1485,12 +1495,12 @@
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. Connect the SEN0601 only after Claude has reviewed that capture.",
-      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. SEN0601 подключайте только после разбора захвата."
+      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. That start was not captured, so the peak with the DFR0845 is unknown. The first SEN0601 reading worked on 2026-12-20; this does not prove the start is safe.",
+      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. Этот старт не записан, пик с DFR0845 неизвестен. Первое показание SEN0601 получено 2026-12-20; это не доказывает безопасность старта."
     },
     {
-      "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic and wiring diagram. Follow the printed position, not only the cable colour.",
-      "ru": "T принимает TX ESP32 (GPIO18), R идёт на RX ESP32 (GPIO19), по схеме DFRobot V1.0 и их рисунку подключения. Ориентируйтесь на надпись на плате, а не только на цвет провода."
+      "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic (TXD is the transceiver's driver input, RXD its receiver output) and wiring diagram. Do not cross them. Follow the printed position, not only the cable colour.",
+      "ru": "T принимает TX ESP32 (GPIO18), R идёт на RX ESP32 (GPIO19), по схеме DFRobot V1.0 (TXD это вход передатчика, RXD это выход приёмника) и их рисунку подключения. Не перекрещивайте. Ориентируйтесь на надпись на плате, а не только на цвет провода."
     },
     {
       "en": "Power + from 3V3 only, never 5V. The module is not hot-pluggable: USB out before every wiring change.",
@@ -1534,5 +1544,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-18T23:03:18.000Z",
-  "updatedAt": "2026-12-19T20:22:46.000Z"
+  "updatedAt": "2026-12-20T13:03:06.000Z"
 }

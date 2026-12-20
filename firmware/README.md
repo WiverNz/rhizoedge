@@ -373,9 +373,14 @@ module **T ← GPIO18 (TX)**, **R → GPIO19 (RX)**, − to GND, + to 3V3. In th
 V1.0 schematic T is the transceiver's driver input, so it is not crossed. One
 sensor runs from the module's isolated 12 V output (2 W, about 160 mA): brown 12V,
 black GND, yellow A, blue B; 12V-IN stays empty.
-**Blocked:** the 3V3 startup overshoot on both boards is unresolved (see the
-[DHO814 runbook](../docs/hardware/rigol-dho814.md)). Do not connect the DFR0845
-until one capture shows a safe startup.
+**First reading, 2026-12-20:** board #1 published three consecutive batches from
+`soil-1` over MQTT with no soil errors: 15.4–15.5 % moisture, 19.7 °C, 107–108 µS/cm,
+all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
+`provision show` prints no `soil` line, flash a current build first, with
+`--partition-table partitions.csv` so saved settings survive.
+**Unresolved:** the 3V3 startup overshoot on both boards (see the
+[DHO814 runbook](../docs/hardware/rigol-dho814.md)). The start with the DFR0845
+fitted was not captured. This is a prototype exception, not approval for regular use.
 
 Fallback only, not part of the active workflow: `scripts/sen0601_read.py` reads a
 separately powered sensor through a USB-RS485 adapter on the PC (function 03 only).
