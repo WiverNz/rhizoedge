@@ -379,8 +379,8 @@ all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 `provision show` prints no `soil` line, flash a current build first, with
 `--partition-table partitions.csv` so saved settings survive.
 **Unresolved:** the 3V3 startup overshoot on both boards (see the
-[DHO814 runbook](../docs/hardware/rigol-dho814.md)). The start with the DFR0845
-fitted was not captured. This is a prototype exception, not approval for regular use.
+[DHO814 runbook](../docs/hardware/rigol-dho814.md)). One start with the DFR0845
+and SEN0601 fitted reached 3.77 V (2026-12-20). This is a prototype exception, not approval for regular use.
 
 **Moisture calibration.** Take one drier and one wetter sample of the same soil
 whose water content you know: fill a measured volume of air-dry soil, and add a
@@ -410,8 +410,9 @@ Declare them only once fitted, with `provision tank fitted`,
 and every dose is refused. The Edge page (`/` on the Edge API port, 8080 by default) shows readings
 and has the limits, a manual dose and the stop button.
 
-**Do not connect motor power yet.** Still to be measured: GPIO5 during boot and
-reset, what the DFR0523 does with no pulses or a cut-off pulse, its supply, and
+**Do not connect motor power yet.** GPIO5 stayed low through one cold start
+and one EN reset, then sent stop pulses. Still to be measured: the forward pulse, what
+the DFR0523 does with no pulses or a cut-off pulse, its supply, and
 the stop.
 
 Fallback only, not part of the active workflow: `scripts/sen0601_read.py` reads a

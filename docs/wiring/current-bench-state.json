@@ -36,8 +36,8 @@
         "ru": "ESP32-C3 плата №1 · USB слева"
       },
       "description": {
-        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF 03c31b028, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
-        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF 03c31b028, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
       },
       "evidence": "unverified"
     },
@@ -97,8 +97,8 @@
       "y": 852,
       "ratio": 10,
       "label": {
-        "en": "CH1 · 5V",
-        "ru": "CH1 · 5V"
+        "en": "CH1 · GPIO5",
+        "ru": "CH1 · GPIO5"
       },
       "rotation": 270,
       "clipPosition": [
@@ -152,8 +152,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "56",
-        "ru": "56"
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
       }
     },
     {
@@ -164,8 +164,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "57",
-        "ru": "57"
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
       }
     },
     {
@@ -176,8 +176,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "58",
-        "ru": "58"
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
       }
     },
     {
@@ -188,8 +188,8 @@
       "rotation": 0,
       "mount": "board",
       "label": {
-        "en": "a46",
-        "ru": "a46"
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
       }
     },
     {
@@ -320,35 +320,18 @@
     },
     {
       "id": "wire-white",
-      "from": "board:a57",
+      "from": "board:h35",
       "to": "P1:tip",
       "color": "#dbe4ec",
       "kind": "circuit",
       "label": {
-        "en": "White · 5V (J1.14, a57) → CH1 tip · moved from a56 (user-reported); CH1 read 4.69 V on 2026-12-19. a58 next to it is GND",
-        "ru": "Белый · 5V (J1.14, a57) → наконечник CH1 · перенесён с a56 (со слов пользователя); CH1 показал 4,69 В 2026-12-19. Соседнее a58 это GND"
+        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); CH1 shows the GPIO5 stop pulses",
+        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 видны стоп-импульсы GPIO5"
       },
       "evidence": "observed",
       "fromConnector": "pin",
       "toConnector": "pin",
-      "via": [
-        [
-          144,
-          391
-        ],
-        [
-          5,
-          391
-        ],
-        [
-          5,
-          756
-        ],
-        [
-          477,
-          756
-        ]
-      ]
+      "via": []
     },
     {
       "id": "wire-black",
@@ -547,8 +530,8 @@
       "color": "#94a3b8",
       "kind": "lead",
       "label": {
-        "en": "Micro-USB → board #1, powered 2026-12-20. Delock 83901 2 m without extension was requested; the fitted cable was not confirmed",
-        "ru": "Micro-USB → плата №1, под питанием 2026-12-20. По инструкции Delock 83901 2 м без удлинителя; какой кабель стоит, не подтверждено"
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported) → board #1, powered since 2026-12-20 14:38 UTC",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя) → плата №1, питание с 2026-12-20 14:38 UTC"
       },
       "evidence": "observed"
     },
@@ -807,20 +790,20 @@
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: both ESP32-C3 boards overshoot 3V3 at USB power-up (DHO814): #1 3.93-4.06 V, #2 3.93 V, limit 3.6 V. The start with the DFR0845 fitted was NOT captured, so its peak is unknown. A working reading is not proof of safety. Avoid extra USB power cycles; pump disconnected.",
-      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают выброс 3V3 при подаче USB (DHO814): №1 3,93-4,06 В, №2 3,93 В, предел 3,6 В. Старт с DFR0845 НЕ записан, его пик неизвестен. Рабочее показание не доказывает безопасность. Без лишних включений USB; насос отключён."
+      "en": "UNRESOLVED: 3V3 overshoots at USB power-up (DHO814), limit 3.6 V: board #1 3.93-4.06 V earlier and 3.77 V with the DFR0845 and SEN0601 on 2026-12-20 (one capture), board #2 3.93 V. Avoid extra USB power cycles; pump disconnected.",
+      "ru": "НЕ УСТРАНЕНО: при подаче USB 3V3 даёт выброс (DHO814), предел 3,6 В: плата №1 ранее 3,93-4,06 В и 3,77 В с DFR0845 и SEN0601 2026-12-20 (одна запись), плата №2 3,93 В. Без лишних включений USB; насос отключён."
     },
     {
       "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
       "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
     },
     {
-      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on 5V and CH2 on 3V3 were confirmed by voltage on 2026-12-19.",
-      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH1 на 5V и CH2 на 3V3 подтверждены по напряжению 2026-12-19."
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH1 on GPIO5 and CH2 on 3V3 were confirmed by waveform on 2026-12-20.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH1 на GPIO5 и CH2 на 3V3 подтверждены по форме сигнала 2026-12-20."
     },
     {
-      "en": "GPIO5 is not probed in this layout (CH1 moved to 5V); R1 10 kΩ pull-down remains.",
-      "ru": "GPIO5 в этой схеме не наблюдается (CH1 перенесён на 5V); подтяжка R1 10 кΩ остаётся."
+      "en": "GPIO5 is on CH1 and sends 50 Hz servo pulses for the DFR0523, now the stop pulse. 5V is no longer probed. R1 10 kΩ pull-down remains. No pump is connected.",
+      "ru": "GPIO5 на CH1 и выдаёт сервоимпульсы 50 Гц для DFR0523, сейчас стоп-импульс. 5V больше не измеряется. Подтяжка R1 10 кОм остаётся. Насос не подключён."
     },
     {
       "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
@@ -841,5 +824,5 @@
     "ru": "После перестановки на BB830. Положение по описанию владельца и трём фотографиям. Прозвонка не подтверждена."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-20T13:03:25.091Z"
+  "updatedAt": "2026-12-20T14:41:52.797Z"
 }

@@ -150,8 +150,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "56",
-        "ru": "56"
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
       }
     },
     {
@@ -162,8 +162,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "57",
-        "ru": "57"
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
       }
     },
     {
@@ -174,8 +174,8 @@
       "rotation": 180,
       "mount": "board",
       "label": {
-        "en": "58",
-        "ru": "58"
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
       }
     },
     {
@@ -186,8 +186,8 @@
       "rotation": 0,
       "mount": "board",
       "label": {
-        "en": "a46",
-        "ru": "a46"
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
       }
     },
     {
@@ -241,8 +241,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Unplug the Micro-USB from ESP32 board #1. Pump and MOSFET stay disconnected. Meter on DC V: black on the black GND post, red on the metal pin of the purple jumper at a45.",
-        "ru": "Выньте Micro-USB из платы ESP32 №1. Насос и MOSFET отключены. Мультиметр на DC V: чёрный на чёрный штырь GND, красный на металл фиолетовой перемычки в a45."
+        "en": "Prove 0 V on both supply rails before anything is touched.",
+        "ru": "Убедитесь, что на обеих шинах питания 0 В, прежде чем что-либо трогать."
       },
       "expected": {
         "en": "Below 0.1 V.",
@@ -256,9 +256,7 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2",
-        "m-com-post",
-        "m-v-3v3"
+        "ground-2"
       ],
       "layout": {
         "devices": [
@@ -282,38 +280,135 @@
       },
       "actions": [
         {
+          "title": {
+            "en": "Unplug USB at the PC",
+            "ru": "Выньте USB из ПК"
+          },
+          "instruction": {
+            "en": "Pull the USB plug out of the PC. The board goes dark.",
+            "ru": "Выньте вилку USB из ПК. Плата гаснет."
+          },
+          "expected": {
+            "en": "No LED on ESP32 board #1.",
+            "ru": "Светодиоды на плате ESP32 №1 не горят."
+          },
+          "targets": [
+            "esp",
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "Pump and external 12 V are disconnected",
+            "ru": "Насос и внешние 12 В отключены"
+          },
+          "instruction": {
+            "en": "Look at the pump, the MOSFET and the 12V-IN terminals.",
+            "ru": "Посмотрите на насос, MOSFET и клеммы 12V-IN."
+          },
+          "expected": {
+            "en": "Nothing is connected there.",
+            "ru": "Там ничего не подключено."
+          },
+          "targets": [
+            "iso:IN+",
+            "iso:IN-"
+          ]
+        },
+        {
+          "title": {
+            "en": "Selector to DC V",
+            "ru": "Переключатель на DC V"
+          },
+          "instruction": {
+            "en": "Turn the selector to V⎓. Black lead in COM, red in VΩ.",
+            "ru": "Поставьте переключатель на V⎓. Чёрный провод в COM, красный в VΩ."
+          },
+          "expected": {
+            "en": "The display shows DC V.",
+            "ru": "На дисплее DC V."
+          },
           "device": "DMM",
           "control": "dial",
-          "value": "dc",
+          "value": "dc"
+        },
+        {
+          "title": {
+            "en": "3V3: GND post to a45",
+            "ru": "3V3: штырь GND и a45"
+          },
           "instruction": {
-            "en": "Set the selector to DC V.",
-            "ru": "Поставьте переключатель на DC V."
+            "en": "Black on the black GND post, red on the metal pin of the purple jumper at a45.",
+            "ru": "Чёрный на чёрный штырь GND, красный на металл фиолетовой перемычки в a45."
+          },
+          "expected": {
+            "en": "Below 0.1 V.",
+            "ru": "Ниже 0,1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-post",
+            "m-v-3v3"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              0.1
+            ]
+          }
+        },
+        {
+          "title": {
+            "en": "5V: GND post to the row of a57",
+            "ru": "5V: штырь GND и ряд a57"
+          },
+          "instruction": {
+            "en": "Black stays on the GND post. Red on the metal pin of the white jumper in row 57.",
+            "ru": "Чёрный остаётся на штыре GND. Красный на металл белой перемычки в ряду 57."
+          },
+          "expected": {
+            "en": "Below 0.1 V.",
+            "ru": "Ниже 0,1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-post",
+            "m-v-5v"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              0.1
+            ]
           }
         }
       ],
       "meter": "DMM",
-      "mode": "voltage",
-      "preview": {
-        "kind": "meter",
-        "dial": "dc",
-        "value": 0,
-        "unit": "V",
-        "range": [
-          -0.1,
-          0.1
-        ]
-      },
-      "completed": true
+      "mode": "voltage"
     },
     {
       "title": {
-        "en": "One approved test despite the 3V3 overshoot",
-        "ru": "Один разрешённый тест при выбросе 3V3"
+        "en": "Cable for the start, new approval needed",
+        "ru": "Кабель для старта, нужно новое разрешение"
       },
       "power": "off",
       "instruction": {
-        "en": "Approved 2026-12-19 for one captured start with the DFR0845 logic side only. Go back to the single Delock 83901 2 m cable, without the extension. Leave its PC end unplugged. SEN0601, external 12 V and pump stay disconnected.",
-        "ru": "Разрешено 2026-12-19: один старт с захватом, только сторона логики DFR0845. Вернитесь к одному кабелю Delock 83901 2 м, без удлинителя. Конец со стороны ПК не вставляйте. SEN0601, внешние 12 В и насос отключены."
+        "en": "The approval of 2026-12-19 was for one captured start with the DFR0845 logic side. That start has happened without a capture. Ask for a new approval before repeating it. SEN0601, external 12 V and pump stay disconnected.",
+        "ru": "Разрешение от 2026-12-19 было на один старт с захватом, только сторона логики DFR0845. Этот старт прошёл без записи. Перед повтором получите новое разрешение. SEN0601, внешние 12 В и насос отключены."
       },
       "expected": {
         "en": "One 2 m cable in the board, its PC end free.",
@@ -349,7 +444,79 @@
           "sen-blue"
         ]
       },
-      "completed": true
+      "actions": [
+        {
+          "title": {
+            "en": "New approval for this start",
+            "ru": "Новое разрешение на этот старт"
+          },
+          "instruction": {
+            "en": "Decide whether you accept another start with the DFR0845 on 3V3, and tell Claude. The ESP32 may be damaged.",
+            "ru": "Решите, согласны ли вы на ещё один старт с DFR0845 на 3V3, и напишите Claude. ESP32 может повредиться."
+          },
+          "expected": {
+            "en": "You have approved this start.",
+            "ru": "Вы разрешили этот старт."
+          },
+          "stop": {
+            "en": "No approval: leave USB out.",
+            "ru": "Разрешения нет: не вставляйте USB."
+          }
+        },
+        {
+          "title": {
+            "en": "Remove the 1 m extension",
+            "ru": "Уберите удлинитель 1 м"
+          },
+          "instruction": {
+            "en": "Take the extension out of the USB path.",
+            "ru": "Уберите удлинитель из линии USB."
+          },
+          "expected": {
+            "en": "One cable is left.",
+            "ru": "Остался один кабель."
+          },
+          "targets": [
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "2 m cable to the board, PC end free",
+            "ru": "Кабель 2 м к плате, конец ПК свободен"
+          },
+          "instruction": {
+            "en": "Plug the Delock 83901 2 m cable into ESP32 board #1. Leave its PC end unplugged.",
+            "ru": "Вставьте кабель Delock 83901 2 м в плату ESP32 №1. Конец со стороны ПК не вставляйте."
+          },
+          "expected": {
+            "en": "The PC end lies free.",
+            "ru": "Конец со стороны ПК свободен."
+          },
+          "targets": [
+            "esp",
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "SEN0601 is disconnected",
+            "ru": "SEN0601 отключён"
+          },
+          "instruction": {
+            "en": "Look at the six green screw terminals of the DFR0845.",
+            "ru": "Посмотрите на шесть зелёных винтовых клемм DFR0845."
+          },
+          "expected": {
+            "en": "All six are empty.",
+            "ru": "Все шесть пусты."
+          },
+          "targets": [
+            "iso",
+            "SOIL1"
+          ]
+        }
+      ]
     },
     {
       "title": {
@@ -358,8 +525,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "USB out. Set the small 120 Ω switch on the DFR0845 to OFF. Push one male-to-male jumper into each free hole: j56 (GPIO18), j57 (GPIO19), j58 (GND), a46 (3V3). Plug the Gravity cable into the module, then push its female ends on: T (green) to j56, R (blue) to j57, − (black) to j58, + (red) to a46. Trust the printed T, R, −, + if your colours differ.",
-        "ru": "USB вынут. Переключатель 120 Ω на DFR0845 в положение OFF. Вставьте по одной перемычке папа-папа в свободные отверстия: j56 (GPIO18), j57 (GPIO19), j58 (GND), a46 (3V3). Вставьте кабель Gravity в модуль и наденьте его гнёзда: T (зелёный) на j56, R (синий) на j57, − (чёрный) на j58, + (красный) на a46. Если цвета другие, верьте надписям T, R, −, +."
+        "en": "USB out. The cable ends are female, so each one goes onto a male-to-male jumper, never into a hole.",
+        "ru": "USB вынут. На концах кабеля гнёзда, поэтому каждое надевается на перемычку папа-папа, а не вставляется в отверстие."
       },
       "expected": {
         "en": "Four wires match the diagram. All six green screw terminals are empty.",
@@ -383,7 +550,224 @@
           "sen-blue"
         ]
       },
-      "completed": true
+      "actions": [
+        {
+          "title": {
+            "en": "120 Ω switch to OFF",
+            "ru": "Переключатель 120 Ω в OFF"
+          },
+          "instruction": {
+            "en": "Set the small 120 Ω switch on the DFR0845 to OFF.",
+            "ru": "Поставьте маленький переключатель 120 Ω на DFR0845 в OFF."
+          },
+          "expected": {
+            "en": "The switch points to OFF.",
+            "ru": "Переключатель стоит на OFF."
+          },
+          "targets": [
+            "iso"
+          ]
+        },
+        {
+          "title": {
+            "en": "Jumper into j56",
+            "ru": "Перемычка в j56"
+          },
+          "instruction": {
+            "en": "Push one male end of a male-to-male jumper into j56 (GPIO18).",
+            "ru": "Вставьте один штырь перемычки папа-папа в j56 (GPIO18)."
+          },
+          "expected": {
+            "en": "The other male end stands free.",
+            "ru": "Второй штырь остаётся свободным."
+          },
+          "targets": [
+            "tx",
+            "tx:leg"
+          ]
+        },
+        {
+          "title": {
+            "en": "Jumper into j57",
+            "ru": "Перемычка в j57"
+          },
+          "instruction": {
+            "en": "Push one male end of a male-to-male jumper into j57 (GPIO19).",
+            "ru": "Вставьте один штырь перемычки папа-папа в j57 (GPIO19)."
+          },
+          "expected": {
+            "en": "The other male end stands free.",
+            "ru": "Второй штырь остаётся свободным."
+          },
+          "targets": [
+            "rx",
+            "rx:leg"
+          ]
+        },
+        {
+          "title": {
+            "en": "Jumper into j58",
+            "ru": "Перемычка в j58"
+          },
+          "instruction": {
+            "en": "Push one male end of a male-to-male jumper into j58 (GND).",
+            "ru": "Вставьте один штырь перемычки папа-папа в j58 (GND)."
+          },
+          "expected": {
+            "en": "The other male end stands free.",
+            "ru": "Второй штырь остаётся свободным."
+          },
+          "targets": [
+            "gnd",
+            "gnd:leg"
+          ]
+        },
+        {
+          "title": {
+            "en": "Jumper into a46",
+            "ru": "Перемычка в a46"
+          },
+          "instruction": {
+            "en": "Push one male end of a male-to-male jumper into a46 (3V3).",
+            "ru": "Вставьте один штырь перемычки папа-папа в a46 (3V3)."
+          },
+          "expected": {
+            "en": "The other male end stands free.",
+            "ru": "Второй штырь остаётся свободным."
+          },
+          "targets": [
+            "v33",
+            "v33:leg"
+          ]
+        },
+        {
+          "title": {
+            "en": "White plug into the DFR0845",
+            "ru": "Белый штекер в DFR0845"
+          },
+          "instruction": {
+            "en": "Push the white keyed plug of the Gravity cable into the module.",
+            "ru": "Вставьте белый штекер с ключом кабеля Gravity в модуль."
+          },
+          "expected": {
+            "en": "The plug sits flush.",
+            "ru": "Штекер сидит до упора."
+          },
+          "targets": [
+            "cable",
+            "iso"
+          ]
+        },
+        {
+          "title": {
+            "en": "Green female end onto j56",
+            "ru": "Зелёное гнездо на j56"
+          },
+          "instruction": {
+            "en": "Push the green female Dupont end (T) onto the free male end of the jumper in j56.",
+            "ru": "Наденьте зелёное гнездо Dupont (T) на свободный штырь перемычки в j56."
+          },
+          "expected": {
+            "en": "It sits on the jumper, not in a hole.",
+            "ru": "Оно сидит на перемычке, а не в отверстии."
+          },
+          "targets": [
+            "dfr-t",
+            "tx"
+          ]
+        },
+        {
+          "title": {
+            "en": "Blue female end onto j57",
+            "ru": "Синее гнездо на j57"
+          },
+          "instruction": {
+            "en": "Push the blue female Dupont end (R) onto the free male end of the jumper in j57.",
+            "ru": "Наденьте синее гнездо Dupont (R) на свободный штырь перемычки в j57."
+          },
+          "expected": {
+            "en": "It sits on the jumper, not in a hole.",
+            "ru": "Оно сидит на перемычке, а не в отверстии."
+          },
+          "targets": [
+            "dfr-r",
+            "rx"
+          ]
+        },
+        {
+          "title": {
+            "en": "Black female end onto j58",
+            "ru": "Чёрное гнездо на j58"
+          },
+          "instruction": {
+            "en": "Push the black female Dupont end (−) onto the free male end of the jumper in j58.",
+            "ru": "Наденьте чёрное гнездо Dupont (−) на свободный штырь перемычки в j58."
+          },
+          "expected": {
+            "en": "It sits on the jumper, not in a hole.",
+            "ru": "Оно сидит на перемычке, а не в отверстии."
+          },
+          "targets": [
+            "dfr-gnd",
+            "gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Red female end onto a46",
+            "ru": "Красное гнездо на a46"
+          },
+          "instruction": {
+            "en": "Push the red female Dupont end (+) onto the free male end of the jumper in a46.",
+            "ru": "Наденьте красное гнездо Dupont (+) на свободный штырь перемычки в a46."
+          },
+          "expected": {
+            "en": "It sits on the jumper, not in a hole.",
+            "ru": "Оно сидит на перемычке, а не в отверстии."
+          },
+          "targets": [
+            "dfr-3v3",
+            "v33"
+          ]
+        },
+        {
+          "title": {
+            "en": "Compare T, R, −, + with the print",
+            "ru": "Сверьте T, R, −, + с надписью"
+          },
+          "instruction": {
+            "en": "Follow each wire from the print on the module to its hole. The print counts, not the colour.",
+            "ru": "Проследите каждый провод от надписи на модуле до отверстия. Верьте надписи, а не цвету."
+          },
+          "expected": {
+            "en": "T to j56, R to j57, − to j58, + to a46.",
+            "ru": "T к j56, R к j57, − к j58, + к a46."
+          },
+          "targets": [
+            "dfr-t",
+            "dfr-r",
+            "dfr-gnd",
+            "dfr-3v3"
+          ]
+        },
+        {
+          "title": {
+            "en": "All six screw terminals are empty",
+            "ru": "Все шесть винтовых клемм пусты"
+          },
+          "instruction": {
+            "en": "Look at the green terminals.",
+            "ru": "Посмотрите на зелёные клеммы."
+          },
+          "expected": {
+            "en": "No wire in any of them.",
+            "ru": "Ни в одной нет провода."
+          },
+          "targets": [
+            "iso"
+          ]
+        }
+      ]
     },
     {
       "title": {
@@ -392,12 +776,12 @@
       },
       "power": "off",
       "instruction": {
-        "en": "USB out. Meter on continuity: black on the j58 pin, red on the a46 pin. Hold for 3 seconds. Keep black on j58 and repeat with red on a57 (5V), j56 and j57. Last, check j56 against j57.",
-        "ru": "USB вынут. Мультиметр на прозвонке: чёрный на штырь j58, красный на штырь a46. Держите 3 секунды. Чёрный оставьте на j58 и повторите с красным на a57 (5V), j56 и j57. В конце проверьте j56 относительно j57."
+        "en": "USB out, and step 1 has shown 0 V on 3V3 and 5V. Never test continuity on a circuit with voltage.",
+        "ru": "USB вынут, и шаг 1 показал 0 В на 3V3 и 5V. Никогда не прозванивайте цепь под напряжением."
       },
       "expected": {
-        "en": "No steady tone on any of the five pairs. A short chirp while capacitors charge is fine.",
-        "ru": "Нет постоянного сигнала ни на одной из пяти пар. Короткий писк при заряде конденсаторов допустим."
+        "en": "A tone on the common ground. No steady tone on the other five pairs.",
+        "ru": "Сигнал на общей земле. На остальных пяти парах нет постоянного сигнала."
       },
       "stop": {
         "en": "Steady tone: unplug the Gravity cable and recheck the wiring.",
@@ -407,9 +791,7 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2",
-        "m-com-gnd",
-        "m-v-33"
+        "ground-2"
       ],
       "layout": {
         "removed": [
@@ -421,23 +803,316 @@
       },
       "actions": [
         {
+          "title": {
+            "en": "Selector to •))) ▷│",
+            "ru": "Переключатель на •))) ▷│"
+          },
+          "instruction": {
+            "en": "Turn the selector to the shared position •))) ▷│. Black lead in COM, red in VΩ.",
+            "ru": "Поставьте переключатель на общую позицию •))) ▷│. Чёрный провод в COM, красный в VΩ."
+          },
+          "expected": {
+            "en": "The display is on.",
+            "ru": "Дисплей включён."
+          },
           "device": "DMM",
           "control": "dial",
-          "value": "continuity",
+          "value": "continuity"
+        },
+        {
+          "title": {
+            "en": "SELECT until •))) shows",
+            "ru": "SELECT, пока не появится •)))"
+          },
           "instruction": {
-            "en": "Set the selector to •))) ▷│ and press SELECT until •))) appears on the display. ▷│ is the diode test, not this one. Black in COM, red in VΩ. Touch the tips together: it must beep.",
-            "ru": "Поставьте переключатель на •))) ▷│ и нажимайте SELECT, пока на экране не появится •))). Значок ▷│ это проверка диодов, она не нужна. Чёрный в COM, красный в VΩ. Соедините щупы: должен быть писк."
+            "en": "Press SELECT until •))) shows on the display. ▷│ is the diode test, not this one.",
+            "ru": "Нажимайте SELECT, пока на дисплее не появится •))). ▷│ это проверка диодов, она не нужна."
+          },
+          "expected": {
+            "en": "•))) on the display.",
+            "ru": "На дисплее •)))."
+          },
+          "device": "DMM",
+          "control": "select"
+        },
+        {
+          "title": {
+            "en": "Touch the two tips together",
+            "ru": "Соедините два щупа"
+          },
+          "instruction": {
+            "en": "Touch the black and the red tip together.",
+            "ru": "Соедините чёрный и красный щупы."
+          },
+          "expected": {
+            "en": "A steady tone. Without it this test proves nothing.",
+            "ru": "Постоянный сигнал. Без него проверка ничего не доказывает."
+          },
+          "targets": [
+            "DMM"
+          ],
+          "leads": [],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "continuity"
+          }
+        },
+        {
+          "title": {
+            "en": "Common ground: j58 to the GND post",
+            "ru": "Общая земля: j58 и штырь GND"
+          },
+          "instruction": {
+            "en": "Black on the jumper in j58, red on the black GND post.",
+            "ru": "Чёрный на перемычку в j58, красный на чёрный штырь GND."
+          },
+          "expected": {
+            "en": "A steady tone. Both are the same ground.",
+            "ru": "Постоянный сигнал. Это одна земля."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-blackpost"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "continuity"
+          },
+          "stop": {
+            "en": "No tone: the common ground is missing. Do not continue.",
+            "ru": "Нет сигнала: общей земли нет. Не продолжайте."
+          }
+        },
+        {
+          "title": {
+            "en": "3V3: j58 to a46",
+            "ru": "3V3: j58 и a46"
+          },
+          "instruction": {
+            "en": "Black on j58, red on the jumper in a46. Hold for 3 seconds.",
+            "ru": "Чёрный на j58, красный на перемычку в a46. Держите 3 секунды."
+          },
+          "expected": {
+            "en": "No steady tone. A short chirp while capacitors charge is fine.",
+            "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-33"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
+          }
+        },
+        {
+          "title": {
+            "en": "5V: j58 to the row of a57",
+            "ru": "5V: j58 и ряд a57"
+          },
+          "instruction": {
+            "en": "Black stays on j58, red on the metal pin of the white jumper in row 57. Hold for 3 seconds.",
+            "ru": "Чёрный остаётся на j58, красный на металл белой перемычки в ряду 57. Держите 3 секунды."
+          },
+          "expected": {
+            "en": "No steady tone. A short chirp while capacitors charge is fine.",
+            "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-5v"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
+          }
+        },
+        {
+          "title": {
+            "en": "T: j58 to j56",
+            "ru": "T: j58 и j56"
+          },
+          "instruction": {
+            "en": "Black stays on j58, red on the jumper in j56.",
+            "ru": "Чёрный остаётся на j58, красный на перемычку в j56."
+          },
+          "expected": {
+            "en": "No steady tone. A short chirp while capacitors charge is fine.",
+            "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-tx"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
+          }
+        },
+        {
+          "title": {
+            "en": "R: j58 to j57",
+            "ru": "R: j58 и j57"
+          },
+          "instruction": {
+            "en": "Black stays on j58, red on the jumper in j57.",
+            "ru": "Чёрный остаётся на j58, красный на перемычку в j57."
+          },
+          "expected": {
+            "en": "No steady tone. A short chirp while capacitors charge is fine.",
+            "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-rx"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
+          }
+        },
+        {
+          "title": {
+            "en": "T to R: j56 to j57",
+            "ru": "T и R: j56 и j57"
+          },
+          "instruction": {
+            "en": "Black on the jumper in j56, red on the jumper in j57.",
+            "ru": "Чёрный на перемычку в j56, красный на перемычку в j57."
+          },
+          "expected": {
+            "en": "No steady tone. A short chirp while capacitors charge is fine.",
+            "ru": "Нет постоянного сигнала. Короткий писк при заряде конденсаторов допустим."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-tx",
+            "m-v-rx"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
           }
         }
       ],
       "meter": "DMM",
-      "mode": "continuity",
-      "preview": {
-        "kind": "meter",
-        "dial": "continuity",
-        "state": "noTone"
+      "mode": "continuity"
+    },
+    {
+      "title": {
+        "en": "No voltage on the isolated side",
+        "ru": "Нет напряжения на изолированной стороне"
       },
-      "completed": true
+      "power": "off",
+      "instruction": {
+        "en": "USB out. Prove 0 V on the RS485 side before the continuity test there.",
+        "ru": "USB вынут. Убедитесь, что на стороне RS485 0 В, прежде чем прозванивать её."
+      },
+      "expected": {
+        "en": "Below 1 V.",
+        "ru": "Ниже 1 В."
+      },
+      "stop": {
+        "en": "Above 1 V: wait, and find the remaining supply.",
+        "ru": "Выше 1 В: подождите и найдите оставшийся источник."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "title": {
+            "en": "Selector to DC V",
+            "ru": "Переключатель на DC V"
+          },
+          "instruction": {
+            "en": "Turn the selector to V⎓. Black lead in COM, red in VΩ.",
+            "ru": "Поставьте переключатель на V⎓. Чёрный провод в COM, красный в VΩ."
+          },
+          "expected": {
+            "en": "The display shows DC V.",
+            "ru": "На дисплее DC V."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc"
+        },
+        {
+          "title": {
+            "en": "0 V: RS485 GND to RS485 12V",
+            "ru": "0 В: GND RS485 и 12V RS485"
+          },
+          "instruction": {
+            "en": "Black on the RS485 GND screw, red on the RS485 12V screw. They are neighbours, so do not bridge them with the tips.",
+            "ru": "Чёрный на винт GND RS485, красный на винт 12V RS485. Винты рядом, не замкните их щупами."
+          },
+          "expected": {
+            "en": "Below 1 V.",
+            "ru": "Ниже 1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-iso",
+            "m-v-iso"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              1
+            ]
+          }
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
@@ -446,8 +1121,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Keep the black lead on j58. Move the red lead to the RS485 GND screw.",
-        "ru": "Чёрный щуп оставьте на j58. Красный перенесите на винт GND RS485."
+        "en": "The previous step has shown 0 V on the RS485 side.",
+        "ru": "Предыдущий шаг показал 0 В на стороне RS485."
       },
       "expected": {
         "en": "No tone.",
@@ -461,9 +1136,7 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2",
-        "m-com-gnd",
-        "m-v-isognd"
+        "ground-2"
       ],
       "layout": {
         "removed": [
@@ -475,23 +1148,162 @@
       },
       "actions": [
         {
+          "title": {
+            "en": "Selector to •))) ▷│",
+            "ru": "Переключатель на •))) ▷│"
+          },
+          "instruction": {
+            "en": "Turn the selector to the shared position •))) ▷│. Black lead in COM, red in VΩ.",
+            "ru": "Поставьте переключатель на общую позицию •))) ▷│. Чёрный провод в COM, красный в VΩ."
+          },
+          "expected": {
+            "en": "The display is on.",
+            "ru": "Дисплей включён."
+          },
           "device": "DMM",
           "control": "dial",
-          "value": "continuity",
+          "value": "continuity"
+        },
+        {
+          "title": {
+            "en": "SELECT until •))) shows",
+            "ru": "SELECT, пока не появится •)))"
+          },
           "instruction": {
-            "en": "Set the selector to •))) ▷│ and press SELECT until •))) appears on the display. ▷│ is the diode test, not this one. Black in COM, red in VΩ. Touch the tips together: it must beep.",
-            "ru": "Поставьте переключатель на •))) ▷│ и нажимайте SELECT, пока на экране не появится •))). Значок ▷│ это проверка диодов, она не нужна. Чёрный в COM, красный в VΩ. Соедините щупы: должен быть писк."
+            "en": "Press SELECT until •))) shows on the display. ▷│ is the diode test, not this one.",
+            "ru": "Нажимайте SELECT, пока на дисплее не появится •))). ▷│ это проверка диодов, она не нужна."
+          },
+          "expected": {
+            "en": "•))) on the display.",
+            "ru": "На дисплее •)))."
+          },
+          "device": "DMM",
+          "control": "select"
+        },
+        {
+          "title": {
+            "en": "Touch the two tips together",
+            "ru": "Соедините два щупа"
+          },
+          "instruction": {
+            "en": "Touch the black and the red tip together.",
+            "ru": "Соедините чёрный и красный щупы."
+          },
+          "expected": {
+            "en": "A steady tone. Without it this test proves nothing.",
+            "ru": "Постоянный сигнал. Без него проверка ничего не доказывает."
+          },
+          "targets": [
+            "DMM"
+          ],
+          "leads": [],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "continuity"
+          }
+        },
+        {
+          "title": {
+            "en": "j58 to RS485 GND",
+            "ru": "j58 и GND RS485"
+          },
+          "instruction": {
+            "en": "Black on the jumper in j58, red on the RS485 GND screw.",
+            "ru": "Чёрный на перемычку в j58, красный на винт GND RS485."
+          },
+          "expected": {
+            "en": "No tone.",
+            "ru": "Нет сигнала."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-gnd",
+            "m-v-isognd"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "continuity",
+            "state": "noTone"
           }
         }
       ],
       "meter": "DMM",
-      "mode": "continuity",
-      "preview": {
-        "kind": "meter",
-        "dial": "continuity",
-        "state": "noTone"
+      "mode": "continuity"
+    },
+    {
+      "title": {
+        "en": "Before power: ARMED and meter ready",
+        "ru": "До питания: ARMED и прибор готов"
       },
-      "completed": true
+      "power": "off",
+      "instruction": {
+        "en": "USB stays out of the PC until both actions are done.",
+        "ru": "USB не вставляйте в ПК, пока не выполнены оба действия."
+      },
+      "expected": {
+        "en": "The oscilloscope is armed and the meter shows DC V.",
+        "ru": "Осциллограф взведён, прибор показывает DC V."
+      },
+      "stop": {
+        "en": "Not armed, or USB is already plugged in: stop and tell Claude.",
+        "ru": "Не взведён или USB уже вставлен: остановитесь и напишите Claude."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "layout": {
+        "removed": [
+          "sen-brown",
+          "sen-black",
+          "sen-yellow",
+          "sen-blue"
+        ]
+      },
+      "actions": [
+        {
+          "title": {
+            "en": "Claude confirms ARMED",
+            "ru": "Claude подтверждает ARMED"
+          },
+          "instruction": {
+            "en": "Ask Claude whether the oscilloscope is armed. Do not continue without this answer. The cold start happens only once.",
+            "ru": "Спросите Claude, взведён ли осциллограф. Без ответа не продолжайте. Холодный старт бывает только один раз."
+          },
+          "expected": {
+            "en": "Claude says ARMED.",
+            "ru": "Claude пишет ARMED."
+          },
+          "targets": [
+            "rigol"
+          ]
+        },
+        {
+          "title": {
+            "en": "Selector to DC V",
+            "ru": "Переключатель на DC V"
+          },
+          "instruction": {
+            "en": "Turn the selector to V⎓. Black lead in COM, red in VΩ.",
+            "ru": "Поставьте переключатель на V⎓. Чёрный провод в COM, красный в VΩ."
+          },
+          "expected": {
+            "en": "The display shows DC V.",
+            "ru": "На дисплее DC V."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc"
+        }
+      ],
+      "meter": "DMM",
+      "mode": "voltage"
     },
     {
       "title": {
@@ -500,8 +1312,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Wait until Claude says the oscilloscope is ARMED, then plug USB into the PC once and leave it in. Meter on DC V: black on j58, red on a46.",
-        "ru": "Дождитесь сообщения Claude, что осциллограф ВЗВЕДЁН, затем один раз вставьте USB в ПК и не вынимайте. Мультиметр на DC V: чёрный на j58, красный на a46."
+        "en": "Only after the previous step. The meter stays on DC V.",
+        "ru": "Только после предыдущего шага. Прибор остаётся на DC V."
       },
       "expected": {
         "en": "3.2 to 3.4 V.",
@@ -516,9 +1328,7 @@
         "rigol-ch2-bnc",
         "ground-1",
         "ground-2",
-        "esp-micro-usb",
-        "m-com-gnd",
-        "m-v-33"
+        "esp-micro-usb"
       ],
       "layout": {
         "devices": [
@@ -536,12 +1346,53 @@
       },
       "actions": [
         {
-          "device": "DMM",
-          "control": "dial",
-          "value": "dc",
+          "title": {
+            "en": "Plug USB into the PC once",
+            "ru": "Один раз вставьте USB в ПК"
+          },
           "instruction": {
-            "en": "Set the selector to DC V.",
-            "ru": "Поставьте переключатель на DC V."
+            "en": "Plug the 2 m cable into the PC once and leave it in.",
+            "ru": "Один раз вставьте кабель 2 м в ПК и не вынимайте."
+          },
+          "expected": {
+            "en": "The board starts. No heat, no smell.",
+            "ru": "Плата запускается. Нет нагрева и запаха."
+          },
+          "targets": [
+            "esp-micro-usb"
+          ]
+        },
+        {
+          "title": {
+            "en": "3V3: j58 to a46",
+            "ru": "3V3: j58 и a46"
+          },
+          "instruction": {
+            "en": "Black on the jumper in j58, red on the jumper in a46.",
+            "ru": "Чёрный на перемычку в j58, красный на перемычку в a46."
+          },
+          "expected": {
+            "en": "3.2 to 3.4 V.",
+            "ru": "От 3,2 до 3,4 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "esp-micro-usb",
+            "m-com-gnd",
+            "m-v-33"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 3.3,
+            "unit": "V",
+            "range": [
+              3.2,
+              3.4
+            ]
           }
         }
       ],
@@ -549,18 +1400,7 @@
       "max": 3.4,
       "unit": "V",
       "meter": "DMM",
-      "mode": "voltage",
-      "preview": {
-        "kind": "meter",
-        "dial": "dc",
-        "value": 3.3,
-        "unit": "V",
-        "range": [
-          3.2,
-          3.4
-        ]
-      },
-      "completed": true
+      "mode": "voltage"
     },
     {
       "title": {
@@ -569,8 +1409,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Keep DC V. Move black to the RS485 GND screw and red to the RS485 12V screw. Do not use ESP32 GND as the reference.",
-        "ru": "Оставьте DC V. Чёрный перенесите на винт GND RS485, красный на винт 12V RS485. Не используйте GND ESP32 как опору."
+        "en": "The meter stays on DC V.",
+        "ru": "Прибор остаётся на DC V."
       },
       "expected": {
         "en": "About 12 V, positive. Accept 10.5 to 14 V with no load.",
@@ -585,9 +1425,7 @@
         "rigol-ch2-bnc",
         "ground-1",
         "ground-2",
-        "esp-micro-usb",
-        "m-com-iso",
-        "m-v-iso"
+        "esp-micro-usb"
       ],
       "layout": {
         "devices": [
@@ -605,12 +1443,36 @@
       },
       "actions": [
         {
-          "device": "DMM",
-          "control": "dial",
-          "value": "dc",
+          "title": {
+            "en": "12 V: RS485 GND to RS485 12V",
+            "ru": "12 В: GND RS485 и 12V RS485"
+          },
           "instruction": {
-            "en": "Set the selector to DC V.",
-            "ru": "Поставьте переключатель на DC V."
+            "en": "Black on the RS485 GND screw, red on the RS485 12V screw. The screws are neighbours: never bridge them with the tips. ESP32 GND is not the reference.",
+            "ru": "Чёрный на винт GND RS485, красный на винт 12V RS485. Винты рядом: не замкните их щупами. GND ESP32 здесь не опора."
+          },
+          "expected": {
+            "en": "10.5 to 14 V, positive, with no load.",
+            "ru": "От 10,5 до 14 В, положительное, без нагрузки."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "esp-micro-usb",
+            "m-com-iso",
+            "m-v-iso"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 12,
+            "unit": "V",
+            "range": [
+              10.5,
+              14
+            ]
           }
         }
       ],
@@ -618,18 +1480,7 @@
       "max": 14,
       "unit": "V",
       "meter": "DMM",
-      "mode": "voltage",
-      "preview": {
-        "kind": "meter",
-        "dial": "dc",
-        "value": 12,
-        "unit": "V",
-        "range": [
-          10.5,
-          14
-        ]
-      },
-      "completed": true
+      "mode": "voltage"
     },
     {
       "title": {
@@ -638,8 +1489,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Remove power. Keep the meter on the RS485 12V and GND screws until the reading falls.",
-        "ru": "Снимите питание. Держите щупы на винтах 12V и GND RS485, пока показание не упадёт."
+        "en": "The meter stays on DC V. Nothing is rewired before the reading is below 1 V.",
+        "ru": "Прибор остаётся на DC V. До показания ниже 1 В ничего не переключайте."
       },
       "expected": {
         "en": "Below 1 V.",
@@ -653,9 +1504,7 @@
         "rigol-ch1-bnc",
         "rigol-ch2-bnc",
         "ground-1",
-        "ground-2",
-        "m-com-iso",
-        "m-v-iso"
+        "ground-2"
       ],
       "layout": {
         "removed": [
@@ -667,28 +1516,58 @@
       },
       "actions": [
         {
-          "device": "DMM",
-          "control": "dial",
-          "value": "dc",
+          "title": {
+            "en": "Unplug USB at the PC",
+            "ru": "Выньте USB из ПК"
+          },
           "instruction": {
-            "en": "Set the selector to DC V.",
-            "ru": "Поставьте переключатель на DC V."
+            "en": "Pull the USB plug out of the PC.",
+            "ru": "Выньте вилку USB из ПК."
+          },
+          "expected": {
+            "en": "The board goes dark.",
+            "ru": "Плата гаснет."
+          },
+          "targets": [
+            "esp",
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "0 V: RS485 GND to RS485 12V",
+            "ru": "0 В: GND RS485 и 12V RS485"
+          },
+          "instruction": {
+            "en": "Black on RS485 GND, red on RS485 12V. Wait until the reading falls.",
+            "ru": "Чёрный на GND RS485, красный на 12V RS485. Дождитесь падения показания."
+          },
+          "expected": {
+            "en": "Below 1 V.",
+            "ru": "Ниже 1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-iso",
+            "m-v-iso"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              1
+            ]
           }
         }
       ],
       "meter": "DMM",
-      "mode": "voltage",
-      "preview": {
-        "kind": "meter",
-        "dial": "dc",
-        "value": 0,
-        "unit": "V",
-        "range": [
-          -0.1,
-          1
-        ]
-      },
-      "completed": true
+      "mode": "voltage"
     },
     {
       "title": {
@@ -697,8 +1576,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Power off. Remove the meter leads. Screw in the sensor wires: brown to 12V, black to GND, yellow to A, blue to B, all in the RS485 group. Leave both 12V-IN screws empty. Tug each wire gently, then push the probe fully into moist soil.",
-        "ru": "Питание снято. Уберите щупы. Закрепите провода датчика: коричневый в 12V, чёрный в GND, жёлтый в A, синий в B, всё в группе RS485. Обе клеммы 12V-IN пустые. Слегка потяните каждый провод, затем полностью введите датчик во влажную почву."
+        "en": "Power off. The step before has shown below 1 V on the RS485 side.",
+        "ru": "Питание снято. Предыдущий шаг показал ниже 1 В на стороне RS485."
       },
       "expected": {
         "en": "Four wires are tight and no loose strands touch.",
@@ -714,7 +1593,196 @@
         "ground-1",
         "ground-2"
       ],
-      "completed": true
+      "actions": [
+        {
+          "title": {
+            "en": "Remove the meter leads",
+            "ru": "Уберите щупы"
+          },
+          "instruction": {
+            "en": "Take both tips off the terminals.",
+            "ru": "Снимите оба щупа с клемм."
+          },
+          "expected": {
+            "en": "Nothing touches the screws.",
+            "ru": "Ничего не касается винтов."
+          },
+          "targets": [
+            "DMM"
+          ]
+        },
+        {
+          "title": {
+            "en": "Brown wire into 12V",
+            "ru": "Коричневый провод в 12V"
+          },
+          "instruction": {
+            "en": "Screw the brown sensor wire into the RS485 terminal 12V.",
+            "ru": "Закрепите коричневый провод датчика в клемме 12V группы RS485."
+          },
+          "expected": {
+            "en": "The bare end is fully inside.",
+            "ru": "Голый конец полностью внутри."
+          },
+          "targets": [
+            "sen-brown",
+            "iso:12V"
+          ]
+        },
+        {
+          "title": {
+            "en": "Black wire into GND",
+            "ru": "Чёрный провод в GND"
+          },
+          "instruction": {
+            "en": "Screw the black sensor wire into the RS485 terminal GND.",
+            "ru": "Закрепите чёрный провод датчика в клемме GND группы RS485."
+          },
+          "expected": {
+            "en": "The bare end is fully inside.",
+            "ru": "Голый конец полностью внутри."
+          },
+          "targets": [
+            "sen-black",
+            "iso:GND"
+          ]
+        },
+        {
+          "title": {
+            "en": "Yellow wire into A",
+            "ru": "Жёлтый провод в A"
+          },
+          "instruction": {
+            "en": "Screw the yellow sensor wire into the RS485 terminal A.",
+            "ru": "Закрепите жёлтый провод датчика в клемме A группы RS485."
+          },
+          "expected": {
+            "en": "The bare end is fully inside.",
+            "ru": "Голый конец полностью внутри."
+          },
+          "targets": [
+            "sen-yellow",
+            "iso:A"
+          ]
+        },
+        {
+          "title": {
+            "en": "Blue wire into B",
+            "ru": "Синий провод в B"
+          },
+          "instruction": {
+            "en": "Screw the blue sensor wire into the RS485 terminal B.",
+            "ru": "Закрепите синий провод датчика в клемме B группы RS485."
+          },
+          "expected": {
+            "en": "The bare end is fully inside.",
+            "ru": "Голый конец полностью внутри."
+          },
+          "targets": [
+            "sen-blue",
+            "iso:B"
+          ]
+        },
+        {
+          "title": {
+            "en": "12V-IN stays empty",
+            "ru": "12V-IN пустой"
+          },
+          "instruction": {
+            "en": "Look at both 12V-IN screws.",
+            "ru": "Посмотрите на оба винта 12V-IN."
+          },
+          "expected": {
+            "en": "No wire in them.",
+            "ru": "В них нет проводов."
+          },
+          "targets": [
+            "iso:IN+",
+            "iso:IN-"
+          ]
+        },
+        {
+          "title": {
+            "en": "Tug each wire",
+            "ru": "Потяните каждый провод"
+          },
+          "instruction": {
+            "en": "Pull each of the four wires gently.",
+            "ru": "Слегка потяните каждый из четырёх проводов."
+          },
+          "expected": {
+            "en": "All four hold, no loose strands touch.",
+            "ru": "Все четыре держатся, свободные жилы не касаются друг друга."
+          },
+          "targets": [
+            "sen-brown",
+            "sen-black",
+            "sen-yellow",
+            "sen-blue"
+          ]
+        },
+        {
+          "title": {
+            "en": "Probe fully into moist soil",
+            "ru": "Датчик полностью во влажную почву"
+          },
+          "instruction": {
+            "en": "Push the probe into moist soil over its full length.",
+            "ru": "Введите датчик во влажную почву на всю длину."
+          },
+          "expected": {
+            "en": "The steel pins are covered.",
+            "ru": "Стальные штыри закрыты почвой."
+          },
+          "targets": [
+            "SOIL1"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "Before power: capture or not",
+        "ru": "До питания: запись или без неё"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "USB stays out of the PC.",
+        "ru": "USB не вставляйте в ПК."
+      },
+      "expected": {
+        "en": "Claude has answered.",
+        "ru": "Claude ответил."
+      },
+      "stop": {
+        "en": "No answer: leave USB out.",
+        "ru": "Нет ответа: не вставляйте USB."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "If a capture is wanted: Claude confirms ARMED",
+            "ru": "Если нужна запись: Claude подтверждает ARMED"
+          },
+          "instruction": {
+            "en": "Ask Claude whether a capture is wanted and whether the oscilloscope is armed.",
+            "ru": "Спросите Claude, нужна ли запись и взведён ли осциллограф."
+          },
+          "expected": {
+            "en": "ARMED, or no capture wanted.",
+            "ru": "ARMED, или запись не нужна."
+          },
+          "targets": [
+            "rigol"
+          ]
+        }
+      ]
     },
     {
       "title": {
@@ -723,8 +1791,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Apply power as in step 6 and tell Claude. The firmware must be set to SEN0601 at address 1. It reads over UART1 at 9600 8N1.",
-        "ru": "Подайте питание как в шаге 6 и сообщите Claude. Прошивка должна быть настроена на SEN0601 с адресом 1. Чтение идёт по UART1, 9600 8N1."
+        "en": "Only after the previous step. Tell Claude when the board is on. The firmware must be set to SEN0601 at address 1. It reads over UART1 at 9600 8N1.",
+        "ru": "Только после предыдущего шага. Сообщите Claude, когда плата включена. Прошивка должна быть настроена на SEN0601 с адресом 1. Чтение идёт по UART1, 9600 8N1."
       },
       "expected": {
         "en": "Temperature close to the soil temperature, plus moisture and EC values. All are uncalibrated.",
@@ -749,7 +1817,60 @@
           }
         ]
       },
-      "completed": true
+      "actions": [
+        {
+          "title": {
+            "en": "Plug USB into the PC",
+            "ru": "Вставьте USB в ПК"
+          },
+          "instruction": {
+            "en": "Plug the 2 m cable into the PC and tell Claude.",
+            "ru": "Вставьте кабель 2 м в ПК и сообщите Claude."
+          },
+          "expected": {
+            "en": "The board starts. No heat, no smell.",
+            "ru": "Плата запускается. Нет нагрева и запаха."
+          },
+          "targets": [
+            "esp-micro-usb"
+          ]
+        },
+        {
+          "title": {
+            "en": "The firmware can read the sensor",
+            "ru": "Прошивка умеет читать датчик"
+          },
+          "instruction": {
+            "en": "Claude runs `provision show` and looks for `soil sen0601 [1]`. Builds before 2026-11-27 cannot read it.",
+            "ru": "Claude выполняет `provision show` и ищет `soil sen0601 [1]`. Сборки до 2026-11-27 читать его не умеют."
+          },
+          "expected": {
+            "en": "The line `soil sen0601 [1]` is there.",
+            "ru": "Строка `soil sen0601 [1]` есть."
+          },
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "The reading arrives",
+            "ru": "Показание приходит"
+          },
+          "instruction": {
+            "en": "Wait for the next soil reading over UART1, 9600 8N1.",
+            "ru": "Дождитесь следующего показания почвы по UART1, 9600 8N1."
+          },
+          "expected": {
+            "en": "Temperature close to the soil temperature, plus moisture and EC. All uncalibrated.",
+            "ru": "Температура близка к температуре почвы, плюс влажность и EC. Всё без калибровки."
+          },
+          "targets": [
+            "SOIL1",
+            "esp"
+          ]
+        }
+      ]
     }
   ],
   "wires": [
@@ -1491,12 +2612,140 @@
         "en": "VΩ → RS485 GND screw",
         "ru": "VΩ → винт GND RS485"
       }
+    },
+    {
+      "id": "m-v-5v",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "board:a57",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1520
+        ],
+        [
+          -260,
+          1520
+        ],
+        [
+          -260,
+          270
+        ],
+        [
+          128,
+          270
+        ]
+      ],
+      "label": {
+        "en": "VΩ → 5V (row of a57)",
+        "ru": "VΩ → 5V (ряд a57)"
+      }
+    },
+    {
+      "id": "m-v-tx",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "tx:test",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1520
+        ],
+        [
+          -250,
+          1520
+        ],
+        [
+          -250,
+          720
+        ],
+        [
+          144,
+          720
+        ]
+      ],
+      "label": {
+        "en": "VΩ → T line (j56)",
+        "ru": "VΩ → линия T (j56)"
+      }
+    },
+    {
+      "id": "m-v-rx",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "rx:test",
+      "color": "#ff4e59",
+      "via": [
+        [
+          602,
+          1520
+        ],
+        [
+          -250,
+          1520
+        ],
+        [
+          -250,
+          720
+        ],
+        [
+          128,
+          720
+        ]
+      ],
+      "label": {
+        "en": "VΩ → R line (j57)",
+        "ru": "VΩ → линия R (j57)"
+      }
+    },
+    {
+      "id": "m-com-tx",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "tx:test",
+      "color": "#161c27",
+      "via": [
+        [
+          566,
+          1500
+        ],
+        [
+          -240,
+          1500
+        ],
+        [
+          -240,
+          730
+        ],
+        [
+          144,
+          730
+        ]
+      ],
+      "label": {
+        "en": "COM → T line (j56)",
+        "ru": "COM → линия T (j56)"
+      }
+    },
+    {
+      "id": "m-v-blackpost",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "black-free:test",
+      "color": "#ff4e59",
+      "via": [],
+      "label": {
+        "en": "VΩ → black GND post",
+        "ru": "VΩ → чёрный штырь GND"
+      }
     }
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. That start was not captured, so the peak with the DFR0845 is unknown. The first SEN0601 reading worked on 2026-12-20; this does not prove the start is safe.",
-      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. Этот старт не записан, пик с DFR0845 неизвестен. Первое показание SEN0601 получено 2026-12-20; это не доказывает безопасность старта."
+      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. That start was not captured. A later one, with the DFR0845 and SEN0601, reached 3.77 V on 2026-12-20, still above the limit. The first SEN0601 reading worked on 2026-12-20; this does not prove the start is safe.",
+      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. Этот старт не записан. Более поздний, с DFR0845 и SEN0601, дал 3,77 В 2026-12-20, это всё ещё выше предела. Первое показание SEN0601 получено 2026-12-20; это не доказывает безопасность старта."
     },
     {
       "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic (TXD is the transceiver's driver input, RXD its receiver output) and wiring diagram. Do not cross them. Follow the printed position, not only the cable colour.",
@@ -1544,5 +2793,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-18T23:03:18.000Z",
-  "updatedAt": "2026-12-20T13:03:06.000Z"
+  "updatedAt": "2026-12-20T14:40:42.000Z"
 }

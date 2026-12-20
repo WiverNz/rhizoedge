@@ -274,6 +274,28 @@ charges, then falls from ≈ 5.3 V to 5.0 V within the record; 4.69 V measured w
 the board running. Cable and port changed together, so their effects are not
 separated. Evidence: `local/evidence/dho814/board1-3m-cold-plug-01/`.
 
+**With the DFR0845 and SEN0601 connected** (2026-12-20 14:38 UTC, board #1, one cold
+plug-in, 160 ns/sample): 3V3 peaks at **3.77 V**, ≥ 3.6 V for 70 µs, ≥ 3.4 V for
+386 µs, and is at 3.31 V after 2 ms. Lower than every earlier capture, but still above
+3.6 V, so this stays **unresolved**. One capture; 5V was not probed. Later single-sample
+excursions (2.59–3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
+was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio5-cold-plug-01/`.
+
+## GPIO5 pump signal, no pump connected
+
+Board #1, firmware `a18466586`, R1 10 kΩ pull-down, CH1 on h35, 2026-12-20:
+
+| Event | GPIO5 |
+|---|---|
+| Cold USB plug-in | at most 0.16 V until the first pulse at 0.627 s; nothing above 0.2 V |
+| EN reset | at most 0.08 V for 725 ms, then pulses again |
+| Running, pump disabled | 1499 µs every 20.0 ms, about 3.4 V: the stop pulse |
+
+One capture each. The reset fell between two pulses, so a pulse cut short by a reset is
+not covered. Neither are a watchdog reset, the 600 µs forward pulse, or what the DFR0523
+does during 0.7 s without pulses. Evidence: `board1-dfr0845-gpio5-cold-plug-01/`,
+`board1-gpio5-en-reset-01/`.
+
 ## Verification record
 
 2026-12-15, WSL2 Ubuntu, USB transport, scope firmware 00.01.05:
