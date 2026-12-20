@@ -28,7 +28,7 @@ def check(browser):
     # Browser extensions may issue unrelated traffic. Check every API request
     # and every method sent to the dashboard, including static asset requests.
     api = [r for r in requests if "/api/" in r.url]
-    assert api and all(r.url.startswith(ORIGIN + "/api/v1/devices") for r in api)
+    assert api and all(r.url.startswith((ORIGIN + "/api/v1/devices", ORIGIN + "/api/v1/event-types")) for r in api)
     assert all(r.method == "GET" for r in requests if r.url.startswith(ORIGIN + "/"))
     # An Edge without these routes answers 404. Caddy must still pass them on.
     for route in ("series", "export"):

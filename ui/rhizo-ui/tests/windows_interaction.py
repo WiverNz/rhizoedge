@@ -516,7 +516,7 @@ def check_events(page, edge, url):
     expect(form).to_have_count(0)
     assert edge.writes[-1][2]["details"] == {"wind_kmh": 85.5, "hail": "yes"}
     storm = row(page, "Storm")
-    expect(storm).to_contain_text("wind_kmh: 85.5, hail: yes")
+    expect(storm).to_contain_text("hail: yes, wind_kmh: 85.5")
     expect(page.locator(".marker.weather")).to_have_count(3)
     storm.get_by_role("button", name="Edit").click()
     expect(form.locator("[name='details.wind_kmh']")).to_have_value("85.5")
