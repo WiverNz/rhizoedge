@@ -1,7 +1,7 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, bindings, device_config, devices, health, intents, measurement_policies,
+    ApiState, annotations, bindings, device_config, devices, health, intents, measurement_policies,
     moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation,
     series, sync, watering,
 };
@@ -18,7 +18,31 @@ use std::time::Duration;
 pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     let cors_origins = std::sync::Arc::new(origins);
     let request_metrics = state.metrics.clone();
+    // Writes to these are limited to pages the owner trusts. Everything else in
+    // them is a read.
+    let events = Router::new()
+        .route("/api/v1/devices/{id}/timeline", get(annotations::timeline))
+        .route(
+            "/api/v1/devices/{id}/timeline/export",
+            get(annotations::export),
+        )
+        .route(
+            "/api/v1/devices/{id}/annotations",
+            post(annotations::create).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/devices/{id}/annotations/{annotation_id}",
+            get(annotations::get)
+                .put(annotations::put)
+                .delete(annotations::delete)
+                .options(annotations::preflight),
+        )
+        .layer(middleware::from_fn_with_state(
+            cors_origins.clone(),
+            annotations::guard_origin,
+        ));
     Router::new()
+        .merge(events)
         .route(
             "/",
             get(|| async { axum::response::Html(include_str!("../ui/index.html")) }),
@@ -221,6 +245,10 @@ fn bounded_route(path: &str) -> &'static str {
         "/"
     } else if path == "/api/v1/devices" {
         "/api/v1/devices"
+    } else if path.contains("/timeline") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/timeline"
+    } else if path.contains("/annotations") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/annotations"
     } else if path.ends_with("/events") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/events"
     } else if path.ends_with("/measurements/latest") && path.starts_with("/api/v1/devices/") {
@@ -333,6 +361,7 @@ mod tests {
                 ),
                 edge_id: "test-edge".to_owned(),
                 time_scale: 1.0,
+                detect_watering: false,
             },
             origins,
         )

@@ -180,6 +180,16 @@ async fn start() -> Result<(), String> {
             metrics.clone(),
         ),
     );
+    if c.annotations.detect_watering {
+        supervisor.spawn(
+            "watering_detector",
+            edge_controller::watering_detector::run(
+                db.clone(),
+                clock.clone(),
+                supervisor.shutdown_receiver(),
+            ),
+        );
+    }
     supervisor.spawn(
         "device_health",
         edge_controller::device::health::run(
@@ -224,6 +234,7 @@ async fn start() -> Result<(), String> {
         commander: commander.clone(),
         edge_id: c.edge_id.clone(),
         time_scale: c.time_scale,
+        detect_watering: c.annotations.detect_watering,
     };
     let mut shutdown = supervisor.shutdown_receiver();
     supervisor.spawn("api", async move {

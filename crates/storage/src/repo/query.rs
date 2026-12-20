@@ -37,13 +37,32 @@ pub async fn latest_measurements_for_device(
     device_id: &str,
 ) -> Result<Vec<MeasurementRow>, StorageError> {
     let rows = sqlx::query(
-        "SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
-         FROM measurements m WHERE device_id=? AND id=( \
-           SELECT id FROM measurements latest \
-           WHERE latest.device_id=m.device_id \
-             AND latest.sensor_id IS m.sensor_id \
-             AND latest.point=m.point AND latest.kind=m.kind \
-           ORDER BY latest.received_at DESC,latest.id DESC LIMIT 1) \
+        // Steps from one point, kind and sensor to the next in `idx_meas_stream`.
+        // The cost depends on the number of streams, not on the stored history.
+        "WITH RECURSIVE
+           points(point) AS (
+             SELECT min(point) FROM measurements WHERE device_id=?1
+             UNION ALL
+             SELECT (SELECT min(m.point) FROM measurements m WHERE m.device_id=?1 AND m.point>p.point)
+             FROM points p WHERE p.point IS NOT NULL),
+           kinds(point,kind) AS (
+             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.device_id=?1 AND m.point=p.point)
+             FROM points p WHERE p.point IS NOT NULL
+             UNION ALL
+             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.device_id=?1 AND m.point=k.point AND m.kind>k.kind)
+             FROM kinds k WHERE k.kind IS NOT NULL),
+           sensors(point,kind,sensor_id) AS (
+             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.device_id=?1 AND m.point=k.point AND m.kind=k.kind)
+             FROM kinds k WHERE k.kind IS NOT NULL
+             UNION ALL
+             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.device_id=?1 AND m.point=s.point AND m.kind=s.kind AND m.sensor_id>s.sensor_id)
+             FROM sensors s WHERE s.sensor_id IS NOT NULL)
+         SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at
+         -- Each list of sensors ends in a NULL, which also stands for rows without one.
+         FROM measurements WHERE id IN (
+           SELECT (SELECT m.id FROM measurements m WHERE m.device_id=?1 AND m.point=s.point AND m.kind=s.kind
+                     AND m.sensor_id IS s.sensor_id ORDER BY m.received_at DESC,m.id DESC LIMIT 1)
+           FROM sensors s)
          ORDER BY COALESCE(sensor_id,''),point,kind",
     )
     .bind(device_id)

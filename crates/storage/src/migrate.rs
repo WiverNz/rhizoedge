@@ -145,6 +145,8 @@ mod tests {
             [
                 "actuator_bindings",
                 "actuator_states",
+                "annotation_revisions",
+                "annotations",
                 "cloud_sync_settings",
                 "command_intents",
                 "command_results",
@@ -186,6 +188,7 @@ mod tests {
         assert_eq!(
             indexes,
             [
+                "idx_annotations_device_time",
                 "idx_binding_plant",
                 "idx_commands_open",
                 "idx_devevents_device_time",
@@ -195,12 +198,15 @@ mod tests {
                 "idx_intents_open",
                 "idx_meas_batch",
                 "idx_meas_lookup",
+                "idx_meas_stream",
                 "idx_meas_time",
                 "idx_outbox_ready",
                 "idx_plant_events_time",
                 "idx_plants_live",
                 "idx_processed_received",
                 "idx_reco_plant_time",
+                "idx_results_device_time",
+                "idx_watering_device_time",
                 "idx_watering_plant_time",
                 "uq_binding_control",
                 "uq_command_result_command",

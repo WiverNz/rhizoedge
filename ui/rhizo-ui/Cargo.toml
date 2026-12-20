@@ -22,11 +22,15 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "Blob",
+    "Crypto",
     "DomRect",
     "DomTokenList",
+    "HtmlDialogElement",
     "HtmlAnchorElement",
     "PointerEvent",
     "Response",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
     "Storage",
     "Url",
 ] }

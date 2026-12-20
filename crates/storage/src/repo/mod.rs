@@ -1,4 +1,5 @@
 //! Explicit repositories for ingestion and maintenance.
+pub mod annotation;
 pub mod binding;
 pub mod command;
 pub mod ingest;

@@ -36,3 +36,4 @@ pub mod plant;
 pub mod retention;
 pub mod state;
 pub mod supervisor;
+pub mod watering_detector;

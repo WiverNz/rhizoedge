@@ -65,6 +65,7 @@ impl TestApi {
             commander: commander.clone(),
             edge_id: "test-edge".to_owned(),
             time_scale: 1.0,
+            detect_watering: false,
         };
         let router = super::server::router(state.clone(), vec![]);
         Self {

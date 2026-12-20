@@ -1,21 +1,13 @@
 //! One interactive chart. The cursor and the selection are shared by all charts.
 use crate::dashboard::Ctx;
+use crate::events::Markers;
 use crate::model::*;
 use crate::plot::*;
 use leptos::{ev, html, prelude::*};
 use wasm_bindgen::JsCast;
 
-/// Markers closer than this share of the range become one.
-const CLUSTER: f64 = 1.2;
 /// A shorter drag is a click.
 const MIN_DRAG_PX: f64 = 6.;
-
-#[derive(Clone, PartialEq)]
-struct Marker {
-    left: f64,
-    tone: &'static str,
-    title: String,
-}
 
 fn percent(t: i64, (start, end): (i64, i64)) -> f64 {
     100. * (t - start) as f64 / (end - start) as f64
@@ -24,6 +16,7 @@ fn percent(t: i64, (start, end): (i64, i64)) -> f64 {
 #[component]
 pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     let area = NodeRef::<html::Div>::new();
+    let kind_index = key.kind;
     let pressed = StoredValue::new(None::<(i64, f64)>);
     let key = StoredValue::new(key);
 
@@ -69,46 +62,6 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             nearest(points, t, reach.get()).map(|i| points[i].clone())
         })
     });
-    let events = Memo::new(move |_| {
-        let kind = key.with_value(|k| SOIL[k.kind]);
-        ctx.events.with(|events| {
-            events
-                .iter()
-                .filter(|e| e.concerns(kind))
-                .cloned()
-                .collect::<Vec<_>>()
-        })
-    });
-    let markers = Memo::new(move |_| {
-        let Some(range) = ctx.range.get() else {
-            return Vec::new();
-        };
-        let zone = ctx.zone.get();
-        let mut out: Vec<Marker> = Vec::new();
-        for e in events.get() {
-            let Some((label, tone)) = event_label(&e.kind) else {
-                continue;
-            };
-            let left = percent(e.t, range);
-            let line = format!("{label} {}", zone.format(e.t, "%b %-d, %H:%M:%S"));
-            match out.last_mut() {
-                Some(m) if left - m.left < CLUSTER => {
-                    m.title.push('\n');
-                    m.title.push_str(&line);
-                    if tone == "bad" {
-                        m.tone = tone;
-                    }
-                }
-                _ => out.push(Marker {
-                    left,
-                    tone,
-                    title: line,
-                }),
-            }
-        }
-        out
-    });
-
     let locate = move |x: f64| -> Option<(i64, f64)> {
         let (start, end) = ctx.range.get_untracked()?;
         let rect = area.get_untracked()?.get_bounding_client_rect();
@@ -150,6 +103,9 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             && let Some((to, _)) = locate(x)
         {
             ctx.zoom(from, to);
+        } else {
+            // A click offers to record an event at that time.
+            ctx.pin.set(Some((kind_index, from)));
         }
     };
     let cancel = move |_: ev::PointerEvent| {
@@ -212,9 +168,15 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             "Escape" => {
                 if ctx.selection.get_untracked().is_some() {
                     ctx.selection.set(None);
+                } else if ctx.pin.get_untracked().is_some() {
+                    ctx.pin.set(None);
                 } else {
                     ctx.reset_zoom();
                 }
+            }
+            "a" | "A" => {
+                e.prevent_default();
+                return ctx.open_new(ctx.cursor.get_untracked());
             }
             _ => return,
         }
@@ -286,22 +248,10 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                 (value, lines)
             }),
         };
-        let near: Vec<_> = events
-            .get()
-            .into_iter()
-            .filter(|e| (percent(e.t, range) - left).abs() < CLUSTER / 2.)
-            .filter_map(|e| {
-                let label = event_label(&e.kind)?.0;
-                Some(format!("{label} {}", zone.format(e.t, "%H:%M:%S")))
-            })
-            .collect();
-        let more = near.len().saturating_sub(3);
         Some(view! {
             <div class="tooltip" class:flip={left > 55.} style:left=format!("{left}%")>
                 <strong>{value}</strong>
                 {lines.into_iter().map(|l| view! { <span>{l}</span> }).collect_view()}
-                {near.into_iter().take(3).map(|l| view! { <span class="event">{l}</span> }).collect_view()}
-                {(more > 0).then(|| view! { <span class="event">{format!("and {more} more")}</span> })}
             </div>
         })
     };
@@ -319,6 +269,22 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             view! { <i class="selection" style:left=format!("{a}%") style:width=format!("{}%", b - a)></i> },
         )
     };
+    let pin =
+        move || {
+            let (_, t) = ctx.pin.get().filter(|(kind, _)| *kind == kind_index)?;
+            let range = ctx.range.get()?;
+            (range.0..=range.1).contains(&t).then_some(())?;
+            let left = percent(t, range);
+            ctx.can_write().then(|| view! {
+            <i class="pinned" style:left=format!("{left}%")></i>
+            <button class="primary pin" class:flip={left > 55.} style:left=format!("{left}%")
+                on:pointerdown=|e| e.stop_propagation() on:pointerup=|e| e.stop_propagation()
+                on:dblclick=|e| e.stop_propagation()
+                on:click=move |_| ctx.open_new(Some(t))>
+                {format!("Add event at {}", ctx.zone.get().format(t, "%H:%M:%S"))}
+            </button>
+        })
+        };
     let stats = move || {
         stream.with(|s| {
             let stats = s.as_ref()?.stats.as_ref()?;
@@ -390,7 +356,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     let label = move || {
         key.with_value(|k| {
             format!(
-                "{} history in {}. Left and right arrows read samples, plus and minus zoom, Space marks a start, Enter zooms to the marked range, Escape resets.",
+                "{} history in {}. Left and right arrows read samples, plus and minus zoom, Space marks a start, Enter zooms to the marked range, A records an event, Escape resets.",
                 k.title(),
                 k.unit()
             )
@@ -422,7 +388,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                 <div class="plot" node_ref=area tabindex="0" role="application" aria-label=label
                     on:pointerdown=down on:pointermove=moved on:pointerup=up
                     on:pointercancel=cancel on:pointerleave=leave
-                    on:dblclick=move |_| ctx.reset_zoom() on:keydown=keydown on:blur=blur>
+                    on:dblclick=move |_| { ctx.pin.set(None); ctx.reset_zoom() } on:keydown=keydown on:blur=blur>
                     {move || plotted.with(|p| p.as_ref().map(|p| p.ticks.iter().map(|(top, _)| view! {
                         <i class="grid" style:top=format!("{top}%")></i>
                     }).collect_view()))}
@@ -437,13 +403,12 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                         <path class="line" d=move || path(|p| &p.line)/>
                         <path class="dots" d=move || path(|p| &p.dots)/>
                     </svg>
-                    {move || markers.get().into_iter().map(|m| view! {
-                        <i class=format!("marker {}", m.tone) style:left=format!("{}%", m.left) title=m.title></i>
-                    }).collect_view()}
+                    <Markers kind=kind_index ctx/>
                     {selected}
                     {move || Some(view! { <i class="crosshair" style:left=format!("{}%", percent(ctx.cursor.get()?, ctx.range.get()?))></i> })}
                     {dot}
                     {tooltip}
+                    {pin}
                     {move || (ctx.series.with(Option::is_some) && plotted.with(Option::is_none)).then(|| view! {
                         <p class="empty">"No valid samples in this range"</p>
                     })}

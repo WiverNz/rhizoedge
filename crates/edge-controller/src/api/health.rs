@@ -91,6 +91,7 @@ mod tests {
             ),
             edge_id: "test-edge".to_owned(),
             time_scale: 1.0,
+            detect_watering: false,
         }
     }
     #[tokio::test]

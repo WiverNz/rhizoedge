@@ -484,15 +484,6 @@ impl Event {
                 .iter()
                 .any(|e| e.kind == "device_restart" && (e.t - self.t).abs() < 2000)
     }
-    /// Sensor events belong to one quantity, all others to the whole device.
-    pub fn concerns(&self, kind: &str) -> bool {
-        self.kind != "sensor_invalid"
-            || self
-                .detail
-                .as_ref()
-                .and_then(|d| d["kind"].as_str())
-                .is_none_or(|k| k == kind)
-    }
     pub fn reason(&self) -> String {
         self.detail
             .as_ref()

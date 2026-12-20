@@ -41,7 +41,7 @@ pub struct Window {
 }
 
 impl Window {
-    fn resolve(&self, now: i64) -> Option<(i64, i64)> {
+    pub(super) fn resolve(&self, now: i64) -> Option<(i64, i64)> {
         let parse = |text: &str| {
             chrono::DateTime::parse_from_rfc3339(text)
                 .ok()
@@ -56,7 +56,7 @@ impl Window {
     }
 }
 
-fn invalid_range() -> Response {
+pub(super) fn invalid_range() -> Response {
     error(
         StatusCode::BAD_REQUEST,
         "invalid_range",
@@ -355,56 +355,61 @@ impl Scan<'_> {
         }
         Ok(out)
     }
+}
 
-    /// Recorded connection, restart and sensor events. `reconciling` and
-    /// configuration events are not shown on charts.
-    async fn events(&self) -> Result<serde_json::Value, sqlx::Error> {
-        let floor: Option<i64> = sqlx::query_scalar(
-            "SELECT occurred_at FROM device_events WHERE device_id=? AND occurred_at BETWEEN ? AND ?
-             ORDER BY occurred_at DESC LIMIT 1 OFFSET ?",
-        )
-        .bind(self.device)
-        .bind(self.start)
-        .bind(self.end)
-        .bind(EVENT_SCAN)
-        .fetch_optional(self.db)
-        .await?;
-        let mut rows = sqlx::query(
-            "SELECT kind,severity,detail_json,occurred_at FROM device_events
-             WHERE device_id=? AND occurred_at BETWEEN ? AND ?
-             AND kind IN ('online','offline','stale','boot','device_restart','device_slept',
-               'device_woke','device_wake_missed','device.isolated','device.reconciled','sensor_invalid')
-             ORDER BY occurred_at DESC LIMIT ?",
-        )
-        .bind(self.device)
-        .bind(floor.unwrap_or(self.start))
-        .bind(self.end)
-        .bind(MAX_EVENTS + 1)
-        .fetch_all(self.db)
-        .await?;
-        let more = rows.len() as i64 > MAX_EVENTS;
-        rows.truncate(MAX_EVENTS as usize);
-        // Everything after this instant is listed. Null means the whole window.
-        let complete_from = if more {
-            rows.last().map(|row| row.get::<i64, _>("occurred_at"))
-        } else {
-            floor
-        };
-        let events: Vec<_> = rows
-            .iter()
-            .rev()
-            .map(|row| {
-                let detail = row
-                    .get::<Option<String>, _>("detail_json")
-                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-                serde_json::json!({
-                    "t":row.get::<i64,_>("occurred_at"), "kind":row.get::<String,_>("kind"),
-                    "severity":row.get::<String,_>("severity"), "detail":detail,
-                })
+/// Recorded connection, restart and sensor events. `reconciling` and
+/// configuration events are not shown on charts.
+pub(super) async fn recorded_events(
+    db: &sqlx::SqlitePool,
+    device: &str,
+    (start, end): (i64, i64),
+    limit: i64,
+) -> Result<serde_json::Value, sqlx::Error> {
+    let floor: Option<i64> = sqlx::query_scalar(
+        "SELECT occurred_at FROM device_events WHERE device_id=? AND occurred_at BETWEEN ? AND ?
+         ORDER BY occurred_at DESC LIMIT 1 OFFSET ?",
+    )
+    .bind(device)
+    .bind(start)
+    .bind(end)
+    .bind(EVENT_SCAN)
+    .fetch_optional(db)
+    .await?;
+    let mut rows = sqlx::query(
+        "SELECT kind,severity,detail_json,occurred_at FROM device_events
+         WHERE device_id=? AND occurred_at BETWEEN ? AND ?
+         AND kind IN ('online','offline','stale','boot','device_restart','device_slept',
+           'device_woke','device_wake_missed','device.isolated','device.reconciled','sensor_invalid')
+         ORDER BY occurred_at DESC LIMIT ?",
+    )
+    .bind(device)
+    .bind(floor.unwrap_or(start))
+    .bind(end)
+    .bind(limit + 1)
+    .fetch_all(db)
+    .await?;
+    let more = rows.len() as i64 > limit;
+    rows.truncate(limit as usize);
+    // Everything after this instant is listed. Null means the whole window.
+    let complete_from = if more {
+        rows.last().map(|row| row.get::<i64, _>("occurred_at"))
+    } else {
+        floor
+    };
+    let events: Vec<_> = rows
+        .iter()
+        .rev()
+        .map(|row| {
+            let detail = row
+                .get::<Option<String>, _>("detail_json")
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+            serde_json::json!({
+                "t":row.get::<i64,_>("occurred_at"), "kind":row.get::<String,_>("kind"),
+                "severity":row.get::<String,_>("severity"), "detail":detail,
             })
-            .collect();
-        Ok(serde_json::json!({"items":events,"complete_from":complete_from}))
-    }
+        })
+        .collect();
+    Ok(serde_json::json!({"items":events,"complete_from":complete_from}))
 }
 
 /// Times inside `streams`, `faults` and `events` are UTC epoch milliseconds.
@@ -443,7 +448,7 @@ pub async fn series(
             );
         }
     };
-    let Ok(events) = scan.events().await else {
+    let Ok(events) = recorded_events(scan.db, &id, (start, end), MAX_EVENTS).await else {
         return failed();
     };
     Json(serde_json::json!({
@@ -459,7 +464,7 @@ const CSV_HEADER: &str = "received_at,device_id,sensor_id,point,kind,value,unit,
 calibration_ref,origin,device_time_ms,boot_id,sequence\r\n";
 
 /// Quotes a text field, and stops a spreadsheet from running it as a formula.
-fn csv_text(text: &str) -> String {
+pub(super) fn csv_text(text: &str) -> String {
     let guard = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
         "'"
     } else {

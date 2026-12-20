@@ -10,6 +10,7 @@ With --cdp the checks run in an already open WebView2 window (see README.md).
 """
 import argparse
 import datetime as dt
+import json
 import re
 import time
 from urllib.parse import parse_qs, urlparse
@@ -20,7 +21,9 @@ T0 = int(time.time()) // 10 * 10_000
 SILENCE = (T0 - 30 * MIN, T0 - 24 * MIN)
 FAULT = (T0 - 15 * MIN, T0 - 12 * MIN)
 KINDS = {"soil_moisture": ("vwc_percent", 20), "soil_temperature": ("celsius", 22), "soil_ec": ("us_cm", 180)}
-CORS = {"Access-Control-Allow-Origin": "*"}
+CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE"}
+AUTOMATIC, SUSPECTED = T0 - 8 * MIN, T0 - 45 * MIN
 
 
 def iso(ms):
@@ -43,11 +46,34 @@ def device(name, **extra):
                          "present": True, "calibrated": False, "errors": 0}], **extra}
 
 
+def item(id, category, kind, origin, verification, start, **extra):
+    """A timeline entry as Edge sends it."""
+    end = extra.pop("end", None)
+    return {"id": id, "source": "annotation", "category": category, "type": kind, "origin": origin,
+            "verification": verification, "start": iso(start), "end": end and iso(end),
+            "duration_ms": end and end - start, "time_basis": "user", "uncertainty_ms": None, "volume_ml": None,
+            "requested_ml": None, "detail": None, "command_id": None, "plant_id": None, "sensor_id": None,
+            "point": None, "note": None, "editable": origin == "user", "reviewable": origin == "detector",
+            "revision": 1} | extra
+
+
+def first_events():
+    return [
+        item("pump:w-1", "automatic_watering", "pump_run", "edge_automation", "device_confirmed", AUTOMATIC,
+             end=AUTOMATIC + 18_000, source="pump_ledger", time_basis="result_receipt", volume_ml=38.0,
+             requested_ml=40.0, revision=None),
+        item("0" * 8 + "-0000-7000-8000-" + "0" * 12, "suspected_watering", "suspected_watering", "detector",
+             "suspected", SUSPECTED, time_basis="sensor_data", uncertainty_ms=120_000, sensor_id="soil-1",
+             point="soil-1", evidence={"moisture_before": 17.2, "moisture_after": 21.0, "threshold": 1.6,
+                                       "temperature_change": 0.1, "scale": "uncalibrated"})]
+
+
 class Edge:
     """A small stand-in for the REST API."""
 
     def __init__(self):
-        self.queries, self.methods = [], set()
+        self.queries, self.methods, self.writes, self.unsafe = [], set(), [], []
+        self.items = first_events()
         self.mode, self.slow_device = "ok", None
         self.devices = [device("node-a"), device("node-b"), device("node-empty"),
                         device("sim", firmware_version="0.1.0", status="offline", sensors=[
@@ -61,6 +87,8 @@ class Edge:
             return route.fulfill(status=200, body="")
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         self.methods.add(request.method)
+        if request.method not in ("GET", "OPTIONS") and "/annotations" not in url.path:
+            self.unsafe.append((request.method, url.path))
         if self.mode == "down":
             return route.abort("connectionrefused")
         reply = lambda body, status=200: route.fulfill(status=status, json=body, headers=CORS)
@@ -75,7 +103,14 @@ class Edge:
                  "quality": "uncalibrated", "received_at": iso(T0), "age_seconds": (now - T0) / 1000}
                 for k, (unit, _) in KINDS.items()]
             return reply({"device_id": name, "measurements": rows})
-        self.queries.append((name, what, query))
+        if "annotations" in parts:
+            return self.write(route, name, parts, query, reply)
+        if what == "timeline":
+            if self.mode == "old":
+                return route.fulfill(status=404, body="", headers=CORS)
+            return reply({"as_of": iso(now), "start": "", "end": "", "watering_detector": "on", "truncated": False,
+                          "items": self.items if name == "node-a" else []})
+        self.queries.append((name, "events" if "timeline" in parts else what, query))
         if "minutes" in query:
             end = now
             start = end - int(query["minutes"]) * MIN
@@ -97,6 +132,39 @@ class Edge:
         if name == self.slow_device:
             time.sleep(1.5)
         reply(self.series(name, start, end, now))
+
+    def write(self, route, device, parts, query, reply):
+        method = route.request.method
+        if method == "OPTIONS":
+            return route.fulfill(status=204, headers=CORS)
+        body = json.loads(route.request.post_data or "null")
+        self.writes.append((method, device, body or query))
+        if self.mode == "conflict":
+            return reply({"error": {"code": "revision_conflict", "message": "this event was changed in the meantime",
+                                    "details": {}}}, 409)
+        if method == "POST":
+            start = utc_ms(body["start"])
+            kind = body["type"]
+            self.items.append(item(body["id"], kind if kind == "external_watering" else "other", kind, "user",
+                                   "user_reported", start, end=body["end"] and utc_ms(body["end"]),
+                                   uncertainty_ms=body["uncertainty_seconds"] * 1000 or None,
+                                   volume_ml=body["volume_ml"], note=body["note"], sensor_id=body["sensor_id"],
+                                   point=body["point"]))
+            return reply(self.items[-1], 201)
+        row = next(i for i in self.items if i["id"] == parts[-1])
+        if method == "DELETE":
+            assert query == {"revision": str(row["revision"])}
+            self.items.remove(row)
+            return route.fulfill(status=204, headers=CORS)
+        assert body["revision"] == row["revision"]
+        row["revision"] += 1
+        if body["type"] == "suspected_watering":
+            row |= {"category": body["type"], "type": body["type"], "volume_ml": None,
+                    "verification": "dismissed" if body["dismissed"] else "suspected"}
+        else:
+            row |= {"category": body["type"], "type": body["type"], "volume_ml": body["volume_ml"], "note": body["note"],
+                    "start": body["start"], "verification": "user_confirmed" if row["reviewable"] else "user_reported"}
+        reply(row)
 
     def series(self, name, start, end, now):
         step = max(10_000, (end - start) // 600 // 10_000 * 10_000)
@@ -179,10 +247,11 @@ def check_gaps(page):
     assert chart.locator(".gap").count() >= 2
     # One line section each before, between and after the two interruptions.
     assert chart.locator("path.line").get_attribute("d").count("M") == 3
-    # The boot row repeats the restart. Unknown kinds are not invented.
-    expect(chart.locator(".marker")).to_have_count(2)
-    assert "Disconnected" in chart.locator(".marker").first.get_attribute("title")
-    expect(page.locator("summary")).to_have_text("Device events in this range (2)")
+    # Two device events, a pump run and a suspicion. The boot row repeats the
+    # restart, and unknown kinds are not invented.
+    expect(page.locator("#events li")).to_have_count(4)
+    expect(page.locator(".marker")).to_have_count(12)
+    expect(page.locator("#events")).to_contain_text("Disconnected")
     expect(chart).to_contain_text("Uncalibrated")
     expect(chart).to_contain_text("Samples not plotted: 18 sensor faults")
 
@@ -196,9 +265,15 @@ def window_of(page, edge):
     return end - int(query["minutes"]) * MIN, end
 
 
+def plot_box(page, n=0):
+    plot = page.locator(".plot").nth(n)
+    plot.scroll_into_view_if_needed()
+    return plot.bounding_box()
+
+
 def check_hover(page, edge):
     start, end = window_of(page, edge)
-    box = page.locator(".plot").first.bounding_box()
+    box = plot_box(page)
     page.mouse.move(box["x"] + box["width"] * .9, box["y"] + 80)
     expect(page.locator(".tooltip")).to_have_count(3)
     assert len(set(page.locator(".crosshair").evaluate_all("all => all.map(e => e.style.left)"))) == 1
@@ -218,7 +293,7 @@ def check_hover(page, edge):
 
 def check_zoom(page, edge):
     start, end = window_of(page, edge)
-    box = page.locator(".plot").nth(1).bounding_box()
+    box = plot_box(page, 1)
     at = lambda share: box["x"] + box["width"] * share
     page.mouse.move(at(.8), box["y"] + 50)
     page.mouse.down()
@@ -312,6 +387,138 @@ def check_settings(page, url):
     page.select_option("#zone", "local")
 
 
+def row(page, text):
+    return page.locator("#events li").filter(has_text=text)
+
+
+def check_events(page, edge, url):
+    click(page, "1 hour")
+    # The pump's own record: shown as an interval, and not editable.
+    pump = row(page, "Automatic watering")
+    expect(pump).to_contain_text("18 s long · 38 of 40 mL")
+    expect(pump).to_contain_text("Edge automation · Confirmed by the device")
+    assert pump.locator(".actions button").count() == 0
+    expect(page.locator(".plot .span.automatic_watering")).to_have_count(3)
+    marker = page.locator(".marker.automatic_watering").first
+    marker.scroll_into_view_if_needed()
+    marker.hover()
+    expect(page.locator(".event-tip")).to_contain_text("Confirmed by the device")
+    marker.click()
+    expect(pump).to_have_class(re.compile("picked"))
+    page.mouse.move(5, 5)
+
+    # Click a time on a chart, then record what happened.
+    start, end = window_of(page, edge)
+    box = plot_box(page)
+    page.mouse.click(box["x"] + box["width"] * .4, box["y"] + 90)
+    add = page.locator(".pin")
+    clock = add.inner_text().split()[-1]
+    add.click()
+    form = page.locator("dialog.event-form")
+    at = form.locator("[name=start]").input_value()
+    assert at.endswith(clock), (at, clock)
+    form.locator("[name=volume]").fill("250")
+    form.locator("[name=duration]").fill("1,5")
+    form.locator("[name=precision]").select_option("1800")
+    form.locator("[name=sensor]").select_option(label="soil-1 / soil-1")
+    form.locator("[name=note]").fill("watering can")
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    method, device, body = edge.writes[-1]
+    assert (method, device, body["type"], body["volume_ml"]) == ("POST", "node-a", "external_watering", 250)
+    assert abs(utc_ms(body["start"]) - (start + (end - start) * .4)) < 20_000
+    assert utc_ms(body["end"]) - utc_ms(body["start"]) == 90_000
+    assert (body["uncertainty_seconds"], body["sensor_id"], body["note"]) == (1800, "soil-1", "watering can")
+    assert re.fullmatch(r"[0-9a-f-]{36}", body["id"]) and "origin" not in body and "verification" not in body
+    own = row(page, "watering can")
+    expect(own).to_contain_text("± 30 min")
+    expect(own).to_contain_text("User · Reported by you")
+    expect(page.locator(".plot .span.vague.external_watering")).to_have_count(3)
+
+    # Edit, with a conflict that keeps the form and its text, then delete.
+    own.get_by_role("button", name="Edit").click()
+    form.locator("[name=volume]").fill("-3")
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_role("alert")).to_have_text("The amount must be a number above 0.")
+    form.locator("[name=volume]").fill("300")
+    edge.mode = "conflict"
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_role("alert")).to_contain_text("changed in the meantime")
+    edge.mode = "ok"
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    edited = edge.writes[-1][2]
+    assert edited["start"] == body["start"], "an untouched time keeps its milliseconds"
+    expect(own).to_contain_text("300 mL")
+    own.get_by_role("button", name="Edit").click()
+    form.get_by_role("button", name="Delete").click()
+    assert edge.writes[-1][0] == "PUT", "the first click only asks"
+    form.get_by_role("button", name="Really delete?").click()
+    expect(own).to_have_count(0)
+
+    # A backdated event, typed in UTC, outside the range shown.
+    page.select_option("#zone", "utc")
+    page.get_by_role("button", name="Add event", exact=True).click()
+    expect(form).to_contain_text("Time (UTC)")
+    form.locator("[name=type]").select_option("soil_changed")
+    expect(form.locator("[name=volume]")).to_have_count(0)
+    form.locator("[name=start]").fill("2099-01-01T00:00:00")
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_role("alert")).to_have_text("The time is in the future.")
+    form.locator("[name=start]").fill("2026-03-02T10:15:30")
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert edge.writes[-1][2]["start"] == "2026-03-02T10:15:30.000Z"
+    page.select_option("#zone", "local")
+    edge.items.pop()
+
+    # Escape leaves the form without saving.
+    count = len(edge.writes)
+    page.locator(".plot").first.focus()
+    page.keyboard.press("End")
+    page.keyboard.press("a")
+    expect(form).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(form).to_have_count(0)
+    assert len(edge.writes) == count
+
+    # A suspicion stays one until it is classified, and that can be undone.
+    guess = row(page, "Moisture went from 17.2 to 21.0")
+    expect(guess).to_contain_text("Suspected, not confirmed")
+    guess.get_by_role("button", name="Classify").click()
+    form.locator("[name=volume]").fill("200")
+    form.get_by_role("button", name="Save").click()
+    expect(guess).to_contain_text("Manual external watering")
+    expect(guess).to_contain_text("Moisture detector · Confirmed by you")
+    guess.get_by_role("button", name="Undo").click()
+    expect(guess).to_contain_text("Suspected, not confirmed")
+    guess.get_by_role("button", name="Dismiss").click()
+    expect(guess).to_have_count(0)
+    page.get_by_role("button", name="Dismissed 1").click()
+    expect(guess).to_contain_text("Dismissed")
+    page.get_by_role("button", name="Dismissed 1").click()
+    expect(guess).to_have_count(0)
+
+    # Filters act on every chart and the list, and are remembered.
+    chip = page.locator(".chip.automatic_watering")
+    chip.click()
+    expect(page.locator(".marker.automatic_watering")).to_have_count(0)
+    expect(pump).to_have_count(0)
+    open_page(page, url)
+    expect(chip).to_have_attribute("aria-pressed", "false")
+    chip.click()
+    expect(page.locator(".marker.automatic_watering")).to_have_count(3)
+
+    # A long range merges what would overlap, and other devices have their own.
+    click(page, "30 days")
+    expect(page.locator(".chart").first.locator(".marker")).to_have_count(1)
+    expect(page.locator(".marker small").first).to_have_text("3")
+    page.select_option("#device", "node-b")
+    expect(page.locator("#events")).not_to_contain_text("Automatic watering")
+    page.select_option("#device", "node-a")
+    click(page, "1 hour")
+
+
 def check_export(page, edge, saves_files):
     if saves_files:
         with page.expect_download() as caught:
@@ -319,6 +526,10 @@ def check_export(page, edge, saves_files):
         assert re.fullmatch(r"rhizo-node-a-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv", caught.value.suggested_filename)
         name, what, query = edge.queries[-1]
         assert (name, what) == ("node-a", "export") and utc_ms(query["end"]) - utc_ms(query["start"]) == 60 * MIN
+        with page.expect_download() as caught:
+            page.get_by_role("button", name="Export events").click()
+        assert caught.value.suggested_filename.startswith("rhizo-events-node-a-")
+        assert edge.queries[-1][1] == "events"
     edge.mode = "no-export"
     page.locator(".export:enabled").click(timeout=70000)
     expect(page.get_by_role("alert")).to_have_text("Export failed · Edge: series query failed")
@@ -359,8 +570,10 @@ def check_older_edge(page, edge, url):
     edge.mode = "old"
     open_page(page, url)
     assert [q[1] for q in edge.queries[-2:]] == ["series", "history"]
-    for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True)):
+    for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True),
+                      ("Export events", True)):
         assert page.get_by_role("button", name=name).is_disabled() == off, name
+    assert page.get_by_role("button", name="Add event", exact=True).is_disabled()
     click(page, "15 minutes")
     assert edge.queries[-1][1:] == ("history", {"minutes": "15"})
     expect(page.locator("path.line[d^=M]")).to_have_count(3)
@@ -377,13 +590,13 @@ def run(page, url, saves_files):
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
             ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
             ("keyboard", lambda: check_keyboard(page, edge)), ("custom range", lambda: check_custom(page, edge)),
-            ("settings", lambda: check_settings(page, url)), ("devices", lambda: check_devices(page, edge)),
+            ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("devices", lambda: check_devices(page, edge)),
             ("reconnect", lambda: check_reconnect(page, edge)),
             ("export", lambda: check_export(page, edge, saves_files)),
             ("older Edge", lambda: check_older_edge(page, edge, url))):
         check()
         print("ok", name)
-    assert edge.methods == {"GET"}, edge.methods
+    assert not edge.unsafe, f"writes outside annotations: {edge.unsafe}"
     assert not errors, errors
 
 

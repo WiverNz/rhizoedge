@@ -1,4 +1,5 @@
 //! Local operator REST API.
+pub mod annotations;
 pub mod bindings;
 pub mod device_config;
 pub mod devices;
@@ -44,4 +45,6 @@ pub struct ApiState {
     pub edge_id: String,
     /// Logical seconds per real second, shared with the simulator in M8.
     pub time_scale: f64,
+    /// Whether the watering detector runs, for the timeline to report.
+    pub detect_watering: bool,
 }

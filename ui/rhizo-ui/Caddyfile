@@ -4,24 +4,47 @@
 	auto_https off
 }
 
+(edge) {
+	reverse_proxy {args[0]} edge-controller:8080 {
+		header_up -Origin
+		header_up -Cookie
+		header_up -Authorization
+		header_down -Access-Control-Allow-Origin
+	}
+}
+
 :8080 {
 	log
 	root * /srv
 	encode gzip
 
-	@write not method GET HEAD
-	@telemetry {
+	@read {
 		method GET
-		path_regexp ^/api/v1/devices(/[a-z0-9-]+/measurements/(latest|history|series|export))?$
+		path_regexp ^/api/v1/devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?$
 	}
+	# The only writes: annotations, and only from this dashboard's own page on a
+	# loopback name. Anything else keeps the 405 below.
+	@add {
+		method POST
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/devices/[a-z0-9-]+/annotations$
+	}
+	@edit {
+		method PUT DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/devices/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
+	}
+	@write not method GET HEAD
 	route {
-		respond @write 405
-		reverse_proxy @telemetry edge-controller:8080 {
-			header_up -Origin
-			header_up -Cookie
-			header_up -Authorization
-			header_down -Access-Control-Allow-Origin
+		request_body {
+			max_size 16KB
 		}
+		import edge @add
+		import edge @edit
+		respond @write 405
+		import edge @read
 		respond /api/* 404
 		file_server
 	}

@@ -1,10 +1,13 @@
 use crate::browser::*;
 use crate::chart::Chart;
+use crate::events::{EventBar, EventForm, EventList, Form};
 use crate::model::*;
 use crate::plot::*;
+use crate::timeline::{Item, Timeline, merge};
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
+use std::collections::BTreeSet;
 
 const POLL_MS: u32 = 10_000;
 const MINUTE: i64 = 60_000;
@@ -55,7 +58,19 @@ pub struct Ctx {
     pub series: RwSignal<Option<Series>>,
     pub range: Memo<Option<(i64, i64)>>,
     pub ticks: Memo<Vec<(f64, String)>>,
-    pub events: Memo<Vec<Event>>,
+    /// Every event in the window, in time order, and those not filtered out.
+    pub items: Memo<Vec<Item>>,
+    pub shown: Memo<Vec<Item>>,
+    /// Categories switched off, and `dismissed`.
+    pub hidden: RwSignal<BTreeSet<String>>,
+    pub timeline: RwSignal<Option<Timeline>>,
+    pub timeline_error: RwSignal<Option<String>>,
+    /// The event picked on a chart, for the list to show.
+    pub picked: RwSignal<Option<String>>,
+    /// The clicked chart and time.
+    pub pin: RwSignal<Option<(usize, i64)>>,
+    pub form: RwSignal<Option<Form>>,
+    pub plot_width: RwSignal<f64>,
     pub zone: RwSignal<Zone>,
     pub cursor: RwSignal<Option<i64>>,
     pub selection: RwSignal<Option<(i64, i64)>>,
@@ -86,6 +101,7 @@ impl Ctx {
     fn show(self, window: Window) {
         self.window.set(window);
         self.cursor.set(None);
+        self.pin.set(None);
         self.selection.set(None);
         self.request();
     }
@@ -151,6 +167,10 @@ impl Ctx {
         self.latest.set(Vec::new());
         self.series.set(None);
         self.series_error.set(None);
+        self.timeline.set(None);
+        self.timeline_error.set(None);
+        self.picked.set(None);
+        self.pin.set(None);
         self.cursor.set(None);
         self.request();
     }
@@ -244,7 +264,7 @@ impl Ctx {
                 Err(message) => self.series_error.set(Some(message)),
             }
         };
-        futures::join!(latest, series).0
+        futures::join!(latest, series, self.load_timeline(&id)).0
     }
 
     async fn fetch_series(self, id: &str, window: Window) -> Result<Series, String> {
@@ -285,6 +305,124 @@ impl Ctx {
         Series::from_history(history, start, end).ok_or("Invalid history metadata".into())
     }
 
+    async fn load_timeline(self, id: &str) {
+        let window = self.window.get_untracked();
+        let result = get::<Timeline>(&format!("/{id}/timeline?{}", window.query()), 8000).await;
+        // A newer choice of device or range has its own request.
+        if self.window.get_untracked() != window || self.selected.with_untracked(|s| s != id) {
+            return;
+        }
+        match result {
+            Ok(timeline) => {
+                self.timeline_error.set(None);
+                if self
+                    .timeline
+                    .with_untracked(|t| t.as_ref() != Some(&timeline))
+                {
+                    self.timeline.set(Some(timeline));
+                }
+            }
+            Err(Failure::NoRoute) => self.timeline.set(None),
+            // The registry request already reports a lost connection.
+            Err(Failure::Connection(_)) => {}
+            Err(other) => self.timeline_error.set(Some(other.text())),
+        }
+    }
+
+    /// Creates, replaces or, without a body, deletes an annotation.
+    pub async fn write(
+        self,
+        id: Option<String>,
+        body: Option<serde_json::Value>,
+    ) -> Result<(), String> {
+        let device = self.selected.get_untracked();
+        let method = match (&id, &body) {
+            (None, _) => Method::POST,
+            (Some(_), Some(_)) => Method::PUT,
+            (Some(_), None) => Method::DELETE,
+        };
+        let path = match id {
+            Some(id) => format!("/{device}/annotations/{id}"),
+            None => format!("/{device}/annotations"),
+        };
+        let result = write(method, &path, body).await;
+        self.load_timeline(&device).await;
+        result
+    }
+
+    /// Only an Edge with a timeline can store events.
+    pub fn can_write(self) -> bool {
+        self.timeline.with(Option::is_some)
+    }
+
+    pub fn toggle(self, id: &str) {
+        self.hidden.update(|h| {
+            if !h.remove(id) {
+                h.insert(id.into());
+            }
+        });
+        let list: Vec<_> = self.hidden.get_untracked().into_iter().collect();
+        save_setting("hidden-events", &list.join(","));
+    }
+
+    /// `None` means now, or the end of a range in the past.
+    pub fn open_new(self, t: Option<i64>) {
+        if !self.can_write() {
+            return;
+        }
+        let end = self.range.get_untracked().map_or(now(), |r| r.1);
+        self.pin.set(None);
+        self.form.set(Some(Form {
+            item: None,
+            t: t.unwrap_or(end).min(now()),
+            id: random_id(),
+        }));
+    }
+
+    pub fn open_edit(self, item: Item) {
+        self.form.set(Some(Form {
+            t: item.t,
+            item: Some(item),
+            id: String::new(),
+        }));
+    }
+
+    pub fn point_at(self, t: i64, id: String) {
+        self.picked.set(Some(id));
+        self.cursor.set(Some(t));
+    }
+
+    /// Soil sensors an event can be about, as (sensor, point).
+    pub fn sensors(self) -> Vec<(String, String)> {
+        self.devices.with_untracked(|all| {
+            let id = self.selected.get_untracked();
+            all.iter()
+                .filter(|d| d.device_id == id)
+                .flat_map(|d| &d.sensors)
+                .filter(|s| s.kinds.iter().any(|k| SOIL.contains(&k.as_str())))
+                .map(|s| (s.sensor_id.clone(), s.point.clone()))
+                .collect()
+        })
+    }
+
+    /// Badge class and text for where this device's data comes from.
+    pub fn source(self) -> Option<(&'static str, &'static str)> {
+        let d = self.device()?;
+        let labels: BTreeSet<_> = self.latest.with(|latest| {
+            keys(&d, latest, &[])
+                .iter()
+                .filter(|k| !k.absent())
+                .map(|k| source_badge(stream_source(&d, latest, k)))
+                .collect()
+        });
+        let mut labels = labels.into_iter();
+        match (labels.next(), labels.next()) {
+            (Some(one), None) => Some(one),
+            (Some(_), Some(_)) => Some(("unknown", "Mixed sources")),
+            _ => Some(("unknown", "Unknown source")),
+        }
+    }
+
     fn device(self) -> Option<Device> {
         let id = self.selected.get();
         self.devices
@@ -297,6 +435,12 @@ impl Ctx {
     }
 }
 
+/// Roughly the width of a plot, to space markers. The page has no wider column.
+fn plot_width() -> f64 {
+    let page = window().inner_width().ok().and_then(|w| w.as_f64());
+    page.unwrap_or(1280.).min(1280.) - 126.
+}
+
 #[component]
 pub fn Dashboard() -> impl IntoView {
     let series = RwSignal::new(None::<Series>);
@@ -306,6 +450,26 @@ pub fn Dashboard() -> impl IntoView {
         Zone::Local
     });
     let range = Memo::new(move |_| series.with(|s| s.as_ref().and_then(Series::window)));
+    let timeline = RwSignal::new(None::<Timeline>);
+    let hidden = RwSignal::new(
+        setting("hidden-events")
+            .unwrap_or_else(|| "dismissed".into())
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(Into::into)
+            .collect::<BTreeSet<String>>(),
+    );
+    let items = Memo::new(move |_| {
+        let device: Vec<Event> = series.with(|s| {
+            let Some(s) = s else { return Vec::new() };
+            let all = &s.events.items;
+            all.iter()
+                .filter(|e| event_label(&e.kind).is_some() && !e.repeats(all))
+                .cloned()
+                .collect()
+        });
+        timeline.with(|t| merge(t.as_ref(), &device))
+    });
     let ctx = Ctx {
         series,
         range,
@@ -315,16 +479,27 @@ pub fn Dashboard() -> impl IntoView {
                 .get()
                 .map_or(Vec::new(), |r| time_ticks(r, |t| zone.offset(t), 6))
         }),
-        events: Memo::new(move |_| {
-            series.with(|s| {
-                let Some(s) = s else { return Vec::new() };
-                let all = &s.events.items;
-                all.iter()
-                    .filter(|e| event_label(&e.kind).is_some() && !e.repeats(all))
-                    .cloned()
-                    .collect()
+        items,
+        shown: Memo::new(move |_| {
+            hidden.with(|h| {
+                items.with(|all| {
+                    all.iter()
+                        .filter(|i| {
+                            !h.contains(i.category.as_str())
+                                && !(i.dismissed() && h.contains("dismissed"))
+                        })
+                        .cloned()
+                        .collect()
+                })
             })
         }),
+        hidden,
+        timeline,
+        timeline_error: RwSignal::new(None),
+        picked: RwSignal::new(None),
+        pin: RwSignal::new(None),
+        form: RwSignal::new(None),
+        plot_width: RwSignal::new(plot_width()),
         zone,
         cursor: RwSignal::new(None),
         selection: RwSignal::new(None),
@@ -351,6 +526,10 @@ pub fn Dashboard() -> impl IntoView {
         loop {
             TimeoutFuture::new(1000).await;
             ctx.now.set(now());
+            let width = plot_width();
+            if ctx.plot_width.get_untracked() != width {
+                ctx.plot_width.set(width);
+            }
             // Let a slow request finish instead of replacing it.
             if now() - polled >= POLL_MS.into() && !ctx.busy.get_value() {
                 polled = now();
@@ -385,6 +564,7 @@ pub fn Dashboard() -> impl IntoView {
                 <For each=move || streams.get() key=Clone::clone children=move |key| view! { <Card key ctx/> }/>
             </section>
             <Toolbar ctx/>
+            <EventBar ctx/>
             {move || ctx.series_error.get().map(|message| view! {
                 <p class="banner" role="status">"History unavailable · "{message}</p>
             })}
@@ -396,10 +576,11 @@ pub fn Dashboard() -> impl IntoView {
             </section>
             <Legend/>
             <EventList ctx/>
+            {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
             <p class="sr-only" aria-live="polite">{ctx.announce}</p>
             <footer>
                 {if EDGE.is_empty() { "Local Edge" } else { EDGE }}
-                " · Read only · Times are when Edge received each sample"
+                " · Telemetry is read only. You can add events, nothing here controls a device"
             </footer>
         </main>
     }
@@ -465,22 +646,7 @@ fn Status(ctx: Ctx) -> impl IntoView {
         };
         Some((tone, text, d.connectivity, d.firmware_version))
     });
-    let source = Memo::new(move |_| {
-        let d = ctx.device()?;
-        let labels: std::collections::BTreeSet<_> = ctx.latest.with(|latest| {
-            keys(&d, latest, &[])
-                .iter()
-                .filter(|k| !k.absent())
-                .map(|k| source_badge(stream_source(&d, latest, k)))
-                .collect()
-        });
-        let mut labels = labels.into_iter();
-        match (labels.next(), labels.next()) {
-            (Some(one), None) => Some(one),
-            (Some(_), Some(_)) => Some(("unknown", "Mixed sources")),
-            _ => Some(("unknown", "Unknown source")),
-        }
-    });
+    let source = Memo::new(move |_| ctx.source());
     let contact = move || {
         let d = ctx.device()?;
         let Some(at) = d.last_seen_at.as_deref().and_then(millis) else {
@@ -677,33 +843,19 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
             .get()
             .map(|(a, b)| format!("{} to {}", zone.full(a), zone.full(b)))
     };
-    let export = move |_| {
+    // Export what the charts show: every stored sample, or every event.
+    let export = move |route: &'static str, prefix: &'static str| {
         let id = ctx.selected.get_untracked();
-        // Export what the charts show, with every stored sample.
         let Some((start, end)) = ctx.range.get_untracked() else {
             return;
         };
-        let path = format!(
-            "/{id}/measurements/export?{}",
-            Window::Fixed(start, end).query()
-        );
+        let path = format!("/{id}/{route}/export?{}", Window::Fixed(start, end).query());
         let compact = |t| formatted(t, "%Y%m%dT%H%M%SZ");
-        let name = format!("rhizo-{id}-{}-{}.csv", compact(start), compact(end));
+        let name = format!("rhizo-{prefix}{id}-{}-{}.csv", compact(start), compact(end));
         saving.set(true);
         save_error.set(None);
         spawn_local(async move {
-            let task = download(&path, &name);
-            // The helper lingers to release the file. Do not block the button.
-            let result = futures::future::select(
-                Box::pin(task),
-                Box::pin(async {
-                    TimeoutFuture::new(120_000).await;
-                }),
-            )
-            .await;
-            if let futures::future::Either::Left((Err(message), _)) = result {
-                save_error.set(Some(message));
-            }
+            save_error.set(download(&path, &name).await.err());
             saving.set(false);
         });
     };
@@ -727,11 +879,14 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
                 fallback=|| view! { <b class="badge state good">"Live"</b> }>
                 <button class="primary" on:click=move |_| ctx.choose(Window::Live(ctx.preset.get_untracked()))>"Return to live"</button>
             </Show>
-            <button class="export" on:click=export
+            <button class="export" on:click=move |_| export("measurements", "")
                 disabled=move || saving.get() || legacy() || ctx.range.get().is_none()
                 title=move || if legacy() { "Needs a newer Edge" } else { "All stored samples in this range" }>
                 {move || if saving.get() { "Preparing…" } else { "Export CSV" }}
             </button>
+            <button on:click=move |_| export("timeline", "events-")
+                disabled=move || saving.get() || !ctx.can_write() || ctx.range.get().is_none()
+                title="All events in this range, with their origin and verification">"Export events"</button>
             <Show when=move || custom.get()>
                 <form on:submit=apply>
                     <label>"From "<input type="datetime-local" required prop:value=from on:input=move |e| from.set(event_target_value(&e))/></label>
@@ -753,39 +908,7 @@ fn Legend() -> impl IntoView {
         <p class="legend">
             <span><i class="key gap"></i>"No valid sample"</span>
             <span><i class="key fault"></i>"Sensor fault"</span>
-            <span><i class="key marker"></i>"Device event"</span>
-            <span>"Drag to zoom, double-click to reset. Keyboard: arrows, + and -, Space then Enter, Esc."</span>
+            <span>"Click to add an event. Drag to zoom, double-click to reset. Keyboard: arrows, + and -, Space then Enter, A, Esc."</span>
         </p>
-    }
-}
-
-#[component]
-fn EventList(ctx: Ctx) -> impl IntoView {
-    let complete_from = move || {
-        let t = ctx
-            .series
-            .with(|s| s.as_ref().and_then(|s| s.events.complete_from))?;
-        Some(format!(
-            "Events before {} were not searched.",
-            ctx.zone.get().full(t)
-        ))
-    };
-    let legacy = move || ctx.series.with(|s| s.as_ref().is_some_and(|s| s.legacy));
-    view! {
-        <details class="panel events">
-            <summary>{move || format!("Device events in this range ({})", ctx.events.with(Vec::len))}</summary>
-            <Show when=legacy><p class="muted">"This Edge version does not provide events here."</p></Show>
-            <p class="muted">{complete_from}</p>
-            <table>
-                <thead><tr><th>"Time"</th><th>"Event"</th><th>"Detail"</th></tr></thead>
-                <tbody>{move || {
-                    let zone = ctx.zone.get();
-                    ctx.events.get().into_iter().rev().map(|e| {
-                        let (label, tone) = event_label(&e.kind).unwrap_or(("", "note"));
-                        view! { <tr><td>{zone.full(e.t)}</td><td class=tone>{label}</td><td>{e.reason()}</td></tr> }
-                    }).collect_view()
-                }}</tbody>
-            </table>
-        </details>
     }
 }

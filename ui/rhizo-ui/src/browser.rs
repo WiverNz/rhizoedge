@@ -1,5 +1,6 @@
 //! REST reads and the few browser services the dashboard needs.
 use crate::plot::{formatted, zone_label};
+pub use gloo_net::http::Method;
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
@@ -56,8 +57,12 @@ async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
     let Ok(response) = Request::get(&url).cache(RequestCache::NoStore).send().await else {
         return Err(Failure::Connection(connection_error().await));
     };
+    accept(response).await
+}
+
+async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Response, Failure> {
     match response.status() {
-        200 => Ok(response),
+        200 | 201 | 204 => Ok(response),
         502..=504 if EDGE.is_empty() => Err(Failure::Connection(
             "Edge unavailable. Check the Edge container and its network.".into(),
         )),
@@ -73,6 +78,41 @@ async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
             })
         }
     }
+}
+
+/// Changes an annotation. The only requests here that are not reads, and only
+/// for paths under `annotations`.
+pub async fn write(
+    method: Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> Result<(), String> {
+    use futures::future::{Either, select};
+    let url = format!("{EDGE}/api/v1/devices{path}");
+    let request = async {
+        let request = gloo_net::http::RequestBuilder::new(&url).method(method);
+        let request = match &body {
+            Some(body) => request.json(body),
+            None => request.build(),
+        }
+        .map_err(|_| "The event could not be sent".to_owned())?;
+        let Ok(response) = request.send().await else {
+            return Err(connection_error().await);
+        };
+        accept(response).await.map(drop).map_err(Failure::text)
+    };
+    match select(Box::pin(request), TimeoutFuture::new(8000)).await {
+        Either::Left((result, _)) => result,
+        Either::Right(_) => Err("Edge did not answer. The event may have been saved.".into()),
+    }
+}
+
+/// Empty where the browser offers none. Edge then chooses the id.
+pub fn random_id() -> String {
+    window()
+        .crypto()
+        .map(|c| c.random_uuid())
+        .unwrap_or_default()
 }
 
 pub async fn get<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Failure> {
@@ -108,9 +148,11 @@ pub async fn download(path: &str, name: &str) -> Result<(), String> {
     link.set_href(&url);
     link.set_download(name);
     link.click();
-    // Revoking in the same task can cancel the save in some browsers.
-    TimeoutFuture::new(60_000).await;
-    let _ = web_sys::Url::revoke_object_url(&url);
+    // Revoking at once can cancel the save in some browsers.
+    leptos::task::spawn_local(async move {
+        TimeoutFuture::new(60_000).await;
+        let _ = web_sys::Url::revoke_object_url(&url);
+    });
     Ok(())
 }
 

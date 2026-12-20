@@ -51,12 +51,15 @@ CREATE TABLE measurements (
     origin TEXT NOT NULL DEFAULT 'live', source_message_id TEXT, sample_index INTEGER
 );
 CREATE INDEX idx_meas_lookup ON measurements(device_id, point, kind, received_at DESC);
+-- Finds the newest row of each exact stream without reading its history.
+CREATE INDEX idx_meas_stream ON measurements(device_id, point, kind, sensor_id, received_at);
 CREATE INDEX idx_meas_time ON measurements(received_at);
 CREATE INDEX idx_meas_batch ON measurements(batch_id);
 CREATE UNIQUE INDEX uq_measurement_batch_sample ON measurements(device_id, batch_id, sample_index) WHERE sample_index IS NOT NULL;
 CREATE TABLE actuator_states (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL UNIQUE, device_id TEXT NOT NULL, actuator_id TEXT NOT NULL, kind TEXT NOT NULL, state_json TEXT NOT NULL, received_at INTEGER NOT NULL, device_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
 CREATE TABLE command_results (message_id TEXT PRIMARY KEY, command_id TEXT NOT NULL, device_id TEXT NOT NULL, result_json TEXT NOT NULL, received_at INTEGER NOT NULL, device_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
 CREATE UNIQUE INDEX uq_command_result_command ON command_results(command_id);
+CREATE INDEX idx_results_device_time ON command_results(device_id, received_at DESC);
 CREATE TABLE device_events (event_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL, detail_json TEXT, occurred_at INTEGER NOT NULL, received_at INTEGER, boot_id TEXT, device_seq INTEGER, origin TEXT NOT NULL DEFAULT 'edge');
 CREATE INDEX idx_devevents_device_time ON device_events(device_id, occurred_at DESC);
 CREATE INDEX idx_devevents_replay ON device_events(device_id, boot_id, device_seq);
@@ -69,6 +72,7 @@ CREATE TABLE commands (command_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, pla
 CREATE INDEX idx_commands_open ON commands(status, expires_at);
 CREATE TABLE watering_events (watering_event_id TEXT PRIMARY KEY, plant_id TEXT REFERENCES plants(plant_id), device_id TEXT, command_id TEXT UNIQUE REFERENCES commands(command_id), mode TEXT NOT NULL, origin TEXT NOT NULL DEFAULT 'edge_command', started_at INTEGER NOT NULL, completed_at INTEGER, requested_ml REAL, delivered_ml REAL, status TEXT NOT NULL, reason_json TEXT);
 CREATE INDEX idx_watering_plant_time ON watering_events(plant_id, completed_at DESC);
+CREATE INDEX idx_watering_device_time ON watering_events(device_id, completed_at DESC);
 CREATE TABLE device_capabilities (device_id TEXT NOT NULL REFERENCES devices(device_id), capability_id TEXT NOT NULL, class TEXT NOT NULL, kinds_json TEXT NOT NULL, point TEXT, limits_json TEXT, declared_at INTEGER NOT NULL, PRIMARY KEY(device_id, capability_id));
 CREATE TABLE sensor_bindings (binding_id TEXT PRIMARY KEY, plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, device_id TEXT NOT NULL, sensor_id TEXT NOT NULL, point TEXT NOT NULL DEFAULT 'default', kind TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX idx_binding_plant ON sensor_bindings(plant_id, role);
@@ -163,3 +167,59 @@ CREATE TABLE plant_moisture_reference (
     wet_raw REAL,
     wet_at INTEGER
 );
+
+-- User and detector annotations on a device timeline (M12-009).
+--
+-- Pump runs and device events are not copied here. `watering_events`,
+-- `command_results` and `device_events` stay their only record, and the API
+-- merges them when it reads a timeline.
+CREATE TABLE annotations (
+    annotation_id TEXT PRIMARY KEY,
+    device_id TEXT NOT NULL REFERENCES devices(device_id),
+    plant_id TEXT REFERENCES plants(plant_id),
+    sensor_id TEXT,
+    point TEXT,
+    event_type TEXT NOT NULL CHECK (event_type IN ('external_watering', 'suspected_watering', 'sensor_moved', 'calibration', 'soil_changed', 'maintenance', 'note')),
+    origin TEXT NOT NULL CHECK (origin IN ('user', 'detector')),
+    verification TEXT NOT NULL CHECK (verification IN ('user_reported', 'suspected', 'user_confirmed', 'dismissed')),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    -- How far off `started_at` may be. NULL means the time is exact.
+    uncertainty_ms INTEGER CHECK (uncertainty_ms > 0),
+    volume_ml REAL CHECK (volume_ml > 0),
+    note TEXT,
+    -- What the detector measured. NULL for a user's own event.
+    evidence_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    deleted_at INTEGER,
+    CHECK (ended_at IS NULL OR ended_at > started_at),
+    CHECK ((sensor_id IS NULL) = (point IS NULL)),
+    CHECK ((origin = 'detector') = (evidence_json IS NOT NULL)),
+    CHECK ((origin = 'user') = (verification = 'user_reported')),
+    -- An inference is never stored as a confirmed event, or the reverse.
+    CHECK ((event_type = 'suspected_watering') = (verification IN ('suspected', 'dismissed'))),
+    CHECK (origin = 'user' OR deleted_at IS NULL)
+);
+CREATE INDEX idx_annotations_device_time ON annotations(device_id, started_at DESC);
+
+-- Who wrote a row and what a detector saw are facts about the past.
+CREATE TRIGGER annotations_provenance BEFORE UPDATE OF annotation_id, device_id, origin, evidence_json, created_at ON annotations
+BEGIN SELECT RAISE(ABORT, 'annotation provenance is immutable'); END;
+CREATE TRIGGER annotations_no_delete BEFORE DELETE ON annotations
+BEGIN SELECT RAISE(ABORT, 'annotations are deleted by deleted_at'); END;
+
+-- One row per change, written in the same transaction as the change.
+CREATE TABLE annotation_revisions (
+    annotation_id TEXT NOT NULL REFERENCES annotations(annotation_id),
+    revision INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('created', 'updated', 'confirmed', 'dismissed', 'reopened', 'deleted')),
+    at INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    PRIMARY KEY (annotation_id, revision)
+);
+CREATE TRIGGER annotation_revisions_no_update BEFORE UPDATE ON annotation_revisions
+BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;
+CREATE TRIGGER annotation_revisions_no_delete BEFORE DELETE ON annotation_revisions
+BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;

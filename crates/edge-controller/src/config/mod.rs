@@ -139,6 +139,9 @@ batch_size = 500
 bind = "127.0.0.1:8080"
 cors_allowed_origins = []
 
+[annotations]
+detect_watering = false
+
 [log]
 level  = "info"
 format = "json"
@@ -169,6 +172,8 @@ pub struct EdgeConfig {
     pub cloud: CloudConfig,
     /// The edge's own HTTP surface.
     pub api: ApiConfig,
+    /// Timeline annotations.
+    pub annotations: AnnotationsConfig,
     /// Logging.
     pub log: LogConfig,
 }
@@ -241,6 +246,16 @@ pub struct ApiConfig {
     /// Exact origins allowed to use the browser API. Wildcards are forbidden.
     #[serde(default)]
     pub cors_allowed_origins: Vec<String>,
+}
+
+/// Timeline annotations.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct AnnotationsConfig {
+    /// Note sudden, lasting moisture rises as *suspected* waterings. Only ever
+    /// writes annotations, so it is safe to run, but it is a guess, so it is
+    /// off until asked for.
+    pub detect_watering: bool,
 }
 
 /// Logging.
