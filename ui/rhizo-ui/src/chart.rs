@@ -343,12 +343,8 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
         });
         notes.join(" ")
     };
-    let gap_rects = move |faults: bool| {
-        plotted.with(|p| {
-            p.as_ref()
-                .map(|p| if faults { &p.faults } else { &p.gaps }.clone())
-                .unwrap_or_default()
-        })
+    let spans = move |pick: fn(&Plot) -> &Vec<(f64, f64)>| {
+        plotted.with(|p| p.as_ref().map(|p| pick(p).clone()).unwrap_or_default())
     };
     let path = move |pick: fn(&Plot) -> &String| {
         plotted.with(|p| p.as_ref().map(|p| pick(p).clone()).unwrap_or_default())
@@ -392,10 +388,13 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                     {move || plotted.with(|p| p.as_ref().map(|p| p.ticks.iter().map(|(top, _)| view! {
                         <i class="grid" style:top=format!("{top}%")></i>
                     }).collect_view()))}
-                    {move || gap_rects(false).into_iter().map(|(x, w)| view! {
+                    {move || spans(|p| &p.gaps).into_iter().map(|(x, w)| view! {
                         <i class="gap" style:left=format!("{x}%") style:width=format!("{w}%")></i>
                     }).collect_view()}
-                    {move || gap_rects(true).into_iter().map(|(x, w)| view! {
+                    {move || spans(|p| &p.suspects).into_iter().map(|(x, w)| view! {
+                        <i class="suspect" style:left=format!("{x}%") style:width=format!("{w}%")></i>
+                    }).collect_view()}
+                    {move || spans(|p| &p.faults).into_iter().map(|(x, w)| view! {
                         <i class="fault" style:left=format!("{x}%") style:width=format!("{w}%")></i>
                     }).collect_view()}
                     <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">

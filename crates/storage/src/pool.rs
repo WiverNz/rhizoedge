@@ -71,6 +71,11 @@ impl EdgeDb {
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }
+    /// The database file, or `None` in memory.
+    #[must_use]
+    pub fn file(&self) -> Option<&Path> {
+        self.path()
+    }
     pub(crate) fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

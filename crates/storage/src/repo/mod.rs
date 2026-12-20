@@ -11,3 +11,4 @@ pub mod profile;
 pub mod quarantine;
 pub mod query;
 pub mod retention;
+pub mod rollup;

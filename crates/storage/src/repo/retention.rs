@@ -1,4 +1,7 @@
 //! Deterministic batched retention. Ledger tables are intentionally absent.
+//!
+//! Measurements are not pruned here but in `rollup`, which knows what has been
+//! summarized.
 #![allow(missing_docs)]
 use crate::{EdgeDb, StorageError};
 /// Per-table prune counts.
@@ -7,7 +10,6 @@ pub struct Pruned {
     pub processed: u64,
     pub outbox: u64,
     pub quarantine: u64,
-    pub measurements: u64,
 }
 /// Applies one bounded batch using an injected authoritative timestamp.
 ///
@@ -35,17 +37,6 @@ pub async fn run_batch(db: &EdgeDb, now: i64, batch: u32) -> Result<Pruned, Stor
     // rule is how the two callers end up disagreeing about which rows exist.
     let outbox = crate::repo::outbox::prune_synced(db, now, batch).await?;
 
-    let samples_before = now - 90 * 86_400_000;
-    let measurements = sqlx::query!(
-        "DELETE FROM measurements WHERE id IN (SELECT id FROM measurements WHERE received_at < ? ORDER BY received_at LIMIT ?)",
-        samples_before,
-        limit
-    )
-    .execute(db.pool())
-    .await
-    .map_err(StorageError::from_sqlx)?
-    .rows_affected();
-
     // Quarantine is capped by row count rather than by age: it is a diagnostic
     // buffer, and the newest 1000 entries are the ones an operator wants.
     let quarantine = sqlx::query!(
@@ -61,6 +52,5 @@ pub async fn run_batch(db: &EdgeDb, now: i64, batch: u32) -> Result<Pruned, Stor
         processed,
         outbox,
         quarantine,
-        measurements,
     })
 }

@@ -146,18 +146,30 @@ irrigation gate uses (SAFETY-005).
 
 #### Measurement series and event timeline
 
+`series` covers its whole window or says what is missing. It reads samples, 1 minute or
+15 minute summaries, whichever fits the window, and returns at most about 720 points per
+stream with mean, minimum and maximum. `complete_from` is set only if retention deleted
+history inside the window. `coarser` lists parts where only summaries are left.
+`first_sample_at` tells time without data from lost data. The export writes summaries for
+expired samples, with `resolution_seconds`, `samples`, `min` and `max` in the last columns.
+
+`measurements/history` still returns raw rows for at most 24 hours. Its limit counts rows
+of all quantities together and is now 30,000, enough for a day of one sensor at 10
+seconds. A longer answer is cut at a whole reading and `complete_from` gives its start.
+
 | Route | Purpose |
 |---|---|
 | `GET /devices/{id}/measurements/series` | Reduced soil series with gaps, faults and device events |
 | `GET /devices/{id}/measurements/export` | Every stored soil sample as CSV |
 | `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
 | `GET /devices/{id}/timeline/export` | The same and device events as CSV |
+| `GET /storage` | Database size, retention, progress and expected growth |
 | `GET /event-types` | Registry of annotation types with labels, icons and details |
 | `POST /devices/{id}/annotations` | Record an event by hand |
 | `GET`, `PUT`, `DELETE /devices/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
 
 The four series and timeline routes take `minutes`, or RFC 3339 `start` and `end`,
-for at most 90 days. `PUT` and `DELETE` name the `revision` they replace and get
+for at most 3600 days. `PUT` and `DELETE` name the `revision` they replace and get
 `409 revision_conflict` if it is no longer current. A client may choose the UUID
 in `POST`, so a retry stores one event.
 

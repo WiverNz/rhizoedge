@@ -229,3 +229,43 @@ CREATE TRIGGER annotation_revisions_no_update BEFORE UPDATE ON annotation_revisi
 BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;
 CREATE TRIGGER annotation_revisions_no_delete BEFORE DELETE ON annotation_revisions
 BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;
+
+-- Summaries of `measurements` for long-term history (M13-010). A stream is one
+-- exact source, so faults, suspect values, replay and each calibration are
+-- counted apart. Empty text stands for an absent sensor or calibration.
+CREATE TABLE measurement_streams (
+    stream_id INTEGER PRIMARY KEY,
+    device_id TEXT NOT NULL,
+    point TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    quality TEXT NOT NULL,
+    calibration_ref TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    UNIQUE (device_id, point, kind, sensor_id, unit, quality, calibration_ref, origin)
+);
+CREATE TABLE measurement_rollups (
+    resolution_s INTEGER NOT NULL,
+    stream_id INTEGER NOT NULL REFERENCES measurement_streams(stream_id),
+    bucket_at INTEGER NOT NULL,
+    -- Stored rows, and those of them with a value.
+    n INTEGER NOT NULL,
+    valid INTEGER NOT NULL,
+    sum REAL NOT NULL,
+    min REAL,
+    max REAL,
+    first_at INTEGER NOT NULL,
+    last_at INTEGER NOT NULL,
+    breaks INTEGER NOT NULL,
+    PRIMARY KEY (resolution_s, stream_id, bucket_at)
+) WITHOUT ROWID;
+-- How far the summaries reach, by raw row id, and from when each tier is whole.
+CREATE TABLE telemetry_storage (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    rolled_up_id INTEGER NOT NULL DEFAULT 0,
+    raw_from INTEGER NOT NULL DEFAULT 0,
+    minute_from INTEGER NOT NULL DEFAULT 0,
+    quarter_from INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO telemetry_storage(singleton) VALUES(1);

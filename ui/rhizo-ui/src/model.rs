@@ -14,6 +14,8 @@ pub struct Device {
     pub stale: bool,
     pub last_seen_at: Option<String>,
     pub sample_age_seconds: Option<f64>,
+    /// How often the device samples and publishes.
+    pub telemetry_interval_seconds: Option<i64>,
     pub firmware_version: Option<String>,
     pub sensors: Vec<Sensor>,
 }
@@ -50,6 +52,7 @@ pub struct History {
     pub interval_seconds: i64,
     pub stale_after_seconds: i64,
     pub truncated: bool,
+    pub complete_from: Option<String>,
     pub measurements: Vec<Sample>,
 }
 
@@ -67,8 +70,20 @@ pub struct Series {
     /// Set for a window converted from `History`.
     #[serde(skip)]
     pub legacy: bool,
-    #[serde(skip)]
-    pub truncated: bool,
+    /// Set only if stored history before this instant is gone. Time in which
+    /// nothing was recorded is not partial, it is a gap.
+    pub complete_from: Option<String>,
+    pub first_sample_at: Option<String>,
+    /// Where less detail is stored than this range asks for.
+    #[serde(default)]
+    pub coarser: Vec<Coarser>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Coarser {
+    pub from: i64,
+    pub to: i64,
+    pub seconds: i64,
 }
 
 #[derive(Clone, Default, PartialEq, Deserialize)]
@@ -94,6 +109,8 @@ pub struct Stream {
     pub scales: Vec<Scale>,
     pub excluded: BTreeMap<String, u64>,
     pub faults: Vec<Fault>,
+    #[serde(default)]
+    pub suspects: Vec<Fault>,
     pub newest: Option<Newest>,
     pub points: Vec<Point>,
 }
@@ -116,7 +133,7 @@ pub struct Scale {
 pub struct Fault {
     pub start: i64,
     pub end: i64,
-    pub n: u32,
+    pub n: u64,
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -135,7 +152,7 @@ pub struct Point {
     pub last: Option<i64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
-    pub n: Option<u32>,
+    pub n: Option<u64>,
     pub gap: Option<String>,
     pub breaks: Option<u32>,
 }
@@ -213,7 +230,15 @@ impl Series {
             streams: Vec::new(),
             events: Events::default(),
             legacy: true,
-            truncated: history.truncated,
+            // An Edge that does not say where it cut returned the newest rows.
+            complete_from: history.complete_from.or_else(|| {
+                let oldest = history.measurements.first();
+                oldest
+                    .filter(|_| history.truncated)
+                    .map(|r| r.received_at.clone())
+            }),
+            first_sample_at: None,
+            coarser: Vec::new(),
         };
         out.window()?;
         let join = out.join_ms();
@@ -537,6 +562,7 @@ pub mod tests {
             interval_seconds: interval,
             stale_after_seconds: 900,
             truncated: false,
+            complete_from: None,
             measurements: rows,
         };
         Series::from_history(history, 0, 600_000).unwrap()

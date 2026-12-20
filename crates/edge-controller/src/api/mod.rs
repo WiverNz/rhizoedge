@@ -15,6 +15,7 @@ pub mod profiles;
 pub mod recommendation;
 pub mod series;
 pub mod server;
+pub mod storage;
 pub mod support;
 pub mod sync;
 #[cfg(test)]
@@ -47,4 +48,6 @@ pub struct ApiState {
     pub time_scale: f64,
     /// Whether the watering detector runs, for the timeline to report.
     pub detect_watering: bool,
+    /// Configured telemetry retention, for diagnostics.
+    pub retention: crate::config::RetentionConfig,
 }

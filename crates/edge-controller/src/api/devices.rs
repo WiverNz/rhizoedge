@@ -78,6 +78,7 @@ async fn one(
         "connectivity": connectivity.api_name(),
         "expected_wake_at": timestamp(connectivity.expected_wake_at()),
         "power_mode": power_mode,
+        "telemetry_interval_seconds": interval,
         "wake_interval_seconds": wake_interval,
         "missed_wake_count": row.get::<i64,_>("missed_wake_count"),
         "plant_id": serde_json::Value::Null
@@ -156,7 +157,9 @@ pub async fn soil_history(
             }
         };
     let now = state.clock.now().timestamp_millis();
-    const LIMIT: usize = 5000;
+    // Rows, not sample sets: one sensor writes three per reading. 24 hours at the
+    // shortest interval of 10 seconds are 25,920.
+    const LIMIT: usize = 30_000;
     let Ok(mut rows) = sqlx::query(
         "SELECT sensor_id,point,kind,value_num,unit,quality,received_at,calibration_ref,origin
          FROM measurements WHERE device_id=? AND received_at BETWEEN ? AND ?
@@ -177,7 +180,15 @@ pub async fn soil_history(
         );
     };
     let truncated = rows.len() > LIMIT;
-    rows.truncate(LIMIT);
+    if truncated {
+        // End on a whole reading, so every quantity covers the same time.
+        let cut: i64 = rows[LIMIT].get("received_at");
+        rows.retain(|row| row.get::<i64, _>("received_at") > cut);
+    }
+    let complete_from = rows
+        .last()
+        .filter(|_| truncated)
+        .and_then(|row| timestamp(Some(row.get("received_at"))));
     let measurements = rows
         .into_iter()
         .rev()
@@ -198,7 +209,7 @@ pub async fn soil_history(
     Json(serde_json::json!({
         "as_of":timestamp(Some(now)), "interval_seconds":interval,
         "stale_after_seconds":crate::device::health::max_sample_age_seconds(interval),
-        "truncated":truncated, "measurements":measurements
+        "truncated":truncated, "complete_from":complete_from, "measurements":measurements
     }))
     .into_response()
 }
@@ -341,6 +352,38 @@ mod tests {
         assert!(rows[1]["value"].is_null());
         assert_eq!(rows[1]["quality"], "fault");
         assert_eq!(api.get(&format!("{path}1441")).await.0, 400);
+    }
+
+    #[tokio::test]
+    async fn a_day_of_one_three_quantity_sensor_is_not_truncated() {
+        let api = crate::api::testsupport::TestApi::start().await;
+        api.with_device().await;
+        let now = crate::api::testsupport::base().timestamp_millis();
+        let fill = async |from: i64, to: i64| {
+            sqlx::query("WITH RECURSIVE n(i) AS (SELECT ?1 UNION ALL SELECT i+1 FROM n WHERE i+1<?2), k(kind,unit) AS (VALUES('soil_moisture','vwc_percent'),('soil_temperature','celsius'),('soil_ec','us_cm'))
+                INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id)
+                SELECT 'plant-node-01','soil-1','soil-1',kind,1,unit,'ok',?3-i*10000,'b' FROM n,k")
+                .bind(from).bind(to).bind(now).execute(api.db.pool()).await.unwrap();
+        };
+        let path = "/api/v1/devices/plant-node-01/measurements/history?minutes=1440";
+        fill(0, 8640).await;
+        let (_, body) = api.get(path).await;
+        assert_eq!(body["measurements"].as_array().unwrap().len(), 25_920);
+        assert_eq!(body["truncated"], false);
+        assert!(body["complete_from"].is_null());
+        // Two more sensors exceed the cap. Whole readings remain.
+        fill(0, 8640).await;
+        let (_, body) = api.get(path).await;
+        let rows = body["measurements"].as_array().unwrap();
+        assert_eq!(body["truncated"], true);
+        assert_eq!(body["complete_from"], rows[0]["received_at"]);
+        assert_eq!(rows.len() % 6, 0);
+        for kind in ["soil_moisture", "soil_temperature", "soil_ec"] {
+            assert_eq!(
+                rows.iter().filter(|r| r["kind"] == kind).count(),
+                rows.len() / 3
+            );
+        }
     }
 
     #[test]

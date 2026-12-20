@@ -223,9 +223,16 @@ impl Zone {
     }
     /// Date, time and zone, for a value that stands alone.
     pub fn full(self, ms: i64) -> String {
+        // The year, unless it is this one.
+        let year = self.format(ms, "%Y") != self.format(now(), "%Y");
+        let format = if year {
+            "%b %-d %Y, %H:%M:%S"
+        } else {
+            "%b %-d, %H:%M:%S"
+        };
         format!(
             "{} {}",
-            self.format(ms, "%b %-d, %H:%M:%S"),
+            self.format(ms, format),
             zone_label(self.offset(ms))
         )
     }

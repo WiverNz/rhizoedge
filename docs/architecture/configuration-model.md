@@ -97,6 +97,14 @@ command_ttl_seconds   = 120
 [annotations]
 detect_watering = false      # note sudden moisture rises as suspected waterings
 
+[retention]                  # Edge storage only, never sent to a device
+raw_days = 30                # every sample
+minute_days = 365            # 1 minute summaries, 0 for ever
+quarter_hour_days = 0        # 15 minute summaries, 0 for ever
+low_disk_mb = 1000           # below this much free space ...
+low_disk_raw_days = 7        # ... keep samples this long
+max_database_mb = 0          # 0 is no limit
+
 [cloud]
 enabled  = false             # cloud is opt-in; absence is the default
 base_url = "http://localhost:8081"
@@ -110,6 +118,40 @@ format = "json"
 ```
 
 Secrets are never written to the TOML file. See §5.
+
+### Intervals: which setting does what
+
+| What | Where it lives | Default | Range | Change it with |
+|---|---|---|---|---|
+| Measuring and publishing | Device config, L3, stored in the device's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/devices/{id}/config` |
+| Simulator | `--telemetry-interval`, then the same device config | 300 s | 10 to 3600 s | the option, or the same `PUT` |
+| Control loop | `[control].tick_interval_seconds` | 30 s | above 0 | Edge configuration |
+| Dashboard refresh | the browser | 10 s | 5, 10, 30 or 60 s | **Refresh** in the dashboard |
+| Retention | `[retention]` | see above | | Edge configuration |
+
+**Measuring and publishing are one setting.** The firmware reads its sensors once for each
+telemetry message. Separate intervals need a new field in the device config and firmware
+that averages or batches readings, so they are not offered. The dashboard refresh and the
+Edge settings never change how often a device measures.
+
+An interval outside its range is refused by the Edge with `422`, and by the device, which
+keeps the configuration it has. The device stores an accepted configuration and uses it
+after a reboot. Without one it measures every 300 seconds. The Edge records the interval
+and judges gaps and stale data by it. `GET /api/v1/devices/{id}` shows it as
+`telemetry_interval_seconds`.
+
+`PUT` replaces the whole device configuration, including the pump settings, so send all of
+it. The Edge does not store the pump calibration and cannot fill it in. For a node without
+a pump, such as the M10 bench:
+
+```bash
+curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/config -H 'Content-Type: application/json' -d '{
+  "telemetry_interval_seconds": 10,
+  "pump": {"ml_per_second": 1.0, "enabled": false},
+  "tank": {"min_percent": 15},
+  "sensors": {"soil": true}
+}'
+```
 
 ### L3 - Device runtime config
 

@@ -107,7 +107,7 @@ them already existed.
 | Battery voltage and charge | `measurements`, kinds `battery_voltage` / `battery_percent` |
 
 `device_events`, `device_isolation_periods`, and `history_gaps` are never pruned.
-`measurements` **are**, at 90 days - see §3.
+`measurements` **are**, after 30 days by default, once summarized - see §3.
 
 ### Decisions and their reasons
 
@@ -141,10 +141,10 @@ table alone. If it becomes needed, [PRD 150](../prd/150-per-plant-adaptive-water
 already introduces `plant_hydration_epochs`, whose whole purpose is to record
 exactly that transition - so the fix has a home and should not be duplicated here.
 
-**Raw measurements beyond 90 days.** Pruned by retention (ADR-004). Long-horizon
-questions - battery degradation over a year, seasonal drying - are the subject of
-M13-010's hourly downsampling, which keeps average, min, max, and count. Nothing
-should be added here in anticipation of it.
+**Raw measurements beyond 30 days.** Pruned by retention (ADR-004) after they are
+summarized per 1 and 15 minutes with count, mean, minimum, maximum and quality. The
+15 minute summaries stay, which answers long questions such as battery degradation over
+a year or seasonal drying.
 
 **Derived operational or financial value.** No stored "money saved", "labour
 hours avoided", "efficiency". These are not facts the system observes; they are

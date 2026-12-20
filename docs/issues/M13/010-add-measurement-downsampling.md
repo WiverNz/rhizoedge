@@ -68,3 +68,10 @@ curl -s 'localhost:8080/api/v1/plants/monstera-01/measurements?resolution=hour' 
 crates/edge-controller/src/retention.rs
 migrations/edge/0005_downsampling.sql
 ```
+
+## Progress, 2026-12-20
+
+Implemented for the device series: 1 and 15 minute summaries instead of hourly ones,
+pruning after summarizing, the dashboard charts and the CSV export. Ledger tables are
+untouched. Still open: `resolution` on `GET /plants/{id}/measurements`, which serves raw
+samples only and therefore nothing older than `raw_days`.

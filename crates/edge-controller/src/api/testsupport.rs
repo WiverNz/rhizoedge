@@ -66,6 +66,7 @@ impl TestApi {
             edge_id: "test-edge".to_owned(),
             time_scale: 1.0,
             detect_watering: false,
+            retention: crate::config::RetentionConfig::default(),
         };
         let router = super::server::router(state.clone(), vec![]);
         Self {

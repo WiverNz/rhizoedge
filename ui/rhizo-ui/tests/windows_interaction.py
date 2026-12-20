@@ -102,6 +102,7 @@ class Edge:
         self.queries, self.methods, self.writes, self.unsafe = [], set(), [], []
         self.items = first_events()
         self.mode, self.slow_device = "ok", None
+        self.complete_from, self.coarser = None, []
         self.devices = [device("node-a"), device("node-b"), device("node-empty"),
                         device("sim", firmware_version="0.1.0", status="offline", sensors=[
                             {"sensor_id": "soil-0", "point": "default", "kinds": ["soil_moisture"], "healthy": True,
@@ -119,6 +120,10 @@ class Edge:
         if self.mode == "down":
             return route.abort("connectionrefused")
         reply = lambda body, status=200: route.fulfill(status=status, json=body, headers=CORS)
+        if url.path.endswith("/storage"):
+            return reply({"database_bytes": 35e6, "free_disk_bytes": 2e10, "status": "low_disk",
+                          "tiers": [{"resolution_seconds": 0, "keep_days": 30}, {"resolution_seconds": 900, "keep_days": None}],
+                          "growth": {"total_bytes_after_1_year": 2.5e9, "per_day": [{"source": "raw_samples", "rows": 25920, "bytes": 13.7e6}]}})
         if url.path.endswith("/event-types"):
             return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply({"types": TYPES})
         parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
@@ -221,6 +226,7 @@ class Edge:
                                      "avg": sum(values) / len(values)} or None,
                 "scales": [{"quality": "uncalibrated", "calibration_ref": None}], "excluded": {"fault": 18},
                 "faults": [{"start": FAULT[0], "end": FAULT[1] - 10_000, "n": 18}],
+                "suspects": [{"start": T0 - 5 * MIN, "end": T0 - 4 * MIN, "n": 7}],
                 "newest": {"t": T0, "origin": "live", "calibration_ref": None}})
         events = [{"t": SILENCE[0], "kind": "offline", "severity": "warning", "detail": {"reason": "connection_lost"}},
                   {"t": SILENCE[1], "kind": "boot", "severity": "info", "detail": None},
@@ -228,7 +234,8 @@ class Edge:
                   {"t": SILENCE[1] + 400, "kind": "some_future_kind", "severity": "info", "detail": None}]
         return {"as_of": iso(now), "start": iso(start), "end": iso(end), "bucket_seconds": step // 1000,
                 "interval_seconds": 10, "stale_after_seconds": 900, "streams": streams,
-                "events": {"items": [e for e in events if start <= e["t"] <= end], "complete_from": None}}
+                "events": {"items": [e for e in events if start <= e["t"] <= end], "complete_from": None},
+                "complete_from": self.complete_from, "first_sample_at": iso(T0 - 400 * DAY), "coarser": self.coarser}
 
 
 def settle(page):
@@ -256,11 +263,23 @@ def background(page):
 
 def check_ranges(page, edge):
     for minutes, name in ((15, "15 minutes"), (60, "1 hour"), (360, "6 hours"), (720, "12 hours"), (1440, "24 hours"),
-                          (4320, "3 days"), (10080, "7 days"), (43200, "30 days")):
+                          (4320, "3 days"), (10080, "7 days"), (43200, "30 days"), (525600, "1 year")):
         click(page, name)
         assert edge.queries[-1] == ("node-a", "series", {"minutes": str(minutes)}), edge.queries[-1]
         expect(page.locator("path.line[d^=M]")).to_have_count(3)
         assert len(pressed(page)) == 1
+    # Long ranges are averages of everything, so there is nothing to warn about.
+    expect(page.locator(".banner")).to_have_count(0)
+    expect(page.locator(".coverage")).to_be_empty()
+    click(page, "30 days")
+    edge.coarser = [{"from": T0 - 30 * DAY, "to": T0 - 20 * DAY, "seconds": 900}]
+    edge.complete_from = iso(T0 - 25 * DAY)
+    click(page, "7 days")
+    expect(page.locator(".banner")).to_contain_text("Partial history. Data before")
+    expect(page.locator(".coverage")).to_contain_text("only 15 min averages with minimum and maximum are stored")
+    edge.coarser, edge.complete_from = [], None
+    click(page, "30 days")
+    expect(page.locator(".banner")).to_have_count(0)
     # Reduced points show their spread and the range survives a device change.
     expect(page.locator("path.band[d^=M]")).to_have_count(3)
     page.select_option("#device", "node-b")
@@ -273,6 +292,7 @@ def check_ranges(page, edge):
 def check_gaps(page):
     chart = page.locator(".chart").first
     expect(chart.locator(".fault")).to_have_count(1)
+    expect(chart.locator(".suspect")).to_have_count(1)
     assert chart.locator(".gap").count() >= 2
     # One line section each before, between and after the two interruptions.
     assert chart.locator("path.line").get_attribute("d").count("M") == 3
@@ -598,6 +618,28 @@ def check_export(page, edge, saves_files):
     edge.mode = "ok"
 
 
+def check_refresh(page, edge, url):
+    expect(page.locator("#refresh")).to_have_value("10")
+    page.select_option("#refresh", "5")
+    # The first refresh may still follow the old schedule. Time the ones after it.
+    count = lambda: sum(q[1] == "series" for q in edge.queries)
+    seen, start = [count()], time.time()
+    while len(seen) < 4:
+        page.wait_for_timeout(100)
+        if count() > seen[-1]:
+            seen.append(count())
+            start = (start, time.time())[1] if len(seen) == 3 else start
+        assert time.time() - start < 25, "refreshes at 5 s"
+    assert time.time() - start < 7.5, f"{time.time() - start:.1f} s between refreshes"
+    open_page(page, url)
+    expect(page.locator("#refresh")).to_have_value("5")
+    page.select_option("#refresh", "10")
+    page.locator("summary", has_text="Storage").click()
+    expect(page.locator(".storage")).to_contain_text("Low disk space")
+    expect(page.locator(".storage")).to_contain_text("25920 rows, about 13.7 MB a day")
+    expect(page.locator(".storage")).to_contain_text("about 2.5 GB")
+
+
 def check_devices(page, edge):
     page.select_option("#device", "node-empty")
     expect(page.locator(".empty")).to_have_count(3)
@@ -645,14 +687,14 @@ def check_older_edge(page, edge, url):
 def run(page, url, saves_files):
     edge, errors = Edge(), []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
     open_page(page, url)
     assert page.locator("#device").input_value() == "node-a"
     for name, check in (
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
             ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
             ("keyboard", lambda: check_keyboard(page, edge)), ("custom range", lambda: check_custom(page, edge)),
-            ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("devices", lambda: check_devices(page, edge)),
+            ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("refresh and storage", lambda: check_refresh(page, edge, url)), ("devices", lambda: check_devices(page, edge)),
             ("reconnect", lambda: check_reconnect(page, edge)),
             ("export", lambda: check_export(page, edge, saves_files)),
             ("older Edge", lambda: check_older_edge(page, edge, url))):

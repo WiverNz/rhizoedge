@@ -73,16 +73,28 @@ use crate::error::EdgeError;
 /// column, because `device.status` overwrites that column on every heartbeat and
 /// a device replays *while* it is heartbeating. A hold that a routine status
 /// message could clear would not be a hold at all.
+///
+/// A device repeats its replay until the edge acknowledges it, up to several
+/// times a second and for as long as that takes. That is one fact, so it is
+/// recorded once an hour. Every batch used to add a row that nothing ever
+/// deletes. The hold does not read these events.
 pub async fn begin(db: &EdgeDb, device_id: &str, now: DateTime<Utc>) -> Result<bool, EdgeError> {
-    let recorded = record_device_event(
-        db,
-        device_id,
-        "reconciling",
-        "info",
-        None,
-        now.timestamp_millis(),
+    let at = now.timestamp_millis();
+    let recorded = sqlx::query(
+        "INSERT INTO device_events(event_id,device_id,kind,severity,occurred_at,received_at,origin) \
+         VALUES(?1,?2,'reconciling','info',?3,?3,'edge') ON CONFLICT(event_id) DO NOTHING",
     )
-    .await?;
+    .bind(format!(
+        "edge:{device_id}:reconciling:hour:{}",
+        at.div_euclid(3_600_000)
+    ))
+    .bind(device_id)
+    .bind(at)
+    .execute(db.pool())
+    .await
+    .map_err(|e| EdgeError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?
+    .rows_affected()
+        == 1;
     if recorded {
         tracing::info!(
             device_id = %device_id,

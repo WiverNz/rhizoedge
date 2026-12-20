@@ -9,14 +9,17 @@ use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
-const POLL_MS: u32 = 10_000;
+/// Seconds between refreshes a viewer can choose. The choice is stored in this
+/// browser and changes neither the device nor Edge.
+const REFRESH: [i64; 4] = [5, 10, 30, 60];
+const REFRESH_DEFAULT: i64 = 10;
 const MINUTE: i64 = 60_000;
 const MIN_WINDOW: i64 = MINUTE;
-/// Edge keeps measurements for 90 days.
-const MAX_WINDOW: i64 = 90 * 1440 * MINUTE;
+/// The longest range Edge serves.
+const MAX_WINDOW: i64 = 3600 * 1440 * MINUTE;
 /// How often to look for the series route again on an older Edge.
 const LEGACY_RETRY: i64 = 5 * MINUTE;
-const PRESETS: [(i64, &str, &str); 8] = [
+const PRESETS: [(i64, &str, &str); 9] = [
     (15, "15m", "15 minutes"),
     (60, "1h", "1 hour"),
     (360, "6h", "6 hours"),
@@ -25,6 +28,7 @@ const PRESETS: [(i64, &str, &str); 8] = [
     (4320, "3d", "3 days"),
     (10_080, "7d", "7 days"),
     (43_200, "30d", "30 days"),
+    (525_600, "1y", "1 year"),
 ];
 
 #[derive(Deserialize)]
@@ -96,6 +100,8 @@ pub struct Ctx {
     generation: StoredValue<u64>,
     busy: StoredValue<bool>,
     series_due: StoredValue<i64>,
+    /// Seconds between refreshes.
+    refresh: RwSignal<i64>,
     legacy_until: RwSignal<i64>,
 }
 
@@ -251,7 +257,8 @@ impl Ctx {
             match result {
                 Ok(series) => {
                     // A long range changes slowly. Refresh it by half buckets.
-                    let wait = (series.bucket_seconds * 500).clamp(POLL_MS.into(), 5 * MINUTE);
+                    let wait = (series.bucket_seconds * 500)
+                        .clamp(self.refresh.get_untracked() * 1000, 5 * MINUTE);
                     let finished = matches!(window, Window::Fixed(_, end)
                         if millis(&series.as_of).is_some_and(|t| t > end + MINUTE));
                     let due = if finished {
@@ -526,6 +533,12 @@ pub fn Dashboard() -> impl IntoView {
         generation: StoredValue::new(0),
         busy: StoredValue::new(false),
         series_due: StoredValue::new(0),
+        refresh: RwSignal::new(
+            setting("refresh")
+                .and_then(|s| s.parse().ok())
+                .filter(|s| REFRESH.contains(s))
+                .unwrap_or(REFRESH_DEFAULT),
+        ),
         legacy_until: RwSignal::new(0),
     };
     ctx.request();
@@ -539,7 +552,7 @@ pub fn Dashboard() -> impl IntoView {
                 ctx.plot_width.set(width);
             }
             // Let a slow request finish instead of replacing it.
-            if now() - polled >= POLL_MS.into() && !ctx.busy.get_value() {
+            if now() - polled >= ctx.refresh.get_untracked() * 1000 && !ctx.busy.get_value() {
                 polled = now();
                 ctx.load();
             }
@@ -576,14 +589,13 @@ pub fn Dashboard() -> impl IntoView {
             {move || ctx.series_error.get().map(|message| view! {
                 <p class="banner" role="status">"History unavailable · "{message}</p>
             })}
-            <Show when=move || series.with(|s| s.as_ref().is_some_and(|s| s.truncated))>
-                <p class="banner">"Partial history · newest 5,000 samples"</p>
-            </Show>
+            <Coverage ctx/>
             <section class="charts" class:loading=ctx.loading aria-label="History" aria-busy=move || ctx.loading.get().to_string()>
                 <For each=charted key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
             </section>
             <Legend/>
             <EventList ctx/>
+            <Storage/>
             {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
             <p class="sr-only" aria-live="polite">{ctx.announce}</p>
             <footer>
@@ -611,6 +623,16 @@ fn Header(ctx: Ctx) -> impl IntoView {
                         {format!("Local ({})", zone_label(Zone::Local.offset(now())))}
                     </option>
                     <option value="utc" selected=ctx.zone.get_untracked() == Zone::Utc>"UTC"</option>
+                </select>
+            </label>
+            <label>"Refresh "
+                <select id="refresh" title="How often this page asks Edge for data. It does not change how often the device measures."
+                    on:change=move |e| {
+                        let seconds = event_target_value(&e).parse().unwrap_or(REFRESH_DEFAULT);
+                        save_setting("refresh", &seconds.to_string());
+                        ctx.refresh.set(seconds);
+                    }>
+                    {REFRESH.map(|s| view! { <option value=s.to_string() selected=ctx.refresh.get_untracked() == s>{format!("{s} s")}</option> }).collect_view()}
                 </select>
             </label>
             <label>"Theme "
@@ -652,7 +674,13 @@ fn Status(ctx: Ctx) -> impl IntoView {
             "offline" => ("bad", "Offline"),
             _ => ("unknown", "Unknown"),
         };
-        Some((tone, text, d.connectivity, d.firmware_version))
+        Some((
+            tone,
+            text,
+            d.connectivity,
+            d.firmware_version,
+            d.telemetry_interval_seconds,
+        ))
     });
     let source = Memo::new(move |_| ctx.source());
     let contact = move || {
@@ -674,10 +702,11 @@ fn Status(ctx: Ctx) -> impl IntoView {
                     }).collect_view()}
                 </select>
             </label>
-            {move || state.get().map(|(tone, text, connectivity, firmware)| view! {
+            {move || state.get().map(|(tone, text, connectivity, firmware, interval)| view! {
                 <b class=format!("badge state {tone}")>{text}</b>
                 {source.get().map(|(class, text)| view! { <b class=format!("badge source {class}")>{text}</b> })}
-                <span class="muted">{connectivity}" · Firmware "{firmware.unwrap_or("unknown".into())}</span>
+                <span class="muted">{connectivity}" · Firmware "{firmware.unwrap_or("unknown".into())}
+                    {interval.map(|s| format!(" · Measures every {}", duration_label(s)))}</span>
             })}
             <span class="contact">"Last contact "<b>{move || contact().unwrap_or("unknown".into())}</b></span>
         </section>
@@ -835,7 +864,7 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
         let result = match (read(from), read(to)) {
             (Some(a), Some(b)) if a >= b => Err("The end must be after the start."),
             (Some(a), _) if a > now() => Err("The start is in the future."),
-            (Some(a), Some(b)) if b - a > MAX_WINDOW => Err("Choose at most 90 days."),
+            (Some(a), Some(b)) if b - a > MAX_WINDOW => Err("Choose at most 3600 days."),
             (Some(a), Some(b)) => Ok(Window::Fixed(a, b)),
             _ => Err("Enter a start and an end."),
         };
@@ -910,12 +939,149 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
     }
 }
 
+/// What the shown range does and does not contain. A warning only if stored
+/// history is gone. Averages and time before the first sample are not a loss.
+#[component]
+fn Coverage(ctx: Ctx) -> impl IntoView {
+    let partial = move || {
+        let zone = ctx.zone.get();
+        ctx.series.with(|s| {
+            let s = s.as_ref()?;
+            let from = zone.full(millis(s.complete_from.as_deref()?)?);
+            Some(if s.legacy {
+                format!("Partial history. This older Edge returned samples since {from} only.")
+            } else {
+                format!("Partial history. Data before {from} has passed its retention time and was deleted.")
+            })
+        })
+    };
+    let notes = move || {
+        let zone = ctx.zone.get();
+        ctx.series.with(|s| {
+            let Some(s) = s else { return String::new() };
+            let mut notes: Vec<_> = s
+                .coarser
+                .iter()
+                .map(|c| {
+                    format!(
+                        "Until {} only {} averages with minimum and maximum are stored.",
+                        zone.full(c.to),
+                        duration_label(c.seconds)
+                    )
+                })
+                .collect();
+            let first = s.first_sample_at.as_deref().and_then(millis);
+            if let (Some(first), Some((start, _))) = (first, s.window())
+                && first - start > s.join_ms().max(s.bucket_seconds * 1000)
+                && s.complete_from.is_none()
+            {
+                notes.push(format!(
+                    "The first stored sample is from {}. Nothing was recorded before.",
+                    zone.full(first)
+                ));
+            }
+            notes.join(" ")
+        })
+    };
+    view! {
+        {move || partial().map(|text| view! { <p class="banner" role="status">{text}</p> })}
+        <p class="coverage">{notes}</p>
+    }
+}
+
+#[derive(Clone, Deserialize)]
+struct StorageReport {
+    database_bytes: f64,
+    free_disk_bytes: Option<f64>,
+    status: String,
+    tiers: Vec<Tier>,
+    growth: Growth,
+}
+#[derive(Clone, Deserialize)]
+struct Tier {
+    resolution_seconds: i64,
+    keep_days: Option<i64>,
+}
+#[derive(Clone, Deserialize)]
+struct Growth {
+    total_bytes_after_1_year: f64,
+    per_day: Vec<Source>,
+}
+#[derive(Clone, Deserialize)]
+struct Source {
+    source: String,
+    rows: i64,
+    bytes: f64,
+}
+
+/// Storage diagnostics, read when opened.
+#[component]
+fn Storage() -> impl IntoView {
+    let report = RwSignal::new(None::<Result<StorageReport, String>>);
+    let load = move |_| {
+        spawn_local(async move {
+            let result = get_path::<StorageReport>("/storage", 8000).await;
+            report.set(Some(result.map_err(Failure::text)));
+        });
+    };
+    let size = |bytes: f64| {
+        if bytes >= 1e9 {
+            format!("{:.1} GB", bytes / 1e9)
+        } else {
+            format!("{:.1} MB", bytes / 1e6)
+        }
+    };
+    let table = move |r: StorageReport| {
+        let status = match r.status.as_str() {
+            "ok" => "Within limits",
+            "low_disk" => "Low disk space. Full detail is kept for fewer days",
+            "over_limit" => "Above the size limit. Full detail is kept for fewer days",
+            _ => "Unknown",
+        };
+        let tiers = r.tiers.into_iter().map(|t| {
+            let name = if t.resolution_seconds == 0 {
+                "Every sample".to_owned()
+            } else {
+                format!("{} averages", duration_label(t.resolution_seconds))
+            };
+            let kept = t
+                .keep_days
+                .map_or("kept for good".into(), |d| format!("kept {d} days"));
+            view! { <tr><td>{name}</td><td>{kept}</td></tr> }
+        });
+        let sources = r.growth.per_day.into_iter().map(|s| {
+            view! { <tr><td>{s.source.replace('_', " ")}</td><td>{format!("{} rows, about {} a day", s.rows, size(s.bytes))}</td></tr> }
+        });
+        view! {
+            <table>
+                <tr><td>"Status"</td><td>{status}</td></tr>
+                <tr><td>"Database"</td><td>{size(r.database_bytes)}</td></tr>
+                <tr><td>"Free disk space"</td><td>{r.free_disk_bytes.map_or("unknown".into(), size)}</td></tr>
+                <tr><td>"In one year, at this rate"</td><td>{format!("about {}", size(r.growth.total_bytes_after_1_year))}</td></tr>
+                {tiers.collect_view()}
+                {sources.collect_view()}
+            </table>
+        }
+    };
+    view! {
+        <details class="panel storage" on:toggle=load>
+            <summary>"Storage"</summary>
+            {move || report.get().map(|r| match r {
+                Ok(r) => table(r).into_any(),
+                Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
+            })}
+            <p class="muted">"Events, waterings and notes are never deleted automatically."</p>
+        </details>
+    }
+}
+
 #[component]
 fn Legend() -> impl IntoView {
     view! {
         <p class="legend">
             <span><i class="key gap"></i>"No valid sample"</span>
             <span><i class="key fault"></i>"Sensor fault"</span>
+            <span><i class="key suspect"></i>"Suspect readings, not plotted"</span>
             <span>"Click to add an event. Drag to zoom, double-click to reset. Keyboard: arrows, + and -, Space then Enter, A, Esc."</span>
         </p>
     }

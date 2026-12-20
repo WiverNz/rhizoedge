@@ -20,7 +20,7 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
+		path_regexp ^/api/v1/(event-types|storage|devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
 	}
 	# The only writes: annotations, and only from this dashboard's own page on a
 	# loopback name. Anything else keeps the 405 below.
@@ -46,6 +46,9 @@
 		respond @write 405
 		import edge @read
 		respond /api/* 404
+		# The page names its files by content. Ask for the page every time, or a
+		# browser can keep running an old dashboard after an update.
+		header Cache-Control no-cache
 		file_server
 	}
 }

@@ -3,7 +3,7 @@
 use super::{
     ApiState, annotations, bindings, device_config, devices, health, intents, measurement_policies,
     moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation,
-    series, sync, watering,
+    series, storage, sync, watering,
 };
 use axum::{
     Router,
@@ -22,6 +22,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     // them is a read.
     let events = Router::new()
         .route("/api/v1/event-types", get(annotations::types))
+        .route("/api/v1/storage", get(storage::get))
         .route("/api/v1/devices/{id}/timeline", get(annotations::timeline))
         .route(
             "/api/v1/devices/{id}/timeline/export",
@@ -244,6 +245,8 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
 fn bounded_route(path: &str) -> &'static str {
     if path == "/" {
         "/"
+    } else if path == "/api/v1/storage" {
+        "/api/v1/storage"
     } else if path == "/api/v1/event-types" {
         "/api/v1/event-types"
     } else if path == "/api/v1/devices" {
@@ -365,6 +368,7 @@ mod tests {
                 edge_id: "test-edge".to_owned(),
                 time_scale: 1.0,
                 detect_watering: false,
+                retention: crate::config::RetentionConfig::default(),
             },
             origins,
         )

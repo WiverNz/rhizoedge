@@ -182,33 +182,53 @@ session persistence, so they still work.
 
 ## 4. Storage sizing and retention
 
-One device at a 300-second telemetry interval produces 288 sampling cycles per
-day. Since [ADR-017](../adr/017-extensible-measurement-model.md) the
-`measurements` table is narrow - **one row per sample, not per cycle** - so a
-device publishing six measurement kinds writes about 1 700 rows per day. Budget
-~150 bytes/row with indexes:
+The Edge keeps telemetry in three tiers. Summaries are written within about a minute
+of the sample, and a sample is deleted only after both summaries contain it.
 
-| Devices | Rows/year | SQLite size/year |
+| Tier | Kept | Setting in `[retention]` |
 |---|---|---|
-| 1 | ~630 k | ~100 MB |
-| 5 | ~3.2 M | ~500 MB |
-| 20 | ~12.6 M | ~2 GB |
+| Every sample (`measurements`) | 30 days | `raw_days` |
+| 1 minute summaries | 365 days | `minute_days`, 0 for ever |
+| 15 minute summaries | for ever | `quarter_hour_days`, 0 for ever |
 
-The roughly sixfold increase over the previous wide-column design is the accepted
-cost of an extensible measurement set. The 90-day raw retention below caps the
-working set well under these annual figures, and M13 hourly downsampling bounds
-it further.
+A summary holds the row count, the count with a value, sum, minimum, maximum, first
+and last time, and the silences inside it. Quality, calibration and origin are part of
+its identity, so faults, suspect readings and replay keep their own counts.
 
-Retention defaults (edge):
+Estimates for one sensor with three quantities every 10 seconds, about 25,920 samples a
+day, at about 530 bytes per sample and 75 per summary with indexes:
 
-- `measurements`: M3 deletes eligible raw rows older than 90 days. M13 first
-  adds hourly downsampling so long-range aggregate history survives that deletion.
-- `processed_messages`: transport markers are kept 7 days. This bounded fast
-  path is safe because durable effects have independent stable uniqueness/order
-  protection; it is not justified by assumptions about broker redelivery time.
+| | Size |
+|---|---|
+| 30 days of samples | ~410 MB |
+| 1 year of 1 minute summaries | ~120 MB |
+| 15 minute summaries | ~8 MB a year |
+
+At 300 seconds a sensor writes a thirtieth of the samples and at most a fifth of the
+1 minute summaries.
+
+Other tables:
+
+- `processed_messages`: transport markers, 7 days. This bounded fast path is safe
+  because durable effects have independent stable uniqueness or order protection.
 - `pending_cloud_events` with `status='synced'`: 24 hours.
-- `watering_events`, `device_events`, `commands`: **never auto-pruned.** This is
-  the ledger of what the machine did to a living plant.
+- `quarantined_messages`: the newest 1000.
+- `watering_events`, `device_events`, `commands`, `plant_events`, lockouts, history gaps
+  and annotations: **never deleted automatically**, whatever the disk does.
+
+**Maintenance** runs every minute in small transactions with pauses. After an upgrade it
+works through existing samples by itself. Deletion waits until the clock has run evenly
+for 10 minutes, so a wrong clock at boot cannot expire history.
+
+**Little disk space.** Below `low_disk_mb` (1000) of free space, or above
+`max_database_mb` (0, no limit), samples are kept for `low_disk_raw_days` (7) instead.
+Summaries and events stay. This is logged and shown as the status. Deleting makes room
+inside the file, which does not shrink. If the disk still fills up, the Edge stops with a
+storage error as before: it issues a dose only after recording it, and the device
+enforces its own limits without the Edge.
+
+`GET /api/v1/storage` and the Storage panel of the dashboard show sizes, retention,
+progress and expected growth. Free space is unknown on Windows hosts.
 
 The cloud has no retention limit in V1.
 

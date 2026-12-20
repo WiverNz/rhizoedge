@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 const MINUTE: i64 = 60_000;
 const DAY: i64 = 86_400_000;
-const TIME_STEPS: [i64; 20] = [
+const TIME_STEPS: [i64; 24] = [
     1000,
     5000,
     10_000,
@@ -26,6 +26,10 @@ const TIME_STEPS: [i64; 20] = [
     5 * DAY,
     10 * DAY,
     20 * DAY,
+    70 * DAY,
+    140 * DAY,
+    365 * DAY,
+    730 * DAY,
 ];
 
 /// SVG paths in a 1000 by 100 box that stretches to the plot area.
@@ -39,6 +43,7 @@ pub struct Plot {
     /// Windows without a valid sample, as (left, width) percentages.
     pub gaps: Vec<(f64, f64)>,
     pub faults: Vec<(f64, f64)>,
+    pub suspects: Vec<(f64, f64)>,
     /// (Distance from the top in percent, label).
     pub ticks: Vec<(f64, String)>,
     pub low: f64,
@@ -100,7 +105,8 @@ pub fn plot(
         let v = low + i as f64 * step;
         out.ticks.push((out.y(v), format!("{v:.decimals$}")));
     }
-    let x = |t: i64| 1000. * (t - start) as f64 / (end - start) as f64;
+    // A stored summary can begin a little before the window.
+    let x = |t: i64| 1000. * (t.clamp(start, end) - start) as f64 / (end - start) as f64;
     let y = |v: f64| 100. * (high - v) / (high - low);
     let span = |from: i64, to: i64| {
         let (from, to) = (from.clamp(start, end), to.clamp(start, end));
@@ -160,7 +166,9 @@ pub fn plot(
     if known - last.until() > join_ms {
         out.gaps.push(span(last.until(), known));
     }
-    out.faults = stream.faults.iter().map(|f| span(f.start, f.end)).collect();
+    let spans = |runs: &[crate::model::Fault]| runs.iter().map(|f| span(f.start, f.end)).collect();
+    out.faults = spans(&stream.faults);
+    out.suspects = spans(&stream.suspects);
     Some(out)
 }
 
@@ -189,7 +197,7 @@ pub fn time_ticks(
     let step = TIME_STEPS
         .into_iter()
         .find(|s| (end - start) / s <= most)
-        .unwrap_or(20 * DAY);
+        .unwrap_or(730 * DAY);
     let mut wall = (start + offset(start)).div_euclid(step) * step;
     let mut out = Vec::new();
     loop {
@@ -198,7 +206,9 @@ pub fn time_ticks(
             return out;
         }
         if t >= start {
-            let format = if wall.rem_euclid(DAY) == 0 {
+            let format = if step > 20 * DAY {
+                "%b %Y"
+            } else if wall.rem_euclid(DAY) == 0 {
                 "%b %-d"
             } else if step < MINUTE {
                 "%H:%M:%S"
@@ -350,7 +360,9 @@ mod tests {
 
     #[test]
     fn every_range_gets_a_readable_number_of_ticks() {
-        for minutes in [1, 15, 60, 360, 720, 1440, 4320, 10_080, 43_200, 129_600] {
+        for minutes in [
+            1, 15, 60, 360, 720, 1440, 4320, 10_080, 43_200, 129_600, 525_600, 5_184_000,
+        ] {
             let n = time_ticks((7, 7 + minutes * MINUTE), |_| 0, 6).len();
             assert!((2..=7).contains(&n), "{minutes} minutes gave {n}");
         }

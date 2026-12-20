@@ -1,8 +1,12 @@
 //! Read-only soil series and CSV export for long dashboard ranges.
 //!
 //! `measurements/history` keeps its raw rows and 24 hour limit. This route
-//! reduces up to the 90 day retention period to a bounded number of points and
-//! reports every interruption, so a reduced line never hides a missing sample.
+//! reduces any range to a bounded number of points and reports every
+//! interruption, so a reduced line never hides a missing sample.
+//!
+//! It reads the coarsest stored tier that still gives the wanted resolution, and
+//! raw samples at the ends and wherever summaries are not ready. Where finer data
+//! has expired it reads what is left and says so. Nothing is cut off silently.
 #![allow(missing_docs)]
 use super::ApiState;
 use super::devices::{error, timestamp};
@@ -13,17 +17,21 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
+use rhizo_storage::{EdgeDb, StorageError, repo::rollup};
 use serde::Deserialize;
 use sqlx::Row as _;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 const SOIL: [&str; 3] = ["soil_moisture", "soil_temperature", "soil_ec"];
-/// Measurement retention. Nothing older can be returned.
-const MAX_WINDOW_MS: i64 = 90 * 86_400_000;
+const DAY_MS: i64 = 86_400_000;
+/// Almost ten years, in the widest bucket.
+const MAX_WINDOW_MS: i64 = 3600 * DAY_MS;
 const TARGET_POINTS: i64 = 720;
 /// Round widths aligned to the epoch, so a refresh does not move old buckets.
-const BUCKET_SECONDS: [i64; 15] = [
-    1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14_400,
+/// From 1 and 15 minutes up, every width is a multiple of a stored summary.
+const BUCKET_SECONDS: [i64; 20] = [
+    1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14_400, 28_800, 43_200, 86_400,
+    172_800, 432_000,
 ];
 const PAGE: i64 = 10_000;
 /// Work limit per request, over all streams.
@@ -60,7 +68,7 @@ pub(super) fn invalid_range() -> Response {
     error(
         StatusCode::BAD_REQUEST,
         "invalid_range",
-        "expected minutes, or RFC 3339 start and end, spanning at most 90 days",
+        "expected minutes, or RFC 3339 start and end, spanning at most 3600 days",
     )
 }
 
@@ -77,45 +85,95 @@ fn bucket_ms(window_ms: i64) -> i64 {
         .into_iter()
         .map(|s| s * 1000)
         .find(|width| width * TARGET_POINTS >= window_ms)
-        .unwrap_or(14_400_000)
+        .unwrap_or(432_000_000)
 }
 
-struct Reading {
-    at: i64,
-    value: Option<f64>,
+/// One raw sample, or one stored summary of samples with the same identity.
+struct Piece {
+    first: i64,
+    last: i64,
+    rows: u64,
+    valid: u64,
+    sum: f64,
+    min: f64,
+    max: f64,
+    /// Silences inside a summary.
+    breaks: u32,
     unit: String,
     quality: String,
     calibration: Option<String>,
     origin: String,
 }
 
-impl Reading {
-    /// The plotted value, or why this row is left out.
-    fn plotted(&self, kind: &str) -> Result<f64, &'static str> {
+impl Piece {
+    fn raw(row: &sqlx::sqlite::SqliteRow, kind: &str) -> Self {
+        let at = row.get("received_at");
+        let (_, range) = plotted_as(kind);
+        let value = row
+            .get::<Option<f64>, _>("value_num")
+            .filter(|v| range.contains(v));
+        let v = value.unwrap_or_default();
+        Self {
+            first: at,
+            last: at,
+            rows: 1,
+            valid: u64::from(value.is_some()),
+            sum: v,
+            min: v,
+            max: v,
+            breaks: 0,
+            unit: row.get("unit"),
+            quality: row.get("quality"),
+            calibration: row.get("calibration_ref"),
+            origin: row.get("origin"),
+        }
+    }
+
+    fn summary(cell: rollup::Cell) -> (Option<String>, Self) {
+        let count = |n: i64| u64::try_from(n).unwrap_or(0);
+        let piece = Self {
+            first: cell.first_at,
+            last: cell.last_at,
+            rows: count(cell.rows),
+            valid: count(cell.valid),
+            sum: cell.sum,
+            min: cell.min,
+            max: cell.max,
+            breaks: u32::try_from(cell.breaks).unwrap_or(u32::MAX),
+            unit: cell.unit,
+            quality: cell.quality,
+            calibration: cell.calibration_ref,
+            origin: cell.origin,
+        };
+        (cell.sensor_id, piece)
+    }
+
+    /// Why this is left out of the line, if it is.
+    fn excluded(&self, kind: &str) -> Option<&'static str> {
         if self.origin != "live" {
-            return Err("replay");
+            return Some("replay");
         }
         match self.quality.as_str() {
-            "fault" => return Err("fault"),
-            "suspect" => return Err("suspect"),
-            "ok" | "uncalibrated" => {}
-            _ => return Err("invalid"),
+            "fault" => Some("fault"),
+            "suspect" => Some("suspect"),
+            "ok" | "uncalibrated" if self.valid > 0 && self.unit == plotted_as(kind).0 => None,
+            _ => Some("invalid"),
         }
-        let (unit, range) = match kind {
-            "soil_moisture" => ("vwc_percent", 0.0..=100.0),
-            "soil_temperature" => ("celsius", -20.0..=80.0),
-            _ => ("us_cm", 0.0..=20_000.0),
-        };
-        self.value
-            .filter(|v| self.unit == unit && range.contains(v))
-            .ok_or("invalid")
+    }
+}
+
+fn plotted_as(kind: &str) -> (&'static str, std::ops::RangeInclusive<f64>) {
+    match kind {
+        "soil_moisture" => ("vwc_percent", 0.0..=100.0),
+        "soil_temperature" => ("celsius", -20.0..=80.0),
+        _ => ("us_cm", 0.0..=20_000.0),
     }
 }
 
 struct Point {
     first: i64,
     last: i64,
-    n: u32,
+    n: u64,
     sum: f64,
     min: f64,
     max: f64,
@@ -127,6 +185,9 @@ struct Point {
     breaks: u32,
 }
 
+/// Consecutive samples left out for one reason: start, end and how many.
+type Run = (i64, i64, u64);
+
 #[derive(Default)]
 struct Stream {
     /// Receipt time, origin and calibration of the last row, plotted or not.
@@ -136,8 +197,10 @@ struct Stream {
     /// within one of these.
     scales: Vec<(String, Option<String>)>,
     excluded: BTreeMap<&'static str, u64>,
-    faults: Vec<(i64, i64, u32)>,
-    in_fault: bool,
+    faults: Vec<Run>,
+    suspects: Vec<Run>,
+    /// The reason of the run that may still continue.
+    running: Option<&'static str>,
     interrupted: bool,
     count: u64,
     sum: f64,
@@ -146,14 +209,18 @@ struct Stream {
 }
 
 impl Stream {
-    fn push(&mut self, kind: &str, row: Reading, bucket: i64, join_ms: i64) {
-        self.newest = Some((row.at, row.origin.clone(), row.calibration.clone()));
-        let value = match row.plotted(kind) {
-            Ok(value) => value,
-            Err(reason) => return self.exclude(reason, row.at),
-        };
-        self.in_fault = false;
-        let key = (row.quality, row.calibration);
+    fn push(&mut self, kind: &str, piece: Piece, bucket: i64, join_ms: i64) {
+        self.newest = Some((piece.last, piece.origin.clone(), piece.calibration.clone()));
+        if let Some(reason) = piece.excluded(kind) {
+            return self.exclude(reason, &piece);
+        }
+        self.running = None;
+        let missing = piece.rows.saturating_sub(piece.valid);
+        if missing > 0 {
+            *self.excluded.entry("invalid").or_default() += missing;
+        }
+        let breaks = piece.breaks + u32::from(missing > 0);
+        let key = (piece.quality, piece.calibration);
         let scale = match self.scales.iter().position(|known| *known == key) {
             Some(index) => index,
             None => {
@@ -166,7 +233,7 @@ impl Stream {
         let gap = previous.as_ref().and_then(|p| {
             if interrupted {
                 Some("excluded")
-            } else if row.at - p.last > join_ms {
+            } else if piece.first - p.last > join_ms {
                 Some("silence")
             } else if p.scale != scale {
                 Some("scale")
@@ -175,50 +242,52 @@ impl Stream {
             }
         });
         (self.min, self.max) = if self.count == 0 {
-            (value, value)
+            (piece.min, piece.max)
         } else {
-            (self.min.min(value), self.max.max(value))
+            (self.min.min(piece.min), self.max.max(piece.max))
         };
-        self.count += 1;
-        self.sum += value;
+        self.count += piece.valid;
+        self.sum += piece.sum;
         // Never average across a calibration change.
         if let Some(p) = previous
             && p.scale == scale
-            && p.first.div_euclid(bucket) == row.at.div_euclid(bucket)
+            && p.first.div_euclid(bucket) == piece.first.div_euclid(bucket)
         {
-            p.last = row.at;
-            p.n += 1;
-            p.sum += value;
-            p.min = p.min.min(value);
-            p.max = p.max.max(value);
-            p.breaks += u32::from(gap.is_some());
+            p.last = p.last.max(piece.last);
+            p.n += piece.valid;
+            p.sum += piece.sum;
+            p.min = p.min.min(piece.min);
+            p.max = p.max.max(piece.max);
+            p.breaks += breaks + u32::from(gap.is_some());
             return;
         }
         self.points.push(Point {
-            first: row.at,
-            last: row.at,
-            n: 1,
-            sum: value,
-            min: value,
-            max: value,
+            first: piece.first,
+            last: piece.last,
+            n: piece.valid,
+            sum: piece.sum,
+            min: piece.min,
+            max: piece.max,
             scale,
             gap,
-            breaks: 0,
+            breaks,
         });
     }
 
-    fn exclude(&mut self, reason: &'static str, at: i64) {
-        *self.excluded.entry(reason).or_default() += 1;
+    fn exclude(&mut self, reason: &'static str, piece: &Piece) {
+        *self.excluded.entry(reason).or_default() += piece.rows;
         self.interrupted = true;
-        let continues = std::mem::replace(&mut self.in_fault, reason == "fault");
-        if reason != "fault" {
-            return;
-        }
-        if continues && let Some(run) = self.faults.last_mut() {
-            run.1 = at;
-            run.2 += 1;
-        } else if self.faults.len() < MAX_FAULTS {
-            self.faults.push((at, at, 1));
+        let continues = self.running.replace(reason) == Some(reason);
+        let runs = match reason {
+            "fault" => &mut self.faults,
+            "suspect" => &mut self.suspects,
+            _ => return,
+        };
+        if continues && let Some(run) = runs.last_mut() {
+            run.1 = run.1.max(piece.last);
+            run.2 += piece.rows;
+        } else if runs.len() < MAX_FAULTS {
+            runs.push((piece.first, piece.last, piece.rows));
         }
     }
 
@@ -227,7 +296,7 @@ impl Stream {
             .points
             .iter()
             .map(|p| {
-                let mut v = serde_json::json!({"t":p.first,"v":p.sum / f64::from(p.n),"s":p.scale});
+                let mut v = serde_json::json!({"t":p.first,"v":p.sum / p.n as f64,"s":p.scale});
                 if p.n > 1 {
                     v["last"] = p.last.into();
                     v["min"] = p.min.into();
@@ -252,13 +321,78 @@ impl Stream {
             "scales":self.scales.iter().map(|(quality, calibration)| serde_json::json!({
                 "quality":quality, "calibration_ref":calibration})).collect::<Vec<_>>(),
             "excluded":self.excluded,
-            "faults":self.faults.iter().map(|(start, end, n)| serde_json::json!({
-                "start":start, "end":end, "n":n})).collect::<Vec<_>>(),
+            "faults":runs(&self.faults), "suspects":runs(&self.suspects),
             "newest":self.newest.as_ref().map(|(at, origin, calibration)| serde_json::json!({
                 "t":at, "origin":origin, "calibration_ref":calibration})),
             "points":points,
         })
     }
+}
+
+fn runs(runs: &[Run]) -> Vec<serde_json::Value> {
+    runs.iter()
+        .map(|(start, end, n)| serde_json::json!({"start":start, "end":end, "n":n}))
+        .collect()
+}
+
+/// A part of a window and the tier to read it from. 0 seconds is raw samples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Part {
+    from: i64,
+    /// Exclusive.
+    to: i64,
+    seconds: i64,
+}
+
+/// Splits a window over the tiers, in time order.
+///
+/// `pending` is the oldest sample that no summary contains yet. Summaries are
+/// used only for whole buckets before it, so no sample is missed or read twice.
+fn plan(
+    (start, end): (i64, i64),
+    bucket: i64,
+    tiers: &rollup::State,
+    pending: Option<i64>,
+) -> Vec<Part> {
+    let end = end + 1;
+    let wanted = [rollup::QUARTER_HOUR, rollup::MINUTE]
+        .into_iter()
+        .find(|s| bucket % (s * 1000) == 0)
+        .unwrap_or(0);
+    let minute_from = tiers.minute_from.min(tiers.raw_from);
+    let mut parts = Vec::new();
+    let mut add = |from: i64, to: i64, seconds: i64| {
+        if from < to {
+            parts.push(Part { from, to, seconds });
+        }
+    };
+    let floor = |t: i64, s: i64| t.div_euclid(s * 1000) * s * 1000;
+    // Expired raw samples: whole summary buckets, the first may begin earlier.
+    let coarse = rollup::QUARTER_HOUR;
+    add(
+        floor(start.max(tiers.quarter_from), coarse),
+        end.min(minute_from),
+        coarse,
+    );
+    let fine = wanted.max(rollup::MINUTE);
+    add(
+        floor(start.max(minute_from), fine),
+        end.min(tiers.raw_from),
+        fine,
+    );
+    let from = start.max(tiers.raw_from);
+    if wanted > 0 {
+        let a = -floor(-from, wanted);
+        let b = floor(end.min(pending.unwrap_or(end)), wanted);
+        if a < b {
+            add(from, a, 0);
+            add(a, b, wanted);
+            add(b, end, 0);
+            return parts;
+        }
+    }
+    add(from, end, 0);
+    parts
 }
 
 enum Failure {
@@ -270,90 +404,113 @@ impl From<sqlx::Error> for Failure {
         Self::Storage
     }
 }
+impl From<StorageError> for Failure {
+    fn from(_: StorageError) -> Self {
+        Self::Storage
+    }
+}
 
 struct Scan<'a> {
-    db: &'a sqlx::SqlitePool,
+    db: &'a EdgeDb,
     device: &'a str,
-    start: i64,
-    end: i64,
+    parts: Vec<Part>,
     bucket: i64,
     join_ms: i64,
 }
 
+type Streams = BTreeMap<Option<String>, Stream>;
+
 impl Scan<'_> {
     /// Pages through `idx_meas_lookup`, so memory stays bounded and no read
     /// transaction outlives a page.
-    async fn stream(
+    async fn raw(
         &self,
-        point: &str,
-        kind: &str,
+        (point, kind): (&str, &str),
+        part: Part,
+        streams: &mut Streams,
         rows_left: &mut usize,
-    ) -> Result<BTreeMap<Option<String>, Stream>, Failure> {
-        let mut streams = BTreeMap::<Option<String>, Stream>::new();
-        let mut after = (self.start, 0_i64);
+    ) -> Result<(), Failure> {
+        let mut after = (part.from, 0_i64);
         loop {
             let rows = sqlx::query(
                 "SELECT id,sensor_id,value_num,unit,quality,received_at,calibration_ref,origin
                  FROM measurements INDEXED BY idx_meas_lookup
-                 WHERE device_id=?1 AND point=?2 AND kind=?3 AND received_at BETWEEN ?4 AND ?5
+                 WHERE device_id=?1 AND point=?2 AND kind=?3 AND received_at>=?4 AND received_at<?5
                  AND (received_at>?4 OR id>?6) ORDER BY received_at,id LIMIT ?7",
             )
             .bind(self.device)
             .bind(point)
             .bind(kind)
             .bind(after.0)
-            .bind(self.end)
+            .bind(part.to)
             .bind(after.1)
             .bind(PAGE)
-            .fetch_all(self.db)
+            .fetch_all(self.db.pool())
             .await?;
             *rows_left = rows_left.checked_sub(rows.len()).ok_or(Failure::TooDense)?;
             for row in &rows {
                 after = (row.get("received_at"), row.get("id"));
-                let reading = Reading {
-                    at: after.0,
-                    value: row.get("value_num"),
-                    unit: row.get("unit"),
-                    quality: row.get("quality"),
-                    calibration: row.get("calibration_ref"),
-                    origin: row.get("origin"),
-                };
-                streams.entry(row.get("sensor_id")).or_default().push(
-                    kind,
-                    reading,
-                    self.bucket,
-                    self.join_ms,
-                );
+                let stream = streams.entry(row.get("sensor_id")).or_default();
+                stream.push(kind, Piece::raw(row, kind), self.bucket, self.join_ms);
             }
             if (rows.len() as i64) < PAGE {
-                return Ok(streams);
+                return Ok(());
             }
         }
     }
 
-    async fn all(&self) -> Result<Vec<serde_json::Value>, Failure> {
-        // Step from one point to the next in the index, without reading rows.
-        let points: Vec<String> = sqlx::query_scalar(
-            "WITH RECURSIVE p(point) AS (
-               SELECT min(point) FROM measurements WHERE device_id=?1
-               UNION ALL
-               SELECT (SELECT min(m.point) FROM measurements m WHERE m.device_id=?1 AND m.point>p.point)
-               FROM p WHERE p.point IS NOT NULL)
-             SELECT point FROM p WHERE point IS NOT NULL",
-        )
-        .bind(self.device)
-        .fetch_all(self.db)
-        .await?;
+    async fn summaries(
+        &self,
+        (point, kind): (&str, &str),
+        part: Part,
+        streams: &mut Streams,
+        rows_left: &mut usize,
+    ) -> Result<(), Failure> {
+        let step = part.seconds * 1000 * PAGE;
+        let mut from = part.from;
+        while from < part.to {
+            let to = part.to.min(from + step);
+            let key = (self.device, point, kind);
+            let cells = rollup::cells(self.db, part.seconds, key, (from, to)).await?;
+            *rows_left = rows_left
+                .checked_sub(cells.len())
+                .ok_or(Failure::TooDense)?;
+            for cell in cells {
+                let (sensor, piece) = Piece::summary(cell);
+                let stream = streams.entry(sensor).or_default();
+                stream.push(kind, piece, self.bucket, self.join_ms);
+            }
+            from = to;
+        }
+        Ok(())
+    }
+
+    /// Every stream, and when the oldest stored sample of any was received.
+    async fn all(&self) -> Result<(Vec<serde_json::Value>, Option<i64>), Failure> {
+        let points = rollup::points(self.db, self.device).await?;
         let mut rows_left = MAX_ROWS;
         let mut out = Vec::new();
+        let mut first: Option<i64> = None;
         for kind in SOIL {
             for point in &points {
-                for (sensor, stream) in self.stream(point, kind, &mut rows_left).await? {
+                let mut streams = Streams::new();
+                for part in &self.parts {
+                    let of = (point.as_str(), kind);
+                    if part.seconds == 0 {
+                        self.raw(of, *part, &mut streams, &mut rows_left).await?;
+                    } else {
+                        self.summaries(of, *part, &mut streams, &mut rows_left)
+                            .await?;
+                    }
+                }
+                for (sensor, stream) in streams {
                     out.push(stream.json(sensor.as_deref(), point, kind));
                 }
+                let at = rollup::first_sample(self.db, (self.device, point, kind)).await?;
+                first = first.into_iter().chain(at).min();
             }
         }
-        Ok(out)
+        Ok((out, first))
     }
 }
 
@@ -429,16 +586,28 @@ pub async fn series(
             Err(_) => return failed(),
         };
     let bucket = bucket_ms(end - start);
+    let Ok(tiers) = rollup::state(&state.db).await else {
+        return failed();
+    };
+    let Ok(pending) = rollup::pending_from(&state.db, &tiers).await else {
+        return failed();
+    };
+    let parts = plan((start, end), bucket, &tiers, pending);
+    // Where less detail is left than this range asks for.
+    let coarser: Vec<_> = parts
+        .iter()
+        .filter(|p| p.seconds * 1000 > bucket)
+        .map(|p| serde_json::json!({"from":p.from.max(start), "to":p.to, "seconds":p.seconds}))
+        .collect();
     let scan = Scan {
-        db: state.db.pool(),
+        db: &state.db,
         device: &id,
-        start,
-        end,
+        parts,
         bucket,
         join_ms: interval.saturating_mul(1500),
     };
-    let streams = match scan.all().await {
-        Ok(streams) => streams,
+    let (streams, first_sample) = match scan.all().await {
+        Ok(found) => found,
         Err(Failure::Storage) => return failed(),
         Err(Failure::TooDense) => {
             return error(
@@ -448,7 +617,7 @@ pub async fn series(
             );
         }
     };
-    let Ok(events) = recorded_events(scan.db, &id, (start, end), MAX_EVENTS).await else {
+    let Ok(events) = recorded_events(state.db.pool(), &id, (start, end), MAX_EVENTS).await else {
         return failed();
     };
     Json(serde_json::json!({
@@ -456,12 +625,15 @@ pub async fn series(
         "bucket_seconds":bucket / 1000, "interval_seconds":interval,
         "stale_after_seconds":crate::device::health::max_sample_age_seconds(interval),
         "streams":streams, "events":events,
+        // Null unless history in this window was deleted by retention.
+        "complete_from":timestamp(Some(tiers.quarter_from).filter(|from| *from > start)),
+        "coarser":coarser, "first_sample_at":timestamp(first_sample),
     }))
     .into_response()
 }
 
 const CSV_HEADER: &str = "received_at,device_id,sensor_id,point,kind,value,unit,quality,\
-calibration_ref,origin,device_time_ms,boot_id,sequence\r\n";
+calibration_ref,origin,device_time_ms,boot_id,sequence,resolution_seconds,samples,min,max\r\n";
 
 /// Quotes a text field, and stops a spreadsheet from running it as a formula.
 pub(super) fn csv_text(text: &str) -> String {
@@ -525,7 +697,8 @@ async fn csv_page(
             number(row.get("sequence")),
         ];
         out.push_str(&fields.join(","));
-        out.push_str("\r\n");
+        // One sample, not a summary.
+        out.push_str(",,,,\r\n");
     }
     let next = rows
         .last()
@@ -534,8 +707,51 @@ async fn csv_page(
     Ok((out, next))
 }
 
+/// Summaries as rows, where the samples themselves have expired: the mean, with
+/// the number of samples and their spread in the last columns.
+async fn csv_summaries(db: &EdgeDb, device: &str, part: Part) -> Result<String, StorageError> {
+    let mut rows = Vec::new();
+    for point in rollup::points(db, device).await? {
+        for kind in SOIL {
+            let key = (device, point.as_str(), kind);
+            for c in rollup::cells(db, part.seconds, key, (part.from, part.to)).await? {
+                let some = |v: f64| {
+                    if c.valid > 0 {
+                        v.to_string()
+                    } else {
+                        String::new()
+                    }
+                };
+                let line = [
+                    timestamp(Some(c.first_at)).unwrap_or_default(),
+                    csv_text(device),
+                    csv_text(c.sensor_id.as_deref().unwrap_or("")),
+                    csv_text(&point),
+                    kind.to_owned(),
+                    some(c.sum / c.valid as f64),
+                    csv_text(&c.unit),
+                    csv_text(&c.quality),
+                    csv_text(c.calibration_ref.as_deref().unwrap_or("")),
+                    csv_text(&c.origin),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    part.seconds.to_string(),
+                    c.rows.to_string(),
+                    some(c.min),
+                    some(c.max),
+                ];
+                rows.push((c.first_at, line.join(",") + "\r\n"));
+            }
+        }
+    }
+    rows.sort_by_key(|(at, _)| *at);
+    Ok(rows.into_iter().map(|(_, line)| line).collect())
+}
+
 /// Every stored soil row in the window, unreduced, including faults, suspect
-/// samples and replay. Streamed a page at a time.
+/// samples and replay, and summaries for the time before the oldest raw sample.
+/// Streamed a page at a time.
 pub async fn export(
     State(state): State<ApiState>,
     Path(id): Path<String>,
@@ -562,19 +778,51 @@ pub async fn export(
         .collect();
     let name = format!("rhizo-{safe_id}-{}Z-{}Z.csv", compact(start), compact(end));
     let db = state.db.clone();
-    let body = futures_util::stream::try_unfold(
-        (Some((start, 0)), CSV_HEADER.to_owned()),
-        move |(after, prefix)| {
-            let (db, id) = (db.clone(), id.clone());
-            async move {
-                let Some(after) = after else {
-                    return Ok::<_, sqlx::Error>(None);
-                };
-                let (rows, next) = csv_page(db.pool(), &id, after, end).await?;
-                Ok(Some((prefix + &rows, (next, String::new()))))
+    let Ok(tiers) = rollup::state(&state.db).await else {
+        return failed();
+    };
+    // A bucket of 1 asks for the finest tier everywhere.
+    let mut parts = VecDeque::new();
+    for part in plan((start, end), 1, &tiers, None) {
+        let step = if part.seconds == 0 {
+            part.to - part.from
+        } else {
+            part.seconds * 1000 * 1440
+        };
+        let mut from = part.from;
+        while from < part.to {
+            let to = part.to.min(from + step);
+            parts.push_back(Part { from, to, ..part });
+            from = to;
+        }
+    }
+    let first = Some((CSV_HEADER.to_owned(), parts, None::<(i64, i64)>));
+    let body = futures_util::stream::try_unfold(first, move |step| {
+        let (db, id) = (db.clone(), id.clone());
+        async move {
+            let Some((mut text, mut parts, after)) = step else {
+                return Ok::<_, StorageError>(None);
+            };
+            let Some(part) = parts.pop_front() else {
+                return Ok(Some((text, None)));
+            };
+            let mut next = None;
+            if part.seconds > 0 {
+                text += &csv_summaries(&db, &id, part).await?;
+            } else {
+                let (rows, more) =
+                    csv_page(db.pool(), &id, after.unwrap_or((part.from, 0)), part.to - 1)
+                        .await
+                        .map_err(|e| StorageError::Database(e.to_string()))?;
+                text += &rows;
+                next = more;
+                if more.is_some() {
+                    parts.push_front(part);
+                }
             }
-        },
-    );
+            Ok(Some((text, Some((String::new(), parts, next)))))
+        }
+    });
     (
         [
             (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
@@ -622,7 +870,9 @@ mod tests {
 
     #[test]
     fn buckets_bound_every_supported_window() {
-        for minutes in [1, 15, 60, 360, 720, 1440, 4320, 10_080, 43_200, 129_600] {
+        for minutes in [
+            1, 15, 60, 360, 720, 1440, 4320, 10_080, 43_200, 525_600, 5_184_000,
+        ] {
             let window = minutes * 60_000;
             assert!(window / bucket_ms(window) <= TARGET_POINTS, "{minutes}");
         }
@@ -695,7 +945,7 @@ mod tests {
             format!("minutes=5&start={at}&end={to}"),
             format!("start={at}"),
             "minutes=0".into(),
-            "minutes=129601".into(),
+            "minutes=5184001".into(),
             "minutes=9223372036854775807".into(),
         ] {
             for route in ["series", "export"] {
@@ -765,11 +1015,177 @@ mod tests {
         assert_eq!(lines.len() as i64, 1 + 2 + PAGE + 5);
         assert_eq!(
             lines[1],
-            "2026-08-29T11:59:58.000Z,plant-node-01,soil-1,soil-1,soil_moisture,19.5,vwc_percent,uncalibrated,\"'=a,\"\"b\",live,,,"
+            "2026-08-29T11:59:58.000Z,plant-node-01,soil-1,soil-1,soil_moisture,19.5,vwc_percent,uncalibrated,\"'=a,\"\"b\",live,,,,,,,"
         );
         assert_eq!(
             lines[2],
-            "2026-08-29T11:59:59.000Z,plant-node-01,soil-1,soil-1,soil_ec,,us_cm,fault,,live,,,"
+            "2026-08-29T11:59:59.000Z,plant-node-01,soil-1,soil-1,soil_ec,,us_cm,fault,,live,,,,,,,"
         );
+    }
+
+    #[test]
+    fn a_window_is_covered_once_by_the_coarsest_tier_that_fits() {
+        const H: i64 = 3_600_000;
+        let day = 24 * H;
+        let all = rollup::State::default();
+        let part = |from, to, seconds| Part { from, to, seconds };
+        let odd = 100 * day + 1234;
+        // Fine buckets read samples, wider ones read summaries between them.
+        assert_eq!(
+            plan((odd, odd + H), 5000, &all, None),
+            [part(odd, odd + H + 1, 0)]
+        );
+        let wide = plan((odd, odd + day), 120_000, &all, None);
+        let (a, b) = (100 * day + 60_000, 101 * day);
+        assert_eq!(
+            wide,
+            [part(odd, a, 0), part(a, b, 60), part(b, odd + day + 1, 0)]
+        );
+        // Samples that are not summarized yet come from the raw table.
+        let late = plan((odd, odd + day), 120_000, &all, Some(a + 90_000));
+        assert_eq!(late[1].to, a + 60_000);
+        assert_eq!(late[2], part(a + 60_000, odd + day + 1, 0));
+        // Expired tiers are replaced by what is left, without a hole.
+        let old = rollup::State {
+            raw_from: 100 * day,
+            minute_from: 50 * day,
+            quarter_from: 10 * day,
+            ..all
+        };
+        for (bucket, seconds) in [(1000, 60), (60_000, 60), (900_000, 900)] {
+            let parts = plan((0, 110 * day), bucket, &old, None);
+            assert_eq!(parts[0], part(10 * day, 50 * day, 900), "{bucket}");
+            assert_eq!(parts[1], part(50 * day, 100 * day, seconds), "{bucket}");
+            assert!(parts.windows(2).all(|w| w[0].to == w[1].from));
+            assert_eq!(parts.last().unwrap().to, 110 * day + 1);
+        }
+    }
+
+    /// One sensor, three quantities, every 10 seconds. Raw rows, summaries and
+    /// any mix of the two must tell the same story.
+    #[tokio::test]
+    async fn summaries_and_raw_samples_give_the_same_history() {
+        let (api, now) = device().await;
+        let start = now - 3 * DAY_MS;
+        sqlx::query("WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<25919), k(kind,unit) AS (VALUES('soil_moisture','vwc_percent'),('soil_temperature','celsius'),('soil_ec','us_cm'))
+            INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id)
+            SELECT 'plant-node-01','soil-1','soil-1',kind,
+              CASE WHEN i BETWEEN 9000 AND 9099 THEN NULL WHEN i=5000 THEN 79 ELSE 20+(i%7) END,unit,
+              CASE WHEN i BETWEEN 9000 AND 9099 THEN 'fault' WHEN i BETWEEN 12000 AND 12005 THEN 'suspect' ELSE 'ok' END,?+i*10000,'b'
+            FROM n,k WHERE i NOT BETWEEN 15000 AND 15359")
+            .bind(start).execute(api.db.pool()).await.unwrap();
+        let mut seen = Vec::new();
+        let path = format!("{PATH}/series?minutes=4320");
+        seen.push(api.get(&path).await.1);
+        rollup::roll_up(&api.db).await.unwrap(); // A part of it.
+        seen.push(api.get(&path).await.1);
+        while rollup::roll_up(&api.db).await.unwrap() > 0 {}
+        seen.push(api.get(&path).await.1);
+        let keep = rollup::Keep {
+            raw_days: 1,
+            minute_days: 2,
+            quarter_hour_days: 0,
+        };
+        while rollup::prune(&api.db, keep, now).await.unwrap() != (0, 0) {}
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM measurements")
+            .fetch_one(api.db.pool())
+            .await
+            .unwrap();
+        assert!(left < 26_000, "two thirds expired: {left}");
+        seen.push(api.get(&path).await.1);
+        for (step, body) in seen.iter().enumerate() {
+            assert_eq!(body["streams"].as_array().unwrap().len(), 3);
+            assert!(body["complete_from"].is_null(), "nothing is missing");
+            assert_eq!(body["first_sample_at"], timestamp(Some(start)).unwrap());
+            for s in body["streams"].as_array().unwrap() {
+                assert_eq!(s["stats"]["count"], 25_920 - 360 - 100 - 6, "step {step}");
+                assert_eq!(s["stats"]["max"], 79.0, "the spike survives in step {step}");
+                let avg = s["stats"]["avg"].as_f64().unwrap();
+                let first = seen[0]["streams"][0]["stats"]["avg"].as_f64().unwrap();
+                assert!((avg - first).abs() < 1e-9);
+                assert_eq!(s["excluded"], serde_json::json!({"fault":100,"suspect":6}));
+                assert_eq!(s["faults"][0]["n"], 100);
+                assert_eq!(s["faults"][0]["start"], start + 90_000_000);
+                assert_eq!(s["suspects"][0]["n"], 6);
+                let points = s["points"].as_array().unwrap();
+                assert!(points.len() <= 725, "{}", points.len());
+                assert!(points.iter().any(|p| p["max"] == 79.0));
+                let silent = points.iter().find(|p| p["gap"] == "silence").unwrap();
+                assert_eq!(silent["t"], start + 153_600_000, "step {step}");
+            }
+        }
+        // Zooming into the past shows what is left and says how coarse it is.
+        let at = |ms: i64| timestamp(Some(ms)).unwrap();
+        let zoom = |from: i64| {
+            format!(
+                "{PATH}/series?start={}&end={}",
+                at(from),
+                at(from + 3_600_000)
+            )
+        };
+        let (_, recent) = api.get(&zoom(now - 7_200_000)).await;
+        assert_eq!(recent["coarser"], serde_json::json!([]));
+        assert_eq!(
+            recent["streams"][0]["points"].as_array().unwrap().len(),
+            361
+        );
+        for (from, seconds, points) in [(now - 36 * 3_600_000, 60, 61), (start + 7_200_000, 900, 5)]
+        {
+            let (_, old) = api.get(&zoom(from)).await;
+            assert_eq!(old["coarser"][0]["seconds"], seconds);
+            assert_eq!(
+                old["streams"][0]["points"].as_array().unwrap().len(),
+                points
+            );
+        }
+        // The export has no hole either.
+        use tower::ServiceExt as _;
+        let request = axum::http::Request::get(format!("{PATH}/export?minutes=4320"));
+        let response = api
+            .router
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        let (mut samples, mut previous) = (0, "");
+        for line in text.lines().skip(1) {
+            let c: Vec<_> = line.split(',').collect();
+            samples += c[14].parse::<i64>().unwrap_or(1);
+            assert!(previous <= c[0], "{previous} then {}", c[0]);
+            previous = c[0];
+        }
+        assert_eq!(samples, 3 * (25_920 - 360));
+    }
+
+    #[tokio::test]
+    async fn only_deleted_history_is_called_partial() {
+        let (api, now) = device().await;
+        insert(&api, now - 5 * DAY_MS, "soil_ec", Some(1.), OK).await;
+        insert(&api, now - 1000, "soil_ec", Some(2.), OK).await;
+        rollup::roll_up(&api.db).await.unwrap();
+        let path = format!("{PATH}/series?minutes=43200");
+        let (_, body) = api.get(&path).await;
+        assert!(
+            body["complete_from"].is_null(),
+            "never recorded is not partial"
+        );
+        let keep = rollup::Keep {
+            raw_days: 1,
+            minute_days: 2,
+            quarter_hour_days: 3,
+        };
+        rollup::prune(&api.db, keep, now).await.unwrap();
+        let (_, body) = api.get(&path).await;
+        assert_eq!(
+            body["complete_from"],
+            timestamp(Some(now - 3 * DAY_MS)).unwrap()
+        );
+        assert_eq!(body["streams"][0]["stats"]["count"], 1);
+        let (_, body) = api.get(&format!("{PATH}/series?minutes=1440")).await;
+        assert!(body["complete_from"].is_null(), "this window is whole");
     }
 }

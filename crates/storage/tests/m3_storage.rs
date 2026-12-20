@@ -11,7 +11,7 @@ use rhizo_storage::{
     EdgeDb,
     repo::{
         ingest::{self, Dedup},
-        quarantine, retention,
+        quarantine, retention, rollup,
     },
 };
 
@@ -452,7 +452,15 @@ async fn retention_prunes_bounded_data_and_never_ledgers() {
     sqlx::query("INSERT INTO measurements(device_id,point,kind,unit,quality,received_at,batch_id) VALUES('node-01','default','x','unknown','ok',0,'b')").execute(db.pool()).await.unwrap();
     sqlx::query("INSERT INTO device_events(event_id,device_id,kind,severity,occurred_at) VALUES('ledger','node-01','boot','info',0)").execute(db.pool()).await.unwrap();
     let p = retention::run_batch(&db, now, 500).await.unwrap();
-    assert_eq!((p.processed, p.measurements), (1, 1));
+    assert_eq!(p.processed, 1);
+    let keep = rollup::Keep {
+        raw_days: 30,
+        minute_days: 100,
+        quarter_hour_days: 0,
+    };
+    assert_eq!(rollup::prune(&db, keep, now).await.unwrap(), (0, 0));
+    rollup::roll_up(&db).await.unwrap();
+    assert_eq!(rollup::prune(&db, keep, now).await.unwrap(), (1, 1));
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM device_events")
             .fetch_one(db.pool())

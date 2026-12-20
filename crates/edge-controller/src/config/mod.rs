@@ -142,6 +142,14 @@ cors_allowed_origins = []
 [annotations]
 detect_watering = false
 
+[retention]
+raw_days = 30
+minute_days = 365
+quarter_hour_days = 0
+low_disk_mb = 1000
+low_disk_raw_days = 7
+max_database_mb = 0
+
 [log]
 level  = "info"
 format = "json"
@@ -174,6 +182,8 @@ pub struct EdgeConfig {
     pub api: ApiConfig,
     /// Timeline annotations.
     pub annotations: AnnotationsConfig,
+    /// How long telemetry is kept. Not a device setting.
+    pub retention: RetentionConfig,
     /// Logging.
     pub log: LogConfig,
 }
@@ -246,6 +256,40 @@ pub struct ApiConfig {
     /// Exact origins allowed to use the browser API. Wildcards are forbidden.
     #[serde(default)]
     pub cors_allowed_origins: Vec<String>,
+}
+
+/// How long telemetry is kept, and when to keep less of it.
+///
+/// Events, commands, annotations and the watering ledger have no setting here,
+/// because nothing deletes them.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RetentionConfig {
+    /// Days of full-resolution samples.
+    pub raw_days: u32,
+    /// Days of 1 minute summaries. 0 keeps them for ever.
+    pub minute_days: u32,
+    /// Days of 15 minute summaries. 0 keeps them for ever.
+    pub quarter_hour_days: u32,
+    /// Below this much free disk space, `low_disk_raw_days` applies.
+    pub low_disk_mb: u64,
+    /// Days of full-resolution samples while storage is short.
+    pub low_disk_raw_days: u32,
+    /// Above this database size, `low_disk_raw_days` applies. 0 is no limit.
+    pub max_database_mb: u64,
+}
+
+impl Default for RetentionConfig {
+    fn default() -> Self {
+        Self {
+            raw_days: 30,
+            minute_days: 365,
+            quarter_hour_days: 0,
+            low_disk_mb: 1000,
+            low_disk_raw_days: 7,
+            max_database_mb: 0,
+        }
+    }
 }
 
 /// Timeline annotations.
@@ -568,6 +612,34 @@ fn validate(c: &EdgeConfig) -> Result<(), ConfigError> {
         return Err(ConfigError::invalid("storage.path", "must not be empty"));
     }
 
+    let keep = &c.retention;
+    // The detectors and the 24 hour history read full-resolution samples.
+    if !(2..=3650).contains(&keep.raw_days) {
+        return Err(ConfigError::invalid(
+            "retention.raw_days",
+            "must be between 2 and 3650",
+        ));
+    }
+    if !(2..=keep.raw_days).contains(&keep.low_disk_raw_days) {
+        return Err(ConfigError::invalid(
+            "retention.low_disk_raw_days",
+            "must be at least 2 and at most retention.raw_days",
+        ));
+    }
+    if keep.minute_days != 0 && keep.minute_days < keep.raw_days {
+        return Err(ConfigError::invalid(
+            "retention.minute_days",
+            "must be 0 (for ever) or at least retention.raw_days",
+        ));
+    }
+    if keep.quarter_hour_days != 0
+        && (keep.minute_days == 0 || keep.quarter_hour_days < keep.minute_days)
+    {
+        return Err(ConfigError::invalid(
+            "retention.quarter_hour_days",
+            "must be 0 (for ever) or at least retention.minute_days",
+        ));
+    }
     if c.control.tick_interval_seconds == 0 {
         return Err(ConfigError::invalid(
             "control.tick_interval_seconds",

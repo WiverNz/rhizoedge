@@ -158,6 +158,8 @@ mod tests {
                 "history_gaps",
                 "irrigation_state",
                 "measurement_policies",
+                "measurement_rollups",
+                "measurement_streams",
                 "measurements",
                 "offline_policies",
                 "pending_cloud_events",
@@ -175,6 +177,7 @@ mod tests {
                 "replay_progress",
                 "sensor_bindings",
                 "sensor_stuck_state",
+                "telemetry_storage",
                 "watering_events",
             ]
         );

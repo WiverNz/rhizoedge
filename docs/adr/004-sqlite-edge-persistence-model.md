@@ -403,7 +403,10 @@ uses `event_id`. `device.status` is a mutable projection with no separate effect
 and retained status or a fixed LWT can be redelivered indefinitely, so its
 transport marker is retained. `pending_cloud_events` with `status='synced'`
 older than 24 hours and `quarantined_messages` beyond 1000 rows are pruned by a
-periodic task. `measurements` are pruned at 90 days.
+periodic task. Since 2026-12-20 `measurements` are summarized per 1 and 15 minutes and
+pruned after 30 days by default. Progress is the raw row id, stored with the summaries,
+so each row counts once whatever the clock does. See
+[deployment-model.md](../architecture/deployment-model.md) §4 for tiers and settings.
 
 `watering_events`, `commands`, and `device_events` are **never auto-pruned** -
 they are the record of what the machine did to a living thing.

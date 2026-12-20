@@ -577,6 +577,8 @@ impl Harness {
             "DELETE FROM device_events",
             "DELETE FROM actuator_states",
             "DELETE FROM measurements",
+            "DELETE FROM measurement_rollups",
+            "DELETE FROM measurement_streams",
             "DELETE FROM processed_messages",
             // `plant_lockouts` references `plants` (migration 0002); a hold
             // or latch left by one scenario must not wedge the next reset.

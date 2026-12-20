@@ -175,6 +175,9 @@ async fn start() -> Result<(), String> {
         "retention",
         edge_controller::retention::run(
             db.clone(),
+            c.storage.path.clone(),
+            c.retention,
+            c.time_scale,
             clock.clone(),
             supervisor.shutdown_receiver(),
             metrics.clone(),
@@ -235,6 +238,7 @@ async fn start() -> Result<(), String> {
         edge_id: c.edge_id.clone(),
         time_scale: c.time_scale,
         detect_watering: c.annotations.detect_watering,
+        retention: c.retention,
     };
     let mut shutdown = supervisor.shutdown_receiver();
     supervisor.spawn("api", async move {

@@ -83,12 +83,15 @@ this computer can edit events.
 
 ## Using the dashboard
 
-- **Ranges.** 15 minutes to 30 days, or a custom start and end of up to 90
-  days, which is how long Edge keeps measurements. The range stays when you
-  switch devices.
+- **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
+  The range stays when you switch devices.
+- **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not
+  change how often a device measures. See the
+  [list of intervals](../../docs/architecture/configuration-model.md#intervals-which-setting-does-what).
 - **Reading a chart.** Hover for the value and time. The crosshair moves in all
   charts together. Hatching means no valid sample, red means the sensor
-  reported a fault. Lines never cross either.
+  reported a fault, amber marks suspect readings that are not plotted. Lines never
+  cross the first two.
 - **Zoom.** Drag across a chart, or double-click to reset. **Return to live**
   goes back to the last preset.
 - **Keyboard.** Focus a chart, then use the left and right arrows (with Shift
@@ -228,7 +231,7 @@ device's `measurements/latest`. It also reads `measurements/series` with either
 Long ranges refresh less often, at most every 5 minutes, and a finished fixed
 range is read once.
 
-Edge reduces a range to at most about 720 points per stream. Up to one hour at
+The history is complete for every range. Edge reduces it to at most about 720 points per stream. Up to one hour at
 the 10 second interval shows every sample. Longer ranges show the mean of each
 period with its minimum to maximum band. Statistics always cover every plotted
 sample. A period is never averaged across a calibration change.
@@ -242,10 +245,16 @@ interval appears as separate dots.
 Events are the connection, sleep, restart and rejected reading rows that Edge
 recorded. At most 200 are listed, from the newest 2 million event rows. The
 event list says when older ones were not searched. A request that would read
-more than 3 million samples is refused with `range_too_dense`.
+more than 3 million rows is refused with `range_too_dense`.
 
-`measurements/history` is unchanged: raw rows for 1 to 1440 minutes, with a flag
-when more than 5,000 exist. The dashboard uses it when `series` is missing.
+Samples are kept for 30 days, 1 minute summaries for a year and 15 minute summaries
+for good, by default. Wide ranges read summaries. Zooming in asks for that interval
+again, with every sample if it is recent. Where only summaries are left the page says
+so. **Partial history** appears only when retention deleted a part of the range, or an
+older Edge cut its answer. See [storage](../../docs/architecture/deployment-model.md#4-storage-sizing-and-retention).
+
+`measurements/history` returns raw rows for 1 to 1440 minutes, with a flag when more
+than 30,000 exist. The dashboard uses it when `series` is missing.
 Times are when Edge received each sample.
 
 Source labels use firmware version, declared capabilities and stream identity.
