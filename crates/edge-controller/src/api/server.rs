@@ -53,6 +53,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/devices/{id}/measurements/latest",
             get(devices::latest_measurements),
         )
+        .route(
+            "/api/v1/devices/{id}/measurements/history",
+            get(devices::soil_history),
+        )
         .route("/api/v1/quarantined-messages", get(devices::quarantined))
         .route("/api/v1/sync/status", get(sync::status))
         .route("/api/v1/sync/quarantined", get(sync::quarantined))
@@ -213,6 +217,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/devices/{id}/events"
     } else if path.ends_with("/measurements/latest") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/measurements/latest"
+    } else if path.ends_with("/measurements/history") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/measurements/history"
     } else if path.ends_with("/config") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/config"
     } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/devices/") {

@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "rhizo-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = "3.0.0-alpha.0"
+
+[dependencies]
+tauri = "3.0.0-alpha.0"
+tauri-runtime-wry = "3.0.0-alpha.0"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+debug = 0

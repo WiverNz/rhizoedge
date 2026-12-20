@@ -123,6 +123,86 @@ pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Respo
     }
 }
 
+#[derive(Deserialize)]
+pub struct SoilWindow {
+    minutes: i64,
+}
+
+/// Unbound probes have no plant history. Keep receipt time, nulls and stream
+/// identity intact, and explicitly flag a partial window for fast publishers.
+pub async fn soil_history(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Query(window): Query<SoilWindow>,
+) -> Response {
+    if !(1..=1440).contains(&window.minutes) {
+        return error(
+            StatusCode::BAD_REQUEST,
+            "invalid_range",
+            "expected 1 to 1440 minutes",
+        );
+    }
+    let db = state.db.pool();
+    let interval =
+        match rhizo_storage::repo::query::telemetry_interval_seconds(&state.db, &id).await {
+            Ok(Some(seconds)) => seconds,
+            Ok(None) => return error(StatusCode::NOT_FOUND, "device_not_found", "unknown device"),
+            Err(_) => {
+                return error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "storage_error",
+                    "registry query failed",
+                );
+            }
+        };
+    let now = state.clock.now().timestamp_millis();
+    const LIMIT: usize = 5000;
+    let Ok(mut rows) = sqlx::query(
+        "SELECT sensor_id,point,kind,value_num,unit,quality,received_at,calibration_ref,origin
+         FROM measurements WHERE device_id=? AND received_at BETWEEN ? AND ?
+         AND kind IN ('soil_moisture','soil_temperature','soil_ec')
+         ORDER BY received_at DESC,id DESC LIMIT ?",
+    )
+    .bind(id)
+    .bind(now - window.minutes * 60_000)
+    .bind(now)
+    .bind((LIMIT + 1) as i64)
+    .fetch_all(db)
+    .await
+    else {
+        return error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "storage_error",
+            "history query failed",
+        );
+    };
+    let truncated = rows.len() > LIMIT;
+    rows.truncate(LIMIT);
+    let measurements = rows
+        .into_iter()
+        .rev()
+        .map(|row| {
+            serde_json::json!({
+                "sensor_id":row.get::<Option<String>,_>("sensor_id"),
+                "point":row.get::<String,_>("point"),
+                "kind":row.get::<String,_>("kind"),
+                "unit":row.get::<String,_>("unit"),
+                "quality":row.get::<String,_>("quality"),
+                "value":row.get::<Option<f64>,_>("value_num"),
+                "received_at":timestamp(Some(row.get("received_at"))),
+                "calibration_ref":row.get::<Option<String>,_>("calibration_ref"),
+                "origin":row.get::<String,_>("origin"),
+            })
+        })
+        .collect::<Vec<_>>();
+    Json(serde_json::json!({
+        "as_of":timestamp(Some(now)), "interval_seconds":interval,
+        "stale_after_seconds":crate::device::health::max_sample_age_seconds(interval),
+        "truncated":truncated, "measurements":measurements
+    }))
+    .into_response()
+}
+
 pub async fn latest_measurements(
     State(state): State<ApiState>,
     Path(id): Path<String>,
@@ -242,6 +322,27 @@ pub async fn quarantined(State(state): State<ApiState>) -> Response {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn soil_history_preserves_gaps_without_a_plant_binding() {
+        let api = crate::api::testsupport::TestApi::start().await;
+        api.with_device().await;
+        let path = "/api/v1/devices/plant-node-01/measurements/history?minutes=";
+        for (age, value) in [(61000, Some(3.0)), (60000, Some(0.0)), (0, None)] {
+            sqlx::query("INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id) VALUES('plant-node-01','soil-1','soil-1','soil_ec',?,'us_cm',?,?,?)")
+            .bind(value).bind(if value.is_some() {"ok"} else {"fault"})
+            .bind(crate::api::testsupport::base().timestamp_millis()-age)
+            .bind(uuid::Uuid::new_v4().to_string()).execute(api.db.pool()).await.unwrap();
+        }
+        let (status, body) = api.get(&format!("{path}1")).await;
+        assert_eq!(status, 200);
+        let rows = body["measurements"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["value"], 0.0);
+        assert!(rows[1]["value"].is_null());
+        assert_eq!(rows[1]["quality"], "fault");
+        assert_eq!(api.get(&format!("{path}1441")).await.0, 400);
+    }
+
     #[test]
     fn rfc3339_is_utc() {
         assert!(super::timestamp(Some(0)).unwrap().ends_with('Z'));

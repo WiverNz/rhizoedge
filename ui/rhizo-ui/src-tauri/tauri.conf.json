@@ -1,0 +1,14 @@
+{
+  "productName": "Rhizo Edge",
+  "identifier": "org.rhizoedge.telemetry",
+  "build": {
+    "devUrl": "http://127.0.0.1:18081",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Rhizo Edge | Soil telemetry", "width": 1080, "height": 900 }
+    ]
+  },
+  "bundle": { "active": false, "icon": ["../../../icon.png"] }
+}
