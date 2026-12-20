@@ -525,6 +525,13 @@ project MSRV. Recorded with the evidence in
 
 ## Running it locally
 
+**Monitor an existing Compose deployment** with `bash scripts/telemetry.sh start`
+and open <http://127.0.0.1:18081/>. This starts only the read-only dashboard.
+See [persistent telemetry](ui/rhizo-ui/README.md#persistent-local-dashboard)
+for startup after reboot, service commands and the isolated demo.
+
+### Local simulation
+
 No hardware is needed. One broker, one edge, one simulated plant node.
 
 **First run only** - the broker needs accounts, and they are generated rather

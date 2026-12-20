@@ -1,0 +1,28 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	log
+	root * /srv
+	encode gzip
+
+	@write not method GET HEAD
+	@telemetry {
+		method GET
+		path_regexp ^/api/v1/devices(/[a-z0-9-]+/measurements/(latest|history))?$
+	}
+	route {
+		respond @write 405
+		reverse_proxy @telemetry edge-controller:8080 {
+			header_up -Origin
+			header_up -Cookie
+			header_up -Authorization
+			header_down -Access-Control-Allow-Origin
+		}
+		respond /api/* 404
+		file_server
+	}
+}

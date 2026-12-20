@@ -22,6 +22,23 @@ index is reported apart from them as `moisture_index` with `basis: relative`. A 
 below half the "needs water" value counts as a probe out of the soil, not a dry plant.
 Absolute calibration, temperature compensation and accuracy tests are deferred.
 
+### Reference readings, raw
+
+Comparison points only. They are not stored in Edge as calibration references, and the
+sensor stays `uncalibrated`.
+
+| Label | Window, UTC | n | Moisture | Temperature | EC |
+|---|---|---|---|---|---|
+| Wet soil (watered, per owner) | 2026-12-20 17:01:02-17:10:56 | 60 | **19.1 %** (19.1-19.2) | **22.8 °C** (22.8-22.8) | **184 µS/cm** (183-184) |
+
+Median (min-max) of one reading about every 10 s. Device `plant-node-579814`, sensor and
+point `soil-1`, plant `test-plant-01`, quality `uncalibrated`, no failed reads. Over the
+last hour moisture stayed within 18.9-19.2 %, while EC rose from 177 to 184.
+
+Next: the owner asks for a second reading on 2026-12-22. Once the readings have settled,
+take the same 10-minute median, add a row here, and report absolute and relative changes
+and the direction. Do not make it the dry point: the owner decides that from the plant.
+
 ## Context
 
 PRD 100 F-100-14: **an uncalibrated sensor publishes `null`**, not a raw value

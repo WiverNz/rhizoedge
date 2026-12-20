@@ -24,6 +24,9 @@ struct Latest {
 // distinguishes a reachable host from an outright connection failure.
 // Never read telemetry with this mode.
 async fn connection_error() -> String {
+    if EDGE.is_empty() {
+        return "Cannot connect to the telemetry service.".into();
+    }
     use leptos::web_sys::{RequestCache, RequestCredentials, RequestMode};
     let probe = Request::get(&format!("{EDGE}/health/live"))
         .mode(RequestMode::NoCors)
@@ -47,6 +50,9 @@ async fn get<T: DeserializeOwned>(path: &str) -> Result<T, String> {
         else {
             return Err(connection_error().await);
         };
+        if EDGE.is_empty() && matches!(response.status(), 502..=504) {
+            return Err("Edge unavailable. Check the Edge container and its network.".into());
+        }
         if !response.ok() {
             return Err(format!("Edge returned HTTP {}", response.status()));
         }
@@ -73,7 +79,9 @@ async fn load(
     ids: RwSignal<Vec<String>>,
     minutes: i64,
 ) -> Result<Snapshot, String> {
-    let devices = get::<Registry>("").await?.devices;
+    let mut devices = get::<Registry>("").await?.devices;
+    // Prefer a reporting node over historical simulator entries at first load.
+    devices.sort_by_key(|d| d.stale || d.status != "online");
     let names: Vec<_> = devices.iter().map(|d| d.device_id.clone()).collect();
     if ids.get_untracked() != names {
         ids.set(names)
@@ -162,7 +170,7 @@ pub fn Dashboard() -> impl IntoView {
             Some(Err(message))=>view!{<p class="warn" role="status">{message.clone()}" · Retrying automatically"</p>}.into_any(),
             Some(Ok(s))=>overview(s).into_any()
         })}
-        <footer>{EDGE}" · Edge receipt times in UTC · Charts omit faults, suspect samples and replay."</footer>
+        <footer>{if EDGE.is_empty() {"Local Edge"} else {EDGE}}" · Edge receipt times in UTC · Charts omit faults, suspect samples and replay."</footer>
         </main>
     }
 }

@@ -1,0 +1,8 @@
+*
+!Cargo.toml
+!Cargo.lock
+!Trunk.toml
+!src/
+!index.html
+!style.css
+!Caddyfile

@@ -6,6 +6,78 @@ is independent of the embedded Edge page at `/`, which includes controls.
 There is no plant binding requirement, MQTT client, command or configuration
 editor in this dashboard.
 
+## Persistent local dashboard
+
+With the existing Rhizo Edge stack running, open a WSL terminal at the
+repository root. Stop a running demo with Ctrl+C first. Both use port 18081.
+
+```bash
+bash scripts/telemetry.sh start
+bash scripts/telemetry.sh status
+```
+
+Open <http://127.0.0.1:18081/>. The first start builds the release WASM bundle
+in Docker on Linux x86-64. Later starts reuse the image. No host Trunk or open
+terminal is needed. Run these commands individually as needed.
+
+```bash
+bash scripts/telemetry.sh logs     # follow until Ctrl+C
+bash scripts/telemetry.sh restart
+bash scripts/telemetry.sh rebuild  # after UI or proxy changes
+bash scripts/telemetry.sh stop
+```
+
+[Compose](../../deploy/docker-compose.telemetry.yml) manages only Caddy and
+its static assets in a dedicated project. It connects to the existing
+`rhizo-edge_rhizo` network and resolves `edge-controller:8080`. Keep the
+existing Edge and MQTT containers on this Docker daemon. Do not start the
+whole base Compose stack to run the dashboard. It includes a simulator.
+The dashboard starts none. Previously recorded simulator devices may still
+appear in the registry. The initial selection prefers online devices.
+
+Only the dashboard port is published on loopback. Caddy proxies same-origin
+GETs for the device list, latest readings and history. No Edge CORS change
+or extra host API port is needed. Keep any existing host API mapping on
+loopback. Edge owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
+neither mounts nor manages it. Its health check covers the static server.
+For a separate upstream check, run
+`curl -fsS http://127.0.0.1:18081/api/v1/devices`. An HTTP 502 indicates
+an unavailable upstream. A 404 for history on a registered device usually
+means the running Edge predates the device history route.
+
+### Existing Edge migrations
+
+A dashboard rebuild never rebuilds Edge. Before upgrading Edge separately,
+check its deployed SQLx baseline. Commit `1e7c87f` changed a comment in
+`migrations/edge/0001_initial.sql`, changing the checksum. For an existing
+volume created with the `eb21818` baseline, the compatible local Edge image
+`rhizo-edge-edge-controller:telemetry-a61e391` uses the `a61e391` source with
+that one file from `eb21818`. Preserve the exact applied migration when
+rebuilding. Never clear the volume or edit migration records to fix a mismatch.
+
+### After reboot
+
+All three services need `restart: unless-stopped` and the same running Docker
+daemon. A deliberate stop persists across restarts. Use `start` to re-enable
+the dashboard. Use the instructions for the daemon that already owns Edge.
+
+- **Docker Engine inside WSL2**. With [systemd enabled](https://learn.microsoft.com/en-us/windows/wsl/systemd),
+  check `systemctl is-enabled docker` and use `sudo systemctl enable --now docker`
+  if needed. To start WSL automatically, create a Windows Task Scheduler task
+  for your user at sign-in. Run `wsl.exe` with arguments
+  `-d Ubuntu --exec /bin/sleep infinity`, substituting your distro name
+  from `wsl.exe -l -v`. Disable the task's execution time limit. This keeps
+  the distro running without an open terminal.
+- **Docker Desktop with WSL2**. In [Settings > General](https://docs.docker.com/desktop/settings-and-maintenance/settings/)
+  enable the WSL 2 engine and automatic startup at sign-in. Under
+  [Resources > WSL Integration](https://docs.docker.com/desktop/features/wsl/)
+  enable your distribution. Switching Docker engines does not transfer the
+  existing network or database.
+
+After sign-in check `bash scripts/telemetry.sh status` and the upstream URL.
+To use the isolated demo instead, stop the persistent dashboard first and
+start it again after exiting the demo.
+
 ## Try it with simulated data
 
 From the repository root in WSL with Docker running, install the build tools
@@ -27,7 +99,7 @@ temporary SQLite database, Edge on 18080 and a soil-only simulator with no
 actuators on control port 19090. Ctrl+C stops the processes and broker.
 The temporary directory printed at startup retains the demo data.
 
-## Observe an existing Edge
+## Development with Trunk against an existing Edge
 
 Use the updated Edge binary for history. In the existing Edge configuration,
 include the exact Trunk origin you open (`http://127.0.0.1:18081` or
@@ -85,14 +157,21 @@ receipt time advance. The Network panel should show only GETs to Edge.
 
 ## Windows Chrome regression
 
-With the WSL demo running, run from the repository root in Windows
-PowerShell with Python and Chrome installed. The test drives installed
-Chrome against the live WSL services, checks both allowed origins and a
-disallowed origin, then simulates blocked and unreachable API requests.
+Run from the repository root in Windows PowerShell with Python and Chrome
+installed. For the persistent service, check same-origin reads, the static
+bundle, proxy restrictions and charts for the selected device.
 
 ```powershell
 python -m pip install --target ui/rhizo-ui/target/browser-test playwright
 $env:PYTHONPATH = (Resolve-Path ui/rhizo-ui/target/browser-test).Path
+python -X utf8 ui/rhizo-ui/tests/windows_service.py
+```
+
+For the separate WSL demo, stop the dashboard, launch the demo, then run
+the following in the same PowerShell session to check both allowed origins,
+a disallowed origin, and simulated blocked and unreachable requests.
+
+```powershell
 python -X utf8 ui/rhizo-ui/tests/windows_demo.py
 ```
 

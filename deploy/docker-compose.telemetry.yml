@@ -1,0 +1,33 @@
+# A separate project. Its lifecycle cannot start a simulator or replace Edge.
+name: rhizo-telemetry
+services:
+  dashboard:
+    build:
+      context: ../ui/rhizo-ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18081:8080"
+    networks: [edge]
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /data:uid=10001,gid=10001,mode=0700,size=1m
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+      start_interval: 1s
+networks:
+  edge:
+    external: true
+    name: rhizo-edge_rhizo
