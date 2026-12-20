@@ -2,75 +2,63 @@
 
 # Rhizo Edge
 
-An **offline-first Rust platform for plant monitoring and fail-safe automated
-irrigation**, using MQTT, local edge processing, ESP32 devices, and optional
-cloud synchronisation.
+Rhizo Edge is an offline-first Rust platform for plant monitoring and irrigation.
+The physical prototype streams real soil measurements to a local dashboard.
+**Pump control has not yet been validated on hardware.**
 
-> **Status: M0 through M8 complete; M9 IN PROGRESS with preserved gaps.
-> M10 complete for the prototype; M11 and minimal M12 implementation can proceed on existing interfaces.**
-> **Permanent priority (2026-11-22): a working real-plant prototype, essential
-> safety, then deeper validation.** Follow the [short critical path](ROADMAP.md#2-shortest-path-to-the-first-plant-watering).
-> **Unless explicitly marked as implemented, the sections below describe the
-> planned target architecture.**
->
-> Implemented and green: the engineering baseline, the shared wire contract and
-> pure domain, the device simulator, Edge ingestion and SQLite, the device
-> registry and health model, the whole plant model - plants, bindings,
-> per-measurement thresholds, trends, manual-watering detection, species
-> presets, offline-policy authoring, and an explainable recommendation engine -
-> as of M6 **irrigation itself**, and as of M7 the **optional cloud sink**.
->
-> **M6 is the milestone where software moves water.** The safety gate, the
-> irrigation state machine, the command lifecycle, reconciliation of offline
-> history, and the one shared offline evaluator a device runs while isolated.
-> Fourteen safety invariants moved to `ENFORCED`, and `cargo test safety_` is
-> the executable gate over all of them. A focused **post-M6 correction**
-> (2026-08-31) then closed two durability defects the milestone had claimed but
-> not held - see [docs/reports/M6.md](docs/reports/M6.md).
->
-> **M7 is the milestone that adds the cloud without letting it matter.** An
-> append-only PostgreSQL history behind an idempotent batch-ingest endpoint; a
-> durable edge outbox whose event is written in the same transaction as the
-> change it describes; and a drain that survives an outage of any length,
-> quarantines a poison event rather than wedging behind it, and prunes only
-> measurements when capped. It stays **disabled by default**, the cloud has no
-> route that can originate a command, and `rhizo-domain` cannot depend on the
-> cloud client - proven by test, not by review. A **post-M7 correction**
-> (2026-08-31) then aligned the emitted event catalogue with ADR-005 and gave
-> destructive changes the history they were not writing - see
-> [docs/reports/M7.md](docs/reports/M7.md).
->
-> **M8 is complete**: the whole software system is reproducible and verifiable
-> with one command, on any machine with Docker and no hardware at all -
-> forty-one scenarios, and seven deliberate mutations of the safety logic that
-> each turn the suite red ([docs/reports/M8.md](docs/reports/M8.md)).
->
-> **M9 has a verified firmware foundation on a real ESP32-C3.** The pinned
-> toolchain builds the production image; Wi-Fi/MQTT, advisory fake-sensor
-> telemetry through Edge to SQLite/API, selected RTC/deep-sleep accounting
-> safeguards and retained state across power loss have physical evidence.
-> A compile-time virtual-actuator bench build verified executed-command
-> deduplication, durable result-ledger saturation and result retry/application
-> ACK behavior on real NVS. Those tests do not prove physical pump behavior.
->
-> **M9 is not DONE.** GPIO5 static LOW is verified, but boot/reset transient
-> safety is not. HIL-1 remains **0/20 resets, 0 watchdog, 0/10 mid-boot power
-> cuts**; it requires suitable transient capture, not a DMM alone. The complete
-> 20-wake campaign and identified runtime integration gaps also remain open.
-> Those historical counts remain incomplete. They do not block M10 sensor
-> implementation; essential checks on the actual driver still precede pump power.
-> See the [acceptance inventory](docs/reports/M9-acceptance-freeze.md) for every
-> criterion's classification and missing evidence, and the
-> [M9 report](docs/reports/M9.md) for measurements, regressions and deferred work.
->
-> To run it now, see [Running it locally](#running-it-locally).
+[Run locally](#running-it-locally) · [Dashboard guide](ui/rhizo-ui/README.md) · [Roadmap](ROADMAP.md) · [Documentation](docs/README.md)
+
+## Current Prototype
+
+The SEN0601 probe measures soil moisture, temperature and electrical conductivity
+(EC) every 10 seconds. An ESP32-C3 reads the probe over RS485 through a DFR0845
+adapter and publishes the samples over MQTT. Edge stores them in SQLite and
+serves them to the Leptos/WASM dashboard through its REST API.
+
+<table>
+  <tr>
+    <td width="27%"><a href="docs/assets/prototype/bench.jpg"><img src="docs/assets/prototype/bench.jpg" alt="SEN0601 in a pot beside the DFR0845, ESP32-C3 breadboard and oscilloscope"></a></td>
+    <td width="73%"><a href="docs/assets/prototype/wiring.svg"><img src="docs/assets/prototype/wiring.svg" alt="Bench Wiring export showing the soil probe, RS485 adapter, breadboard, ESP32-C3, display and scope leads"></a></td>
+  </tr>
+  <tr>
+    <td>Physical prototype</td>
+    <td>Current Bench Wiring layout. Electrical continuity is unverified. <a href="docs/assets/prototype/wiring.svg">Open full-size diagram</a></td>
+  </tr>
+</table>
+
+### Real SEN0601 telemetry
+
+![Live hardware dashboard showing the three uncalibrated SEN0601 readings](docs/assets/prototype/readings.png)
+
+**All three readings are uncalibrated.** The moisture percentage is a relative
+index for this pot. It does not establish volumetric water content.
+
+![Soil moisture, temperature and EC history with device event markers and gaps in sampling](docs/assets/prototype/history.png)
+
+On 20 December 2026, Edge recorded **2,846 samples per channel** between 14:09
+and 22:57 (UTC+1). The lines show one-minute averages. Diamonds mark device
+events, including disconnects and reconnects. Shading indicates missing samples.
+
+### Project status
+
+| Milestone | Verified scope and remaining work |
+|---|---|
+| **M0-M8 complete** | Core Rust services, simulator, MQTT ingestion, SQLite, plant models, [irrigation software](docs/reports/M6.md), [optional cloud sync](docs/reports/M7.md) and [end-to-end simulation](docs/reports/M8.md). |
+| **M9 in progress** | [ESP32-C3 firmware](docs/reports/M9.md) runs on the bench. Boot/reset safety, sleep testing and other [acceptance gaps](docs/reports/M9-acceptance-freeze.md) remain open. |
+| **M10 prototype complete** | [Real sensor verification](docs/issues/M10/013-m10-verification.md) covers the probe through SQLite and the API. Absolute calibration and long-term accuracy testing remain open. |
+| **M11 in progress** | [Physical pump validation](docs/issues/M11/014-m11-verification.md) and the first supervised watering are pending. |
+| **M12 partial** | The [telemetry dashboard](ui/rhizo-ui/README.md) displays history and supports event annotations. Watering controls are planned. |
+
+The [prototype roadmap](ROADMAP.md#2-shortest-path-to-the-first-plant-watering)
+tracks the remaining work. The architecture below describes the target system.
 
 ---
 
+
 ## What it is
 
-Rhizo Edge measures the conditions a plant actually lives in, decides whether it
-needs water, and delivers a bounded dose through a pump. It is designed so that
+Rhizo Edge is designed to measure growing conditions, decide whether a plant
+needs water and deliver a bounded dose through a pump. The goal is that
 loss of Internet, cloud, broker, Wi-Fi, or power does not turn a connectivity
 failure into unsafe watering.
 
@@ -425,7 +413,7 @@ monitoring + offline autonomous watering
      └──────────┘          └────────────────────┘
           ▲
           │ HTTP
-  Rhizo UI (Tauri 2 + Leptos desktop app)
+  Rhizo UI (Leptos/WASM dashboard)
 ```
 
 Details: [system overview](docs/architecture/system-overview.md) ·
@@ -446,7 +434,7 @@ Details: [system overview](docs/architecture/system-overview.md) ·
 | `cloud-api` | Implemented in M7. Idempotent event ingestion keyed by `(edge_id, event_id)` into an append-only PostgreSQL ledger, the projections rebuilt from it, and read-only history APIs. It can issue nothing |
 | `rhizo-node-app` | Added in M9. Every safety-relevant firmware decision - the actuation gate's caller, the pending-result ledger, the monotonic budget, the policy store, the event buffer, the wake machine - with **no ESP-IDF dependency**, so it builds and tests on any machine with a Rust toolchain |
 | `esp32-node` | ESP32-C3 firmware; the final hardware safety boundary and the offline fallback controller. The ESP-IDF adapters and the board pin map, over `rhizo-node-app`. One codebase, deployed as **Rhizo Sense**, **Rhizo Water**, or both, according to the capabilities it declares |
-| `rhizo-ui` | Tauri 2 + Leptos desktop client; talks HTTP to the edge only |
+| `rhizo-ui` | Leptos/WASM dashboard using the Edge REST API, with a [Tauri 3 desktop prototype](ui/rhizo-ui/TAURI-SPIKE.md) |
 
 ## Development strategy: simulator before hardware
 
@@ -521,12 +509,12 @@ project MSRV. Recorded with the evidence in
 | HTTP | Axum |
 | Observability | `tracing` + Prometheus text format; Grafana optional |
 | ESP32 | ESP32-C3, `esp-idf-svc` (std) |
-| UI | Tauri 2 + Leptos (CSR) + Trunk |
+| UI | Leptos (CSR) + WASM + Trunk |
 
 ## Running it locally
 
 **Monitor an existing Compose deployment** with `bash scripts/telemetry.sh start`
-and open <http://127.0.0.1:18081/>. This starts only the read-only dashboard.
+and open `http://127.0.0.1:18081/` on that machine. This starts only the dashboard.
 See [persistent telemetry](ui/rhizo-ui/README.md#persistent-local-dashboard)
 for startup after reboot, service commands and the isolated demo.
 
@@ -709,7 +697,7 @@ Stated plainly, because they are decisions rather than oversights:
   security boundary. Anyone on the LAN who reaches port 8080 can water a plant.
   This is the first thing to change for any non-trusted network.
 - **No TLS on MQTT**, no per-device certificates, no signed firmware.
-- **No remote access.** The UI is a desktop app on the LAN.
+- **No remote access.** The local dashboard binds to loopback by default.
 - **No machine learning**, and **no N/P/K inference from EC**.
 - **Cloud pushes no configuration.** Deliberate; it needs an authentication
   story V1 does not have.
