@@ -16,10 +16,10 @@ fn actuator_selection_is_compile_time_and_default_remains_physical() {
     let selection = source("src/board/mod.rs");
     assert!(selection.contains("#[cfg(all(feature = \"board-devkitm1\", not(feature = \"bench-virtual-actuator\")))]\nmod devkitm1;"));
     assert!(selection.contains("#[cfg(all(feature = \"board-devkitm1\", feature = \"bench-virtual-actuator\"))]\n#[path = \"virtual_devkitm1.rs\"]\nmod devkitm1;"));
-    assert!(source("src/board/devkitm1.rs").contains("type Pump = GpioPump<'static>;"));
+    assert!(source("src/board/devkitm1.rs").contains("type Pump = ServoPump;"));
     let virtual_board = source("src/board/virtual_devkitm1.rs");
     assert!(virtual_board.contains("type Pump = VirtualPump;"));
-    for forbidden in ["pins.", "PinDriver", "GpioPump", "GpioRail"] {
+    for forbidden in ["pins.", "PinDriver", "ServoPump", "GpioRail"] {
         assert!(!virtual_board.contains(forbidden));
         assert!(!source("src/bench.rs").contains(forbidden));
     }
@@ -31,7 +31,10 @@ fn actuator_selection_is_compile_time_and_default_remains_physical() {
 #[test]
 fn safe_fixtures_are_compile_time_only_and_production_remains_unknown() {
     let run = source("src/run.rs");
-    for field in ["leak: LeakState::Unknown,", "tank_percent: None,"] {
+    for field in [
+        "leak: context.state.provisioning.water_inputs.leak(contacts),",
+        "tank_percent: context",
+    ] {
         assert!(run.contains(&format!(
             "#[cfg(not(feature = \"bench-virtual-actuator\"))]\n        {field}"
         )));
@@ -41,7 +44,7 @@ fn safe_fixtures_are_compile_time_only_and_production_remains_unknown() {
             "#[cfg(feature = \"bench-virtual-actuator\")]\n        {field}"
         )));
     }
-    assert!(run.contains("pump_enabled: config.is_some_and(|c| c.pump.enabled)"));
+    assert!(run.contains("pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed(),"));
 }
 #[test]
 fn command_lifecycle_and_dedup_are_shared_without_bench_branches() {

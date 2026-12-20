@@ -75,6 +75,8 @@ pub struct FakePump {
     pub total_run_ms: u64,
     /// Whether the pump is currently energised.
     pub energised: bool,
+    /// Ends every run early, as a stop or a leak would.
+    pub stops_after_ms: Option<u32>,
 }
 
 impl FakePump {
@@ -88,12 +90,13 @@ impl FakePump {
             delivers_nothing: false,
             total_run_ms: 0,
             energised: false,
+            stops_after_ms: None,
         }
     }
 }
 
 impl Pump for FakePump {
-    fn run_for(&mut self, ms: u32) -> Result<(), PumpError> {
+    fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
         record(&self.log, format!("pump_run_for({ms})"));
         if self.faulted {
             return Err(PumpError::Faulted);
@@ -106,7 +109,7 @@ impl Pump for FakePump {
             self.total_run_ms += u64::from(ms);
         }
         self.energised = false;
-        Ok(())
+        Ok(self.stops_after_ms.map_or(ms, |limit| limit.min(ms)))
     }
 
     fn off(&mut self) {

@@ -65,6 +65,19 @@ impl Session {
                         crate::hal::clock::monotonic_ms()
                     );
                 }
+                // A stop must reach a dose that is running on the main task, so
+                // a disabling config is acted on here, before it is queued.
+                #[cfg(not(feature = "bench-virtual-actuator"))]
+                if let EventPayload::Received { topic, data, .. } = event.payload() {
+                    if matches!(parse_topic(topic, &own), Some(Topic::Config(_))) {
+                        if let Ok(config) = rhizo_mqtt_contract::Envelope::<
+                            rhizo_mqtt_contract::payload::DeviceConfig,
+                        >::from_json(data)
+                        {
+                            crate::hal::pump::ARMING.received(&config.data);
+                        }
+                    }
+                }
                 if let Some(inbound) = to_inbound(&event.payload(), &own) {
                     let _ = tx.send(inbound);
                 }

@@ -256,6 +256,13 @@ pub struct PumpConfig {
     pub ml_per_second: f32,
     /** Operational enable. */
     pub enabled: bool,
+    /// Operating run limit, 1..=`FIRMWARE_MAX_RUN_SECONDS`. It can only shorten a
+    /// run; the compile-time maximum applies with or without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_limit_seconds: Option<u32>,
+    /// Minimum pause between device runs, 0..=86400. Absent means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooldown_seconds: Option<u32>,
 }
 /// Tank threshold tuning.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -332,6 +339,8 @@ pub struct DeviceConfig {
 pub enum ConfigError {
     TelemetryInterval,
     PumpRate,
+    /// `pump.run_limit_seconds` or `pump.cooldown_seconds` is out of range.
+    PumpLimits,
     TankMinimum,
     /// `power.wake_interval_seconds` is outside the range the status side
     /// publishes. **Rejected, never clamped** (ADR-011).
@@ -361,6 +370,14 @@ impl DeviceConfig {
         if !self.pump.ml_per_second.is_finite() || !(0.1..=100.0).contains(&self.pump.ml_per_second)
         {
             return Err(ConfigError::PumpRate);
+        }
+        if self
+            .pump
+            .run_limit_seconds
+            .is_some_and(|s| !(1..=crate::safety::FIRMWARE_MAX_RUN_SECONDS).contains(&s))
+            || self.pump.cooldown_seconds.is_some_and(|s| s > 86_400)
+        {
+            return Err(ConfigError::PumpLimits);
         }
         if !self.tank.min_percent.is_finite() || !(0.0..=100.0).contains(&self.tank.min_percent) {
             return Err(ConfigError::TankMinimum);
@@ -405,6 +422,12 @@ mod tests {
         let mut x = c;
         x.pump.ml_per_second = 0.;
         assert_eq!(x.validate(), Err(ConfigError::PumpRate));
+        for (run, pause) in [(Some(0), None), (Some(21), None), (None, Some(86_401))] {
+            let mut x = c;
+            x.pump.run_limit_seconds = run;
+            x.pump.cooldown_seconds = pause;
+            assert_eq!(x.validate(), Err(ConfigError::PumpLimits));
+        }
         let mut x = c;
         x.tank.min_percent = 101.;
         assert_eq!(x.validate(), Err(ConfigError::TankMinimum));
@@ -540,6 +563,8 @@ mod power_mode {
             pump: PumpConfig {
                 ml_per_second: 8.2,
                 enabled: true,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
             },
             tank: TankConfig { min_percent: 15.0 },
             sensors: SensorConfig::default(),

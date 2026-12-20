@@ -43,6 +43,11 @@ pub struct ConfigBody {
 pub struct PumpBody {
     pub ml_per_second: f64,
     pub enabled: bool,
+    /// Can only shorten a run below the firmware maximum.
+    #[serde(default)]
+    pub run_limit_seconds: Option<u32>,
+    #[serde(default)]
+    pub cooldown_seconds: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -84,6 +89,8 @@ impl ConfigBody {
             pump: PumpConfig {
                 ml_per_second: self.pump.ml_per_second as f32,
                 enabled: self.pump.enabled,
+                run_limit_seconds: self.pump.run_limit_seconds,
+                cooldown_seconds: self.pump.cooldown_seconds,
             },
             tank: TankConfig {
                 min_percent: self.tank.min_percent as f32,
@@ -108,6 +115,37 @@ impl ConfigBody {
                 awake_budget_seconds: power.awake_budget_seconds,
             }),
         }
+    }
+}
+
+/// `POST /devices/{id}/pump/stop`. Takes no body, so nothing can be wrong with it.
+pub async fn stop_pump(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
+    let known: Result<Option<String>, _> =
+        sqlx::query_scalar("SELECT device_id FROM devices WHERE device_id=?")
+            .bind(&id)
+            .fetch_optional(state.db.pool())
+            .await;
+    match known {
+        Ok(Some(_)) => {}
+        Ok(None) => return error(StatusCode::NOT_FOUND, "device_not_found", "unknown device"),
+        Err(_) => return storage_error(),
+    }
+    match config::stop_pump(&state.commander, &id, state.clock.now()).await {
+        Ok(version) => (
+            StatusCode::ACCEPTED,
+            Json(serde_json::json!({
+                "device_id": id,
+                "config_version": version,
+                "pump_enabled": false,
+            })),
+        )
+            .into_response(),
+        Err(crate::error::EdgeError::Mqtt(_)) => error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "publish_failed",
+            "the stop could not be published to the broker",
+        ),
+        Err(_) => storage_error(),
     }
 }
 

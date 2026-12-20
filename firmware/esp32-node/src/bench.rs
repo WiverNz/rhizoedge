@@ -9,10 +9,10 @@ pub struct VirtualPump {
     count: u64,
 }
 impl Pump for VirtualPump {
-    fn run_for(&mut self, ms: u32) -> Result<(), PumpError> {
+    fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
         self.count += 1;
         log::warn!("VIRTUAL_EXEC count={} run_ms={ms}", self.count);
-        Ok(())
+        Ok(ms)
     }
     fn off(&mut self) {}
     fn is_faulted(&self) -> bool {

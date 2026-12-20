@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhizo Edge</title>
+<style>
+  :root { color-scheme: light dark; --line: #8886; --dim: #777; --bad: #c62828; --ok: #2e7d32; }
+  body { font: 16px/1.45 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.25rem; margin: 0 0 12px; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  section { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0 0 14px; }
+  .readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .value { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+  .dim { color: var(--dim); font-size: .85rem; }
+  .bad { color: var(--bad); } .ok { color: var(--ok); }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+  label { display: grid; gap: 3px; font-size: .85rem; }
+  input, select, button { font: inherit; padding: 8px; min-width: 0; }
+  button { cursor: pointer; }
+  #stop { width: 100%; background: var(--bad); color: #fff; border: 0; border-radius: 8px; padding: 14px; font-weight: 700; }
+  #message { min-height: 1.5em; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<h1>Rhizo Edge</h1>
+
+<section>
+  <label>Plant <select id="plant"></select></label>
+  <p id="device" class="dim">Loading…</p>
+  <div id="readings" class="readings"></div>
+</section>
+
+<section>
+  <h2>Supervised watering</h2>
+  <button id="stop" type="button">STOP PUMP</button>
+  <p class="dim">Stop also disables the pump. It stays disabled after a device reset until you enable it again. Keep the pump power plug within reach.</p>
+  <form id="water">
+    <label>Dose, ml <input id="ml" type="number" min="0.5" max="80" step="0.5" value="5" required></label>
+    <button>Water now</button>
+  </form>
+  <p id="message" role="status"></p>
+</section>
+
+<section>
+  <h2>Pump limits</h2>
+  <form id="limits">
+    <label>Flow, ml per second <input id="rate" type="number" min="0.1" max="80" step="0.01" value="1.4" required></label>
+    <label>Longest run, s (1–20) <input id="run" type="number" min="1" max="20" step="1" value="5" required></label>
+    <label>Pause between runs, s <input id="pause" type="number" min="0" max="86400" step="1" value="60" required></label>
+    <button>Save and enable pump</button>
+  </form>
+  <p class="dim">These are the last values saved in this browser, not values read from the device.</p>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = { soil_moisture: "Moisture", soil_temperature: "Temperature", soil_ec: "EC", tank_level: "Tank", leak_state: "Leak" };
+const UNITS = { vwc_percent: "%", celsius: "°C", us_cm: "µS/cm", percent: "%", boolean: "" };
+let plant = null, deviceId = null, devices = [];
+
+async function api(method, path, body) {
+  const response = await fetch("/api/v1" + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error?.message || "Request failed (" + response.status + ")");
+  return data;
+}
+function say(text, bad) {
+  $("message").textContent = text;
+  $("message").className = bad ? "bad" : "";
+}
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function age(seconds) {
+  return seconds < 90 ? seconds + " s ago" : Math.round(seconds / 60) + " min ago";
+}
+function reading(kind, sample) {
+  const box = document.createElement("div");
+  const value = sample.value === null ? "no reading"
+    : kind === "leak_state" ? (sample.value ? "WET" : "dry")
+    : kind === "tank_level" ? (sample.value > 0 ? "has water" : "EMPTY")
+    : sample.value.toFixed(kind === "soil_ec" ? 0 : 1) + " " + (UNITS[sample.unit] ?? sample.unit);
+  box.append(
+    element("div", NAMES[kind] ?? kind, "dim"),
+    element("div", value, "value"),
+    element("div", sample.quality + ", " + age(sample.age_seconds), sample.quality === "ok" ? "ok" : "dim"));
+  return box;
+}
+
+async function refresh() {
+  try {
+    const [plants, found] = await Promise.all([api("GET", "/plants"), api("GET", "/devices")]);
+    devices = found.devices;
+    const select = $("plant"), chosen = select.value;
+    select.replaceChildren(...plants.plants.map(p => new Option(p.name, p.plant_id)));
+    if (chosen) select.value = chosen;
+    plant = plants.plants.find(p => p.plant_id === select.value) ?? null;
+    if (!plant) { $("device").textContent = "No plants yet."; return; }
+    deviceId = plant.bindings[0]?.device_id ?? null;
+    const device = devices.find(d => d.device_id === deviceId);
+    $("device").textContent = !device ? "No sensor is bound to this plant."
+      : device.device_id + ": " + device.status + (device.stale ? ", readings are stale" : "")
+        + (device.sensors.some(s => !s.healthy) ? ", sensor fault" : "")
+        + (plant.has_actuator ? "" : ". No pump is bound.");
+    $("device").className = !device || device.status !== "online" || device.stale ? "bad" : "dim";
+    $("readings").replaceChildren(...Object.entries(plant.latest).map(([k, v]) => reading(k, v)));
+    if (plant.lockouts?.length)
+      $("readings").append(element("div", "Locked: " + plant.lockouts.map(l => l.reason).join(", "), "bad"));
+  } catch (error) {
+    $("device").textContent = "Edge is not answering: " + error.message;
+    $("device").className = "bad";
+  }
+}
+
+// Every device gets the stop, so it works even when nothing is selected.
+$("stop").onclick = async () => {
+  say("Stopping…");
+  try {
+    if (!devices.length) devices = (await api("GET", "/devices")).devices;
+    await Promise.all(devices.map(d => api("POST", "/devices/" + encodeURIComponent(d.device_id) + "/pump/stop")));
+    say("Stop sent. The pump is disabled.");
+  } catch (error) {
+    say("STOP WAS NOT SENT: " + error.message + ". Unplug the pump power.", true);
+  }
+};
+
+$("water").onsubmit = async event => {
+  event.preventDefault();
+  if (!plant) return say("Choose a plant first.", true);
+  const ml = Number($("ml").value);
+  if (!confirm("Run the pump for " + ml + " ml now?")) return;
+  try {
+    const issued = await api("POST", "/plants/" + encodeURIComponent(plant.plant_id) + "/water", { ml, mode: "manual" });
+    if (!issued.command_id) return say("Accepted: " + issued.status);
+    say("Sent, waiting for the device…");
+    for (let i = 0; i < 60; i++) {
+      await new Promise(done => setTimeout(done, 500));
+      const command = await api("GET", "/commands/" + issued.command_id);
+      if (!["issued", "published"].includes(command.status))
+        return say("Device: " + command.status + (command.reason ? " (" + command.reason + ")" : ""), command.status !== "completed");
+    }
+    say("No answer from the device yet.", true);
+  } catch (error) { say(error.message, true); }
+};
+
+$("limits").onsubmit = async event => {
+  event.preventDefault();
+  if (!deviceId) return say("No device for this plant.", true);
+  const saved = { rate: $("rate").value, run: $("run").value, pause: $("pause").value };
+  try {
+    const device = devices.find(d => d.device_id === deviceId);
+    await api("PUT", "/devices/" + encodeURIComponent(deviceId) + "/config", {
+      telemetry_interval_seconds: 10,
+      pump: { ml_per_second: Number(saved.rate), enabled: true,
+              run_limit_seconds: Number(saved.run), cooldown_seconds: Number(saved.pause) },
+      tank: { min_percent: 15 },
+      ...(device?.power_mode === "battery" ? { power: { mode: "battery", wake_interval_seconds: device.wake_interval_seconds } } : {}),
+    });
+    localStorage.setItem("limits", JSON.stringify(saved));
+    say("Limits sent. The pump is enabled.");
+  } catch (error) { say(error.message, true); }
+};
+
+try {
+  for (const [id, value] of Object.entries(JSON.parse(localStorage.getItem("limits") || "{}"))) if ($(id)) $(id).value = value;
+} catch { /* unreadable saved values: keep the defaults */ }
+$("plant").onchange = refresh;
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

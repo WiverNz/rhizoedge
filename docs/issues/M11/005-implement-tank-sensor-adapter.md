@@ -1,9 +1,11 @@
 # Issue M11-005 — Implement the tank level sensor adapter
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: IN PROGRESS — software only.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M9-005, M9-012
+
+**2026-12-20:** Contact input on GPIO1 implemented and host-tested: closed means water. No switch is fitted.
 
 ## Context
 

@@ -8,10 +8,12 @@
 > is deferred, superseded for this slice by PRD 100 prototype scope.
 
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: IN PROGRESS — software only.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-004
+
+**2026-12-20:** Two-point moisture calibration is implemented and host-tested (`provision soil-cal`). No soil has been calibrated yet. An uncalibrated reading is sent as `uncalibrated`, not `null`; Edge refuses it for automatic watering.
 
 ## Context
 

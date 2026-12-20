@@ -140,6 +140,8 @@ mod tests {
             pump: PumpConfig {
                 ml_per_second: 8.0,
                 enabled: true,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
             },
             tank: TankConfig { min_percent: 15.0 },
             sensors: SensorConfig {

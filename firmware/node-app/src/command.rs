@@ -58,6 +58,8 @@ pub struct GateInputs {
     pub pump_faulted: bool,
     /// Pump calibration.
     pub pump_ml_per_second: f32,
+    /// What is left of the configured pause since the last run.
+    pub cooldown_remaining_ms: u64,
 }
 
 /// What the gate decided, plus the device-local veto.
@@ -130,6 +132,10 @@ pub fn authorise(
             if !state.pending_results.permits_actuation() {
                 return Authorisation::Refused(RejectReason::ResultLedgerFull);
             }
+            // Step 13b, likewise only a veto.
+            if inputs.cooldown_remaining_ms > 0 {
+                return Authorisation::Refused(RejectReason::CooldownActive);
+            }
             Authorisation::Dose {
                 effective_ml,
                 run_ms,
@@ -170,6 +176,17 @@ pub struct AuthorisedDose {
     pub autonomous: bool,
 }
 
+/// What an executed dose actually did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Delivered {
+    /// Calibrated volume for the time the pump really ran.
+    pub ml: f32,
+    /// How long it ran.
+    pub duration_ms: u32,
+    /// Whether the configured run limit shortened the dose.
+    pub limited: bool,
+}
+
 /// Delivers an authorised dose. **The only function that runs the pump.**
 ///
 /// The dose record is written to NVS before the pump is energised and cleared
@@ -180,7 +197,7 @@ pub fn execute_authorised(
     nvs: &mut impl NvsStore,
     pump: &mut impl Pump,
     dose: &AuthorisedDose,
-) -> Result<f32, ExecutionFault> {
+) -> Result<Delivered, ExecutionFault> {
     let &AuthorisedDose {
         command_id,
         requested_ml,
@@ -202,14 +219,30 @@ pub fn execute_authorised(
         return Err(ExecutionFault::NvsWriteFailed);
     }
 
-    let outcome = pump.run_for(run_ms);
+    // The operating limit can only shorten what the hard limits already allow.
+    let allowed_ms = state
+        .config
+        .and_then(|config| config.pump.run_limit_seconds)
+        .map_or(run_ms, |seconds| run_ms.min(seconds.saturating_mul(1000)));
+    let outcome = pump.run_for(allowed_ms);
     pump.off();
 
     match outcome {
-        Ok(()) => {
-            state.daily.delivered_ml += effective_ml;
+        Ok(duration_ms) => {
+            // A run that ended early moved proportionally less water. Never more
+            // than was authorised, whatever the driver's timer says.
+            let ml = if duration_ms >= run_ms {
+                effective_ml
+            } else {
+                effective_ml * duration_ms as f32 / run_ms as f32
+            };
+            state.daily.delivered_ml += ml;
             state.in_flight_dose = None;
-            Ok(effective_ml)
+            Ok(Delivered {
+                ml,
+                duration_ms,
+                limited: allowed_ms < run_ms,
+            })
         }
         Err(_) => {
             // A pump that refused delivered nothing, but the device cannot
@@ -363,11 +396,11 @@ pub fn handle_water(
                 },
             );
             let (result_outcome, actuated) = match outcome {
-                Ok(delivered_ml) => (
+                Ok(delivered) => (
                     ResultOutcome::Completed {
-                        delivered_ml,
-                        duration_ms: run_ms,
-                        clamped,
+                        delivered_ml: delivered.ml,
+                        duration_ms: delivered.duration_ms,
+                        clamped: clamped || delivered.limited,
                     },
                     true,
                 ),
@@ -455,7 +488,66 @@ mod tests {
             pump_enabled: true,
             pump_faulted: false,
             pump_ml_per_second: 8.0,
+            cooldown_remaining_ms: 0,
         }
+    }
+
+    #[test]
+    fn the_operating_run_limit_shortens_a_dose_and_its_accounting() {
+        let (mut state, mut nvs, mut pump) = rig();
+        state.config = Some(rhizo_mqtt_contract::payload::DeviceConfig {
+            config_version: 1,
+            telemetry_interval_seconds: 10,
+            pump: rhizo_mqtt_contract::payload::PumpConfig {
+                ml_per_second: 8.0,
+                enabled: true,
+                run_limit_seconds: Some(2),
+                cooldown_seconds: None,
+            },
+            tank: rhizo_mqtt_contract::payload::TankConfig { min_percent: 15.0 },
+            sensors: Default::default(),
+            power: None,
+        });
+        let handled = handle_water(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &command(1, 40.0),
+            &inputs(),
+        );
+        assert_eq!(handled.result.duration_ms, Some(2_000));
+        assert_eq!(handled.result.delivered_ml, Some(16.0));
+        assert!(handled.result.clamped);
+        assert_eq!(state.daily.delivered_ml, 16.0);
+    }
+
+    #[test]
+    fn a_stopped_dose_reports_only_what_was_pumped() {
+        let (mut state, mut nvs, mut pump) = rig();
+        pump.stops_after_ms = Some(1_000);
+        let handled = handle_water(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &command(1, 40.0),
+            &inputs(),
+        );
+        assert_eq!(handled.result.duration_ms, Some(1_000));
+        assert_eq!(handled.result.delivered_ml, Some(8.0));
+        assert_eq!(state.daily.delivered_ml, 8.0);
+    }
+
+    #[test]
+    fn the_cooldown_refuses_without_running_the_pump() {
+        let (mut state, mut nvs, mut pump) = rig();
+        let waiting = GateInputs {
+            cooldown_remaining_ms: 1,
+            ..inputs()
+        };
+        let handled = handle_water(&mut state, &mut nvs, &mut pump, &command(1, 40.0), &waiting);
+        assert_eq!(handled.result.reason, Some(RejectReason::CooldownActive));
+        assert!(!handled.actuated);
+        assert_eq!(pump.total_run_ms, 0);
     }
 
     fn rig() -> (PersistedState, FakeNvs, FakePump) {

@@ -382,6 +382,38 @@ all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 [DHO814 runbook](../docs/hardware/rigol-dho814.md)). The start with the DFR0845
 fitted was not captured. This is a prototype exception, not approval for regular use.
 
+**Moisture calibration.** Take one drier and one wetter sample of the same soil
+whose water content you know: fill a measured volume of air-dry soil, and add a
+measured volume of water (125 ml into 500 ml is about 25 points more). Read the
+sensor in each, then in the serial console:
+
+```text
+provision soil-cal 1 <raw_low> <vwc_low> <raw_high> <vwc_high>
+provision commit
+```
+
+Moisture between the two points is then sent as `ok` with the points as
+`calibration_ref`. Outside them it is held at the nearest point and marked
+`suspect`, which still blocks automatic watering. `provision soil-cal 1 clear`
+removes it, and so does `provision soil ...`. Temperature and EC stay uncalibrated.
+
+**Pump (DFR0523), software only so far.** GPIO5 sends 50 Hz servo pulses:
+1500 µs stop, 600 µs forward. Every boot leaves the pump disabled until a newer
+configuration enables it. A run ends at the dose time, at `run_limit_seconds`, on a
+stop, on an open tank or leak contact, or at the 20 s firmware maximum; a timer on
+another task stops it if the main task hangs. `cooldown_seconds` is counted on the
+device and starts over after a reset.
+
+Tank is GPIO1 and leak is GPIO0. Each contact must **close to GND when safe**.
+Declare them only once fitted, with `provision tank fitted`,
+`provision leak fitted` and `provision commit`; without both, no pump is offered
+and every dose is refused. The Edge page (`/` on the Edge API port, 8080 by default) shows readings
+and has the limits, a manual dose and the stop button.
+
+**Do not connect motor power yet.** Still to be measured: GPIO5 during boot and
+reset, what the DFR0523 does with no pulses or a cut-off pulse, its supply, and
+the stop.
+
 Fallback only, not part of the active workflow: `scripts/sen0601_read.py` reads a
 separately powered sensor through a USB-RS485 adapter on the PC (function 03 only).
 

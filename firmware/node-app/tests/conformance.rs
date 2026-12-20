@@ -209,6 +209,7 @@ fn inputs_from(device: &Device, now_ms: UtcMillis) -> GateInputs {
         pump_enabled: true,
         pump_faulted: !device.pump_health().unwrap_or(false),
         pump_ml_per_second: ML_PER_SECOND,
+        cooldown_remaining_ms: 0,
     }
 }
 

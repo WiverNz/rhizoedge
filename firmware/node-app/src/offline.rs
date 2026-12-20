@@ -199,7 +199,8 @@ pub fn evaluate_and_act(
                             autonomous: true,
                         },
                     ) {
-                        Ok(delivered_ml) => {
+                        Ok(delivered) => {
+                            let (delivered_ml, run_ms) = (delivered.ml, delivered.duration_ms);
                             let trigger_value = inputs
                                 .control
                                 .as_ref()
@@ -235,7 +236,7 @@ pub fn evaluate_and_act(
                                 ResultOutcome::Completed {
                                     delivered_ml,
                                     duration_ms: run_ms,
-                                    clamped: effective_ml < ml,
+                                    clamped: effective_ml < ml || delivered.limited,
                                 },
                             );
                             crate::dedup::record(&mut state.dedup_ring, command_id, result.clone());

@@ -45,6 +45,8 @@ impl EffectiveConfig {
                 ml_per_second: cli.ml_per_second,
                 // A device with no declared actuator has no pump to enable.
                 enabled: !cli.actuators.specs().is_empty(),
+                run_limit_seconds: None,
+                cooldown_seconds: None,
             },
             tank: TankConfig { min_percent: 15.0 },
         }
@@ -139,6 +141,8 @@ mod tests {
             pump: PumpConfig {
                 ml_per_second: 8.2,
                 enabled: true,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
             },
             tank: TankConfig { min_percent: 15.0 },
             sensors: Default::default(),

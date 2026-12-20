@@ -33,7 +33,7 @@ features remain supported directions, not prerequisites for this prototype.
 | M8 | End-to-End Test Environment | The whole software system reproducible and verifiable with one command, no hardware | M7 | 18 | **DONE** |
 | M9 | ESP32 firmware foundation | Reuse demonstrated firmware; resolve relevant gaps when integrating hardware | M8 | 22 | IN PROGRESS |
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | IN PROGRESS |
-| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 14 | READY |
+| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 14 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
 | M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 17 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 10 | DEFERRED |

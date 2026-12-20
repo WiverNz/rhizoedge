@@ -85,8 +85,9 @@ pub struct TankReading {
 /// (F-090-37, F-090-58); the implementation is never the only thing standing
 /// between a request and an energised pump.
 pub trait Pump {
-    /// Energises for at most `ms` milliseconds.
-    fn run_for(&mut self, ms: u32) -> Result<(), PumpError>;
+    /// Energises for at most `ms` milliseconds and returns how long it ran,
+    /// which is shorter when a stop or a safety input ended the run.
+    fn run_for(&mut self, ms: u32) -> Result<u32, PumpError>;
     /// De-energises. Must be safe to call at any time, including before init.
     fn off(&mut self);
     /// Whether the driver has latched a fault.

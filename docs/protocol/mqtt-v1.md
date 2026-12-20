@@ -711,7 +711,9 @@ hiding in the sleep state indefinitely.
 | `config_version` | integer | monotonically increasing, edge-owned |
 | `telemetry_interval_seconds` | integer | 10 – 3600 |
 | `pump.ml_per_second` | float | 0.1 – 100.0 |
-| `pump.enabled` | boolean | — |
+| `pump.enabled` | boolean | `false` stops a running dose on receipt |
+| `pump.run_limit_seconds` | integer, optional | 1 – 20; can only shorten a run |
+| `pump.cooldown_seconds` | integer, optional | 0 – 86400 |
 | `tank.min_percent` | float | 0.0 – 100.0 |
 | `power.mode` | enum | `always_on` \| `battery` |
 | `power.wake_interval_seconds` | integer | 60 – 86400 |
@@ -817,6 +819,8 @@ The device MUST evaluate these checks in this order and MUST publish a
         → CLAMP run_ms, recompute effective_ml, set clamped = true [SAFETY-007]
 13a. the device's durable pending-result ledger is saturated
         → reject(result_ledger_full)     [SAFETY-006, ADR-014]
+13b. less than pump.cooldown_seconds since the last pump run
+        → reject(cooldown_active)
 13. persist (command_id, started_at, requested_ml) to NVS   [SAFETY-011]
 14. actuate
 ```
@@ -959,11 +963,11 @@ prove something about only one of them.
 ```text
 clock_unsynced   expired          malformed_command   leak_detected
 leak_unknown     tank_unknown     tank_low            pump_unavailable
-over_daily_max   result_ledger_full
+over_daily_max   result_ledger_full  cooldown_active
 ```
 
-`result_ledger_full` was **added within v1** and is the only one that is not a
-step of the shared gate — see §5.8 step 13a and §9's change log. An edge that
+`result_ledger_full` and `cooldown_active` were **added within v1** and are the
+only ones that are not steps of the shared gate — see §5.8 step 13a and §9's change log. An edge that
 predates it decodes it to `unknown`, which is the conservative reading: a
 refusal is still a refusal.
 
@@ -1542,6 +1546,15 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-20 — pump operating limits (M11).** Additive; no version bump.
+
+*Added:* optional `pump.run_limit_seconds` and `pump.cooldown_seconds` (§5.7),
+and the `cooldown_active` refusal (§5.10, step 13b). They can only shorten or
+refuse a dose; the firmware maxima stay compile-time constants. A device acts on
+`pump.enabled = false` as it arrives, ending a dose in progress, and requires a
+newer configuration with `enabled = true` after every boot before it will pump.
+A dose that ends early reports the volume for the time it actually ran.
 
 **2026-09-02 — the pending-result ledger's refusal reason (M9-011).** Additive;
 **no version bump, and none was needed.**

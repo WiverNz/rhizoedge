@@ -43,8 +43,8 @@ fn main() {
     // ---------------------------------------------------------------- STEP 1
     // The pump, de-energised, before anything that can fail or block.
     //
-    // `board::take()` constructs the pump already inactive — `GpioPump::new`
-    // drives the inactive level before it returns — so there is no window in
+    // `board::take()` constructs the pump already stopped — `ServoPump::new`
+    // commands a stop before it returns — so there is no window in
     // which a constructed pump is in an unknown state. `pump.off()` here is
     // belt and braces and costs one register write.
     let mut board = match board::take() {
@@ -210,6 +210,8 @@ fn main() {
     // loop, so the two do not contend for `board`.
     let modem = board.modem;
     let mut pump = board.pump;
+    let contacts = board.contacts;
+    let mut last_run_end_ms = None;
 
     let mut station = match net::wifi::Station::new(modem, sysloop, partition) {
         Ok(station) => station,
@@ -265,6 +267,8 @@ fn main() {
 
         let mut context = run::Context {
             soil: &mut soil,
+            contacts: contacts.as_ref(),
+            last_run_end_ms: &mut last_run_end_ms,
             state: &mut state,
             nvs: &mut nvs,
             pump: &mut pump,

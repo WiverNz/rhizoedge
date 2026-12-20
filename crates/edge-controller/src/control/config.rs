@@ -54,6 +54,7 @@ impl ConfigRejection {
         match self {
             Self::Contract(ConfigError::TelemetryInterval) => "telemetry_interval",
             Self::Contract(ConfigError::PumpRate) => "pump_rate",
+            Self::Contract(ConfigError::PumpLimits) => "pump_limits",
             Self::Contract(ConfigError::TankMinimum) => "tank_minimum",
             Self::Contract(ConfigError::WakeInterval) => "wake_interval",
             Self::Contract(ConfigError::SensorWarmup) => "sensor_warmup",
@@ -197,8 +198,13 @@ pub async fn publish(
         .await
         .map_err(|e| EdgeError::Mqtt(e.to_string()))?;
 
-    sqlx::query("UPDATE devices SET desired_config_version=? WHERE device_id=?")
+    // The interval is recorded too: staleness and a later republish read it, and
+    // a device reporting every 10 s must not be judged as if it were 300.
+    sqlx::query(
+        "UPDATE devices SET desired_config_version=?,telemetry_interval_seconds=? WHERE device_id=?",
+    )
         .bind(i64::from(config.config_version))
+        .bind(i64::from(config.telemetry_interval_seconds))
         .bind(device_id)
         .execute(commander.db().pool())
         .await
@@ -214,9 +220,13 @@ pub async fn publish(
 }
 
 /// The version a `PUT` should assign: one past whatever the device has.
+///
+/// That includes a version the device applied under an earlier edge database:
+/// counting from this database alone would offer it an older number, which the
+/// device must ignore.
 pub async fn next_version(db: &EdgeDb, device_id: &str) -> Result<u32, EdgeError> {
     let current: Option<i64> =
-        sqlx::query_scalar("SELECT desired_config_version FROM devices WHERE device_id=?")
+        sqlx::query_scalar("SELECT MAX(desired_config_version,COALESCE(applied_config_version,0)) FROM devices WHERE device_id=?")
             .bind(device_id)
             .fetch_optional(db.pool())
             .await
@@ -226,7 +236,61 @@ pub async fn next_version(db: &EdgeDb, device_id: &str) -> Result<u32, EdgeError
     Ok(u32::try_from(current.unwrap_or(0).saturating_add(1)).unwrap_or(u32::MAX))
 }
 
-/// Republishes every device's configuration.
+/// Stops a device's pump and leaves it disabled, with no operator input needed.
+///
+/// The device acts on `enabled = false` as it arrives, so this ends a dose in
+/// progress. It is retained, so a device that was away is also disabled.
+///
+/// # Errors
+/// If the device is unknown to storage or the broker refuses the message.
+pub async fn stop_pump(
+    commander: &Commander,
+    device_id: &str,
+    now: DateTime<Utc>,
+) -> Result<u32, EdgeError> {
+    let version = next_version(commander.db(), device_id).await?;
+    let row = sqlx::query(
+        "SELECT telemetry_interval_seconds,power_mode,wake_interval_seconds FROM devices WHERE device_id=?",
+    )
+    .bind(device_id)
+    .fetch_one(commander.db().pool())
+    .await
+    .map_err(|e| EdgeError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
+    publish(commander, device_id, &pump_off_config(&row, version), now).await?;
+    Ok(version)
+}
+
+/// What storage knows of a device's configuration, **with the pump disabled**.
+///
+/// The pump's calibration is not stored here, so this can never be a basis for
+/// enabling it: that takes a complete `PUT` from a person.
+fn pump_off_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> DeviceConfig {
+    use sqlx::Row as _;
+    let power_mode: String = row.get("power_mode");
+    DeviceConfig {
+        config_version: version,
+        telemetry_interval_seconds: u32::try_from(row.get::<i64, _>("telemetry_interval_seconds"))
+            .unwrap_or(300),
+        pump: PumpConfig {
+            ml_per_second: 1.0,
+            enabled: false,
+            run_limit_seconds: None,
+            cooldown_seconds: None,
+        },
+        tank: TankConfig { min_percent: 15.0 },
+        sensors: SensorConfig::default(),
+        power: (power_mode == "battery").then(|| PowerConfig {
+            mode: PowerMode::Battery,
+            wake_interval_seconds: row
+                .get::<Option<i64>, _>("wake_interval_seconds")
+                .and_then(|v| u32::try_from(v).ok()),
+            sensor_warmup_ms: None,
+            awake_budget_seconds: None,
+        }),
+    }
+}
+
+/// Republishes every device's configuration, with the pump disabled.
 ///
 /// Called when the broker appears to have lost its retained state — an absent
 /// retained status on resubscribe (protocol §8). Without this, a broker that
@@ -250,28 +314,7 @@ pub async fn republish_all(commander: &Commander, now: DateTime<Utc>) -> Result<
             // it does not have.
             continue;
         }
-        let power_mode: String = row.get("power_mode");
-        let config = DeviceConfig {
-            config_version: u32::try_from(version).unwrap_or(u32::MAX),
-            telemetry_interval_seconds: u32::try_from(
-                row.get::<i64, _>("telemetry_interval_seconds"),
-            )
-            .unwrap_or(300),
-            pump: PumpConfig {
-                ml_per_second: 8.0,
-                enabled: true,
-            },
-            tank: TankConfig { min_percent: 15.0 },
-            sensors: SensorConfig::default(),
-            power: (power_mode == "battery").then(|| PowerConfig {
-                mode: PowerMode::Battery,
-                wake_interval_seconds: row
-                    .get::<Option<i64>, _>("wake_interval_seconds")
-                    .and_then(|v| u32::try_from(v).ok()),
-                sensor_warmup_ms: None,
-                awake_budget_seconds: None,
-            }),
-        };
+        let config = pump_off_config(&row, u32::try_from(version).unwrap_or(u32::MAX));
         publish(commander, &device_id, &config, now).await?;
         published += 1;
     }
@@ -337,6 +380,8 @@ mod tests {
             pump: PumpConfig {
                 ml_per_second: 8.2,
                 enabled: true,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
             },
             tank: TankConfig { min_percent: 15.0 },
             sensors: SensorConfig {
@@ -475,7 +520,8 @@ mod publish {
             .json("PUT", "/api/v1/devices/plant-node-01/config", body(300))
             .await;
         assert_eq!(status, StatusCode::ACCEPTED, "{response}");
-        assert_eq!(response["config_version"], 1);
+        // The fixture device has already applied version 7.
+        assert_eq!(response["config_version"], 8);
         assert_eq!(response["retained"], true);
 
         let published = api.transport.published();
@@ -488,7 +534,7 @@ mod publish {
         );
         let envelope: rhizo_mqtt_contract::Envelope<rhizo_mqtt_contract::payload::DeviceConfig> =
             rhizo_mqtt_contract::Envelope::from_json(&published[0].payload).unwrap();
-        assert_eq!(envelope.data.config_version, 1);
+        assert_eq!(envelope.data.config_version, 8);
         assert_eq!(envelope.data.telemetry_interval_seconds, 300);
     }
 
@@ -498,7 +544,7 @@ mod publish {
     async fn the_version_increases_monotonically() {
         let api = TestApi::start().await;
         api.with_device().await;
-        for expected in 1..=3u32 {
+        for expected in 8..=10u32 {
             let (_, response) = api
                 .json(
                     "PUT",
@@ -514,7 +560,7 @@ mod publish {
         .fetch_one(api.db.pool())
         .await
         .unwrap();
-        assert_eq!(desired, 3);
+        assert_eq!(desired, 10);
     }
 
     /// A configuration that violates a range or a firmware limit is **rejected
@@ -599,9 +645,48 @@ mod publish {
         let envelope: rhizo_mqtt_contract::Envelope<rhizo_mqtt_contract::payload::DeviceConfig> =
             rhizo_mqtt_contract::Envelope::from_json(&messages[0].payload).unwrap();
         assert_eq!(
-            envelope.data.config_version, 1,
+            envelope.data.config_version, 8,
             "the version is restored, not invented"
         );
+        assert!(
+            !envelope.data.pump.enabled,
+            "a restored configuration has no calibration, so it cannot enable the pump"
+        );
+    }
+
+    /// A stop needs no body, disables the pump, and outranks the version the
+    /// device applied under an earlier database: a lower one would be ignored.
+    #[tokio::test]
+    async fn a_stop_disables_the_pump_above_the_applied_version() {
+        let api = TestApi::start().await;
+        api.with_device().await;
+        sqlx::query("UPDATE devices SET applied_config_version=18,telemetry_interval_seconds=10")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        let (status, response) = api
+            .json(
+                "POST",
+                "/api/v1/devices/plant-node-01/pump/stop",
+                serde_json::json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{response}");
+        let published = api.transport.published();
+        assert!(published[0].retain);
+        let envelope: rhizo_mqtt_contract::Envelope<rhizo_mqtt_contract::payload::DeviceConfig> =
+            rhizo_mqtt_contract::Envelope::from_json(&published[0].payload).unwrap();
+        assert_eq!(envelope.data.config_version, 19);
+        assert!(!envelope.data.pump.enabled);
+        assert_eq!(envelope.data.telemetry_interval_seconds, 10);
+        let (status, _) = api
+            .json(
+                "POST",
+                "/api/v1/devices/absent-node/pump/stop",
+                serde_json::json!({}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     /// A device the edge has never configured is not handed a fabricated

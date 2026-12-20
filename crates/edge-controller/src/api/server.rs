@@ -18,6 +18,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     let cors_origins = std::sync::Arc::new(origins);
     let request_metrics = state.metrics.clone();
     Router::new()
+        .route(
+            "/",
+            get(|| async { axum::response::Html(include_str!("../ui/index.html")) }),
+        )
         .route("/health/live", get(health::live))
         .route("/health/ready", get(health::ready))
         .route(
@@ -32,6 +36,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         )
         .route("/api/v1/devices/{id}/events", get(devices::events))
         .route("/api/v1/devices/{id}/config", put(device_config::put))
+        .route(
+            "/api/v1/devices/{id}/pump/stop",
+            post(device_config::stop_pump),
+        )
         .route(
             "/api/v1/devices/{id}/commands/tare",
             post(watering::tare),
@@ -192,7 +200,9 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
 /// grow a new series per plant id, which is the cardinality explosion ADR-010
 /// exists to prevent.
 fn bounded_route(path: &str) -> &'static str {
-    if path == "/api/v1/devices" {
+    if path == "/" {
+        "/"
+    } else if path == "/api/v1/devices" {
         "/api/v1/devices"
     } else if path.ends_with("/events") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/events"
@@ -200,6 +210,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/devices/{id}/measurements/latest"
     } else if path.ends_with("/config") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/config"
+    } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/pump/stop"
     } else if path.ends_with("/commands/tare") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/commands/tare"
     } else if path.ends_with("/commands/calibrate") && path.starts_with("/api/v1/devices/") {

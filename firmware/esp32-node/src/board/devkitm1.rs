@@ -9,7 +9,7 @@
 //!
 //! # The pin plan (2026-10-23)
 //!
-//! This profile constructs GPIO5, 6 and 7 at boot; configured SEN0601 also
+//! This profile constructs GPIO0, 1, 5, 6 and 7 at boot; configured SEN0601 also
 //! constructs UART1 on GPIO18/19. The rest of the table
 //! is the permanent allocation the later adapters must use, so that every
 //! peripheral below can be wired at once with no replugging and no second
@@ -18,7 +18,7 @@
 //!
 //! | GPIO | Use | Dir | State from reset until configured | External part |
 //! |---|---|---|---|---|
-//! | 5 | **pump driver input** (constructed) | out | input, no pull, no glitch | **10 kΩ pull-down** |
+//! | 5 | **DFR0523 pump signal**, 50 Hz servo pulses (constructed) | out | input, no pull, no glitch | **10 kΩ pull-down** |
 //! | 6 | sensor rail enable (constructed) | out | input **with weak pull-up** (JTAG pad) | 10 kΩ pull-down |
 //! | 7 | RS485 rail enable (constructed) | out | input, no pull | 10 kΩ pull-down |
 //! | 10 | available; candidate future SCL alternative, not reserved | — | input, no pull | — |
@@ -26,8 +26,8 @@
 //! | 19 | UART1 RX ← DFR0845 RS485 module | in | USB D+ pull-up | — |
 //! | 3 | I2C SDA (INA260; bench OLED) | od | input, no pull | 4.7 kΩ to 3V3 |
 //! | 2 | I2C SCL — strapping pin | od | floating | 4.7 kΩ to 3V3, **required** |
-//! | 0 | leak input | in | floating | pull-up per sensor |
-//! | 1 | tank input | in | floating | pull-up per sensor |
+//! | 0 | leak contact, closed to GND = dry (constructed) | in | floating | internal pull-up |
+//! | 1 | tank contact, closed to GND = water (constructed) | in | floating | internal pull-up |
 //! | 4 | analogue soil probe, ADC1 ch4 | in | input, no pull | — |
 //! | 8 | on-board RGB LED, strapping pin | out | — | fitted on board |
 //! | 9 | BOOT button, strapping pin | in | weak pull-up | fitted on board |
@@ -77,20 +77,15 @@
 //! pull-down is only active once the GPIO matrix has been configured, which is
 //! after the window that matters.
 
-use esp_idf_hal::gpio::PinDriver;
+use esp_idf_hal::gpio::{PinDriver, Pull};
+use esp_idf_hal::ledc::{config::TimerConfig, LedcDriver, LedcTimerDriver, Resolution};
 use esp_idf_hal::peripherals::Peripherals;
+use esp_idf_hal::units::FromValueType;
+use rhizo_node_app::inputs::Contacts;
 
 use crate::board::{Board, BoardProfile};
-use crate::hal::pump::GpioPump;
+use crate::hal::pump::{ServoPump, PULSE_HZ};
 use crate::hal::rail::GpioRail;
-
-/// The pump control output.
-///
-/// **Requires an external pull-down to ground.** See the module documentation;
-/// this is the one constraint firmware cannot enforce.
-const PUMP_GPIO: u8 = 5;
-/// Active level of the pump driver input.
-const PUMP_ACTIVE_HIGH: bool = true;
 
 /// The sensor supply load-switch enable.
 const SENSOR_RAIL_GPIO: u8 = 6;
@@ -109,7 +104,7 @@ const RS485_RAIL_ACTIVE_HIGH: bool = true;
 pub struct Devkitm1;
 
 impl BoardProfile for Devkitm1 {
-    type Pump = GpioPump<'static>;
+    type Pump = ServoPump;
     type Rail = GpioRail<'static>;
 
     const PROFILE: &'static str = "devkitm1";
@@ -118,10 +113,28 @@ impl BoardProfile for Devkitm1 {
         let pins = peripherals.pins;
         let modem = peripherals.modem;
 
-        // The pump first, and de-energised by construction: `GpioPump::new`
-        // drives the inactive level before it returns, so there is no window in
-        // which a constructed pump is in an unknown state.
-        let pump = GpioPump::new(PinDriver::output(pins.gpio5)?, PUMP_ACTIVE_HIGH, PUMP_GPIO)?;
+        // The pump comes first, commanded to stop by construction. Its pin is a
+        // servo-pulse output for the DFR0523 **and needs the external pull-down
+        // described above**. The channel starts at zero duty, so no forward
+        // pulse can precede the first stop pulse.
+        let timer = LedcTimerDriver::new(
+            peripherals.ledc.timer0,
+            &TimerConfig::default()
+                .frequency(PULSE_HZ.Hz())
+                .resolution(Resolution::Bits14),
+        )?;
+        let pulses = LedcDriver::new(peripherals.ledc.channel0, &timer, pins.gpio5)?;
+
+        // Tank on GPIO1, leak on GPIO0: each contact closes to ground when safe,
+        // so a broken wire reads high. Any high sample out of five is unsafe.
+        let tank = PinDriver::input(pins.gpio1, Pull::Up)?;
+        let leak = PinDriver::input(pins.gpio0, Pull::Up)?;
+        let contacts: std::rc::Rc<dyn Fn() -> Contacts> = std::rc::Rc::new(move || Contacts {
+            tank_closed: (0..5).all(|_| tank.is_low()),
+            leak_closed: (0..5).all(|_| leak.is_low()),
+        });
+        let pump = ServoPump::new(pulses, timer, contacts.clone())?;
+        log::info!("pump on GPIO5: DFR0523 servo pulses, stopped and disarmed");
 
         let sensor_rail = GpioRail::new(
             PinDriver::output(pins.gpio6)?,
@@ -159,6 +172,7 @@ impl BoardProfile for Devkitm1 {
             Ok(crate::hal::soil_bus::exchange(uart))
         });
         Ok(Board {
+            contacts,
             soil_bus: Some(soil_bus),
             pump,
             sensor_rail: Some(sensor_rail),

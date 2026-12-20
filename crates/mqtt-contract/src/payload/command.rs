@@ -117,6 +117,9 @@ pub enum RejectReason {
     ///
     /// The refusal clears itself: every acknowledgement frees a slot.
     ResultLedgerFull,
+    /// The configured pause since the device's last pump run has not passed.
+    /// Device-local step 13b: like 13a, it can only refuse.
+    CooldownActive,
     #[serde(other)]
     Unknown,
 }

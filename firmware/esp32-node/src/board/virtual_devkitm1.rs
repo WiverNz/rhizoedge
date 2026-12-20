@@ -12,6 +12,7 @@ impl BoardProfile for Devkitm1 {
     const PROFILE: &'static str = "devkitm1-VIRTUAL-ACTUATOR-BENCH";
     fn take(peripherals: Peripherals) -> Result<Board<Self>, esp_idf_sys::EspError> {
         Ok(Board {
+            contacts: std::rc::Rc::new(Default::default),
             soil_bus: None,
             pump: VirtualPump::default(),
             sensor_rail: None,

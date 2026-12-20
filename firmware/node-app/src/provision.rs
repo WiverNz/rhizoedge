@@ -156,12 +156,39 @@ impl Console {
                 let config = crate::sensors::SoilConfig {
                     kind: kind.into(),
                     addresses,
+                    calibrations: Vec::new(),
                 };
                 if let Err(error) = config.validate() {
                     return ConsoleResponse::Unknown(error.into());
                 }
-                self.staged.soil = config;
+                self.staged.soil = config; // a new adapter selection drops its calibrations
                 ConsoleResponse::Staged("soil (takes effect on reboot)".into())
+            }
+            // provision soil-cal <address> <raw_low> <vwc_low> <raw_high> <vwc_high>
+            // provision soil-cal <address> clear
+            Some("soil-cal") => {
+                let args: Vec<&str> = parts.collect();
+                match self.staged.soil.calibrated(&args) {
+                    Ok(soil) => {
+                        self.staged.soil = soil;
+                        ConsoleResponse::Staged("soil-cal (takes effect on reboot)".into())
+                    }
+                    Err(error) => ConsoleResponse::Unknown(error.into()),
+                }
+            }
+            // provision tank|leak fitted|none
+            Some(input @ ("tank" | "leak")) => {
+                let fitted = match parts.next() {
+                    Some("fitted") => true,
+                    Some("none") => false,
+                    _ => return ConsoleResponse::Unknown(trimmed.to_owned()),
+                };
+                if input == "tank" {
+                    self.staged.water_inputs.tank = fitted;
+                } else {
+                    self.staged.water_inputs.leak = fitted;
+                }
+                ConsoleResponse::Staged(format!("{input} input (takes effect on reboot)"))
             }
             Some("show") => ConsoleResponse::Shown(self.redacted()),
             Some("commit") => {
@@ -182,7 +209,7 @@ impl Console {
             if value.is_some() { "<set>" } else { "<unset>" }
         }
         format!(
-            "device-id {}\nwifi_ssid {}\nwifi_psk {}\nmqtt_host {}\nmqtt_user {}\nmqtt_pass {}\nsoil {} {:?}",
+            "device-id {}\nwifi_ssid {}\nwifi_psk {}\nmqtt_host {}\nmqtt_user {}\nmqtt_pass {}\nsoil {} {:?}{}\ntank {}\nleak {}",
             shown(self.staged.device_id.as_ref()),
             shown(self.staged.wifi_ssid.as_ref()),
             hidden(self.staged.wifi_psk.as_ref()),
@@ -191,6 +218,22 @@ impl Console {
             hidden(self.staged.mqtt_pass.as_ref()),
             self.staged.soil.kind,
             self.staged.soil.addresses,
+            self.staged
+                .soil
+                .calibrations
+                .iter()
+                .map(|c| format!(" cal {}:{}", c.address, c.reference()))
+                .collect::<String>(),
+            if self.staged.water_inputs.tank {
+                "fitted"
+            } else {
+                "none"
+            },
+            if self.staged.water_inputs.leak {
+                "fitted"
+            } else {
+                "none"
+            },
         )
     }
 }
@@ -291,6 +334,42 @@ mod tests {
             state.provisioning.device_id.as_deref(),
             Some("balcony-basil")
         );
+    }
+
+    #[test]
+    fn soil_calibration_and_water_inputs_are_staged_and_survive_storage() {
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state);
+        for line in [
+            "provision soil sen0601 1",
+            "provision soil-cal 1 4.5 5 31.2 30",
+            "provision tank fitted",
+            "provision leak fitted",
+        ] {
+            assert!(matches!(
+                console.handle(line, &mut state),
+                ConsoleResponse::Staged(_)
+            ));
+        }
+        for bad in [
+            "provision soil-cal 2 4.5 5 31.2 30",
+            "provision soil-cal 1 10 5 12 30",
+            "provision soil-cal 1 4.5 30 31.2 5",
+            "provision soil-cal 1 nan 5 31.2 30",
+            "provision soil-cal 1 4.5 5",
+            "provision tank maybe",
+        ] {
+            assert!(matches!(
+                console.handle(bad, &mut state),
+                ConsoleResponse::Unknown(_)
+            ));
+        }
+        console.handle("provision commit", &mut state);
+        let json = serde_json::to_string(&state).unwrap();
+        let back: PersistedState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.provisioning, state.provisioning);
+        assert_eq!(back.provisioning.soil.calibrations.len(), 1);
+        assert!(back.provisioning.water_inputs.tank && back.provisioning.water_inputs.leak);
     }
 
     #[test]

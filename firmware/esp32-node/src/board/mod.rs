@@ -110,6 +110,9 @@ pub type SoilBusFactory =
 
 /// Everything a board hands upward: constructed behavior, not pin assignments.
 pub struct Board<P: BoardProfile> {
+    /// Debounced tank and leak contact levels. What is actually fitted is
+    /// provisioned separately; an unfitted input reads open, which is unsafe.
+    pub contacts: std::rc::Rc<dyn Fn() -> rhizo_node_app::inputs::Contacts>,
     /// Board-owned UART construction, invoked only for a configured real sensor.
     pub soil_bus: Option<SoilBusFactory>,
     /// The pump, de-energised.

@@ -13,12 +13,69 @@ pub struct SoilConfig {
     pub kind: String,
     /// One to three unique device addresses (SEN0601 supports 1..=254).
     pub addresses: Vec<u8>,
+    /// Two-point moisture calibrations, at most one per address.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calibrations: Vec<SoilCalibration>,
+}
+
+/// A linear moisture calibration between two soils of known water content.
+///
+/// All values are tenths of a percent, the sensor's own resolution.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoilCalibration {
+    /// Which sensor it belongs to.
+    pub address: u8,
+    /// Sensor reading in the drier soil.
+    pub raw_low: u16,
+    /// Known water content of the drier soil.
+    pub vwc_low: u16,
+    /// Sensor reading in the wetter soil.
+    pub raw_high: u16,
+    /// Known water content of the wetter soil.
+    pub vwc_high: u16,
+}
+impl SoilCalibration {
+    /// Two points closer than this (5 %) say more about noise than about soil.
+    const MIN_SPAN: u16 = 50;
+
+    fn validate(self) -> Result<(), &'static str> {
+        if self.raw_high > 1000
+            || self.vwc_high > 1000
+            || self.raw_high < self.raw_low.saturating_add(Self::MIN_SPAN)
+            || self.vwc_high < self.vwc_low.saturating_add(Self::MIN_SPAN)
+        {
+            return Err("soil-cal needs two points at least 5% apart, low then high, in 0..=100");
+        }
+        Ok(())
+    }
+
+    /// Maps a raw percentage. `false` means outside the calibrated range, where
+    /// the value is held at the nearest point instead of extrapolated.
+    #[must_use]
+    pub fn apply(self, raw_percent: f64) -> (f64, bool) {
+        let (raw_low, raw_high) = (f64::from(self.raw_low), f64::from(self.raw_high));
+        let (vwc_low, vwc_high) = (f64::from(self.vwc_low), f64::from(self.vwc_high));
+        let raw = (raw_percent * 10.0).round();
+        let held = raw.clamp(raw_low, raw_high);
+        let vwc = vwc_low + (held - raw_low) / (raw_high - raw_low) * (vwc_high - vwc_low);
+        (vwc / 10.0, raw == held)
+    }
+
+    /// The provenance sent with every calibrated sample: the points themselves.
+    #[must_use]
+    pub fn reference(self) -> String {
+        format!(
+            "2pt-{}-{}-{}-{}",
+            self.raw_low, self.vwc_low, self.raw_high, self.vwc_high
+        )
+    }
 }
 impl Default for SoilConfig {
     fn default() -> Self {
         Self {
             kind: "none".into(),
             addresses: vec![1],
+            calibrations: Vec::new(),
         }
     }
 }
@@ -38,7 +95,57 @@ impl SoilConfig {
         {
             return Err("soil requires 1-3 unique addresses in 1..=254");
         }
+        // A calibrated fake would look like trusted soil data.
+        if !self.calibrations.is_empty() && self.kind != "sen0601" {
+            return Err("only sen0601 can be calibrated");
+        }
+        for (i, calibration) in self.calibrations.iter().enumerate() {
+            calibration.validate()?;
+            if !self.addresses.contains(&calibration.address)
+                || self.calibrations[..i]
+                    .iter()
+                    .any(|c| c.address == calibration.address)
+            {
+                return Err("soil-cal needs one configured sensor address");
+            }
+        }
         Ok(())
+    }
+
+    /// This configuration with one calibration set or cleared, from console
+    /// arguments: `<address> <raw_low> <vwc_low> <raw_high> <vwc_high>` in
+    /// percent, or `<address> clear`.
+    ///
+    /// # Errors
+    /// If the arguments or the resulting configuration are unusable.
+    pub fn calibrated(&self, args: &[&str]) -> Result<Self, &'static str> {
+        const USAGE: &str = "soil-cal <address> <raw_low> <vwc_low> <raw_high> <vwc_high> | clear";
+        let tenths = |text: &str| {
+            text.parse::<f32>()
+                .ok()
+                .filter(|v| (0.0..=100.0).contains(v))
+                .map(|v| (v * 10.0).round() as u16)
+                .ok_or(USAGE)
+        };
+        let address = args
+            .first()
+            .and_then(|a| a.parse::<u8>().ok())
+            .ok_or(USAGE)?;
+        let mut next = self.clone();
+        next.calibrations.retain(|c| c.address != address);
+        match args[1..] {
+            ["clear"] => {}
+            [raw_low, vwc_low, raw_high, vwc_high] => next.calibrations.push(SoilCalibration {
+                address,
+                raw_low: tenths(raw_low)?,
+                vwc_low: tenths(vwc_low)?,
+                raw_high: tenths(raw_high)?,
+                vwc_high: tenths(vwc_high)?,
+            }),
+            _ => return Err(USAGE),
+        }
+        next.validate()?;
+        Ok(next)
     }
 }
 
@@ -159,7 +266,7 @@ impl SoilAdapters {
                     present: false,
                     healthy: false,
                     errors: 0,
-                    calibrated: Some(false),
+                    calibrated: Some(config.calibrations.iter().any(|c| c.address == *address)),
                 }
             })
             .collect();
@@ -181,9 +288,21 @@ impl SoilAdapters {
         &mut self,
         batch: &mut rhizo_mqtt_contract::payload::TelemetryBatch,
     ) -> crate::telemetry::SensorErrors {
-        use rhizo_mqtt_contract::payload::{MeasurementKind, Quality, Unit};
+        use rhizo_mqtt_contract::payload::{
+            CalibrationRef, MeasurementKind, MeasurementValue, Quality, Unit,
+        };
         let mut errors = crate::telemetry::SensorErrors::default();
-        for (capability, soil) in self.capabilities.iter_mut().zip(&mut self.sensors) {
+        for ((capability, soil), address) in self
+            .capabilities
+            .iter_mut()
+            .zip(&mut self.sensors)
+            .zip(&self.config.addresses)
+        {
+            let calibration = self
+                .config
+                .calibrations
+                .iter()
+                .find(|c| c.address == *address);
             let mut sensors = crate::telemetry::Sensors {
                 soil: Some(soil.as_mut()),
                 tank: None,
@@ -218,6 +337,22 @@ impl SoilAdapters {
                 // Manufacturer scaling is not a soil-specific VWC calibration.
                 if sample.quality == Quality::Ok {
                     sample.quality = Quality::Uncalibrated;
+                    if let (
+                        Some(calibration),
+                        MeasurementKind::SoilMoisture,
+                        Some(MeasurementValue::Scalar(raw)),
+                    ) = (calibration, &sample.kind, &mut sample.value)
+                    {
+                        let (vwc, in_range) = calibration.apply(*raw);
+                        *raw = vwc;
+                        sample.quality = if in_range {
+                            Quality::Ok
+                        } else {
+                            Quality::Suspect
+                        };
+                        sample.calibration_ref =
+                            CalibrationRef::parse(&calibration.reference()).ok();
+                    }
                 }
             }
             batch.samples.extend(readings.samples);
@@ -243,6 +378,7 @@ mod tests {
         SoilConfig {
             kind: kind.into(),
             addresses: addresses.into(),
+            calibrations: Vec::new(),
         }
     }
     fn batch() -> TelemetryBatch {
@@ -272,6 +408,47 @@ mod tests {
         );
         assert!(decode(1, &response(1, 1001, 100, 0)).is_err());
         assert!(decode(1, &response(1, 0, 801, 0)).is_err());
+    }
+    #[test]
+    fn only_a_calibrated_in_range_moisture_reading_is_trusted() {
+        // Raw 15.0 % is 10 % water, raw 35.0 % is 30 %.
+        let soil = config("sen0601", &[1])
+            .calibrated(&["1", "15", "10", "35", "30"])
+            .unwrap();
+        let read = |soil: &SoilConfig, raw: u16| {
+            let frame = response(1, raw, 198, 136);
+            let bus: Box<Exchange> = Box::new(move |_, out| {
+                out.copy_from_slice(&frame);
+                Ok(11)
+            });
+            let mut out = batch();
+            SoilAdapters::new(soil.clone(), Some(bus))
+                .unwrap()
+                .sample(&mut out);
+            assert!(out.validate().is_ok());
+            assert_eq!(out.samples[1].quality, Quality::Uncalibrated);
+            assert_eq!(out.samples[2].quality, Quality::Uncalibrated);
+            out.samples.remove(0)
+        };
+        let middle = read(&soil, 250);
+        assert_eq!(middle.value, Some(MeasurementValue::Scalar(20.0)));
+        assert_eq!(middle.quality, Quality::Ok);
+        assert_eq!(
+            middle.calibration_ref.unwrap().as_str(),
+            "2pt-150-100-350-300"
+        );
+        for (raw, held) in [(100, 10.0), (500, 30.0)] {
+            let outside = read(&soil, raw);
+            assert_eq!(outside.value, Some(MeasurementValue::Scalar(held)));
+            assert_eq!(outside.quality, Quality::Suspect);
+        }
+        let cleared = soil.calibrated(&["1", "clear"]).unwrap();
+        assert_eq!(read(&cleared, 250).quality, Quality::Uncalibrated);
+        assert!(
+            config("fake", &[1])
+                .calibrated(&["1", "15", "10", "35", "30"])
+                .is_err()
+        );
     }
     #[test]
     fn rejects_crc_address_function_length_and_exception_errors() {

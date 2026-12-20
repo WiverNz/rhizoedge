@@ -26,6 +26,7 @@ use rhizo_mqtt_contract::payload::{
     CommandResult, CommandResultAck, DeviceConfig, DeviceStatus, DeviceStatusValue, EdgeTime,
     EventAck, OfflinePolicySet, PowerMode, PowerStatus, TelemetryBatch, WaterCommand,
 };
+#[cfg(feature = "bench-virtual-actuator")]
 use rhizo_mqtt_contract::safety::LeakState;
 use rhizo_mqtt_contract::{CommandId, DeviceId, Envelope, EventId, MessageKind, Topic, UtcMillis};
 
@@ -59,6 +60,11 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub nvs: &'a mut N,
     /// The pump.
     pub pump: &'a mut P,
+    /// When the last pump run ended, in monotonic time. A reset forgets it, and
+    /// also disarms the pump until a person enables it again.
+    pub last_run_end_ms: &'a mut Option<u64>,
+    /// Tank and leak contact levels.
+    pub contacts: &'a dyn Fn() -> rhizo_node_app::inputs::Contacts,
     /// This boot's identity.
     pub identity: BootIdentity,
     /// The device's own id.
@@ -256,7 +262,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
             samples: Vec::new(),
         }),
         config.map_or(0.0, |c| c.pump.ml_per_second),
-        Some(!context.pump.is_faulted()),
+        Some(!context.pump.is_faulted() && pump_armed()),
     );
 
     let at = ClockAt::capture(clock, now_mono);
@@ -331,7 +337,11 @@ fn dispatch<N: NvsStore, P: Pump>(
         Topic::Config(_) => {
             if let Ok(envelope) = Envelope::<DeviceConfig>::from_json(payload) {
                 let outcome = config::apply(context.state, &envelope.data);
-                log::info!("config: {outcome:?}");
+                #[cfg(not(feature = "bench-virtual-actuator"))]
+                if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
+                    crate::hal::pump::ARMING.applied(&envelope.data);
+                }
+                log::info!("config: {outcome:?}; pump armed: {}", pump_armed());
                 let _ = context.nvs.store(context.state);
                 publish_online_status(context, session, clock, cycle, now_mono);
             }
@@ -351,6 +361,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                 // awake for ever — or asleep mid-dose.
                 let hold = cycle.acquire_hold();
                 let inputs = gate_inputs(context, clock, now_mono);
+                let started_mono = monotonic_ms();
                 #[cfg(feature = "bench-virtual-actuator")]
                 log::warn!(
                     "VIRTUAL_DELIVERY generation={} command_id={}",
@@ -374,6 +385,16 @@ fn dispatch<N: NvsStore, P: Pump>(
                     );
                     crate::bench::snapshot("handled", context.state);
                 }
+                if handled.actuated {
+                    *context.last_run_end_ms = Some(monotonic_ms());
+                }
+                log::info!(
+                    "water: {:?} {:?} ran={} took_ms={}",
+                    handled.result.status,
+                    handled.result.reason,
+                    handled.actuated,
+                    monotonic_ms().saturating_sub(started_mono)
+                );
                 if handled.saturation_raised {
                     log::error!(
                         "pending-result ledger saturated: actuation refused until the edge \
@@ -437,28 +458,46 @@ fn gate_inputs<N: NvsStore, P: Pump>(
     now_mono: u64,
 ) -> GateInputs {
     let config = context.state.config;
+    #[cfg(not(feature = "bench-virtual-actuator"))]
+    let contacts = (context.contacts)();
     let at = ClockAt::capture(clock, now_mono);
     let now_ms = rhizo_node_app::ports::Clock::now_ms(&at);
     GateInputs {
         clock_synced: now_ms.is_some(),
         now_ms: UtcMillis(now_ms.unwrap_or(0)),
-        // M9 ships fake sensors (PRD 090 §Goals 6), so there is no leak sensor
-        // to read yet and the shared gate refuses `Unknown`. That is
-        // fail-closed and correct: a device with no leak sensor cannot water,
-        // and M10 is what fits one.
+        // Unfitted inputs stay unknown, and the shared gate refuses unknown: a
+        // device with no leak detector or tank switch cannot water.
         #[cfg(not(feature = "bench-virtual-actuator"))]
-        leak: LeakState::Unknown,
+        leak: context.state.provisioning.water_inputs.leak(contacts),
         #[cfg(not(feature = "bench-virtual-actuator"))]
-        tank_percent: None,
+        tank_percent: context
+            .state
+            .provisioning
+            .water_inputs
+            .tank_percent(contacts),
         #[cfg(feature = "bench-virtual-actuator")]
         leak: LeakState::Clear,
         #[cfg(feature = "bench-virtual-actuator")]
         tank_percent: Some(75.0),
         tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
-        pump_enabled: config.is_some_and(|c| c.pump.enabled),
+        pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed(),
         pump_faulted: context.pump.is_faulted(),
         pump_ml_per_second: config.map_or(0.0, |c| c.pump.ml_per_second),
+        cooldown_remaining_ms: context.last_run_end_ms.map_or(0, |ended| {
+            config
+                .and_then(|c| c.pump.cooldown_seconds)
+                .map_or(0, |s| u64::from(s) * 1000)
+                .saturating_sub(now_mono.saturating_sub(ended))
+        }),
     }
+}
+
+/// Whether an operator has enabled the pump since this boot.
+fn pump_armed() -> bool {
+    #[cfg(not(feature = "bench-virtual-actuator"))]
+    return crate::hal::pump::ARMING.is_armed();
+    #[cfg(feature = "bench-virtual-actuator")]
+    true
 }
 
 /// Publishes on a topic with the retention and QoS the topic requires.
@@ -559,8 +598,16 @@ fn status_for<N: NvsStore, P: Pump>(
             awake_ms: Some(cycle.awake_ms(now_mono)),
         })),
         capabilities: rhizo_mqtt_contract::payload::DeviceCapabilities {
-            sensors: context.soil.capabilities(),
-            actuators: Vec::new(),
+            sensors: {
+                let mut sensors = context.soil.capabilities();
+                sensors.extend(context.state.provisioning.water_inputs.sensors());
+                sensors
+            },
+            actuators: context
+                .state
+                .provisioning
+                .water_inputs
+                .actuators(!context.pump.is_faulted()),
         },
         limits: Some(rhizo_node_app::reported_limits()),
     }
@@ -619,6 +666,11 @@ fn read_batch<N: NvsStore, P: Pump>(
             )
         });
     }
+    context
+        .state
+        .provisioning
+        .water_inputs
+        .append((context.contacts)(), &mut batch);
     let soil_errors = context.soil.sample(&mut batch);
     if soil_errors.total() > 0 {
         log::warn!("soil sensor errors this cycle: {soil_errors:?}");
