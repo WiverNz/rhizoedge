@@ -92,3 +92,17 @@ firmware/esp32-node/src/app/buffer.rs
 ```
 
 Frozen classification and exact remaining evidence: [M9 acceptance inventory](../../reports/M9-acceptance-freeze.md).
+
+## Field finding and fix, 2026-12-20
+
+On the M10 bench the node replayed its buffer on every 250 ms loop pass and was
+never acknowledged: about 10,000 `device.events` messages an hour for at least
+nine hours. Its buffer held sequences 1 to 4. Sequence 0 had been acknowledged
+to an Edge database that was later recreated, so Edge never held a prefix from
+0, and events buffered before a reboot were stored under the earlier boot.
+
+Fixed in software: replay batches carry an optional `prefix`, Edge counts the
+prefix from it, and the firmware paces replays with a 10 s to 5 min backoff
+(protocol §5.13). Host tests cover lost, duplicate, delayed and reordered
+acknowledgements, restored databases and reboots. The ESP32 image builds.
+**Not yet verified on hardware**: the node has not been flashed with the fix.

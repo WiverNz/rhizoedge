@@ -88,3 +88,12 @@ Current issue result and ROADMAP status only; retain historical reports and defe
 ```text
 ROADMAP.md
 ```
+
+## Replay loop, 2026-12-20
+
+The bench node replays buffered events without being acknowledged, see
+[M9-017](../M9/017-implement-firmware-event-buffer.md#field-finding-and-fix-2026-12-20).
+Telemetry itself is unaffected and keeps arriving. The software fix is done and
+tested on the host. It needs the firmware flashed and Edge deployed, then a
+check that the node receives an `event.ack`, empties its buffer and stops
+replaying. Until then this criterion is open.

@@ -138,6 +138,48 @@ pub struct DeviceEventBatch {
     pub complete: bool,
     /** Events. */
     pub events: Vec<BufferedEvent>,
+    /// Where this batch sits in the sender's buffer (§5.13). Absent from devices
+    /// built before it existed, which keep the older acknowledgement rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<ReplayPrefix>,
+}
+
+/// Where a replay batch starts, so the edge can acknowledge a buffer whose
+/// beginning it never saw (protocol §5.13).
+///
+/// A device deletes events once an edge acknowledges them, and `device_seq`
+/// continues across reboots. Its buffer therefore usually starts above 0, and
+/// an edge whose database was replaced cannot learn from the events alone that
+/// nothing is missing below them. Without this it never acknowledges, and the
+/// device replays for ever.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReplayPrefix {
+    /// Every event at or below this was acknowledged by an edge and is no longer
+    /// held. `None` if nothing has been acknowledged yet.
+    #[serde(default)]
+    pub acked_through_device_seq: Option<u64>,
+    /// Every event at or below this is acknowledged or in an earlier batch of
+    /// this replay. Events that were evicted are reported by a gap marker. `None`
+    /// if this batch starts the device's history.
+    #[serde(default)]
+    pub after_device_seq: Option<u64>,
+}
+
+impl ReplayPrefix {
+    /// Whether the claims fit together and fit the batch they describe.
+    #[must_use]
+    pub fn consistent_with(&self, events: &[BufferedEvent]) -> bool {
+        let ordered = match (self.acked_through_device_seq, self.after_device_seq) {
+            (Some(acked), Some(after)) => after >= acked,
+            (Some(_), None) => false,
+            (None, _) => true,
+        };
+        let first = events.iter().map(|e| e.device_seq).min();
+        ordered
+            && first
+                .zip(self.after_device_seq)
+                .is_none_or(|(first, after)| first > after)
+    }
 }
 
 /// Cumulative acknowledgement of replayed history (edge → device).
@@ -220,6 +262,10 @@ mod tests {
                     lost_tier: EventTier::Telemetry,
                 },
             }],
+            prefix: Some(ReplayPrefix {
+                acked_through_device_seq: Some(0),
+                after_device_seq: Some(0),
+            }),
         };
         let json = serde_json::to_string(&batch).unwrap();
         let decoded: DeviceEventBatch = serde_json::from_str(&json).unwrap();
@@ -242,10 +288,43 @@ mod tests {
             DeviceEventBatch {
                 replay: true,
                 complete: true,
-                events: vec![e.clone(), e]
+                events: vec![e.clone(), e],
+                prefix: None,
             }
             .validate(),
             Err(EventBatchError::DuplicateEventId)
+        );
+    }
+    #[test]
+    fn a_batch_without_a_prefix_still_decodes_and_prefixes_are_checked() {
+        let old = r#"{"replay":true,"complete":true,"events":[]}"#;
+        let decoded: DeviceEventBatch = serde_json::from_str(old).unwrap();
+        assert_eq!(decoded.prefix, None);
+        assert!(!serde_json::to_string(&decoded).unwrap().contains("prefix"));
+        let event = |seq| BufferedEvent {
+            event_id: EventId::from_uuid(Uuid::nil()),
+            device_seq: seq,
+            tier: EventTier::Audit,
+            kind: EventKind::PolicyActivated,
+            monotonic_ms: 1,
+            device_time_ms: None,
+            detail: EventDetail::PolicyActivated { policy_version: 1 },
+        };
+        let prefix = |acked, after| ReplayPrefix {
+            acked_through_device_seq: acked,
+            after_device_seq: after,
+        };
+        assert!(prefix(Some(0), Some(0)).consistent_with(&[event(1)]));
+        assert!(prefix(None, None).consistent_with(&[event(0)]));
+        assert!(prefix(Some(0), Some(3)).consistent_with(&[]));
+        assert!(
+            !prefix(Some(5), Some(3)).consistent_with(&[]),
+            "after below acked"
+        );
+        assert!(!prefix(Some(1), None).consistent_with(&[]));
+        assert!(
+            !prefix(None, Some(4)).consistent_with(&[event(4)]),
+            "overlap"
         );
     }
     #[test]

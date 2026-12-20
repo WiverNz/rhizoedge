@@ -90,6 +90,8 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     let mut telemetry_cycles: u32 = 0;
     let mut last_unsynced_status_ms = 0u64;
     let mut connected = false;
+    // Replays go out on connection and then with a backoff, never per tick.
+    let mut replays = rhizo_node_app::buffer::ReplayPacer::default();
 
     loop {
         watchdog.feed();
@@ -104,6 +106,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                         return;
                     }
                     connected = true;
+                    replays.kick(now_mono);
                     // Control returns to the edge. The driver forgets its
                     // evaluation instant, so the time this session lasts is
                     // never credited to an offline cooldown the edge was
@@ -119,7 +122,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                 }
                 Inbound::Message { topic, payload } => {
                     if let Some(topic) = topic {
-                        dispatch(context, session, clock, cycle, &topic, &payload, now_mono);
+                        dispatch(context, session, clock, cycle, &topic, &payload, now_mono, &mut replays);
                     }
                 }
                 // Logged and otherwise ignored. A broker PUBACK is not
@@ -158,7 +161,10 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         }
 
         republish_due_results(context, session, clock, now_mono);
-        replay_history(context, session, clock, now_mono);
+        if !context.state.buffer.is_empty() && replays.due(now_mono) {
+            replays.sent(now_mono);
+            replay_history(context, session, clock, now_mono);
+        }
 
         // Battery mode: once the idle budget is spent and nothing holds the
         // device awake, announce and sleep. The hold is what makes an active
@@ -316,6 +322,7 @@ fn dispatch<N: NvsStore, P: Pump>(
     topic: &Topic,
     payload: &[u8],
     now_mono: u64,
+    replays: &mut rhizo_node_app::buffer::ReplayPacer,
 ) {
     match topic {
         Topic::Time(_) => {
@@ -430,6 +437,12 @@ fn dispatch<N: NvsStore, P: Pump>(
                 );
                 log::info!("event.ack: {outcome:?}");
                 let _ = context.nvs.store(context.state);
+                // Progress with more to send: send the rest now.
+                if matches!(outcome, rhizo_node_app::buffer::AckOutcome::Applied { .. })
+                    && !context.state.buffer.is_empty()
+                {
+                    replays.kick(now_mono);
+                }
             }
         }
         // `tare` and `calibrate` are subscribed to so the subscription set is

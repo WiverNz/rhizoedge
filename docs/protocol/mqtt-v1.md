@@ -413,6 +413,9 @@ reconnection, oldest first.
 | `complete` | boolean | `true` on the final batch of this replay attempt; sender framing only, not proof of a contiguous committed prefix or safe reconciliation |
 | `events[].event_id` | UUID | generated **once** at buffering time; MUST be stable across every replay |
 | `events[].device_seq` | integer | strictly increasing for the lifetime of the device, across reboots; used to detect gaps and to acknowledge (§5.13) |
+| `prefix` | object \| absent | where this batch starts in the device buffer (§5.13); optional, absent from devices built before it |
+| `prefix.acked_through_device_seq` | integer \| null | every event at or below it was acknowledged and is no longer held; `null` if none was |
+| `prefix.after_device_seq` | integer \| null | every event at or below it is acknowledged or in an earlier batch of this replay; `null` if the batch starts the device's history |
 | `events[].tier` | string | `audit` \| `telemetry` |
 | `events[].monotonic_ms` | integer | elapsed since boot - always meaningful |
 | `events[].device_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
@@ -1288,6 +1291,23 @@ degrades to a no-op rather than to partial deletion.
 - `event.ack` MUST NOT be retained (§3).
 - The edge MAY acknowledge once per replay or once per batch. Neither is more
   correct; batching costs a round-trip, per-batch costs a message.
+- **With a `prefix`, the prefix is counted from where the batch says it
+  starts.** The edge takes the higher of its own progress for this boot and
+  `acked_through_device_seq`. If `after_device_seq` is at or below that, or
+  `null`, every event of the batch extends the prefix through its highest
+  `device_seq`. Otherwise the batch adds nothing, and the device replays it
+  again. Sequences missing inside a buffer were evicted on the device and are
+  reported by a `history.gap` marker, so they are no hole. A `prefix` that
+  contradicts its own events is ignored. An edge that never acknowledged up to
+  `acked_through_device_seq` itself records `history_unavailable` once: an
+  earlier database acknowledged those events, and the device no longer has
+  them.
+
+  Without this a device whose buffer starts above 0, which is the normal case
+  after its first acknowledgement, or holds events from an earlier boot, can
+  never be acknowledged by an edge that lost or never had the events below it.
+  The M10 bench node replayed four events about three times a second for hours
+  for exactly this reason. A batch without `prefix` keeps the rule below.
 - **When the edge holds no contiguous prefix, it publishes no `event.ack` at
   all.** `device_seq` is zero-based, so 0 is a real sequence and cannot double
   as "nothing committed"; a device receiving `through_device_seq: 0` discards
@@ -1332,6 +1352,11 @@ On receiving an `event.ack`, a device:
   empty `"complete": true` batch of §8.
 - A device MUST NOT discard a `history.gap` marker that has not yet been sent,
   whatever the acknowledged sequence (§5.4).
+
+**Replaying - normative.** A device sends its buffer on connection and again only
+when no acknowledgement has emptied it: after 10 seconds, doubling to 5 minutes,
+and without giving up. An acknowledgement that leaves events sends the rest at
+once. It never replays on every loop pass. Each batch carries `prefix`.
 
 #### What is not here
 

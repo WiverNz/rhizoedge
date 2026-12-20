@@ -335,22 +335,37 @@ impl EventBufferState {
     pub fn replay_batches(&self, batch_size: usize) -> Vec<DeviceEventBatch> {
         let events = self.replay_events();
         let size = batch_size.max(1);
+        // The same prefix the firmware sends (protocol §5.13).
+        let acked = self.pending_ack_through_seq;
+        let prefix = |after| {
+            Some(rhizo_mqtt_contract::payload::ReplayPrefix {
+                acked_through_device_seq: acked,
+                after_device_seq: after,
+            })
+        };
         if events.is_empty() {
             return vec![DeviceEventBatch {
                 replay: true,
                 complete: true,
                 events: Vec::new(),
+                prefix: prefix(acked),
             }];
         }
         let chunks: Vec<_> = events.chunks(size).collect();
         let last = chunks.len().saturating_sub(1);
+        let mut after = acked;
         chunks
             .into_iter()
             .enumerate()
-            .map(|(index, chunk)| DeviceEventBatch {
-                replay: true,
-                complete: index == last,
-                events: chunk.to_vec(),
+            .map(|(index, chunk)| {
+                let batch = DeviceEventBatch {
+                    replay: true,
+                    complete: index == last,
+                    events: chunk.to_vec(),
+                    prefix: prefix(after),
+                };
+                after = chunk.last().map(|e| e.device_seq).or(after);
+                batch
             })
             .collect()
     }

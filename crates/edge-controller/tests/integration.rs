@@ -819,6 +819,36 @@ async fn offline_replay_is_idempotent_and_acknowledged_after_commit() {
     );
 }
 
+/// The M10 bench node: its buffer holds sequences 1 to 3 because 0 was
+/// acknowledged to a database this edge does not have. With the prefix the
+/// device now sends, the edge answers over the broker, and quickly.
+#[tokio::test]
+async fn a_buffer_above_the_edges_history_is_acknowledged_over_mqtt() {
+    let Some(b) =
+        support::broker("a_buffer_above_the_edges_history_is_acknowledged_over_mqtt").await
+    else {
+        return;
+    };
+    let _edge = EdgeHarness::start(&b).await;
+    let fixture = include_bytes!("../../../test/fixtures/protocol/valid/events-replay-gap.json");
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&replay_with_sequences(fixture, &[1, 2, 3])).unwrap();
+    value["data"]["prefix"] =
+        serde_json::json!({"acked_through_device_seq":0,"after_device_seq":0});
+    let raw = serde_json::to_vec(&value).unwrap();
+    let mut latencies = Vec::new();
+    for _ in 0..3 {
+        let started = std::time::Instant::now();
+        let ack = publish_replay_and_wait_ack(&b, &raw).await;
+        latencies.push(started.elapsed());
+        assert_eq!(ack.json()["data"]["through_device_seq"], 3);
+        assert!(!ack.retain);
+        value["message_id"] = serde_json::json!(uuid::Uuid::new_v4());
+    }
+    eprintln!("event.ack latency, publish to receipt: {latencies:?}");
+    assert!(latencies.iter().all(|l| *l < Duration::from_secs(2)));
+}
+
 /// A stale/restored Edge database can retain the durable replayed events while
 /// losing their reconstructable progress row. A reconnect uses stable event
 /// ids under a fresh transport message id; Edge must rebuild the proven prefix

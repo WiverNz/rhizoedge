@@ -454,7 +454,7 @@ pub async fn persist_replay(
         // reconstructable projection. A restored database may contain the
         // former without the latter, so rebuild the prefix even on a QoS
         // duplicate instead of returning a permanently missing projection.
-        let through = contiguous_in_tx(&mut tx, &dev, &boot).await?;
+        let through = replay_through_in_tx(&mut tx, &dev, &boot, &e.data, at).await?;
         update_replay_progress(&mut tx, &dev, &boot, through, e.data.complete, at).await?;
         tx.commit().await.map_err(StorageError::from_sqlx)?;
         return Ok(ReplayCommit {
@@ -483,7 +483,7 @@ pub async fn persist_replay(
             // A reconnect uses a new transport message id but stable event ids.
             // Recompute the projection so a database with intact event rows
             // and missing replay_progress can recover without guessing.
-            let through = contiguous_in_tx(&mut tx, &dev, &boot).await?;
+            let through = replay_through_in_tx(&mut tx, &dev, &boot, &e.data, at).await?;
             update_replay_progress(&mut tx, &dev, &boot, through, e.data.complete, at).await?;
             tx.commit().await.map_err(StorageError::from_sqlx)?;
             return Ok(ReplayCommit {
@@ -618,7 +618,7 @@ pub async fn persist_replay(
             .await?;
         }
     }
-    let through = contiguous_in_tx(&mut tx, &dev, &boot).await?;
+    let through = replay_through_in_tx(&mut tx, &dev, &boot, &e.data, at).await?;
     update_replay_progress(&mut tx, &dev, &boot, through, e.data.complete, at).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(ReplayCommit {
@@ -708,6 +708,69 @@ async fn update_replay_progress(
     .map_err(StorageError::from_sqlx)?;
     Ok(())
 }
+/// What a replay batch lets the edge acknowledge, after its events are written
+/// in this transaction.
+///
+/// A batch with a [`ReplayPrefix`] says where it starts in the device's buffer,
+/// so the prefix is counted from there: from the device's acknowledged floor for
+/// the first batch, and from the edge's own progress after that. A batch that
+/// starts above what the edge can vouch for adds nothing, as before. A batch
+/// without a prefix, from older firmware, keeps the rule of counting from 0.
+async fn replay_through_in_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    dev: &str,
+    boot: &str,
+    batch: &rhizo_mqtt_contract::payload::DeviceEventBatch,
+    at: i64,
+) -> Result<Option<u64>, StorageError> {
+    let Some(prefix) = batch.prefix.filter(|p| p.consistent_with(&batch.events)) else {
+        return contiguous_in_tx(tx, dev, boot).await;
+    };
+    let progress = progress_in_tx(tx, dev, boot).await?;
+    let base = progress.max(prefix.acked_through_device_seq);
+    let joins = match prefix.after_device_seq {
+        None => true,
+        Some(after) => base.is_some_and(|base| base >= after),
+    };
+    if let Some(floor) = prefix.acked_through_device_seq {
+        note_unseen_floor(tx, dev, floor, at).await?;
+    }
+    // A batch that does not join adds nothing, and the hold stays (SAFETY-016).
+    let last = batch.events.iter().map(|e| e.device_seq).max();
+    Ok(if joins { base.max(last) } else { progress })
+}
+
+/// Records, once, that a device deleted history this edge never acknowledged:
+/// an edge whose database this one does not have acknowledged it.
+async fn note_unseen_floor(
+    tx: &mut Transaction<'_, Sqlite>,
+    dev: &str,
+    floor: u64,
+    at: i64,
+) -> Result<(), StorageError> {
+    let highest: Option<i64> =
+        sqlx::query_scalar("SELECT max(through_device_seq) FROM replay_progress WHERE device_id=?")
+            .bind(dev)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(StorageError::from_sqlx)?;
+    if highest.is_some_and(|h| h >= floor as i64) {
+        return Ok(());
+    }
+    let detail =
+        serde_json::json!({"acked_through_device_seq":floor,"highest_device_seq_held":highest});
+    sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,'history_unavailable','warning',?,?,?,'edge')")
+        .bind(format!("edge:{dev}:history_unavailable:{floor}"))
+        .bind(dev)
+        .bind(detail.to_string())
+        .bind(at)
+        .bind(at)
+        .execute(&mut **tx)
+        .await
+        .map_err(StorageError::from_sqlx)?;
+    Ok(())
+}
+
 /// The highest `device_seq` such that every sequence at or below it is committed.
 ///
 /// Returns `None` when the committed events form no prefix at all - a

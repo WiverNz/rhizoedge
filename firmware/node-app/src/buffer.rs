@@ -41,7 +41,7 @@ use uuid::Uuid;
 
 use rhizo_mqtt_contract::{
     BootId, EventId, UtcMillis,
-    payload::{BufferedEvent, DeviceEventBatch, EventDetail, EventKind, EventTier},
+    payload::{BufferedEvent, DeviceEventBatch, EventDetail, EventKind, EventTier, ReplayPrefix},
 };
 
 /// Audit-tier capacity. Never reduced to make room for telemetry.
@@ -315,22 +315,36 @@ impl BufferState {
     pub fn replay_batches(&self, batch_size: usize) -> Vec<DeviceEventBatch> {
         let events = self.replay_events();
         let size = batch_size.max(1);
+        let acked = self.acked_through_seq;
+        let prefix = |after| {
+            Some(ReplayPrefix {
+                acked_through_device_seq: acked,
+                after_device_seq: after,
+            })
+        };
         if events.is_empty() {
             return vec![DeviceEventBatch {
                 replay: true,
                 complete: true,
                 events: Vec::new(),
+                prefix: prefix(acked),
             }];
         }
         let chunks: Vec<_> = events.chunks(size).collect();
         let last = chunks.len().saturating_sub(1);
+        let mut after = acked;
         chunks
             .into_iter()
             .enumerate()
-            .map(|(index, chunk)| DeviceEventBatch {
-                replay: true,
-                complete: index == last,
-                events: chunk.to_vec(),
+            .map(|(index, chunk)| {
+                let batch = DeviceEventBatch {
+                    replay: true,
+                    complete: index == last,
+                    events: chunk.to_vec(),
+                    prefix: prefix(after),
+                };
+                after = chunk.last().map(|e| e.device_seq).or(after);
+                batch
             })
             .collect()
     }
@@ -382,6 +396,44 @@ impl BufferState {
             through_seq,
             removed: before - self.events.len(),
         }
+    }
+}
+
+/// Shortest time between two replays the edge has not answered.
+pub const REPLAY_RETRY_MIN_MS: u64 = 10_000;
+/// Longest time between them. A replay is retried for as long as it takes.
+pub const REPLAY_RETRY_MAX_MS: u64 = 300_000;
+
+/// When to replay the buffer again.
+///
+/// A replay goes out on connection, then again only if no acknowledgement
+/// emptied the buffer, after 10 seconds and doubling to 5 minutes. Retrying is
+/// never given up: the buffer is only emptied by an acknowledgement. It lives in
+/// RAM, so a reboot starts again at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ReplayPacer {
+    next_ms: u64,
+    delay_ms: u64,
+}
+
+impl ReplayPacer {
+    /// Replay at the next opportunity, then back off from the start.
+    pub fn kick(&mut self, now_ms: u64) {
+        self.next_ms = now_ms;
+        self.delay_ms = REPLAY_RETRY_MIN_MS;
+    }
+
+    /// Whether a replay is due.
+    #[must_use]
+    pub const fn due(&self, now_ms: u64) -> bool {
+        now_ms >= self.next_ms
+    }
+
+    /// Records a replay and schedules the next.
+    pub fn sent(&mut self, now_ms: u64) {
+        let delay = self.delay_ms.max(REPLAY_RETRY_MIN_MS);
+        self.next_ms = now_ms.saturating_add(delay);
+        self.delay_ms = delay.saturating_mul(2).min(REPLAY_RETRY_MAX_MS);
     }
 }
 
@@ -629,5 +681,64 @@ mod tests {
         let restored: BufferState = serde_json::from_slice(&encoded).expect("decodes");
         assert_eq!(restored, buffer);
         assert!(restored.has_pending_gap());
+    }
+
+    fn replay_without_an_answer(pacer: &mut ReplayPacer, from_ms: u64, to_ms: u64) -> u32 {
+        let mut sent = 0;
+        for now in (from_ms..to_ms).step_by(250) {
+            if pacer.due(now) {
+                pacer.sent(now);
+                sent += 1;
+            }
+        }
+        sent
+    }
+
+    #[test]
+    fn an_unanswered_replay_backs_off_instead_of_looping() {
+        // The old loop replayed on every 250 ms tick: 14,400 times an hour.
+        let mut pacer = ReplayPacer::default();
+        pacer.kick(0);
+        // At 0, 10, 30, 70, 150 and 310 s, then every 5 minutes.
+        assert_eq!(replay_without_an_answer(&mut pacer, 0, 3_600_000), 16);
+        // A reconnection starts again at once.
+        pacer.kick(3_600_000);
+        assert!(pacer.due(3_600_000));
+        assert_eq!(
+            replay_without_an_answer(&mut pacer, 3_600_000, 3_640_000),
+            3
+        );
+    }
+
+    #[test]
+    fn every_batch_says_where_it_starts() {
+        let mut buffer = BufferState::default();
+        for n in 0..5 {
+            push_audit(&mut buffer, n);
+        }
+        assert!(matches!(
+            buffer.acknowledge(boot(1), boot(1), 1),
+            AckOutcome::Applied { .. }
+        ));
+        let batches = buffer.replay_batches(2);
+        let seen: Vec<_> = batches
+            .iter()
+            .map(|b| {
+                let p = b.prefix.unwrap();
+                (
+                    p.acked_through_device_seq,
+                    p.after_device_seq,
+                    b.events.len(),
+                )
+            })
+            .collect();
+        assert_eq!(seen, [(Some(1), Some(1), 2), (Some(1), Some(3), 1)]);
+        assert!(
+            batches
+                .iter()
+                .all(|b| b.prefix.unwrap().consistent_with(&b.events))
+        );
+        let empty = BufferState::default().replay_batches(2);
+        assert_eq!(empty[0].prefix, Some(ReplayPrefix::default()));
     }
 }
