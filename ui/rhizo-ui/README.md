@@ -17,13 +17,15 @@ Each entry shows its type, origin and verification separately.
 | Manual device watering | User, through the water action | Confirmed by the device, or interrupted | `watering_events`, `command_results` |
 | Manual external watering | User, or a classified suspicion | Reported by you, or confirmed by you | `annotations` |
 | Suspected watering | Moisture detector | Suspected, or dismissed | `annotations`, or `watering_events` with mode `detected` |
+| Weather | User | Reported by you | `annotations` |
 | Other | User, or the device event log | Reported by you, or recorded | `annotations`, `device_events` |
 
 - **Add an event** with the button, by clicking a time on a chart, or with the A
   key on a focused chart. Choose the type, time, accuracy, duration, water amount,
   sensor and note. Past and approximate times are fine, future times are not.
-- **Types** are manual external watering, sensor moved, calibration, soil changed,
-  maintenance and custom note. Use a custom note for anything else.
+- **Types** are manual external watering, plant moved, sensor moved, calibration,
+  soil changed, maintenance, storm, snow, unusual weather and custom note. Some have
+  optional details, such as wind speed, snow depth, or the old and new location.
 - **Edit and delete** your own events. Earlier versions stay in the database.
   Device records have no edit action.
 - **Filter** by category above the charts. The choice is stored in this browser.
@@ -33,6 +35,19 @@ A pump run is listed only after the device reported it. A command that was
 refused, expired or never answered is not a run. The device reports no start
 time, so the start is the report time minus the run time, kept inside the period
 in which the command was valid. The amount is the device's estimate.
+
+### Adding an event type
+
+Types live in one place, the registry in
+[`event_types.rs`](../../crates/edge-controller/src/event_types.rs). Add an entry
+with an id, label, category, icon and details, and rebuild Edge. Neither the
+database nor the dashboard needs a change: the dashboard reads
+`GET /api/v1/event-types` for names, form fields and icons. An icon or category it
+does not know appears as a plain marker under Other events.
+
+Do not remove a used id, set `recordable: false` instead. Ids that start with
+`suspected_` are inferences. The database accepts them only as suspected or
+dismissed, so a new type cannot present a guess as a fact.
 
 ### Suspected waterings
 
@@ -311,8 +326,13 @@ uses this probe to read telemetry.
 
 ## Not done yet
 
-- Event types are a fixed list. There is none for weather or for moving a plant.
-- An event belongs to one device. Nothing records weather or location on its own.
+- **No automatic weather.** Storms, snow and unusual weather are entered by hand. The
+  database keeps the origin `external` and the verification `source_reported` free for a
+  later import. Nothing writes them yet.
+- **One device per event.** Enter a storm once for each device it concerns.
+- **Plant moved is a record only.** The old and new location are text. It does not change
+  a binding, and the plant has no stored location.
+- An event can last at most 7 days. Enter a longer one in parts.
 - An entry from the plant loop's own detector cannot be dismissed here.
 - Real pump runs have not been seen yet. See
   [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).

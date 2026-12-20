@@ -160,6 +160,8 @@ jobs:
       - name: Broker-backed tests
         env:
           RHIZO_REQUIRE_BROKER: "1"
+          RHIZO_TEST_BROKER: mqtt://127.0.0.1:1883
+          RHIZO_TEST_BROKER_CONTAINER: rhizo-edge-mosquitto-1
         run: |
           cargo test -p device-simulator --test integration
           cargo test -p device-simulator --test safety_007

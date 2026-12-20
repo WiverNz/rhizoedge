@@ -21,6 +21,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     // Writes to these are limited to pages the owner trusts. Everything else in
     // them is a read.
     let events = Router::new()
+        .route("/api/v1/event-types", get(annotations::types))
         .route("/api/v1/devices/{id}/timeline", get(annotations::timeline))
         .route(
             "/api/v1/devices/{id}/timeline/export",
@@ -243,6 +244,8 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
 fn bounded_route(path: &str) -> &'static str {
     if path == "/" {
         "/"
+    } else if path == "/api/v1/event-types" {
+        "/api/v1/event-types"
     } else if path == "/api/v1/devices" {
         "/api/v1/devices"
     } else if path.contains("/timeline") && path.starts_with("/api/v1/devices/") {

@@ -8,6 +8,7 @@
 use super::ApiState;
 use super::series::{Window, csv_text, invalid_range, recorded_events};
 use super::support::{error, storage_error, timestamp};
+use crate::event_types;
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -132,12 +133,17 @@ fn detected_item(run: &PumpRun) -> Value {
 fn annotation_item(row: &Annotation) -> Value {
     let c = &row.content;
     let detector = row.origin == "detector";
+    // An id from a newer version keeps its data and shows under its own name.
+    let kind = event_types::find(&c.event_type);
+    let details: Option<Value> = c
+        .details_json
+        .as_deref()
+        .and_then(|d| serde_json::from_str(d).ok());
     json!({
         "id":row.annotation_id, "source":"annotation",
-        "category":match c.event_type.as_str() {
-            kind @ ("external_watering" | "suspected_watering") => kind,
-            _ => "other",
-        },
+        "category":kind.map_or("other", |t| t.category),
+        "label":kind.map_or(c.event_type.as_str(), |t| t.label), "icon":kind.map_or("marker", |t| t.icon),
+        "details_text":details.as_ref().zip(kind).map(|(d, t)| t.describe(d)), "details":details,
         "type":c.event_type, "origin":row.origin, "verification":c.verification,
         "start":text(c.started_at), "end":c.ended_at.map(text),
         "duration_ms":c.ended_at.map(|end| end - c.started_at),
@@ -145,7 +151,7 @@ fn annotation_item(row: &Annotation) -> Value {
         "uncertainty_ms":c.uncertainty_ms, "volume_ml":c.volume_ml, "requested_ml":null,
         "detail":null, "command_id":null, "plant_id":c.plant_id,
         "sensor_id":c.sensor.as_ref().map(|s| &s.0), "point":c.sensor.as_ref().map(|s| &s.1),
-        "note":c.note, "editable":!detector, "reviewable":detector,
+        "note":c.note, "editable":row.origin == "user", "reviewable":detector,
         "evidence":row.evidence_json.as_deref().and_then(|e| serde_json::from_str::<Value>(e).ok()),
         "revision":row.revision, "created_at":text(row.created_at), "updated_at":text(row.updated_at),
     })
@@ -205,7 +211,7 @@ pub async fn timeline(
     }
 }
 
-const COLUMNS: [&str; 16] = [
+const COLUMNS: [&str; 17] = [
     "start",
     "end",
     "duration_ms",
@@ -222,6 +228,7 @@ const COLUMNS: [&str; 16] = [
     "point",
     "note",
     "detail",
+    "details",
 ];
 
 /// `GET /devices/{id}/timeline/export`: the timeline and the recorded device
@@ -261,6 +268,7 @@ pub async fn export(
     let field = |v: &Value| match v {
         Value::Null => String::new(),
         Value::String(s) => csv_text(s),
+        Value::Object(_) => csv_text(&v.to_string()),
         other => other.to_string(),
     };
     let mut csv = format!("device_id,{},id\r\n", COLUMNS.join(","));
@@ -303,6 +311,7 @@ pub struct Draft {
     uncertainty_seconds: Option<i64>,
     volume_ml: Option<f64>,
     note: Option<String>,
+    details: Option<serde_json::Map<String, Value>>,
     plant_id: Option<String>,
     sensor_id: Option<String>,
     point: Option<String>,
@@ -330,19 +339,15 @@ impl Draft {
                 .map(|t| t.timestamp_millis())
                 .map_err(|_| Box::new(invalid("times must be RFC 3339")))
         };
-        if !matches!(
-            self.kind.as_str(),
-            "external_watering"
-                | "sensor_moved"
-                | "calibration"
-                | "soil_changed"
-                | "maintenance"
-                | "note"
-        ) {
+        let Some(kind) = event_types::find(&self.kind).filter(|t| t.recordable) else {
             return Err(Box::new(invalid(
                 "this event type cannot be recorded by hand. Pump runs come from the device",
             )));
-        }
+        };
+        let details = match self.details.map(|d| kind.check(d)).transpose() {
+            Ok(details) => details.flatten(),
+            Err(message) => return Err(Box::new(invalid(&message))),
+        };
         let started_at = parse(&self.start)?;
         let ended_at = self.end.as_deref().map(parse).transpose()?;
         let now = state.clock.now().timestamp_millis();
@@ -363,7 +368,7 @@ impl Draft {
             Some(_) => return Err(Box::new(invalid("a time can be off by at most 7 days"))),
         };
         if let Some(ml) = self.volume_ml {
-            if self.kind != "external_watering" {
+            if !kind.volume {
                 return Err(Box::new(invalid("only a watering has a water amount")));
             }
             if !(ml > 0. && ml <= 100_000.) {
@@ -382,7 +387,7 @@ impl Draft {
         {
             return Err(Box::new(invalid("a note can have at most 1000 characters")));
         }
-        if self.kind == "note" && note.is_none() {
+        if kind.needs_note && note.is_none() {
             return Err(Box::new(invalid("a custom note needs text")));
         }
         let sensor = match (self.sensor_id, self.point) {
@@ -417,6 +422,7 @@ impl Draft {
             uncertainty_ms,
             volume_ml: self.volume_ml,
             note,
+            details_json: details.map(|d| d.to_string()),
         })
     }
 }
@@ -604,6 +610,7 @@ fn original(row: &Annotation) -> Option<Content> {
         uncertainty_ms: evidence["uncertainty_ms"].as_i64(),
         volume_ml: None,
         note: None,
+        details_json: None,
     })
 }
 
@@ -645,6 +652,11 @@ pub async fn delete(
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(response) => *response,
     }
+}
+
+/// `GET /event-types`: what can be recorded, with names, icons and details.
+pub async fn types() -> Response {
+    Json(event_types::to_json()).into_response()
 }
 
 /// Answers the browser's preflight. The CORS layer adds the allowed origin, so
@@ -810,6 +822,9 @@ mod tests {
             ("revision", json!(1)),
             ("dismissed", json!(true)),
             ("id", json!("pump:1")),
+            ("type", json!("no_such_type")),
+            ("details", json!({"wind_kmh":5})),
+            ("details", json!("windy")),
             ("origin", json!("edge_automation")),
             ("verification", json!("device_confirmed")),
         ] {
@@ -834,6 +849,81 @@ mod tests {
             400
         );
         assert!(items(&api, 60).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn weather_and_moves_have_names_icons_and_checked_details() {
+        let api = api().await;
+        let (_, registry) = api.get("/api/v1/event-types").await;
+        let types = registry["types"].as_array().unwrap();
+        let url = format!("{DEVICE}/annotations");
+        for (kind, category, icon, details, text) in [
+            (
+                "storm",
+                "weather",
+                "storm",
+                json!({"wind_kmh":90}),
+                "Wind: 90 km/h",
+            ),
+            (
+                "snow",
+                "weather",
+                "snow",
+                json!({"snow_depth_cm":12.5}),
+                "Snow depth: 12.5 cm",
+            ),
+            (
+                "unusual_weather",
+                "weather",
+                "weather",
+                json!({"condition":"frost"}),
+                "Condition: Frost",
+            ),
+            (
+                "plant_moved",
+                "other",
+                "plant_moved",
+                json!({"to_location":"balcony"}),
+                "To: balcony",
+            ),
+        ] {
+            let listed = types.iter().find(|t| t["id"] == kind).unwrap();
+            assert_eq!(listed["recordable"], true);
+            let draft = json!({"type":kind,"start":at(30),"details":details});
+            let (status, item) = api.json("POST", &url, draft.clone()).await;
+            assert_eq!(status, 201, "{item}");
+            assert_eq!(item["category"], category);
+            assert_eq!(item["icon"], icon);
+            assert_eq!(item["label"], listed["label"]);
+            assert_eq!(item["details"], details);
+            assert_eq!(item["details_text"], json!([text]));
+            assert_eq!(item["verification"], "user_reported");
+            let mut wet = draft;
+            wet["volume_ml"] = 5.into();
+            assert_eq!(api.json("POST", &url, wet).await.0, 422, "{kind}");
+        }
+        let cold = json!({"type":"snow","start":at(30),"details":{"temperature_c":-500}});
+        let (status, body) = api.json("POST", &url, cold).await;
+        assert_eq!(status, 422);
+        assert!(
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("between -90 and 60")
+        );
+
+        // Written by a later version: kept, listed and named by its id.
+        sqlx::query("UPDATE annotations SET event_type='meteor' WHERE event_type='storm'")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        let all = items(&api, 60).await;
+        let newer = all.iter().find(|i| i["type"] == "meteor").unwrap();
+        assert_eq!(
+            (newer["label"].as_str(), newer["category"].as_str()),
+            (Some("meteor"), Some("other"))
+        );
+        assert_eq!(newer["details"]["wind_kmh"], 90);
     }
 
     async fn pump(api: &TestApi, id: &str, mode: &str, kind: &str, result: Value) {
@@ -990,6 +1080,7 @@ mod tests {
             uncertainty_ms: Some(120_000),
             volume_ml: None,
             note: None,
+            details_json: None,
         };
         let evidence = json!({"onset_ms":onset,"uncertainty_ms":120_000,"sensor_id":"soil-0","point":"default","rise":3.2});
         annotation::create(

@@ -18,8 +18,7 @@
 # Usage:
 #
 #     ./scripts/gen-mosquitto-passwd.sh
-#     docker compose -f deploy/docker-compose.yml up -d mosquitto
-#     ./scripts/verify-mosquitto-acls.sh
+#     ./scripts/test-broker.sh ./scripts/verify-mosquitto-acls.sh
 #
 # M2-012 turns this into an automated integration test. Until the simulator
 # exists, this script is how the claim is checked.
@@ -29,7 +28,8 @@ set -uo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="${ENV_FILE:-$repo_root/.env}"
 host="${MQTT_HOST:-localhost}"
-port="${MQTT_PORT:-1883}"
+# No default: this publishes test messages, and 1883 may serve a real Edge.
+port="${MQTT_PORT:?run it through scripts/test-broker.sh}"
 image="${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}"
 
 export MSYS_NO_PATHCONV=1

@@ -53,7 +53,7 @@ async fn connection_error() -> String {
 }
 
 async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
-    let url = format!("{EDGE}/api/v1/devices{path}");
+    let url = format!("{EDGE}/api/v1{path}");
     let Ok(response) = Request::get(&url).cache(RequestCache::NoStore).send().await else {
         return Err(Failure::Connection(connection_error().await));
     };
@@ -115,7 +115,12 @@ pub fn random_id() -> String {
         .unwrap_or_default()
 }
 
+/// Reads a path under `/devices`.
 pub async fn get<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Failure> {
+    get_path(&format!("/devices{path}"), limit_ms).await
+}
+
+pub async fn get_path<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Failure> {
     use futures::future::{Either, select};
     let request = async {
         send(path)
@@ -133,7 +138,9 @@ pub async fn get<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Fa
 /// Fetches a file before saving it, so an error appears in the page instead of
 /// replacing it. This also works for the cross-origin desktop build.
 pub async fn download(path: &str, name: &str) -> Result<(), String> {
-    let response = send(path).await.map_err(Failure::text)?;
+    let response = send(&format!("/devices{path}"))
+        .await
+        .map_err(Failure::text)?;
     let failed = |_: JsValue| "The download was interrupted".to_owned();
     let promise = web_sys::Response::from(response).blob().map_err(failed)?;
     let blob: web_sys::Blob = wasm_bindgen_futures::JsFuture::from(promise)

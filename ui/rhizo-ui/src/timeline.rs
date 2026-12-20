@@ -3,23 +3,66 @@ use crate::model::{Event, event_label, millis};
 use serde::Deserialize;
 
 /// (id, name). The order is also the priority when markers merge.
-pub const CATEGORIES: [(&str, &str); 5] = [
+pub const CATEGORIES: [(&str, &str); 6] = [
     ("automatic_watering", "Automatic watering"),
     ("manual_watering", "Manual device watering"),
     ("external_watering", "Manual external watering"),
     ("suspected_watering", "Suspected watering"),
+    ("weather", "Weather"),
     ("other", "Other events"),
 ];
 
-/// What a person can record. Pump runs only ever come from the device.
-pub const RECORDABLE: [(&str, &str); 6] = [
-    ("external_watering", "Manual external watering"),
-    ("sensor_moved", "Sensor moved"),
-    ("calibration", "Calibration"),
-    ("soil_changed", "Soil changed"),
-    ("maintenance", "Maintenance"),
-    ("note", "Custom note"),
-];
+/// The event types Edge knows, from `GET /event-types`. Names, icons and
+/// details live there, so a new type needs no change in this app.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Registry {
+    pub types: Vec<EventType>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct EventType {
+    pub id: String,
+    pub label: String,
+    pub recordable: bool,
+    pub volume: bool,
+    pub needs_note: bool,
+    pub fields: Vec<Field>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Field {
+    pub id: String,
+    pub label: String,
+    /// `number`, `text` or `choice`. Anything newer is entered as text.
+    pub kind: String,
+    #[serde(default)]
+    pub unit: String,
+    #[serde(default)]
+    pub options: Vec<Choice>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Choice {
+    pub id: String,
+    pub label: String,
+}
+
+impl Field {
+    /// The entered text as the value to send. `None` when left empty.
+    pub fn value(&self, text: &str) -> Result<Option<serde_json::Value>, String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        if self.kind != "number" {
+            return Ok(Some(text.into()));
+        }
+        match text.replace(',', ".").parse::<f64>() {
+            Ok(v) if v.is_finite() => Ok(Some(v.into())),
+            _ => Err(format!("{} must be a number.", self.label)),
+        }
+    }
+}
 
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Timeline {
@@ -54,6 +97,11 @@ pub struct Item {
     pub reviewable: bool,
     pub revision: Option<i64>,
     pub evidence: Option<serde_json::Value>,
+    /// Name, icon and readable details from the registry.
+    pub label: Option<String>,
+    pub icon: Option<String>,
+    pub details: Option<serde_json::Value>,
+    pub details_text: Option<Vec<String>>,
     /// Parsed `start` and `end`.
     #[serde(skip)]
     pub t: i64,
@@ -83,20 +131,24 @@ impl Item {
         }
     }
 
-    pub fn title(&self) -> &'static str {
+    pub fn title(&self) -> String {
+        if let Some(label) = &self.label {
+            return label.clone();
+        }
         match (self.kind.as_str(), self.category.as_str()) {
             ("pump_run", "automatic_watering") => "Automatic watering",
             ("pump_run", "manual_watering") => "Manual device watering",
             ("pump_run", _) => "Pump run, cause unknown",
             ("pump_calibration", _) => "Pump calibration run",
             ("suspected_watering", _) => "Suspected watering",
-            (kind, _) => RECORDABLE
-                .iter()
-                .find(|(id, _)| *id == kind)
-                .map(|(_, name)| *name)
-                .or_else(|| event_label(kind).map(|(name, _)| name))
-                .unwrap_or("Event"),
+            (kind, _) => event_label(kind).map_or("Event", |(name, _)| name),
         }
+        .into()
+    }
+
+    /// The icon of this type, or of its category.
+    pub fn icon(&self) -> &str {
+        self.icon.as_deref().unwrap_or(&self.category)
     }
 
     pub fn origin_text(&self) -> &'static str {
@@ -105,6 +157,7 @@ impl Item {
             "offline_automation" => "Device automation while offline",
             "user" => "User",
             "detector" => "Moisture detector",
+            "external" => "External source",
             "device_event" => "Device event log",
             _ => "Unknown origin",
         }
@@ -119,6 +172,7 @@ impl Item {
             "user_confirmed" => "Confirmed by you",
             "dismissed" => "Dismissed",
             "recorded" => "Recorded",
+            "source_reported" => "Reported by the source, not checked",
             _ => "Not verified",
         }
     }
@@ -282,7 +336,29 @@ mod tests {
         assert_eq!(i.verification_text(), "Suspected, not confirmed");
         i.verification = "something_new".into();
         assert_eq!(i.verification_text(), "Not verified");
-        assert!(RECORDABLE.iter().all(|(id, _)| !id.starts_with("pump")));
+        i.label = Some("Storm".into());
+        assert_eq!(i.title(), "Storm");
+        assert_eq!(i.icon(), "other", "without an icon the category decides");
+        i.icon = Some("storm".into());
+        assert_eq!(i.icon(), "storm");
+    }
+
+    #[test]
+    fn details_are_read_by_kind() {
+        let field = |kind: &str| Field {
+            id: "wind_kmh".into(),
+            label: "Wind".into(),
+            kind: kind.into(),
+            unit: String::new(),
+            options: Vec::new(),
+        };
+        assert_eq!(field("number").value(" 80,5 "), Ok(Some(80.5.into())));
+        assert_eq!(field("number").value("  "), Ok(None));
+        assert_eq!(
+            field("number").value("fast"),
+            Err("Wind must be a number.".into())
+        );
+        assert_eq!(field("a later kind").value("x"), Ok(Some("x".into())));
     }
 
     #[test]

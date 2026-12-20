@@ -593,34 +593,21 @@ async fn stale_without_inbound_message() {
     task.await.unwrap().unwrap();
 }
 
+/// Restarts the test broker, by the container name the caller gave. Never a
+/// Compose service: that one may serve a real Edge.
 fn restart_broker() -> std::process::ExitStatus {
-    let root = support::workspace_root();
-    #[cfg(windows)]
-    return std::process::Command::new("cmd")
-        .current_dir(root)
-        .args([
-            "/C",
-            "docker",
-            "compose",
-            "-f",
-            "deploy/docker-compose.yml",
-            "restart",
-            "mosquitto",
-        ])
+    let container = std::env::var("RHIZO_TEST_BROKER_CONTAINER")
+        .expect("RHIZO_TEST_BROKER_CONTAINER must name the test broker's container");
+    let (program, first): (&str, &[&str]) = if cfg!(windows) {
+        ("cmd", &["/C", "docker"])
+    } else {
+        ("docker", &[])
+    };
+    std::process::Command::new(program)
+        .args(first)
+        .args(["restart", &container])
         .status()
-        .expect("docker compose must be available when broker tests are required");
-    #[cfg(not(windows))]
-    return std::process::Command::new("docker")
-        .current_dir(root)
-        .args([
-            "compose",
-            "-f",
-            "deploy/docker-compose.yml",
-            "restart",
-            "mosquitto",
-        ])
-        .status()
-        .expect("docker compose must be available when broker tests are required");
+        .expect("docker must be available when broker tests are required")
 }
 
 #[tokio::test]

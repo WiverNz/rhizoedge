@@ -25,6 +25,7 @@
   --e-manual: #c2185b;
   --e-external: #007f9c;
   --e-suspected: #b07400;
+  --e-weather: #4a6785;
   --shadow: 0 4px 16px #17352e2e;
   font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -56,6 +57,7 @@
     --e-manual: #e2477f;
     --e-external: #12a5b8;
     --e-suspected: #c99212;
+    --e-weather: #8fb0d0;
     --shadow: 0 4px 16px #000000a0;
   }
 }
@@ -84,6 +86,7 @@
   --e-manual: #e2477f;
   --e-external: #12a5b8;
   --e-suspected: #c99212;
+  --e-weather: #8fb0d0;
   --shadow: 0 4px 16px #000000a0;
 }
 .moisture { --accent: var(--c-moisture) }
@@ -189,6 +192,7 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .manual_watering { --tone: var(--e-manual); --rule: double; --weight: 3px }
 .external_watering { --tone: var(--e-external); --rule: dashed; --weight: 2px }
 .suspected_watering { --tone: var(--e-suspected); --rule: dotted; --weight: 2px }
+.weather { --tone: var(--e-weather); --rule: dotted; --weight: 3px }
 .other { --tone: var(--muted); --rule: dashed; --weight: 1px }
 .icon { width: 16px; height: 16px; flex: none; fill: var(--tone, currentColor); stroke: none; overflow: visible }
 .icon .hollow { fill: none; stroke: var(--tone, currentColor); stroke-width: 1.5; stroke-linecap: round }

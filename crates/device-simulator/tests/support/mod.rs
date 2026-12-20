@@ -13,12 +13,15 @@
 //! ```bash
 //! cp .env.example .env
 //! ./scripts/gen-mosquitto-passwd.sh
-//! docker compose -f deploy/docker-compose.yml up -d mosquitto
+//! ./scripts/test-broker.sh cargo test -p device-simulator --test integration
 //! ```
+//!
+//! The script starts a throwaway broker and names it in `RHIZO_TEST_BROKER`.
+//! There is no default address.
 //!
 //! # Skipping
 //!
-//! On a machine with no broker the tests print a loud skip and pass, so a fresh
+//! Without a named broker the tests print a loud skip and pass, so a fresh
 //! clone is green. Set `RHIZO_REQUIRE_BROKER=1` - as CI does - to turn every
 //! skip into a failure, because a suite that can silently skip its own subject
 //! is a suite that eventually proves nothing.
@@ -151,7 +154,7 @@ fn skip(test_name: &str, reason: &str, required: bool) -> Option<TestBroker> {
     );
     eprintln!(
         "SKIPPING {test_name}: {reason}.\n  \
-         Start it with: docker compose -f deploy/docker-compose.yml up -d mosquitto\n  \
+         Run it with a throwaway broker: ./scripts/test-broker.sh cargo test ...\n  \
          Set RHIZO_REQUIRE_BROKER=1 to make this a failure instead."
     );
     None
@@ -175,7 +178,10 @@ fn load_broker() -> Result<TestBroker, String> {
             );
         }
     }
-    let url = std::env::var("RHIZO_TEST_BROKER").unwrap_or_else(|_| "mqtt://127.0.0.1:1883".into());
+    // No default. The usual port may belong to a broker that a real Edge uses,
+    // and it would store everything these tests publish.
+    let url = std::env::var("RHIZO_TEST_BROKER")
+        .map_err(|_| "RHIZO_TEST_BROKER is not set. These tests never guess a broker".to_owned())?;
     let (host, port) = {
         let (host, port) = url
             .strip_prefix("mqtt://")

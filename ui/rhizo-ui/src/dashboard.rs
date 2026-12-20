@@ -3,7 +3,7 @@ use crate::chart::Chart;
 use crate::events::{EventBar, EventForm, EventList, Form};
 use crate::model::*;
 use crate::plot::*;
-use crate::timeline::{Item, Timeline, merge};
+use crate::timeline::{EventType, Item, Registry as EventTypes, Timeline, merge};
 use gloo_timers::future::TimeoutFuture;
 use leptos::{prelude::*, task::spawn_local};
 use serde::Deserialize;
@@ -65,6 +65,8 @@ pub struct Ctx {
     pub hidden: RwSignal<BTreeSet<String>>,
     pub timeline: RwSignal<Option<Timeline>>,
     pub timeline_error: RwSignal<Option<String>>,
+    /// What Edge lets a person record. Read once, it changes only with Edge.
+    pub types: RwSignal<Vec<EventType>>,
     /// The event picked on a chart, for the list to show.
     pub picked: RwSignal<Option<String>>,
     /// The clicked chart and time.
@@ -306,6 +308,11 @@ impl Ctx {
     }
 
     async fn load_timeline(self, id: &str) {
+        if self.types.with_untracked(Vec::is_empty)
+            && let Ok(registry) = get_path::<EventTypes>("/event-types", 8000).await
+        {
+            self.types.set(registry.types);
+        }
         let window = self.window.get_untracked();
         let result = get::<Timeline>(&format!("/{id}/timeline?{}", window.query()), 8000).await;
         // A newer choice of device or range has its own request.
@@ -352,7 +359,7 @@ impl Ctx {
 
     /// Only an Edge with a timeline can store events.
     pub fn can_write(self) -> bool {
-        self.timeline.with(Option::is_some)
+        self.timeline.with(Option::is_some) && !self.types.with(Vec::is_empty)
     }
 
     pub fn toggle(self, id: &str) {
@@ -496,6 +503,7 @@ pub fn Dashboard() -> impl IntoView {
         hidden,
         timeline,
         timeline_error: RwSignal::new(None),
+        types: RwSignal::new(Vec::new()),
         picked: RwSignal::new(None),
         pin: RwSignal::new(None),
         form: RwSignal::new(None),

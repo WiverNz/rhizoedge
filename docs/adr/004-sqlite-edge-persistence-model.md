@@ -433,7 +433,9 @@ them.
 
 Also on 2026-12-20 the tables `annotations` and `annotation_revisions` and three
 indexes went straight into the baseline. The owner's one prototype database is
-aligned by adding the missing objects and recording the new checksum.
+aligned by adding the missing objects and recording the new checksum. The schema does
+not list annotation types. The registry in `event_types.rs` does, and the schema only
+ties the prefix `suspected_` to an unconfirmed verification.
 
 The automatic backup in `storage::migrate::run` precedes that upgrade. It also
 runs on a fresh create:

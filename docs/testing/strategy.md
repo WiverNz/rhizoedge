@@ -21,7 +21,8 @@ unresolved concern. No large matrices or extensive reports for minor changes.
 
 Use real Mosquitto and SQLite for integration claims. Set
 `RHIZO_REQUIRE_BROKER=1` for selected broker tests; skipped infrastructure is
-not a pass. Preserve deterministic `TestClock` use, shared validators, existing
+not a pass. Run them through `scripts/test-broker.sh`, which starts a
+throwaway broker. Never use a broker or database that a real Edge uses. Preserve deterministic `TestClock` use, shared validators, existing
 property tests and regression cases. Run the relevant safety tests when their
 behavior changes, without automatically rerunning all scenarios or mutations.
 

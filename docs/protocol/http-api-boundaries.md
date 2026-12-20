@@ -152,13 +152,19 @@ irrigation gate uses (SAFETY-005).
 | `GET /devices/{id}/measurements/export` | Every stored soil sample as CSV |
 | `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
 | `GET /devices/{id}/timeline/export` | The same and device events as CSV |
+| `GET /event-types` | Registry of annotation types with labels, icons and details |
 | `POST /devices/{id}/annotations` | Record an event by hand |
 | `GET`, `PUT`, `DELETE /devices/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
 
-The `GET` routes except the last take `minutes`, or RFC 3339 `start` and `end`,
+The four series and timeline routes take `minutes`, or RFC 3339 `start` and `end`,
 for at most 90 days. `PUT` and `DELETE` name the `revision` they replace and get
 `409 revision_conflict` if it is no longer current. A client may choose the UUID
 in `POST`, so a retry stores one event.
+
+`type` must be a recordable entry of the registry, and `details` an object with the
+optional details of that type. An unknown type or detail is `422 invalid_annotation`.
+Clients show a type they do not know by its `label` and treat an unknown `category` or
+`icon` as a plain one.
 
 A request never sets `origin` or `verification`. A user's event is
 `user_reported`. A detector's event stays `suspected` until a user classifies it

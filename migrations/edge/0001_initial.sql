@@ -179,16 +179,21 @@ CREATE TABLE annotations (
     plant_id TEXT REFERENCES plants(plant_id),
     sensor_id TEXT,
     point TEXT,
-    event_type TEXT NOT NULL CHECK (event_type IN ('external_watering', 'suspected_watering', 'sensor_moved', 'calibration', 'soil_changed', 'maintenance', 'note')),
-    origin TEXT NOT NULL CHECK (origin IN ('user', 'detector')),
-    verification TEXT NOT NULL CHECK (verification IN ('user_reported', 'suspected', 'user_confirmed', 'dismissed')),
+    -- Any id from the registry in `event_types.rs`. A new type needs no change
+    -- here. The prefix `suspected_` marks an inference, see below.
+    event_type TEXT NOT NULL CHECK (length(event_type) BETWEEN 1 AND 64),
+    -- `external` is kept free for a later import, such as a weather service.
+    origin TEXT NOT NULL CHECK (origin IN ('user', 'detector', 'external')),
+    verification TEXT NOT NULL CHECK (verification IN ('user_reported', 'suspected', 'user_confirmed', 'dismissed', 'source_reported')),
     started_at INTEGER NOT NULL,
     ended_at INTEGER,
     -- How far off `started_at` may be. NULL means the time is exact.
     uncertainty_ms INTEGER CHECK (uncertainty_ms > 0),
     volume_ml REAL CHECK (volume_ml > 0),
     note TEXT,
-    -- What the detector measured. NULL for a user's own event.
+    -- Optional structured details, such as wind speed or a new location.
+    details_json TEXT CHECK (json_type(details_json) = 'object'),
+    -- What the detector or source reported. NULL for a user's own event.
     evidence_json TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -196,10 +201,11 @@ CREATE TABLE annotations (
     deleted_at INTEGER,
     CHECK (ended_at IS NULL OR ended_at > started_at),
     CHECK ((sensor_id IS NULL) = (point IS NULL)),
-    CHECK ((origin = 'detector') = (evidence_json IS NOT NULL)),
+    CHECK ((origin = 'user') = (evidence_json IS NULL)),
     CHECK ((origin = 'user') = (verification = 'user_reported')),
+    CHECK ((origin = 'external') = (verification = 'source_reported')),
     -- An inference is never stored as a confirmed event, or the reverse.
-    CHECK ((event_type = 'suspected_watering') = (verification IN ('suspected', 'dismissed'))),
+    CHECK ((substr(event_type, 1, 10) = 'suspected_') = (verification IN ('suspected', 'dismissed'))),
     CHECK (origin = 'user' OR deleted_at IS NULL)
 );
 CREATE INDEX idx_annotations_device_time ON annotations(device_id, started_at DESC);

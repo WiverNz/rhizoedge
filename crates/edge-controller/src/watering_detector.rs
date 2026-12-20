@@ -300,6 +300,7 @@ pub async fn scan(db: &EdgeDb, now: i64) -> Result<usize, StorageError> {
                 uncertainty_ms: Some(UNCERTAINTY_MS),
                 volume_ml: None,
                 note: None,
+                details_json: None,
             };
             let id = uuid::Uuid::now_v7().to_string();
             let evidence = evidence.to_string();

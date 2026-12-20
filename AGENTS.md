@@ -73,6 +73,9 @@ basic integration smoke; add tests for important behavior, regressions and
 realistic failures. Use real Mosquitto/SQLite for integration claims; enable
 `RHIZO_REQUIRE_BROKER=1` for selected broker tests so absence is not a pass.
 Use the separate `firmware/node-app` host suite for firmware application logic.
+Never test against a broker or database that a real Edge uses. Run broker tests
+through `scripts/test-broker.sh`, which starts a throwaway one. There is no
+default broker address, and tests create their own databases.
 
 Do not routinely rerun full suites, mutation campaigns, endurance/HIL matrices
 or power profiling. Broaden only for a relevant change, failure or concrete

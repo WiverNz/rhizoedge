@@ -57,6 +57,33 @@ def item(id, category, kind, origin, verification, start, **extra):
             "revision": 1} | extra
 
 
+NUMBER = {"kind": "number", "min": 0, "max": 500}
+TYPES = [{"id": id, "label": label, "category": category, "icon": icon, "recordable": recordable, "inferred": not recordable,
+          "volume": id == "external_watering", "needs_note": id == "note", "fields": fields}
+         for id, label, category, icon, recordable, fields in (
+             ("external_watering", "Manual external watering", "external_watering", "watering_can", True, []),
+             ("plant_moved", "Plant moved", "other", "plant_moved", True, [
+                 {"id": "from_location", "label": "From", "kind": "text", "max_length": 100},
+                 {"id": "to_location", "label": "To", "kind": "text", "max_length": 100}]),
+             ("soil_changed", "Soil changed", "other", "marker", True, []),
+             ("storm", "Storm", "weather", "storm", True, [
+                 {"id": "wind_kmh", "label": "Wind", "unit": "km/h"} | NUMBER,
+                 {"id": "hail", "label": "Hail", "kind": "choice",
+                  "options": [{"id": "yes", "label": "yes"}, {"id": "no", "label": "no"}]}]),
+             ("meteor", "Meteor shower", "a later category", "a later icon", True, []),
+             ("note", "Custom note", "other", "marker", True, []),
+             ("suspected_watering", "Suspected watering", "suspected_watering", "suspected", False, []))]
+
+
+def describe(row):
+    """Adds what Edge takes from its registry."""
+    kind = next((k for k in TYPES if k["id"] == row["type"]), None)
+    if kind:
+        row |= {"label": kind["label"], "icon": kind["icon"], "category": kind["category"],
+                "details_text": [f"{k}: {v}" for k, v in (row.get("details") or {}).items()]}
+    return row
+
+
 def first_events():
     return [
         item("pump:w-1", "automatic_watering", "pump_run", "edge_automation", "device_confirmed", AUTOMATIC,
@@ -92,6 +119,8 @@ class Edge:
         if self.mode == "down":
             return route.abort("connectionrefused")
         reply = lambda body, status=200: route.fulfill(status=status, json=body, headers=CORS)
+        if url.path.endswith("/event-types"):
+            return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply({"types": TYPES})
         parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
         if parts == [""]:
             return reply({"devices": self.devices})
@@ -109,7 +138,7 @@ class Edge:
             if self.mode == "old":
                 return route.fulfill(status=404, body="", headers=CORS)
             return reply({"as_of": iso(now), "start": "", "end": "", "watering_detector": "on", "truncated": False,
-                          "items": self.items if name == "node-a" else []})
+                          "items": [describe(i) for i in self.items] if name == "node-a" else []})
         self.queries.append((name, "events" if "timeline" in parts else what, query))
         if "minutes" in query:
             end = now
@@ -149,8 +178,8 @@ class Edge:
                                    "user_reported", start, end=body["end"] and utc_ms(body["end"]),
                                    uncertainty_ms=body["uncertainty_seconds"] * 1000 or None,
                                    volume_ml=body["volume_ml"], note=body["note"], sensor_id=body["sensor_id"],
-                                   point=body["point"]))
-            return reply(self.items[-1], 201)
+                                   point=body["point"], details=body["details"]))
+            return reply(describe(self.items[-1]), 201)
         row = next(i for i in self.items if i["id"] == parts[-1])
         if method == "DELETE":
             assert query == {"revision": str(row["revision"])}
@@ -164,7 +193,7 @@ class Edge:
         else:
             row |= {"category": body["type"], "type": body["type"], "volume_ml": body["volume_ml"], "note": body["note"],
                     "start": body["start"], "verification": "user_confirmed" if row["reviewable"] else "user_reported"}
-        reply(row)
+        reply(describe(row))
 
     def series(self, name, start, end, now):
         step = max(10_000, (end - start) // 600 // 10_000 * 10_000)
@@ -416,7 +445,8 @@ def check_events(page, edge, url):
     add.click()
     form = page.locator("dialog.event-form")
     at = form.locator("[name=start]").input_value()
-    assert at.endswith(clock), (at, clock)
+    # Browsers leave out seconds that are zero.
+    assert (at + ":00" if at.count(":") == 1 else at).endswith(clock), (at, clock)
     form.locator("[name=volume]").fill("250")
     form.locator("[name=duration]").fill("1,5")
     form.locator("[name=precision]").select_option("1800")
@@ -471,6 +501,38 @@ def check_events(page, edge, url):
     assert edge.writes[-1][2]["start"] == "2026-03-02T10:15:30.000Z"
     page.select_option("#zone", "local")
     edge.items.pop()
+
+    # Types, names and details come from Edge. Unknown categories still work.
+    page.get_by_role("button", name="Add event", exact=True).click()
+    labels = form.locator("[name=type] option").all_inner_texts()
+    assert labels == [k["label"] for k in TYPES if k["recordable"]], labels
+    form.locator("[name=type]").select_option("storm")
+    form.locator("[name='details.wind_kmh']").fill("fast")
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_role("alert")).to_have_text("Wind must be a number.")
+    form.locator("[name='details.wind_kmh']").fill("85,5")
+    form.locator("[name='details.hail']").select_option("yes")
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert edge.writes[-1][2]["details"] == {"wind_kmh": 85.5, "hail": "yes"}
+    storm = row(page, "Storm")
+    expect(storm).to_contain_text("wind_kmh: 85.5, hail: yes")
+    expect(page.locator(".marker.weather")).to_have_count(3)
+    storm.get_by_role("button", name="Edit").click()
+    expect(form.locator("[name='details.wind_kmh']")).to_have_value("85.5")
+    expect(form.locator("[name='details.hail']")).to_have_value("yes")
+    page.keyboard.press("Escape")
+    edge.items.pop()
+    for kind, details in (("plant_moved", {"to_location": "balcony"}), ("meteor", None)):
+        page.get_by_role("button", name="Add event", exact=True).click()
+        form.locator("[name=type]").select_option(kind)
+        if details:
+            form.locator("[name='details.to_location']").fill("balcony")
+        form.get_by_role("button", name="Save").click()
+        expect(form).to_have_count(0)
+        assert edge.writes[-1][2]["type"] == kind and edge.writes[-1][2]["details"] == details
+        expect(row(page, "Plant moved" if details else "Meteor shower")).to_have_count(1)
+        edge.items.pop()
 
     # Escape leaves the form without saving.
     count = len(edge.writes)
@@ -583,7 +645,7 @@ def check_older_edge(page, edge, url):
 def run(page, url, saves_files):
     edge, errors = Edge(), []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/devices|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(devices|event-types)|health/live).*"), edge.handle)
     open_page(page, url)
     assert page.locator("#device").input_value() == "node-a"
     for name, check in (

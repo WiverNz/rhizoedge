@@ -24,6 +24,8 @@ pub struct Content {
     pub uncertainty_ms: Option<i64>,
     pub volume_ml: Option<f64>,
     pub note: Option<String>,
+    /// A JSON object the caller has checked against the type.
+    pub details_json: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +75,7 @@ fn from_row(row: &SqliteRow) -> Annotation {
             uncertainty_ms: row.get("uncertainty_ms"),
             volume_ml: row.get("volume_ml"),
             note: row.get("note"),
+            details_json: row.get("details_json"),
         },
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
@@ -91,7 +94,7 @@ async fn record(
         "event_type":c.event_type, "verification":c.verification, "plant_id":c.plant_id,
         "sensor_id":c.sensor.as_ref().map(|s| &s.0), "point":c.sensor.as_ref().map(|s| &s.1),
         "started_at":c.started_at, "ended_at":c.ended_at, "uncertainty_ms":c.uncertainty_ms,
-        "volume_ml":c.volume_ml, "note":c.note,
+        "volume_ml":c.volume_ml, "note":c.note, "details":c.details_json,
     });
     sqlx::query("INSERT INTO annotation_revisions(annotation_id,revision,action,at,snapshot_json) VALUES(?,?,?,?,?)")
         .bind(&row.annotation_id)
@@ -118,8 +121,8 @@ pub async fn create(
     let mut tx = db.begin().await?;
     let (sensor, point) = content.sensor.clone().unzip();
     let row = sqlx::query(
-        "INSERT INTO annotations(annotation_id,device_id,plant_id,sensor_id,point,event_type,origin,verification,started_at,ended_at,uncertainty_ms,volume_ml,note,evidence_json,created_at,updated_at)
-         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?15) ON CONFLICT(annotation_id) DO NOTHING RETURNING *",
+        "INSERT INTO annotations(annotation_id,device_id,plant_id,sensor_id,point,event_type,origin,verification,started_at,ended_at,uncertainty_ms,volume_ml,note,evidence_json,created_at,updated_at,details_json)
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?15,?16) ON CONFLICT(annotation_id) DO NOTHING RETURNING *",
     )
     .bind(id)
     .bind(device)
@@ -136,6 +139,7 @@ pub async fn create(
     .bind(&content.note)
     .bind(evidence_json)
     .bind(now)
+    .bind(&content.details_json)
     .fetch_optional(&mut *tx)
     .await
     .map_err(StorageError::from_sqlx)?;
@@ -160,7 +164,7 @@ pub async fn change(
     let query = if let Some(c) = content {
         let (sensor, point) = c.sensor.clone().unzip();
         sqlx::query(
-            "UPDATE annotations SET event_type=?,verification=?,plant_id=?,sensor_id=?,point=?,started_at=?,ended_at=?,uncertainty_ms=?,volume_ml=?,note=?,updated_at=?,revision=revision+1
+            "UPDATE annotations SET event_type=?,verification=?,plant_id=?,sensor_id=?,point=?,started_at=?,ended_at=?,uncertainty_ms=?,volume_ml=?,note=?,details_json=?,updated_at=?,revision=revision+1
              WHERE annotation_id=? AND device_id=? AND revision=? AND deleted_at IS NULL RETURNING *",
         )
         .bind(&c.event_type)
@@ -173,6 +177,7 @@ pub async fn change(
         .bind(c.uncertainty_ms)
         .bind(c.volume_ml)
         .bind(&c.note)
+        .bind(&c.details_json)
         .bind(now)
     } else {
         sqlx::query(
@@ -410,6 +415,7 @@ mod tests {
             uncertainty_ms: None,
             volume_ml: Some(250.),
             note: None,
+            details_json: None,
         }
     }
 
@@ -476,6 +482,30 @@ mod tests {
         ] {
             let result = sqlx::query(sql).execute(db.pool()).await;
             assert!(result.is_err(), "allowed: {sql}");
+        }
+        // New types need no schema change, with or without details.
+        let storm = Content {
+            event_type: "a_type_from_the_future".into(),
+            details_json: Some("{\"wind_kmh\":80}".into()),
+            volume_ml: None,
+            ..watering(5)
+        };
+        create(&db, "f", "d", &storm, None, 1).await.unwrap();
+        let stored = get(&db, "d", "f").await.unwrap().unwrap();
+        assert_eq!(stored.content, storm);
+        // But a new kind of guess is still a guess, and details are an object.
+        for (event_type, details) in [
+            ("suspected_frost", None),
+            ("storm", Some("[1]")),
+            ("storm", Some("wind")),
+        ] {
+            let claimed = Content {
+                event_type: event_type.into(),
+                details_json: details.map(Into::into),
+                ..storm.clone()
+            };
+            let result = create(&db, "g", "d", &claimed, None, 1).await;
+            assert!(result.is_err(), "allowed: {event_type} {details:?}");
         }
         // A detector cannot claim a confirmed event either.
         let claimed = create(&db, "x", "d", &watering(3), Some("{}"), 1).await;
