@@ -105,4 +105,8 @@ Fixed in software: replay batches carry an optional `prefix`, Edge counts the
 prefix from it, and the firmware paces replays with a 10 s to 5 min backoff
 (protocol §5.13). Host tests cover lost, duplicate, delayed and reordered
 acknowledgements, restored databases and reboots. The ESP32 image builds.
-**Not yet verified on hardware**: the node has not been flashed with the fix.
+Verified on board #1 the same day, after flashing `d239ed8`: each boot that
+buffered events while offline was acknowledged on reconnect (for example
+`event.ack: Applied { through_seq: 7, removed: 1 }`), the buffer emptied and
+replays stopped. Results are in
+[M10-013](../M10/013-m10-verification.md#replay-loop-2026-12-20).

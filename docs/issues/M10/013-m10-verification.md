@@ -91,9 +91,34 @@ ROADMAP.md
 
 ## Replay loop, 2026-12-20
 
-The bench node replays buffered events without being acknowledged, see
+The bench node replayed its buffered events every 250 ms and was never
+acknowledged; cause and fix are in
 [M9-017](../M9/017-implement-firmware-event-buffer.md#field-finding-and-fix-2026-12-20).
-Telemetry itself is unaffected and keeps arriving. The software fix is done and
-tested on the host. It needs the firmware flashed and Edge deployed, then a
-check that the node receives an `event.ack`, empties its buffer and stops
-replaying. Until then this criterion is open.
+
+**Physical verification, board #1, 2026-12-20.** Edge and firmware `d239ed8`
+deployed; pump not offered (no tank or leak declared), `pump armed: false` on
+every boot and reconnect.
+
+| Measure | Before (hour to 22:34Z) | After (30 min, 22:50-23:20Z) |
+|---|---|---|
+| `device.events` replays | 10,050 /h, none acknowledged | 0 /h; one per boot with buffered events, then acknowledged |
+| All inbound messages from the node | 10,533 /h | 431 /h (telemetry 359, status 72) |
+| Edge event rows | 5 /h | 0 /h |
+| Database growth | about 2.2 MB/h | 0.65 MB/h |
+
+- Reboot with Wi-Fi recovery (boot 485, 91 s of failed association at boot):
+  events buffered offline were replayed once on connect and acknowledged,
+  `event.ack: Applied { through_seq: 7, removed: 1 }`, about 1.5 s after MQTT
+  connect, with time sync. Edge logged "reconciliation complete; the plant is
+  released". `history_unavailable` was recorded once for the sequence an
+  earlier database had acknowledged.
+- Broker restart: the node reconnected in 5 s. Nothing was buffered, nothing was
+  replayed.
+- Edge restart: healthy in 4 s; the node kept its session.
+- No reading stored twice, no replayed event stored twice, no `reconciling`
+  event and no plant hold since the flash. The only sample gaps were the reboots
+  themselves.
+
+Not covered: losing Wi-Fi in the middle of a session (needs the access point
+switched off); long runs. Readings taken offline before the first time sync are
+published on reconnect and stored at the reconnect time, not when they were taken.
