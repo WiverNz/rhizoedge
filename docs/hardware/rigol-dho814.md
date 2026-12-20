@@ -234,28 +234,34 @@ Claims must state the actual sample interval, bandwidth limit, probe/ground
 arrangement and coverage window. Do not claim GPIO5 startup safety until
 physical captures support it, with the required HIL counts.
 
-## Open hardware issue: 3V3 startup overshoot (UNRESOLVED)
+## 3V3 startup overshoot: KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE)
+
+**Decision by the project owner, 2026-12-20.** Every captured USB power-up took 3V3 to
+3.77-4.06 V, above the ESP32-C3 absolute maximum of 3.6 V: two boards, two cable lengths,
+a PC and a power bank. Both boards still work. For the prototype this risk, including a
+damaged or shortened-life board, is accepted.
+
+- This is a deliberate acceptance, not evidence that the peaks are harmless.
+- No further measurements or fixes during prototype development. It blocks no prototype
+  work and needs no approval per power-up. It is not repeated in unrelated reports.
+- Revisit on hardware failure, unexplained instability, or when production hardware design
+  starts. This acceptance does not cover production hardware.
+- Pump safety is unaffected: the fail-safe checks for GPIO5, the DFR0523, its supply and the
+  stop are still required before motor power.
+
+The findings below are kept as the record behind the decision.
 
 Measured on ESP32-C3-DevKitM-1 board #1 at USB hot plug (2 of 2 cold plug-ins):
 3V3 peaks at **4.03 V** and **3.93 V**, ≥ 3.6 V for 141–156 µs, ≥ 3.4 V for
 286–608 µs, back to 3.30 V after ≈ 0.9 ms (cause: see the corrected
 interpretation in the verification record below). This exceeds the ESP32-C3 3.6 V
-supply limit. It is **not safe and not resolved**: an EN reset only avoids the
+supply limit. An EN reset only avoids the
 event, and a switched USB hub port may reproduce the same input step.
 
 Board #2 does the same (1 cold plug-in, 2026-12-18 22:22 UTC, same wiring and
 settings): 3V3 peaks at **3.93 V**, ≥ 3.6 V for 57 µs, ≥ 3.4 V for 573 µs, back
 to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to board
 #1. Evidence: `local/evidence/dho814/board2-cold-plug-5v-3v3-01/`.
-
-**Temporary bench rule until a fix is verified by one focused capture:**
-
-- No USB hot plug of either board for routine work: leave it plugged in and use
-  EN reset (RTS pulse / RST button) or espflash for restarts. Plug in only when
-  power-up itself is being measured or when unavoidable.
-- Connect no additional 3.3 V peripherals to either board's 3V3 rail (DFR0845
-  logic side, INA260, OLED, …) until the startup overvoltage is addressed.
-- Pump stays disconnected.
 
 Swapping to board #2 is ruled out as a fix (above).
 
@@ -277,7 +283,7 @@ separated. Evidence: `local/evidence/dho814/board1-3m-cold-plug-01/`.
 **With the DFR0845 and SEN0601 connected** (2026-12-20 14:38 UTC, board #1, one cold
 plug-in, 160 ns/sample): 3V3 peaks at **3.77 V**, ≥ 3.6 V for 70 µs, ≥ 3.4 V for
 386 µs, and is at 3.31 V after 2 ms. Lower than every earlier capture, but still above
-3.6 V, so this stays **unresolved**. One capture; 5V was not probed. Later single-sample
+3.6 V. One capture; 5V was not probed. Later single-sample
 excursions (2.59–3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
 was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio5-cold-plug-01/`.
 
@@ -450,5 +456,5 @@ both channels (scope VMAX 5.6852/3.9295 V vs decoded 5.6859/3.9310 V).
 Evidence: `cold-plug-5v-3v3-02/` (`plug-analysis.txt`). `-01-false-trigger-comp-signal/`
 triggered on the compensation signal (CH2 not yet moved back); not a plug-in.
 
-Not yet physically verified: overshoot with another USB source or with the
-cable left in and the supply switched, repeated power-ups.
+Not measured, and not planned for the prototype: the cable left in with the supply
+switched, repeated power-ups.

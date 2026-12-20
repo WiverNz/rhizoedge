@@ -402,21 +402,21 @@
     },
     {
       "title": {
-        "en": "Cable for the start, new approval needed",
-        "ru": "Кабель для старта, нужно новое разрешение"
+        "en": "USB cable",
+        "ru": "USB-кабель"
       },
       "power": "off",
       "instruction": {
-        "en": "The approval of 2026-12-19 was for one captured start with the DFR0845 logic side. That start has happened without a capture. Ask for a new approval before repeating it. SEN0601, external 12 V and pump stay disconnected.",
-        "ru": "Разрешение от 2026-12-19 было на один старт с захватом, только сторона логики DFR0845. Этот старт прошёл без записи. Перед повтором получите новое разрешение. SEN0601, внешние 12 В и насос отключены."
+        "en": "SEN0601, external 12 V and pump stay disconnected.",
+        "ru": "SEN0601, внешние 12 В и насос отключены."
       },
       "expected": {
         "en": "One 2 m cable in the board, its PC end free.",
         "ru": "Один кабель 2 м в плате, конец со стороны ПК свободен."
       },
       "stop": {
-        "en": "This is not a fix. The ESP32 may see about 4 V on 3V3 at power-up and could be damaged. UNRESOLVED.",
-        "ru": "Это не исправление. При подаче питания на 3V3 ESP32 может быть около 4 В, плата может повредиться. НЕ УСТРАНЕНО."
+        "en": "The PC end is plugged in, or a wire sits in a screw terminal: correct it first.",
+        "ru": "Конец со стороны ПК вставлен или в винтовой клемме есть провод: сначала исправьте."
       },
       "leads": [
         "rigol-ch1-bnc",
@@ -445,24 +445,6 @@
         ]
       },
       "actions": [
-        {
-          "title": {
-            "en": "New approval for this start",
-            "ru": "Новое разрешение на этот старт"
-          },
-          "instruction": {
-            "en": "Decide whether you accept another start with the DFR0845 on 3V3, and tell Claude. The ESP32 may be damaged.",
-            "ru": "Решите, согласны ли вы на ещё один старт с DFR0845 на 3V3, и напишите Claude. ESP32 может повредиться."
-          },
-          "expected": {
-            "en": "You have approved this start.",
-            "ru": "Вы разрешили этот старт."
-          },
-          "stop": {
-            "en": "No approval: leave USB out.",
-            "ru": "Разрешения нет: не вставляйте USB."
-          }
-        },
         {
           "title": {
             "en": "Remove the 1 m extension",
@@ -1236,21 +1218,21 @@
     },
     {
       "title": {
-        "en": "Before power: ARMED and meter ready",
-        "ru": "До питания: ARMED и прибор готов"
+        "en": "Before power: meter ready",
+        "ru": "До питания: прибор готов"
       },
       "power": "off",
       "instruction": {
-        "en": "USB stays out of the PC until both actions are done.",
-        "ru": "USB не вставляйте в ПК, пока не выполнены оба действия."
+        "en": "USB stays out of the PC until the meter is set.",
+        "ru": "USB не вставляйте в ПК, пока прибор не настроен."
       },
       "expected": {
-        "en": "The oscilloscope is armed and the meter shows DC V.",
-        "ru": "Осциллограф взведён, прибор показывает DC V."
+        "en": "The meter shows DC V.",
+        "ru": "Прибор показывает DC V."
       },
       "stop": {
-        "en": "Not armed, or USB is already plugged in: stop and tell Claude.",
-        "ru": "Не взведён или USB уже вставлен: остановитесь и напишите Claude."
+        "en": "USB is already plugged in: pull it out first.",
+        "ru": "USB уже вставлен: сначала выньте."
       },
       "leads": [
         "rigol-ch1-bnc",
@@ -1267,23 +1249,6 @@
         ]
       },
       "actions": [
-        {
-          "title": {
-            "en": "Claude confirms ARMED",
-            "ru": "Claude подтверждает ARMED"
-          },
-          "instruction": {
-            "en": "Ask Claude whether the oscilloscope is armed. Do not continue without this answer. The cold start happens only once.",
-            "ru": "Спросите Claude, взведён ли осциллограф. Без ответа не продолжайте. Холодный старт бывает только один раз."
-          },
-          "expected": {
-            "en": "Claude says ARMED.",
-            "ru": "Claude пишет ARMED."
-          },
-          "targets": [
-            "rigol"
-          ]
-        },
         {
           "title": {
             "en": "Selector to DC V",
@@ -1736,50 +1701,6 @@
           },
           "targets": [
             "SOIL1"
-          ]
-        }
-      ]
-    },
-    {
-      "title": {
-        "en": "Before power: capture or not",
-        "ru": "До питания: запись или без неё"
-      },
-      "power": "off",
-      "instruction": {
-        "en": "USB stays out of the PC.",
-        "ru": "USB не вставляйте в ПК."
-      },
-      "expected": {
-        "en": "Claude has answered.",
-        "ru": "Claude ответил."
-      },
-      "stop": {
-        "en": "No answer: leave USB out.",
-        "ru": "Нет ответа: не вставляйте USB."
-      },
-      "leads": [
-        "rigol-ch1-bnc",
-        "rigol-ch2-bnc",
-        "ground-1",
-        "ground-2"
-      ],
-      "actions": [
-        {
-          "title": {
-            "en": "If a capture is wanted: Claude confirms ARMED",
-            "ru": "Если нужна запись: Claude подтверждает ARMED"
-          },
-          "instruction": {
-            "en": "Ask Claude whether a capture is wanted and whether the oscilloscope is armed.",
-            "ru": "Спросите Claude, нужна ли запись и взведён ли осциллограф."
-          },
-          "expected": {
-            "en": "ARMED, or no capture wanted.",
-            "ru": "ARMED, или запись не нужна."
-          },
-          "targets": [
-            "rigol"
           ]
         }
       ]
@@ -2744,10 +2665,6 @@
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: both ESP32-C3 boards reach 3.93-4.06 V on 3V3 at USB power-up (limit 3.6 V). One prototype-only start with the DFR0845 logic side was approved on 2026-12-19, accepting possible board damage. EN reset or avoiding hot-plug is not a fix. That start was not captured. A later one, with the DFR0845 and SEN0601, reached 3.77 V on 2026-12-20, still above the limit. The first SEN0601 reading worked on 2026-12-20; this does not prove the start is safe.",
-      "ru": "НЕ УСТРАНЕНО: обе платы ESP32-C3 дают 3,93-4,06 В на 3V3 при подаче USB (предел 3,6 В). 2026-12-19 разрешён один прототипный старт со стороной логики DFR0845 с принятием риска повреждения платы. Сброс EN или отказ от горячего подключения не являются исправлением. Этот старт не записан. Более поздний, с DFR0845 и SEN0601, дал 3,77 В 2026-12-20, это всё ещё выше предела. Первое показание SEN0601 получено 2026-12-20; это не доказывает безопасность старта."
-    },
-    {
       "en": "T takes the ESP32 TX (GPIO18), R feeds the ESP32 RX (GPIO19), per the DFRobot V1.0 schematic (TXD is the transceiver's driver input, RXD its receiver output) and wiring diagram. Do not cross them. Follow the printed position, not only the cable colour.",
       "ru": "T принимает TX ESP32 (GPIO18), R идёт на RX ESP32 (GPIO19), по схеме DFRobot V1.0 (TXD это вход передатчика, RXD это выход приёмника) и их рисунку подключения. Не перекрещивайте. Ориентируйтесь на надпись на плате, а не только на цвет провода."
     },
@@ -2782,6 +2699,10 @@
     {
       "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
       "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+    },
+    {
+      "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
+      "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
     }
   ],
   "kind": "walkthrough",
@@ -2793,5 +2714,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-18T23:03:18.000Z",
-  "updatedAt": "2026-12-20T14:40:42.000Z"
+  "updatedAt": "2026-12-20T15:51:23.000Z"
 }

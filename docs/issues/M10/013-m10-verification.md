@@ -57,8 +57,7 @@ Only `mosquitto` and `edge-controller` from `deploy/docker-compose.yml` were run
 with the cloud disabled and the API on loopback.
 
 Still open: calibration provenance, repeatability in the intended soil, missing
-and stale readings on real hardware, and the relevant host tests. The 3V3 startup
-overshoot also remains unresolved. No UI exists yet (M12).
+and stale readings on real hardware, and the relevant host tests. No UI exists yet (M12).
 
 ## Verification
 

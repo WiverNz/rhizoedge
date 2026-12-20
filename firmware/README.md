@@ -378,9 +378,8 @@ black GND, yellow A, blue B; 12V-IN stays empty.
 all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 `provision show` prints no `soil` line, flash a current build first, with
 `--partition-table partitions.csv` so saved settings survive.
-**Unresolved:** the 3V3 startup overshoot on both boards (see the
-[DHO814 runbook](../docs/hardware/rigol-dho814.md)). One start with the DFR0845
-and SEN0601 fitted reached 3.77 V (2026-12-20). This is a prototype exception, not approval for regular use.
+The 3V3 startup overshoot is a
+[known issue, accepted for the prototype](../docs/hardware/rigol-dho814.md#3v3-startup-overshoot-known-issue---risk-accepted-prototype).
 
 **Moisture calibration.** Take one drier and one wetter sample of the same soil
 whose water content you know: fill a measured volume of air-dry soil, and add a

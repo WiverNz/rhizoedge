@@ -807,10 +807,6 @@
   ],
   "warnings": [
     {
-      "en": "UNRESOLVED: 3V3 overshoots at USB power-up (DHO814), limit 3.6 V: board #1 3.93-4.06 V earlier; with the DFR0845 and SEN0601 on 2026-12-20 3.77 V from the PC and 3.79 V from a power bank; board #2 3.93 V. A power bank does not help. Avoid extra USB power cycles; pump disconnected.",
-      "ru": "НЕ УСТРАНЕНО: при подаче USB 3V3 даёт выброс (DHO814), предел 3,6 В: плата №1 ранее 3,93-4,06 В; с DFR0845 и SEN0601 2026-12-20 3,77 В от ПК и 3,79 В от повербанка; плата №2 3,93 В. Повербанк не помогает. Без лишних включений USB; насос отключён."
-    },
-    {
       "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
       "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
     },
@@ -833,6 +829,10 @@
     {
       "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
       "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+    },
+    {
+      "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
+      "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
     }
   ],
   "kind": "current-state",
@@ -841,5 +841,5 @@
     "ru": "После перестановки на BB830. Положение по описанию владельца и трём фотографиям. Прозвонка не подтверждена."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-20T15:46:23.263Z"
+  "updatedAt": "2026-12-20T15:51:23.861Z"
 }
