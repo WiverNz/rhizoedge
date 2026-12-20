@@ -41,6 +41,9 @@ fn text(at: i64) -> Value {
 /// start is worked out from the run time and kept inside the period in which the
 /// command was valid. `time_basis` and `uncertainty_ms` say so.
 fn pump_item(run: &PumpRun) -> Value {
+    if run.mode == "detected" {
+        return detected_item(run);
+    }
     let report: Value = run
         .report_json
         .as_deref()
@@ -85,7 +88,12 @@ fn pump_item(run: &PumpRun) -> Value {
         "id":format!("pump:{}", run.id), "source":"pump_ledger", "category":category,
         "type":if calibration { "pump_calibration" } else { "pump_run" },
         "origin":origin,
-        "verification":if completed { "device_confirmed" } else { "interrupted" },
+        "verification":match (completed, report.is_null()) {
+            (true, false) => "device_confirmed",
+            // A ledger row without the device's own report.
+            (true, true) => "recorded",
+            (false, _) => "interrupted",
+        },
         "start":text(start), "end":end.map(text), "duration_ms":duration,
         "time_basis":basis, "uncertainty_ms":(uncertainty > 0).then_some(uncertainty),
         "volume_ml":run.delivered_ml.or(report["delivered_ml"].as_f64()),
@@ -96,6 +104,27 @@ fn pump_item(run: &PumpRun) -> Value {
             _ => None,
         },
         "command_id":run.command_id, "plant_id":run.plant_id, "sensor_id":null, "point":null,
+        "note":null, "editable":false, "reviewable":false,
+    })
+}
+
+/// A watering that the plant loop inferred from a sensor (M5-007). It sits in
+/// the watering ledger because it starts a cooldown, but no pump ran, so it is a
+/// suspicion like any other and never a confirmed run.
+fn detected_item(run: &PumpRun) -> Value {
+    json!({
+        "id":format!("ledger:{}", run.id), "source":"watering_ledger",
+        "category":"suspected_watering", "type":"suspected_watering",
+        "origin":"detector", "verification":"suspected",
+        "start":text(run.reported_at), "end":null, "duration_ms":null,
+        "time_basis":"sensor_data", "uncertainty_ms":null,
+        "volume_ml":run.delivered_ml, "requested_ml":null,
+        "detail":if run.delivered_ml.is_some() {
+            "Inferred by the plant loop. The amount is an estimate. Kept for the watering cooldown"
+        } else {
+            "Inferred by the plant loop. Kept for the watering cooldown"
+        },
+        "command_id":null, "plant_id":run.plant_id, "sensor_id":null, "point":null,
         "note":null, "editable":false, "reviewable":false,
     })
 }
@@ -885,6 +914,36 @@ mod tests {
             assert_eq!(status, 403, "{method}");
             assert_eq!(body["error"]["code"], "event_immutable");
         }
+    }
+
+    #[tokio::test]
+    async fn a_watering_inferred_by_the_plant_loop_is_not_a_pump_run() {
+        let api = api().await;
+        sqlx::query("INSERT INTO plants(plant_id,name,created_at) VALUES('fern','fern',0)")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        rhizo_storage::repo::plant::insert_detected_watering(
+            &api.db,
+            "fern",
+            Some("plant-node-01"),
+            base().timestamp_millis() - 60_000,
+            Some(120.0),
+            &json!({"source":"moisture"}),
+        )
+        .await
+        .unwrap();
+        let all = items(&api, 60).await;
+        assert_eq!(all.len(), 1);
+        for (field, value) in [
+            ("category", "suspected_watering"),
+            ("origin", "detector"),
+            ("verification", "suspected"),
+            ("source", "watering_ledger"),
+        ] {
+            assert_eq!(all[0][field], value, "{field}");
+        }
+        assert_eq!(all[0]["reviewable"], false);
     }
 
     #[tokio::test]

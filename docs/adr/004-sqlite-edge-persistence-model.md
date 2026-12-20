@@ -431,6 +431,10 @@ On 2026-12-20 the two later files, `0002_plant_lockouts.sql` and
 release or deployment to upgrade. The backfill from `plants.lockout_reason` went with
 them.
 
+Also on 2026-12-20 the tables `annotations` and `annotation_revisions` and three
+indexes went straight into the baseline. The owner's one prototype database is
+aligned by adding the missing objects and recording the new checksum.
+
 The automatic backup in `storage::migrate::run` precedes that upgrade. It also
 runs on a fresh create:
 `EdgeDb::connect` sets `journal_mode = WAL`, which writes the 4 KiB header before

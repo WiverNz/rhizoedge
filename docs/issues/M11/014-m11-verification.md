@@ -70,3 +70,23 @@ ROADMAP.md
 docs/architecture/safety-invariants.md
 docs/testing/hil-runs/
 ```
+
+## Timeline integration
+
+The dashboard timeline reads pump runs from `watering_events` and
+`command_results`. This was checked with ledger rows and with the simulator. No
+real pump run has been recorded, so nothing here is verified for hardware.
+
+With the real driver, check or add:
+
+- [ ] `command.result` carries the measured `duration_ms` (M11-001, M11-002).
+      Without it the timeline shows a point, not an interval.
+- [ ] A start time. The result has none, so the start is worked out from the
+      report time. A late report moves it, within the validity of the command.
+- [ ] A run ended by a restart reports `interrupted` without a duration. It is
+      shown at the time of the command with an unknown amount.
+- [ ] A user's stop is a configuration change. Nothing links it to the run it cut.
+- [ ] `delivered_ml` stays an estimate until the pump is calibrated (M11-004).
+- [ ] `mode = manual` means "through the API". There is no login, so the timeline
+      cannot say which person it was.
+- [ ] One real automatic and one real manual run appear with the right origin.

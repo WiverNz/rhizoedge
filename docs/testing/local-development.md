@@ -365,6 +365,11 @@ cargo test -p rhizo-domain -- --nocapture prop_  # property tests with output
 PROPTEST_CASES=10000 cargo test -p rhizo-domain safety_006   # hammer one invariant
 ```
 
+The broker tests use `127.0.0.1:1883` unless `RHIZO_TEST_BROKER` names another,
+such as `mqtt://127.0.0.1:19984`. If a real Edge uses the broker on 1883, start a
+separate one for the tests. They publish as `plant-node-01`, and a real Edge
+stores that and can make the tests fail.
+
 `cargo test safety_` is the command that answers "are the invariants still
 enforced?". It should be reflexive before pushing anything that touches the
 domain crate.

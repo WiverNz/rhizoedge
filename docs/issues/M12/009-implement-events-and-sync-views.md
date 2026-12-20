@@ -68,3 +68,9 @@ cd ui/rhizo-ui && cargo tauri dev   # manual inspection
 ui/rhizo-ui/src/views/events.rs
 ui/rhizo-ui/src/views/sync.rs
 ```
+
+## Progress, 2026-12-20
+
+The telemetry dashboard lists device events for one device and range, with manual
+annotations and reported pump runs, filtered by category. Severity styling, sync
+status and quarantined items are not part of it, so this issue stays open.

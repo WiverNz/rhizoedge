@@ -71,3 +71,10 @@ cd ui/rhizo-ui && cargo test charts::
 ```text
 ui/rhizo-ui/src/components/chart.rs
 ```
+
+## Progress, 2026-12-20
+
+The [telemetry dashboard](../../../ui/rhizo-ui/README.md) draws moisture,
+temperature and EC as inline SVG with ranges, zoom, gaps and event markers.
+Watering events are marked from the ledger, from manual entries and as separate
+suspicions. The target band and weight are not drawn, so this issue stays open.

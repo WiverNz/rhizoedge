@@ -144,6 +144,29 @@ announcement and is cleared when the device stops declaring battery mode. Neithe
 field is a safety input, and neither widens the freshness threshold the
 irrigation gate uses (SAFETY-005).
 
+#### Measurement series and event timeline
+
+| Route | Purpose |
+|---|---|
+| `GET /devices/{id}/measurements/series` | Reduced soil series with gaps, faults and device events |
+| `GET /devices/{id}/measurements/export` | Every stored soil sample as CSV |
+| `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
+| `GET /devices/{id}/timeline/export` | The same and device events as CSV |
+| `POST /devices/{id}/annotations` | Record an event by hand |
+| `GET`, `PUT`, `DELETE /devices/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
+
+The `GET` routes except the last take `minutes`, or RFC 3339 `start` and `end`,
+for at most 90 days. `PUT` and `DELETE` name the `revision` they replace and get
+`409 revision_conflict` if it is no longer current. A client may choose the UUID
+in `POST`, so a retry stores one event.
+
+A request never sets `origin` or `verification`. A user's event is
+`user_reported`. A detector's event stays `suspected` until a user classifies it
+(`user_confirmed`) or dismisses it, and cannot be deleted. Pump runs and device
+events are `403 event_immutable`. Writes from a browser page need an allowlisted
+origin, or the origin of this host under an address or `localhost`. No route here
+can reach a command, a pump or a measurement.
+
 ### 2.4 Plants
 
 ```text

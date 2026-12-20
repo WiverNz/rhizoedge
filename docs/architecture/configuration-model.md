@@ -94,6 +94,9 @@ path = "/var/lib/rhizo/edge.sqlite"
 tick_interval_seconds = 30
 command_ttl_seconds   = 120
 
+[annotations]
+detect_watering = false      # note sudden moisture rises as suspected waterings
+
 [cloud]
 enabled  = false             # cloud is opt-in; absence is the default
 base_url = "http://localhost:8081"

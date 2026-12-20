@@ -69,6 +69,8 @@ the binding table's history. See §3 for what this does not cover.
 | Offline autonomous doses | `watering_events.origin = 'offline_autonomous'` |
 | Manual watering nobody commanded | `watering_events.mode = 'detected'` (from `detect::detect_manual_watering`) |
 | Budget charged | derived from rows, never a counter (SAFETY-006) |
+| Water added by hand, and other events a user enters | `annotations`, every version in `annotation_revisions`. Not part of the watering ledger: they charge no budget and start no cooldown |
+| Suspected watering on a device timeline | `annotations` with `origin = 'detector'` and the measured evidence |
 
 `watering_events` and `commands` are **ledger tables**: retention never deletes
 them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.

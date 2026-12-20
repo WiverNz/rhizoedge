@@ -405,7 +405,7 @@ pub fn EventList(ctx: Ctx) -> impl IntoView {
                         let place = [item.sensor_id.clone(), item.plant_id.as_ref().map(|p| format!("plant {p}"))]
                             .into_iter().flatten().collect::<Vec<_>>().join(" · ");
                         let (edit, yes, no, again) = (item.clone(), item.clone(), item.clone(), item.clone());
-                        let open = item.verification == "suspected";
+                        let open = item.reviewable && item.verification == "suspected";
                         let confirmed = item.reviewable && item.verification == "user_confirmed";
                         view! {
                             <li node_ref=row class=item.category.clone() class:dismissed=item.dismissed() class:picked=picked>

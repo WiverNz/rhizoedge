@@ -1,10 +1,70 @@
 # Soil telemetry for M10
 
-This early M12 slice implements a read-only Leptos CSR monitor and a
+This early M12 slice implements a Leptos CSR monitor with event annotations and a
 [desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This workspace
 is independent of the embedded Edge page at `/`, which includes controls.
 There is no plant binding requirement, MQTT client, command or configuration
 editor in this dashboard.
+
+## Events
+
+The timeline under the charts and the markers on them combine three records.
+Each entry shows its type, origin and verification separately.
+
+| Category | Origin | Verification | Comes from |
+|---|---|---|---|
+| Automatic watering | Edge automation, or the device while offline | Confirmed by the device, or interrupted | `watering_events`, `command_results` |
+| Manual device watering | User, through the water action | Confirmed by the device, or interrupted | `watering_events`, `command_results` |
+| Manual external watering | User, or a classified suspicion | Reported by you, or confirmed by you | `annotations` |
+| Suspected watering | Moisture detector | Suspected, or dismissed | `annotations`, or `watering_events` with mode `detected` |
+| Other | User, or the device event log | Reported by you, or recorded | `annotations`, `device_events` |
+
+- **Add an event** with the button, by clicking a time on a chart, or with the A
+  key on a focused chart. Choose the type, time, accuracy, duration, water amount,
+  sensor and note. Past and approximate times are fine, future times are not.
+- **Types** are manual external watering, sensor moved, calibration, soil changed,
+  maintenance and custom note. Use a custom note for anything else.
+- **Edit and delete** your own events. Earlier versions stay in the database.
+  Device records have no edit action.
+- **Filter** by category above the charts. The choice is stored in this browser.
+- **Export events** saves the timeline and device events as CSV.
+
+A pump run is listed only after the device reported it. A command that was
+refused, expired or never answered is not a run. The device reports no start
+time, so the start is the report time minus the run time, kept inside the period
+in which the command was valid. The amount is the device's estimate.
+
+### Suspected waterings
+
+Off by default. Set `RHIZO_EDGE__ANNOTATIONS__DETECT_WATERING=true` on Edge. It
+looks every five minutes for a sudden rise in soil moisture that lasts, and only
+writes a suspected event. It never waters, and nothing in the control path reads
+its events. It compares the 20 minutes before a rise with minutes 10 to 25 after
+it, so a finding appears about 25 minutes late. A rise needs at least 1.5 points,
+six times the noise, plus 1 point for each degree of temperature change, beyond
+the earlier drift. It ignores
+
+- changes across more than 5 minutes without data, or across a calibration
+- spikes, slow drift, and readings too erratic to judge
+- a rise within 12 hours after a sudden fall, as when a probe is taken out
+- a rise near a pump run, a restart, or an event you entered
+
+These limits are for raw readings and say nothing about what a plant needs. Small
+waterings will be missed, so record those yourself. Classify or dismiss each
+finding. A dismissed one is not suggested again.
+
+Plants with a control sensor also have the older detector of the plant loop. Its
+entries start a watering cooldown, so they appear as suspected but cannot be
+changed here.
+
+### What may write
+
+The dashboard can create, change and delete annotations, and nothing else. Caddy
+passes `POST`, `PUT` and `DELETE` only for annotation paths, only for a loopback
+host name, and only when `Origin` is the dashboard itself. Bodies are limited to
+16 KB. Edge checks the origin again and answers a browser preflight only for
+`[api].cors_allowed_origins`. There is no login: anyone who can reach the port on
+this computer can edit events.
 
 ## Using the dashboard
 
@@ -60,7 +120,8 @@ The dashboard starts none. Previously recorded simulator devices may still
 appear in the registry. The initial selection prefers online devices.
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
-GETs for the device list, latest readings, history, series and export. No Edge CORS change
+GETs for the device list, latest readings, history, series, timeline and exports,
+and writes for annotations only. No Edge CORS change
 or extra host API port is needed. Keep any existing host API mapping on
 loopback. Edge owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
@@ -69,27 +130,14 @@ For a separate upstream check, run
 an unavailable upstream. A 404 for history on a registered device usually
 means the running Edge predates the device history route.
 
-### Existing Edge migrations
+### Existing Edge database
 
-A dashboard rebuild never rebuilds Edge. Before upgrading Edge separately,
-check its deployed SQLx baseline. Commit `1e7c87f` changed a comment in
-`migrations/edge/0001_initial.sql`, changing the checksum. For an existing
-volume created with the `eb21818` baseline, the compatible local Edge image
-`rhizo-edge-edge-controller:telemetry-a61e391` uses the `a61e391` source with
-that one file from `eb21818`. Preserve the exact applied migration when
-rebuilding. Never clear the volume or edit migration records to fix a mismatch.
-
-To build the current Edge for such a volume, from the repository root in WSL:
-
-```bash
-src=$(mktemp -d "$HOME/rhizo-edge-src.XXXX")
-git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$src"
-git show eb21818:migrations/edge/0001_initial.sql > "$src/migrations/edge/0001_initial.sql"
-docker build -f "$src/deploy/edge-controller.Dockerfile" -t rhizo-edge-edge-controller:telemetry-series "$src"
-```
-
-This changes no container. Back up the volume and keep the previous image tag
-before recreating Edge with the new one. The new routes need no migration.
+A dashboard rebuild never rebuilds Edge. Events, export and ranges over 24 hours
+need the current Edge. While this is a prototype, schema changes go straight into
+`migrations/edge/0001_initial.sql`, so Edge refuses an older database with
+`migration 1 was previously applied but has been modified`. Add the missing
+tables and indexes to that database and record the new checksum, with Edge
+stopped and the volume backed up. Never clear the volume to get past the message.
 
 ### After reboot
 
@@ -204,6 +252,9 @@ dashboard shows no thresholds and gives no watering advice.
 ```bash
 cargo test --locked -p edge-controller --lib api::devices
 cargo test --locked -p edge-controller --lib api::series
+cargo test --locked -p edge-controller --lib api::annotations
+cargo test --locked -p edge-controller --lib watering_detector
+cargo test --locked -p rhizo-storage annotation
 cd ui/rhizo-ui
 cargo test --locked
 export PATH="$PATH:$PWD/target/tools"
@@ -236,7 +287,7 @@ python -X utf8 ui/rhizo-ui/tests/windows_demo.py
 
 The interaction checks need only the served page. They answer every API call
 themselves, so they touch no Edge or device. They cover ranges, gaps, hover,
-zoom, keyboard, themes, time zones, late answers, reconnects, export and an
+zoom, keyboard, events, themes, time zones, late answers, reconnects, export and an
 older Edge. `--url` selects another address.
 
 ```powershell
@@ -260,6 +311,11 @@ uses this probe to read telemetry.
 
 ## Not done yet
 
+- Event types are a fixed list. There is none for weather or for moving a plant.
+- An event belongs to one device. Nothing records weather or location on its own.
+- An entry from the plant loop's own detector cannot be dismissed here.
+- Real pump runs have not been seen yet. See
+  [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).
 - A selected range or device is not kept in the URL or across a reload.
 - No table of samples in the page. Use the arrow keys or the CSV export.
 - The chart does not mark which of several sensors an isolated event concerned,
