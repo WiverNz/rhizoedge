@@ -1,7 +1,7 @@
 # Rhizo Edge — Documentation Index
 
 Everything needed to implement Rhizo Edge without rediscovering the
-architecture. **M0–M8 are complete; M9 remains incomplete; M10 is IN PROGRESS.**
+architecture. **M0–M8 are complete; M9 remains incomplete; M10 is complete for the prototype; M11 is IN PROGRESS.**
 
 > **Four passes have amended the plan since M0 shipped.** In date order:
 >

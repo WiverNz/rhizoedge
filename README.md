@@ -7,7 +7,7 @@ irrigation**, using MQTT, local edge processing, ESP32 devices, and optional
 cloud synchronisation.
 
 > **Status: M0 through M8 complete; M9 IN PROGRESS with preserved gaps.
-> M10 IN PROGRESS, first real SEN0601 readings in SQLite/API; M11 and minimal M12 implementation can proceed on existing interfaces.**
+> M10 complete for the prototype; M11 and minimal M12 implementation can proceed on existing interfaces.**
 > **Permanent priority (2026-11-22): a working real-plant prototype, essential
 > safety, then deeper validation.** Follow the [short critical path](ROADMAP.md#2-shortest-path-to-the-first-plant-watering).
 > **Unless explicitly marked as implemented, the sections below describe the
@@ -583,7 +583,7 @@ supplies which measurement, and a threshold policy - after which
   "recommended_ml": 40.0,
   "reasons": [
     { "code": "moisture_below_target", "vwc": 24.1, "target_min": 28.0,
-      "message": "moisture 24.1% is below the target minimum of 28.0%" },
+      "message": "moisture level 24.1 is below the target minimum of 28.0" },
     { "code": "dry_for", "minutes": 42, "required": 30 }
   ]
 }

@@ -223,12 +223,18 @@ pub async fn gather(
     // The control reading, from the exact bound stream.
     let mut soil = None;
     if let Some(bound) = loaded.control() {
-        soil = read_scalar(db, &bound.binding, now_ms)
-            .await?
-            .map(|(value, received_at)| SoilSample {
-                moisture_vwc: value,
-                received_at,
-            });
+        soil = query::latest_measurement(
+            db,
+            bound.binding.device_id.as_ref(),
+            bound.binding.sensor_id.as_str(),
+            bound.binding.point.as_str(),
+            bound.binding.kind.as_str(),
+        )
+        .await?
+        .map(|row| SoilSample {
+            moisture_vwc: loaded.control_value(&row),
+            received_at: DateTime::from_timestamp_millis(row.received_at).unwrap_or(now),
+        });
     }
 
     // The pot scale, where one is bound.
@@ -292,8 +298,11 @@ pub async fn gather(
         .await?
         .map(|(reason, ..)| reason);
     let (latched, holds) = records(db, plant_id, now_ms).await?;
-    let automation =
+    let mut automation =
         AutomationPolicy::from_profile(&loaded.profile, loaded.plant.auto_watering_enabled, None);
+    if let Some(target) = loaded.moisture_target() {
+        automation.target_min_vwc = target;
+    }
 
     Ok(Gathered {
         state,

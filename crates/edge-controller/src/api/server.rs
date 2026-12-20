@@ -2,7 +2,8 @@
 #![allow(missing_docs)]
 use super::{
     ApiState, bindings, device_config, devices, health, intents, measurement_policies,
-    offline_policy, overview, plants, presets, profiles, recommendation, sync, watering,
+    moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation, sync,
+    watering,
 };
 use axum::{
     Router,
@@ -112,6 +113,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             get(bindings::get_actuator)
                 .put(bindings::put_actuator)
                 .delete(bindings::delete_actuator),
+        )
+        .route(
+            "/api/v1/plants/{id}/moisture-reference",
+            post(moisture_reference::record).delete(moisture_reference::clear),
         )
         // ------------------------------------------------ measurement policies
         .route(
@@ -229,6 +234,7 @@ fn bounded_route(path: &str) -> &'static str {
             Some("events") => "/api/v1/plants/{id}/events",
             Some("recommendation") => "/api/v1/plants/{id}/recommendation",
             Some("water") => "/api/v1/plants/{id}/water",
+            Some("moisture-reference") => "/api/v1/plants/{id}/moisture-reference",
             Some("apply-preset") => "/api/v1/plants/{id}/apply-preset",
             Some("auto-watering/enable" | "auto-watering/disable") => {
                 "/api/v1/plants/{id}/auto-watering"

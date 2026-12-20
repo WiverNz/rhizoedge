@@ -32,6 +32,17 @@
 </section>
 
 <section>
+  <h2>Moisture reference for this pot</h2>
+  <p id="reference" class="dim"></p>
+  <form id="references">
+    <button value="needs_water">Soil needs water now</button>
+    <button value="watered">Watered, drained and settled</button>
+    <button value="clear">Clear both</button>
+  </form>
+  <p class="dim">Each button saves the current raw reading. The index runs from 0 (needs water) to 100 (watered). It is valid only for this pot and probe position and is not a water content.</p>
+</section>
+
+<section>
   <h2>Supervised watering</h2>
   <button id="stop" type="button">STOP PUMP</button>
   <p class="dim">Stop also disables the pump. It stays disabled after a device reset until you enable it again. Keep the pump power plug within reach.</p>
@@ -55,7 +66,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const NAMES = { soil_moisture: "Moisture", soil_temperature: "Temperature", soil_ec: "EC", tank_level: "Tank", leak_state: "Leak" };
+const NAMES = { soil_moisture: "Moisture sensor, raw", soil_temperature: "Temperature", soil_ec: "EC", tank_level: "Tank", leak_state: "Leak" };
 const UNITS = { vwc_percent: "%", celsius: "°C", us_cm: "µS/cm", percent: "%", boolean: "" };
 let plant = null, deviceId = null, devices = [];
 
@@ -112,6 +123,16 @@ async function refresh() {
         + (plant.has_actuator ? "" : ". No pump is bound.");
     $("device").className = !device || device.status !== "online" || device.stale ? "bad" : "dim";
     $("readings").replaceChildren(...Object.entries(plant.latest).map(([k, v]) => reading(k, v)));
+    const m = plant.moisture_index;
+    if (m?.ready) {
+      const box = document.createElement("div");
+      box.append(element("div", "Moisture index, relative", "dim"),
+        element("div", m.index === null ? "no valid reading" : m.index.toFixed(0) + " / 100", "value"),
+        element("div", "waters below " + m.water_below, "dim"));
+      $("readings").prepend(box);
+    }
+    $("reference").textContent = !m ? "Not recorded yet. Automatic watering needs both readings."
+      : "Needs water: " + (m.needs_water_raw?.toFixed(1) ?? "not recorded") + ". Watered: " + (m.watered_raw?.toFixed(1) ?? "not recorded") + ".";
     if (plant.lockouts?.length)
       $("readings").append(element("div", "Locked: " + plant.lockouts.map(l => l.reason).join(", "), "bad"));
   } catch (error) {
@@ -119,6 +140,18 @@ async function refresh() {
     $("device").className = "bad";
   }
 }
+
+$("references").onsubmit = async event => {
+  event.preventDefault();
+  if (!plant) return say("Choose a plant first.", true);
+  const point = event.submitter.value, path = "/plants/" + encodeURIComponent(plant.plant_id) + "/moisture-reference";
+  if (!confirm(point === "clear" ? "Clear both readings?" : "Save the current raw reading as \"" + event.submitter.textContent + "\"?")) return;
+  try {
+    await (point === "clear" ? api("DELETE", path) : api("POST", path, { point }));
+    say(point === "clear" ? "Cleared." : "Reading saved.");
+    refresh();
+  } catch (error) { say(error.message, true); }
+};
 
 // Every device gets the stop, so it works even when nothing is selected.
 $("stop").onclick = async () => {

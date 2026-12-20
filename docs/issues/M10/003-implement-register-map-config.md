@@ -1,6 +1,6 @@
 # Issue M10-003 — Implement register maps as configuration data
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: DONE — prototype slice; unticked criteria deferred.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-002
@@ -43,7 +43,7 @@ criterion unchecked and explicitly deferred; completion of this slice does not
 claim the deferred full scope passed.
 
 - [ ] A register map is selectable by name from config.
-- [ ] Scale, offset, and signedness are applied correctly.
+- [x] Scale, offset, and signedness are applied correctly.
 - [ ] A generic 3-in-1 map is built in.
 - [ ] An invalid map is rejected at load.
 - [ ] Adding a model requires no code change.

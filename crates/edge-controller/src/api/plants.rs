@@ -25,6 +25,7 @@ pub const MAX_RAW_POINTS: i64 = 5_000;
 struct Derived {
     state: Option<String>,
     latest: serde_json::Value,
+    moisture_index: serde_json::Value,
     bindings: serde_json::Value,
     thresholds: serde_json::Value,
     budget: serde_json::Value,
@@ -40,6 +41,7 @@ fn plant_json(plant: &plant_repo::PlantRow, derived: &Derived) -> serde_json::Va
         lockouts,
         state,
         latest,
+        moisture_index,
         bindings,
         thresholds,
         budget,
@@ -87,6 +89,9 @@ fn plant_json(plant: &plant_repo::PlantRow, derived: &Derived) -> serde_json::Va
         // existing clients; this is what refuses watering.
         "lockouts": lockouts,
         "latest": latest,
+        // Relative to this pot, never a water content. Null until a reference
+        // reading is recorded; `latest` keeps the raw value either way.
+        "moisture_index": moisture_index,
         "bindings": bindings,
         "thresholds": thresholds,
         "water_budget": budget,
@@ -178,6 +183,7 @@ async fn one(
         &Derived {
             state: plant_state,
             latest: serde_json::Value::Object(latest),
+            moisture_index: super::moisture_reference::view(&state.db, &loaded).await?,
             bindings,
             thresholds,
             budget,

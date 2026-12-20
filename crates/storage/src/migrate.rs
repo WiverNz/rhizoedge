@@ -133,9 +133,9 @@ mod tests {
     async fn canonical_baseline_contains_the_final_schema() {
         use sqlx::Row as _;
 
-        assert_eq!(MIGRATOR.iter().count(), 2);
+        assert_eq!(MIGRATOR.iter().count(), 3);
         let versions: Vec<i64> = MIGRATOR.iter().map(|m| m.version).collect();
-        assert_eq!(versions, [1, 2]);
+        assert_eq!(versions, [1, 2, 3]);
         let db = EdgeDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
 
@@ -167,6 +167,7 @@ mod tests {
                 "plant_dry_state",
                 "plant_events",
                 "plant_lockouts",
+                "plant_moisture_reference",
                 "plant_profiles",
                 "plant_recommendations",
                 "plant_state_current",

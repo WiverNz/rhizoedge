@@ -86,10 +86,10 @@ pub fn reason_json(reason: &Reason) -> serde_json::Value {
 pub fn reason_text(reason: &Reason) -> String {
     match *reason {
         Reason::MoistureBelowTarget { vwc, target_min } => {
-            format!("moisture {vwc:.1}% is below the target minimum of {target_min:.1}%")
+            format!("moisture level {vwc:.1} is below the target minimum of {target_min:.1}")
         }
         Reason::MoistureAtOrAboveTarget { vwc, target_min } => {
-            format!("moisture {vwc:.1}% is at or above the target minimum of {target_min:.1}%")
+            format!("moisture level {vwc:.1} is at or above the target minimum of {target_min:.1}")
         }
         Reason::DryFor { minutes, required } => {
             format!("dry for {minutes} minutes, past the {required}-minute confirmation")

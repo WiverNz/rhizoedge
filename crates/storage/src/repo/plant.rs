@@ -229,6 +229,88 @@ pub async fn delete(db: &EdgeDb, plant_id: &str, now: i64) -> Result<bool, Stora
     Ok(true)
 }
 
+// ---------------------------------------------------------- moisture reference
+
+/// The raw readings behind a plant's relative moisture index, and the stream
+/// they were taken from (M10-006).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MoistureReferenceRow {
+    pub device_id: String,
+    pub sensor_id: String,
+    pub point: String,
+    pub dry_raw: Option<f64>,
+    pub dry_at: Option<i64>,
+    pub wet_raw: Option<f64>,
+    pub wet_at: Option<i64>,
+}
+
+pub async fn moisture_reference(
+    db: &EdgeDb,
+    plant_id: &str,
+) -> Result<Option<MoistureReferenceRow>, StorageError> {
+    let row = sqlx::query(
+        "SELECT device_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at \
+         FROM plant_moisture_reference WHERE plant_id=?",
+    )
+    .bind(plant_id)
+    .fetch_optional(db.pool())
+    .await
+    .map_err(StorageError::from_sqlx)?;
+    Ok(row.map(|r| MoistureReferenceRow {
+        device_id: r.get("device_id"),
+        sensor_id: r.get("sensor_id"),
+        point: r.get("point"),
+        dry_raw: r.get("dry_raw"),
+        dry_at: r.get("dry_at"),
+        wet_raw: r.get("wet_raw"),
+        wet_at: r.get("wet_at"),
+    }))
+}
+
+/// Replaces or removes the references, and restarts the dry-duration count in
+/// the same transaction: time spent below the *old* threshold proves nothing
+/// about the new one.
+pub async fn put_moisture_reference(
+    db: &EdgeDb,
+    plant_id: &str,
+    row: Option<&MoistureReferenceRow>,
+    now: i64,
+) -> Result<(), StorageError> {
+    let mut tx = db.pool().begin().await.map_err(StorageError::from_sqlx)?;
+    sqlx::query("DELETE FROM plant_moisture_reference WHERE plant_id=?")
+        .bind(plant_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(StorageError::from_sqlx)?;
+    if let Some(row) = row {
+        sqlx::query(
+            "INSERT INTO plant_moisture_reference(plant_id,device_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at) \
+             VALUES(?,?,?,?,?,?,?,?)",
+        )
+        .bind(plant_id)
+        .bind(&row.device_id)
+        .bind(&row.sensor_id)
+        .bind(&row.point)
+        .bind(row.dry_raw)
+        .bind(row.dry_at)
+        .bind(row.wet_raw)
+        .bind(row.wet_at)
+        .execute(&mut *tx)
+        .await
+        .map_err(StorageError::from_sqlx)?;
+    }
+    sqlx::query(
+        "UPDATE plant_dry_state SET dry_ms=0,last_sample_at=?,updated_at=? WHERE plant_id=?",
+    )
+    .bind(now)
+    .bind(now)
+    .bind(plant_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(StorageError::from_sqlx)?;
+    tx.commit().await.map_err(StorageError::from_sqlx)
+}
+
 // ---------------------------------------------------------------- dry duration
 
 /// The persisted dry-duration accumulator (M5-006).

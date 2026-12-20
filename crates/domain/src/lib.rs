@@ -35,6 +35,7 @@ pub mod ec;
 pub mod ids;
 pub mod irrigation;
 pub mod measurement_policy;
+pub mod moisture_index;
 pub mod offline_policy;
 pub mod plant;
 pub mod plant_state;

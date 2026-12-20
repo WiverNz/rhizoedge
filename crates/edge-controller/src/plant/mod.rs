@@ -22,6 +22,7 @@ use rhizo_domain::binding::{
     DeclaredActuator, DeclaredCapabilities, DeclaredSensor, required_kinds,
 };
 use rhizo_domain::dry_duration::{DryConfig, DryDuration};
+use rhizo_domain::moisture_index::MoistureReference;
 use rhizo_domain::plant::{ActuatorBinding, BindingRole, MeasurementPolicy, SensorBinding};
 use rhizo_domain::profile::PlantProfile;
 use rhizo_domain::recommend::RecommendationInputs;
@@ -82,6 +83,9 @@ pub struct Loaded {
     pub actuator: Option<ActuatorBinding>,
     /// Per-measurement policies, decoded.
     pub policies: Vec<MeasurementPolicy>,
+    /// Both references for the bound probe, when they are recorded and usable.
+    /// Present, the plant is judged on the relative index instead of VWC.
+    pub moisture: Option<MoistureReference>,
 }
 
 impl Loaded {
@@ -101,6 +105,27 @@ impl Loaded {
     #[must_use]
     pub fn policy(&self, kind: &MeasurementKind) -> Option<&MeasurementPolicy> {
         self.policies.iter().find(|p| &p.kind == kind)
+    }
+    /// What a control reading means for a decision, or `None` when it may not be
+    /// used. The only place a raw moisture reading becomes usable.
+    ///
+    /// With references, the index of a raw reading. A reading the device itself
+    /// calibrated is on another scale and is refused rather than mixed in.
+    /// Without them, only a reading of `ok` quality counts, as before.
+    #[must_use]
+    pub fn control_value(&self, row: &query::MeasurementRow) -> Option<f64> {
+        let value = row.value_num.filter(|v| v.is_finite())?;
+        match self.moisture {
+            Some(reference) if row.quality == "uncalibrated" => reference.index(value),
+            Some(_) => None,
+            None => (row.quality == "ok").then_some(value),
+        }
+    }
+    /// The moisture threshold the references replace.
+    #[must_use]
+    pub fn moisture_target(&self) -> Option<f64> {
+        self.moisture
+            .map(|_| rhizo_domain::moisture_index::WATER_BELOW)
     }
     /// A binding for one kind, whatever its role.
     #[must_use]
@@ -199,13 +224,42 @@ pub async fn load(
         .iter()
         .map(policy_from_row)
         .collect();
-    Ok(Some(Loaded {
+    let mut loaded = Loaded {
         plant,
         profile,
         sensors,
         actuator,
         policies,
-    }))
+        moisture: None,
+    };
+    let stored = stored_reference(db, &loaded).await?;
+    loaded.moisture =
+        stored.and_then(|(row, _)| MoistureReference::new(row.dry_raw?, row.wet_raw?).ok());
+    Ok(Some(loaded))
+}
+
+/// The stored references with the control binding they belong to, or `None` when
+/// the plant has none for the probe it is bound to now.
+pub async fn stored_reference(
+    db: &EdgeDb,
+    loaded: &Loaded,
+) -> Result<Option<(plant_repo::MoistureReferenceRow, SensorBinding)>, rhizo_storage::StorageError>
+{
+    let Some(bound) = loaded
+        .control()
+        .map(|b| &b.binding)
+        .filter(|b| b.kind == MeasurementKind::SoilMoisture)
+    else {
+        return Ok(None);
+    };
+    let row = plant_repo::moisture_reference(db, loaded.plant.plant_id.as_str()).await?;
+    Ok(row
+        .filter(|row| {
+            row.device_id == bound.device_id.to_string()
+                && row.sensor_id == bound.sensor_id.as_str()
+                && row.point == bound.point.as_str()
+        })
+        .map(|row| (row, bound.clone())))
 }
 
 /// The template a plant falls back to when it names no profile.
@@ -339,9 +393,9 @@ pub async fn analyse(
             sample_age = Some(Duration::milliseconds(
                 now_ms.saturating_sub(latest.received_at).max(0),
             ));
-            match latest.value_num.filter(|v| v.is_finite()) {
-                Some(value) if latest.quality == "ok" => latest_moisture = Some(value),
-                _ => latest_invalid = true,
+            match loaded.control_value(&latest) {
+                Some(value) => latest_moisture = Some(value),
+                None => latest_invalid = true,
             }
         }
         let window = trend_window();
@@ -356,7 +410,17 @@ pub async fn analyse(
             5_000,
         )
         .await?;
-        let samples: Vec<TrendSample> = rows.iter().map(to_trend_sample).collect();
+        let samples: Vec<TrendSample> = rows
+            .iter()
+            .map(|row| {
+                let value = loaded.control_value(row);
+                TrendSample {
+                    value: value.unwrap_or(f64::NAN),
+                    valid: value.is_some(),
+                    ..to_trend_sample(row)
+                }
+            })
+            .collect();
         samples_in_window = samples.iter().filter(|s| s.valid).count();
         trend_value = trend::fit(&samples, window).map(|t| TrendVwcPerHour(t.per_hour));
         control_rows = rows;
@@ -370,10 +434,13 @@ pub async fn analyse(
             .last_sample_at
             .and_then(DateTime::from_timestamp_millis),
     };
-    let target_min = control
-        .and_then(|b| loaded.policy(&b.binding.kind))
-        .and_then(|p| p.target_min)
-        .unwrap_or(loaded.profile.target_min_vwc);
+    // A target written for VWC says nothing about the relative index.
+    let target_min = loaded.moisture_target().unwrap_or_else(|| {
+        control
+            .and_then(|b| loaded.policy(&b.binding.kind))
+            .and_then(|p| p.target_min)
+            .unwrap_or(loaded.profile.target_min_vwc)
+    });
     // Every sample not yet folded in, oldest first. Advancing one reading per
     // *tick* would make the debounce a property of how often the loop runs
     // rather than of what the plant did: a 30-second tick and a 5-minute cadence
@@ -391,9 +458,7 @@ pub async fn analyse(
         .iter()
         .filter(|row| row.received_at > already_seen)
     {
-        let value = row
-            .value_num
-            .filter(|v| v.is_finite() && row.quality == "ok");
+        let value = loaded.control_value(row);
         let at = DateTime::from_timestamp_millis(row.received_at).unwrap_or(now);
         dry.observe(value, at, &config);
     }

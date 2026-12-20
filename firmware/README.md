@@ -381,20 +381,15 @@ all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 The 3V3 startup overshoot is a
 [known issue, accepted for the prototype](../docs/hardware/rigol-dho814.md#3v3-startup-overshoot-known-issue---risk-accepted-prototype).
 
-**Moisture calibration.** Take one drier and one wetter sample of the same soil
-whose water content you know: fill a measured volume of air-dry soil, and add a
-measured volume of water (125 ml into 500 ml is about 25 points more). Read the
-sensor in each, then in the serial console:
+**Moisture reference.** The node sends raw moisture as `uncalibrated` and Edge keeps
+it unchanged. On the Edge page, with the probe in its final place in the pot, save the
+reading once when the soil needs water and once after watering, when it has drained
+and settled. Edge then shows a relative index, 0 to 100, and may water automatically
+below 10. It is not a water content, and it holds only for that pot and probe position.
+Without both readings automatic watering stays blocked.
 
-```text
-provision soil-cal 1 <raw_low> <vwc_low> <raw_high> <vwc_high>
-provision commit
-```
-
-Moisture between the two points is then sent as `ok` with the points as
-`calibration_ref`. Outside them it is held at the nearest point and marked
-`suspect`, which still blocks automatic watering. `provision soil-cal 1 clear`
-removes it, and so does `provision soil ...`. Temperature and EC stay uncalibrated.
+`provision soil-cal` maps the sensor to a *known* water content instead. It is not
+needed for the prototype, and its readings are not used together with the index.
 
 **Pump (DFR0523), software only so far.** GPIO5 sends 50 Hz servo pulses:
 1500 µs stop, 600 µs forward. Every boot leaves the pump disabled until a newer

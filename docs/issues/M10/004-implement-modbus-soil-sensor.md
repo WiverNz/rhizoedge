@@ -1,6 +1,6 @@
 # Issue M10-004 — Implement the Modbus soil sensor adapter
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: DONE — prototype slice; unticked criteria deferred.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-003
@@ -38,11 +38,11 @@ catch.
 
 ## Acceptance criteria
 
-- [ ] Readings flow from a mock responder through to telemetry.
-- [ ] A read failure publishes `null`.
-- [ ] **No stale or default value is ever published.**
+- [x] Readings flow from a mock responder through to telemetry.
+- [x] A read failure publishes `null`.
+- [x] **No stale or default value is ever published.**
 - [ ] Absent optional fields (no EC register) are omitted cleanly.
-- [ ] Host tests cover it with a fake UART.
+- [x] Host tests cover it with a fake UART.
 
 ## Verification
 
