@@ -7,7 +7,7 @@ irrigation**, using MQTT, local edge processing, ESP32 devices, and optional
 cloud synchronisation.
 
 > **Status: M0 through M8 complete; M9 IN PROGRESS with preserved gaps.
-> M10 READY to start; M11 and minimal M12 implementation can proceed on existing interfaces.**
+> M10 IN PROGRESS, first real SEN0601 readings in SQLite/API; M11 and minimal M12 implementation can proceed on existing interfaces.**
 > **Permanent priority (2026-11-22): a working real-plant prototype, essential
 > safety, then deeper validation.** Follow the [short critical path](ROADMAP.md#2-shortest-path-to-the-first-plant-watering).
 > **Unless explicitly marked as implemented, the sections below describe the

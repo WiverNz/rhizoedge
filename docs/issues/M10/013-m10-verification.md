@@ -1,6 +1,6 @@
 # Issue M10-013 — M10 verification and exit criteria
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: IN PROGRESS — real sensor path demonstrated.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-001, M10-002, M10-003, M10-004, M10-006, M10-007, M10-008, M10-009
@@ -38,11 +38,27 @@ Use actual observed behavior and report limitations. The first plant experiment 
 
 ## Acceptance criteria
 
-- [ ] SEN0601 → ESP32-C3 → MQTT → Edge → SQLite/API works with real readings.
+- [x] SEN0601 → ESP32-C3 → MQTT → Edge → SQLite/API works with real readings.
 - [ ] Configured units/scaling/calibration provenance and basic settling are documented.
 - [ ] Readings are plausible/repeatable in intended soil; missing/invalid/stale soil values block automatic watering.
 - [ ] Relevant host tests and one local sensor smoke pass.
 - [ ] Short outcome recorded; roadmap updated only to demonstrated status; deferred work remains open.
+
+## Result so far, 2026-12-20
+
+One SEN0601 (address 1) on board #1, read every 10 s. Edge stored moisture,
+temperature and EC in SQLite and returned them with timestamps through
+`/api/v1/plants/test-plant-01`: 15.7 %, 19.8 °C, 131–134 µS/cm, all
+`uncalibrated`. The three kinds are bound through the existing API, moisture as
+`control`, the others as `advisory`. No pump is bound and no command was issued;
+the recommendation is blocked by `no_actuator` and `sample_invalid`.
+
+Only `mosquitto` and `edge-controller` from `deploy/docker-compose.yml` were run,
+with the cloud disabled and the API on loopback.
+
+Still open: calibration provenance, repeatability in the intended soil, missing
+and stale readings on real hardware, and the relevant host tests. The 3V3 startup
+overshoot also remains unresolved. No UI exists yet (M12).
 
 ## Verification
 
