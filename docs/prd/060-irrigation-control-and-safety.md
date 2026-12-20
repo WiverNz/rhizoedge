@@ -191,8 +191,7 @@ out:
 - **F-060-41.** Each explicit-clear reason is a **latch**: one
   `plant_lockouts` row per `(plant, reason)`, written beside any other record and
   never replaced. Several can be active at once; each is cleared separately. An
-  unrecognised stored reason (`unknown`, or a name carried over by migration
-  `0002`) is also a latch, cleared by its exact name. There is no automatic
+  unrecognised stored reason (`unknown`, or any other name) is also a latch, cleared by its exact name. There is no automatic
   clear.
 - **F-060-42.** `lockout/clear` names one latch and removes only it, inside a
   `BEGIN IMMEDIATE` transaction that, for `leak`, re-reads the bound leak stream
@@ -307,7 +306,7 @@ plants            + lockout_cleared_by, lockout_cleared_at, lockout_until
 irrigation_state  + pre_dose_vwc, pre_dose_grams
 ```
 
-Since migration `0002` ([ADR-021](../adr/021-independent-plant-lockouts.md)) the
+Since [ADR-021](../adr/021-independent-plant-lockouts.md) the
 lockout state itself is `plant_lockouts (plant_id, reason, kind, since,
 hold_until)`, one row per independent latch or hold; the `plants.lockout_*`
 columns are a display summary that no decision reads.

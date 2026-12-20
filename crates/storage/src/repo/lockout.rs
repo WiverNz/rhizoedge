@@ -90,8 +90,8 @@ pub struct LockoutRecord {
 }
 
 /// How a legacy `(reason, hold_until)` pair is recorded, or `None` for a known
-/// derived reason that is not recorded at all. The same rule migration `0002`
-/// applies in SQL.
+/// derived reason that is not recorded at all. The same rule the original backfill
+/// applied in SQL.
 #[must_use]
 pub fn classify_legacy(reason: &str, hold_until: Option<i64>) -> Option<LockoutKind> {
     let known_non_latch = HOLD_REASONS.contains(&reason) || DERIVED_REASONS.contains(&reason);

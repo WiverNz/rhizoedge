@@ -149,6 +149,10 @@ is counted once. The `lockouts_total{reason}` counter follows the summary;
 
 ### 7. Migration
 
+> **2026-12-20:** the table is now part of `0001_initial.sql`. The forward migration
+> and its backfill described here were folded into the pre-release baseline once no
+> database still needed them. The text below is the original decision.
+
 `migrations/edge/0002_plant_lockouts.sql` is the first forward migration;
 `0001` is unchanged. The backfill is fail-closed and idempotent
 (`ON CONFLICT DO NOTHING`):

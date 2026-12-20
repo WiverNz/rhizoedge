@@ -97,7 +97,7 @@ pub fn timestamp(value: i64) -> Option<serde_json::Value> {
 /// records always read the same way. Each entry names its `kind`; a hold
 /// carries `hold_until` and is never `operator_clearable`; a latch is cleared by
 /// naming its `reason` exactly. `recognised: false` marks a stored name this
-/// edge does not know — typically carried over by migration `0002` — which
+/// edge does not know, for example one written by a newer version, which
 /// still refuses watering until an operator clears it by that name. Callers
 /// pass `repo::lockout::active`, so an expired hold never appears here.
 #[must_use]

@@ -146,8 +146,8 @@ No HTTP interface yet — the read API is M4.
 ## Data model
 
 Exactly the schema in [ADR-004](../adr/004-sqlite-edge-persistence-model.md).
-The canonical pre-release `0001_initial.sql` creates the complete edge schema
-through M5, including the ingestion tables, stable telemetry and command-result
+The canonical pre-release `0001_initial.sql` creates the complete edge schema,
+including the ingestion tables, stable telemetry and command-result
 effect identities, the bounded per-device status projection, M4 health and
 battery state, plant soft deletion, M5 analysis state, and preset provenance.
 Once the first release or deployment exists, this baseline is immutable and all

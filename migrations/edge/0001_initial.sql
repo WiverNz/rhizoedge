@@ -1,5 +1,5 @@
 -- Canonical pre-release baseline for the Rhizo Edge SQLite schema.
--- This is the complete schema through M6. Once the first release or deployment
+-- This is the complete schema. Once the first release or deployment
 -- exists, this file is immutable; all later schema changes require a new
 -- forward-only numbered migration.
 --
@@ -134,3 +134,32 @@ CREATE INDEX idx_plant_events_time ON plant_events(plant_id, occurred_at DESC);
 CREATE TABLE plant_recommendations (id INTEGER PRIMARY KEY AUTOINCREMENT, plant_id TEXT NOT NULL, decision TEXT NOT NULL, recommended_ml REAL, confidence REAL NOT NULL, reasons_json TEXT NOT NULL, blocked_by TEXT, evaluated_at INTEGER NOT NULL);
 CREATE INDEX idx_reco_plant_time ON plant_recommendations(plant_id, evaluated_at DESC);
 CREATE TABLE plant_threshold_state (plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, kind TEXT NOT NULL, severity TEXT NOT NULL, candidate TEXT, candidate_since INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(plant_id,kind));
+
+-- One row per independent lockout reason, so no writer can displace another's
+-- (ADR-021). `latch` is removed only by an operator clearing that one reason;
+-- `hold` expires by time only. Derived conditions (stale data, tank low, ...)
+-- are re-evaluated on every pass and are never recorded here.
+CREATE TABLE plant_lockouts (
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
+    reason TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('latch', 'hold')),
+    since INTEGER NOT NULL,
+    hold_until INTEGER,
+    CHECK ((kind = 'hold') = (hold_until IS NOT NULL)),
+    PRIMARY KEY (plant_id, reason)
+);
+
+-- Raw readings that define a plant's relative moisture index (M10-006). They
+-- belong to one probe in one pot, so the row names the bound stream: another
+-- control binding does not match it and the index is off. Either reading may be
+-- missing until it has been recorded.
+CREATE TABLE plant_moisture_reference (
+    plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id),
+    device_id TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    point TEXT NOT NULL,
+    dry_raw REAL,
+    dry_at INTEGER,
+    wet_raw REAL,
+    wet_at INTEGER
+);
