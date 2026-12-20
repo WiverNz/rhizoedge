@@ -1,8 +1,13 @@
 """Run in Windows Python against demo.sh in WSL. Uses installed Chrome."""
+import os
 import sys
 from playwright.sync_api import expect, sync_playwright
 
-EDGE = "http://127.0.0.1:18080"
+EDGE = os.environ.get("RHIZO_TEST_EDGE", "http://127.0.0.1:18080")
+PORT = os.environ.get("RHIZO_TEST_PORT", "18081")
+
+# Plots with at least one sample.
+DRAWN = ".plot svg:has(path[d^=M])"
 
 
 def check_origin(browser, origin):
@@ -13,25 +18,24 @@ def check_origin(browser, origin):
     page.on("request", lambda r: requests.append(r) if r.url.startswith(EDGE) else None)
     page.on("response", lambda r: responses.append(r) if r.url.startswith(EDGE) else None)
     page.goto(origin)
-    expect(page.locator("select")).to_have_value("monitor-sim")
-    expect(page.locator("article")).to_have_count(3)
-    for card, unit in zip(page.locator("article").all(), ["%", "°C", "µS/cm"]):
+    expect(page.locator("#device")).to_have_value("monitor-sim")
+    expect(page.locator(".card")).to_have_count(3)
+    for card, unit in zip(page.locator(".card").all(), ["%", "°C", "µS/cm"]):
         expect(card).to_contain_text("Simulator")
-        expect(card.locator("strong")).to_contain_text(unit)
-        expect(card.locator("svg path")).to_have_count(1)
-    page.get_by_role("button", name="15 min").click()
-    expect(page.locator("svg path")).to_have_count(3)
-    assert any("history?minutes=15" in r.url for r in responses)
-    if origin == "http://localhost:18081":
+        expect(card.locator(".value")).to_contain_text(unit)
+    with page.expect_response(lambda r: "series?minutes=15" in r.url):
+        page.get_by_role("button", name="15 minutes").click()
+    expect(page.locator(DRAWN)).to_have_count(3)
+    if origin.startswith("http://localhost"):
         # Observe a full automatic refresh without clicking another control.
-        page.wait_for_event("response", predicate=lambda r: "history?minutes=15" in r.url, timeout=16000)
-        expect(page.locator("svg path")).to_have_count(3)
+        page.wait_for_event("response", predicate=lambda r: "series?minutes=15" in r.url, timeout=16000)
+        expect(page.locator(DRAWN)).to_have_count(3)
     assert all(r.method == "GET" and "/api/v1/devices" in r.url for r in requests)
     for response in responses:
         assert response.status == 200, response.url
         assert response.headers.get("access-control-allow-origin") == origin, response.url
     assert not errors, errors
-    print(origin, page.locator("strong").all_inner_texts())
+    print(origin, page.locator(".value").all_inner_texts())
     page.close()
 
 
@@ -40,10 +44,10 @@ def check_diagnostics(browser):
     # Simulate the old allowlist while leaving the liveness endpoint reachable.
     page.route(EDGE + "/api/v1/devices", lambda route: route.fulfill(
         json={"devices": []},
-        headers={"Access-Control-Allow-Origin": "http://127.0.0.1:18081"},
+        headers={"Access-Control-Allow-Origin": f"http://127.0.0.1:{PORT}"},
     ))
-    page.goto("http://localhost:18081/")
-    expect(page.get_by_role("status")).to_contain_text("Check CORS for http://localhost:18081")
+    page.goto(f"http://localhost:{PORT}/")
+    expect(page.get_by_role("status")).to_contain_text(f"Check CORS for http://localhost:{PORT}")
     page.route(EDGE + "/**", lambda route: route.abort("connectionrefused"))
     page.reload()
     expect(page.get_by_role("status")).to_contain_text("Cannot connect to " + EDGE)
@@ -57,7 +61,7 @@ if __name__ == "__main__":
         chrome = pl.chromium.launch(channel="chrome")
         try:
             for host in ("localhost", "127.0.0.1"):
-                check_origin(chrome, f"http://{host}:18081")
+                check_origin(chrome, f"http://{host}:{PORT}")
             check_diagnostics(chrome)
             # A different origin must have no read permission on the demo API.
             response = pl.request.new_context().get(

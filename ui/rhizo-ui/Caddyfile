@@ -12,7 +12,7 @@
 	@write not method GET HEAD
 	@telemetry {
 		method GET
-		path_regexp ^/api/v1/devices(/[a-z0-9-]+/measurements/(latest|history))?$
+		path_regexp ^/api/v1/devices(/[a-z0-9-]+/measurements/(latest|history|series|export))?$
 	}
 	route {
 		respond @write 405

@@ -2,8 +2,8 @@
 #![allow(missing_docs)]
 use super::{
     ApiState, bindings, device_config, devices, health, intents, measurement_policies,
-    moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation, sync,
-    watering,
+    moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation,
+    series, sync, watering,
 };
 use axum::{
     Router,
@@ -56,6 +56,14 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route(
             "/api/v1/devices/{id}/measurements/history",
             get(devices::soil_history),
+        )
+        .route(
+            "/api/v1/devices/{id}/measurements/series",
+            get(series::series),
+        )
+        .route(
+            "/api/v1/devices/{id}/measurements/export",
+            get(series::export),
         )
         .route("/api/v1/quarantined-messages", get(devices::quarantined))
         .route("/api/v1/sync/status", get(sync::status))
@@ -219,6 +227,10 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/devices/{id}/measurements/latest"
     } else if path.ends_with("/measurements/history") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/measurements/history"
+    } else if path.ends_with("/measurements/series") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/measurements/series"
+    } else if path.ends_with("/measurements/export") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/measurements/export"
     } else if path.ends_with("/config") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/config"
     } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/devices/") {

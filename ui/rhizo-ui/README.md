@@ -6,6 +6,30 @@ is independent of the embedded Edge page at `/`, which includes controls.
 There is no plant binding requirement, MQTT client, command or configuration
 editor in this dashboard.
 
+## Using the dashboard
+
+- **Ranges.** 15 minutes to 30 days, or a custom start and end of up to 90
+  days, which is how long Edge keeps measurements. The range stays when you
+  switch devices.
+- **Reading a chart.** Hover for the value and time. The crosshair moves in all
+  charts together. Hatching means no valid sample, red means the sensor
+  reported a fault. Lines never cross either.
+- **Zoom.** Drag across a chart, or double-click to reset. **Return to live**
+  goes back to the last preset.
+- **Keyboard.** Focus a chart, then use the left and right arrows (with Shift
+  for ten samples), Home, End, `+` and `-`. Space marks a start, Enter zooms to
+  the marked range and Esc resets.
+- **Theme and time zone.** System theme follows the OS. Both choices are stored
+  in this browser only.
+- **Export CSV.** Every stored soil sample in the range shown, not the reduced
+  points: UTC receipt time, value, unit, quality, calibration reference,
+  origin, device time, boot ID and sequence. Faults, suspect samples and replay
+  are included, with an empty value where there was none.
+
+Ranges over 24 hours, events and export need an Edge with the `series` and
+`export` routes. With an older Edge the dashboard says so, disables those
+controls and keeps working for the last 24 hours.
+
 ## Persistent local dashboard
 
 With the existing Rhizo Edge stack running, open a WSL terminal at the
@@ -36,7 +60,7 @@ The dashboard starts none. Previously recorded simulator devices may still
 appear in the registry. The initial selection prefers online devices.
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
-GETs for the device list, latest readings and history. No Edge CORS change
+GETs for the device list, latest readings, history, series and export. No Edge CORS change
 or extra host API port is needed. Keep any existing host API mapping on
 loopback. Edge owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
@@ -54,6 +78,18 @@ volume created with the `eb21818` baseline, the compatible local Edge image
 `rhizo-edge-edge-controller:telemetry-a61e391` uses the `a61e391` source with
 that one file from `eb21818`. Preserve the exact applied migration when
 rebuilding. Never clear the volume or edit migration records to fix a mismatch.
+
+To build the current Edge for such a volume, from the repository root in WSL:
+
+```bash
+src=$(mktemp -d "$HOME/rhizo-edge-src.XXXX")
+git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$src"
+git show eb21818:migrations/edge/0001_initial.sql > "$src/migrations/edge/0001_initial.sql"
+docker build -f "$src/deploy/edge-controller.Dockerfile" -t rhizo-edge-edge-controller:telemetry-series "$src"
+```
+
+This changes no container. Back up the volume and keep the previous image tag
+before recreating Edge with the new one. The new routes need no migration.
 
 ### After reboot
 
@@ -124,12 +160,30 @@ for hardware.
 ## Data and limits
 
 Every 10 seconds the client reads `GET /api/v1/devices` and the selected
-device's `measurements/latest` and `measurements/history?minutes=60` under
-`/api/v1/devices/{id}/`. The latter accepts 1 to 1440 minutes and flags
-truncation beyond the newest 5,000 soil rows across the device. Times are
-UTC Edge receipt times. Gaps, invalid values, faults, suspect values,
-replay and calibration changes interrupt plotted lines. A missing history
-endpoint leaves latest readings available with a fallback stale age of 15 minutes.
+device's `measurements/latest`. It also reads `measurements/series` with either
+`minutes=60` or RFC 3339 `start` and `end`, all under `/api/v1/devices/{id}/`.
+Long ranges refresh less often, at most every 5 minutes, and a finished fixed
+range is read once.
+
+Edge reduces a range to at most about 720 points per stream. Up to one hour at
+the 10 second interval shows every sample. Longer ranges show the mean of each
+period with its minimum to maximum band. Statistics always cover every plotted
+sample. A period is never averaged across a calibration change.
+
+A line breaks after 1.5 telemetry intervals of silence, at every fault,
+invalid, suspect or replayed sample, and when quality or calibration changes.
+Breaks inside a reduced period are counted in its tooltip. Nothing is
+interpolated. The limit uses the current interval, so data recorded at a slower
+interval appears as separate dots.
+
+Events are the connection, sleep, restart and rejected reading rows that Edge
+recorded. At most 200 are listed, from the newest 2 million event rows. The
+event list says when older ones were not searched. A request that would read
+more than 3 million samples is refused with `range_too_dense`.
+
+`measurements/history` is unchanged: raw rows for 1 to 1440 minutes, with a flag
+when more than 5,000 exist. The dashboard uses it when `series` is missing.
+Times are when Edge received each sample.
 
 Source labels use firmware version, declared capabilities and stream identity.
 M10 SEN0601 inference also checks for three concurrent channels when samples
@@ -139,12 +193,17 @@ current metadata. Historical rows have no definitive producer identity.
 Raw moisture is the manufacturer's scaled percentage. After calibration
 firmware replaces it with VWC. The original register value cannot be recovered.
 The chart uses the reported values. Calibration references appear when the
-latest sample is also in the history response.
+latest sample is also in the range shown.
+
+**Uncalibrated** marks values that the device reported without a calibration.
+For the SEN0601 these are raw register values, not verified measurements. The
+dashboard shows no thresholds and gives no watering advice.
 
 ## Focused checks
 
 ```bash
 cargo test --locked -p edge-controller --lib api::devices
+cargo test --locked -p edge-controller --lib api::series
 cd ui/rhizo-ui
 cargo test --locked
 export PATH="$PATH:$PWD/target/tools"
@@ -175,7 +234,35 @@ a disallowed origin, and simulated blocked and unreachable requests.
 python -X utf8 ui/rhizo-ui/tests/windows_demo.py
 ```
 
+The interaction checks need only the served page. They answer every API call
+themselves, so they touch no Edge or device. They cover ranges, gaps, hover,
+zoom, keyboard, themes, time zones, late answers, reconnects, export and an
+older Edge. `--url` selects another address.
+
+```powershell
+python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
+```
+
+To run the same checks in WebView2, open the desktop build from
+[the spike](TAURI-SPIKE.md) with a debugging port, then connect to it.
+
+```powershell
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+cargo run --locked --manifest-path ui/rhizo-ui/src-tauri/Cargo.toml --features custom-protocol
+# In a second window with PYTHONPATH set:
+python -X utf8 ui/rhizo-ui/tests/windows_interaction.py --cdp http://127.0.0.1:9333
+```
+
 On fetch failure, a credential-free GET to `/health/live` checks whether
 the host responds. The browser hides the cause of blocked requests, so
 a reachable host is a cue to check CORS in DevTools. The dashboard never
 uses this probe to read telemetry.
+
+## Not done yet
+
+- A selected range or device is not kept in the URL or across a reload.
+- No table of samples in the page. Use the arrow keys or the CSV export.
+- The chart does not mark which of several sensors an isolated event concerned,
+  except for rejected readings.
+- Checked in Chrome and WebView2 on Windows. Not checked with a screen reader,
+  on a touch screen, or in Firefox or Safari.

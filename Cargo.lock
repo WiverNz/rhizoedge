@@ -564,6 +564,7 @@ dependencies = [
  "clap",
  "device-simulator",
  "figment",
+ "futures-util",
  "prometheus",
  "rhizo-cloud-client",
  "rhizo-domain",

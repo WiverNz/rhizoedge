@@ -12,6 +12,7 @@ pub mod plants;
 pub mod presets;
 pub mod profiles;
 pub mod recommendation;
+pub mod series;
 pub mod server;
 pub mod support;
 pub mod sync;

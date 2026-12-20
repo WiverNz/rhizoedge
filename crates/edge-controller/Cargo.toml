@@ -38,6 +38,8 @@ axum = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 figment = { workspace = true }
+# Already in the tree through axum. Streams the CSV export page by page.
+futures-util = { version = "0.3.34", default-features = false }
 prometheus = { workspace = true }
 rhizo-domain = { path = "../domain" }
 rhizo-cloud-client = { path = "../cloud-client" }

@@ -1,0 +1,403 @@
+"""Dashboard interaction checks with mocked Edge responses.
+
+Run in Windows Python. Only the static dashboard has to be served. Every API
+call is answered here, so no Edge, broker or device is involved.
+
+    python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
+    python -X utf8 ui/rhizo-ui/tests/windows_interaction.py --cdp http://127.0.0.1:9333
+
+With --cdp the checks run in an already open WebView2 window (see README.md).
+"""
+import argparse
+import datetime as dt
+import re
+import time
+from urllib.parse import parse_qs, urlparse
+from playwright.sync_api import expect, sync_playwright
+
+MIN, DAY = 60_000, 86_400_000
+T0 = int(time.time()) // 10 * 10_000
+SILENCE = (T0 - 30 * MIN, T0 - 24 * MIN)
+FAULT = (T0 - 15 * MIN, T0 - 12 * MIN)
+KINDS = {"soil_moisture": ("vwc_percent", 20), "soil_temperature": ("celsius", 22), "soil_ec": ("us_cm", 180)}
+CORS = {"Access-Control-Allow-Origin": "*"}
+
+
+def iso(ms):
+    return dt.datetime.fromtimestamp(ms / 1000, dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def utc_ms(text):
+    return round(dt.datetime.fromisoformat(text).timestamp() * 1000)
+
+
+def value(kind, t):
+    return KINDS[kind][1] + (t // 10_000) % 7 / 2
+
+
+def device(name, **extra):
+    return {"device_id": name, "name": None, "status": "online", "connectivity": "connected", "stale": False,
+            "last_seen_at": iso(int(time.time() * 1000)), "sample_age_seconds": 1,
+            "firmware_version": "rhizo-node-0.1.0",
+            "sensors": [{"sensor_id": "soil-1", "point": "soil-1", "kinds": list(KINDS), "healthy": True,
+                         "present": True, "calibrated": False, "errors": 0}], **extra}
+
+
+class Edge:
+    """A small stand-in for the REST API."""
+
+    def __init__(self):
+        self.queries, self.methods = [], set()
+        self.mode, self.slow_device = "ok", None
+        self.devices = [device("node-a"), device("node-b"), device("node-empty"),
+                        device("sim", firmware_version="0.1.0", status="offline", sensors=[
+                            {"sensor_id": "soil-0", "point": "default", "kinds": ["soil_moisture"], "healthy": True,
+                             "present": True, "calibrated": True, "errors": 0}])]
+
+    def handle(self, route):
+        request = route.request
+        url = urlparse(request.url)
+        if url.path == "/health/live":
+            return route.fulfill(status=200, body="")
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        self.methods.add(request.method)
+        if self.mode == "down":
+            return route.abort("connectionrefused")
+        reply = lambda body, status=200: route.fulfill(status=status, json=body, headers=CORS)
+        parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
+        if parts == [""]:
+            return reply({"devices": self.devices})
+        name, what = parts[0], parts[-1]
+        now = int(time.time() * 1000)
+        if what == "latest":
+            rows = [] if name in ("node-empty", "sim") else [
+                {"sensor_id": "soil-1", "point": "soil-1", "kind": k, "value": value(k, T0), "unit": unit,
+                 "quality": "uncalibrated", "received_at": iso(T0), "age_seconds": (now - T0) / 1000}
+                for k, (unit, _) in KINDS.items()]
+            return reply({"device_id": name, "measurements": rows})
+        self.queries.append((name, what, query))
+        if "minutes" in query:
+            end = now
+            start = end - int(query["minutes"]) * MIN
+        else:
+            start, end = utc_ms(query["start"]), utc_ms(query["end"])
+        if what == "export":
+            if self.mode == "no-export":
+                return reply({"error": {"code": "storage_error", "message": "series query failed", "details": {}}}, 500)
+            return route.fulfill(status=200, body="received_at,value\r\n", content_type="text/csv", headers=CORS)
+        if what == "history":
+            rows = [{"sensor_id": "soil-1", "point": "soil-1", "kind": k, "value": value(k, t), "unit": unit,
+                     "quality": "uncalibrated", "received_at": iso(t), "calibration_ref": None, "origin": "live"}
+                    for t in range(max(start, T0 - 60 * MIN) // 10_000 * 10_000 + 10_000, T0 + 1, 10_000)
+                    for k, (unit, _) in KINDS.items()]
+            return reply({"as_of": iso(now), "interval_seconds": 10, "stale_after_seconds": 900,
+                          "truncated": False, "measurements": rows})
+        if self.mode == "old":
+            return route.fulfill(status=404, body="", headers=CORS)
+        if name == self.slow_device:
+            time.sleep(1.5)
+        reply(self.series(name, start, end, now))
+
+    def series(self, name, start, end, now):
+        step = max(10_000, (end - start) // 600 // 10_000 * 10_000)
+        streams = []
+        for kind in KINDS if name.startswith("node-") and name != "node-empty" else ():
+            points, broken = [], None
+            for t in range((start // step + 1) * step, min(end, T0) + 1, step):
+                if step == 10_000 and SILENCE[0] < t < SILENCE[1]:
+                    broken = "silence"
+                    continue
+                if step == 10_000 and FAULT[0] <= t < FAULT[1]:
+                    broken = "excluded"
+                    continue
+                p = {"t": t, "v": value(kind, t), "s": 0}
+                if step > 10_000:
+                    p |= {"last": t + step - 10_000, "min": p["v"] - 1, "max": p["v"] + 1, "n": step // 10_000}
+                if broken and points:
+                    p["gap"] = broken
+                broken = None
+                points.append(p)
+            values = [p["v"] for p in points]
+            streams.append({
+                "sensor_id": "soil-1", "point": "soil-1", "kind": kind, "points": points,
+                "stats": values and {"count": len(values), "min": min(values), "max": max(values),
+                                     "avg": sum(values) / len(values)} or None,
+                "scales": [{"quality": "uncalibrated", "calibration_ref": None}], "excluded": {"fault": 18},
+                "faults": [{"start": FAULT[0], "end": FAULT[1] - 10_000, "n": 18}],
+                "newest": {"t": T0, "origin": "live", "calibration_ref": None}})
+        events = [{"t": SILENCE[0], "kind": "offline", "severity": "warning", "detail": {"reason": "connection_lost"}},
+                  {"t": SILENCE[1], "kind": "boot", "severity": "info", "detail": None},
+                  {"t": SILENCE[1] + 200, "kind": "device_restart", "severity": "info", "detail": None},
+                  {"t": SILENCE[1] + 400, "kind": "some_future_kind", "severity": "info", "detail": None}]
+        return {"as_of": iso(now), "start": iso(start), "end": iso(end), "bucket_seconds": step // 1000,
+                "interval_seconds": 10, "stale_after_seconds": 900, "streams": streams,
+                "events": {"items": [e for e in events if start <= e["t"] <= end], "complete_from": None}}
+
+
+def settle(page):
+    expect(page.locator(".charts:not(.loading)")).to_be_attached(timeout=15000)
+
+
+def click(page, name):
+    page.get_by_role("button", name=name, exact=True).click()
+    settle(page)
+
+
+def open_page(page, url):
+    page.goto(url)
+    expect(page.locator("path.line[d^=M]")).to_have_count(3, timeout=20000)
+    settle(page)
+
+
+def pressed(page):
+    return page.locator(".presets button[aria-pressed=true]").all_inner_texts()
+
+
+def background(page):
+    return page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+
+
+def check_ranges(page, edge):
+    for minutes, name in ((15, "15 minutes"), (60, "1 hour"), (360, "6 hours"), (720, "12 hours"), (1440, "24 hours"),
+                          (4320, "3 days"), (10080, "7 days"), (43200, "30 days")):
+        click(page, name)
+        assert edge.queries[-1] == ("node-a", "series", {"minutes": str(minutes)}), edge.queries[-1]
+        expect(page.locator("path.line[d^=M]")).to_have_count(3)
+        assert len(pressed(page)) == 1
+    # Reduced points show their spread and the range survives a device change.
+    expect(page.locator("path.band[d^=M]")).to_have_count(3)
+    page.select_option("#device", "node-b")
+    settle(page)
+    assert edge.queries[-1] == ("node-b", "series", {"minutes": "43200"}) and pressed(page) == ["30d"]
+    page.select_option("#device", "node-a")
+    click(page, "1 hour")
+
+
+def check_gaps(page):
+    chart = page.locator(".chart").first
+    expect(chart.locator(".fault")).to_have_count(1)
+    assert chart.locator(".gap").count() >= 2
+    # One line section each before, between and after the two interruptions.
+    assert chart.locator("path.line").get_attribute("d").count("M") == 3
+    # The boot row repeats the restart. Unknown kinds are not invented.
+    expect(chart.locator(".marker")).to_have_count(2)
+    assert "Disconnected" in chart.locator(".marker").first.get_attribute("title")
+    expect(page.locator("summary")).to_have_text("Device events in this range (2)")
+    expect(chart).to_contain_text("Uncalibrated")
+    expect(chart).to_contain_text("Samples not plotted: 18 sensor faults")
+
+
+def window_of(page, edge):
+    """The exact window of the last response, from the shared time axis."""
+    query = edge.queries[-1][2]
+    if "start" in query:
+        return utc_ms(query["start"]), utc_ms(query["end"])
+    end = int(time.time() * 1000)
+    return end - int(query["minutes"]) * MIN, end
+
+
+def check_hover(page, edge):
+    start, end = window_of(page, edge)
+    box = page.locator(".plot").first.bounding_box()
+    page.mouse.move(box["x"] + box["width"] * .9, box["y"] + 80)
+    expect(page.locator(".tooltip")).to_have_count(3)
+    assert len(set(page.locator(".crosshair").evaluate_all("all => all.map(e => e.style.left)"))) == 1
+    text = page.locator(".tooltip").first.inner_text()
+    shown = float(re.match(r"([\d.]+) %", text)[1])
+    clock = re.search(r"(\d\d):(\d\d):(\d\d)", text)
+    at = end - (end - start) // 10
+    near = [t for t in range(at // 10_000 * 10_000 - 20_000, at + 30_000, 10_000)
+            if time.strftime("%H:%M:%S", time.localtime(t / 1000)) == clock[0]]
+    assert len(near) == 1 and value("soil_moisture", near[0]) == shown, (text, near)
+    x = box["x"] + box["width"] * (SILENCE[0] + 3 * MIN - start) / (end - start)
+    page.mouse.move(x, box["y"] + 80)
+    expect(page.locator(".tooltip").first).to_contain_text("No valid sample")
+    page.mouse.move(5, 5)
+    expect(page.locator(".tooltip")).to_have_count(0)
+
+
+def check_zoom(page, edge):
+    start, end = window_of(page, edge)
+    box = page.locator(".plot").nth(1).bounding_box()
+    at = lambda share: box["x"] + box["width"] * share
+    page.mouse.move(at(.8), box["y"] + 50)
+    page.mouse.down()
+    page.mouse.move(at(.75), box["y"] + 50)
+    expect(page.locator(".selection")).to_have_count(3)
+    page.mouse.move(at(.6), box["y"] + 50)
+    page.mouse.up()
+    settle(page)
+    a, b = window_of(page, edge)
+    for got, share in ((a, .6), (b, .8)):
+        assert abs(got - (start + (end - start) * share)) < 30_000, (got, share)
+    click(page, "Reset zoom")
+    assert edge.queries[-1][2] == {"minutes": "60"}
+    # A click is not a zoom, and a fixed range leads back to live data.
+    count = len(edge.queries)
+    page.mouse.click(at(.5), box["y"] + 50)
+    assert len(edge.queries) == count
+    page.mouse.move(at(.2), box["y"] + 50)
+    page.mouse.down()
+    page.mouse.move(at(.4), box["y"] + 50, steps=3)
+    page.mouse.up()
+    click(page, "Return to live")
+    assert edge.queries[-1][2] == {"minutes": "60"} and pressed(page) == ["1h"]
+    page.mouse.move(5, 5)
+
+
+def check_keyboard(page, edge):
+    plot = page.locator(".plot").first
+    plot.focus()
+    page.keyboard.press("End")
+    expect(page.locator("[aria-live=polite]")).to_contain_text(f"Moisture % {value('soil_moisture', T0):g}, ")
+    page.keyboard.press("ArrowLeft")
+    expect(page.locator(".tooltip").first).to_contain_text(f"{value('soil_moisture', T0 - 10_000):g} %")
+    page.keyboard.press("Space")
+    for _ in range(3):
+        page.keyboard.press("Shift+ArrowLeft")
+    page.keyboard.press("Enter")
+    settle(page)
+    a, b = window_of(page, edge)
+    assert (a, b) == (T0 - 310_000, T0 - 10_000), (iso(a), iso(b))
+    expect(plot).to_be_focused()
+    page.keyboard.press("Escape")
+    settle(page)
+    assert edge.queries[-1][2] == {"minutes": "60"}
+    page.keyboard.press("+")
+    settle(page)
+    a, b = window_of(page, edge)
+    assert abs((b - a) - 30 * MIN) < 1000
+    page.keyboard.press("Escape")
+    settle(page)
+    plot.blur()
+
+
+def check_custom(page, edge):
+    page.select_option("#zone", "utc")
+    page.get_by_role("button", name="Custom").click()
+    page.get_by_label("From").fill("2026-03-02T10:00")
+    page.get_by_label("To", exact=True).fill("2026-03-02T09:00")
+    page.get_by_role("button", name="Apply").click()
+    expect(page.get_by_role("alert")).to_have_text("The end must be after the start.")
+    page.get_by_label("To", exact=True).fill("2026-03-09T10:00")
+    page.get_by_role("button", name="Apply").click()
+    settle(page)
+    assert edge.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
+    expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 UTC to Mar 9, 10:00:00 UTC")
+    assert page.locator(".x-axis").first.locator("span").first.inner_text() == "Mar 4"
+    page.select_option("#zone", "local")
+    expect(page.locator(".shown")).to_contain_text(
+        time.strftime("%H:%M:%S", time.localtime(utc_ms("2026-03-02T10:00:00+00:00") / 1000)))
+    click(page, "Return to live")
+
+
+def check_settings(page, url):
+    page.emulate_media(color_scheme="light")
+    light = background(page)
+    page.emulate_media(color_scheme="dark")
+    dark = background(page)
+    assert light != dark
+    page.select_option("#theme", "light")
+    assert background(page) == light
+    page.select_option("#zone", "utc")
+    open_page(page, url)
+    assert background(page) == light, "a saved theme overrides the OS after a reload"
+    expect(page.locator("#zone")).to_have_value("utc")
+    expect(page.locator(".card").first).to_contain_text(" UTC")
+    page.emulate_media(color_scheme="light")
+    page.select_option("#theme", "dark")
+    assert background(page) == dark
+    page.select_option("#theme", "system")
+    assert background(page) == light
+    page.select_option("#zone", "local")
+
+
+def check_export(page, edge, saves_files):
+    if saves_files:
+        with page.expect_download() as caught:
+            page.get_by_role("button", name="Export CSV").click()
+        assert re.fullmatch(r"rhizo-node-a-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv", caught.value.suggested_filename)
+        name, what, query = edge.queries[-1]
+        assert (name, what) == ("node-a", "export") and utc_ms(query["end"]) - utc_ms(query["start"]) == 60 * MIN
+    edge.mode = "no-export"
+    page.locator(".export:enabled").click(timeout=70000)
+    expect(page.get_by_role("alert")).to_have_text("Export failed · Edge: series query failed")
+    edge.mode = "ok"
+
+
+def check_devices(page, edge):
+    page.select_option("#device", "node-empty")
+    expect(page.locator(".empty")).to_have_count(3)
+    page.select_option("#device", "sim")
+    settle(page)
+    expect(page.locator(".status")).to_contain_text("Offline")
+    expect(page.locator(".status")).to_contain_text("Simulated")
+    expect(page.locator(".card")).to_have_count(3)
+    expect(page.locator(".card").nth(2)).to_contain_text("no such sensor")
+    # A late answer for one device must not replace the next one's data.
+    edge.slow_device = "node-b"
+    page.select_option("#device", "node-b")
+    page.select_option("#device", "node-empty")
+    page.wait_for_timeout(2500)
+    expect(page.locator(".empty")).to_have_count(3)
+    edge.slow_device = None
+    page.select_option("#device", "node-a")
+    expect(page.locator("path.line[d^=M]")).to_have_count(3)
+    expect(page.locator(".status")).to_contain_text("Hardware")
+
+
+def check_reconnect(page, edge):
+    edge.mode = "down"
+    banner = page.get_by_role("status").first
+    expect(banner).to_contain_text("Showing the last data received", timeout=25000)
+    expect(page.locator("path.line[d^=M]")).to_have_count(3)
+    edge.mode = "ok"
+    expect(page.get_by_role("status")).to_have_count(0, timeout=25000)
+
+
+def check_older_edge(page, edge, url):
+    edge.mode = "old"
+    open_page(page, url)
+    assert [q[1] for q in edge.queries[-2:]] == ["series", "history"]
+    for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True)):
+        assert page.get_by_role("button", name=name).is_disabled() == off, name
+    click(page, "15 minutes")
+    assert edge.queries[-1][1:] == ("history", {"minutes": "15"})
+    expect(page.locator("path.line[d^=M]")).to_have_count(3)
+    edge.mode = "ok"
+
+
+def run(page, url, saves_files):
+    edge, errors = Edge(), []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route(re.compile(r".*/(api/v1/devices|health/live).*"), edge.handle)
+    open_page(page, url)
+    assert page.locator("#device").input_value() == "node-a"
+    for name, check in (
+            ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
+            ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
+            ("keyboard", lambda: check_keyboard(page, edge)), ("custom range", lambda: check_custom(page, edge)),
+            ("settings", lambda: check_settings(page, url)), ("devices", lambda: check_devices(page, edge)),
+            ("reconnect", lambda: check_reconnect(page, edge)),
+            ("export", lambda: check_export(page, edge, saves_files)),
+            ("older Edge", lambda: check_older_edge(page, edge, url))):
+        check()
+        print("ok", name)
+    assert edge.methods == {"GET"}, edge.methods
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser()
+    args.add_argument("--url", default="http://127.0.0.1:18081/")
+    args.add_argument("--cdp", help="debugging address of a running WebView2 window")
+    args = args.parse_args()
+    with sync_playwright() as pl:
+        if args.cdp:
+            page = pl.chromium.connect_over_cdp(args.cdp).contexts[0].pages[0]
+            run(page, page.url, saves_files=False)
+            page.unroute_all(behavior="ignoreErrors")
+        else:
+            chrome = pl.chromium.launch(channel="chrome")
+            run(chrome.new_page(viewport={"width": 1280, "height": 1100}), args.url, saves_files=True)
+            chrome.close()

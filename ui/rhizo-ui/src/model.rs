@@ -1,19 +1,24 @@
+//! Edge responses and the rules that do not need a browser.
 use chrono::DateTime;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 pub const SOIL: [&str; 3] = ["soil_moisture", "soil_temperature", "soil_ec"];
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Device {
     pub device_id: String,
+    pub name: Option<String>,
     pub status: String,
     pub connectivity: String,
     pub stale: bool,
+    pub last_seen_at: Option<String>,
+    pub sample_age_seconds: Option<f64>,
     pub firmware_version: Option<String>,
     pub sensors: Vec<Sensor>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Sensor {
     pub sensor_id: String,
     pub point: String,
@@ -24,7 +29,7 @@ pub struct Sensor {
     pub errors: u64,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Sample {
     pub sensor_id: Option<String>,
     pub point: String,
@@ -38,6 +43,7 @@ pub struct Sample {
     pub origin: Option<String>,
 }
 
+/// Raw rows from an Edge without the `series` route.
 #[derive(Clone, Deserialize)]
 pub struct History {
     pub as_of: String,
@@ -47,10 +53,118 @@ pub struct History {
     pub measurements: Vec<Sample>,
 }
 
+/// Times inside streams and events are UTC epoch milliseconds.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Series {
+    pub as_of: String,
+    pub start: String,
+    pub end: String,
+    pub bucket_seconds: i64,
+    pub interval_seconds: i64,
+    pub stale_after_seconds: i64,
+    pub streams: Vec<Stream>,
+    pub events: Events,
+    /// Set for a window converted from `History`.
+    #[serde(skip)]
+    pub legacy: bool,
+    #[serde(skip)]
+    pub truncated: bool,
+}
+
+#[derive(Clone, Default, PartialEq, Deserialize)]
+pub struct Events {
+    pub items: Vec<Event>,
+    /// Earlier events in the window are not listed.
+    pub complete_from: Option<i64>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Event {
+    pub t: i64,
+    pub kind: String,
+    pub detail: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Default, PartialEq, Deserialize)]
+pub struct Stream {
+    pub sensor_id: Option<String>,
+    pub point: String,
+    pub kind: String,
+    pub stats: Option<Stats>,
+    pub scales: Vec<Scale>,
+    pub excluded: BTreeMap<String, u64>,
+    pub faults: Vec<Fault>,
+    pub newest: Option<Newest>,
+    pub points: Vec<Point>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Stats {
+    pub count: u64,
+    pub min: f64,
+    pub max: f64,
+    pub avg: f64,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Scale {
+    pub quality: String,
+    pub calibration_ref: Option<String>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Fault {
+    pub start: i64,
+    pub end: i64,
+    pub n: u32,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Newest {
+    pub t: i64,
+    pub origin: String,
+    pub calibration_ref: Option<String>,
+}
+
+/// One sample, or the mean of the samples in a bucket.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Point {
+    pub t: i64,
+    pub v: f64,
+    pub s: usize,
+    pub last: Option<i64>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub n: Option<u32>,
+    pub gap: Option<String>,
+    pub breaks: Option<u32>,
+}
+
+impl Point {
+    pub fn until(&self) -> i64 {
+        self.last.unwrap_or(self.t)
+    }
+    pub fn mid(&self) -> i64 {
+        self.t + (self.until() - self.t) / 2
+    }
+    pub fn low(&self) -> f64 {
+        self.min.unwrap_or(self.v)
+    }
+    pub fn high(&self) -> f64 {
+        self.max.unwrap_or(self.v)
+    }
+}
+
 pub fn millis(text: &str) -> Option<i64> {
     DateTime::parse_from_rfc3339(text)
         .ok()
         .map(|t| t.timestamp_millis())
+}
+
+pub fn rfc3339(ms: i64) -> String {
+    DateTime::from_timestamp_millis(ms)
+        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+        .unwrap_or_default()
 }
 
 impl Sample {
@@ -68,6 +182,196 @@ impl Sample {
                 && millis(&self.received_at).is_some()
         })
     }
+}
+
+impl Series {
+    pub fn window(&self) -> Option<(i64, i64)> {
+        let window = (millis(&self.start)?, millis(&self.end)?);
+        (window.0 < window.1
+            && millis(&self.as_of).is_some()
+            && self.bucket_seconds >= 0
+            && (1..=86400).contains(&self.interval_seconds)
+            && self.stale_after_seconds > 0)
+            .then_some(window)
+    }
+
+    /// Silence longer than this is a gap. Edge applies the same limit.
+    pub fn join_ms(&self) -> i64 {
+        self.interval_seconds * 1500
+    }
+
+    /// Converts the raw 24 hour response of an older Edge, with the same rules
+    /// as the `series` route: leave out and break, never fill.
+    pub fn from_history(history: History, start: i64, end: i64) -> Option<Self> {
+        let mut out = Self {
+            start: rfc3339(start),
+            end: rfc3339(end),
+            as_of: history.as_of,
+            bucket_seconds: 0,
+            interval_seconds: history.interval_seconds,
+            stale_after_seconds: history.stale_after_seconds,
+            streams: Vec::new(),
+            events: Events::default(),
+            legacy: true,
+            truncated: history.truncated,
+        };
+        out.window()?;
+        let join = out.join_ms();
+        // Per stream: an excluded row since the last point, and a running fault.
+        let mut state: Vec<(bool, bool)> = Vec::new();
+        for row in history.measurements {
+            let Some(t) = millis(&row.received_at).filter(|t| (start..=end).contains(t)) else {
+                continue;
+            };
+            let value = row.valid();
+            let found = out.streams.iter().position(|s| {
+                s.kind == row.kind && s.point == row.point && s.sensor_id == row.sensor_id
+            });
+            let index = found.unwrap_or_else(|| {
+                out.streams.push(Stream {
+                    sensor_id: row.sensor_id.clone(),
+                    point: row.point.clone(),
+                    kind: row.kind.clone(),
+                    ..Stream::default()
+                });
+                state.push((false, false));
+                out.streams.len() - 1
+            });
+            let (stream, (broken, in_fault)) = (&mut out.streams[index], &mut state[index]);
+            let origin = row.origin.unwrap_or_default();
+            let reason = match (origin.as_str(), row.quality.as_str(), value) {
+                ("live", "fault", _) => Some("fault"),
+                ("live", "suspect", _) => Some("suspect"),
+                ("live", _, None) => Some("invalid"),
+                ("live", ..) => None,
+                _ => Some("replay"),
+            };
+            stream.newest = Some(Newest {
+                t,
+                origin,
+                calibration_ref: row.calibration_ref.clone(),
+            });
+            let Some(v) = value.filter(|_| reason.is_none()) else {
+                let reason = reason.unwrap_or("invalid");
+                *stream.excluded.entry(reason.into()).or_default() += 1;
+                *broken = true;
+                let continues = std::mem::replace(in_fault, reason == "fault");
+                match stream.faults.last_mut() {
+                    Some(run) if *in_fault && continues => (run.end, run.n) = (t, run.n + 1),
+                    _ if *in_fault => stream.faults.push(Fault {
+                        start: t,
+                        end: t,
+                        n: 1,
+                    }),
+                    _ => {}
+                }
+                continue;
+            };
+            *in_fault = false;
+            let scale = Scale {
+                quality: row.quality,
+                calibration_ref: row.calibration_ref,
+            };
+            let s = match stream.scales.iter().position(|known| *known == scale) {
+                Some(s) => s,
+                None => {
+                    stream.scales.push(scale);
+                    stream.scales.len() - 1
+                }
+            };
+            let gap = stream.points.last().and_then(|p| {
+                if *broken {
+                    Some("excluded")
+                } else if t - p.t > join {
+                    Some("silence")
+                } else {
+                    (p.s != s).then_some("scale")
+                }
+            });
+            *broken = false;
+            let stats = stream.stats.get_or_insert(Stats {
+                count: 0,
+                min: v,
+                max: v,
+                avg: 0.,
+            });
+            stats.count += 1;
+            stats.min = stats.min.min(v);
+            stats.max = stats.max.max(v);
+            stats.avg += (v - stats.avg) / stats.count as f64;
+            stream.points.push(Point {
+                t,
+                v,
+                s,
+                last: None,
+                min: None,
+                max: None,
+                n: None,
+                gap: gap.map(Into::into),
+                breaks: None,
+            });
+        }
+        Some(out)
+    }
+}
+
+/// One plotted stream. An empty sensor marks a quantity the device lacks.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Key {
+    /// Index into `SOIL`.
+    pub kind: usize,
+    pub point: String,
+    pub sensor: String,
+}
+
+impl Key {
+    pub fn matches(&self, kind: &str, point: &str, sensor: Option<&str>) -> bool {
+        SOIL[self.kind] == kind && self.point == point && self.sensor == sensor.unwrap_or("")
+    }
+    pub fn absent(&self) -> bool {
+        self.point.is_empty()
+    }
+    pub fn title(&self) -> &'static str {
+        ["Moisture", "Temperature", "Conductivity (EC)"][self.kind]
+    }
+    pub fn unit(&self) -> &'static str {
+        ["%", "°C", "µS/cm"][self.kind]
+    }
+    pub fn css(&self) -> &'static str {
+        ["moisture", "temperature", "ec"][self.kind]
+    }
+}
+
+pub fn keys(device: &Device, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
+    let mut out = std::collections::BTreeSet::new();
+    for (kind, name) in SOIL.into_iter().enumerate() {
+        let mut add = |point: &str, sensor: &str| {
+            out.insert(Key {
+                kind,
+                point: point.into(),
+                sensor: sensor.into(),
+            })
+        };
+        for s in &device.sensors {
+            if s.kinds.iter().any(|k| k == name) {
+                add(&s.point, &s.sensor_id);
+            }
+        }
+        for r in latest.iter().filter(|r| r.kind == name) {
+            add(&r.point, r.sensor_id.as_deref().unwrap_or(""));
+        }
+        for s in series.iter().filter(|s| s.kind == name) {
+            add(&s.point, s.sensor_id.as_deref().unwrap_or(""));
+        }
+        if !out.iter().any(|k| k.kind == kind) {
+            out.insert(Key {
+                kind,
+                point: String::new(),
+                sensor: String::new(),
+            });
+        }
+    }
+    out.into_iter().collect()
 }
 
 // Current status identifies the adapter, not the provenance of every past row.
@@ -109,55 +413,144 @@ pub fn source(
     "Source unknown"
 }
 
-// Each segment starts a new SVG subpath. Horizontal zero-length strokes with
-// round caps leave isolated observations visible without inventing neighbors.
-pub fn chart(rows: &[&Sample], start: i64, end: i64, interval: i64) -> Option<(String, f64, f64)> {
-    use std::fmt::Write;
-    let valid = |r: &&Sample| {
-        let t = millis(&r.received_at)?;
-        if !(start..=end).contains(&t)
-            || r.quality == "suspect"
-            || r.origin.as_deref() != Some("live")
-        {
-            return None;
-        }
-        Some((t, r.valid()?))
-    };
-    let (low, high) = rows
+/// `source`, with a check against the samples. The fake and real adapters can
+/// reuse a moisture stream, but a real register read, even a failed one, always
+/// emits all three channels together.
+pub fn stream_source(device: &Device, latest: &[Sample], key: &Key) -> &'static str {
+    let sensor = device
+        .sensors
         .iter()
-        .filter_map(valid)
-        .map(|(_, v)| v)
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| {
-            (l.min(v), h.max(v))
-        });
-    if low > high {
-        return None;
+        .find(|s| s.sensor_id == key.sensor && s.point == key.point);
+    let label = source(
+        device.firmware_version.as_deref(),
+        &key.point,
+        &key.sensor,
+        sensor,
+    );
+    let sample = latest
+        .iter()
+        .find(|r| key.matches(&r.kind, &r.point, r.sensor_id.as_deref()));
+    let complete = |r: &Sample| {
+        SOIL.iter().all(|k| {
+            latest.iter().any(|other| {
+                other.kind == *k
+                    && other.sensor_id == r.sensor_id
+                    && other.point == r.point
+                    && other.received_at == r.received_at
+            })
+        })
+    };
+    if label.starts_with("SEN0601") && sample.is_some_and(|r| !complete(r)) {
+        "Source unknown"
+    } else {
+        label
     }
-    let mut path = String::new();
-    let mut last = None;
-    for row in rows {
-        let Some((t, v)) = valid(row) else {
-            last = None;
-            continue;
-        };
-        let x = 600. * (t - start) as f64 / (end - start) as f64;
-        let y = if high == low {
-            50.
-        } else {
-            96. - 92. * (v - low) / (high - low)
-        };
-        let key = (&row.calibration_ref, &row.quality);
-        let join =
-            last.is_some_and(|(prev, k)| k == key && (0..=interval * 1500).contains(&(t - prev)));
-        let _ = write!(path, "{}{x:.2},{y:.2}h0", if join { "L" } else { "M" });
-        last = Some((t, key));
+}
+
+/// CSS class and short badge text for a source label.
+pub fn source_badge(label: &str) -> (&'static str, &'static str) {
+    if label.starts_with("SEN0601") {
+        ("hardware", "Hardware")
+    } else if label == "Source unknown" {
+        ("unknown", "Unknown source")
+    } else {
+        ("simulator", "Simulated")
     }
-    Some((path, low, high))
+}
+
+/// Text and tone for a recorded event. `None` is not shown on charts.
+pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
+    Some(match kind {
+        "offline" => ("Disconnected", "bad"),
+        "stale" => ("Telemetry stale", "bad"),
+        "device.isolated" => ("Isolated", "bad"),
+        "device_wake_missed" => ("Wake missed", "bad"),
+        "sensor_invalid" => ("Invalid reading rejected", "bad"),
+        "online" => ("Connected", "good"),
+        "device.reconciled" => ("Reconciled", "good"),
+        "device_restart" => ("Restarted", "note"),
+        "boot" => ("Boot", "note"),
+        "device_slept" => ("Asleep", "note"),
+        "device_woke" => ("Awake", "note"),
+        _ => return None,
+    })
+}
+
+impl Event {
+    /// The boot and restart rows of one reboot share a receipt time.
+    pub fn repeats(&self, others: &[Event]) -> bool {
+        self.kind == "boot"
+            && others
+                .iter()
+                .any(|e| e.kind == "device_restart" && (e.t - self.t).abs() < 2000)
+    }
+    /// Sensor events belong to one quantity, all others to the whole device.
+    pub fn concerns(&self, kind: &str) -> bool {
+        self.kind != "sensor_invalid"
+            || self
+                .detail
+                .as_ref()
+                .and_then(|d| d["kind"].as_str())
+                .is_none_or(|k| k == kind)
+    }
+    pub fn reason(&self) -> String {
+        self.detail
+            .as_ref()
+            .and_then(|d| d["reason"].as_str().or(d["kind"].as_str()))
+            .unwrap_or_default()
+            .replace('_', " ")
+    }
+}
+
+/// Devices report 32-bit values. Print what was reported, without the digits
+/// that widening to 64 bits adds.
+pub fn exact(v: f64) -> String {
+    (v as f32).to_string()
+}
+
+/// At most two decimals, for the summary above a chart.
+pub fn brief(v: f64) -> String {
+    ((v * 100.).round() / 100.).to_string()
+}
+
+pub fn mean(key: &Key, v: f64) -> String {
+    if key.kind == 2 {
+        format!("{v:.1}")
+    } else {
+        format!("{v:.2}")
+    }
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    pub fn row(second: i64, value: Option<f64>, quality: &str, origin: &str) -> Sample {
+        Sample {
+            sensor_id: Some("s".into()),
+            point: "p".into(),
+            kind: "soil_ec".into(),
+            value: value.map(Into::into),
+            unit: "us_cm".into(),
+            quality: quality.into(),
+            received_at: rfc3339(second * 1000),
+            age_seconds: None,
+            calibration_ref: None,
+            origin: Some(origin.into()),
+        }
+    }
+
+    pub fn converted(rows: Vec<Sample>, interval: i64) -> Series {
+        let history = History {
+            as_of: rfc3339(600_000),
+            interval_seconds: interval,
+            stale_after_seconds: 900,
+            truncated: false,
+            measurements: rows,
+        };
+        Series::from_history(history, 0, 600_000).unwrap()
+    }
+
     #[test]
     fn only_a_declared_three_channel_node_is_hardware() {
         let mut sensor = Sensor {
@@ -182,7 +575,9 @@ mod tests {
         );
         assert_eq!(source(Some("0.1.0"), "default", "ec-0", None), "Simulator");
         assert_eq!(source(node, "m9-bench", "", None), "Bench simulation");
+        assert_eq!(source_badge("Bench simulation").0, "simulator");
     }
+
     #[test]
     fn unrelated_boolean_streams_do_not_break_soil_decoding() {
         let row: Sample = serde_json::from_str(r#"{"point":"tray","kind":"leak_state","unit":"boolean","value":false,"quality":"ok","received_at":"1970-01-01T00:00:00Z"}"#).unwrap();
@@ -190,32 +585,65 @@ mod tests {
     }
 
     #[test]
-    fn invalid_readings_and_silence_break_lines() {
-        let mut a:Sample=serde_json::from_str(r#"{"point":"p","kind":"soil_ec","unit":"us_cm","value":0,"quality":"ok","origin":"live","received_at":"1970-01-01T00:00:00Z"}"#).unwrap();
-        assert_eq!(a.valid(), Some(0.));
-        let mut b = a.clone();
-        b.received_at = "1970-01-01T00:00:30Z".into();
-        let mut bad = a.clone();
-        bad.quality = "fault".into();
-        assert_eq!(
-            chart(&[&a, &b], 0, 60000, 10)
-                .unwrap()
-                .0
-                .matches('M')
-                .count(),
-            2
+    fn older_edge_rows_keep_gaps_faults_and_replay_apart() {
+        let series = converted(
+            vec![
+                row(0, Some(0.), "ok", "live"),
+                row(10, Some(10.), "ok", "live"),
+                row(20, None, "fault", "live"),
+                row(30, None, "fault", "live"),
+                row(40, Some(20.), "ok", "live"),
+                row(90, Some(30.), "ok", "live"),
+                row(100, Some(30.), "uncalibrated", "live"),
+                row(110, Some(999.), "ok", "replay"),
+            ],
+            10,
         );
+        let stream = &series.streams[0];
+        let gaps: Vec<_> = stream.points.iter().map(|p| p.gap.as_deref()).collect();
         assert_eq!(
-            chart(&[&a, &bad, &b], 0, 60000, 30)
-                .unwrap()
-                .0
-                .matches('M')
-                .count(),
-            2
+            gaps,
+            [None, None, Some("excluded"), Some("silence"), Some("scale")]
         );
-        a.unit = "celsius".into();
-        assert!(a.valid().is_none());
-        b.value = None;
-        assert!(chart(&[&a, &b], 0, 60000, 30).is_none());
+        assert_eq!(stream.faults.len(), 1);
+        assert_eq!(stream.faults[0].n, 2);
+        assert_eq!(stream.excluded["replay"], 1);
+        let stats = stream.stats.as_ref().unwrap();
+        assert_eq!((stats.count, stats.min, stats.max), (5, 0., 30.));
+        assert!((stats.avg - 18.).abs() < 1e-9);
+        assert_eq!(stream.newest.as_ref().unwrap().origin, "replay");
+    }
+
+    #[test]
+    fn a_wrong_unit_is_not_a_reading() {
+        let mut sample = row(0, Some(5.), "ok", "live");
+        assert_eq!(sample.valid(), Some(5.));
+        sample.unit = "celsius".into();
+        assert!(sample.valid().is_none());
+        assert!(
+            converted(vec![sample], 10).streams[0]
+                .excluded
+                .contains_key("invalid")
+        );
+    }
+
+    #[test]
+    fn reported_values_are_printed_without_widening_noise() {
+        assert_eq!(exact(15.699999809265137), "15.7");
+        assert_eq!(exact(184.), "184");
+        assert_eq!(brief(41.033394), "41.03");
+    }
+
+    #[test]
+    fn one_reboot_is_one_marker_and_unknown_kinds_have_none() {
+        let event = |kind: &str, t| Event {
+            t,
+            kind: kind.into(),
+            detail: None,
+        };
+        let all = [event("boot", 1000), event("device_restart", 1200)];
+        assert!(all[0].repeats(&all));
+        assert!(!event("boot", 90_000).repeats(&all));
+        assert!(event_label("reconciling").is_none());
     }
 }

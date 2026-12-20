@@ -11,14 +11,14 @@ use chrono::{SecondsFormat, TimeZone, Utc};
 use serde::Deserialize;
 use sqlx::Row as _;
 
-fn error(status: StatusCode, code: &str, message: &str) -> Response {
+pub(super) fn error(status: StatusCode, code: &str, message: &str) -> Response {
     (
         status,
         Json(serde_json::json!({"error":{"code":code,"message":message,"details":{}}})),
     )
         .into_response()
 }
-fn timestamp(value: Option<i64>) -> Option<String> {
+pub(super) fn timestamp(value: Option<i64>) -> Option<String> {
     value
         .and_then(|ms| Utc.timestamp_millis_opt(ms).single())
         .map(|v| v.to_rfc3339_opts(SecondsFormat::Millis, true))

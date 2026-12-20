@@ -31,6 +31,11 @@ isolated Edge restored all three readings and charts in the embedded build.
 A second launch and selecting 15 minutes changed the plotted UTC range
 from one hour to 16:29-16:44.
 
+On 2026-12-20 the reworked dashboard ran in the embedded build without changes
+to this shell. The interaction checks passed in WebView2 159 and a CSV export
+was saved. The debugging session chose the download folder, so the default
+save prompt of the window is still unchecked.
+
 Keep ADR-009 and PRD-120 on Tauri 2 pending further validation. The
 [Tauri 3 migration guide](https://v3.tauri.app/start/migrate/from-tauri-2/)
 shows the difference from a standard Tauri 2 builder. This shell adds one
