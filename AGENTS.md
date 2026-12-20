@@ -86,6 +86,17 @@ pinned and local inventory/instructions untracked. Do not bulk regenerate issues
 
 ## Git rules
 
+After staging new or changed scripts, run the CI check `Every script is executable`.
+Git must record mode `100755` for all shell, Python and PowerShell scripts under
+`scripts/`. Check the index even if the files run locally in WSL.
+
+```bash
+git ls-files -s -- 'scripts/*.sh' 'scripts/*.py' 'scripts/*.ps1' | awk '$1 != "100755" { print $4 }'
+```
+
+No output means the check passed. For each listed script, run
+`git update-index --chmod=+x <path>` and repeat the check.
+
 Read-only Git inspection and requested working-tree edits are allowed. Preserve unrelated user changes. Unless the user explicitly requests it, do not run `git commit`, `git push`, `git tag`, `git rebase`, `git reset --hard`, `git cherry-pick`, force-push, create a PR/release, or rewrite history.
 
 ## Bench Wiring
