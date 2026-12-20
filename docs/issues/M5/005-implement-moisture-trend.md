@@ -1,4 +1,4 @@
-# Issue M5-005 — Implement moisture trend computation
+# Issue M5-005 - Implement moisture trend computation
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M1-012
 
@@ -21,7 +21,7 @@ Compute a robust moisture slope, or nothing.
 
 ## Non-goals
 
-- Using the trend for a safety decision — it informs recommendations only.
+- Using the trend for a safety decision - it informs recommendations only.
 
 ## Dependencies
 

@@ -1,4 +1,4 @@
-# Issue M2-016 — Implement offline policy persistence and atomic activation
+# Issue M2-016 - Implement offline policy persistence and atomic activation
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008, M2-015
 
@@ -69,7 +69,7 @@ Two implementation decisions worth recording:
   failure the sequence exists to prevent.
 - **The read-back is from disk.** Verifying the copy still held in memory would
   prove only that the struct is intact, and would say nothing about what
-  actually reached storage — the thing that has to survive a power cut.
+  actually reached storage - the thing that has to survive a power cut.
   `StateStore::read_back` re-reads and re-checks the file's own checksum.
 
 ## Tests required

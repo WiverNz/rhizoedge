@@ -1,4 +1,4 @@
-# Issue M16-011 — Integrate delivery outcomes with the budget and lockouts
+# Issue M16-011 - Integrate delivery outcomes with the budget and lockouts
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-010
 
@@ -11,7 +11,7 @@ evidence costs.
 The temptation to resist is obvious: a witness reporting 28 ml for a 40 ml dose
 looks like 12 ml of budget the plant did not spend. Trusting that number in the
 permissive direction means a drifting or broken sensor reading low becomes a
-licence to water more — which converts a verification feature into a way around
+licence to water more - which converts a verification feature into a way around
 SAFETY-006.
 
 ## Goal
@@ -49,14 +49,14 @@ and loosening none.
 ## Implementation notes
 
 `max(estimated, measured)` is the entire arithmetic change and it can only ever
-charge **more**. Write it that way explicitly — not as a conditional preference
-for the measured value — so a reviewer can see in one line that the permissive
+charge **more**. Write it that way explicitly - not as a conditional preference
+for the measured value - so a reviewer can see in one line that the permissive
 direction is unreachable. The property test is the real guarantee: for arbitrary
 evidence, the charge is never below what the same result would be charged today
 without a witness.
 
-`no_delivery_detected` is **not** replaced. It answers a different question — did
-the plant respond — over a different timescale, and it still fires on two
+`no_delivery_detected` is **not** replaced. It answers a different question - did
+the plant respond - over a different timescale, and it still fires on two
 unresponsive doses. Verified Watering reaches the hydraulic conclusion on the
 first dose; the biological check stays where it is. Where they now disagree is
 informative: a *verified* delivery with no soil response means the water reached

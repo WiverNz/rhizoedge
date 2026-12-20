@@ -1,4 +1,4 @@
-# Issue M9-006 — Add serial provisioning
+# Issue M9-006 - Add serial provisioning
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-004
 
@@ -33,7 +33,7 @@ Restricting provisioning to the pre-network window (or an explicit unlock)
 matters: a serial console reachable at runtime is a credential-disclosure path
 on a device someone might place in a shared space.
 
-`show` must redact — the whole point of serial provisioning is that credentials
+`show` must redact - the whole point of serial provisioning is that credentials
 never appear in a binary or a log.
 
 ## Acceptance criteria

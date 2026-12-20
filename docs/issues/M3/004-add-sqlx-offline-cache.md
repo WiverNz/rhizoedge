@@ -1,11 +1,11 @@
-# Issue M3-004 — Add the sqlx offline query cache and its CI check
+# Issue M3-004 - Add the sqlx offline query cache and its CI check
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-003
 
 ## Context
 
 `sqlx::query!` verifies SQL against a real schema at compile time. CI has no
-database, so an offline cache is committed — and a stale cache produces
+database, so an offline cache is committed - and a stale cache produces
 confusing compile errors, so CI must verify it is current.
 
 ## Goal
@@ -20,7 +20,7 @@ Commit the offline cache and prevent it going stale unnoticed.
 
 ## Non-goals
 
-- Replacing `query!` with runtime-checked `query` — that would discard the benefit.
+- Replacing `query!` with runtime-checked `query` - that would discard the benefit.
 
 ## Dependencies
 
@@ -32,7 +32,7 @@ The CI check is `cargo sqlx prepare --check`, which fails if regeneration
 would change anything. Without it, a developer who forgets to regenerate breaks
 the build for everyone else with an error that does not mention the cache.
 
-Document the regeneration steps prominently — this is the single most confusing
+Document the regeneration steps prominently - this is the single most confusing
 failure mode `sqlx` produces.
 
 ## Acceptance criteria
@@ -52,7 +52,7 @@ failure mode `sqlx` produces.
 
 The first implementation satisfied the four original criteria with a single
 checked query (`SELECT count(*) FROM devices`) against 81 runtime-checked
-`sqlx::query(...)` calls — the exact substitution this issue's Non-goals
+`sqlx::query(...)` calls - the exact substitution this issue's Non-goals
 forbid. `cargo sqlx prepare --check` passed, and proved almost nothing: a
 column renamed in a later migration would have compiled and failed at runtime.
 The repository layer was converted afterwards, taking the cache from 1 query to

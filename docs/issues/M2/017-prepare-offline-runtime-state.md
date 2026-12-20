@@ -1,4 +1,4 @@
-# Issue M2-017 — Prepare offline runtime state and isolation mechanics
+# Issue M2-017 - Prepare offline runtime state and isolation mechanics
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-016, M2-007, M2-013, M2-014
 
@@ -33,7 +33,7 @@ without evaluating policy or autonomously actuating.
 
 - Offline policy evaluation (`M6-019`).
 - Autonomous offline watering decisions or dose scheduling (`M6-019`).
-- A simulator-specific copy of the offline rules — permanently forbidden.
+- A simulator-specific copy of the offline rules - permanently forbidden.
 - Firmware integration (`M9-016`).
 
 ## Dependencies
@@ -79,15 +79,15 @@ The bare `grep -rn 'evaluate_offline'` matches **documentation**: six doc
 comments explain that M2 does not evaluate and that M6-019 adds the one call.
 Exiting non-zero on those would mean a codebase that cannot describe its own
 boundary. The corrected greps above look for call expressions and skip comment
-lines — `evaluate_offline(` returns nothing, `validate_water_command(` returns
-exactly one line — and
+lines - `evaluate_offline(` returns nothing, `validate_water_command(` returns
+exactly one line - and
 `tests/single_actuation_path.rs::no_offline_evaluator_and_no_autonomous_dose_scheduler_exists`
 checks the same property as a test, along with the absence of `OfflineDecision`,
 `RefuseReason`, and any dose scheduler, and the *presence* of the `offline_seam`
 M6-019 connects.
 
 The seam is `Device::offline_seam(plant_id)`, whose return value is exactly the
-four arguments `rhizo_policy::evaluate_offline` takes — policy, persisted state,
+four arguments `rhizo_policy::evaluate_offline` takes - policy, persisted state,
 gathered inputs, monotonic elapsed. M6-019's change here is one call added at one
 call site.
 

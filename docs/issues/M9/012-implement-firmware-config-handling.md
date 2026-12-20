@@ -1,4 +1,4 @@
-# Issue M9-012 — Implement device configuration handling
+# Issue M9-012 - Implement device configuration handling
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-011
 
@@ -21,7 +21,7 @@ Apply and persist device configuration.
 
 ## Non-goals
 
-- Publishing config — the edge's job.
+- Publishing config - the edge's job.
 
 ## Dependencies
 
@@ -30,7 +30,7 @@ Apply and persist device configuration.
 ## Implementation notes
 
 Ignoring unrecognised fields is what makes adding a config field
-non-breaking across mixed firmware versions — and it also means an attempt to
+non-breaking across mixed firmware versions - and it also means an attempt to
 smuggle a safety limit through the config topic has no effect. Assert that.
 
 The monotonicity rule is easy to omit and its absence is invisible until a

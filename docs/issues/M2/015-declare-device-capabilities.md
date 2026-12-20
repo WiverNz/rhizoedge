@@ -1,4 +1,4 @@
-# Issue M2-015 — Declare device capabilities in status
+# Issue M2-015 - Declare device capabilities in status
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-003
 
@@ -32,7 +32,7 @@ Publish an accurate capability declaration in the simulator's retained status.
 ## Implementation notes
 
 Support `--actuators ''` producing a device with **no** actuators. That
-configuration is not an edge case to tolerate — it is the shape most real plants
+configuration is not an edge case to tolerate - it is the shape most real plants
 have, and SCEN-106 depends on being able to simulate it.
 
 Capabilities must match what the simulator actually publishes. A device that
@@ -57,8 +57,8 @@ cargo test -p device-simulator --test capabilities
 
 `connectivity.isolated_ms` is reported both ways: while isolated it is how long
 the current isolation has run, and while connected it is how long the **most
-recent** one lasted. The second is the only way the edge can ever learn it — a
-device cannot publish while it is isolated — and it is kept stable rather than
+recent** one lasted. The second is the only way the edge can ever learn it - a
+device cannot publish while it is isolated - and it is kept stable rather than
 reported once, so a lost status does not lose the fact that a plant ran alone
 for six hours. `mode` distinguishes the two readings.
 

@@ -1,4 +1,4 @@
-# Issue M3-011 — Add ingestion metrics
+# Issue M3-011 - Add ingestion metrics
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009, M0-006
 
@@ -35,7 +35,7 @@ limits `device_id` to `device_restarts_total`, where the fleet-size cardinality
 is the point. Adding it here multiplies every series by the device count.
 
 `storage_bytes` is sampled periodically rather than computed per request. It is
-the **on-disk footprint** — database, `-wal`, and `-shm` summed — not SQLite's
+the **on-disk footprint** - database, `-wal`, and `-shm` summed - not SQLite's
 logical page allocation. In WAL mode the log can outgrow the main database
 between checkpoints, and it is the sum that exhausts the volume.
 

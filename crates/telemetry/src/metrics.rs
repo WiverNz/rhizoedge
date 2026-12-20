@@ -1,7 +1,7 @@
 //! Metrics registry and Prometheus text rendering.
 //!
 //! Pull-based: the edge exposes `/metrics` and a Prometheus scrape or a `curl`
-//! in a terminal both work. No push gateway and no agent — a system whose
+//! in a terminal both work. No push gateway and no agent - a system whose
 //! entire premise is working when things are unavailable should not depend on
 //! a collector being available
 //! ([ADR-010](../../../../docs/adr/010-observability-strategy.md)).
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn an_empty_registry_renders_empty_but_valid() {
-        // Not the global registry — this asserts the format of the empty case
+        // Not the global registry - this asserts the format of the empty case
         // without depending on which other tests have run.
         let empty = Registry::new();
         let mut buf = Vec::new();

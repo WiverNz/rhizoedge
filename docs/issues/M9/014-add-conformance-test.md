@@ -1,4 +1,4 @@
-# Issue M9-014 — Add the simulator/firmware conformance test
+# Issue M9-014 - Add the simulator/firmware conformance test
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-011, M9-013
 
@@ -21,7 +21,7 @@ Prove the simulator and firmware behave identically at the protocol level.
 
 ## Non-goals
 
-- Timing equivalence — the physical models differ deliberately.
+- Timing equivalence - the physical models differ deliberately.
 
 ## Dependencies
 

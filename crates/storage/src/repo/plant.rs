@@ -7,8 +7,8 @@
 //! # Two invariants live at this layer on purpose
 //!
 //! **`auto_watering_enabled` is forced to `false` on insert**, in the storage
-//! layer rather than only in the API. A plant created by any path — HTTP, a
-//! preset, a future import — must be inert until a human opts in (SAFETY-012,
+//! layer rather than only in the API. A plant created by any path - HTTP, a
+//! preset, a future import - must be inert until a human opts in (SAFETY-012,
 //! F-050-01). A default in one caller is a default one other caller can forget.
 //!
 //! **Deleting a plant preserves its `watering_events`.** The ledger is the
@@ -199,7 +199,7 @@ pub async fn record_applied_preset(
 /// The deletion is announced with the canonical `plant.updated`, carrying
 /// `operation: "delete"` and the identity the plant had. ADR-005's catalogue has
 /// no `plant.deleted`, and a plant that simply stopped producing events would be
-/// indistinguishable in cloud history from one whose edge went quiet — the
+/// indistinguishable in cloud history from one whose edge went quiet - the
 /// deletion is a fact, and a fact is what an event is for.
 ///
 /// A second delete of the same plant changes no row and emits nothing.
@@ -873,7 +873,7 @@ mod tests {
 
     /// A soft delete is a real state change, and ADR-005's catalogue has no
     /// `plant.deleted` to spend on it. The canonical `plant.updated` carries it,
-    /// with the operation named and the identity the plant had — a plant that
+    /// with the operation named and the identity the plant had - a plant that
     /// merely stopped producing events would be indistinguishable in cloud
     /// history from one whose edge went quiet.
     #[tokio::test]

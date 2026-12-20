@@ -1,4 +1,4 @@
-# Issue M6-022 — Implement durable pending command intents for sleeping devices
+# Issue M6-022 - Implement durable pending command intents for sleeping devices
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-008, M6-009, M6-011, M6-016, M4-013
 
@@ -12,7 +12,7 @@ listening.
 A battery device is listening for a few seconds out of every fifteen minutes
 ([ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)). Publishing to
 it immediately means the message waits in the broker carrying a TTL minted before
-the device even went to sleep, and by the time it is delivered it is expired —
+the device even went to sleep, and by the time it is delivered it is expired -
 which is fail-closed and therefore not dangerous, but it does mean manual
 watering on a battery device would simply never work.
 
@@ -30,7 +30,7 @@ actually awake.
   `expired_before_wake`
 - Routing at request time: a device that is `connected` takes the existing
   immediate path unchanged; a device that is `sleeping` takes the intent path
-- The safety gate runs **twice** — once at request time to refuse obviously
+- The safety gate runs **twice** - once at request time to refuse obviously
   impossible requests early, and again in full at delivery
 - Delivery on wake: allocate one `command_id`, persist the command row, publish,
   in exactly the M6-008/M6-009 order
@@ -46,7 +46,7 @@ actually awake.
 
 ## Non-goals
 
-- Any MQTT change. No new topic, no retained command, no broker-side queue —
+- Any MQTT change. No new topic, no retained command, no broker-side queue -
   delivery happens while the device is connected and is an ordinary publish.
 - A queue of intents. One open water intent per plant, by design.
 - Intents for `tare` and `calibrate`. They are operator diagnostics with no
@@ -129,8 +129,8 @@ cargo test --test integration leak_during_sleep_refuses_at_delivery
 
 ## Documentation impact
 
-- [PRD 060](../../prd/060-irrigation-control-and-safety.md) — intent lifecycle.
-- [ADR-004](../../adr/004-sqlite-edge-persistence-model.md) — the new table.
+- [PRD 060](../../prd/060-irrigation-control-and-safety.md) - intent lifecycle.
+- [ADR-004](../../adr/004-sqlite-edge-persistence-model.md) - the new table.
 - [failure-model.md](../../architecture/failure-model.md) §3.
 
 ## Files likely affected

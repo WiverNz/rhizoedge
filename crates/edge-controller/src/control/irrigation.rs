@@ -9,7 +9,7 @@
 //! State is read from storage **every** tick and never from memory alone
 //! (F-060-13), and every transition is persisted with its side effect
 //! (F-060-14). Persisting each transition is what makes "what did the system
-//! think, and when" reconstructable months later — the question actually asked
+//! think, and when" reconstructable months later - the question actually asked
 //! when a plant dies.
 //!
 //! # Nothing here decides anything
@@ -208,8 +208,8 @@ pub async fn apply(
         IrrigationDecision::Lock { reason } => {
             lockout = Some(*reason);
             let name = plant::lockout_name(*reason);
-            // A latch derived on this pass — a detected leak, no delivery, max
-            // doses — is recorded *beside* whatever is already recorded, never
+            // A latch derived on this pass - a detected leak, no delivery, max
+            // doses - is recorded *beside* whatever is already recorded, never
             // in place of it (F-060-41). An answer that came from a record is
             // not recorded again, and nothing but a latch-class reason is ever
             // latched: holds are written by their own writers, and derived
@@ -267,7 +267,7 @@ pub async fn apply(
     }
 
     // The summary follows the decision: nothing to show once nothing blocks.
-    // Clearing it lifts nothing — every latch and hold lives in
+    // Clearing it lifts nothing - every latch and hold lives in
     // `plant_lockouts`, and the gate has just found none active. There is no
     // automatic clear any more, so there is nothing for a stale read to wipe.
     if !matches!(decision, IrrigationDecision::Lock { .. })

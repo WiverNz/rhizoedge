@@ -42,14 +42,14 @@ no version of this work where a real specimen is the first subject.
         tank sensor ──► reservoir ◄──────────┘
         leak sensor  (on the bench surface)
                           │
-                     measuring cup  ◄── pump outlet during stages 1–4
+                     measuring cup  ◄── pump outlet during stages 1-4
 ```
 
 Required for every stage:
 
 - an absorbent towel under everything
 - the reservoir on a tray
-- a physical means of cutting pump power that does not depend on firmware — a
+- a physical means of cutting pump power that does not depend on firmware - a
   switch in the pump's power line, within arm's reach
 
 That last item is not optional. It is the only safety mechanism in the room that
@@ -69,8 +69,8 @@ A stage is not attempted until the previous one passes completely. A failure
 sends you back to the bench, not forward with a note.
 
 **HIL-8 is planned and not yet written here.** M16 adds a verified-watering
-stage — blocked tube, disconnected tube, empty reservoir, restricted flow, and
-the mid-dose disconnect, restart, and leak cases — slotted **after HIL-6 and
+stage - blocked tube, disconnected tube, empty reservoir, restricted flow, and
+the mid-dose disconnect, restart, and leak cases - slotted **after HIL-6 and
 before HIL-7**, because a node that cannot tell a blocked tube from a delivered
 dose has no business being pointed at a plant. **M16-015** writes it, with its
 prerequisites, procedure, and pass criteria, and measures the constants it
@@ -81,7 +81,7 @@ note is where that reference lands until the stage exists.
 
 ---
 
-## HIL-1 — Boot safety (no water in the system)
+## HIL-1 - Boot safety (no water in the system)
 
 **Proves** SAFETY-011. **Prerequisite:** tubing disconnected, reservoir empty,
 external pull-down fitted. Use an oscilloscope or suitable logic analyzer for
@@ -101,11 +101,11 @@ The current devkitm1 profile is GPIO5, active high, with a 10 kΩ pull-down.
 
 **Pass criterion:** the pump driver input is never asserted except by an explicit
 validated command. If the pump so much as twitches during a reset, the pull-down
-on the driver gate is wrong — fix the hardware before continuing.
+on the driver gate is wrong - fix the hardware before continuing.
 
 ---
 
-## HIL-2 — Telemetry (still no water)
+## HIL-2 - Telemetry (still no water)
 
 **Proves** the M9/M10 telemetry path end to end.
 
@@ -123,7 +123,7 @@ on the driver gate is wrong — fix the hardware before continuing.
 
 ---
 
-## HIL-3 — Pump calibration (water, into a measuring cup)
+## HIL-3 - Pump calibration (water, into a measuring cup)
 
 **Prerequisite:** outlet in a measuring cup. HIL-1 passed.
 
@@ -136,7 +136,7 @@ on the driver gate is wrong — fix the hardware before continuing.
 
 **Pass criterion:** delivered volume within ±10 % of requested across five runs,
 and standard deviation below 5 % of the mean. Higher variance means an air lock,
-a partially occluded tube, or a failing pump head — investigate rather than
+a partially occluded tube, or a failing pump head - investigate rather than
 averaging it away.
 
 Record the calibration date. Peristaltic tubing hardens and flow degrades; this
@@ -144,10 +144,10 @@ is expected and is what `calibration_drift` detection exists for.
 
 ---
 
-## HIL-4 — Command safety (measuring cup)
+## HIL-4 - Command safety (measuring cup)
 
 **Proves** SAFETY-002, SAFETY-007. Publish directly to the MQTT command topic,
-bypassing the edge entirely — this stage tests the device's independent veto.
+bypassing the edge entirely - this stage tests the device's independent veto.
 
 - [ ] `requested_ml: 10000` → clamped to `FIRMWARE_MAX_ML_PER_RUN` or rejected.
       **Measure the cup.** Never more than the hard limit.
@@ -168,7 +168,7 @@ every simulator-based safety test until resolved.
 
 ---
 
-## HIL-5 — Safety hardware lockouts (measuring cup)
+## HIL-5 - Safety hardware lockouts (measuring cup)
 
 **Proves** SAFETY-003, SAFETY-004.
 
@@ -187,7 +187,7 @@ every simulator-based safety test until resolved.
 
 ---
 
-## HIL-6 — Full dry cycle (measuring cup, no plant)
+## HIL-6 - Full dry cycle (measuring cup, no plant)
 
 Run the complete automatic cycle against a cup of soil with the outlet in a
 **separate measuring cup**, so the soil does not actually receive the water.
@@ -211,14 +211,14 @@ Then repeat with the outlet **in the soil**, so absorption is real:
 
 ---
 
-## HIL-7 — Supervised plant
+## HIL-7 - Supervised plant
 
 Only after HIL-1 through HIL-6 pass completely.
 
 - [ ] Choose a **robust, inexpensive, easily replaced plant.** Not a specimen,
       not a gift, not something irreplaceable.
 - [ ] Set `max_daily_ml` to roughly half the value you believe is correct.
-- [ ] Set `dose_ml` small — 20–30 ml.
+- [ ] Set `dose_ml` small - 20-30 ml.
 - [ ] Run with `auto_watering_enabled = false` for **at least one week**,
       generating recommendations only. Compare every recommendation against your
       own judgement.
@@ -269,15 +269,15 @@ detectable across months.
 
 ## 5. What is deliberately not tested with hardware
 
-- **Cloud sync** — no hardware dependency; covered by M7/M8.
-- **Long-term soil probe accuracy** — requires laboratory reference measurement
+- **Cloud sync** - no hardware dependency; covered by M7/M8.
+- **Long-term soil probe accuracy** - requires laboratory reference measurement
   and is out of V1 scope.
-- **Pump lifetime** — a manufacturer specification, not something to discover.
-- **Sustained flood behaviour** — the whole design exists to prevent it; testing
+- **Pump lifetime** - a manufacturer specification, not something to discover.
+- **Sustained flood behaviour** - the whole design exists to prevent it; testing
   it would mean deliberately defeating SAFETY-007, which is not a test, it is a
   flood.
 
-## 6. Bench measurements — not HIL gates
+## 6. Bench measurements - not HIL gates
 
 M10-011 and M10-012 need the same bench and the same board, and their results are
 recorded alongside HIL runs in `docs/testing/hil-runs/`. They are deliberately
@@ -287,9 +287,9 @@ these gate a *claim*:
 | Measurement | Issue | Gates |
 |---|---|---|
 | Sensor power-on → time until stable usable reading | M10-011 | the configured `sensor_warmup_ms`, and an input to the energy budget |
-| Complete-system sleep current and wake-cycle energy | M10-012 | **every autonomy figure in the repository** — until it exists, all of them stay labelled targets ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §8) |
+| Complete-system sleep current and wake-cycle energy | M10-012 | **every autonomy figure in the repository** - until it exists, all of them stay labelled targets ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §8) |
 
-Neither involves water, and neither is on the HIL-1…HIL-7 critical path — nor
+Neither involves water, and neither is on the HIL-1…HIL-7 critical path - nor
 on HIL-8's, when M16 adds it. M10-012
 does need an instrument the HIL bench does not otherwise require: sleep current
 is microamps while wake current is hundreds of milliamps within the same second,

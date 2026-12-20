@@ -22,13 +22,13 @@
 # What is readable is the container's own address, and Docker's embedded DNS
 # answers a reverse lookup of it with the container name. That is where the
 # index comes from. Every failure falls back to replica 1, which is the
-# single-instance case and the overwhelmingly common one — a device that
+# single-instance case and the overwhelmingly common one - a device that
 # refused to start because DNS was slow would be a worse outcome than a device
 # that started as `plant-node-01`.
 set -eu
 
 if [ -n "${RHIZO_SIM_DEVICE_ID:-}" ]; then
-    # An explicitly named node — the battery profile's `battery-node-01`. Never
+    # An explicitly named node - the battery profile's `battery-node-01`. Never
     # scaled, so there is no index to derive.
     device_id="$RHIZO_SIM_DEVICE_ID"
 else

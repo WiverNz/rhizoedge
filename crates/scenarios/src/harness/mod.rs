@@ -151,14 +151,14 @@ impl Harness {
     /// # Why this is a delivery test and not a subscribe test
     ///
     /// Mosquitto answers an unauthorised SUBSCRIBE with a perfectly ordinary
-    /// SUBACK and filters the traffic afterwards, message by message — measured
+    /// SUBACK and filters the traffic afterwards, message by message - measured
     /// against this broker, not assumed. That is the same shape as the
     /// documented PUBLISH case, where a denied publication is acknowledged and
     /// discarded, so neither acknowledgement can serve as evidence. What *is*
     /// observable is what arrives: subscribe as the device to a neighbour's
     /// subtree and to its own, publish a marker to each as the edge principal,
     /// and require the second to arrive while the first never does. The
-    /// ordering is the proof — the own-marker arriving is what makes the
+    /// ordering is the proof - the own-marker arriving is what makes the
     /// negative result a refusal rather than a race.
     pub async fn assert_device_identity_is_enforced(&self) -> Result<()> {
         let device_id = self
@@ -305,7 +305,7 @@ impl Harness {
     /// Tolerates the connection refusals a container emits between `docker
     /// start` returning and its listener binding. A scenario that polled with
     /// [`Self::get_json`] instead would abort on the first refusal, which is
-    /// not a failure of the thing under test — it is the scenario asking too
+    /// not a failure of the thing under test - it is the scenario asking too
     /// early.
     pub async fn wait_ready(&self, url: &str) -> Result<()> {
         wait_http(&self.http, url).await
@@ -350,7 +350,7 @@ impl Harness {
 
     /// Stops a Compose service that may not have been created.
     ///
-    /// Used only where the harness deliberately does not care — a scenario that
+    /// Used only where the harness deliberately does not care - a scenario that
     /// asked for a service by name and found nothing should still fail loudly,
     /// which is why this is a second method rather than a softer `stop_service`.
     pub fn stop_service_if_present(&self, service: &str) -> Result<()> {
@@ -675,7 +675,7 @@ async fn listen_as(
     let expected = filters.len();
     // Returning before the broker has acknowledged every SUBSCRIBE would make
     // the probe a race: the caller publishes immediately, and a marker sent
-    // before the subscription exists is simply never delivered — which reads
+    // before the subscription exists is simply never delivered - which reads
     // exactly like the refusal the probe is looking for.
     let (ready, subscribed) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {

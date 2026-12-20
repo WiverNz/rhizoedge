@@ -15,7 +15,7 @@ use crate::state::{LockoutReason, PlantState};
 
 /// Derives the operator-facing state from an evaluated recommendation.
 ///
-/// Pure, total, and driven entirely by the recommendation's own typed reasons —
+/// Pure, total, and driven entirely by the recommendation's own typed reasons -
 /// so the state and the explanation an operator reads can never disagree.
 #[must_use]
 pub fn derive(recommendation: &Recommendation) -> PlantState {
@@ -23,7 +23,7 @@ pub fn derive(recommendation: &Recommendation) -> PlantState {
 
     match recommendation.blocked_by {
         // A plant whose data stopped or went bad is, to an operator, a sensor
-        // problem — not a safety lockout they can clear.
+        // problem - not a safety lockout they can clear.
         Some(LockoutReason::SensorFault | LockoutReason::StaleData) => {
             return PlantState::SensorFault;
         }

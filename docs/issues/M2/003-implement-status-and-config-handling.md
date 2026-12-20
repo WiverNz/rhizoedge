@@ -1,4 +1,4 @@
-# Issue M2-003 — Implement status publication and config application
+# Issue M2-003 - Implement status publication and config application
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-002
 
@@ -6,7 +6,7 @@
 
 Protocol sections 5.5 and 5.7 define the status heartbeat and the retained
 config flow, including the rule that a config with a version at or below the
-applied one is ignored — protection against retained-message replay. Section 5.12
+applied one is ignored - protection against retained-message replay. Section 5.12
 defines `edge.time`, the live (never retained) message the simulator's clock is
 set from.
 
@@ -31,7 +31,7 @@ device wall clock from `edge.time`.
 
 ## Non-goals
 
-- Publishing config — that is the edge's job (M6-013).
+- Publishing config - that is the edge's job (M6-013).
 
 ## Dependencies
 
@@ -49,7 +49,7 @@ a rollback republishes an old retained config and the device silently regresses.
 
 - [x] Status is published on connect and on the heartbeat schedule.
 - [x] An `edge.time` sets the clock and makes `clock_synced` true.
-- [x] An `edge.time` **older** than the last applied one is ignored — the clock never moves backwards.
+- [x] An `edge.time` **older** than the last applied one is ignored - the clock never moves backwards.
 - [x] An `edge.time` **equal** to the last applied one is ignored and does **not** refresh `synced_at_monotonic`.
 - [x] `clock_synced` becomes false once the last sync is older than `TIME_SYNC_MAX_AGE_SECONDS`.
 - [x] While unsynchronised, status is republished at a bounded rate.

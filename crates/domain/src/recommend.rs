@@ -16,14 +16,14 @@
 //!
 //! Reasons are typed enum values rather than prose strings. The boilerplate buys
 //! assertable tests and a renderable UI, and prose is produced in exactly one
-//! place — the API layer.
+//! place - the API layer.
 //!
 //! # `confidence` is advisory and decides nothing
 //!
 //! It is reported for operator intuition and is **not** an input to any safety
 //! decision. It conflates sparsity, missing sensors, and an absent trend into
 //! one scalar, which PRD 050 §Open questions 1 records as a deliberate
-//! simplification — contained precisely because nothing gates on it. A future
+//! simplification - contained precisely because nothing gates on it. A future
 //! contributor tempted to gate a dose on it should read this paragraph first;
 //! [`tests::confidence_is_reported_and_never_decides`] fails if they do.
 use chrono::Duration;
@@ -228,7 +228,7 @@ impl Recommendation {
 
 /// Evaluates the rule.
 ///
-/// Pure: no I/O, and no clock — every interval arrives as a parameter, which is
+/// Pure: no I/O, and no clock - every interval arrives as a parameter, which is
 /// what makes the whole rule reproducible in a test and is why `Utc::now` is
 /// banned in this crate (ADR-013).
 #[must_use]
@@ -535,7 +535,7 @@ mod tests {
         assert!(codes(&r).contains(&"never_watered"));
     }
 
-    /// Confidence drops with sparse, noisy, or partially missing inputs — and
+    /// Confidence drops with sparse, noisy, or partially missing inputs - and
     /// changes no decision, which is the property that keeps the simplification
     /// contained (PRD 050 §Open questions 1).
     #[test]

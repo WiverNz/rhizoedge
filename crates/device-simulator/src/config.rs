@@ -20,8 +20,8 @@ use crate::cli::Cli;
 
 /// The configuration the device is actually running.
 ///
-/// Seeded from the command line — a device has working defaults before the edge
-/// has ever spoken to it — and replaced wholesale by an accepted `device.config`.
+/// Seeded from the command line - a device has working defaults before the edge
+/// has ever spoken to it - and replaced wholesale by an accepted `device.config`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectiveConfig {
     /// The applied version, or `None` before any config has been accepted.

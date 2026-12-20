@@ -1,11 +1,11 @@
-# Issue M13-016 — Support battery devices in a multi-device home deployment
+# Issue M13-016 - Support battery devices in a multi-device home deployment
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-007, M13-012, M12-019
 
 ## Context
 
 A household with twenty plants will not run twenty mains cables. Some nodes will
-be on batteries — on a balcony, a bookshelf, a bathroom windowsill — and those
+be on batteries - on a balcony, a bookshelf, a bathroom windowsill - and those
 nodes fail differently from mains ones: they do not stop reporting because
 something broke, they stop reporting because nobody replaced a cell.
 
@@ -28,7 +28,7 @@ predicted rather than discovered.
   where it does not
 - `battery_low` and `battery_critical` notifications through M13-007's
   dispatcher, coalesced per device so a slow decline does not notify daily
-- A `device_wake_missed` notification, distinct from the low-battery one — the
+- A `device_wake_missed` notification, distinct from the low-battery one - the
   two have different causes and different remedies
 - Fleet views filtered and grouped by power mode, so "which of my nodes need
   attention" is one screen
@@ -64,7 +64,7 @@ LiFePO4 is the least honest input available: the discharge curve is nearly flat
 across most of its range and then falls quickly. A linear projection over the
 flat region will confidently predict a date years away and then be wrong by
 weeks. Report a projection only where the trend's confidence supports it, absent
-it otherwise, and prefer "voltage falling" to a fabricated date — the same
+it otherwise, and prefer "voltage falling" to a fabricated date - the same
 judgement M5-005 already makes about sparse moisture data, and the same rule
 M10-006 applies to an uncalibrated probe.
 
@@ -82,7 +82,7 @@ scale the exact mistake M12-018 avoids per device.
 A wake-interval change reaches a device only at its next wake, which makes it a
 change with up to one interval of latency and no immediate confirmation. Document
 that, and make the UI show desired-versus-applied rather than assuming the change
-took — the existing config-drift mechanism (M4-006) already does this and needs
+took - the existing config-drift mechanism (M4-006) already does this and needs
 no new machinery.
 
 ## Acceptance criteria
@@ -121,7 +121,7 @@ cargo test --test integration backup_restore_roundtrip
 
 ## Documentation impact
 
-- [PRD 130](../../prd/130-multi-plant-home.md) — battery fleet operations.
+- [PRD 130](../../prd/130-multi-plant-home.md) - battery fleet operations.
 - [deployment-model.md](../../architecture/deployment-model.md) §2b.
 - Deployment notes for battery nodes.
 

@@ -1,4 +1,4 @@
-# Issue M6-013 — Implement device config publication
+# Issue M6-013 - Implement device config publication
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-009, M4-006
 
@@ -32,7 +32,7 @@ Publish versioned device configuration.
 ## Implementation notes
 
 Config is retained; commands are not. This is the one place the edge sets
-`retain = true`, alongside nothing else — worth a comment at the call site.
+`retain = true`, alongside nothing else - worth a comment at the call site.
 
 Detect lost retained state by an absent retained status on resubscribe
 (protocol section 8) and republish, otherwise a broker that lost its persistence

@@ -1,4 +1,4 @@
-# Issue M9-013 — Implement interrupted dose detection and reporting
+# Issue M9-013 - Implement interrupted dose detection and reporting
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-011, M9-007
 

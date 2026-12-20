@@ -1,4 +1,4 @@
-# Issue M5-013 — Implement sensor and actuator bindings
+# Issue M5-013 - Implement sensor and actuator bindings
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-001, M4-011
 
@@ -16,7 +16,7 @@ Implement bindings with their roles and validation.
 ## Scope
 
 - `SensorBinding` CRUD: device, sensor, point, kind, role (`control`/`required`/`advisory`)
-- `ActuatorBinding` CRUD with cardinality **0..1** — zero is normal and fully supported
+- `ActuatorBinding` CRUD with cardinality **0..1** - zero is normal and fully supported
 - Validation against declared capabilities (M4-011): reject a binding naming an undeclared sensor or actuator
 - At most one `control` binding per plant; removing the last one is refused while automation is enabled
 - Leak and tank bindings forced to `required` for any plant with an actuator

@@ -1,4 +1,4 @@
-# Issue M16-008 — Implement unexpected and continued flow detection
+# Issue M16-008 - Implement unexpected and continued flow detection
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-007
 
@@ -7,7 +7,7 @@
 The system has no representation for water moving when nothing authorised it. A
 siphon through a tube left below the reservoir waterline, a valve stuck open, or
 a pump driven by a shorted MOSFET empties a reservoir into a pot with no leak
-asserted — the tray can be perfectly dry — and no command in flight. Today it is
+asserted - the tray can be perfectly dry - and no command in flight. Today it is
 invisible until the reservoir is empty and the plant is drowned.
 
 This is **SAFETY-024**, and it is deliberately a separate issue from M16-007:
@@ -33,7 +33,7 @@ locally and immediately, and make the fault survive a reconnect.
 ## Non-goals
 
 - Edge-side lockout and recovery. M16-011.
-- Distinguishing *why* — siphon, stuck valve, welded relay. The device's job is
+- Distinguishing *why* - siphon, stuck valve, welded relay. The device's job is
   to stop and say so; diagnosis needs hands.
 - New hardware. The desirable production answer is a normally-closed solenoid,
   documented in PRD 160 §Hardware hard stop and deliberately not built here.
@@ -48,7 +48,7 @@ locally and immediately, and make the fault survive a reconnect.
 leak is water where it should not be, detected in the tray, and it already
 blocks every mode. Unexpected flow is water moving through the *intended* path
 with no authorisation. A siphon asserts no leak sensor until the pot overflows
-onto the tray — by which point several litres have moved. Two invariants,
+onto the tray - by which point several litres have moved. Two invariants,
 because they are two failures.
 
 Latching until reboot follows M11-003's reasoning exactly: a fault that clears
@@ -58,7 +58,7 @@ alone does not mean anyone looked at the tube.
 
 The idle detector must not cost a battery node its sleep. Sample the witness on
 the existing telemetry cadence rather than continuously, and accept that an
-unauthorised flow on a sleeping device is detected at the next wake — which is
+unauthorised flow on a sleeping device is detected at the next wake - which is
 still far earlier than an empty reservoir. Say so explicitly rather than
 implying continuous vigilance the power budget cannot fund.
 

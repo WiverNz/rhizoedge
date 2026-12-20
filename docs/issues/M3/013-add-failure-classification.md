@@ -1,4 +1,4 @@
-# Issue M3-013 — Implement failure classification across error types
+# Issue M3-013 - Implement failure classification across error types
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-007, M0-004
 

@@ -1,11 +1,11 @@
 # Deployment Model
 
-Three topologies matter: **development** (M0–M8, no hardware), **home**
-(V1 target), and **future** (greenhouse/field, M13–M14 planning only).
+Three topologies matter: **development** (M0-M8, no hardware), **home**
+(V1 target), and **future** (greenhouse/field, M13-M14 planning only).
 
 ---
 
-## 1. Development topology — the M8 target
+## 1. Development topology - the M8 target
 
 Everything on one developer machine. No ESP32, no pump, no plant.
 
@@ -38,14 +38,14 @@ Host (not containerised):
 
 | Service | Image / build | Depends on | Notes |
 |---|---|---|---|
-| `mosquitto` | `eclipse-mosquitto:2` | — | config + passwd from `deploy/mosquitto/` |
+| `mosquitto` | `eclipse-mosquitto:2` | - | config + passwd from `deploy/mosquitto/` |
 | `edge-controller` | built from workspace | mosquitto (healthy) | named volume for SQLite |
 | `device-simulator` | built from workspace | mosquitto (healthy) | scalable; one device id per instance |
 | `cloud-api` | built from workspace | postgres (healthy) | |
-| `postgres` | `postgres:16` | — | named volume |
+| `postgres` | `postgres:16` | - | named volume |
 
 Health checks gate startup order so the edge does not race the broker. The edge
-tolerates a missing broker anyway (failure-model §1.1) — the health check just
+tolerates a missing broker anyway (failure-model §1.1) - the health check just
 makes logs readable.
 
 ### Test topology
@@ -77,7 +77,7 @@ Controller. Building that second frontend is out of scope for V1.
 
 ---
 
-## 2. Home deployment — the V1 target
+## 2. Home deployment - the V1 target
 
 ```text
 ┌─────────────────────────── Home LAN (192.168.x.x) ───────────────────────────┐
@@ -146,7 +146,7 @@ connected less often. What differs is operational rather than architectural:
   state (M13-016).
 - **A flat battery is a maintenance event, predicted where the voltage trend
   supports it and discovered where it does not.** It affects no watering
-  decision — a depleted device simply stops reporting and its plants lock out on
+  decision - a depleted device simply stops reporting and its plants lock out on
   staleness like any other absent device.
 - **Broker keepalive and ACLs are unchanged.** The device authenticates per wake
   with the same credentials and the same `%u` ACL.
@@ -169,7 +169,7 @@ ESP32 ──Wi-Fi/TCP──► Mosquitto :1883
 ```
 
 **`clean_session = true` is deliberate.** A persistent session would have the
-broker queue water commands for an offline device — precisely the scenario
+broker queue water commands for an offline device - precisely the scenario
 SAFETY-002 exists to defeat. Since commands are short-lived by design and
 telemetry is a stream of samples rather than a ledger, there is nothing worth
 queuing. The one exception, command *results*, is handled by device-side retry
@@ -184,7 +184,7 @@ session persistence, so they still work.
 
 One device at a 300-second telemetry interval produces 288 sampling cycles per
 day. Since [ADR-017](../adr/017-extensible-measurement-model.md) the
-`measurements` table is narrow — **one row per sample, not per cycle** — so a
+`measurements` table is narrow - **one row per sample, not per cycle** - so a
 device publishing six measurement kinds writes about 1 700 rows per day. Budget
 ~150 bytes/row with indexes:
 
@@ -247,7 +247,7 @@ normal user learns whether a plant is safe
 ## 5c. Site time source
 
 Devices take their wall clock from the edge **over the MQTT connection they
-already have** — there is no NTP daemon to install, supervise, or firewall, and
+already have** - there is no NTP daemon to install, supervise, or firewall, and
 no time-server field to configure
 ([ADR-013](../adr/013-clock-and-time-semantics.md),
 [mqtt-v1.md](../protocol/mqtt-v1.md) §5.12).
@@ -257,11 +257,11 @@ The edge host itself should keep its own clock disciplined by the usual means
 administration, not a Rhizo Edge component.
 
 Without this arrangement, losing the internet would leave every device with an
-unsynchronised clock and SAFETY-002 would refuse every water command site-wide —
+unsynchronised clock and SAFETY-002 would refuse every water command site-wide -
 an internet outage would become an irrigation outage
 ([connectivity-modes.md](connectivity-modes.md) §3).
 
-## 6. Future topologies (M13–M14, planning only)
+## 6. Future topologies (M13-M14, planning only)
 
 ### Greenhouse
 
@@ -309,9 +309,9 @@ widen" are no longer future problems: §2b's battery node solves both inside v1,
 with an announced sleep state and commands minted at wake, and neither required a
 protocol bump or a change to command TTL
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4). What
-remains genuinely unsolved is the *radio* — a duty-cycled device that cannot be
+remains genuinely unsolved is the *radio* - a duty-cycled device that cannot be
 pushed to at all, which still needs v2 and the polling model in
 [PRD 140](../prd/140-field-readiness.md).
 
-Field power — solar, charging, enclosure, and seasonal energy arithmetic — is
+Field power - solar, charging, enclosure, and seasonal energy arithmetic - is
 planned in M14-009 and depends on M10-012's measurements.

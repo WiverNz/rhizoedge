@@ -1,4 +1,4 @@
-# Issue M0-010 — Create rhizo-testkit with a deterministic TestClock
+# Issue M0-010 - Create rhizo-testkit with a deterministic TestClock
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -31,7 +31,7 @@ Provide the deterministic clock and the testkit crate that later fixtures extend
 
 ## Implementation notes
 
-`TestClock` must be `Clone + Send + Sync` and cheap to share — internally an
+`TestClock` must be `Clone + Send + Sync` and cheap to share - internally an
 `Arc<Mutex<DateTime<Utc>>>` or an `Arc<AtomicI64>` of epoch millis. Tests will
 hold one and hand clones to several components.
 

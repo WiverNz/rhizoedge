@@ -1,4 +1,4 @@
-# Issue M5-018 — Apply a preset to a plant
+# Issue M5-018 - Apply a preset to a plant
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-017, M5-014, M5-016
 
@@ -24,7 +24,7 @@ binding and policy model.
 - `POST /plants` accepting an optional `preset_id`, and
   `POST /plants/{id}/apply-preset` for an existing plant
 - Materialisation **exactly once, at the moment of application**, into ordinary
-  `MeasurementPolicy` rows plus optional automation starting defaults — the same
+  `MeasurementPolicy` rows plus optional automation starting defaults - the same
   rows and the same validation as a hand-configured plant. There is no second
   materialisation: not on restart, not on a catalogue upgrade, not on any tick
 - Resolution **against the plant's existing `SensorBinding` rows**: a preset
@@ -40,15 +40,15 @@ binding and policy model.
 - Applying to a plant that already has policies requires an explicit
   `overwrite` and reports what changed
 - Preset-derived measurement kinds with no binding produce **no policy row**
-- **A monitoring-only plant — no `ActuatorBinding` — is a fully supported
+- **A monitoring-only plant - no `ActuatorBinding` - is a fully supported
   target.** Application succeeds, measurement policies are created normally, and
   any dose or cooldown default is recorded as an inert starting value that
   creates no actuation path and no actuator binding. SAFETY-018 is untouched
 
 ## Non-goals
 
-- The catalogue itself — M5-017.
-- Any UI — M12-017.
+- The catalogue itself - M5-017.
+- Any UI - M12-017.
 - Issuing commands. M5 issues none, and this issue does not change that.
 - Offline-policy authoring, which stays M5-016's; a preset may supply starting
   numbers for it, but validation and activation remain unchanged.
@@ -63,12 +63,12 @@ binding and policy model.
 
 **`applied_preset_id` is provenance, not a foreign key with behaviour.** It
 exists so an operator can see where the numbers came from and so a later
-catalogue version can offer them a diff — never so configuration can be
+catalogue version can offer them a diff - never so configuration can be
 re-derived behind their back. Specifically, and testably, it is **not read by
 recommendation, by the safety gate, by irrigation control, or by offline-policy
 evaluation**. Those four consume `MeasurementPolicy` rows, bindings, and
 measurements, exactly as they do for a hand-configured plant, and they cannot
-tell the two apart — which is the property that makes a preset a starting point
+tell the two apart - which is the property that makes a preset a starting point
 rather than a second configuration authority.
 
 That is worth stating as a prohibition rather than an intention, because the
@@ -92,7 +92,7 @@ home have no pump ([README](../../../README.md) §The pump is optional), and a
 preset is at its most useful for exactly those: it is how someone gets sensible
 warning and critical bands for a fern they cannot water automatically. So
 application must succeed with no `ActuatorBinding` present, and the preset's dose
-and cooldown classes are simply recorded as inert defaults — they neither create
+and cooldown classes are simply recorded as inert defaults - they neither create
 an `ActuatorBinding`, nor require one, nor enable automation, nor cause the
 application to fail. SAFETY-018 continues to hold for the resulting plant by
 construction: nothing here writes to `actuator_bindings`, so the actuation path
@@ -100,13 +100,13 @@ is still absent and `POST /water` still returns 422 `no_actuator_bound`.
 
 **A preset names a kind; a binding names a sensor.** Materialisation reads the
 plant's existing `SensorBinding` rows and configures the kinds they cover. It
-does not pick a probe, invent a binding, or reorder roles — a catalogue has no
+does not pick a probe, invent a binding, or reorder roles - a catalogue has no
 idea which sensor is in which pot, and a preset that guessed would be overriding
 the one part of the configuration the operator definitely knows better.
 
 **Watering stays measurement-driven.** Nothing here schedules. The preset moves
 a target band into a `MeasurementPolicy`; when the plant is actually watered
-remains a question for the thresholds, the trends, and — from M6 — the safety
+remains a question for the thresholds, the trends, and - from M6 - the safety
 gate. If a field ever appears here that would let a plant be watered without a
 reading, it is this rule being broken.
 
@@ -116,7 +116,7 @@ reading, it is this rule being broken.
 - [x] Every materialised value can afterwards be edited, and the edit survives a restart unchanged.
 - [x] `auto_watering_enabled` is still `false` on a plant created from a preset.
 - [x] Materialisation happens **exactly once**; no restart, catalogue upgrade, or tick re-derives a value.
-- [x] `applied_preset_id` and `applied_catalogue_version` are recorded, and are **not read by recommendation, the safety gate, irrigation control, or offline-policy evaluation** — asserted structurally, not only by behaviour.
+- [x] `applied_preset_id` and `applied_catalogue_version` are recorded, and are **not read by recommendation, the safety gate, irrigation control, or offline-policy evaluation** - asserted structurally, not only by behaviour.
 - [x] Recommendation and threshold evaluation produce identical results for a preset-configured plant and a hand-configured plant with the same values.
 - [x] Applying a preset to a plant with **no `ActuatorBinding` succeeds**, creates its measurement policies, creates no actuator binding, and leaves `POST /water` returning 422 `no_actuator_bound` (SAFETY-018 intact).
 - [x] Materialisation uses the plant's existing `SensorBinding` rows and creates, selects, or edits none.
@@ -148,7 +148,7 @@ cargo test -p edge-controller plants::
 ## Documentation impact
 
 - PRD 050 §Interfaces and §Data model.
-- [safety-invariants.md](../../architecture/safety-invariants.md) SAFETY-018 —
+- [safety-invariants.md](../../architecture/safety-invariants.md) SAFETY-018 -
   add the preset path to its covered failure scenarios.
 
 ## Files likely affected

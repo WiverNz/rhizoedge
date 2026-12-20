@@ -1,4 +1,4 @@
-# Issue M8-014 — Add the end-to-end CI job
+# Issue M8-014 - Add the end-to-end CI job
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-012
 

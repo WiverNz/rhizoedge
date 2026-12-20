@@ -1,11 +1,11 @@
-# Issue M8-009 — Implement the safety lockout scenarios
+# Issue M8-009 - Implement the safety lockout scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
 ## Context
 
 SCEN-040, -042, -044. SCEN-040 is the one that proves manual watering cannot
-bypass a leak — the asymmetry ADR-006 deliberately encodes.
+bypass a leak - the asymmetry ADR-006 deliberately encodes.
 
 ## Goal
 

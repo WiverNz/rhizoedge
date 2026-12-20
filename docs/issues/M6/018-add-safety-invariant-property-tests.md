@@ -1,4 +1,4 @@
-# Issue M6-018 — Add the full safety invariant property test suite
+# Issue M6-018 - Add the full safety invariant property test suite
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-017, M6-012, M6-015
 
@@ -16,7 +16,7 @@ Prove every non-hardware invariant with property tests.
 
 - All ten property tests from testing/strategy.md section 4
 - `safety_NNN_*` naming so `cargo test safety_` runs the suite
-- `proptest-regressions/` committed — a shrunk counterexample is permanent evidence
+- `proptest-regressions/` committed - a shrunk counterexample is permanent evidence
 - Each test names the invariant it proves
 
 ## Non-goals
@@ -33,7 +33,7 @@ Prove every non-hardware invariant with property tests.
 
 The flagship is `safety_006_rolling_24h_cap_never_exceeded`. It must generate
 genuinely adversarial histories: restarts between publish and result, forward and
-backward clock steps, interrupted doses, duplicate results — and assert that at
+backward clock steps, interrupted doses, duplicate results - and assert that at
 every instant the rolling sum is within the cap. If one property test survives,
 it is that one.
 

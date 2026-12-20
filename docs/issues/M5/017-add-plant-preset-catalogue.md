@@ -1,4 +1,4 @@
-# Issue M5-017 — Add the versioned offline plant preset catalogue
+# Issue M5-017 - Add the versioned offline plant preset catalogue
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-014
 
@@ -22,7 +22,7 @@ load-bearing:
   configuration, and a preset must reach the plant *through* that model, never
   around it.
 - **A preset is not a schedule.** No "water every 2 days". A preset stores what
-  a species *prefers* — a moisture band, a light level, a temperature range —
+  a species *prefers* - a moisture band, a light level, a temperature range -
   and watering remains a function of measurements and the M6 safety gate. A
   timer would be a second actuation authority that no sensor and no lockout can
   contradict, which is the failure this architecture exists to prevent.
@@ -39,7 +39,7 @@ carries its provenance.
 - **Preference ranges, not setpoints**: soil-moisture band, light preference,
   temperature range, humidity range, pH range, and a suggested dose class and
   cooldown class
-- The catalogue **embedded in the binary** — a versioned data file compiled in,
+- The catalogue **embedded in the binary** - a versioned data file compiled in,
   with `catalogue_version` and a stable `preset_id` per entry
 - Per-entry provenance metadata: `source`, `source_ref`, `license`, and
   `retrieved_at`
@@ -55,8 +55,8 @@ carries its provenance.
 
 ## Non-goals
 
-- Applying a preset to a plant — M5-018.
-- Any UI — M12-017.
+- Applying a preset to a plant - M5-018.
+- Any UI - M12-017.
 - Fetching from an external API at runtime, ever. See Implementation notes.
 - **Choosing sensors.** A preset expresses what a species prefers, per
   measurement kind. Which physical probe supplies that kind for a given plant is
@@ -74,7 +74,7 @@ carries its provenance.
 **Source facts and derived defaults are different kinds of claim and must not be
 stored in the same shape.** A horticultural source saying a species likes
 "soil humidity 6" on some vendor's 1-10 scale is a fact about that source. The
-volumetric water content Rhizo would target is an interpretation — a guess with
+volumetric water content Rhizo would target is an interpretation - a guess with
 a conversion inside it. Presenting the second as though it were the first is how
 a plausible number acquires unearned authority, and it is exactly the sort of
 claim an operator would never think to question. `SourceFact` keeps the original
@@ -92,13 +92,13 @@ always produces the same starting configuration.
 plausible research inputs for building the curated catalogue offline, as a
 tooling step whose output is reviewed and committed. Two cautions: their
 licences must be **verified to permit redistribution before any of their data is
-committed** — an API being free to query says nothing about redistributing its
-contents — and their per-species figures are uneven, so an imported row is a
+committed** - an API being free to query says nothing about redistributing its
+contents - and their per-species figures are uneven, so an imported row is a
 draft for a human to accept, not a catalogue entry. Record the outcome of the
 licence check in the PRD's open questions rather than assuming it.
 
 **A preset describes a plant, not an installation.** Entries are keyed by
-`MeasurementKind` — "this species wants soil moisture in this band" — and carry
+`MeasurementKind` - "this species wants soil moisture in this band" - and carry
 no device, sensor, point, or capability identity. A catalogue cannot know which
 probe is in which pot, and the moment an entry names one it has started
 competing with `SensorBinding` for the same decision. Binding a kind to a real
@@ -116,10 +116,10 @@ the provenance discipline visible while it is still cheap to establish.
 - [x] The catalogue is embedded, has a `catalogue_version`, and needs no network or database.
 - [x] Every entry carries `source`, `source_ref`, `license`, and `retrieved_at`.
 - [x] Every preference value is either `SourceFact` or `RhizoDefault`; there is no third, unlabelled case.
-- [x] **No preset contains an interval, frequency, or schedule field** — asserted by a test over the whole catalogue.
+- [x] **No preset contains an interval, frequency, or schedule field** - asserted by a test over the whole catalogue.
 - [x] Search finds a species by display name and by synonym.
 - [x] A malformed entry (duplicate id, inverted range, missing licence) fails the catalogue validation test.
-- [x] **No catalogue field names a device, sensor, point, or capability** —
+- [x] **No catalogue field names a device, sensor, point, or capability** -
       asserted by a test over the whole catalogue, alongside the no-schedule
       assertion.
 - [x] `rhizo-domain` stays pure: no I/O, no clock.

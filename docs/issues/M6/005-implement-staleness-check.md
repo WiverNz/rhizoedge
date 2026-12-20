@@ -1,4 +1,4 @@
-# Issue M6-005 — Implement the staleness gate check and the manual exception
+# Issue M6-005 - Implement the staleness gate check and the manual exception
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-004, M4-004
 
@@ -17,12 +17,12 @@ Implement the freshness check and the mode-dependent privilege difference.
 - `sample_age = now - received_at` using the **edge** clock
 - Threshold `max(15 min, 3 x telemetry_interval)`
 - `StaleData` lockout when exceeded
-- **`manual` mode skips only `SensorFault` and `StaleData`** — every other check applies
+- **`manual` mode skips only `SensorFault` and `StaleData`** - every other check applies
 - Auto-clears when fresh data resumes
 
 ## Non-goals
 
-- Any further manual relaxation — leak, tank, and caps always apply.
+- Any further manual relaxation - leak, tank, and caps always apply.
 
 ## Dependencies
 
@@ -44,7 +44,7 @@ and nothing else. Do **not** reach for `liveness_interval_seconds`: that is the
 M4 registry's *liveness* cadence, it is widened by the battery
 `wake_interval_seconds`, and it exists for the connectivity badge. A device
 declaring a long wake interval must not thereby make an old control measurement
-actionable — the same reason this check uses `received_at`
+actionable - the same reason this check uses `received_at`
 ([PRD 040](../../prd/040-device-registry-and-health.md) F-040-26,
 [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §7). Per-plant
 `MeasurementPolicy.stale_after` (M5-014) overrides the default; it is plant
@@ -59,7 +59,7 @@ configuration, never a device declaration.
 - [x] **Manual watering is still blocked by leak, tank, and daily cap.**
 - [x] A device with a wrong clock does not affect the computation.
 - [x] No power field, and no `devices.wake_interval_seconds`, reaches the
-      threshold — a battery device declaring an 86 400-second wake interval
+      threshold - a battery device declaring an 86 400-second wake interval
       blocks automatic watering on a stale sample exactly like any other device.
 - [x] It auto-clears on fresh data.
 

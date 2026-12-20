@@ -1,4 +1,4 @@
-# Issue M5-007 — Implement manual watering detection
+# Issue M5-007 - Implement manual watering detection
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-005
 
@@ -35,7 +35,7 @@ it, every automatic dose would also register as a detected watering, and the
 plant would appear to have received twice what it did.
 
 `mode='detected'` rows are excluded from the automatic daily cap (they were not
-automatic) but **do** reset the cooldown — a human watered the plant, so the
+automatic) but **do** reset the cooldown - a human watered the plant, so the
 machine should wait.
 
 ## Acceptance criteria

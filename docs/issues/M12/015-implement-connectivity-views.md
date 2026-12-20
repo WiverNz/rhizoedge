@@ -1,4 +1,4 @@
-# Issue M12-015 — Implement connectivity and offline autonomy views
+# Issue M12-015 - Implement connectivity and offline autonomy views
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -9,7 +9,7 @@
 
 [connectivity-modes.md](../../architecture/connectivity-modes.md) §7 requires the
 operator to be told which mode a device is in and whether it is authorised to act
-alone — never to infer it from silence.
+alone - never to infer it from silence.
 
 ## Goal
 

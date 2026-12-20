@@ -298,7 +298,7 @@ mod tests {
         }
     }
 
-    /// Every preference value is labelled, and both labels are actually used —
+    /// Every preference value is labelled, and both labels are actually used -
     /// a catalogue where everything was one kind of claim would make the
     /// distinction untested.
     #[test]

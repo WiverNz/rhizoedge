@@ -1,4 +1,4 @@
-# Issue M13-013 — Add release binary CI with checksummed artefacts
+# Issue M13-013 - Add release binary CI with checksummed artefacts
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-009
 
@@ -24,7 +24,7 @@ Publish release binaries automatically from a tag.
 
 ## Non-goals
 
-- Docker/OCI image publication — a later, separate decision.
+- Docker/OCI image publication - a later, separate decision.
 - Signing or notarisation.
 - Targets nobody tests.
 
@@ -41,7 +41,7 @@ because someone will deploy it to a Raspberry Pi and discover the problem there.
 Embed the version at build time from the tag and assert `--version` matches, so a
 mis-tagged release fails in CI rather than in a user's hands.
 
-This must not block M1–M8. It is packaging for a system that already works.
+This must not block M1-M8. It is packaging for a system that already works.
 
 ## Acceptance criteria
 
@@ -51,7 +51,7 @@ This must not block M1–M8. It is packaging for a system that already works.
 - [ ] `SHA256SUMS` is complete and correct.
 - [ ] Artefacts attach to the GitHub Release.
 - [ ] Only tested targets are advertised.
-- [ ] Nothing in M1–M8 depends on this workflow.
+- [ ] Nothing in M1-M8 depends on this workflow.
 
 ## Verification
 

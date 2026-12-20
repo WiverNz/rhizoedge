@@ -1,6 +1,6 @@
-# PRD 120 — Rust UI (Tauri + Leptos Desktop Application)
+# PRD 120 - Rust UI (Tauri + Leptos Desktop Application)
 
-## Prototype scope — supersession, 2026-11-22
+## Prototype scope - supersession, 2026-11-22
 
 M12 is **READY** against the existing M6 REST API, independently of full
 M11 completion. Build a minimal single-plant interface on the development host
@@ -33,18 +33,18 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 >
 > - **Charts render gaps as gaps.** Interpolating across four missing hours tells
 >   the operator the plant was fine when the truth is that nobody knows.
-> - **A monitoring-only plant shows no watering UI at all** — not disabled
+> - **A monitoring-only plant shows no watering UI at all** - not disabled
 >   controls, which suggest water is possible (SAFETY-018).
 >
 > Unchanged: the UI sends every change through the Edge API, has no MQTT
 > dependency, duplicates no safety evaluation, and offers no override control.
-> **Grafana does not replace this UI** — it is an optional engineering dashboard
+> **Grafana does not replace this UI** - it is an optional engineering dashboard
 > ([ADR-010](../adr/010-observability-strategy.md)), and a chart cannot express a
 > safety refusal or what will clear it.
 
 ## Summary
 
-A native desktop application — Tauri 2 shell, Leptos CSR frontend, no Node.js —
+A native desktop application - Tauri 2 shell, Leptos CSR frontend, no Node.js -
 that shows plant state, history, recommendations, and safety lockouts, and lets
 the operator water manually and toggle automation. It is a thin HTTP client of
 the Edge Controller.
@@ -54,7 +54,7 @@ the Edge Controller.
 Until M12 the system is operated with `curl` and `sqlite3`. That is fine for
 development and useless for the actual goal: a person deciding whether to trust
 this thing with a plant. Trust comes from seeing what the system believes and
-why — particularly why it refused to do something.
+why - particularly why it refused to do something.
 
 ## Goals
 
@@ -73,7 +73,7 @@ why — particularly why it refused to do something.
 - Remote access. The app talks to a LAN address; there is no auth and no
   Internet path. Stated as a known limitation.
 - Any business logic in the UI. If the UI is deleted, the system behaves
-  identically — that is the correctness test for "thin".
+  identically - that is the correctness test for "thin".
 - Mobile.
 - Editing anything the API does not expose.
 
@@ -93,7 +93,7 @@ open app → overview: every plant, state, moisture, next estimate,
 click "Water 30 ml" → POST /plants/{id}/water
    200/202 → "Command sent" → poll → "Delivered 30 ml"
    409     → render the lockout reason and what clears it
-             — there is NO override control
+             - there is NO override control
 ```
 
 **Enabling automation:**
@@ -112,9 +112,9 @@ a pump to a program, and the limits should be visible at that moment.
 
 | ID | Requirement |
 |---|---|
-| F-120-01 | Tauri 2, Cargo workflow (`cargo tauri dev` / `build`) — **no `npm`, no `package.json`** |
+| F-120-01 | Tauri 2, Cargo workflow (`cargo tauri dev` / `build`) - **no `npm`, no `package.json`** |
 | F-120-02 | Leptos CSR compiled to `wasm32-unknown-unknown`, bundled by Trunk |
-| F-120-03 | No SSR — there is no server to render on |
+| F-120-03 | No SSR - there is no server to render on |
 | F-120-04 | WebView2 on Windows via Tauri's standard integration; no custom host |
 | F-120-05 | Own Cargo workspace, excluded from the root |
 | F-120-06 | The Tauri Rust side depends on **no** Rhizo crate except a shared API DTO crate |
@@ -144,25 +144,25 @@ a pump to a program, and the limits should be visible at that moment.
 | F-120-23 | A 409 from any action renders the specific reason, never a generic failure |
 | F-120-24 | **No override, force, or advanced control exists anywhere in the UI** |
 | F-120-25 | Automation toggle shows dose, daily cap, and cooldown before enabling |
-| F-120-26 | Stale data is shown as stale — a greyed value with its age, never a fresh-looking number |
+| F-120-26 | Stale data is shown as stale - a greyed value with its age, never a fresh-looking number |
 | F-120-27 | The manual/automatic privilege difference is explained where it matters (manual works with a faulty sensor; nothing works during a leak) |
-| F-120-40 | A **sleeping** device is rendered as a normal operating state — "Sleeping — next wake expected around 14:45" — with no error colour, warning icon, or offline treatment |
+| F-120-40 | A **sleeping** device is rendered as a normal operating state - "Sleeping - next wake expected around 14:45" - with no error colour, warning icon, or offline treatment |
 | F-120-41 | An **overdue** sleeper is rendered as "Offline unexpectedly" with its missed-wake count and how long it has been overdue; the two treatments are visually distinct, not one treatment with different words |
-| F-120-42 | A held dose renders as "Pending until device wakes" with the expected delivery time — **never a spinner, never "sent"** — and the delay is stated on the control **before** the request, not after |
+| F-120-42 | A held dose renders as "Pending until device wakes" with the expected delivery time - **never a spinner, never "sent"** - and the delay is stated on the control **before** the request, not after |
 | F-120-43 | A second water request renders the 409 as "a dose is already waiting for this plant", not as a generic failure; `expired_before_wake` and `refused` appear in history with their reason |
 | F-120-44 | Last-known readings for a sleeping device are shown greyed with their age, since data a few minutes old is normal here rather than suspect (F-120-26's treatment, applied) |
 | F-120-45 | **No control wakes a device, expedites a dose, or cancels an intent.** The first two have no mechanism; the third is an open question in [PRD 060](060-irrigation-control-and-safety.md) |
-| F-120-46 | A monitoring-only **battery** plant shows no watering control at all — F-120-24 and SAFETY-018 re-verified for a device class that makes the case common |
+| F-120-46 | A monitoring-only **battery** plant shows no watering control at all - F-120-24 and SAFETY-018 re-verified for a device class that makes the case common |
 
 ### Technical
 
 | ID | Requirement |
 |---|---|
 | F-120-30 | Polling every 5 s for the open view; no WebSockets |
-| F-120-31 | Charts are inline SVG generated in Leptos — **no JS charting library** |
+| F-120-31 | Charts are inline SVG generated in Leptos - **no JS charting library** |
 | F-120-32 | Edge base URL configurable and persisted |
 | F-120-33 | Connection loss shows a clear banner and stops silently retrying forever |
-| F-120-34 | No MQTT client dependency — the shortcut must not compile |
+| F-120-34 | No MQTT client dependency - the shortcut must not compile |
 | F-120-35 | Connectivity shows connected/isolated/reconciling, desired/applied offline-policy versions, and whether autonomous control is enabled |
 | F-120-36 | Offline events and history gaps are visible; charts render reported gaps as gaps rather than interpolation |
 | F-120-37 | A monitoring-only plant renders no watering controls |
@@ -185,7 +185,7 @@ of the preset flow.
 
 The review step is the feature, not a courtesy. Some preset values are Rhizo's
 interpretation rather than anything a source stated, and the difference is shown
-**in words** — "Rhizo starting value, derived from a moderate moisture
+**in words** - "Rhizo starting value, derived from a moderate moisture
 preference" rather than an asterisk. This is the one screen where that
 distinction changes what an operator does, and the edit they make is better
 informed than the catalogue's guess.
@@ -250,14 +250,14 @@ a network problem needs to see the last known state with its age, not nothing.
 
 ## Safety implications
 
-The UI enforces no invariant — it **must be incapable of violating one**.
+The UI enforces no invariant - it **must be incapable of violating one**.
 
 Structural guarantees:
 
 - **No MQTT dependency** (F-120-34). `UI → MQTT pump command` does not compile.
 - **Every action goes through the Edge API**, which runs the domain safety gate
   ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
-- **No override control exists** (F-120-24). Not hidden, not behind a flag —
+- **No override control exists** (F-120-24). Not hidden, not behind a flag -
   absent.
 - **No logic duplication.** The UI renders the API's `lockout`, `reasons`, and
   `blocked_by`; it does not recompute them. A UI that decided independently
@@ -288,7 +288,7 @@ anywhere.
   the leak-lockout case, and the automation-enable confirmation.
 - Cross-platform: Windows (WebView2), Linux (WebKitGTK) at minimum.
 
-Automated browser testing is **not** done — it would require the JS tooling this
+Automated browser testing is **not** done - it would require the JS tooling this
 project excludes ([strategy.md](../testing/strategy.md) §11).
 
 ## Acceptance criteria
@@ -306,7 +306,7 @@ Charts, installers, additional platforms and rich history/fleet/cloud views rema
 
 - M6 (there must be state and actions worth showing).
 - M4 (device API), M5 (plant API and recommendations), M7 (sync status).
-- M11 is not a hard dependency — the UI works against the simulator — but the
+- M11 is not a hard dependency - the UI works against the simulator - but the
   full picture needs real hardware.
 
 ## Open questions
@@ -317,7 +317,7 @@ Charts, installers, additional platforms and rich history/fleet/cloud views rema
 2. **Whether to bundle the edge controller inside the Tauri app** for a
    single-binary home deployment. Appealing, but it would blur the boundary that
    keeps the control plane auditable and would make the edge's lifetime the
-   app's lifetime — a closed laptop must not stop watering. Rejected for V1,
+   app's lifetime - a closed laptop must not stop watering. Rejected for V1,
    recorded here because it will be asked.
 3. **Code signing and distribution.** V1 ships unsigned local builds. Documented,
    not solved.

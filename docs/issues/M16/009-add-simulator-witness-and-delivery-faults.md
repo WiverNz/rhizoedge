@@ -1,4 +1,4 @@
-# Issue M16-009 — Add the simulator witness and delivery faults
+# Issue M16-009 - Add the simulator witness and delivery faults
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-008
 
@@ -51,7 +51,7 @@ this is where that gets discovered.
 The simulator waters through the same `begin_dose` and the same shared
 `validate_water_command` it does today, and this issue must not add a second
 path. The witness is an observer of the dose, not a participant in authorising
-it — the same relationship the real one has.
+it - the same relationship the real one has.
 
 `unauthorised-flow` is the one fault with no dose at all: it depletes the
 reservoir while idle, which is what a siphon does. It exists because M16-008's

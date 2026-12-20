@@ -1,4 +1,4 @@
-# Issue M4-007 — Implement /health/live and /health/ready
+# Issue M4-007 - Implement /health/live and /health/ready
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001, M3-005
 
@@ -6,7 +6,7 @@
 
 ADR-010 distinguishes liveness ('should the supervisor restart me?') from
 readiness ('am I doing my job?'). Cloud reachability is deliberately excluded
-from readiness — an edge with the cloud down is fully functional (SAFETY-008),
+from readiness - an edge with the cloud down is fully functional (SAFETY-008),
 and reporting otherwise could trigger a pointless restart loop.
 
 ## Goal
@@ -23,7 +23,7 @@ Report health accurately and self-diagnostically.
 
 ## Non-goals
 
-- Cloud health as a readiness input — explicitly excluded.
+- Cloud health as a readiness input - explicitly excluded.
 
 ## Dependencies
 
@@ -32,7 +32,7 @@ Report health accurately and self-diagnostically.
 
 ## Implementation notes
 
-Readiness depends on `Subscribed`, not `Connected` — a connected but
+Readiness depends on `Subscribed`, not `Connected` - a connected but
 unsubscribed edge receives nothing while looking healthy.
 
 Until M6 exists there is no control loop; report that check as `not_applicable`

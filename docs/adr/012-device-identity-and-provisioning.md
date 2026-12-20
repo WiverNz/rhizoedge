@@ -1,21 +1,21 @@
-# ADR-012 — Device identity and provisioning
+# ADR-012 - Device identity and provisioning
 
 ## Status
 
-Accepted — 2026-08-25. Grammar in M1; broker ACLs in M0; device-side flow in M9;
+Accepted - 2026-08-25. Grammar in M1; broker ACLs in M0; device-side flow in M9;
 multi-device onboarding in M13.
 
 **Revised 2026-08-26.** The device ↔ plant section is rewritten for the binding
 model ([ADR-016](016-plant-binding-and-policy-model.md)): a plant is no longer a
 child of one device. Identity, credentials, ACLs, the grammar, and the
-provisioning flow are **unchanged** — they were always device-scoped, which is
+provisioning flow are **unchanged** - they were always device-scoped, which is
 exactly why the binding change did not disturb them.
 
 ## Context
 
 `device_id` appears in every topic, every payload, every database row, and every
 ACL rule. It is effectively permanent: changing it orphans a device's history.
-It is also a security boundary — a device that can name itself arbitrarily can
+It is also a security boundary - a device that can name itself arbitrarily can
 publish into another device's topic subtree.
 
 Decisions needed: the grammar, how an id is assigned, how credentials are
@@ -26,7 +26,7 @@ issued, and how a device is registered with the edge.
 ### Grammar
 
 ```text
-^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$      3–32 characters
+^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$      3-32 characters
 ```
 
 Lowercase alphanumerics and hyphens; must start and end alphanumeric.
@@ -35,7 +35,7 @@ The exclusions matter more than the inclusions. Barring `+`, `#`, `/`, and
 whitespace is what prevents topic injection: a device calling itself `x/#` or
 `+` would otherwise break out of its subtree and match wildcard subscriptions.
 Lowercase-only removes any question about case sensitivity in topic matching
-versus database collation — two systems that disagree about whether `Plant-01`
+versus database collation - two systems that disagree about whether `Plant-01`
 and `plant-01` are the same device is a bug waiting to happen.
 
 Validated in `DeviceId::parse` in `rhizo-mqtt-contract`. The type has no public
@@ -53,12 +53,12 @@ e.g. plant-node-a4c1f9
 
 - Unique without a central allocator, which matters because provisioning happens
   on a bench with no network to a registry.
-- Stable across reflashes — the same board keeps its history.
+- Stable across reflashes - the same board keeps its history.
 - Not sequential, so ids do not imply an ordering that does not exist.
 
 The derived id is written to NVS on first boot and read from NVS thereafter. An
 operator may override it during provisioning (e.g. `monstera-window`), and the
-NVS value always wins. Once set, it is not changed automatically — a device
+NVS value always wins. Once set, it is not changed automatically - a device
 whose id changed would appear as a new device with no history.
 
 ### Credentials: one MQTT account per device
@@ -111,11 +111,11 @@ not automated.
 **Step 5 is the important one: auto-registration creates a device row, never a
 plant and never a binding.** Declaring a capability is a device saying what
 hardware it has; it is not a request to be attached to anything. A newly
-appeared device produces telemetry and nothing else — nothing can be watered
+appeared device produces telemetry and nothing else - nothing can be watered
 through it because no plant references it, and `auto_watering_enabled` defaults
 to false besides. **No binding is ever created implicitly.** A new device on the
 network cannot cause actuation. That is SAFETY-012 applied to onboarding, and it
-is unchanged by the binding model — if anything the binding model strengthens it,
+is unchanged by the binding model - if anything the binding model strengthens it,
 because attachment is now an explicit, per-capability act rather than a single
 `device_id` column being filled in.
 
@@ -130,7 +130,7 @@ available before the first Edge time sync). Together with `sequence` it distingu
 from different boot sessions, which a bare sequence number cannot do after a
 power cut. See [ADR-002](002-mqtt-topic-versioning-and-qos.md).
 
-`boot_id` is *not* identity — it changes every boot. `device_id` is identity and
+`boot_id` is *not* identity - it changes every boot. `device_id` is identity and
 is stable.
 
 ### Device ↔ plant relationship
@@ -144,7 +144,7 @@ Device
 
 Plant
   has SensorBinding[]             (device_id, sensor_id, point, kind, role)
-  has ActuatorBinding             0..1 — optional; absence is normal
+  has ActuatorBinding             0..1 - optional; absence is normal
 ```
 
 Consequences of that shape:
@@ -168,7 +168,7 @@ deployments need no schema change
 
 **None of this touches identity.** `device_id` remains the unit of authentication,
 of ACL scoping, and of topic ownership. A binding is edge-side configuration and
-has no representation in the broker, in any credential, or in any topic — which is
+has no representation in the broker, in any credential, or in any topic - which is
 why introducing it required no change to anything above this section.
 
 ### What identity is not, in V1
@@ -181,8 +181,8 @@ why introducing it required no change to anything above this section.
 - **Not revocable at scale.** Revocation means editing the Mosquitto password
   file and reloading.
 
-These are V1 limitations recorded deliberately. The upgrade path — per-device
-X.509 certificates with TLS mutual auth — is an M13/M14 topic, and the
+These are V1 limitations recorded deliberately. The upgrade path - per-device
+X.509 certificates with TLS mutual auth - is an M13/M14 topic, and the
 `device_id`-as-username structure maps directly onto a certificate CN, so the
 ACL model survives that transition unchanged.
 

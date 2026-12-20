@@ -112,7 +112,7 @@ impl LeakLockout {
 
 /// The ordered veto. `None` means every check passed.
 ///
-/// Every step refuses, so order never decides *whether* the gate refuses —
+/// Every step refuses, so order never decides *whether* the gate refuses -
 /// only *which* reason it answers. That reason is not cosmetic: the edge
 /// persists it, and [`is_auto_clearable`] of the persisted reason decides
 /// whether the lockout may lift by itself. A transient reason answered ahead
@@ -120,13 +120,13 @@ impl LeakLockout {
 /// sensor (step 2) is consulted only *after* step 3. The documented sequence (M6-002) is leak, leak-unknown, tank-unknown,
 /// tank-low, tank-stale, sample-absent, sample-invalid, sample-stale, daily-cap.
 /// Four structural checks bracket it: the actuator (SAFETY-018), the recorded
-/// lockouts — every latch (F-060-41) and every active hold (F-060-51) —,
+/// lockouts - every latch (F-060-41) and every active hold (F-060-51) -,
 /// reconciliation (SAFETY-016), and the required measurements a binding
 /// declared (SAFETY-017).
 #[must_use]
 pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
     // Step 0 (SAFETY-018). A monitoring-only plant is a normal plant with no
-    // actuation route, not a degraded one — but it has nothing to water with,
+    // actuation route, not a degraded one - but it has nothing to water with,
     // so nothing below it can grant anything.
     if inputs.actuator_binding.is_none() {
         return Some(LockoutReason::NoActuator);
@@ -164,7 +164,7 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
 
     // Step 2 (SAFETY-012). Absence of a leak reading is not absence of a leak.
     // It is `Uncertain` rather than `Leak` because it auto-clears the moment the
-    // sensor speaks, whereas a real leak needs a person (F-060-40/41) — and that
+    // sensor speaks, whereas a real leak needs a person (F-060-40/41) - and that
     // is exactly why it must not run before step 3. Answered first, it was
     // persisted over a latched `Leak`, then auto-cleared when telemetry resumed:
     // a leak lockout lifted with no operator (SAFETY-003).
@@ -179,7 +179,7 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
     }
 
     // Steps 5-7 (SAFETY-004). `Uncertain` for what is not known, `TankLow` for
-    // what is measured — the same distinction protocol §5.8 draws between
+    // what is measured - the same distinction protocol §5.8 draws between
     // `tank_unknown` and `tank_low`, and for the same reason.
     match inputs.tank {
         None | Some(TankState::Unknown | TankState::Invalid) => {
@@ -257,14 +257,14 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
 /// rather than the rule. The rule is the caller's: resolve
 /// `min(policy.stale_after_ms, max(15 min, 3 x telemetry interval))` and pass
 /// the answer in. This clamp bounds what happens when the caller gets that
-/// wrong — which it once did, letting an operator-set `stale_after_ms` of a day
+/// wrong - which it once did, letting an operator-set `stale_after_ms` of a day
 /// authorise automatic watering on day-old soil data.
 ///
 /// Three hours is `max_sample_age_seconds` evaluated at the slowest cadence the
 /// edge will ever configure: `DeviceConfig::validate` accepts
 /// `telemetry_interval_seconds` in `10..=3600`, and `3 x 3600 s` is three
 /// hours. No correctly resolved limit can exceed it, so clamping here can only
-/// ever catch a mistake — never tighten a legitimate configuration.
+/// ever catch a mistake - never tighten a legitimate configuration.
 /// `edge-controller`'s `the_domain_ceiling_matches_the_slowest_configurable_cadence`
 /// fails if the two ever drift apart.
 pub const MAX_FRESHNESS_SECONDS: i64 = 3 * 60 * 60;
@@ -806,8 +806,8 @@ mod safety_gate {
             }
         }
 
-        /// With no latch and no active hold — nothing recorded, or only expired
-        /// holds — an unknown signal still refuses, as `Uncertain` (SAFETY-012).
+        /// With no latch and no active hold - nothing recorded, or only expired
+        /// holds - an unknown signal still refuses, as `Uncertain` (SAFETY-012).
         #[test]
         fn unknown_without_a_sticky_lockout_is_uncertain() {
             let scene = Scene::default();
@@ -884,7 +884,7 @@ mod safety_gate {
         }
 
         /// The gate's answer for `latched` and `holds` on an otherwise
-        /// permitting scene, in every mode — asserting the modes agree, because
+        /// permitting scene, in every mode - asserting the modes agree, because
         /// no recorded lockout is one `manual` may skip (F-060-05).
         fn answer(latched: &[LockoutReason], holds: &[Hold]) -> Option<LockoutReason> {
             let scene = Scene::default();
@@ -993,7 +993,7 @@ mod safety_gate {
         }
 
         /// A silent leak sensor with latches recorded shows the latch, not the
-        /// derived `Uncertain` — and with only an expired hold, `Uncertain`.
+        /// derived `Uncertain` - and with only an expired hold, `Uncertain`.
         #[test]
         fn safety_003_an_unknown_leak_signal_with_latches_shows_the_latch() {
             let scene = Scene::default();
@@ -1086,8 +1086,8 @@ mod safety_gate {
         }
 
         proptest! {
-            /// Any records, in any order, with any leak signal: the answer —
-            /// refused or not, and which reason — is the same for every
+            /// Any records, in any order, with any leak signal: the answer -
+            /// refused or not, and which reason - is the same for every
             /// permutation, and the gate refuses exactly when a leak is
             /// detected or unknown, or any latch or unexpired hold exists.
             /// Anything the caller passes as latched refuses, whatever its
@@ -1183,7 +1183,7 @@ mod safety_gate {
             }
         }
 
-        /// A refill clears the tank lockout on its own — the asymmetry with
+        /// A refill clears the tank lockout on its own - the asymmetry with
         /// leak, which does not.
         #[test]
         fn a_refill_clears_it_automatically() {
@@ -1207,7 +1207,7 @@ mod safety_gate {
             );
         }
 
-        /// A stale tank blocks, and blocks manual watering too — which is why it
+        /// A stale tank blocks, and blocks manual watering too - which is why it
         /// is `Uncertain` and not `StaleData`.
         #[test]
         fn a_stale_level_blocks_every_mode() {
@@ -1344,8 +1344,8 @@ mod safety_gate {
         }
 
         /// ADR-018 §7: no power field reaches the control-freshness threshold.
-        /// The gate takes its limit from the plant's `MeasurementPolicy` alone —
-        /// there is no field on `IrrigationInputs` a device could widen — so a
+        /// The gate takes its limit from the plant's `MeasurementPolicy` alone -
+        /// there is no field on `IrrigationInputs` a device could widen - so a
         /// battery device declaring an 86 400-second wake interval is blocked on
         /// a stale sample exactly like any other device.
         #[test]

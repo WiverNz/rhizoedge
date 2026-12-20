@@ -1,13 +1,13 @@
-# ADR-011 — Configuration and secrets model
+# ADR-011 - Configuration and secrets model
 
 ## Status
 
-Accepted — 2026-08-25. Baseline in M0, layers completed through M6.
+Accepted - 2026-08-25. Baseline in M0, layers completed through M6.
 
 **Revised 2026-08-26.** Layer L4 splits: a `PlantProfile` is now a *template*,
 and the authoritative per-plant configuration is the binding/policy model of
 [ADR-016](016-plant-binding-and-policy-model.md). A new layer **L3b** carries the
-**offline policy** ([ADR-015](015-device-offline-autonomy.md)) — edge-authored,
+**offline policy** ([ADR-015](015-device-offline-autonomy.md)) - edge-authored,
 device-applied, and the only configuration a device may *act* on alone.
 
 ## Context
@@ -27,7 +27,7 @@ records *why* those choices were made and what was rejected.
 ```text
 L5  plant instance        operator, UI/API
 L4  plant bindings +      operator, UI/API
-    measurement policies  (PlantProfile is now only a template — ADR-016)
+    measurement policies  (PlantProfile is now only a template - ADR-016)
 L3b OFFLINE POLICY        edge-owned, device-applied, versioned, opt-in
                           the only config a device may ACT on alone (ADR-015)
 L3  device runtime        edge-owned, retained MQTT, versioned
@@ -43,7 +43,7 @@ rules are correspondingly stricter:
   against its own declared capabilities and compile-time hard limits;
 - staged and activated atomically, so a bad or interrupted policy never replaces
   the last known good one (SAFETY-019);
-- `enabled` defaults to `false` — autonomy is opted into per plant by a human;
+- `enabled` defaults to `false` - autonomy is opted into per plant by a human;
 - a policy requesting more than `FIRMWARE_MAX_ML_PER_RUN` is **rejected**, not
   clamped, exactly like an over-ambitious profile value.
 
@@ -51,7 +51,7 @@ rules are correspondingly stricter:
 its `SensorBinding[]`, optional `ActuatorBinding`, `MeasurementPolicy[]`,
 `AlertPolicy`, and `AutomationPolicy`. `PlantProfile` survives as a named
 template that seeds those values at creation and does **not** retroactively
-rewrite existing plants — silently changing the irrigation rules of twelve plants
+rewrite existing plants - silently changing the irrigation rules of twelve plants
 is not a feature. See [ADR-016](016-plant-binding-and-policy-model.md).
 
 The single rule that carries the safety weight: **a lower layer always wins, and
@@ -66,7 +66,7 @@ are `const` in `rhizo-mqtt-contract`. Consequences, all deliberate:
 - No message, topic, API call, or cloud field can change them (SAFETY-007).
 - The simulator enforces byte-identical values
   ([ADR-008](008-shared-code-simulator-and-firmware.md)).
-- Changing them requires reflashing every device — a real operational cost,
+- Changing them requires reflashing every device - a real operational cost,
   accepted as the price of a limit that cannot be talked out of.
 
 They are *reported* in the device status message for observability. Reporting is
@@ -77,7 +77,7 @@ strictly one-way.
 Layered: built-in defaults → `edge.toml` → `RHIZO_EDGE__*` env vars → a small
 set of CLI flags. Nested keys use `__` (`RHIZO_EDGE__MQTT__BROKER_URL`).
 
-Implemented with the `figment` or `config` crate — the choice is made in M0-005
+Implemented with the `figment` or `config` crate - the choice is made in M0-005
 based on which gives cleaner error messages for a malformed key, since a
 misconfigured edge that starts with silently wrong values is far worse than one
 that refuses to start.
@@ -122,7 +122,7 @@ configuration: the default for an unconfigured system is to do nothing.
 
 Stated as a decision rather than an omission. Cloud-pushed desired state
 introduces split-brain between local edits and remote state, and creates a
-network path that alters device behaviour — which requires an authentication
+network path that alters device behaviour - which requires an authentication
 story V1 does not have. Deferred to M14 planning
 ([ADR-003](003-edge-first-ownership-model.md)).
 
@@ -144,7 +144,7 @@ Rules:
    `.env.example` documents the shape with placeholders.
 2. **No secret in the TOML file.** A config file gets pasted into bug reports;
    an environment variable does not.
-3. No secret is logged — enforced by the redacting `Debug` impl
+3. No secret is logged - enforced by the redacting `Debug` impl
    ([ADR-010](010-observability-strategy.md)).
 4. Anonymous MQTT access is disabled from M0. Mosquitto ACLs restrict each
    device to its own topic subtree via the `%u` pattern
@@ -155,7 +155,7 @@ the Edge REST API, no per-device certificates, no signed firmware. Anyone on the
 home LAN who can reach port 8080 can water a plant. This is an accepted V1
 limitation, not an oversight, and it is the first thing to change for any
 deployment that is not a single trusted home network. It is deliberately
-excluded from M0–M12 so security work does not block the software milestones.
+excluded from M0-M12 so security work does not block the software milestones.
 
 ## Alternatives considered
 
@@ -168,9 +168,9 @@ Rejected for V1: it creates a network path to the limit, which needs
 authentication and an audit trail to be trustworthy. Revisit only with per-device
 certificates in place.
 
-**Cloud-pushed desired state.** Deferred — see above.
+**Cloud-pushed desired state.** Deferred - see above.
 
-**Clamping out-of-range profile values silently.** Rejected — see L4 above.
+**Clamping out-of-range profile values silently.** Rejected - see L4 above.
 
 **A single flat env-var configuration with no file.** Rejected: nested structure
 in env vars alone is painful to read and easy to typo, and there is no natural
@@ -201,7 +201,7 @@ Negative, accepted:
 
 - **An operator puts a password in `edge.toml`** because it is the obvious
   place. *Mitigation:* the config type has no password field readable from the
-  file layer — the field exists only in the env layer, so a file entry is
+  file layer - the field exists only in the env layer, so a file entry is
   ignored, and startup logs a warning if a password-shaped key appears in the
   file. Issue M0-005.
 - **Config drift going unnoticed** if the drift event is not surfaced.
@@ -213,7 +213,7 @@ Negative, accepted:
 
 ## Follow-up
 
-- [configuration-model.md](../architecture/configuration-model.md) — normative layering and change matrix.
+- [configuration-model.md](../architecture/configuration-model.md) - normative layering and change matrix.
 - M0-005 implements L2 loading and validation.
 - M0-008 configures Mosquitto authentication and ACLs.
 - M5-003 implements profile validation.

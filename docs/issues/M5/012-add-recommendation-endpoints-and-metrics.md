@@ -1,4 +1,4 @@
-# Issue M5-012 — Add recommendation endpoints, evaluation loop, and metrics
+# Issue M5-012 - Add recommendation endpoints, evaluation loop, and metrics
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-009, M5-010
 
@@ -22,7 +22,7 @@ Evaluate recommendations periodically and expose them.
 
 ## Non-goals
 
-- Issuing commands — that is M6, and its absence here is a checked property.
+- Issuing commands - that is M6, and its absence here is a checked property.
 
 ## Dependencies
 
@@ -37,7 +37,7 @@ day recording that nothing happened. Persist on change.
 Log at INFO only when a recommendation **changes**. A tick reaching the same
 conclusion is not news (ADR-010).
 
-Assert in a test that M5 publishes nothing to any command topic — the separation
+Assert in a test that M5 publishes nothing to any command topic - the separation
 between recommending and acting is what lets the engine be validated against a
 real plant for a week before anything can pump.
 

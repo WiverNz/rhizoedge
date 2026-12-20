@@ -1,4 +1,4 @@
-# Issue M6-002 — Implement the safety gate
+# Issue M6-002 - Implement the safety gate
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-001
 
@@ -6,7 +6,7 @@
 
 **The most safety-critical function in the project.** ADR-006: the gate runs
 first, always, from the single entry point, with exhaustive matches and no
-catch-all arm — so a new enum variant fails to compile until someone classifies
+catch-all arm - so a new enum variant fails to compile until someone classifies
 it.
 
 ## Goal
@@ -49,7 +49,7 @@ Order: leak → leak-unknown → tank-unknown → tank-low → tank-stale → sa
 - [x] `tank = None` returns a lockout.
 - [x] `latest_soil = None` returns a lockout.
 - [x] **No `_ =>` arm exists on any safety match.**
-- [x] Adding an enum variant fails to compile until classified — held by the
+- [x] Adding an enum variant fails to compile until classified - held by the
       compiler, since every safety match is exhaustive. Asserted by
       `safety_012_no_catch_all_arm_on_a_safety_match` reading the gate's own
       source rather than by a `trybuild` case, because what a compile-fail test

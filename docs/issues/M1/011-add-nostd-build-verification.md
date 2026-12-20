@@ -1,4 +1,4 @@
-# Issue M1-011 — Add no_std build verification to CI
+# Issue M1-011 - Add no_std build verification to CI
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-001, M0-012
 
@@ -20,7 +20,7 @@ Catch `no_std` regressions on every change, without an ESP toolchain.
 
 ## Non-goals
 
-- The ESP32 firmware build (M9-002) — that needs the heavy toolchain.
+- The ESP32 firmware build (M9-002) - that needs the heavy toolchain.
 
 ## Dependencies
 

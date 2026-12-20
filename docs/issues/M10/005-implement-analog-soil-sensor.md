@@ -1,4 +1,4 @@
-# Issue M10-005 — Implement the analogue capacitive soil sensor adapter
+# Issue M10-005 - Implement the analogue capacitive soil sensor adapter
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -20,11 +20,11 @@ Read a capacitive probe via ADC.
 - Oversampling: 16 samples, median
 - Calibration mapping raw to VWC
 - Rail readings (open or shorted) detected as errors
-- No temperature or EC — fields omitted
+- No temperature or EC - fields omitted
 
 ## Non-goals
 
-- Claiming accuracy — a capacitive probe reports a repeatable index, not certified VWC.
+- Claiming accuracy - a capacitive probe reports a repeatable index, not certified VWC.
 
 ## Dependencies
 

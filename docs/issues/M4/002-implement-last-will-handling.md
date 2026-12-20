@@ -1,11 +1,11 @@
-# Issue M4-002 — Implement Last Will handling
+# Issue M4-002 - Implement Last Will handling
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 
 ## Context
 
 Protocol section 5.6. The LWT payload is fixed at connect time, so its
-`message_id` is generated then — and may be seen twice if a device reconnects
+`message_id` is generated then - and may be seen twice if a device reconnects
 and disconnects on the same will.
 
 ## Goal

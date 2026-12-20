@@ -5,7 +5,7 @@
 //! SAFETY-010 says an edge restart cannot replay a completed command, and
 //! SCEN-102 says an edge restart midway through a replay loses nothing and
 //! duplicates nothing. Both are statements about a process that dies at a
-//! *specific* instant — after a publish reached the socket but before the row
+//! *specific* instant - after a publish reached the socket but before the row
 //! recording it committed, or after one replay batch committed but before the
 //! next. Racing an external `docker kill` against those windows produces a test
 //! that passes for the wrong reason most of the time, so M8-010's issue notes
@@ -14,8 +14,8 @@
 //! # Why they are a compile-time feature and not a runtime flag
 //!
 //! The hook is a [`std::process::exit`] on the actuation path. An environment
-//! variable is something a deployment can acquire by accident — a stray line in
-//! a shared `.env`, a copied Compose fragment — and the failure mode is an edge
+//! variable is something a deployment can acquire by accident - a stray line in
+//! a shared `.env`, a copied Compose fragment - and the failure mode is an edge
 //! that vanishes mid-dose. With `e2e-faults` off, [`armed`] is a `const false`
 //! that the optimiser deletes, and there is no marker path, no filesystem
 //! access, and no exit in the binary at all.
@@ -76,8 +76,8 @@ pub const FAULT_EXIT_CODE: i32 = 86;
 mod tests {
     use super::*;
 
-    /// The feature is off by default, so an ordinary build — including every
-    /// unit-test build that does not opt in — cannot inject a crash.
+    /// The feature is off by default, so an ordinary build - including every
+    /// unit-test build that does not opt in - cannot inject a crash.
     #[test]
     fn a_default_build_has_no_armed_fault() {
         if !available() {

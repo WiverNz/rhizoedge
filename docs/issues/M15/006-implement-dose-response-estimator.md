@@ -1,4 +1,4 @@
-# Issue M15-006 — Implement the dose-response estimator
+# Issue M15-006 - Implement the dose-response estimator
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-005
 
@@ -10,7 +10,7 @@ half that touches actuation, so it is the half whose refusals matter most.
 
 ## Goal
 
-`hydration::estimate_dose_response` — pure, deterministic, weighted,
+`hydration::estimate_dose_response` - pure, deterministic, weighted,
 outlier-resistant, fitted through the origin, and answering `None` rather than a
 number it cannot support.
 
@@ -29,7 +29,7 @@ number it cannot support.
 ## Non-goals
 
 - Clamping. M15-012 owns the clamp, in one place, and this function must not
-  pre-empt it — two clamps is how one of them stops being tested.
+  pre-empt it - two clamps is how one of them stops being tested.
 - Saturation curves. Real absorption is not linear all the way up, but the
   observations available in V1 span one plant's configured dose, over which
   linear-through-origin is both adequate and explainable.
@@ -46,8 +46,8 @@ dose, which is false, and its most likely cause is contamination the extractor
 should have caught.
 
 A fitted slope `<= 0` answers `None`, not a clamped small positive. A pot whose
-measured response to water is zero or negative has something wrong with it —
-disconnected tube, probe outside the wetting front, a sensor fault — and the
+measured response to water is zero or negative has something wrong with it -
+disconnected tube, probe outside the wetting front, a sensor fault - and the
 existing `NoDeliveryDetected` lockout is the mechanism that should be speaking,
 not this estimator.
 

@@ -11,8 +11,8 @@
 //! # The flagship
 //!
 //! [`safety_006_rolling_24h_cap_never_exceeded`] generates genuinely adversarial
-//! histories — restarts between publish and result, forward and backward clock
-//! steps, interrupted doses credited conservatively, duplicate results — and
+//! histories - restarts between publish and result, forward and backward clock
+//! steps, interrupted doses credited conservatively, duplicate results - and
 //! asserts that at every instant the rolling sum is within the cap. If one
 //! property test is kept, it is that one.
 //!
@@ -249,7 +249,7 @@ proptest! {
     }
 
     /// **SAFETY-005.** A stale or invalid control sample blocks *automatic*
-    /// watering — and manual watering stays permitted, which is the deliberate
+    /// watering - and manual watering stays permitted, which is the deliberate
     /// asymmetry the invariant states.
     #[test]
     fn safety_005_stale_or_invalid_blocks_auto(
@@ -360,8 +360,8 @@ proptest! {
     /// **SAFETY-010.** A terminal command is never re-issued, however many
     /// restarts and however many late results arrive.
     ///
-    /// Modelled over the storage layer's own rule — a settled command stays
-    /// settled — because that is the mechanism the invariant names.
+    /// Modelled over the storage layer's own rule - a settled command stays
+    /// settled - because that is the mechanism the invariant names.
     #[test]
     fn safety_010_terminal_commands_never_reissued(
         history in proptest::collection::vec(
@@ -517,7 +517,7 @@ proptest! {
     /// report a sum it never actually issued against. What SAFETY-006
     /// constrains is what the edge *issues*, so the property is "for every
     /// charge in the ledger, the 24 hours ending at that charge sum to no more
-    /// than the cap" — which no clock step can make false after the fact.
+    /// than the cap" - which no clock step can make false after the fact.
     ///
     /// The forward-step lockout (F-060-51) is modelled because it is real
     /// behaviour, and because without it a forward step is precisely how the
@@ -584,7 +584,7 @@ proptest! {
                 }
                 Step::DuplicateResult => {
                     // Terminal is terminal. `in_flight` was already taken by the
-                    // first result, so this charges nothing — which is the
+                    // first result, so this charges nothing - which is the
                     // assertion.
                     let before = charges.len();
                     if in_flight.is_none() {
@@ -609,7 +609,7 @@ proptest! {
 /// The window as the storage layer computes it.
 ///
 /// A sum over `watering_events` rows with `completed_at > now - 24h`, never a
-/// counter — and deliberately with **no upper bound**, exactly as
+/// counter - and deliberately with **no upper bound**, exactly as
 /// `delivered_in_window` is written. A row stamped in the future relative to a
 /// stepped-back clock still counts, which is the conservative direction: it
 /// makes the budget look *more* spent, never less.
@@ -624,7 +624,7 @@ fn rolling(charges: &[Charge], now: DateTime<Utc>) -> f32 {
 
 /// The retrospective window: what the ledger shows for the day ending at `at`.
 ///
-/// Bounded above as well as below, unlike the live query — a charge written
+/// Bounded above as well as below, unlike the live query - a charge written
 /// *after* the instant in question is not part of the day that ended then. The
 /// live query has no upper bound because "now" is by definition the end of its
 /// window; a retrospective one needs both edges or it is not a window.

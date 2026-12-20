@@ -1,11 +1,11 @@
-# Issue M9-021 — Keep the device awake for watering, and report battery state
+# Issue M9-021 - Keep the device awake for watering, and report battery state
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-019, M9-020, M9-013
 
 ## Context
 
 M9-019 gives the device a wake budget and a sleep call. A dose takes seconds and
-must be watched continuously while it runs — the run guard, the leak sensor, and
+must be watched continuously while it runs - the run guard, the leak sensor, and
 the tank level are all live inputs during actuation
 ([PRD 110](../../prd/110-real-pump-and-safety-hardware.md)). A device that slept
 in the middle of that would leave an energised pump with nothing watching it,
@@ -35,7 +35,7 @@ state reaches the edge as ordinary telemetry.
 - `battery_voltage` and `battery_percent` published in the ordinary telemetry
   batch, with `battery_percent` absent when no chemistry curve is configured
 - A `battery_low` device event at a configured threshold
-- Battery fields omitted entirely on hardware that cannot measure them —
+- Battery fields omitted entirely on hardware that cannot measure them -
   **absent, never zero, never a guess**
 
 ## Non-goals
@@ -60,7 +60,7 @@ state reaches the edge as ordinary telemetry.
 
 Make the hold a **guard object**, not a boolean. A flag that must be cleared on
 every path is a flag that will be left set on some path, and a stuck hold means a
-battery device that never sleeps again — a silent, expensive failure that looks
+battery device that never sleeps again - a silent, expensive failure that looks
 like nothing at all until the battery is flat. A guard whose `Drop` releases the
 hold gets the error paths for free.
 
@@ -77,7 +77,7 @@ detection (M6-017) then has to reason about a device it cannot reach.
 
 Battery percentage from voltage is chemistry-dependent and, for LiFePO4,
 famously flat across most of the discharge curve. Publish `battery_voltage`
-always and `battery_percent` only from a configured curve — a fabricated
+always and `battery_percent` only from a configured curve - a fabricated
 percentage is worse than an absent one, and this is the same rule M10-006 applies
 to an uncalibrated soil probe publishing `null`.
 
@@ -119,7 +119,7 @@ grep -rn 'battery' src/app/irrigation/   # expect no matches
 
 ## Documentation impact
 
-- [PRD 090](../../prd/090-esp32-rust-firmware.md) — awake hold and battery
+- [PRD 090](../../prd/090-esp32-rust-firmware.md) - awake hold and battery
   telemetry.
 - [safety-invariants.md](../../architecture/safety-invariants.md) SAFETY-011
   cross-reference.

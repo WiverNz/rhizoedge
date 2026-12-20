@@ -17,7 +17,7 @@
 //! [`RtcSleepState`] lives in `.rtc.data` on the device: it survives deep sleep
 //! and **not** a power cut, brownout, or most other resets. Its checksum is
 //! therefore not defensive, it is the discriminator between "we know how long
-//! we slept" and "we do not" — see [`crate::budget::credit_elapsed`].
+//! we slept" and "we do not" - see [`crate::budget::credit_elapsed`].
 
 use serde::{Deserialize, Serialize};
 
@@ -132,7 +132,7 @@ impl WakeCycle {
     /// Starts a cycle in the configured mode.
     ///
     /// An absent or unrecognised mode has already resolved to
-    /// [`PowerMode::AlwaysOn`] by the time it reaches here — the resolution
+    /// [`PowerMode::AlwaysOn`] by the time it reaches here - the resolution
     /// lives in the shared contract's `PowerMode::effective`, so there is one
     /// copy of "uncertainty must not choose the branch that makes a device
     /// unreachable" (SAFETY-012).
@@ -199,8 +199,8 @@ impl WakeCycle {
 
     /// Re-synchronises the phase after a hold guard has been dropped.
     ///
-    /// The guard cannot reach the cycle's phase — that is the price of getting
-    /// the error paths for free — so the loop calls this once per iteration.
+    /// The guard cannot reach the cycle's phase - that is the price of getting
+    /// the error paths for free - so the loop calls this once per iteration.
     /// The authoritative fact is the count, which `Drop` maintains; the phase
     /// only mirrors it.
     pub fn sync_holds(&mut self) {
@@ -239,7 +239,7 @@ impl WakeCycle {
 
     /// Whether the sensor rail has been powered long enough to be trusted.
     ///
-    /// A reading taken before a sensor has settled is not a bad reading — it is
+    /// A reading taken before a sensor has settled is not a bad reading - it is
     /// a *plausible* one, which is worse (M9-020).
     #[must_use]
     pub fn warmup_complete(&self, monotonic_ms: u64, warmup_ms: u32) -> bool {

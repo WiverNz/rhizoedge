@@ -1,8 +1,8 @@
-# Rhizo Edge — Roadmap
+# Rhizo Edge - Roadmap
 
-**Implementation status:** M0–M8 complete; M9 IN PROGRESS with preserved acceptance gaps; M10 complete for the prototype (2026-12-20); M11 IN PROGRESS.
+**Implementation status:** M0-M8 complete; M9 IN PROGRESS with preserved acceptance gaps; M10 complete for the prototype (2026-12-20); M11 IN PROGRESS.
 
-## Strategy — permanent change, 2026-11-22
+## Strategy - permanent change, 2026-11-22
 
 Deliver a working end-to-end prototype quickly, connect the actual hardware,
 and improve it through supervised use with real plants. Build the simplest
@@ -22,12 +22,12 @@ features remain supported directions, not prerequisites for this prototype.
 
 | ID | Name | Objective | Depends on | Issues | Status |
 |---|---|---|---|---|---|
-| M0 | Foundation and Engineering Baseline | A clean Rust repository whose tooling, lint, test, container, and observability baseline every later milestone inherits | — | 13 | **DONE** |
+| M0 | Foundation and Engineering Baseline | A clean Rust repository whose tooling, lint, test, container, and observability baseline every later milestone inherits | - | 13 | **DONE** |
 | M1 | Domain Model and MQTT Protocol | The shared wire contract, typed measurement kinds, capability and offline-policy payloads, and the pure domain and policy crates | M0 | 19 | **DONE** |
 | M2 | Device Simulator | A host device indistinguishable from firmware at the protocol/mechanics level, including offline-policy persistence, isolation/replay mechanics, fault injection, and virtual time; policy evaluation activates in M6 | M1 | 19 | **DONE** |
 | M3 | Edge Ingestion and SQLite | Reliable MQTT consumption with durable deduplication and crash-safe persistence | M1, M2 | 18 | **DONE** |
 | M4 | Device Registry and Health | Device lifecycle, staleness, sensor health, config drift, and the first REST surface | M3 | 13 | **DONE** |
-| M5 | Plant Model and Recommendations | Plants, **bindings, per-measurement thresholds**, offline-policy authoring, species presets, trends, and an explainable recommendation engine — **issuing no commands** | M4 | 22 | **DONE** |
+| M5 | Plant Model and Recommendations | Plants, **bindings, per-measurement thresholds**, offline-policy authoring, species presets, trends, and an explainable recommendation engine - **issuing no commands** | M4 | 22 | **DONE** |
 | M6 | Irrigation Control and Safety | The state machine, the safety gate, the command lifecycle, the **offline evaluator and reconciliation**, and every non-hardware SAFETY invariant | M5, M2 | 24 | **DONE** |
 | M7 | Cloud API and PostgreSQL | Optional idempotent history sync that cannot affect local safety | M6 | 15 | **DONE** |
 | M8 | End-to-End Test Environment | The whole software system reproducible and verifiable with one command, no hardware | M7 | 18 | **DONE** |
@@ -150,10 +150,10 @@ specific operation until resolved.
 
 ### Completed milestone record
 
-The following M0–M8 descriptions retain their delivered scope; they are not
+The following M0-M8 descriptions retain their delivered scope; they are not
 instructions to repeat historical verification on every feature.
 
-### M0 — Foundation and Engineering Baseline · DONE
+### M0 - Foundation and Engineering Baseline · DONE
 
 **Objective.** Establish workspace, toolchain, lint policy, configuration,
 observability, containers, and CI so that every later milestone adds behaviour
@@ -180,7 +180,7 @@ shared contract crate) and SAFETY-012 (fail-fast posture, deny-unwrap).
 
 ---
 
-### M1 — Domain Model and MQTT Protocol · DONE
+### M1 - Domain Model and MQTT Protocol · DONE
 
 **Objective.** Define the contract that cannot be changed cheaply once devices
 exist in pots.
@@ -188,7 +188,7 @@ exist in pots.
 **Deliverables.** `rhizo-mqtt-contract` (`no_std` + `alloc`) implementing
 [mqtt-v1.md](docs/protocol/mqtt-v1.md) · `DeviceId` grammar · `UtcMillis` ·
 envelope with identity checking · topic grammar · **all MQTT v1 message and
-payload types defined by the normative protocol** (§5.2–§5.12: batched typed
+payload types defined by the normative protocol** (§5.2-§5.12: batched typed
 telemetry, actuator state, device events, status with declared capabilities, LWT,
 config, the three command kinds, command results, the offline policy, and
 `edge.time`) · the `MeasurementKind` enum with its `const fn spec()` · the
@@ -197,7 +197,7 @@ shared actuation gate** · protocol fixture corpus · `rhizo-domain` skeleton wi
 the `Clock` trait · `no_std` CI verification · clippy ban on direct clock access
 in the domain.
 
-**Exit criteria.** Every clause of mqtt-v1.md §2–§10 implemented or explicitly
+**Exit criteria.** Every clause of mqtt-v1.md §2-§10 implemented or explicitly
 noted, checked against the §11 conformance checklist. `validate_water_command`'s
 ordering matches §5.8 exactly. `TimeSyncState` accepts only a **strictly** newer
 `edge_time_ms` (§5.12). The contract crate builds for a bare-metal target with
@@ -213,9 +213,9 @@ enforcement tested in M6.
 
 ---
 
-### M2 — Device Simulator · DONE
+### M2 - Device Simulator · DONE
 
-**Objective.** A reference device that makes M3–M8 achievable without hardware —
+**Objective.** A reference device that makes M3-M8 achievable without hardware -
 and that is **never more permissive than firmware**.
 
 **Deliverables.** Full protocol conformance including LWT and retained status ·
@@ -232,14 +232,14 @@ decision or autonomous dosing until M6-019 installs the single shared
 ordered replay and explicit gap reporting** · control API · thirteen injectable
 faults · accelerated virtual time.
 
-**Exit criteria — met, with evidence in
+**Exit criteria - met, with evidence in
 [docs/reports/M2.md](docs/reports/M2.md).** Runs standalone against a bare broker
 (`docker compose --profile devices up mosquitto device-simulator`; telemetry read
 back with `mosquitto_sub`). Exactly one call site of `validate_water_command` and
 **no offline evaluator or autonomous-dose call site yet**, both checked
 structurally rather than asserted.
-`requested_ml: 10000` published directly to the broker delivers 80 ml — the
-compile-time limit — and the reservoir confirms it. No retained messages on
+`requested_ml: 10000` published directly to the broker delivers 80 ml - the
+compile-time limit - and the reservoir confirms it. No retained messages on
 command, telemetry, event, or `time` topics, verified after a full command cycle
 by a fresh subscriber, with both negative controls run and reverted.
 A replayed `edge.time` never extends `clock_synced`. An isolated simulator keeps
@@ -249,7 +249,7 @@ ACL pattern fails the test. A full commanded cycle completes in **1.4 s** at
 scale 600.
 
 **Invariants.** Makes SAFETY-002, SAFETY-007, SAFETY-011, policy activation, and
-buffer/replay mechanics testable before hardware exists — each now with a green
+buffer/replay mechanics testable before hardware exists - each now with a green
 test in `crates/device-simulator`. M6-019/M6-021 provide the first executable
 autonomous-device evaluation for SAFETY-013…017.
 
@@ -257,7 +257,7 @@ autonomous-device evaluation for SAFETY-013…017.
 
 ---
 
-### M3 — Edge Ingestion and SQLite · DONE
+### M3 - Edge Ingestion and SQLite · DONE
 
 **Objective.** Consume telemetry reliably and persist it crash-safely.
 
@@ -280,7 +280,7 @@ telemetry resuming. A message with one bad field stores the rest. SIGTERM exits
 
 ---
 
-### M4 — Device Registry and Health · DONE
+### M4 - Device Registry and Health · DONE
 
 **Objective.** Know whether a device is there, and how fresh its data is.
 
@@ -305,7 +305,7 @@ the timer. An announced wake time far in the future extends nothing. A retained
 announcement redelivered after a broker or edge restart moves neither the window
 nor the missed-wake count. An always-on device's liveness behaviour is unchanged.
 
-**Invariants.** Provides SAFETY-005's inputs — and takes no power field into that
+**Invariants.** Provides SAFETY-005's inputs - and takes no power field into that
 threshold; applies SAFETY-012 to onboarding; enforces **SAFETY-021** (expected
 sleep is bounded and never masks an unexpected absence).
 
@@ -315,9 +315,9 @@ sleep is bounded and never masks an unexpected absence).
 
 ---
 
-### M5 — Plant Model and Recommendations · DONE
+### M5 - Plant Model and Recommendations · DONE
 
-**Objective.** Turn telemetry into an explainable recommendation — while still
+**Objective.** Turn telemetry into an explainable recommendation - while still
 issuing no commands, so the logic can be validated against a real plant for a
 week before anything can pump.
 
@@ -350,7 +350,7 @@ with `dose_ml = 200` is rejected with 422 naming the firmware limit. A moisture
 step following a command creates no second event. A plant created from a species
 preset has ordinary, fully editable `MeasurementPolicy` rows, still has
 `auto_watering_enabled = false`, and **no catalogue entry contains an interval or
-schedule** — a preset stores preferences, never a timer.
+schedule** - a preset stores preferences, never a timer.
 A **simulated** battery device drives the M4 liveness model end to end: it sleeps
 and shows as `sleeping`, `miss-wake:2` leaves it `isolated`, and
 `sleep-without-announcing` fires the Last Will and also yields `isolated`.
@@ -361,12 +361,12 @@ green.
 > required `missed_wake_count == 2` after `miss-wake:2`. It is unreachable, and
 > the reason is a property of M4 rather than a gap in M5: a *missed* wake
 > announces nothing, so it opens no new window, and the liveness timer counts
-> **at most one miss per window** — the rule M4's own
+> **at most one miss per window** - the rule M4's own
 > `each_sleep_cycle_can_miss_at_most_once` asserts. Two consecutive missed wakes
 > therefore leave the device `isolated` with `missed_wake_count == 1`. The
 > alternative would be a device that wakes far enough to re-announce a sleep it
 > is not really taking, or a counter that runs away on a single window; neither
-> is better than an honest one. `isolated` — the safety-relevant half — is
+> is better than an honest one. `isolated` - the safety-relevant half - is
 > unaffected and is asserted end to end against a real broker.
 
 **Invariants.** Enforces SAFETY-018 (no actuator binding ⇒ no actuation path);
@@ -379,7 +379,7 @@ sleep. Otherwise builds the gate's inputs without actuating.
 
 ---
 
-### M6 — Irrigation Control and Safety · DONE
+### M6 - Irrigation Control and Safety · DONE
 
 **Objective.** The milestone where software can move water. The most
 safety-critical in the project.
@@ -392,7 +392,7 @@ with `retain = false` · result handling that never invents a watering event ·
 **retry with the same `command_id`, never a new one** · restart reconciliation ·
 config publication · control metrics · clock-step detection · watering and
 lockout endpoints with **no override parameter** · no-delivery detection ·
-**`rhizo_policy::evaluate_offline`, the single shared offline evaluator — pure,
+**`rhizo_policy::evaluate_offline`, the single shared offline evaluator - pure,
 `no_std`, taking elapsed time as a parameter and reading no clock** ·
 **reconciliation of offline actions on reconnect, idempotent by `event_id`, with
 the plant held `Uncertain` and no dose issued until replay completes** ·
@@ -410,21 +410,21 @@ safety match. A `POST /water` to a sleeping device **publishes nothing**, return
 delivers exactly one command whose `issued_at` is the wake instant; a leak raised
 while the device slept refuses it at delivery.
 **A `command.result` acknowledged to a device survives an edge
-crash between receipt and commit** — a broker PUBACK is not proof of durable
+crash between receipt and commit** - a broker PUBACK is not proof of durable
 commit, and M6 may not enable real watering until that is closed
 ([M6-010](docs/issues/M6/010-implement-command-result-handling.md), carried
 forward from M3).
 
 **Invariants enforced.** SAFETY-001, -002, -003, -004, -005, -006, -007 (via the
-shared validator), -010, -012, and — against the simulator as the reference
-device — SAFETY-013, -014, -015, -016, -017. SAFETY-019 and SAFETY-020 are
+shared validator), -010, -012, and - against the simulator as the reference
+device - SAFETY-013, -014, -015, -016, -017. SAFETY-019 and SAFETY-020 are
 firmware-owned and land in M9.
 
 **PRD.** [060](docs/prd/060-irrigation-control-and-safety.md)
 
 ---
 
-### M7 — Cloud API and PostgreSQL · DONE
+### M7 - Cloud API and PostgreSQL · DONE
 
 **Objective.** Optional history that cannot become load-bearing.
 
@@ -447,7 +447,7 @@ cloud dependency.
 
 ---
 
-### M8 — End-to-End Test Environment · DONE
+### M8 - End-to-End Test Environment · DONE
 
 **Objective.** Make the whole software system reproducible in one command, and
 prove the safety claims are detected rather than assumed.
@@ -466,7 +466,7 @@ red**, including the one that publishes immediately to a sleeping device.
 
 **Invariants.** Re-verifies SAFETY-001…-010 and -012 in the assembled system,
 SAFETY-013…-020 in the isolation and reconciliation scenarios, and SAFETY-021 in
-the battery/sleep scenarios — the set §4's *Re-verified* column names. It
+the battery/sleep scenarios - the set §4's *Re-verified* column names. It
 enforces none of its own.
 
 **PRD.** [080](docs/prd/080-end-to-end-test-environment.md) ·
@@ -548,7 +548,7 @@ needed for the prototype. Preserve existing Rust/shared-policy/API boundaries.
 ## 8. Implementation starting point
 
 ```text
-M10-001 — Define the real sensor adapter structure
+M10-001 - Define the real sensor adapter structure
 ```
 
 Implement configuration selection for SEN0601/Modbus behind the existing

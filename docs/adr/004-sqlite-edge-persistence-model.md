@@ -1,8 +1,8 @@
-# ADR-004 — SQLite edge persistence model
+# ADR-004 - SQLite edge persistence model
 
 ## Status
 
-Accepted — 2026-08-25. Implemented in M3.
+Accepted - 2026-08-25. Implemented in M3.
 
 **Revised 2026-08-26.** The `measurements` table changed from wide typed columns
 to a **narrow typed-kind** table ([ADR-017](017-extensible-measurement-model.md));
@@ -46,7 +46,7 @@ tens of writes per minute.
   WAL allows the API's reads to proceed during the pipeline's writes.
   `NORMAL` rather than `FULL` because WAL + NORMAL survives process crashes
   (the case we care about) and only risks the last transactions on OS/power
-  loss — an acceptable trade for a 10× reduction in SD card wear.
+  loss - an acceptable trade for a 10× reduction in SD card wear.
 
 ### One writer
 
@@ -373,7 +373,7 @@ no-op and cannot refresh `last_seen_at`; storage remains one row per device.
 
 The wide table cost a migration per sensor kind and could not express `quality`,
 `unit`, or `calibration_ref` per reading. The narrow table costs **six rows per
-sampling cycle instead of one** — roughly 1 700 rows/device/day at a 300 s
+sampling cycle instead of one** - roughly 1 700 rows/device/day at a 300 s
 interval, about 630 k/device/year, tens of megabytes with indexes. SQLite is
 entirely comfortable there, and M13 downsampling bounds it further.
 
@@ -391,7 +391,7 @@ was the property that had to survive the change.
 
 Not a surrogate `INTEGER` id with a unique index. Making the idempotency key the
 primary key means a duplicate insert fails at the storage layer rather than
-relying on application logic to check first — the guarantee holds even if
+relying on application logic to check first - the guarantee holds even if
 someone writes the check-then-insert race.
 
 ### Retention
@@ -405,7 +405,7 @@ transport marker is retained. `pending_cloud_events` with `status='synced'`
 older than 24 hours and `quarantined_messages` beyond 1000 rows are pruned by a
 periodic task. `measurements` are pruned at 90 days.
 
-`watering_events`, `commands`, and `device_events` are **never auto-pruned** —
+`watering_events`, `commands`, and `device_events` are **never auto-pruned** -
 they are the record of what the machine did to a living thing.
 
 The seven-day transport horizon is not itself the correctness boundary. Late
@@ -417,7 +417,7 @@ not merely normal QoS session timing.
 
 `sqlx::migrate!()` embedded from `migrations/edge/`. Forward-only, numbered,
 never edited after being applied anywhere. Migrations run automatically at
-startup before any other subsystem — a controller that cannot migrate must not
+startup before any other subsystem - a controller that cannot migrate must not
 serve traffic or make decisions.
 
 **`0001_initial.sql`** is the canonical pre-release baseline, holding the whole
@@ -448,7 +448,7 @@ verification is also a real defect-prevention win for a schema this size.
 
 **Dedup in an in-memory LRU.** Rejected outright: it does not survive a restart,
 which is precisely the SAFETY-010 case. Considered as a *cache in front of* the
-table and rejected as premature — the table lookup is a primary-key hit.
+table and rejected as premature - the table lookup is a primary-key hit.
 
 **Storing timestamps as ISO-8601 TEXT.** Rejected: larger indexes, string
 comparison, and it invites accidental local-time storage.
@@ -465,7 +465,7 @@ Positive:
 
 - Crash safety is a property of the transaction boundary, not of careful coding.
 - Backup is `sqlite3 edge.sqlite ".backup out.sqlite"` or a file copy of a
-  checkpointed WAL — trivial to automate.
+  checkpointed WAL - trivial to automate.
 - `sqlx::query!` means a schema change that breaks a query fails the build.
 
 Negative, accepted:
@@ -494,6 +494,6 @@ Negative, accepted:
 
 ## Follow-up
 
-- [PRD 030](../prd/030-edge-ingestion-and-storage.md) — full data model requirements.
+- [PRD 030](../prd/030-edge-ingestion-and-storage.md) - full data model requirements.
 - M3-003…M3-010 implement schema, migrations, repositories, and the dedup transaction.
-- [ADR-005](005-cloud-event-model-and-idempotency.md) — the corresponding cloud schema.
+- [ADR-005](005-cloud-event-model-and-idempotency.md) - the corresponding cloud schema.

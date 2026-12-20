@@ -1,4 +1,4 @@
-//! The rolling budget window — **the one implementation** of the device-side
+//! The rolling budget window - **the one implementation** of the device-side
 //! volume accounting both consumers share (ADR-008, ADR-015, SAFETY-014).
 //!
 //! # Why this is here and not in each device
@@ -6,7 +6,7 @@
 //! [`evaluate_offline`](crate::evaluate_offline) reads `budget_used_ml` and
 //! refuses a dose that would cross `limits.max_volume_per_window_ml`, but it is
 //! pure and clock-free, so it cannot be the thing that *releases* the budget
-//! when a window elapses. That release therefore has to happen in the caller —
+//! when a window elapses. That release therefore has to happen in the caller -
 //! and for a while it happened in each caller separately, with two different
 //! answers:
 //!
@@ -16,7 +16,7 @@
 //!   simulator  budget -> 0, window_elapsed -> 0     (the overshoot dropped)
 //! ```
 //!
-//! The firmware replenished eighteen hours later, the simulator twenty-four —
+//! The firmware replenished eighteen hours later, the simulator twenty-four -
 //! the firmware being the *more permissive* of the two, against the
 //! implementation the project treats as canonical. That is the divergence
 //! ADR-008 exists to prevent, arriving through the one piece of offline
@@ -30,7 +30,7 @@
 //!
 //! [`next_offline_state`](crate::next_offline_state) already counts the
 //! cooldown down by the same `elapsed`. A caller that also decremented it would
-//! halve every cooldown — which is exactly what one of them did. The rule is
+//! halve every cooldown - which is exactly what one of them did. The rule is
 //! one owner per quantity: **the evaluator owns the cooldown and the
 //! confirmation, this owns the window**, and a device owns neither.
 
@@ -53,7 +53,7 @@ impl BudgetWindow {
     /// Credits observed monotonic time, releasing the spent volume once a full
     /// window has passed.
     ///
-    /// `elapsed` is a **delta the device actually observed** — what
+    /// `elapsed` is a **delta the device actually observed** - what
     /// `credit_elapsed` produces from a timer wake with a valid RTC checksum,
     /// and zero for every other reset reason. Crediting zero advances nothing,
     /// so a device in a reboot loop never earns water (SAFETY-015).
@@ -62,7 +62,7 @@ impl BudgetWindow {
     /// loop is the obvious way to write it and is a real hazard: a corrupted
     /// RTC word can present a credit of `u64::MAX`, about 2e11 iterations of a
     /// day-long window, which on an ESP32 is a watchdog reset inside the
-    /// accounting code — the last place to hang.
+    /// accounting code - the last place to hang.
     ///
     /// A zero-length window is not a window. It releases nothing and advances
     /// nothing, rather than dividing by zero or replenishing on every call;
@@ -85,7 +85,7 @@ impl BudgetWindow {
     /// A non-finite volume charges nothing rather than poisoning the total:
     /// `NaN + x` is `NaN`, and `NaN > max` is `false`, so a poisoned total
     /// would read as *under* budget for ever. The gate's own `is_finite` guard
-    /// catches it too, and neither is redundant — this keeps the number usable,
+    /// catches it too, and neither is redundant - this keeps the number usable,
     /// that one refuses to act on an unusable one.
     pub fn charge(&mut self, ml: f32) {
         if ml.is_finite() && ml > 0.0 {
@@ -129,7 +129,7 @@ mod tests {
         assert!(window.elapsed_ms < DAY);
     }
 
-    /// Crediting zero — a reboot, or a failed RTC checksum — advances nothing.
+    /// Crediting zero - a reboot, or a failed RTC checksum - advances nothing.
     #[test]
     fn safety_015_zero_credit_advances_nothing() {
         let mut window = BudgetWindow {

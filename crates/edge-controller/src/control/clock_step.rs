@@ -85,7 +85,7 @@ impl Step {
 /// Samples the wall clock against a monotonic reference.
 ///
 /// The monotonic half is the process's own `Instant`, so the detector is
-/// per-process and does not survive a restart — which is correct: a restart
+/// per-process and does not survive a restart - which is correct: a restart
 /// cannot tell a clock step from an ordinary gap between runs, and assuming one
 /// would lock every plant out on every boot.
 #[derive(Clone, Copy, Debug)]
@@ -118,7 +118,7 @@ impl Detector {
     /// [`HostClock::Real`](crate::clock::HostClock::Real) and this method is
     /// exactly [`Self::observe`]. Under M8's accelerated clock the wall reading
     /// is *derived* from the same monotonic source this compares it against, so
-    /// no divergence can arise and no step can be detected — which is correct
+    /// no divergence can arise and no step can be detected - which is correct
     /// for a virtual clock nothing can step, and is why acceleration is
     /// confined to the test overlay. Detection of a real NTP step is a property
     /// of real time, and it is preserved there because the production clock
@@ -218,7 +218,7 @@ mod clock_step {
     }
 
     /// A forward step smaller than the threshold is recorded but does not lock
-    /// anything out — the threshold is ten minutes, not thirty seconds.
+    /// anything out - the threshold is ten minutes, not thirty seconds.
     #[test]
     fn a_small_forward_step_is_recorded_without_locking_out() {
         let start = Instant::now();

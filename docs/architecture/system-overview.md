@@ -8,7 +8,7 @@
 Rhizo Edge is an **offline-first soil monitoring and fail-safe irrigation platform**.
 
 It measures soil conditions, decides whether a plant needs water, and delivers a
-bounded dose through a pump — while guaranteeing that a loss of Internet, cloud,
+bounded dose through a pump - while guaranteeing that a loss of Internet, cloud,
 broker, or power never results in unsafe watering.
 
 The first target is indoor houseplants. The architecture is deliberately shaped so
@@ -29,7 +29,7 @@ Two corollaries drive nearly every design decision in this repository:
    compiled into firmware.
 3. **An isolated device is not a useless device.** A plant-side node explicitly
    provisioned with a validated offline policy keeps that plant alive when it
-   cannot reach the Edge — from that policy only, never by improvising
+   cannot reach the Edge - from that policy only, never by improvising
    ([ADR-015](../adr/015-device-offline-autonomy.md)).
 
 "Offline" therefore means three distinct things in this system, and they degrade
@@ -121,7 +121,7 @@ Any path that shortcuts this chain is a defect, not a feature.
 
 Devices publish telemetry over MQTT QoS 1; the Edge Controller validates,
 transport-deduplicates by `message_id`, durably deduplicates/orders logical
-effects by stable identities, and persists them transactionally. M4–M7 extend
+effects by stable identities, and persists them transactionally. M4-M7 extend
 that delivered M3 pipeline with registry/plant projections, connected safety and
 irrigation evaluation, persisted command publication, and an opportunistic cloud
 outbox; none of those future stages is implied to exist in M3.
@@ -141,20 +141,20 @@ A cloud-first design fails the core requirement in three ways:
 
 The cost is that the edge must implement persistence, idempotency, and state
 recovery itself. That cost is accepted deliberately and is the substance of
-milestones M3–M6.
+milestones M3-M6.
 
 ## 7. Development strategy: simulator before hardware
 
 The Device Simulator implements the *same* MQTT protocol as the ESP32 firmware
-and is the primary development target for M0–M8. This makes roughly the entire
+and is the primary development target for M0-M8. This makes roughly the entire
 control plane buildable and testable before any electronics exist.
 
 The hard requirement that follows:
 
-> Replacing the simulator with a real ESP32 changes the device implementation —
+> Replacing the simulator with a real ESP32 changes the device implementation -
 > never the MQTT protocol or the Edge Controller architecture.
 
-Milestones M0–M8 must therefore pass with **no hardware attached**.
+Milestones M0-M8 must therefore pass with **no hardware attached**.
 
 ## 8. Technology summary
 
@@ -177,13 +177,13 @@ hard constraint, not a preference.
 
 ## 9. Related documents
 
-- [component-model.md](component-model.md) — responsibilities and interfaces per component
-- [data-flow.md](data-flow.md) — ingestion and control pipelines
-- [deployment-model.md](deployment-model.md) — dev, home, and future topologies
-- [safety-invariants.md](safety-invariants.md) — the SAFETY-nnn registry
-- [failure-model.md](failure-model.md) — enumerated failures and expected behavior
-- [dependency-graph.md](dependency-graph.md) — milestone and issue ordering
-- [connectivity-modes.md](connectivity-modes.md) — cloud offline vs site offline vs device isolated
-- [offline-autonomy.md](offline-autonomy.md) — the offline policy model and reconciliation
-- [time-model.md](time-model.md) — clock semantics (safety-relevant)
-- [configuration-model.md](configuration-model.md) — configuration ownership layers
+- [component-model.md](component-model.md) - responsibilities and interfaces per component
+- [data-flow.md](data-flow.md) - ingestion and control pipelines
+- [deployment-model.md](deployment-model.md) - dev, home, and future topologies
+- [safety-invariants.md](safety-invariants.md) - the SAFETY-nnn registry
+- [failure-model.md](failure-model.md) - enumerated failures and expected behavior
+- [dependency-graph.md](dependency-graph.md) - milestone and issue ordering
+- [connectivity-modes.md](connectivity-modes.md) - cloud offline vs site offline vs device isolated
+- [offline-autonomy.md](offline-autonomy.md) - the offline policy model and reconciliation
+- [time-model.md](time-model.md) - clock semantics (safety-relevant)
+- [configuration-model.md](configuration-model.md) - configuration ownership layers

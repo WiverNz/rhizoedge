@@ -1,4 +1,4 @@
-# Issue M1-019 — M1 verification and exit criteria
+# Issue M1-019 - M1 verification and exit criteria
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-001, M1-002, M1-003, M1-004, M1-005, M1-006, M1-007, M1-008, M1-009, M1-010, M1-011, M1-012, M1-013, M1-014, M1-015, M1-016, M1-017, M1-018
 
@@ -46,8 +46,8 @@ Verify every PRD 010 acceptance criterion.
 ## Implementation notes
 
 The clause-by-clause review against mqtt-v1.md is the substance of this
-issue. Any divergence is resolved by changing the code, or — if the spec is
-wrong — by changing the spec deliberately and noting it in the report. Silent
+issue. Any divergence is resolved by changing the code, or - if the spec is
+wrong - by changing the spec deliberately and noting it in the report. Silent
 divergence between the normative document and the implementation is the failure
 mode to avoid.
 

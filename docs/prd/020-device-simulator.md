@@ -1,8 +1,8 @@
-# PRD 020 — Device Simulator
+# PRD 020 - Device Simulator
 
 **Milestone:** M2 · **Status:** DELIVERED · **Depends on:** M1
 
-> **Extended 2026-08-29 by M5-021 — battery mode.** The simulator gained
+> **Extended 2026-08-29 by M5-021 - battery mode.** The simulator gained
 > `--power-mode always_on|battery`, `--wake-interval-seconds`,
 > `--awake-budget-seconds`, and `--sensor-warmup-ms`, plus a battery model that
 > publishes `battery_voltage` and `battery_percent` and drains per wake cycle and
@@ -16,7 +16,7 @@
 > produce the failures that matters: `miss-wake:<n>` skips whole wake cycles
 > without announcing anything, and `sleep-without-announcing` drops the socket so
 > the will fires and the absence reads as `connection_lost`. The awake window is
-> bounded by *work*, not by a clock — an active watering cycle holds the device
+> bounded by *work*, not by a clock - an active watering cycle holds the device
 > up however long the dose takes, because a budget that could truncate a dose
 > would be a way to strand an energised pump.
 >
@@ -45,7 +45,7 @@
 
 A host Rust binary that behaves like an ESP32 plant node, speaks the identical
 MQTT protocol, models soil and water plausibly, injects faults on demand, and
-runs on accelerated virtual time. It is the component that makes M3–M8
+runs on accelerated virtual time. It is the component that makes M3-M8
 achievable without hardware.
 
 ## Problem
@@ -74,7 +74,7 @@ discovered when real water meets a real floor.
 - Irrigation intelligence. Like the firmware, the simulator obeys or refuses.
 - Offline-policy evaluation and autonomous dose scheduling. M6-019 adds the
   single shared evaluator and its simulator integration.
-- Being deleted when hardware arrives — it remains the CI path and the
+- Being deleted when hardware arrives - it remains the CI path and the
   conformance reference.
 
 ## User/system flows
@@ -114,7 +114,7 @@ operator/CI  → cargo run -p device-simulator -- --device-id … --time-scale 6
 | F-020-15 | Buffers bounded audit/telemetry history and replays stable event ids in order |
 | F-020-16 | Applies `event.ack` (protocol §5.13) cumulatively: ignores another `boot_id`, ignores a sequence beyond any it issued without clamping, ignores one not newer, and never discards an unsent `history.gap` |
 
-### Safety parity — the critical requirements
+### Safety parity - the critical requirements
 
 | ID | Requirement |
 |---|---|
@@ -251,16 +251,16 @@ The pump model never re-enters `Running` for a `command_id` already in the ring.
 
 ## Safety implications
 
-The simulator does not *enforce* invariants for the real system — it is a test
+The simulator does not *enforce* invariants for the real system - it is a test
 device. But it is the vehicle by which three invariants are **tested** before
 hardware exists:
 
-- **SAFETY-002** — refuses expired and clock-unsynced commands.
-- **SAFETY-007** — clamps or rejects oversized doses. SCEN-032 publishes
+- **SAFETY-002** - refuses expired and clock-unsynced commands.
+- **SAFETY-007** - clamps or rejects oversized doses. SCEN-032 publishes
   `requested_ml: 10000` directly to the broker, bypassing the edge, and asserts
   the hard limit holds.
-- **SAFETY-011** — restart mid-dose reports `interrupted`.
-- **SAFETY-001, SAFETY-012, SAFETY-015** — corrupt persistent state cannot
+- **SAFETY-011** - restart mid-dose reports `interrupted`.
+- **SAFETY-001, SAFETY-012, SAFETY-015** - corrupt persistent state cannot
   erase deduplication uncertainty, grant actuation permission, replenish a
   budget, or shorten a cooldown.
 
@@ -275,7 +275,7 @@ for connect/disconnect, command accept/reject, and dose start/end. DEBUG for
 telemetry publication. The physical model's internal state is exposed through
 `GET /sim/state` rather than logged.
 
-No Prometheus metrics — the simulator is a test fixture, and its behaviour is
+No Prometheus metrics - the simulator is a test fixture, and its behaviour is
 asserted directly by tests rather than sampled.
 
 ## Testing strategy
@@ -287,7 +287,7 @@ asserted directly by tests rather than sampled.
 - Integration (real broker): connect/LWT/retained status; config apply and echo;
   command accept and reject paths; duplicate command produces one actuation;
   no retained messages on command topics; ACL isolation between two simulators.
-- **`safety_007_simulator_refuses_like_hardware`** — publish an oversized
+- **`safety_007_simulator_refuses_like_hardware`** - publish an oversized
   command directly, assert clamping or rejection.
 - Fixture drift: `--capture-fixtures` output diffed against
   `test/fixtures/protocol/valid/`.
@@ -342,6 +342,6 @@ testable against a bare broker.
   the post-M4 sleep-aware liveness has a producer and SCEN-110…SCEN-112 run
   with no hardware ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).
   It brings `--power-mode`, an announced sleep, a battery telemetry model, and
-  the `miss-wake` and `sleep-without-announcing` faults — and it changes nothing
+  the `miss-wake` and `sleep-without-announcing` faults - and it changes nothing
   about M2's boundary: the simulator still contains no evaluator, no decision
   type, and no dose scheduler before M6-019.

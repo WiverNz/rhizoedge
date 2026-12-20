@@ -1,4 +1,4 @@
-# Issue M9-009 — Implement the MQTT client, Last Will and Edge time sync
+# Issue M9-009 - Implement the MQTT client, Last Will and Edge time sync
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-008
 
@@ -10,7 +10,7 @@ true`, retained online status, subscribe to own topics only.
 The wall clock is established here too, because it arrives over this connection.
 Section 5.12 defines `edge.time`: live, never retained, published by the Edge in
 response to the device's own retained status and refreshed periodically. SAFETY-002
-depends on it — a device that cannot evaluate TTL must refuse every water
+depends on it - a device that cannot evaluate TTL must refuse every water
 command.
 
 ## Goal
@@ -24,8 +24,8 @@ the Edge.
 - **LWT configured before connect**, retained, QoS 1
 - `clean_session = true`
 - Retained `status: online` on connect
-- Subscribe to the eight exact topics of protocol §3 — `config`, `policy`,
-  `time`, `events/ack`, `commands/result/ack`, and the three `commands/*` — and
+- Subscribe to the eight exact topics of protocol §3 - `config`, `policy`,
+  `time`, `events/ack`, `commands/result/ack`, and the three `commands/*` - and
   to no wildcard. `commands/result/ack` is a distinct exact topic from
   `commands/result`, which the device publishes and must never receive
 - Reconnect with backoff
@@ -65,7 +65,7 @@ subtly wrong. MQTT does not guarantee ordering across a reconnect, so an older
 backwards and make expired commands look valid again. Equally: QoS 1 permits
 redelivery, so writing `>=` instead of `>` would let one duplicated message,
 replayed indefinitely, hold `clock_synced` true forever. An ignored `edge.time`
-must update **nothing** — not the clock, not `last_applied_edge_time_ms`, and
+must update **nothing** - not the clock, not `last_applied_edge_time_ms`, and
 above all not `synced_at_monotonic`.
 
 ## Acceptance criteria

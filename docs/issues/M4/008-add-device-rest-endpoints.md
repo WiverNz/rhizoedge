@@ -1,4 +1,4 @@
-# Issue M4-008 — Implement the device REST endpoints
+# Issue M4-008 - Implement the device REST endpoints
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-004, M4-005, M4-006
 
@@ -35,7 +35,7 @@ one-way decision that orphans history; the API offers a rename of the *display
 name* so the common need does not require the dangerous operation.
 
 Timestamps are RFC 3339 in the API even though storage is integer millis
-(ADR-013) — do the conversion in one place.
+(ADR-013) - do the conversion in one place.
 
 ## Acceptance criteria
 

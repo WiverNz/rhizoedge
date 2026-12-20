@@ -1,11 +1,11 @@
-# Issue M5-021 — Add simulator battery power mode with announced sleep
+# Issue M5-021 - Add simulator battery power mode with announced sleep
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-019, M4-013, M2-017
 
 ## Context
 
 The post-M4 battery correction teaches the edge to tell an announced sleep from a device that stopped
-waking. Nothing can currently produce either, so none of it is testable — and
+waking. Nothing can currently produce either, so none of it is testable - and
 the firmware that would produce it is four milestones away.
 
 The simulator exists for exactly this ([PRD 020](../../prd/020-device-simulator.md)):
@@ -26,8 +26,8 @@ A simulator that sleeps, wakes, and announces both, at accelerated virtual time.
   connect, publish, receive, sleep
 - Simulated sleep: disconnect from the broker and stop all publication, honouring
   the accelerated clock so a 900-second interval is sub-second at scale 600
-- The sleep announcement — retained `device.status` with `status: "offline"`,
-  `reason: "sleeping"`, and the `power` block — published **before** disconnect
+- The sleep announcement - retained `device.status` with `status: "offline"`,
+  `reason: "sleeping"`, and the `power` block - published **before** disconnect
 - Battery model publishing `battery_voltage` and `battery_percent`, draining per
   wake cycle and per pump-second, with a control-API hook to set the level
 - Fault `miss-wake:<n>`: skip `n` wake cycles without announcing, so SCEN-111 has
@@ -70,7 +70,7 @@ unclean drop still produces `connection_lost` and therefore `isolated`.
 Keep the awake window driven by work rather than by a wall-clock budget:
 `awake_budget_seconds` bounds an *idle* wake, and an active watering cycle
 extends it. A budget that could truncate a dose would be a way to strand an
-energised pump, which the run guard would then have to catch — correct, but a
+energised pump, which the run guard would then have to catch - correct, but a
 much worse design than not sleeping mid-dose.
 
 Reuse M2-014's virtual time throughout. A test that sleeps for a real wake
@@ -95,7 +95,7 @@ interval is the anti-goal named in
       asserted end to end against a real broker
       (`a_simulated_sleeping_device_is_sleeping_then_isolated`). The count
       reaches **1**, not 2: a missed wake announces nothing, so it opens no new
-      window, and M4's liveness timer counts at most one miss per window — the
+      window, and M4's liveness timer counts at most one miss per window - the
       rule its own `each_sleep_cycle_can_miss_at_most_once` asserts. Recorded in
       [docs/reports/M5.md](../../reports/M5.md) §Deviations, and the ROADMAP exit
       criterion was corrected in the same change.
@@ -126,7 +126,7 @@ cargo test safety_021
 
 ## Documentation impact
 
-- [PRD 020](../../prd/020-device-simulator.md) — battery mode and the two faults
+- [PRD 020](../../prd/020-device-simulator.md) - battery mode and the two faults
   recorded as an M5 addition.
 - [simulator-strategy.md](../../testing/simulator-strategy.md).
 

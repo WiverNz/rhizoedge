@@ -1,4 +1,4 @@
-# Issue M8-006 — Implement the baseline operation scenarios
+# Issue M8-006 - Implement the baseline operation scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-005
 
@@ -15,7 +15,7 @@ Prove normal operation end to end.
 
 - SCEN-001 normal telemetry ingestion
 - SCEN-002 full watering cycle with the exact documented state sequence
-- SCEN-003 recommendation without automation — **zero commands published**
+- SCEN-003 recommendation without automation - **zero commands published**
 
 ## Non-goals
 
@@ -32,7 +32,7 @@ ended up healthy. A cycle that reached the right end state by the wrong path
 would hide a real defect.
 
 SCEN-003's zero-command assertion uses the MQTT spy, which is stronger than
-checking the database — it proves nothing was published even transiently.
+checking the database - it proves nothing was published even transiently.
 
 ## Acceptance criteria
 

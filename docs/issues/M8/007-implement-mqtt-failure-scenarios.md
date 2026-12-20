@@ -1,11 +1,11 @@
-# Issue M8-007 — Implement the MQTT failure scenarios
+# Issue M8-007 - Implement the MQTT failure scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
 ## Context
 
 SCEN-011, -012. The broker restart scenario asserts **re-subscription**, not
-merely reconnection — the distinction that failure-model 1.2 calls out.
+merely reconnection - the distinction that failure-model 1.2 calls out.
 
 ## Goal
 

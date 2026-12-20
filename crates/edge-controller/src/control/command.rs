@@ -12,7 +12,7 @@
 //! The commit happens **before** the publish, always. The reverse order permits
 //! a pump to run with no record it was asked to (F-060-20, SAFETY-010). A crash
 //! in between leaves an `issued` row with no result, which is exactly the state
-//! [`reconcile`] reads on the next boot — and which it never re-publishes.
+//! [`reconcile`] reads on the next boot - and which it never re-publishes.
 //!
 //! # A retry reuses the `command_id`, and this is the paragraph that matters
 //!
@@ -425,8 +425,8 @@ impl Commander {
     /// second `command_id`, which is the property M6-011 is about.
     ///
     /// **Before every attempt**, retries included,
-    /// [`command_repo::authorize_publish`] re-checks — atomically, under the
-    /// write lock — that the command is still `issued` and its plant has no
+    /// [`command_repo::authorize_publish`] re-checks - atomically, under the
+    /// write lock - that the command is still `issued` and its plant has no
     /// recorded lockout; a backoff sleep is exactly where one could appear.
     /// What remains is the interval between that commit and the broker taking
     /// the message, and nothing recalls a published command (path F is
@@ -542,7 +542,7 @@ impl Commander {
         //
         // The lockout is **held** for one command TTL rather than left to clear
         // on the next pass. `clock_unsynced` is auto-clearing, and the gate has
-        // no clock-sync input to re-derive it from — so without a hold it lifts
+        // no clock-sync input to re-derive it from - so without a hold it lifts
         // within one tick and the operator is shown the specific remedy for a
         // fraction of a second. SCEN-025 asks for a lockout that "names the
         // specific remedy rather than a generic error", and a lockout nobody can
@@ -554,7 +554,7 @@ impl Commander {
         // and re-arms the hold. The edge never has to guess at the condition.
         //
         // The hold and the transition go into the settling transaction rather
-        // than after it — a crash in between would leave `state='locked'` with
+        // than after it - a crash in between would leave `state='locked'` with
         // no recorded reason, and a transition nothing records is the one entry
         // missing from the history someone reads after a plant dies.
         let clock_unsynced = result.status == CommandStatus::Rejected
@@ -960,7 +960,7 @@ mod command {
         use super::*;
 
         /// F-060-20: the row is committed, with status `issued`, **before** the
-        /// publish — so the state a crash in between leaves is a recorded
+        /// publish - so the state a crash in between leaves is a recorded
         /// command with no result, never a pump that ran unrecorded.
         #[tokio::test]
         async fn the_row_is_committed_before_the_publish() {
@@ -1123,8 +1123,8 @@ mod command {
                 .unwrap()
         }
 
-        /// A transport that records a latch *inside* its first publish call —
-        /// a lockout landing while a publish is underway — and then fails that
+        /// A transport that records a latch *inside* its first publish call -
+        /// a lockout landing while a publish is underway - and then fails that
         /// attempt or lets it through.
         #[derive(Clone)]
         struct LatchingTransport {
@@ -1304,7 +1304,7 @@ mod command {
         /// **The remaining window, stated as a test.** A latch recorded after
         /// the last check, while the message is being handed to MQTT, does not
         /// stop that message: it is published and cannot be recalled. What the
-        /// edge guarantees is the next decision — the plant refuses at once.
+        /// edge guarantees is the next decision - the plant refuses at once.
         #[tokio::test]
         async fn a_latch_after_authorisation_is_the_window_that_remains() {
             let api = TestApi::start().await;
@@ -1382,7 +1382,7 @@ mod command {
     mod publish {
         use super::*;
 
-        /// A valid envelope, QoS 1, on the right topic — and built from the
+        /// A valid envelope, QoS 1, on the right topic - and built from the
         /// **persisted row**, so what is published is exactly what was recorded.
         #[tokio::test]
         async fn the_envelope_matches_the_persisted_row() {
@@ -1723,7 +1723,7 @@ mod command {
         /// SAFETY-003 against the settle path: a device's `clock_unsynced`
         /// refusal arriving while a leak is latched records a hold *beside* the
         /// leak, and when the hold lapses the leak is still there and still
-        /// refuses — it used to overwrite the single column and then clear.
+        /// refuses - it used to overwrite the single column and then clear.
         #[tokio::test]
         async fn safety_003_a_clock_unsynced_refusal_cannot_displace_a_leak() {
             let api = TestApi::start().await;

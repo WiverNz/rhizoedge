@@ -14,8 +14,8 @@
 //!
 //! The **offline** evaluator an isolated device runs is a different, smaller
 //! function in a different, `no_std` crate: [`rhizo_policy::evaluate_offline`].
-//! The two are deliberately not merged — one has a database behind it and the
-//! other has 320 KB of RAM — and
+//! The two are deliberately not merged - one has a database behind it and the
+//! other has 320 KB of RAM - and
 //! [offline-autonomy.md](../../../../docs/architecture/offline-autonomy.md) §9
 //! states the cost of that plainly.
 

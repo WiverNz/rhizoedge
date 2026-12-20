@@ -1,8 +1,8 @@
 //! The process-level run loop.
 //!
-//! Owns the pieces that only exist in a running process — the broker
+//! Owns the pieces that only exist in a running process - the broker
 //! connection, the tick that converts real elapsed time into virtual time, and
-//! the shutdown path — and keeps them out of [`Device`], which stays testable
+//! the shutdown path - and keeps them out of [`Device`], which stays testable
 //! without any of them.
 
 use std::sync::{Arc, Mutex};
@@ -117,7 +117,7 @@ pub async fn run(cli: Cli) -> Result<shutdown::Signal, MqttError> {
             () = restarted.notified() => {
                 // The device was replaced with a fresh boot. Rebuild the
                 // connection so the new `boot_id`, the new will, and a fresh
-                // session go to the broker — which is what a restart is.
+                // session go to the broker - which is what a restart is.
                 rebuild(&cli, &device, &mut connection);
             }
             signal = &mut stopping => break signal,

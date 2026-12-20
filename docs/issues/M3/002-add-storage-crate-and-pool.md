@@ -1,4 +1,4 @@
-# Issue M3-002 — Create rhizo-storage with the SQLite pool
+# Issue M3-002 - Create rhizo-storage with the SQLite pool
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-001
 
@@ -31,7 +31,7 @@ Provide the connection pool with the correct pragmas and a transaction API.
 
 ## Implementation notes
 
-`foreign_keys=ON` must be set per connection, not once — SQLite defaults it
+`foreign_keys=ON` must be set per connection, not once - SQLite defaults it
 off and the pool opens several connections.
 
 The single-writer discipline is enforced by API shape rather than by types:

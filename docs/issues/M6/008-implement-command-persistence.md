@@ -1,4 +1,4 @@
-# Issue M6-008 — Implement command persistence and lifecycle
+# Issue M6-008 - Implement command persistence and lifecycle
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-007
 
@@ -36,7 +36,7 @@ insert fails at the storage layer, so the guarantee holds even if someone later
 writes a check-then-insert race.
 
 Commit before publish. Write a test that kills the process between the two and
-asserts the row exists with no result — that is the state M6-012 reconciles.
+asserts the row exists with no result - that is the state M6-012 reconciles.
 
 ## Acceptance criteria
 

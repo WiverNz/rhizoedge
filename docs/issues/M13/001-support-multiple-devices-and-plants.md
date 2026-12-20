@@ -1,11 +1,11 @@
-# Issue M13-001 — Verify and harden multi-device operation
+# Issue M13-001 - Verify and harden multi-device operation
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M12-019
 
 ## Context
 
 The schema already supports several devices and plants. M13 verifies the
-behaviour and hardens the paths that only matter at scale — especially
+behaviour and hardens the paths that only matter at scale - especially
 cross-plant isolation.
 
 ## Goal
@@ -22,7 +22,7 @@ Operate reliably with 10 devices and 20 plants.
 
 ## Non-goals
 
-- Parallelising the control loop — not needed at 20 plants.
+- Parallelising the control loop - not needed at 20 plants.
 
 ## Dependencies
 

@@ -1,4 +1,4 @@
-# Issue M7-006 — Implement the outbox drain with backoff
+# Issue M7-006 - Implement the outbox drain with backoff
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-005, M0-007
 

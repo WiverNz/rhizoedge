@@ -1,8 +1,8 @@
-# ADR-006 — Irrigation state machine and safety ownership
+# ADR-006 - Irrigation state machine and safety ownership
 
 ## Status
 
-Accepted — 2026-08-25. Planned for M6.
+Accepted - 2026-08-25. Planned for M6.
 
 **Amended 2026-08-26 by [ADR-015](015-device-offline-autonomy.md).** The
 "device has no irrigation intelligence" claim below is corrected: a device
@@ -20,7 +20,7 @@ step 0 actuator, step 1 `Detected → Leak`, step 3 recorded lockouts (best
 `display_rank` shown), step 2 `Unknown → Uncertain`, then the derived checks.
 `Locked(r)` no longer clears itself: a latch ends only by an operator clearing
 that one reason, a hold only by its deadline, and a derived reason only by not
-being derived on the next evaluation. Ownership is unchanged — the edge still
+being derived on the next evaluation. Ownership is unchanged - the edge still
 decides, and the gate is still the first statement of `evaluate`.
 
 ## Context
@@ -43,7 +43,7 @@ survives a restart, and how a decision becomes explainable.
 
 ## Decision
 
-### The Edge owns decisions. The device owns the veto — and, when isolated, a bounded fallback.
+### The Edge owns decisions. The device owns the veto - and, when isolated, a bounded fallback.
 
 
 
@@ -60,7 +60,7 @@ In connected mode neither side can cause watering alone: the edge cannot
 actuate, and the device will not act without a command. This is defence in depth,
 and it is why SAFETY-007 can be trusted even if the edge is completely wrong.
 
-**When isolated**, the device may act — but only from a policy the Edge authored
+**When isolated**, the device may act - but only from a policy the Edge authored
 and validated, and only through the same hard-limit veto. It never authors a
 rule, never computes a dose, and never relaxes a check. The restricted subset it
 may evaluate, and the much longer list of what it may not, are in
@@ -125,7 +125,7 @@ between safety tests that exist and safety tests that were intended.
         ┌───────────────────────────────────────────────┘
         ▼
   ┌──────────────────────────────────────────────────┐
-  │ Locked(reason)  — reachable from ANY state       │
+  │ Locked(reason)  - reachable from ANY state       │
   │ Leak | TankLow | StaleData | SensorFault |       │
   │ DailyLimit | MaxDoses | NoDelivery | Uncertain   │
   └──────────────────────────────────────────────────┘
@@ -182,7 +182,7 @@ Properties that matter:
 `irrigation_state` is a table, not a field on an in-memory struct
 ([ADR-004](004-sqlite-edge-persistence-model.md)). On boot:
 
-1. Load every plant's persisted state — never construct a default for an
+1. Load every plant's persisted state - never construct a default for an
    existing plant.
 2. Reconcile `commands` in `issued`/`in_flight` per SAFETY-010: expired ones
    become `expired` and move the plant to `Recheck`; live ones stay in flight.
@@ -201,7 +201,7 @@ SAFETY-010 and is why the state machine can afford to be time-based.
 | `manual` | operator explicit dose | gate minus `SensorFault`/`StaleData` | sensor freshness only |
 
 Manual watering is permitted with a broken sensor because a human has looked at
-the plant and taken responsibility — that is exactly the situation where the
+the plant and taken responsibility - that is exactly the situation where the
 automation should step aside. It is **not** permitted during a leak, an empty
 tank, or over the daily cap, because those are physical facts about the world
 that a human's intent does not change. Manual doses count toward the device's
@@ -260,7 +260,7 @@ change a reflash. The device keeps the veto, which needs no history.
 behind message handling and makes restart recovery a bespoke serialisation
 problem. A pure function over persisted state has neither issue.
 
-**Letting manual watering bypass everything.** Rejected — see the mode table.
+**Letting manual watering bypass everything.** Rejected - see the mode table.
 The failure it enables (operator clicks "water" while the floor is wet) is both
 plausible and expensive.
 
@@ -280,7 +280,7 @@ Negative, accepted:
 - Loading state from SQLite every tick is more work than keeping it in memory.
   At one row per plant per 30 seconds this is irrelevant, and it removes an
   entire class of cache-coherence bug.
-- The multi-dose cycle takes 30–60 minutes to complete, so a very dry plant is
+- The multi-dose cycle takes 30-60 minutes to complete, so a very dry plant is
   not rescued instantly. This is correct behaviour for soil and is documented in
   the UI as expected.
 - Reasons as typed enums means adding a reason touches the enum, the renderer,
@@ -300,6 +300,6 @@ Negative, accepted:
 
 ## Follow-up
 
-- [PRD 060](../prd/060-irrigation-control-and-safety.md) — normative state and transition table.
-- [safety-invariants.md](../architecture/safety-invariants.md) — SAFETY-001…012.
+- [PRD 060](../prd/060-irrigation-control-and-safety.md) - normative state and transition table.
+- [safety-invariants.md](../architecture/safety-invariants.md) - SAFETY-001…012.
 - M6-001…M6-016 implement the machine, the gate, and the invariant tests.

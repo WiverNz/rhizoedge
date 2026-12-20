@@ -5,8 +5,8 @@
 //! Everything here gathers and persists. **Nothing here classifies.** There is
 //! no `Dose`, no `Refuse`, and no threshold comparison, because the one shared
 //! `rhizo_policy::evaluate_offline` is implemented in M6-019 and called from
-//! exactly one place per consumer. A simulator-specific evaluator — even a
-//! small one, even a temporary one — is the divergence
+//! exactly one place per consumer. A simulator-specific evaluator - even a
+//! small one, even a temporary one - is the divergence
 //! [ADR-008](../../../../docs/adr/008-shared-code-simulator-and-firmware.md)
 //! exists to prevent: every offline safety test in M6 and every isolation
 //! scenario in M8 would then be exercising rules the hardware does not follow.
@@ -120,7 +120,7 @@ impl OfflineRuntime {
 
     /// Credits observed monotonic time to the rolling budget window.
     ///
-    /// **Only time the device actually observed** — never a wall-clock
+    /// **Only time the device actually observed** - never a wall-clock
     /// difference across a reboot, which the device cannot vouch for. The
     /// arithmetic is [`rhizo_policy::BudgetWindow::credit`], the same function
     /// the firmware calls; this crate had its own copy, and the two disagreed
@@ -129,8 +129,8 @@ impl OfflineRuntime {
     /// **The cooldown is deliberately not touched here.** It belongs to
     /// `next_offline_state`, which counts it down by this same `elapsed` a few
     /// microseconds later in the same tick. Decrementing it in both places
-    /// halved every offline cooldown — an isolated plant became eligible for
-    /// its next cycle in half the configured time — and that is precisely the
+    /// halved every offline cooldown - an isolated plant became eligible for
+    /// its next cycle in half the configured time - and that is precisely the
     /// bug that having two owners for one quantity produces. One owner per
     /// quantity: the evaluator owns the cooldown and the confirmation, the
     /// shared window owns the budget.
@@ -241,7 +241,7 @@ pub struct OfflineSeam<'a> {
 ///
 /// Every absent input is `None` rather than a default. A missing leak reading is
 /// not "clear", a missing tank level is not "full", and an unknown pump health
-/// is not "healthy" — absence of evidence is not permission (SAFETY-012), and
+/// is not "healthy" - absence of evidence is not permission (SAFETY-012), and
 /// building these with defaults is precisely how that invariant would be lost
 /// before the evaluator ever ran.
 #[must_use]
@@ -276,8 +276,8 @@ impl crate::device::Device {
     /// classification, no threshold comparison. M6-019's change here is one
     /// call added at one call site.
     ///
-    /// `None` means there is nothing to evaluate — no activated policy for this
-    /// plant — which is itself the fail-closed answer: absence of a policy is
+    /// `None` means there is nothing to evaluate - no activated policy for this
+    /// plant - which is itself the fail-closed answer: absence of a policy is
     /// not permission (SAFETY-013).
     #[must_use]
     pub fn offline_seam(&self, plant_id: &str, observed_ms: u64) -> Option<OfflineSeam<'_>> {

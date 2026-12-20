@@ -1,4 +1,4 @@
-# Claude Code Implementation Prompt — Rhizo Edge
+# Claude Code Implementation Prompt - Rhizo Edge
 
 > **Historical input:** Execution priority and validation gates are superseded
 > by the permanent 2026-11-22 strategy in [ROADMAP](../ROADMAP.md) and
@@ -761,7 +761,7 @@ Build a roadmap with explicit dependencies.
 
 Use these milestones unless repository investigation gives a compelling reason to refine them.
 
-## M0 — Foundation and Engineering Baseline
+## M0 - Foundation and Engineering Baseline
 
 Goal: create a clean Rust repository with tooling and documentation structure.
 
@@ -792,7 +792,7 @@ all succeed.
 
 No business behavior required yet.
 
-## M1 — Domain Model and MQTT Protocol
+## M1 - Domain Model and MQTT Protocol
 
 Goal: define stable shared contracts.
 
@@ -820,7 +820,7 @@ Acceptance:
 - topic parser tests
 - compatibility fixtures
 
-## M2 — Device Simulator
+## M2 - Device Simulator
 
 Goal: create a realistic host-side simulated ESP32 node.
 
@@ -847,7 +847,7 @@ simulator → Mosquitto
 
 can run independently in Docker.
 
-## M3 — Edge Ingestion and SQLite
+## M3 - Edge Ingestion and SQLite
 
 Goal: consume device telemetry reliably and persist locally.
 
@@ -871,7 +871,7 @@ Acceptance:
 4. history remains
 5. duplicate MQTT messages do not duplicate logical records
 
-## M4 — Device Registry and Health
+## M4 - Device Registry and Health
 
 Goal: track real device lifecycle.
 
@@ -892,7 +892,7 @@ Acceptance:
 - reconnect restores online state
 - stale telemetry is visible
 
-## M5 — Plant Model and Recommendation Engine
+## M5 - Plant Model and Recommendation Engine
 
 Goal: move from raw telemetry to useful plant behavior.
 
@@ -917,7 +917,7 @@ WATER_RECOMMENDED
 
 with a reason.
 
-## M6 — Irrigation State Machine and Safety
+## M6 - Irrigation State Machine and Safety
 
 Goal: implement automated control safely, still using simulator only.
 
@@ -957,7 +957,7 @@ dry soil
 → recovered
 ```
 
-## M7 — Cloud API and PostgreSQL
+## M7 - Cloud API and PostgreSQL
 
 Goal: add optional cloud history without weakening edge independence.
 
@@ -985,7 +985,7 @@ Acceptance:
 
 Cloud runs in Docker.
 
-## M8 — End-to-End Test Environment
+## M8 - End-to-End Test Environment
 
 Goal: make the whole software system reproducible without hardware.
 
@@ -1024,7 +1024,7 @@ Acceptance:
 
 One command can execute the end-to-end test suite.
 
-## M9 — ESP32 Rust Firmware Foundation
+## M9 - ESP32 Rust Firmware Foundation
 
 Goal: replace the simulator protocol endpoint with real Rust firmware.
 
@@ -1054,7 +1054,7 @@ Acceptance:
 - host tests cover shared logic
 - if board is available: connect to local Mosquitto and appear as a device
 
-## M10 — Real Soil Sensor Integration
+## M10 - Real Soil Sensor Integration
 
 Goal: read a real soil sensor from ESP32.
 
@@ -1088,7 +1088,7 @@ sensor
 → cloud
 ```
 
-## M11 — Real Pump and Safety Hardware
+## M11 - Real Pump and Safety Hardware
 
 Goal: control real irrigation hardware safely.
 
@@ -1108,7 +1108,7 @@ Acceptance:
 
 A requested test dose approximately matches expected milliliters and all local lockouts work.
 
-## M12 — Rust UI
+## M12 - Rust UI
 
 Goal: provide a local operations interface.
 
@@ -1146,7 +1146,7 @@ Acceptance:
 
 Running Docker Compose exposes a usable browser UI.
 
-## M13 — Multi-Plant Home System
+## M13 - Multi-Plant Home System
 
 Goal: support multiple ESP32 plant nodes.
 
@@ -1160,7 +1160,7 @@ Deliver:
 - central dashboard
 - multi-device failure tests
 
-## M14 — Field Readiness Architecture
+## M14 - Field Readiness Architecture
 
 Goal: do not fully build the farm version yet.
 
@@ -1417,7 +1417,7 @@ Next milestone
 
 ---
 
-# 21. First Task — Planning Pass
+# 21. First Task - Planning Pass
 
 Before writing production code:
 
@@ -1427,10 +1427,10 @@ Before writing production code:
 4. Create the proposed architecture.
 5. Identify uncertainties.
 6. Resolve reasonable defaults yourself.
-7. Create ADRs required for M0–M3.
-8. Create PRDs for at least M0–M3.
+7. Create ADRs required for M0-M3.
+8. Create PRDs for at least M0-M3.
 9. Create `ROADMAP.md`.
-10. Create issue files for M0–M3.
+10. Create issue files for M0-M3.
 11. Create a dependency graph.
 12. Create the invariant registry.
 13. Validate that the plan permits full simulator-based development before hardware.

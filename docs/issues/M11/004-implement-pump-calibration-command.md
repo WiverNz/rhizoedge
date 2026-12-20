@@ -1,6 +1,6 @@
-# Issue M11-004 — Implement the pump calibration command
+# Issue M11-004 - Implement the pump calibration command
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M11-001
@@ -36,7 +36,7 @@ The variance rejection matters: high variance means an air lock, a partially
 occluded tube, or a failing pump head. Averaging it away produces a calibration
 that is wrong in a way nobody notices until doses are consistently short.
 
-Recording `calibrated_at` is what makes drift detectable across months —
+Recording `calibrated_at` is what makes drift detectable across months -
 peristaltic tubing hardens and flow degrades predictably.
 
 ## Acceptance criteria

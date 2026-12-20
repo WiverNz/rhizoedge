@@ -1,4 +1,4 @@
-# PRD 050 — Plant Model and Recommendations
+# PRD 050 - Plant Model and Recommendations
 
 **Milestone:** M5 · **Status:** DELIVERED · **Depends on:** M4
 
@@ -14,7 +14,7 @@
 >   "fine" for one plant and "critical" for another, and the old model could not
 >   express that.
 > - **The actuator is optional.** A plant with no `ActuatorBinding` is a normal
->   monitoring plant — the common case in a real home — and gets telemetry,
+>   monitoring plant - the common case in a real home - and gets telemetry,
 >   history, thresholds, warnings, and critical alerts with no actuation path
 >   (SAFETY-018).
 > - **Warnings are not control conditions.** A critical temperature raises an
@@ -25,27 +25,27 @@
 > `POST /water` on an actuator-less plant returns **422**, distinguishable from a
 > 409 safety refusal; no threshold crossing of any kind triggers actuation.
 
-> **Extended 2026-08-28 — battery devices.**
+> **Extended 2026-08-28 - battery devices.**
 > [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) adds a device that
 > sleeps between samples. M5 gains three issues, M5-019…M5-021, which are
 > *device* work in a *plant* milestone and are here for a specific reason: they
 > extend the M4-owned registry model, and **M4 is DONE and was not reopened**,
 > exactly as M0 was not reopened by the 2026-08-26 pass. M5 is the first
-> milestone still open, and every later milestone — M6's pending commands, M9's
-> firmware, M12's presentation — depends on this landing first.
+> milestone still open, and every later milestone - M6's pending commands, M9's
+> firmware, M12's presentation - depends on this landing first.
 >
 > - **M5-019** adds the wire surface once, in `rhizo-mqtt-contract`: two battery
 >   measurement kinds, the optional `power` blocks, and the `sleeping` offline
 >   reason. Entirely additive within v1; no version bump
 >   ([versioning-policy.md](../protocol/versioning-policy.md) §1).
 > - The **post-M4 battery correction** teaches the registry to tell an announced, bounded sleep from a
->   device that stopped waking — the new **SAFETY-021**.
+>   device that stopped waking - the new **SAFETY-021**.
 > - **M5-021** gives the simulator a battery mode, so SCEN-110…SCEN-112 run with
 >   no hardware and M9 has a specification to match rather than to invent.
 >
 > Nothing about the plant model changes. A sleeping device's samples are ordinary
 > samples, its thresholds are ordinary thresholds, and **a monitoring-only
-> battery plant is a first-class monitoring plant** — the same rule SAFETY-018
+> battery plant is a first-class monitoring plant** - the same rule SAFETY-018
 > already states, applied to a device class that makes it more common rather than
 > less.
 >
@@ -59,7 +59,7 @@
 
 Introduce plants, reusable plant profiles, moisture trends, manual-watering
 detection, and an explainable rule-based recommendation engine. The system moves
-from "here is telemetry" to "this plant needs water, and here is why" — while
+from "here is telemetry" to "this plant needs water, and here is why" - while
 still issuing no commands.
 
 ## Problem
@@ -67,7 +67,7 @@ still issuing no commands.
 Raw moisture is not actionable. 24 % is dry for a fern and fine for a succulent;
 24 % falling steadily means something different from 24 % after a watering an
 hour ago. Turning readings into a decision needs a profile, a trend, and a
-history — and, critically, needs to explain itself, because an operator will not
+history - and, critically, needs to explain itself, because an operator will not
 enable automation they do not understand.
 
 ## Goals
@@ -127,7 +127,7 @@ operator waters by hand
 | ID | Requirement |
 |---|---|
 | F-050-10 | Moisture trend as a least-squares slope (%VWC/hour) over a configurable window (default 6 h), requiring ≥ 5 valid samples |
-| F-050-11 | Trend returns `None` when there is insufficient or too-sparse data — never a slope computed from two points |
+| F-050-11 | Trend returns `None` when there is insufficient or too-sparse data - never a slope computed from two points |
 | F-050-12 | Dry-duration tracked as continuous time below `target_min`, reset by any valid sample at or above it |
 | F-050-13 | Time-since-last-watering considers all modes including `detected` |
 | F-050-14 | Manual watering detected on a moisture rise ≥ `detect_moisture_delta` (default 8 pp) between consecutive samples not attributable to a command |
@@ -207,7 +207,7 @@ POST /plants/{id}/apply-preset     apply to an existing plant; `overwrite`
 
 A preset value that violates a profile hard limit is **rejected with 422**, not
 clamped: a curated catalogue is an input, not a trusted one. Creating a plant
-without `preset_id` behaves exactly as it did before presets existed — the
+without `preset_id` behaves exactly as it did before presets existed - the
 manual path is not a fallback, it is the same first-class path it always was.
 
 ## Data model
@@ -215,7 +215,7 @@ manual path is not a fallback, it is the same first-class path it always was.
 Uses `plants`, `plant_profiles`, and `watering_events` from
 [ADR-004](../adr/004-sqlite-edge-persistence-model.md), plus `applied_preset_id`
 and `applied_catalogue_version` on `plants` (M5-018), which are **provenance
-columns only** — nothing reads them to decide anything.
+columns only** - nothing reads them to decide anything.
 
 ### Plant presets
 
@@ -229,9 +229,9 @@ mattering. Every value is editable afterwards, and no edit is ever re-derived.
 
 Three constraints define the shape:
 
-- **A preset is not a schedule.** It holds preferences and conditions — a
+- **A preset is not a schedule.** It holds preferences and conditions - a
   soil-moisture band, a light preference, temperature and humidity ranges, pH, a
-  suggested dose and cooldown class — and never an interval such as "water every
+  suggested dose and cooldown class - and never an interval such as "water every
   2 days". Watering remains a function of measurements and, from M6, the safety
   gate. A timer would be a second actuation authority that no sensor reading and
   no lockout could contradict.
@@ -249,7 +249,7 @@ Three constraints define the shape:
 Two further properties are invariants rather than conveniences:
 
 - **Materialisation happens exactly once, and the provenance columns are inert.**
-  A preset is applied at one moment and never re-derived — not on restart, not on
+  A preset is applied at one moment and never re-derived - not on restart, not on
   a catalogue upgrade, not on a tick. `applied_preset_id` is **not read by
   recommendation, by the safety gate, by irrigation control, or by offline-policy
   evaluation**; those four see a preset-configured plant and a hand-configured
@@ -277,7 +277,7 @@ redistribution before any of their data is committed (see Open questions).
 Delivered by M5-017 (catalogue) and M5-018 (application).
 
 A `plant_recommendations` row is written per evaluation only when the decision
-or reason set **changes**, not on every tick — otherwise a 30-second tick would
+or reason set **changes**, not on every tick - otherwise a 30-second tick would
 write 2 880 rows per plant per day to record that nothing happened.
 
 `watering_events` rows created by detection have `command_id = NULL` and
@@ -331,19 +331,19 @@ water".
 M5 issues no commands, so it can violate no invariant. It does, however, build
 the inputs M6's gate consumes, and two requirements are safety-load-bearing:
 
-- **F-050-11** — a trend must be `None` rather than a fabricated slope from two
+- **F-050-11** - a trend must be `None` rather than a fabricated slope from two
   noisy points. A confident wrong trend is worse than an absent one
   (SAFETY-012).
-- **F-050-16** — attributing a detected rise to a completed command prevents
+- **F-050-16** - attributing a detected rise to a completed command prevents
   double-counting a watering, which would corrupt both the cooldown and the
   rolling daily total that SAFETY-006 depends on.
 
-- **F-050-03** — profile validation rejects a `dose_ml` above the firmware hard
+- **F-050-03** - profile validation rejects a `dose_ml` above the firmware hard
   limit rather than clamping, so the operator learns the real limit while
   editing rather than during an incident
   ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
 
-- **F-050-01** — `auto_watering_enabled` defaults to false. A plant created and
+- **F-050-01** - `auto_watering_enabled` defaults to false. A plant created and
   forgotten does nothing.
 
 ## Observability
@@ -369,7 +369,7 @@ that reaches the same conclusion as the previous tick is not news.
   command attribution window; profile validation rejections one rule at a time.
 - Unit: the recommendation rule with each conjunct failing in isolation,
   asserting the exact reason set.
-- Integration: SCEN-003 (recommendation without automation — **zero commands
+- Integration: SCEN-003 (recommendation without automation - **zero commands
   published**), SCEN-024 (stuck sensor).
 - Integration: simulator dries the soil; assert the plant reaches
   `WaterRecommended` with reasons `moisture_below_target` and `dry_for`.
@@ -413,19 +413,19 @@ that reaches the same conclusion as the previous tick is not news.
 
 ## Open questions
 
-1. **Confidence as a single scalar** is a simplification — it conflates data
+1. **Confidence as a single scalar** is a simplification - it conflates data
    sparsity, noise, and missing sensors. It is reported for operator intuition
    and is **not** used in any safety decision, so the simplification is
    contained. Revisit if it proves misleading in M7 field use.
 2. **Detection thresholds** (8 pp, 100 g) are plausible starting values; they
    will need tuning against a real plant in M10. Nothing safety-critical depends
-   on them — a missed detection means a conservative cooldown, not a risk.
+   on them - a missed detection means a conservative cooldown, not a risk.
 3. **`recommended_ml` is currently just `profile.dose_ml`.** A volume derived
    from the moisture deficit and pot volume is tempting and is deliberately
    deferred: multi-dose feedback (M6) achieves the same convergence with a
    bounded worst case.
 
-**Preset catalogue licensing — resolved in M5-017 on 2026-08-29.** The question
+**Preset catalogue licensing - resolved in M5-017 on 2026-08-29.** The question
 was whether Trefle or Perenual data could be redistributed inside the Rhizo
 binary. It was not answered in Rhizo's favour and, more to the point, it was not
 answerable from inside this repository: neither service's terms could be read and
@@ -447,8 +447,8 @@ inside it. Should a redistributable source be verified later, importing it is an
 additive change to the same shape rather than a rewrite.
 
 **How many species does the first catalogue need?** The working assumption held:
-`presets.v1.json` ships **twenty-two** curated entries — houseplants, herbs, and
-container edibles — rather than a scraped list. A small catalogue kept the
+`presets.v1.json` ships **twenty-two** curated entries - houseplants, herbs, and
+container edibles - rather than a scraped list. A small catalogue kept the
 provenance discipline visible while it was still cheap to establish, and an
 operator with an unlisted species still has the manual path, which M5-018's tests
 check is unchanged by presets existing. Revisit once real usage shows what people

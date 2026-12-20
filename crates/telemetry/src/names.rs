@@ -13,12 +13,12 @@
 //! delivers no behaviour to measure, so it declares no metric.
 //!
 //! ADR-010 §Metrics carries the normative catalogue and the milestone each
-//! entry arrives in — ingestion in M3, control and lockouts in M6, cloud sync
+//! entry arrives in - ingestion in M3, control and lockouts in M6, cloud sync
 //! in M7. A name added here should match that document.
 //!
 //! # Naming
 //!
-//! Prometheus conventions, which are not merely cosmetic — `promtool` and most
+//! Prometheus conventions, which are not merely cosmetic - `promtool` and most
 //! dashboards assume them:
 //!
 //! - counters end in `_total`

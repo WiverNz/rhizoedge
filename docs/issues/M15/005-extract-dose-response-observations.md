@@ -1,4 +1,4 @@
-# Issue M15-005 — Extract dose-response observations from watering events
+# Issue M15-005 - Extract dose-response observations from watering events
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-004
 
@@ -51,7 +51,7 @@ to measure.
 `credited_ml`'s conservatism does not transfer here. That function deliberately
 charges the full request for `interrupted` and `failed` because over-counting is
 the safe direction for a **budget**. For an **observation**, charging a volume
-that may not have been delivered corrupts the learned response — so only
+that may not have been delivered corrupts the learned response - so only
 `completed` events qualify, which is the same set `creates_watering_event`
 already admits.
 

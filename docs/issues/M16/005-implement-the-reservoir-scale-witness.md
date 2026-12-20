@@ -1,4 +1,4 @@
-# Issue M16-005 — Implement the reservoir-scale witness
+# Issue M16-005 - Implement the reservoir-scale witness
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-004
 
@@ -10,7 +10,7 @@ load cell under the reservoir over an inline flow meter, and
 why: at a calibrated 8.2 ml/s the pump moves about 0.49 L/min, and inexpensive
 turbine meters are least accurate at the bottom of a range that starts above it.
 A scale measures volume by subtraction, at 1 g per ml, with no minimum flow rate
-— and it is the same part class the project already uses for `pot_weight`.
+\- and it is the same part class the project already uses for `pot_weight`.
 
 ## Goal
 
@@ -47,7 +47,7 @@ trait from M16-004.
 
 **1 g = 1 ml is exact enough and its error must be stated, not hidden.** Water
 is 0.998 g/ml at 20 °C, and nutrient solution is denser. Over a 40 ml dose the
-error is well under a millilitre — smaller than the load cell's own noise — so
+error is well under a millilitre - smaller than the load cell's own noise - so
 the conversion is a documented constant rather than a temperature-compensated
 model. Say so in the doc comment, with the number, so nobody later "improves" it
 into a dependency on a soil thermometer.
@@ -63,7 +63,7 @@ negative delivery; a step larger than the reservoir can hold is implausible; and
 a rate beyond `MAX_PLAUSIBLE_FLOW_ML_S` means the reading, not the water, is
 wrong.
 
-An HX711 is not free on a battery node — it must be power-gated with the other
+An HX711 is not free on a battery node - it must be power-gated with the other
 peripherals (M9-020) and its per-dose energy is part of the budget M10-012
 measures. PRD 160 §Open questions 5 owns whether a battery node ships one at all;
 this issue must not decide it by making the witness mandatory.

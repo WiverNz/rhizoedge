@@ -1,4 +1,4 @@
-# Issue M1-017 — Extend the protocol fixture corpus for the new payloads
+# Issue M1-017 - Extend the protocol fixture corpus for the new payloads
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-010, M1-014, M1-015
 
@@ -49,7 +49,7 @@ not treat the absence as an error.
 - [x] An unknown measurement kind decodes successfully and is marked advisory.
 - [x] A status with no actuators parses cleanly.
 - [x] Each invalid fixture fails with its documented error variant.
-- [x] The corpus is discovered automatically — adding a file needs no code change.
+- [x] The corpus is discovered automatically - adding a file needs no code change.
 - [x] The README states the append-only rule.
 
 ## Verification

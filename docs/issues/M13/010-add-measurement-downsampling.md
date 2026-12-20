@@ -1,4 +1,4 @@
-# Issue M13-010 — Add measurement downsampling
+# Issue M13-010 - Add measurement downsampling
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 
@@ -21,7 +21,7 @@ Bound long-term storage without losing the shape of history.
 
 ## Non-goals
 
-- Downsampling watering events — never aggregated.
+- Downsampling watering events - never aggregated.
 
 ## Dependencies
 
@@ -33,7 +33,7 @@ Keeping min and max alongside the average matters: an hourly average hides
 the dry excursion that triggered a dose, which is exactly what someone reviewing
 a plant's history is looking for.
 
-Watering events, commands, and device events are never aggregated — they are the
+Watering events, commands, and device events are never aggregated - they are the
 ledger (M3-015).
 
 ## Acceptance criteria

@@ -16,8 +16,8 @@ A version exists to protect **deployed** consumers. Until a contract has been
 implemented and deployed, there is nothing to protect, and bumping it would leave
 a version number nobody ever spoke.
 
-**Rule.** While a protocol version is unimplemented — no simulator, no firmware,
-no edge speaking it, nothing in the field — it may be changed freely. The change
+**Rule.** While a protocol version is unimplemented - no simulator, no firmware,
+no edge speaking it, nothing in the field - it may be changed freely. The change
 is recorded in the affected documents with a dated note explaining what moved and
 why, so a later reader does not conclude the rules were bent.
 
@@ -41,19 +41,19 @@ M2, M3, and M4 had shipped, and every part of it fits §1's additive list: two n
 `device.status`, and one new offline `reason` whose `Unknown` resolves
 conservatively. Holding a command for a sleeping device is an **edge-side**
 mechanism with no wire representation at all, which is what kept the change
-additive — a retained command topic, or a widened TTL, would have been neither
+additive - a retained command topic, or a widened TTL, would have been neither
 additive nor safe. Recorded in [mqtt-v1.md](mqtt-v1.md) §9.
 
-**Delivered in two dated halves.** The `device.status` half — `PowerMode`, the
-`power` block, and the `sleeping` reason — shipped with the 2026-08-28 post-M4
+**Delivered in two dated halves.** The `device.status` half - `PowerMode`, the
+`power` block, and the `sleeping` reason - shipped with the 2026-08-28 post-M4
 correction. The rest shipped with **M5-019** on 2026-08-29: the two battery
 `MeasurementKind` variants, the optional `device.config.power` block, and a typed
 `wake_reason`. Both halves are append-only against the fixture corpus (§6), and
 the compatibility fixtures that assert a pre-ADR-018 status and a pre-ADR-018
-configuration still decode — and still materialise no `power` field on re-encode
-— are what makes "additive" a checked claim rather than an intention. The device
+configuration still decode - and still materialise no `power` field on re-encode
+\- are what makes "additive" a checked claim rather than an intention. The device
 subscription set was unchanged at seven exact topics. (The 2026-08-31 result
-durability correction added `commands/result/ack` and took it to eight — also
+durability correction added `commands/result/ack` and took it to eight - also
 additive within v1; see the mqtt-v1 change log.)
 
 ---
@@ -88,7 +88,7 @@ These MAY be done at any time without a version bump:
   sense, because a device subscribes to exact topics
   ([mqtt-v1.md](mqtt-v1.md) §3): a device built before the topic existed does
   not subscribe to it and is never delivered it. `event.ack` §5.13 is the
-  worked example — such a device simply never learns its replay was persisted,
+  worked example - such a device simply never learns its replay was persisted,
   keeps its buffered history, and replays it again, which is the conservative
   behaviour §5.4 required all along. **This only holds while the new topic's
   absence is safe.** A new edge→device topic whose *absence* would change a
@@ -99,7 +99,7 @@ These MAY be done at any time without a version bump:
 Requirement that makes this safe: **every receiver MUST ignore unknown fields.**
 Inbound types use `#[serde(default)]` and never `deny_unknown_fields`.
 
-### Breaking — requires v2
+### Breaking - requires v2
 
 - Removing or renaming any field.
 - Making an optional field required.
@@ -114,8 +114,8 @@ Inbound types use `#[serde(default)]` and never `deny_unknown_fields`.
 
 ### The enum problem
 
-Adding a variant to an enum — a new `command.result` `reason`, a new `kind`, a
-new `status` — is **breaking for a receiver that matches exhaustively**, and
+Adding a variant to an enum - a new `command.result` `reason`, a new `kind`, a
+new `status` - is **breaking for a receiver that matches exhaustively**, and
 non-breaking for one that does not.
 
 Policy: receivers MUST decode unknown enum values into an explicit `Unknown`
@@ -133,7 +133,7 @@ pub enum RejectReason {
 }
 ```
 
-And — this is the part that matters — **for safety-relevant enums, `Unknown`
+And - this is the part that matters - **for safety-relevant enums, `Unknown`
 MUST take the conservative branch.** An unrecognised leak state is not "no
 leak"; it is a lockout (SAFETY-012). A receiver that treated `Unknown` as
 permissive would convert a forward-compatibility mechanism into a safety hole.
@@ -150,7 +150,7 @@ permitted within v1.
    (protocol_version in device.status).
 4. Devices are re-flashed to v2 individually, at any pace.
 5. v1 support is removed only when no device has reported v1 for 90 days,
-   verified against the device registry — not from memory.
+   verified against the device registry - not from memory.
 ```
 
 v1 and v2 devices coexist on one broker indefinitely. There is no flag day.
@@ -176,8 +176,8 @@ semantics, making an optional request field required.
 Clients MUST ignore unknown response fields.
 
 HTTP versioning is materially cheaper than MQTT versioning: the UI ships
-alongside the edge and both are updated together. The Cloud API is the exception —
-edges in the field may lag — so the **cloud ingestion endpoint is treated with
+alongside the edge and both are updated together. The Cloud API is the exception -
+edges in the field may lag - so the **cloud ingestion endpoint is treated with
 MQTT-level caution** and must accept older event shapes indefinitely. An event
 shape that the cloud can no longer project is still stored in `synced_events`
 and reported as `rejected` for projection only, so history is never lost
@@ -217,7 +217,7 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
   a new migration.
 
   A squash **must** preserve the schema the sequence produced, column order
-  included — `ALTER TABLE ADD COLUMN` appends, so columns a later migration
+  included - `ALTER TABLE ADD COLUMN` appends, so columns a later migration
   added belong at the end of the squashed `CREATE TABLE`. Verify by building a
   database from the old sequence and one from the squashed file and comparing
   `sqlite_master`, `PRAGMA table_info`, `PRAGMA index_list`, and
@@ -276,14 +276,14 @@ guarantee, expressed as tests rather than as intentions.
 | Change | MQTT | HTTP | Config | DB |
 |---|---|---|---|---|
 | Add optional field | v1 ok | v1 ok | ok | additive migration |
-| Add endpoint / topic / kind | v1 ok | v1 ok | — | — |
+| Add endpoint / topic / kind | v1 ok | v1 ok | - | - |
 | Add enum variant | v1 ok, if `Unknown` is conservative | v1 ok | ok | ok |
 | Widen a range | v1 ok | v1 ok | ok | ok |
 | Rename field | **v2** | **v2** | breaking | two-step migration |
 | Change type | **v2** | **v2** | breaking | two-step migration |
 | Change unit | **v2** (forced rename) | **v2** | breaking | two-step migration |
-| Make optional required | **v2** | **v2** | breaking | — |
-| Tighten a range | **v2** | **v2** | breaking | — |
-| Change QoS / retention | **v2** | — | — | — |
-| Change dedup key | **v2** | — | — | — |
-| Change a hard safety limit | — | — | — | firmware MAJOR |
+| Make optional required | **v2** | **v2** | breaking | - |
+| Tighten a range | **v2** | **v2** | breaking | - |
+| Change QoS / retention | **v2** | - | - | - |
+| Change dedup key | **v2** | - | - | - |
+| Change a hard safety limit | - | - | - | firmware MAJOR |

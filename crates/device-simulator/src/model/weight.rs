@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! weight_g = dry_weight_g + water_g + noise
-//! water_g += delivered_ml            (immediate — unlike VWC)
+//! water_g += delivered_ml            (immediate - unlike VWC)
 //! water_g -= evapotranspiration(dt)
 //! ```
 //!
@@ -13,7 +13,7 @@
 //! catching a pump that runs without delivering (failure-model §5.1), so the
 //! simulator has to reproduce it rather than smoothing it away. A model where
 //! both responded identically would make the weight-based no-delivery detection
-//! of M6-017 untestable — the test would pass against a device that cannot
+//! of M6-017 untestable - the test would pass against a device that cannot
 //! exhibit the failure.
 
 use crate::rng::SplitMix64;
@@ -172,7 +172,7 @@ mod tests {
         );
 
         // A full absorption time constant later, moisture has caught up only
-        // part of the way — the divergence is sustained, not instantaneous.
+        // part of the way - the divergence is sustained, not instantaneous.
         soil.step(params.absorption_tau_ms);
         scale.step(params.absorption_tau_ms);
         assert!(soil.pending_vwc() > 0.0, "absorption is still in flight");

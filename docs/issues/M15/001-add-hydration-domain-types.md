@@ -1,4 +1,4 @@
-# Issue M15-001 — Add hydration domain types and the model epoch
+# Issue M15-001 - Add hydration domain types and the model epoch
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M13-017
 
@@ -54,7 +54,7 @@ which is advisory and gates nothing by deliberate design. Say so in the doc
 comment on both, in this issue, so the two never get merged by someone tidying
 up.
 
-Every constant here is a starting value, not a measurement. Mark them as such —
+Every constant here is a starting value, not a measurement. Mark them as such -
 PRD 150 §Open questions 3 is where they get revisited.
 
 ## Acceptance criteria

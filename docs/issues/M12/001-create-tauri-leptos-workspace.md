@@ -1,6 +1,6 @@
-# Issue M12-001 — Create the Tauri + Leptos workspace
+# Issue M12-001 - Create the Tauri + Leptos workspace
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M6-024
@@ -17,14 +17,14 @@ Establish the UI workspace with no JavaScript toolchain.
 ## Scope
 
 - `ui/rhizo-ui/` as its own workspace, excluded from the root
-- Tauri 2 with `cargo tauri dev` / `build` — **no `package.json`**
+- Tauri 2 with `cargo tauri dev` / `build` - **no `package.json`**
 - Leptos CSR targeting `wasm32-unknown-unknown`, bundled by Trunk
 - **No MQTT dependency and no `rhizo-domain` dependency**
 - A shared API DTO crate as the only Rhizo dependency
 
 ## Non-goals
 
-- SSR — there is no server to render on.
+- SSR - there is no server to render on.
 
 ## Dependencies
 

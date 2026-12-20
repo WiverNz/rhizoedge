@@ -1,4 +1,4 @@
-# Issue M16-001 — Add the delivery outcome and evidence domain model
+# Issue M16-001 - Add the delivery outcome and evidence domain model
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M11-014
 
@@ -6,7 +6,7 @@
 
 The system currently collapses six different quantities into one
 `delivered_ml`, and four different situations into one `completed`. Before any
-sensor exists, the vocabulary has to exist — in the pure crate, where it can be
+sensor exists, the vocabulary has to exist - in the pure crate, where it can be
 tested exhaustively and where the clock ban keeps it replayable.
 
 [ADR-020](../../adr/020-verified-watering-and-delivery-evidence.md) §1 and §2
@@ -20,7 +20,7 @@ six-dose ladder, and the pure classifier that turns evidence into an outcome.
 ## Scope
 
 - New module `crates/domain/src/delivery/` with `types.rs` and `classify.rs`.
-- `EvidenceLevel` — an **ordered** enum, `Commanded` < `Actuated` <
+- `EvidenceLevel` - an **ordered** enum, `Commanded` < `Actuated` <
   `FlowObserved` < `FlowMeasured` < `ResponseCorroborated`.
 - `DeliveryOutcome` with three families, and `UnknownReason` as a typed enum.
 - `DoseLadder` carrying `requested_ml`, `authorized_ml`, `commanded_ml`,
@@ -52,7 +52,7 @@ quietly acquires two again.
 
 `Ord` on `EvidenceLevel` is what makes "never report weaker evidence as
 stronger" checkable rather than a convention. Derive it, and write the test that
-asserts the declaration order matches the intended ordering — a reordered
+asserts the declaration order matches the intended ordering - a reordered
 variant would silently invert the comparison.
 
 Every field that can be absent is an `Option`, and `classify` matches
@@ -64,7 +64,7 @@ what it credits.
 and all-nonsense, maps to exactly one outcome. A non-finite or negative
 `measured_ml` maps to `FlowSensorInvalid`, never to a volume.
 
-Cross-reference the two evidence types in both doc comments —
+Cross-reference the two evidence types in both doc comments -
 `no_delivery::DeliveryEvidence` is soil and pot weight (the biological half),
 `delivery::HydraulicEvidence` is what left the reservoir. Someone will confuse
 them otherwise.

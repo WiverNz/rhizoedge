@@ -58,7 +58,7 @@ pub enum StuckOutcome {
     /// The run continues, below the threshold.
     Running,
     /// The run reached the threshold on this reading. Raise `sensor_stuck`
-    /// **once** — subsequent identical readings answer [`Self::AlreadyStuck`].
+    /// **once** - subsequent identical readings answer [`Self::AlreadyStuck`].
     BecameStuck,
     /// The run is past the threshold and the event has already been raised.
     AlreadyStuck,

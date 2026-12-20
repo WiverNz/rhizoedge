@@ -11,15 +11,15 @@
 //!
 //! A persistent session would have the broker queue commands for an offline
 //! device and deliver them on reconnect, carrying a TTL minted before the
-//! device went away — which is exactly what SAFETY-002 exists to prevent.
+//! device went away - which is exactly what SAFETY-002 exists to prevent.
 //! `disable_clean_session: false` is what the ESP-IDF client calls this.
 //!
 //! # Eight exact topics, never a wildcard
 //!
 //! The set comes from `Topic::device_subscriptions`, which returns all eight as
 //! one value so a reconnect restores exactly these rather than whichever subset
-//! a call site remembered. `commands/+` would also match `commands/result` —
-//! the device's own output — and MQTT 3.1.1 has no "no local" option, so the
+//! a call site remembered. `commands/+` would also match `commands/result` -
+//! the device's own output - and MQTT 3.1.1 has no "no local" option, so the
 //! rule would have to be "receive it but never act on it", a property of the
 //! dispatch code rather than of the wire.
 
@@ -51,7 +51,7 @@ pub use super::will::last_will_payload;
 /// The callback form rather than the connection form: `EspMqttConnection`
 /// requires a thread parked on `next()`, and this firmware already has a loop
 /// that must stay responsive to its watchdog. The callback runs on the
-/// ESP-IDF MQTT task and does the least possible work — see
+/// ESP-IDF MQTT task and does the least possible work - see
 /// [`crate::net::session`].
 ///
 /// # Errors

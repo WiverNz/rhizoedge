@@ -1,4 +1,4 @@
-# Issue M5-002 — Implement the plant REST endpoints
+# Issue M5-002 - Implement the plant REST endpoints
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-001, M4-009
 

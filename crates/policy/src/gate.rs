@@ -22,8 +22,8 @@
 //!
 //! # SAFETY-013: absence of a policy is not permission
 //!
-//! A device with no policy never reaches this function at all — the caller has
-//! nothing to pass — and a device whose policy is disabled or invalid is refused
+//! A device with no policy never reaches this function at all - the caller has
+//! nothing to pass - and a device whose policy is disabled or invalid is refused
 //! at steps 1 and 2. A device that invents a threshold because it has none is
 //! more dangerous than a device that does nothing, because nobody authorised
 //! what it does and nobody can predict it.
@@ -44,7 +44,7 @@ use crate::types::{MonotonicMillis, OfflineInputs, OfflineSample, RefuseReason};
 /// Runs the ordered veto. `None` means every check passed.
 ///
 /// Takes the persisted state as well as the inputs, because the last two steps
-/// — the rolling budget and the per-cycle dose count — are facts about what this
+/// \- the rolling budget and the per-cycle dose count - are facts about what this
 /// device has already done, not about what it can currently see.
 #[must_use]
 pub fn offline_gate(

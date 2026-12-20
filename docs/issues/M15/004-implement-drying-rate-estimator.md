@@ -1,4 +1,4 @@
-# Issue M15-004 — Implement the deterministic drying-rate estimator
+# Issue M15-004 - Implement the deterministic drying-rate estimator
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-003
 
@@ -6,13 +6,13 @@
 
 With clean segments available, the first estimate becomes possible: how fast
 does *this* pot lose moisture. `trend::fit` already establishes the house style
-for this kind of function — least squares rather than endpoint difference,
+for this kind of function - least squares rather than endpoint difference,
 `None` rather than a fabricated slope, purity, and an anchor supplied by the
-caller — and this estimator is its longer-horizon sibling.
+caller - and this estimator is its longer-horizon sibling.
 
 ## Goal
 
-`hydration::estimate_drying_rate` — pure, deterministic, recency-weighted,
+`hydration::estimate_drying_rate` - pure, deterministic, recency-weighted,
 outlier-resistant, and answering `None` whenever it cannot answer honestly.
 
 ## Scope
@@ -41,7 +41,7 @@ outlier-resistant, and answering `None` whenever it cannot answer honestly.
 
 `expected_dry_at` must answer `None` for a non-negative rate. A pot that is
 getting wetter has no dry-threshold crossing, and projecting one produces either
-an instant in the past or an arithmetic overflow — both worse than "unknown".
+an instant in the past or an arithmetic overflow - both worse than "unknown".
 
 Weight by observation **age**, computed from the `now` the caller passes, and
 never from a clock read inside the function. Two runs at the same `now` over the

@@ -28,7 +28,7 @@ use tokio::sync::{mpsc, watch};
 /// device's own retry stops on the PUBACK the *broker* wrote it, which this
 /// process never sees, so `command.result` additionally gets an
 /// application-level `command.result.ack` published on the success arm of
-/// `process` — after the commit, and for duplicates as well as new rows. See
+/// `process` - after the commit, and for duplicates as well as new rows. See
 /// `mqtt::ingress::Inbound::publish` for the full trace.
 #[allow(
     clippy::too_many_arguments,
@@ -90,8 +90,8 @@ fn acknowledge(client: &rumqttc::AsyncClient, item: &Inbound) {
 ///
 /// The classification is what decides the outcome, not the call site: `Fatal`
 /// propagates and the supervisor exits the process, `Permanent` quarantines the
-/// message and carries on — a permanently failing message that stopped the
-/// process would take every other device down with it — and a `Transient`
+/// message and carries on - a permanently failing message that stopped the
+/// process would take every other device down with it - and a `Transient`
 /// failure that has already exhausted its bounded retries leaves the message
 /// unprocessed.
 async fn apply_classification(
@@ -380,7 +380,7 @@ fn log_device_transitions(
 ///
 /// **Infallible on purpose.** It runs *after* the transaction has landed, so
 /// there is no failure here the caller could act on. Propagating one would send
-/// an already-committed message down `apply_classification` — quarantining a row
+/// an already-committed message down `apply_classification` - quarantining a row
 /// the edge holds, and withholding its PUBACK so the broker redelivers it for
 /// ever. The failure would be strictly worse than the thing it reported.
 ///
@@ -470,7 +470,7 @@ async fn publish_edge_time(
 ///
 /// The retry decision comes from [`Classify`] rather than from a `match` arm
 /// here. A new `StorageError` variant therefore cannot be silently retried
-/// forever or silently dropped — it has to be classified where it is defined.
+/// forever or silently dropped - it has to be classified where it is defined.
 async fn retry_transient<T, F, Fut>(m: &Metrics, mut operation: F) -> Result<T, EdgeError>
 where
     F: FnMut() -> Fut,
@@ -770,7 +770,7 @@ mod classify {
     }
 
     /// An exhausted transient failure leaves the message unprocessed rather
-    /// than quarantining it — the operation could still succeed later.
+    /// than quarantining it - the operation could still succeed later.
     #[tokio::test]
     async fn an_exhausted_transient_failure_is_neither_fatal_nor_quarantined() {
         let db = rhizo_storage::EdgeDb::in_memory().await.unwrap();

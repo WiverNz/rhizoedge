@@ -25,7 +25,7 @@ fn root() -> PathBuf {
 ///
 /// The check is a *subset* rule, not equality: a type may legitimately
 /// materialise a defaulted field the fixture omits (`point`, `sensors`). It may
-/// never lose or alter one the fixture states — that is a wire break.
+/// never lose or alter one the fixture states - that is a wire break.
 fn assert_preserved(original: &Value, encoded: &Value, ctx: &str) {
     match (original, encoded) {
         (Value::Object(o), Value::Object(e)) => {
@@ -33,7 +33,7 @@ fn assert_preserved(original: &Value, encoded: &Value, ctx: &str) {
                 let got = e.get(key).unwrap_or_else(|| {
                     panic!(
                         "{ctx}: field {key:?} is present on the wire but absent after \
-                         re-encoding — the payload type no longer carries it"
+                         re-encoding - the payload type no longer carries it"
                     )
                 });
                 assert_preserved(value, got, &format!("{ctx}.{key}"));
@@ -82,7 +82,7 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         ($ty:ty, $data:ident => $semantics:block) => {{
             let envelope = Envelope::<$ty>::from_json(&bytes).unwrap_or_else(|e| {
                 panic!(
-                    "{name}: does not decode as {} — the wire contract changed: {e}",
+                    "{name}: does not decode as {} - the wire contract changed: {e}",
                     stringify!($ty)
                 )
             });
@@ -147,8 +147,8 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         MessageKind::CommandResultAck => typed!(CommandResultAck, _d => {}),
         // `EventAck` carries no wire-level semantic rule: every `u64` is a
         // representable sequence. Whether a *particular* sequence may be
-        // acted on is device state — "beyond what I have buffered" is not a
-        // property of the bytes — so that check lives in the simulator
+        // acted on is device state - "beyond what I have buffered" is not a
+        // property of the bytes - so that check lives in the simulator
         // (`buffer::acknowledge`), not here.
         MessageKind::EventAck => typed!(EventAck, _d => {}),
     }
@@ -510,7 +510,7 @@ fn a_configuration_without_a_power_block_stays_valid_and_means_always_on() {
 }
 
 /// An unrecognised measurement kind is stored and marked advisory rather than
-/// rejected — forward compatibility is a wire guarantee (ADR-017, SAFETY-012).
+/// rejected - forward compatibility is a wire guarantee (ADR-017, SAFETY-012).
 #[test]
 fn unknown_measurement_kind_is_accepted_and_advisory() {
     let bytes = fs::read(root().join("valid/telemetry-unknown.json")).unwrap();

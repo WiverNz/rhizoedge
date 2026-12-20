@@ -1,4 +1,4 @@
-# Issue M7-014 — Emit outbox events from every state change
+# Issue M7-014 - Emit outbox events from every state change
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-008, M6-024
 
@@ -35,7 +35,7 @@ A regenerated `event_id` on retry would defeat the unique index and the whole
 idempotency scheme. Generate once, at the outbox write, inside the transaction.
 
 With `cloud.enabled = false` (the default), write no outbox rows at all rather
-than writing and never draining — otherwise a cloud-less deployment accumulates
+than writing and never draining - otherwise a cloud-less deployment accumulates
 rows forever.
 
 ## Acceptance criteria
@@ -47,7 +47,7 @@ rows forever.
 - [x] With `cloud.enabled = false`, no outbox rows are written.
 - [x] A rolled-back change emits no event.
 
-## Post-M7 correction — 2026-08-31
+## Post-M7 correction - 2026-08-31
 
 These criteria were ticked before they were all true. The audit recorded in
 [docs/reports/M7.md](../../reports/M7.md) §Post-M7 correction found three gaps

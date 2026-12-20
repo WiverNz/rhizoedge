@@ -1,4 +1,4 @@
-# Issue M1-004 — Implement the message envelope and identity checking
+# Issue M1-004 - Implement the message envelope and identity checking
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-002, M1-003
 

@@ -1,10 +1,10 @@
-# ADR-020 — Verified watering and delivery evidence
+# ADR-020 - Verified watering and delivery evidence
 
 ## Status
 
-**Proposed** — 2026-09-01. Entities, evidence model, and enforcement in **M16**
-([PRD 160](../prd/160-verified-watering.md)), which depends on **M11** — real
-pump hardware — and not on M12, M13, M14, or M15.
+**Proposed** - 2026-09-01. Entities, evidence model, and enforcement in **M16**
+([PRD 160](../prd/160-verified-watering.md)), which depends on **M11** - real
+pump hardware - and not on M12, M13, M14, or M15.
 
 Additive within MQTT v1 throughout
 ([versioning-policy.md](../protocol/versioning-policy.md) §1): two
@@ -22,7 +22,7 @@ Amends one deferral and one open question, both in
   it. The work moves to M16 and keeps its own milestone.
 - §Open questions 3 asked "whether a flow meter is worth adding early", noting
   that inexpensive flow meters are unreliable at these flow rates. **That
-  concern is correct and this ADR answers it by not using one** — see §4.
+  concern is correct and this ADR answers it by not using one** - see §4.
 
 Does **not** amend [ADR-006](006-irrigation-state-machine-ownership.md),
 [ADR-014](014-failure-and-retry-policy.md), or
@@ -49,7 +49,7 @@ requested_ml ──► effective_ml ──► run_ms = effective_ml / ml_per_sec
 `ml_per_second` comes from M11-004: five timed runs into a measuring cup, mean
 and standard deviation, recorded with a date. It is a good calibration. It is
 also a statement about how the pump behaved on a bench, on one day, with one
-piece of tubing, into open air — and it is then used to assert a physical fact
+piece of tubing, into open air - and it is then used to assert a physical fact
 about every dose thereafter.
 
 Everything between the relay and the root zone is unobserved:
@@ -66,7 +66,7 @@ An empty reservoir, a blocked or kinked tube, a tube that fell out of the pot, a
 perished peristaltic tube pumping air, a pump head that lost its prime, a
 partially occluded line, tubing that hardened over six months and now delivers
 70 % of its calibration, an anti-siphon valve stuck shut, or a relay that clicks
-while the pump does nothing — every one of these produces a *successful*
+while the pump does nothing - every one of these produces a *successful*
 `completed` result carrying a `delivered_ml` the system then credits to the
 plant's rolling budget as though water had arrived.
 
@@ -81,8 +81,8 @@ The existing mitigations are real, and they are all *indirect and late*:
   from soil and weight steps.
 - **The device gate** (protocol §5.8) refuses on tank, leak, and calibration, all
   *before* actuation. Nothing checks anything *during* it.
-- **`credited_ml`** is conservative for `interrupted` and `failed` — it charges
-  the full request — which correctly bounds the budget and says nothing about
+- **`credited_ml`** is conservative for `interrupted` and `failed` - it charges
+  the full request - which correctly bounds the budget and says nothing about
   what actually happened.
 
 So the system can already answer "did the plant respond?" and "was the command
@@ -91,8 +91,8 @@ operator actually asks: **did water physically leave the reservoir and go down
 the tube, and how much?**
 
 There is also a failure it cannot represent at all. Water moving when nothing
-authorised it — a siphon through a tube left below the reservoir waterline, a
-valve stuck open, a pump driven by a shorted MOSFET — is not a leak (the tray
+authorised it - a siphon through a tube left below the reservoir waterline, a
+valve stuck open, a pump driven by a shorted MOSFET - is not a leak (the tray
 may be dry) and not a watering (no command exists). Today it is invisible until
 the reservoir is empty and the pot is drowned.
 
@@ -113,7 +113,7 @@ what a sensor establishes, and the phrase invites a reading this project has no
 interest in.
 
 **`DeliveryEvidence` is already taken**, by `irrigation::no_delivery`, where it
-means *soil and pot-weight* response — the biological half. It is not renamed.
+means *soil and pot-weight* response - the biological half. It is not renamed.
 The two are genuinely different evidence about different questions, the module
 path already disambiguates them, and renaming a type in the safety-critical
 irrigation machine to make room for a new feature is the kind of change that is
@@ -131,7 +131,7 @@ things. Each is recorded, and each has a different author:
 | `authorized_ml` | edge safety gate and rolling cap | what the edge is willing to command |
 | `commanded_ml` | the wire | what `command.water.requested_ml` carried |
 | `effective_ml` | device gate steps 10 and 12 | what survived the firmware clamps; `clamped` already marks this |
-| `estimated_ml` | `run_ms × ml_per_second` | what calibration says was pumped — today's `delivered_ml` |
+| `estimated_ml` | `run_ms × ml_per_second` | what calibration says was pumped - today's `delivered_ml` |
 | `measured_ml` | the delivery witness | what a sensor observed leaving the reservoir |
 
 Today the system collapses all six into `delivered_ml` and loses the audit trail
@@ -153,7 +153,7 @@ L4 ResponseCorroborated  soil or pot weight later agreed       (today, late)
 level it actually reached. The rule that makes it worth having: **a lower level
 is never reported as a higher one, and a missing witness produces L1, never L3
 with a guessed number.** A device with no witness keeps working exactly as it
-does today and says so — `DeliveredUnverified`, not `DeliveredVerified`.
+does today and says so - `DeliveredUnverified`, not `DeliveredVerified`.
 
 L4 is deliberately *not* required for a delivery to be `Verified`. Hydraulic
 delivery and biological response are different claims on different timescales,
@@ -166,7 +166,7 @@ This is the load-bearing hardware decision, and it is a direct answer to
 PRD 110's open question.
 
 A peristaltic dosing pump of the class this project specifies moves on the order
-of **0.5 L/min** — the simulator's default `ml_per_second` of 8.2 works out at
+of **0.5 L/min** - the simulator's default `ml_per_second` of 8.2 works out at
 0.49 L/min, and the real figure is TBD until M11-004 measures it, which is
 exactly the point: it is a fraction of a litre per minute either way.
 Inexpensive Hall-effect turbine flow meters are specified from
@@ -188,7 +188,7 @@ subtraction, and does so better here:
   has a `tare` command (protocol §5.9), and the firmware already has a scale
   driver class. The new sensor is the same part in a different place.
 - It sits **outside the wetted path**, so it cannot itself block, clog, or leak
-  — which a turbine meter plumbed inline can.
+  \- which a turbine meter plumbed inline can.
 
 What it can prove, and what it cannot, stated plainly:
 
@@ -196,23 +196,23 @@ What it can prove, and what it cannot, stated plainly:
 |---|---|---|
 | Reservoir scale | a measured volume left the reservoir | that it reached the pot |
 | Pot scale (exists) | a measured mass arrived in the pot | which line it came from |
-| Both together | volume left *and* arrived — the strongest evidence available | that it reached the root zone rather than running down the inside of the pot |
+| Both together | volume left *and* arrived - the strongest evidence available | that it reached the root zone rather than running down the inside of the pot |
 | Tank level (M11-005) | the reservoir is not empty | any delivery; it is a precondition |
 | Leak sensor (M11-006) | water is where it should not be | anything about the intended path |
-| Pump current | the motor drew current, so it is not open-circuit | that any liquid moved — a dry peristaltic head draws normal current |
+| Pump current | the motor drew current, so it is not open-circuit | that any liquid moved - a dry peristaltic head draws normal current |
 | Soil response (L4) | the plant's substrate got wetter, eventually | anything in time to stop a running pump |
 
 **V1 requires exactly one new part: one load cell and one amplifier, under the
 reservoir.** The pot scale is optional and already supported. Pump-current
-sensing is documented as a Level-1 corroborator and is explicitly not V1 — it
+sensing is documented as a Level-1 corroborator and is explicitly not V1 - it
 is the signal most likely to be mistaken for delivery evidence, and a dry
 peristaltic head is the case it gets wrong.
 
 An **inline flow meter remains a first-class future witness**, which is why the
 abstraction is `DeliveryWitness` with `ReservoirScale` as its first
 implementation rather than a scale-shaped API with a flow meter bolted on later.
-Larger deployments with real flow rates — the greenhouse topology in
-[deployment-model.md](../architecture/deployment-model.md) §6 — are where a
+Larger deployments with real flow rates - the greenhouse topology in
+[deployment-model.md](../architecture/deployment-model.md) §6 - are where a
 turbine meter starts being the right instrument.
 
 ### 5. Unknown is an outcome, not a gap to be filled
@@ -245,7 +245,7 @@ One change, and it only ever charges **more**:
 A witness that reports *less* than calibration therefore buys no extra budget,
 which closes the obvious attack on the feature: a broken or drifting sensor
 reading low must not become a licence to water more. A witness reporting *more*
-— a valve that stayed open, an over-delivery — charges the larger, real number.
+\- a valve that stayed open, an over-delivery - charges the larger, real number.
 
 `OutcomeUnknown` charges the full `effective_ml` and holds the plant, which is
 what `interrupted` already does and what SAFETY-016's reconciliation hold
@@ -287,8 +287,8 @@ and no edge→device message that could cause a pump to move.
 ### 9. Failure does not retry
 
 An actuation that ends in `NoFlow` does not retry. A blocked tube, a lost prime,
-and an empty line all look identical from outside, and the naive response —
-dose again, harder — is how a reservoir ends up on the floor. `NoFlow` stops the
+and an empty line all look identical from outside, and the naive response -
+dose again, harder - is how a reservoir ends up on the floor. `NoFlow` stops the
 cycle, sets an explicit-clear lockout, and moves the actuator to a maintenance
 state that needs a person. This is the same reasoning M11-003 already applies to
 a latched pump fault, and the same reasoning `no_delivery_detected` applies two
@@ -317,13 +317,13 @@ wrong one at this scale, for the reasons in §4. It stays supported as a future
 half-present in any driver design. Rejected as the *primary* witness because it
 measures the motor, not the water: a peristaltic head running dry, a
 disconnected outlet tube, and a normal dose are indistinguishable by current.
-It is genuinely useful for the failure it does detect — an open-circuit or
-stalled motor — and is documented as an optional L1 corroborator.
+It is genuinely useful for the failure it does detect - an open-circuit or
+stalled motor - and is documented as an optional L1 corroborator.
 
 **Rely on the pot scale alone.** Attractive: no new hardware at all, and it
 measures the end that matters. Rejected as the sole witness because a pot scale
 is not present on most plants, is disturbed by anything touching the pot, cannot
-distinguish delivered water from a watering can, and — decisively — cannot
+distinguish delivered water from a watering can, and - decisively - cannot
 observe water that left the reservoir and went somewhere else, which is the
 failure with the largest downside. It is an excellent *second* witness and is
 used as one.
@@ -333,7 +333,7 @@ free. Rejected: a float switch is binary (F-110-24), and even an ultrasonic
 level is far too coarse to resolve a 40 ml step in a several-litre reservoir. It
 remains a precondition check, not evidence.
 
-**Make `no_delivery_detected` stricter — fire after one dose.** Free, no
+**Make `no_delivery_detected` stricter - fire after one dose.** Free, no
 hardware. Rejected: it would trade the current false-negative for a large
 false-positive rate, because soil near field capacity legitimately shows no rise
 after one dose, which is the exact case the two-signal rule was built to
@@ -342,7 +342,7 @@ tolerate. It also still cannot fire until after water has been pumped.
 **Add a `CommandStatus` variant such as `unverified`.** Rejected in favour of an
 optional `delivery` object. A new status is additive only because receivers
 decode unknown values to `Unknown`, and `Unknown` currently charges the full
-request and creates no watering event — so an older edge would *silently stop
+request and creates no watering event - so an older edge would *silently stop
 creating watering events* for successful doses from a newer device. An optional
 sub-object reaches an older edge as an ignored field, which is the behaviour the
 versioning policy actually promises.
@@ -364,8 +364,8 @@ operator most wants it during.
 - Two new safety invariants, **SAFETY-023** and **SAFETY-024**, and a new
   explicit-clear lockout for each.
 - `watering_deliveries` and a bounded `delivery_observations` table; migration
-  `0003`. `watering_events` keeps its meaning — a claim that water reached the
-  plant — and gains no columns.
+  `0003`. `watering_events` keeps its meaning - a claim that water reached the
+  plant - and gains no columns.
 - The firmware grows a delivery execution state machine and a second scale
   driver instance. Both sit inside the layer M11 already established.
 - HIL gains a stage. Blocking a tube and disconnecting a tube become **required
@@ -387,7 +387,7 @@ on the shelf, or a cat is a step change that is not a dose. Mitigated by only
 attributing steps inside an authorised actuation window, by requiring the step's
 sign and rough magnitude to be plausible, and by treating an implausible step as
 `FlowSensorInvalid`. It is not eliminated, and a shared reservoir across several
-plants (M13-003) makes it harder — which is why M16 depends on M11 and not on
+plants (M13-003) makes it harder - which is why M16 depends on M11 and not on
 M13, and why the multi-plant reservoir case is stated as an open question rather
 than solved here.
 
@@ -406,4 +406,4 @@ watchdog) is already the layer that stops a pump.
 **Two features arriving as one.** Verified Watering and the adaptive model share
 a vocabulary and would be easy to merge into a single subsystem nobody can
 review. They are separate milestones, with separate PRDs, separate invariants,
-and no dependency in either direction — and M15-005's non-goals already say so.
+and no dependency in either direction - and M15-005's non-goals already say so.

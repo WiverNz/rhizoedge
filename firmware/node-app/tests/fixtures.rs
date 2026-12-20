@@ -114,8 +114,8 @@ fn the_named_list_covers_the_whole_corpus() {
 /// A pre-M16 fixture must decode **and** re-encode with no `delivery` key.
 ///
 /// PRD 160 makes this the check that turns "additive within v1" from an
-/// intention into a property, and it costs nothing to assert now — before the
-/// field exists — so that adding it later has to keep this true.
+/// intention into a property, and it costs nothing to assert now - before the
+/// field exists - so that adding it later has to keep this true.
 #[test]
 fn a_pre_m16_command_result_round_trips_with_no_delivery_key() {
     let bytes = read("command-result.json");

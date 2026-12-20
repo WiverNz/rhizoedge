@@ -1,4 +1,4 @@
-# Issue M3-016 — Ingest replayed offline events idempotently
+# Issue M3-016 - Ingest replayed offline events idempotently
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-008, M3-009
 
@@ -54,20 +54,20 @@ must be able to tell whether the edge asked for it or the device decided alone.
 Receive → persist → commit → publish `event.ack`. A device's buffer is bounded
 and an acknowledgement authorises it to delete; acknowledging on receipt, from
 a write buffer, or optimistically before a commit that may still fail tells the
-device to discard history the edge does not have. QoS 1 is not a substitute —
+device to discard history the edge does not have. QoS 1 is not a substitute -
 it reports the *broker's* acknowledgement, not the edge's.
 
 `through_device_seq` is cumulative: the highest sequence such that everything at
 or below it is committed. If batches commit out of order, acknowledge only up to
 the last contiguous sequence and let the device replay the rest; a prefix that
 skips a hole is a lie about what the edge holds. Set `boot_id` from the replay
-being acknowledged — a device ignores an acknowledgement addressed to another
+being acknowledged - a device ignores an acknowledgement addressed to another
 boot, and correctly so.
 
 ### Correction, post-M3
 
 `device_seq` is zero-based, so the original `u64` acknowledgement could not tell
-"sequence 0 is committed" from "nothing is committed" — both were 0. The commit
+"sequence 0 is committed" from "nothing is committed" - both were 0. The commit
 result is now `Option<u64>`: `None` means the edge publishes **no** `event.ack`
 at all, and `Some(0)` is a real acknowledgement of sequence 0. A suffix-only
 replay, where the device's buffer starts above anything the edge holds,

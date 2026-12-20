@@ -46,8 +46,8 @@ struct RtcWords {
 
 /// Reads the retained sleep state.
 ///
-/// Returns the words as stored, checksum included. The caller — and only the
-/// caller — decides what a failed checksum means, because that decision is
+/// Returns the words as stored, checksum included. The caller - and only the
+/// caller - decides what a failed checksum means, because that decision is
 /// [`rhizo_node_app::budget::credit_elapsed`] and belongs in the host-testable
 /// crate where its branches can actually be exercised.
 #[must_use]
@@ -81,7 +81,7 @@ pub fn write(state: &RtcSleepState) {
 /// The reason this boot happened, mapped to the contract's vocabulary.
 ///
 /// **Exhaustive with no catch-all that means "timer".** An unrecognised reset
-/// reason maps to [`WakeReason::Unknown`], which credits zero elapsed time —
+/// reason maps to [`WakeReason::Unknown`], which credits zero elapsed time -
 /// uncertainty must not choose the branch that grants budget.
 #[must_use]
 pub fn wake_reason() -> WakeReason {
@@ -104,7 +104,7 @@ pub fn wake_reason() -> WakeReason {
 /// Which wake source ended a deep sleep.
 ///
 /// A deep-sleep reset is only a *timer* wake if the timer is what woke it.
-/// Anything else — an external pin, an unrecognised source — is not, and
+/// Anything else - an external pin, an unrecognised source - is not, and
 /// therefore credits nothing.
 fn deep_sleep_wake_reason() -> WakeReason {
     // SAFETY: reads a latched cause register; no preconditions.

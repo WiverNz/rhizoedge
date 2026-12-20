@@ -1,4 +1,4 @@
-# Issue M1-008 — Implement command and command-result payloads
+# Issue M1-008 - Implement command and command-result payloads
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-004
 
@@ -35,7 +35,7 @@ Implement the command and result payload types.
 section 1, so adding a variant later is non-breaking. Consumers must treat
 `Unknown` conservatively.
 
-`CommandResult.delivered_ml` is `Option<f32>` — `interrupted` reports `null`,
+`CommandResult.delivered_ml` is `Option<f32>` - `interrupted` reports `null`,
 meaning genuinely unknown. Do not default it to 0.0: M6-010 credits the full
 requested volume for an interrupted dose, and a 0.0 would silently grant extra
 daily budget.

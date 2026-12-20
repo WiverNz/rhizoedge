@@ -1,4 +1,4 @@
-# Issue M9-002 — Add the firmware build CI job
+# Issue M9-002 - Add the firmware build CI job
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-001
 
@@ -32,7 +32,7 @@ Build the firmware in CI on relevant changes.
 
 ## Implementation notes
 
-Cache the ESP-IDF installation, not just Cargo — the SDK download dominates
+Cache the ESP-IDF installation, not just Cargo - the SDK download dominates
 a cold build.
 
 Keep the job non-blocking for host tests but blocking for merge. The contract

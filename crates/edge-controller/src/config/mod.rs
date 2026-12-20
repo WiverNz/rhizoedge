@@ -1,4 +1,4 @@
-//! Edge instance configuration — configuration layer L2.
+//! Edge instance configuration - configuration layer L2.
 //!
 //! ```text
 //! 1. built-in defaults          (DEFAULTS_TOML, below)
@@ -51,13 +51,13 @@
 //!    keeps working when an upstream message is reworded.
 //! 2. **Layer attribution.** The message names *which* layer supplied the bad
 //!    value. With four layers able to set the same key, that is usually the
-//!    whole answer — and `figment` reports it for environment variables too,
+//!    whole answer - and `figment` reports it for environment variables too,
 //!    not only files.
 //!
 //! The environment layer is a small local provider ([`layers::PrefixedEnv`])
 //! rather than `figment::providers::Env`, for one reason: `Env` reads the real
 //! process environment, which would make every precedence test depend on the
-//! developer's shell and require mutating the environment from a test — both
+//! developer's shell and require mutating the environment from a test - both
 //! `unsafe` in edition 2024 and unsound under parallel test execution. It
 //! reproduces `Env`'s prefix filtering, `__` nesting, and value typing, and
 //! adds the same layer naming to its metadata.
@@ -109,7 +109,7 @@ const SECRET_KEY_MARKERS: [&str; 3] = ["password", "token", "secret"];
 ///
 /// `cloud.enabled = false` and `api.bind = 127.0.0.1:8080` are the two that
 /// carry weight: the cloud is opt-in, and the API listens on loopback until
-/// somebody explicitly widens it (ADR-011 — V1 has no authentication on the
+/// somebody explicitly widens it (ADR-011 - V1 has no authentication on the
 /// edge API, so its reachability is the whole access control story).
 pub const DEFAULTS_TOML: &str = r#"
 edge_id = "home-01"
@@ -187,7 +187,7 @@ pub struct MqttConfig {
     /// The broker password.
     ///
     /// Settable **only** through `RHIZO_EDGE__MQTT__PASSWORD`. A `password`
-    /// key in `edge.toml` is stripped and warned about — see the module docs.
+    /// key in `edge.toml` is stripped and warned about - see the module docs.
     pub password: Secret,
 }
 
@@ -281,7 +281,7 @@ impl LogConfig {
 /// and version-controlled.
 #[derive(Debug, Clone, Default)]
 pub struct CliOverrides {
-    /// An explicit configuration file. When set and missing, loading fails —
+    /// An explicit configuration file. When set and missing, loading fails -
     /// an operator who names a file meant it.
     pub config_path: Option<PathBuf>,
     /// Overrides `log.level`.
@@ -298,7 +298,7 @@ pub struct Loaded {
     /// Returned rather than logged because the log format is itself
     /// configuration: the subscriber does not exist yet when these are
     /// produced. The caller emits them immediately after initialising
-    /// tracing — see [`Loaded::emit_warnings`].
+    /// tracing - see [`Loaded::emit_warnings`].
     pub warnings: Vec<Warning>,
     /// The file that was actually merged, if any.
     pub config_file: Option<PathBuf>,
@@ -320,7 +320,7 @@ impl std::fmt::Display for Warning {
             Self::SecretInFile { key } => write!(
                 f,
                 "ignoring `{key}` from the configuration file: secrets are read \
-                 only from the environment (set {ENV_PREFIX}{env}) — a config \
+                 only from the environment (set {ENV_PREFIX}{env}) - a config \
                  file gets pasted into bug reports",
                 env = key.replace('.', ENV_NESTING_SEPARATOR).to_uppercase()
             ),
@@ -348,7 +348,7 @@ impl Loaded {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the offending key. Every error from this
-/// function is [`FailureKind::Fatal`](rhizo_telemetry::FailureKind::Fatal) —
+/// function is [`FailureKind::Fatal`](rhizo_telemetry::FailureKind::Fatal) -
 /// the caller's only correct response is to report it and exit non-zero.
 pub fn load(cli: &CliOverrides) -> Result<Loaded, ConfigError> {
     load_from_env(cli, std::env::vars())
@@ -470,7 +470,7 @@ fn strip_secrets(dict: Dict, prefix: &str, warnings: &mut Vec<Warning>) -> Dict 
 /// figment's metadata. Merged into a new one, those tags resolve to nothing,
 /// and a later error reports its layer as "configuration" instead of naming
 /// the file. Clearing them lets the receiving figment attach the metadata of
-/// the provider it is merging — which is the whole reason this layer is a
+/// the provider it is merging - which is the whole reason this layer is a
 /// named provider.
 fn untag(value: Value) -> Value {
     match value {
@@ -524,7 +524,7 @@ fn to_config_error(err: figment::Error) -> ConfigError {
 /// Rejects values that parsed but cannot be used.
 ///
 /// Every check names its key. The bar for adding one is that the value is
-/// *unusable*, not merely unusual — refusing to start is a strong response and
+/// *unusable*, not merely unusual - refusing to start is a strong response and
 /// is reserved for configuration that could not do the right thing.
 fn validate(c: &EdgeConfig) -> Result<(), ConfigError> {
     validate_identifier("edge_id", &c.edge_id)?;
@@ -539,13 +539,13 @@ fn validate(c: &EdgeConfig) -> Result<(), ConfigError> {
     if c.mqtt.client_id.trim().is_empty() {
         return Err(ConfigError::invalid(
             "mqtt.client_id",
-            "must not be empty — the broker uses it to identify this session",
+            "must not be empty - the broker uses it to identify this session",
         ));
     }
     if c.mqtt.username.trim().is_empty() {
         return Err(ConfigError::invalid(
             "mqtt.username",
-            "must not be empty — anonymous access is disabled on the broker (ADR-012)",
+            "must not be empty - anonymous access is disabled on the broker (ADR-012)",
         ));
     }
 
@@ -556,13 +556,13 @@ fn validate(c: &EdgeConfig) -> Result<(), ConfigError> {
     if c.control.tick_interval_seconds == 0 {
         return Err(ConfigError::invalid(
             "control.tick_interval_seconds",
-            "must be greater than zero — a zero interval is a busy loop, not a fast one",
+            "must be greater than zero - a zero interval is a busy loop, not a fast one",
         ));
     }
     if c.control.command_ttl_seconds == 0 {
         return Err(ConfigError::invalid(
             "control.command_ttl_seconds",
-            "must be greater than zero — a zero TTL expires every command before it can be acted on",
+            "must be greater than zero - a zero TTL expires every command before it can be acted on",
         ));
     }
     if c.control.command_ttl_seconds < c.control.tick_interval_seconds {

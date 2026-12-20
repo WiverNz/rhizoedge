@@ -265,7 +265,7 @@ fn safety_015_reboot_does_not_replenish_budget_or_shorten_cooldown() {
 /// **One owner for the cooldown, and it is the evaluator.**
 ///
 /// `next_offline_state` counts the cooldown down by the observed `elapsed`, and
-/// it runs only while the device is isolated — which is the only time an
+/// it runs only while the device is isolated - which is the only time an
 /// offline cooldown paces anything, because a connected device is told what to
 /// do by the edge. The device's own window bookkeeping deliberately does not
 /// touch it: while both did, every offline cooldown expired at twice the policy
@@ -395,7 +395,7 @@ fn the_seam_is_absent_for_a_plant_with_no_activated_policy() {
 /// policy on a bone-dry isolated plant was completely inert, because no
 /// evaluator existed. M6-019 supplies the one shared
 /// `rhizo_policy::evaluate_offline` and the simulator's single call site, so the
-/// same setup now waters — bounded by the policy, by the per-cycle dose limit,
+/// same setup now waters - bounded by the policy, by the per-cycle dose limit,
 /// by the rolling window, and by the firmware ceilings.
 ///
 /// Both halves are asserted here: that it *does* water, and that what it does is
@@ -428,7 +428,7 @@ fn an_isolated_device_with_an_enabled_policy_waters_within_its_bounds() {
     );
 
     // ...and it is bounded. The policy allows 35 ml twice per cycle with a
-    // six-hour cooldown — 70 ml per cycle, four cycles a day — under a 300 ml
+    // six-hour cooldown - 70 ml per cycle, four cycles a day - under a 300 ml
     // rolling window cap that the device may not cross inside one window.
     let delivered = tank_before - device.environment().tank.remaining_ml();
     assert!(
@@ -455,13 +455,13 @@ fn an_isolated_device_with_an_enabled_policy_waters_within_its_bounds() {
     );
 
     // The record of what the machine did to a living plant is buffered, because
-    // there is nobody to publish it to — which is what being isolated means.
+    // there is nobody to publish it to - which is what being isolated means.
     let buffered = device.buffered_events();
     assert!(buffered > 0, "the autonomous doses are in the audit buffer");
 
     // **And it names the plant it watered** (protocol §5.4). Without this the
     // edge has to infer ownership from the actuator bindings that exist when the
-    // replay lands, which is a different fact — and an isolated device is
+    // replay lands, which is a different fact - and an isolated device is
     // exactly when an operator has time to rebind a pump.
     let doses: Vec<_> = device
         .store()
@@ -622,8 +622,8 @@ fn quiet_isolated_device(state_file: &str, cooldown_ms: u64) -> Device {
 /// The regression behind `scenario_sleep_budget_cooldown` stalling on WSL2.
 ///
 /// Counting a cooldown down used to write the whole state file, with `fsync`,
-/// on every 60-second virtual step — twice, once for the window and once for
-/// the evaluator — which at `--time-scale 3600` is over a hundred writes per
+/// on every 60-second virtual step - twice, once for the window and once for
+/// the evaluator - which at `--time-scale 3600` is over a hundred writes per
 /// real second. The countdown is now batched; the arithmetic is unchanged.
 #[test]
 fn an_isolated_countdown_is_written_in_batches_not_on_every_step() {

@@ -1,10 +1,10 @@
-# Issue M9-016 — Integrate the offline evaluator
+# Issue M9-016 - Integrate the offline evaluator
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-015, M9-011
 
 ## Context
 
-The firmware calls `rhizo_policy::evaluate_offline` — the same function the
+The firmware calls `rhizo_policy::evaluate_offline` - the same function the
 simulator calls and the edge validates with. One implementation, one call site
 ([ADR-008](../../adr/008-shared-code-simulator-and-firmware.md)).
 
@@ -17,7 +17,7 @@ Run the offline evaluator on the device and actuate through the existing gate.
 - Detect isolation (MQTT/Wi-Fi unavailable) and switch to offline evaluation
 - Feed locally sampled measurements, leak, tank, pump health, and the persisted state
 - Pass **monotonic** elapsed time as the `elapsed` parameter
-- Actuate through the existing `validate_water_command` path — no second route
+- Actuate through the existing `validate_water_command` path - no second route
 - Buffer an audit event for every dose and every refusal
 - Return to edge control immediately on reconnection
 
@@ -39,7 +39,7 @@ veto, and pump-fault veto apply identically. Verify with a grep-based test, the
 same way M2 does.
 
 Use the monotonic timer, never the wall clock. `evaluate_offline` cannot read a
-clock, so the only way to get this wrong is at the call site — which is exactly
+clock, so the only way to get this wrong is at the call site - which is exactly
 where the test should look.
 
 On reconnection, hand control back to the edge promptly but do **not** discard
@@ -59,7 +59,7 @@ buffered events; M9-017 owns their lifecycle.
 
 The safety logic lives in `rhizo-node-app`, which has no ESP-IDF dependency, so
 it is tested on the host pin. `firmware/esp32-node` cross-compiles and its
-`cargo test` cannot run — building it is what proves the wiring compiles.
+`cargo test` cannot run - building it is what proves the wiring compiles.
 
 ```bash
 cd firmware/node-app && cargo test isolation:: offline::

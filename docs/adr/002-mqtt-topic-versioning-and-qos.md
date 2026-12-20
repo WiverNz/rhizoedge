@@ -1,8 +1,8 @@
-# ADR-002 — MQTT topic hierarchy, versioning, QoS, and retention
+# ADR-002 - MQTT topic hierarchy, versioning, QoS, and retention
 
 ## Status
 
-Accepted — 2026-08-25. Specified in [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md), implemented in M1.
+Accepted - 2026-08-25. Specified in [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md), implemented in M1.
 
 ## Context
 
@@ -25,7 +25,7 @@ rhizo/v1/devices/{device_id}/actuator           actuator state
 rhizo/v1/devices/{device_id}/events             buffered/offline event replay
 rhizo/v1/devices/{device_id}/status             retained
 rhizo/v1/devices/{device_id}/config             retained
-rhizo/v1/devices/{device_id}/policy             retained — offline policy
+rhizo/v1/devices/{device_id}/policy             retained - offline policy
 rhizo/v1/devices/{device_id}/commands/{water|tare|calibrate}
 rhizo/v1/devices/{device_id}/commands/result
 ```
@@ -36,7 +36,7 @@ rhizo/v1/devices/{device_id}/commands/result
 > ([ADR-017](017-extensible-measurement-model.md)), and two topics were added for
 > offline autonomy: retained `policy` and device→edge `events`
 > ([ADR-015](015-device-offline-autonomy.md)). Nothing was deployed at the time
-> of the change, so no compatibility was owed — see
+> of the change, so no compatibility was owed - see
 > [versioning-policy.md](../protocol/versioning-policy.md) §pre-implementation.
 
 - **Version in the topic, not only the payload.** `rhizo/v1/...` lets a v2 edge
@@ -63,18 +63,18 @@ rhizo/v1/devices/{device_id}/commands/result
   isolation. It is not a second telemetry channel: it replays what already
   happened, with device-generated ids, and is deduplicated identically.
 - **Version is also carried in the payload** (`"v": 1`) as a consistency check.
-  A mismatch between topic version and payload version is a rejected message —
+  A mismatch between topic version and payload version is a rejected message -
   it means something is misconfigured and guessing is worse than refusing.
 
 ### Device ID grammar
 
 ```text
-^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$        3–32 characters
+^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$        3-32 characters
 ```
 
 Lowercase alphanumerics and hyphens only. This excludes `+`, `#`, `/`, and
 whitespace, which is what prevents a device id from breaking out of its topic
-subtree — a device that could name itself `x/#` would be a topic-injection
+subtree - a device that could name itself `x/#` would be a topic-injection
 vulnerability.
 
 ### QoS per topic
@@ -82,8 +82,8 @@ vulnerability.
 | Topic | QoS | Reasoning |
 |---|---|---|
 | `telemetry/*` | 1 | loss is tolerable but should be rare; QoS 2 costs a round trip for no benefit given consumers are idempotent |
-| `status` | 1 | must not be lost — it drives online/offline state |
-| `config` | 1 | must not be lost — it is desired state |
+| `status` | 1 | must not be lost - it drives online/offline state |
+| `config` | 1 | must not be lost - it is desired state |
 | `commands/*` | 1 | must not be lost; duplicates handled by `command_id` |
 | `commands/result` | 1 | ledger data; the device retries until acked |
 
@@ -99,7 +99,7 @@ persist-and-dedup transaction) and take QoS 1's lower overhead.
 |---|---|---|
 | `status` | **yes** | a subscriber must learn device state without waiting for the next heartbeat |
 | `config` | **yes** | a device booting days later must receive current desired state with no edge-side liveness tracking |
-| `telemetry/*` | **no** | a retained sample would be served as if current to every new subscriber — an actively dangerous stale reading |
+| `telemetry/*` | **no** | a retained sample would be served as if current to every new subscriber - an actively dangerous stale reading |
 | `commands/*` | **no** | a retained command would be re-delivered on every reconnect forever; the exact opposite of SAFETY-002 |
 | `commands/result` | **no** | results are events, not state |
 
@@ -158,7 +158,7 @@ Every payload is an envelope with a typed `data` field:
 The current exhaustive envelope and payload contract is maintained in
 [mqtt-v1.md](../protocol/mqtt-v1.md); this ADR keeps only one compact example.
 
-- **`message_id` is a UUIDv7** — time-ordered, so it sorts usefully as a
+- **`message_id` is a UUIDv7** - time-ordered, so it sorts usefully as a
   primary key and gives a cheap sanity check on device clocks, unlike UUIDv4.
 - **`boot_id`** is generated fresh at every device boot. Together with
   `sequence` it distinguishes "sequence 5 from this boot" from "sequence 5 from
@@ -207,7 +207,7 @@ one-prefix-per-device ACL rule that makes per-device credentials cheap.
 
 **Protobuf or CBOR payloads.** Rejected for V1: JSON is debuggable with
 `mosquitto_sub`, which matters enormously while bringing up unfamiliar hardware.
-Revisit for the field/LoRaWAN version where payload size is a hard constraint —
+Revisit for the field/LoRaWAN version where payload size is a hard constraint -
 the envelope is deliberately shaped so a binary encoding can be swapped in
 behind the same types (M14).
 
@@ -223,8 +223,8 @@ Positive:
 
 Negative, accepted:
 
-- JSON envelopes are ~250–350 bytes per telemetry message. At 300-second
-  intervals this is irrelevant on Wi-Fi and unacceptable on LoRaWAN — a known
+- JSON envelopes are ~250-350 bytes per telemetry message. At 300-second
+  intervals this is irrelevant on Wi-Fi and unacceptable on LoRaWAN - a known
   M14 problem, recorded rather than solved.
 - No broker-side buffering means telemetry published during a broker restart is
   lost. Accepted: telemetry is a sample stream, not a ledger.
@@ -243,8 +243,8 @@ Negative, accepted:
 
 ## Follow-up
 
-- [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) — the normative specification.
-- [docs/protocol/versioning-policy.md](../protocol/versioning-policy.md) — the v1→v2 process.
+- [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) - the normative specification.
+- [docs/protocol/versioning-policy.md](../protocol/versioning-policy.md) - the v1→v2 process.
 - M1-001…M1-009 implement the contract crate.
 - M2-010 asserts no retained command topics.
 - M0-008 configures Mosquitto ACLs.

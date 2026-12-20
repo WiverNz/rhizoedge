@@ -6,7 +6,7 @@
 //!
 //! Powering a sensor also means it is cold when it is first asked for a
 //! reading, and **a reading taken before a sensor has settled is not a bad
-//! reading — it is a plausible one**, which is worse. So a read attempted
+//! reading - it is a plausible one**, which is worse. So a read attempted
 //! before `sensor_warmup_ms` has elapsed raises `sensor_warmup_incomplete` and
 //! publishes no sample, rather than publishing a value nobody can tell is wrong.
 //!
@@ -20,7 +20,7 @@
 //! # The ordering trade-off, stated rather than argued about
 //!
 //! Enabling the rail before bringing up Wi-Fi lets association and DHCP run
-//! during the warm-up window instead of after it — the same wall time, less of
+//! during the warm-up window instead of after it - the same wall time, less of
 //! it awake. It also draws the sensor rail and the radio concurrently. Which
 //! ordering wins is an energy question M10-012 settles with a meter, not a
 //! preference to be settled now.
@@ -79,8 +79,8 @@ impl Rails<'_> {
 
 /// Holds the rails on for the life of the guard.
 ///
-/// `disable()` lives in `Drop` so an error path — a failed read, an early
-/// return, a `?` three frames up — cannot leave a rail powered through a
+/// `disable()` lives in `Drop` so an error path - a failed read, an early
+/// return, a `?` three frames up - cannot leave a rail powered through a
 /// fifteen-minute sleep.
 pub struct RailGuard<'a, 'b> {
     rails: &'a mut Rails<'b>,

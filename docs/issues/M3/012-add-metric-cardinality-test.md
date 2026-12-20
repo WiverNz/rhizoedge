@@ -1,4 +1,4 @@
-# Issue M3-012 — Add a metric cardinality guard test
+# Issue M3-012 - Add a metric cardinality guard test
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-011
 
@@ -33,7 +33,7 @@ Use a fixed fixture (three devices, a handful of message kinds) so the count
 is deterministic. Set the threshold with headroom for legitimate growth, and
 update it deliberately when a metric is added.
 
-The failure message is the useful part — it should say 'a new label was probably
+The failure message is the useful part - it should say 'a new label was probably
 added; check ADR-010's cardinality rules' rather than just showing two numbers.
 
 ## Acceptance criteria

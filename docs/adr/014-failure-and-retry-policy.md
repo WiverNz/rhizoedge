@@ -1,11 +1,11 @@
-# ADR-014 — Failure classification and retry policy
+# ADR-014 - Failure classification and retry policy
 
 ## Status
 
-Accepted — 2026-08-25. Applied from M3; cloud parameters in M7.
+Accepted - 2026-08-25. Applied from M3; cloud parameters in M7.
 
 **Extended 2026-08-26** with the device-side bounded event buffer and its tiered
-overflow policy ([ADR-015](015-device-offline-autonomy.md) §6) — the same
+overflow policy ([ADR-015](015-device-offline-autonomy.md) §6) - the same
 value-tier reasoning as the edge outbox, applied under far tighter storage.
 
 **Extended 2026-08-31** with the device-side pending-result ledger and its
@@ -34,9 +34,9 @@ retried from what may not.
 
 ```rust
 pub enum FailureKind {
-    Transient,   // retry with backoff — the operation may succeed later
-    Permanent,   // never retry — quarantine and surface
-    Fatal,       // the process cannot continue correctly — exit non-zero
+    Transient,   // retry with backoff - the operation may succeed later
+    Permanent,   // never retry - quarantine and surface
+    Fatal,       // the process cannot continue correctly - exit non-zero
 }
 ```
 
@@ -68,8 +68,8 @@ delay(attempt) = random_uniform(0, min(cap, base * 2^attempt))
 **Full jitter**, not "exponential plus a small random addition". With a fleet of
 devices and an edge all reconnecting after a broker restart, the naive form
 retains the synchronised retry pattern that caused the problem; full jitter
-spreads attempts uniformly across the whole window. The cost — an occasional
-very short delay — is irrelevant here and the benefit is real once there is more
+spreads attempts uniformly across the whole window. The cost - an occasional
+very short delay - is irrelevant here and the benefit is real once there is more
 than one client.
 
 | Site | base | cap | max attempts |
@@ -94,7 +94,7 @@ But "retry forever" needs two guards:
    retried at the cap, but `cloud_sync_failures_total` and
    `cloud_last_success_timestamp_seconds` make the situation obvious. There is
    no silent forever-loop.
-2. **A bounded queue.** At `outbox_max_rows` (default 500 000), pruning begins —
+2. **A bounded queue.** At `outbox_max_rows` (default 500 000), pruning begins -
    **value-tiered**, oldest first:
    - `value_tier = 'low'` (measurements) are pruned;
    - `value_tier = 'high'` (watering events, commands, lockouts, device faults)
@@ -113,7 +113,7 @@ The reasoning: the edge cannot distinguish "the publish failed" from "the
 publish succeeded and the acknowledgement was lost". If it were to issue a
 *fresh* command with a new `command_id` after a publish failure, and the
 original had in fact been delivered, the device would see two distinct commands
-and water twice — the device's dedup ring keys on `command_id` and would not
+and water twice - the device's dedup ring keys on `command_id` and would not
 catch it.
 
 So the rule is: **retry the same `command_id`, never generate a new one.** MQTT
@@ -144,7 +144,7 @@ edge logs at ERROR with full context and exits non-zero, letting the supervisor
 restart it. Applies to migration failure, invalid configuration, and any
 long-running task panic.
 
-The alternative — continuing with a dead control loop — is worse, because
+The alternative - continuing with a dead control loop - is worse, because
 monitoring reports "up" while nothing is watching the plant
 ([ADR-010](010-observability-strategy.md)).
 
@@ -156,7 +156,7 @@ about to exit.
 
 **No `unwrap()` or `expect()` in long-running paths.** Where an invariant is
 genuinely impossible to violate, `expect()` is permitted with a message stating
-*why* it cannot fail — and that message is the documentation. A clippy lint
+*why* it cannot fail - and that message is the documentation. A clippy lint
 (`unwrap_used`, `expect_used`) is enabled at `deny` for the library crates and
 allowed in tests.
 
@@ -172,7 +172,7 @@ retention**, mirroring the edge outbox's `value_tier`:
 | **telemetry** | measurement samples | evict oldest silently |
 
 Audit events are never evicted to make room for telemetry. The record of what
-the machine did to a living plant outranks a missing point on a chart — the same
+the machine did to a living plant outranks a missing point on a chart - the same
 judgement as `value_tier` at the edge, made under tighter constraints.
 
 **A gap is data.** Eviction records the lost `device_seq` range and count, which
@@ -180,9 +180,9 @@ is replayed on reconnect, stored in `history_gaps`, and shown in the plant's
 history. It is never silently absorbed (SAFETY-020).
 
 Replayed events are retained until the edge acknowledges them with an
-`event.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.13) — not merely until the
-broker acks the publish, which is a different fact — so an edge crash
-mid-reconciliation loses nothing — the device simply replays again. Replay is
+`event.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.13) - not merely until the
+broker acks the publish, which is a different fact - so an edge crash
+mid-reconciliation loses nothing - the device simply replays again. Replay is
 idempotent on the device-generated `event_id` (SAFETY-016).
 
 ### Device-side retry
@@ -194,7 +194,7 @@ Different constraints: no disk, limited RAM, and the pump must fail closed.
   samples). Telemetry is a sample stream; stale samples on reconnect are of
   little value and unbounded buffering would exhaust RAM.
 - **Command results are retried until the edge acknowledges them** with a
-  `command.result.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.14) — not until
+  `command.result.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.14) - not until
   the broker acks the publish, which is a different fact, for the same reason
   spelled out for `event.ack` above. A result is ledger data: the edge needs to
   know what the pump did. An unacknowledged result is recorded in NVS and
@@ -222,7 +222,7 @@ event buffer's answer must not be copied into it.
 > can under-count delivered water.
 
 **Why this differs from the event buffer.** Evicting an audit event loses a
-*record*, and the loss is itself reported as a `history.gap` — the edge learns
+*record*, and the loss is itself reported as a `history.gap` - the edge learns
 that it does not know something (SAFETY-020). Evicting an unacknowledged
 `command.result` loses a *quantity the edge's budget is derived from*, and the
 edge learns nothing at all: it simply never hears about water that was
@@ -239,25 +239,25 @@ exercise the protocol rather than to keep a plant alive. **None of those hold on
 an ESP32**, and the constant must not be copied into firmware as though the
 analysis transferred with it.
 
-**What M9 must decide and verify** — enumerated so the decision is made
+**What M9 must decide and verify** - enumerated so the decision is made
 deliberately rather than defaulted into by whoever writes the ring:
 
 1. Whether new actuation is **refused** while the ledger is saturated, and with
    which refusal reason. Refusing is the obvious fail-closed reading: a device
    that cannot record what it delivered should not deliver more.
 2. How **already-delivered** water stays attributable and accounted for once the
-   ledger is full — including whether a compacted or aggregated form (for
+   ledger is full - including whether a compacted or aggregated form (for
    example a volume total the edge can reconcile) preserves the accounting when
    individual entries cannot be kept.
 3. What **durable fault, gap, or event** is emitted so saturation is visible to
    the edge and to an operator, rather than being an invisible steady state.
 4. **Recovery**: what happens as acknowledgements free space, and that recovery
    does not itself lose or double-count an entry.
-5. **Reboot and NVS persistence at saturation** — that the full state survives
+5. **Reboot and NVS persistence at saturation** - that the full state survives
    power loss, and that a reboot at the boundary neither drops nor duplicates a
    result.
 6. That any **"evict oldest unacknowledged result"** policy, if adopted at all,
-   is *proven safety-equivalent* to keeping the entry — not assumed to be
+   is *proven safety-equivalent* to keeping the entry - not assumed to be
    because the event buffer does something that looks similar.
 
 Capacity is deliberately not fixed here. Flash endurance, NVS partition size,
@@ -272,7 +272,7 @@ authoritative typeface.
 Against the six points above, in order:
 
 1. **New actuation is refused while saturated**, with
-   `RejectReason::ResultLedgerFull` — a variant added to the shared contract in
+   `RejectReason::ResultLedgerFull` - a variant added to the shared contract in
    the same change, additively within v1 (mqtt-v1.md §5.8 step 13a, §5.10, §9).
    The check is a **device-local veto that runs after** `validate_water_command`
    has already accepted, so the shared gate stays the only gate and this can
@@ -289,7 +289,7 @@ Against the six points above, in order:
 2. **Already-delivered water stays attributable** two ways. Nothing is evicted,
    so every entry is still held. Independently, `delivered_today_ml` rides on
    every `command.result` and in `device.status`, giving the edge a running
-   total to reconcile against even while individual results are in flight —
+   total to reconcile against even while individual results are in flight -
    that is the aggregated form this point asks about, and it already existed.
 
 3. **Saturation is visible.** Crossing the threshold raises a durable fault,
@@ -305,7 +305,7 @@ Against the six points above, in order:
 
 5. **Reboot at the boundary is safe.** The ledger is part of the persisted
    state, written before the publish, and the NVS store writes to the inactive
-   of two CRC-protected slots before switching the active pointer — so a power
+   of two CRC-protected slots before switching the active pointer - so a power
    cut leaves the previous complete state. Re-publishing after a reboot is
    expected and the edge deduplicates on `command_id`.
 
@@ -315,8 +315,8 @@ Against the six points above, in order:
 **The reserved slot.** Capacity is 16 and actuation stops at 15. The reserve is
 not tidiness: a refusal is *itself* a `command.result` and needs somewhere to
 live, so without it the device could reach a state where it cannot record the
-refusal it just issued. If the ledger is nonetheless completely full — several
-commands arriving while saturated — a **rejection** is published once,
+refusal it just issued. If the ledger is nonetheless completely full - several
+commands arriving while saturated - a **rejection** is published once,
 un-ledgered and unretried. That is sound for exactly one class of result and no
 other: a rejection reports zero delivered water, so losing it cannot under-count
 anything, and the saturation fault carries the condition durably regardless.
@@ -338,11 +338,11 @@ retry storm that a broker restart creates.
 was chosen for being simpler to reason about and to test, with no meaningful
 difference at this scale.
 
-**Dropping events after N attempts.** Rejected for high-tier events — that is
+**Dropping events after N attempts.** Rejected for high-tier events - that is
 silent data loss of exactly the records that matter. Accepted for low-tier
 events only under queue pressure, which is the value-tier design.
 
-**Issuing a new `command_id` on publish failure.** Rejected — see above. It is
+**Issuing a new `command_id` on publish failure.** Rejected - see above. It is
 the most plausible route to duplicate watering in the whole design.
 
 **Retrying pump actuation on the device.** Rejected: the device does not know
@@ -371,12 +371,12 @@ Negative, accepted:
 
 ## Risks
 
-- **Classification drift** — a new error variant defaults to the wrong kind.
+- **Classification drift** - a new error variant defaults to the wrong kind.
   *Mitigation:* `classify` matches exhaustively with no catch-all, so a new
   variant fails to compile until classified. Issue M3-013.
 - **Outbox pruning removing something valuable** because its tier was set wrong.
   *Mitigation:* the tier is assigned at the single call site that writes the
-  outbox row, and defaults to `'high'` — the safe default is to keep.
+  outbox row, and defaults to `'high'` - the safe default is to keep.
 - **Retry loops masking a real bug** by making it look transient. *Mitigation:*
   `cloud_last_success_timestamp_seconds` and attempt counts are exported, and a
   first-failure ERROR log precedes the quieter retry WARNs.

@@ -1,4 +1,4 @@
-# Issue M1-012 — Create the domain crate with the Clock trait and state enums
+# Issue M1-012 - Create the domain crate with the Clock trait and state enums
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-006, M0-010
 

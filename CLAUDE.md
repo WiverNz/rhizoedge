@@ -1,9 +1,9 @@
-# Rhizo Edge — Claude development instructions
+# Rhizo Edge - Claude development instructions
 
 Follow [AGENTS.md](AGENTS.md) for shared development, safety, testing and Git
 rules. Follow [ROADMAP.md](ROADMAP.md) for current priority and scoped acceptance.
 The permanent strategy is working functionality first, essential safety retained,
-and deeper validation after practical use. M0–M8 are delivered; M9 remains
+and deeper validation after practical use. M0-M8 are delivered; M9 remains
 incomplete; **M10-001 is next**. M10/M11/M12 implementation does not wait for
 exhaustive M9 closure. No product feature was implemented by this planning update.
 

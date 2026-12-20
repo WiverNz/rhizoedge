@@ -1,4 +1,4 @@
-# Issue M2-013 — Implement the fault injection catalogue
+# Issue M2-013 - Implement the fault injection catalogue
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008, M2-009
 
@@ -38,7 +38,7 @@ prove the guard is independent.
 `restart-mid-dose` must terminate the process during actuation, after the state
 write, so the interrupted-dose path is genuinely exercised.
 
-`duplicate` republishes with the **same** `message_id` — a new id would be a
+`duplicate` republishes with the **same** `message_id` - a new id would be a
 different message and would not test deduplication at all.
 
 ## Acceptance criteria

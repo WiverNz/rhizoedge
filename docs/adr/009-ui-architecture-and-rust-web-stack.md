@@ -1,8 +1,8 @@
-# ADR-009 — UI architecture: Tauri 2 + Leptos desktop application
+# ADR-009 - UI architecture: Tauri 2 + Leptos desktop application
 
 ## Status
 
-Accepted — 2026-08-25. Supersedes the "Dockerized web UI" assumption in the
+Accepted - 2026-08-25. Supersedes the "Dockerized web UI" assumption in the
 original implementation prompt. Planned for M12.
 
 ## Context
@@ -50,7 +50,7 @@ is preferred for V1. This ADR records that decision and its consequences.
 - **Tauri 2**, using the Cargo-based workflow (`cargo tauri dev`,
   `cargo tauri build`). No `npm`, no `package.json`, no Node toolchain.
 - **Leptos in CSR mode**, compiled to `wasm32-unknown-unknown`, bundled by
-  **Trunk**. SSR is deliberately not used: there is no server to render on — the
+  **Trunk**. SSR is deliberately not used: there is no server to render on - the
   app is a local binary, and SSR would introduce a second Rust runtime inside
   the desktop app for no benefit.
 - **WebView2 on Windows** through Tauri's standard integration. No custom
@@ -70,10 +70,10 @@ token. It contains:
 
 Every piece of state the UI displays comes from the Edge REST API, and every
 action it takes is an HTTP call. If the UI is closed, deleted, or never
-installed, the system behaves identically — which is the correctness test for
+installed, the system behaves identically - which is the correctness test for
 "thin".
 
-### Manual watering flow — the one that matters
+### Manual watering flow - the one that matters
 
 ```text
 operator clicks "Water 30 ml"
@@ -103,7 +103,7 @@ Rationale: telemetry arrives every 300 seconds and the control loop ticks every
 30 seconds, so there is nothing to see at sub-second latency. Polling over a LAN
 costs a few kilobytes, has trivially correct reconnection semantics, and avoids
 a stateful transport in both the server and the client. Server-Sent Events are
-the documented upgrade path if a future need for push appears — the API is
+the documented upgrade path if a future need for push appears - the API is
 shaped so adding `/api/v1/events` (SSE) would be additive.
 
 ### Charts: pure Rust, inline SVG
@@ -118,7 +118,7 @@ and watering-event markers. Anything more elaborate is out of V1 scope.
 ### Deployment: on the host, not in Compose
 
 `docker compose up --build` remains the complete definition of the **software
-infrastructure** — Mosquitto, simulator, edge, cloud, PostgreSQL — and is
+infrastructure** - Mosquitto, simulator, edge, cloud, PostgreSQL - and is
 sufficient for the M8 acceptance environment. The UI is not part of it.
 
 Consequences of that split, all intended:
@@ -151,7 +151,7 @@ project owner's direction, and independently a poorer fit: it adds a container,
 a port, and an SSR runtime to serve one local user, and a browser tab is a worse
 home for a monitoring app that should sit in the tray.
 
-**Axum + Askama + HTMX.** A legitimate, simpler option — server-rendered HTML
+**Axum + Askama + HTMX.** A legitimate, simpler option - server-rendered HTML
 from the edge itself, no wasm. Rejected because it would put presentation
 concerns inside the Edge Controller binary, blurring the boundary that keeps the
 control plane auditable, and because chart interactivity would be awkward.
@@ -200,8 +200,8 @@ Negative, accepted:
 
 ## Follow-up
 
-- [PRD 120](../prd/120-rust-ui.md) — UI requirements.
-- [docs/protocol/http-api-boundaries.md](../protocol/http-api-boundaries.md) — the API contract.
+- [PRD 120](../prd/120-rust-ui.md) - UI requirements.
+- [docs/protocol/http-api-boundaries.md](../protocol/http-api-boundaries.md) - the API contract.
 - M12-001…M12-012 implement the UI.
 - CORS configuration is an M4 API concern (issue M4-009), so the deferred web
   frontend stays possible without later rework.

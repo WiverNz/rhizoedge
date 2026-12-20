@@ -1,4 +1,4 @@
-# Issue M13-015 — Add the optional Prometheus and Grafana deployment profile
+# Issue M13-015 - Add the optional Prometheus and Grafana deployment profile
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-009
 

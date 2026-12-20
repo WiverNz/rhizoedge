@@ -1,6 +1,6 @@
-# PRD 110 — Real Pump and Safety Hardware
+# PRD 110 - Real Pump and Safety Hardware
 
-## Prototype scope — supersession, 2026-11-22
+## Prototype scope - supersession, 2026-11-22
 
 M11 is **READY** for adapter implementation against existing firmware; it
 does not wait for all of M10. Closed-loop watering needs real valid readings.
@@ -55,7 +55,7 @@ a pump that runs dry, a float switch that sticks.
 ## Non-goals
 
 - Multiple pumps or zones (M13/M14).
-- Flow-meter-based verification (M14) — delivery is verified by calibration and,
+- Flow-meter-based verification (M14) - delivery is verified by calibration and,
   where a scale exists, by weight.
 - Fertiliser dosing. Permanently out of V1 scope.
 - Automatic recovery from a pump fault. A hardware fault needs hands.
@@ -167,7 +167,7 @@ Leak: Clear ◄── explicit reset (only when signal absent) ──┐
 ```
 
 `AwaitingReset` is a distinct state from `Clear`. A leak that dries out does not
-silently re-enable watering — SAFETY-003 requires a human to look at the floor.
+silently re-enable watering - SAFETY-003 requires a human to look at the floor.
 
 ## Failure modes
 
@@ -180,12 +180,12 @@ silently re-enable watering — SAFETY-003 requires a human to look at the floor
 | Leak during a dose | leak sensor | pump stops within 1 s, partial delivery reported |
 | Leak sensor stuck asserted | permanent lockout | correct behaviour; operator investigates |
 | Leak sensor disconnected | `null` | Unknown → refusal |
-| Float switch stuck full | tank never reads low | **undetectable in V1** — mitigated by the daily cap and the reservoir being physically small |
+| Float switch stuck full | tank never reads low | **undetectable in V1** - mitigated by the daily cap and the reservoir being physically small |
 | Pump supply fails | pump runs 0 ml | no-delivery detection |
 | Calibration drift (tubing hardening) | quarterly re-verification; automatic where a scale exists | `calibration_drift` warning |
 
 The stuck-float row is an honest gap: a level sensor that always reads "full"
-cannot be distinguished from a full tank. The mitigations are architectural —
+cannot be distinguished from a full tank. The mitigations are architectural -
 `FIRMWARE_MAX_DAILY_ML` bounds total delivery, and a physically small reservoir
 bounds the worst case regardless of what any sensor says. Choosing a reservoir
 no larger than a day's safe delivery is a **deployment recommendation**, not a
@@ -204,12 +204,12 @@ M11 is where SAFETY-003, -004, -007, and -011 are verified against physics.
 
 Three requirements are load-bearing in a way software cannot compensate for:
 
-- **F-110-03** — hardware pull-down. If the pump is on when the pin floats, no
+- **F-110-03** - hardware pull-down. If the pump is on when the pin floats, no
   firmware correctness helps, because the dangerous window is before any code
   runs.
-- **F-110-05** — the run guard must not share a task with MQTT. A hung network
+- **F-110-05** - the run guard must not share a task with MQTT. A hung network
   task with the pump energised is the worst reachable state in this system.
-- **F-110-42** — a physical cut-off switch during testing. It is the only safety
+- **F-110-42** - a physical cut-off switch during testing. It is the only safety
   mechanism in the room that cannot have a bug.
 
 ## Observability
@@ -269,7 +269,7 @@ gap blocks that operation, not sensor implementation.
 
 ## Future work
 
-- Direct delivery verification (M16) — a reservoir load cell, an explicit
+- Direct delivery verification (M16) - a reservoir load cell, an explicit
   outcome taxonomy, and unexpected flow as a fault
   ([PRD 160](160-verified-watering.md)). M16 depends on this milestone's pump
   and HIL bench, and adds **HIL-8** after HIL-6.

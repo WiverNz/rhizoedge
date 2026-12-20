@@ -878,7 +878,7 @@ async fn missing_replay_progress_is_reconstructed_and_acknowledged() {
 /// The shipped fixture is a genuine suffix: it opens with a sealed gap marker
 /// at `device_seq` 118 covering 101-117. The edge holds nothing at or below
 /// 117, so protocol section 5.13's prefix rule leaves it nothing truthful to
-/// acknowledge — and 0 is a real sequence, not a way to say "nothing".
+/// acknowledge - and 0 is a real sequence, not a way to say "nothing".
 #[tokio::test]
 async fn a_suffix_only_replay_is_committed_without_an_acknowledgement() {
     let Some(b) =
@@ -946,12 +946,12 @@ async fn a_replay_of_sequence_zero_is_acknowledged_with_zero_on_the_wire() {
 }
 
 // ---------------------------------------------------------------------------
-// M5 — the plant model, end to end.
+// M5 - the plant model, end to end.
 //
 // The property that defines the milestone is the *absence* of an action:
 // `no_commands_in_m5` runs a full drying cycle against a real broker and
 // asserts that nothing at all appears on any `commands/*` topic. It is the
-// reason M5 exists as a separate milestone — the recommendation logic can be
+// reason M5 exists as a separate milestone - the recommendation logic can be
 // validated against a living plant for a week before anything can pump.
 
 /// A plant configured the way the plant tick expects, with a drying series.
@@ -1050,7 +1050,7 @@ async fn record_sample(db: &rhizo_storage::EdgeDb, at: i64, kind: &str, unit: &s
 }
 
 /// **The M5 exit criterion.** A real broker, a real edge, a full drying cycle
-/// that reaches `water_recommended` — and not one byte on any command topic.
+/// that reaches `water_recommended` - and not one byte on any command topic.
 #[tokio::test]
 async fn no_commands_in_m5() {
     let Some(b) = support::broker("no_commands_in_m5").await else {
@@ -1401,7 +1401,7 @@ async fn threshold_alerts() {
 /// M4 liveness model that until now had nothing to reason about.
 ///
 /// The edge derives `sleeping` from its own receipt time while the window is
-/// open, and `isolated` once the device stops waking — with the transition made
+/// open, and `isolated` once the device stops waking - with the transition made
 /// by the liveness timer, with no inbound message (SAFETY-021).
 #[tokio::test]
 async fn a_simulated_sleeping_device_is_sleeping_then_isolated() {

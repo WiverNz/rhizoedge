@@ -1,7 +1,7 @@
 //! Offline-policy endpoints (M5-016).
 //!
 //! Authoring derives a candidate from the plant's own bindings and measurement
-//! policies and validates it with the shared validator — the same rules the
+//! policies and validates it with the shared validator - the same rules the
 //! device will apply. The assembled Edge publishes the resulting per-device
 //! policy set retained after each successful authoring or activation change.
 //!
@@ -385,7 +385,7 @@ mod tests {
     }
 
     /// SAFETY-018: a plant with no actuator cannot have an offline policy at
-    /// all — refused at authoring time, with a message that says why.
+    /// all - refused at authoring time, with a message that says why.
     #[tokio::test]
     async fn safety_018_automation_rejected_without_actuator() {
         let api = configured(false).await;

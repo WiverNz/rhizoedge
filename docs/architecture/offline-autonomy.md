@@ -1,7 +1,7 @@
 # Offline Autonomy
 
 How a plant-side device keeps a plant alive when it cannot reach the Edge
-Controller — without improvising, and without weakening any safety rule.
+Controller - without improvising, and without weakening any safety rule.
 
 Decision record: [ADR-015](../adr/015-device-offline-autonomy.md).
 Connectivity definitions: [connectivity-modes.md](connectivity-modes.md).
@@ -70,7 +70,7 @@ actuator. A device serving several plants holds several policies.
 OfflinePolicy
 ├── policy_version        u32, edge-owned, monotonic
 ├── plant_id
-├── enabled               bool — offline automation opt-in, default false
+├── enabled               bool - offline automation opt-in, default false
 │
 ├── actuator
 │   ├── actuator_id       must match a declared device capability
@@ -154,8 +154,8 @@ pub fn next_offline_state(
 M6-019 implemented this). It is exactly what §5b's
 `credit_elapsed(wake_reason, rtc_state) -> Duration` produces. It has to be a
 delta because §5 stores the cooldown as a **remaining duration** and never as an
-absolute deadline — a device that may have no absolute time cannot interpret one
-after a boot — so with remaining durations on one side and an instant on the
+absolute deadline - a device that may have no absolute time cannot interpret one
+after a boot - so with remaining durations on one side and an instant on the
 other there is nothing to subtract. Crediting zero is what a reboot does, and it
 never advances anything. The essential property is unchanged: never a wall clock,
 always a parameter.
@@ -194,14 +194,14 @@ the Edge cannot evaluate is a policy it must not send.
 ```
 
 Exhaustive matches, no catch-all arm, `Option`/tri-state for every absent-able
-input — the same discipline as the Edge's gate
+input - the same discipline as the Edge's gate
 ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 
 Two notes on the implemented order (M6-019, 2026-08-31). The **cooldown is
 counted down before the gate**, because being in a cooldown is the cycle working
 rather than a refusal. And there is **no timebase step**: the earlier draft's
 `Refuse(TimebaseUnusable)` had nothing to check, because `elapsed` arrives as a
-parameter the caller has already credited — a device that cannot measure the
+parameter the caller has already credited - a device that cannot measure the
 interval credits zero, and zero advances nothing. Making the impossibility
 structural was the point of taking elapsed time as an argument, so a runtime
 check for it would be a check that can never fire.
@@ -241,7 +241,7 @@ else is written at once ([simulator-strategy.md](../testing/simulator-strategy.m
 memory, by at most one 15-minute batch, and never one that is shorter.
 
 Likewise `budget_used_ml` is **not** cleared on boot. It is reduced only when the
-device can demonstrate that the window elapsed — either from monotonic time it
+device can demonstrate that the window elapsed - either from monotonic time it
 actually observed, or from a wall clock it trusts. A device that reboots
 repeatedly does not thereby earn more water (SAFETY-014, SAFETY-015).
 
@@ -250,7 +250,7 @@ repeatedly does not thereby earn more water (SAFETY-014, SAFETY-015).
 A battery device ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
 sleeps around a hundred times a day, and deep sleep destroys RAM. Applied
 naively, §5's "a reboot cannot shorten a cooldown" would make every wake look
-like a reboot and freeze the evaluator permanently — a cooldown that never
+like a reboot and freeze the evaluator permanently - a cooldown that never
 elapses and a budget that never replenishes.
 
 That rule does not have to be weakened, because it is a rule about **clock
@@ -278,7 +278,7 @@ not", so it is load-bearing rather than defensive: a corrupted RTC word that was
 trusted would become free watering budget. Any reset reason other than a timer
 wake, and any checksum failure, falls back to assuming no time has passed.
 
-Writing the accounting to NVS on every wake is not an option — at ~96 wakes a day
+Writing the accounting to NVS on every wake is not an option - at ~96 wakes a day
 the NVS write endurance becomes the limiting component of the device. NVS is
 written on change and on watering; the per-wake accounting lives in RTC memory
 and is treated as a cache that may vanish.
@@ -303,7 +303,7 @@ increases strictly for the lifetime of the device, across reboots. When eviction
 occurs the device records a **gap marker**: the `device_seq` range lost and how
 many events. On reconnect the gap is reported explicitly.
 
-> A gap is data. It is reported, stored, and visible in the plant's history —
+> A gap is data. It is reported, stored, and visible in the plant's history -
 > never silently absorbed (SAFETY-020).
 
 A marker accumulates locally while the run of losses continues and is **sealed**
@@ -311,7 +311,7 @@ when it first enters a replay batch: at that moment its range and count are
 fixed for ever, and it takes its `device_seq`. Later losses open a new marker.
 Both halves matter. The edge deduplicates on `event_id`, so a marker
 republished with a wider range would be discarded as a duplicate of the smaller
-first version — the extra loss would never be recorded. And taking the sequence
+first version - the extra loss would never be recorded. And taking the sequence
 at send time keeps a marker above anything the edge can already have
 acknowledged ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.4, §5.13), so a
 cumulative acknowledgement cannot bury a marker the edge has never seen.
@@ -343,14 +343,14 @@ device receives
 
 Guarantees:
 
-- **A bad policy never replaces a good one.** Steps 1–4 are non-destructive.
-- **Power loss at any step leaves exactly one valid policy active** — the old one
+- **A bad policy never replaces a good one.** Steps 1-4 are non-destructive.
+- **Power loss at any step leaves exactly one valid policy active** - the old one
   before step 5, the new one after (SAFETY-019).
 - **`policy_version` ≤ the applied version is ignored**, so a retained
   republication after a rollback cannot silently regress the device.
 - **Hard limits win.** A policy asking for a dose above
   `FIRMWARE_MAX_ML_PER_RUN` is *rejected at step 2*, not clamped at actuation
-  time — the operator learns the real limit while editing
+  time - the operator learns the real limit while editing
   ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
 
 The Edge surfaces `desired_policy_version` vs `applied_policy_version` as drift,
@@ -368,7 +368,7 @@ device reconnects
 edge ingests each event
    ↓ transport dedup on message_id; durable logical dedup on stable event_id
    ↓ autonomous doses become watering_events with origin=offline_autonomous
-   ↓ the rolling budget is recomputed from rows — offline doses now count
+   ↓ the rolling budget is recomputed from rows - offline doses now count
    ↓ gap markers stored as first-class history_gaps rows
    ↓ plant leaves Uncertain only after the replay is acknowledged complete
 edge resumes normal control
@@ -381,14 +381,14 @@ Three properties, each with an invariant:
    (SAFETY-016).
 2. **No double dosing across the seam.** The edge does not issue a dose to a
    plant whose reconciliation is incomplete. An autonomous dose delivered ninety
-   seconds ago is in the buffer, not yet in the budget — issuing on top of it is
+   seconds ago is in the buffer, not yet in the budget - issuing on top of it is
    exactly the failure this rule prevents (SAFETY-016).
 3. **Budget continuity.** Offline doses count toward the same rolling window as
    commanded doses. There is one budget per plant, not one per control path
    (SAFETY-014).
 4. **Attribution by name, not by binding.** A replayed
-   `watering.offline_autonomous` carries `detail.plant_id` — the plant whose
-   policy the device evaluated — and the edge charges *that* plant, writing the
+   `watering.offline_autonomous` carries `detail.plant_id` - the plant whose
+   policy the device evaluated - and the edge charges *that* plant, writing the
    name in the same transaction as the event. Resolving it from the actuator
    bindings that exist at replay time would ask a question about the present and
    apply the answer to the past: an isolated device is exactly when someone has
@@ -398,7 +398,7 @@ Three properties, each with an invariant:
 
 The device retains replayed events until the edge acknowledges them with an
 `event.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.13), so an edge
-crash mid-reconciliation loses nothing — it simply replays again. The same holds
+crash mid-reconciliation loses nothing - it simply replays again. The same holds
 for `command.result` and `command.result.ack` (§5.14): in both cases the
 acknowledgement that counts is the **edge's**, published after its commit, never
 the broker's QoS 1 PUBACK.
@@ -417,14 +417,14 @@ Stated plainly, because it is real:
   removed.
 - **Bounded history means gaps are possible.** Made visible rather than hidden.
 
-The alternative — a plant that dies because the router rebooted while its owner
-was away — is worse. But this is a considered trade, not a free feature.
+The alternative - a plant that dies because the router rebooted while its owner
+was away - is worse. But this is a considered trade, not a free feature.
 
 ## 10. Where the code lives
 
 ### Milestone ownership
 
-- **M2:** device mechanics only — atomic policy persistence and acknowledgement,
+- **M2:** device mechanics only - atomic policy persistence and acknowledgement,
   monotonic evaluator-state persistence, isolation/reconnect modelling, and the
   bounded event/replay protocol. It neither evaluates policy nor schedules an
   autonomous dose.
@@ -432,7 +432,7 @@ was away — is worse. But this is a considered trade, not a free feature.
   extends the M2 simulator with exactly one call site and autonomous scheduling.
   **Delivered 2026-08-31.** The simulator's `Device::autonomous_dose` reaches the
   pump through the same `begin_dose` a command does, bounding the volume with
-  `rhizo_mqtt_contract::safety::bound_dose` — protocol §5.8 steps 10-12 extracted
+  `rhizo_mqtt_contract::safety::bound_dose` - protocol §5.8 steps 10-12 extracted
   so both actuation paths share one implementation of the firmware ceilings.
   Steps 2 and 3, `clock_unsynced` and `expired`, are deliberately not applied to
   the autonomous path: they are properties of a *command* another machine issued
@@ -451,8 +451,8 @@ on M2 alone.
 | `rhizo-mqtt-contract` | wire types, capabilities, policy payload, hard limits, `validate_water_command` | ✅ |
 | **`rhizo-policy`** *(new)* | `OfflinePolicy`, `evaluate_offline`, offline state machine, budget accounting | ✅ |
 | `rhizo-domain` | recommendations, connected irrigation machine, plant model; **links `rhizo-policy`** to validate and predict | ❌ std |
-| `esp32-node` | adapters, NVS, event ring; calls `evaluate_offline` from exactly one place | — |
-| `device-simulator` | same call site, same crate, installed by M6-019 after M2 prepares mechanics | — |
+| `esp32-node` | adapters, NVS, event ring; calls `evaluate_offline` from exactly one place | - |
+| `device-simulator` | same call site, same crate, installed by M6-019 after M2 prepares mechanics | - |
 
 `rhizo-policy` sits between the contract and the domain:
 `mqtt-contract ← policy ← domain`. See

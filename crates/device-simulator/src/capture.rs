@@ -15,7 +15,7 @@
 //!
 //! The rule is: every field path a captured payload emits must appear somewhere
 //! in the corpus for that kind. Adding a field to a payload without adding it to
-//! a fixture therefore fails. The converse is deliberately **not** required — a
+//! a fixture therefore fails. The converse is deliberately **not** required - a
 //! fixture may contain a path the capture omits, because an absent optional
 //! field is a documented option (`skip_serializing_if`) and several fixtures
 //! exist precisely to pin the partial shapes.

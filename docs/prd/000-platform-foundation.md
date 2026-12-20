@@ -1,4 +1,4 @@
-# PRD 000 — Platform Foundation
+# PRD 000 - Platform Foundation
 
 **Milestone:** M0 · **Status:** DELIVERED · **Depends on:** nothing
 
@@ -95,7 +95,7 @@ No HTTP or MQTT interfaces exist yet.
 
 ## Data model
 
-None. No database is created in M0 — the schema is an M3 deliverable, and
+None. No database is created in M0 - the schema is an M3 deliverable, and
 creating tables before the ingestion pipeline that fills them would be
 scaffolding of exactly the kind this PRD forbids.
 
@@ -107,7 +107,7 @@ None. M0 delivers no stateful component.
 
 | Failure | Behaviour |
 |---|---|
-| Invalid configuration at startup | Fatal — log the specific key and exit non-zero |
+| Invalid configuration at startup | Fatal - log the specific key and exit non-zero |
 | Missing config file | fall back to defaults + env; do not fail |
 | Password-shaped key found in the TOML file | WARN and ignore (secrets belong in env, [ADR-011](../adr/011-configuration-and-secrets-model.md)) |
 | Mosquitto password file absent | container fails to start with a clear message and a pointer to the generation script |
@@ -116,9 +116,9 @@ None. M0 delivers no stateful component.
 
 No invariant is *enforced* in M0, but three are enabled:
 
-- **SAFETY-007** — the workspace layout that lets the contract crate be shared
+- **SAFETY-007** - the workspace layout that lets the contract crate be shared
   with firmware is established here.
-- **SAFETY-012** — the `unwrap_used`/`expect_used` deny and the fail-fast config
+- **SAFETY-012** - the `unwrap_used`/`expect_used` deny and the fail-fast config
   posture set the "refuse rather than guess" default from the first commit.
 - Mosquitto authentication and ACLs (F-000-11, F-000-12) are the identity
   boundary [ADR-012](../adr/012-device-identity-and-provisioning.md) relies on.
@@ -126,7 +126,7 @@ No invariant is *enforced* in M0, but three are enabled:
 ## Observability
 
 `rhizo-telemetry` is delivered in M0 precisely so that no later milestone has to
-invent its own logging. Metric names are not defined yet — the catalogue in
+invent its own logging. Metric names are not defined yet - the catalogue in
 [ADR-010](../adr/010-observability-strategy.md) is populated per milestone.
 
 ## Testing strategy
@@ -151,7 +151,7 @@ cargo run --manifest-path tools/docscheck/Cargo.toml                            
 - [x] `cargo run -p edge-controller -- --config missing.toml` exits non-zero with
       a specific message.
 - [x] A config containing `password` in the TOML logs a warning and is ignored.
-- [ ] CI is green on a clean checkout with no local state. — *all five commands
+- [ ] CI is green on a clean checkout with no local state. - *all five commands
       verified green from a fresh checkout of the M0 tree, and `actionlint`
       passes on the workflow; a GitHub Actions run has not been observed.*
 
@@ -166,7 +166,7 @@ None. M0 is the root of the dependency graph.
    chosen for two things `config` does not offer: a *structured* key path
    (`Error::path`), so `ConfigError::key` is built from data rather than by
    scraping prose; and layer attribution, so the message says which of the four
-   layers supplied the bad value — for environment variables as well as files.
+   layers supplied the bad value - for environment variables as well as files.
    The full comparison is recorded in the module documentation of
    `crates/edge-controller/src/config/mod.rs`.
 2. **Exact pinned Rust version.** Originally resolved as **1.98.0**; raised to **1.99.0** on 2026-10-13 and to the **1.99.1** patch release on 2026-10-21 (MSRV stays 1.99.0), recorded in

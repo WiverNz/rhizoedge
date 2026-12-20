@@ -1,4 +1,4 @@
-# Issue M13-007 — Add the notification dispatcher
+# Issue M13-007 - Add the notification dispatcher
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 
@@ -15,7 +15,7 @@ Alert the operator without adding a way for the control loop to block.
 
 - Dispatch on: lockout set, device offline beyond threshold, pump fault, no-delivery, cloud sync broken beyond threshold
 - Channels: ntfy, generic webhook, SMTP
-- **Rate-limited and deduplicated** — one leak, one notification
+- **Rate-limited and deduplicated** - one leak, one notification
 - Configurable per severity
 - **Fire-and-forget from a separate task**, exactly like the cloud outbox
 - `notification_log` recording every attempt
@@ -31,7 +31,7 @@ Alert the operator without adding a way for the control loop to block.
 ## Implementation notes
 
 The separate task is the requirement. A notification sent inline from the
-control loop would let a slow SMTP server delay a watering decision — precisely
+control loop would let a slow SMTP server delay a watering decision - precisely
 the coupling the outbox pattern exists to prevent.
 
 `notification_log` distinguishes 'the alert was never generated' from 'it was

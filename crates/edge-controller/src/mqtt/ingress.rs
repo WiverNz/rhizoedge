@@ -14,11 +14,11 @@ pub struct Inbound {
     /// With automatic acknowledgement, `rumqttc` PUBACKs while the message is
     /// still in the ingress channel, ahead of the transaction that persists it.
     /// Deferring the PUBACK until after the commit is what makes the *broker*
-    /// redeliver a message this edge accepted but did not finish — which is
+    /// redeliver a message this edge accepted but did not finish - which is
     /// worth having, and is why manual acks stay.
     ///
-    /// What it does **not** do — and what the original M6-010 note claimed it
-    /// did — is make a device's retry depend on this edge's durable commit.
+    /// What it does **not** do - and what the original M6-010 note claimed it
+    /// did - is make a device's retry depend on this edge's durable commit.
     /// MQTT 3.1.1 QoS 1 acknowledges **hop by hop**: the PUBACK a device
     /// receives for its `command.result` was written by the broker, on receipt,
     /// long before this edge saw the bytes. Nothing this edge does to its own
@@ -27,7 +27,7 @@ pub struct Inbound {
     /// The gap that leaves is real: this session is clean
     /// (`set_clean_session(true)`), so a message unacknowledged when the edge
     /// dies is discarded by the broker rather than redelivered, and the device
-    /// — already PUBACKed — never sends it again. A lost delivered dose
+    /// \- already PUBACKed - never sends it again. A lost delivered dose
     /// under-counts the SAFETY-006 budget, which is the direction that
     /// over-waters.
     ///

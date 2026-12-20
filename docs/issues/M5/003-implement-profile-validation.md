@@ -1,4 +1,4 @@
-# Issue M5-003 — Implement profile validation that rejects rather than clamps
+# Issue M5-003 - Implement profile validation that rejects rather than clamps
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M1-012
 
@@ -23,7 +23,7 @@ Validate profiles against internal coherence and firmware hard limits.
 
 ## Non-goals
 
-- Runtime clamping — that is the device's job (M1-009).
+- Runtime clamping - that is the device's job (M1-009).
 
 ## Dependencies
 

@@ -1,11 +1,11 @@
-# Issue M6-010 — Implement command result handling
+# Issue M6-010 - Implement command result handling
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-009
 
 ## Context
 
 Protocol section 5.10. The result settles the command and creates the
-watering event — or explicitly does not, for outcomes that delivered nothing.
+watering event - or explicitly does not, for outcomes that delivered nothing.
 
 ### Mandatory prerequisite carried forward from M3
 
@@ -15,7 +15,7 @@ possibility: the edge sets no `manual_acks`, so `rumqttc` sends the PUBACK while
 the message is still in the ingress channel, ahead of the transaction that
 persists it. Protocol section 5.10 has the device stop retrying once the broker
 acknowledges. Between those two facts, a result can be acknowledged to the
-device and then lost — on a crash, or on a shutdown that drops the channel — and
+device and then lost - on a crash, or on a shutdown that drops the channel - and
 never republished, because as far as the device is concerned it was delivered.
 
 Telemetry survives this because a lost sample is fail-safe, and offline events
@@ -24,14 +24,14 @@ only after commit. `command.result` has neither protection, and it is ledger
 data: it is what tells the edge how much water actually reached the plant.
 
 **This must be closed before M6 enables real watering.** An end-to-end durable
-acknowledgement or retry path is required — manual acks on the ingress so the
+acknowledgement or retry path is required - manual acks on the ingress so the
 PUBACK follows the commit, or a result-level acknowledgement of the same shape
 as `event.ack`, or an equivalent that makes the device's stop-retrying condition
 depend on the edge's commit rather than on the broker's receipt. A budget that
 silently misses a delivered dose reopens exactly the over-watering that
 SAFETY-006 exists to prevent.
 
-### Correction — 2026-08-31
+### Correction - 2026-08-31
 
 **M6 chose the first option, and the first option does not satisfy the
 requirement.** `set_manual_acks(true)` makes the edge's own PUBACK follow its
@@ -45,7 +45,7 @@ equivalent" is what admitted the mistake.
 Closed by the second option, in the post-M6 correction: `command.result.ack`
 (protocol §5.14), a result-level acknowledgement of exactly the same shape as
 `event.ack`, published after the commit and republished for a duplicate result.
-Manual acks remain — they close the broker-to-edge hop — and the edge session
+Manual acks remain - they close the broker-to-edge hop - and the edge session
 stays clean, because `clean_session = false` would move durability into the
 broker rather than establishing it between the two parties that need it.
 
@@ -81,7 +81,7 @@ watering event asserts that water reached the plant; recording one for a refused
 command would corrupt the daily total and the cooldown in the permissive
 direction.
 
-An unknown `command_id` is logged, not invented into existence — the edge does
+An unknown `command_id` is logged, not invented into existence - the edge does
 not create a command row to match a result it did not issue.
 
 ## Acceptance criteria
@@ -108,7 +108,7 @@ cargo test safety_001
 - Duplicate result idempotency.
 - Unknown command_id handling.
 - **A result acknowledged to the device is still present after an edge crash between receipt and commit.**
-- **The acknowledgement the device acts on is the edge's, not the broker's** — asserted by subscribing as the device and waiting for `command.result.ack`, which is the only signal that carries the edge's commit (`a_committed_result_is_acknowledged_to_the_device_and_re_acknowledged_on_redelivery`, broker-backed).
+- **The acknowledgement the device acts on is the edge's, not the broker's** - asserted by subscribing as the device and waiting for `command.result.ack`, which is the only signal that carries the edge's commit (`a_committed_result_is_acknowledged_to_the_device_and_re_acknowledged_on_redelivery`, broker-backed).
 - **A duplicate result is re-acknowledged**, so a device whose acknowledgement was lost can make progress.
 - **An unacknowledged result is republished on a timer**, not only on reconnect (`an_unacknowledged_result_is_retried_until_the_edge_speaks`).
 

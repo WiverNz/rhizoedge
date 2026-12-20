@@ -10,7 +10,7 @@
 //! strictly-increasing acceptance rule and the age-based validity live in
 //! `rhizo_mqtt_contract::payload::TimeSyncState`, which the simulator uses too.
 //! A second copy on the device is exactly how a device comes to claim
-//! synchronisation it does not have — and there is no way to detect that from
+//! synchronisation it does not have - and there is no way to detect that from
 //! the edge.
 
 use rhizo_mqtt_contract::payload::TimeSyncState;
@@ -64,7 +64,7 @@ impl EdgeClock {
 
     /// Applies an `edge.time`, returning whether it was accepted.
     ///
-    /// An ignored message updates **nothing** — not the clock, not the last
+    /// An ignored message updates **nothing** - not the clock, not the last
     /// applied value, and above all not the monotonic instant the validity
     /// window is measured from.
     pub fn apply(&mut self, edge_time_ms: UtcMillis, now_monotonic_ms: u64) -> bool {

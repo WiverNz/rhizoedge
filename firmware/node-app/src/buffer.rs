@@ -16,8 +16,8 @@
 //!
 //! # A gap is data, and a sealed gap is immutable
 //!
-//! Eviction records a marker that accumulates while unsent — range widened,
-//! count raised — and is **sealed** immediately before each replay, taking its
+//! Eviction records a marker that accumulates while unsent - range widened,
+//! count raised - and is **sealed** immediately before each replay, taking its
 //! `device_seq` at that moment. Both halves are load-bearing:
 //!
 //! * the edge deduplicates on `event_id`, so a marker that grew after
@@ -32,7 +32,7 @@
 //! Evicting the oldest audit event and recording a `history.gap` is correct
 //! *here*: the gap tells the edge it is missing a **record**, which the edge can
 //! see and reason about. [`crate::ledger`] looks structurally similar and is
-//! not — evicting an unacknowledged `command.result` removes a **quantity the
+//! not - evicting an unacknowledged `command.result` removes a **quantity the
 //! edge's rolling budget is derived from**, and the edge learns nothing at all.
 //! The two share no overflow decision, deliberately.
 
@@ -309,7 +309,7 @@ impl BufferState {
     /// Always returns at least one batch and the last always sets
     /// `complete: true`. An empty buffer still produces one complete batch,
     /// because the edge holds every plant on a reconnecting device until it
-    /// sees that flag — a device with nothing to say still has to say so, or
+    /// sees that flag - a device with nothing to say still has to say so, or
     /// the plant waits for ever (protocol §5.4, SAFETY-016).
     #[must_use]
     pub fn replay_batches(&self, batch_size: usize) -> Vec<DeviceEventBatch> {
@@ -339,7 +339,7 @@ impl BufferState {
     ///
     /// Three refusals, all fail-closed:
     ///
-    /// * a **different boot** is ignored entirely — a delayed acknowledgement
+    /// * a **different boot** is ignored entirely - a delayed acknowledgement
     ///   from a previous run says nothing about the history this run holds;
     /// * a sequence **beyond** anything this device allocated is refused
     ///   **whole, not clamped**, because clamping would turn one corrupt field

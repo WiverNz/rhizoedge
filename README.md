@@ -112,7 +112,7 @@ protocol, and a device's behaviour follows the capabilities it declares.
 
 A Rhizo Water node is never *only* an actuator. The device-side gate reads leak
 and tank state from **its own** sensors and refuses the dose when either is
-unknown ([MQTT protocol v1](docs/protocol/mqtt-v1.md) §5.8 steps 6–8), so a pump
+unknown ([MQTT protocol v1](docs/protocol/mqtt-v1.md) §5.8 steps 6-8), so a pump
 and the sensing that can veto it stay on one board.
 
 ### Deployment shapes
@@ -460,7 +460,7 @@ call that same implementation; there is never a simulator-specific copy. This
 keeps the full control plane - offline autonomy included - buildable and
 testable before electronics exist.
 
-**Milestones M0–M8 require no hardware at all - and so does most of M9.** The
+**Milestones M0-M8 require no hardware at all - and so does most of M9.** The
 firmware's safety logic lives in `rhizo-node-app`, which has no ESP-IDF
 dependency, so `cd firmware/node-app && cargo test` runs the whole firmware
 safety suite with no board, no ESP-IDF installation, and no nightly toolchain.

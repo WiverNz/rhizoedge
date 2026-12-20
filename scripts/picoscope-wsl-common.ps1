@@ -79,7 +79,7 @@ function ConvertFrom-UsbipdList([string[]]$output) {
 # An absent device is polled for a few seconds before giving up: for about a
 # second after a detach, Windows re-enumerates the scope and it is missing from
 # `usbipd list`, so a detach-then-attach would otherwise fail spuriously. More
-# than one match is never retried — that answer will not improve by waiting.
+# than one match is never retried - that answer will not improve by waiting.
 function Get-SinglePicoDevice {
     $deadline = (Get-Date).AddSeconds(5)
     $found = Find-PicoDevice

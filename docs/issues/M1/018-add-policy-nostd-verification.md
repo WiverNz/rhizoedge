@@ -1,4 +1,4 @@
-# Issue M1-018 — Add no_std build verification for rhizo-policy
+# Issue M1-018 - Add no_std build verification for rhizo-policy
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-016, M1-011
 

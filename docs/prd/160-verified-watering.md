@@ -1,4 +1,4 @@
-# PRD 160 — Verified Watering
+# PRD 160 - Verified Watering
 
 > **Deferred, 2026-11-22:** This is future scope, not a prerequisite for
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
@@ -16,7 +16,7 @@
 > [PRD 110](110-real-pump-and-safety-hardware.md): §Future work sent
 > "flow-meter verification" to M14, which is documentation-only and was never
 > going to build it; and §Open questions 3 asked whether a flow meter is worth
-> adding early. **The answer is no, and the reasoning in that question is why** —
+> adding early. **The answer is no, and the reasoning in that question is why** -
 > at the fraction of a litre per minute a dosing pump of this class delivers, a
 > turbine meter is being read in its worst decade. The witness is a load cell
 > under the reservoir instead (ADR-020 §4).
@@ -27,8 +27,8 @@
 
 ## Summary
 
-Replace the system's central assumption — that a pump energised for a computed
-duration delivered a computed volume — with an explicit model of what is
+Replace the system's central assumption - that a pump energised for a computed
+duration delivered a computed volume - with an explicit model of what is
 actually known about each actuation: what was requested, what was authorised,
 what was commanded, what the firmware clamped it to, what calibration estimates
 was pumped, and what a sensor measured leaving the reservoir.
@@ -44,7 +44,7 @@ than yes.
 `pump_runtime × ml_per_second = delivered_ml` is the only evidence of delivery
 this system has, and it is an assumption dressed as a measurement.
 
-`ml_per_second` is honestly derived — five timed runs into a measuring cup, σ
+`ml_per_second` is honestly derived - five timed runs into a measuring cup, σ
 under 5 %, dated (F-110-11…F-110-14). It is then used to assert a physical fact
 about every subsequent dose, for months, through tubing that hardens, a pump
 head that loses prime, and a line that may not be connected to anything.
@@ -62,15 +62,15 @@ plant's rolling budget as though water arrived:
 - the relay clicks and the pump does nothing
 
 **The V1 witness does not answer all of these, and the design does not pretend
-it does.** A reservoir scale answers exactly one question — *did water
-physically leave the reservoir, and how much?* — which covers the dry
+it does.** A reservoir scale answers exactly one question - *did water
+physically leave the reservoir, and how much?* - which covers the dry
 reservoir, the blocked or kinked line, the lost prime, the occluded line, the
 hardened tubing, the valve stuck shut, and the pump that does nothing. It says
 nothing about **where** the water went, so a tube that has fallen out of the pot
 still empties the reservoir normally and reaches `FlowMeasured` while watering
-the floor. That case is caught only by corroboration — the optional pot scale
+the floor. That case is caught only by corroboration - the optional pot scale
 (L4), the soil response `no_delivery_detected` already watches, and the leak
-sensor — which is why `EvidenceLevel` is ordered (F-160-02) and why ADR-020 §4
+sensor - which is why `EvidenceLevel` is ordered (F-160-02) and why ADR-020 §4
 tabulates what each signal proves and what it does not. Reporting *hydraulic*
 delivery as *biological* delivery would be the same class of error this
 milestone exists to remove.
@@ -83,7 +83,7 @@ the tube is pointing at. The device gate checks tank, leak, and calibration
 *before* actuation and nothing at all *during* it.
 
 And one failure has no representation whatever: **water moving when nothing
-authorised it** — a siphon through a tube left below the waterline, a valve
+authorised it** - a siphon through a tube left below the waterline, a valve
 stuck open, a pump driven by a shorted MOSFET. It is not a leak, because the
 tray may be dry. It is not a watering, because no command exists. Today it is
 invisible until the reservoir is empty.
@@ -105,7 +105,7 @@ invisible until the reservoir is empty.
 8. A durable per-attempt audit trail keyed by the existing `command_id`, adding
    no new identity and no new way to authorise an actuation.
 9. Explanations precise enough that "verified 38.7 ml", "actuation confirmed but
-   no witness fitted", and "unknown — the device restarted mid-dose" are
+   no witness fitted", and "unknown - the device restarted mid-dose" are
    different answers in the domain model, not different sentences in a UI.
 
 ## Non-goals
@@ -148,13 +148,13 @@ and records both.
 `status: "failed"` with `outcome: "no_flow"` and `measured_ml: 0.0`, and latches
 the actuator into a maintenance state. The edge charges the full `effective_ml`
 conservatively, sets an explicit-clear `NoFlow` lockout, and **does not retry**.
-The operator sees "no water moved — check the tube" on the first dose rather
+The operator sees "no water moved - check the tube" on the first dose rather
 than the third.
 
 **A device lost mid-dose.** The pump is running when the device loses power. The
 edge sees nothing. The command's TTL expires; the plant is held. On the next
-boot the device finds its in-flight record, reports `interrupted`, and — if the
-witness survived the reboot with a usable baseline — attaches whatever partial
+boot the device finds its in-flight record, reports `interrupted`, and - if the
+witness survived the reboot with a usable baseline - attaches whatever partial
 `measured_ml` it can defend, or `outcome: "outcome_unknown"` if it cannot. The
 edge charges the full `effective_ml`, records `OutcomeUnknown`, and never
 converts it to zero.
@@ -165,7 +165,7 @@ high-severity event, and refuses further commands until reboot. The edge locks
 the plant with an explicit-clear `UnexpectedFlow` lockout. **SAFETY-024.**
 
 **Unauthorised flow.** No command is in flight and the reservoir mass falls
-steadily — a siphon. The device publishes the same fault class; the edge locks
+steadily - a siphon. The device publishes the same fault class; the edge locks
 every plant bound to that actuator.
 
 **No witness fitted.** Everything above is skipped. The result carries no
@@ -181,7 +181,7 @@ rather than told it succeeded.
 | F-160-02 | `EvidenceLevel` is ordered: `Commanded` < `Actuated` < `FlowObserved` < `FlowMeasured` < `ResponseCorroborated`, and a record carries the highest level actually reached |
 | F-160-03 | A missing, failed, or implausible witness yields `Actuated`, never `FlowMeasured` with an inferred number |
 | F-160-04 | Six dose values are stored separately: `requested_ml`, `authorized_ml`, `commanded_ml`, `effective_ml`, `estimated_ml`, `measured_ml` |
-| F-160-05 | `DeliveryOutcome` has three families — delivered, faulted, and unknown — and no `success: bool` anywhere in the model |
+| F-160-05 | `DeliveryOutcome` has three families - delivered, faulted, and unknown - and no `success: bool` anywhere in the model |
 | F-160-06 | `OutcomeUnknown` carries a typed reason and is never resolved to zero delivery by timeout, restart, reconciliation failure, or convenience (**SAFETY-023**) |
 | F-160-07 | The `DeliveryWitness` trait exposes a monotonic cumulative delivered volume and a health state; `ReservoirScale` is its V1 implementation |
 | F-160-08 | A witness observation may only refuse, stop, or annotate an actuation; it may never start a pump, extend a run, raise a clamp, or satisfy a device gate step |
@@ -202,7 +202,7 @@ rather than told it succeeded.
 | F-160-23 | `OutcomeUnknown` charges the full `effective_ml` and holds the plant under the existing reconciliation rules |
 | F-160-24 | `NoFlow`, `UnexpectedFlow`, `OverDelivery`, and a latched witness fault each set an explicit-clear lockout; none auto-clears |
 | F-160-25 | No failed delivery is retried automatically, in any mode, including offline autonomous |
-| F-160-26 | An actuator carries a health state — `Healthy`, `Degraded`, `NeedsInspection`, `Locked` — derived from its delivery history, reusing the existing device/plant state surfaces rather than a parallel status system |
+| F-160-26 | An actuator carries a health state - `Healthy`, `Degraded`, `NeedsInspection`, `Locked` - derived from its delivery history, reusing the existing device/plant state surfaces rather than a parallel status system |
 | F-160-27 | Raw witness samples are retained for a bounded window; the derived `DeliveryRecord` is durable audit data and is never pruned by the retention worker |
 | F-160-28 | `GET /api/v1/plants/{id}/waterings/{command_id}` returns the full attempt: six doses, evidence level, outcome, timings, calibration version, and reconciliation status |
 | F-160-29 | Every outcome and fault is a typed value with a stable code; prose is produced only in the API layer |
@@ -251,8 +251,8 @@ struct FlowMeter<P: PulseCounter>     // future, not V1
 **MQTT (all additive within v1):**
 
 ```text
-MeasurementKind::ReservoirWeight   gram,   0.0 – 100000.0
-MeasurementKind::FlowRate          ml_s,   0.0 – 1000.0   (reserved; no V1 producer)
+MeasurementKind::ReservoirWeight   gram,   0.0 - 100000.0
+MeasurementKind::FlowRate          ml_s,   0.0 - 1000.0   (reserved; no V1 producer)
 
 command.result.data.delivery  (optional object)
   { measured_ml, estimated_ml, evidence, outcome,
@@ -282,11 +282,11 @@ cause an actuation.
 
 Three layers, deliberately separate.
 
-**The request ledger — exists, unchanged.** `commands` (`command_id`,
+**The request ledger - exists, unchanged.** `commands` (`command_id`,
 `requested_ml`, `mode`, `issued_at`, `expires_at`, `status`) and
 `command_results`. No columns added.
 
-**The delivery attempt — new, durable, one row per actuation.**
+**The delivery attempt - new, durable, one row per actuation.**
 
 ```sql
 watering_deliveries(
@@ -308,11 +308,11 @@ watering_deliveries(
 
 Keyed by `command_id`, which is why a replay updates rather than inserts
 (F-160-20). It is written for **every** actuation attempt including `NoFlow`,
-which is why it is not merged into `watering_events` — that table means *water
+which is why it is not merged into `watering_events` - that table means *water
 reached the plant*, `creates_watering_event` is what decides it, and a no-flow
 attempt must not create one.
 
-**Raw observations — bounded, prunable.**
+**Raw observations - bounded, prunable.**
 
 ```sql
 delivery_observations(
@@ -322,7 +322,7 @@ delivery_observations(
 High-frequency and diagnostic. Retention keeps a bounded window per attempt and
 a bounded total; the `DeliveryRecord` above is what survives.
 
-**Actuator health — new, one row per actuator.**
+**Actuator health - new, one row per actuator.**
 
 ```sql
 actuator_health(
@@ -341,7 +341,7 @@ executed before M15 it ends here instead, and the issue says so.
 **Delivery execution, owned by the device:**
 
 ```text
-                   ┌──────────► SafetyRejected (gate step 1–12)
+                   ┌──────────► SafetyRejected (gate step 1-12)
    Requested ──► Accepted ──► BaselineTaken ──► Actuating
                                                    │
                         ┌──────────────────────────┼───────────────┐
@@ -367,7 +367,7 @@ executed before M15 it ends here instead, and the issue says so.
 ```
 
 Any transition interrupted by power loss, reset, or an unusable baseline exits
-to `OutcomeUnknown` with a typed reason — never to `NoFlow`, which is a
+to `OutcomeUnknown` with a typed reason - never to `NoFlow`, which is a
 *measured* condition.
 
 **Reconciliation, owned by the edge:**
@@ -375,7 +375,7 @@ to `OutcomeUnknown` with a typed reason — never to `NoFlow`, which is a
 ```text
 pending ──► complete        a result arrived and committed
         └─► unresolvable    TTL expired, device replayed, and no result exists
-                            for this command_id — records OutcomeUnknown and
+                            for this command_id - records OutcomeUnknown and
                             keeps the conservative charge
 ```
 
@@ -416,13 +416,13 @@ repeated partials or one `NoFlow`; `Locked` on `UnexpectedFlow`,
 
 Two new invariants, and a strict ordering that does not move.
 
-**SAFETY-023 — an unknown delivery outcome is never credited as zero.** The
+**SAFETY-023 - an unknown delivery outcome is never credited as zero.** The
 tempting simplification is that a dose with no result delivered nothing, because
 it makes the state machine tidy. It is also the single most dangerous assumption
 available: a device that pumped 40 ml and then lost power would free 40 ml of
 budget and water again immediately.
 
-**SAFETY-024 — water movement that no command authorised is a fault, not an
+**SAFETY-024 - water movement that no command authorised is a fault, not an
 observation.** Distinct from SAFETY-003: a leak is water where it should not be,
 detected by the leak sensor in the tray. Unexpected flow is water moving through
 the intended path with no authorisation, and the tray can be perfectly dry while
@@ -435,7 +435,7 @@ policy dose (static, or M15's clamped proposal)
   → edge safety_gate  (SAFETY-003/004/005/012/016/017/018)
   → machine::evaluate (cooldown, cycle limit, SAFETY-006 rolling cap)
   → persist before publish (SAFETY-001/010)
-  → device gate steps 1–12 (SAFETY-002/007/012)
+  → device gate steps 1-12 (SAFETY-002/007/012)
   → NVS in-flight write, step 13 (SAFETY-011)
   → witness baseline                                    ← new, after step 13
   → actuate, step 14
@@ -452,19 +452,19 @@ a pump **earlier** than calibration would have.
 
 Specifically:
 
-- **SAFETY-006** — the cap is still derived from rows. The one arithmetic change
+- **SAFETY-006** - the cap is still derived from rows. The one arithmetic change
   charges `max(estimated, measured)`, which can only increase a charge. A
   low-reading witness therefore buys no budget.
-- **SAFETY-007** — every firmware ceiling and clamp is untouched; the witness
+- **SAFETY-007** - every firmware ceiling and clamp is untouched; the witness
   bounds are additional and stricter.
-- **SAFETY-012** — a missing, failed, or implausible witness degrades evidence
+- **SAFETY-012** - a missing, failed, or implausible witness degrades evidence
   and never grants anything. No `unwrap_or_default` on a witness reading, no
   catch-all arm on an outcome match.
-- **SAFETY-016** — reconciliation still holds the plant across an unreconciled
+- **SAFETY-016** - reconciliation still holds the plant across an unreconciled
   seam; `OutcomeUnknown` is one more way to be unreconciled, not a way out.
-- **SAFETY-001/-010** — identity is still `command_id`; no new identity, and no
+- **SAFETY-001/-010** - identity is still `command_id`; no new identity, and no
   new message that can cause a pump to move.
-- **SAFETY-013/-014** — an offline autonomous dose gets the same execution state
+- **SAFETY-013/-014** - an offline autonomous dose gets the same execution state
   machine and the same outcomes, and the device's own budget still bounds it.
 
 There is **no override, force, or bypass parameter** anywhere in this milestone.
@@ -498,7 +498,7 @@ resolution. Device events `delivery.fault` and `flow.unexpected` carry the same
 detail through the buffered-event path so an isolated device's faults survive
 and replay.
 
-These are also the raw material for the product-facing reliability figures — the
+These are also the raw material for the product-facing reliability figures - the
 share of operations physically verified, median requested-versus-delivered
 error, no-flow incidents, uncertain outcomes, automatic-watering availability.
 None of those is computed in this milestone; the requirement is only that every
@@ -506,7 +506,7 @@ one of them is derivable from what is stored, without a schema change.
 
 ## Testing strategy
 
-**Unit, in `rhizo-domain`** — `classify` over every evidence shape; the ordering
+**Unit, in `rhizo-domain`** - `classify` over every evidence shape; the ordering
 of `EvidenceLevel`; the six-dose ladder; `credited_ml` for each outcome; the
 `max(estimated, measured)` rule in both directions; every non-finite, negative,
 and implausible witness value; and every `OutcomeUnknown` reason.
@@ -523,14 +523,14 @@ and implausible witness value; and every `OutcomeUnknown` reason.
 - No sequence of witness observations can extend an actuation beyond the
   calibrated run duration or the firmware run ceiling.
 
-**Firmware and simulator** — the full state machine: verified delivery,
+**Firmware and simulator** - the full state machine: verified delivery,
 under-delivery within and beyond tolerance, over-delivery, no flow, delayed
 startup inside and outside the timeout, clean settle, continued flow,
 unauthorised flow, tank empty mid-dose, leak mid-dose, witness absent, witness
 invalid, disconnect before actuation, disconnect during actuation, restart
 during actuation, and baseline lost across a reboot.
 
-**Edge integration** — reconciliation after reconnect; a duplicate MQTT result;
+**Edge integration** - reconciliation after reconnect; a duplicate MQTT result;
 a duplicate `command_id`; an edge restart mid-dose; a TTL expiry with no result;
 budget totals after each uncertain outcome; actuator health transitions; and the
 maintenance clear.
@@ -572,18 +572,18 @@ maintenance clear.
 
 ## Dependencies
 
-- **M11** — a real pump, the independent run guard, the latched pump fault, the
+- **M11** - a real pump, the independent run guard, the latched pump fault, the
   tank and leak adapters, and the HIL bench. M16-001 depends on M11-014.
-- **M9** — the firmware workspace, the hardware trait pattern, the in-flight NVS
+- **M9** - the firmware workspace, the hardware trait pattern, the in-flight NVS
   record, and the buffered event ring.
-- **M2** — the simulator, which gets the witness and the delivery faults so the
+- **M2** - the simulator, which gets the witness and the delivery faults so the
   scenarios run with no hardware.
-- **M6** — the command lifecycle, the safety gate, and reconciliation.
-- **M15** — *not* a dependency, in either direction. M15's
+- **M6** - the command lifecycle, the safety gate, and reconciliation.
+- **M15** - *not* a dependency, in either direction. M15's
   `DoseResponseObservation` already carries `verified` and weights unverified
   observations lower, so M16 improves it on arrival with no change to either
   design.
-- **M13** — not a dependency. A shared reservoir (M13-003) makes the witness
+- **M13** - not a dependency. A shared reservoir (M13-003) makes the witness
   ambiguous and is an open question, not a prerequisite.
 
 ## Hardware hard stop
@@ -605,7 +605,7 @@ built in V1: a normally-closed solenoid downstream of the pump, so a stuck pump
 cannot siphon; an independent hardware one-shot timer that cuts pump power
 regardless of firmware state; and valve position feedback. Each is a real
 improvement and each is a hardware milestone of its own. V1's answer to a stuck
-pump is the latched fault, the cutoff, and a person — which is honest, and is
+pump is the latched fault, the cutoff, and a person - which is honest, and is
 what the current bill of materials supports.
 
 ## Open questions
@@ -616,7 +616,7 @@ what the current bill of materials supports.
    baseline read is needed is a bench question, not a design one.
 2. **Shared reservoirs.** M13-003 introduces one reservoir for several plants. A
    single witness cannot attribute concurrent doses, and the likely answer is
-   that concurrent actuation on a shared reservoir is refused — but that is a
+   that concurrent actuation on a shared reservoir is refused - but that is a
    M13 decision, and M16 must not pre-empt it.
 3. **The `FLOW_START_TIMEOUT_MS` value.** Long enough for a peristaltic head to
    prime and a compliant tube to pressurise; short enough that a blocked line
@@ -643,8 +643,8 @@ what the current bill of materials supports.
 - Pump-current sensing as an L1 corroborator, distinguishing an open-circuit
   motor from a dry head.
 - Normally-closed solenoid and an independent hardware one-shot cutoff.
-- Distinguishing "delivered but the plant did not respond" — water reached the
-  pot but not the root zone, or the probe is outside the wetting front — from
+- Distinguishing "delivered but the plant did not respond" - water reached the
+  pot but not the root zone, or the probe is outside the wetting front - from
   today's `NoDeliveryDetected`, which collapses both.
 - Drift detection: calibrated `ml_per_second` against measured delivery over
   months, which is how hardening peristaltic tubing announces itself.

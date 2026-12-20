@@ -1,6 +1,6 @@
-# PRD 100 — Real Soil Sensor Integration
+# PRD 100 - Real Soil Sensor Integration
 
-## Prototype scope — supersession, 2026-11-22
+## Prototype scope - supersession, 2026-11-22
 
 M10 is **READY** for SEN0601 via ESP32-C3/RS485. Entry uses the demonstrated
 M9 traits/config/telemetry, not full M9 acceptance. Implement the minimum Modbus
@@ -27,7 +27,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 ## Summary
 
 Replace the fake soil sensor with real hardware behind the existing
-`SoilSensor` trait — SEN0601 over RS485/Modbus RTU first — with configured scaling,
+`SoilSensor` trait - SEN0601 over RS485/Modbus RTU first - with configured scaling,
 calibration provenance and fail-closed errors. Analogue support is deferred.
 
 ## Problem
@@ -38,7 +38,7 @@ temperature and salinity, and report percentages that are not volumetric water
 content in any defensible sense. Industrial RS485 probes are better but cost
 significantly more and need a transceiver and wiring discipline.
 
-This milestone must produce readings the safety logic can trust — or must make
+This milestone must produce readings the safety logic can trust - or must make
 their untrustworthiness visible.
 
 ## Goals
@@ -58,7 +58,7 @@ their untrustworthiness visible.
   presenting them as nutrient measurements would be a false claim
   ([PRD 140](140-field-readiness.md)).
 - pH sensing (deferred).
-- Multi-depth probes (M14 — the `point` column is already reserved).
+- Multi-depth probes (M14 - the `point` column is already reserved).
 
 ## User/system flows
 
@@ -86,7 +86,7 @@ probe in known soil → optional two-point check
 | F-100-01 | Real adapters implement the **existing** `SoilSensor` trait; the trait does not change |
 | F-100-02 | Sensor type selected by configuration, not by a separate firmware build |
 | F-100-03 | A generic Modbus RTU client: read holding/input registers, configurable slave address, register map, and scaling |
-| F-100-04 | Register maps are **data, not code** — a new probe model is a configuration entry |
+| F-100-04 | Register maps are **data, not code** - a new probe model is a configuration entry |
 | F-100-05 | Analogue capacitive adapter via ADC with oversampling (16 samples, median) |
 | F-100-06 | RS485 half-duplex direction switching is provided by the interface hardware. On the reference build that is the **DFRobot DFR0845** isolated RS485-to-UART module, which switches direction itself: firmware drives plain UART TX/RX, and there is no DE or /RE GPIO and no firmware-configurable turnaround timing. A future board profile with a bare transceiver would supply DE/RE control from its own board layer (ADR-007) |
 
@@ -98,7 +98,7 @@ probe in known soil → optional two-point check
 | F-100-11 | Calibration stored in device config, versioned like any other config |
 | F-100-12 | Readings outside the calibrated range are clamped **and flagged**, never silently extrapolated |
 | F-100-13 | Optional temperature compensation where the probe reports temperature |
-| F-100-14 | An uncalibrated sensor publishes `moisture_vwc: null` — **not** a raw value pretending to be VWC |
+| F-100-14 | An uncalibrated sensor publishes `moisture_vwc: null` - **not** a raw value pretending to be VWC |
 
 ### Error handling
 
@@ -125,11 +125,11 @@ probe in known soil → optional two-point check
 |---|---|
 | F-100-40 | **Sensor power-on → time until stable usable reading** measured per supported sensor, over ≥ 20 power-on cycles, reported as a distribution rather than a single number |
 | F-100-41 | The definition of "stable" written down **before** data collection and recorded with the results |
-| F-100-42 | Measured in dry and saturated soil and at cold as well as room temperature — a bench figure at 22 °C is not a balcony figure in February |
+| F-100-42 | Measured in dry and saturated soil and at cold as well as room temperature - a bench figure at 22 °C is not a balcony figure in February |
 | F-100-43 | Time to first valid Modbus response reported **separately** from time to stable value; electrical settling reported separately from sensor settling |
 | F-100-44 | A recommended `sensor_warmup_ms` derived from the measured distribution with a stated margin and its reasoning; the firmware takes it from configuration (F-090-56) and hardcodes nothing |
 | F-100-45 | **Complete-system sleep current** measured on the assembled device with sensor and RS485 attached, at a stated supply voltage, with the instrument named |
-| F-100-46 | **Chip deep-sleep current reported separately and explicitly labelled as not being the system figure** — the two are routinely confused and differ by an order of magnitude or more |
+| F-100-46 | **Chip deep-sleep current reported separately and explicitly labelled as not being the system figure** - the two are routinely confused and differ by an order of magnitude or more |
 | F-100-47 | Wake-cycle energy integrated and broken into named phases (rail-on and warm-up, sampling, Wi-Fi association, MQTT, receive window, sleep entry); a watering wake measured separately |
 | F-100-48 | The energy-budget model recorded with **every input labelled measured or assumed**, the dominant term identified, and a sensitivity statement per input |
 | F-100-49 | An explicit verdict on the ≥ 6-month target at a 15-minute wake interval, with the numbers behind it; until it exists, every autonomy figure in the repository stays labelled a target |
@@ -138,8 +138,8 @@ F-100-40 is here rather than in M9 because it directly sets the battery energy
 budget: at a 15-minute wake interval, every extra second of warm-up is roughly 96
 extra seconds of powered sensor per day, against a daily budget measured in
 single-digit milliamp-hours ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
-§8). Reading too early is the worse failure of the two — a probe that has not
-settled returns a *plausible* wrong value, not an obviously bad one — so the
+§8). Reading too early is the worse failure of the two - a probe that has not
+settled returns a *plausible* wrong value, not an obviously bad one - so the
 answer is measured, and if it turns out to be uncomfortably long that is a
 finding for the budget rather than a reason to shorten the wait.
 
@@ -200,7 +200,7 @@ Sensor: Uninitialised ──► Calibrating ──► Healthy ◄──┐
 Unhealthy publishes null → edge raises SensorFault → automatic watering locked
 ```
 
-The device does not decide what an unhealthy sensor *means* — it reports, and
+The device does not decide what an unhealthy sensor *means* - it reports, and
 the edge locks out. That division is unchanged from M6.
 
 ## Failure modes
@@ -212,12 +212,12 @@ the edge locks out. That division is unchanged from M6.
 | Wrong slave address | Modbus exception; distinct counter and log |
 | CRC errors from a long cable | counted; a rate above 5 % logs a wiring warning |
 | Probe corroded, reading drifts | detected by the M10-010 gravimetric comparison, not automatically |
-| Probe out of the soil | reads dry, which is indistinguishable from dry soil — **this is why multi-dose with no-delivery detection exists** (SCEN-044) |
+| Probe out of the soil | reads dry, which is indistinguishable from dry soil - **this is why multi-dose with no-delivery detection exists** (SCEN-044) |
 | Temperature sensor absent | field omitted; no compensation applied |
 | Uncalibrated | `null` published; lockout rather than a plausible-looking wrong number |
 
 The "probe out of the soil" row is the important one. No sensor design detects
-it directly; the mitigation is architectural — bounded doses, absorption
+it directly; the mitigation is architectural - bounded doses, absorption
 re-checks, no-delivery detection, and the daily cap.
 
 ## Safety implications
@@ -229,13 +229,13 @@ cat.
 
 Requirements carrying safety weight:
 
-- **F-100-14** — an uncalibrated sensor publishes `null`, not a raw ADC count
+- **F-100-14** - an uncalibrated sensor publishes `null`, not a raw ADC count
   scaled to look like a percentage. A plausible wrong number is far more
   dangerous than an absent one, because the lockout never fires (SAFETY-012).
-- **F-100-21** — a read failure publishes `null`, never the last good value.
+- **F-100-21** - a read failure publishes `null`, never the last good value.
   Repeating a stale value would defeat both staleness detection and stuck
   detection.
-- **F-100-12** — out-of-calibration-range readings are flagged rather than
+- **F-100-12** - out-of-calibration-range readings are flagged rather than
   extrapolated.
 
 Reuse the same Edge lockouts, gate and storage. Small integration fixes are
@@ -264,7 +264,7 @@ Device events: `sensor_invalid`, `sensor_stuck`, `sensor_unhealthy`,
   producing the correct `SensorError` and the correct `null` publication.
 - Integration: firmware with a mock Modbus responder; assert telemetry shape and
   unhealthy transitions.
-- Hardware: HIL-2 extended — probe in air, in water, in damp soil, readings
+- Hardware: HIL-2 extended - probe in air, in water, in damp soil, readings
   plausible and repeatable.
 - **Validation (F-100-30):** gravimetric reference at three moisture levels,
   documented error bounds. This is the test that decides whether the numbers

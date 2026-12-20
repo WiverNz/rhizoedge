@@ -1,4 +1,4 @@
-# Issue M4-006 — Implement configuration drift detection
+# Issue M4-006 - Implement configuration drift detection
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 
@@ -31,7 +31,7 @@ Detect and surface a device not running its intended configuration.
 The two-interval grace period avoids flagging the normal window between
 publishing a config and the device applying it.
 
-Drift is a warning, not a lockout — a device on an older telemetry interval is
+Drift is a warning, not a lockout - a device on an older telemetry interval is
 still reporting truthfully. The value is in the operator knowing.
 
 ## Acceptance criteria

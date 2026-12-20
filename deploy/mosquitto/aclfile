@@ -1,4 +1,4 @@
-# Rhizo Edge — Mosquitto access control (ADR-012 §Credentials).
+# Rhizo Edge - Mosquitto access control (ADR-012 §Credentials).
 #
 # Order matters in this file: Mosquitto applies `user` blocks to that user and
 # `pattern` rules to everyone. A device gets ONLY the pattern rules.
@@ -15,7 +15,7 @@ topic readwrite rhizo/v1/#
 #
 # `%u` is substituted with the *authenticated* username, and ADR-012 makes the
 # username the `device_id`. A device authenticated as `plant-node-01` therefore
-# cannot publish to, or subscribe to, `rhizo/v1/devices/plant-node-02/...` —
+# cannot publish to, or subscribe to, `rhizo/v1/devices/plant-node-02/...` -
 # the broker rejects it, with no cooperation required from the device.
 #
 # This is also why ADR-002 puts `device_id` before the message kind in the

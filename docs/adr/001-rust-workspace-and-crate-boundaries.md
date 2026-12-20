@@ -1,8 +1,8 @@
-# ADR-001 — Rust workspace and crate boundaries
+# ADR-001 - Rust workspace and crate boundaries
 
 ## Status
 
-Accepted — 2026-08-25. Implemented in M0/M1.
+Accepted - 2026-08-25. Implemented in M0/M1.
 
 ## Context
 
@@ -12,7 +12,7 @@ Two constraints shape the layout:
 
 1. **The firmware and the host services cannot live in the same Cargo
    workspace.** They need different target triples, different `std`
-   implementations, different toolchains, and — for ESP-IDF — a build script
+   implementations, different toolchains, and - for ESP-IDF - a build script
    that pulls in a C SDK. A single workspace would force `cargo test
    --workspace` to attempt an embedded build.
 2. **The safety logic must be testable without any I/O.** If watering decisions
@@ -42,11 +42,11 @@ CI job.
 
 | Crate | Kind | Depends on | Purpose |
 |---|---|---|---|
-| `rhizo-mqtt-contract` | lib, `no_std`+`alloc` | — | wire format, topic grammar, measurement kinds, shared validators |
+| `rhizo-mqtt-contract` | lib, `no_std`+`alloc` | - | wire format, topic grammar, measurement kinds, shared validators |
 | `rhizo-policy` | lib, `no_std`+`alloc`, pure | mqtt-contract | offline policy types and `evaluate_offline` ([ADR-015](015-device-offline-autonomy.md)) |
 | `rhizo-domain` | lib, std, pure | mqtt-contract, policy | plant/irrigation logic, safety gate |
 | `rhizo-storage` | lib | domain, mqtt-contract | SQLite schema, repos, transactions |
-| `rhizo-telemetry` | lib | — | tracing + metrics wiring |
+| `rhizo-telemetry` | lib | - | tracing + metrics wiring |
 | `rhizo-cloud-client` | lib | domain | HTTP client for the cloud |
 | `rhizo-testkit` | lib | domain, mqtt-contract, storage | fixtures, TestClock, assertions |
 | `edge-controller` | bin | all of the above | the control plane |
@@ -107,7 +107,7 @@ future pin            may move to any newer stable, deliberately
 
 - **MSRV is 1.100.1.** The host workspace and the UI must keep compiling on it.
 - **`rust-toolchain.toml` currently pins exactly `1.100.1`**, and that file is the
-  truth about what CI and developers run today. An exact pin — never `stable` —
+  truth about what CI and developers run today. An exact pin - never `stable` -
   is required so that `-D warnings` is reproducible: a new clippy lint in a later
   release must not turn a green main branch red with no code change.
 - **The pin may be raised to a newer stable** as a deliberate, standalone change.
@@ -168,7 +168,7 @@ Negative, accepted:
   separately, and version skew between the two is possible. Mitigated by a path
   dependency (not a version dependency) and by protocol fixture tests shared
   across both workspaces (see [ADR-008](008-shared-code-simulator-and-firmware.md)).
-- `no_std` discipline in the contract crate is a real ongoing constraint —
+- `no_std` discipline in the contract crate is a real ongoing constraint -
   contributors must resist reaching for `std::collections::HashMap`.
 
 ## Risks
@@ -177,7 +177,7 @@ Negative, accepted:
   carelessly breaks the firmware build, which is not exercised by the default CI
   job. *Mitigation:* a dedicated CI job runs
   `cargo build -p rhizo-mqtt-contract --no-default-features --target thumbv7em-none-eabi`
-  — a cheap `no_std` target that needs no ESP toolchain and catches the
+  \- a cheap `no_std` target that needs no ESP toolchain and catches the
   regression in seconds. Issue M1-011.
 - **Domain purity erosion.** Someone adds `Utc::now()` inside the domain for
   convenience and the safety tests quietly stop being deterministic.

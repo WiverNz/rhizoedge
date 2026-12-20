@@ -1,4 +1,4 @@
-# Issue M9-020 — Implement peripheral power gating and sensor warm-up
+# Issue M9-020 - Implement peripheral power gating and sensor warm-up
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-019, M9-005
 
@@ -10,7 +10,7 @@ the reference hardware those two parts dominate the idle draw, and they are
 needed for a few hundred milliseconds per cycle.
 
 Powering a sensor also means it is cold when it is first asked for a reading, and
-a reading taken before the sensor has settled is not a bad reading — it is a
+a reading taken before the sensor has settled is not a bad reading - it is a
 plausible one, which is worse.
 
 ## Goal
@@ -29,7 +29,7 @@ settled.
 - Separate rails for the RS485 transceiver and the sensor supply, so a device
   with an analogue probe does not power a transceiver it has no use for
 - Rail control in the wake cycle: enable, wait `sensor_warmup_ms`, sample,
-  disable — with `disable()` in a guard so an error path cannot leave a rail on
+  disable - with `disable()` in a guard so an error path cannot leave a rail on
 - `sensor_warmup_ms` from configuration, **no compiled-in default for a specific
   sensor part**
 - A `sensor_warmup_incomplete` device event when a read is attempted before the
@@ -63,7 +63,7 @@ will not agree on which rails exist, and that disagreement must stay inside
 The pump is deliberately **not** a `PowerRail`. It is an actuator with a hard
 run limit, a boot-safe requirement, and an independent run guard, and giving it
 the same interface as a sensor supply invites a refactor that treats them alike.
-M9-007's rule — pump GPIO inactive as the first statement in `main` — is
+M9-007's rule - pump GPIO inactive as the first statement in `main` - is
 unchanged and stays where it is.
 
 Rails do join the boot-safe sequence, though: an unexpected reset must not leave
@@ -71,7 +71,7 @@ a transceiver powered from a battery for two weeks.
 
 Order the sequence so warm-up overlaps with work that has to happen anyway.
 Enabling the rail before bringing up Wi-Fi lets association and DHCP run during
-the warm-up window instead of after it — the same wall time, less of it awake.
+the warm-up window instead of after it - the same wall time, less of it awake.
 Note the trade-off honestly in the code: it draws the sensor rail and the radio
 concurrently, and which ordering wins is an energy question M10-012 settles with
 a meter, not a preference to be argued about now.
@@ -113,7 +113,7 @@ grep -rniE 'sen0601|warmup_ms *[:=] *[0-9]' src/   # expect no hardcoded value
 
 ## Documentation impact
 
-- [PRD 090](../../prd/090-esp32-rust-firmware.md) — the `PowerRail` trait.
+- [PRD 090](../../prd/090-esp32-rust-firmware.md) - the `PowerRail` trait.
 - [component-model.md](../../architecture/component-model.md) §10.
 
 ## Files likely affected

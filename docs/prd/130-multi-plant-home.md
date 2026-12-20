@@ -1,4 +1,4 @@
-# PRD 130 — Multi-Plant Home System
+# PRD 130 - Multi-Plant Home System
 
 > **Deferred, 2026-11-22:** This is future scope, not a prerequisite for
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
@@ -14,14 +14,14 @@
 > - **Release artefacts** so using Rhizo Edge does not require installing Rust
 >   and building a workspace: a tag produces checksummed archives for the
 >   components that exist by then, for targets that are actually tested. Nothing
->   in M1–M8 depends on this.
+>   in M1-M8 depends on this.
 > - **MSRV matrix** so an accidental bump past 1.100.1 fails CI rather than
 >   reaching a user on an older toolchain
 >   ([ADR-001](../adr/001-rust-workspace-and-crate-boundaries.md)).
 > - **Observability profile**, strictly opt-in. `docker compose up` without
 >   `--profile observability` behaves exactly as before, and the M8 acceptance
 >   suite never references it. Operational metrics go to Prometheus; **plant
->   history does not** — it stays in SQLite/PostgreSQL and is read through a SQL
+>   history does not** - it stays in SQLite/PostgreSQL and is read through a SQL
 >   datasource ([ADR-010](../adr/010-observability-strategy.md)).
 
 ## Summary
@@ -57,7 +57,7 @@ device, some sharing a reservoir. Three things break at that scale:
 - Multi-tenancy or user accounts. One household, one operator.
 - Cloud-based notification services. Local delivery mechanisms only.
 - Zones, valves, or agricultural features ([PRD 140](140-field-readiness.md)).
-- Authentication on the Edge API — still deferred, and still a stated limitation.
+- Authentication on the Edge API - still deferred, and still a stated limitation.
 
 ## User/system flows
 
@@ -122,14 +122,14 @@ belief is the one that prevents pumping.
 |---|---|
 | F-130-30 | Dispatch on: lockout set, device offline > threshold, pump fault, no-delivery, cloud sync broken > threshold |
 | F-130-31 | Channels: ntfy, generic webhook, SMTP |
-| F-130-32 | Rate-limited and deduplicated — one leak produces one notification, not one per tick |
+| F-130-32 | Rate-limited and deduplicated - one leak produces one notification, not one per tick |
 | F-130-33 | Configurable per severity |
 | F-130-34 | **Notification failure never affects control.** Fire-and-forget from a separate task, exactly like the cloud outbox. |
 | F-130-35 | Optional daily digest |
 | F-130-70 | Battery voltage trended per device using M5-005's existing least-squares trend, returning `None` on sparse data for the same reason |
-| F-130-71 | A projected depletion date **only where the trend supports one**, absent otherwise — a LiFePO4 discharge curve is flat across most of its range, and a linear projection over the flat region confidently predicts a date that is wrong by weeks |
+| F-130-71 | A projected depletion date **only where the trend supports one**, absent otherwise - a LiFePO4 discharge curve is flat across most of its range, and a linear projection over the flat region confidently predicts a date that is wrong by weeks |
 | F-130-72 | `battery_low` and `battery_critical` dispatched through the existing dispatcher and **coalesced per device**; a threshold crossed once and stayed across becomes a daily message that gets muted, which defeats the alert |
-| F-130-73 | `device_wake_missed` dispatched as a **distinct** notification from the low-battery one — different causes, different remedies |
+| F-130-73 | `device_wake_missed` dispatched as a **distinct** notification from the low-battery one - different causes, different remedies |
 | F-130-74 | Battery state affects **no** watering decision, checked structurally ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7) |
 
 F-130-34 restates the SAFETY-008 principle for a new outbound dependency: adding
@@ -157,7 +157,7 @@ a notification channel must not add a way for the control loop to block.
 | F-130-52 | Bulk automation enable/disable with a confirmation listing affected plants |
 | F-130-53 | Notification configuration |
 | F-130-54 | Fleet views filter and group by power mode |
-| F-130-55 | **Sleeping devices are not counted as offline** in any UI count or metric — a household with six battery nodes has roughly six sleeping devices at any instant, and that is the healthy state |
+| F-130-55 | **Sleeping devices are not counted as offline** in any UI count or metric - a household with six battery nodes has roughly six sleeping devices at any instant, and that is the healthy state |
 
 ### Release and operations
 
@@ -225,7 +225,7 @@ The aggregate remains keyed by measurement identity and kind, so adding a new
 measurement class; incompatible values remain absent rather than coerced.
 
 `notification_log` exists so a missed alert can be distinguished from an alert
-that was never generated — the first is a delivery problem, the second is a
+that was never generated - the first is a delivery problem, the second is a
 detection problem.
 
 Devices are **retired, never deleted**, so their history stays attributable.
@@ -237,7 +237,7 @@ runs the M4 lifecycle independently.
 
 One new cross-cutting rule: a reservoir's level is the **minimum** of its
 sensors' reported levels, and unknown from any sensor makes the reservoir
-unknown — which is a lockout.
+unknown - which is a lockout.
 
 ## Failure modes
 
@@ -269,7 +269,7 @@ rather than globally. Three specific risks that scale introduces:
   F-130-34.
 
 `FIRMWARE_MAX_DAILY_ML` is per device. With several plants on one device, the
-device cap now bounds their *combined* delivery — which is correct and
+device cap now bounds their *combined* delivery - which is correct and
 conservative, but must be documented so an operator does not configure per-plant
 caps summing above it and then wonder why the device refuses.
 
@@ -278,7 +278,7 @@ caps summing above it and then wonder why the device refuses.
 ```text
 devices_total / plants_total                    gauge
 plants_locked_out{reason}                       gauge
-control_tick_duration_seconds                   histogram — the scale canary
+control_tick_duration_seconds                   histogram - the scale canary
 notifications_sent_total{channel,status}
 reservoir_level_percent{reservoir_id}           gauge
 backup_last_success_timestamp_seconds           gauge
@@ -291,7 +291,7 @@ single-loop design needs revisiting.
 
 - Integration with 5+ simulators: independent operation; one device's failure
   isolated; simultaneous commands to different devices.
-- **SCEN-080** — cross-plant isolation: force every failure mode on plant A
+- **SCEN-080** - cross-plant isolation: force every failure mode on plant A
   and assert plant B's state is byte-identical to a control run.
 - Shared reservoir: two devices, one tank; assert the lowest reading governs and
   that a low tank locks out both.

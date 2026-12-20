@@ -1,4 +1,4 @@
-# Issue M2-012 — Test broker ACL isolation between devices
+# Issue M2-012 - Test broker ACL isolation between devices
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-002, M0-008
 
@@ -33,7 +33,7 @@ Prove a device cannot publish into another device's topic subtree.
 
 Mosquitto's response to an ACL denial on publish is to drop the message
 silently rather than to disconnect, so the assertion must be that a subscriber
-never receives it — not that the publish call errored. Getting this wrong
+never receives it - not that the publish call errored. Getting this wrong
 produces a test that passes regardless.
 
 This is SCEN-016.
@@ -54,10 +54,10 @@ cargo test -p device-simulator --test integration -- acl_isolation_between_devic
 
 Two negative controls were run and reverted:
 
-- **ACL file emptied** — both tests fail. Mosquitto with no rules denies
+- **ACL file emptied** - both tests fail. Mosquitto with no rules denies
   everything, so they fail on the *positive* assertions ("a device must be able
   to publish into its own subtree").
-- **ACL pattern widened to `rhizo/v1/#`** — the sharper control, and the
+- **ACL pattern widened to `rhizo/v1/#`** - the sharper control, and the
   misconfiguration ADR-002 actually warns about. Here the positives pass and the
   isolation assertions fail precisely: *"a device published into another
   device's subtree and it was delivered"* and *"plant-node-01 received
@@ -65,7 +65,7 @@ Two negative controls were run and reverted:
 
 `.github/workflows/ci.yml` gains a `broker` job that generates throwaway
 credentials, starts Mosquitto, and runs the broker-backed suites with
-`RHIZO_REQUIRE_BROKER=1` — which turns the local-development skip into a
+`RHIZO_REQUIRE_BROKER=1` - which turns the local-development skip into a
 failure, so CI cannot pass by skipping its own subject.
 
 ## Tests required

@@ -17,25 +17,25 @@ Related: [offline-autonomy.md](offline-autonomy.md) ·
 ## 1. The four modes
 
 ```text
-MODE 0 — CONNECTED (normal)
+MODE 0 - CONNECTED (normal)
   internet ✅   LAN ✅   broker ✅   edge ✅   device link ✅
   everything works; cloud history syncs
 
-MODE A — CLOUD OFFLINE
+MODE A - CLOUD OFFLINE
   internet ✅/❌   LAN ✅   broker ✅   edge ✅   device link ✅
   the cloud endpoint is unreachable; nothing local is affected
 
-MODE B — SITE OFFLINE
+MODE B - SITE OFFLINE
   internet ❌   LAN ✅   broker ✅   edge ✅   device link ✅
   no route off-site at all: no cloud, and no route to any external service
 
-MODE C — DEVICE ISOLATED
+MODE C - DEVICE ISOLATED
   device cannot reach Wi-Fi, the broker, or the edge
   the device is alone with its sensors, its actuator, and its policy
 ```
 
 Mode A is a subset of mode B. They are separated because mode B removes every
-off-site dependency at once — the cloud, and anything else the deployment might
+off-site dependency at once - the cloud, and anything else the deployment might
 have reached outward for. Device clocks are deliberately **not** in that set:
 time comes from the Edge over MQTT, so mode B does not touch it (§3).
 
@@ -46,7 +46,7 @@ condition that is not a breakage at all: it is asleep, on purpose, and will be
 back shortly ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).
 
 This is deliberately **not** a fifth mode. Sleeping is orthogonal to modes 0/A/B/C
-— a sleeping device can perfectly well be in mode B, and a device that sleeps
+\- a sleeping device can perfectly well be in mode B, and a device that sleeps
 *and* cannot reach the Edge when it wakes is in mode C like any other. What
 changes is only how the Edge interprets silence.
 
@@ -71,7 +71,7 @@ overdue_at       = expected_wake_at + max(wake_interval_seconds, 300 s)
 ```
 
 Past `overdue_at`, the device is `Isolated`. So the new state can only ever
-*defer* the offline indication, never suppress it — a flat battery, a failed wake
+*defer* the offline indication, never suppress it - a flat battery, a failed wake
 timer, and a stolen node all surface, late but reliably.
 
 Two directions of interpretation carry the safety weight, and both resolve the
@@ -80,11 +80,11 @@ same way:
 | Input | Interpretation |
 |---|---|
 | device's announced `expected_wake_ms` | advisory only; never extends the Edge's window |
-| Last Will (`connection_lost`) | `Isolated` — a will is not an announcement |
+| Last Will (`connection_lost`) | `Isolated` - a will is not an announcement |
 | offline status with an unrecognised `reason` | `Isolated` (SAFETY-012) |
-| `power.mode` unrecognised, anywhere | `always_on` — never start sleeping on a guess |
+| `power.mode` unrecognised, anywhere | `always_on` - never start sleeping on a guess |
 | `power` block absent from a status | a declaration was not made; the Edge keeps what it already knew |
-| sleep announced with an interval outside `60 – 86400` | rejected, so `Isolated` — never clamped to a default |
+| sleep announced with an interval outside `60 - 86400` | rejected, so `Isolated` - never clamped to a default |
 
 A device with a wrong clock cannot make itself look punctual, for the same reason
 it cannot make stale data look fresh (SAFETY-005).
@@ -93,7 +93,7 @@ it cannot make stale data look fresh (SAFETY-005).
 operator's request as a durable *intent* and mints the command when the device is
 actually awake, re-running the full safety gate at that moment
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3). Nothing is
-retained, no TTL is widened, and the latency — up to one wake interval — is
+retained, no TTL is widened, and the latency - up to one wake interval - is
 surfaced as `pending_for_device_wake` rather than hidden.
 
 **Time.** A waking device receives a fresh, never-retained `edge.time` before any
@@ -110,7 +110,7 @@ earn budget (SAFETY-015).
 
 ## 2. What each mode degrades
 
-| Capability | Mode 0 | A — cloud offline | B — site offline | C — device isolated |
+| Capability | Mode 0 | A - cloud offline | B - site offline | C - device isolated |
 |---|---|---|---|---|
 | Device telemetry → edge | ✅ | ✅ | ✅ | ❌ buffered on device |
 | Edge storage, API, metrics | ✅ | ✅ | ✅ | ✅ (minus that device) |
@@ -131,7 +131,7 @@ capability.
 
 SAFETY-002 requires a device to refuse edge commands when its wall clock is not
 synchronised. If devices took their time from the public internet, then **mode B
-would silently disable all watering across the whole site** — an internet outage
+would silently disable all watering across the whole site** - an internet outage
 would become an irrigation outage, which is precisely the coupling this project
 exists to avoid.
 
@@ -160,8 +160,8 @@ Consequences:
 - A device that cannot reach the Edge is by definition in mode C, where a
   different rule applies (§4).
 
-`clock_synced` means *"sufficiently synchronised to the Edge clock"* — the last
-applied synchronisation is younger than `TIME_SYNC_MAX_AGE_SECONDS` (1800 s) —
+`clock_synced` means *"sufficiently synchronised to the Edge clock"* - the last
+applied synchronisation is younger than `TIME_SYNC_MAX_AGE_SECONDS` (1800 s) -
 not *"an SNTP transaction succeeded"*.
 
 ## 4. Mode C and time
@@ -174,12 +174,12 @@ this would disable autonomy for the same reason it disables commands.
 | Rule | Clock needed |
 |---|---|
 | dry confirmation duration | monotonic |
-| hysteresis | none — value comparison |
+| hysteresis | none - value comparison |
 | cooldown between cycles | monotonic |
 | absorption wait | monotonic |
 | measurement staleness | monotonic |
 | rolling daily volume cap | monotonic + persisted accumulator |
-| **edge command TTL** | **wall clock synchronised to the Edge — refused otherwise** |
+| **edge command TTL** | **wall clock synchronised to the Edge - refused otherwise** |
 
 Every offline rule is a *duration*, and a monotonic timer measures durations
 correctly without ever knowing the date. So an isolated device may act
@@ -189,7 +189,7 @@ Across a reboot the monotonic clock resets. The device therefore persists its
 budget accumulator and cooldown deadline, and on boot with no trustworthy wall
 clock it **assumes no time has passed**: the cooldown keeps running from its
 persisted remaining duration and the daily budget is not replenished. That is the
-conservative direction — a reboot can only ever delay watering, never grant more
+conservative direction - a reboot can only ever delay watering, never grant more
 of it. See SAFETY-015.
 
 ## 5. Mode transitions
@@ -261,7 +261,7 @@ These hold in every mode, including full isolation:
   (SAFETY-005, SAFETY-017).
 - The rolling volume cap is never exceeded, whichever party issued the water
   (SAFETY-006, SAFETY-014).
-- Uncertainty means do not actuate — never a guessed default (SAFETY-012).
+- Uncertainty means do not actuate - never a guessed default (SAFETY-012).
 
 Offline autonomy is a **narrower** capability than connected operation, not a
 mode with relaxed rules.
@@ -273,12 +273,12 @@ Connectivity mode is surfaced, never inferred by the operator from silence:
 | Device state | UI presentation |
 |---|---|
 | connected | normal |
-| sleeping, inside its window | "Sleeping — next wake expected around 14:45" — a normal state, **never** an error treatment |
+| sleeping, inside its window | "Sleeping - next wake expected around 14:45" - a normal state, **never** an error treatment |
 | sleeping, overdue past `overdue_at` | "Offline unexpectedly" with the missed-wake count and how long it has been overdue |
-| a dose held for a sleeping device | "Pending until device wakes", with the expected delivery time — never a spinner, never "sent" |
-| offline, no offline policy | "Offline — monitoring stopped, no autonomous control" |
-| offline, policy present, automation off | "Offline — monitoring locally, autonomous watering disabled" |
-| offline, policy present, automation on | "Offline — autonomous control active (policy vN)" |
+| a dose held for a sleeping device | "Pending until device wakes", with the expected delivery time - never a spinner, never "sent" |
+| offline, no offline policy | "Offline - monitoring stopped, no autonomous control" |
+| offline, policy present, automation off | "Offline - monitoring locally, autonomous watering disabled" |
+| offline, policy present, automation on | "Offline - autonomous control active (policy vN)" |
 | reconnected, reconciling | "Syncing offline history…" |
 | reconciled | normal, with offline events visible in history |
 
@@ -292,14 +292,14 @@ check prose, so this is a review responsibility.
 
 | Term | Means |
 |---|---|
-| **cloud offline** | mode A — the cloud endpoint is unreachable |
-| **site offline** | mode B — no internet route; LAN intact |
+| **cloud offline** | mode A - the cloud endpoint is unreachable |
+| **site offline** | mode B - no internet route; LAN intact |
 | **device isolated** / **offline autonomous mode** | mode C |
 | **connected mode** | modes 0/A/B from a device's point of view |
 | **time sync** | the Edge's `edge.time` message and the device's applied synchronisation to it |
 | **offline policy** | the persisted, versioned, validated per-plant rule set a device may act on in mode C |
 | **reconciliation** | the post-reconnect merge of buffered device events into edge history |
-| **sleeping** | a battery device inside an announced, Edge-computed wake window — reachability, not a mode |
+| **sleeping** | a battery device inside an announced, Edge-computed wake window - reachability, not a mode |
 | **overdue** | a sleeping device past `overdue_at`; presented as offline unexpectedly, never as sleeping |
 | **wake window** | `expected_wake_at`…`overdue_at`, derived from the Edge's `received_at` and the configured wake interval |
 | **command intent** | a durable Edge-side record of what an operator asked for, held until the device is awake; not a command, and never on the wire |

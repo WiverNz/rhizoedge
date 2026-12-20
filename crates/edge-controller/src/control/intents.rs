@@ -25,7 +25,7 @@
 //! command it cannot date is refused `clock_unsynced` (F-040-17). The edge
 //! therefore publishes `edge.time` before the command on every wake delivery,
 //! and treats a `clock_unsynced` refusal inside the same awake window as a
-//! **retryable** delivery failure rather than a terminal one — the window is
+//! **retryable** delivery failure rather than a terminal one - the window is
 //! bounded, so the retry terminates. Every other refusal reason is terminal for
 //! the intent.
 
@@ -290,7 +290,7 @@ async fn deliver_one(
             }
         }
         IrrigationDecision::Lock { reason } => refusal(db, intent, reason, now_ms).await,
-        // Anything else — a cooldown, an in-flight command, an absorption wait —
+        // Anything else - a cooldown, an in-flight command, an absorption wait -
         // is not a refusal of the operator's request, so the intent waits.
         IrrigationDecision::Idle
         | IrrigationDecision::Recommend { .. }
@@ -349,7 +349,7 @@ pub async fn deliver_ready(commander: &Commander, now: DateTime<Utc>) -> Result<
 ///
 /// An intent is durable, so a restart between request and wake changes nothing:
 /// the rows are read back, anything past its deadline is expired, and the rest
-/// wait exactly as they were. Nothing is published here — delivery happens when
+/// wait exactly as they were. Nothing is published here - delivery happens when
 /// the device is next observed awake.
 pub async fn reconcile(commander: &Commander, now: DateTime<Utc>) -> Result<usize, EdgeError> {
     let db = commander.db();
@@ -390,7 +390,7 @@ pub async fn command_for(
     }
 }
 
-/// A held dose the gate refused at delivery — or that a lockout recorded after
+/// A held dose the gate refused at delivery - or that a lockout recorded after
 /// the gate refused at issue or publish (path F): the same answer either way.
 async fn refusal(
     db: &rhizo_storage::EdgeDb,
@@ -409,14 +409,14 @@ async fn refusal(
     //   `edge.time`. The awake window bounds it.
     // - `uncertain`: the reconciliation hold. A plant is held until the
     //   replay for the device's *current boot* commits a contiguous
-    //   prefix (SAFETY-016) — and a battery device reconnects on
+    //   prefix (SAFETY-016) - and a battery device reconnects on
     //   **every wake**, so this is a routine momentary state rather
     //   than a verdict. Treating it as terminal silently discarded an
     //   operator's dose whenever the mint raced that wake's replay,
     //   which is what `scenario_battery_awake_cycle` was failing on
     //   about one run in two.
     //
-    // Every other reason — a leak, a low tank, the daily cap — is a
+    // Every other reason - a leak, a low tank, the daily cap - is a
     // real answer, and stays terminal.
     //
     // This loosens nothing at the gate: the full gate re-runs on every
@@ -487,7 +487,7 @@ mod tests {
         );
     }
 
-    /// An overdue sleeper is `isolated`, not `sleeping` — so a dose for it is
+    /// An overdue sleeper is `isolated`, not `sleeping` - so a dose for it is
     /// refused rather than held for a wake that already did not happen
     /// (SAFETY-021).
     #[tokio::test]
@@ -582,7 +582,7 @@ mod tests {
     }
 
     /// The intent's TTL is two wakes with a half-hour floor, and it is the
-    /// **edge's** clock — never the wire TTL, which is unchanged at 120 s.
+    /// **edge's** clock - never the wire TTL, which is unchanged at 120 s.
     #[test]
     fn the_two_expiries_are_separate_mechanisms() {
         assert_eq!(ttl(Some(900)), Duration::minutes(30));

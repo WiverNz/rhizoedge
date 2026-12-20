@@ -10,7 +10,7 @@
 //! A separate timer stops the pump even if the normal completion path does not.
 //! In firmware (M11-002) that is a distinct task; here it is a check on every
 //! step. The `pump-stuck-on` fault exists to prove the guard is genuinely
-//! independent — a guard implemented inside the thing it guards would fail that
+//! independent - a guard implemented inside the thing it guards would fail that
 //! test, which is the point of having it.
 
 use rhizo_mqtt_contract::CommandId;
@@ -166,7 +166,7 @@ impl Pump {
 
     /// De-energises the pump without reporting completion.
     ///
-    /// Used when a run is abandoned — a restart, or a shutdown mid-dose. A boot
+    /// Used when a run is abandoned - a restart, or a shutdown mid-dose. A boot
     /// always begins with the pump off (SAFETY-011).
     pub const fn stop(&mut self) {
         self.state = PumpState::Idle;

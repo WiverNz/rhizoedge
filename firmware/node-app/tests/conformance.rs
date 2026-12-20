@@ -2,7 +2,7 @@
 //!
 //! The same scenario driven against the reference simulator and against the
 //! firmware application with fake adapters must produce the same answers. This
-//! is what catches behavioural divergence the type system cannot — and it is
+//! is what catches behavioural divergence the type system cannot - and it is
 //! what makes M6's simulator-based safety tests transfer to hardware, because
 //! otherwise they only ever prove things about the simulator.
 //!
@@ -10,7 +10,7 @@
 //!
 //! **Decisions, not bytes and not timing.** `message_id`, `command_id`, and
 //! every timestamp differ on every run, and the two physical models differ
-//! deliberately — the simulator has a soil model and an evaporation rate, the
+//! deliberately - the simulator has a soil model and an evaporation rate, the
 //! firmware has fake adapters. A byte comparison would fail always and prove
 //! nothing.
 //!
@@ -119,7 +119,7 @@ fn simulator(name: &str) -> Device {
     cli.validate().expect("conformance arguments validate");
     let mut device = Device::new(&cli);
     // The simulator queues results while it believes it is offline and
-    // publishes them on connect, so a conformance run has to connect first —
+    // publishes them on connect, so a conformance run has to connect first -
     // otherwise it is comparing the firmware against a device that is buffering
     // rather than answering.
     device
@@ -174,7 +174,7 @@ fn sync_clock(device: &mut Device) {
 /// an accepted dose into a delivered one. A rejection publishes its result
 /// immediately and the tick simply finds nothing to do.
 /// The device time carried by the envelope, which an **unsynchronised** device
-/// omits entirely — so the caller gets an `Option` and cannot mistake "the
+/// omits entirely - so the caller gets an `Option` and cannot mistake "the
 /// device does not know what time it is" for a timestamp.
 fn simulator_result(
     device: &mut Device,
@@ -373,7 +373,7 @@ fn conformance_over_daily_max_refusal() {
     let mut firmware = Firmware::new();
 
     // Seven 80 ml doses is 560 ml against a 500 ml cap, so the seventh is the
-    // one that must be refused — by both, with the same reason, after the same
+    // one that must be refused - by both, with the same reason, after the same
     // six acceptances.
     //
     // The simulator runs on virtual time and each dose advances it, so the
@@ -467,7 +467,7 @@ fn conformance_offline_refusal_names_are_identical() {
 
 /// The negative check M9-014 requires: a deliberate divergence must fail.
 ///
-/// Injected by feeding the firmware inputs the simulator does not have — a
+/// Injected by feeding the firmware inputs the simulator does not have - a
 /// clear leak sensor where the simulator sees water. If the comparison were
 /// vacuous this would still pass.
 #[test]
@@ -500,7 +500,7 @@ fn conformance_detects_an_injected_divergence() {
 /// This is the test that did not exist while the two implementations
 /// disagreed. Each kept its own copy of the window arithmetic, and for a credit
 /// longer than one window the firmware carried the overshoot while the
-/// simulator dropped it — so the firmware replenished eighteen hours after a
+/// simulator dropped it - so the firmware replenished eighteen hours after a
 /// thirty-hour sleep and the simulator twenty-four, the firmware being the more
 /// permissive of the two. Both now call
 /// [`rhizo_policy::BudgetWindow::credit`], and this drives the two persisted
@@ -508,7 +508,7 @@ fn conformance_detects_an_injected_divergence() {
 ///
 /// The sequence is chosen to cover what the two used to disagree about: a
 /// partial window, an exact boundary, a credit spanning several windows, and a
-/// zero credit — which is what a reboot and a failed RTC checksum both produce.
+/// zero credit - which is what a reboot and a failed RTC checksum both produce.
 #[test]
 fn conformance_budget_window_credits_identically() {
     use rhizo_node_app::budget::OfflineRuntime as FirmwareRuntime;

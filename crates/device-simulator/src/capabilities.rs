@@ -218,13 +218,13 @@ impl Capabilities {
 /// `expect` is the documented exception to the workspace lint (root
 /// `Cargo.toml`): the invariant genuinely cannot be violated, because every
 /// caller passes a literal that is valid by inspection, and the message states
-/// why. The alternative — dropping a sensor whose id failed to parse — would
+/// why. The alternative - dropping a sensor whose id failed to parse - would
 /// silently produce a device that declares less than it samples, which is the
 /// one thing this module exists to prevent.
 #[allow(clippy::expect_used)]
 ///
 /// The literals here are all valid by inspection, so a failure would be a
-/// programming error rather than a runtime condition — but the crate denies
+/// programming error rather than a runtime condition - but the crate denies
 /// `unwrap`, and falling back to a wrong id silently would be worse than the
 /// panic. `expect` with a reason is the documented exception.
 fn local_id(value: &str) -> SensorId {

@@ -1,4 +1,4 @@
-# Issue M0-004 — Establish error type and failure classification conventions
+# Issue M0-004 - Establish error type and failure classification conventions
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -21,7 +21,7 @@ Define the shared error conventions and the `FailureKind` classification type.
 
 ## Non-goals
 
-- Concrete error types for storage, MQTT, or cloud — each lands with its crate.
+- Concrete error types for storage, MQTT, or cloud - each lands with its crate.
 - Retry logic (M0-007).
 
 ## Dependencies

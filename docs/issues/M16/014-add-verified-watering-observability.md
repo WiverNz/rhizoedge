@@ -1,12 +1,12 @@
-# Issue M16-014 — Add verified-watering observability
+# Issue M16-014 - Add verified-watering observability
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-013
 
 ## Context
 
 A feature whose subject is "what actually happened" has to be measurable, and
-the question an operator asks during an incident — "was the delivery verified,
-and if not, why not?" — must be a query rather than a reconstruction.
+the question an operator asks during an incident - "was the delivery verified,
+and if not, why not?" - must be a query rather than a reconstruction.
 
 This issue also lays the groundwork for the reliability figures the product will
 eventually want to state: the share of operations physically verified, the median
@@ -49,7 +49,7 @@ figures are derivable.
 
 Cardinality is bounded by construction: `outcome` has the taxonomy's variants,
 `evidence_level` five, `unknown_reason` five, `health` four, `resolution` two. No
-label carries a plant, device, sensor, or actuator identifier — a home with forty
+label carries a plant, device, sensor, or actuator identifier - a home with forty
 plants would otherwise multiply every series by forty, which is why the existing
 catalogue does not do it either.
 
@@ -65,7 +65,7 @@ because a histogram whose sign nobody remembers gets read backwards during the
 one incident it was built for.
 
 The device events go through the buffered ring, so an isolated device's delivery
-faults survive the isolation and replay — a fault that only exists while the
+faults survive the isolation and replay - a fault that only exists while the
 network is up misses the outages it matters most during.
 
 ## Acceptance criteria

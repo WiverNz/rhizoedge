@@ -1,11 +1,11 @@
-# Issue M13-011 — Add multi-device end-to-end scenarios
+# Issue M13-011 - Add multi-device end-to-end scenarios
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-004, M13-007
 
 ## Context
 
-The M8 scenarios assume one device. Multi-device failure modes — one device
-dying while others continue, a shared reservoir emptying — need their own
+The M8 scenarios assume one device. Multi-device failure modes - one device
+dying while others continue, a shared reservoir emptying - need their own
 coverage.
 
 ## Goal

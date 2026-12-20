@@ -1,4 +1,4 @@
-# Issue M12-018 — Present sleeping devices and delayed commands
+# Issue M12-018 - Present sleeping devices and delayed commands
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -14,7 +14,7 @@ not a degradation at all: it is asleep, on purpose, and will be back shortly.
 Getting this wrong has a specific cost.
 [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) rejects "show it
 as offline" precisely because a device that shows a red offline badge a hundred
-times a day trains its owner to ignore the badge — and that badge is the only
+times a day trains its owner to ignore the badge - and that badge is the only
 indication that a device has actually died.
 
 ## Goal
@@ -27,12 +27,12 @@ looks pending rather than ignored.
 - Three visually distinct device states:
 
   ```text
-  Sleeping — next wake expected around 14:45
+  Sleeping - next wake expected around 14:45
   Offline unexpectedly
   Syncing offline history…
   ```
 
-- `Sleeping` presented as a normal operating state — not an error colour, not a
+- `Sleeping` presented as a normal operating state - not an error colour, not a
   warning icon, not the offline treatment
 - `Offline unexpectedly` for an overdue sleeper, carrying the missed-wake count
   and how long it has been overdue
@@ -41,14 +41,14 @@ looks pending rather than ignored.
   ago is normal here rather than suspect
 - Watering actions on a battery device: the button explains up front that the
   dose will be delivered at the next wake, and the returned state renders as
-  `Pending until device wakes` with the expected delivery time — never as a
+  `Pending until device wakes` with the expected delivery time - never as a
   spinner, never as "sent"
 - A pending intent visible on the plant view as well as in the command list
 - The 409 on a second request rendered as "a dose is already waiting for this
   plant", not as a generic failure
 - `expired_before_wake` and `refused` shown in history with their reason
 - A monitoring-only battery device rendered as a first-class monitoring plant,
-  with no watering control at all — the M12-006 rule, unchanged and re-verified
+  with no watering control at all - the M12-006 rule, unchanged and re-verified
   for this device class
 - Battery voltage charted alongside other measurements, and a `battery_low`
   alert surfaced as a maintenance condition
@@ -84,7 +84,7 @@ minute-precision phrasing would be a false claim, and an operator who sees 14:45
 pass by a few seconds should not conclude anything is wrong.
 
 The pending-dose affordance is the one place a user could reasonably feel the
-interface is broken. Say the latency before they press, not after — "will run at
+interface is broken. Say the latency before they press, not after - "will run at
 the next wake, around 14:45" on the button, not a spinner that resolves fifteen
 minutes later. The absence of `command_id` in the API response (M6-023) is the
 signal to render this path.
@@ -130,7 +130,7 @@ grep -rniE 'wake now|force|override|expedite' src/   # expect no matches
 
 ## Documentation impact
 
-- [PRD 120](../../prd/120-rust-ui.md) — safety presentation section.
+- [PRD 120](../../prd/120-rust-ui.md) - safety presentation section.
 - [connectivity-modes.md](../../architecture/connectivity-modes.md) §7.
 
 ## Files likely affected

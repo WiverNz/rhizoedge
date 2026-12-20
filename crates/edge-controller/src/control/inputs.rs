@@ -18,7 +18,7 @@
 //! sensor produces [`LeakState::Unknown`], a silent tank produces
 //! [`TankState::Unknown`], and both refuse (SAFETY-012). The one place a
 //! fallback appears is the freshness *threshold*, which falls back to the
-//! stricter of the plant's policy and the device cadence — never to a longer
+//! stricter of the plant's policy and the device cadence - never to a longer
 //! window.
 
 use chrono::{DateTime, Duration, Utc};
@@ -285,7 +285,7 @@ pub async fn gather(
     };
 
     // Through `window_start`, not recomputed here. It is the one place the
-    // window's *shape* is stated — rolling, never a calendar day (SAFETY-006) —
+    // window's *shape* is stated - rolling, never a calendar day (SAFETY-006) -
     // and a second expression saying the same thing is a second thing to change.
     let delivered = command_repo::delivered_in_window(
         db,
@@ -367,7 +367,7 @@ pub async fn gather(
 /// The freshness limit the gate judges one bound stream against.
 ///
 /// **The cadence bound is applied here, and this is the only place it can be.**
-/// The domain cannot apply it — `max(15 min, 3 x telemetry interval)` needs the
+/// The domain cannot apply it - `max(15 min, 3 x telemetry interval)` needs the
 /// device's configured cadence, which is a row this adapter reads and the gate
 /// never sees. Passing the raw `MeasurementPolicy.stale_after_ms` through
 /// instead is what let an operator-set limit of a day authorise automatic
@@ -378,7 +378,7 @@ pub async fn gather(
 ///
 /// An unbound kind answers the 15-minute floor rather than "no limit". There is
 /// nothing to read, so the gate refuses on absence long before a freshness
-/// limit matters — but the number it is handed must still be the conservative
+/// limit matters - but the number it is handed must still be the conservative
 /// one, because absence is not permission (SAFETY-012).
 async fn resolved_freshness(
     db: &EdgeDb,
@@ -414,7 +414,7 @@ async fn freshness_ms(
 /// The latest scalar reading of a bound stream, or `None` when there is none.
 ///
 /// The inner `Option<f64>` is `None` for a reading that exists but is not usable
-/// — the distinction the gate turns into `SensorFault` rather than "no sample".
+/// \- the distinction the gate turns into `SensorFault` rather than "no sample".
 async fn read_scalar(
     db: &EdgeDb,
     binding: &SensorBinding,
@@ -441,7 +441,7 @@ async fn read_scalar(
 }
 
 /// The leak tri-state. Absent, unreadable, non-`ok`, or stale all read
-/// `Unknown` — and `Unknown` refuses.
+/// `Unknown` - and `Unknown` refuses.
 async fn read_leak(
     db: &EdgeDb,
     loaded: &Loaded,

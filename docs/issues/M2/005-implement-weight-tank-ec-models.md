@@ -1,4 +1,4 @@
-# Issue M2-005 — Implement pot weight, tank, leak, and EC models
+# Issue M2-005 - Implement pot weight, tank, leak, and EC models
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-004
 
@@ -37,7 +37,7 @@ The immediate-weight versus lagging-VWC divergence is the point of this
 issue. A model where both respond identically would make the weight-based
 no-delivery detection (M6-017) untestable.
 
-EC: `base_ec * (reference_vwc / current_vwc)` with noise — concentration rises
+EC: `base_ec * (reference_vwc / current_vwc)` with noise - concentration rises
 as water leaves, which is the real relationship.
 
 ## Acceptance criteria

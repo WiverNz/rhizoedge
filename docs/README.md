@@ -1,7 +1,7 @@
-# Rhizo Edge — Documentation Index
+# Rhizo Edge - Documentation Index
 
 Everything needed to implement Rhizo Edge without rediscovering the
-architecture. **M0–M8 are complete; M9 remains incomplete; M10 is complete for the prototype; M11 is IN PROGRESS.**
+architecture. **M0-M8 are complete; M9 remains incomplete; M10 is complete for the prototype; M11 is IN PROGRESS.**
 
 > **Four passes have amended the plan since M0 shipped.** In date order:
 >
@@ -11,7 +11,7 @@ architecture. **M0–M8 are complete; M9 remains incomplete; M10 is complete for
 >   extensible measurement model
 >   ([ADR-017](adr/017-extensible-measurement-model.md)). MQTT v1 was revised in
 >   place before M1 froze it. Documents written before that date may describe
->   the device as having no irrigation intelligence — ADR-015 corrects that.
+>   the device as having no irrigation intelligence - ADR-015 corrects that.
 > - **2026-08-28, battery and deep sleep.** A device that sleeps between samples
 >   is not an offline device
 >   ([ADR-018](adr/018-battery-and-deep-sleep-device-mode.md)), and SAFETY-021
@@ -29,10 +29,10 @@ architecture. **M0–M8 are complete; M9 remains incomplete; M10 is complete for
 
 **If you are here to write code, read these four, in this order:**
 
-1. [ROADMAP.md](../ROADMAP.md) — milestones, exit criteria, conventions
-2. [architecture/dependency-graph.md](architecture/dependency-graph.md) — which issue is safe to execute next
-3. The PRD for your milestone — what to build and why
-4. Your issue file — the step-by-step scope and acceptance criteria
+1. [ROADMAP.md](../ROADMAP.md) - milestones, exit criteria, conventions
+2. [architecture/dependency-graph.md](architecture/dependency-graph.md) - which issue is safe to execute next
+3. The PRD for your milestone - what to build and why
+4. Your issue file - the step-by-step scope and acceptance criteria
 
 Then start at **[M10-001](issues/M10/001-define-real-sensor-adapters.md)**.
 The permanent prototype path in ROADMAP supersedes historical milestone gates;
@@ -53,7 +53,7 @@ M9 evidence remains intact and deferred work is not marked passed.
 ## Source material
 
 Historical inputs, kept for provenance. Where they conflict with the decisions
-below, **the decisions win** — superseded implementation alternatives have been
+below, **the decisions win** - superseded implementation alternatives have been
 normalised out of the project plan.
 
 | Document | Role |
@@ -70,12 +70,12 @@ normalised out of the project plan.
 | [component-model.md](architecture/component-model.md) | Per-component responsibilities, interfaces, and prohibitions |
 | [data-flow.md](architecture/data-flow.md) | Ingestion, control, and cloud pipelines with transaction boundaries |
 | [deployment-model.md](architecture/deployment-model.md) | Dev, home, and future topologies; sizing and retention |
-| [safety-invariants.md](architecture/safety-invariants.md) | **SAFETY-001…024** — rationale, enforcement, tests, milestone |
+| [safety-invariants.md](architecture/safety-invariants.md) | **SAFETY-001…024** - rationale, enforcement, tests, milestone |
 | [failure-model.md](architecture/failure-model.md) | Every failure: detection, expected state, recovery, safety behaviour |
 | [time-model.md](architecture/time-model.md) | Clock authority, staleness, TTL, the rolling 24-hour window |
 | [configuration-model.md](architecture/configuration-model.md) | Five configuration layers and who may change what |
 | [dependency-graph.md](architecture/dependency-graph.md) | Milestone and issue execution order |
-| [connectivity-modes.md](architecture/connectivity-modes.md) | Cloud offline, site offline, device isolated — and what each degrades |
+| [connectivity-modes.md](architecture/connectivity-modes.md) | Cloud offline, site offline, device isolated - and what each degrades |
 | [offline-autonomy.md](architecture/offline-autonomy.md) | The offline policy model, evaluation, buffering, reconciliation |
 | [operational-history.md](architecture/operational-history.md) | Which operational facts are durably recorded, and which future metrics are derivable from them |
 
@@ -133,7 +133,7 @@ One PRD per milestone.
 
 | Document | Contents |
 |---|---|
-| [mqtt-v1.md](protocol/mqtt-v1.md) | **Normative** wire specification — topics, envelope, payloads, dedup, the ordered command validation |
+| [mqtt-v1.md](protocol/mqtt-v1.md) | **Normative** wire specification - topics, envelope, payloads, dedup, the ordered command validation |
 | [http-api-boundaries.md](protocol/http-api-boundaries.md) | Edge and Cloud REST APIs, and what neither may do |
 | [versioning-policy.md](protocol/versioning-policy.md) | What may change within v1 and what forces v2 |
 
@@ -142,7 +142,7 @@ One PRD per milestone.
 | Document | Contents |
 |---|---|
 | [strategy.md](testing/strategy.md) | The test pyramid, naming, CI gates, what is deliberately not tested |
-| [failure-scenarios.md](testing/failure-scenarios.md) | **SCEN-001…117** — the executable scenario catalogue and its invariant coverage matrix |
+| [failure-scenarios.md](testing/failure-scenarios.md) | **SCEN-001…117** - the executable scenario catalogue and its invariant coverage matrix |
 | [simulator-strategy.md](testing/simulator-strategy.md) | Physical model, fault catalogue, the permissiveness rule |
 | [hardware-in-the-loop.md](testing/hardware-in-the-loop.md) | Essential prototype checks plus deferred HIL-1…HIL-7 campaigns; HIL-8 belongs to deferred M16-015 |
 | [local-development.md](testing/local-development.md) | Running, debugging, inspecting, common problems, and (§14) reproducing a 2-vCPU CI runner locally |
@@ -157,7 +157,7 @@ One PRD per milestone.
 
 | Document | Contents |
 |---|---|
-| [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide — bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
+| [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide - bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
 | [rigol-dho814.md](hardware/rigol-dho814.md) | Primary oscilloscope runbook: RIGOL DHO814 over USBTMC from WSL, setup, capture/export, GPIO5 boot/reset workflow |
 | [picoscope-2205a.md](hardware/picoscope-2205a.md) | Backup instrument. Living PicoScope 2205A setup/operation runbook: Windows ps2000 from WSL, wiring, capture, evidence and verified limits |
 
@@ -211,7 +211,7 @@ unique, every `M*-*` / `ADR-*` / `PRD *` / `SAFETY-*` / `SCEN-*` reference
 resolves, relative links resolve, the issue dependency graph is acyclic, and
 dependencies form a valid execution order independent of numbering.
 
-It is planning tooling, not a product crate — never shipped, and never a
+It is planning tooling, not a product crate - never shipped, and never a
 dependency of a runtime crate. M0-011 adopted it into the root workspace, which
 is why the command above is `-p rhizo-docscheck` rather than a `--manifest-path`.
 

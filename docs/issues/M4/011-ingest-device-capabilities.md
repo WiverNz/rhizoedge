@@ -1,4 +1,4 @@
-# Issue M4-011 — Ingest and expose device capabilities
+# Issue M4-011 - Ingest and expose device capabilities
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 
@@ -29,8 +29,8 @@ Record declared capabilities and expose them for binding validation.
 
 ## Implementation notes
 
-A device that loses a capability across a reboot — a sensor that failed to
-initialise — is a real and important signal. Raise an event rather than silently
+A device that loses a capability across a reboot - a sensor that failed to
+initialise - is a real and important signal. Raise an event rather than silently
 overwriting, because a plant bound to that sensor is about to start refusing to
 water and the operator needs the cause.
 

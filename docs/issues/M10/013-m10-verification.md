@@ -1,6 +1,6 @@
-# Issue M10-013 — M10 verification and exit criteria
+# Issue M10-013 - M10 verification and exit criteria
 
-> **Execution scope, 2026-11-22:** **Status: DONE — prototype slice; deferred work listed below.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: DONE - prototype slice; deferred work listed below.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-001, M10-002, M10-003, M10-004, M10-006, M10-007, M10-008, M10-009
@@ -48,7 +48,7 @@ Use actual observed behavior and report limitations. The first plant experiment 
 
 One SEN0601 (address 1) on board #1, read every 10 s. Edge stored moisture,
 temperature and EC in SQLite and returned them with timestamps through
-`/api/v1/plants/test-plant-01`: 15.7 %, 19.8 °C, 131–134 µS/cm, all
+`/api/v1/plants/test-plant-01`: 15.7 %, 19.8 °C, 131-134 µS/cm, all
 `uncalibrated`. The three kinds are bound through the existing API, moisture as
 `control`, the others as `advisory`. No pump is bound and no command was issued;
 the recommendation is blocked by `no_actuator` and `sample_invalid`.

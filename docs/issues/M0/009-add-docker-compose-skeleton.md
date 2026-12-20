@@ -1,4 +1,4 @@
-# Issue M0-009 — Add the Docker Compose skeleton
+# Issue M0-009 - Add the Docker Compose skeleton
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-008
 
@@ -30,7 +30,7 @@ Create a working Compose file with Mosquitto, and placeholders wired for the ser
 
 ## Implementation notes
 
-`docker compose config` must parse from this issue onward — it is part of
+`docker compose config` must parse from this issue onward - it is part of
 the CI gate. Commented-out services keep the file honest: it always reflects
 what actually runs.
 

@@ -1,4 +1,4 @@
-# M9 RTC accounting bench — 2026-10-15–16
+# M9 RTC accounting bench - 2026-10-15-16
 
 Selected serial evidence; bare board, pump disabled. This is not HIL-1.
 

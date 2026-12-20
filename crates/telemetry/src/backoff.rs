@@ -1,8 +1,8 @@
 //! Exponential backoff with full jitter.
 //!
 //! The single retry-timing implementation in the project. All five retry sites
-//! — MQTT connect, MQTT publish, SQLite `BUSY`, cloud sync, and device Wi-Fi
-//! association — use this type
+//! \- MQTT connect, MQTT publish, SQLite `BUSY`, cloud sync, and device Wi-Fi
+//! association - use this type
 //! ([ADR-014](../../../../docs/adr/014-failure-and-retry-policy.md)).
 //!
 //! # Why full jitter
@@ -13,7 +13,7 @@
 //!
 //! Not "exponential plus a small random addition". With a fleet of devices and
 //! an edge all reconnecting after a broker restart, the naive form *preserves*
-//! the synchronised retry pattern that caused the outage — every client waits
+//! the synchronised retry pattern that caused the outage - every client waits
 //! roughly the same time and hits the recovering broker together. Full jitter
 //! spreads attempts uniformly across the whole window.
 //!
@@ -40,7 +40,7 @@
 //! | Device Wi-Fi association | 2 s | 300 s | unlimited |
 //!
 //! This type does **not** enforce a maximum attempt count. Giving up is a
-//! decision about the operation, not about its timing — and for command
+//! decision about the operation, not about its timing - and for command
 //! publication it is the decision ADR-014 cares most about, since a fresh
 //! `command_id` after a failed publish is the most plausible route to
 //! duplicate watering in the whole design.
@@ -64,7 +64,7 @@ pub trait Jitter: Send {
 
 /// Jitter drawn from the operating system's generator.
 ///
-/// The default for production. Quality beyond "uniform" is irrelevant here —
+/// The default for production. Quality beyond "uniform" is irrelevant here -
 /// this de-synchronises clients, it does not protect anything.
 #[derive(Debug, Default)]
 pub struct OsJitter;
@@ -152,7 +152,7 @@ impl Backoff<OsJitter> {
     /// Creates a backoff using the operating system's generator.
     ///
     /// `base` is the first attempt's window; `cap` bounds every window. A
-    /// `cap` below `base` is honoured — the window is `min(cap, …)`, so the
+    /// `cap` below `base` is honoured - the window is `min(cap, …)`, so the
     /// result is simply a constant-window jittered retry.
     #[must_use]
     pub fn new(base: Duration, cap: Duration) -> Self {
@@ -195,7 +195,7 @@ impl<J: Jitter> Backoff<J> {
     /// [`next_delay`](Self::next_delay) will draw from: `min(cap, base * 2^attempt)`.
     ///
     /// Saturating throughout. At attempt 64 a naive `base << attempt` would
-    /// overflow `u64` nanoseconds and — worse than panicking — would wrap to a
+    /// overflow `u64` nanoseconds and - worse than panicking - would wrap to a
     /// tiny window, turning a long outage into a hot retry loop. The shift is
     /// clamped before the multiply, and the multiply saturates.
     #[must_use]
@@ -217,7 +217,7 @@ impl<J: Jitter> Backoff<J> {
 
     /// Draws the next delay and advances the attempt counter.
     ///
-    /// The result is uniform over `[0, window()]` — see the module docs for why
+    /// The result is uniform over `[0, window()]` - see the module docs for why
     /// a very short delay is correct rather than a bug.
     ///
     /// The attempt counter saturates at [`u32::MAX`], so a caller that retries
@@ -376,7 +376,7 @@ mod tests {
         // The property that matters operationally: at a wide window, delays
         // must land across it rather than clustering near the top. A
         // "exponential plus a little randomness" implementation would fail
-        // this — which is the point of asserting it.
+        // this - which is the point of asserting it.
         let mut b = Backoff::with_jitter(CAP, CAP, SeededJitter::new(77));
         let mut below_a_tenth = 0;
         let mut above_nine_tenths = 0;

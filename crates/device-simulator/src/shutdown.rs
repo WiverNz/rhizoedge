@@ -1,7 +1,7 @@
 //! Graceful shutdown.
 //!
-//! A device that vanishes without warning is a *tested* case — that is what the
-//! LWT is for — but it must not be the only case. On a deliberate stop the
+//! A device that vanishes without warning is a *tested* case - that is what the
+//! LWT is for - but it must not be the only case. On a deliberate stop the
 //! simulator publishes `status: offline` with `reason: "shutdown"` (protocol
 //! §5.6) and disconnects cleanly, so an operator can tell "I stopped it" from
 //! "it died".

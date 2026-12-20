@@ -1,4 +1,4 @@
-# Issue M0-003 — Pin the Rust toolchain and configure workspace lints
+# Issue M0-003 - Pin the Rust toolchain and configure workspace lints
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -22,7 +22,7 @@ Pin an exact toolchain and establish the lint policy that every later crate inhe
 
 ## Non-goals
 
-- The clock-method ban (M1-013 — the domain crate does not exist yet).
+- The clock-method ban (M1-013 - the domain crate does not exist yet).
 
 ## Dependencies
 
@@ -33,7 +33,7 @@ Pin an exact toolchain and establish the lint policy that every later crate inhe
 `unwrap_used` and `expect_used` are denied for libraries and allowed in
 tests via `#![cfg_attr(test, allow(clippy::unwrap_used))]` or a per-module
 allow. Where an invariant genuinely cannot be violated, `expect()` is permitted
-with a message stating *why* — that message is the documentation.
+with a message stating *why* - that message is the documentation.
 
 The pinned version is **1.98.0** (ROADMAP.md §6). Bumping it is a deliberate,
 separate change, never a side effect of another issue. The firmware workspace

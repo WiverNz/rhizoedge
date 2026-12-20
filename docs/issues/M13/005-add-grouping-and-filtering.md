@@ -1,4 +1,4 @@
-# Issue M13-005 — Add plant grouping and filtering
+# Issue M13-005 - Add plant grouping and filtering
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 

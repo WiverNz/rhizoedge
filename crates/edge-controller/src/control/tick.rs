@@ -1,7 +1,7 @@
 //! The periodic plant-evaluation loop (M5-012).
 //!
 //! M6 extends this into the control loop. In M5 it evaluates, records, and
-//! measures — and **publishes nothing**. There is no MQTT client in this
+//! measures - and **publishes nothing**. There is no MQTT client in this
 //! module's signature at all, which is the strongest form the promise can take:
 //! the loop could not publish a command if it wanted to.
 //!
@@ -29,8 +29,8 @@ pub const DEFAULT_TICK_INTERVAL: StdDuration = StdDuration::from_secs(30);
 
 /// Renders a structured reason for the wire.
 ///
-/// **The one place reasons become prose.** Everything else — storage, the
-/// engine, the tests — carries the typed value, so a wording change is one edit
+/// **The one place reasons become prose.** Everything else - storage, the
+/// engine, the tests - carries the typed value, so a wording change is one edit
 /// and an assertion never depends on English.
 #[must_use]
 pub fn reason_json(reason: &Reason) -> serde_json::Value {
@@ -388,7 +388,7 @@ pub async fn irrigation_pass(
         // is no actuation state machine to run for it. The gate's first check
         // answers `NoActuator` for such a plant, and persisting that as a
         // lockout would mark every monitoring-only plant as locked out and
-        // count it in `plants_locked_out` — while `POST /water` correctly
+        // count it in `plants_locked_out` - while `POST /water` correctly
         // answers 422 rather than 409. The M5 evaluation pass still runs, so a
         // monitoring plant keeps its recommendations and its `blocked_by`.
         //

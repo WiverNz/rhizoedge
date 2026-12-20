@@ -7,19 +7,19 @@ Two workspaces, deliberately.
 
 ```text
 firmware/
-├── node-app/       the application logic — host toolchain, no ESP-IDF
-└── esp32-node/     the ESP32-C3 image — nightly + build-std, cross-compiled
+├── node-app/       the application logic - host toolchain, no ESP-IDF
+└── esp32-node/     the ESP32-C3 image - nightly + build-std, cross-compiled
 ```
 
 `node-app` holds every safety-relevant decision: the actuation gate's caller,
 the pending-result ledger, the monotonic budget, the policy store, the event
 buffer, the wake machine. It has **no ESP-IDF dependency**, so it builds and
-tests on any machine with a Rust toolchain — no board, no ESP-IDF installation,
+tests on any machine with a Rust toolchain - no board, no ESP-IDF installation,
 no nightly. `esp32-node` supplies the ESP-IDF implementations of its traits and
 the board pin map, and is the crate that produces a flashable image.
 
 That split is [ADR-007](../docs/adr/007-esp32-rust-framework-and-toolchain.md)'s
-requirement — "`app/` contains no `esp_idf_*` imports and is host-testable" —
+requirement - "`app/` contains no `esp_idf_*` imports and is host-testable" -
 made structural rather than grep-enforced.
 
 ---
@@ -80,7 +80,7 @@ cargo install ldproxy --locked
 ### Windows: `CARGO_TARGET_DIR` must be short
 
 `esp-idf-sys` refuses an output directory over 88 characters after
-canonicalisation, and cargo's fixed suffix uses 73 of them — so the target
+canonicalisation, and cargo's fixed suffix uses 73 of them - so the target
 directory must be **15 characters or fewer**. This repository's natural one is
 47.
 
@@ -100,8 +100,8 @@ so the fallback is a fallback rather than the default.
 
 ### Cold build
 
-About six and a half minutes plus downloads the first time — `esp-idf-sys`
-clones ESP-IDF v5.5.1 and builds its C components — and roughly 2.5 seconds for
+About six and a half minutes plus downloads the first time - `esp-idf-sys`
+clones ESP-IDF v5.5.1 and builds its C components - and roughly 2.5 seconds for
 a warm rebuild after a source edit. Repeated builds need no network.
 
 ---
@@ -120,7 +120,7 @@ PowerShell helpers do that:
 - **Prerequisite:** `usbipd-win` installed on Windows.
 - **One-time bind, as Administrator.** A device usbipd has never shared shows
   as `Not shared`, and the attach helper stops and prints the command to run in
-  an elevated PowerShell — `usbipd bind --busid <BUSID>`. It never elevates
+  an elevated PowerShell - `usbipd bind --busid <BUSID>`. It never elevates
   itself. After that, attach and detach need no Administrator rights.
 - **The BUSID is discovered, not configured.** It depends on the USB port and
   changes when the cable moves, so the helpers find the bridge by VID:PID
@@ -145,7 +145,7 @@ While the board is attached to WSL, Windows serial tools cannot open it.
 > followed by a Windows bugcheck (BSOD) on the development machine. Unplug and
 > replug the board instead. Do not reach for `usbipd bind --force`.
 
-### Is the board ready? — `esp-status`
+### Is the board ready? - `esp-status`
 
 **Run this first** whenever you, or an agent, are unsure whether the real
 ESP32-C3 is usable right now:
@@ -172,7 +172,7 @@ running firmware restarts. The JSON output leaves out the MAC address.
 | 0 | `READY` | verified, usable from this environment now |
 | 2 | `UNSUPPORTED` | `.ps1` run outside Windows (use the `.sh`); also the `.sh`'s usage error |
 | 10 | `ESPFLASH MISSING` | `espflash` not found |
-| 11 | `NOT CONNECTED` | no matching bridge visible; inside WSL this usually means "not attached" — run `.\scripts\esp-wsl-attach.ps1` from Windows |
+| 11 | `NOT CONNECTED` | no matching bridge visible; inside WSL this usually means "not attached" - run `.\scripts\esp-wsl-attach.ps1` from Windows |
 | 12 | `PERMISSION ERROR` | the tty exists but this user cannot open it (usually not in `dialout`) |
 | 13 | `ATTACHED TO WSL` | Windows only: present but owned by WSL2. **Not a fault.** `.\scripts\esp-wsl-detach.ps1` returns it |
 | 14 | `WRONG DEVICE` | the bridge answers, but the chip is not an ESP32-C3 |
@@ -194,7 +194,7 @@ On Linux, `espflash` needs `libudev-dev`.
 
 > **Before a pump is ever wired to the board**, put a meter on the pump driver
 > input and confirm it reads inactive from power-on, through the bootloader, and
-> into `main`. The window before any Rust runs is not coverable from firmware —
+> into `main`. The window before any Rust runs is not coverable from firmware -
 > only the external pull-down documented in `esp32-node/src/board/devkitm1.rs`
 > covers it. A DMM checks steady voltage only. HIL-1 additionally requires scope or
 > suitable logic-analyzer traces to rule out short boot/reset pulses.
@@ -240,7 +240,7 @@ cargo build --locked --release --no-default-features --features board-devkitm1
 | `board-devkitm1` | Espressif ESP32-C3-DEVKITM-1-N4X | the reference board; the default |
 | `board-xiao-esp32c3` | Seeed XIAO ESP32-C3 | **reserved name, no pin map** |
 
-Zero or two profiles is a `compile_error!` naming the available profiles — not a
+Zero or two profiles is a `compile_error!` naming the available profiles - not a
 runtime default, because a device that boots with the wrong pin map drives the
 pump GPIO as something else.
 
@@ -332,7 +332,7 @@ provision commit
 
 Reboot to apply. Omitted addresses default to `1`. For three sensors already
 assigned distinct addresses, use `provision soil sen0601 1 2 3`. The accepted
-range is 1–254, with at most three unique addresses. This selects polling
+range is 1-254, with at most three unique addresses. This selects polling
 addresses; it does **not** reprogram sensors. Assign each sensor its own address
 individually before sharing the bus (for example using FIT0737 independently).
 Use `provision soil fake 1` for host/bench development, or `provision soil none`
@@ -343,7 +343,7 @@ its soil samples. The no-peripheral `bench-virtual-actuator` profile cannot
 initialize a real UART and rejects `sen0601` at boot.
 
 The adapter uses UART1 at **9600 baud, 8N1** with DFR0845 automatic direction,
-function 03 and registers 0x0000–0x0002. Moisture and signed Celsius temperature
+function 03 and registers 0x0000-0x0002. Moisture and signed Celsius temperature
 are divided by ten; EC is µS/cm, per the
 [DFRobot SEN0601 register reference](https://wiki.dfrobot.com/sen0601/docs/21001).
 Transactions have a 300 ms response deadline and validate address, function,
@@ -374,7 +374,7 @@ V1.0 schematic T is the transceiver's driver input, so it is not crossed. One
 sensor runs from the module's isolated 12 V output (2 W, about 160 mA): brown 12V,
 black GND, yellow A, blue B; 12V-IN stays empty.
 **First reading, 2026-12-20:** board #1 published three consecutive batches from
-`soil-1` over MQTT with no soil errors: 15.4–15.5 % moisture, 19.7 °C, 107–108 µS/cm,
+`soil-1` over MQTT with no soil errors: 15.4-15.5 % moisture, 19.7 °C, 107-108 µS/cm,
 all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 `provision show` prints no `soil` line, flash a current build first, with
 `--partition-table partitions.csv` so saved settings survive.

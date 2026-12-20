@@ -1,4 +1,4 @@
-# Issue M0-012 — Add the CI workflow with the full gate
+# Issue M0-012 - Add the CI workflow with the full gate
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-003, M0-009, M0-011
 
@@ -39,18 +39,18 @@ pin lives in exactly one place.
 Cache keyed on `Cargo.lock` plus the toolchain version. A stale cache after a
 toolchain bump produces confusing failures.
 
-Fail fast on `fmt` — it is the cheapest check and a formatting failure makes
+Fail fast on `fmt` - it is the cheapest check and a formatting failure makes
 every other diff noisy.
 
 ## Acceptance criteria
 
-- [ ] The workflow runs on push and pull request. — *declared in `.github/workflows/ci.yml`
+- [ ] The workflow runs on push and pull request. - *declared in `.github/workflows/ci.yml`
       and validated with `actionlint` (clean); needs a real GitHub run to observe.*
 - [x] All five gate commands run and must pass.
 - [x] A formatting violation fails CI.
 - [x] A clippy warning fails CI.
 - [x] A failing test fails CI.
-- [ ] Caching measurably reduces the second run's time. — *needs two GitHub runs
+- [ ] Caching measurably reduces the second run's time. - *needs two GitHub runs
       to compare; cannot be observed locally.*
 
 ## Verification

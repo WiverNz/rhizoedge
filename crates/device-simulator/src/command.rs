@@ -1,4 +1,4 @@
-//! Command handling — the one path to actuation.
+//! Command handling - the one path to actuation.
 //!
 //! **The requirement the simulator's usefulness depends on** (PRD 020
 //! F-020-20): every command capable of moving the pump is decided by the shared
@@ -28,8 +28,8 @@
 //!
 //! `command.calibrate` runs the pump, so it is a dose. It is converted to the
 //! volume it would deliver and put through the same function. See §5.9 in
-//! [mqtt-v1.md](../../../../docs/protocol/mqtt-v1.md) for why the alternative —
-//! a subset of the checks — is not implementable without the second rule set
+//! [mqtt-v1.md](../../../../docs/protocol/mqtt-v1.md) for why the alternative -
+//! a subset of the checks - is not implementable without the second rule set
 //! ADR-008 forbids.
 
 /// How long a device waits before republishing an unacknowledged result.
@@ -136,7 +136,7 @@ impl Device {
     /// Handles `command.tare`.
     ///
     /// **Not an actuation path.** Taring zeroes the scale and moves no water, so
-    /// it does not go through the water gate — routing it there would mean
+    /// it does not go through the water gate - routing it there would mean
     /// inventing a volume for a command that has none. It is still deduplicated
     /// and still refused on an unsynchronised or expired basis, because a
     /// replayed tare would silently re-zero a scale mid-experiment.
@@ -185,7 +185,7 @@ impl Device {
         // A device that cannot trust its stored safety history must not water,
         // whatever the gate would say: the gate's own dedup and budget inputs
         // are exactly the state that is in doubt. `pump_unavailable` is the
-        // truthful reason — this device cannot operate its pump — and the
+        // truthful reason - this device cannot operate its pump - and the
         // specifics travel in `detail` (protocol §5.10 fixes the reason
         // vocabulary, so a new variant is not available).
         if !self.actuation_permitted() {
@@ -202,7 +202,7 @@ impl Device {
 
         // A single-pump device runs one dose at a time. Without this, a
         // redelivery arriving *during* a dose would find nothing in the dedup
-        // ring — the outcome is not recorded until the run ends — and would
+        // ring - the outcome is not recorded until the run ends - and would
         // start the pump again on top of the dose already running. The ring
         // protects against a repeat after completion; this protects against a
         // repeat before it.
@@ -256,7 +256,7 @@ impl Device {
     /// firmware ceilings apply to autonomous water exactly as they do to
     /// commanded water (SAFETY-007, SAFETY-014).
     ///
-    /// Steps 2 and 3 — `clock_unsynced` and `expired` — are deliberately absent.
+    /// Steps 2 and 3 - `clock_unsynced` and `expired` - are deliberately absent.
     /// They are properties of a *command*: a decision another machine made at a
     /// wall-clock instant. An isolated device has no issuer, no TTL, and by
     /// construction no synchronised clock. SAFETY-015 governs this path and
@@ -313,7 +313,7 @@ impl Device {
     ///
     /// **The only call site.** Every input it needs is assembled here and
     /// nowhere else, so there is no second place that could assemble them
-    /// differently — which is how a "small" divergence would begin.
+    /// differently - which is how a "small" divergence would begin.
     fn decide(&self, command: &WaterCommand) -> Decision {
         let state = self.store().state();
         let previous: Vec<PreviousCommand<'_>> = state
@@ -376,7 +376,7 @@ impl Device {
             effective_ml,
         };
         // Step 13 before step 14, always. If the process dies between this
-        // write and the pump starting, the next boot reports `interrupted` —
+        // write and the pump starting, the next boot reports `interrupted` -
         // which is conservative and correct. If it were the other way round, a
         // death mid-dose would leave no record at all and the same command
         // could run a second time.
@@ -432,7 +432,7 @@ impl Device {
     ///
     /// A device with no declared leak sensor reports `Unknown`, never `Clear`.
     /// The shared gate refuses `Unknown` (step 6), so such a device cannot
-    /// water at all — which is the intended fail-closed reading of "absence is
+    /// water at all - which is the intended fail-closed reading of "absence is
     /// not permission" (SAFETY-012), not an oversight.
     fn leak_input(&self) -> LeakState {
         if self.samples_kind(&rhizo_mqtt_contract::payload::MeasurementKind::LeakState) {
@@ -459,7 +459,7 @@ impl Device {
     fn freshness_refusal(&self, expires_at_ms: UtcMillis) -> Option<RejectReason> {
         // Order matters, and the obvious spelling is wrong: reading the clock
         // first and propagating its absence with `?` returns "no refusal" for a
-        // device that has no clock at all — fail-open, and invisible. The
+        // device that has no clock at all - fail-open, and invisible. The
         // absence of a wall time *is* the refusal.
         if !self.clock_synced() {
             return Some(RejectReason::ClockUnsynced);
@@ -759,7 +759,7 @@ mod tests {
     /// Plays the edge's half of protocol §5.14 for each published result.
     ///
     /// Since a result is retained until the **edge** acknowledges it, a test
-    /// that never acknowledges sees the same result again on the next retry —
+    /// that never acknowledges sees the same result again on the next retry -
     /// which is the behaviour under test in its own case, and pure noise in
     /// every other. Acknowledging is what a live edge does after its commit.
     fn acknowledge(device: &mut Device, batch: &[CommandResult]) {
@@ -891,7 +891,7 @@ mod tests {
     #[test]
     fn safety_002_expired_command_rejected() {
         let mut device = ready(&[]);
-        // Well-formed on the wire — expiry after issue — but long past its
+        // Well-formed on the wire - expiry after issue - but long past its
         // expiry by the time it arrives. A command that is merely malformed
         // would be refused for a different reason and prove nothing about
         // expiry handling.
@@ -1166,7 +1166,7 @@ mod tests {
     ///
     /// A result is republished for as long as the edge stays silent, and stops
     /// the moment the edge speaks. The failure this covers is an edge that
-    /// crashes after the broker's PUBACK and before its commit — the device's
+    /// crashes after the broker's PUBACK and before its commit - the device's
     /// socket never drops, so a retry that only fired on reconnect would never
     /// fire at all.
     #[test]

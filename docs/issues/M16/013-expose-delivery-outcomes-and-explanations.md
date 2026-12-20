@@ -1,4 +1,4 @@
-# Issue M16-013 — Expose delivery outcomes and explanations over the API
+# Issue M16-013 - Expose delivery outcomes and explanations over the API
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-012
 
@@ -12,7 +12,7 @@ not three sentences a UI happens to choose between:
 ```text
 verified 38.7 ml, measured by the reservoir scale
 actuation confirmed, but no witness is fitted on this node
-unknown — the device restarted during actuation
+unknown - the device restarted during actuation
 ```
 
 The recommendation engine established the discipline: typed reasons, prose in
@@ -53,7 +53,7 @@ records.
 The ladder is the useful part and it is easy to flatten by accident. Requested
 50, authorised 30, commanded 30, effective 30, estimated 30, measured 28.4 tells
 an operator that *the safety gate* cost them 20 ml and *the hardware* cost them
-1.6 — two completely different conversations. A response that reports only
+1.6 - two completely different conversations. A response that reports only
 "requested 50, delivered 28.4" tells them neither and invites the wrong one.
 
 `authorized_ml` and `commanded_ml` are equal in V1. Render both anyway. The
@@ -61,7 +61,7 @@ moment they can differ is the moment nobody will remember they could, and a
 field that appears later is a client change.
 
 Every outcome and reason is a typed value with a stable code, and prose is
-produced only in the API layer — the property M5 established and the one most
+produced only in the API layer - the property M5 established and the one most
 likely to be eroded by an issue whose subject is explanation. A `String` reason
 added here would be the first one in the project.
 

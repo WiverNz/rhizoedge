@@ -1,4 +1,4 @@
-# Issue M4-003 — Implement device auto-registration without plant attachment
+# Issue M4-003 - Implement device auto-registration without plant attachment
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 
@@ -22,7 +22,7 @@ Register unknown devices safely.
 
 ## Non-goals
 
-- Plant creation — that is an explicit operator action (M5-002).
+- Plant creation - that is an explicit operator action (M5-002).
 
 ## Dependencies
 

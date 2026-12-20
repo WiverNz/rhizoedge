@@ -1,4 +1,4 @@
-# Issue M6-017 — Implement no-delivery detection
+# Issue M6-017 - Implement no-delivery detection
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-010
 
@@ -43,7 +43,7 @@ system is wrong, and resuming automatically would repeat the mistake.
 - [x] A weight rise without a moisture rise does **not** trigger it.
 - [x] The lockout requires an explicit clear.
 - [x] The failure counter and an alert-level log are produced.
-- [x] Escalation stops — no third dose is issued.
+- [x] Escalation stops - no third dose is issued.
 
 ## Verification
 

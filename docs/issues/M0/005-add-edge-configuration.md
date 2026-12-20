@@ -1,4 +1,4 @@
-# Issue M0-005 — Implement layered edge configuration with fail-fast validation
+# Issue M0-005 - Implement layered edge configuration with fail-fast validation
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002, M0-004
 
@@ -34,11 +34,11 @@ Load, validate, and expose the edge instance configuration (layer L2).
 ## Implementation notes
 
 Choose between `figment` and `config` by comparing the error message for a
-malformed key — that is the deciding criterion, since the whole point is a
+malformed key - that is the deciding criterion, since the whole point is a
 legible failure. Record the choice in a code comment.
 
 The MQTT password field must exist **only** in the env layer. A password written
-into the TOML must be ignored and warned about, not honoured — config files get
+into the TOML must be ignored and warned about, not honoured - config files get
 pasted into bug reports.
 
 Defaults: `cloud.enabled = false`, `api.bind = 127.0.0.1:8080`,

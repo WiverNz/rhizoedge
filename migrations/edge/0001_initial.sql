@@ -5,7 +5,7 @@
 --
 -- Column order here is asserted by
 -- `storage::migrate::tests::canonical_baseline_contains_the_final_schema`.
--- Nothing reads a row positionally, so a change is not a correctness bug — but
+-- Nothing reads a row positionally, so a change is not a correctness bug - but
 -- it is schema churn, and the test is where that conversation happens.
 
 CREATE TABLE devices (

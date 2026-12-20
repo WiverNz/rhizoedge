@@ -1,6 +1,6 @@
-# PRD 090 — ESP32 Rust Firmware Foundation
+# PRD 090 - ESP32 Rust Firmware Foundation
 
-## Prototype scope — supersession, 2026-11-22
+## Prototype scope - supersession, 2026-11-22
 
 M9 stays **IN PROGRESS**. The frozen acceptance inventory and all unchecked
 criteria remain historical evidence. Existing sensor, configuration and telemetry
@@ -36,7 +36,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > budget or shortens a cooldown; audit events are durable across power loss while
 > telemetry may be lost; `event_id` is stable across replay.
 
-> **Revised 2026-08-28 — battery and deep sleep.** "Low power or deep sleep" was
+> **Revised 2026-08-28 - battery and deep sleep.** "Low power or deep sleep" was
 > a non-goal here, deferred to M14. It is now a deliverable:
 > [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) makes a
 > battery-powered Wi-Fi node a supported deployment, and issues M9-019…M9-021 add
@@ -49,7 +49,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > SAFETY-015's accounting must survive it honestly. The rule is narrow and stated
 > as a single function: a **timer wake with a valid RTC checksum** credits the RTC
 > counter's measured elapsed time, and **every other reset reason, and any
-> checksum failure, credits zero** — which is SAFETY-015's existing behaviour,
+> checksum failure, credits zero** - which is SAFETY-015's existing behaviour,
 > unchanged. A deep-sleep wake is not a reboot for accounting purposes; a reboot
 > is still never a way to earn budget.
 >
@@ -62,7 +62,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > cannot measure them, never zero; no battery field appears in `IrrigationInputs`
 > or in any argument to `validate_water_command`.
 
-> **Revised 2026-08-28 — board portability.** F-090-43 previously said only "pin
+> **Revised 2026-08-28 - board portability.** F-090-43 previously said only "pin
 > assignments in one `board.rs`", which is a filing convention rather than a
 > requirement. It is now an explicit portability requirement
 > ([ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md), amended):
@@ -76,7 +76,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 >
 > Board wiring lives behind a board layer selected by a Cargo feature
 > (`board-devkitm1`, later `board-xiao-esp32c3`); exactly one profile per build,
-> enforced at compile time. **M9 ships the DEVKITM-1 profile only** — what M9
+> enforced at compile time. **M9 ships the DEVKITM-1 profile only** - what M9
 > must deliver is the seam, so that adding the XIAO is a board-profile addition
 > rather than a firmware refactor.
 >
@@ -86,7 +86,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 ## Summary
 
 Replace the simulator's protocol endpoint with real Rust firmware on an
-ESP32-C3 — Wi-Fi, MQTT, Edge time sync, NVS, identity, commands, and safety — using fake
+ESP32-C3 - Wi-Fi, MQTT, Edge time sync, NVS, identity, commands, and safety - using fake
 sensor and pump adapters so no analogue hardware is required yet.
 
 ## Problem
@@ -115,7 +115,7 @@ sensors and a real pump deferred to M10 and M11.
 - OTA updates, TLS, or certificates (post-V1).
 - Light sleep, dynamic frequency scaling, or any low-power technique beyond deep
   sleep. One mechanism, measured, before a second is added.
-- Measuring what any of it draws — M10-012, on a board, with a meter. **No
+- Measuring what any of it draws - M10-012, on a board, with a meter. **No
   autonomy figure is stated as a specification by this milestone.**
 - Solar, charging, or outdoor power (M14-009).
 - PCB design of any kind.
@@ -125,7 +125,7 @@ sensors and a real pump deferred to M10 and M11.
   not the same as portability.
 - Supporting a non-ESP32-C3 chip. The board layer is a board abstraction, not a
   chip abstraction; ESP32-S3 remains ADR-007's separate, documented fallback.
-- Any irrigation intelligence on the device beyond the shared offline evaluator —
+- Any irrigation intelligence on the device beyond the shared offline evaluator -
   that remains the edge's
   ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 
@@ -173,17 +173,17 @@ edge publishes command.water
 | F-090-13 | Wall clock synchronised from the Edge via `edge.time` over MQTT (no SNTP client); an `edge.time` **less than or equal to** the last applied one is ignored and does not refresh `synced_at_monotonic`; `clock_synced` reflects synchronisation **age** and is reported truthfully |
 | F-090-14 | Subscribes to the eight exact topics of protocol §3 and to no wildcard; never to a topic it publishes |
 | F-090-15 | Telemetry buffered across a disconnect to at most 16 samples, then dropped |
-| F-090-16 | Command results retried until the **edge** acknowledges them with `command.result.ack` (protocol §5.14) — never retired on the broker's publish ack — and persisted to NVS so an unacknowledged result is republished after reboot |
+| F-090-16 | Command results retried until the **edge** acknowledges them with `command.result.ack` (protocol §5.14) - never retired on the broker's publish ack - and persisted to NVS so an unacknowledged result is republished after reboot |
 | F-090-17 | The pending-result ledger is **bounded and durable**, and its saturation behaviour is explicitly designed, documented, and tested rather than defaulted into. **If it is full the firmware fails closed and does not silently discard an unacknowledged watering result in a way that can under-count delivered water** ([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result ledger). M9 states whether new actuation is refused while saturated, and with which refusal reason |
-| F-090-18 | Saturation is **observable and accounted**: it emits a durable fault or event the edge and an operator can see — never an invisible steady state — and already-delivered water remains attributable and accounted for while it persists, including across reboot and NVS reload at the saturation boundary |
-| F-090-19 | Space freed by a `command.result.ack` returns the device to normal operation without losing or double-counting an entry. **No "evict oldest unacknowledged result" policy is adopted unless it is proven safety-equivalent to retaining the entry** — the event buffer's gap-marker precedent does not transfer, because a gap reports a lost *record* while an evicted result silently removes a *quantity the edge's budget is derived from* |
+| F-090-18 | Saturation is **observable and accounted**: it emits a durable fault or event the edge and an operator can see - never an invisible steady state - and already-delivered water remains attributable and accounted for while it persists, including across reboot and NVS reload at the saturation boundary |
+| F-090-19 | Space freed by a `command.result.ack` returns the device to normal operation without losing or double-counting an entry. **No "evict oldest unacknowledged result" policy is adopted unless it is proven safety-equivalent to retaining the entry** - the event buffer's gap-marker precedent does not transfer, because a gap reports a lost *record* while an evicted result silently removes a *quantity the edge's budget is derived from* |
 
 ### Identity and configuration
 
 | ID | Requirement |
 |---|---|
 | F-090-20 | `device_id` read from NVS; derived as `plant-node-<3-byte MAC hex>` on first boot |
-| F-090-21 | Serial provisioning writes credentials to NVS — **one firmware image for all devices** |
+| F-090-21 | Serial provisioning writes credentials to NVS - **one firmware image for all devices** |
 | F-090-22 | `boot_id` fresh each boot; `sequence` monotonic within a boot |
 | F-090-23 | Retained config applied, persisted to NVS, `applied_config_version` echoed |
 | F-090-24 | Config with `config_version ≤` applied is ignored |
@@ -210,7 +210,7 @@ edge publishes command.water
 |---|---|
 | F-090-50 | `PowerMode` read from retained config and persisted to NVS; absent or unrecognised yields `AlwaysOn` |
 | F-090-51 | Deep sleep with a timer wake source at `wake_interval_seconds`; **exactly one `deep_sleep` call site**, reachable only from the top of the wake loop |
-| F-090-52 | The sleep announcement — retained status, `reason: "sleeping"`, `power` block — published and its PUBACK observed **before** sleep is entered |
+| F-090-52 | The sleep announcement - retained status, `reason: "sleeping"`, `power` block - published and its PUBACK observed **before** sleep is entered |
 | F-090-53 | RTC-retained sleep-cycle state with a checksum; a timer wake with a valid checksum credits measured elapsed time, every other reset reason and any checksum failure credits zero (SAFETY-015) |
 | F-090-54 | `wake_reason` reported truthfully in `device.status` |
 | F-090-55 | Separate `PowerRail`-gated supplies for the RS485 transceiver and the sensor, off during sleep, driven off in the boot-safe sequence, and released by a guard on every error path |
@@ -218,7 +218,7 @@ edge publishes command.water
 | F-090-57 | An awake **hold**, acquired before actuation and released after the `command.result` PUBACK, which gates sleep; `awake_budget_seconds` bounds only an idle wake |
 | F-090-58 | `FIRMWARE_MAX_RUN_SECONDS` still ends a run on a timer independent of the hold and of the wake cycle |
 | F-090-59 | `battery_voltage` published where measurable and **omitted** where not; `battery_percent` only from a configured chemistry curve; neither is ever an input to a decision |
-| F-090-60 | NVS written on change and on watering, not per wake — at ~96 wakes a day NVS endurance is the limiting component; per-wake accounting lives in RTC memory |
+| F-090-60 | NVS written on change and on watering, not per wake - at ~96 wakes a day NVS endurance is the limiting component; per-wake accounting lives in RTC memory |
 | F-090-61 | Always-on behaviour is unchanged: rails enabled, session held, F-090-01…F-090-48 unaffected |
 
 ### Architecture
@@ -231,9 +231,9 @@ edge publishes command.water
 | F-090-43 | **The official Espressif ESP32-C3-DEVKITM-1-N4X is the initial development and reference board**, and `board-devkitm1` is the first supported board profile |
 | F-090-44 | All board-specific detail is isolated behind the board layer (`src/board/`): GPIO numbers, UART pins, RS485 DE/RE pins, pump-control GPIO, sensor power-enable / load-switch GPIO, tank and leak input pins, active-high/active-low polarity, board-specific peripheral construction, and any board-specific power-control pin |
 | F-090-45 | **No file under `src/app/`, `src/safety/`, `src/sensors/`, `src/pump/`, or `src/net/` contains a concrete GPIO number or pin polarity.** Everything above the board layer receives constructed trait objects and cannot observe which board it runs on |
-| F-090-46 | Board selection is **compile-time**, by Cargo feature; **exactly one** profile per build, with zero or more than one a `compile_error!` naming the available profiles — never a runtime default and never a runtime pin table |
+| F-090-46 | Board selection is **compile-time**, by Cargo feature; **exactly one** profile per build, with zero or more than one a `compile_error!` naming the available profiles - never a runtime default and never a runtime pin table |
 | F-090-47 | Adding a second ESP32-C3 board is a new board mapping plus a feature entry, with **no change** to application, safety, sensor, pump, or networking code, and no change to the MQTT contract, identity semantics, configuration semantics, or the NVS data model |
-| F-090-48 | Once `board-xiao-esp32c3` exists, **both profiles compile against the same application code**, CI builds both, and the host `app/` tests — which are board-independent — produce identical results under either profile |
+| F-090-48 | Once `board-xiao-esp32c3` exists, **both profiles compile against the same application code**, CI builds both, and the host `app/` tests - which are board-independent - produce identical results under either profile |
 
 ## Interfaces
 
@@ -286,7 +286,7 @@ namespace "rhizo"
   in_flight_dose       blob (command_id, started_at, requested_ml) | absent
   pending_results      bounded durable ledger of results the edge has not
                        acknowledged (protocol §5.14); capacity and saturation
-                       behaviour are M9 decisions — see F-090-17 and Open
+                       behaviour are M9 decisions - see F-090-17 and Open
                        question 6. NOT a single slot: a device that waters while
                        the edge is down accumulates entries
   boot_generation      u64 (monotonic across reboot for status ordering)
@@ -304,7 +304,7 @@ between them.
 
 **One deliberate exception: `pending_results` capacity and overflow.** The
 simulator bounds it at 32 entries and evicts the oldest. That is acceptable on a
-host — no flash-endurance limit, autonomous doses carry the same volumes through
+host - no flash-endurance limit, autonomous doses carry the same volumes through
 a second path as `watering.offline_autonomous` audit events, and its job is to
 exercise the protocol rather than keep a plant alive. **None of those hold on an
 ESP32.** The simulator's constant is not a specification and must not be copied
@@ -333,8 +333,8 @@ Pump: Idle ──► Running(command_id, deadline) ──► Idle
 ordering is the requirement.
 
 `TimeSynced` gates **commands only**, not `Running`. The device samples and
-publishes telemetry with no synchronised clock at all — the edge stamps
-`received_at` itself — so an unsynchronised node is a degraded actuator, never a
+publishes telemetry with no synchronised clock at all - the edge stamps
+`received_at` itself - so an unsynchronised node is a degraded actuator, never a
 degraded sensor.
 
 ## Failure modes
@@ -347,7 +347,7 @@ degraded sensor.
 | MQTT broker down | reconnect; telemetry ring caps at 16 samples |
 | Safety-critical NVS corrupt | fail closed and report the fault; do not activate defaults, clear dedup uncertainty, replenish budget, shorten cooldown, erase in-flight ambiguity, or grant actuation permission |
 | NVS write fails before actuation | **abort the dose**; report `failed`. Never actuate without a durable record. |
-| Pending-result ledger saturated | **fail closed** (F-090-17). An unacknowledged result is never silently discarded in a way that can under-count delivered water; saturation is emitted as a durable, visible fault and clears as acknowledgements free space. The exact behaviour — including whether actuation is refused while saturated — is an M9 decision, recorded in the M9 report ([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result ledger, Open question 6) |
+| Pending-result ledger saturated | **fail closed** (F-090-17). An unacknowledged result is never silently discarded in a way that can under-count delivered water; saturation is emitted as a durable, visible fault and clears as acknowledgements free space. The exact behaviour - including whether actuation is refused while saturated - is an M9 decision, recorded in the M9 report ([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result ledger, Open question 6) |
 | Power loss mid-dose | boot → pump off → report `interrupted` |
 | Watchdog reset | same |
 | Pump run exceeds the limit | independent timer de-energises; `pump_fault`; further commands refused |
@@ -361,7 +361,7 @@ The saturated-ledger case is the same sentence one step later: **if the device
 cannot record what it has already pumped, it must not keep pumping on the
 assumption that someone else is counting.** The edge's rolling 24-hour cap is
 derived from the rows results produce, so a quietly dropped result under-counts
-delivered water — and under-counting is the direction that waters again too
+delivered water - and under-counting is the direction that waters again too
 soon. This is why the event buffer's "evict oldest and record a gap" is not
 transferable here: a gap tells the edge it is missing a *record*, while a
 dropped result leaves the edge's *arithmetic* wrong with nothing to notice.
@@ -370,11 +370,11 @@ dropped result leaves the edge's *arithmetic* wrong with nothing to notice.
 
 M9 moves three invariants from "simulator-verified" to "firmware-verified":
 
-- **SAFETY-002** — F-090-39 and the shared validator's TTL check.
-- **SAFETY-007** — F-090-32, F-090-36, F-090-37. The hard limits are compile-time
+- **SAFETY-002** - F-090-39 and the shared validator's TTL check.
+- **SAFETY-007** - F-090-32, F-090-36, F-090-37. The hard limits are compile-time
   constants in the shared crate; no message can change them
   ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
-- **SAFETY-011** — F-090-30, -31, -34, -35, -38. This invariant genuinely
+- **SAFETY-011** - F-090-30, -31, -34, -35, -38. This invariant genuinely
   requires firmware; the simulator can only model it.
 
 F-090-31 deserves emphasis because it is the one thing software cannot fix: the
@@ -393,7 +393,7 @@ a configurable level.
 
 Edge-side: the firmware is just another device; every M4 metric applies.
 
-No Prometheus endpoint on the device — status telemetry is the channel, and an
+No Prometheus endpoint on the device - status telemetry is the channel, and an
 HTTP server on a constrained device would be surface area for no benefit.
 
 ## Testing strategy
@@ -403,20 +403,20 @@ Four layers, only one needing a board:
 1. **Host unit tests** of `src/app/` with fake adapters: boot sequence ordering,
    interrupted-dose detection, dedup ring eviction and persistence, command
    validation dispatch, config version handling, NVS round trip, daily-total
-   rollover, and **pending-result ledger saturation** — filling it, asserting
+   rollover, and **pending-result ledger saturation** - filling it, asserting
    the fail-closed behaviour F-090-17 requires, power-cycling at the boundary,
    and draining it with acknowledgements. Saturation is reachable on a host with
    fake adapters and needs no board, so there is no excuse for leaving it
    untested until it happens in a plant. This covers SAFETY-002, -007, -011 with
    no hardware.
 2. **Compile verification** for the ESP target on every relevant change, for
-   every board profile that exists — one in M9, two once the XIAO profile is
+   every board profile that exists - one in M9, two once the XIAO profile is
    added.
 3. **Structural board-isolation check**, run as an ordinary test in the
    firmware workspace: a literal GPIO number or pin polarity outside
    `src/board/` fails the suite. Board isolation that is only a convention stops
    being true the first time somebody is in a hurry.
-4. **Conformance (M9-014)** — the same scenario script drives the simulator and
+4. **Conformance (M9-014)** - the same scenario script drives the simulator and
    firmware-with-fake-adapters, asserting identical published message sequences
    modulo ids and timestamps. This is what catches behavioural divergence the
    type system cannot.
@@ -447,8 +447,8 @@ With a board attached: HIL-1 and HIL-2 from
 - [ ] Host tests cover boot safety, interrupted dose, dedup ring, and command
       validation.
 - [ ] The pending-result ledger's capacity and saturation behaviour are
-      **decided and written down** — in the M9 report and in this PRD's Open
-      question 5 — rather than left implicit in the ring implementation.
+      **decided and written down** - in the M9 report and in this PRD's Open
+      question 5 - rather than left implicit in the ring implementation.
 - [ ] A saturated ledger **fails closed**: no unacknowledged watering result is
       silently discarded in a way that can under-count delivered water, and the
       decision on whether new actuation is refused while saturated is stated
@@ -469,7 +469,7 @@ With a board attached: HIL-1 and HIL-2 from
 - [ ] **With a board:** a duplicate `command_id` across a power cycle is still
       deduplicated (the NVS ring survived).
 - [ ] **With a board:** an oversized command is clamped or rejected.
-- [ ] **With a board:** HIL-1 passes — the pump line never asserts across 20
+- [ ] **With a board:** HIL-1 passes - the pump line never asserts across 20
       resets, a watchdog reset, and 10 mid-boot power cuts.
 - [ ] **With a board:** withholding `edge.time` causes every water command to be
       refused while telemetry continues.
@@ -490,7 +490,7 @@ completed and reviewed before hardware arrives.
 - Hardware: one official **Espressif ESP32-C3-DEVKITM-1-N4X** and a USB data
   cable. Nothing analogue. Any
   ESP32-C3 board works for the host and compile criteria; the board-dependent
-  criteria — HIL-1 in particular — assume the DEVKITM-1's exposed pins. A real
+  criteria - HIL-1 in particular - assume the DEVKITM-1's exposed pins. A real
   board is required to complete the hardware-verification criteria honestly.
 
 ## Open questions
@@ -502,8 +502,8 @@ completed and reviewed before hardware arrives.
    [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md).
 2. ~~**Whether stock Rust 1.98.0 can build `riscv32imc-esp-espidf` directly.**~~
    **Resolved 2026-09-02 (M9-001): it cannot.** `rustup target add` refuses the
-   triple on 1.98.0 — it is a recognised tier-3 target with no distributed
-   `std` — so `std` is built from source with `-Z build-std=std,panic_abort`,
+   triple on 1.98.0 - it is a recognised tier-3 target with no distributed
+   `std` - so `std` is built from source with `-Z build-std=std,panic_abort`,
    which is nightly-only. The firmware image workspace pins
    `nightly-2026-07-01`. The host workspace is unchanged at 1.98.0, and so is
    `firmware/node-app`, where the safety logic and its tests live.
@@ -517,7 +517,7 @@ completed and reviewed before hardware arrives.
    output directory over 88 characters, so `CARGO_TARGET_DIR` must be short.
    With those three the native Windows build works, and the Linux-container
    fallback remains documented and is what M9-002's CI job exercises.
-4. **Telemetry ring size (16)** — a balance between RAM and gap tolerance. Easily
+4. **Telemetry ring size (16)** - a balance between RAM and gap tolerance. Easily
    tuned; nothing depends on it.
 5. ~~**The pending-result ledger's capacity and saturation behaviour.**~~
    **Resolved 2026-09-02 (M9-011): capacity 16, no eviction, actuation refused
@@ -532,8 +532,8 @@ completed and reviewed before hardware arrives.
      held; and `delivered_today_ml` rides on every result and in
      `device.status`, giving the edge a running total to reconcile against.
    - **The durable fault:** latched once on the crossing into saturation and
-     cleared on the crossing back — a state, not one event per refused command
-     — reported in status with the volume the edge has not yet counted.
+     cleared on the crossing back - a state, not one event per refused command
+     \- reported in status with the volume the edge has not yet counted.
    - **Recovery:** per `command_id`. An acknowledgement removes exactly the
      named entry, one for an entry not held is a no-op, and freeing a slot
      below the threshold clears the fault. Nothing is re-keyed, so nothing can
@@ -548,7 +548,7 @@ completed and reviewed before hardware arrives.
    **Why 16, and why the reserve.** 16 matches `COMMAND_DEDUP_RING`: a deeper
    ledger could hold a result for a command the ring had forgotten. Actuation
    stops one slot early because a refusal is itself a `command.result` and needs
-   somewhere to live — without the reserve the device could reach a state where
+   somewhere to live - without the reserve the device could reach a state where
    it cannot record the refusal it just issued.
 
    Tested in `firmware/node-app/src/ledger.rs` and
@@ -557,7 +557,7 @@ completed and reviewed before hardware arrives.
 
 6. **Which board actually gets deployed on battery.** The XIAO ESP32-C3 is the
    candidate; a custom ESP32-C3 PCB is the plausible end state. Deliberately
-   unresolved here — M10-012 measures, and the board layer means the answer
+   unresolved here - M10-012 measures, and the board layer means the answer
    costs a file rather than a refactor.
 
 ## Future work
@@ -569,6 +569,6 @@ completed and reviewed before hardware arrives.
 - Light sleep and further power techniques, if M10-012's measurements show deep
   sleep alone does not reach the target.
 - `no_std` firmware for battery nodes, reconsiderable per
-  [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) — though deep-sleep
+  [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) - though deep-sleep
   current is dominated by board hardware rather than by whether the firmware links
   `std`, so it is likely the wrong lever.

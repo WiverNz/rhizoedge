@@ -1,4 +1,4 @@
-# Real ESP32-C3 virtual-actuator evidence — 2026-10-16
+# Real ESP32-C3 virtual-actuator evidence - 2026-10-16
 
 Logical execution and real NVS only. No GPIO/HIL claim. See [M9 report](../reports/M9.md) §13.
 

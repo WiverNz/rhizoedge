@@ -1,4 +1,4 @@
-# Issue M1-016 — Create the rhizo-policy crate
+# Issue M1-016 - Create the rhizo-policy crate
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-014, M1-012
 
@@ -17,11 +17,11 @@ Establish `rhizo-policy` with its state and decision types, `no_std` and pure.
 
 - `crates/policy` as workspace member `rhizo-policy`, `#![no_std]` + `alloc`
 - Depends only on `rhizo-mqtt-contract`; no I/O, no clock, no `std` in the default build
-- `OfflineState` — cycle state, dose count, budget accumulator, cooldown remaining, confirm elapsed
-- `OfflineInputs` — latest sample per required kind with age, leak, tank, pump health
-- `OfflineDecision` — `Idle` | `Confirming` | `Dose` | `WaitAbsorption` | `Cooldown` | `Refuse(reason)`
+- `OfflineState` - cycle state, dose count, budget accumulator, cooldown remaining, confirm elapsed
+- `OfflineInputs` - latest sample per required kind with age, leak, tank, pump health
+- `OfflineDecision` - `Idle` | `Confirming` | `Dose` | `WaitAbsorption` | `Cooldown` | `Refuse(reason)`
 - `RefuseReason` covering every gate step in offline-autonomy.md §4
-- `MonotonicMillis` newtype — elapsed time is a parameter, never read
+- `MonotonicMillis` newtype - elapsed time is a parameter, never read
 
 ## Non-goals
 
@@ -40,7 +40,7 @@ Every absent-able input is `Option` or an explicit tri-state, exactly as in
 shape exists to prevent.
 
 The crate must not read a clock. `evaluate_offline` will take
-`elapsed: MonotonicMillis` as a parameter — that is what makes SAFETY-015
+`elapsed: MonotonicMillis` as a parameter - that is what makes SAFETY-015
 structural rather than disciplined, and what makes the property tests trivial.
 
 Add it to `[workspace.dependencies]` so `rhizo-domain` and, later, the firmware

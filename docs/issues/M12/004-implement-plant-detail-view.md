@@ -1,6 +1,6 @@
-# Issue M12-004 — Implement the plant detail view
+# Issue M12-004 - Implement the plant detail view
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M12-002
@@ -8,7 +8,7 @@
 ## Context
 
 Where the operator decides whether to trust the system: current values, the
-recommendation, and — crucially — **why**.
+recommendation, and - crucially - **why**.
 
 ## Goal
 
@@ -39,7 +39,7 @@ Showing a stale reading as if current is the presentation failure with real
 consequences: it produces exactly the wrong human response, since the operator
 concludes the plant is fine when the system has actually lost sight of it.
 
-Reasons are rendered from the API's structured values — the UI does not
+Reasons are rendered from the API's structured values - the UI does not
 recompute them.
 
 ## Acceptance criteria

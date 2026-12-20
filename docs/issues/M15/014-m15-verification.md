@@ -1,4 +1,4 @@
-# Issue M15-014 — M15 verification
+# Issue M15-014 - M15 verification
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-013
 
@@ -55,7 +55,7 @@ plants **before** M15-012 merges, store it as a fixture, and compare. Rerunning
 the suites and observing that they pass is not the same claim.
 
 The constants are starting values and this is where they stop being guesses. A
-value that moves needs its evidence in the report — how many plants, over how
+value that moves needs its evidence in the report - how many plants, over how
 long, and what went wrong at the old value. A value that stays needs a sentence
 saying it was checked.
 
@@ -101,12 +101,12 @@ cargo run -p rhizo-docscheck
 
 ## Documentation impact
 
-- `docs/reports/M15.md` — new.
-- `ROADMAP.md` — M15 status, and the §7 note that a deterministic per-plant
+- `docs/reports/M15.md` - new.
+- `ROADMAP.md` - M15 status, and the §7 note that a deterministic per-plant
   estimator is not the machine learning that remains out of scope.
-- `CLAUDE.md` §1 — the status table.
-- `docs/architecture/safety-invariants.md` — SAFETY-022 enforced, with its tests.
-- `docs/testing/failure-scenarios.md` — the new scenarios.
+- `CLAUDE.md` §1 - the status table.
+- `docs/architecture/safety-invariants.md` - SAFETY-022 enforced, with its tests.
+- `docs/testing/failure-scenarios.md` - the new scenarios.
 
 ## Files likely affected
 

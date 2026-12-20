@@ -637,7 +637,7 @@ pub async fn persist_replay(
 ///
 /// The mapping is deliberately narrow. `history.gap`, `watering.offline_autonomous`
 /// and `policy.activated` have canonical catalogue kinds of their own; every
-/// other device event — including a device-side `lockout.set` — becomes
+/// other device event - including a device-side `lockout.set` - becomes
 /// `device.event`. A device lockout is not the plant lockout ADR-005's
 /// `lockout.set` describes, and giving it that kind would put a device-shaped
 /// payload where the cloud expects a plant-shaped one.
@@ -656,7 +656,7 @@ async fn emit_replayed_event(
     match (&event.kind, autonomous) {
         // A dose the edge could not attribute is *not* emitted here. The cloud
         // projects a watering event against a plant, and this dose has no plant
-        // yet — `control::reconcile` is where the fallback attribution happens,
+        // yet - `control::reconcile` is where the fallback attribution happens,
         // and that is where its event is emitted, from the transaction that
         // decides the answer.
         (EventKind::WateringOfflineAutonomous, Some((None, _, _))) => Ok(()),
@@ -710,7 +710,7 @@ async fn update_replay_progress(
 }
 /// The highest `device_seq` such that every sequence at or below it is committed.
 ///
-/// Returns `None` when the committed events form no prefix at all — a
+/// Returns `None` when the committed events form no prefix at all - a
 /// suffix-only replay, where the device's buffer starts above anything the edge
 /// holds. Protocol section 5.13 is explicit that a prefix which skips a hole is
 /// a lie about what the edge holds, so the honest answer there is "nothing",
@@ -1055,7 +1055,7 @@ pub async fn persist_status_with_transitions(
         // emitted `device.capabilities_changed`, which the cloud does not
         // recognise: every capability change would have been preserved in the
         // ledger and rejected for projection. The *edge* device-event kind is
-        // still `capabilities_changed` — that is a different vocabulary, local
+        // still `capabilities_changed` - that is a different vocabulary, local
         // to `device_events`, and it is deliberately unchanged.
         crate::repo::outbox::emit(
             &mut tx,

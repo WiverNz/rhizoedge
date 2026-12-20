@@ -5,7 +5,7 @@
 //! nothing in the project could generate the behaviour it reasons about. These
 //! tests are that producer, run against Mosquitto because retention, the Last
 //! Will, and the difference between a clean and an unclean disconnect are broker
-//! behaviour — testing them against a mock would be testing a model of MQTT.
+//! behaviour - testing them against a mock would be testing a model of MQTT.
 //!
 //! Everything runs on the accelerated clock. A test that waited out a real
 //! 900-second wake interval is the anti-goal `time-model.md` §8 names.
@@ -26,7 +26,7 @@ const WAKE_SECONDS: &str = "60";
 /// Clears whatever retained status a previous test left on the broker.
 ///
 /// Retention outlives a test process, so without this a run would assert on the
-/// last test's announcement rather than this one's — and would pass or fail
+/// last test's announcement rather than this one's - and would pass or fail
 /// depending on the order the harness happened to choose.
 async fn clear_retained_status(broker: &support::TestBroker, device_id: &str) {
     let publisher = broker
@@ -225,7 +225,7 @@ async fn a_battery_device_wakes_publishes_and_sleeps_again() {
 }
 
 /// SCEN-112. A device that leaves without announcing fires its Last Will, and
-/// the will says `connection_lost` — never `sleeping`. An unannounced absence is
+/// the will says `connection_lost` - never `sleeping`. An unannounced absence is
 /// never presented as an expected one (SAFETY-021).
 #[tokio::test]
 async fn sleep_without_announcing_fires_the_last_will() {

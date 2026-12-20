@@ -9,7 +9,7 @@
 //!
 //! The ordering is the whole point. The retained sleep announcement replaces the
 //! retained online status, so a fresh subscriber sees a *sleeping* device rather
-//! than a stale online one — and the Edge opens a bounded wake window from its
+//! than a stale online one - and the Edge opens a bounded wake window from its
 //! own receipt time. Publishing after disconnecting is not possible, and
 //! disconnecting without announcing is what the `sleep-without-announcing`
 //! fault does on purpose: it fires the Last Will, which is `connection_lost`,
@@ -23,7 +23,7 @@
 //!
 //! `awake_budget_seconds` bounds an *idle* wake. An active watering cycle
 //! extends it: a budget that could truncate a dose would be a way to strand an
-//! energised pump, which the independent run guard would then have to catch —
+//! energised pump, which the independent run guard would then have to catch -
 //! correct, but a much worse design than not sleeping mid-dose.
 use rhizo_mqtt_contract::payload::{PowerMode, PowerStatus, WakeReason};
 
@@ -215,7 +215,7 @@ impl PowerState {
     /// Whether the device should go back to sleep now.
     ///
     /// `busy` is true while a watering cycle is in flight, and it holds the
-    /// device awake for as long as it takes — the awake budget bounds an idle
+    /// device awake for as long as it takes - the awake budget bounds an idle
     /// wake only.
     #[must_use]
     pub const fn should_sleep(&self, busy: bool) -> bool {

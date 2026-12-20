@@ -3,8 +3,8 @@
 //!
 //! A property test rather than a handful of cases, because the interesting
 //! corruptions are the ones nobody thought to write down. It generates
-//! arbitrary damage — truncation, bit flips, random bytes, plausible-looking
-//! JSON with the wrong shapes — and asserts the same four things every time.
+//! arbitrary damage - truncation, bit flips, random bytes, plausible-looking
+//! JSON with the wrong shapes - and asserts the same four things every time.
 //!
 //! The failure this guards against is the tempting one: "the state file is
 //! broken, so start fresh". A fresh start forgets the deduplication ring, the
@@ -143,8 +143,8 @@ fn a_device_with_history() -> PersistentState {
 /// Asserts the four properties that must hold after **any** load of a damaged
 /// file.
 fn assert_never_more_permissive(loaded: &PersistentState, history: &PersistentState) {
-    // The load either preserved the safety history exactly — the damage was
-    // harmless, say a byte flipped inside whitespace — or it lost some of it,
+    // The load either preserved the safety history exactly - the damage was
+    // harmless, say a byte flipped inside whitespace - or it lost some of it,
     // in which case actuation MUST be disabled.
     //
     // Stated as one implication rather than two branches on purpose. Branching

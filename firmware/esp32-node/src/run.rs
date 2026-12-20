@@ -1,4 +1,4 @@
-//! The device loop: connect, publish, dispatch, and — in battery mode — sleep.
+//! The device loop: connect, publish, dispatch, and - in battery mode - sleep.
 //!
 //! # Where the decisions are not
 //!
@@ -75,7 +75,7 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
 
 /// Runs one connected session until it drops.
 ///
-/// Returns when the session ends, so the caller can back off and reconnect —
+/// Returns when the session ends, so the caller can back off and reconnect -
 /// **without limit**, because a device that gives up needs a human.
 pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     context: &mut Context<'_, N, P>,
@@ -179,7 +179,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
 /// # Why this exists at all
 ///
 /// Without it the loop's answer to a dead router is to sleep and retry, and a
-/// device provisioned with a validated policy does nothing for its plant —
+/// device provisioned with a validated policy does nothing for its plant -
 /// which is the whole of what ADR-015 promises. The safety logic was written
 /// and host-tested from the start; this is the wiring that lets the image reach
 /// it.
@@ -189,7 +189,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
 /// An isolated device is still a fully functioning sensor node (protocol §5.12).
 /// Readings go to the ring so a reconnection replays them, and the evaluation
 /// runs on the batch that was **just read** rather than on whatever the
-/// connected path last published — one reading, one decision, no window in
+/// connected path last published - one reading, one decision, no window in
 /// which a decision rests on a reading the device no longer believes.
 ///
 /// # It returns on a deadline rather than on a connection
@@ -270,7 +270,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
 
     // The hold keeps a battery device awake across its own dose, exactly as the
     // commanded path does, and releases on drop so no error path below can
-    // leave it awake for ever — or let it sleep mid-dose.
+    // leave it awake for ever - or let it sleep mid-dose.
     let hold = cycle.acquire_hold();
     let outcome = driver.step(
         context.state,
@@ -289,8 +289,8 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     cycle.sync_holds();
     log::info!("isolated evaluation for {plant_id}: {outcome:?}");
 
-    // Persisted when the evaluation produced something durable to remember — a
-    // dose, a buffered refusal, a fault — and not for a plain `Waiting`, which
+    // Persisted when the evaluation produced something durable to remember - a
+    // dose, a buffered refusal, a fault - and not for a plain `Waiting`, which
     // only advances counters. A device sitting idle through a week-long outage
     // would otherwise write NVS once per sampling interval for nothing, and
     // this part has a flash-endurance limit.
@@ -329,7 +329,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                         publish_online_status(context, session, clock, cycle, now_mono);
                     }
                 }
-                // An ignored `edge.time` updates nothing at all — not the
+                // An ignored `edge.time` updates nothing at all - not the
                 // clock, not the last applied value, and not the validity
                 // window. The shared `TimeSyncState` is what guarantees that.
             }
@@ -358,7 +358,7 @@ fn dispatch<N: NvsStore, P: Pump>(
             if let Ok(envelope) = Envelope::<WaterCommand>::from_json(payload) {
                 // The hold is acquired before actuation and released when the
                 // guard drops, so no error path can leave a battery device
-                // awake for ever — or asleep mid-dose.
+                // awake for ever - or asleep mid-dose.
                 let hold = cycle.acquire_hold();
                 let inputs = gate_inputs(context, clock, now_mono);
                 let started_mono = monotonic_ms();
@@ -629,7 +629,7 @@ fn publish_online_status<N: NvsStore, P: Pump>(
 /// Reads one batch from whatever sensors are fitted.
 ///
 /// The one place the sensor set is assembled, so the connected path and the
-/// isolated path can never read *different* sensors — which would make an
+/// isolated path can never read *different* sensors - which would make an
 /// autonomous decision rest on inputs no published telemetry ever showed.
 ///
 /// The explicit bench-sensors build feeds advisory fake samples through this
@@ -794,7 +794,7 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
         Some("sleeping".to_owned()),
     );
     // A sleep announcement that would not open a wake window is not an
-    // announcement — the edge would read it as an unexplained absence. Better
+    // announcement - the edge would read it as an unexplained absence. Better
     // to stay awake than to disappear unannounced.
     if status.announced_sleep_interval_seconds().is_none() {
         log::warn!("sleep announcement would not open a wake window; staying awake");
@@ -808,7 +808,7 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
     log::info!("sleep announcement published packet_id={packet_id}");
 
     // F-090-52: the PUBACK is observed before sleep is entered. The broker's
-    // acknowledgement is enough *here* — unlike a `command.result`, a sleep
+    // acknowledgement is enough *here* - unlike a `command.result`, a sleep
     // announcement is a retained message the broker will serve to the edge
     // whenever it asks, so the broker having it is the guarantee that matters.
     let deadline = monotonic_ms().saturating_add(5_000);

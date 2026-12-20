@@ -10,7 +10,7 @@
 //!
 //! **`event_id` is generated once, at buffering time, and never regenerated on
 //! replay.** That is the whole of it. A device that regenerated ids would defeat
-//! the edge's deduplication and create duplicate watering history — SAFETY-016's
+//! the edge's deduplication and create duplicate watering history - SAFETY-016's
 //! central failure, and the one that turns "the plant was watered once" into
 //! "the plant was watered three times" in the record the operator trusts.
 //!
@@ -24,7 +24,7 @@
 //! # A gap is data
 //!
 //! When eviction loses events the range and count are recorded and replayed as
-//! a `history.gap` event — reported, stored, and visible in the plant's history,
+//! a `history.gap` event - reported, stored, and visible in the plant's history,
 //! never silently absorbed (SAFETY-020).
 
 use rhizo_mqtt_contract::payload::{
@@ -40,7 +40,7 @@ pub const AUDIT_CAPACITY: usize = 64;
 pub const TELEMETRY_CAPACITY: usize = 256;
 /// How many events go in one replay batch.
 ///
-/// Small enough that a full buffer is several batches — so `complete: true` on
+/// Small enough that a full buffer is several batches - so `complete: true` on
 /// the last one is a property with something to be last *of*, rather than a flag
 /// on the only message ever sent.
 pub const REPLAY_BATCH: usize = 32;
@@ -236,7 +236,7 @@ impl EventBufferState {
             }
             None => {
                 // No `device_seq` yet. A marker takes its sequence when it is
-                // sealed, not when the first loss happens — see `seal_gap`.
+                // sealed, not when the first loss happens - see `seal_gap`.
                 self.gap = Some(GapMetadata {
                     event_id: EventId::from_uuid(gap_id(lost_seq, monotonic_ms)),
                     monotonic_ms,
@@ -266,14 +266,14 @@ impl EventBufferState {
     /// Because acknowledgement is cumulative. A marker that took its sequence
     /// at the moment of the first loss would sit *below* events buffered
     /// afterwards, so an acknowledgement covering those events would also cover
-    /// a marker the edge had never been sent — and, being cumulative, no later
+    /// a marker the edge had never been sent - and, being cumulative, no later
     /// acknowledgement could ever cover it again. The marker would be
     /// undeletable, and the loss it describes would never reach the edge.
     ///
     /// Taking the sequence at seal time makes that impossible by construction:
     /// a marker's sequence is always above every sequence the edge could have
     /// acknowledged, because it did not exist when the edge spoke. The range of
-    /// the loss is carried by `from_seq`/`to_seq`, which is where it belongs —
+    /// the loss is carried by `from_seq`/`to_seq`, which is where it belongs -
     /// the marker's own sequence only ever meant "where it sits in the replay".
     ///
     /// The push deliberately bypasses the tier capacity check. A marker is one
@@ -329,7 +329,7 @@ impl EventBufferState {
     /// Always returns at least one batch, and the last always sets
     /// `complete: true`. An empty buffer still produces one complete batch,
     /// because the edge holds every plant on a reconnecting device in
-    /// `Uncertain` until it sees that flag — a device with nothing to say still
+    /// `Uncertain` until it sees that flag - a device with nothing to say still
     /// has to say so, or the plant waits forever (protocol §5.4, SAFETY-016).
     #[must_use]
     pub fn replay_batches(&self, batch_size: usize) -> Vec<DeviceEventBatch> {
@@ -370,7 +370,7 @@ impl EventBufferState {
     /// Applies a cumulative acknowledgement, returning what it did.
     ///
     /// Until an acknowledgement arrives, events are retained and replayed
-    /// again — so an edge that crashes mid-reconciliation loses nothing; it
+    /// again - so an edge that crashes mid-reconciliation loses nothing; it
     /// simply replays.
     ///
     /// Three refusals, all fail-closed:
@@ -423,7 +423,7 @@ impl EventBufferState {
 /// A deterministic identifier for a gap marker.
 ///
 /// Derived from the loss it describes rather than drawn at random, so the same
-/// gap regenerates the same id if it is ever rebuilt from the same facts — and
+/// gap regenerates the same id if it is ever rebuilt from the same facts - and
 /// so a test can assert on it. Uniqueness comes from the sequence, which is
 /// monotonic within a boot.
 fn gap_id(lost_seq: u64, monotonic_ms: u64) -> uuid::Uuid {
@@ -521,7 +521,7 @@ mod tests {
         assert_eq!(seen.len(), 10, "ten distinct events");
         assert!(
             seen.values().all(|count| *count == 3),
-            "each replayed three times, under the same id every time — which is \
+            "each replayed three times, under the same id every time - which is \
              what lets the edge collapse them to one"
         );
     }
@@ -652,7 +652,7 @@ mod tests {
     /// edge deduplicates on `event_id`.
     ///
     /// If a sent marker could keep growing, the edge would hold the version it
-    /// saw first — the *smaller* one — for ever, and under-report the loss.
+    /// saw first - the *smaller* one - for ever, and under-report the loss.
     /// Losses after a seal therefore open a new marker with its own id, rather
     /// than widening the one already on the wire.
     #[test]
@@ -817,7 +817,7 @@ mod tests {
     }
 
     /// A gap can only be acknowledged once the edge could actually have seen
-    /// it — which means once it has been sealed and replayed.
+    /// it - which means once it has been sealed and replayed.
     ///
     /// An acknowledgement is a statement about what the edge has durably
     /// persisted. While a marker is still accumulating it has never left the
@@ -856,7 +856,7 @@ mod tests {
         assert!(state.replay_events().is_empty());
     }
 
-    /// Once sealed, a marker is acknowledged by sequence like any other event —
+    /// Once sealed, a marker is acknowledged by sequence like any other event -
     /// there is no special case, which is the point of sealing.
     #[test]
     fn a_sealed_gap_is_cleared_by_an_acknowledgement_that_covers_its_sequence() {
@@ -933,8 +933,8 @@ mod tests {
         );
     }
 
-    /// A retransmitted acknowledgement — the edge published it twice, or the
-    /// device's own ack of it was lost — must be a no-op, not a second deletion.
+    /// A retransmitted acknowledgement - the edge published it twice, or the
+    /// device's own ack of it was lost - must be a no-op, not a second deletion.
     #[test]
     fn a_duplicate_acknowledgement_is_idempotent() {
         let mut state = EventBufferState::default();
@@ -959,7 +959,7 @@ mod tests {
     /// The fail-closed case: an acknowledgement for a sequence the device never
     /// issued is refused whole, and deletes nothing.
     ///
-    /// The alternative — clamping it to the highest known sequence — would turn
+    /// The alternative - clamping it to the highest known sequence - would turn
     /// a corrupted or misaddressed field into "delete the entire buffer". The
     /// device only ever discards history it can match to something it sent.
     #[test]
@@ -987,7 +987,7 @@ mod tests {
         assert!(state.acknowledge(highest).changed());
     }
 
-    /// An empty device has issued nothing, so it can acknowledge nothing —
+    /// An empty device has issued nothing, so it can acknowledge nothing -
     /// including sequence 0, which is a real sequence only once allocated.
     #[test]
     fn a_device_that_has_issued_nothing_refuses_every_acknowledgement() {

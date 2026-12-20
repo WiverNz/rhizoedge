@@ -1,4 +1,4 @@
-# Issue M15-012 — Allow an adaptive dose inside the safety limits
+# Issue M15-012 - Allow an adaptive dose inside the safety limits
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-011
 
@@ -9,7 +9,7 @@ it should be reviewed as such. Everything before it is inference; this is
 actuation.
 
 `IrrigationDecision::IssueDose` currently carries `inputs.automation.dose_ml`
-verbatim, and its doc comment says "never a computed volume", citing F-060-23 —
+verbatim, and its doc comment says "never a computed volume", citing F-060-23 -
 which is the publish-retry requirement and has nothing to do with volumes. The
 requirement it means is **F-050-23**: "derived from profile `dose_ml`, never
 from an unbounded computation". A computation whose ceiling *is* `dose_ml`
@@ -66,13 +66,13 @@ explanation, and this is the one number in the system an operator will most want
 explained.
 
 One behaviour change to state rather than discover: `budget::dose_fits` **refuses**
-rather than clamping, and M15 does not change that — but a 12 ml adaptive dose
+rather than clamping, and M15 does not change that - but a 12 ml adaptive dose
 can now fit under a cap that a 40 ml static dose would have crossed. SAFETY-006
 bounds the 24-hour **total**, and any dose fitting under it is permitted by the
 invariant's own definition. Test it explicitly, both directions.
 
 Where the proposal *exceeds* `dose_ml`, the clamp binds and the explanation says
-so. Raising `dose_ml` stays an operator decision — F-150-16 and ADR-019 §5, and
+so. Raising `dose_ml` stays an operator decision - F-150-16 and ADR-019 §5, and
 the reason there is no "the model asked for more, so allow more" path anywhere.
 
 ## Acceptance criteria

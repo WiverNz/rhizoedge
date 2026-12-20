@@ -1,4 +1,4 @@
-# Issue M3-014 — Implement graceful shutdown and startup state restoration
+# Issue M3-014 - Implement graceful shutdown and startup state restoration
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
 
@@ -42,11 +42,11 @@ and the hung-task timeout, but a signal handler and a process exit code only
 exist in a process, so they could not have shown what the criterion claims. The
 supervisor tests remain; `tests/shutdown.rs` was added alongside them, together
 with a guard test asserting that an *unhandled* SIGTERM still kills a process
-with no exit code — without which `sigterm_exits_zero` could pass vacuously.
+with no exit code - without which `sigterm_exits_zero` could pass vacuously.
 
 ## Acceptance criteria
 
-- [x] SIGTERM exits 0 with no partial transaction — verified at the **process**
+- [x] SIGTERM exits 0 with no partial transaction - verified at the **process**
       level by `tests/shutdown.rs::sigterm_exits_zero`, which spawns the real
       binary, delivers a real `SIGTERM`, and asserts `code() == Some(0)` and
       `signal() == None`. A process with no handler is *terminated by* the

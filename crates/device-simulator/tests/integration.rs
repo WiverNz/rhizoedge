@@ -75,7 +75,7 @@ async fn every_connect_restores_exactly_the_normative_subscriptions() {
         .edge_subscriber("test-subs-edge", &status_topic(DEVICE))
         .await;
     // Every subscription is now an exact topic, so each can be published to
-    // directly — there is no wildcard needing a concrete member chosen for it.
+    // directly - there is no wildcard needing a concrete member chosen for it.
     let concrete = topics(DEVICE);
 
     for round in ["first connect", "after a reconnect"] {
@@ -101,7 +101,7 @@ async fn every_connect_restores_exactly_the_normative_subscriptions() {
 
         if round == "first connect" {
             // Force a disconnect the way the broker does when a second client
-            // claims the same client id — the device_id is the client id.
+            // claims the same client id - the device_id is the client id.
             support::evict(&broker, DEVICE).await;
             device
                 .next_step(RECEIVE_TIMEOUT, |s| {
@@ -118,7 +118,7 @@ async fn every_connect_restores_exactly_the_normative_subscriptions() {
 /// Nothing the device publishes is ever delivered back to it.
 ///
 /// The seam this replaces: the device used to subscribe to `commands/+`, which
-/// matches `commands/result` — its own output. MQTT 3.1.1 has no "no local"
+/// matches `commands/result` - its own output. MQTT 3.1.1 has no "no local"
 /// subscription option, so the only fix was to stop subscribing to a wildcard.
 ///
 /// The assertion is about **delivery**, not about the router discarding the
@@ -147,7 +147,7 @@ async fn nothing_the_device_publishes_is_delivered_back_to_it() {
         publish(&edge.client(), topic, r#"{"probe":true}"#, false).await;
     }
 
-    // Anything at all on one of those topics — dispatched or ignored — means the
+    // Anything at all on one of those topics - dispatched or ignored - means the
     // broker delivered it, which means a subscription matched it.
     let leaked = device
         .next_step(Duration::from_secs(3), |step| match step {
@@ -305,7 +305,7 @@ async fn a_clean_stop_publishes_offline_with_reason_shutdown() {
     assert_eq!(offline.json()["data"]["reason"], "shutdown");
 
     // A live delivery never carries the retain flag, whatever the publisher
-    // set — MQTT sets it only on messages served *from* the broker's store. So
+    // set - MQTT sets it only on messages served *from* the broker's store. So
     // the assertion that the status really was retained has to come from a
     // fresh subscriber, which is where a retained message is distinguishable.
     let mut fresh = broker
@@ -573,7 +573,7 @@ async fn edge_time_over_the_broker_makes_the_device_report_clock_synced() {
 /// ADR-002 calls a retained command topic the single most damaging mistake
 /// available in this protocol: the broker would redeliver it on every reconnect,
 /// indefinitely, watering the plant each time. Retained `time` is the same trap
-/// in a subtler form — it would set every reconnecting device's clock back to
+/// in a subtler form - it would set every reconnecting device's clock back to
 /// the moment of publication, making long-expired commands look valid and
 /// quietly defeating SAFETY-002.
 ///
@@ -721,7 +721,7 @@ async fn retained_topics_are_exactly_status_config_and_policy() {
 /// # The assertion has to be about delivery, not about the publish call
 ///
 /// Mosquitto's response to an ACL denial on publish is to **drop the message
-/// silently** — under MQTT 3.1.1 it still sends the PUBACK. So `publish()`
+/// silently** - under MQTT 3.1.1 it still sends the PUBACK. So `publish()`
 /// returns `Ok`, and a test that asserted on its result would pass whether the
 /// ACL existed or not. What must be asserted is that a subscriber never receives
 /// the message.
@@ -735,7 +735,7 @@ async fn acl_isolation_between_devices() {
     let theirs = Topic::Status(DeviceId::parse(OTHER).unwrap()).as_string();
 
     // The watcher uses the edge account, which is the only one with a
-    // fleet-wide view — asserting the edge can subscribe broadly at the same
+    // fleet-wide view - asserting the edge can subscribe broadly at the same
     // time.
     let mut watcher = broker
         .edge_subscriber("test-acl-watcher", "rhizo/v1/devices/+/#")
@@ -1031,7 +1031,7 @@ fn policy_payload(device_id: &str, plant: &str, version: u32) -> String {
 /// `config` (mqtt-v1.md §3), and a late-connecting device applies what the
 /// broker kept.
 /// `event.ack` end to end: the edge acknowledges a replay over the broker and
-/// the device releases exactly the covered prefix — and the acknowledgement
+/// the device releases exactly the covered prefix - and the acknowledgement
 /// leaves nothing retained behind it.
 ///
 /// The retention half is the one worth having a real broker for. A retained

@@ -22,7 +22,7 @@
 
 
 The Device Simulator is not a testing convenience. It is the component that
-makes M0–M8 possible without hardware, and it is the reference implementation of
+makes M0-M8 possible without hardware, and it is the reference implementation of
 the device side of the protocol.
 
 Its correctness requirement is unusual: **it must never be more permissive than
@@ -86,13 +86,13 @@ The overshoot and the drainage cap are the two features that matter most,
 because they are the ones that punish a naive controller. A controller that
 doses again immediately after seeing an overshoot-inflated reading, or that
 believes a dose beyond field capacity raised moisture proportionally, will
-misbehave — and should, in tests, before it does so with real water.
+misbehave - and should, in tests, before it does so with real water.
 
 ### Pot weight
 
 ```text
 weight_g = dry_weight_g + water_g + noise
-water_g += delivered_ml            (immediate — unlike VWC)
+water_g += delivered_ml            (immediate - unlike VWC)
 water_g -= evapotranspiration(dt)
 ```
 
@@ -109,8 +109,8 @@ ec_us_cm       = base_ec * (reference_vwc / current_vwc)  ± noise
                  + fertilisation events (step increase, then slow decay)
 ```
 
-EC rising as soil dries is the real relationship — concentration increases as
-water leaves — and reproducing it keeps the EC trend logic honest.
+EC rising as soil dries is the real relationship - concentration increases as
+water leaves - and reproducing it keeps the EC trend logic honest.
 
 ### Sensor noise
 
@@ -149,7 +149,7 @@ asserts both report the same scale at startup.
 
 ---
 
-## 5. The permissiveness rule — the critical constraint
+## 5. The permissiveness rule - the critical constraint
 
 The simulator has **exactly one** code path to actuation, and it goes through
 the shared validator:
@@ -166,8 +166,8 @@ There is no `--allow-any-dose`, no debug bypass, no test-only relaxation.
 Removing that call would be a visible change to a safety-critical file, and
 `safety_007_simulator_refuses_like_hardware` asserts the refusal directly.
 
-The simulator also maintains the same durable state the firmware does — a
-16-entry command dedup ring and an interrupted-dose record — persisted to a
+The simulator also maintains the same durable state the firmware does - a
+16-entry command dedup ring and an interrupted-dose record - persisted to a
 small JSON file so that `--restart` mid-dose reproduces SAFETY-011 behaviour
 faithfully.
 
@@ -260,7 +260,7 @@ faults for reproducible test runs.
 One process per device (`docker compose up --scale device-simulator=5` with a
 device id derived from the replica index). Separate processes rather than
 threads, because it reproduces independent connections, independent LWTs, and
-independent failure — which is what M13 needs to test.
+independent failure - which is what M13 needs to test.
 
 ---
 
@@ -282,6 +282,6 @@ When the ESP32 arrives, the simulator is not deleted. It remains:
   (a leak, an empty tank, a restart mid-dose)
 - the conformance reference in M9-014
 
-The M9 conformance test — same scenario against simulator and against
-firmware-with-fake-adapters, asserting identical message sequences — is what
+The M9 conformance test - same scenario against simulator and against
+firmware-with-fake-adapters, asserting identical message sequences - is what
 converts "the simulator is a good stand-in" from a hope into a checked property.

@@ -101,7 +101,7 @@ pub enum RejectReason {
     /// The device's durable pending-result ledger is saturated.
     ///
     /// Not a step of the shared gate. `validate_water_command` implements
-    /// protocol §5.8 steps 1–12 and this is step 13a: a **device-local
+    /// protocol §5.8 steps 1-12 and this is step 13a: a **device-local
     /// precondition on persistence**, checked after the gate has already
     /// accepted, which can only ever turn an acceptance into a refusal.
     ///
@@ -109,7 +109,7 @@ pub enum RejectReason {
     /// with `command.result.ack` (§5.14), so a device watering while the edge
     /// is down accumulates unacknowledged results in a bounded durable ledger.
     /// When that ledger is full the device cannot record what a further dose
-    /// delivered — and an unrecorded dose under-counts the edge's rolling
+    /// delivered - and an unrecorded dose under-counts the edge's rolling
     /// 24-hour budget (SAFETY-006), which is the direction that waters again
     /// too soon. So it refuses instead, and says why
     /// ([ADR-014](../../../../docs/adr/014-failure-and-retry-policy.md)
@@ -164,7 +164,7 @@ pub struct CommandResult {
 ///
 /// MQTT QoS 1 is **hop by hop**. The PUBACK a device receives for its
 /// `command.result` is written by the *broker*, on receipt, and says nothing
-/// about the edge — which may not have read the message yet, may crash before
+/// about the edge - which may not have read the message yet, may crash before
 /// it commits, and (with a clean session) will never be offered it again. A
 /// device that stopped retrying on that PUBACK would therefore drop a result
 /// the edge never recorded.
@@ -180,14 +180,14 @@ pub struct CommandResult {
 ///
 /// # Per `command_id`, not cumulative
 ///
-/// `event.ack` can be cumulative because replayed events carry a total order —
+/// `event.ack` can be cumulative because replayed events carry a total order -
 /// `device_seq`. Results have no such order: a `command_id` is a UUID minted by
 /// whoever issued the command. So the acknowledgement names exactly the result
 /// it covers, and a device clears that one entry.
 ///
 /// Idempotent in both directions: acknowledging a `command_id` the device is no
 /// longer holding is a no-op, and an edge that has already committed a result
-/// re-acknowledges it on every redelivery — which is what lets a device whose
+/// re-acknowledges it on every redelivery - which is what lets a device whose
 /// acknowledgement was lost make progress on its next retry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CommandResultAck {

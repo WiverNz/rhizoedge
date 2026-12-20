@@ -1,4 +1,4 @@
-# Issue M3-006 — Implement envelope decoding and received_at stamping
+# Issue M3-006 - Implement envelope decoding and received_at stamping
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-005, M1-004
 

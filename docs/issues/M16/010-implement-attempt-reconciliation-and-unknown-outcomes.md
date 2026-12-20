@@ -1,4 +1,4 @@
-# Issue M16-010 — Implement attempt reconciliation and unknown-outcome semantics
+# Issue M16-010 - Implement attempt reconciliation and unknown-outcome semantics
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-009
 
@@ -6,7 +6,7 @@
 
 This issue owns **SAFETY-023**, and it exists because the tidiest possible state
 machine is also the most dangerous one. A dose with no result looks, from the
-edge, exactly like a dose that never happened — and resolving it to "nothing was
+edge, exactly like a dose that never happened - and resolving it to "nothing was
 delivered" makes every diagram simpler and frees the budget of a plant that may
 have just received 40 ml.
 
@@ -56,7 +56,7 @@ model exists to close.
 monotonic in evidence: a replayed result may raise the evidence level and fill
 in a measured volume, and may never lower a recorded outcome from a fault to a
 success. A device retrying a result it already sent must be idempotent, and
-`command.result.ack` is published after the commit and also for a duplicate —
+`command.result.ack` is published after the commit and also for a duplicate -
 otherwise the device retries for ever.
 
 The reconciliation hold is **derived, not stored**, exactly as the existing one

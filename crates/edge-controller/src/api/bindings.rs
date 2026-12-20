@@ -507,7 +507,7 @@ mod tests {
     }
 
     /// SCEN-106: a monitoring-only plant is fully functional and its actuator
-    /// endpoint answers `null` rather than 404 — absence is normal.
+    /// endpoint answers `null` rather than 404 - absence is normal.
     #[tokio::test]
     async fn scen_106_a_monitoring_only_plant_is_first_class() {
         let api = ready().await;

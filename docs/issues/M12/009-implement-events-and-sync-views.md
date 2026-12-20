@@ -1,4 +1,4 @@
-# Issue M12-009 — Implement the events and sync views
+# Issue M12-009 - Implement the events and sync views
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -23,7 +23,7 @@ Expose diagnostics without a terminal.
 
 ## Non-goals
 
-- Acting on quarantined items — inspection only in V1.
+- Acting on quarantined items - inspection only in V1.
 
 ## Dependencies
 
@@ -35,7 +35,7 @@ A leak event is the highest-severity thing this system produces; it should
 be unmistakable in a list. Severity styling is the mechanism.
 
 Sync status matters because a silently broken cloud sync loses history without
-any local symptom — the pending count and last-success time are the only
+any local symptom - the pending count and last-success time are the only
 signals.
 
 ## Acceptance criteria

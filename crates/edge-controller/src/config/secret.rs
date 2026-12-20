@@ -34,7 +34,7 @@ impl Secret {
     /// Returns the underlying value.
     ///
     /// Every call site is a place a secret can escape. Keep them few, and keep
-    /// them next to the thing that genuinely needs the bytes — an MQTT
+    /// them next to the thing that genuinely needs the bytes - an MQTT
     /// connection, not a log line.
     #[must_use]
     pub fn expose(&self) -> &str {

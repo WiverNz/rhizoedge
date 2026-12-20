@@ -8,8 +8,8 @@
 //!
 //! [`Publication::new`] takes its retain flag from
 //! [`Topic::metadata`] rather than from the caller. Protocol §3 makes retention
-//! a property of the topic — `status`, `config`, and `policy` retained,
-//! everything else never — and a retained command topic is the single most
+//! a property of the topic - `status`, `config`, and `policy` retained,
+//! everything else never - and a retained command topic is the single most
 //! damaging mistake available in this protocol (ADR-002). Deriving the flag
 //! means a call site cannot get it wrong even by accident; there is no
 //! parameter to pass incorrectly.
@@ -116,13 +116,13 @@ impl Identity {
     /// Stamps a payload into a complete envelope and serialises it.
     ///
     /// `sequence` advances on every call, so a message that is built is a
-    /// message that was sent — gaps in the sequence mean loss, which is exactly
+    /// message that was sent - gaps in the sequence mean loss, which is exactly
     /// what the edge's gap detection is looking for.
     ///
     /// # Errors
     ///
     /// Returns the serialisation failure, which for these types can only mean a
-    /// non-finite float reached a payload — a protocol violation (§4) rather
+    /// non-finite float reached a payload - a protocol violation (§4) rather
     /// than a transient condition.
     pub fn seal<T: Serialize>(
         &mut self,

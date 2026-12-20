@@ -1,7 +1,7 @@
 //! No-delivery detection (M6-017, F-060-33).
 //!
-//! A pump that runs but delivers nothing — an air lock, a kinked tube, a dry
-//! line — is the most damaging plausible failure in this class of system,
+//! A pump that runs but delivers nothing - an air lock, a kinked tube, a dry
+//! line - is the most damaging plausible failure in this class of system,
 //! because the naive response is to escalate: the plant still reads dry, so the
 //! machine doses again, and again. The reservoir empties onto whatever the tube
 //! is actually pointing at.
@@ -11,7 +11,7 @@
 //! Requiring **moisture and weight** to be unresponsive avoids the obvious false
 //! positive: soil near field capacity may show no moisture rise even though
 //! water arrived, but the pot got heavier. Where no scale is fitted, moisture
-//! alone decides and the answer is necessarily less certain — which is stated
+//! alone decides and the answer is necessarily less certain - which is stated
 //! rather than hidden.
 //!
 //! # Unknown evidence stops escalation

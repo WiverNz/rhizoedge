@@ -41,7 +41,7 @@ pub fn report_interrupted(
     );
     crate::dedup::record(&mut state.dedup_ring, dose.command_id, result.clone());
     // The ledger is what makes "retried next boot" true. If it is full the
-    // result is still published once — but an interrupted dose carries unknown
+    // result is still published once - but an interrupted dose carries unknown
     // delivery, so unlike a rejection it is not safe to drop, and the ledger's
     // reserved slot is what keeps room for exactly this case.
     let _ = state.pending_results.insert(result.clone());

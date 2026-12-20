@@ -1,4 +1,4 @@
-# Issue M15-002 — Persist hydration epochs, observations, and model state
+# Issue M15-002 - Persist hydration epochs, observations, and model state
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-001
 
@@ -11,7 +11,7 @@ and the authoritative watering ledger.
 
 This is also the issue that ends the single-migration regime.
 `canonical_baseline_contains_the_final_schema` asserts `MIGRATOR.iter().count()
-== 1` and fails the moment a second migration file appears — deliberately, as
+== 1` and fails the moment a second migration file appears - deliberately, as
 the prompt to ask whether the first release has happened. By M15 it has
 (M13-013 ships release CI), so the answer is yes and the baseline stops
 absorbing changes here.
@@ -38,7 +38,7 @@ migration-regime change, with no estimator and no behaviour change.
 
 - Writing any observation. M15-003 and M15-005.
 - Reading any observation into an estimate. M15-004 onward.
-- Touching `watering_events`, `commands`, or `device_events` — they are the
+- Touching `watering_events`, `commands`, or `device_events` - they are the
   ledger and retention never sees them.
 
 ## Dependencies

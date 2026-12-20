@@ -1,10 +1,10 @@
-# Issue M8-011 — Implement the cloud failure scenarios
+# Issue M8-011 - Implement the cloud failure scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
 ## Context
 
-SCEN-060, -061, -062. SCEN-061 is the differential test — the strongest
+SCEN-060, -061, -062. SCEN-061 is the differential test - the strongest
 statement the project makes about edge-first correctness.
 
 ## Goal

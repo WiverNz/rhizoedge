@@ -1,4 +1,4 @@
-# Issue M1-013 — Ban direct clock access inside the domain crate
+# Issue M1-013 - Ban direct clock access inside the domain crate
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-012, M0-003
 
@@ -20,7 +20,7 @@ Enforce the clock-free constraint mechanically.
 
 ## Non-goals
 
-- Banning them elsewhere — binaries legitimately need a real clock.
+- Banning them elsewhere - binaries legitimately need a real clock.
 
 ## Dependencies
 
@@ -35,7 +35,7 @@ Prefer the per-crate approach so the ban is visible in the crate that has the
 constraint.
 
 The lint message is the documentation a future contributor will read at the
-moment they need it — make it say what to use instead.
+moment they need it - make it say what to use instead.
 
 ## Acceptance criteria
 

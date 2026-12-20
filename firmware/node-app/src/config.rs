@@ -8,7 +8,7 @@
 //! * **Invalid configuration is rejected and the previous retained**, never
 //!   partially applied.
 //! * **Unrecognised fields are ignored**, which is what makes adding a config
-//!   field non-breaking across mixed firmware versions — and also means an
+//!   field non-breaking across mixed firmware versions - and also means an
 //!   attempt to smuggle a safety limit through the config topic has no effect.
 //!   The hard limits are compile-time constants in the shared contract crate
 //!   and no message can reach them (ADR-011, SAFETY-007).

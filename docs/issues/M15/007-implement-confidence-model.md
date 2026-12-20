@@ -1,4 +1,4 @@
-# Issue M15-007 — Implement the confidence model
+# Issue M15-007 - Implement the confidence model
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-006
 
@@ -7,8 +7,8 @@
 `Recommendation::confidence` is an `f32` that is advisory by design and gates
 nothing, with a test that fails if anyone gates on it. `ModelConfidence` is the
 opposite: a four-valued enum whose entire job is to gate. Confusing the two
-would either make the recommendation engine's confidence load-bearing — which
-PRD 050 §Open questions 1 explicitly avoided — or make the model's confidence
+would either make the recommendation engine's confidence load-bearing - which
+PRD 050 §Open questions 1 explicitly avoided - or make the model's confidence
 decorative, which would remove the cold-start safety property.
 
 ## Goal
@@ -24,7 +24,7 @@ nothing.
   the newest observation, age of the epoch, and whether the plant's control
   sensor is currently flagged by `sensor_stuck_state` or unhealthy.
 - Exhaustive matching, no catch-all arm, `Option` inputs throughout.
-- `ModelConfidence::proposes()` — the single predicate the rest of the system
+- `ModelConfidence::proposes()` - the single predicate the rest of the system
   asks, true only for `Medium` and `High`.
 
 ## Non-goals
@@ -47,7 +47,7 @@ own, with no event to trigger it.
 
 An unhealthy or stuck control sensor caps confidence at `Low` regardless of the
 observation history. The samples are already suppressed elsewhere, so the
-estimates go stale rather than wrong — but "stale and trusted" is the exact
+estimates go stale rather than wrong - but "stale and trusted" is the exact
 shape of the sleeping-device problem SAFETY-021 exists to prevent, and the same
 answer applies.
 
@@ -77,7 +77,7 @@ cargo test -p rhizo-domain confidence_is_reported_and_never_decides
 - Each transition, in both directions.
 - A table-driven case per input dimension, holding the others fixed.
 - A source scan asserting `Recommendation::confidence` is not read by any
-  hydration module — the two quantities must not converge by accident.
+  hydration module - the two quantities must not converge by accident.
 
 ## Documentation impact
 

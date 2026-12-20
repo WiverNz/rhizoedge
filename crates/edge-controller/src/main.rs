@@ -78,7 +78,7 @@ async fn start() -> Result<(), String> {
     let host_utc = chrono::Utc::now();
     // Only accelerated time needs an anchor, and only accelerated time needs
     // this: virtual time runs far ahead of the host, so restarting from the
-    // host would move the logical clock *backwards* — devices would reject the
+    // host would move the logical clock *backwards* - devices would reject the
     // next `edge.time` and every safety-dated command after it. Anchoring past
     // the last durable ingress receipt keeps a restart monotonic.
     //
@@ -107,7 +107,7 @@ async fn start() -> Result<(), String> {
         "edge wall clock configured"
     );
     // The M6 commander. Unlike M5's evaluation pass it holds a transport, so the
-    // control plane can move water — and every path from a decision to the wire
+    // control plane can move water - and every path from a decision to the wire
     // goes through it, which persists before it publishes.
     let commander = edge_controller::control::command::Commander::new(
         db.clone(),

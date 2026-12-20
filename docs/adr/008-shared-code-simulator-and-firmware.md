@@ -1,8 +1,8 @@
-# ADR-008 — Shared code between simulator and firmware
+# ADR-008 - Shared code between simulator and firmware
 
 ## Status
 
-Accepted — 2026-08-25. Contract/mechanics in M1/M2, evaluator and simulator
+Accepted - 2026-08-25. Contract/mechanics in M1/M2, evaluator and simulator
 integration in M6, firmware integration exercised in M9.
 
 **Extended 2026-08-26.** A **second** crate is now shared with the firmware:
@@ -14,10 +14,10 @@ implementation, one call site per consumer, no second copy of the decision.
 ## Context
 
 The project's central bet is that the Device Simulator can stand in for the
-ESP32 for milestones M0–M8. That bet only pays off if the two are genuinely
+ESP32 for milestones M0-M8. That bet only pays off if the two are genuinely
 interchangeable. If they diverge, then every test run against the simulator is
 testing a system that does not exist, and the divergence is discovered at the
-worst possible moment — with real water and a real plant.
+worst possible moment - with real water and a real plant.
 
 The specific danger: the simulator being **more permissive** than the firmware.
 A test suite that passes against a lenient simulator gives false confidence
@@ -49,7 +49,7 @@ publishable, which nothing requires.
 
 **`rhizo-policy` is shared for exactly the same reason as the validator.** If the
 firmware had its own offline evaluator, every offline safety test in M6 and every
-isolation scenario in M8 would be exercising rules the hardware does not follow —
+isolation scenario in M8 would be exercising rules the hardware does not follow -
 the identical failure this ADR exists to prevent, one layer up. The Edge links it
 too, which additionally lets it reject a policy it cannot evaluate and predict
 what an isolated device will do.
@@ -77,7 +77,7 @@ The two bolded rows are the ones that make the interchangeability claim true.
 ### The shared validator
 
 ```rust
-// crates/mqtt-contract/src/safety.rs   —  no_std, no allocation
+// crates/mqtt-contract/src/safety.rs   -  no_std, no allocation
 pub const FIRMWARE_MAX_RUN_SECONDS: u32 = 20;
 pub const FIRMWARE_MAX_ML_PER_RUN: f32 = 80.0;
 pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
@@ -129,7 +129,7 @@ hardware, so it is trivially unit-testable on the host.
 
 ### Shared protocol fixtures
 
-`test/fixtures/protocol/` holds canonical JSON files — one per message kind,
+`test/fixtures/protocol/` holds canonical JSON files - one per message kind,
 plus a set of deliberately malformed ones:
 
 ```text
@@ -162,8 +162,8 @@ A change to the contract that breaks decoding fails in both places. Fixtures in
 
 ### Firmware logic that cannot be shared is still host-tested
 
-`firmware/esp32-node/src/app/` contains the orchestration — command handling,
-dedup ring management, NVS state transitions, telemetry assembly — and imports
+`firmware/esp32-node/src/app/` contains the orchestration - command handling,
+dedup ring management, NVS state transitions, telemetry assembly - and imports
 no `esp_idf_*` symbols. It talks to hardware only through traits:
 
 ```rust
@@ -177,12 +177,12 @@ pub trait NvsStore { fn load(&self) -> Option<PersistedState>; fn store(&mut sel
 adapters, covering SAFETY-011 (boot-safe state, interrupted-dose reporting)
 without a board.
 
-### Preventing skew — the mechanisms
+### Preventing skew - the mechanisms
 
-1. **Path dependency** — one source of truth on disk, for both shared crates.
-2. **One validator and one offline evaluator** — no second implementation of
+1. **Path dependency** - one source of truth on disk, for both shared crates.
+2. **One validator and one offline evaluator** - no second implementation of
    either rule set.
-3. **Shared fixtures** — both workspaces decode the same bytes.
+3. **Shared fixtures** - both workspaces decode the same bytes.
 4. **CI builds the firmware whenever the contract changes** (M9-002); a
    `no_std` compile check runs on every change (M1-011).
 5. **A conformance test** (M9-014): the same scenario script runs against the
@@ -209,7 +209,7 @@ domain crate to be `no_std` for no benefit.
 
 **Generate the contract types from a schema (JSON Schema, protobuf).** Rejected
 as premature: one hand-written `no_std` Rust crate is simpler than a code
-generator, and there is no second language to generate for — precisely because
+generator, and there is no second language to generate for - precisely because
 there is no Go, C++, or TypeScript in this project.
 
 **A single workspace with target-specific dependencies.** Rejected in
@@ -221,7 +221,7 @@ across a workspace makes `no_std` guarantees unreliable.
 Positive:
 
 - The simulator provably enforces the same command rules as the firmware, which
-  is what makes SAFETY-002 and SAFETY-007 meaningful in M6 — three milestones
+  is what makes SAFETY-002 and SAFETY-007 meaningful in M6 - three milestones
   before hardware exists.
 - Firmware safety logic is covered by fast host tests.
 - A protocol change is one edit, and both consumers fail loudly if it is wrong.
@@ -238,13 +238,13 @@ Negative, accepted:
 
 ## Risks
 
-- **The simulator grows a shortcut** — someone adds a `--unsafe-allow-any-dose`
+- **The simulator grows a shortcut** - someone adds a `--unsafe-allow-any-dose`
   flag for debugging and it survives into a test config. *Mitigation:* the
   simulator has no code path to actuate that does not go through
   `validate_water_command`; a flag would have to remove the call, which is a
   visible change to a safety-critical file. Test `safety_007_simulator_refuses_like_hardware`
   asserts the refusal directly.
-- **Fixture rot** — fixtures stop reflecting real messages. *Mitigation:*
+- **Fixture rot** - fixtures stop reflecting real messages. *Mitigation:*
   M2-011 adds a mode that captures live simulator output and diffs it against
   the fixtures, so drift is detected rather than assumed absent.
 - **`no_std` regression via a transitive dependency.** *Mitigation:* the M1-011

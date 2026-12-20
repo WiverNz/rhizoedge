@@ -1,4 +1,4 @@
-# Issue M2-018 — Implement the offline event buffer and replay
+# Issue M2-018 - Implement the offline event buffer and replay
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-017
 
@@ -37,7 +37,7 @@ Buffer history while isolated and replay it idempotently on reconnection.
 
 Generating `event_id` at buffering time rather than at publish time is the whole
 mechanism. A device that regenerates on replay defeats deduplication and creates
-duplicate watering history — SAFETY-016's central failure.
+duplicate watering history - SAFETY-016's central failure.
 
 Size the ring so a realistic isolation (hours) overflows telemetry but not audit.
 SCEN-104 needs overflow to be reachable in a test without waiting for days of
@@ -80,7 +80,7 @@ transaction commits; M6 still owns what the reconciled history *means* for a
 watering decision.
 
 **Negative control**, run and reverted: making `replay_events` regenerate
-`event_id` fails six tests across both suites — `safety_016_replaying_three_times_reuses_the_same_event_ids`,
+`event_id` fails six tests across both suites - `safety_016_replaying_three_times_reuses_the_same_event_ids`,
 `event_ids_survive_a_restart_unchanged`,
 `unacknowledged_events_are_replayed_again_and_acknowledged_ones_are_not`,
 `safety_020_a_telemetry_flood_evicts_telemetry_and_reports_a_gap`,

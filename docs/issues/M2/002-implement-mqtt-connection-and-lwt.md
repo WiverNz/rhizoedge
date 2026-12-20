@@ -1,4 +1,4 @@
-# Issue M2-002 — Implement MQTT connection, LWT, and reconnection
+# Issue M2-002 - Implement MQTT connection, LWT, and reconnection
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
 
@@ -18,7 +18,7 @@ Connect to the broker correctly and stay connected across failures.
 - LWT configured **before** connect, retained, QoS 1
 - Retained `status: online` published on connect
 - Subscribe only to the exact topics of protocol §3, via
-  `Topic::device_subscriptions` — never a hand-built string and never a wildcard
+  `Topic::device_subscriptions` - never a hand-built string and never a wildcard
 - Reconnect with M0-007 backoff, base 2 s cap 300 s, unlimited
 - Clean-disconnect status with `reason: "shutdown"`
 
@@ -57,7 +57,7 @@ Subscriptions are re-established on every reconnect, never assumed to survive.
       topics, so the broker cannot deliver the device its own results at all.
       The original `commands/+` filter matched them, and the rule had to be
       softened to "never act on it"; it is now a property of the subscription
-      set rather than of the dispatch code — see mqtt-v1.md §3.)*
+      set rather than of the dispatch code - see mqtt-v1.md §3.)*
 
 ## Verification
 

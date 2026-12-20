@@ -1,4 +1,4 @@
-# Issue M8-012 — Implement the first demo as an automated scenario
+# Issue M8-012 - Implement the first demo as an automated scenario
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006, M8-011
 

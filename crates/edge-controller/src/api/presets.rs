@@ -1,7 +1,7 @@
 //! Preset catalogue endpoints (M5-017), PRD 050 §Preset endpoints.
 //!
 //! Read-only. The catalogue is compiled into the binary, so these handlers
-//! perform no I/O at all — which is what makes creating a plant work on a site
+//! perform no I/O at all - which is what makes creating a plant work on a site
 //! that has been off the internet for a week.
 #![allow(missing_docs)]
 use axum::{

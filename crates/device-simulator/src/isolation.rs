@@ -9,7 +9,7 @@
 //! isolated the process keeps running, virtual time keeps advancing, the
 //! physical model keeps evolving, sensors keep sampling, and history goes into
 //! the bounded buffer. Telemetry cannot leave, `edge.time` cannot arrive, and
-//! Edge-commanded watering is impossible — but a device with no valid clock is
+//! Edge-commanded watering is impossible - but a device with no valid clock is
 //! still a fully functioning sensor node (protocol §5.12).
 //!
 //! **In M2 an isolated device never waters**, even holding a valid enabled
@@ -73,7 +73,7 @@ impl IsolationState {
     /// The device's own view, for `device.status` (protocol §5.5).
     ///
     /// While isolated, `isolated_ms` is how long the current isolation has run.
-    /// While connected it is how long the **most recent** one lasted — the only
+    /// While connected it is how long the **most recent** one lasted - the only
     /// way the Edge can ever learn it, since a device cannot publish while it
     /// is isolated. `mode` distinguishes the two, and the value is kept stable
     /// rather than reported once, so a lost status message does not lose the

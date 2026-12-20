@@ -1,4 +1,4 @@
-# Issue M0-006 — Implement tracing subscriber and metrics registry
+# Issue M0-006 - Implement tracing subscriber and metrics registry
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -36,7 +36,7 @@ JSON in production, pretty in development, selected by
 could be added later without touching call sites.
 
 Metric names live as constants in one module so a typo is a compile error rather
-than a silently missing series. Keep the catalogue empty here — ADR-010 is
+than a silently missing series. Keep the catalogue empty here - ADR-010 is
 explicit that metrics are added when a real question needs them.
 
 ## Acceptance criteria

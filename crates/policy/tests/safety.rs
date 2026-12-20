@@ -101,7 +101,7 @@ fn step(
 }
 
 /// The rolling accumulator the device keeps, and the window roll the shared
-/// state does **not** perform — that is device bookkeeping (offline-autonomy §5).
+/// state does **not** perform - that is device bookkeeping (offline-autonomy §5).
 #[derive(Clone, Copy, Debug, Default)]
 struct Window {
     elapsed_ms: u64,
@@ -134,8 +134,8 @@ proptest! {
     /// **SAFETY-013.** A device with no *enabled* policy never actuates,
     /// whatever the soil says and however long it has been dry.
     ///
-    /// A device with no policy at all never reaches the evaluator — the caller
-    /// has nothing to pass — so the strongest thing this level can assert is
+    /// A device with no policy at all never reaches the evaluator - the caller
+    /// has nothing to pass - so the strongest thing this level can assert is
     /// that a disabled one never doses.
     #[test]
     fn safety_013_no_policy_never_actuates(

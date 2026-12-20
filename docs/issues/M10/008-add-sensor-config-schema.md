@@ -1,6 +1,6 @@
-# Issue M10-008 — Add the sensor configuration schema
+# Issue M10-008 - Add the sensor configuration schema
 
-> **Execution scope, 2026-11-22:** **Status: DEFERRED — after the first supervised watering.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: DEFERRED - after the first supervised watering.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-007, M6-013
@@ -25,7 +25,7 @@ Extend the device config with sensor settings.
 
 ## Non-goals
 
-- Cloud-pushed config — not in V1.
+- Cloud-pushed config - not in V1.
 
 ## Dependencies
 
@@ -37,7 +37,7 @@ Extend the device config with sensor settings.
 Additive to the config payload, so it is a non-breaking v1 change
 (versioning-policy section 1): older firmware ignores the new block.
 
-Applying without a reboot is a convenience, not a requirement — a calibration
+Applying without a reboot is a convenience, not a requirement - a calibration
 change that needs a restart is acceptable if it is reported honestly.
 
 ## Acceptance criteria

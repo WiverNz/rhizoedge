@@ -1,4 +1,4 @@
-# Issue M9-019 — Implement power mode and the deep-sleep wake cycle
+# Issue M9-019 - Implement power mode and the deep-sleep wake cycle
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-012, M9-018, M5-021
 
@@ -25,8 +25,8 @@ sleep honestly.
 - The wake cycle of [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)
   §5, as an explicit state machine in `src/app/`
 - `esp_deep_sleep` with a timer wake source at `wake_interval_seconds`
-- The sleep announcement — retained status, `reason: "sleeping"`, the `power`
-  block — published and its QoS 1 PUBACK observed **before** sleep is entered
+- The sleep announcement - retained status, `reason: "sleeping"`, the `power`
+  block - published and its QoS 1 PUBACK observed **before** sleep is entered
 - RTC-retained state with a checksum: budget accumulator, cooldown deadline,
   `boot_generation`, and the last announced wake instant
 - Wake-reason handling per §6: a timer wake with a valid checksum credits the RTC
@@ -60,7 +60,7 @@ device sleeps with the pump energised. The state machine must make that
 unrepresentable rather than merely unlikely.
 
 The RTC-retained struct is the delicate part. `#[link_section = ".rtc.data"]`
-survives deep sleep but not a power cut, brownout, or most other resets — so the
+survives deep sleep but not a power cut, brownout, or most other resets - so the
 checksum is not paranoia, it is the discriminator between "we know how long we
 slept" and "we do not". Get this backwards and a corrupted RTC word becomes free
 watering budget.
@@ -78,7 +78,7 @@ credit_elapsed(wake_reason, rtc_state) -> Duration
 branch and no `_ =>` arm that returns anything else.
 
 Keep NVS and RTC memory in their proper roles. NVS holds what must survive power
-loss — the command dedup ring, the policy, the persisted budget floor. RTC memory
+loss - the command dedup ring, the policy, the persisted budget floor. RTC memory
 holds the sleep-cycle accounting, and is treated as a cache that may vanish.
 Writing the budget to NVS on every wake would exhaust the flash: at 96 wakes a
 day the NVS write budget is the limiting component, so write NVS on change and
@@ -86,7 +86,7 @@ on watering, and keep the per-wake accounting in RTC memory.
 
 `src/app/` stays free of `esp_idf_*` imports (F-090-42), so the wake state
 machine and `credit_elapsed` are host-testable with a fake RTC and fake reset
-reasons — which is the only practical way to test the checksum-failure branch.
+reasons - which is the only practical way to test the checksum-failure branch.
 
 ## Acceptance criteria
 
@@ -124,10 +124,10 @@ grep -rn 'deep_sleep' src/ | grep -v '^src/hal/sleep.rs'
 
 ## Documentation impact
 
-- [PRD 090](../../prd/090-esp32-rust-firmware.md) — non-goal removed, F-090-5x
+- [PRD 090](../../prd/090-esp32-rust-firmware.md) - non-goal removed, F-090-5x
   added.
 - [offline-autonomy.md](../../architecture/offline-autonomy.md) §5b.
-- [ADR-007](../../adr/007-esp32-rust-framework-and-toolchain.md) — power scope.
+- [ADR-007](../../adr/007-esp32-rust-framework-and-toolchain.md) - power scope.
 
 ## Files likely affected
 

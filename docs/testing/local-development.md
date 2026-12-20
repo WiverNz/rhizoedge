@@ -36,7 +36,7 @@ cp .env.example .env               # replace every change-me-* placeholder
 docker compose -f deploy/docker-compose.yml up --build -d
 ```
 
-For a throwaway topology — a development machine, or CI — the first step has a
+For a throwaway topology - a development machine, or CI - the first step has a
 shortcut that fills every placeholder with random bytes:
 
 ```bash
@@ -45,7 +45,7 @@ shortcut that fills every placeholder with random bytes:
 
 There are **seven** placeholders, not one: the edge's broker password, the same
 value again under `RHIZO_EDGE__MQTT__PASSWORD`, and one per entry in
-`DEVICE_IDS`. The two edge values have to match — one is the account the broker
+`DEVICE_IDS`. The two edge values have to match - one is the account the broker
 knows, the other is what the edge connects with, and when they disagree the
 broker answers `NotAuthorized` and nothing else explains why. The script
 generates one value and writes it to both, and checks that every id in
@@ -56,7 +56,7 @@ script, so the two paths cannot drift.
 plus the edge's own, and refuses to run while any password is still a
 placeholder. It runs `mosquitto_passwd` inside the same `eclipse-mosquitto:2`
 image the broker uses, so nothing needs to be installed locally. Re-running it
-is safe — the file is rebuilt from `.env` each time.
+is safe - the file is rebuilt from `.env` each time.
 
 Check the broker is up, authenticating, and enforcing its ACLs:
 
@@ -119,9 +119,9 @@ useful tasks are:
 
 - `Rhizo: Edge readiness`
 - `Rhizo: show Edge device state...`
-- `Rhizo: show plant recommendation...` — after the next simulator sample and
+- `Rhizo: show plant recommendation...` - after the next simulator sample and
   Edge control tick, inspect the latest decision for a configured plant
-- `Rhizo: show latest measurements...` — inspect the latest value Edge actually
+- `Rhizo: show latest measurements...` - inspect the latest value Edge actually
   persisted for every sensor/point/kind stream of the selected device
 - `Rhizo: simulator state`
 - `Rhizo: set soil moisture...`
@@ -131,7 +131,7 @@ useful tasks are:
 - `Rhizo scenario: leak while dry`
 - `Rhizo scenario: battery missed wake`
 - `Rhizo scenario: recover normal`
-- `⚠ Rhizo maintenance: RESET local dev state` — a deliberately separate,
+- `⚠ Rhizo maintenance: RESET local dev state` - a deliberately separate,
   destructive maintenance task. After stopping the debug session, type `RESET`
   exactly when prompted to remove the configured local SQLite database and the
   simulator state files named by `DEVICE_IDS`. `rhizo-devctl` validates the
@@ -217,7 +217,7 @@ cargo run -p device-simulator -- \
 ```
 
 `RHIZO_EDGE__CLOUD__ENABLED=false` is the default and is the normal way to work
-on M0–M6: the cloud is genuinely optional
+on M0-M6: the cloud is genuinely optional
 ([ADR-003](../adr/003-edge-first-ownership-model.md)).
 
 ---
@@ -230,7 +230,7 @@ The fastest way to understand what is happening:
 # everything
 mosquitto_sub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" -t 'rhizo/v1/#' -v
 
-# commands only — the interesting ones
+# commands only - the interesting ones
 mosquitto_sub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" \
   -t 'rhizo/v1/devices/+/commands/#' -v
 
@@ -320,7 +320,7 @@ binary* from the base topology's: it carries the `e2e-faults` feature, which
 compiles in the process-boundary crash hooks SCEN-051 and SCEN-102 arm, and it
 is tagged `rhizo-edge-edge-controller:e2e` so it can never be mistaken for an
 image anyone might deploy. The runner refuses to start against a build without
-them rather than skipping those two scenarios quietly — one of three startup
+them rather than skipping those two scenarios quietly - one of three startup
 checks, alongside time-scale agreement across the services and proof that each
 device authenticates as itself rather than as the edge principal (ADR-012).
 
@@ -393,11 +393,11 @@ compile" and does not, regenerate the cache first
 
 **On Windows, use a relative URL.** `sqlite://$PWD/data/edge.sqlite` expands to
 `sqlite://D:/...`, which `sqlx-cli` rejects with `(code: 14) unable to open
-database file` — it reads the drive letter as an authority. `DATABASE_URL="sqlite://data/edge.sqlite"`
+database file` - it reads the drive letter as an authority. `DATABASE_URL="sqlite://data/edge.sqlite"`
 works, and so does running the whole procedure from WSL2.
 
 The cache is committed on purpose and is **not** gitignored: a build with
-`DATABASE_URL` unset — every CI job and every fresh clone — reads `.sqlx/`
+`DATABASE_URL` unset - every CI job and every fresh clone - reads `.sqlx/`
 instead of connecting, and fails with `set DATABASE_URL to use query macros
 online, or run cargo sqlx prepare to update the query cache` if it is missing or
 stale. One file per checked query is the expected shape.
@@ -414,7 +414,7 @@ error: migration 1 was previously applied but has been modified
 Your `data/edge.sqlite` is older than the current baseline. A pre-release squash
 folds development-only migrations into `0001_initial.sql`
 ([versioning-policy.md](../protocol/versioning-policy.md) §4), which both removes
-the files it absorbed and changes the baseline's own checksum — so depending on
+the files it absorbed and changes the baseline's own checksum - so depending on
 what your database had applied, `sqlx` notices one or the other first. **Neither
 is a fault to work around, and both have the same remedy.**
 
@@ -429,7 +429,7 @@ sqlx migrate run --source migrations/edge      # expect: Applied 1/migrate initi
 ```
 
 **Pre-release migration compatibility is intentionally not preserved.** There is
-nothing to keep — local databases hold sample data from simulator runs — and the
+nothing to keep - local databases hold sample data from simulator runs - and the
 alternative would be carrying upgrade paths for schemas no deployment has ever
 run. This applies only before the first deployment; after that migrations are
 immutable and neither error can arise.
@@ -486,7 +486,7 @@ docker compose logs -f edge-controller | jq 'select(.level == "ERROR")'
 RUST_LOG=warn,edge_controller=debug,edge_controller::pipeline=trace cargo run -p edge-controller
 ```
 
-INFO should be quiet — a few lines per hour. If INFO is noisy, something is
+INFO should be quiet - a few lines per hour. If INFO is noisy, something is
 logging a per-message event at the wrong level
 ([ADR-010](../adr/010-observability-strategy.md)).
 
@@ -547,7 +547,7 @@ cargo test --all-features            # 139 tests, seconds
 This is where SAFETY-001, -002, -007, -011, -012, -013, -015, -016, -019, -020
 and -021 are covered for the device, where the simulator/firmware conformance
 suite lives, and where the structural board-isolation checks run. **If you touch
-either shared crate, run it** — the conformance suite is what catches the
+either shared crate, run it** - the conformance suite is what catches the
 firmware and the simulator drifting apart, and no type system does that job.
 
 Building the image itself needs the ESP toolchain and is a separate concern:
@@ -586,7 +586,7 @@ produced a battery-intent "failure" that the edge's own log flatly contradicted.
 Pin the containers instead, so `nproc` inside them really is 2:
 
 ```yaml
-# /tmp/cpu2.yml — scratch, not committed
+# /tmp/cpu2.yml - scratch, not committed
 services:
   mosquitto:         { cpuset: "0,1" }
   postgres:          { cpuset: "0,1" }
@@ -608,7 +608,7 @@ docker exec rhizo-edge-edge-controller-1 nproc     # must print 2
 "${C[@]}" down --volumes --remove-orphans
 ```
 
-The suite takes about 570 s under that and 532 s on a real runner — close
+The suite takes about 570 s under that and 532 s on a real runner - close
 enough that a scenario which passes here will pass there.
 
 **Read the script's exit status, never a tally scraped from the log.**

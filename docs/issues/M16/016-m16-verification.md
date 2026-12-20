@@ -1,14 +1,14 @@
-# Issue M16-016 — M16 verification
+# Issue M16-016 - M16 verification
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-015
 
 ## Context
 
 M16 makes two kinds of claim, and they are verified differently. The new claims
-— a blocked tube is caught on the first dose, an unknown outcome is never zero —
+\- a blocked tube is caught on the first dose, an unknown outcome is never zero -
 are demonstrated by scenarios and tests. The claims about what did **not** change
-— every existing safety property, every existing decision, every existing
-message — are demonstrated by showing that a system with no witness fitted
+\- every existing safety property, every existing decision, every existing
+message - are demonstrated by showing that a system with no witness fitted
 behaves identically to the one that existed before.
 
 The second kind is the one a milestone like this gets wrong.
@@ -52,7 +52,7 @@ running, so the workspace total is identical either way. This is what the post-M
 pass corrected in the M6 report, and a milestone whose subject is "what actually
 happened" is the worst possible place for a misleading number.
 
-The invariance proof needs a real baseline, captured **before** M16-011 merges —
+The invariance proof needs a real baseline, captured **before** M16-011 merges -
 that is the issue that changes budget arithmetic, and after it the comparison is
 no longer a comparison. Store the pre-M16 decision series as a fixture and diff
 against it. Rerunning the suites and observing that they pass is a weaker claim
@@ -64,7 +64,7 @@ half of it, and an old fixture that **re-encodes without materialising a
 think so".
 
 Run the full project gate including both bare-metal builds and a diff of
-`crates/mqtt-contract` and `crates/policy` against the pre-M16 tag — M16 claims
+`crates/mqtt-contract` and `crates/policy` against the pre-M16 tag - M16 claims
 the `no_std` crates changed only additively, and the cheapest proof is to build
 them and read the diff.
 
@@ -107,12 +107,12 @@ cargo run -p rhizo-docscheck
 
 ## Documentation impact
 
-- `docs/reports/M16.md` — new.
-- `ROADMAP.md` — M16 status.
-- `CLAUDE.md` §1 — the status table.
-- `docs/architecture/safety-invariants.md` — SAFETY-023 and SAFETY-024 enforced,
+- `docs/reports/M16.md` - new.
+- `ROADMAP.md` - M16 status.
+- `CLAUDE.md` §1 - the status table.
+- `docs/architecture/safety-invariants.md` - SAFETY-023 and SAFETY-024 enforced,
   with their tests.
-- `docs/testing/failure-scenarios.md` — the new scenarios.
+- `docs/testing/failure-scenarios.md` - the new scenarios.
 
 ## Files likely affected
 

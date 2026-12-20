@@ -1,4 +1,4 @@
-# Issue M15-009 — Add epoch invalidation and reset triggers
+# Issue M15-009 - Add epoch invalidation and reset triggers
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-008
 
@@ -6,7 +6,7 @@
 
 A learned model describes a physical setup. Repot the plant, change the
 substrate, move the probe two centimetres, or swap the device, and the model now
-describes something that no longer exists — while continuing to report high
+describes something that no longer exists - while continuing to report high
 confidence, because nothing about its observations changed.
 
 [ADR-019](../../adr/019-per-plant-adaptive-water-model.md) §7 chose explicit
@@ -16,7 +16,7 @@ it stopped believing something cannot explain itself.
 
 ## Goal
 
-Every event that invalidates a model opens a new epoch — automatically where the
+Every event that invalidates a model opens a new epoch - automatically where the
 system can see it, and through one explicit endpoint where it cannot.
 
 ## Scope
@@ -30,7 +30,7 @@ system can see it, and through one explicit endpoint where it cannot.
   `pot_changed`, `plant_replaced`, `operator_reset`.
 - Opening an epoch: increment, write `plant_hydration_epochs`, mark prior
   observations `superseded`, clear the model row, emit a `plant_events` row.
-- Estimators read only the current epoch — enforced in the repository query, not
+- Estimators read only the current epoch - enforced in the repository query, not
   by convention at the call site.
 
 ## Non-goals
@@ -60,7 +60,7 @@ the system rather than of every caller remembering. Test it by writing
 superseded observations and asserting the estimator cannot see them.
 
 An automatic trigger fires from the same transaction as the change that caused
-it — the binding write — so a crash cannot leave a changed binding with an
+it - the binding write - so a crash cannot leave a changed binding with an
 unreset model. This is the same persist-together discipline SAFETY-001 imposes
 on the dedup marker and its effects.
 

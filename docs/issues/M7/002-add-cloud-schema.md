@@ -1,4 +1,4 @@
-# Issue M7-002 — Add the PostgreSQL schema and migrations
+# Issue M7-002 - Add the PostgreSQL schema and migrations
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-001
 
@@ -40,7 +40,7 @@ a tenant key into a schema that already has history is far more expensive than
 carrying a column now.
 
 Storing measurement data twice (JSONB ledger plus projection columns) is
-deliberate — it buys rebuildability, which is worth more than the disk.
+deliberate - it buys rebuildability, which is worth more than the disk.
 
 ## Acceptance criteria
 

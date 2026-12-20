@@ -13,7 +13,7 @@
 //!   path that re-derives a value, which is why `applied_preset_id` can be inert.
 //! - **Resolution is against the plant's existing `SensorBinding` rows.** A
 //!   preset names a `MeasurementKind`; the binding decides which physical sensor
-//!   supplies it. Applying a preset creates, selects, and edits no binding — a
+//!   supplies it. Applying a preset creates, selects, and edits no binding - a
 //!   catalogue has no idea which probe is in which pot.
 //! - **A preset cannot widen a safety limit.** Materialised values pass through
 //!   the same validation as hand-entered ones, and a preset asking for a dose
@@ -400,7 +400,7 @@ mod tests {
             );
         }
         // The column does exist, and is written by exactly this module and read
-        // by the API — so the assertion above is not passing by accident.
+        // by the API - so the assertion above is not passing by accident.
         assert!(include_str!("preset.rs").contains("materialize_preset"));
         assert!(
             include_str!("../../../storage/src/repo/binding.rs")

@@ -164,7 +164,7 @@ async fn safety_001_the_same_command_published_three_times_actuates_once() {
         .await;
         // Each publication waits for its own result, so the second and third
         // arrive *after* the first dose completed. That is the case PRD 020
-        // names — a repeat of a finished command — rather than a repeat racing
+        // names - a repeat of a finished command - rather than a repeat racing
         // a dose still in flight, which is refused for a different reason.
         results.push(
             edge.next_matching(DOSE_TIMEOUT, |m| m.topic == topic("result"))

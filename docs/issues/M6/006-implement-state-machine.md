@@ -1,4 +1,4 @@
-# Issue M6-006 — Implement the irrigation state machine
+# Issue M6-006 - Implement the irrigation state machine
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-003, M6-005
 
@@ -6,7 +6,7 @@
 
 ADR-006 and PRD 060's normative transition table. The function is pure and
 **total**: every (state, input) pair yields a defined decision, including inputs
-that are absent — which resolve to a lockout via the gate.
+that are absent - which resolve to a lockout via the gate.
 
 ## Goal
 
@@ -39,7 +39,7 @@ state crossed with random inputs and asserts a defined outcome. A partial
 function would panic in production on an input nobody anticipated.
 
 No `self`, no mutation, no I/O, no clock access. The caller loads state, calls
-`evaluate`, and persists the result — which is what makes ten thousand property
+`evaluate`, and persists the result - which is what makes ten thousand property
 cases cost milliseconds.
 
 `Locked` from any state matters: a leak does not wait for a convenient moment.
@@ -49,7 +49,7 @@ cases cost milliseconds.
 - [x] Every row of the transition table has a passing test.
 - [x] The gate is called before any irrigation logic.
 - [x] `Locked` is reachable from every state.
-- [x] The function is pure — no clock, no I/O.
+- [x] The function is pure - no clock, no I/O.
 - [x] `prop_state_machine_total` passes: every state x random inputs yields a defined decision.
 - [x] A cycle stops at `max_doses_per_cycle` with `MaxDosesReached`.
 - [x] Cooldown is enforced between cycles.

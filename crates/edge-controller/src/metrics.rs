@@ -323,8 +323,8 @@ mod tests {
         // reasons, and the M3-M5 catalogue, and the honest headroom is about two
         // hundred.
         //
-        // What this actually guards against is a *fleet-sized* label — a plant
-        // or device id — which would produce thousands rather than tens. The
+        // What this actually guards against is a *fleet-sized* label - a plant
+        // or device id - which would produce thousands rather than tens. The
         // companion assertion below is the one that names that failure directly.
         assert!(
             series < 220,
@@ -409,7 +409,7 @@ mod control {
         }
     }
 
-    /// A completed dose counts its outcome, its volume, and its transitions —
+    /// A completed dose counts its outcome, its volume, and its transitions -
     /// and every transition is persisted as a plant event, which is what makes
     /// "what did the system think, and when" reconstructable months later.
     #[tokio::test]
@@ -547,7 +547,7 @@ mod control {
             .unwrap();
         // Strictly greater, not `before + 1`. The registry is a process-wide
         // singleton, so any other test running concurrently observes the same
-        // histogram — asserting an exact delta would make this test fail on
+        // histogram - asserting an exact delta would make this test fail on
         // timing rather than on behaviour.
         assert!(
             api.state.metrics.control_tick_duration.get_sample_count() > before,

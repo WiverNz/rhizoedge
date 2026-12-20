@@ -49,7 +49,7 @@ pub async fn ready(State(state): State<ApiState>) -> (StatusCode, Json<impl Seri
 /// Serialises every test that touches a shared metric.
 ///
 /// `Metrics::new()` is a process-wide singleton, so each gauge is **one value
-/// shared by every test in this binary** — not a fixture each test owns. Two
+/// shared by every test in this binary** - not a fixture each test owns. Two
 /// tests that set one and read it back overwrite each other; the two readiness
 /// tests did, failing about one full workspace run in three.
 ///
@@ -60,7 +60,7 @@ pub async fn ready(State(state): State<ApiState>) -> (StatusCode, Json<impl Seri
 /// **Anything that asserts on a shared gauge takes this lock, and so does
 /// anything that writes one a test asserts on.** A lock only one side takes is
 /// not a lock, which is why this lives at module scope rather than inside
-/// `tests` — where it was unreachable from the drain tests that write
+/// `tests` - where it was unreachable from the drain tests that write
 /// `pending_cloud_events` while the drain's own gauge test reads it.
 #[cfg(test)]
 pub(crate) fn gauge_lock() -> &'static tokio::sync::Mutex<()> {

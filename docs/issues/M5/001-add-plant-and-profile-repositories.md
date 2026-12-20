@@ -1,4 +1,4 @@
-# Issue M5-001 — Add plant and profile repositories
+# Issue M5-001 - Add plant and profile repositories
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M4-013
 
@@ -30,7 +30,7 @@ Provide CRUD access to plants and profiles with their integrity rules.
 
 ## Implementation notes
 
-`auto_watering_enabled = false` at the storage layer, not only in the API —
+`auto_watering_enabled = false` at the storage layer, not only in the API -
 a plant created by any path must be inert until a human opts in (SAFETY-012).
 
 Plant deletion must not cascade to `watering_events`; that history is the record

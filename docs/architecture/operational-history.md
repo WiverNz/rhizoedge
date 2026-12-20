@@ -1,4 +1,4 @@
-# Operational History — what is durably recorded, and what is derivable from it
+# Operational History - what is durably recorded, and what is derivable from it
 
 A record of which operational facts the edge keeps, where each lives, and which
 future questions can be answered from them without a schema redesign.
@@ -7,7 +7,7 @@ future questions can be answered from them without a schema redesign.
 dashboard, technician workflows, organisations, and roles are all out of scope
 and none is planned here. The narrow purpose is to make sure a fact that is
 **cheap to record today and impossible to reconstruct tomorrow** is not being
-thrown away — and, just as importantly, to say plainly which facts do *not* need
+thrown away - and, just as importantly, to say plainly which facts do *not* need
 recording because they can be reconstructed or re-entered later.
 
 **No derived business value is stored.** No "money saved", no "hours avoided",
@@ -22,9 +22,9 @@ A fact earns a durable row when losing it is **irreversible**. Two questions
 decide it:
 
 1. **Is it a transition, or is it configuration?** A transition happens once, at
-   an instant, and cannot be re-derived afterwards — a lockout being set, a
+   an instant, and cannot be re-derived afterwards - a lockout being set, a
    device going isolated, a dose settling. Configuration is a current state that
-   an operator can re-enter at any time — a plant's name, a species, a
+   an operator can re-enter at any time - a plant's name, a species, a
    threshold, a site assignment.
 2. **Does something already record it?** A second record of the same fact is
    schema churn, not durability.
@@ -42,11 +42,11 @@ not recorded is gone.
 |---|---|---|
 | Device identity, firmware, protocol version | `devices` | ✅ current state |
 | Device capabilities as declared | `device_capabilities` | ✅ current state |
-| Plant identity, species, pot volume, soil | `plants`, **soft-deleted** (`deleted_at`) | ✅ — a deleted plant's history stays attributable |
+| Plant identity, species, pot volume, soil | `plants`, **soft-deleted** (`deleted_at`) | ✅ - a deleted plant's history stays attributable |
 | Sensor bindings, roles, points | `sensor_bindings` | ⚠️ current state only |
 | Actuator binding | `actuator_bindings` | ⚠️ current state only |
 | Per-plant thresholds, offline policy | `measurement_policies`, `offline_policies` | ⚠️ current state only |
-| Site / location / organisation | **not modelled** | — see §3 |
+| Site / location / organisation | **not modelled** | - see §3 |
 
 The ⚠️ rows are deliberate. A binding change loses the *previous* binding, but
 every row that matters carries its own attribution at the time it was written:
@@ -60,7 +60,7 @@ the binding table's history. See §3 for what this does not cover.
 | Fact | Where |
 |---|---|
 | Requested dose | `commands.requested_ml`, `watering_events.requested_ml` |
-| Safety-authorised dose | the same value — the edge gate refuses rather than reducing, so today authorised == commanded (Verified Watering, PRD 160, splits the ladder into six) |
+| Safety-authorised dose | the same value - the edge gate refuses rather than reducing, so today authorised == commanded (Verified Watering, PRD 160, splits the ladder into six) |
 | Commanded dose, issue time, TTL | `commands` (`requested_ml`, `issued_at`, `expires_at`, `published_at`) |
 | Device-side clamp | `command_results.result_json` (`clamped`, `delivered_ml`) |
 | Delivered volume | `watering_events.delivered_ml` |
@@ -77,10 +77,10 @@ them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.
 
 | Fact | Where |
 |---|---|
-| Current block and reason, for display | `plants.lockout_reason`, `lockout_since` — a summary of the best-ranked reason the last pass decided; `lockout_until` is no longer written |
-| Every recorded block (latches, holds) | `plant_lockouts` — the authority the gate reads (ADR-021) |
+| Current block and reason, for display | `plants.lockout_reason`, `lockout_since` - a summary of the best-ranked reason the last pass decided; `lockout_until` is no longer written |
+| Every recorded block (latches, holds) | `plant_lockouts` - the authority the gate reads (ADR-021) |
 | Who cleared it and when | `plants.lockout_cleared_by`, `lockout_cleared_at` |
-| **Every block and unblock, with reason** | `plant_events` kinds `lockout_set` / `lockout_cleared` — written by the record for a latch or hold (set, operator clear), and by the summary for a derived block and for a hold that ended by expiring, so each block is counted once |
+| **Every block and unblock, with reason** | `plant_events` kinds `lockout_set` / `lockout_cleared` - written by the record for a latch or hold (set, operator clear), and by the summary for a derived block and for a hold that ended by expiring, so each block is counted once |
 | Device-side refusal reason | `command_results.result_json.reason`, `commands.reason` |
 | Threshold warnings and criticals | `plant_events`, severity `warning` / `critical` |
 | Irrigation state transitions | `plant_events` kind `irrigation_state_changed` |
@@ -105,7 +105,7 @@ them already existed.
 | Battery voltage and charge | `measurements`, kinds `battery_voltage` / `battery_percent` |
 
 `device_events`, `device_isolation_periods`, and `history_gaps` are never pruned.
-`measurements` **are**, at 90 days — see §3.
+`measurements` **are**, at 90 days - see §3.
 
 ### Decisions and their reasons
 
@@ -126,7 +126,7 @@ is a transition log rather than a sampling of a constant.
 here. This is *configuration*, not history: assigning a device to "Greenhouse 2,
 bench 4" a year from now loses nothing, because the assignment is a present-tense
 fact about where hardware is, and an operator can supply it retroactively. The
-identities a site would group — `device_id`, `plant_id`, `actuator_id` — are
+identities a site would group - `device_id`, `plant_id`, `actuator_id` - are
 already stable primary keys, so a later grouping layer attaches to them without
 touching anything below it. A zone entity is already reserved in
 [PRD 140](../prd/140-field-readiness.md) and M14-004.
@@ -137,10 +137,10 @@ attribution does not depend on it. The residual loss is narrow: "this plant was
 served by device A until March, then B" is not reconstructible from the binding
 table alone. If it becomes needed, [PRD 150](../prd/150-per-plant-adaptive-water-model.md)
 already introduces `plant_hydration_epochs`, whose whole purpose is to record
-exactly that transition — so the fix has a home and should not be duplicated here.
+exactly that transition - so the fix has a home and should not be duplicated here.
 
 **Raw measurements beyond 90 days.** Pruned by retention (ADR-004). Long-horizon
-questions — battery degradation over a year, seasonal drying — are the subject of
+questions - battery degradation over a year, seasonal drying - are the subject of
 M13-010's hourly downsampling, which keeps average, min, max, and count. Nothing
 should be added here in anticipation of it.
 
@@ -195,7 +195,7 @@ against what *would* have happened:
 
 Each needs an **external baseline** that only the operator has: how often someone
 walked the site before, what an hour costs, what a plant is worth. The system's
-side of that calculation is already complete — it can say how many interventions
+side of that calculation is already complete - it can say how many interventions
 occurred, how many blocks, how much water, and how much downtime. The other side
 must be supplied, and should be supplied *at report time*, not stored as a field.
 This is the boundary: **the edge records what happened; a baseline for what
@@ -205,10 +205,10 @@ otherwise would have happened is business data and lives elsewhere.**
 
 ## 5. Change history
 
-**2026-09-01 — lockout transitions became durable locally.** `set_lockout` wrote
+**2026-09-01 - lockout transitions became durable locally.** `set_lockout` wrote
 the current state to `plants` and emitted a cloud event, and nothing else.
-`outbox::emit` writes no row at all while cloud sync is disabled — the default,
-and the local-first case — so a deployment that never enabled the cloud kept no
+`outbox::emit` writes no row at all while cloud sync is disabled - the default,
+and the local-first case - so a deployment that never enabled the cloud kept no
 record of a leak lockout once it had cleared. The reason, the duration, and the
 fact that a person intervened were all unrecoverable.
 
@@ -219,8 +219,8 @@ a clear, the hold deadline, and who cleared it. The prior reason is read inside
 the transaction before the update, because afterwards it is gone.
 
 The row is written **only when the lockout actually changed**. Two callers
-re-assert a lockout unconditionally — a forward clock step locks every plant, and
-a `clock_unsynced` rejection locks its plant on every occurrence — so an ungated
+re-assert a lockout unconditionally - a forward clock step locks every plant, and
+a `clock_unsynced` rejection locks its plant on every occurrence - so an ungated
 insert would turn one incident into a stream of identical rows and make a block
 count meaningless.
 

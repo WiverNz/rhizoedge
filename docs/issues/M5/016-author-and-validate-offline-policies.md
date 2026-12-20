@@ -1,4 +1,4 @@
-# Issue M5-016 — Author and validate offline policies
+# Issue M5-016 - Author and validate offline policies
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-013, M5-014
 
@@ -38,7 +38,7 @@ Validating with the **same crate the device will use** is the point. If the edge
 validated with its own rules, it could publish a policy the device then rejects,
 leaving a plant with autonomy that silently never activates.
 
-A plant with no `ActuatorBinding` cannot have an offline policy at all — reject
+A plant with no `ActuatorBinding` cannot have an offline policy at all - reject
 at authoring time with a specific message rather than letting an operator
 configure autonomy that can never run (SAFETY-018).
 

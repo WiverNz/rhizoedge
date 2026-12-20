@@ -79,8 +79,8 @@ opt-level = "z"
 # difference: this crate is the ESP-IDF boundary and calls into C for the MAC,
 # the RNG, and the heap counter. Denying it would mean an `allow` on each call
 # and the lint would stop meaning anything. `undocumented_unsafe_blocks` is the
-# rule that actually applies at a C boundary — every block states why it is
-# sound — and it is what the existing `// SAFETY:` comments were already
+# rule that actually applies at a C boundary - every block states why it is
+# sound - and it is what the existing `// SAFETY:` comments were already
 # following by hand.
 [lints.rust]
 missing_docs = "warn"

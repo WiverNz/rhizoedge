@@ -1,4 +1,4 @@
-# Issue M3-010 — Add the latest-sample read cache
+# Issue M3-010 - Add the latest-sample read cache
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
 
@@ -21,7 +21,7 @@ Serve latest-sample reads without a query per request.
 
 ## Non-goals
 
-- Using it for control decisions — forbidden by ADR-006.
+- Using it for control decisions - forbidden by ADR-006.
 
 ## Dependencies
 

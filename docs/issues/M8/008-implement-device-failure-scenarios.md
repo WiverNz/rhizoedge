@@ -1,4 +1,4 @@
-# Issue M8-008 — Implement the device failure scenarios
+# Issue M8-008 - Implement the device failure scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
@@ -32,7 +32,7 @@ SCEN-025 is worth care: it must confirm that **monitoring continues normally**
 while watering is refused. A device with an unsynced clock is still a useful
 sensor, and an implementation that stopped telemetry too would be wrong.
 
-SCEN-031 also implicitly verifies `clean_session = true` — with a persistent
+SCEN-031 also implicitly verifies `clean_session = true` - with a persistent
 session the broker would have queued the command.
 
 ## Acceptance criteria

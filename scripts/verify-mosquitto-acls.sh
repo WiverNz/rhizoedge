@@ -35,7 +35,7 @@ image="${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}"
 export MSYS_NO_PATHCONV=1
 
 [ -f "$env_file" ] || {
-    echo "error: $env_file not found — copy .env.example to .env and fill it in" >&2
+    echo "error: $env_file not found - copy .env.example to .env and fill it in" >&2
     exit 1
 }
 
@@ -106,7 +106,7 @@ expect_denied() {
 #
 # Under MQTT 3.1.1 a broker that refuses a publish on ACL grounds still sends a
 # PUBACK and simply discards the message, so `mosquitto_pub` exits 0 whether it
-# was delivered or dropped — asserting on exit status there would pass
+# was delivered or dropped - asserting on exit status there would pass
 # regardless of what the ACL says, which is worse than not testing it.
 #
 # MQTT v5 carries reason code 0x87 (Not authorized) in the PUBACK. That is the

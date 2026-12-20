@@ -1,6 +1,6 @@
-# Issue M12-008 — Implement the profile editor
+# Issue M12-008 - Implement the profile editor
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M12-002
@@ -25,7 +25,7 @@ Let the operator edit profiles safely.
 
 ## Non-goals
 
-- Editing hard limits — impossible by design.
+- Editing hard limits - impossible by design.
 
 ## Dependencies
 
@@ -34,7 +34,7 @@ Let the operator edit profiles safely.
 ## Implementation notes
 
 Client validation is a convenience; the server remains authoritative. If the
-two disagree, the server wins and the 422 must render — never suppress a server
+two disagree, the server wins and the 422 must render - never suppress a server
 error because the client thought the value was fine.
 
 Showing which plants use a profile before saving prevents the surprise of

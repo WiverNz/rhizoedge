@@ -1,4 +1,4 @@
-# Issue M8-016 — Implement offline autonomy and reconciliation scenarios
+# Issue M8-016 - Implement offline autonomy and reconciliation scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-015, M6-019, M6-020, M6-021
 
@@ -40,7 +40,7 @@ through a replay. Use a fault hook in the edge rather than racing it externally,
 for the same reason SCEN-051 does.
 
 Assert with an MQTT spy that **no command is published** while a plant is
-reconciling. Checking the database afterwards is weaker — a command that was
+reconciling. Checking the database afterwards is weaker - a command that was
 published and then rolled back would still have reached the device.
 
 ## Acceptance criteria

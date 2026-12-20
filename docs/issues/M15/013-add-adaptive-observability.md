@@ -1,4 +1,4 @@
-# Issue M15-013 — Add adaptive observability and anomaly hooks
+# Issue M15-013 - Add adaptive observability and anomaly hooks
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-012
 
@@ -11,7 +11,7 @@ will ask during an incident is "was the model involved?", and the answer must be
 a query rather than a reconstruction.
 
 This is also where the anomaly-detection *hooks* land. Detecting anomalies is
-deliberately not in this milestone — recording the signal a later milestone
+deliberately not in this milestone - recording the signal a later milestone
 needs is, because the signal cannot be reconstructed after the fact.
 
 ## Goal
@@ -55,7 +55,7 @@ without redesign.
 Label cardinality is bounded by construction: `mode` has four values,
 `confidence` four, `reason` the `EpochReason` variants, `outcome` the proposal
 outcomes. No label carries a `plant_id`, for the reason the existing catalogue
-does not — a home with forty plants would otherwise multiply every series by
+does not - a home with forty plants would otherwise multiply every series by
 forty.
 
 `Metrics::new()` is a process-wide `OnceLock` singleton, so a test that sets one
@@ -69,7 +69,7 @@ its labels chosen carefully: `cold_start`, `low_confidence`, `no_drying_estimate
 is the normal case, and an operator needs to know which normal case it was.
 
 Prediction error is recorded, not judged. Write `predicted_rise_vwc` from the
-model that was current when the dose was issued — not from the model after the
+model that was current when the dose was issued - not from the model after the
 observation was folded in, which would compare a prediction against the history
 that includes its own outcome.
 

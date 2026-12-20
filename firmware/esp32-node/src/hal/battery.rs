@@ -17,14 +17,14 @@
 //!
 //! `divider_ratio` is supplied by the board profile and is a nominal value from
 //! the resistor pair. Calibrating it against a reference meter is M10-012, on a
-//! board, with a meter — so the reading this produces is honest about being a
+//! board, with a meter - so the reading this produces is honest about being a
 //! nominal conversion rather than a measured one.
 
 use rhizo_node_app::ports::{BatterySensor, SensorError};
 
 /// A battery divider on one ADC channel.
 ///
-/// Generic over the reader so the ADC construction — which is board-specific —
+/// Generic over the reader so the ADC construction - which is board-specific -
 /// stays in `src/board/`, and so this file names no channel and no attenuation.
 #[allow(
     dead_code,
@@ -37,7 +37,7 @@ pub struct DividerBattery<R> {
 
 // M9-021's deliverable is the trait, its fake, and this adapter. Constructing
 // one needs a board with a divider, and the DEVKITM-1 reference board has none
-// — battery fields are **absent** on hardware that cannot measure them, which
+// - battery fields are **absent** on hardware that cannot measure them, which
 // is exactly the state this represents. M10-012 measures the first board that
 // can, and the profile that names its ADC channel constructs this then.
 #[allow(

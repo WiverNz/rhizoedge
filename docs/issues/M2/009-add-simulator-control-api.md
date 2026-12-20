@@ -1,4 +1,4 @@
-# Issue M2-009 — Add the simulator control API
+# Issue M2-009 - Add the simulator control API
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
 
@@ -21,7 +21,7 @@ Expose a small HTTP control surface for tests.
 
 ## Non-goals
 
-- Any equivalent on real firmware — it must not exist there.
+- Any equivalent on real firmware - it must not exist there.
 
 ## Dependencies
 
@@ -36,13 +36,13 @@ have an HTTP control surface.
 `GET /sim/scale` exists so M8-004 can assert the edge and simulator agree on the
 time scale.
 
-Consider feature-gating it out of release builds — the simulator is never
+Consider feature-gating it out of release builds - the simulator is never
 deployed, so this is tidiness rather than security. Decide and note the choice.
 
 **Decided: not feature-gated.** `--no-control-api` disables it at runtime
 instead. A feature gate would produce two builds of the component whose whole
 job is to be the reference device, and a scenario suite run against the
-gated-out build would lose fault injection silently — a green suite testing less
+gated-out build would lose fault injection silently - a green suite testing less
 than it claims. Loopback-only binding is the containment that matters, and it is
 unconditional. Recorded in the module documentation.
 

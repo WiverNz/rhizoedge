@@ -1,6 +1,6 @@
-# Issue M10-003 — Implement register maps as configuration data
+# Issue M10-003 - Implement register maps as configuration data
 
-> **Execution scope, 2026-11-22:** **Status: DONE — prototype slice; unticked criteria deferred.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: DONE - prototype slice; unticked criteria deferred.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-002
@@ -32,7 +32,7 @@ Make probe models configurable.
 ## Implementation notes
 
 Signedness and scaling are where probe datasheets differ most, and getting
-them wrong produces plausible-looking wrong numbers — the most dangerous kind.
+them wrong produces plausible-looking wrong numbers - the most dangerous kind.
 Validate ranges after applying a map and reject a map that produces impossible
 values on a known input.
 

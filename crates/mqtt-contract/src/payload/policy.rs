@@ -131,7 +131,7 @@ impl OfflinePolicy {
     A disabled policy carries no rules to check. §5.11 makes disabling a plant an
     `enabled: false` republish of its *existing* policy at a higher
     `policy_version`, so a disabled policy normally retains its actuator binding
-    and thresholds — that is the documented shape, not an error. */
+    and thresholds - that is the documented shape, not an error. */
     pub fn validate(&self) -> Result<(), PolicyError> {
         if !self.enabled {
             return Ok(());

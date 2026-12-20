@@ -251,7 +251,7 @@ mod tests {
     }
 
     /// SAFETY-019. Interruption at every step leaves exactly one valid active
-    /// policy: either the previous one, or the complete new one — never a
+    /// policy: either the previous one, or the complete new one - never a
     /// half-written third thing.
     #[test]
     fn safety_019_interruption_at_every_step_leaves_one_valid_active_policy() {

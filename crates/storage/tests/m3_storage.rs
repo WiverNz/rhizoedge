@@ -605,8 +605,8 @@ async fn a_replay_of_sequence_zero_is_acknowledged_with_zero() {
     assert_eq!(commit.through_device_seq, Some(0));
 }
 
-/// A suffix-only replay — the device's buffer starts above anything the edge
-/// holds — is committed but acknowledges nothing. Acknowledging 0 here would
+/// A suffix-only replay - the device's buffer starts above anything the edge
+/// holds - is committed but acknowledges nothing. Acknowledging 0 here would
 /// tell the device to discard sequence 0, which the edge does not have.
 #[tokio::test]
 async fn a_complete_suffix_only_replay_is_not_safe_reconciliation() {

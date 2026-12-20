@@ -1,6 +1,6 @@
 //! Rhizo Edge domain logic.
 //!
-//! Pure by construction: no I/O, and no direct clock access — time arrives
+//! Pure by construction: no I/O, and no direct clock access - time arrives
 //! through the `Clock` trait so the safety property tests are deterministic
 //! ([ADR-013](../../../docs/adr/013-clock-and-time-semantics.md)).
 //!

@@ -1,4 +1,4 @@
-# Issue M1-015 — Implement the offline event and replay payload types
+# Issue M1-015 - Implement the offline event and replay payload types
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-008
 
@@ -33,7 +33,7 @@ Implement the `device.events` payload types for buffered history replay.
 
 `monotonic_ms` is always present and always meaningful; `device_time_ms` is
 `Option` and is `None` whenever the clock was unsynced. Making the wall clock the
-optional one — the reverse of the telemetry envelope — reflects what an isolated
+optional one - the reverse of the telemetry envelope - reflects what an isolated
 device actually knows.
 
 Keep `detail` typed. A `serde_json::Value` would be the easy choice and would

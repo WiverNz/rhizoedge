@@ -1,4 +1,4 @@
-# Issue M1-003 — Implement UtcMillis and the UUID identifier types
+# Issue M1-003 - Implement UtcMillis and the UUID identifier types
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-001
 
@@ -29,7 +29,7 @@ Provide the time and identifier primitives the envelope needs.
 
 ## Implementation notes
 
-`UtcMillis` serialises as a bare JSON integer, not an object — the protocol
+`UtcMillis` serialises as a bare JSON integer, not an object - the protocol
 spec shows `"device_time_ms": 1756121400000`.
 
 UUIDv7 needs a timestamp, which the contract crate cannot obtain. Take the

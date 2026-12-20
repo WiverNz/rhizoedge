@@ -1,11 +1,11 @@
-# Issue M13-006 — Add cross-device daily cap validation
+# Issue M13-006 - Add cross-device daily cap validation
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 
 ## Context
 
 PRD 130: `FIRMWARE_MAX_DAILY_ML` is **per device**. With several plants on one
-device, the device cap bounds their combined delivery — correct and
+device, the device cap bounds their combined delivery - correct and
 conservative, but surprising if per-plant caps sum above it.
 
 ## Goal

@@ -4,14 +4,14 @@
 //!
 //! The state is written to whichever of two slots is not currently active, and
 //! the active slot is then switched. A power cut during a write therefore
-//! leaves the *previous* complete state intact — the same shape the policy
+//! leaves the *previous* complete state intact - the same shape the policy
 //! store uses for the same reason (SAFETY-019). Each slot carries a CRC-32 of
 //! its own bytes.
 //!
 //! # A corrupt store loads nothing
 //!
 //! `load()` returns `None` rather than a partially decoded state. The caller
-//! starts fresh, logs, and publishes `nvs_reset` — and treats an empty dedup
+//! starts fresh, logs, and publishes `nvs_reset` - and treats an empty dedup
 //! ring as *no evidence about past commands*, never as a clean slate.
 //!
 //! # Flash wear

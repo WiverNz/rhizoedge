@@ -1,4 +1,4 @@
-# Issue M4-001 — Apply ingested device status to the registry
+# Issue M4-001 - Apply ingested device status to the registry
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M3-018
 
@@ -19,7 +19,7 @@ Edge time response.
 - Record status, firmware and protocol version, `boot_id`, `clock_synced`, `applied_config_version`, uptime, heap, RSSI
 - Update `last_seen_at`
 - Record `online`/`offline` transitions as device events
-- **On every status received, publish `edge.time` to that device** — live, `retain=false`, QoS 1 (F-040-17)
+- **On every status received, publish `edge.time` to that device** - live, `retain=false`, QoS 1 (F-040-17)
 
 ## Non-goals
 

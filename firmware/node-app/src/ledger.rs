@@ -3,7 +3,7 @@
 //! # Why this exists at all
 //!
 //! Since the post-M6 correction a result is retired only by
-//! `command.result.ack` (protocol §5.14), never by the broker's PUBACK — QoS 1
+//! `command.result.ack` (protocol §5.14), never by the broker's PUBACK - QoS 1
 //! is hop by hop and says nothing about whether the edge committed. A device
 //! that waters while the edge is down therefore accumulates *several*
 //! unacknowledged results, so this is a bounded durable ledger and not a single
@@ -24,7 +24,7 @@
 //!    every entry is still here. Independently, `delivered_today_ml` is carried
 //!    in every `command.result` and in `device.status`, giving the edge a
 //!    running total to reconcile against even while individual results are
-//!    in flight — the aggregated form ADR-014 point 2 asks about.
+//!    in flight - the aggregated form ADR-014 point 2 asks about.
 //! 3. **Saturation is visible.** [`LedgerState::Saturated`] raises a
 //!    `pump_fault`-tier audit event in the device event buffer (durable, never
 //!    evicted by telemetry) and is reported in `device.status`. It is never an
@@ -54,8 +54,8 @@
 //! it the device could reach a state where it cannot even record the refusal it
 //! just issued.
 //!
-//! If the ledger is nonetheless completely full — several commands arriving
-//! while saturated — a *rejection* result is published once, un-ledgered and
+//! If the ledger is nonetheless completely full - several commands arriving
+//! while saturated - a *rejection* result is published once, un-ledgered and
 //! unretried. That is sound for exactly one class of result and no other: a
 //! rejection reports zero delivered water, so losing it cannot under-count
 //! anything. The saturation audit event is what carries the fact to the edge
@@ -70,7 +70,7 @@ use rhizo_mqtt_contract::{CommandId, payload::CommandResult};
 /// Sixteen, matched to `rhizo_mqtt_contract::safety::COMMAND_DEDUP_RING`.
 /// The dedup ring already bounds how many distinct commands the device can
 /// remember at all, so a deeper ledger could hold a result for a command the
-/// ring has forgotten — the two structures answer for the same commands and are
+/// ring has forgotten - the two structures answer for the same commands and are
 /// sized together deliberately.
 ///
 /// This is **not** the simulator's `PENDING_RESULT_LIMIT = 32`, and not the
@@ -264,7 +264,7 @@ impl PendingLedger {
     /// Latches the saturation fault, returning `true` on the crossing only.
     ///
     /// The fault is a *state*, so one event is emitted when the ledger becomes
-    /// saturated and one when it recovers — not one per refused command, which
+    /// saturated and one when it recovers - not one per refused command, which
     /// would flood the audit tier with the same fact.
     pub fn raise_fault_if_crossed(&mut self) -> bool {
         let saturated = self.state() == LedgerState::Saturated;

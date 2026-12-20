@@ -1,7 +1,7 @@
 //! The hardware abstraction (F-090-40, F-090-41, M9-005).
 //!
 //! Every trait here describes *what* a peripheral does. None of them names a
-//! pin, a port, or a polarity in any argument or associated type — that is the
+//! pin, a port, or a polarity in any argument or associated type - that is the
 //! board layer's job (`esp32-node/src/board/`), and a trait that mentioned
 //! GPIO 4 would not be a hardware abstraction (ADR-007, amended 2026-08-28).
 //!

@@ -1,8 +1,8 @@
-# ADR-019 — Per-plant adaptive water model
+# ADR-019 - Per-plant adaptive water model
 
 ## Status
 
-**Proposed** — 2026-09-01. Contract-free: nothing on the wire changes, and no
+**Proposed** - 2026-09-01. Contract-free: nothing on the wire changes, and no
 firmware work is implied. Entities and estimators in **M15**
 ([PRD 150](../prd/150-per-plant-adaptive-water-model.md)); nothing is enforced
 before M15-012, and M15-012 itself is opt-in per plant.
@@ -10,7 +10,7 @@ before M15-012, and M15-012 itself is opt-in per plant.
 Amends the *reading* of one requirement without weakening it, and corrects a
 citation:
 
-- **F-050-23** — `recommended_ml` is "derived from profile `dose_ml`, never from
+- **F-050-23** - `recommended_ml` is "derived from profile `dose_ml`, never from
   an unbounded computation". A bounded computation whose ceiling **is**
   `dose_ml` satisfies the requirement as written; this ADR states that reading
   explicitly so it is not re-litigated.
@@ -32,7 +32,7 @@ authored by an operator.
 Every watering rule in the system is a **static, species-level threshold applied
 to an individual pot**. `AutomationPolicy` carries one `target_min_vwc`, one
 `dose_ml`, one `cooldown`, one `dry_confirm`, one `absorption`, one
-`recovery_delta_vwc`. Those numbers arrive from `PlantProfile` — a template — or
+`recovery_delta_vwc`. Those numbers arrive from `PlantProfile` - a template - or
 from the species preset catalogue, and they never change again unless a person
 edits them.
 
@@ -47,8 +47,8 @@ more, because it knows nothing about the pot.
 
 **The dose is a guess that never improves.** `IrrigationDecision::IssueDose`
 carries `inputs.automation.dose_ml` verbatim. The system already measures what
-that dose does — `pre_dose_soil`, `latest_soil`, and `recovery_delta_vwc` exist
-precisely so `delivery_evidence` can ask "did anything happen?" — and then
+that dose does - `pre_dose_soil`, `latest_soil`, and `recovery_delta_vwc` exist
+precisely so `delivery_evidence` can ask "did anything happen?" - and then
 discards the answer as a boolean. A year of watering events on one plant teaches
 the system exactly nothing about how much water that plant needs.
 
@@ -60,8 +60,8 @@ has.
 
 **"Normal" has no per-plant meaning.** `no_delivery::no_delivery_detected` fires
 when two consecutive doses move nothing, which catches a disconnected tube. It
-cannot catch a pot that has started drying twice as fast as it did last month —
-root-bound, cracked, or moved into the sun — because nothing anywhere records
+cannot catch a pot that has started drying twice as fast as it did last month -
+root-bound, cracked, or moved into the sun - because nothing anywhere records
 what "as fast as it did last month" was.
 
 Meanwhile the data needed to fix all four already exists and is already durable:
@@ -89,13 +89,13 @@ The codebase already separates the two, and the separation is load-bearing:
 `measurement_policies` and `offline_policies` are authored; `plant_dry_state`,
 `plant_state_current`, `sensor_stuck_state`, and `plant_threshold_state` are
 derived and rebuildable. The hydration model belongs to the second family. An
-operator never edits a learned coefficient — they reset the epoch, correct the
+operator never edits a learned coefficient - they reset the epoch, correct the
 static policy, or turn the feature off.
 
 ### 2. Name: `HydrationModel`, in `rhizo_domain::hydration`
 
-`hydration` names the physical property — how this pot takes on and loses water
-— rather than the mechanism. Considered and rejected:
+`hydration` names the physical property - how this pot takes on and loses water
+\- rather than the mechanism. Considered and rejected:
 
 | Candidate | Rejected because |
 |---|---|
@@ -108,11 +108,11 @@ static policy, or turn the feature off.
 
 ### 3. Two estimators, one composed model, no ML
 
-**`DryingRate`** — a weighted least-squares slope over *drying segments*: spans
+**`DryingRate`** - a weighted least-squares slope over *drying segments*: spans
 of validated `soil_moisture` samples with no watering event, no lockout, and no
 sampling gap inside them. Reported in %VWC per day with a residual spread.
 
-**`DoseResponse`** — a through-origin weighted regression of observed moisture
+**`DoseResponse`** - a through-origin weighted regression of observed moisture
 rise against delivered millilitres, over completed watering events whose
 pre-dose and post-dose readings are both present and fresh. Reported in %VWC per
 millilitre.
@@ -122,7 +122,7 @@ Both are ordinary arithmetic over `f64`, both are pure functions in
 `trend::fit` and `budget::dose_fits` already are. The project's standing
 position on machine learning does not change: ROADMAP §7 keeps "Machine
 learning" on the not-doing list, and this is not it. A rule an operator can read
-in a sentence — "your plant loses 1.8 points a day; 10 ml buys you 1.2" — is
+in a sentence - "your plant loses 1.8 points a day; 10 ml buys you 1.2" - is
 worth more than a better-fitting model nobody can audit, on a system whose
 failure mode is a dead plant or a flooded floor.
 
@@ -130,8 +130,8 @@ failure mode is a dead plant or a flooded floor.
 
 `Recommendation::confidence` is advisory and decides nothing, deliberately, and
 `recommend.rs` carries a test that fails if anyone gates on it. That stays true.
-`HydrationModel` carries its **own** `ModelConfidence`, a four-valued enum —
-`ColdStart`, `Low`, `Medium`, `High` — and it **does** gate: below `Medium` the
+`HydrationModel` carries its **own** `ModelConfidence`, a four-valued enum -
+`ColdStart`, `Low`, `Medium`, `High` - and it **does** gate: below `Medium` the
 model proposes nothing and the static policy answers unchanged. The two are
 different quantities and are deliberately not merged; M15-007 names the
 distinction in a test.
@@ -161,13 +161,13 @@ not clamp to the remainder, and M15 does not teach it to. A clamped adaptive
 dose is simply a smaller number offered to the same unchanged function. One
 consequence is worth stating rather than discovering: a 12 ml adaptive dose can
 fit under a cap that a 40 ml static dose would have crossed. That is not a
-loosening — SAFETY-006 bounds the 24-hour **total**, and any dose fitting under
-that total is permitted by the invariant's own definition — but it *is* an
+loosening - SAFETY-006 bounds the 24-hour **total**, and any dose fitting under
+that total is permitted by the invariant's own definition - but it *is* an
 observable behaviour change, and M15-012 tests it as such.
 
 ### 7. Epochs, not silent re-learning
 
-Every observation belongs to a `ModelEpoch` — an integer, per plant,
+Every observation belongs to a `ModelEpoch` - an integer, per plant,
 monotonically increasing. A repot, substrate change, pot change, sensor move or
 replacement, calibration change, plant replacement, device replacement, or a
 long measurement outage **opens a new epoch**. Estimators read one epoch and
@@ -192,7 +192,7 @@ is not amended: no kind is added, renamed, or removed. The cloud already
 receives `measurement.sample`, `watering.completed`, and `watering.detected`,
 which is everything an offline analysis would need. Model state is edge-local,
 an epoch change writes a `plant_events` row, and **the cloud remains incapable of
-influencing a dose** — the property that would be most tempting to erode here,
+influencing a dose** - the property that would be most tempting to erode here,
 since a learned model is exactly the kind of thing someone would want to compute
 centrally.
 
@@ -210,12 +210,12 @@ supervision at all.
 ## Alternatives considered
 
 **Do nothing; keep static thresholds.** Honest and cheap, and it is the right
-answer until real hardware has produced real history — which is why this is M15
+answer until real hardware has produced real history - which is why this is M15
 and not M6. It stops being the right answer once the ledger exists and the
 system is still ignoring it.
 
 **Learn by adjusting `AutomationPolicy` in place.** Tempting: no new tables, and
-every consumer benefits at once. Rejected — it destroys the operator's authored
+every consumer benefits at once. Rejected - it destroys the operator's authored
 configuration, makes "why is this 47 ml?" unanswerable, gives a learned number
 the same authority as a human one, and would leak into `OfflinePolicy` and onto
 the device.
@@ -246,12 +246,12 @@ absent.
 ## Consequences
 
 - The system can answer "when will this plant be dry?" and "did that dose do
-  what it usually does?" — neither of which it can answer today.
+  what it usually does?" - neither of which it can answer today.
 - Over-watering shrinks first: the model's only authoritative effect in V1 is to
   ask for *less* than the static dose.
 - One new migration (`0002_*.sql`) and the end of the single-baseline schema
   regime. `canonical_baseline_contains_the_final_schema` asserts exactly one
-  migration and fails the moment a second appears — deliberately, as the prompt
+  migration and fails the moment a second appears - deliberately, as the prompt
   to ask whether the first release has happened. By M15 it has (M13-013 ships
   release CI), so M15-002 converts that test into a forward-migration assertion.
   This is the intended trigger, not a surprise.
@@ -281,7 +281,7 @@ before them.
 the strongest existing foundation the design leans on: `detect` produces
 `detected` watering events with an attribution window, and any segment containing
 one is discarded rather than fitted. What remains is manual watering too small to
-detect, which biases the drying rate toward "slower" — the conservative
+detect, which biases the drying rate toward "slower" - the conservative
 direction, since a slower estimated drying rate delays watering.
 
 **Scope creep into an ML platform.** Mitigated by the milestone boundary, by

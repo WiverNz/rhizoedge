@@ -3,7 +3,7 @@
 //! The dangerous failure is a half-written policy taking effect: a device
 //! acting on a dose field from the new policy and a cooldown from the old one.
 //! ADR-015 §7's sequence prevents it, and the property that matters is that
-//! **power loss at any step leaves exactly one valid policy active** — the
+//! **power loss at any step leaves exactly one valid policy active** - the
 //! previous one before activation, the new one after, and never a blend.
 //!
 //! M2 stores and activates. It does not evaluate: an enabled, valid, activated
@@ -215,7 +215,7 @@ fn an_omitted_plant_retains_its_last_policy() {
     let (mut device, _) = with_active_policy(&[]);
     // A message about a different plant only. Protocol §5.11: an omitted plant
     // retains its last policy, because a dropped message must not be able to
-    // silently disable — or silently enable — autonomy.
+    // silently disable - or silently enable - autonomy.
     device.on_message(&policy_topic(), &one("fern-02", 1, true));
 
     let active = device.active_policy().unwrap();
@@ -556,8 +556,8 @@ fn a_policy_offered_to_a_faulted_device_is_still_refused_activation_permission()
 
     let mut device = Device::new(&settings_at(&state_file, &[]));
     device.on_connected().unwrap();
-    // The policy path itself still works — a device in diagnostic mode may
-    // accept configuration — but nothing it stores can grant actuation while
+    // The policy path itself still works - a device in diagnostic mode may
+    // accept configuration - but nothing it stores can grant actuation while
     // the persistent-state fault stands.
     device.on_message(&policy_topic(), &one("monstera-01", 7, true));
     assert!(

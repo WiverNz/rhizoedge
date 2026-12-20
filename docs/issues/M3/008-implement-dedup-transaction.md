@@ -1,4 +1,4 @@
-# Issue M3-008 — Implement the deduplicate-and-persist transaction
+# Issue M3-008 - Implement the deduplicate-and-persist transaction
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-002, M3-003
 
@@ -32,7 +32,7 @@ Guarantee exactly-once logical processing across crashes.
 
 ## Implementation notes
 
-`(device_id, boot_id, sequence)` must **not** be used for dedup — a device
+`(device_id, boot_id, sequence)` must **not** be used for dedup - a device
 rebooting mid-second could legitimately reuse a sequence value while
 `message_id` remains unique.
 

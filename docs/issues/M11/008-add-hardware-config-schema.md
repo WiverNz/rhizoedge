@@ -1,6 +1,6 @@
-# Issue M11-008 — Add the hardware configuration schema
+# Issue M11-008 - Add the hardware configuration schema
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M11-005, M11-006
@@ -8,7 +8,7 @@
 ## Context
 
 Pump calibration, tank sensor kind and thresholds, and leak sensor polarity
-are device config (ADR-011 layer L3) — configurable, but never safety limits.
+are device config (ADR-011 layer L3) - configurable, but never safety limits.
 
 ## Goal
 

@@ -1,4 +1,4 @@
-# Issue M14-006 — Document field deployment security requirements
+# Issue M14-006 - Document field deployment security requirements
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-002
 
@@ -38,7 +38,7 @@ in the clear. That is acceptable for a trusted home network and unacceptable for
 anything else.
 
 The ACL model survives the certificate transition unchanged, since `device_id`
-maps directly onto a CN — that is the one piece of good news and worth
+maps directly onto a CN - that is the one piece of good news and worth
 recording.
 
 ## Acceptance criteria

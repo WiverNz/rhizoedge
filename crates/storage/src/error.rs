@@ -30,7 +30,7 @@ impl StorageError {
         if let sqlx::Error::Database(db) = &error {
             // SQLite reports *extended* result codes: the low byte is the
             // primary code and the high bits say which flavour of it. A foreign
-            // key violation is 787, which is `19 | (3 << 8)` — the same
+            // key violation is 787, which is `19 | (3 << 8)` - the same
             // `SQLITE_CONSTRAINT` as a unique violation. Listing the extended
             // codes one at a time is how 787 came to be classified `Fatal`
             // rather than `Permanent`, which would have made a caller retry a

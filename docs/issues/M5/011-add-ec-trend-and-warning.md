@@ -1,11 +1,11 @@
-# Issue M5-011 — Add EC recording, trend, and high warning
+# Issue M5-011 - Add EC recording, trend, and high warning
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-005
 
 ## Context
 
 PRD 050 F-050-18. EC is an indicator of dissolved salts. It is recorded and
-trended — and **no nutrient value is ever derived from it**.
+trended - and **no nutrient value is ever derived from it**.
 
 ## Goal
 
@@ -20,7 +20,7 @@ Track EC and warn on abnormal rises.
 
 ## Non-goals
 
-- **Deriving N/P/K from EC — permanently out of scope** (PRD 100, PRD 140).
+- **Deriving N/P/K from EC - permanently out of scope** (PRD 100, PRD 140).
 - Any lockout based on EC.
 
 ## Dependencies

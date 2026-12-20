@@ -1,4 +1,4 @@
-# Issue M4-005 — Implement sensor health tracking
+# Issue M4-005 - Implement sensor health tracking
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 

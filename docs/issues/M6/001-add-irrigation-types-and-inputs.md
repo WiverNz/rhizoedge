@@ -1,11 +1,11 @@
-# Issue M6-001 — Define IrrigationInputs and IrrigationDecision
+# Issue M6-001 - Define IrrigationInputs and IrrigationDecision
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M5-022
 
 ## Context
 
 ADR-006 makes the state machine a pure function. `IrrigationInputs` is the
-complete set of things a watering decision may consider — which is why
+complete set of things a watering decision may consider - which is why
 SAFETY-009 can be enforced structurally: the struct has no cloud-derived field,
 and adding one would be a visible change to a type named in the invariants.
 
@@ -16,7 +16,7 @@ Define the input and decision types that the gate and machine operate on.
 ## Scope
 
 - `IrrigationInputs` exactly as PRD 060 specifies
-- **`Option<T>` for every input that can be absent** — no defaults
+- **`Option<T>` for every input that can be absent** - no defaults
 - `IrrigationDecision` with Idle, Recommend, IssueDose, Wait, Lock, CycleComplete
 - `EvaluationMode`: Automatic or ManualRequest
 - `LeakState` and `TankState` as tri-states including Unknown
@@ -37,7 +37,7 @@ safety input silently converts 'we do not know' into 'it is fine', which is
 exactly the SAFETY-012 failure.
 
 `LeakState` must be a three-variant enum (`Clear | Detected | Unknown`), not
-`Option<bool>` — `Option<bool>` invites `unwrap_or(false)`, and a named
+`Option<bool>` - `Option<bool>` invites `unwrap_or(false)`, and a named
 `Unknown` variant forces the gate to classify it.
 
 The struct must have no field derived from cloud state, ever.

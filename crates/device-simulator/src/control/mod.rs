@@ -6,13 +6,13 @@
 //! test can flood a tray, empty a reservoir, or freeze a sensor **mid-run**,
 //! without restarting the process and without waiting for the condition to
 //! occur naturally. It is a test affordance, and the risk it carries is that a
-//! future reader infers devices have one — hence this module, this name, and
+//! future reader infers devices have one - hence this module, this name, and
 //! this paragraph.
 //!
 //! # It is not a second command path
 //!
 //! Nothing here can deliver a dose. There is no watering endpoint, and
-//! `POST /sim/state` reaches the **environment** — soil, reservoir, tray — not
+//! `POST /sim/state` reaches the **environment** - soil, reservoir, tray - not
 //! the pump. Every route below can only make the device's situation worse or
 //! change what it observes; none can make the shared gate say yes. That is the
 //! property that keeps `safety_007_simulator_refuses_like_hardware` meaningful
@@ -24,15 +24,15 @@
 //! builds, and is disabled at runtime by `--no-control-api` instead. A feature
 //! gate would produce two builds of the component whose entire job is to be the
 //! reference device, and a scenario suite run against the gated-out build would
-//! lose fault injection silently — a green suite that tested less than it
+//! lose fault injection silently - a green suite that tested less than it
 //! claimed. Binding to loopback is the containment that actually matters.
 //!
 //! It is not *quite* unconditional: M8's Compose topology puts the simulator on
 //! an isolated bridge network where the scenario runner is a sibling container
 //! and loopback is unreachable, so `--allow-remote-control-api` opts one process
-//! into a routable bind. The flag is checked in **two** independent places —
+//! into a routable bind. The flag is checked in **two** independent places -
 //! [`Cli::validate`](crate::cli::Cli::validate) at startup and [`serve`] at the
-//! moment of binding — because a containment that a future caller can skip by
+//! moment of binding - because a containment that a future caller can skip by
 //! not calling the validator is not containment.
 
 use std::net::SocketAddr;
@@ -94,7 +94,7 @@ pub fn router(state: ControlState) -> Router {
 ///
 /// Loopback needs no permission. A test affordance that accepted connections
 /// from the network would be a way to interfere with a device from off the
-/// machine, and the simulator is routinely run beside real services — so a
+/// machine, and the simulator is routinely run beside real services - so a
 /// routable bind requires `--allow-remote-control-api`, which only M8's
 /// isolated Compose network passes.
 ///
@@ -131,7 +131,7 @@ pub async fn serve(state: ControlState, address: SocketAddr) -> std::io::Result<
 
 // ------------------------------------------------------------------ routes
 
-/// `POST /sim/fault` — `{ "fault": "leak", "enabled": true }`.
+/// `POST /sim/fault` - `{ "fault": "leak", "enabled": true }`.
 #[derive(Debug, Deserialize)]
 pub struct FaultRequest {
     /// A fault specification, exactly as `--fault` accepts it.
@@ -210,7 +210,7 @@ pub struct StateResponse {
     pub boot_count: u64,
 }
 
-/// `POST /sim/state` — every field optional; absent fields are left alone.
+/// `POST /sim/state` - every field optional; absent fields are left alone.
 ///
 /// Reaches the **environment**, never the pump. There is deliberately no field
 /// that starts a dose.
@@ -474,7 +474,7 @@ mod tests {
     /// The serving boundary is a second, independent check of the same rule the
     /// CLI validates. It is asserted on [`permit_bind`] rather than on `serve`
     /// so the permitted case cannot be expressed as a future that never
-    /// returns — which is what a `serve(...).await` on a bind that *succeeds*
+    /// returns - which is what a `serve(...).await` on a bind that *succeeds*
     /// would be.
     #[test]
     fn the_serving_boundary_permits_a_routable_bind_only_with_the_e2e_flag() {

@@ -1,7 +1,7 @@
 //! Authoring the policy a device may act on alone (M5-016, ADR-015).
 //!
-//! The edge derives a candidate policy from what the plant already has — its
-//! bindings and its per-measurement policies — and then validates it with
+//! The edge derives a candidate policy from what the plant already has - its
+//! bindings and its per-measurement policies - and then validates it with
 //! [`rhizo_policy::validate_authored`], which is the **same rule set the device
 //! will apply**. Validating with a second set of rules is how an edge publishes
 //! a policy the device rejects, leaving a plant with autonomy that silently
@@ -88,7 +88,7 @@ impl core::fmt::Display for OfflinePolicyError {
 }
 
 /// Everything authoring reads. All of it is already the plant's own
-/// configuration — nothing new is invented here.
+/// configuration - nothing new is invented here.
 #[derive(Clone, Debug)]
 pub struct AuthoringInputs<'a> {
     /// The wire-safe plant identifier.
@@ -394,7 +394,7 @@ mod tests {
         );
     }
 
-    /// Rejected, never clamped — and by the contract's own error value, which is
+    /// Rejected, never clamped - and by the contract's own error value, which is
     /// the visible proof that no second rule set exists here.
     #[test]
     fn a_dose_above_the_firmware_limit_is_rejected_by_the_shared_validator() {

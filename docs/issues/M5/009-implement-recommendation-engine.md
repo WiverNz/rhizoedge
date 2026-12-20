@@ -1,4 +1,4 @@
-# Issue M5-009 — Implement the rule-based recommendation engine
+# Issue M5-009 - Implement the rule-based recommendation engine
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-005, M5-006
 
@@ -14,7 +14,7 @@ Produce an explainable recommendation with structured reasons.
 ## Scope
 
 - The conjunctive rule from PRD 050
-- **Every failing conjunct contributes a reason** — a `no_water` answer is as explainable as a `water` one
+- **Every failing conjunct contributes a reason** - a `no_water` answer is as explainable as a `water` one
 - `recommendation ∈ water | no_water | blocked`
 - `recommended_ml` from `profile.dose_ml`, never an unbounded computation
 - `confidence` reduced for sparse, noisy, or partially missing inputs
@@ -23,7 +23,7 @@ Produce an explainable recommendation with structured reasons.
 ## Non-goals
 
 - Issuing commands (M6).
-- Machine learning — permanently out of scope.
+- Machine learning - permanently out of scope.
 
 ## Dependencies
 
@@ -46,7 +46,7 @@ tests and a renderable UI. Render to prose in exactly one place (the API layer).
 - [x] `no_water` carries reasons explaining why.
 - [x] `recommended_ml` equals `profile.dose_ml`.
 - [x] Confidence drops with sparse data.
-- [x] The engine is pure — no I/O, no clock access.
+- [x] The engine is pure - no I/O, no clock access.
 - [x] Confidence is used in no decision.
 
 ## Verification

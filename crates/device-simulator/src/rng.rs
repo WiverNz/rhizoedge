@@ -57,7 +57,7 @@ impl SplitMix64 {
 
     /// Whether an event of the given probability occurs.
     ///
-    /// Rate `0.0` never fires and rate `1.0` always does — the two values a
+    /// Rate `0.0` never fires and rate `1.0` always does - the two values a
     /// fault-injection test relies on being exact.
     pub fn chance(&mut self, rate: f64) -> bool {
         // `rate <= 0.0` would let a NaN through; asking for "not greater" is

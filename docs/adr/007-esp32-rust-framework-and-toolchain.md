@@ -1,15 +1,15 @@
-# ADR-007 — ESP32 chip, board portability, Rust framework, and toolchain
+# ADR-007 - ESP32 chip, board portability, Rust framework, and toolchain
 
 ## Status
 
-Accepted — 2026-08-25. **Toolchain section executed and corrected on a real
+Accepted - 2026-08-25. **Toolchain section executed and corrected on a real
 machine on 2026-09-02 (M9-001); the commands below are what actually ran, not
 what upstream documentation described.** The firmware Rust version is an
 explicit exception to the host workspace's 1.100.1 pin, and M9-001 resolved it:
-the exception **is** required — see "Rust version: the embedded toolchain
+the exception **is** required - see "Rust version: the embedded toolchain
 exception".
 
-**Amended 2026-08-31 — actual development board.** The chip commitment
+**Amended 2026-08-31 - actual development board.** The chip commitment
 (ESP32-C3) and the *development board* commitment (official Espressif
 ESP32-C3-DEVKITM-1-N4X) are separated, and
 board wiring is moved behind a compile-time-selected board profile. See
@@ -20,9 +20,9 @@ structure. No other part of this ADR changed.
 
 The firmware must do Wi-Fi, MQTT, NVS persistence, GPIO for a pump, ADC or
 UART/RS485 for sensors, and a hardware watchdog. (Wall time arrives from the Edge
-over MQTT — [ADR-013](013-clock-and-time-semantics.md) — so no SNTP client is
+over MQTT - [ADR-013](013-clock-and-time-semantics.md) - so no SNTP client is
 required, though ESP-IDF provides one.) It must be written in Rust
-(hard project constraint) and must not block M0–M8.
+(hard project constraint) and must not block M0-M8.
 
 Three axes to decide: **which chip**, **which board**, and **which Rust stack**.
 The first and third were decided in August 2026; the second was left implicit,
@@ -30,10 +30,10 @@ which is the gap the 2026-08-28 amendment closes.
 
 The Rust-on-ESP ecosystem offers two distinct paths:
 
-- **`std` via ESP-IDF** — `esp-idf-svc` / `esp-idf-hal` / `esp-idf-sys` wrap
+- **`std` via ESP-IDF** - `esp-idf-svc` / `esp-idf-hal` / `esp-idf-sys` wrap
   Espressif's C SDK. Rust gets a real `std` (threads, `Mutex`, sockets), and the
   battle-tested C implementations of Wi-Fi, LwIP, mbedTLS, NVS, and MQTT.
-- **`no_std` bare-metal** — `esp-hal` plus `esp-wifi`, pure Rust, no C SDK.
+- **`no_std` bare-metal** - `esp-hal` plus `esp-wifi`, pure Rust, no C SDK.
 
 ## Decision
 
@@ -42,7 +42,7 @@ The Rust-on-ESP ecosystem offers two distinct paths:
 | | ESP32-C3 | ESP32 / S3 (Xtensa) |
 |---|---|---|
 | Architecture | RISC-V | Xtensa |
-| Rust compiler | **upstream Rust** — RISC-V targets are supported by the standard toolchain | requires the Espressif Rust fork, installed via `espup` |
+| Rust compiler | **upstream Rust** - RISC-V targets are supported by the standard toolchain | requires the Espressif Rust fork, installed via `espup` |
 | CI cost | low | higher (fork install per job) |
 | SRAM | 400 KB | 520 KB / 512 KB + PSRAM |
 | Cores | 1 | 2 |
@@ -77,7 +77,7 @@ reference board.** It is
 chosen for bring-up convenience, not for deployment: a full pin header for
 breadboarding, an on-board USB-to-UART bridge for serial provisioning and
 `espflash --monitor`, exposed strapping pins, and a form factor that tolerates
-a multimeter probe on the pump driver input — which is exactly what HIL-1
+a multimeter probe on the pump driver input - which is exactly what HIL-1
 requires.
 
 None of those properties matter in a sealed battery enclosure, and some of them
@@ -96,7 +96,7 @@ exists and M10-012 has measured something.
 Therefore: **board selection belongs at the HAL/wiring boundary, and nowhere
 else.** All three of those boards are ESP32-C3. They differ in pin mapping,
 available GPIOs, peripheral construction, signal polarity, and low-power
-hardware — and in nothing above that line. Changing the board must therefore be
+hardware - and in nothing above that line. Changing the board must therefore be
 a board-profile change, never a firmware refactor.
 
 What a board change **may** alter:
@@ -125,12 +125,12 @@ has quietly become one.
 Exactly one board profile is selected per firmware build, by a Cargo feature:
 
 ```text
-board-devkitm1         # ESP32-C3-DEVKITM-1-N4X — first supported profile
-board-xiao-esp32c3     # Seeed XIAO ESP32-C3 — added with the battery hardware
+board-devkitm1         # ESP32-C3-DEVKITM-1-N4X - first supported profile
+board-xiao-esp32c3     # Seeed XIAO ESP32-C3 - added with the battery hardware
 ```
 
 Zero features selected, or two, is a **compile error** with a message naming the
-available profiles — a `compile_error!` in `src/board/mod.rs`, not a runtime
+available profiles - a `compile_error!` in `src/board/mod.rs`, not a runtime
 panic and not a silent default. A device that boots with the wrong pin map
 drives the pump GPIO as something else, which is the one failure class this
 project refuses to discover on hardware.
@@ -162,8 +162,8 @@ embedded-svc = "0.28"    # transport-agnostic traits
 Reasons for `std` over `no_std`:
 
 1. **The C SDK's Wi-Fi and TLS stacks are the ones Espressif actually supports.**
-   Wi-Fi reconnection under adverse conditions — a device behind a flaky home
-   router, all day, for months — is the single most important non-safety
+   Wi-Fi reconnection under adverse conditions - a device behind a flaky home
+   router, all day, for months - is the single most important non-safety
    behaviour in this firmware, and it is where the mature implementation earns
    its keep.
 2. **A working MQTT client with TLS is available immediately** rather than being
@@ -174,12 +174,12 @@ Reasons for `std` over `no_std`:
 4. **NVS is first-class and load-bearing**: command dedup across reboot
    (SAFETY-001, SAFETY-011), the persisted offline policy and budget
    (SAFETY-013, SAFETY-015). ESP-IDF also provides SNTP, which this design does
-   not use — wall time comes from the Edge over MQTT — but its availability is
+   not use - wall time comes from the Edge over MQTT - but its availability is
    worth noting should a future requirement need a second time source.
 
 The cost is a C toolchain in the build and a larger binary. Both are acceptable
 for a mains-powered indoor device. A battery-powered field node with a
-multi-year life is a different problem and may well want `no_std` — that is an
+multi-year life is a different problem and may well want `no_std` - that is an
 M14 question, and the trait-based HAL abstraction keeps it open.
 
 ### Target triple
@@ -224,7 +224,7 @@ stays 1.99.0 (ADR-001).
 On 2026-11-14 both host pins and the MSRV moved to 1.100.0. The ESP nightly
 and its metadata-only `--ignore-rust-version` exception remain unchanged.
 
-**2026-12-09 — nightly moved to `nightly-2026-10-19`; `--ignore-rust-version`
+**2026-12-09 - nightly moved to `nightly-2026-10-19`; `--ignore-rust-version`
 removed.** Host pins and the MSRV moved to 1.100.1. The firmware moved to
 `nightly-2026-10-19` (rustc 1.101.0-nightly, b6eeb93c9), which is newer than
 the MSRV, so Cargo accepts the shared crates' `rust-version` and the exception
@@ -241,7 +241,7 @@ flag is gone from CI and the documented commands. Why this exact nightly:
   toolchain the official `esp-idf-template` pins for RISC-V, with the same
   warning. Move forward only once #164555 is fixed and a release build passes.
 
-**2026-12-09 — `embuild` 0.33.4 → 0.33.7 (bindgen 0.71.1 → 0.72.1).** The
+**2026-12-09 - `embuild` 0.33.4 → 0.33.7 (bindgen 0.71.1 → 0.72.1).** The
 ESP-IDF 5.5 `esp-clang` package ships no `libclang.so`, so `esp-idf-sys` falls
 back to the system libclang. On Ubuntu 26.10 that is LLVM 22, which bindgen
 0.71 cannot read correctly: it emitted 33 complete C structs as opaque
@@ -263,8 +263,8 @@ error: toolchain '1.98.0-x86_64-pc-windows-msvc' has no prebuilt artifacts
 note: this may happen to a low-tier target
 ```
 
-`rustc --print target-list` *knows* the target — it is a recognised tier-3
-triple — but rustup distributes no `std` for it, so `std` must be built from
+`rustc --print target-list` *knows* the target - it is a recognised tier-3
+triple - but rustup distributes no `std` for it, so `std` must be built from
 source with `-Z build-std=std,panic_abort`, which is nightly-only. The
 firmware workspace therefore pins:
 
@@ -295,7 +295,7 @@ tolerable:
   own `rust-toolchain.toml`, and nothing here reaches it.
 - **The firmware *application* logic also stays on 1.98.0.**
   `firmware/node-app` is its own workspace on the host pin, so the safety logic
-  — the actuation gate's caller, the ledger, the budget, the policy store — is
+  \- the actuation gate's caller, the ledger, the budget, the policy store - is
   compiled by the same compiler as the rest of the project, and its 139 tests
   run with no ESP tooling installed at all.
 - **The shared crates are unaffected.** `rhizo-mqtt-contract` and `rhizo-policy`
@@ -342,14 +342,14 @@ said it did, and gave that as the reason for using it on a RISC-V target at
 all. It does not: `esp-idf-sys`'s build script clones ESP-IDF itself and
 installs its own toolchain, cmake, ninja and Python virtualenv into
 `<drive>/.embuild/espressif`. ESP-IDF must still **not** be cloned or activated
-manually — that part was right — but for the opposite reason: `esp-idf-sys`
+manually - that part was right - but for the opposite reason: `esp-idf-sys`
 already owns it.
 
 **`espup install --targets esp32c3` is not sufficient, and fails late.** For a
 RISC-V-only selection espup adds the three bare-metal `riscv32*-unknown-none-elf`
 targets to the stable toolchain, writes an **empty** export script, and installs
 no LLVM. The build then gets all the way through cloning ESP-IDF and compiling
-its ~110 C components — about six minutes — before failing in bindgen with:
+its ~110 C components - about six minutes - before failing in bindgen with:
 
 ```text
 Unable to find libclang: "couldn't find any valid shared libraries matching:
@@ -364,7 +364,7 @@ nothing here builds for Xtensa. `--std` skips the GCC install, which
 **Both halves of the export script are load-bearing on Windows.** It sets
 `LIBCLANG_PATH` to the DLL *and* prepends the `esp-clang/bin` directory to
 `PATH`. Setting only `LIBCLANG_PATH` fails with
-`LoadLibraryExW failed` — the DLL is found and cannot be loaded, because its
+`LoadLibraryExW failed` - the DLL is found and cannot be loaded, because its
 dependencies (`libwinpthread-1.dll` and friends) live in that directory.
 Measured both ways.
 
@@ -381,7 +381,7 @@ its native Linux filesystem). Note that tricks like Windows `subst` do NOT work!
 
 The check is on `OUT_DIR`, and the fixed suffix cargo appends
 (`\riscv32imc-esp-espidf\release\build\esp-idf-sys-<16 hex>\out`, plus the
-`\\?\` prefix) is 73 characters on its own — so **`CARGO_TARGET_DIR` must be
+`\\?\` prefix) is 73 characters on its own - so **`CARGO_TARGET_DIR` must be
 15 characters or fewer**. This repository's natural target directory is 47.
 
 The measure that works, and the one this project uses:
@@ -399,7 +399,7 @@ here only so nobody has to find it: it does not make the underlying Windows
 Still the documented alternative, and M9-002's CI job is the reference for it:
 build in a Linux environment and flash from the host. On this machine the
 native Windows path works with the short `CARGO_TARGET_DIR`, so the fallback is
-not required — but it remains the answer if a future ESP-IDF version tightens
+not required - but it remains the answer if a future ESP-IDF version tightens
 the path limit further.
 
 #### Versions that actually build
@@ -495,8 +495,8 @@ firmware/
 **This differs from the layout sketched above, and the difference is an
 improvement.** The sketch put the host-testable layer in
 `firmware/esp32-node/src/app/` and enforced "no `esp_idf_*` import" with a
-grep. Splitting it into its own crate makes the same property structural — the
-crate has no ESP-IDF dependency, so an ESP-IDF symbol there does not compile —
+grep. Splitting it into its own crate makes the same property structural - the
+crate has no ESP-IDF dependency, so an ESP-IDF symbol there does not compile -
 and this ADR already permitted it: *"a cleaner separation that achieves the
 same isolation is acceptable, and the isolation is the requirement."*
 
@@ -521,8 +521,8 @@ there is no way to detect that from the edge.
 
 `src/board/` is the board layer, and it is the **only** place a literal GPIO
 number, a pin polarity, or a board-specific peripheral construction may appear.
-Everything above it receives already-constructed trait objects — `Pump`,
-`SoilSensor`, `PowerRail`, and the rest of M9-005's set — and cannot observe
+Everything above it receives already-constructed trait objects - `Pump`,
+`SoilSensor`, `PowerRail`, and the rest of M9-005's set - and cannot observe
 which board it is running on. The exact file names above are illustrative: a
 cleaner separation that achieves the same isolation is acceptable, and the
 isolation is the requirement.
@@ -559,7 +559,7 @@ needs.
 the documented fallback if RAM or a second core is ever needed.
 
 **Committing to one board and hardcoding its pins.** Rejected. It is the cheapest
-thing to do in M9 and the most expensive thing to undo in M10–M14: the pin
+thing to do in M9 and the most expensive thing to undo in M10-M14: the pin
 constants would be read by the pump driver, the rail control, the RS485 setup,
 and the boot-safe sequence, so moving to a battery board would edit safety code
 to change hardware. The board layer costs one indirection now and makes that
@@ -568,7 +568,7 @@ move a new file later.
 **Starting on the XIAO ESP32-C3 directly.** Rejected for now. It is the likely
 deployment board, but it is not purchased, and bringing up unfamiliar firmware
 on a board with few exposed pins, no header, and no comfortable place to attach
-a multimeter would make HIL-1 — the one gate that genuinely matters in M9 —
+a multimeter would make HIL-1 - the one gate that genuinely matters in M9 -
 harder for no gain. Develop on the official DEVKITM-1-N4X, then deploy on the
 compact ESP32-C3 board that measures best.
 
@@ -619,7 +619,7 @@ Negative, accepted:
 
 - **The verified commands drift.** *Mitigation:* M9-001 executed and corrected
   this section on 2026-09-02, and M9-002's CI job runs the same install and
-  build on every change to `firmware/**` or either shared crate — so drift
+  build on every change to `firmware/**` or either shared crate - so drift
   fails a job rather than a developer.
 - **Windows toolchain friction.** *Realised, and resolved.* Three distinct
   problems, all recorded above with their measures: espup installs no
@@ -650,8 +650,8 @@ Negative, accepted:
 
 ## Follow-up
 
-- [ADR-008](008-shared-code-simulator-and-firmware.md) — what is shared and how skew is prevented.
-- [PRD 090](../prd/090-esp32-rust-firmware.md) — firmware requirements.
+- [ADR-008](008-shared-code-simulator-and-firmware.md) - what is shared and how skew is prevented.
+- [PRD 090](../prd/090-esp32-rust-firmware.md) - firmware requirements.
 - M9-001 verifies and corrects the toolchain section on real hardware, and
   resolves the Rust-version exception one way or the other.
 - M9-002 adds the CI firmware-build job, and builds every board profile that
@@ -660,12 +660,12 @@ Negative, accepted:
   exactly-one-profile compile error, and the pin-leak check.
 - M9-005, M9-007, and M9-020 take their pins, polarities, and rail control from
   the board profile rather than defining them.
-- [ADR-018](018-battery-and-deep-sleep-device-mode.md) — the battery deployment
+- [ADR-018](018-battery-and-deep-sleep-device-mode.md) - the battery deployment
   this board seam exists to serve.
 
 ## References
 
-- Rust on ESP Book — toolchain installation:
+- Rust on ESP Book - toolchain installation:
   <https://docs.espressif.com/projects/rust/book/getting-started/toolchain.html>
 - `esp-idf-template`: <https://github.com/esp-rs/esp-idf-template>
 - `esp-idf-svc`: <https://github.com/esp-rs/esp-idf-svc>

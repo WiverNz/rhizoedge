@@ -1,4 +1,4 @@
-# Issue M3-005 — Implement the MQTT ingress task with reconnection and re-subscription
+# Issue M3-005 - Implement the MQTT ingress task with reconnection and re-subscription
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-001
 
@@ -39,7 +39,7 @@ re-subscribe requirement; readiness (M4-007) depends on `Subscribed`, not on
 `Connected`.
 
 The channel to the pipeline is bounded. If the pipeline falls behind, applying
-backpressure to the event loop is correct — the broker will redeliver QoS 1
+backpressure to the event loop is correct - the broker will redeliver QoS 1
 messages. An unbounded channel would grow until the process dies.
 
 The edge must start successfully with the broker down (failure-model 1.1).
@@ -52,7 +52,7 @@ resolve wording that predated the final M1/M2 direction table.
 
 - [x] The edge starts and stays up with the broker unavailable.
 - [x] It connects when the broker appears.
-- [x] Restarting the broker reconnects **and re-subscribes** — asserted by receiving messages afterwards.
+- [x] Restarting the broker reconnects **and re-subscribes** - asserted by receiving messages afterwards.
 - [x] Backoff delays increase and stay within bounds.
 - [x] `mqtt_connection_state` and `mqtt_reconnects_total` reflect reality.
 - [x] A slow pipeline applies backpressure rather than growing a queue.

@@ -11,7 +11,7 @@
 //!
 //! # The part software cannot cover
 //!
-//! Before any Rust runs — during reset and the bootloader window — the pin
+//! Before any Rust runs - during reset and the bootloader window - the pin
 //! floats. Only a hardware pull-down makes that safe, which is why the
 //! requirement is documented in the board profile beside the pin it constrains
 //! and why HIL-1 puts a multimeter on the line across twenty resets. **No
@@ -35,8 +35,8 @@ pub struct BootOutcome {
     /// Whether the persisted state was absent or unreadable.
     ///
     /// A fresh start is logged and reported as an `nvs_reset` device event. It
-    /// does **not** block boot — a device that refuses to start because its
-    /// flash is damaged is a device that needs a visit — but nothing in it is
+    /// does **not** block boot - a device that refuses to start because its
+    /// flash is damaged is a device that needs a visit - but nothing in it is
     /// trusted either: an empty dedup ring means the device has no evidence
     /// about past commands, and the caller treats that as a reason to refuse
     /// autonomous actuation, not as a clean slate.
@@ -98,7 +98,7 @@ mod tests {
     use uuid::Uuid;
 
     /// SAFETY-011. The ordering is the requirement, so the ordering is what is
-    /// asserted — not merely that `pump_off` was called at some point.
+    /// asserted - not merely that `pump_off` was called at some point.
     #[test]
     fn safety_011_boot_state_pump_off() {
         let log = call_log();

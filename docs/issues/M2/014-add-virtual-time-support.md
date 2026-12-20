@@ -1,4 +1,4 @@
-# Issue M2-014 — Implement accelerated virtual time
+# Issue M2-014 - Implement accelerated virtual time
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-004, M2-009
 
@@ -21,7 +21,7 @@ Run the whole simulator on a scalable virtual clock.
 
 ## Non-goals
 
-- Edge-side virtual time (M3) — configured separately, asserted to agree in M8-004.
+- Edge-side virtual time (M3) - configured separately, asserted to agree in M8-004.
 
 ## Dependencies
 
@@ -33,7 +33,7 @@ Run the whole simulator on a scalable virtual clock.
 The anchor is a real epoch instant so virtual timestamps remain plausible
 UTC values that store and chart normally.
 
-Nothing may call `Utc::now()` directly once this lands — a single stray call
+Nothing may call `Utc::now()` directly once this lands - a single stray call
 produces a component that ages at a different rate from the rest of the process,
 and the resulting bug is extremely confusing.
 
@@ -60,7 +60,7 @@ cargo test -p device-simulator --test single_actuation_path nothing_outside_the_
 which is stronger than "only the clock implementation": the device's wall clock
 comes solely from `edge.time`, so the simulator has no wall-clock dependency to
 call. The structural test asserts that, and additionally that the only
-`Instant::now` outside `clock.rs` is the MQTT shutdown drain — a *network*
+`Instant::now` outside `clock.rs` is the MQTT shutdown drain - a *network*
 timeout that must stay in real time, since a 5 s drain scaled by 600 would be
 8 ms and would turn a clean stop back into a will.
 
@@ -76,7 +76,7 @@ recheck complete in about **1.4 s** at `--time-scale 600`.
 ## Documentation impact
 
 - `docs/testing/simulator-strategy.md` §4: the scaled quantity is the device's
-  *monotonic* clock, with wall time derived from the last `edge.time` — after
+  *monotonic* clock, with wall time derived from the last `edge.time` - after
   the 2026-08-26 pass a device has no wall clock of its own to anchor. Also
   records that a tick is applied in bounded sub-steps so the physical model
   behaves identically at every scale.

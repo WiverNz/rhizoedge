@@ -60,7 +60,7 @@ pub async fn latest_measurements_for_device(
 /// would report, not what SQLite has logically allocated. In WAL mode those
 /// differ by a lot: the write-ahead log can be larger than the main database
 /// between checkpoints, and it is the sum that exhausts the volume. All three
-/// files — `db`, `db-wal`, and `db-shm` — are therefore counted.
+/// files - `db`, `db-wal`, and `db-shm` - are therefore counted.
 ///
 /// Bounded by construction: three `stat` calls, no table scan, no page walk.
 /// An in-memory database has no files, and falls back to SQLite's own page
@@ -85,7 +85,7 @@ pub async fn storage_bytes(db: &EdgeDb) -> Result<i64, StorageError> {
     }
     // Not `query_scalar!`: a PRAGMA is a statement, not a query over the
     // schema, so sqlx cannot describe it and the macro cannot check it. There
-    // is nothing here for a schema change to invalidate — no table, no column.
+    // is nothing here for a schema change to invalidate - no table, no column.
     let pages: i64 = sqlx::query_scalar("PRAGMA page_count")
         .fetch_one(db.pool())
         .await
@@ -110,7 +110,7 @@ pub async fn device_count(db: &EdgeDb) -> Result<i64, StorageError> {
 /// A narrow typed-kind row ([ADR-017](../../../../docs/adr/017-extensible-measurement-model.md)):
 /// `value_num` and `value_bool` are mutually exclusive, and both are `NULL` for
 /// a sample that failed validation on the way in. That third case is not a
-/// value of zero — it is the absence of a reading, and every consumer has to
+/// value of zero - it is the absence of a reading, and every consumer has to
 /// treat it that way (SAFETY-012).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasurementRow {
@@ -142,8 +142,8 @@ fn to_measurement(row: &sqlx::sqlite::SqliteRow) -> MeasurementRow {
 
 /// Measurements for one bound stream inside a window, oldest first.
 ///
-/// Ordered ascending because every consumer — the trend fit, the dry-duration
-/// accumulator, and the detection pair — reads time forwards. Sorting at the
+/// Ordered ascending because every consumer - the trend fit, the dry-duration
+/// accumulator, and the detection pair - reads time forwards. Sorting at the
 /// call site instead would be one more place to get it wrong.
 #[allow(
     clippy::too_many_arguments,
@@ -266,7 +266,7 @@ pub async fn telemetry_interval_seconds(
 
 /// Whether a device declares the named sensor healthy and present.
 ///
-/// `None` means the device has never said — which is not the same as healthy,
+/// `None` means the device has never said - which is not the same as healthy,
 /// and every caller must treat it as an absence rather than as permission.
 pub async fn sensor_healthy(
     db: &EdgeDb,

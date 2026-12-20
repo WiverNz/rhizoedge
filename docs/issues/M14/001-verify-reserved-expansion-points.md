@@ -1,11 +1,11 @@
-# Issue M14-001 — Verify every reserved expansion point exists in code
+# Issue M14-001 - Verify every reserved expansion point exists in code
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M13-017
 
 ## Context
 
 PRD 140 claims six expansion points are already reserved. A claim verified
-against the ADR that proposed it proves nothing — it must be checked against the
+against the ADR that proposed it proves nothing - it must be checked against the
 actual schema and code.
 
 ## Goal
@@ -17,7 +17,7 @@ Confirm the reservations are real.
 - `measurements.point` exists and is populated
 - `sensor_bindings` genuinely supports many plants per device **and** many devices
   per plant, and `plants` carries no `device_id` column
-- `actuator_bindings` is genuinely optional — a plant without one is unremarkable
+- `actuator_bindings` is genuinely optional - a plant without one is unremarkable
 - `edge_id` partitions every cloud table
 - The MQTT contract carries no transport concern
 - Sensor and pump traits are genuinely swappable
@@ -34,7 +34,7 @@ Confirm the reservations are real.
 ## Implementation notes
 
 Check the code, not the documentation. Where a reservation turns out to be
-absent or ineffective, say so plainly — an unverified reservation is worse than
+absent or ineffective, say so plainly - an unverified reservation is worse than
 a known gap, because it will be relied on.
 
 The trait swappability claim is strongest evidence: M10 and M11 swapped real

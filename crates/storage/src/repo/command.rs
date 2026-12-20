@@ -168,14 +168,14 @@ async fn put_state_in_tx(
 /// # There are two writers, and one of them evaluates before it writes
 ///
 /// The control pass reads the plant's state, evaluates the pure machine, and
-/// writes the result — and a `command.result` arriving from the pipeline in
+/// writes the result - and a `command.result` arriving from the pipeline in
 /// between settles the same plant from a different task. Both writers are
 /// correct in isolation; together they lose an update, because the pass writes
 /// a row derived from a read that is no longer true.
 ///
 /// The observed failure is specific and worth recording. A dose settles, the
-/// pipeline moves the plant `dose_issued -> wait_for_absorption`, and the pass —
-/// which read `dose_issued` a moment earlier — writes `dose_issued` back. It
+/// pipeline moves the plant `dose_issued -> wait_for_absorption`, and the pass -
+/// which read `dose_issued` a moment earlier - writes `dose_issued` back. It
 /// records no transition, because from its own point of view nothing changed.
 /// The plant is then held in `dose_issued` against a command that has already
 /// completed, and the machine answers `Wait` for ever: fail-safe, since no
@@ -199,7 +199,7 @@ pub async fn put_irrigation_state_if_unchanged(
 ) -> Result<bool, StorageError> {
     // One statement, not a read-modify-write transaction. SQLite serialises
     // writers even under WAL, and the control loop runs this once per plant per
-    // tick — beside a telemetry pipeline and an API on the same file. A
+    // tick - beside a telemetry pipeline and an API on the same file. A
     // `BEGIN; SELECT; UPSERT; COMMIT` holds the write lock across two round
     // trips and pushed the other two into `SQLITE_BUSY` past their five-second
     // timeout under the M8 overlay's accelerated clock, which surfaced as 500s
@@ -257,18 +257,18 @@ pub enum IssueOutcome {
     },
 }
 
-/// Commits a command, its irrigation transition, and its outbox row — unless
+/// Commits a command, its irrigation transition, and its outbox row - unless
 /// the plant has an active recorded lockout.
 ///
 /// **One transaction, committed before any publish.** A crash between this
 /// commit and the publish leaves an `issued` row with no result, which is
-/// exactly the state [`open_commands`] reconciles on the next boot — never a
+/// exactly the state [`open_commands`] reconciles on the next boot - never a
 /// pump that ran with no record.
 ///
 /// **The lockout check is inside that transaction**, begun `IMMEDIATE` so it
 /// holds SQLite's write lock from its first statement: a latch or hold
 /// committed by any other writer either landed before the check, and refuses
-/// the command, or waits until this one has committed — after which the
+/// the command, or waits until this one has committed - after which the
 /// pre-publish check in [`authorize_publish`] sees it. A gate that passed on
 /// inputs read a moment earlier therefore cannot persist a command across a
 /// lockout recorded in between. An extra veto only: it never grants anything
@@ -353,7 +353,7 @@ pub enum PublishAuthorization {
 /// In one `IMMEDIATE` transaction: the command must still be `issued`, and its
 /// plant must have no active latch or hold. If a lockout appeared since
 /// [`issue`], the command is settled `failed` with reason `blocked_by_lockout`
-/// and the plant moved to `blocked_state` — atomically with the check, so no
+/// and the plant moved to `blocked_state` - atomically with the check, so no
 /// writer can slip a decision in between. Like a publish failure it creates no
 /// watering event; like one, its volume stays charged to the rolling window,
 /// which errs towards watering less.
@@ -456,7 +456,7 @@ pub async fn open_commands(db: &EdgeDb) -> Result<Vec<CommandRow>, StorageError>
 /// reintroduce duplicate watering on a crash (SAFETY-001, SAFETY-010).
 ///
 /// Returns `false` when the command was already terminal, in which case
-/// **nothing is written at all** — which is what makes a duplicate result a
+/// **nothing is written at all** - which is what makes a duplicate result a
 /// no-op (F-060-25).
 #[allow(clippy::too_many_arguments)]
 pub async fn settle(
@@ -640,7 +640,7 @@ pub struct NewWateringEvent {
 /// The volume charged to the rolling window, **derived from rows**.
 ///
 /// Sums `watering_events` inside the window for the budgeted modes, and adds the
-/// conservative credit carried by commands that settled without delivering —
+/// conservative credit carried by commands that settled without delivering -
 /// `interrupted` and `failed` charge their full `requested_ml` and create no
 /// watering event, so the sum alone would under-count them (F-060-26).
 ///
@@ -674,7 +674,7 @@ pub async fn delivered_in_window(
     Ok(delivered.unwrap_or(0.0) + credited.unwrap_or(0.0))
 }
 
-/// Writes a plant's **display summary** — the one reason a UI shows — with its
+/// Writes a plant's **display summary** - the one reason a UI shows - with its
 /// audit fields. Nothing here decides anything: the gate reads
 /// [`crate::repo::lockout::active`], never this column.
 ///
@@ -682,9 +682,9 @@ pub async fn delivered_in_window(
 ///
 /// A recorded lockout's own transitions are already in `plant_events` and the
 /// outbox, written by [`crate::repo::lockout`] when the latch or hold changed.
-/// The summary therefore records only what no record covers — a **derived**
+/// The summary therefore records only what no record covers - a **derived**
 /// block (stale data, tank low, a silent leak sensor, ...) appearing or ending,
-/// and a hold that ended by expiring — so `lockout_set` / `lockout_cleared`
+/// and a hold that ended by expiring - so `lockout_set` / `lockout_cleared`
 /// still count every block once, and a deployment with the cloud disabled
 /// still keeps that history locally. One row per summary change, as before:
 /// `lockout_set` (naming any reason it replaced) when the new reason is derived,
@@ -847,8 +847,8 @@ mod cas {
     /// The first writer inserts; the second, holding a stale view, is refused.
     ///
     /// This is the lost update the control pass and the result pipeline can
-    /// produce between them: a settled dose moves the plant on, and the pass —
-    /// which read the older state — would otherwise write it back and hold the
+    /// produce between them: a settled dose moves the plant on, and the pass -
+    /// which read the older state - would otherwise write it back and hold the
     /// plant against a command that has already completed.
     #[tokio::test]
     async fn a_stale_writer_is_refused_and_the_row_is_left_alone() {
@@ -1206,7 +1206,7 @@ mod tests {
     }
 
     /// Path F at issue: an active latch or hold refuses the command inside the
-    /// issuing transaction, and nothing at all is written — no command, no
+    /// issuing transaction, and nothing at all is written - no command, no
     /// state, no outbox row.
     #[tokio::test]
     async fn issue_refuses_while_a_lockout_is_recorded() {
@@ -1279,7 +1279,7 @@ mod tests {
 
     /// Path F after issue: a lockout recorded between the issuing commit and
     /// the publish refuses the publish and fails the command in the same
-    /// transaction — no watering event, the plant back to `recheck`.
+    /// transaction - no watering event, the plant back to `recheck`.
     #[tokio::test]
     async fn a_lockout_recorded_after_issue_blocks_the_publish() {
         let db = db().await;
@@ -1414,7 +1414,7 @@ mod tests {
         .collect()
     }
 
-    /// The gap this record closes: with cloud sync off — the default — `emit`
+    /// The gap this record closes: with cloud sync off - the default - `emit`
     /// writes nothing, so without it a derived block left no trace once the
     /// summary moved on.
     #[tokio::test]

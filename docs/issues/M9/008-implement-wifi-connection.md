@@ -1,4 +1,4 @@
-# Issue M9-008 — Implement the Wi-Fi connection
+# Issue M9-008 - Implement the Wi-Fi connection
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-004
 
@@ -47,7 +47,7 @@ mode this project exists to avoid.
 
 - [x] The device connects with NVS credentials.
 - [x] Reconnect uses the documented backoff, with jitter, capped at 300 s.
-- [x] Retry is unlimited — the device never stops trying.
+- [x] Retry is unlimited - the device never stops trying.
 - [x] Sampling continues while Wi-Fi is down.
 - [ ] The pump stays off while disconnected.
 - [x] RSSI is reported in status.

@@ -178,7 +178,7 @@ pub fn policy_to_row(
 ///
 /// A plant that names no profile gets the built-in default template. A profile
 /// is a *starting point*, and a plant without one is configured entirely by its
-/// own `MeasurementPolicy` rows — which is the ADR-016 model working as
+/// own `MeasurementPolicy` rows - which is the ADR-016 model working as
 /// intended, not a degraded state.
 pub async fn load(
     db: &EdgeDb,
@@ -309,7 +309,7 @@ pub fn trend_window() -> Duration {
 ///
 /// **SAFETY-005.** Two numbers answer the same question and the stricter one
 /// wins: the plant's own `stale_after_ms`, and the device cadence bound
-/// `max(15 min, 3 x telemetry interval)`. Note which function is called —
+/// `max(15 min, 3 x telemetry interval)`. Note which function is called -
 /// [`crate::device::health::max_sample_age_seconds`] takes a *telemetry* cadence
 /// and nothing else. `liveness_interval_seconds` is the other formula, it is
 /// widened by a battery device's declared wake interval, and it answers a
@@ -353,7 +353,7 @@ pub struct Analysis {
 /// Assembles the recommendation inputs for one plant.
 ///
 /// Pure decisions stay in the domain; this function only reads. `now` is the
-/// edge clock, supplied by the caller — every age below is measured against
+/// edge clock, supplied by the caller - every age below is measured against
 /// **edge receipt time**, never a device timestamp (SAFETY-005).
 pub async fn analyse(
     db: &EdgeDb,
@@ -561,7 +561,7 @@ pub async fn analyse(
         dose_ml: loaded.profile.dose_ml,
         has_actuator: loaded.actuator.is_some(),
         required_sensors_healthy: required_healthy,
-        // The best-ranked recorded lockout, from the records — not from the
+        // The best-ranked recorded lockout, from the records - not from the
         // display summary, which only ever shows what a pass last decided.
         lockout: recorded_lockout,
         trend: trend_value,
@@ -609,7 +609,7 @@ pub fn lockout_name(reason: rhizo_domain::LockoutReason) -> String {
 ///
 /// Every transition is recorded, and steady state is not. A low-frequency write
 /// that makes "what did the system think, and when" reconstructable months later
-/// — the question actually asked when a plant dies (ADR-010, M6-014).
+/// \- the question actually asked when a plant dies (ADR-010, M6-014).
 pub async fn record_irrigation_transition(
     db: &EdgeDb,
     plant_id: &str,

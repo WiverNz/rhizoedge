@@ -1,4 +1,4 @@
-# Issue M3-015 — Implement the retention task
+# Issue M3-015 - Implement the retention task
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
 
@@ -7,7 +7,7 @@
 ADR-004 sets retention: eligible `processed_messages` 7 days, synced outbox rows
 24 hours, quarantine 1000 rows, measurements 90 days. A marker is eligible only
 when its durable effect has independent stable uniqueness or ordering. Status
-uses a bounded per-device high-water projection. Watering events, commands, and device events are **never** pruned —
+uses a bounded per-device high-water projection. Watering events, commands, and device events are **never** pruned -
 they are the record of what the machine did to a living plant.
 
 ## Goal
@@ -40,7 +40,7 @@ identity, so old retained publications remain no-ops after marker pruning.
 Batch the deletes. A single `DELETE` over months of rows holds a write lock long
 enough to stall ingestion.
 
-Make the never-pruned exclusion explicit in code and assert it in a test — a
+Make the never-pruned exclusion explicit in code and assert it in a test - a
 future 'tidy up old data' change is exactly how a ledger gets destroyed.
 
 ## Acceptance criteria

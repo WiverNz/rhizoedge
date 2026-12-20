@@ -2,7 +2,7 @@
 //!
 //! Sixteen entries in NVS, so a `command_id` executed before a reboot is still
 //! recognised after it. A repeat re-publishes the **stored** result and does
-//! not actuate — the stored one, not a freshly computed one, because the point
+//! not actuate - the stored one, not a freshly computed one, because the point
 //! is to tell the edge what actually happened rather than what would happen
 //! now.
 //!

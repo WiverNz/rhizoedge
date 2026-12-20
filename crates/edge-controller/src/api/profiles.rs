@@ -1,7 +1,7 @@
 //! Profile endpoints (M5-004), `http-api-boundaries.md` §2.7.
 //!
 //! Profiles carry the values the safety gate will consume, so their editing
-//! surface matters. A 422 body names the rule **and** the limit — an error at
+//! surface matters. A 422 body names the rule **and** the limit - an error at
 //! edit time teaches the real limit while the operator is paying attention
 //! ([ADR-011](../../../../docs/adr/011-configuration-and-secrets-model.md)).
 #![allow(missing_docs)]

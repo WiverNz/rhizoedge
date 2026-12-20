@@ -1,4 +1,4 @@
-# Issue M7-010 — Add the cloud independence differential test
+# Issue M7-010 - Add the cloud independence differential test
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-006, M6-018
 
@@ -35,7 +35,7 @@ Determinism is a prerequisite: use `TestClock` and a fixed seed so the only
 difference between runs is cloud availability. Without that, a flaky difference
 would be indistinguishable from a real one.
 
-The dependency assertion is the structural half — `IrrigationInputs` has no
+The dependency assertion is the structural half - `IrrigationInputs` has no
 cloud field and `rhizo-domain` cannot depend on `rhizo-cloud-client`, so the
 differential test confirms what the type system already forbids.
 

@@ -5,7 +5,7 @@
 //!
 //! A caller that cannot tell "held" from "sent" reads the 202 as "the pump is
 //! about to run", and when nothing happens for fifteen minutes presses the
-//! button again — which is the behaviour the single-open-intent rule exists to
+//! button again - which is the behaviour the single-open-intent rule exists to
 //! survive, but not the behaviour the API should invite.
 //!
 //! ```json
@@ -60,7 +60,7 @@ pub fn intent_json(
         "refusal_reason": row.refusal_reason,
     });
     // `command_id` appears only once one exists, so a caller can follow the
-    // handover — and, before delivery, cannot mistake an absence for a null id.
+    // handover - and, before delivery, cannot mistake an absence for a null id.
     if let (Some(id), Some(map)) = (row.command_id.as_ref(), value.as_object_mut()) {
         map.insert("command_id".to_owned(), serde_json::json!(id));
         if let Some(command) = command {
@@ -552,7 +552,7 @@ mod tests {
         );
     }
 
-    /// No endpoint accepts an override, force, expedite, or wake parameter —
+    /// No endpoint accepts an override, force, expedite, or wake parameter -
     /// and there is no mechanism by which the edge could wake a device anyway.
     #[test]
     fn there_is_no_wake_or_expedite_parameter() {

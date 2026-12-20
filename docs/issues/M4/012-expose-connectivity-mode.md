@@ -1,4 +1,4 @@
-# Issue M4-012 — Expose device connectivity mode and isolation history
+# Issue M4-012 - Expose device connectivity mode and isolation history
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-004, M4-011
 
@@ -37,7 +37,7 @@ edge must not issue a dose (SAFETY-016). Modelling it here means M6-020 has
 somewhere to hang that rule rather than inventing an ad-hoc flag.
 
 Derive the mode from the edge's own liveness data primarily. The device's
-self-report is useful context — it knows how long it was alone — but a device
+self-report is useful context - it knows how long it was alone - but a device
 that claims to be connected while the edge hears nothing is not connected.
 
 ## Acceptance criteria

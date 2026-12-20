@@ -87,7 +87,7 @@ impl From<rhizo_mqtt_contract::safety::LeakState> for LeakState {
 ///
 /// `Level` carries the age alongside the number so the gate can decide freshness
 /// without a second lookup, and so a reading that is *low* is refused before a
-/// reading that is merely *old* — a low tank is a measured fact and deserves the
+/// reading that is merely *old* - a low tank is a measured fact and deserves the
 /// more specific answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TankState {
@@ -141,18 +141,18 @@ pub struct RequiredInput {
 ///
 /// The asymmetry is deliberate and is F-060-05: `manual` skips **only** the
 /// `SensorFault` and `StaleData` checks, because a human has looked at the plant
-/// and taken responsibility for it. It skips nothing else — leak, tank, the
+/// and taken responsibility for it. It skips nothing else - leak, tank, the
 /// rolling cap, and the firmware hard limits all still apply.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EvaluationMode {
     /// The control loop's own evaluation.
     Automatic,
-    /// `mode: "manual"` — an operator asking for `ml` having looked at the plant.
+    /// `mode: "manual"` - an operator asking for `ml` having looked at the plant.
     ManualRequest {
         /// Requested volume.
         ml: f32,
     },
-    /// `mode: "recommended"` — an operator accepting the engine's advice.
+    /// `mode: "recommended"` - an operator accepting the engine's advice.
     ///
     /// Distinct from `manual` because the advice was computed from data that
     /// must still be fresh and valid; accepting a recommendation is not a claim
@@ -197,7 +197,7 @@ impl EvaluationMode {
     }
 }
 
-/// Everything a watering decision may consider — and nothing else.
+/// Everything a watering decision may consider - and nothing else.
 ///
 /// **No field here is derived from cloud state, and none may ever be**
 /// (SAFETY-009). `rhizo-domain` does not depend on `rhizo-cloud-client`, so the
@@ -234,7 +234,7 @@ pub struct IrrigationInputs<'a> {
     ///
     /// **Resolved by the caller, not re-derived here.** It is
     /// `min(the plant's own stale_after_ms, max(15 min, 3 x telemetry
-    /// interval))` — the stricter of the plant's policy and the cadence bound,
+    /// interval))` - the stricter of the plant's policy and the cadence bound,
     /// which is SAFETY-005's formula and PRD 040 F-040-26's requirement. The
     /// gate clamps whatever arrives to [`MAX_FRESHNESS_SECONDS`] regardless, so
     /// an adapter that forgets the cadence half cannot widen the window without
@@ -331,7 +331,7 @@ pub struct Hold {
 /// What the machine decided.
 ///
 /// Total: `evaluate` answers one of these for every (state, input) pair,
-/// including inputs that are absent — which resolve to [`Self::Lock`] through
+/// including inputs that are absent - which resolve to [`Self::Lock`] through
 /// the gate (F-060-11).
 #[derive(Clone, Debug, PartialEq)]
 pub enum IrrigationDecision {
@@ -443,8 +443,8 @@ pub enum LockoutClass {
 }
 
 /// The class of a lockout reason. Exhaustive, with no catch-all: a new reason
-/// fails to compile until someone decides how it is recorded. `Unknown` — a
-/// stored name nobody recognises — is a latch, because an unreadable lockout is
+/// fails to compile until someone decides how it is recorded. `Unknown` - a
+/// stored name nobody recognises - is a latch, because an unreadable lockout is
 /// not an absent one (SAFETY-012) and a hold would expire on its own.
 #[must_use]
 pub const fn lockout_class(reason: LockoutReason) -> LockoutClass {
@@ -465,7 +465,7 @@ pub const fn lockout_class(reason: LockoutReason) -> LockoutClass {
 
 /// Which of several blocking reasons is *shown*: lower ranks first. Fixed, so
 /// the reported reason never depends on the order reasons were raised in. It
-/// decides nothing about *whether* watering is refused — every recorded reason
+/// decides nothing about *whether* watering is refused - every recorded reason
 /// refuses on its own.
 #[must_use]
 pub const fn display_rank(reason: LockoutReason) -> u8 {

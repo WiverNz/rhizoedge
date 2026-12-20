@@ -1,4 +1,4 @@
-# Issue M7-003 — Implement the idempotent event ingestion endpoint
+# Issue M7-003 - Implement the idempotent event ingestion endpoint
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-002
 
@@ -6,7 +6,7 @@
 
 ADR-005. The design point that matters: **`duplicate` is a success**.
 Returning an error for a replayed event would wedge the queue after every
-ambiguous timeout — which post-outage is every request.
+ambiguous timeout - which post-outage is every request.
 
 ## Goal
 
@@ -36,7 +36,7 @@ Storing unknown kinds in the ledger while reporting them as rejected is the
 behaviour that guarantees history is never lost to a cloud that is behind the
 edge's version. The projection can be added later and the data reprojected.
 
-Rejecting the batch on one bad event would block the queue behind it forever —
+Rejecting the batch on one bad event would block the queue behind it forever -
 the exact failure the per-event design prevents.
 
 ## Acceptance criteria

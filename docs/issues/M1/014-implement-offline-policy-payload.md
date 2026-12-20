@@ -1,4 +1,4 @@
-# Issue M1-014 — Implement the offline policy payload types
+# Issue M1-014 - Implement the offline policy payload types
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-007
 
@@ -17,7 +17,7 @@ Implement the `device.policy` payload types with their validation rules.
 
 - `OfflinePolicySet` carrying one policy per plant served by the device
 - `OfflinePolicy` with `policy_version`, `enabled`, actuator, control measurement, required/advisory measurements, limits, safety block
-- All durations as `u32` milliseconds — device-side monotonic, never wall clock
+- All durations as `u32` milliseconds - device-side monotonic, never wall clock
 - Validation: control kind is a recognised **scalar** kind;
   `resume_above > trigger_below`; every duration > 0;
   `dose_ml <= FIRMWARE_MAX_ML_PER_RUN`;
@@ -37,7 +37,7 @@ Implement the `device.policy` payload types with their validation rules.
 ## Implementation notes
 
 `enabled` defaulting to `false` matters: a policy that omits the field must not
-grant autonomy. Use `#[serde(default)]` on a `bool`, and assert it in a test —
+grant autonomy. Use `#[serde(default)]` on a `bool`, and assert it in a test -
 this is SAFETY-012 applied to deserialisation.
 
 Validation lives here rather than only on the edge because the **device**
@@ -58,7 +58,7 @@ that needed one would be unusable in exactly the mode it exists for
 - [x] `resume_above <= trigger_below` is rejected.
 - [x] A boolean control kind (`leak_state`) is rejected as `NonScalarControlKind`;
       an unrecognised control kind is rejected as `UnknownControlKind`.
-- [x] A **disabled** policy that retains its actuator binding is valid — §5.11
+- [x] A **disabled** policy that retains its actuator binding is valid - §5.11
       expresses removal as an `enabled: false` republish, not an omission.
 - [x] A policy containing an unrecognised field decodes successfully and ignores it.
 - [x] A policy containing `max_ml_per_run` has no representable effect on limits.

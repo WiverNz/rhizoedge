@@ -1,4 +1,4 @@
-# Rhizo Edge — Project Plan
+# Rhizo Edge - Project Plan
 
 > **Historical input:** Execution priority and validation gates are superseded
 > by the permanent 2026-11-22 strategy in [ROADMAP](../ROADMAP.md) and
@@ -447,8 +447,8 @@ The firmware should contain a generic Modbus sensor abstraction.
 # 9. MQTT Topic Design
 
 > **Superseded in detail.** [docs/protocol/mqtt-v1.md](protocol/mqtt-v1.md) is the
-> normative contract. The sketch below records the original intent — versioned,
-> device-scoped, predictable topics — and that intent survived unchanged. The
+> normative contract. The sketch below records the original intent - versioned,
+> device-scoped, predictable topics - and that intent survived unchanged. The
 > specific topic list did not: the four telemetry subtopics were replaced by one
 > batched `telemetry` topic carrying typed `MeasurementKind` samples
 > ([ADR-017](adr/017-extensible-measurement-model.md)), and `policy`, `events`,
@@ -1060,7 +1060,7 @@ Create:
 
 ---
 
-# 20. Irrigation Recommendation Engine — V1
+# 20. Irrigation Recommendation Engine - V1
 
 Start rule-based.
 
@@ -1346,7 +1346,7 @@ POST /api/v1/plants/{id}/auto-watering/disable
 
 ---
 
-# 28. UI — V1
+# 28. UI - V1
 
 A **Tauri 2 + Leptos (CSR) + Trunk** desktop application. No Node.js, no
 TypeScript. It is a thin client of the Edge REST API and holds no authoritative
@@ -1449,9 +1449,9 @@ and C++ are not planned fallbacks: a second implementation of the command
 validator in a second language is precisely the divergence SAFETY-007 depends on
 not happening.
 
-Rust is used everywhere — firmware, simulator, edge controller, cloud API, and
-UI — and the edge controller is still where it delivers the most value first,
-which is why milestones M0–M8 build it before any hardware exists.
+Rust is used everywhere - firmware, simulator, edge controller, cloud API, and
+UI - and the edge controller is still where it delivers the most value first,
+which is why milestones M0-M8 build it before any hardware exists.
 
 See [adr/007-esp32-rust-framework-and-toolchain.md](adr/007-esp32-rust-framework-and-toolchain.md)
 and [adr/008-shared-code-simulator-and-firmware.md](adr/008-shared-code-simulator-and-firmware.md).
@@ -1613,7 +1613,7 @@ Do not test first automatic watering against an expensive plant.
 
 # 34. Development Milestones
 
-## M0 — Repository and local infrastructure
+## M0 - Repository and local infrastructure
 
 Deliverables:
 
@@ -1633,7 +1633,7 @@ edge-controller receives it
 
 ---
 
-## M1 — MQTT contract
+## M1 - MQTT contract
 
 Implement:
 
@@ -1654,7 +1654,7 @@ Acceptance:
 
 ---
 
-## M2 — Local persistence
+## M2 - Local persistence
 
 Implement SQLite.
 
@@ -1673,7 +1673,7 @@ Acceptance:
 
 ---
 
-## M3 — Plant monitoring
+## M3 - Plant monitoring
 
 Implement:
 
@@ -1690,7 +1690,7 @@ Acceptance:
 
 ---
 
-## M4 — Watering state machine
+## M4 - Watering state machine
 
 Software-only first.
 
@@ -1712,7 +1712,7 @@ Acceptance:
 
 ---
 
-## M5 — Offline/cloud synchronization
+## M5 - Offline/cloud synchronization
 
 Implement:
 
@@ -1731,7 +1731,7 @@ Acceptance:
 
 ---
 
-## M6 — ESP32 hardware prototype
+## M6 - ESP32 hardware prototype
 
 Replace simulator with one real ESP32.
 
@@ -1747,7 +1747,7 @@ Acceptance:
 
 ---
 
-## M7 — Real pump
+## M7 - Real pump
 
 Add:
 
@@ -1767,7 +1767,7 @@ delivers approximately configured amount.
 
 ---
 
-## M8 — Safety hardware
+## M8 - Safety hardware
 
 Add:
 
@@ -1781,7 +1781,7 @@ Acceptance:
 
 ---
 
-## M9 — Pot weight
+## M9 - Pot weight
 
 Add:
 
@@ -1797,7 +1797,7 @@ Implement:
 
 ---
 
-## M10 — UI
+## M10 - UI
 
 Implement simple UI.
 
@@ -1834,7 +1834,7 @@ V1 is complete when:
 
 ---
 
-# 36. V2 — Multi-Plant Home System
+# 36. V2 - Multi-Plant Home System
 
 Add:
 
@@ -1860,7 +1860,7 @@ Possible architecture:
 
 ---
 
-# 37. V3 — Greenhouse
+# 37. V3 - Greenhouse
 
 Add:
 
@@ -1876,7 +1876,7 @@ Add:
 
 ---
 
-# 38. V4 — Agricultural / Field Version
+# 38. V4 - Agricultural / Field Version
 
 Replace or extend connectivity.
 
@@ -1973,7 +1973,7 @@ irrigation history
 Example future output:
 
 ```text
-Field 17 — Corn
+Field 17 - Corn
 
 Root zone water:
 31 mm available
@@ -2091,7 +2091,7 @@ The most efficient path is:
 
 Do **not** begin with hardware.
 
-The simulator allows approximately 70–80% of the interesting backend/edge logic to be implemented and tested before any electronics are assembled.
+The simulator allows approximately 70-80% of the interesting backend/edge logic to be implemented and tested before any electronics are assembled.
 
 ---
 

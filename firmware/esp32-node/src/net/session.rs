@@ -1,7 +1,7 @@
 //! The MQTT session as a channel of decoded events.
 //!
 //! `EspMqttClient`'s callback runs on the ESP-IDF MQTT task, so it cannot hold
-//! the device state — everything it touches would need a lock, and a lock held
+//! the device state - everything it touches would need a lock, and a lock held
 //! across a publish is a way to stall the broker task. Instead the callback
 //! does the least possible work: it copies the event into an owned value and
 //! sends it down a channel, and the main loop owns the state.

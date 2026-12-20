@@ -1,4 +1,4 @@
-# Issue M8-002 — Complete the Docker Compose topology
+# Issue M8-002 - Complete the Docker Compose topology
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-001
 
@@ -30,7 +30,7 @@ Make `docker compose up --build` start the complete software system.
 
 ## Implementation notes
 
-Health gating makes logs readable rather than being strictly required — the
+Health gating makes logs readable rather than being strictly required - the
 edge tolerates a missing broker (failure-model 1.1) and that behaviour must not
 regress just because Compose now waits.
 

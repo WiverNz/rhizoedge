@@ -1,4 +1,4 @@
-# Issue M6-019 — Implement the offline evaluator in rhizo-policy
+# Issue M6-019 - Implement the offline evaluator in rhizo-policy
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-002, M6-006, M2-017
 
@@ -30,7 +30,7 @@ then activate it in the existing simulator through one shared call site.
 - Persistence (M2-016, M9-015).
 - Firmware actuation/integration (M9-016).
 - A simulator-local evaluator or duplicate rule implementation.
-- Any rule outside the restricted subset — trends, recommendations, dose computation.
+- Any rule outside the restricted subset - trends, recommendations, dose computation.
 
 ## Dependencies
 
@@ -64,7 +64,7 @@ there is never an interim simulator-specific implementation.
 - [x] A full cycle runs: confirm, dose, absorb, recheck, second dose, cooldown.
 - [x] Hysteresis prevents dosing while between `trigger_below` and `resume_above`.
 - [x] The budget is respected and replenishes only as the window advances.
-- [x] The function is pure — no clock access anywhere in the crate.
+- [x] The function is pure - no clock access anywhere in the crate.
 - [x] `cargo build -p rhizo-policy --no-default-features` still succeeds.
 - [x] The simulator calls `rhizo_policy::evaluate_offline` from exactly one place.
 - [x] An isolated simulator with a valid enabled policy can now schedule bounded autonomous doses.
@@ -85,7 +85,7 @@ grep -rn 'evaluate_offline' crates/device-simulator/src
 - One test per gate step.
 - Full-cycle test.
 - Hysteresis boundary.
-- `prop_offline_evaluator_total` — every state x random inputs yields a defined decision.
+- `prop_offline_evaluator_total` - every state x random inputs yields a defined decision.
 - A compile-fail test for an unclassified new enum variant.
 
 ## Documentation impact

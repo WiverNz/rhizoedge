@@ -1,4 +1,4 @@
-# Issue M14-010 — M14 verification and exit criteria
+# Issue M14-010 - M14 verification and exit criteria
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-001, M14-002, M14-003, M14-004, M14-005, M14-006, M14-007, M14-008, M14-009
 
@@ -39,7 +39,7 @@ Verify PRD 140's acceptance criteria and close the roadmap.
 
 Run `git diff --stat` across `crates/` and `firmware/` for the milestone. It
 should be empty or near-empty. Speculative abstractions added here would be
-guesses about requirements, and guesses accumulate as cost — PRD 140's
+guesses about requirements, and guesses accumulate as cost - PRD 140's
 recommended-additions table answers 'no' to every proposed abstraction for that
 reason.
 

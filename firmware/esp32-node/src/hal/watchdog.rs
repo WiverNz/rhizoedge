@@ -3,7 +3,7 @@
 //! A watchdog reset leaves the pump off, and it does so for the same reason
 //! every other reset does: `main` drives the pump inactive as its first
 //! statement, and a watchdog reset is an ordinary reset. Nothing here has to
-//! arrange that, which is the point — a watchdog whose correctness depended on
+//! arrange that, which is the point - a watchdog whose correctness depended on
 //! a special path would be one more path to get wrong.
 
 use rhizo_node_app::ports::Watchdog;

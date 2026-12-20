@@ -1,4 +1,4 @@
-# Issue M6-020 — Implement offline event reconciliation
+# Issue M6-020 - Implement offline event reconciliation
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-010, M6-012, M3-016
 
@@ -57,12 +57,12 @@ back to the device, so the two stop diverging.
 - [x] `device.reconciled` summarises the isolation period.
 - [x] **An autonomous dose is charged to the plant it was delivered to, not to whichever plant holds the actuator binding when the replay arrives.** *(Added by the 2026-08-31 correction; see below.)*
 
-### Correction — 2026-08-31
+### Correction - 2026-08-31
 
 **"Folds autonomous doses into the rolling budget" left open *whose* budget, and
 the first implementation answered it wrongly.** The plant was resolved from
-`SELECT plant_id FROM actuator_bindings WHERE device_id=?` — the bindings as
-they stood at replay time — which asks a question about the present and applies
+`SELECT plant_id FROM actuator_bindings WHERE device_id=?` - the bindings as
+they stood at replay time - which asks a question about the present and applies
 the answer to the past. Rebinding a pump while a device was isolated therefore
 charged the dose to the new plant, leaving the plant that really was watered
 with a clean budget and free to be watered again. Idempotence on `event_id`
@@ -72,7 +72,7 @@ Closed by `detail.plant_id` on the replayed `watering.offline_autonomous` event
 (protocol §5.4), written onto the `watering_events` row inside the same
 transaction as the event. Binding-based resolution is retained as the documented
 fallback for a device that predates the field, or one naming a plant this edge
-has never provisioned — the latter falls back rather than failing the replay,
+has never provisioned - the latter falls back rather than failing the replay,
 because a rejected replay wedges reconciliation for ever.
 
 Regression test:

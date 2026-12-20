@@ -1,4 +1,4 @@
-# Issue M13-012 — Update the UI for a larger deployment
+# Issue M13-012 - Update the UI for a larger deployment
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-011, M12-019
 
@@ -22,7 +22,7 @@ Keep the UI legible and safe at scale.
 
 ## Non-goals
 
-- Bulk manual watering — deliberately not offered.
+- Bulk manual watering - deliberately not offered.
 
 ## Dependencies
 
@@ -35,7 +35,7 @@ Bulk manual watering is omitted on purpose: manual watering is a considered
 per-plant act, and a bulk version is a way to make a large mistake quickly.
 
 The bulk automation confirmation must list every affected plant by name, not
-just a count — 'enable automation for 12 plants' is not informed consent.
+just a count - 'enable automation for 12 plants' is not informed consent.
 
 ## Acceptance criteria
 

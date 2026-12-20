@@ -59,7 +59,7 @@ impl ConfigError {
 
     /// The configuration key this error is about.
     ///
-    /// Available separately from the message so a caller can act on it — a
+    /// Available separately from the message so a caller can act on it - a
     /// test asserts on it, and a future API surface could point at the field.
     #[must_use]
     pub fn key(&self) -> &str {

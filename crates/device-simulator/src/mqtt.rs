@@ -8,7 +8,7 @@
 //!
 //! 1. **`clean_session = true`** (ADR-002, protocol §1). A persistent session
 //!    would have the broker queue water commands for an offline device and
-//!    deliver the backlog on reconnect — exactly what SAFETY-002 exists to
+//!    deliver the backlog on reconnect - exactly what SAFETY-002 exists to
 //!    prevent.
 //! 2. **The will is configured before connecting.** Setting it on the client
 //!    afterwards silently does nothing.
@@ -148,8 +148,8 @@ pub enum Step {
         topic: String,
     },
     /// A message arrived that the device must not act on: a topic whose
-    /// grammar is invalid, one addressed to another device, or — if a
-    /// subscription were ever widened by mistake — one the device publishes.
+    /// grammar is invalid, one addressed to another device, or - if a
+    /// subscription were ever widened by mistake - one the device publishes.
     Ignored {
         /// The topic it arrived on.
         topic: String,
@@ -174,11 +174,11 @@ pub struct Connection {
     /// Records one example of every kind published, for `--capture-fixtures`.
     ///
     /// Here rather than in the run loop because *every* publication passes
-    /// through this type — including the ones produced inside a connect or an
+    /// through this type - including the ones produced inside a connect or an
     /// inbound message, which the run loop never sees. A capture that missed
     /// those would silently cover only the periodic kinds.
     capture: Option<FixtureCapture>,
-    /// Applies the transport faults — `duplicate` and `reorder` — to everything
+    /// Applies the transport faults - `duplicate` and `reorder` - to everything
     /// that goes out. Here rather than in the device core because they are
     /// properties of the link, not of the device's decisions.
     pipeline: PublicationPipeline,
@@ -285,7 +285,7 @@ impl Connection {
             | Topic::Events(_)
             | Topic::Status(_) => {
                 // Not subscribed to, so reaching here means an over-broad
-                // subscription somewhere — worth saying so loudly.
+                // subscription somewhere - worth saying so loudly.
                 tracing::warn!(topic, "inbound message on a device-published topic");
                 return ignored("published_by_this_device");
             }
@@ -389,7 +389,7 @@ impl Connection {
     /// announcement has already gone out and must remain the last word on this
     /// device. A dropped socket would make the broker publish the will,
     /// overwriting `sleeping` with `connection_lost` and turning an expected
-    /// absence into an unexplained one — which is precisely the distinction
+    /// absence into an unexplained one - which is precisely the distinction
     /// SAFETY-021 exists to keep. A `shutdown` status would be wrong for the
     /// opposite reason: the device has not shut down, it is asleep.
     pub async fn disconnect_cleanly(&mut self) {
@@ -404,7 +404,7 @@ impl Connection {
         //
         // `publish` and `disconnect` only *queue* requests; the event loop
         // writes them. Returning early drops the socket, the broker sees an
-        // unclean close, and it publishes the will — overwriting the retained
+        // unclean close, and it publishes the will - overwriting the retained
         // `shutdown` status with `connection_lost` and making a deliberate stop
         // indistinguishable from a crash. That is a real failure this drain
         // exists to prevent, not tidiness.

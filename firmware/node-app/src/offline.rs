@@ -1,4 +1,4 @@
-//! Autonomous watering while isolated — **the one call site** of the shared
+//! Autonomous watering while isolated - **the one call site** of the shared
 //! evaluator in this crate (M9-016, ADR-015, ADR-008).
 //!
 //! # One evaluator, one actuation path
@@ -11,13 +11,13 @@
 //! two.
 //!
 //! The dose it produces reaches the pump through
-//! [`crate::command::execute_authorised`] — the same in-flight NVS write before
+//! [`crate::command::execute_authorised`] - the same in-flight NVS write before
 //! actuation (SAFETY-011), the same hard limits through the shared
 //! [`rhizo_mqtt_contract::safety::bound_dose`] (SAFETY-007, SAFETY-014).
 //!
 //! # What an autonomous dose does *not* go through, and why
 //!
-//! `validate_water_command` steps 2 and 3 — `clock_unsynced` and `expired` —
+//! `validate_water_command` steps 2 and 3 - `clock_unsynced` and `expired` -
 //! are about a **command**: a decision another machine made at a wall-clock
 //! instant this device must be able to compare against. An autonomous dose has
 //! no issuer, no TTL, and by construction no synchronised clock. SAFETY-015
@@ -27,8 +27,8 @@
 //!
 //! # Elapsed time comes from the monotonic timer, never the wall clock
 //!
-//! `evaluate_offline` cannot read a clock — the crate has no dependency that
-//! could — so the only way to get this wrong is at the call site, which is
+//! `evaluate_offline` cannot read a clock - the crate has no dependency that
+//! could - so the only way to get this wrong is at the call site, which is
 //! exactly where the test looks.
 
 use rhizo_mqtt_contract::payload::OfflinePolicy;
@@ -69,7 +69,7 @@ pub struct OfflineSeamInputs {
 /// One evaluation of one plant at one instant.
 ///
 /// A struct rather than five positional parameters, because two of them are
-/// times with different meanings — `elapsed` is a monotonic **delta** the
+/// times with different meanings - `elapsed` is a monotonic **delta** the
 /// device observed, `monotonic_ms` is the instant an event is stamped with, and
 /// `device_time_ms` is a wall clock that may not exist. Passing them
 /// positionally is how the delta and the instant get swapped, and swapping them
@@ -91,7 +91,7 @@ pub struct OfflineTick<'a> {
     /// One buffered event per *change* of reason. A leak that lasts a week
     /// would otherwise fill the 64-slot audit ring with the same sentence and
     /// evict the record of the dose that matters (SAFETY-020). The reason still
-    /// governs every evaluation — this suppresses the *record*, never the
+    /// governs every evaluation - this suppresses the *record*, never the
     /// refusal, and a reason that differs from this one is always recorded.
     pub last_refusal: Option<RefuseReason>,
 }
@@ -120,7 +120,7 @@ pub enum AutonomousOutcome {
 
 /// Evaluates offline autonomy for one plant and acts on the answer.
 ///
-/// `elapsed` is the monotonic time the device actually **observed** — a reboot
+/// `elapsed` is the monotonic time the device actually **observed** - a reboot
 /// credits zero, which is what stops a reboot loop earning water.
 ///
 /// `mint_command_id` supplies the identity an autonomous dose is recorded
@@ -318,7 +318,7 @@ fn scalar_of(sample: &OfflineSample) -> Option<f64> {
 ///
 /// Exhaustive with no catch-all, so a refusal reason added to the shared crate
 /// has to be named here before it can be recorded. The names are compared
-/// against the simulator's by the conformance test — a divergence here is a
+/// against the simulator's by the conformance test - a divergence here is a
 /// divergence in what the edge sees, which is the whole point of M9-014.
 #[must_use]
 pub const fn refuse_reason_name(reason: RefuseReason) -> &'static str {

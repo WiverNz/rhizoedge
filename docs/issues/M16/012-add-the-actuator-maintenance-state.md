@@ -1,4 +1,4 @@
-# Issue M16-012 — Add the actuator maintenance state
+# Issue M16-012 - Add the actuator maintenance state
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-011
 
@@ -27,7 +27,7 @@ surfaces, with an operator clear that cannot actuate.
   `UnexpectedFlow`, `OverDelivery`, or a latched witness or pump fault.
 - Derived from `watering_deliveries` history, with the derived answer
   authoritative on read.
-- `POST /api/v1/devices/{id}/actuators/{aid}/clear` — an explicit operator clear
+- `POST /api/v1/devices/{id}/actuators/{aid}/clear` - an explicit operator clear
   recording who and when.
 - `plant_events` and `device_events` rows on every transition.
 - Surfaced on `GET /devices/{id}` and on the plant view, not on a new one.
@@ -49,7 +49,7 @@ surfaces, with an operator clear that cannot actuate.
 
 **Derive on read, like `connectivity`.** `devices.connectivity_mode` is stored so
 the liveness timer has somewhere to record its transition, and what is *reported*
-re-checks `overdue_at` on every read — because a stored state needs a writer, and
+re-checks `overdue_at` on every read - because a stored state needs a writer, and
 a writer that dies leaves a device asleep for ever. The same trap applies here: a
 stored actuator health that stops being updated is a pump reported healthy
 because nothing wrote otherwise. Store the row for the transition, the event, and
@@ -61,7 +61,7 @@ future contributor would extend into "clear and water", and the API-boundaries
 document should record that it cannot cause an actuation.
 
 Clearing the edge record does not clear the device's latched fault, and the
-reverse is also true. Report both, separately, on the device view — an operator
+reverse is also true. Report both, separately, on the device view - an operator
 who clears one and finds the pump still refusing needs to see why without
 reading source.
 

@@ -13,8 +13,8 @@
 //!   runtime state. ADR-016 made per-plant bindings and [`MeasurementPolicy`]
 //!   rows the authoritative configuration, and a preset reaches the plant
 //!   *through* that model, never around it (M5-018).
-//! - **A preset is not a schedule.** It stores what a species *prefers* — a
-//!   moisture band, a temperature range, a pH range — and never "water every two
+//! - **A preset is not a schedule.** It stores what a species *prefers* - a
+//!   moisture band, a temperature range, a pH range - and never "water every two
 //!   days". A timer would be a second actuation authority that no sensor reading
 //!   and no lockout could contradict, which is the failure this architecture
 //!   exists to prevent. [`catalogue::tests`] asserts the absence over the whole

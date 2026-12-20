@@ -39,7 +39,7 @@ pub fn error_with(
 ///
 /// SQLite serialises writers even under WAL, and the edge has three of them: the
 /// control loop, the ingestion pipeline, and this API. A request that arrives
-/// while one of the others holds the write lock is *queued*, not failed — the
+/// while one of the others holds the write lock is *queued*, not failed - the
 /// ingestion pipeline has taken that view since M3, and an operator's dose
 /// request deserves the same.
 ///
@@ -93,7 +93,7 @@ pub fn timestamp(value: i64) -> Option<serde_json::Value> {
 /// Every recorded lockout of a plant, as the API renders it.
 ///
 /// **Display order, not write order**: best-ranked reason first
-/// (`display_rank` — latches, then holds), then the stored name, so the same
+/// (`display_rank` - latches, then holds), then the stored name, so the same
 /// records always read the same way. Each entry names its `kind`; a hold
 /// carries `hold_until` and is never `operator_clearable`; a latch is cleared by
 /// naming its `reason` exactly. `recognised: false` marks a stored name this

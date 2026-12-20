@@ -1,7 +1,7 @@
 //! Host fake adapters for every trait in [`crate::ports`] (F-090-41, M9-005).
 //!
-//! They exist so the whole application — including SAFETY-002, -007, -011,
-//! -013…-021 — can be driven with `cargo test` and no board. They are
+//! They exist so the whole application - including SAFETY-002, -007, -011,
+//! -013…-021 - can be driven with `cargo test` and no board. They are
 //! configurable to produce **every failure the real hardware can**: read
 //! errors, stuck values, out-of-range readings, a pump that reports success
 //! without delivering, and an NVS that refuses to commit.
@@ -21,7 +21,7 @@ use crate::ports::{
 
 /// A shared, observable call log.
 ///
-/// Ordering assertions — "`pump_off` happened before the NVS load" — are the
+/// Ordering assertions - "`pump_off` happened before the NVS load" - are the
 /// only way a boot-sequence regression is visible before hardware exists
 /// (M9-007).
 pub type CallLog = Rc<RefCell<Vec<String>>>;

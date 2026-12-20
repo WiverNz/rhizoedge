@@ -12,13 +12,13 @@ Decision record: [ADR-013](../adr/013-clock-and-time-semantics.md).
 
 | Clock | Source | Trustworthy? | Used for |
 |---|---|---|---|
-| **Edge clock** | host system time, NTP-synced | Yes — authoritative | staleness, daily cap, command issue/expiry, all storage |
+| **Edge clock** | host system time, NTP-synced | Yes - authoritative | staleness, daily cap, command issue/expiry, all storage |
 | **Device wall clock** | **synchronised from the Edge over MQTT**, may be unset or aged out | Only when `clock_synced == true` | evaluating command TTL on-device; advisory telemetry timestamp |
 | **Device monotonic** | uptime since boot | Yes, but relative | ordering within a boot session, pump run duration |
 
 **Rule: the edge stamps `received_at` on every message from its own clock, and
 every safety computation uses `received_at`.** A device timestamp is never used
-to decide whether data is fresh — a device with a wrong clock could otherwise
+to decide whether data is fresh - a device with a wrong clock could otherwise
 make stale data look current, defeating SAFETY-005.
 
 The device timestamp is still stored (as `device_time_ms`) because it is useful
@@ -28,11 +28,11 @@ for diagnosing clock drift and for reconstructing device-side ordering.
 
 ## 2. Representation
 
-- **Storage:** `INTEGER` — Unix epoch **milliseconds, UTC**. Chosen over
+- **Storage:** `INTEGER` - Unix epoch **milliseconds, UTC**. Chosen over
   ISO-8601 TEXT for index efficiency and unambiguous comparison, and over
   seconds because pump durations and message ordering need sub-second
   resolution.
-- **In `rhizo-mqtt-contract`:** `UtcMillis(i64)` — a plain integer, because the
+- **In `rhizo-mqtt-contract`:** `UtcMillis(i64)` - a plain integer, because the
   crate is `no_std` and must not pull in `chrono`.
 - **In `rhizo-domain` and host code:** `chrono::DateTime<Utc>`.
 - **On the wire (JSON):** integer milliseconds, e.g. `"device_time_ms": 1756121400000`.
@@ -77,7 +77,7 @@ daily cap computation nonsense.
 ## 3b. Where the device's wall clock comes from
 
 Not from NTP. The Edge publishes `edge.time` on the live, **never retained**
-`time` topic — triggered by the device's own retained status and repeated every
+`time` topic - triggered by the device's own retained status and repeated every
 `TIME_SYNC_INTERVAL_SECONDS` while it is online
 ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.12,
 [ADR-013](../adr/013-clock-and-time-semantics.md)).
@@ -96,7 +96,7 @@ Three rules make it safe:
 - **Strictly increasing.** An `edge.time` whose `edge_time_ms` is less than **or
   equal to** the last applied one is ignored: the clock is not set and
   `synced_at_monotonic` is not refreshed. `<` stops a delayed message rolling the
-  clock back — a device clock slightly *ahead* of the Edge expires commands
+  clock back - a device clock slightly *ahead* of the Edge expires commands
   sooner, the safe direction. `==` stops a QoS 1 duplicate, replayed
   indefinitely, holding `clock_synced` true without the device ever learning
   anything new about the Edge's clock. Only a strictly newer Edge timestamp
@@ -125,7 +125,7 @@ device checks: if !clock_synced         → reject(clock_unsynced)   ◄ SAFETY-
 
 ### Why a device without a synced clock refuses
 
-The alternative — accepting a TTL as a relative duration from receipt — is not
+The alternative - accepting a TTL as a relative duration from receipt - is not
 safe, because the device cannot distinguish "the broker delivered this
 immediately" from "the broker held this for six hours while I was offline". MQTT
 gives no delivery timestamp. Since the device cannot tell, it must decline.
@@ -133,11 +133,11 @@ gives no delivery timestamp. Since the device cannot tell, it must decline.
 Consequences, accepted deliberately:
 
 - The device must be synchronised to the Edge before it will water. That normally
-  happens within a second of connecting — the Edge sends `edge.time` as soon as it
-  sees the device's retained status — and is reported as `clock_synced: true`.
+  happens within a second of connecting - the Edge sends `edge.time` as soon as it
+  sees the device's retained status - and is reported as `clock_synced: true`.
 - A device whose synchronisation ages out past `TIME_SYNC_MAX_AGE_SECONDS` stops
   accepting water commands, and the edge surfaces this as a lockout reason.
-  Monitoring continues normally — telemetry does not require a synced clock,
+  Monitoring continues normally - telemetry does not require a synced clock,
   because the edge stamps arrival itself.
 - The default TTL of 120 s is short enough that a queued command is almost
   always stale by the time a reconnecting device sees it, which is the intent.
@@ -173,19 +173,19 @@ Consequences worth stating:
   latency lives in an Edge-side record, not on the wire.
 - The wake ordering is `edge.time` first, then the command. A `clock_unsynced`
   refusal inside one awake window is a retryable delivery failure, not a terminal
-  one — the device is awake and has now been synchronised.
+  one - the device is awake and has now been synchronised.
 - With a wake interval below `TIME_SYNC_MAX_AGE_SECONDS` (1800 s) a battery
   device stays continuously synchronised. Above it, `clock_synced` ages out
   *between* wakes, which is harmless: nothing can reach the device then, and it
   re-synchronises on connect before any command is delivered.
 - The retained sleep announcement carries `expected_wake_ms` as a **diagnostic**.
-  It is not a time source. No field of any retained message may set a clock —
+  It is not a time source. No field of any retained message may set a clock -
   only `edge.time`, which is never retained, does that (§3b).
 
 ### Clock skew tolerance
 
 Devices take their wall clock directly from the edge over MQTT, so skew is
-one-way broker latency — milliseconds on a LAN — plus oscillator drift since the
+one-way broker latency - milliseconds on a LAN - plus oscillator drift since the
 last refresh, about 180 ms over the full 1800 s max age even at a poor ±100 ppm.
 Both are three orders of magnitude inside the allowance. The device tolerates `expires_at` up to
 `MAX_CLOCK_SKEW = 5 s` in the past before rejecting, to absorb jitter. Skew
@@ -202,7 +202,7 @@ sample_age = edge_now - measurement.received_at
 max_sample_age = max(15 min, 3 × device.telemetry_interval)
 ```
 
-Three intervals allows two lost messages before lockout — tolerant of normal
+Three intervals allows two lost messages before lockout - tolerant of normal
 packet loss, intolerant of a dead sensor. The 15-minute floor prevents a device
 configured with a 10-second interval from locking out on a single hiccup.
 

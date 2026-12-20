@@ -1,4 +1,4 @@
-# Issue M9-010 — Implement telemetry publication on the device
+# Issue M9-010 - Implement telemetry publication on the device
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-009
 
@@ -71,7 +71,7 @@ cd firmware/esp32-node && cargo test telemetry::
 firmware/esp32-node/src/app/telemetry.rs
 ```
 
-October 15–16: explicit bench-sensors image publishes advisory fake measurements through physical MQTT, Edge ingestion, SQLite and API. Default image retains the empty-sensor behavior. Physical sensor accuracy, global sequence and health-heartbeat criteria are not established by this test. See [M9 physical report](../../reports/M9.md).
+October 15-16: explicit bench-sensors image publishes advisory fake measurements through physical MQTT, Edge ingestion, SQLite and API. Default image retains the empty-sensor behavior. Physical sensor accuracy, global sequence and health-heartbeat criteria are not established by this test. See [M9 physical report](../../reports/M9.md).
 
 2026-11-01 evidence reconciliation: see the M9 report’s deferred-blocker and
 independent-work section. Existing October physical evidence is reused; the

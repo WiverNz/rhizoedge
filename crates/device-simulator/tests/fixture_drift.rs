@@ -12,7 +12,7 @@
 //! reason `rhizo-docscheck` is Rust: it then runs inside `cargo test` with no
 //! second toolchain in CI, it cannot drift from the capture code it checks, and
 //! it needs no broker. `--capture-fixtures` still exists and still writes the
-//! same files — it is how a person inspects a drift once this test reports one.
+//! same files - it is how a person inspects a drift once this test reports one.
 //!
 //! # A drift fails; it never rewrites
 //!

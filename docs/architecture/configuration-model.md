@@ -33,7 +33,7 @@ Decision record: [ADR-011](../adr/011-configuration-and-secrets-model.md).
 │ L1  Firmware HARD SAFETY LIMITS  owner: nobody at runtime    │
 │     FIRMWARE_MAX_RUN_SECONDS, FIRMWARE_MAX_ML_PER_RUN,       │
 │     FIRMWARE_MAX_DAILY_ML, MAX_CLOCK_SKEW                    │
-│     compile-time constants — changing them requires          │
+│     compile-time constants - changing them requires          │
 │     reflashing the device                                    │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -47,7 +47,7 @@ field that can raise an L1 value (SAFETY-007).
 
 ## 2. What each layer contains
 
-### L1 — Firmware hard limits (compile-time)
+### L1 - Firmware hard limits (compile-time)
 
 ```rust
 pub const FIRMWARE_MAX_RUN_SECONDS: u32 = 20;
@@ -65,7 +65,7 @@ is more than any single sensible houseplant dose and far less than a flood.
 Not present in any config topic. Not readable as mutable state. The device
 reports them in its status message for observability, but reporting is one-way.
 
-### L2 — Edge instance config
+### L2 - Edge instance config
 
 Source order, later wins:
 
@@ -108,7 +108,7 @@ format = "json"
 
 Secrets are never written to the TOML file. See §5.
 
-### L3 — Device runtime config
+### L3 - Device runtime config
 
 Edge-owned desired state, delivered as a **retained** MQTT message on
 `rhizo/v1/devices/{device_id}/config` with QoS 1.
@@ -136,7 +136,7 @@ Edge-owned desired state, delivered as a **retained** MQTT message on
 calibration changes accuracy; it cannot exceed L1 bounds because the firmware
 also clamps on *duration*.
 
-### L3b — Persisted offline policy
+### L3b - Persisted offline policy
 
 The Edge derives and validates a deliberately restricted per-plant policy from
 the L4 automation configuration, then publishes it retained on
@@ -145,7 +145,7 @@ atomically activates it. `enabled` defaults false; an absent, invalid, or
 unapplied policy grants no autonomous actuation permission. Desired/applied
 versions expose drift. See [offline-autonomy.md](offline-autonomy.md).
 
-### L4 — Per-plant bindings, measurement policies, and automation configuration
+### L4 - Per-plant bindings, measurement policies, and automation configuration
 
 The authoritative configuration is attached to the plant:
 
@@ -160,7 +160,7 @@ One plant may consume sensors from several devices, and one device may serve
 several plants. Warning/critical bands are observability inputs, not permission
 to actuate.
 
-### PlantProfile — reusable template, not an authority
+### PlantProfile - reusable template, not an authority
 
 Stored in edge SQLite, editable through the API/UI, versioned by
 `updated_at`. Profiles are reusable templates used to initialise per-plant L4
@@ -168,7 +168,7 @@ configuration. Editing a template does not silently rewrite existing plants.
 
 ```yaml
 id: monstera_default
-name: "Monstera — peat/perlite mix"
+name: "Monstera - peat/perlite mix"
 
 moisture:
   target_min_vwc: 28.0
@@ -197,7 +197,7 @@ Validation on write rejects incoherent profiles: `target_min >= target_max`,
 `dose_ml > FIRMWARE_MAX_ML_PER_RUN` (rejected with an explanatory error rather
 than silently clamped, so the operator learns the real limit).
 
-### L5 — Plant instance
+### L5 - Plant instance
 
 ```text
 plants.auto_watering_enabled   bool, operator-controlled, default false
@@ -225,7 +225,7 @@ in to automation is an explicit act (SAFETY-012).
 | Auto-watering on/off | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Broker URL, DB path | ✗ | ✓ | ✗ | ✗ | ✗ |
 | Cloud URL / enabled | ✗ | ✓ | ✗ | ✗ | ✗ |
-| Anything at all | ✗ | ✗ | ✗ | **✗ — cloud pushes no config in V1** | — |
+| Anything at all | ✗ | ✗ | ✗ | **✗ - cloud pushes no config in V1** | - |
 
 The last row is a deliberate V1 scope decision, not an oversight. Cloud-pushed
 desired state is a real feature with real failure modes (split brain between two
@@ -265,10 +265,10 @@ Rules:
   `.gitignore`; `.env.example` documents the shape with placeholder values.
 - No secret appears in a config TOML that might be copied into a bug report.
 - No secret is logged. The `tracing` setup redacts fields named `password`,
-  `token`, `secret` — enforced by a `Debug` impl on the config type that prints
+  `token`, `secret` - enforced by a `Debug` impl on the config type that prints
   `[redacted]`.
 - Anonymous MQTT access is disabled in the Mosquitto configuration from M0.
 
 Future (M13/M14): per-device X.509 certificates, TLS on the broker, signed
-firmware, cloud authentication. Explicitly out of scope for M0–M12 so that
+firmware, cloud authentication. Explicitly out of scope for M0-M12 so that
 security work does not block the software milestones.

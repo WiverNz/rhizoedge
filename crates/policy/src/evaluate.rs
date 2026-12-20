@@ -9,7 +9,7 @@
 //!
 //! # Pure, `no_std`, and clock-free
 //!
-//! The crate cannot read a clock — there is no dependency that could — so
+//! The crate cannot read a clock - there is no dependency that could - so
 //! SAFETY-015 is **structural** rather than disciplined. Elapsed time arrives as
 //! a parameter, and the caller is responsible for having measured it.
 //!
@@ -22,7 +22,7 @@
 //! other reset reason credits `Duration::ZERO`.
 //!
 //! It has to be a delta rather than a since-boot instant, because §5 stores the
-//! cooldown as a **remaining duration** and never as an absolute deadline — a
+//! cooldown as a **remaining duration** and never as an absolute deadline - a
 //! device that may have no absolute time cannot interpret one after a boot. With
 //! remaining durations on one side and an instant on the other there is nothing
 //! to subtract. Crediting zero is the conservative direction and is the one a
@@ -52,7 +52,7 @@ use crate::types::{
 /// Decides what an isolated device should do next.
 ///
 /// Pure and total: every (state, input) pair yields a defined decision,
-/// including inputs that are absent — which resolve to a refusal through the
+/// including inputs that are absent - which resolve to a refusal through the
 /// gate. The gate is the first statement, unconditionally.
 #[must_use]
 pub fn evaluate_offline(
@@ -62,7 +62,7 @@ pub fn evaluate_offline(
     elapsed: MonotonicMillis,
 ) -> OfflineDecision {
     // The cooldown is counted down before the gate, because being *in* a
-    // cooldown is not a refusal — it is the cycle working.
+    // cooldown is not a refusal - it is the cycle working.
     let cooldown_remaining = state.cooldown_remaining.0.saturating_sub(elapsed.0);
     if state.cycle == OfflineCycle::Cooldown && cooldown_remaining > 0 {
         return OfflineDecision::Cooldown;
@@ -102,7 +102,7 @@ pub fn evaluate_offline(
         }
         OfflineCycle::Confirming => {
             if value >= control.resume_above {
-                // The plant recovered on its own — rain, a person, absorption
+                // The plant recovered on its own - rain, a person, absorption
                 // from an earlier cycle. Nothing to do.
                 return OfflineDecision::Idle;
             }
@@ -620,7 +620,7 @@ mod evaluate {
             OfflineDecision::Idle
         );
         // Mid-confirmation, 30 % is below `resume_above` (34) so the cycle is
-        // not abandoned — but it is not below the trigger either, so the
+        // not abandoned - but it is not below the trigger either, so the
         // confirmation does not complete however long it waits.
         let held = confirming(1_800_000);
         assert_eq!(

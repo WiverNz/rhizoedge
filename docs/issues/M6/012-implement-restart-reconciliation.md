@@ -1,11 +1,11 @@
-# Issue M6-012 — Implement command reconciliation at startup
+# Issue M6-012 - Implement command reconciliation at startup
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-010
 
 ## Context
 
-SAFETY-010's recovery procedure. Restarting the edge — at any point,
-including mid-dose — must never re-issue a completed command or double-count a
+SAFETY-010's recovery procedure. Restarting the edge - at any point,
+including mid-dose - must never re-issue a completed command or double-count a
 watering event.
 
 ## Goal
@@ -18,7 +18,7 @@ Reconcile in-flight commands and restore irrigation state on boot.
 - `expires_at < now`: mark `expired`, transition to `Recheck`
 - Otherwise: mark `in_flight`, await a result until `expires_at`
 - **Never re-publish a command that already has a `command_id` on the wire**
-- Restore irrigation state from SQLite — never construct defaults for an existing plant
+- Restore irrigation state from SQLite - never construct defaults for an existing plant
 - Log a recovery summary at INFO
 
 ## Non-goals
@@ -60,7 +60,7 @@ cargo test --test integration restart_mid_command
 
 ## Tests required
 
-- **`safety_010_restart_mid_command_no_replay`** — kill after publish, restart, assert one command and one event.
+- **`safety_010_restart_mid_command_no_replay`** - kill after publish, restart, assert one command and one event.
 - `safety_010_terminal_commands_never_reissued` property test.
 - SCEN-052 restart mid-absorption preserves `wait_until`.
 

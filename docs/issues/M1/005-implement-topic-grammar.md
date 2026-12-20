@@ -1,4 +1,4 @@
-# Issue M1-005 — Implement topic construction and parsing
+# Issue M1-005 - Implement topic construction and parsing
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-002
 
@@ -32,7 +32,7 @@ Implement the `Topic` enum with lossless round-tripping.
 ## Implementation notes
 
 `parse` must reject `rhizo/v2/...` explicitly rather than silently ignoring
-it — a v2 message reaching a v1 parser is a real condition once
+it - a v2 message reaching a v1 parser is a real condition once
 versioning-policy's migration path is used.
 
 The device id inside a topic must go through `DeviceId::parse`, so a topic

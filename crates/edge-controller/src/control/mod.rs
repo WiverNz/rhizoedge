@@ -1,7 +1,7 @@
 //! The periodic control plane.
 //!
 //! M5 evaluated and recorded. **M6 is where this loop can move water**, so it
-//! now holds a [`transport::Transport`] — and every path to that transport goes
+//! now holds a [`transport::Transport`] - and every path to that transport goes
 //! through [`command::Commander`], which persists before it publishes and never
 //! mints a second `command_id` for the same dose.
 pub mod clock_step;
@@ -23,7 +23,7 @@ use chrono::{DateTime, Utc};
 /// the lockout for one cooldown, because the rolling window is the mechanism it
 /// would otherwise defeat: older `watering_events` drop out early and a plant
 /// that had spent its allowance is handed a fresh one. A backward step is
-/// recorded and nothing else — it makes the window include more history, so the
+/// recorded and nothing else - it makes the window include more history, so the
 /// cap becomes more conservative on its own.
 pub async fn clock_step_response(
     commander: &command::Commander,

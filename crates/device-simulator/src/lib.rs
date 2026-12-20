@@ -15,9 +15,9 @@
 //! # What is not here, deliberately
 //!
 //! No offline-policy evaluation and no autonomous dose scheduler. M2 models the
-//! device *mechanics* of offline autonomy — capability declaration, atomic
+//! device *mechanics* of offline autonomy - capability declaration, atomic
 //! policy activation, monotonic runtime state, isolation, and the bounded event
-//! buffer — while the single shared `rhizo_policy::evaluate_offline` and its one
+//! buffer - while the single shared `rhizo_policy::evaluate_offline` and its one
 //! simulator call site arrive together in M6-019. A simulator-specific
 //! evaluator would be the exact divergence ADR-008 exists to prevent.
 //!

@@ -11,12 +11,12 @@
 #
 # Because that command cannot work here, and the reason is structural rather
 # than incidental. `--abort-on-container-exit` tears the project down the moment
-# **any** container exits — and stopping containers is what a third of these
+# **any** container exits - and stopping containers is what a third of these
 # scenarios *do*. SCEN-051 kills the edge between a publish and the row that
 # records it; SCEN-012 restarts the broker; SCEN-060 stops the cloud for a whole
 # scenario; and the harness stops the edge and the simulator between every pair
 # of scenarios to give each one a clean database. Under that flag the first such
-# stop ends the run, and the runner is SIGKILLed mid-scenario with exit 137 —
+# stop ends the run, and the runner is SIGKILLed mid-scenario with exit 137 -
 # which looks like a scenario failure and is not one.
 #
 # So the topology is brought up and waited on first, and the runner is a
@@ -46,7 +46,7 @@ echo "==> building every image, including the profiled runner"
 # `--profile runner` explicitly, because `up --build` builds only the services
 # it starts and the runner is deliberately not one of them. Without this the
 # runner keeps whatever image it was last built with, and a scenario edited a
-# moment ago runs in its previous form — which is indistinguishable from a
+# moment ago runs in its previous form - which is indistinguishable from a
 # scenario that did not take effect, and cost an afternoon to see once already.
 "${compose[@]}" --profile runner build
 

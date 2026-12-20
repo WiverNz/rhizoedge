@@ -1,4 +1,4 @@
-# Issue M1-002 — Implement DeviceId with its validated grammar
+# Issue M1-002 - Implement DeviceId with its validated grammar
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-001
 
@@ -34,7 +34,7 @@ Implement `DeviceId` such that an invalid id cannot exist in a running system.
 No `from_str_unchecked`, no `pub` field, no `From<String>`. The type's whole
 value is that holding one proves validity.
 
-Lowercase is not normalised — an uppercase id is *invalid*, not folded. Two
+Lowercase is not normalised - an uppercase id is *invalid*, not folded. Two
 systems disagreeing about whether `Plant-01` and `plant-01` are the same device
 is a bug waiting to happen.
 

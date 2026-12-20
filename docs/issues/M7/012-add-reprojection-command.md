@@ -1,4 +1,4 @@
-# Issue M7-012 — Add the reprojection command
+# Issue M7-012 - Add the reprojection command
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-004
 
@@ -6,7 +6,7 @@
 
 ADR-005 risk: projection drift after a bug. The two-layer design exists so
 projections can be rebuilt from the ledger without asking the edge to resend
-anything — but only if the tooling exists.
+anything - but only if the tooling exists.
 
 ## Goal
 
@@ -33,7 +33,7 @@ Reprojection must be safe to run against live data: replay into a
 transaction, or into shadow tables that are swapped. A partially reprojected
 table is worse than a slightly stale one.
 
-The consistency check is the more valuable half — it turns 'we could rebuild' into
+The consistency check is the more valuable half - it turns 'we could rebuild' into
 'we know whether we need to'.
 
 ## Acceptance criteria

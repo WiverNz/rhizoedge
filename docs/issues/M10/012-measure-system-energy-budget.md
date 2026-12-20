@@ -1,4 +1,4 @@
-# Issue M10-012 — Measure complete-system sleep current and the wake-cycle energy budget
+# Issue M10-012 - Measure complete-system sleep current and the wake-cycle energy budget
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -48,7 +48,7 @@ from measurements rather than from datasheets.
   datasheet current is not a substitute; the module measurement is
   authoritative. Until back-powering is measured, firmware keeps UART TX/RX
   inactive while the rail is off.
-- At least 20 cycles, reported as a distribution — Wi-Fi association time is the
+- At least 20 cycles, reported as a distribution - Wi-Fi association time is the
   most variable term and a median hides it
 - The budget model, written down with every input labelled measured or assumed:
 
@@ -60,7 +60,7 @@ from measurements rather than from datasheets.
 - The dominant term identified explicitly, and the sensitivity of battery life to
   each input stated
 - A verdict on the ≥ 6-month target at a 15-minute interval: reachable as built,
-  reachable with named changes, or not reachable — with the numbers behind it
+  reachable with named changes, or not reachable - with the numbers behind it
 - Results in `docs/testing/hil-runs/`, raw traces included
 
 ## Non-goals
@@ -94,18 +94,18 @@ to prevent.
 **Expect awake time to dominate, and confirm or refute it explicitly.** A quick
 sanity model: a 3000 mAh cell over 183 days allows about 16 mAh per day. If
 complete-system sleep is 50 µA that is 1.2 mAh/day, leaving roughly 15 mAh/day
-across 96 wakes — about 155 µAh each, which at ~100 mA average is under six
+across 96 wakes - about 155 µAh each, which at ~100 mA average is under six
 seconds of awake time per wake. **These numbers are illustrative arithmetic with
 no measured input; they are here to show the shape of the budget, not to predict
 it.** If they survive contact with the meter, the levers worth pursuing are Wi-Fi
-association time and warm-up overlap, not sleep current — and if they do not, the
+association time and warm-up overlap, not sleep current - and if they do not, the
 finding is more valuable than the target.
 
 Note the levers this measurement may recommend, without committing to any:
 persisted BSSID and channel to skip a scan, a static IP to skip DHCP, sampling on
 several wakes but transmitting on one, and a longer interval. Each trades
-something real — the last two trade freshness, which is a safety-relevant input
-under SAFETY-005 — so none is a free win and none is chosen here.
+something real - the last two trade freshness, which is a safety-relevant input
+under SAFETY-005 - so none is a free win and none is chosen here.
 
 ## Acceptance criteria
 
@@ -143,8 +143,8 @@ grep -rn 'months' docs/prd/140-field-readiness.md   # every figure labelled
 
 ## Documentation impact
 
-- `docs/testing/hil-runs/energy-budget.md` — new.
-- [PRD 140](../../prd/140-field-readiness.md) — hardware targets confirmed or
+- `docs/testing/hil-runs/energy-budget.md` - new.
+- [PRD 140](../../prd/140-field-readiness.md) - hardware targets confirmed or
   corrected.
 - [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8.
 - [deployment-model.md](../../architecture/deployment-model.md) §2b.

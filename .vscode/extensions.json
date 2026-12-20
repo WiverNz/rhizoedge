@@ -1,6 +1,6 @@
 {
   // What this repository is easiest to work in with. None of it is required to
-  // build or test — `cargo` is the whole toolchain.
+  // build or test - `cargo` is the whole toolchain.
   "recommendations": [
     // The language server. Everything else is optional.
     "rust-lang.rust-analyzer",

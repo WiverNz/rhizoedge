@@ -1,10 +1,10 @@
-# PRD 040 — Device Registry and Health
+# PRD 040 - Device Registry and Health
 
 **Milestone:** M4 · **Status:** IMPLEMENTED · **Depends on:** M3
 
 > **Revised 2026-08-26.** The registry now records **declared capabilities**
 > ([ADR-016](../adr/016-plant-binding-and-policy-model.md)) and exposes
-> **connectivity mode** — connected, isolated, or reconciling
+> **connectivity mode** - connected, isolated, or reconciling
 > ([connectivity-modes.md](../architecture/connectivity-modes.md)). Issues M4-011
 > and M4-012 were added.
 >
@@ -20,9 +20,9 @@
 
 ## Summary
 
-Track device lifecycle — online/offline via retained status and Last Will,
+Track device lifecycle - online/offline via retained status and Last Will,
 last-seen, firmware and protocol version, config drift, sensor health, and
-sample staleness — and expose it through the first Edge REST API endpoints.
+sample staleness - and expose it through the first Edge REST API endpoints.
 
 ## Problem
 
@@ -34,7 +34,7 @@ inputs SAFETY-005 depends on, so they must exist before automatic watering does.
 ## Goals
 
 1. Online/offline state derived from retained status and LWT.
-2. Auto-registration of unknown devices — **as devices, never as plants**.
+2. Auto-registration of unknown devices - **as devices, never as plants**.
 3. Sample staleness computation from `received_at`.
 4. Sensor health tracking from the status message.
 5. Config desired-vs-applied drift detection.
@@ -44,7 +44,7 @@ inputs SAFETY-005 depends on, so they must exist before automatic watering does.
 
 - Plant entities and profiles (M5).
 - Any watering (M6).
-- Device provisioning tooling (M9/M13) — this PRD covers what happens after a
+- Device provisioning tooling (M9/M13) - this PRD covers what happens after a
   device appears, not how it gets credentials.
 - Authentication on the API (deferred; see
   [ADR-011](../adr/011-configuration-and-secrets-model.md) §5).
@@ -90,10 +90,10 @@ operator changes config → edge bumps config_version → publishes retained
 | F-040-06 | Sensor presence and health recorded per sensor from the status message |
 | F-040-07 | `sample_age_seconds` computed as `now − max(received_at)` from the **edge** clock |
 | F-040-08 | Staleness threshold `max(15 min, 3 × telemetry_interval)` exposed and used for a `stale` flag |
-| F-040-09 | Stale device detection runs on a timer, not only on message arrival — a device that stops publishing produces no event to react to |
+| F-040-09 | Stale device detection runs on a timer, not only on message arrival - a device that stops publishing produces no event to react to |
 | F-040-10 | `desired_config_version` vs `applied_config_version` compared; drift exposed and evented after 2 intervals |
 | F-040-11 | `clock_synced: false` recorded and surfaced as a device-level condition |
-| F-040-17 | On receiving **any** `device.status`, the edge publishes `edge.time` to that device — live, `retain=false`, QoS 1 |
+| F-040-17 | On receiving **any** `device.status`, the edge publishes `edge.time` to that device - live, `retain=false`, QoS 1 |
 | F-040-18 | While a device is online, the edge republishes `edge.time` at least every `TIME_SYNC_INTERVAL_SECONDS` (300 s) |
 | F-040-19 | The edge never assumes a reconnecting device is synchronised; it reads `clock_synced` from the device's status |
 | F-040-12 | Device display name is patchable; `device_id` is immutable |
@@ -104,7 +104,7 @@ operator changes config → edge bumps config_version → publishes retained
 
 F-040-09 deserves emphasis: liveness must be evaluated by a timer. A design that
 only updates staleness when a message arrives can never notice a device that
-stopped sending — which is precisely the failure it exists to catch.
+stopped sending - which is precisely the failure it exists to catch.
 
 ## Interfaces
 
@@ -127,7 +127,7 @@ there but land in M6, when there is a command pipeline to carry them.
 ## Data model
 
 Uses the `devices` and `device_events` tables from
-[ADR-004](../adr/004-sqlite-edge-persistence-model.md). M4 adds no migrations —
+[ADR-004](../adr/004-sqlite-edge-persistence-model.md). M4 adds no migrations -
 the columns were created in M3. This is deliberate: schema churn during feature
 work is how migrations end up edited after being applied.
 
@@ -140,7 +140,7 @@ must consume that persistence outcome rather than comparing device wall time or
 creating a second status consumer.
 
 Sensor health is stored as a JSON column on `devices` (`sensors_json`) rather
-than a separate table — it is a small, whole-value snapshot from the latest
+than a separate table - it is a small, whole-value snapshot from the latest
 status message with no independent lifecycle.
 
 ## State model
@@ -164,16 +164,16 @@ Orthogonal, derived per read:
 writer, and the writer would be a timer that could fail silently. Deriving it at
 read time from `last_seen_at` means it cannot be wrong.
 
-The timer in F-040-09 exists only to emit *events* and update metrics — the
+The timer in F-040-09 exists only to emit *events* and update metrics - the
 authoritative answer is always computed.
 
-### Amendment, 2026-08-28 — expected sleep
+### Amendment, 2026-08-28 - expected sleep
 
 [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) adds a device that
 disconnects cleanly around a hundred times a day, on purpose. The model above
 has exactly one gap for it: **every one of those disconnects would be reported as
 an offline device**, and a badge that appears a hundred times a day is a badge
-its owner stops reading — including on the day a device actually dies.
+its owner stops reading - including on the day a device actually dies.
 
 **M4 was not reopened for this**, in the same way M0 was not reopened by the
 2026-08-26 architecture pass. M4's delivered exit criteria stand, and this
@@ -185,19 +185,19 @@ What M4 already got right, and why nothing here is a correction:
 
 - `connectivity` is a derived enum (M4-012), so `sleeping` is one more variant
   rather than a parallel model.
-- `stale` is derived, not stored — so the sleep state can be derived too, and
+- `stale` is derived, not stored - so the sleep state can be derived too, and
   cannot rot.
 - Staleness is `max(15 min, 3 × telemetry_interval)` from the **edge**
   `received_at`. At a 900-second wake interval that yields 45 minutes, which
   already tolerates one missed wake. Only *which* interval feeds the formula
-  changes for a battery device — and only for the **liveness** indication.
+  changes for a battery device - and only for the **liveness** indication.
 
   This distinction is load-bearing and is why F-040-26 carries a cap.
   `max(15 min, 3 × interval)` is also SAFETY-005's `max_sample_age`, the
   threshold that decides whether a measurement may be *acted on*. The wake
   interval is a device-declared field admitting values up to 86 400 seconds, so
   feeding it into that formula unguarded would let a device advertise itself a
-  three-day freshness window — the exact shape SAFETY-021 forbids, arriving
+  three-day freshness window - the exact shape SAFETY-021 forbids, arriving
   through the staleness door instead of the connectivity one. The two questions
   are therefore answered by two functions: `max_sample_age_seconds`, which takes
   a cadence and nothing else and is what M6-005 calls, and
@@ -207,7 +207,7 @@ What M4 already got right, and why nothing here is a correction:
   honestly reads `sleeping`; the two indications answer different questions and
   are allowed to disagree.
 - F-040-09's liveness timer is what notices an overdue sleeper, because a device
-  that stopped waking produces no message to react to — the same reasoning that
+  that stopped waking produces no message to react to - the same reasoning that
   made the timer necessary in the first place.
 - F-040-17 already publishes `edge.time` on **any** status receipt, so a waking
   device is synchronised without a new mechanism.
@@ -221,12 +221,12 @@ Delivered by the dated post-M4 battery-compatibility correction:
 | F-040-22 | `expected_wake_at = received_at(announcement) + wake_interval_seconds`, and `overdue_at = expected_wake_at + max(wake_interval_seconds, 300 s)`, both on the **edge** clock |
 | F-040-23 | Past `overdue_at` the device derives `isolated`, with the transition made **by the liveness timer** and no inbound message required |
 | F-040-24 | A device's own `expected_wake_ms` is advisory and never extends the edge's window; an LWT and an unrecognised offline `reason` both derive `isolated` |
-| F-040-25 | `missed_wake_count` stored — it counts events rather than describing the present — and reset on a successful wake |
-| F-040-26 | A battery device's effective **liveness** interval is its wake interval, capped at 3600 s — the slowest cadence `device.config` may ask for. The control-freshness threshold SAFETY-005 governs is a separate calculation over the telemetry interval and never reads a power field |
+| F-040-25 | `missed_wake_count` stored - it counts events rather than describing the present - and reset on a successful wake |
+| F-040-26 | A battery device's effective **liveness** interval is its wake interval, capped at 3600 s - the slowest cadence `device.config` may ask for. The control-freshness threshold SAFETY-005 governs is a separate calculation over the telemetry interval and never reads a power field |
 | F-040-27 | `devices_sleeping` gauge and `device_wake_missed_total` counter; sleeping devices are not counted as offline |
 
 The invariant this creates is **SAFETY-021**: expected sleep is bounded and never
-masks an unexpected absence. It is what makes the new state safe to add — it can
+masks an unexpected absence. It is what makes the new state safe to add - it can
 only ever *defer* the offline indication, never suppress it.
 
 ## Failure modes
@@ -240,18 +240,18 @@ only ever *defer* the offline indication, never suppress it.
 | Broker down | all devices eventually stale; `/health/ready` reports not-ready |
 | Clock step on the edge | `sample_age` computed from the stepped clock; the clock-step handling in M6 covers the safety consequence |
 | Battery device misses an expected wake | derives `isolated` from the timer past `overdue_at`; `missed_wake_count` increments; `device_wake_missed` raised; samples then age out normally (SAFETY-021, [failure-model.md](../architecture/failure-model.md) §2.6) |
-| Battery device announces a wake time far in the future | ignored — the window is the edge's, computed from `received_at`; the device's value is advisory |
+| Battery device announces a wake time far in the future | ignored - the window is the edge's, computed from `received_at`; the device's value is advisory |
 
 ## Safety implications
 
-M4 does not enforce an invariant directly — nothing can water yet — but it
+M4 does not enforce an invariant directly - nothing can water yet - but it
 provides two inputs that SAFETY-005 depends on entirely:
 
 - **`sample_age` computed from `received_at`** (F-040-07). If this used
   `device_time_ms`, a device with a backwards clock would make stale data look
   fresh, and SAFETY-005 would fail silently in M6.
 - **Sensor health and presence** (F-040-06), which distinguishes "the sensor
-  reported an invalid value" from "there is no such sensor" — and both from
+  reported an invalid value" from "there is no such sensor" - and both from
   "the sensor is fine". All three are lockout-relevant and must not be conflated.
 
 **SAFETY-012 applied to onboarding:** F-040-03 auto-registers a device but never
@@ -260,7 +260,7 @@ no `auto_watering_enabled`, and no path to actuation. A newly discovered device
 cannot water anything.
 
 Also relevant: `/health/ready` deliberately **excludes cloud reachability**
-(SAFETY-008) — an edge with the cloud down is fully functional and must not
+(SAFETY-008) - an edge with the cloud down is fully functional and must not
 report otherwise.
 
 ## Observability
@@ -273,7 +273,7 @@ devices_offline         gauge
 device_restarts_total{device_id}
 ```
 
-`device_id` appears as a label here and nowhere else on a hot path — the
+`device_id` appears as a label here and nowhere else on a hot path - the
 cardinality equals the device count and the per-device breakdown is the point
 ([ADR-010](../adr/010-observability-strategy.md)).
 

@@ -1,4 +1,4 @@
-# Issue M9-015 — Implement the NVS offline policy store with atomic activation
+# Issue M9-015 - Implement the NVS offline policy store with atomic activation
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-004
 

@@ -1,4 +1,4 @@
-# Issue M9-001 — Verify and correct the ESP32 toolchain documentation
+# Issue M9-001 - Verify and correct the ESP32 toolchain documentation
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M8-018
 
@@ -33,7 +33,7 @@ Execute every documented command on a real machine and correct ADR-007.
 
 The Windows path is the risk: the primary machine is Windows and ESP-IDF is
 better exercised on Linux. If it proves painful, the documented fallback is
-building in a Linux container and flashing from the host — cover that in M9-002
+building in a Linux container and flashing from the host - cover that in M9-002
 rather than fighting it here.
 
 Record versions that actually build, not the ones the ADR guessed. Pin them.

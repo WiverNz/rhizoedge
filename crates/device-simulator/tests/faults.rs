@@ -5,7 +5,7 @@
 //! fault: a scenario built on it passes while testing nothing at all.
 //!
 //! Faults may only ever make the device behave worse. Each test below therefore
-//! also has an implicit second assertion — none of them causes a dose.
+//! also has an implicit second assertion - none of them causes a dose.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -462,7 +462,7 @@ fn faults_compose_and_the_most_restrictive_refusal_wins() {
     assert_eq!(device.environment().tank.leak(), LeakState::Detected);
     assert_eq!(device.environment().tank.true_percent(), 0.0);
 
-    // The gate checks leak before tank, so the leak is the reported reason —
+    // The gate checks leak before tank, so the leak is the reported reason -
     // and either way there is no dose.
     let result = &results(&device.on_message(&Topic::CommandWater(id()), &water(1, 40.0)))[0];
     assert_eq!(result.reason, Some(RejectReason::LeakDetected));
@@ -508,7 +508,7 @@ fn no_fault_can_cause_a_dose() {
 /// every other stream running.
 ///
 /// The point of the fault is a device that is *present and reporting* while one
-/// input silently ages out — which is what SAFETY-005 and SAFETY-017 are about.
+/// input silently ages out - which is what SAFETY-005 and SAFETY-017 are about.
 /// A fault that stopped telemetry altogether would exercise the offline path
 /// instead, and the scenarios built on it would prove the wrong thing.
 #[test]
@@ -569,7 +569,7 @@ fn stale_kind_faults_withhold_one_measurement_and_leave_the_rest_reporting() {
 ///
 /// The interesting part is the ordering. The in-flight record must already be
 /// durable and the pump already running when the link drops, because the
-/// failure being modelled is an edge that never learns what the dose did — not
+/// failure being modelled is an edge that never learns what the dose did - not
 /// a device that refused it.
 #[test]
 fn disconnect_mid_dose_accepts_the_dose_then_loses_the_link() {
@@ -752,7 +752,7 @@ fn miss_wake_skips_cycles_without_announcing() {
 }
 
 /// `sleep-without-announcing` leaves the broker silently, so the Last Will is
-/// the only thing the edge hears — `connection_lost`, and therefore `isolated`
+/// the only thing the edge hears - `connection_lost`, and therefore `isolated`
 /// rather than `sleeping` (SCEN-112, SAFETY-021).
 #[test]
 fn sleep_without_announcing_publishes_no_status() {
@@ -844,7 +844,7 @@ fn a_battery_device_publishes_its_own_supply_as_telemetry() {
 
 /// A `device.config` with **no** `power` block declares nothing and must change
 /// nothing. Treating its absence as an explicit `always_on` lets a stale
-/// retained configuration silently retire a battery device's sleep — which is
+/// retained configuration silently retire a battery device's sleep - which is
 /// exactly what a broker holding a pre-ADR-018 `device.config` does on the
 /// device's first subscribe.
 #[test]

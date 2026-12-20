@@ -1,4 +1,4 @@
-# Issue M16-003 — Extend the wire contract additively
+# Issue M16-003 - Extend the wire contract additively
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-002
 
@@ -17,8 +17,8 @@ fixtures proving both directions.
 
 ## Scope
 
-- `MeasurementKind::ReservoirWeight` (`gram`, 0.0–100000.0) and
-  `MeasurementKind::FlowRate` (`ml_s`, 0.0–1000.0, reserved with no V1 producer).
+- `MeasurementKind::ReservoirWeight` (`gram`, 0.0-100000.0) and
+  `MeasurementKind::FlowRate` (`ml_s`, 0.0-1000.0, reserved with no V1 producer).
 - An optional `delivery` object on `command.result.data`: `measured_ml`,
   `estimated_ml`, `evidence`, `outcome`, `started_at_ms`, `stopped_at_ms`,
   `settle_ok`, `calibration_version`.
@@ -34,7 +34,7 @@ fixtures proving both directions.
 
 - **A new `CommandStatus` variant.** ADR-020 §Alternatives: an older edge decodes
   an unknown status to `Unknown`, which charges the full request and creates *no
-  watering event* — so a newer device's successful doses would silently stop
+  watering event* - so a newer device's successful doses would silently stop
   producing watering events. An optional sub-object is ignored instead, which is
   what the policy actually promises.
 - A new topic. The device subscription set stays at eight exact topics.
@@ -58,7 +58,7 @@ re-encode without materialising a `delivery` key. That round-trip is what makes
 "additive" a checked claim rather than an intention.
 
 Every new enum takes `#[serde(other)] Unknown`, and each `Unknown` must resolve
-to the conservative branch — an unrecognised outcome is not a success, and an
+to the conservative branch - an unrecognised outcome is not a success, and an
 unrecognised `witness_health` is not healthy (SAFETY-012).
 
 A fixture directory name **is** its expected typed failure. Add one invalid
@@ -104,9 +104,9 @@ cargo run -p rhizo-docscheck
 ## Documentation impact
 
 - `docs/protocol/mqtt-v1.md` §5.1, §5.3, §5.10, §9 change log.
-- `docs/protocol/versioning-policy.md` — a third worked example of an additive
+- `docs/protocol/versioning-policy.md` - a third worked example of an additive
   v1 change.
-- `docs/adr/017-extensible-measurement-model.md` — two kinds added at the
+- `docs/adr/017-extensible-measurement-model.md` - two kinds added at the
   designed extension point.
 
 ## Files likely affected

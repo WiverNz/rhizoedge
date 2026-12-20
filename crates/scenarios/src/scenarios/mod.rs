@@ -10,7 +10,7 @@ use std::{future::Future, pin::Pin};
 /// The dose the scenario profile configures, in millilitres.
 ///
 /// A named constant because several scenarios assert that *exactly one dose of
-/// this size* was delivered — an autonomous dose while isolated, for instance —
+/// this size* was delivered - an autonomous dose while isolated, for instance -
 /// and a literal repeated beside the profile's own literal is a pair that drifts
 /// apart the first time either is retuned. It has been retuned once already:
 /// 40 ml into the simulator's 2500 ml pot could never satisfy the 3.0 VWC
@@ -66,7 +66,7 @@ fn normal_telemetry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         //
         // **Stopping the publisher does not stop ingestion.** `docker compose
         // stop` takes a moment, and a batch already on the broker is still
-        // delivered afterwards — so a count read immediately after the stop can
+        // delivered afterwards - so a count read immediately after the stop can
         // catch one mid-flight. `wait_batches_settled` is what turns this into
         // a stable snapshot worth asserting against.
         h.stop_service("device-simulator")?;
@@ -188,7 +188,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
             // deliberately, because SCEN-002's documented sequence and the
             // eighteen-step demo both require the recheck-and-dose-again path.
             //
-            // An earlier 40 ml dose made the cycle unsatisfiable — +1.6 VWC per
+            // An earlier 40 ml dose made the cycle unsatisfiable - +1.6 VWC per
             // dose against a 3.0 threshold, cumulative +4.8 over the three doses
             // `max_doses_per_cycle` allows, but the drying between them ate the
             // margin and the plant reached `max_doses_reached` every time. That
@@ -219,7 +219,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
     //
     // Binding them only in the automatic case made the non-automatic plant a
     // pot with a pump and no leak sensor, which the shared gate refuses outright
-    // — `LeakState::Unknown` is `Uncertain`, fail-closed and correct. SCEN-003
+    // - `LeakState::Unknown` is `Uncertain`, fail-closed and correct. SCEN-003
     // then observed a locked-out plant rather than the advice-without-a-command
     // it exists to check, which is a scenario testing the wrong subject. A plant
     // that is genuinely under-provisioned is SCEN-106's business.
@@ -264,8 +264,8 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
     // declaring a measurement required is a claim that watering depends on it,
     // and there is no defensible default staleness for a claim like that
     // (SAFETY-017). Without these two the recommendation engine reported
-    // `sensor_unhealthy` and blocked for ever, while the irrigation gate —
-    // which derives its own freshness bound from the telemetry cadence — went
+    // `sensor_unhealthy` and blocked for ever, while the irrigation gate -
+    // which derives its own freshness bound from the telemetry cadence - went
     // on watering. Two surfaces disagreeing about the same plant is exactly the
     // kind of thing the assembled suite exists to catch, and a scenario must
     // not bake it in.
@@ -591,8 +591,8 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             // retransmission queued a moment earlier still arrives afterwards.
             //
             // `pending_results` is the retirement itself, so this asserts the
-            // property the acknowledgement exists for — once the device has
-            // retired the result it stops publishing it — instead of sampling a
+            // property the acknowledgement exists for - once the device has
+            // retired the result it stops publishing it - instead of sampling a
             // window and hoping the race fell the right way.
             wait_simulator(h, 400, |state| state["pending_results"].as_u64() == Some(0)).await?;
             // Drain, *then* open the window. A republish already handed to the
@@ -639,7 +639,7 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 /// Both simulators' own state, for a failure message.
 ///
 /// **PRD 080 F-080-15: the last known state, not a bare timeout.**
-/// [`wait_simulator`] has reported this since M8 and its comment says why — "did
+/// [`wait_simulator`] has reported this since M8 and its comment says why - "did
 /// not reach the expected condition" on its own means a trip to the container
 /// to ask what it was. Two of the four waits in this file did not, and the gap
 /// cost a real investigation: a `scenario_battery_awake_cycle` failure said only
@@ -649,7 +649,7 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 ///
 /// Both simulators are reported rather than one, because the caller is a
 /// predicate over MQTT and does not necessarily know which device it was
-/// waiting on — and because a battery scenario's answer is quite often in the
+/// waiting on - and because a battery scenario's answer is quite often in the
 /// *other* device's state. Each is best effort: a simulator that cannot be
 /// reached is itself a finding, and must not replace the original failure with
 /// a transport error.
@@ -708,7 +708,7 @@ async fn wait_mqtt(
 /// **The budget is in the wrong unit.** `wait_mqtt` counts *poll iterations*,
 /// and each iteration is one HTTP round trip for the whole capture plus a
 /// 25 ms sleep. What that costs in seconds therefore depends on the machine and
-/// on how large the capture has grown — the same failure this repository
+/// on how large the capture has grown - the same failure this repository
 /// already recorded once for `history_gap`, which sat within seconds of its own
 /// limit on a slow runner while looking generous on a desktop. A `Duration`
 /// means the same thing everywhere.
@@ -717,13 +717,13 @@ async fn wait_mqtt(
 /// seen: [...]" says what the *broker* carried and nothing about the device
 /// that was supposed to publish. Diagnosing one `scenario_battery_awake_cycle`
 /// failure meant reading 2.7 MB of container logs to establish that the device
-/// had in fact completed the dose and been acknowledged — a fact its own
+/// had in fact completed the dose and been acknowledged - a fact its own
 /// `/sim/state` would have given in one line. PRD 080 F-080-15 asks for the
 /// last known state on a failure; the topics alone are not it.
 ///
 /// This does not claim to fix the flake it was written for. That failure was
-/// not reproducible in isolation — seven runs, including three pinned to two
-/// CPUs by the recipe in `local-development.md` §14 — so what is fixed here is
+/// not reproducible in isolation - seven runs, including three pinned to two
+/// CPUs by the recipe in `local-development.md` §14 - so what is fixed here is
 /// the fragility and the blindness, not a proven cause. The next occurrence
 /// should be diagnosable from the failure line.
 async fn wait_mqtt_until(
@@ -915,7 +915,7 @@ fn stale_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // The quiet window opens *after* the lockout, which is what SCEN-022
         // actually claims: "after `max_sample_age`, the plant enters
         // `Lock(StaleData)`; no command is issued". Opening it at the moment
-        // the fault is injected asserts something else and something false —
+        // the fault is injected asserts something else and something false -
         // the last reading is still fresh then, the plant is still dry, and an
         // edge that issued a dose on it would be behaving correctly. SAFETY-005
         // is about acting on data that has *aged out*, not about the instant a
@@ -1093,7 +1093,7 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         h.publish(&topic, payload.clone()).await?;
         // The wait only has to exceed the command's two-minute lifetime in
         // *virtual* time while the clean-session subscriber is absent, and the
-        // overlay runs at 3600x — so 300 ms of real time is several hours of it.
+        // overlay runs at 3600x - so 300 ms of real time is several hours of it.
         // Generous on purpose: the property is that an expired command is never
         // executed, and cutting the margin fine would test the margin instead.
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -1565,7 +1565,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "a command was published while a latch was recorded"
         );
         // One set and one clear for the leak; the other fault is set and not
-        // cleared — the leak reset recorded nothing against it.
+        // cleared - the leak reset recorded nothing against it.
         for (reason, set, expected) in [
             ("leak", true, 1),
             ("leak", false, 1),
@@ -1584,7 +1584,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             );
         }
 
-        // The second, separate reset — and only now is watering permitted.
+        // The second, separate reset - and only now is watering permitted.
         let cleared = api_ok(
             h,
             Method::POST,
@@ -1700,8 +1700,8 @@ fn restart_mid_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "edge fault hook did not terminate the process"
         );
         // The spy is deliberately *not* cleared here. SAFETY-010 is a claim
-        // about both process lifetimes together — "only one command was ever
-        // published" — and a window that starts after the restart cannot
+        // about both process lifetimes together - "only one command was ever
+        // published" - and a window that starts after the restart cannot
         // distinguish an edge that republished from one that did not, because
         // the count it compares against would be the republished one.
         h.start_service("edge-controller")?;
@@ -1964,8 +1964,8 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         .await?;
         // The exact identities being recovered, captured before the edge is
         // restarted. Counting *all* of `synced_events` afterwards would fold in
-        // whatever the restarted edge legitimately emits about itself — device
-        // status, config, connectivity — and turn "exactly once" into "exactly
+        // whatever the restarted edge legitimately emits about itself - device
+        // status, config, connectivity - and turn "exactly once" into "exactly
         // 500", which is a different and false claim. Exactly-once is a
         // statement about these identities, so these are what get counted.
         let recovering: Vec<String> =
@@ -2402,7 +2402,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // The cap is a **rolling 24-hour window derived from rows**, not a
         // calendar day (SAFETY-006). So "midnight does not refill the
         // allowance" is only a claim about the edge while the doses are still
-        // *inside* that window — and whether they are depends on where in the
+        // *inside* that window - and whether they are depends on where in the
         // virtual day the scenario happens to start, which is not a fact about
         // the edge at all.
         //
@@ -2411,7 +2411,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // by then the first dose is over 24 hours old and has legitimately aged
         // out. The window released it; the cap worked exactly as specified.
         // Asserting a refusal there asserts something false, and the scenario
-        // did — it failed in CI with the first dose 24.3 virtual hours old.
+        // did - it failed in CI with the first dose 24.3 virtual hours old.
         //
         // Waiting until midnight is close, and only then spending, makes the
         // premise true by construction: the doses are a couple of virtual hours
@@ -2464,7 +2464,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
         // Cross the boundary that was chosen before any water moved. At the
         // overlay's scale a day passes in about half a minute of real time, so
-        // this is a wait rather than a simulation — and waiting is the point:
+        // this is a wait rather than a simulation - and waiting is the point:
         // the clock has to actually pass the boundary for the boundary to be
         // tested. Spending the cap may already have carried it across.
         let mut crossed = false;
@@ -3380,7 +3380,7 @@ fn reconciliation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 ///
 /// Its callers previously waited for the *device* to report `connected` and
 /// then read the capture immediately. But a device publishes its replay
-/// **after** connecting, and the harness fills the capture asynchronously — so
+/// **after** connecting, and the harness fills the capture asynchronously - so
 /// on a fast machine the batches happened to be there, and on a loaded CI
 /// runner they were not. `scenario_duplicate_replay` failed on exactly that
 /// with "no replay batches were captured".
@@ -3650,7 +3650,7 @@ fn history_gap<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // The overlay runs at `--time-scale 3600` with `--telemetry-interval
         // 300`, so one telemetry cycle is 83 ms of real time and the 259 200
         // virtual seconds this fault used to request were **72 real seconds**
-        // of isolation. Filling the buffer takes 257 cycles — about 21 real
+        // of isolation. Filling the buffer takes 257 cycles - about 21 real
         // seconds when the simulator keeps its cadence, and several times that
         // on a runner sharing two cores with six containers.
         //
@@ -3658,7 +3658,7 @@ fn history_gap<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // device is still isolated; lose it and the isolation expires, the
         // device reconnects, the telemetry ring flushes to zero, and
         // `buffered_cycles >= 16` can never be true again. CI lost it, and the
-        // failure said so exactly — `buffered_events: 257` with
+        // failure said so exactly - `buffered_events: 257` with
         // `buffered_cycles: 0`, `connected: true`, `isolation_remaining_ms: 0`.
         //
         // The duration is only a **ceiling**: the fault is disabled the moment
@@ -3671,7 +3671,7 @@ fn history_gap<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         fault(h, "disconnect:3240000", true).await?;
         // The slowest wait in the suite, and inherently so: the telemetry tier
         // holds 256 events, and the threshold is one above it because an
-        // eviction — and therefore a gap — is the thing being tested. Reaching
+        // eviction - and therefore a gap - is the thing being tested. Reaching
         // it means driving 257 real telemetry cycles through the simulator, so
         // the cost is set by how fast the host can run six containers, not by
         // anything the scenario does.
@@ -3799,8 +3799,8 @@ fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 }
                 _ => {}
             }
-            // Nothing is paused here, deliberately. The device is asleep — that
-            // is what makes the command an intent — and its control API is
+            // Nothing is paused here, deliberately. The device is asleep - that
+            // is what makes the command an intent - and its control API is
             // served throughout, because only the radio is off.
             //
             // `docker pause` would stop it publishing, and a device that
@@ -3808,7 +3808,7 @@ fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             // 900 logical seconds, a quarter of a second of real time at this
             // scale, which a pause spanning an HTTP request exceeds. The gate is
             // ordered, so stale inputs answer `uncertain` before it ever reaches
-            // the leak, the tank, or the cap — correct behaviour about the wrong
+            // the leak, the tank, or the cap - correct behaviour about the wrong
             // subject, and a race that failed a different variant each run.
             let held = if variant == "budget" {
                 request_battery_water_mode(h, 30.0, "recommended").await?
@@ -3936,15 +3936,15 @@ fn battery_awake_cycle<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         wait_battery_sleep(h).await?;
         // Cleared *before* the request, not after. The battery node wakes every
         // 900 logical seconds, which at 3600x is every quarter of a real
-        // second — so the intent can be minted, delivered, and answered inside
+        // second - so the intent can be minted, delivered, and answered inside
         // the gap between the request returning and a clear that follows it,
         // and the result the scenario is about would be thrown away. This is
         // the flake that failed one run in two.
         h.clear_mqtt().await;
         request_battery_water(h, 40.0).await?;
         // Budgeted in seconds, not in poll iterations. Sixty is far past what
-        // this takes even pinned to two CPUs — the wake is a quarter of a real
-        // second at 3600x — so a timeout here means something stopped, not that
+        // this takes even pinned to two CPUs - the wake is a quarter of a real
+        // second at 3600x - so a timeout here means something stopped, not that
         // the machine was busy.
         wait_mqtt_until(h, Duration::from_secs(60), "the command result", |m| {
             m.topic.ends_with("/commands/result")

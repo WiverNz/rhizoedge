@@ -22,7 +22,7 @@ pub const ROLLING_WINDOW_HOURS: i64 = 24;
 /// The modes whose delivered volume counts against the automatic cap.
 ///
 /// `manual` is excluded because a person took responsibility for it, and
-/// `detected` because the system did not deliver it at all — both still reset
+/// `detected` because the system did not deliver it at all - both still reset
 /// the **cooldown** through the plant's last-watering time, which is a different
 /// question (PRD 060 §Data model). `automatic` covers offline-autonomous doses
 /// too: there is one budget per plant, not one per control path (SAFETY-014).
@@ -66,7 +66,7 @@ pub fn remaining_ml(delivered_last_24h_ml: f32, max_daily_ml: f32) -> f32 {
 /// Conservative by construction, and exhaustive over the wire status with no
 /// catch-all arm:
 ///
-/// - `completed` charges what was delivered — or, if the device could not say,
+/// - `completed` charges what was delivered - or, if the device could not say,
 ///   what was requested.
 /// - `rejected` charges nothing and creates no watering event: the pump never
 ///   ran, and recording one would corrupt the budget in the permissive

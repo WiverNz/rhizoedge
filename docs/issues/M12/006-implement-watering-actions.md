@@ -1,9 +1,9 @@
-# Issue M12-006 — Implement watering actions and refusal handling
+# Issue M12-006 - Implement watering actions and refusal handling
 
 > **Prototype action requirement:** Include a visible stop action through the existing Edge REST API, with clear acknowledgement/failure display. Keep a physical pump-power disconnect available during experiments.
 
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M12-004
@@ -29,7 +29,7 @@ Let the operator act, without any path around the safety gate.
 
 ## Non-goals
 
-- Any bypass — architecturally forbidden.
+- Any bypass - architecturally forbidden.
 
 ## Dependencies
 
@@ -41,7 +41,7 @@ The confirmation before enabling automation is the moment a person hands a
 pump to a program; showing the limits at that moment is worth the extra click.
 
 Hiding the clear button when `clearable: false` prevents an operator repeatedly
-attempting something that cannot work — a leak must physically resolve first.
+attempting something that cannot work - a leak must physically resolve first.
 
 Add a test that greps the UI source for override-shaped parameters.
 

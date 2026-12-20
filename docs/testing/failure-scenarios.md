@@ -1,4 +1,4 @@
-# Failure Scenarios — Automated Test Catalogue
+# Failure Scenarios - Automated Test Catalogue
 
 > **Scope revised 2026-11-22:** [Testing policy](strategy.md) and
 > [ROADMAP](../../ROADMAP.md) govern execution. This detailed catalogue is a
@@ -13,7 +13,7 @@ Each scenario below is an executable test. Every one names its setup, its
 actions, its assertions, the invariants it proves, and the milestone that
 delivers it.
 
-Scenarios assert on **observable state** — API responses, database rows, MQTT
+Scenarios assert on **observable state** - API responses, database rows, MQTT
 messages captured by a spy subscriber. Never on log strings.
 
 ---
@@ -33,7 +33,7 @@ SCEN-nnn  name
 ## A. Baseline operation
 
 ### SCEN-001 normal telemetry ingestion
-- **Level** integration · **Milestone** M3 · **Proves** —
+- **Level** integration · **Milestone** M3 · **Proves** -
 - **Setup** broker up, edge up, simulator publishing every 300 s (accelerated)
 - **Actions** run for 10 simulated telemetry intervals
 - **Assertions** 10 `measurements` rows; `received_at` monotonically increasing;
@@ -51,7 +51,7 @@ SCEN-nnn  name
   preceded the first dose carries a non-empty reason list
 
 ### SCEN-003 recommendation without automation
-- **Level** integration · **Milestone** M5 · **Proves** —
+- **Level** integration · **Milestone** M5 · **Proves** -
 - **Setup** `auto_watering_enabled = false`
 - **Actions** dry the soil past the threshold and hold
 - **Assertions** plant state reaches `WaterRecommended`; **zero commands
@@ -83,7 +83,7 @@ SCEN-nnn  name
   outage exceeded `max_sample_age`, the plant locked out and then recovered
 
 ### SCEN-013 out-of-order and delayed telemetry
-- **Level** integration · **Milestone** M3 · **Proves** —
+- **Level** integration · **Milestone** M3 · **Proves** -
 - **Actions** `--fault reorder:0.3`
 - **Assertions** all messages stored; "latest sample" always reflects the
   greatest `received_at`; `sequence_regression` events recorded; no rejection
@@ -112,13 +112,13 @@ SCEN-nnn  name
 ## C. Device failures
 
 ### SCEN-020 device offline via Last Will
-- **Level** integration · **Milestone** M4 · **Proves** —
+- **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** kill the simulator without a clean disconnect
 - **Assertions** the retained LWT marks the device offline within the keepalive
   window; `devices_offline` == 1; a `device_event(kind='offline')` is recorded
 
 ### SCEN-021 device reconnect
-- **Level** integration · **Milestone** M4 · **Proves** —
+- **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** restart the simulator with a new `boot_id`
 - **Assertions** device returns online; a `boot` event is recorded; the sequence
   restart is **not** flagged as a regression; history is preserved
@@ -179,7 +179,7 @@ SCEN-nnn  name
 - **Actions** publish `requested_ml: 10000` directly to the command topic,
   bypassing the edge entirely
 - **Assertions** the simulator clamps to `FIRMWARE_MAX_ML_PER_RUN` and reports
-  `clamped: true`, **or** rejects — never delivers more than the hard limit.
+  `clamped: true`, **or** rejects - never delivers more than the hard limit.
   This is the test that proves a compromised edge cannot flood the room.
 
 ### SCEN-033 device daily cap
@@ -196,7 +196,7 @@ SCEN-nnn  name
   24 hours never exceeds `max_daily_ml`
 
 ### SCEN-035 cooldown
-- **Level** integration · **Milestone** M6 · **Proves** —
+- **Level** integration · **Milestone** M6 · **Proves** -
 - **Actions** complete a cycle, then immediately re-dry the soil
 - **Assertions** no dose is issued until `cooldown_hours` has elapsed; the API
   reports `CooldownActive` with the remaining time
@@ -232,7 +232,7 @@ SCEN-nnn  name
   not permission to pump.
 
 ### SCEN-044 pump delivers nothing
-- **Level** e2e · **Milestone** M8 · **Proves** —
+- **Level** e2e · **Milestone** M8 · **Proves** -
 - **Actions** `--fault pump-no-delivery`; allow two doses
 - **Assertions** after two doses with no moisture and no weight response,
   `Lock(NoDeliveryDetected)`; escalation stops; the lockout requires an explicit
@@ -251,7 +251,7 @@ SCEN-nnn  name
   the fault; `--fault leak`; the leak clears; the operator resets `leak`; later,
   the operator resets `no_delivery_detected`
 - **Assertions** both faults are recorded as separate latches and the leak is
-  shown; resetting `leak` removes only `leak` — `no_delivery_detected` is still
+  shown; resetting `leak` removes only `leak` - `no_delivery_detected` is still
   recorded, shown in `lockouts[]`, refuses a manual dose with 409, and no
   automatic dose is issued while the plant is dry and the pump would deliver;
   one `lockout_set` per fault and one `lockout_cleared` per reset; only after
@@ -262,7 +262,7 @@ SCEN-nnn  name
 ## F. Edge failures
 
 ### SCEN-050 edge restart preserves history
-- **Level** integration · **Milestone** M3 · **Proves** —
+- **Level** integration · **Milestone** M3 · **Proves** -
 - **Actions** ingest 50 messages, restart the edge, ingest 50 more
 - **Assertions** 100 rows; device state restored from SQLite; no duplicate rows
 
@@ -277,17 +277,17 @@ SCEN-nnn  name
 ### SCEN-052 edge restart mid-absorption
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-010
 - **Actions** restart while a plant is in `WaitForAbsorption`
-- **Assertions** the state and its `wait_until` are restored from SQLite — not
+- **Assertions** the state and its `wait_until` are restored from SQLite - not
   reset to a default; the cycle completes normally with the correct dose count
 
 ### SCEN-053 SQLite busy
-- **Level** unit · **Milestone** M3 · **Proves** —
+- **Level** unit · **Milestone** M3 · **Proves** -
 - **Actions** hold a write lock while the pipeline attempts a transaction
 - **Assertions** retry with backoff, then a clean failure; the message is not
   marked processed, so redelivery reprocesses it correctly
 
 ### SCEN-054 control loop panic
-- **Level** integration · **Milestone** M6 · **Proves** —
+- **Level** integration · **Milestone** M6 · **Proves** -
 - **Actions** inject a panic into the control loop task
 - **Assertions** the panic is logged with context; `task_panics_total`
   increments; **the process exits non-zero** rather than continuing with a dead
@@ -306,7 +306,7 @@ SCEN-nnn  name
 
 ### SCEN-061 cloud outage does not bypass safety
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-009
-- **Actions** run the identical scenario twice — once cloud-up, once cloud-down —
+- **Actions** run the identical scenario twice - once cloud-up, once cloud-down -
   with a fixed seed
 - **Assertions** the issued command sequences are **identical** (modulo ids and
   timestamps); every lockout occurs in both runs
@@ -319,22 +319,22 @@ SCEN-nnn  name
   creates no rows; `pending_cloud_events` returns to 0
 
 ### SCEN-063 cloud rejects one event
-- **Level** integration · **Milestone** M7 · **Proves** —
+- **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** inject an event the cloud rejects with 4xx into the middle of a batch
 - **Assertions** that event is quarantined; the other 499 sync; the queue is not
   blocked; `cloud_events_quarantined_total` increments
 
 ### SCEN-064 cloud 5xx then recovery
-- **Level** integration · **Milestone** M7 · **Proves** —
+- **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** cloud returns 500 for 5 attempts, then succeeds
 - **Assertions** backoff delays increase and stay within the jitter bounds; the
   batch eventually syncs; no events lost or duplicated
 
 ### SCEN-065 outbox cap and value-tiered pruning
-- **Level** integration · **Milestone** M7 · **Proves** —
+- **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** cloud down; generate events past `outbox_max_rows`
 - **Assertions** low-tier (measurement) events are pruned oldest-first; **every
-  high-tier event — watering, command, lockout, device fault — survives**;
+  high-tier event - watering, command, lockout, device fault - survives**;
   `cloud_events_dropped_total` increments; an alert-level log is emitted
 
 ---
@@ -399,7 +399,7 @@ SCEN-nnn  name
 ### SCEN-079 replayed edge.time cannot hold a device synchronised
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** apply one valid `edge.time` at T; redeliver **exactly that message**
-  repeatedly — more often than `TIME_SYNC_INTERVAL_SECONDS` — while advancing the
+  repeatedly - more often than `TIME_SYNC_INTERVAL_SECONDS` - while advancing the
   monotonic clock past `TIME_SYNC_MAX_AGE_SECONDS`; then issue a water command
 - **Assertions** `clock_synced == false` at the end, despite continuous traffic on
   the `time` topic; **no duplicate ever refreshed `synced_at_monotonic`**; the
@@ -432,13 +432,13 @@ SCEN-nnn  name
 ## I. Multi-device and scale (M13)
 
 ### SCEN-080 cross-plant isolation
-- **Level** e2e · **Milestone** M13 · **Proves** — (guards every invariant at scale)
+- **Level** e2e · **Milestone** M13 · **Proves** - (guards every invariant at scale)
 - **Setup** 5 devices, 10 plants; a fixed seed; a recorded control run
 - **Actions** re-run the identical scenario, but force every failure mode in turn
   on plant A: leak, tank empty, stale sensor, invalid values, device offline,
   interrupted dose, pump fault
-- **Assertions** plant B's complete state history — irrigation states, lockouts,
-  commands, watering events — is **byte-identical** to the control run. Any
+- **Assertions** plant B's complete state history - irrigation states, lockouts,
+  commands, watering events - is **byte-identical** to the control run. Any
   difference is cross-plant interference and is a defect, not a tolerance.
 
 ### SCEN-081 shared reservoir depletion
@@ -459,7 +459,7 @@ SCEN-nnn  name
   recorded in `notification_log`.
 
 ### SCEN-083 notification storm coalescing
-- **Level** integration · **Milestone** M13 · **Proves** —
+- **Level** integration · **Milestone** M13 · **Proves** -
 - **Actions** lock out 10 plants simultaneously
 - **Assertions** notifications are rate-limited and coalesced; one leak produces
   one notification rather than one per tick; nothing is silently dropped without
@@ -501,14 +501,14 @@ them must be runnable against the simulator with no hardware.
   the buffered result settles the original `command_id`; exactly one
   `watering_event` exists
 
-### SCEN-093 No offline policy — refuse
+### SCEN-093 No offline policy - refuse
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013
 - **Actions** isolate a device that has never received a policy; drive soil dry
 - **Assertions** decision is `Refuse(NoValidPolicy)` on every evaluation; no
   actuation; the refusal is buffered as an audit event and visible after
   reconnection
 
-### SCEN-094 Corrupt offline policy — refuse and keep nothing
+### SCEN-094 Corrupt offline policy - refuse and keep nothing
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013, SAFETY-019
 - **Actions** corrupt the persisted policy blob (bit flip, truncation, bad CRC),
   restart the device, drive soil dry
@@ -520,7 +520,7 @@ them must be runnable against the simulator with no hardware.
 - **Level** integration · **Milestone** M9 · **Proves** SAFETY-019
 - **Actions** publish policy v8 to a device running v7; cut power at each step of
   validate → stage → verify → activate → acknowledge, one run per step
-- **Assertions** after every interruption **exactly one valid policy is active** —
+- **Assertions** after every interruption **exactly one valid policy is active** -
   v7 before activation, v8 after; never a mixture of fields from both; the device
   reports the version it actually holds
 
@@ -603,7 +603,7 @@ them must be runnable against the simulator with no hardware.
 - **Actions** isolate a plant with an advisory ambient-temperature binding;
   remove that sensor; drive soil dry
 - **Assertions** the autonomous cycle proceeds normally; the missing advisory
-  measurement raises an event but **does not** gate actuation — the converse of
+  measurement raises an event but **does not** gate actuation - the converse of
   SCEN-099, and equally important
 
 ### SCEN-106 Monitoring-only plant has no actuation path
@@ -611,7 +611,7 @@ them must be runnable against the simulator with no hardware.
 - **Setup** plant with sensor bindings and **no `ActuatorBinding`**
 - **Actions** attempt `POST /plants/{id}/water`; attempt to enable connected
   automation; attempt to publish an offline policy for it
-- **Assertions** the API returns **422 `no_actuator_bound`** — distinguishable
+- **Assertions** the API returns **422 `no_actuator_bound`** - distinguishable
   from a 409 safety refusal; both automation attempts are rejected at validation;
   the plant still receives telemetry, history, thresholds, warnings, and critical
   alerts
@@ -631,8 +631,8 @@ them must be runnable against the simulator with no hardware.
 
 [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md): a device in
 `PowerMode::Battery` is absent most of the time by design. These scenarios exist
-to keep the two kinds of absence apart — announced and bounded, versus overdue
-and unexplained — and to prove that holding a command for a sleeping device did
+to keep the two kinds of absence apart - announced and bounded, versus overdue
+and unexplained - and to prove that holding a command for a sleeping device did
 not weaken the command pipeline. All of them run against the simulator's battery
 mode with no hardware.
 
@@ -659,7 +659,7 @@ mode with no hardware.
 ### SCEN-112 Unannounced absence is never reported as sleep
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021, SAFETY-012
 - **Setup** battery-mode device, awake
-- **Actions** three variants — (a) kill the session so the LWT fires with
+- **Actions** three variants - (a) kill the session so the LWT fires with
   `connection_lost`; (b) publish an offline status with an unrecognised `reason`;
   (c) publish a sleep announcement whose `expected_wake_ms` is a year ahead
 - **Assertions** (a) and (b) derive `isolated` immediately; (c) derives
@@ -695,7 +695,7 @@ mode with no hardware.
   wake
 - **Assertions** across ordinary timer wakes the RTC monotonic elapsed time is
   credited, so cooldowns expire and the rolling budget accrues normally; the cold
-  reset and the failed checksum each fall back to "no time has passed" — the
+  reset and the failed checksum each fall back to "no time has passed" - the
   cooldown is not shortened and the budget is not replenished; total delivered
   never exceeds the policy budget or `FIRMWARE_MAX_DAILY_ML`
 
@@ -706,7 +706,7 @@ mode with no hardware.
   `intent_expires_at`; (b) request a dose and wake the device normally
 - **Assertions** (a) the intent becomes `expired_before_wake`, nothing is
   published, and the plant is untouched; (b) the delivered `command.water` has
-  `issued_at` within seconds of the wake — **not** of the operator's request —
+  `issued_at` within seconds of the wake - **not** of the operator's request -
   and its `expires_at` is `issued_at + command_ttl`; the device accepts it with
   `clock_synced: true`, having received a fresh `edge.time` first
 
@@ -715,7 +715,7 @@ mode with no hardware.
 - **Setup** battery device, dose delivered at wake, `awake_budget_seconds`
   deliberately shorter than the dose duration
 - **Actions** run the dose to completion; then cut power mid-dose on a second run
-- **Assertions** the device does not sleep while the pump is energised — the
+- **Assertions** the device does not sleep while the pump is energised - the
   awake budget does not truncate an active cycle; `command.result` is published
   and acknowledged **before** the sleep announcement; on the power-cut run the
   device boots pump-off and reports `status: "interrupted"` with
@@ -748,15 +748,15 @@ mode with no hardware.
 | SAFETY-019 | SCEN-094, SCEN-095, SCEN-103 |
 | SAFETY-020 | SCEN-104 |
 | SAFETY-021 | SCEN-110, SCEN-111, SCEN-112 |
-| SAFETY-022 | — registered by M15-014 |
-| SAFETY-023 | — registered by M16-016 |
-| SAFETY-024 | — registered by M16-016 |
+| SAFETY-022 | - registered by M15-014 |
+| SAFETY-023 | - registered by M16-016 |
+| SAFETY-024 | - registered by M16-016 |
 
 **SAFETY-022, SAFETY-023, and SAFETY-024 carry no scenario yet, and that is the
 planned state rather than a gap.** They were appended by the two 2026-09-01
 planning passes ([ADR-019](../adr/019-per-plant-adaptive-water-model.md) and
 [ADR-020](../adr/020-verified-watering-and-delivery-evidence.md)), and each names
-the verification issue that registers its scenarios here — M15-014 and M16-016
+the verification issue that registers its scenarios here - M15-014 and M16-016
 respectively. Their unit and property tests are already enumerated in
 [safety-invariants.md](../architecture/safety-invariants.md); what is outstanding
 is the *catalogue* entry, not the test design. Until those issues run, the counts
@@ -766,7 +766,7 @@ SAFETY-018 and SAFETY-020 have one scenario each, because each states a single
 crisp property with no interesting variations; the rest carry two or more.
 
 Every invariant through SAFETY-021 has at least two scenarios except SAFETY-009,
-SAFETY-018, and SAFETY-020, which have one each by nature — SAFETY-009 is a
+SAFETY-018, and SAFETY-020, which have one each by nature - SAFETY-009 is a
 differential test that subsumes every other scenario. SAFETY-011 gained a second
 in SCEN-117, where converging to pump-off has to survive a power cut inside a
 battery device's awake window as well as an ordinary reset, and is still verified

@@ -1,4 +1,4 @@
-# Issue M0-007 — Implement exponential backoff with full jitter
+# Issue M0-007 - Implement exponential backoff with full jitter
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -22,7 +22,7 @@ Provide the single shared backoff utility with tested bounds.
 
 ## Non-goals
 
-- Any retry loop that uses it — each site wires it up itself.
+- Any retry loop that uses it - each site wires it up itself.
 
 ## Dependencies
 
@@ -35,7 +35,7 @@ The exponent must saturate rather than overflow: at attempt 64,
 multiplying.
 
 Full jitter means the delay can be very short, which is correct and
-occasionally surprising — document it so nobody 'fixes' it into a minimum.
+occasionally surprising - document it so nobody 'fixes' it into a minimum.
 
 ## Acceptance criteria
 

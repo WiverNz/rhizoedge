@@ -39,7 +39,7 @@ pub const BACKOFF_CAP_MS: u64 = 300_000;
 
 /// The full-jitter delay before attempt number `attempt` (zero-based).
 ///
-/// `random_between(0, min(cap, base * 2^attempt))` — the standard full-jitter
+/// `random_between(0, min(cap, base * 2^attempt))` - the standard full-jitter
 /// form. The exponent is saturated before the shift so a long outage cannot
 /// overflow it into a small delay.
 #[must_use]

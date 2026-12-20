@@ -1,11 +1,11 @@
-# Issue M8-010 — Implement the edge restart scenarios
+# Issue M8-010 - Implement the edge restart scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
 ## Context
 
 SCEN-051. Proves SAFETY-010 across real process boundaries rather than in a
-simulated restart — which is where the interesting failures live.
+simulated restart - which is where the interesting failures live.
 
 ## Goal
 
@@ -29,7 +29,7 @@ Prove restart safety end to end.
 
 Timing the kill precisely is the hard part. Use a fault hook in the edge that
 exits immediately after the publish returns, rather than trying to race it
-externally — an unreliable kill produces an unreliable test.
+externally - an unreliable kill produces an unreliable test.
 
 Assert via the MQTT spy that only one command was ever published across both
 process lifetimes.

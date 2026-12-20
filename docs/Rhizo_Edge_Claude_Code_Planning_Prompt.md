@@ -1,4 +1,4 @@
-# Claude Code Planning Prompt — Rhizo Edge
+# Claude Code Planning Prompt - Rhizo Edge
 
 > **Historical input:** Execution priority and validation gates are superseded
 > by the permanent 2026-11-22 strategy in [ROADMAP](../ROADMAP.md) and
@@ -409,7 +409,7 @@ You may split or slightly reorganize it if there is a concrete architectural rea
 
 ---
 
-## M0 — Foundation and Engineering Baseline
+## M0 - Foundation and Engineering Baseline
 
 Plan:
 
@@ -427,7 +427,7 @@ No application behavior.
 
 ---
 
-## M1 — Domain Model and MQTT Protocol
+## M1 - Domain Model and MQTT Protocol
 
 Plan:
 
@@ -449,7 +449,7 @@ Plan:
 
 ---
 
-## M2 — Device Simulator
+## M2 - Device Simulator
 
 Plan:
 
@@ -465,7 +465,7 @@ Plan:
 
 ---
 
-## M3 — Edge MQTT Ingestion and SQLite
+## M3 - Edge MQTT Ingestion and SQLite
 
 Plan:
 
@@ -481,7 +481,7 @@ Plan:
 
 ---
 
-## M4 — Device Registry and Health
+## M4 - Device Registry and Health
 
 Plan:
 
@@ -496,7 +496,7 @@ Plan:
 
 ---
 
-## M5 — Plant Model and Recommendations
+## M5 - Plant Model and Recommendations
 
 Plan:
 
@@ -512,7 +512,7 @@ Plan:
 
 ---
 
-## M6 — Irrigation State Machine and Safety
+## M6 - Irrigation State Machine and Safety
 
 Plan:
 
@@ -534,7 +534,7 @@ Plan:
 
 ---
 
-## M7 — Cloud API and PostgreSQL
+## M7 - Cloud API and PostgreSQL
 
 Plan:
 
@@ -553,7 +553,7 @@ Everything remains runnable locally in Docker.
 
 ---
 
-## M8 — Full Software-Only E2E Environment
+## M8 - Full Software-Only E2E Environment
 
 Plan:
 
@@ -574,7 +574,7 @@ No hardware required.
 
 ---
 
-## M9 — ESP32 Rust Firmware Foundation
+## M9 - ESP32 Rust Firmware Foundation
 
 Plan:
 
@@ -598,7 +598,7 @@ Do not implement firmware during this planning pass.
 
 ---
 
-## M10 — Real Soil Sensor Integration
+## M10 - Real Soil Sensor Integration
 
 Plan:
 
@@ -613,7 +613,7 @@ Plan:
 
 ---
 
-## M11 — Real Pump and Safety Hardware
+## M11 - Real Pump and Safety Hardware
 
 Plan:
 
@@ -629,7 +629,7 @@ Plan:
 
 ---
 
-## M12 — Rust UI
+## M12 - Rust UI
 
 Plan:
 
@@ -646,7 +646,7 @@ Plan:
 
 ---
 
-## M13 — Multi-Plant Home System
+## M13 - Multi-Plant Home System
 
 Plan:
 
@@ -659,7 +659,7 @@ Plan:
 
 ---
 
-## M14 — Field Readiness
+## M14 - Field Readiness
 
 Architecture/planning only initially.
 
@@ -709,7 +709,7 @@ Create more only when needed.
 Every ADR must have:
 
 ```text
-# ADR-NNN — Title
+# ADR-NNN - Title
 
 ## Status
 
@@ -757,7 +757,7 @@ Baseline set:
 Every PRD must contain:
 
 ```text
-# PRD NNN — Title
+# PRD NNN - Title
 
 ## Summary
 
@@ -1037,7 +1037,7 @@ Good:
 Each issue must contain:
 
 ```text
-# Issue Mx-NNN — Title
+# Issue Mx-NNN - Title
 
 ## Context
 
@@ -1086,7 +1086,7 @@ Create enough issues that implementation can proceed mechanically.
 
 Do not artificially limit issue count.
 
-A milestone with substantial behavior will often need 8–20 issues.
+A milestone with substantial behavior will often need 8-20 issues.
 
 ---
 
@@ -1360,7 +1360,7 @@ Plan future:
 - secure provisioning
 - cloud authentication
 
-Do not let security planning block M0–M8.
+Do not let security planning block M0-M8.
 
 ---
 
@@ -1449,7 +1449,7 @@ Check:
 7. UI never directly controls hardware.
 8. Safety invariants have enforcement milestones.
 9. Every safety invariant has planned tests.
-10. M0–M8 require no physical hardware.
+10. M0-M8 require no physical hardware.
 11. ESP32 work begins only after the software contract is stable.
 12. UI is planned as a later Dockerized subsystem.
 13. Rust is used across all planned software/firmware components.
@@ -1511,8 +1511,8 @@ Grouped by:
 For each:
 
 ```text
-M0 — ...
-M1 — ...
+M0 - ...
+M1 - ...
 ...
 ```
 

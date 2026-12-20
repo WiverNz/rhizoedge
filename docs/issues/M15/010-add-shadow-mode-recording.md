@@ -1,4 +1,4 @@
-# Issue M15-010 — Add shadow-mode proposal recording
+# Issue M15-010 - Add shadow-mode proposal recording
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-009
 
@@ -9,8 +9,8 @@ amount of synthetic history can do it: the failure modes that matter are a probe
 that drifts, a pot that changes, and a human who waters without telling anyone.
 Shadow mode is how those get found before an estimate can move a millilitre.
 
-It also answers the harder review question — "how would you know if this model
-were wrong?" — with a query rather than an opinion.
+It also answers the harder review question - "how would you know if this model
+were wrong?" - with a query rather than an opinion.
 
 ## Goal
 

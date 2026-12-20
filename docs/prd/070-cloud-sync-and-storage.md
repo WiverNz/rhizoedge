@@ -1,11 +1,11 @@
-# PRD 070 — Cloud Sync and Storage
+# PRD 070 - Cloud Sync and Storage
 
 **Milestone:** M7 · **Status:** IMPLEMENTED · **Depends on:** M6
 
 ## Summary
 
 Add an optional Rust cloud API backed by PostgreSQL, plus the edge-side outbox
-drain that ships history to it idempotently — without the cloud ever becoming a
+drain that ships history to it idempotently - without the cloud ever becoming a
 dependency of local plant safety.
 
 ## Problem
@@ -69,7 +69,7 @@ cloud returns → batches drain → every event lands exactly once
 | F-070-05 | 4xx only for a malformed request envelope; 5xx for genuine server faults |
 | F-070-06 | Idempotency enforced by a unique index on `(edge_id, event_id)` |
 | F-070-07 | Each batch processed in one transaction with `ON CONFLICT DO NOTHING` |
-| F-070-08 | An unknown event kind is **stored in the ledger** and reported `rejected` for projection only — history is never lost |
+| F-070-08 | An unknown event kind is **stored in the ledger** and reported `rejected` for projection only - history is never lost |
 | F-070-09 | Projections are order-insensitive; a late status cannot overwrite a newer one |
 | F-070-10 | Read APIs per [http-api-boundaries.md](../protocol/http-api-boundaries.md) §3.2 |
 | F-070-11 | **No command endpoints, no config write endpoints, no endpoint the edge polls for instructions** |
@@ -113,7 +113,7 @@ pub enum EventResult { Accepted, Duplicate, Rejected { error: String } }
 pub enum CloudError {
     Transport(reqwest::Error),   // Transient
     Server { status: u16 },      // Transient
-    BadRequest { status: u16 },  // Permanent — the whole batch envelope
+    BadRequest { status: u16 },  // Permanent - the whole batch envelope
     RateLimited { retry_after: Option<Duration> },
 }
 ```
@@ -126,7 +126,7 @@ pub enum CloudError {
 **Edge:** `pending_cloud_events` (created in M3, drained here).
 
 **Cloud:** the two-layer schema from
-[ADR-005](../adr/005-cloud-event-model-and-idempotency.md) — `synced_events` as
+[ADR-005](../adr/005-cloud-event-model-and-idempotency.md) - `synced_events` as
 the append-only ledger and idempotency boundary, plus projections
 (`edge_instances`, `devices`, `plants`, `measurements`, `watering_events`,
 `device_events`), every one carrying `edge_id`.
@@ -168,7 +168,7 @@ Per [failure-model.md](../architecture/failure-model.md) §4:
 | Cloud 5xx | Transient; same |
 | Cloud 429 | Transient; honour `Retry-After` |
 | Cloud per-event 4xx | that event quarantined; batch proceeds |
-| Malformed batch envelope (4xx) | Permanent; logged loudly — this is an edge bug |
+| Malformed batch envelope (4xx) | Permanent; logged loudly - this is an edge bug |
 | Duplicate replay | cloud returns `duplicate`; edge marks synced |
 | Prolonged outage | outbox grows to the cap, then value-tiered pruning |
 | PostgreSQL down | cloud returns 5xx; edge treats as Transient |
@@ -179,14 +179,14 @@ Per [failure-model.md](../architecture/failure-model.md) §4:
 
 M7 enforces the two invariants that define the project's thesis:
 
-**SAFETY-008 — cloud outage does not disable monitoring.** Enforced by the
+**SAFETY-008 - cloud outage does not disable monitoring.** Enforced by the
 outbox pattern: the control loop writes a row and moves on. There is no code
 path in which a control decision awaits a network call. Also enforced by
 F-070-30 (`cloud.enabled` defaults false) and by `/health/ready` excluding cloud
-reachability — an edge with the cloud down is *ready*, and saying otherwise
+reachability - an edge with the cloud down is *ready*, and saying otherwise
 would invite a pointless restart loop.
 
-**SAFETY-009 — cloud outage does not bypass safety.** Enforced *structurally*:
+**SAFETY-009 - cloud outage does not bypass safety.** Enforced *structurally*:
 `rhizo-domain` cannot depend on `rhizo-cloud-client`
 ([ADR-001](../adr/001-rust-workspace-and-crate-boundaries.md)), and
 `IrrigationInputs` has no cloud-derived field. A decision function that wanted
@@ -203,7 +203,7 @@ nice; the ledger of what the machine did to a living plant is not optional.
 pressure that is entirely high tier there is nothing the cap is permitted to
 delete, so it deletes nothing. That is the requirement working, not failing: the
 alternative is discarding the ledger to satisfy a number. The bound that does
-apply to high-tier rows is delivery — they leave when the cloud comes back, and
+apply to high-tier rows is delivery - they leave when the cloud comes back, and
 F-070-29 retires them 24 h later.
 
 The two mechanisms are distinct and must not be conflated. **Retention**
@@ -244,7 +244,7 @@ the drained count.
   projections; `reproject` reproducing identical tables.
 - Integration: SCEN-063 (one rejected event does not block), SCEN-064 (5xx then
   recovery), SCEN-065 (cap and value-tiered pruning).
-- **SCEN-060 / SCEN-061 / SCEN-062** — the milestone-defining tests.
+- **SCEN-060 / SCEN-061 / SCEN-062** - the milestone-defining tests.
 - Round-trip: MQTT integer-ms ↔ RFC 3339 ↔ `TIMESTAMPTZ` preserves the instant
   (the two-representation seam from
   [ADR-013](../adr/013-clock-and-time-semantics.md)).
@@ -291,13 +291,13 @@ the drained count.
    ranges. Deferred until there is a consumer; the read APIs return raw with a
    `resolution` parameter reserved.
 3. **Ledger retention.** None in V1. If storage ever matters, the ledger can be
-   pruned behind the projections — but only once `reproject` is no longer needed
+   pruned behind the projections - but only once `reproject` is no longer needed
    for that range.
 
 ## Future work
 
 - Cloud authentication and per-edge tokens (M14).
-- Cloud-pushed desired state (M14 — deliberately deferred, see
+- Cloud-pushed desired state (M14 - deliberately deferred, see
   [ADR-003](../adr/003-edge-first-ownership-model.md)).
 - Multi-edge dashboards (post-V1).
 - TLS between edge and cloud (M13).

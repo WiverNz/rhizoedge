@@ -1,8 +1,8 @@
-# ADR-010 — Observability strategy
+# ADR-010 - Observability strategy
 
 ## Status
 
-Accepted — 2026-08-25. Baseline in M0, extended per milestone.
+Accepted - 2026-08-25. Baseline in M0, extended per milestone.
 
 **Extended 2026-08-26** with the operational-metrics / plant-history data-class
 split and the optional Grafana profile (§Two data classes, §Grafana).
@@ -15,7 +15,7 @@ what is logged, in what shape, which metrics exist, and how health is reported.
 
 The system is unattended for weeks at a time on a Raspberry Pi with no operator
 watching. When something goes wrong with a plant, the question is always "what
-did the system think was happening, and when?" — which is a question about
+did the system think was happening, and when?" - which is a question about
 correlation, not about log volume.
 
 ## Decision
@@ -28,7 +28,7 @@ in normal development, and pretty output when full span/source context is useful
 interactive terminal; redirected output remains plain text.
 
 **Correlation fields.** Every span and event carries the identifiers relevant to
-its context, as structured fields — never interpolated into the message string:
+its context, as structured fields - never interpolated into the message string:
 
 ```text
 device_id       plant_id        message_id      command_id
@@ -36,7 +36,7 @@ event_id        boot_id         sequence        watering_event_id
 ```
 
 ```rust
-// wrong — unsearchable
+// wrong - unsearchable
 info!("watering plant {} with {} ml", plant_id, ml);
 
 // right
@@ -72,10 +72,10 @@ absence.
 ### Metrics: Prometheus text format at `/metrics`
 
 Pull-based, exposed by the edge (`:8080/metrics`) and the cloud
-(`:8081/metrics`). No push gateway, no agent — a Prometheus scrape or a `curl`
+(`:8081/metrics`). No push gateway, no agent - a Prometheus scrape or a `curl`
 in a terminal both work.
 
-**Metric catalogue for V1** — deliberately small. A large catalogue nobody reads
+**Metric catalogue for V1** - deliberately small. A large catalogue nobody reads
 is worse than a small one that answers the real questions:
 
 ```text
@@ -122,7 +122,7 @@ http_request_duration_seconds{route,status}
 **Cardinality discipline.** `device_id` appears as a label only on
 `device_restarts_total`, where the cardinality equals the (small) device count
 and the per-device breakdown is the whole point. It is deliberately absent from
-high-frequency counters — per-device ingestion rates are visible in the logs and
+high-frequency counters - per-device ingestion rates are visible in the logs and
 would otherwise multiply every series by the fleet size.
 
 The three most operationally valuable series, worth stating explicitly:
@@ -174,7 +174,7 @@ Persisted event kinds: `boot`, `offline`, `online`, `leak`, `sensor_invalid`,
 `config_drift`, `pump_fault`, `no_delivery`, `calibration_drift`.
 
 Every state transition of the irrigation machine is also persisted, so the
-history of "what did the system think" is reconstructable months later — the
+history of "what did the system think" is reconstructable months later - the
 question that actually gets asked when a plant dies.
 
 ### Task supervision
@@ -189,7 +189,7 @@ A process that is up but not evaluating safety is worse than a down process,
 because supervision and alerting see "healthy" while nothing is watching the
 plant. Failing loudly is the safe behaviour (failure-model §3.6).
 
-### Two data classes — and why Grafana must not blur them
+### Two data classes - and why Grafana must not blur them
 
 There are two kinds of time series in this system, and conflating them is the
 mistake that makes Prometheus fall over:
@@ -200,8 +200,8 @@ mistake that makes Prometheus fall over:
 | Question answered | "is the software healthy?" | "is the plant healthy?" |
 | Store | Prometheus | SQLite (edge) / PostgreSQL (cloud) |
 | Cardinality | low, bounded, no `plant_id` on hot paths | one series per plant per measurement kind |
-| Retention | days–weeks | years; downsampled, never aggregated away for the ledger |
-| Required for operation | no | **yes** — this is the control loop's input |
+| Retention | days-weeks | years; downsampled, never aggregated away for the ledger |
+| Required for operation | no | **yes** - this is the control loop's input |
 
 **Raw plant telemetry does not go into Prometheus.** It is tempting, because
 Grafana reads Prometheus and that would make dashboards free. It is wrong: it
@@ -211,7 +211,7 @@ ledger, and it would make a monitoring system a dependency of irrigation.
 
 Plant history is queried from the databases that already hold it.
 
-### Grafana — optional, additive, never required
+### Grafana - optional, additive, never required
 
 Grafana is an **optional deployment profile**, planned in M13
 ([PRD 130](../prd/130-multi-plant-home.md)), not a component of the product.
@@ -248,12 +248,12 @@ is blocked and what will clear it*.
   (see above); nothing before it may depend on it.
 - **No alerting rules.** The metrics are shaped so Prometheus alerting rules can
   be written; writing them is a deployment concern (M13).
-- **No per-message metric labels** beyond `kind` — see cardinality above.
+- **No per-message metric labels** beyond `kind` - see cardinality above.
 
 ## Alternatives considered
 
 **`log` + `env_logger`.** Rejected: no spans, so no automatic correlation, and
-structured fields would be hand-formatted into strings — unsearchable.
+structured fields would be hand-formatted into strings - unsearchable.
 
 **Push-based metrics (StatsD, push gateway).** Rejected: adds a dependency that
 must itself be available, for a system whose entire premise is working when
@@ -266,7 +266,7 @@ the collector would be a third service to run and supervise.
 nobody looks at cost cardinality and maintenance; the catalogue grows when a
 real question cannot be answered.
 
-**Cloud reachability in `/health/ready`.** Rejected — see above; it would
+**Cloud reachability in `/health/ready`.** Rejected - see above; it would
 contradict SAFETY-008.
 
 ## Consequences

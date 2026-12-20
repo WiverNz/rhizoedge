@@ -1,6 +1,6 @@
-# Issue M0-001 — Create repository skeleton and directory layout
+# Issue M0-001 - Create repository skeleton and directory layout
 
-**Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** —
+**Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** -
 
 ## Context
 
@@ -16,7 +16,7 @@ Create the top-level directory structure and supporting files that the rest of M
 - `crates/`, `deploy/`, `migrations/edge/`, `migrations/cloud/`, `scripts/`, `test/fixtures/`, `test/scenarios/`, `tools/`
 - `.gitignore` covering Rust, SQLite, secrets, Tauri, and ESP build output
 - `.env.example` with placeholder values for every secret the system will use
-- `.gitattributes` — **already exists** from the planning phase; verify it still covers every file type M0 introduces (`.sh`, `.conf`, `.sql`, `.yml`, Dockerfile)
+- `.gitattributes` - **already exists** from the planning phase; verify it still covers every file type M0 introduces (`.sh`, `.conf`, `.sql`, `.yml`, Dockerfile)
 
 ## Non-goals
 
@@ -25,11 +25,11 @@ Create the top-level directory structure and supporting files that the rest of M
 
 ## Dependencies
 
-- Nothing — this issue can start immediately.
+- Nothing - this issue can start immediately.
 
 ## Implementation notes
 
-`.gitignore` must exclude `deploy/mosquitto/passwd` and `.env` — both will
+`.gitignore` must exclude `deploy/mosquitto/passwd` and `.env` - both will
 contain real secrets from M0-008 onward. `.env.example` documents their shape
 with obvious placeholders so nobody has to guess a variable name.
 
@@ -40,7 +40,7 @@ are consumed inside Linux containers, and CRLF breaks both in confusing ways.
 eol=lf`, with `.ps1`/`.bat`/`.cmd` kept as CRLF and binary types marked. It is
 repo-local and explicit, so behaviour does not depend on a developer's
 `core.autocrlf`. This issue only extends it if M0 introduces a file type it does
-not yet cover — do not weaken the `eol=lf` default.
+not yet cover - do not weaken the `eol=lf` default.
 
 ## Acceptance criteria
 
@@ -61,7 +61,7 @@ git ls-files --eol | awk '{print $1,$2}' | sort -u   # expect only: i/lf w/lf
 
 ## Tests required
 
-- None — structural change. Verified by `git check-ignore` and `git ls-files --eol`.
+- None - structural change. Verified by `git check-ignore` and `git ls-files --eol`.
 
 ## Documentation impact
 

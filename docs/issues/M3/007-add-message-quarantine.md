@@ -1,4 +1,4 @@
-# Issue M3-007 — Implement bounded, rate-limited message quarantine
+# Issue M3-007 - Implement bounded, rate-limited message quarantine
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-006, M3-003
 
@@ -31,7 +31,7 @@ Store malformed messages for inspection without unbounded growth.
 
 ## Implementation notes
 
-The payload truncation and the rate limit are both required — a 10 MB
+The payload truncation and the rate limit are both required - a 10 MB
 malformed payload published once, or a 200-byte one published 1000 times a
 second, would each fill the disk without them.
 

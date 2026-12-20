@@ -1,11 +1,11 @@
-# Issue M9-005 — Define hardware traits and fake adapters
+# Issue M9-005 - Define hardware traits and fake adapters
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-003
 
 ## Context
 
 PRD 090 F-090-40 and F-090-44…F-090-46. The trait boundary is what lets M10 and
-M11 swap in real hardware without the edge learning about it — and what lets
+M11 swap in real hardware without the edge learning about it - and what lets
 M9's safety logic be host-tested.
 
 It is also what makes the board replaceable. The traits are the seam the board
@@ -22,13 +22,13 @@ Define the hardware abstraction and its host-testable fakes.
 ## Scope
 
 - `Pump`, `SoilSensor`, `TankSensor`, `LeakSensor`, `Scale`, `Clock`, `NvsStore`
-- **`Clock::now_ms() -> Option<i64>`** — `None` means unsynced
+- **`Clock::now_ms() -> Option<i64>`** - `None` means unsynced
 - Fake adapters for all of them, configurable from tests
 - **Construction of every real adapter from the board profile** (M9-003's
   `src/board/`), so a trait implementation receives its pin and polarity rather
   than naming one
 - The trait signatures carrying no pin, port, or polarity in any argument or
-  associated type — a trait that mentions GPIO 4 is not a hardware abstraction
+  associated type - a trait that mentions GPIO 4 is not a hardware abstraction
 
 ## Non-goals
 

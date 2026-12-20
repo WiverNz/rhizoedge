@@ -1,4 +1,4 @@
-//! Rhizo Edge reference device simulator — process entry point.
+//! Rhizo Edge reference device simulator - process entry point.
 //!
 //! Parses the CLI, installs logging with `device_id` on every event, runs the
 //! device until a signal or `--duration`, and reports how it stopped.

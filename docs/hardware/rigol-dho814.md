@@ -225,7 +225,7 @@ sub-threshold activity or periods when not armed.
 
 **Threshold chatter:** the analysis (ported unchanged from PicoScope) has no
 hysteresis. At ns-scale sampling, noise on an edge passing slowly through the
-threshold produces extra regions of one to a few samples (seen as 6.4–25.6 ns
+threshold produces extra regions of one to a few samples (seen as 6.4-25.6 ns
 "pulses" on the compensation square wave at 6.4 ns/sample). Inspect short
 regions at edges before calling them glitches. For GPIO5, a level that sits
 near the threshold is itself a finding.
@@ -252,8 +252,8 @@ damaged or shortened-life board, is accepted.
 The findings below are kept as the record behind the decision.
 
 Measured on ESP32-C3-DevKitM-1 board #1 at USB hot plug (2 of 2 cold plug-ins):
-3V3 peaks at **4.03 V** and **3.93 V**, ≥ 3.6 V for 141–156 µs, ≥ 3.4 V for
-286–608 µs, back to 3.30 V after ≈ 0.9 ms (cause: see the corrected
+3V3 peaks at **4.03 V** and **3.93 V**, ≥ 3.6 V for 141-156 µs, ≥ 3.4 V for
+286-608 µs, back to 3.30 V after ≈ 0.9 ms (cause: see the corrected
 interpretation in the verification record below). This exceeds the ESP32-C3 3.6 V
 supply limit. An EN reset only avoids the
 event, and a switched USB hub port may reproduce the same input step.
@@ -267,10 +267,10 @@ Swapping to board #2 is ruled out as a fix (above).
 
 **A 470 µF capacitor on 3V3 is not recommended** (withdrawn 2026-12-19). The
 [SGM2212 datasheet](https://www.endrich.com/Datenbl%C3%A4tter/Aktive%20Komponenten/1690103353.pdf)
-(Rev. A.2) recommends 1–10 µF effective output capacitance for stability; the
+(Rev. A.2) recommends 1-10 µF effective output capacitance for stability; the
 [board schematic](https://dl.espressif.com/dl/schematics/SCH_ESP32-C3-DEVKITM-1_V1_20200915A.pdf)
 already has 3 × 10 µF nominal on 3V3. 470 µF would also hold the regulator in
-current limit (1.1 A typical, 0.36 A into a short) for roughly 1.4–4.3 ms.
+current limit (1.1 A typical, 0.36 A into a short) for roughly 1.4-4.3 ms.
 
 **A longer USB cable chain does not fix it** (2026-12-19, board #1, 3 m: 2 m cable
 plus 1 m extension, PC front-panel USB 3.0 port, one cold plug-in, same scope
@@ -284,7 +284,7 @@ separated. Evidence: `local/evidence/dho814/board1-3m-cold-plug-01/`.
 plug-in, 160 ns/sample): 3V3 peaks at **3.77 V**, ≥ 3.6 V for 70 µs, ≥ 3.4 V for
 386 µs, and is at 3.31 V after 2 ms. Lower than every earlier capture, but still above
 3.6 V. One capture; 5V was not probed. Later single-sample
-excursions (2.59–3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
+excursions (2.59-3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
 was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio5-cold-plug-01/`.
 
 **A USB power bank does not fix it** (2026-12-20 15:43 UTC, INIU 45 W, USB-A output, board
@@ -326,10 +326,10 @@ does during 0.7 s without pulses. Evidence: `board1-dfr0845-gpio5-cold-plug-01/`
 
 | Check | Result | Evidence (`local/evidence/dho814/`) |
 |---|---|---|
-| WSL USB access | usbipd BUSID 5-1 attached; node `root:plugdev 0660` after re-enumeration | — |
-| `*IDN?` from WSL | `RIGOL TECHNOLOGIES,DHO814,DHO8A283109007,00.01.05` | — |
-| Settings readback | all queries accepted, error queue empty | — |
-| LAN preferred + fallback | unreachable TEST-NET host failed in ~5 s, fell back to USB, recorded | — |
+| WSL USB access | usbipd BUSID 5-1 attached; node `root:plugdev 0660` after re-enumeration | - |
+| `*IDN?` from WSL | `RIGOL TECHNOLOGIES,DHO814,DHO8A283109007,00.01.05` | - |
+| Settings readback | all queries accepted, error queue empty | - |
+| LAN preferred + fallback | unreachable TEST-NET host failed in ~5 s, fell back to USB, recorded | - |
 | Untriggered RAW capture CH1 | 100 k points, 80 ns, −1.5…+6.5 ms | `smoke-untriggered-03/` |
 | Boot-profile memory config (forced trigger, CH1+CH2) | 2 × 10,000,000 points, 160 ns, −0.3…+1.3 s, ~12 s total | `dryrun-boot-config-03/` |
 | Voltage scaling | decoded on-screen extremes = scope `:MEASure` VMAX/VMIN (0.054265 vs 0.054267 V; −0.069998 vs −0.0700 V) | `dryrun-boot-config-03/` |
@@ -344,13 +344,13 @@ adjacent GND terminal. Nothing connected to the ESP32.
 | Check | Result | Evidence (`local/evidence/dho814/`) |
 |---|---|---|
 | Amplitude (untriggered, 100 k pts, 80 ns) | plateaus −0.020 / 3.002 V (3.022 V); decoded on-screen max/min 3.0841/−0.1024 V vs scope 3.0815/−0.0971 V (PASS) | `known-signal-amplitude-01/` |
-| Threshold chosen from data | 50 % of measured amplitude: trigger and pulse threshold **1.49 V** | — |
+| Threshold chosen from data | 50 % of measured amplitude: trigger and pulse threshold **1.49 V** | - |
 | Rising trigger, 1 M pts, 6.4 ns, −1.2…+5.2 ms | triggered; samples cross 1.49 V upward at the trigger index; a pulse starts at t = 0 | `known-signal-rising-01/` |
 | Falling trigger, same settings | triggered; samples cross downward at the trigger index | `known-signal-falling-01/` |
-| Pulse widths / period | 6 complete pulses per capture, 499.955–500.019 µs, starts every 1.000 ms; scope `:MEASure` PWIDth 500.02 µs, NWIDth 499.98 µs, 1.0000 kHz | both |
+| Pulse widths / period | 6 complete pulses per capture, 499.955-500.019 µs, starts every 1.000 ms; scope `:MEASure` PWIDth 500.02 µs, NWIDth 499.98 µs, 1.0000 kHz | both |
 | Voltage scaling | scale check PASS on both; scope VTOP/VBASe 2.990/−0.031 V vs decoded plateaus 3.002/−0.020 V | both |
 | Saved analysis | `analyze` reproduced extremes and all 14 regions (identical sample boundaries); CSV written | both |
-| Chatter | 8 extra 6.4–25.6 ns regions at edges per capture (see threshold chatter above) | both |
+| Chatter | 8 extra 6.4-25.6 ns regions at edges per capture (see threshold chatter above) | both |
 
 Scope `:MEASure` widths returned `9.9E37` (not ready) when queried immediately
 after the first capture; the second query returned values. The tool records
@@ -359,14 +359,14 @@ such results as `ok: null`, never as a pass.
 First GPIO5 boot capture, 2026-12-18, **LAN**, profile `gpio5-boot`
 (`--timeout-s 300`). ESP32-C3 powered by plugging the PC USB cable in after
 `ARMED`; pump/MOSFET disconnected; external 10 kΩ GPIO5 pull-down fitted;
-pre-power P4390 checks passed (GPIO5–GND ≈ 10 kΩ, both probe grounds
+pre-power P4390 checks passed (GPIO5-GND ≈ 10 kΩ, both probe grounds
 continuous to GND, 3V3 not shorted). CH1 GPIO5, CH2 3V3, both ×10, grounds on
 board GND, BW limit OFF. Firmware image on the board was not recorded.
 
 | Check | Result | Evidence (`local/evidence/dho814/gpio5-boot-01/`) |
 |---|---|---|
 | LAN 10 M-point download | 2 × 10,000,000 points, 160 ns, −0.4…+1.2 s (t = 0 at CH2 1.5 V); ~4.7 s per channel | `metadata.json`, raw `.u16le` |
-| 3V3 ramp (CH2) | leaves 0 V at −0.088 ms, 1.5 V at 0, 3.0 V at +0.028 ms; peak 4.03 V at +0.050 ms (hot-plug overshoot/ringing, also includes probe ground-lead pickup); last 160 ms mean 3.281 V (3.18–3.38 V) | `hysteresis-analysis.txt` |
+| 3V3 ramp (CH2) | leaves 0 V at −0.088 ms, 1.5 V at 0, 3.0 V at +0.028 ms; peak 4.03 V at +0.050 ms (hot-plug overshoot/ringing, also includes probe ground-lead pickup); last 160 ms mean 3.281 V (3.18-3.38 V) | `hysteresis-analysis.txt` |
 | GPIO5 before 3V3 rise | mean −0.009 V, −0.068…+0.052 V (noise) | same |
 | GPIO5 transient | one excursion at the 3V3 ramp start: peak 0.30 V at −0.083 ms, 8.3 µs ≥ 0.15 V, 4.5 µs ≥ 0.25 V; coincides with the supply ramp (coupling/ground bounce; not distinguishable here from a pin effect) | same |
 | GPIO5 after 3V3 rise, +0…+1.2 s | mean −0.008 V, max 0.30 V (the above), otherwise ≤ 0.06 V | same |
@@ -390,8 +390,8 @@ compiled Oct 14 2026 22:10:07, ELF SHA256 `091d3744d…`; log shows
 | Record | 2 × 10,000,000 points, 400 ns, −1.5…+2.5 s; CH2 3.6 V trigger did not fire, forced at +2.0 s after ARMED | `metadata.json` |
 | Reset inside record | ROM log `rst:0x1 (POWERON)`, app boot to console ready; CH1 blip −0.15/+0.07 V at −893 ms = EN release | `serial-boot.log`, `hysteresis-analysis.txt` |
 | GPIO5 | −0.075…+0.069 V throughout (before, during EN low, boot, app); 0 regions ≥ 0.15/0.25/0.5/0.8 V with 50 mV hysteresis | `hysteresis-analysis.txt` |
-| 3V3 | 3.17–3.42 V everywhere, mean 3.285 V; no change at reset; **4.03 V not seen** | same |
-| CH2 scaling | probe ×10, 1 V/div; scope `:MEASure` VAVG 3.2844 V vs decoded 3.2843 V (VMAX/VMIN returned 9.9E37) | — |
+| 3V3 | 3.17-3.42 V everywhere, mean 3.285 V; no change at reset; **4.03 V not seen** | same |
+| CH2 scaling | probe ×10, 1 V/div; scope `:MEASure` VAVG 3.2844 V vs decoded 3.2843 V (VMAX/VMIN returned 9.9E37) | - |
 
 The 4.03 V peak of the cold capture is therefore specific to USB hot-plug; an
 EN reset cannot exclude it. Ripple of ±0.12 V on 3V3 is present with the board
@@ -411,15 +411,15 @@ reconfigures everything it uses, so `*RST` loses nothing it needs.
 Probe compensation check, 2026-12-18, **LAN**: CH2 probe ×10 on the
 compensation output (ESP32 unplugged), 0.5 V/div, 1 M points, 6.4 ns, rising
 trigger 1.49 V; 6 rising and 6 falling edges averaged per window, deviation from
-the 420–490 µs plateau. Compared with the CH1 capture `known-signal-rising-01/`.
+the 420-490 µs plateau. Compared with the CH1 capture `known-signal-rising-01/`.
 
-| Probe | 10–90 % rise | Peak deviation 10–50 µs | Settled (< 2 mV) | Verdict |
+| Probe | 10-90 % rise | Peak deviation 10-50 µs | Settled (< 2 mV) | Verdict |
 |---|---|---|---|---|
 | CH2 (`ch2-compensation-02/`) | 3.15 µs | +7.9 mV (+0.26 %) | ~200 µs | correctly compensated (marginally over) |
 | CH1 (2026-12-15) | 2.98 µs | +48.5 mV (+1.6 %) | ~300 µs | slightly overcompensated, acceptable |
 
 The ~3 µs edge is the compensation output itself. A +0.26 % probe error cannot
-account for the cold-start 3V3 reading (3.6–3.99 V for ~156 µs, +10…+22 %), so
+account for the cold-start 3V3 reading (3.6-3.99 V for ~156 µs, +10…+22 %), so
 compensation does not explain it; it does not prove a real regulator overshoot
 either. `ch2-compensation-01-failed-mode-query/` and `-01/` (−200 errors,
 marked INVALID by the CLI) are kept as failed attempts.
@@ -449,7 +449,7 @@ both channels (scope VMAX 5.6852/3.9295 V vs decoded 5.6859/3.9310 V).
   5V recovers because that charging stops; its recovery is not the cause. The
   datasheet lists no soft-start. The regulator does not pull 3V3 back down, so the
   load discharges it slowly. Probe compensation (CH2 +0.26 %), scale checks and
-  the slow µs–ms time scale rule out the known probe artifacts; it repeated on
+  the slow µs-ms time scale rule out the known probe artifacts; it repeated on
   both cold plug-ins (4.03 V, 3.93 V). It exceeds the ESP32-C3 3.6 V supply
   limit briefly on every hot plug of this board.
 

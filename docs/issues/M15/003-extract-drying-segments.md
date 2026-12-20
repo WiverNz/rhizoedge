@@ -1,4 +1,4 @@
-# Issue M15-003 — Extract drying segments from the measurement stream
+# Issue M15-003 - Extract drying segments from the measurement stream
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-002
 
@@ -34,7 +34,7 @@ than salvaged.
 ## Non-goals
 
 - Fitting anything. M15-004.
-- Rejecting outliers across segments — that is a property of the population, not
+- Rejecting outliers across segments - that is a property of the population, not
   of one span, and belongs to the estimator.
 - Inferring undetected manual watering. What `detect` cannot see, this cannot
   see either; PRD 150 §Failure modes records the resulting bias.
@@ -45,7 +45,7 @@ than salvaged.
 
 ## Implementation notes
 
-Use the **edge** `received_at` throughout, never a device timestamp — the same
+Use the **edge** `received_at` throughout, never a device timestamp - the same
 rule SAFETY-005 imposes on freshness, for the same reason.
 
 A rise inside a span is the interesting case. A small rise is noise; a rise past
@@ -59,7 +59,7 @@ over the same history must produce the same segments as extracting incrementally
 in any number of passes. Test that directly; it is the property M15-014's replay
 acceptance criterion rests on.
 
-The dry-duration accumulator's lesson applies here too — fold every unobserved
+The dry-duration accumulator's lesson applies here too - fold every unobserved
 sample, never one per tick, or the result becomes a property of how often the
 loop runs.
 

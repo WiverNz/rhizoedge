@@ -41,7 +41,7 @@ die() {
     exit 1
 }
 
-[ -f "$env_file" ] || die "$env_file not found — copy .env.example to .env and fill it in"
+[ -f "$env_file" ] || die "$env_file not found - copy .env.example to .env and fill it in"
 
 # Read .env as data. `source`ing a config file would execute whatever a stray
 # backtick in a password happened to contain.
@@ -74,7 +74,7 @@ reject_placeholder() {
 #
 # A tab cannot occur in a base64 password, which is what ADR-012 §Credentials
 # recommends, and no password ever reaches a process argument list or the host
-# filesystem — the records are piped.
+# filesystem - the records are piped.
 accounts=""
 add_account() {
     local user="$1" pass="$2"
@@ -156,7 +156,7 @@ fi
 
 # `mosquitto_passwd` creates the file 0600 owned by whoever ran it. In the
 # Docker path that is root inside the container, and the broker runs as
-# `mosquitto` (uid 1883) — so the file it just wrote would be one it cannot
+# `mosquitto` (uid 1883) - so the file it just wrote would be one it cannot
 # read: "Error: Unable to open pwfile". Handing it to `mosquitto` is therefore
 # part of generating it, and has to happen inside the container, because the
 # host user does not own a root-owned file.

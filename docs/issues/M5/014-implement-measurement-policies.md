@@ -1,4 +1,4 @@
-# Issue M5-014 — Implement per-measurement threshold policies
+# Issue M5-014 - Implement per-measurement threshold policies
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-013
 
@@ -16,7 +16,7 @@ Implement per-plant, per-kind threshold configuration with validation.
 ## Scope
 
 - `MeasurementPolicy` per (plant, kind): target range, warning band, critical band, `stale_after`, hysteresis, confirm duration
-- Not every kind needs every field — all optional except `stale_after`
+- Not every kind needs every field - all optional except `stale_after`
 - Validation: `target_min < target_max`; warning band inside critical band; positive durations
 - Seeded from the plant's profile template at creation
 - REST endpoints
@@ -37,7 +37,7 @@ is incoherent and would produce alerts in an order nobody expects, so reject it
 rather than trying to interpret it.
 
 Profiles seed and then stop mattering. Editing `monstera_default` must **not**
-rewrite twelve plants' thresholds — silently changing the irrigation rules of
+rewrite twelve plants' thresholds - silently changing the irrigation rules of
 existing plants is not a feature (ADR-016).
 
 ## Acceptance criteria

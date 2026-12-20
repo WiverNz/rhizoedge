@@ -25,7 +25,7 @@ pub struct DetectionOutcome {
 ///
 /// Compares the two most recent samples of the control kind, and of pot weight
 /// where a scale is bound. A rise inside the absorption window of a completed
-/// command is that command's and produces nothing (F-050-16) — without which
+/// command is that command's and produces nothing (F-050-16) - without which
 /// every automatic dose would also register as a manual one and corrupt both the
 /// cooldown and the rolling daily total SAFETY-006 depends on.
 pub async fn run(

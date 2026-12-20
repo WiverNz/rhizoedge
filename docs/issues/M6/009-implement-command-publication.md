@@ -1,10 +1,10 @@
-# Issue M6-009 — Implement water command publication
+# Issue M6-009 - Implement water command publication
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-008
 
 ## Context
 
-Protocol section 5.8. The command is published QoS 1, never retained — a
+Protocol section 5.8. The command is published QoS 1, never retained - a
 retained command would be redelivered on every reconnect indefinitely.
 
 ## Goal

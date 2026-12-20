@@ -1,6 +1,6 @@
 //! Shared observability and failure-handling primitives for Rhizo Edge.
 //!
-//! Every host binary — `edge-controller`, `device-simulator`, `cloud-api` —
+//! Every host binary - `edge-controller`, `device-simulator`, `cloud-api` -
 //! wires its logging, metrics, error classification, and retry timing through
 //! this crate. It exists in M0 precisely so that no later milestone invents its
 //! own ([ADR-010](../../../docs/adr/010-observability-strategy.md)).
@@ -15,7 +15,7 @@
 //!
 //! ## `thiserror` in libraries, `anyhow` only at the top of a binary
 //!
-//! A library returns a typed error so its caller can *match* on it — and, in
+//! A library returns a typed error so its caller can *match* on it - and, in
 //! particular, so it can implement [`Classify`] and be routed to the right
 //! retry behaviour. An opaque `anyhow::Error` cannot be classified, which is
 //! why it belongs only where the error is about to be logged and the process
@@ -46,7 +46,7 @@
 //!
 //! `clippy::unwrap_used` and `clippy::expect_used` are denied workspace-wide
 //! and allowed in tests. Where an invariant genuinely cannot be violated,
-//! `expect()` is permitted with a message stating *why* it cannot fail — that
+//! `expect()` is permitted with a message stating *why* it cannot fail - that
 //! message is the documentation.
 //!
 //! ## Fatal means exit

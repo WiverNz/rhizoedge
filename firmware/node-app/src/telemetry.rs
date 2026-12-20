@@ -17,7 +17,7 @@
 //! # Battery fields are absent, never zero
 //!
 //! `battery_voltage` is published where measurable and omitted where not.
-//! `battery_percent` only from a configured chemistry curve — a fabricated
+//! `battery_percent` only from a configured chemistry curve - a fabricated
 //! percentage is worse than an absent one, and for LiFePO4 the discharge curve
 //! is famously flat across most of its range. Neither is ever an input to a
 //! decision (ADR-018 §7).

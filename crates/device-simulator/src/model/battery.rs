@@ -101,7 +101,7 @@ impl BatteryModel {
 
     /// The reported terminal voltage.
     ///
-    /// Linear between empty and full — a real discharge curve is not, and
+    /// Linear between empty and full - a real discharge curve is not, and
     /// pretending otherwise here would be a claim about chemistry the model has
     /// no business making.
     #[must_use]

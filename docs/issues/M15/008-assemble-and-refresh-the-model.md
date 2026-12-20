@@ -1,4 +1,4 @@
-# Issue M15-008 — Assemble the hydration model and its scheduled refresh
+# Issue M15-008 - Assemble the hydration model and its scheduled refresh
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-007
 
@@ -7,7 +7,7 @@
 Four pieces now exist independently: two extractors and two estimators, plus a
 confidence rule. This issue composes them into one `HydrationModel` per plant,
 gives it a refresh that runs on the control tick, and establishes the property
-everything downstream depends on — that the model is a **function of the
+everything downstream depends on - that the model is a **function of the
 observation ledger**, so restarting the edge cannot change a recommendation.
 
 ## Goal
@@ -18,7 +18,7 @@ never consulted by any watering path yet.
 ## Scope
 
 - `plant::hydration::refresh(plant_id)`: extract new segments and responses,
-  re-estimate, compute confidence, and write `plant_hydration_model` — all in
+  re-estimate, compute confidence, and write `plant_hydration_model` - all in
   one transaction, so a crash mid-refresh leaves observations and model
   consistent.
 - `plant::hydration::rebuild(plant_id, epoch)`: re-estimate from the persisted
@@ -48,7 +48,7 @@ histogram so a slow refresh is visible before it is a problem. The precedent is
 `sample_storage_bytes`: a gauge is not worth the process, and neither is a
 model.
 
-`rebuild` is not a debugging convenience — it is the executable statement of
+`rebuild` is not a debugging convenience - it is the executable statement of
 F-150-26, and M15-014 asserts that `rebuild` and the incrementally maintained
 model agree for every plant in the scenario suite. Write it as a first-class
 function with its own tests, not as a test helper.
@@ -66,7 +66,7 @@ overnight?" is unanswerable, and that question will be asked.
       test history.
 - [ ] Restarting the process produces the same recommendation before and after.
 - [ ] A `model_version` mismatch triggers a rebuild.
-- [ ] `disabled` plants are skipped entirely — no extraction, no estimation, no
+- [ ] `disabled` plants are skipped entirely - no extraction, no estimation, no
       rows.
 - [ ] A refresh failure logs, leaves the previous model in place, and never
       affects the irrigation pass.

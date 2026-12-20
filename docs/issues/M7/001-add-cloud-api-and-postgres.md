@@ -1,4 +1,4 @@
-# Issue M7-001 — Create the cloud-api binary and PostgreSQL service
+# Issue M7-001 - Create the cloud-api binary and PostgreSQL service
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M6-024
 
@@ -35,7 +35,7 @@ edge. Two services with different logging conventions make correlation
 needlessly hard.
 
 The cloud's readiness legitimately includes database reachability, unlike the
-edge's exclusion of cloud reachability — the cloud genuinely cannot function
+edge's exclusion of cloud reachability - the cloud genuinely cannot function
 without its database.
 
 ## Acceptance criteria

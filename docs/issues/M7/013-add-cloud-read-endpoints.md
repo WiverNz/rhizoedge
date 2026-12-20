@@ -1,4 +1,4 @@
-# Issue M7-013 — Implement the cloud read endpoints
+# Issue M7-013 - Implement the cloud read endpoints
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-004
 
@@ -22,7 +22,7 @@ Expose historical reads, and nothing that could influence a device.
 
 ## Non-goals
 
-- Any write path toward devices — architecturally forbidden.
+- Any write path toward devices - architecturally forbidden.
 
 ## Dependencies
 

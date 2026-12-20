@@ -229,7 +229,7 @@ mod tests {
     }
     /// An acknowledgement is a statement about one moment, and retaining it
     /// would make the broker repeat that statement to a device that reconnects
-    /// much later — after which the device would delete history the edge may
+    /// much later - after which the device would delete history the edge may
     /// since have lost. Protocol §5.13: `event.ack` is never retained.
     #[test]
     fn an_acknowledgement_is_never_retained() {
@@ -298,7 +298,7 @@ mod tests {
     /// match anything the device publishes.
     ///
     /// Checked as "contains no wildcard" rather than only as string inequality,
-    /// because the failure being removed was a *wildcard that matched* — which
+    /// because the failure being removed was a *wildcard that matched* - which
     /// an equality check would not have caught.
     #[test]
     fn no_device_subscription_can_match_a_topic_the_device_publishes() {

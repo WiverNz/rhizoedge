@@ -1,4 +1,4 @@
-# PRD 030 — Edge Ingestion and Storage
+# PRD 030 - Edge Ingestion and Storage
 
 **Milestone:** M3 · **Status:** DELIVERED · **Depends on:** M1, M2
 
@@ -22,7 +22,7 @@
 ## Summary
 
 The Edge Controller consumes MQTT telemetry, validates it, deduplicates QoS 1
-redeliveries durably, and persists measurements and events to SQLite — with a
+redeliveries durably, and persists measurements and events to SQLite - with a
 transaction boundary that makes crash recovery correct by construction.
 
 ## Problem
@@ -47,7 +47,7 @@ the mechanism must be right before there is anything to actuate.
 - Device health and online/offline semantics (M4).
 - Plant state and recommendations (M5).
 - Any command issue or actuation (M6).
-- Cloud sync (M7) — the `pending_cloud_events` table is created here but not
+- Cloud sync (M7) - the `pending_cloud_events` table is created here but not
   drained.
 
 ## User/system flows
@@ -141,7 +141,7 @@ impl<'t> Ingest<'t> {
 pub enum Dedup { New, Duplicate }
 ```
 
-No HTTP interface yet — the read API is M4.
+No HTTP interface yet - the read API is M4.
 
 ## Data model
 
@@ -203,14 +203,14 @@ must demonstrate:
 M3 delivers the **mechanism** for SAFETY-001 and SAFETY-010 even though neither
 can be violated yet (there are no commands until M6):
 
-- **SAFETY-001** — F-030-20/21. The transaction boundary is what makes duplicate
+- **SAFETY-001** - F-030-20/21. The transaction boundary is what makes duplicate
   suppression survive a crash. Tested here as
   `it_duplicate_qos1_creates_one_row`, and again in M6 against commands.
-- **SAFETY-010** — the same boundary, plus F-030-31's fail-fast migration.
-- **SAFETY-005** — F-030-06 establishes `received_at` as authoritative, which is
+- **SAFETY-010** - the same boundary, plus F-030-31's fail-fast migration.
+- **SAFETY-005** - F-030-06 establishes `received_at` as authoritative, which is
   what makes staleness computable in M6. Using device time here would quietly
   break SAFETY-005 three milestones later.
-- **SAFETY-012** — F-030-08's per-field nulling means a bad EC reading does not
+- **SAFETY-012** - F-030-08's per-field nulling means a bad EC reading does not
   discard a good moisture reading, and a missing field is `None` rather than a
   default.
 
@@ -242,7 +242,7 @@ counters.
 - Integration with a real broker: SCEN-001, SCEN-010, SCEN-012, SCEN-013,
   SCEN-014, SCEN-050, SCEN-053.
 - Restart: ingest 50, restart, ingest 50, assert 100 rows and no duplicates.
-- Broker restart: assert **re-subscription** specifically, not merely reconnection —
+- Broker restart: assert **re-subscription** specifically, not merely reconnection -
   a reconnect without re-subscribe is silent data loss and is easy to miss.
 
 ## Acceptance criteria
@@ -272,7 +272,7 @@ counters.
    M3 caches for the read path; M6's control loop reads from SQLite regardless
    ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)), so the cache is
    an optimisation, not a source of truth. Decided in M3-010.
-2. **Retention default for `measurements`** (90 days) — a starting figure;
+2. **Retention default for `measurements`** (90 days) - a starting figure;
    downsampling is deferred to M13.
 
 ## Future work

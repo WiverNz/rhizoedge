@@ -2,7 +2,7 @@
 #
 # An exact version, never `stable`: CI runs clippy with `-D warnings`, so a new
 # lint in a later release would turn a green main branch red with no code
-# change. Bumping this is a deliberate, standalone change — never a side effect
+# change. Bumping this is a deliberate, standalone change - never a side effect
 # of another issue.
 #
 # The firmware workspace pins its own toolchain (ADR-007) and is unaffected by

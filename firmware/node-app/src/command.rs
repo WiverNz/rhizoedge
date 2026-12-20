@@ -4,7 +4,7 @@
 //!
 //! [`rhizo_mqtt_contract::validate_water_command`] is called from exactly one
 //! place in this crate, and that call is inside [`authorise`]. Every dose the
-//! device delivers — commanded or autonomous — passes through
+//! device delivers - commanded or autonomous - passes through
 //! [`execute_authorised`], which is the only function that touches the pump.
 //! A second implementation of the rules would make every simulator-based safety
 //! test worthless (ADR-008, SAFETY-007).

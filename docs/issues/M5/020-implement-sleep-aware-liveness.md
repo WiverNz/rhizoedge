@@ -1,6 +1,6 @@
-# Issue M5-020 — Implement sleep-aware device liveness on the edge
+# Issue M5-020 - Implement sleep-aware device liveness on the edge
 
-**Status:** SUPERSEDED before M5 started — **wholly**, including the four
+**Status:** SUPERSEDED before M5 started - **wholly**, including the four
 `safety_021_*` tests and the derive-never-store rule below, which the dated
 2026-08-28 post-M4 review completed. Delivered by the 2026-08-28 post-M4
 battery-compatibility correction and that review, both recorded in
@@ -29,7 +29,7 @@ bounded the battery one (PRD 040 F-040-26).
 M4 delivered the device registry and its liveness model, and it is complete: a
 device is `online` or `offline`, and its connectivity is `connected`,
 `isolated`, or `reconciling`. That model has exactly one gap for a battery
-device — **a device that sleeps disconnects cleanly roughly a hundred times a
+device - **a device that sleeps disconnects cleanly roughly a hundred times a
 day, and the registry as delivered reports every one of those as an offline
 device.**
 
@@ -40,7 +40,7 @@ contained the battery model.
 ## Goal
 
 Let the registry distinguish an announced, bounded sleep from a device that has
-stopped waking — and never let the first hide the second.
+stopped waking - and never let the first hide the second.
 
 ## Scope
 
@@ -76,7 +76,7 @@ stopped waking — and never let the first hide the second.
 
 ## Implementation notes
 
-**Derive, never store, the connectivity value** — for the same reason M4-004
+**Derive, never store, the connectivity value** - for the same reason M4-004
 derives `stale`. What is stored is the raw material: the last announcement, its
 `received_at`, and the configured interval. A stored state needs a writer, and a
 writer that fails leaves a device permanently asleep, which is the precise
@@ -98,7 +98,7 @@ announcement.
 
 Staleness deserves care rather than a new formula. A 900-second wake interval
 already yields `max(15 min, 45 min) = 45 min` under the existing rule, which
-tolerates one missed wake — the same "two lost messages" tolerance the formula
+tolerates one missed wake - the same "two lost messages" tolerance the formula
 was designed for. What must change is only *which* interval feeds it for a
 battery device.
 

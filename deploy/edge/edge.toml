@@ -1,4 +1,4 @@
-# Rhizo Edge — edge instance configuration (layer L2).
+# Rhizo Edge - edge instance configuration (layer L2).
 #
 # Every value here is the built-in default, written out so a deployer can see
 # the complete shape of the configuration in one place. Delete anything you do
@@ -12,7 +12,7 @@
 # double underscore: `mqtt.broker_url` is `RHIZO_EDGE__MQTT__BROKER_URL`.
 #
 # NO SECRETS IN THIS FILE. A `password`, `token`, or `secret` key here is
-# stripped at startup and reported as a warning — config files get pasted into
+# stripped at startup and reported as a warning - config files get pasted into
 # bug reports, environment variables do not (ADR-011 §Secrets). Set
 # `RHIZO_EDGE__MQTT__PASSWORD` instead; `.env.example` documents it.
 
@@ -50,7 +50,7 @@ base_url = "http://localhost:8081"
 
 [api]
 # Loopback by default. V1 has no authentication on this API, so reachability
-# is the entire access-control story — widen it deliberately or not at all.
+# is the entire access-control story - widen it deliberately or not at all.
 bind = "127.0.0.1:8080"
 
 [log]

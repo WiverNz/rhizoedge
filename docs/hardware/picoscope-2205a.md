@@ -619,7 +619,7 @@ on analog bandwidth/probe/threshold and has not been calibrated. No minimum
 unsafe GPIO pulse is defined by M9, so slowing acquisition until a desired
 window fits is not justified.
 
-The production startup log reaches pump initialization at ~575–585 ms. Plan
+The production startup log reaches pump initialization at ~575-585 ms. Plan
 at least ~0.6 s plus ramp/pretrigger/guard; the worst-case power-to-safe duration
 is not established. That requires ≥600,001 samples/ch at ≤1 µs, or 937,501/ch
 at the available 640 ns step. A+B has only 8,064/ch.
@@ -632,7 +632,7 @@ that probe move as if it would prove cold-boot safety.
 
 | Criterion | Candidate independent reference | Required coverage / current limitation |
 |---|---|---|
-| Cold power-on | B on board 3V3, rising edge, with pretrigger covering the supply rise before the threshold | Entire rise + ROM/bootloader + startup to established safe operation. Existing log reaches GPIO initialization at ~575–585 ms; a worst-case power-to-safe bound is not yet measured. Fast 5.161 ms dual block is insufficient. |
+| Cold power-on | B on board 3V3, rising edge, with pretrigger covering the supply rise before the threshold | Entire rise + ROM/bootloader + startup to established safe operation. Existing log reaches GPIO initialization at ~575-585 ms; a worst-case power-to-safe bound is not yet measured. Fast 5.161 ms dual block is insufficient. |
 | Normal reset, 20 trials | B on EN/reset, falling edge for assertion and rising for release | Entire assertion/hold/release + reboot. A manual hold has no established maximum; release-only triggering misses assertion. No bounded fast block covers the whole event yet. |
 | Software restart | A dedicated independent reset marker, or UART boot traffic with a separately established pretrigger bound | 3V3/EN may not transition during an internal restart. A late UART message alone cannot locate the start of reset or prove pre-reset coverage. No validated reference/window yet. |
 | Watchdog reset | Independently observable reset marker or carefully bounded UART reference | EN/3V3 are not reliable internal-reset references. Task watchdog is configured for 30 s; wait + reset + boot cannot fit a fast block. Triggering at reset still needs a proven reference and full reboot coverage. |

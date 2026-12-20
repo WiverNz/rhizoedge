@@ -1,8 +1,8 @@
-# ADR-017 — Extensible typed measurement model
+# ADR-017 - Extensible typed measurement model
 
 ## Status
 
-Accepted — 2026-08-26. Contract in M1, storage in M3, thresholds in M5.
+Accepted - 2026-08-26. Contract in M1, storage in M3, thresholds in M5.
 
 **Amends [ADR-002](002-mqtt-topic-versioning-and-qos.md)** (telemetry topics)
 and **[ADR-004](004-sqlite-edge-persistence-model.md)** (the `measurements`
@@ -10,8 +10,8 @@ table shape).
 
 ## Context
 
-The planned model hard-coded six measurements — moisture, soil temperature, EC,
-pot weight, tank level, leak — as columns in a table and as four MQTT topics.
+The planned model hard-coded six measurements - moisture, soil temperature, EC,
+pot weight, tank level, leak - as columns in a table and as four MQTT topics.
 Adding ambient temperature meant a migration, a new topic, a new payload type, a
 new ACL consideration, and a firmware topic-table entry.
 
@@ -56,7 +56,7 @@ pub const fn spec(kind: MeasurementKind) -> KindSpec;
 
 This is the whole trick: the *set* of kinds is extensible, but each kind is
 strongly typed, single-unit, and range-checked by a `const fn` the firmware can
-use. Adding ambient humidity costs one enum variant and one `KindSpec` — no
+use. Adding ambient humidity costs one enum variant and one `KindSpec` - no
 migration, no topic, no new payload type.
 
 To be precise about what that does **not** cover: a device that must physically
@@ -68,7 +68,7 @@ across the whole system for every new sensor.
 `Unknown` is what makes it forward-compatible: an older edge receiving a kind it
 does not know **stores the sample** and treats it as advisory, rather than
 rejecting the whole message. It never gates actuation
-(SAFETY-012 — an unrecognised reading is not evidence).
+(SAFETY-012 - an unrecognised reading is not evidence).
 
 ### One canonical unit per kind, no unit negotiation
 
@@ -81,7 +81,7 @@ classic and expensive bug class, and "the receiver converts" means every
 consumer needs a conversion table. One unit per kind makes a wrong unit a
 *calibration* bug in one device rather than a systemic ambiguity.
 
-The wire still carries `unit` — as a **check**, not a choice. A sample whose
+The wire still carries `unit` - as a **check**, not a choice. A sample whose
 declared unit disagrees with the kind's canonical unit is rejected.
 
 ### The sample envelope
@@ -110,12 +110,12 @@ is strictly more useful and equally safe.
 ```text
 before:  telemetry/soil  telemetry/weight  telemetry/tank  telemetry/pump
 after:   telemetry                      (batch of MeasurementSample)
-         actuator                       (actuator state — not a measurement)
+         actuator                       (actuator state - not a measurement)
 ```
 
 One message per sampling cycle instead of four. Consequences that matter:
 
-- **One envelope, one `message_id`, one dedup key** — the sample set from one
+- **One envelope, one `message_id`, one dedup key** - the sample set from one
   cycle is atomic. Previously moisture could be stored while the tank reading
   from the same instant was lost to a redelivery edge case.
 - Adding a kind needs no topic, no ACL change, no firmware topic table entry.
@@ -164,8 +164,8 @@ WHERE device_id=?1 AND point=?2 AND kind=?3
 ORDER BY received_at DESC LIMIT 1;
 ```
 
-`batch_id` preserves what the wide table gave for free — which readings came from
-the same instant — which charts and the manual-watering detector both need.
+`batch_id` preserves what the wide table gave for free - which readings came from
+the same instant - which charts and the manual-watering detector both need.
 
 Cost, stated plainly: **six rows per cycle instead of one**. At a 300 s interval
 that is ~1 700 rows/device/day, ~630 k/device/year, tens of megabytes with
@@ -196,7 +196,7 @@ MeasurementSample           a value a sensor produced
 from EC by an undisclosed formula, and presenting that as a nutrient measurement
 would be a false claim about a real field. There is no `MeasurementKind` for
 nitrogen, phosphorus, or potassium, and adding one requires a calibrated sensor
-plus a `calibration_ref` — the type system makes the honest path the only path.
+plus a `calibration_ref` - the type system makes the honest path the only path.
 
 ### Protocol version stays v1
 
@@ -221,7 +221,7 @@ runtime string matching in the safety path.
 extraction, no index on kind, and it hides unit and quality where no validator
 sees them.
 
-**Sender-chosen units.** Rejected — see above.
+**Sender-chosen units.** Rejected - see above.
 
 **One topic per measurement kind.** Rejected: topic proliferation, an ACL and a
 firmware table entry per kind, and it loses the atomic sampling batch.
@@ -234,10 +234,10 @@ queries (charts, the batch view) become unions.
 Positive:
 
 - New measurement kinds cost one enum variant and one `KindSpec` **at the
-  protocol and storage layers** — no migration, no topic, no payload type. A
+  protocol and storage layers** - no migration, no topic, no payload type. A
   device that physically measures the new kind still needs a driver and a
   capability-declaration change, i.e. a firmware release.
-- The sampling batch is atomic — a redelivery cannot split it.
+- The sampling batch is atomic - a redelivery cannot split it.
 - `quality` and `calibration_ref` make uncalibrated and suspect data
   representable instead of being forced into null-or-nothing.
 - The `const fn spec()` range table is usable by `no_std` firmware, so device and
@@ -262,7 +262,7 @@ Negative, accepted:
 - **`Unknown` treated as permissive** by a careless consumer. *Mitigation:* the
   gate's exhaustive match has no catch-all; `Unknown` maps explicitly to
   advisory-only; SAFETY-012's property test generates unknown kinds.
-- **Kind proliferation** — thirty kinds nobody has hardware for. *Mitigation:* a
+- **Kind proliferation** - thirty kinds nobody has hardware for. *Mitigation:* a
   variant is added only when a device can actually produce it, or when a reserved
   expansion point is justified in an ADR.
 - **`quality` ignored** in a query that then drives control. *Mitigation:* the
@@ -274,8 +274,8 @@ Negative, accepted:
 
 ## Follow-up
 
-- [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) §5 — the normative payloads.
-- [ADR-004](004-sqlite-edge-persistence-model.md) — schema revision.
-- [ADR-016](016-plant-binding-and-policy-model.md) — how plants consume kinds.
+- [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) §5 - the normative payloads.
+- [ADR-004](004-sqlite-edge-persistence-model.md) - schema revision.
+- [ADR-016](016-plant-binding-and-policy-model.md) - how plants consume kinds.
 - M1 implements the kinds, specs, and batch payload; M3 the narrow table; M5 the
   per-kind thresholds; M10 real sensors producing new kinds.

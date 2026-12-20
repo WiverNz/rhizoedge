@@ -1,4 +1,4 @@
-# Issue M6-021 — Add offline autonomy safety property tests
+# Issue M6-021 - Add offline autonomy safety property tests
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-019, M6-020, M6-018
 
@@ -16,7 +16,7 @@ Prove the offline invariants with property tests.
 ## Scope
 
 - `safety_013_no_policy_never_actuates`, `safety_013_corrupt_policy_never_actuates`
-- `safety_014_combined_budget_never_exceeded` — interleaved commanded and autonomous doses across 72 h with reconnections
+- `safety_014_combined_budget_never_exceeded` - interleaved commanded and autonomous doses across 72 h with reconnections
 - `safety_015_reboot_does_not_replenish_budget`, `safety_015_reboot_does_not_shorten_cooldown`
 - `safety_016_replay_is_idempotent`
 - `safety_017_missing_required_blocks`, `safety_017_missing_advisory_does_not_block`
@@ -26,7 +26,7 @@ Prove the offline invariants with property tests.
 
 ## Non-goals
 
-- Hardware invariants — the firmware halves land in M9.
+- Hardware invariants - the firmware halves land in M9.
 
 ## Dependencies
 

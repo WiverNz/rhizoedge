@@ -23,7 +23,7 @@ use rhizo_domain::Clock;
 ///
 /// clock.advance(Duration::hours(25));
 ///
-/// // The clone sees it too — this is what makes a shared fixture possible.
+/// // The clone sees it too - this is what makes a shared fixture possible.
 /// assert_eq!(shared.now(), clock.now());
 /// ```
 ///
@@ -44,7 +44,7 @@ use rhizo_domain::Clock;
 /// `rhizo-domain` does not exist yet, so the trait it will define
 /// (`fn now(&self) -> DateTime<Utc>`) is not implementable here. M1-012 adds
 /// `impl Clock for TestClock`. This type deliberately does **not** invent a
-/// second trait in the meantime — two clock abstractions would be worse than
+/// second trait in the meantime - two clock abstractions would be worse than
 /// none.
 #[derive(Clone, Debug)]
 pub struct TestClock {

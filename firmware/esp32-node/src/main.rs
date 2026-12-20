@@ -18,7 +18,7 @@
 //! host tests with fake adapters. This file is the loop that wires adapters to
 //! that logic; `src/board/` is the only place a GPIO number appears.
 
-// A panic in a test is a failed assertion, not an unhandled failure — the same
+// A panic in a test is a failed assertion, not an unhandled failure - the same
 // exemption `node-app` and the root workspace grant (see their Cargo.toml).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
@@ -43,8 +43,8 @@ fn main() {
     // ---------------------------------------------------------------- STEP 1
     // The pump, de-energised, before anything that can fail or block.
     //
-    // `board::take()` constructs the pump already stopped — `ServoPump::new`
-    // commands a stop before it returns — so there is no window in
+    // `board::take()` constructs the pump already stopped - `ServoPump::new`
+    // commands a stop before it returns - so there is no window in
     // which a constructed pump is in an unknown state. `pump.off()` here is
     // belt and braces and costs one register write.
     let mut board = match board::take() {
@@ -333,7 +333,7 @@ fn main() {
 ///
 /// Deliberately not a panic: a panic unwinds or aborts through paths that have
 /// nothing to do with this device's safety story, whereas a hang is a state the
-/// watchdog already handles and whose result — a reset into step 1 — is the
+/// watchdog already handles and whose result - a reset into step 1 - is the
 /// safest thing that can happen.
 fn halt() -> ! {
     loop {

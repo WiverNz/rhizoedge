@@ -153,7 +153,7 @@ mod tests {
             .unwrap()
     }
 
-    /// A critical alert is raised for a plant that cannot be watered at all —
+    /// A critical alert is raised for a plant that cannot be watered at all -
     /// which is the common case, not a degraded one.
     #[tokio::test]
     async fn a_monitoring_only_plant_raises_critical_alerts_normally() {

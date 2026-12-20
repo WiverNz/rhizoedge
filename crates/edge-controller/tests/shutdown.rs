@@ -2,8 +2,8 @@
 //!
 //! The supervisor's own tests (`supervisor::tests`) cover the cooperative
 //! drain and the hung-task timeout through the watch channel. They cannot
-//! cover the thing the exit criterion actually claims — that a real `SIGTERM`
-//! delivered to a real process produces exit status 0 — because a signal
+//! cover the thing the exit criterion actually claims - that a real `SIGTERM`
+//! delivered to a real process produces exit status 0 - because a signal
 //! handler and a process exit code only exist in a process.
 //!
 //! The distinction is not academic. A binary with no `SIGTERM` handler is
@@ -26,8 +26,8 @@ mod unix {
 
     /// Reserves a port by binding and releasing it.
     ///
-    /// Racy in principle, but the alternative — binding port 0 inside the child
-    /// — gives the test no way to learn which port to probe for readiness.
+    /// Racy in principle, but the alternative - binding port 0 inside the child
+    /// \- gives the test no way to learn which port to probe for readiness.
     fn free_port() -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();

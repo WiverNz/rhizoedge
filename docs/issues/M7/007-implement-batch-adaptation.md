@@ -1,4 +1,4 @@
-# Issue M7-007 — Implement adaptive batch sizing
+# Issue M7-007 - Implement adaptive batch sizing
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-006
 
@@ -31,7 +31,7 @@ The floor of 10 matters: shrinking to 1 would make a large backlog take
 effectively forever. If batches of 10 still time out, the problem is not batch
 size and the metrics should make that visible.
 
-Grow back gradually — an immediate return to 500 after one success would
+Grow back gradually - an immediate return to 500 after one success would
 oscillate on a marginal link.
 
 ## Acceptance criteria

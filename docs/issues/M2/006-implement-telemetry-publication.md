@@ -1,10 +1,10 @@
-# Issue M2-006 — Implement telemetry publication
+# Issue M2-006 - Implement telemetry publication
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-003, M2-005
 
 ## Context
 
-Protocol sections 5.1-5.4. Telemetry is never retained — a retained sample
+Protocol sections 5.1-5.4. Telemetry is never retained - a retained sample
 would be served to every new subscriber as though current, which is an actively
 dangerous stale reading.
 
@@ -45,7 +45,7 @@ omission rather than by an injected fault. This is how SCEN-043 works.
 The telemetry ring is capped at 16 deliberately: a device is not a ledger for
 samples, and unbounded buffering would exhaust RAM on real hardware.
 
-Leak changes bypass the schedule — an hour-late leak notification is useless.
+Leak changes bypass the schedule - an hour-late leak notification is useless.
 
 ## Acceptance criteria
 

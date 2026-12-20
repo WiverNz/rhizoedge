@@ -1,4 +1,4 @@
-# Issue M14-008 — Design the future actuator capability model
+# Issue M14-008 - Design the future actuator capability model
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-004
 
@@ -34,8 +34,8 @@ Verify the actuator expansion point and specify what future kinds require.
 The valve case deserves the most attention. A pump moves water only while
 energised and stops when power is removed; a valve on a pressurised supply can
 drain a reservoir or a mains line and has no natural duration bound. It needs a
-hardware-level fail-closed bound independent of firmware — the field equivalent of
-SAFETY-007 — and that is a design constraint, not an implementation detail.
+hardware-level fail-closed bound independent of firmware - the field equivalent of
+SAFETY-007 - and that is a design constraint, not an implementation detail.
 
 Be honest about which kinds do not fit the current model. A grow light is a
 schedule, not a dose, and modelling it as bounded actuation would distort both.

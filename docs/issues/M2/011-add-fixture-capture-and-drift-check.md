@@ -1,4 +1,4 @@
-# Issue M2-011 — Add fixture capture and drift detection
+# Issue M2-011 - Add fixture capture and drift detection
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-006, M1-010
 
@@ -19,7 +19,7 @@ Detect drift between real simulator output and the committed fixtures.
 
 ## Non-goals
 
-- Auto-updating fixtures — a drift is a decision, not a fix.
+- Auto-updating fixtures - a drift is a decision, not a fix.
 
 ## Dependencies
 
@@ -54,13 +54,13 @@ cargo test -p device-simulator --test fixture_drift
 rather than `tools/check_fixture_drift.py`, for the same reason `rhizo-docscheck`
 is Rust: it runs inside `cargo test` with no second toolchain in CI, it cannot
 drift from the capture code it checks, and it needs no broker. `--capture-fixtures`
-is unchanged and writes the same files — it is how a person inspects a drift once
+is unchanged and writes the same files - it is how a person inspects a drift once
 the test reports one.
 
 Running it found a real corpus gap: `actuator.json` and `command-result.json`
 described device→edge messages without `boot_id`, `sequence`, `device_time_ms`,
-or `clock_synced`, which protocol §4 requires. Two fixtures were **added** —
-`actuator-running.json` and `command-result-interrupted.json` — rather than the
+or `clock_synced`, which protocol §4 requires. Two fixtures were **added** -
+`actuator-running.json` and `command-result-interrupted.json` - rather than the
 existing ones edited, because the corpus is append-only.
 
 ## Tests required

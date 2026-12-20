@@ -27,7 +27,7 @@ device publishes (QoS 1)
 └───────────────────────┬───────────────────────────────────┘
                         ▼
 ┌───────────────────────────────────────────────────────────┐
-│ pipeline task — ONE SQLite TRANSACTION                    │
+│ pipeline task - ONE SQLite TRANSACTION                    │
 │                                                           │
 │  7. bounded transport dedup: processed_messages(message_id)│
 │         ON CONFLICT DO NOTHING                            │
@@ -52,7 +52,7 @@ device publishes (QoS 1)
 
 ### Why the transaction boundary is where it is
 
-Steps 7–10 are atomic. If the process is killed at any point, either the message
+Steps 7-10 are atomic. If the process is killed at any point, either the message
 is recorded as processed *and* its effects are durable, or neither is true and
 the broker will redeliver it. This is the mechanism behind **SAFETY-001** and
 **SAFETY-010**, and it is the reason dedup lives in SQLite rather than in a
@@ -111,7 +111,7 @@ control_loop tick (default every 30 s, virtual-time aware)
         │
         ▼
 ┌──────────────────────────────────────────────────┐
-│ rhizo_domain::evaluate(inputs)  — PURE           │
+│ rhizo_domain::evaluate(inputs)  - PURE           │
 │                                                  │
 │  a. SAFETY GATE first, always:                   │
 │       leak?          → Lock(Leak)                │
@@ -169,7 +169,7 @@ control_loop tick (default every 30 s, virtual-time aware)
 
 Order matters and it is deliberate: the row is committed with status `issued`
 **before** the MQTT publish. If the process dies between the two, recovery finds
-an `issued` command with no result and can reconcile it — either by observing a
+an `issued` command with no result and can reconcile it - either by observing a
 late result or by expiring it at `expires_at`. The reverse order would allow a
 pump to run with no record that it was ever asked to.
 
@@ -196,7 +196,7 @@ any state change worth remembering
         ▼
 INSERT INTO pending_cloud_events(event_id, kind, payload_json,
                                  status='pending', attempts=0)
-        │  (in the SAME transaction as the change itself — outbox pattern)
+        │  (in the SAME transaction as the change itself - outbox pattern)
         ▼
 ┌──────────────────────────────────────────────────────┐
 │ outbox_drain task (independent of control loop)      │

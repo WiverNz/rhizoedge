@@ -1,4 +1,4 @@
-# Issue M14-009 — Plan solar and outdoor field power, and validate the autonomy claims
+# Issue M14-009 - Plan solar and outdoor field power, and validate the autonomy claims
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-002, M14-006
 
@@ -11,7 +11,7 @@ design the outdoor deployment: the panel, the charger, the enclosure, the winter
 case, and the arithmetic that decides whether any of it works at a given
 latitude.
 
-This issue is that planning, and — like the rest of M14 — it produces
+This issue is that planning, and - like the rest of M14 - it produces
 documentation and no implementation.
 
 It also carries an obligation the rest of the roadmap depends on: **the autonomy
@@ -30,7 +30,7 @@ and this issue is where the labelling is audited.
 
 - Why LiFePO4: cell voltage that suits a 3.3 V regulator with minimal headroom,
   a wide temperature range that matters outdoors, and cycle life that suits a
-  daily shallow discharge — stated as reasoning, with the alternatives and their
+  daily shallow discharge - stated as reasoning, with the alternatives and their
   drawbacks
 - The **energy-neutrality** definition, and the discipline of using it:
 
@@ -42,7 +42,7 @@ and this issue is where the labelling is audited.
 
 - Worked seasonal arithmetic for a stated reference location: panel rating,
   realistic winter insolation and its derating, days of autonomy required to
-  survive a run of overcast days, and the resulting battery and panel sizing —
+  survive a run of overcast days, and the resulting battery and panel sizing -
   every input labelled measured, cited, or assumed
 - The pump's energy cost sized separately: a dose is a large, infrequent, bursty
   load and dominates a day on which it happens
@@ -99,7 +99,7 @@ out of a cheerful calculation.
 Be careful with the pump. A dose is seconds of hundreds of milliamps to amps, and
 a device that waters daily has a materially different budget from one that
 monitors only. Size both, and note that a monitoring-only outdoor node is a much
-easier problem — which is worth saying, because it is likely to be the first one
+easier problem - which is worth saying, because it is likely to be the first one
 actually deployed.
 
 Keep the prohibition in §7 concrete. The failure it prevents is specific: a
@@ -130,7 +130,7 @@ The word "infinite" should appear nowhere near solar.
 - [ ] Every autonomy figure in the repository is audited: labelled a target, or
       traceable to M10-012.
 - [ ] No claim of indefinite or infinite autonomy appears anywhere.
-- [ ] **`git diff` shows no implementation** — no schematic, no part number, no
+- [ ] **`git diff` shows no implementation** - no schematic, no part number, no
       solar field in any payload or table.
 
 ## Verification
@@ -150,7 +150,7 @@ grep -rniE 'month|autonomy' docs/prd/140-field-readiness.md
 
 ## Documentation impact
 
-- [PRD 140](../../prd/140-field-readiness.md) — solar and field power section.
+- [PRD 140](../../prd/140-field-readiness.md) - solar and field power section.
 - [deployment-model.md](../../architecture/deployment-model.md) §6 field
   topology.
 - [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §7 and §8

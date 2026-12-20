@@ -1,7 +1,7 @@
 //! Rhizo Edge control plane.
 //!
 //! A library alongside the binary so its internals are reachable from
-//! integration tests — ADR-001's boundary rule 4 makes integration tests the
+//! integration tests - ADR-001's boundary rule 4 makes integration tests the
 //! one thing allowed to depend on `edge-controller`.
 //!
 //! # Status

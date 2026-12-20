@@ -1,10 +1,10 @@
-//! Espressif ESP32-C3-DEVKITM-1-N4X — the initial development and reference
+//! Espressif ESP32-C3-DEVKITM-1-N4X - the initial development and reference
 //! board (ADR-007, amended 2026-08-28; F-090-43).
 //!
 //! Chosen for bring-up convenience rather than for deployment: a full pin
 //! header for breadboarding, an on-board USB-to-UART bridge for serial
 //! provisioning and `espflash --monitor`, exposed strapping pins, and a form
-//! factor that tolerates a multimeter probe on the pump driver input — which is
+//! factor that tolerates a multimeter probe on the pump driver input - which is
 //! exactly what HIL-1 requires.
 //!
 //! # The pin plan (2026-10-23)
@@ -21,17 +21,17 @@
 //! | 5 | **DFR0523 pump signal**, 50 Hz servo pulses (constructed) | out | input, no pull, no glitch | **10 kΩ pull-down** |
 //! | 6 | sensor rail enable (constructed) | out | input **with weak pull-up** (JTAG pad) | 10 kΩ pull-down |
 //! | 7 | RS485 rail enable (constructed) | out | input, no pull | 10 kΩ pull-down |
-//! | 10 | available; candidate future SCL alternative, not reserved | — | input, no pull | — |
-//! | 18 | UART1 TX → DFR0845 RS485 module | out | 50 µs high glitch | — |
-//! | 19 | UART1 RX ← DFR0845 RS485 module | in | USB D+ pull-up | — |
+//! | 10 | available; candidate future SCL alternative, not reserved | - | input, no pull | - |
+//! | 18 | UART1 TX → DFR0845 RS485 module | out | 50 µs high glitch | - |
+//! | 19 | UART1 RX ← DFR0845 RS485 module | in | USB D+ pull-up | - |
 //! | 3 | I2C SDA (INA260; bench OLED) | od | input, no pull | 4.7 kΩ to 3V3 |
-//! | 2 | I2C SCL — strapping pin | od | floating | 4.7 kΩ to 3V3, **required** |
+//! | 2 | I2C SCL - strapping pin | od | floating | 4.7 kΩ to 3V3, **required** |
 //! | 0 | leak contact, closed to GND = dry (constructed) | in | floating | internal pull-up |
 //! | 1 | tank contact, closed to GND = water (constructed) | in | floating | internal pull-up |
-//! | 4 | analogue soil probe, ADC1 ch4 | in | input, no pull | — |
-//! | 8 | on-board RGB LED, strapping pin | out | — | fitted on board |
+//! | 4 | analogue soil probe, ADC1 ch4 | in | input, no pull | - |
+//! | 8 | on-board RGB LED, strapping pin | out | - | fitted on board |
 //! | 9 | BOOT button, strapping pin | in | weak pull-up | fitted on board |
-//! | 20, 21 | UART0 console via CP2102N | — | — | fitted on board |
+//! | 20, 21 | UART0 console via CP2102N | - | - | fitted on board |
 //!
 //! Hard rules this table encodes:
 //!
@@ -48,7 +48,7 @@
 //! - **GPIO10 is the only unclaimed pin**, and it is not reserved. The
 //!   DFR0845 RS485 module needs UART TX/RX only, with no DE or /RE pin.
 //!   Further expansion goes on the I2C bus, never by doubling up a pin.
-//!   GPIO 11–17 are the in-package flash and are not on the
+//!   GPIO 11-17 are the in-package flash and are not on the
 //!   header; the micro-USB connector reaches GPIO18/19 only through unfitted
 //!   R2/R3, so on this board native USB is unused and the console is UART0.
 //!

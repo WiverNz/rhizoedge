@@ -1,4 +1,4 @@
-# Issue M2-001 — Create the device-simulator binary skeleton
+# Issue M2-001 - Create the device-simulator binary skeleton
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M1-019, M0-006
 
@@ -31,7 +31,7 @@ Create the binary with its CLI, configuration, and logging.
 ## Implementation notes
 
 Every CLI flag from simulator-strategy.md section 7 is defined now, even
-where the behaviour lands later — it keeps the interface stable while the
+where the behaviour lands later - it keeps the interface stable while the
 implementation fills in, and prevents flag churn across five issues.
 
 Log `device_id` as a structured field on every event; with several simulators

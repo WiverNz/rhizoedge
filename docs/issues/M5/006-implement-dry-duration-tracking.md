@@ -1,4 +1,4 @@
-# Issue M5-006 — Implement dry-duration tracking
+# Issue M5-006 - Implement dry-duration tracking
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-005
 
@@ -29,7 +29,7 @@ Track continuous time below the target minimum.
 ## Implementation notes
 
 The gap case is the subtle one. If samples stop for two hours and resume dry,
-those two hours must not count as confirmed dryness — we do not know what
+those two hours must not count as confirmed dryness - we do not know what
 happened. Track duration from observed samples, and treat a gap longer than the
 staleness threshold as a reset.
 

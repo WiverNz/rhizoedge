@@ -4,7 +4,7 @@
 //!
 //! A battery device is listening for a few seconds out of every fifteen minutes.
 //! Publishing to it immediately would deliver a command whose 120-second TTL
-//! expired while it slept — fail-closed, and therefore not dangerous, but it
+//! expired while it slept - fail-closed, and therefore not dangerous, but it
 //! would mean manual watering on a battery device simply never works.
 //!
 //! So the edge persists what the operator asked for and mints the command at the

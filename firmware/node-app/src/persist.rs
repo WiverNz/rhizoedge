@@ -90,7 +90,7 @@ pub struct DailyTotal {
 /// Everything the device keeps across a power cycle.
 ///
 /// Deliberately identical in content to the simulator's state file so restart
-/// behaviour is comparable between them (PRD 020, PRD 090 §Data model) — with
+/// behaviour is comparable between them (PRD 020, PRD 090 §Data model) - with
 /// the one documented exception of [`PendingLedger`]'s capacity and overflow
 /// behaviour, which the simulator answers in a way that does not transfer to an
 /// ESP32 (ADR-014 §Device-side pending-result ledger).

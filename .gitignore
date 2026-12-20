@@ -47,10 +47,10 @@ Thumbs.db
 # Rust build output from planning tooling
 /tools/docscheck/target/
 
-# Machine-specific Claude Code notes — never shared
+# Machine-specific Claude Code notes - never shared
 CLAUDE.local.md
 
-# Machine-specific Codex notes — never shared
+# Machine-specific Codex notes - never shared
 AGENTS.override.md
 
 # Scenario-suite failure diagnostics. The runner bind-mounts this directory
@@ -59,7 +59,7 @@ AGENTS.override.md
 # dumps are generated output and machine-specific, but the *directory* is
 # tracked: Docker creates a missing bind-mount source owned by root, and the
 # runner is UID 10001, so an untracked directory would make the failure path
-# itself fail to write — the one moment the diagnostics matter.
+# itself fail to write - the one moment the diagnostics matter.
 /deploy/artifacts/*
 !/deploy/artifacts/.gitkeep
 

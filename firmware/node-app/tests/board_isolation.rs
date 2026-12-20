@@ -2,7 +2,7 @@
 //! (M9-003, M9-022, F-090-45, F-090-46).
 //!
 //! Board isolation that is only a convention stops being true the first time
-//! somebody is in a hurry, and the cost lands in M10–M14 as "editing safety
+//! somebody is in a hurry, and the cost lands in M10-M14 as "editing safety
 //! code to change hardware". So it is a test.
 //!
 //! # Why it lives here and not in `esp32-node/tests/`
@@ -10,7 +10,7 @@
 //! `firmware/esp32-node` builds for `riscv32imc-esp-espidf`, so `cargo test`
 //! there would cross-compile a test binary that cannot run without a board.
 //! These are checks on the **source text**, which needs no target at all, so
-//! they run in the host workspace where they can actually execute — with no
+//! they run in the host workspace where they can actually execute - with no
 //! board, no ESP-IDF installation, and no nightly toolchain.
 //!
 //! The paths are relative to this crate, so the test fails loudly if the
@@ -85,7 +85,7 @@ fn is_board(path: &str) -> bool {
 ///
 /// Two distinct things, and the difference is the whole design:
 ///
-/// * a *concrete* pin — `Gpio5`, `gpio5`, `pins.gpio5` — is board detail and
+/// * a *concrete* pin - `Gpio5`, `gpio5`, `pins.gpio5` - is board detail and
 ///   may appear only in the board layer;
 /// * a *parameter* named `active_high`, handed down from the board, is the
 ///   abstraction working. `GpioPump` must be able to accept a polarity without

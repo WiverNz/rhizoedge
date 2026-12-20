@@ -1,4 +1,4 @@
-# Issue M0-011 — Adopt rhizo-docscheck into the workspace
+# Issue M0-011 - Adopt rhizo-docscheck into the workspace
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-002
 
@@ -27,7 +27,7 @@ Bring the existing planning validator into the Rust workspace and keep it green.
 ## Scope
 
 - Add `tools/docscheck` to the root workspace `members`
-- **Remove the empty `[workspace]` table** from `tools/docscheck/Cargo.toml` — it exists only to keep the validator standalone until this issue lands
+- **Remove the empty `[workspace]` table** from `tools/docscheck/Cargo.toml` - it exists only to keep the validator standalone until this issue lands
 - Ensure it builds under the pinned 1.98.0 toolchain and passes `clippy -D warnings`
 - Adopt `lints.workspace = true` like every other member
 - Confirm it still runs clean against the current documentation
@@ -35,7 +35,7 @@ Bring the existing planning validator into the Rust workspace and keep it green.
 
 ## Non-goals
 
-- Rewriting or re-designing the validator — it exists and works.
+- Rewriting or re-designing the validator - it exists and works.
 - Prose quality or completeness checks.
 - Rewriting documentation automatically.
 - Making it a product crate. It validates planning artefacts and is never
@@ -50,7 +50,7 @@ Bring the existing planning validator into the Rust workspace and keep it green.
 The tool already validates:
 
 - required ADR files exist; ADR ids are unique
-- required PRDs exist (000–140, one per milestone); PRD ids are unique
+- required PRDs exist (000-140, one per milestone); PRD ids are unique
 - `docs/issues/M0`…`M14` exist; issue ids are unique within a milestone
 - every referenced `M<n>-NNN`, `ADR-NNN`, `PRD NNN`, `SAFETY-NNN`, `SCEN-NNN`
   resolves to an artefact that exists
@@ -58,7 +58,7 @@ The tool already validates:
 - required architecture, protocol, and testing files exist
 - ROADMAP.md lists every milestone and states the real issue counts
 - ROADMAP.md's implementation starting point names a real issue whose milestone
-  is **not** already marked `DONE` — the pointer goes stale silently otherwise
+  is **not** already marked `DONE` - the pointer goes stale silently otherwise
 - relative markdown links resolve
 - the issue dependency graph is acyclic
 - issue numbering is a valid execution order (dependencies point to lower
@@ -68,7 +68,7 @@ Source-input documents (the two `*_Prompt.md` files) are deliberately excluded
 from reference validation: their illustrative examples are not real references.
 
 Once it is a workspace member, `cargo run -p rhizo-docscheck` works and the gate
-command in ROADMAP.md §5 can be simplified accordingly — update it in the same
+command in ROADMAP.md §5 can be simplified accordingly - update it in the same
 change so the documented command matches reality.
 
 Keep the crate dependency-free. It must run in CI with no network and no

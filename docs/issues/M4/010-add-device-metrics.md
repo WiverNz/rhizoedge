@@ -1,4 +1,4 @@
-# Issue M4-010 — Add device lifecycle metrics
+# Issue M4-010 - Add device lifecycle metrics
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-004, M3-011
 
@@ -33,7 +33,7 @@ Update the gauges from the timer rather than on each message: gauges driven
 by message arrival drift when a device goes silent, which is precisely when they
 matter.
 
-`device_id` appears here and on no other metric — the M3-012 cardinality test
+`device_id` appears here and on no other metric - the M3-012 cardinality test
 guards that.
 
 ## Acceptance criteria

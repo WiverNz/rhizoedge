@@ -1,4 +1,4 @@
-# Rhizo MQTT Protocol — v1
+# Rhizo MQTT Protocol - v1
 
 **Status:** normative specification. This document is the contract. It is
 specific enough that the Device Simulator and the ESP32 firmware can be written
@@ -35,7 +35,7 @@ Related: [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) (rationale),
 | Protocol | MQTT 3.1.1 |
 | Broker | Eclipse Mosquitto 2.x |
 | Default port | 1883 (plaintext; TLS deferred to M13) |
-| Clean session | `true` — MUST |
+| Clean session | `true` - MUST |
 | Keepalive | 60 s (device), 30 s (edge) |
 | Authentication | username/password, anonymous access disabled |
 
@@ -56,7 +56,7 @@ device_id  =  ALPHANUM  1*30(ALPHANUM / "-")  ALPHANUM
 ALPHANUM   =  %x61-7A / %x30-39            ; a-z 0-9
 ```
 
-- Length 3–32 characters inclusive.
+- Length 3-32 characters inclusive.
 - Lowercase only. Implementations MUST NOT case-fold; an id with an uppercase
   character is invalid, not normalised.
 - MUST NOT contain `+`, `#`, `/`, or whitespace. This is a security requirement,
@@ -78,13 +78,13 @@ Base namespace: `rhizo/v1/`
 | `rhizo/v1/devices/{id}/status` | device | edge | 1 | **yes** |
 | `rhizo/v1/devices/{id}/config` | edge | device | 1 | **yes** |
 | `rhizo/v1/devices/{id}/policy` | edge | device | 1 | **yes** |
-| `rhizo/v1/devices/{id}/time` | edge | device | 1 | **no — never** |
+| `rhizo/v1/devices/{id}/time` | edge | device | 1 | **no - never** |
 | `rhizo/v1/devices/{id}/commands/water` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/tare` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/calibrate` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/result` | device | edge | 1 | no |
-| `rhizo/v1/devices/{id}/commands/result/ack` | edge | device | 1 | **no — never** |
-| `rhizo/v1/devices/{id}/events/ack` | edge | device | 1 | **no — never** |
+| `rhizo/v1/devices/{id}/commands/result/ack` | edge | device | 1 | **no - never** |
+| `rhizo/v1/devices/{id}/events/ack` | edge | device | 1 | **no - never** |
 
 **`telemetry` carries a batch**, not one measurement kind. One message per
 sampling cycle, so the sample set shares one envelope and one deduplication key
@@ -109,7 +109,7 @@ without losing history.
 **`commands/result/ack` closes the result loop** (§5.14), for exactly the same
 reason and by exactly the same mechanism. A `command.result` is ledger data: the
 edge's rolling 24-hour budget is derived from the rows results produce
-(SAFETY-006), so a result the edge never commits under-counts delivered volume —
+(SAFETY-006), so a result the edge never commits under-counts delivered volume -
 the direction that waters again too soon. QoS 1 does not close this loop, because
 QoS 1 acknowledges **hop by hop**: the PUBACK a device receives for its result is
 written by the broker on receipt, and says nothing about whether any edge read
@@ -126,7 +126,7 @@ whenever the message was published. This is the one topic where retention would
 be actively harmful in a way that is easy to introduce by accident, so it is
 stated twice: here, and in the retention rules below.
 
-### Retention rules — normative
+### Retention rules - normative
 
 - `status`, `config`, and `policy` MUST be published with the retain flag set.
 - **All other topics MUST NOT be published with the retain flag set.**
@@ -137,12 +137,12 @@ stated twice: here, and in the retention rules below.
 - **`time` in particular MUST NOT be retained.** A retained timestamp would be
   delivered to a reconnecting device as though current, moving its clock
   backwards to the moment of publication and making expired commands appear
-  valid — a direct route to violating SAFETY-002.
+  valid - a direct route to violating SAFETY-002.
 - **`events/ack` and `commands/result/ack` MUST NOT be retained**, for the same
   shape of reason. An acknowledgement is a statement about one moment: "as of
   now, this is committed here." Retained, the broker would repeat that statement
   to a device reconnecting hours later, and the device would delete buffered
-  history — or a pending result — on the strength of a claim about a database
+  history - or a pending result - on the strength of a claim about a database
   that may since have been restored from an older backup. Acknowledgements are
   live messages or they are nothing.
 
@@ -172,7 +172,7 @@ stated twice: here, and in the retention rules below.
 device's own output, and MQTT 3.1.1 offers no way to subtract a child from a
 wildcard and no "no local" subscription option. A device holding it was
 therefore delivered every result it published, and the rule had to be softened
-to "receive it but never act on it" — a property of the dispatch code rather
+to "receive it but never act on it" - a property of the dispatch code rather
 than of the wire, one refactor away from being untrue, and paid for in
 round-trips in the meantime.
 
@@ -235,7 +235,7 @@ Notes:
   synced clock MAY emit UUIDv4 and MUST set `clock_synced: false`.
 - **`device_id` is duplicated** in the payload deliberately. A receiver MUST
   reject a message where the payload `device_id` differs from the topic
-  `device_id` — the mismatch indicates misrouting or spoofing, and guessing is
+  `device_id` - the mismatch indicates misrouting or spoofing, and guessing is
   worse than refusing.
 - **`sequence` is not the dedup key.** It is used only for gap and regression
   detection. A device that reboots may legitimately reuse a sequence value.
@@ -257,7 +257,7 @@ Notes:
 
 ## 5. Message kinds and payloads
 
-### 5.1 Measurement kinds — normative
+### 5.1 Measurement kinds - normative
 
 Every measurement is a typed `kind` with **exactly one canonical unit** and a
 physical plausibility range, defined once in `rhizo-mqtt-contract` as compile-time
@@ -265,19 +265,19 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 
 | `kind` | Unit | Class | Valid range |
 |---|---|---|---|
-| `soil_moisture` | `vwc_percent` | scalar | 0.0 – 100.0 |
-| `soil_temperature` | `celsius` | scalar | −20.0 – 80.0 |
-| `soil_ec` | `us_cm` | scalar | 0 – 20000 |
-| `soil_ph` | `ph` | scalar | 0.0 – 14.0 |
-| `ambient_temperature` | `celsius` | scalar | −40.0 – 85.0 |
-| `ambient_humidity` | `percent_rh` | scalar | 0.0 – 100.0 |
-| `illuminance` | `lux` | scalar | 0.0 – 200000.0 |
-| `pot_weight` | `gram` | scalar | 0.0 – 100000.0 |
-| `tank_level` | `percent` | scalar | 0.0 – 100.0 |
-| `leak_state` | `boolean` | boolean | — |
-| `nitrate_concentration` | `mg_l` | scalar | 0.0 – 5000.0 |
-| `battery_voltage` | `volt` | scalar | 0.0 – 30.0 |
-| `battery_percent` | `percent` | scalar | 0.0 – 100.0 |
+| `soil_moisture` | `vwc_percent` | scalar | 0.0 - 100.0 |
+| `soil_temperature` | `celsius` | scalar | −20.0 - 80.0 |
+| `soil_ec` | `us_cm` | scalar | 0 - 20000 |
+| `soil_ph` | `ph` | scalar | 0.0 - 14.0 |
+| `ambient_temperature` | `celsius` | scalar | −40.0 - 85.0 |
+| `ambient_humidity` | `percent_rh` | scalar | 0.0 - 100.0 |
+| `illuminance` | `lux` | scalar | 0.0 - 200000.0 |
+| `pot_weight` | `gram` | scalar | 0.0 - 100000.0 |
+| `tank_level` | `percent` | scalar | 0.0 - 100.0 |
+| `leak_state` | `boolean` | boolean | - |
+| `nitrate_concentration` | `mg_l` | scalar | 0.0 - 5000.0 |
+| `battery_voltage` | `volt` | scalar | 0.0 - 30.0 |
+| `battery_percent` | `percent` | scalar | 0.0 - 100.0 |
 
 Rules:
 
@@ -285,14 +285,14 @@ Rules:
   **check, not a choice**: a sample whose `unit` disagrees with its `kind` MUST be
   rejected.
 - A receiver MUST decode an unrecognised `kind` to `Unknown`, MUST store the
-  sample, and MUST treat it as **advisory only** — it never gates actuation
+  sample, and MUST treat it as **advisory only** - it never gates actuation
   (SAFETY-012).
 - `battery_voltage` and `battery_percent` are **advisory telemetry and nothing
   more**. They are chartable and alertable like any other kind, and no watering
   or safety decision may read them
   ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7). A device that
-  cannot measure them omits them entirely — **absent, never zero, never a
-  guess** — and `battery_percent` is published only from a configured chemistry
+  cannot measure them omits them entirely - **absent, never zero, never a
+  guess** - and `battery_percent` is published only from a configured chemistry
   curve, for the same reason an uncalibrated probe publishes `null`.
 - `nitrate_concentration` is publishable **only** by a genuinely calibrated ion
   sensor, and SHOULD carry `calibration_ref`. There is deliberately **no kind for
@@ -339,7 +339,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `batch_id` | UUID | yes | groups the cycle; stored so charts can align samples |
-| `samples` | array | yes | 1–64 entries; an empty batch MUST NOT be published |
+| `samples` | array | yes | 1-64 entries; an empty batch MUST NOT be published |
 | `samples[].point` | string | no, default `"default"` | device_id grammar; e.g. `depth_30cm`, `ambient` |
 | `samples[].kind` | string | yes | §5.1 |
 | `samples[].value` | number \| boolean \| null | yes | `null` means "read failed"; see below |
@@ -352,7 +352,7 @@ Normative behaviour:
 
 - A read failure MUST publish the sample with `"value": null` and
   `"quality": "fault"`. It MUST NOT publish the last good value, and MUST NOT
-  omit the sample silently — a repeated stale value would defeat both staleness
+  omit the sample silently - a repeated stale value would defeat both staleness
   and stuck-sensor detection.
 - An uncalibrated sensor MUST publish `"quality": "uncalibrated"`. The edge stores
   it and MUST NOT use it for control (SAFETY-005, SAFETY-017).
@@ -414,7 +414,7 @@ reconnection, oldest first.
 | `events[].event_id` | UUID | generated **once** at buffering time; MUST be stable across every replay |
 | `events[].device_seq` | integer | strictly increasing for the lifetime of the device, across reboots; used to detect gaps and to acknowledge (§5.13) |
 | `events[].tier` | string | `audit` \| `telemetry` |
-| `events[].monotonic_ms` | integer | elapsed since boot — always meaningful |
+| `events[].monotonic_ms` | integer | elapsed since boot - always meaningful |
 | `events[].device_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
 
 Normative behaviour:
@@ -430,7 +430,7 @@ Normative behaviour:
   when the water went into the pot. Bindings are editable, and an isolated
   device is exactly the situation in which an operator has time to edit them:
   move the pump from plant A to plant B while A is alone, and A's autonomous
-  dose lands in B's budget. That is wrong in both directions at once — A, which
+  dose lands in B's budget. That is wrong in both directions at once - A, which
   really was watered, keeps a clean budget and may be watered again immediately,
   while B is charged for water it never received.
 
@@ -451,8 +451,8 @@ Normative behaviour:
 - A `history.gap` event MUST be emitted whenever eviction loses events, carrying
   the lost `device_seq` range and count (SAFETY-020).
 - **A `history.gap` marker takes its `device_seq` when it is first sent, not
-  when the loss occurs.** A run of losses is accumulated locally — range widened
-  and count raised — for as long as it has not been transmitted; the moment it
+  when the loss occurs.** A run of losses is accumulated locally - range widened
+  and count raised - for as long as it has not been transmitted; the moment it
   enters a replay batch it is fixed and never changes again, and any later loss
   opens a new marker with its own `event_id`.
 
@@ -461,7 +461,7 @@ Normative behaviour:
   smaller earlier version, permanently under-reporting the loss. And a marker
   that took its sequence at the moment of the first loss would sit *below*
   events buffered afterwards, so a cumulative acknowledgement covering those
-  events would also cover a marker the edge had never received — and, because
+  events would also cover a marker the edge had never received - and, because
   acknowledgement only moves forward, no later acknowledgement could ever cover
   it again. Allocating the sequence at send time makes a marker's sequence
   always higher than anything the edge could have acknowledged, because it did
@@ -554,7 +554,7 @@ short-lived transport marker has been pruned.
 
 `status` MUST be one of `"online"` or `"offline"`.
 
-#### Capabilities — normative
+#### Capabilities - normative
 
 `capabilities` is how a device **declares** what it can do. The edge MUST NOT
 assume any capability that was not declared: `device == pump controller` is not
@@ -568,7 +568,7 @@ an assumption this protocol permits
 | `sensors[].point` | default measurement point for its samples |
 | `sensors[].calibrated` | absent means "not applicable"; `false` means samples will carry `quality: "uncalibrated"` |
 | `actuators[].actuator_id` | stable, unique per device |
-| `actuators[].kind` | `irrigation_pump` in V1. `valve`, `grow_light`, `fan`, `heater`, `humidifier`, `fertiliser_dosing_pump` are **reserved** — representable, with no implementation and no automation semantics |
+| `actuators[].kind` | `irrigation_pump` in V1. `valve`, `grow_light`, `fan`, `heater`, `humidifier`, `fertiliser_dosing_pump` are **reserved** - representable, with no implementation and no automation semantics |
 
 A device with **no actuators** is a normal, fully supported device. An edge MUST
 reject a binding or a policy naming a capability the device did not declare.
@@ -578,11 +578,11 @@ active on this device, so the edge can detect policy drift the same way it
 detects config drift (§5.11).
 
 `connectivity.mode` is the device's own view: `connected`, or `isolated` with
-`isolated_ms` giving the elapsed duration. It is advisory — the edge determines
-liveness from message arrival — but it is what lets the UI say "this device ran
+`isolated_ms` giving the elapsed duration. It is advisory - the edge determines
+liveness from message arrival - but it is what lets the UI say "this device ran
 alone for six hours" after a reconnection.
 
-#### Power — normative
+#### Power - normative
 
 The `power` block is optional and reports the device's own view of its power
 mode, all of it **advisory** in the same sense as `connectivity`
@@ -592,7 +592,7 @@ mode, all of it **advisory** in the same sense as `connectivity`
 |---|---|
 | `mode` | `always_on` or `battery`, as actually applied |
 | `wake_interval_seconds` | the interval the device is actually using |
-| `expected_wake_ms` | **diagnostic only** — see below |
+| `expected_wake_ms` | **diagnostic only** - see below |
 | `wake_reason` | `timer`, `cold_boot`, `external`, `watchdog`, or an unrecognised value |
 | `battery_mv` | supply voltage, omitted where the hardware cannot measure it |
 | `awake_ms` | how long this wake has lasted so far |
@@ -602,7 +602,7 @@ on a *retained* message, and a retained timestamp applied to a clock is precisel
 the failure the `time` topic's retention prohibition exists to prevent (§3). Only
 `edge.time`, which is never retained, sets a clock. The edge derives the
 authoritative wake window from its own `received_at` plus the interval it
-configured, so a device with a wrong clock cannot make itself look punctual —
+configured, so a device with a wrong clock cannot make itself look punctual -
 the same reasoning that makes staleness use `received_at` (SAFETY-005).
 
 `wake_reason` is what lets the device distinguish a deep-sleep timer wake, where
@@ -648,13 +648,13 @@ payload:
 
 The LWT payload is fixed at connect time, so its `message_id` is generated then.
 A receiver MUST tolerate an LWT arriving with a `message_id` it has already seen
-(if the device reconnected and disconnected on the same will) — the dedup path
+(if the device reconnected and disconnected on the same will) - the dedup path
 handles it correctly by ignoring the duplicate.
 
 On a clean disconnect a device SHOULD publish `status: offline` with
 `reason: "shutdown"` before disconnecting.
 
-#### Announced sleep — normative
+#### Announced sleep - normative
 
 A device entering deep sleep MUST publish a retained `device.status` with
 `status: "offline"`, `reason: "sleeping"`, and its `power` block **before**
@@ -668,8 +668,8 @@ resolves to *unexpectedly absent*, never to *peacefully asleep* (SAFETY-012,
 SAFETY-021).
 
 An announcement is valid only if it carries a `power` block declaring
-`mode: "battery"` and a `wake_interval_seconds` within `60 – 86400`. A receiver
-MUST **reject** an announcement that does not — never clamp it, and never open a
+`mode: "battery"` and a `wake_interval_seconds` within `60 - 86400`. A receiver
+MUST **reject** an announcement that does not - never clamp it, and never open a
 window on a default. The three ways to fail are an out-of-range interval, a
 non-battery declaration, and a missing block, and each has a fixture under
 `test/fixtures/protocol/invalid/status_sleep_wake_interval/`; the accepted form
@@ -680,7 +680,7 @@ is an ordinary unexplained absence, so the device derives `isolated`.
 announcing still fires `connection_lost`, which is what keeps an announced sleep
 distinguishable from a crash, a flat battery, or an unplugged node. Only an
 announcement opens a wake window, and the window is bounded by the edge's own
-clock — so a sleeping device that stops waking surfaces as absent rather than
+clock - so a sleeping device that stops waking surfaces as absent rather than
 hiding in the sleep state indefinitely.
 
 ### 5.7 `device.config` → `config` (retained, edge → device)
@@ -709,20 +709,20 @@ hiding in the sleep state indefinitely.
 | Field | Type | Range |
 |---|---|---|
 | `config_version` | integer | monotonically increasing, edge-owned |
-| `telemetry_interval_seconds` | integer | 10 – 3600 |
-| `pump.ml_per_second` | float | 0.1 – 100.0 |
+| `telemetry_interval_seconds` | integer | 10 - 3600 |
+| `pump.ml_per_second` | float | 0.1 - 100.0 |
 | `pump.enabled` | boolean | `false` stops a running dose on receipt |
-| `pump.run_limit_seconds` | integer, optional | 1 – 20; can only shorten a run |
-| `pump.cooldown_seconds` | integer, optional | 0 – 86400 |
-| `tank.min_percent` | float | 0.0 – 100.0 |
+| `pump.run_limit_seconds` | integer, optional | 1 - 20; can only shorten a run |
+| `pump.cooldown_seconds` | integer, optional | 0 - 86400 |
+| `tank.min_percent` | float | 0.0 - 100.0 |
 | `power.mode` | enum | `always_on` \| `battery` |
-| `power.wake_interval_seconds` | integer | 60 – 86400 |
-| `power.sensor_warmup_ms` | integer | 0 – 60000 |
-| `power.awake_budget_seconds` | integer | 5 – 300 |
+| `power.wake_interval_seconds` | integer | 60 - 86400 |
+| `power.sensor_warmup_ms` | integer | 0 - 60000 |
+| `power.awake_budget_seconds` | integer | 5 - 300 |
 
-#### Power — normative
+#### Power - normative
 
-The whole `power` block is **optional**, and its absence means `always_on` —
+The whole `power` block is **optional**, and its absence means `always_on` -
 today's behaviour, and the behaviour of every device built before the block
 existed ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §5).
 
@@ -731,7 +731,7 @@ An **unrecognised `mode` MUST decode to `always_on`**, not to an error and not t
 must never choose it (SAFETY-012).
 
 `wake_interval_seconds` is validated against its range and **rejected, never
-clamped** — a silently clamped interval would put the Edge's computed wake window
+clamped** - a silently clamped interval would put the Edge's computed wake window
 and the device's timer permanently out of agreement, which is exactly the
 disagreement SAFETY-021 depends on not existing.
 
@@ -784,7 +784,7 @@ does not recognise, so an attempt to smuggle `max_ml_per_run` has no effect.
 | `issued_at_ms` | integer | edge clock, Unix epoch ms UTC |
 | `expires_at_ms` | integer | MUST be > `issued_at_ms` |
 
-#### Device validation — normative order
+#### Device validation - normative order
 
 The device MUST evaluate these checks in this order and MUST publish a
 `command.result` for every outcome:
@@ -829,7 +829,7 @@ Steps 10 and 12 clamp; every other failure rejects. Step 13 **MUST** complete
 before step 14, so an interrupted dose is detectable on the next boot.
 
 **Step 13a is a device-local precondition on persistence, not a step of the
-shared gate.** `validate_water_command` implements steps 1–12 and knows nothing
+shared gate.** `validate_water_command` implements steps 1-12 and knows nothing
 about it; a device applies 13a *after* the gate has already accepted, so it can
 only ever turn an acceptance into a refusal and never the reverse. It is written
 here so the reason a device may emit is documented in one place, not because the
@@ -839,7 +839,7 @@ A device retains every `command.result` until the edge acknowledges it (§5.14),
 so one that waters while the edge is down accumulates unacknowledged results in
 a bounded durable ledger. When that ledger is full the device cannot record what
 a further dose delivered, and an unrecorded dose under-counts the edge's rolling
-24-hour budget (SAFETY-006) — the direction that waters again too soon. Refusing
+24-hour budget (SAFETY-006) - the direction that waters again too soon. Refusing
 is the fail-closed reading, and it clears itself: every acknowledgement frees a
 slot. See
 [ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result
@@ -849,7 +849,7 @@ ledger for the capacity and the reasoning.
 `NaN` or `Infinity`, so a non-finite value reaching the gate means the reading or
 the configuration is unusable, not that the condition is satisfied. Every
 comparison against `NaN` is false, so a gate written only as `value <= limit`
-would *pass* a `NaN` and water on unusable evidence — the exact SAFETY-012
+would *pass* a `NaN` and water on unusable evidence - the exact SAFETY-012
 failure. Steps 7, 9 and 11 therefore name their non-finite inputs explicitly and
 map each to the refusal its usable counterpart would produce: an unreadable tank
 level or an unusable tank minimum is `tank_unknown` (not `tank_low`, which is a
@@ -862,7 +862,7 @@ device whose calibration is absent or non-positive cannot compute a bounded run
 duration, so the pump is genuinely unavailable and MUST be refused before the
 division is reached.
 
-The reference implementation of steps 1–12 is
+The reference implementation of steps 1-12 is
 `rhizo_mqtt_contract::validate_water_command`, which both the simulator and the
 firmware call. There MUST NOT be a second implementation
 ([ADR-008](../adr/008-shared-code-simulator-and-firmware.md)).
@@ -887,7 +887,7 @@ firmware call. There MUST NOT be a second implementation
 measure the delivered volume, and its delivered volume counts toward
 `FIRMWARE_MAX_DAILY_ML`.
 
-#### Calibration goes through the full §5.8 gate — normative
+#### Calibration goes through the full §5.8 gate - normative
 
 A calibration run is a real dose into a real pot from a real reservoir. It can
 overflow, it can run a pump dry, and it can be issued while a leak is detected.
@@ -902,7 +902,7 @@ synthetic_ml := run_seconds × config.pump.ml_per_second
 ```
 
 where `pump.ml_per_second` is the value from the currently applied
-`device.config` (§5.6) — the same figure the device uses to time an ordinary
+`device.config` (§5.6) - the same figure the device uses to time an ordinary
 dose. The synthetic volume is what the gate sees as `requested_ml`; the
 `command_id`, `issued_at_ms`, and `expires_at_ms` are the calibration's own.
 
@@ -910,7 +910,7 @@ Consequences, which follow rather than being separate rules:
 
 - Steps 10 and 11 apply. A calibration whose implied volume exceeds
   `FIRMWARE_MAX_ML_PER_RUN` is **clamped**, and the result reports
-  `clamped: true` together with the duration that actually ran — which is the
+  `clamped: true` together with the duration that actually ran - which is the
   number a calibration needs, and is why clamping is more useful here than
   refusing. One that would exceed the daily total is refused with
   `over_daily_max`.
@@ -967,15 +967,15 @@ over_daily_max   result_ledger_full  cooldown_active
 ```
 
 `result_ledger_full` and `cooldown_active` were **added within v1** and are the
-only ones that are not steps of the shared gate — see §5.8 step 13a and §9's change log. An edge that
+only ones that are not steps of the shared gate - see §5.8 step 13a and §9's change log. An edge that
 predates it decodes it to `unknown`, which is the conservative reading: a
 refusal is still a refusal.
 
-#### Durability — normative
+#### Durability - normative
 
 A result is **ledger data, not a sample.** The edge's rolling 24-hour budget is
 derived from the rows results produce (SAFETY-006), so a result that is lost
-under-counts delivered volume — the direction that waters again too soon. It is
+under-counts delivered volume - the direction that waters again too soon. It is
 therefore retried until it is *known* to be durable, and only an
 acknowledgement from the edge establishes that.
 
@@ -1014,7 +1014,7 @@ acknowledgement from the edge establishes that.
 > acknowledges the QoS 1 publish, for up to 60 s", which made a device's retry
 > depend on a hop that does not reach the edge. Nothing on the wire was removed;
 > `command.result` is byte-identical, and a device implementing the old rule
-> still interoperates — it simply loses a result the edge fails to commit, which
+> still interoperates - it simply loses a result the edge fails to commit, which
 > is the defect. See §9 Change log.
 
 ---
@@ -1083,12 +1083,12 @@ policies for every plant this device serves.
 | `enabled` | **default `false`**; offline autonomy is opted into per plant |
 | `actuator.dose_ml` | a **value**, never a formula; the only dose the device may deliver |
 | `control_measurement.kind` | MUST be a **recognised scalar** kind (§5.1). `trigger_below` / `resume_above` / `confirm_duration_ms` are numeric-threshold semantics with no meaning for a boolean kind such as `leak_state`, and an unrecognised kind is advisory and can never gate actuation (SAFETY-012). A boolean safety input is a **veto**, declared under `safety` or `required_measurements`, never the control measurement. |
-| `control_measurement.resume_above` | MUST be > `trigger_below` — hysteresis |
+| `control_measurement.resume_above` | MUST be > `trigger_below` - hysteresis |
 | `required_measurements` | absent or stale ⇒ refuse to actuate (SAFETY-017) |
 | `advisory_measurements` | recorded; MUST NOT gate actuation |
 | all durations | milliseconds, measured on the device's **monotonic** clock |
 
-#### Device behaviour — normative
+#### Device behaviour - normative
 
 A device MUST apply **validate → stage → verify → activate → acknowledge**, and
 MUST NOT begin using a policy before activation completes (SAFETY-019):
@@ -1115,7 +1115,7 @@ Further requirements:
 - A policy whose `policy_version` is **less than or equal to** the applied
   version MUST be ignored. This defends against a retained-message replay after a
   rollback silently regressing the device.
-- Power loss at any step MUST leave exactly one valid policy active — the
+- Power loss at any step MUST leave exactly one valid policy active - the
   previous one before step 5, the new one after (SAFETY-019).
 - A policy MUST NOT contain any field that could raise a firmware hard limit.
   Unrecognised fields are ignored, so an attempt to smuggle `max_ml_per_run` has
@@ -1123,7 +1123,7 @@ Further requirements:
 - Removing a plant's policy is expressed by publishing it with
   `"enabled": false` and a higher `policy_version`, **not** by omitting it. An
   omitted plant retains its last policy, because a dropped MQTT message must not
-  be able to silently disable — or silently enable — autonomy.
+  be able to silently disable - or silently enable - autonomy.
 
 ### 5.12 `edge.time` → `time` (edge → device, **never retained**)
 
@@ -1144,7 +1144,7 @@ already has. There is no NTP client on the device and no NTP daemon on the Edge
 |---|---|---|---|
 | `edge_time_ms` | integer | yes | the Edge's wall clock, Unix epoch ms UTC, sampled at publish time |
 
-#### Triggering — normative
+#### Triggering - normative
 
 No request topic exists. The device's retained `device.status` already announces
 it, and that is the Edge's trigger:
@@ -1158,7 +1158,7 @@ it, and that is the Edge's trigger:
    it is synchronised. The existing status message is the request; adding a
    dedicated request topic would be a second way to say the same thing.
 
-#### Applying a synchronisation — normative
+#### Applying a synchronisation - normative
 
 ```text
 on receipt of edge.time:
@@ -1178,13 +1178,13 @@ difference matters. MQTT QoS 1 permits redelivery, so the same `edge_time_ms`
 can arrive any number of times. If an equal value refreshed
 `synced_at_monotonic`, a single captured or redelivered message replayed
 indefinitely would hold `clock_synced` true forever while the device learned
-nothing new about the Edge's clock — the validity window would measure *message
+nothing new about the Edge's clock - the validity window would measure *message
 arrival*, not *synchronisation freshness*. **Only a strictly newer Edge timestamp
 may extend the validity window.**
 
 Refusing to go backwards fails in the safe direction for the other half of the
-rule: an older `edge.time` arriving after a newer one — MQTT gives no ordering
-guarantee across a reconnect — would move the device clock backwards and make
+rule: an older `edge.time` arriving after a newer one - MQTT gives no ordering
+guarantee across a reconnect - would move the device clock backwards and make
 expired commands look valid again. A device clock slightly *ahead* of the Edge
 expires commands sooner, which is conservative.
 
@@ -1194,13 +1194,13 @@ practically never carry an equal millisecond value, so the strict rule costs
 nothing in normal operation.
 
 The device treats `edge_time_ms` as the time at **receipt**. The resulting error
-is one-way broker latency — milliseconds on a LAN, three orders of magnitude
+is one-way broker latency - milliseconds on a LAN, three orders of magnitude
 inside `MAX_CLOCK_SKEW_SECONDS`. **No round-trip estimation, offset filtering, or
 NTP-style discipline is required or permitted**; this mechanism only has to be
 comfortably inside the skew allowance, and a real clock algorithm here would be
 unjustified complexity in firmware.
 
-#### Validity — normative
+#### Validity - normative
 
 ```text
 clock_synced  ==  (monotonic_now − synced_at_monotonic) < TIME_SYNC_MAX_AGE_SECONDS
@@ -1216,11 +1216,11 @@ not "an SNTP transaction succeeded".
 
 Both are compile-time constants in `rhizo-mqtt-contract`, **not configurable**.
 Drift over the full 1800 s is about 180 ms even for a poor ±100 ppm oscillator,
-so the max age is not bounded by drift — it bounds how long a device may keep
+so the max age is not bounded by drift - it bounds how long a device may keep
 accepting commands without confirming that the Edge is still there and still
 agrees about the time.
 
-#### Reconnection and rejection — normative
+#### Reconnection and rejection - normative
 
 - After connecting or reconnecting, a device MUST NOT accept a water command
   until synchronisation is established. Until then every water command is refused
@@ -1230,7 +1230,7 @@ agrees about the time.
   only actuation on Edge authority that is withheld.
 - Losing MQTT means losing synchronisation refresh. Offline autonomy is
   unaffected because it runs on the monotonic clock
-  ([ADR-015](../adr/015-device-offline-autonomy.md)) — but on reconnect, Edge
+  ([ADR-015](../adr/015-device-offline-autonomy.md)) - but on reconnect, Edge
   commands stay refused until a fresh `edge.time` is applied.
 - The Edge MUST NOT assume a reconnecting device is synchronised. It learns the
   device's own view from `clock_synced` in `device.status`.
@@ -1257,14 +1257,14 @@ buffer can be emptied.
 | `boot_id` | UUID | yes | the device boot this acknowledgement is addressed to |
 | `through_device_seq` | integer | yes | every event at or below this `device_seq` is durably committed on the edge |
 
-#### Cumulative, not a list — normative
+#### Cumulative, not a list - normative
 
 `through_device_seq` is a **prefix**: it says "everything up to and including
 this sequence is committed", not "these particular events are committed". A list
 of `event_id`s would be the obvious alternative and is the wrong shape here.
 
 A device buffer is bounded and a replay is built as `device_seq`-ordered slices
-of the whole buffer, so every batch the edge can commit *is* a prefix — the
+of the whole buffer, so every batch the edge can commit *is* a prefix - the
 information a list would carry beyond a prefix does not exist. Against that, a
 list grows with the backlog, so the acknowledgement for the worst outage is the
 largest message, arriving exactly when the link is least able to carry it; and
@@ -1272,7 +1272,7 @@ it forces the device to hold a set and compute a difference, on the part with
 the least RAM. A prefix is a single integer, is idempotent by construction, and
 degrades to a no-op rather than to partial deletion.
 
-#### Publishing — normative
+#### Publishing - normative
 
 - The edge MUST NOT publish an `event.ack` before the transaction that persists
   those events has **committed**. Acknowledging on receipt, or from a buffer, or
@@ -1280,8 +1280,8 @@ degrades to a no-op rather than to partial deletion.
   history the edge does not have. The order is: receive → persist → commit →
   acknowledge.
 - `through_device_seq` MUST be the highest sequence such that every event at or
-  below it has been committed. If a batch is committed out of order — which QoS
-  1 permits — the edge acknowledges only up to the last contiguous sequence, and
+  below it has been committed. If a batch is committed out of order - which QoS
+  1 permits - the edge acknowledges only up to the last contiguous sequence, and
   the device keeps replaying the rest. A prefix that skips a hole is a lie about
   what the edge holds.
 - The edge MUST set `boot_id` to the `boot_id` of the replay being acknowledged.
@@ -1292,17 +1292,17 @@ degrades to a no-op rather than to partial deletion.
   all.** `device_seq` is zero-based, so 0 is a real sequence and cannot double
   as "nothing committed"; a device receiving `through_device_seq: 0` discards
   sequence 0. This is reachable whenever a device's remaining buffer starts
-  above everything the edge holds — after the edge lost its replay progress, or
+  above everything the edge holds - after the edge lost its replay progress, or
   where the events below the buffer were acknowledged to an earlier edge. The
   device simply replays again. Silence is the only truthful message here, and
   is a clarification of the prefix rule above rather than a change to it: no
   field is added, removed, or retyped.
 - An acknowledgement is advisory in one direction only: losing one costs a
   repeated replay, so the edge is not required to retry it. It MUST NOT retry it
-  by *raising* the sequence to cover events committed since — that is a new
-  acknowledgement and is fine — but MUST NOT lower it.
+  by *raising* the sequence to cover events committed since - that is a new
+  acknowledgement and is fine - but MUST NOT lower it.
 
-#### Applying — normative
+#### Applying - normative
 
 On receiving an `event.ack`, a device:
 
@@ -1323,7 +1323,7 @@ On receiving an `event.ack`, a device:
 
 - The discard and the record MUST be one durable step. A device that recorded
   the acknowledgement without discarding would replay events it has already
-  been told about — harmless. One that discarded without recording, then
+  been told about - harmless. One that discarded without recording, then
   restarted, would be unable to tell what it had already discarded. If only one
   can happen, it must be the first.
 - A device MUST NOT publish anything in response to an `event.ack`. There is no
@@ -1340,7 +1340,7 @@ edge-side reconciliation that decides *when* a plant leaves `Uncertain`, and
 what a gap marker means for a watering decision, is safety policy and belongs to
 M6 (SAFETY-016, SAFETY-020). M3 owns durable ingest and the acknowledgement
 itself: persist, commit, acknowledge. Neither milestone may implement the other's
-half — an edge that acknowledged without persisting would satisfy M3's shape and
+half - an edge that acknowledged without persisting would satisfy M3's shape and
 destroy M6's guarantee.
 
 ---
@@ -1364,7 +1364,7 @@ a device the broker's acknowledgement, not the edge's.**
 |---|---|---|---|
 | `command_id` | UUID | yes | the result the edge has durably committed |
 
-#### Per `command_id`, not cumulative — normative
+#### Per `command_id`, not cumulative - normative
 
 §5.13 can acknowledge a **prefix** because replayed events carry a total order,
 `device_seq`. Results have no such order: a `command_id` is a UUID minted by
@@ -1374,7 +1374,7 @@ The acknowledgement therefore names exactly the result it covers.
 This costs one message per result, which is the right price: results are as rare
 as doses, whereas a replay is a backlog.
 
-#### Publishing — normative
+#### Publishing - normative
 
 - The edge MUST NOT publish a `command.result.ack` before the transaction that
   persists the result has **committed**. The order is: receive → settle →
@@ -1395,7 +1395,7 @@ as doses, whereas a replay is a backlog.
   acknowledged. The acknowledgement is an obligation to the device, not an input
   to the gate.
 
-#### Applying — normative
+#### Applying - normative
 
 On receiving a `command.result.ack`, a device:
 
@@ -1415,8 +1415,8 @@ On receiving a `command.result.ack`, a device:
 
 A persistent edge session would make the *broker* redeliver a message the edge
 accepted but did not acknowledge, which sounds like the same guarantee and is
-not. It moves durability into the broker — the one participant in this protocol
-that holds no application state and is explicitly replaceable — where a broker
+not. It moves durability into the broker - the one participant in this protocol
+that holds no application state and is explicitly replaceable - where a broker
 restarted without persistence, a queue limit, or a session expiry loses it
 again. It also says nothing about whether the edge *process* committed, which is
 the question. The edge's session is clean on purpose, and durability between a
@@ -1424,7 +1424,7 @@ device and the edge is carried end to end by §5.13 and this section.
 
 ---
 
-## 6. Deduplication — normative
+## 6. Deduplication - normative
 
 Receivers MUST use `message_id` as the transport deduplication key. Because
 transport markers are retained for a bounded period, every durable effect MUST
@@ -1457,7 +1457,7 @@ only to detect gaps and regressions, which are recorded as diagnostic events.
 **Replayed offline events** (§5.4) deduplicate durably on their device-generated
 `event_id` inside the same transaction as the bounded transport marker. The device MUST
 generate each `event_id` once, at buffering time, and MUST NOT regenerate it on
-replay — a regenerated id would defeat deduplication and create duplicate
+replay - a regenerated id would defeat deduplication and create duplicate
 watering history (SAFETY-016).
 
 Deduplication is also why a `history.gap` marker is immutable once sent (§5.4):
@@ -1486,7 +1486,7 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 
 1. Configure LWT before connecting.
 2. Connect with `clean_session = true`.
-3. Subscribe to the eight exact topics of §3 — `config`, `policy`, `time`,
+3. Subscribe to the eight exact topics of §3 - `config`, `policy`, `time`,
    `events/ack`, `commands/result/ack`, and the three `commands/*` topics. No
    wildcard: a device MUST NOT subscribe to a filter that matches a topic it
    publishes, and `commands/result/ack` is a distinct exact topic from
@@ -1496,13 +1496,13 @@ Receivers MUST NOT assume ordered delivery. Specifically:
    commands with `clock_unsynced`.
 5. Resume telemetry on schedule. A device MUST NOT flush a backlog of buffered
    telemetry beyond its bounded ring.
-6. Republish every `command.result` still held in NVS — that is, every result
+6. Republish every `command.result` still held in NVS - that is, every result
    no `command.result.ack` has retired (§5.14), not merely those that failed to
    publish.
 7. **Replay buffered offline events** (§5.4) in `device_seq` order, in batches,
    setting `"complete": true` on the final batch. Any accumulated `history.gap`
    is sealed and takes its `device_seq` at this point (§5.4). Events MUST be
-   retained until an `event.ack` (§5.13) covers them — not merely until the
+   retained until an `event.ack` (§5.13) covers them - not merely until the
    broker has acked the publish. The same rule governs results: **the broker's
    publish ack retires neither.**
 
@@ -1532,13 +1532,13 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 Within `v1`:
 
 - **Additive changes only.** New optional fields MAY be added at any time.
-  Receivers MUST ignore unknown fields — `#[serde(default)]` and no
+  Receivers MUST ignore unknown fields - `#[serde(default)]` and no
   `deny_unknown_fields` on inbound types.
 - Making an optional field required, removing a field, renaming a field,
   changing a type, or changing a unit is **breaking** and requires `v2`.
 - Adding an enum variant (a new `reason`, a new `kind`) is breaking for a
   receiver that matches exhaustively. Receivers MUST therefore treat unknown
-  enum values as an explicit "unknown" variant and handle it conservatively —
+  enum values as an explicit "unknown" variant and handle it conservatively -
   for safety-relevant enums, "unknown" means the safe branch (SAFETY-012).
 
 A `v2` uses the `rhizo/v2/` namespace, allowing v1 and v2 devices to coexist on
@@ -1547,7 +1547,7 @@ one broker indefinitely. Full process in
 
 ### Change log within v1
 
-**2026-12-20 — pump operating limits (M11).** Additive; no version bump.
+**2026-12-20 - pump operating limits (M11).** Additive; no version bump.
 
 *Added:* optional `pump.run_limit_seconds` and `pump.cooldown_seconds` (§5.7),
 and the `cooldown_active` refusal (§5.10, step 13b). They can only shorten or
@@ -1556,7 +1556,7 @@ refuse a dose; the firmware maxima stay compile-time constants. A device acts on
 newer configuration with `enabled = true` after every boot before it will pump.
 A dose that ends early reports the volume for the time it actually ran.
 
-**2026-09-02 — the pending-result ledger's refusal reason (M9-011).** Additive;
+**2026-09-02 - the pending-result ledger's refusal reason (M9-011).** Additive;
 **no version bump, and none was needed.**
 
 *Added:* the `result_ledger_full` value of `command.result.reason` (§5.10), and
@@ -1572,18 +1572,18 @@ correctly-behaving device indistinguishable from a broken one.
 unacknowledged results it holds, **evicting oldest first**". That permission
 predates the ledger analysis and is not safe as written: an evicted result
 removes a quantity the edge's rolling 24-hour budget is derived from, and the
-edge learns nothing at all — unlike a `history.gap`, which reports a lost
+edge learns nothing at all - unlike a `history.gap`, which reports a lost
 *record* the edge can see and reason about. The bound stays permitted; the
 eviction does not.
 
 Backward compatible in both directions. Step 13a is a **device-local
-precondition**, not a step of the shared gate — `validate_water_command` is
-unchanged and still implements steps 1–12 — and both ends already decode an
+precondition**, not a step of the shared gate - `validate_water_command` is
+unchanged and still implements steps 1-12 - and both ends already decode an
 unrecognised `reason` to `unknown`, so an edge or a device that predates this
 still interoperates. No field was removed, retyped, or given a new meaning, and
 no topic, retention, or QoS rule changed.
 
-**2026-08-31 — result durability and dose attribution (post-M6 correction).**
+**2026-08-31 - result durability and dose attribution (post-M6 correction).**
 Additive throughout; **no version bump, and none was needed.** Two defects were
 found by tracing existing guarantees rather than by a failing test, and both
 were places where v1 relied on a property MQTT does not have.
@@ -1593,7 +1593,7 @@ were places where v1 relied on a property MQTT does not have.
 the optional `detail.plant_id` on a `watering.offline_autonomous` event (§5.4).
 
 *Changed:* §5.10's retry rule. It read "retried until the broker acknowledges
-the QoS 1 publish, for up to 60 s" — a hop-by-hop guarantee described as though
+the QoS 1 publish, for up to 60 s" - a hop-by-hop guarantee described as though
 it were end to end. The broker PUBACKs a device on receipt, so a result could be
 lost by an edge that crashed between receipt and its commit, and the device,
 already acknowledged, would never send it again. A lost `completed` under-counts
@@ -1611,7 +1611,7 @@ has no way to retire; one that omits `detail.plant_id` gets binding-based
 attribution, which is what every v1 device got before. No field was removed,
 retyped, or given a new meaning, and no retention or QoS rule changed.
 
-**2026-08-28 — battery and deep-sleep device mode
+**2026-08-28 - battery and deep-sleep device mode
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).** Additive
 throughout; **no version bump, and none was needed.** Added: the
 `battery_voltage` and `battery_percent` measurement kinds (§5.1, the designed
@@ -1622,8 +1622,8 @@ and the `sleeping` offline reason (§5.6).
 No topic was added, no retention or QoS rule changed, and the device subscription
 set was still exactly seven exact topics at that date (it became eight on
 2026-08-31, above). Holding commands for a sleeping device
-is entirely an edge-side mechanism — an intent persisted in SQLite and turned
-into an ordinary command once the device is awake — so nothing about command
+is entirely an edge-side mechanism - an intent persisted in SQLite and turned
+into an ordinary command once the device is awake - so nothing about command
 delivery, command TTL, or `edge.time` changed on the wire
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4).
 
@@ -1649,11 +1649,11 @@ assume a silent device is merely asleep).
 | unrecognised `kind` in a sample | **store the sample**, mark it advisory-only; never gate actuation on it |
 | `unit` disagrees with the sample's `kind` | reject that sample, `reason="unit_mismatch"`; keep the rest of the batch |
 | empty `samples` array | reject the message, `reason="empty_batch"` |
-| replayed event with a duplicate `event_id` | ignored by the dedup path — the normal, expected outcome |
+| replayed event with a duplicate `event_id` | ignored by the dedup path - the normal, expected outcome |
 | `NaN` / `Infinity` | treat as out of range |
 
 The last row is the important asymmetry: a message with one bad field is
-partially usable and MUST NOT be discarded whole — the good fields may be
+partially usable and MUST NOT be discarded whole - the good fields may be
 exactly what the safety logic needs. A message whose *identity* is inconsistent
 is untrustworthy in its entirety and MUST be rejected.
 
@@ -1697,7 +1697,7 @@ An implementation is conformant when:
 - [ ] an invalid or interrupted policy update leaves the previous policy active
 - [ ] the device subscribes to eight **exact** topics and to no wildcard
 - [ ] no subscription matches a topic the device publishes, `commands/result`
-      included — checked as a subscription-set property, not as "ignored on
+      included - checked as a subscription-set property, not as "ignored on
       receipt"
 - [ ] a `watering.offline_autonomous` event names the plant it dosed in
       `detail.plant_id`, and the edge charges that plant rather than whichever

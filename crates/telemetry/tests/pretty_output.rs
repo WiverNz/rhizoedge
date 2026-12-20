@@ -61,7 +61,7 @@ fn pretty_output_is_human_readable_and_keeps_fields_visible() {
     let out = buf.take();
     assert!(!out.is_empty(), "pretty output must not be empty");
 
-    // Not JSON — this is the format a person reads.
+    // Not JSON - this is the format a person reads.
     assert!(
         serde_json::from_str::<serde_json::Value>(out.lines().next().unwrap()).is_err(),
         "pretty output should not be JSON: {out}"

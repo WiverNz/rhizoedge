@@ -4,8 +4,8 @@
 //! about 1500 µs means stop, shorter means forward. DFRobot's own library sends
 //! them at 50 Hz and keeps sending the stop pulse while idle, so this does too.
 //!
-//! What the board does when the pulses are *missing* — before this code runs,
-//! during a reset, with a broken wire — is not documented and must be measured
+//! What the board does when the pulses are *missing* - before this code runs,
+//! during a reset, with a broken wire - is not documented and must be measured
 //! before motor power is connected.
 //!
 //! The pin arrives from the board profile. This file names none.
@@ -23,9 +23,9 @@ use rhizo_node_app::pump_run::{drive, PumpArming, PumpOutput};
 
 /// Pulse repetition, as DFRobot's library uses.
 pub const PULSE_HZ: u32 = 50;
-/// Middle of the documented 1400–1600 µs stop window.
+/// Middle of the documented 1400-1600 µs stop window.
 const STOP_US: u32 = 1500;
-/// Near full forward speed, inside the documented 500–1400 µs window.
+/// Near full forward speed, inside the documented 500-1400 µs window.
 const FORWARD_US: u32 = 600;
 /// How late the main task may be before the independent guard takes over.
 const GUARD_MARGIN_MS: u32 = 250;

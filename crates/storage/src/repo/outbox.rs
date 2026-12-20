@@ -77,7 +77,7 @@ impl EventKind {
     ///
     /// The catalogue is the *vocabulary* the cloud accepts, and it was written
     /// ahead of the features that fill it. Fertilisation has no edge feature at
-    /// all in v1 — no table, no route, no ingest path — so there is nothing
+    /// all in v1 - no table, no route, no ingest path - so there is nothing
     /// truthful to emit, and inventing an emitter would be worse than saying so.
     /// The cloud still recognises and projects the kind, so a later milestone
     /// adds an emitter and nothing else.
@@ -250,7 +250,7 @@ pub const SYNCED_RETENTION_MS: i64 = 24 * 3_600_000;
 ///
 /// The boundary is `<=`, so a row synced exactly `SYNCED_RETENTION_MS` ago goes.
 /// "Pruned after 24 h" is a deadline, not a half-open interval, and a `<` here
-/// would leave the exact-boundary row alive until the next pass — reachable
+/// would leave the exact-boundary row alive until the next pass - reachable
 /// whenever the clock is injected rather than sampled, which is every test.
 ///
 /// A `synced` row with a `NULL` `synced_at` is deleted regardless of age. It is
@@ -283,7 +283,7 @@ pub async fn prune_synced(db: &EdgeDb, now: i64, limit: u32) -> Result<u64, Stor
 ///    column exists at all: the ledger of what the machine did to a living plant
 ///    is not disposable, and a cap that could delete it would be a cap on
 ///    honesty. Only `measurement.sample` is low tier.
-/// 2. **The cap is measured over unsynced rows** — `pending` *and*
+/// 2. **The cap is measured over unsynced rows** - `pending` *and*
 ///    `quarantined`. Synced rows are [`prune_synced`]'s business and are on
 ///    their way out anyway; counting them would prune live history to make room
 ///    for receipts.
@@ -292,7 +292,7 @@ pub async fn prune_synced(db: &EdgeDb, now: i64, limit: u32) -> Result<u64, Stor
 ///    counted `status!='synced'` but deleted only `status='pending'`, which made
 ///    low-tier *quarantined* rows pure pressure: they inflated the excess, so
 ///    each one evicted an extra live pending row, and nothing could ever remove
-///    them — an unbounded class hiding inside the mechanism that exists to bound
+///    them - an unbounded class hiding inside the mechanism that exists to bound
 ///    growth.
 ///
 /// **The cap can therefore be exceeded, and that is correct.** Under pressure
@@ -400,7 +400,7 @@ mod tests {
 
     /// Retention retires *delivered* rows. A row still waiting to be delivered,
     /// or quarantined for an operator to look at, is history the edge still
-    /// holds — age is not a reason to lose it, and only `status` says otherwise.
+    /// holds - age is not a reason to lose it, and only `status` says otherwise.
     #[tokio::test]
     async fn retention_never_removes_pending_or_quarantined_rows() {
         let db = fresh().await;
@@ -450,7 +450,7 @@ mod tests {
     }
 
     /// A `synced` row with no `synced_at` cannot age out of a `<=` comparison,
-    /// so it would live for ever — the one thing this module must not have.
+    /// so it would live for ever - the one thing this module must not have.
     /// Unreachable through `synced()`, deleted anyway if it ever appears.
     #[tokio::test]
     async fn a_synced_row_with_no_timestamp_is_not_an_unbounded_class() {
@@ -599,7 +599,7 @@ mod tests {
     ///
     /// This is the test that makes a name like `device.capabilities_changed`
     /// impossible to keep: the ADR says `device.capabilities`, and any constant
-    /// that does not appear there — or any ADR kind with no constant — fails
+    /// that does not appear there - or any ADR kind with no constant - fails
     /// here rather than surviving to a live deployment.
     #[test]
     fn catalogue_matches_adr_005() {
@@ -632,7 +632,7 @@ mod tests {
     /// A source scan rather than a runtime probe: emission is spread across
     /// ingest, plant, binding, command, and reconciliation paths that no single
     /// unit test can drive, but every one of them has to name its constant.
-    /// The constant has to be spelled `EventKind::NAME` at the call site — an
+    /// The constant has to be spelled `EventKind::NAME` at the call site - an
     /// aliased import would hide it from this scan, which is a small price for a
     /// check that needs no database, no broker, and no cloud to run.
     #[test]
@@ -664,7 +664,7 @@ mod tests {
     /// nothing else is allowed to.
     ///
     /// `emit` takes `EventKind`, which makes an undocumented kind a compile
-    /// error — but only for callers that go through `emit`. A hand-rolled
+    /// error - but only for callers that go through `emit`. A hand-rolled
     /// `INSERT INTO pending_cloud_events` elsewhere would put any string it
     /// liked in the `kind` column and reach the cloud as an unknown kind. This
     /// asserts the single-writer property the module doc claims.

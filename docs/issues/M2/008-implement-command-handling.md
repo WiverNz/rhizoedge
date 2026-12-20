@@ -1,4 +1,4 @@
-# Issue M2-008 — Implement command handling through the shared validator
+# Issue M2-008 - Implement command handling through the shared validator
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-006, M2-007
 
@@ -15,7 +15,7 @@ Handle water, tare, and calibrate commands with hardware-identical refusal behav
 ## Scope
 
 - Dispatch on the three exact `commands/*` topics of protocol §3
-- **Every** water command goes through `validate_water_command` — no other path exists
+- **Every** water command goes through `validate_water_command` - no other path exists
 - `Accept` runs the pump model; `Reject` publishes the reason; `AlreadyExecuted` republishes the stored result
 - NVS-equivalent persistence written **before** actuation
 - A `command.result` published for every command including rejections
@@ -24,7 +24,7 @@ Handle water, tare, and calibrate commands with hardware-identical refusal behav
 
 ## Non-goals
 
-- A bypass flag of any kind — explicitly forbidden.
+- A bypass flag of any kind - explicitly forbidden.
 
 ## Dependencies
 
@@ -55,7 +55,7 @@ daily total.
 - [x] A result is published for every command, rejections included.
 - [x] `grep -c validate_water_command` shows exactly one call site. *(Checked by
       `tests/single_actuation_path.rs`, which counts **call expressions** and
-      ignores comments — see the Verification note below.)*
+      ignores comments - see the Verification note below.)*
 
 ## Verification
 
@@ -68,7 +68,7 @@ cargo test -p device-simulator --test single_actuation_path
 The bare `grep … | wc -l` counts the `use` statement and every doc comment that
 names the function, so it reports more than one against a codebase that
 documents itself. The property is "one **call site**", which
-`tests/single_actuation_path.rs` checks directly — it counts call expressions,
+`tests/single_actuation_path.rs` checks directly - it counts call expressions,
 skips comment lines, asserts the single call is in `command.rs`, and additionally
 asserts that no `force_water`/`debug_water`/`raw_pump`/`test_bypass` shortcut
 exists. To inspect by hand:
@@ -81,7 +81,7 @@ grep -rn 'validate_water_command(' crates/device-simulator/src | grep -v '^\s*//
 
 - `safety_001` duplicate command single actuation.
 - `safety_002` expired rejected.
-- `safety_007_simulator_refuses_like_hardware` — publish 10000 ml directly to the broker.
+- `safety_007_simulator_refuses_like_hardware` - publish 10000 ml directly to the broker.
 - Result published for every outcome.
 - Daily total accumulation and reset.
 

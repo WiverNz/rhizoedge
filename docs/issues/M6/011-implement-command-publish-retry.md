@@ -1,4 +1,4 @@
-# Issue M6-011 — Implement command publish retry with a fixed command_id
+# Issue M6-011 - Implement command publish retry with a fixed command_id
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-009, M0-007
 
@@ -16,13 +16,13 @@ Retry publication safely.
 ## Scope
 
 - Retry at most 3 times with 200 ms base, 2 s cap
-- **Always the same `command_id`** — never generate a new one
+- **Always the same `command_id`** - never generate a new one
 - After 3 failures: mark `failed`, transition to `Recheck`, **create no watering event**
 - Count outcomes in `watering_commands_total{outcome}`
 
 ## Non-goals
 
-- Retrying the pump itself — the device never does that.
+- Retrying the pump itself - the device never does that.
 
 ## Dependencies
 

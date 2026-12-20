@@ -1,4 +1,4 @@
-# Issue M2-010 — Assert no retained messages on command or telemetry topics
+# Issue M2-010 - Assert no retained messages on command or telemetry topics
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008
 
@@ -27,7 +27,7 @@ Make the mistake impossible to commit unnoticed.
 
 ## Non-goals
 
-- Enforcing it in the broker — Mosquitto has no such control.
+- Enforcing it in the broker - Mosquitto has no such control.
 
 ## Dependencies
 
@@ -50,7 +50,7 @@ This is SCEN-015.
 - [x] Nothing is received on `telemetry` or `actuator`.
 - [x] Nothing is received on `events`.
 - [x] Nothing is received on `time`, after at least one `edge.time` has been
-      published in the cycle — so the assertion cannot pass vacuously.
+      published in the cycle - so the assertion cannot pass vacuously.
 - [x] Deliberately setting retain on a command publish fails the test.
 - [x] Deliberately setting retain on an `edge.time` publish fails the test.
 

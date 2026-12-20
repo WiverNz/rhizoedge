@@ -2,7 +2,7 @@
 //!
 //! Different plants legitimately disagree about what a reading means: the same
 //! room temperature is fine for one plant and critical for another. Thresholds
-//! therefore belong to the **plant**, not to the sensor — which is why two
+//! therefore belong to the **plant**, not to the sensor - which is why two
 //! plants can hold different policies for one shared probe.
 //!
 //! # Profiles seed and then stop mattering
@@ -352,7 +352,7 @@ mod tests {
     }
 
     /// A profile seeds once. Editing it afterwards changes nothing that has
-    /// already been seeded — there is no reference back to it to change.
+    /// already been seeded - there is no reference back to it to change.
     #[test]
     fn a_profile_seeds_and_then_stops_mattering() {
         let mut profile = PlantProfile::default_seed(ProfileId::from_uuid(uuid::Uuid::nil()));

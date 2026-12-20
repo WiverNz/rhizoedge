@@ -37,7 +37,7 @@ passwd          text eol=lf
 *.bat       text eol=crlf
 *.cmd       text eol=crlf
 
-# Binary — never touched, never diffed as text.
+# Binary - never touched, never diffed as text.
 *.png       binary
 *.jpg       binary
 *.jpeg      binary

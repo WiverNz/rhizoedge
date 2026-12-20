@@ -1,8 +1,8 @@
-# ADR-018 — Battery and deep-sleep device mode
+# ADR-018 - Battery and deep-sleep device mode
 
 ## Status
 
-Accepted — 2026-08-28. Contract and edge model delivered by the dated post-M4
+Accepted - 2026-08-28. Contract and edge model delivered by the dated post-M4
 battery-compatibility correction, durable command delivery
 in M6, end-to-end scenarios in M8, firmware mechanics in M9, measurement in M10,
 presentation in M12, fleet operations in M13, solar and field power in M14.
@@ -16,7 +16,7 @@ semantics of `edge.time` and of command TTL are unchanged, and §4 below explain
 why they did not need to change. It does **not** amend
 [ADR-015](015-device-offline-autonomy.md) or
 [ADR-006](006-irrigation-state-machine-ownership.md) either. Sleeping introduces
-no second watering authority — a sleeping device is a device that is sometimes
+no second watering authority - a sleeping device is a device that is sometimes
 unreachable, and this project already has a complete answer for that.
 
 ## Context
@@ -53,7 +53,7 @@ deep-sleep current says almost nothing about a board's.
 
 A device announces its intent to sleep before it disconnects, and the edge
 records an **expected wake window** derived from its own clock. Absence inside
-that window is `sleeping`. Absence outside it is `isolated` — the existing state
+that window is `sleeping`. Absence outside it is `isolated` - the existing state
 for a device that has gone quiet unexpectedly.
 
 ```text
@@ -69,14 +69,14 @@ already carried "offline unexpectedly" and keeps that meaning unchanged.
 
 **A sleeping device that misses its wake window becomes `isolated`.** The
 expected-sleep state is bounded by construction and cannot absorb a device that
-has stopped waking — which is the whole failure mode a "quiet is fine now" state
+has stopped waking - which is the whole failure mode a "quiet is fine now" state
 would otherwise introduce. This is SAFETY-021.
 
 Announcement is a clean shutdown: the retained `device.status` carries
 `status: "offline"` with `reason: "sleeping"`. A device that drops its session
 without announcing fires its Last Will with `reason: "connection_lost"` exactly
 as before, and is `isolated`. An unrecognised reason is treated as
-`connection_lost` — uncertainty resolves to *unexpectedly absent*, never to
+`connection_lost` - uncertainty resolves to *unexpectedly absent*, never to
 *peacefully asleep* (SAFETY-012).
 
 ### 2. The edge's clock owns the wake window, not the device's
@@ -101,7 +101,7 @@ sleeping device that is not merely slow, it is wrong: the message would sit in
 the broker for up to a wake interval and arrive carrying a TTL minted before the
 device went to sleep.
 
-The edge instead persists an **intent** — what the operator asked for — and mints
+The edge instead persists an **intent** - what the operator asked for - and mints
 the actual command at the moment the device is awake:
 
 ```text
@@ -132,7 +132,7 @@ Three properties fall out of this, and they are why it is shaped this way:
 
 **At most one open water intent per plant.** A second request while one is
 pending returns 409 naming the pending intent. Without this, an impatient
-operator could queue several doses that all deliver at one wake — the rolling cap
+operator could queue several doses that all deliver at one wake - the rolling cap
 would still bound the total (SAFETY-006), but arriving at the cap by accident is
 not a design.
 
@@ -151,7 +151,7 @@ the time a reconnecting device sees it, which is the intent"
 It does not, because the command is minted at delivery. The device receives a
 command issued seconds ago, from an edge it has just synchronised with, and
 evaluates it under exactly the rules it already had. **No change to TTL, to
-`edge.time`, or to SAFETY-002 is required** — the latency lives in the intent,
+`edge.time`, or to SAFETY-002 is required** - the latency lives in the intent,
 which is an edge-side record with its own operator-visible expiry, and never on
 the wire.
 
@@ -271,7 +271,7 @@ the same behaviour with the safety property untouched.
 
 **`no_std` firmware for lower idle power.** Not decided here. ADR-007 already
 records it as reconsiderable for battery nodes, and the trait-based HAL keeps the
-option open. M10-012's measurement is what should decide it — noting that
+option open. M10-012's measurement is what should decide it - noting that
 deep-sleep current is dominated by board hardware rather than by whether the
 firmware links `std`, so this is likely to be the wrong lever.
 
@@ -299,7 +299,7 @@ Negative, accepted:
   interval. This is inherent, is surfaced explicitly as `pending_for_device_wake`,
   and is not hidden behind a spinner.
 - A new persisted intent table, a new liveness state, and a new firmware power
-  path — three places where a bug can hide, in the milestone-spanning way that is
+  path - three places where a bug can hide, in the milestone-spanning way that is
   hardest to test. Mitigated by SCEN-110…SCEN-117, which run against the
   simulator with no hardware.
 - The energy budget is dominated by awake time rather than by sleep current
@@ -309,7 +309,7 @@ Negative, accepted:
 ## Risks
 
 - **The sleep state becomes a place where dead devices hide.** *Mitigation:*
-  SAFETY-021 and the bounded window — a device is `sleeping` only inside a window
+  SAFETY-021 and the bounded window - a device is `sleeping` only inside a window
   the edge computed, and `isolated` the moment it is overdue.
 - **The measured complete-system sleep current makes the target unreachable.**
   *Mitigation:* M10-012 measures before anything is claimed, and the numbers in
@@ -318,7 +318,7 @@ Negative, accepted:
 - **Sleep and offline autonomy interact in the accounting.** A device that sleeps
   *and* is isolated exercises both mechanisms at once. *Mitigation:* §6's rule is
   narrow and testable, and SCEN-115 is exactly this combination.
-- **Solar quietly becomes load-bearing** — a reviewer decides that a device with a
+- **Solar quietly becomes load-bearing** - a reviewer decides that a device with a
   full battery may water more freely. *Mitigation:* §7 states the prohibition in
   the same terms as the other gate inputs, and no power field is an input to
   `IrrigationInputs`.

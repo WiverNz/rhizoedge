@@ -1,7 +1,7 @@
 {
   // Workspace checks and operational tasks for the broker and MQTT inspection.
   //
-  // Nothing here is required to build the project — `cargo build` does that.
+  // Nothing here is required to build the project - `cargo build` does that.
   // CodeLLDB builds launch binaries through its Cargo integration; these tasks
   // keep the things a developer does constantly one keystroke away.
   "version": "2.0.0",

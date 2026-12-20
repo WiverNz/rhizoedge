@@ -1,4 +1,4 @@
-//! Deep sleep — **the one `esp_deep_sleep` call site** (F-090-51).
+//! Deep sleep - **the one `esp_deep_sleep` call site** (F-090-51).
 //!
 //! There is exactly one function in this firmware that can put the chip to
 //! sleep, it lives in this file, and it takes a

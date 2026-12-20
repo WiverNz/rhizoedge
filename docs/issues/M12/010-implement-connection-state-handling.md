@@ -1,6 +1,6 @@
-# Issue M12-010 — Implement connection state handling
+# Issue M12-010 - Implement connection state handling
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M12-003
@@ -8,7 +8,7 @@
 ## Context
 
 PRD 120: an operator checking on a plant during a network problem needs to see
-the last known state **with its age** — never a blank screen, and never a stale
+the last known state **with its age** - never a blank screen, and never a stale
 value presented as current.
 
 ## Goal

@@ -1,4 +1,4 @@
-# Issue M13-014 — Add the MSRV and current-stable CI matrix
+# Issue M13-014 - Add the MSRV and current-stable CI matrix
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-013
 

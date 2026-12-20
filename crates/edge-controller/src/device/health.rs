@@ -13,14 +13,14 @@ pub const STALE_FLOOR_SECONDS: i64 = 15 * 60;
 /// `DeviceConfig::validate` accepts `telemetry_interval_seconds` in
 /// `10..=3600`, so nothing the edge publishes can ask for a slower cadence than
 /// this. It is the ceiling on how far a device-declared field may widen a
-/// freshness window — see [`liveness_interval_seconds`].
+/// freshness window - see [`liveness_interval_seconds`].
 pub const MAX_CONFIGURABLE_INTERVAL_SECONDS: i64 = 3_600;
 
 /// SAFETY-005's control-freshness formula: `max(15 min, 3 x telemetry interval)`.
 ///
 /// This is the threshold that decides whether a measurement is fresh enough to
 /// *act on*. It takes the telemetry cadence and nothing else. **No power field,
-/// no `wake_interval_seconds`, and no device timestamp may ever reach it** — a
+/// no `wake_interval_seconds`, and no device timestamp may ever reach it** - a
 /// device that could widen this window could make a three-day-old moisture
 /// reading look like grounds for watering, which is precisely what SAFETY-005
 /// exists to forbid. M6's gate calls this function; the liveness flag below is a
@@ -35,7 +35,7 @@ pub const fn max_sample_age_seconds(telemetry_interval_seconds: i64) -> i64 {
     }
 }
 
-/// The cadence the *liveness* indication uses, which is where — and only where —
+/// The cadence the *liveness* indication uses, which is where - and only where -
 /// a battery device's wake interval widens anything.
 ///
 /// A battery device that samples every 15 minutes genuinely has a 15-minute
@@ -46,7 +46,7 @@ pub const fn max_sample_age_seconds(telemetry_interval_seconds: i64) -> i64 {
 /// forbids. It is therefore capped at the slowest cadence the edge itself would
 /// ever configure. Above that cap the answer is unchanged from an always-on
 /// device, and the device's honest connectivity state stays `sleeping` until its
-/// edge-computed `overdue_at` — the two indications answer different questions
+/// edge-computed `overdue_at` - the two indications answer different questions
 /// and are allowed to disagree.
 pub fn liveness_interval_seconds(
     power_mode: &str,
@@ -390,7 +390,7 @@ mod staleness {
     /// "the slowest cadence the edge will ever configure, tripled" and the gate
     /// clamps every freshness limit to it. The two constants live in different
     /// crates because the domain may not read a device row, so nothing but this
-    /// test stops them drifting — and a drift would make the clamp either
+    /// test stops them drifting - and a drift would make the clamp either
     /// tighter than a legitimate configuration or wider than the bound it is
     /// meant to backstop.
     #[test]

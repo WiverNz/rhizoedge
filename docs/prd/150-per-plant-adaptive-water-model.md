@@ -1,4 +1,4 @@
-# PRD 150 — Per-Plant Adaptive Water Model
+# PRD 150 - Per-Plant Adaptive Water Model
 
 > **Deferred, 2026-11-22:** This is future scope, not a prerequisite for
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
@@ -19,9 +19,9 @@
 
 ## Summary
 
-Teach the Edge the water behaviour of one *specific physical setup* — this
+Teach the Edge the water behaviour of one *specific physical setup* - this
 plant, in this pot, in this substrate, with the probe at this depth, in this
-room, this season — and use it to answer questions the static policy cannot:
+room, this season - and use it to answer questions the static policy cannot:
 when will this plant be dry, what does a millilitre actually do here, and is
 today's behaviour normal for this plant.
 
@@ -50,7 +50,7 @@ The consequences are concrete:
   root-bound, cracked, or been moved into direct sun looks exactly like a pot
   that is fine.
 
-Everything needed to fix this is already recorded and already durable —
+Everything needed to fix this is already recorded and already durable -
 `measurements`, `watering_events`, `commands`, and the manual-watering detector.
 What is missing is somewhere to keep the conclusion, and a rule for how much
 authority a conclusion may have.
@@ -59,14 +59,14 @@ authority a conclusion may have.
 
 1. A per-plant `HydrationModel`: a learned drying rate, a learned dose response,
    and a confidence, scoped to a **model epoch**.
-2. Deterministic estimators in `rhizo-domain` — pure, clock-free, replayable,
+2. Deterministic estimators in `rhizo-domain` - pure, clock-free, replayable,
    and explainable without statistics vocabulary.
 3. A durable observation ledger that survives the 90-day raw-measurement prune,
    so the model does not depend on unbounded raw retention.
 4. An explicit epoch model, so a repot, a substrate change, or a moved probe
    ends a model rather than quietly poisoning it.
 5. Cold-start and low-confidence behaviour that is **exactly today's behaviour**.
-6. A four-stage rollout — `disabled`, `shadow`, `advisory`, `adaptive` — with
+6. A four-stage rollout - `disabled`, `shadow`, `advisory`, `adaptive` - with
    shadow mode recording what the model would have done against what the static
    policy did.
 7. An explanation surface that answers "why 28 ml?" with numbers, not adjectives.
@@ -110,8 +110,8 @@ proposal beside it. The operator can compare the two at any time.
 
 **Reaching confidence.** After enough clean drying segments and dose responses
 in the current epoch, confidence reaches `Medium`. In `advisory` mode the
-recommendation surface starts carrying the adaptive block —
-`expected_dry_at`, `estimated_response_per_ml`, `proposed_ml` — while
+recommendation surface starts carrying the adaptive block -
+`expected_dry_at`, `estimated_response_per_ml`, `proposed_ml` - while
 `recommended_ml` remains the static dose.
 
 **Adaptive watering.** The operator sets `adaptive_mode: "adaptive"`. The plant
@@ -129,11 +129,11 @@ superseded and kept, and behaviour returns to the static policy until confidence
 rebuilds.
 
 **A sensor is moved.** The operator rebinds or replaces the control sensor. The
-binding change opens a new epoch automatically — no operator action, because the
+binding change opens a new epoch automatically - no operator action, because the
 one thing worse than a reset nobody asked for is a model nobody knows is stale.
 
 **Going away for the weekend.** The operator opens the plant and reads
-"expected dry threshold: 2.6 days, confidence high" — the question the static
+"expected dry threshold: 2.6 days, confidence high" - the question the static
 system could never answer.
 
 ## Functional requirements
@@ -216,12 +216,12 @@ semantics: it discards inference, never a limit.
 
 Three layers, kept separate on purpose.
 
-**Raw observations — already exist, nothing added.** `measurements`,
+**Raw observations - already exist, nothing added.** `measurements`,
 `watering_events`, `commands`, `plant_events`. Raw measurements are pruned at 90
 days and the model must not depend on them beyond that; that is what the derived
 layer is for.
 
-**Derived observations — new, durable, bounded.**
+**Derived observations - new, durable, bounded.**
 
 ```sql
 plant_hydration_epochs(
@@ -241,7 +241,7 @@ plant_dose_responses(
   status, created_at)
 ```
 
-**Learned state — one row per plant, rebuildable from the layer above.**
+**Learned state - one row per plant, rebuildable from the layer above.**
 
 ```sql
 plant_hydration_model(
@@ -288,8 +288,8 @@ the `now` the caller passes, never from a clock read inside the estimator.
 median of the per-observation values (`slope_vwc_per_day`, or `vwc_per_ml`), the
 median absolute deviation from it, and reject anything further than
 `MAD_OUTLIER_K * MAD`. Median-based rather than mean-based, because the single
-observation this rule exists to survive — a repot that escaped the epoch
-machinery — is exactly the one that drags a mean.
+observation this rule exists to survive - a repot that escaped the epoch
+machinery - is exactly the one that drags a mean.
 
 **Drying rate.** Weighted least squares of `end_vwc - start_vwc` against segment
 duration in days, through the origin, over the surviving observations. Answers
@@ -297,7 +297,7 @@ duration in days, through the origin, over the surviving observations. Answers
 on any non-finite intermediate.
 
 **Dose response.** Weighted least squares of `rise_vwc` against `delivered_ml`,
-**through the origin** — zero millilitres produce zero rise, and fitting an
+**through the origin** - zero millilitres produce zero rise, and fitting an
 intercept invites the model to claim a plant gets wetter from being asked
 politely. Answers `None` below `MIN_RESPONSES` observations, on the same two
 other conditions.
@@ -309,7 +309,7 @@ not finite.
 
 **Dose proposal.**
 `proposed_ml = (target_recovery_vwc - vwc) / vwc_per_ml`, then
-`clamped_ml = clamp(proposed_ml, min_effective_ml, automation.dose_ml)` —
+`clamped_ml = clamp(proposed_ml, min_effective_ml, automation.dose_ml)` -
 SAFETY-022, applied in one place.
 
 **Environmental adjustment.** None in V1. `mean_ambient_c` and
@@ -356,7 +356,7 @@ disabled ──▶ shadow ──▶ advisory ──▶ adaptive
 ```
 
 Mode and learning state are independent. A plant in `adaptive` mode with
-`cold_start` confidence behaves exactly like a plant in `disabled` mode — that
+`cold_start` confidence behaves exactly like a plant in `disabled` mode - that
 is F-150-13, and it is the cold-start safety property.
 
 ## Failure modes
@@ -369,7 +369,7 @@ is F-150-13, and it is the cold-start safety property.
 | Non-finite intermediate | Estimator answers `None`; a metric counts it |
 | Latest reading stale or invalid | No `expected_dry_at`, no proposal; the gate refuses automatic watering as it does today |
 | Manual watering inside a segment | Segment discarded, not fitted |
-| Undetected small manual watering | Biases the drying rate slower — the conservative direction |
+| Undetected small manual watering | Biases the drying rate slower - the conservative direction |
 | Sensor replaced or moved | Epoch opens automatically; model returns to `cold_start` |
 | Sensor stuck | `sensor_stuck_state` already suppresses the samples; segments starve and confidence decays |
 | Long measurement outage | Epoch opens on the next sample after `EPOCH_STALE_DAYS` |
@@ -398,21 +398,21 @@ observations → estimators → confidence gate → proposal
 
 Every existing invariant keeps its existing enforcement point. Specifically:
 
-- **SAFETY-005** — the model never relaxes staleness, never supplies a reading,
+- **SAFETY-005** - the model never relaxes staleness, never supplies a reading,
   and never substitutes a projection for a measurement. A projection is not an
   observation, and `expected_dry_at` is never an input to the gate.
-- **SAFETY-006** — the cap is still derived from rows and still *refuses* rather
+- **SAFETY-006** - the cap is still derived from rows and still *refuses* rather
   than clamping. A smaller adaptive dose may fit where a larger static one did
   not; the 24-hour total remains bounded, which is what the invariant states.
-- **SAFETY-012** — every estimator answers `Option`, and `None` means the static
+- **SAFETY-012** - every estimator answers `Option`, and `None` means the static
   policy answers. There is no `unwrap_or_default` on a learned value and no
   catch-all arm on a confidence match.
-- **SAFETY-013/014** — the device's offline behaviour is untouched; no learned
+- **SAFETY-013/014** - the device's offline behaviour is untouched; no learned
   number reaches an `OfflinePolicy`.
-- **SAFETY-018** — a monitoring-only plant can hold a full hydration model and
+- **SAFETY-018** - a monitoring-only plant can hold a full hydration model and
   still has no actuation path. `expected_dry_at` on a plant with no pump is one
   of the feature's better uses.
-- **SAFETY-007** — the firmware ceiling is unchanged and unreachable from here;
+- **SAFETY-007** - the firmware ceiling is unchanged and unreachable from here;
   the clamp's upper bound is already below it.
 
 There is **no override, force, or bypass parameter** anywhere in this milestone,
@@ -446,7 +446,7 @@ plant's own history next to lockouts and threshold crossings.
 
 Deterministic first, and the `TestClock` makes every case reproducible.
 
-**Unit, in `rhizo-domain`** — cold start, insufficient observations, a clean
+**Unit, in `rhizo-domain`** - cold start, insufficient observations, a clean
 linear drying history, a noisy one, injected outliers, repeated watering events,
 recency weighting, non-finite inputs, an absent estimate, confidence transitions
 in both directions, and the clamp in all four regions (below the floor, inside,
@@ -464,7 +464,7 @@ above the ceiling, and a ceiling below the floor).
 - An adaptive decision never issues a volume a static decision with the same
   inputs would not have been permitted to issue.
 
-**Integration, in `edge-controller`** — restart mid-learning changes no
+**Integration, in `edge-controller`** - restart mid-learning changes no
 recommendation; a binding change opens an epoch; an epoch change makes prior
 observations unreadable to the estimators; shadow mode issues nothing; a
 detected manual watering discards the segment containing it; a stale reading
@@ -476,7 +476,7 @@ above `dose_ml` is clamped; a proposal cannot cross the rolling cap; a proposal
 cannot shorten a cooldown; a model cannot clear a lockout; and a corrupt or
 missing model falls back to the static policy.
 
-**Scenario suite** — M15-014 registers the end-to-end cases in
+**Scenario suite** - M15-014 registers the end-to-end cases in
 `docs/testing/failure-scenarios.md` and allocates their identifiers at that
 point, since the registry's numbering is contiguous and allocating early would
 leave holes.
@@ -511,13 +511,13 @@ leave holes.
 
 ## Dependencies
 
-- **M13** — a real, multi-plant, hardware-verified deployment producing the
+- **M13** - a real, multi-plant, hardware-verified deployment producing the
   history the estimators need. M15-001 depends on M13-017.
-- **M11** — a real pump. `delivered_ml` from real hardware is what makes a dose
+- **M11** - a real pump. `delivered_ml` from real hardware is what makes a dose
   response an observation rather than an assumption.
-- **M10** — real probes, and M10-010's gravimetric check, which is the only thing
+- **M10** - real probes, and M10-010's gravimetric check, which is the only thing
   that distinguishes probe drift from plant change.
-- **M12** — not a dependency. The API is complete without a screen, and the UI
+- **M12** - not a dependency. The API is complete without a screen, and the UI
   work to consume it is a later M12 addition rather than a reopening.
 
 ## Open questions
@@ -525,7 +525,7 @@ leave holes.
 1. **Environmental normalisation.** Ambient temperature and illuminance are
    recorded per observation and unused by V1. Whether the second version
    normalises the drying rate against them, or segments the model by season, is
-   open — and cannot be answered before a year of one plant's data exists.
+   open - and cannot be answered before a year of one plant's data exists.
 2. **`target_recovery_vwc`.** The proposal aims at a recovery target that V1
    derives from `target_min_vwc` plus `recovery_delta_vwc`. Whether that deserves
    to be its own authored field is open; adding a field is easy and removing one
@@ -550,7 +550,7 @@ leave holes.
 - Anomaly detection consuming the recorded prediction error (drying much faster
   than baseline, a dose producing no response, a step change in sensor values).
 - Seasonal segmentation of the model, once a year of data exists.
-- Learned absorption time — already recorded as post-V1 in
+- Learned absorption time - already recorded as post-V1 in
   [PRD 060](060-irrigation-control-and-safety.md) and a natural third estimator.
 - Consuming verified delivery (flow sensing) as a first-class observation weight.
 - A UI screen for the model, its history, and its explanation

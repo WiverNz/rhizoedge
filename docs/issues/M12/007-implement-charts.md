@@ -1,4 +1,4 @@
-# Issue M12-007 — Implement inline SVG charts
+# Issue M12-007 - Implement inline SVG charts
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -7,7 +7,7 @@
 
 ## Context
 
-ADR-009: charts are inline SVG generated in Leptos — no JavaScript charting
+ADR-009: charts are inline SVG generated in Leptos - no JavaScript charting
 library, because that would reintroduce the toolchain this project excludes.
 
 ## Goal
@@ -24,7 +24,7 @@ Render the time series that make trends legible.
 
 ## Non-goals
 
-- Zoom and hover tooltips — deferred; the band and markers carry most of the value.
+- Zoom and hover tooltips - deferred; the band and markers carry most of the value.
 
 ## Dependencies
 
@@ -37,7 +37,7 @@ explanation: the operator sees the plant drying toward the band's lower edge and
 a dose arresting it. That combination is most of the chart's value, which is why
 interactivity is deferred rather than prioritised.
 
-Gaps must render as gaps, not as interpolated lines — an interpolated gap hides
+Gaps must render as gaps, not as interpolated lines - an interpolated gap hides
 exactly the outage the operator needs to see.
 
 ## Acceptance criteria

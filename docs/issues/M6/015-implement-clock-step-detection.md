@@ -1,12 +1,12 @@
-# Issue M6-015 — Implement edge clock step detection
+# Issue M6-015 - Implement edge clock step detection
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-007
 
 ## Context
 
 [ADR-013](../../adr/013-clock-and-time-semantics.md) §"Edge clock steps": a
-forward step on the **edge host** — which is genuinely NTP-synced, unlike the
-devices — drops older watering events out of the rolling window early,
+forward step on the **edge host** - which is genuinely NTP-synced, unlike the
+devices - drops older watering events out of the rolling window early,
 potentially permitting an extra dose. The asymmetry is deliberate: backwards is
 safe, forwards locks out.
 
@@ -41,7 +41,7 @@ accepting that the daily cap can be bypassed by an NTP correction, which is
 exactly the class of subtle safety hole SAFETY-012 exists to close.
 
 A backward step makes the window include more history, so the cap becomes more
-conservative — safe, and logged for diagnosis only.
+conservative - safe, and logged for diagnosis only.
 
 ## Acceptance criteria
 

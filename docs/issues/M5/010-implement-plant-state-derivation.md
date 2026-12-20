@@ -1,4 +1,4 @@
-# Issue M5-010 — Implement plant state derivation
+# Issue M5-010 - Implement plant state derivation
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-009
 
@@ -33,7 +33,7 @@ Do not merge these two state concepts, however tempting. `WaterRecommended`
 with automation disabled is a normal, stable, indefinite condition; the
 irrigation machine would have nothing useful to say about it.
 
-Persist transitions, not every evaluation — a 30-second tick would otherwise
+Persist transitions, not every evaluation - a 30-second tick would otherwise
 write thousands of rows recording that nothing changed.
 
 ## Acceptance criteria

@@ -1,4 +1,4 @@
-# Issue M12-011 — Add packaging and WebView2 bootstrapping
+# Issue M12-011 - Add packaging and WebView2 bootstrapping
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -24,7 +24,7 @@ Produce installable builds on the target platforms.
 
 ## Non-goals
 
-- Code signing — V1 ships unsigned, documented not solved.
+- Code signing - V1 ships unsigned, documented not solved.
 
 ## Dependencies
 

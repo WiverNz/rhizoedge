@@ -5,8 +5,8 @@
 //!            + fertilisation events (step increase, then slow decay)
 //! ```
 //!
-//! EC rising as soil dries is the real relationship — the dissolved salts stay
-//! put while the water leaves, so concentration goes up — and reproducing it is
+//! EC rising as soil dries is the real relationship - the dissolved salts stay
+//! put while the water leaves, so concentration goes up - and reproducing it is
 //! what keeps the EC trend logic honest. A model where EC ignored moisture would
 //! let a controller "detect" fertiliser in what is really just a dry pot.
 //!
@@ -34,7 +34,7 @@ pub struct EcParams {
     /// Whether the probe is factory-calibrated.
     ///
     /// `false` is the honest default for a cheap probe, and it makes the device
-    /// publish `quality: "uncalibrated"` — which the edge stores but must not
+    /// publish `quality: "uncalibrated"` - which the edge stores but must not
     /// use for control (SAFETY-017).
     pub calibrated: bool,
 }
@@ -154,7 +154,7 @@ mod tests {
         assert!(an_hour_later < after, "and it decays");
         assert!(
             an_hour_later > before,
-            "slowly — an hour must not erase it entirely"
+            "slowly - an hour must not erase it entirely"
         );
 
         for _ in 0..(24 * 30) {

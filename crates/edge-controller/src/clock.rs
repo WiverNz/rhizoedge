@@ -15,7 +15,7 @@ use std::time::Instant;
 /// The two variants are genuinely different clocks, and collapsing them would
 /// break [`control::clock_step`](crate::control::clock_step) silently. That
 /// detector's whole method is to compare the wall clock against an independent
-/// monotonic reference — its module doc opens with "comparing the wall clock
+/// monotonic reference - its module doc opens with "comparing the wall clock
 /// against itself cannot reveal a step". A clock defined as
 /// `anchor + monotonic_elapsed` *is* the monotonic clock wearing a wall-clock
 /// hat: the divergence is zero by construction, no NTP step can ever be
@@ -23,7 +23,7 @@ use std::time::Instant;
 ///
 /// The same anchoring would also hide the correction itself. ADR-013 assumes
 /// the edge host is genuinely NTP-synced, and an edge that boots before the
-/// network is up would keep its wrong start time for the life of the process —
+/// network is up would keep its wrong start time for the life of the process -
 /// then hand it to every device, because `edge.time` is the devices' only
 /// source of wall time.
 ///

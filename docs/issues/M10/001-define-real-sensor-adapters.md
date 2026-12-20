@@ -1,6 +1,6 @@
-# Issue M10-001 — Define the real sensor adapter structure
+# Issue M10-001 - Define the real sensor adapter structure
 
-> **Execution scope, 2026-11-22:** **Status: IMPLEMENTED — software prototype; physical verification pending.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: IMPLEMENTED - software prototype; physical verification pending.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M9-005, M9-010, M9-012

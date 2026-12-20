@@ -8,7 +8,7 @@
 //! isolation scenario in M8 exercise rules the hardware does not follow.
 //!
 //! Documentation mentions are excluded and code is not, because the two issues
-//! M2 recorded — greps that matched `use` statements and doc comments — are the
+//! M2 recorded - greps that matched `use` statements and doc comments - are the
 //! mistake this file exists not to repeat.
 
 // A panic in a test is a failed assertion, not an unhandled failure: the
@@ -142,7 +142,7 @@ fn exactly_one_function_drives_the_pump() {
 }
 
 /// F-090-42, made structural. This crate has no ESP-IDF dependency at all, so
-/// an `esp_idf_*` symbol here does not compile — but the check is cheap and it
+/// an `esp_idf_*` symbol here does not compile - but the check is cheap and it
 /// is what a reader of ADR-007 will look for.
 #[test]
 fn the_application_layer_names_no_esp_idf_symbol() {

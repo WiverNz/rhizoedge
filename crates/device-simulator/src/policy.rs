@@ -145,7 +145,7 @@ pub fn validate_against_capabilities(
 
     // ADR-015 §7 step 2: "every referenced kind/point is producible by a
     // declared sensor". Advisory measurements are included even though they
-    // never gate actuation — a policy naming a sensor the device does not have
+    // never gate actuation - a policy naming a sensor the device does not have
     // is a provisioning mistake, and refusing it is how the operator finds out
     // now rather than during an isolation.
     let referenced = std::iter::once((
@@ -179,7 +179,7 @@ pub fn validate_against_capabilities(
 /// Merges accepted policies into the active set, replacing per plant.
 ///
 /// Per plant, never wholesale. Protocol §5.11: removing a plant's policy is an
-/// `enabled: false` republish at a higher version, **not** an omission — "an
+/// `enabled: false` republish at a higher version, **not** an omission - "an
 /// omitted plant retains its last policy, because a dropped MQTT message must
 /// not be able to silently disable, or silently enable, autonomy".
 #[must_use]
@@ -315,7 +315,7 @@ impl Device {
         // ---- step 4: read back and verify ------------------------------
         //
         // From disk, not from memory. Verifying the copy still held in RAM
-        // would prove only that the struct is intact — it would say nothing
+        // would prove only that the struct is intact - it would say nothing
         // about what actually reached storage, which is the thing that has to
         // survive the power cut.
         let verified = self.store().read_back().is_ok_and(|state| {

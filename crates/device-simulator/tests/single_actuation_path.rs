@@ -2,7 +2,7 @@
 //! gate.
 //!
 //! A structural test over the crate's own source. Behaviour tests show that the
-//! gate refuses what it should; this one shows there is nothing *else* — no
+//! gate refuses what it should; this one shows there is nothing *else* - no
 //! second path that a refusal would never be consulted for. PRD 020 F-020-20 is
 //! the requirement everything the simulator claims rests on, and it is a
 //! property of the code's shape rather than of any single execution, so it is
@@ -10,7 +10,7 @@
 //!
 //! # Why counting call sites, not mentions
 //!
-//! The obvious check — `grep -c validate_water_command` — counts the `use`
+//! The obvious check - `grep -c validate_water_command` - counts the `use`
 //! statement and every doc comment that names the function, and would therefore
 //! fail against a codebase that documents itself. What matters is how many
 //! places *call* it. This test counts call expressions and ignores comments,
@@ -44,7 +44,7 @@ fn sources() -> Vec<PathBuf> {
     found
 }
 
-/// Lines of code — comments excluded — that contain a needle.
+/// Lines of code - comments excluded - that contain a needle.
 ///
 /// A line-level comment filter, which is the right granularity here: this crate
 /// writes doc comments above items, never a `/* … */` wrapped around live code.
@@ -152,7 +152,7 @@ fn the_pump_is_started_from_exactly_one_place() {
 #[test]
 fn nothing_outside_the_clock_module_reads_a_clock() {
     // The device's wall clock comes only from `edge.time`, so there is no
-    // `Utc::now` anywhere at all — the simulator does not even depend on a
+    // `Utc::now` anywhere at all - the simulator does not even depend on a
     // wall-clock crate. Asserting zero rather than "only in clock.rs" is the
     // stronger statement, and it is the one that is true.
     assert!(
@@ -186,8 +186,8 @@ fn nothing_outside_the_clock_module_reads_a_clock() {
 /// M6-019: the simulator calls the **one** shared offline evaluator, from
 /// exactly one place, and implements none of its rules itself.
 ///
-/// Through M5 this test asserted the opposite — that `evaluate_offline` appeared
-/// nowhere at all — because M2 deliberately built the seam and stopped. The
+/// Through M5 this test asserted the opposite - that `evaluate_offline` appeared
+/// nowhere at all - because M2 deliberately built the seam and stopped. The
 /// boundary has moved, and what replaces it is the stronger claim: there is one
 /// call, and there is no second implementation for it to disagree with.
 ///
@@ -258,7 +258,7 @@ fn exactly_one_call_site_of_the_shared_offline_evaluator() {
 /// An autonomous dose reaches the pump through the *same* path a command does.
 ///
 /// `autonomous_dose` is a second **entry**, deliberately, because an isolated
-/// device has no command to validate — but it must not be a second *path*: it
+/// device has no command to validate - but it must not be a second *path*: it
 /// bounds the volume with the shared `bound_dose` (protocol §5.8 steps 10-12,
 /// the one implementation of the firmware ceilings) and then reaches
 /// `begin_dose`, which is where `start_pump` lives.

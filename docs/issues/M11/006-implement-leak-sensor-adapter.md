@@ -1,6 +1,6 @@
-# Issue M11-006 — Implement the leak sensor adapter
+# Issue M11-006 - Implement the leak sensor adapter
 
-> **Execution scope, 2026-11-22:** **Status: IN PROGRESS — software only.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: IN PROGRESS - software only.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M9-005, M9-012
@@ -40,7 +40,7 @@ useless. Trigger a publish on the transition rather than waiting for the
 telemetry schedule.
 
 Debounce briefly (a few hundred milliseconds) to avoid a splash triggering a
-permanent lockout — but err toward triggering, since a false lockout is cheap
+permanent lockout - but err toward triggering, since a false lockout is cheap
 and a missed leak is not.
 
 ## Acceptance criteria

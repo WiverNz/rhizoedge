@@ -1,4 +1,4 @@
-# Issue M2-007 — Implement the persistent device state file
+# Issue M2-007 - Implement the persistent device state file
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
 
@@ -57,7 +57,7 @@ exercises the corrupt-file path instead of the interrupted-dose path.
 - [x] Corruption cannot clear dedup/in-flight uncertainty, activate a policy,
       replenish a budget, shorten a cooldown, or restore actuation permission.
 - [x] Commands requiring persisted safety state are refused while faulted.
-- [x] Writes are atomic — a kill during a write leaves a valid file.
+- [x] Writes are atomic - a kill during a write leaves a valid file.
 - [x] The ring evicts at 16 entries.
 
 ## Verification

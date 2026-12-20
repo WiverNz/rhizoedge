@@ -11,8 +11,8 @@
 //! [ADR-013](../../../docs/adr/013-clock-and-time-semantics.md) requires that
 //! domain logic never reads the system clock, and that logical time in a test
 //! moves by an explicit call. A test that sleeps is slow, is flaky on a loaded
-//! CI machine, and — for anything derived from the rolling 24-hour window
-//! (SAFETY-006) — is simply impossible to write.
+//! CI machine, and - for anything derived from the rolling 24-hour window
+//! (SAFETY-006) - is simply impossible to write.
 //!
 //! ```
 //! use chrono::{Duration, TimeZone, Utc};
@@ -28,7 +28,7 @@
 //! # Status
 //!
 //! M0-010 delivers [`TestClock`]. Payload builders arrive in M1, the MQTT spy
-//! in M2, and database fixtures in M3 — each with the milestone whose tests
+//! in M2, and database fixtures in M3 - each with the milestone whose tests
 //! first need it, so nothing here is a fixture for code that does not exist.
 
 #![forbid(unsafe_code)]

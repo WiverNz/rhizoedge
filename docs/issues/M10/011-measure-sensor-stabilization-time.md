@@ -1,4 +1,4 @@
-# Issue M10-011 — Measure sensor power-on stabilization time
+# Issue M10-011 - Measure sensor power-on stabilization time
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. Basic settling in the intended soil is still required in the active sensor slice; the full cycle/temperature distribution is deferred. See [ROADMAP](../../../ROADMAP.md).
 
@@ -8,14 +8,14 @@
 ## Context
 
 M9-020 gates the sensor rail and waits `sensor_warmup_ms` before reading, and it
-deliberately hardcodes no value for any part — including the SEN0601. Nobody
+deliberately hardcodes no value for any part - including the SEN0601. Nobody
 knows the real number. The datasheet, where it says anything at all, describes a
 part on a bench at room temperature and not a probe in cold soil at the end of a
 few metres of cable.
 
 The number matters twice. Read too early and the probe returns a plausible wrong
 value, which is the worst failure mode a sensor has. Wait too long and the
-warm-up dominates the wake cycle's energy — at a 15-minute interval, every extra
+warm-up dominates the wake cycle's energy - at a 15-minute interval, every extra
 second of warm-up is roughly 96 extra seconds of powered sensor per day, and the
 budget in M10-012 is measured in single-digit milliamp-hours.
 
@@ -37,7 +37,7 @@ stable usable reading after power-on.
   every reading with its offset from power-on, until the value has settled
 - An explicit, stated definition of "stable": the reading is within a documented
   band of its final value and stays there for a documented number of consecutive
-  polls — chosen and written down **before** the data is collected
+  polls - chosen and written down **before** the data is collected
 - At least 20 power-on cycles per sensor, so the figure has a spread rather than
   being one anecdote
 - Repeat at the extremes of the deployment envelope: dry soil and saturated soil,
@@ -68,7 +68,7 @@ data is in front of you is to pick the definition that gives the pleasant answer
 A serviceable starting point, to be confirmed or replaced before collection:
 within ±1 % VWC of the final value for five consecutive polls at 100 ms.
 
-Poll faster than the expected settling time — 50–100 ms — or the resolution of
+Poll faster than the expected settling time - 50-100 ms - or the resolution of
 the answer is the poll interval, and a figure of "under 500 ms" derived from
 500 ms polls says nothing.
 
@@ -77,7 +77,7 @@ different fixes. **Electrical settling** is the supply rail and the DFR0845 RS48
 module (including its isolated supply) coming up, and is short. **Sensor settling** is the probe's own measurement
 converging, and for a capacitive probe in soil it can be much longer. If the
 Modbus device also needs a startup delay before it will answer at all, that is a
-third number — time to first valid response, distinct from time to stable value.
+third number - time to first valid response, distinct from time to stable value.
 
 If the measured figure makes a 15-minute wake interval energetically
 unattractive, say so plainly in the results. That is exactly the kind of finding
@@ -89,7 +89,7 @@ reference workload in [PRD 140](../../prd/140-field-readiness.md) is realistic.
 - [ ] The stability definition is written down before data collection and
       recorded with the results.
 - [ ] At least 20 power-on cycles measured per supported sensor.
-- [ ] Time-to-stable reported as a distribution — median, worst case, spread —
+- [ ] Time-to-stable reported as a distribution - median, worst case, spread -
       not as a single number.
 - [ ] Measured in dry and saturated soil, and at cold as well as room
       temperature.
@@ -117,9 +117,9 @@ cargo run -p rhizo-docscheck
 
 ## Documentation impact
 
-- `docs/testing/hil-runs/sensor-warmup.md` — new.
-- [PRD 100](../../prd/100-real-soil-sensor.md) — the measured figure.
-- [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8 — an input to
+- `docs/testing/hil-runs/sensor-warmup.md` - new.
+- [PRD 100](../../prd/100-real-soil-sensor.md) - the measured figure.
+- [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8 - an input to
   the budget.
 
 ## Files likely affected

@@ -1,4 +1,4 @@
-# Issue M9-007 — Implement boot-safe pump state
+# Issue M9-007 - Implement boot-safe pump state
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-005
 
@@ -35,7 +35,7 @@ The bootloader window is the part software cannot cover: before any Rust
 runs, the pin floats. Only a hardware pull-down makes that safe, which is why
 M11-009 (HIL-1) puts a multimeter on the line across twenty resets.
 
-Assert the ordering in a host test by recording the sequence of adapter calls —
+Assert the ordering in a host test by recording the sequence of adapter calls -
 an ordering regression is otherwise invisible until hardware exists.
 
 `main` calls `pump_off()` on the board-supplied pump; it does not name a pin.

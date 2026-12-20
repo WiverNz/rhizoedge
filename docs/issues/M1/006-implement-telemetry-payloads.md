@@ -1,4 +1,4 @@
-# Issue M1-006 — Implement typed batched telemetry and actuator payloads
+# Issue M1-006 - Implement typed batched telemetry and actuator payloads
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-004
 
@@ -19,7 +19,7 @@ Implement ADR-017's typed batched telemetry with per-sample validation.
 - `MeasurementKind`, `MeasurementValue`, `Unit`, `Quality`, `KindSpec`
 - `MeasurementPoint`, `SensorId`, `CalibrationRef`, and `MeasurementSample`
 - one canonical unit and physical range per known kind
-- `TelemetryBatch` (1–64 samples) and `ActuatorState`
+- `TelemetryBatch` (1-64 samples) and `ActuatorState`
 - `validate()` returning a `ValidationReport` naming invalid sample fields
 - `NaN`/`Infinity` treated as out of range
 - `point` defaulting to `"default"`

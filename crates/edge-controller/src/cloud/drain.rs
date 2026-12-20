@@ -44,7 +44,7 @@ impl BatchSize {
 /// drain loop comes round every 250 ms, so a backlog drains in seconds anyway.
 const SYNCED_SWEEP_LIMIT: u32 = 500;
 
-/// Retires, caps, measures, and only then selects — in that order.
+/// Retires, caps, measures, and only then selects - in that order.
 ///
 /// The order is the point, and getting it wrong is the defect this function was
 /// extracted to make testable. The drain used to select `ready()` rows *first*
@@ -52,11 +52,11 @@ const SYNCED_SWEEP_LIMIT: u32 = 500;
 ///
 /// - **A dropped row was still transmitted.** A row selected into the batch
 ///   could then be pruned, counted in `cloud_events_dropped_total`, and sent
-///   anyway from the stale batch — so the counter said the history was gone
+///   anyway from the stale batch - so the counter said the history was gone
 ///   while the cloud received it, and the two disagreed for ever afterwards.
 /// - **The gauge described a backlog that no longer existed.** It was read
 ///   before pruning, so `pending_cloud_events` reported the pressure that caused
-///   the prune rather than the backlog the prune left behind — exactly inverted
+///   the prune rather than the backlog the prune left behind - exactly inverted
 ///   from what an operator watching for recovery needs.
 ///
 /// Sweeping before measuring also matters on its own: the cap is a statement
@@ -294,7 +294,7 @@ mod tests {
 
     /// **The ordering defect.** The drain used to select `ready()` rows before
     /// pruning, so a row could be counted in `cloud_events_dropped_total` and
-    /// then still be transmitted from the stale batch — the counter claiming the
+    /// then still be transmitted from the stale batch - the counter claiming the
     /// history was dropped while the cloud received it.
     ///
     /// Asserted as a set relationship rather than a call order: whatever the
@@ -355,7 +355,7 @@ mod tests {
         assert_eq!(
             metrics.pending_cloud_events.get(),
             2,
-            "six rows, cap two, four pruned — the gauge is the remainder"
+            "six rows, cap two, four pruned - the gauge is the remainder"
         );
     }
 

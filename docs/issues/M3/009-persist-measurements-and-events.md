@@ -1,4 +1,4 @@
-# Issue M3-009 — Persist measurements and device events with per-field validation
+# Issue M3-009 - Persist measurements and device events with per-field validation
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-008, M1-006
 

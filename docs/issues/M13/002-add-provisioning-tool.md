@@ -1,4 +1,4 @@
-# Issue M13-002 — Add the rhizo-provision tool
+# Issue M13-002 - Add the rhizo-provision tool
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 

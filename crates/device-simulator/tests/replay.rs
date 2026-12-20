@@ -2,8 +2,8 @@
 //! (SCEN-100, SCEN-101, SCEN-104; SAFETY-016, SAFETY-020).
 //!
 //! Tests inject typed events directly, because real autonomous outcomes are not
-//! produced until M6-019. What is under test is the **mechanism** — stable
-//! identity, ordering, tiered retention, gap reporting, and idempotent replay —
+//! produced until M6-019. What is under test is the **mechanism** - stable
+//! identity, ordering, tiered retention, gap reporting, and idempotent replay -
 //! and that mechanism is complete now.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]

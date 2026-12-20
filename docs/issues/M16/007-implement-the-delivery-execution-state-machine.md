@@ -1,4 +1,4 @@
-# Issue M16-007 — Implement the device-side delivery execution state machine
+# Issue M16-007 - Implement the device-side delivery execution state machine
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-006
 
@@ -9,7 +9,7 @@ for one reason: latency. A no-flow condition that must stop a pump in under a
 second cannot make a round trip to the edge, so the observation, the decision,
 and the actuator all have to be on the same side of the network.
 
-The layer already exists — M11-002's independent run guard, M11-003's latched
+The layer already exists - M11-002's independent run guard, M11-003's latched
 fault, F-110-33's one-second leak stop. This extends it; it does not sit beside
 it.
 
@@ -45,8 +45,8 @@ detection, target stop, settle check, and classification.
 
 ## Implementation notes
 
-**Order, and it is not negotiable.** The gate's step 13 — persist the in-flight
-record to NVS — stays first. The baseline is taken **after** it and **before**
+**Order, and it is not negotiable.** The gate's step 13 - persist the in-flight
+record to NVS - stays first. The baseline is taken **after** it and **before**
 step 14. A baseline written before the in-flight record would leave a dose that
 actuated with no record of having done so, which is the failure step 13 exists to
 prevent.
@@ -54,8 +54,8 @@ prevent.
 **The witness may only stop a pump earlier, never run one longer.** The target
 stop is `min(target_reached, calibrated_run_ms)`, and the independent run guard
 remains the outer bound regardless. Write the comparison so that a witness
-reporting nonsense — a stuck cumulative value, a reading that never reaches the
-target — cannot extend the run by a single millisecond. A test that drives the
+reporting nonsense - a stuck cumulative value, a reading that never reaches the
+target - cannot extend the run by a single millisecond. A test that drives the
 state machine with a witness that always returns `Some(0.0)` must still stop at
 the calibrated duration.
 
@@ -82,7 +82,7 @@ is replaced by a witness check.
 - [ ] A witness stuck at `Some(0.0)` still stops at the calibrated duration.
 - [ ] A witness returning `None` mid-dose degrades to `Actuated` and does not
       yield `NoFlow`.
-- [ ] Flow continuing past the settle window is not resolved here — it is raised
+- [ ] Flow continuing past the settle window is not resolved here - it is raised
       to M16-008's path.
 - [ ] The independent run guard and watchdog are unchanged and still outermost.
 - [ ] Leak-during-dose and run-guard outcomes are unchanged in timing.

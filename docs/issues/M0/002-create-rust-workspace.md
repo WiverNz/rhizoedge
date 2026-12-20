@@ -1,4 +1,4 @@
-# Issue M0-002 — Create the Rust workspace and shared dependency table
+# Issue M0-002 - Create the Rust workspace and shared dependency table
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-001
 
@@ -22,7 +22,7 @@ Create the root workspace with its member crates and a shared dependency table.
 
 ## Non-goals
 
-- Real crate content — each crate is filled by its own milestone.
+- Real crate content - each crate is filled by its own milestone.
 - The firmware or UI workspaces (M9, M12).
 
 ## Dependencies

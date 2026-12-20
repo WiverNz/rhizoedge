@@ -1,4 +1,4 @@
-# Issue M12-012 — Add the UI build CI job
+# Issue M12-012 - Add the UI build CI job
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -24,7 +24,7 @@ Build the UI in CI.
 
 ## Non-goals
 
-- Automated browser testing — it would need the JS tooling this project excludes.
+- Automated browser testing - it would need the JS tooling this project excludes.
 
 ## Dependencies
 

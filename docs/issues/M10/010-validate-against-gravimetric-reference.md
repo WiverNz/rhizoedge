@@ -1,4 +1,4 @@
-# Issue M10-010 — Validate readings against a gravimetric reference
+# Issue M10-010 - Validate readings against a gravimetric reference
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -41,7 +41,7 @@ Four weeks of drift observation is the minimum useful window for a capacitive
 probe, where junction corrosion is the expected slow failure.
 
 If the error bounds turn out to be wide, that is a finding to document, not a
-reason to withhold the numbers — but it must change how much the recommendation
+reason to withhold the numbers - but it must change how much the recommendation
 engine trusts them.
 
 ## Acceptance criteria

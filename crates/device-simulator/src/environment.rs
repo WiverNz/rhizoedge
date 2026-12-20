@@ -91,7 +91,7 @@ impl Environment {
     /// permission: whether a dose may happen at all is decided by
     /// `rhizo_mqtt_contract::validate_water_command` before this is reached
     /// (M2-008). Keeping the two apart is what makes the single-call-site
-    /// property checkable — this function is not a second gate, and must never
+    /// property checkable - this function is not a second gate, and must never
     /// become one.
     pub fn deliver_water(&mut self, requested_ml: f64) -> Delivered {
         let delivered_ml = self.tank.draw(requested_ml);
@@ -107,7 +107,7 @@ impl Environment {
     /// Runs the pump without moving water, for the `pump-no-delivery` fault.
     ///
     /// The reservoir does not fall, the soil does not wet, and the scale does
-    /// not move — which is exactly the signature the weight-based no-delivery
+    /// not move - which is exactly the signature the weight-based no-delivery
     /// detection of M6-017 has to find.
     pub const fn deliver_nothing(&self) -> Delivered {
         Delivered {

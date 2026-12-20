@@ -1,10 +1,10 @@
-# Issue M13-009 — Add systemd deployment for the Raspberry Pi
+# Issue M13-009 - Add systemd deployment for the Raspberry Pi
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-008
 
 ## Context
 
-Deployment-model section 2: systemd rather than Docker on a Pi — Docker adds
+Deployment-model section 2: systemd rather than Docker on a Pi - Docker adds
 an I/O layer over an SD card for no benefit at this scale, and systemd gives
 better restart semantics and journal integration.
 

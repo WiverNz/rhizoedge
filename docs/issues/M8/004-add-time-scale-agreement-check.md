@@ -1,4 +1,4 @@
-# Issue M8-004 — Assert time-scale agreement across services
+# Issue M8-004 - Assert time-scale agreement across services
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-003
 

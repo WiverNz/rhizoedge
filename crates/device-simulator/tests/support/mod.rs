@@ -2,7 +2,7 @@
 //!
 //! These tests speak to a **real Mosquitto**, not a mock. Testing against a
 //! mock MQTT client would be testing a model of MQTT, and the properties that
-//! matter here — retention, the will, ACL isolation, redelivery — are broker
+//! matter here - retention, the will, ACL isolation, redelivery - are broker
 //! behaviour, not client behaviour (PRD 020 §Problem).
 //!
 //! # Configuration
@@ -19,7 +19,7 @@
 //! # Skipping
 //!
 //! On a machine with no broker the tests print a loud skip and pass, so a fresh
-//! clone is green. Set `RHIZO_REQUIRE_BROKER=1` — as CI does — to turn every
+//! clone is green. Set `RHIZO_REQUIRE_BROKER=1` - as CI does - to turn every
 //! skip into a failure, because a suite that can silently skip its own subject
 //! is a suite that eventually proves nothing.
 
@@ -83,7 +83,7 @@ impl TestBroker {
 /// topics, because the broker's ACL grants a device only its own subtree and the
 /// available accounts come from `.env`. Running two such tests at once would
 /// have them evict each other's connection and overwrite each other's retained
-/// status — a flake whose cause is invisible in the failure message.
+/// status - a flake whose cause is invisible in the failure message.
 static BROKER_LOCK: std::sync::OnceLock<std::sync::Arc<tokio::sync::Mutex<()>>> =
     std::sync::OnceLock::new();
 
@@ -371,7 +371,7 @@ impl Drop for Subscriber {
 ///
 /// In-process rather than a subprocess because the properties under test are
 /// protocol-level, and dropping the connection closes its socket exactly as a
-/// killed process does — which is what makes the will fire.
+/// killed process does - which is what makes the will fire.
 pub struct SimulatedDevice {
     device: std::sync::Arc<std::sync::Mutex<device_simulator::Device>>,
     steps: mpsc::UnboundedReceiver<device_simulator::mqtt::Step>,
@@ -390,7 +390,7 @@ impl SimulatedDevice {
         // A scratch state file unless the caller named one. Without this every
         // broker test would share `plant-node-01.state.json` in the working
         // directory, and one test's spent daily budget would silently refuse
-        // the next test's dose — a failure whose cause is nowhere in the
+        // the next test's dose - a failure whose cause is nowhere in the
         // assertion that reports it.
         let state_file = scratch_state_file();
         let state_file = state_file.display().to_string();
@@ -438,7 +438,7 @@ impl SimulatedDevice {
                 loop {
                     if thread_kill.load(std::sync::atomic::Ordering::Relaxed) {
                         // Dropping the connection closes the socket with no
-                        // DISCONNECT — exactly what a power cut looks like.
+                        // DISCONNECT - exactly what a power cut looks like.
                         drop(connection);
                         return;
                     }
@@ -627,7 +627,7 @@ impl Drop for SimulatedDevice {
 /// Forces the device's connection closed the way the broker does when a second
 /// client claims the same client id.
 ///
-/// Connects once, waits for the acknowledgement, and disconnects — deliberately
+/// Connects once, waits for the acknowledgement, and disconnects - deliberately
 /// *not* an auto-reconnecting client, which would fight the device for the id
 /// and leave the test racing a ping-pong of evictions.
 pub async fn evict(broker: &TestBroker, device_id: &str) {
@@ -705,9 +705,9 @@ pub async fn clear_device_retained(broker: &TestBroker, device_id: &str) {
         )
         .await;
     // Every edge->device topic, not only the two that are *allowed* to be
-    // retained. A retained `time` left behind by a previous run — a real
+    // retained. A retained `time` left behind by a previous run - a real
     // possibility, since that is precisely the mistake the retention test
-    // exists to catch — would otherwise poison the broker for every later run,
+    // exists to catch - would otherwise poison the broker for every later run,
     // and clearing it by hand is not something a test suite should require.
     for topic in [
         // `status` too: a device republishes it on connect, and leaving the

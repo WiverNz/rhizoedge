@@ -1,4 +1,4 @@
-# Issue M12-016 — Implement offline history and gap presentation
+# Issue M12-016 - Implement offline history and gap presentation
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -8,7 +8,7 @@
 ## Context
 
 After reconciliation the operator must be able to see what happened while nobody
-was watching — including what was lost (SAFETY-020).
+was watching - including what was lost (SAFETY-020).
 
 ## Goal
 
@@ -18,14 +18,14 @@ Present reconciled offline history and gaps truthfully.
 
 - Watering history distinguishes `origin`: edge command versus offline autonomous
 - Offline refusals with their reasons are visible
-- **Gaps rendered as gaps** in charts — never interpolated across
+- **Gaps rendered as gaps** in charts - never interpolated across
 - A gap shows its duration, event count, and tier
 - An isolation period is shown as a band on the timeline
 - Reconciliation status while in progress
 
 ## Non-goals
 
-- Editing history — it is a ledger.
+- Editing history - it is a ledger.
 
 ## Dependencies
 

@@ -3,19 +3,19 @@
 //! [ADR-015](../../../docs/adr/015-device-offline-autonomy.md): a policy the
 //! edge cannot evaluate is a policy it must not publish. If the edge validated
 //! with its own rules it could publish a policy the device then rejects, leaving
-//! a plant with autonomy that silently never activates — the worst of both
+//! a plant with autonomy that silently never activates - the worst of both
 //! states, because nothing reports it.
 //!
 //! So there is no second rule set here. [`validate_authored`] delegates every
-//! numeric and structural rule to [`OfflinePolicy::validate`] — the same
-//! function the firmware calls — and adds exactly one thing the wire form cannot
+//! numeric and structural rule to [`OfflinePolicy::validate`] - the same
+//! function the firmware calls - and adds exactly one thing the wire form cannot
 //! express: **a policy is checked at authoring time even while it is disabled.**
 //!
 //! That difference is deliberate. §5.11 makes disabling a plant an
 //! `enabled: false` republish of its existing policy, so the contract's
 //! validation short-circuits on a disabled policy: there are no rules to break
 //! when nothing will act on it. An operator authoring a policy is in the
-//! opposite position — `enabled` defaults to `false`, and they need to know
+//! opposite position - `enabled` defaults to `false`, and they need to know
 //! *now* whether the numbers they just typed would be accepted, not at the
 //! moment they authorise unsupervised watering.
 use rhizo_mqtt_contract::payload::{OfflinePolicy, PolicyError};
@@ -101,7 +101,7 @@ mod tests {
         );
     }
 
-    /// SAFETY-018: no actuator, no policy — whether it is enabled or not.
+    /// SAFETY-018: no actuator, no policy - whether it is enabled or not.
     #[test]
     fn safety_018_a_policy_without_an_actuator_is_rejected() {
         let mut orphan = policy();

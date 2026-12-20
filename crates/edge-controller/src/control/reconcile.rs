@@ -8,7 +8,7 @@
 //! refusing to act until the buffer has been read. So a reconnecting device's
 //! plants are held: [`is_reconciling`] answers `true` while the edge has not
 //! committed a contiguous prefix through the device's final replay batch, the
-//! gate sees `reconciling: true`, and it returns `Uncertain` — which already
+//! gate sees `reconciling: true`, and it returns `Uncertain` - which already
 //! means "inputs are not trustworthy enough to act", precisely the situation.
 //!
 //! `Uncertain` is reused rather than a new state invented, and it auto-clears
@@ -16,7 +16,7 @@
 //!
 //! The hold is **derived from `replay_progress`**, not stored in
 //! `devices.connectivity_mode`. `device.status` rewrites that column on every
-//! heartbeat, and a device replays *while* it is heartbeating — so a hold kept
+//! heartbeat, and a device replays *while* it is heartbeating - so a hold kept
 //! there could be cleared by an unrelated status message, which is not a hold.
 //!
 //! # Exactly once
@@ -28,20 +28,20 @@
 //!
 //! # Attribution: the device names its own subject
 //!
-//! A `watering.offline_autonomous` event carries `detail.plant_id` — the plant
+//! A `watering.offline_autonomous` event carries `detail.plant_id` - the plant
 //! whose `OfflinePolicy` the device evaluated at the moment the water went into
 //! the pot. `persist_replay` writes that name onto the `watering_events` row in
 //! the same transaction as the event, so the charge is fixed when the history
 //! is committed and nothing here can re-decide it.
 //!
-//! This is not a convenience. The alternative — resolving the plant from
-//! `actuator_bindings` **at replay time** — asks a question about the present
+//! This is not a convenience. The alternative - resolving the plant from
+//! `actuator_bindings` **at replay time** - asks a question about the present
 //! and applies the answer to the past. Bindings are editable, and an isolated
 //! device is precisely the case where an operator has time to edit them: move
 //! the pump from plant A to plant B while A is alone, and A's autonomous dose
 //! lands in B's budget. That is wrong in both directions at once. A, which
 //! really was watered, keeps a clean budget and may be watered again
-//! immediately — SAFETY-006 defeated in the over-watering direction — while B is
+//! immediately - SAFETY-006 defeated in the over-watering direction - while B is
 //! charged for water it never received and may be refused a dose it needs.
 //!
 //! # The fallback, and when it is ambiguous
@@ -52,7 +52,7 @@
 //! the actuator bindings. One actuator-bound plant is the ordinary case. If a
 //! device carries the actuator for **several** plants, the dose is charged to
 //! every one of them: over-counting reduces future doses, under-counting would
-//! permit an extra one, and the conservative direction is the safe one — the
+//! permit an extra one, and the conservative direction is the safe one - the
 //! same choice PRD 060 §Open questions 2 makes for an interrupted dose. The
 //! ambiguity is recorded as a warning event rather than hidden.
 //!
@@ -125,7 +125,7 @@ pub async fn is_reconciling(db: &EdgeDb, device_id: &str) -> Result<bool, EdgeEr
         return Ok(true);
     }
     // The sender says it is done. The edge is satisfied when it holds a
-    // contiguous prefix — or when the device turned out to have nothing at all,
+    // contiguous prefix - or when the device turned out to have nothing at all,
     // which is the ordinary case for a device that was never isolated. A
     // *suffix* with no prefix is the one that keeps the plant held: the edge is
     // holding history it cannot vouch for the start of.
@@ -241,7 +241,7 @@ async fn summarise(db: &EdgeDb, device_id: &str, boot_id: &str) -> Result<Summar
 ///
 /// Decoded by `query_as!`, so SQLx checks every column name and type against the
 /// real schema at compile time. `Row::get` defers both to runtime, and the
-/// runtime here is a device coming back from isolation — the worst moment to
+/// runtime here is a device coming back from isolation - the worst moment to
 /// discover a renamed column, because the panic lands in the middle of
 /// reconciliation and the doses stay unattributed.
 ///
@@ -319,7 +319,7 @@ async fn attribute_autonomous_doses(
         // One transaction per replayed dose: the per-plant rows, the marker
         // that retires the unattributed row, and the cloud events that describe
         // them commit together or not at all. `persist_replay` deliberately did
-        // not emit for this dose — it had no plant to name — so this is the only
+        // not emit for this dose - it had no plant to name - so this is the only
         // place its `watering.offline_autonomous` can truthfully be written.
         let mut tx = db.begin().await.map_err(EdgeError::Storage)?;
         for plant_id in &plants {
@@ -585,7 +585,7 @@ mod reconcile {
 
     /// A dose that named its own plant is emitted from the transaction that
     /// committed it, and a reconnect that replays the same `event_id` emits
-    /// nothing further — the edge deduplicates on the device's id, and a second
+    /// nothing further - the edge deduplicates on the device's id, and a second
     /// outbox row would carry a second `event_id` past the cloud's idempotency.
     #[tokio::test]
     async fn a_named_replayed_dose_reaches_the_cloud_outbox_exactly_once() {
@@ -615,7 +615,7 @@ mod reconcile {
     }
 
     /// A dose the device could not name is emitted where its plant is actually
-    /// decided — the fallback attribution — and not before. Emitting it at
+    /// decided - the fallback attribution - and not before. Emitting it at
     /// replay time would have meant an event with no plant, which the cloud
     /// cannot project and would quarantine.
     #[tokio::test]
@@ -650,7 +650,7 @@ mod reconcile {
     }
 
     /// A gap marker and a policy activation are catalogue kinds of their own.
-    /// Every other replayed device event is a `device.event` — a device-side
+    /// Every other replayed device event is a `device.event` - a device-side
     /// lockout is not the plant lockout ADR-005's `lockout.set` describes.
     #[tokio::test]
     async fn replayed_gaps_and_policy_activations_carry_their_own_catalogue_kinds() {
@@ -731,7 +731,7 @@ mod reconcile {
     }
 
     /// **SAFETY-016's hold.** While a replay is incomplete the plant is held in
-    /// `Uncertain`, and the loop publishes **no command** — asserted against the
+    /// `Uncertain`, and the loop publishes **no command** - asserted against the
     /// transport, not against a status code.
     #[tokio::test]
     async fn safety_016_no_dose_is_issued_while_a_plant_is_reconciling() {
@@ -918,7 +918,7 @@ mod reconcile {
     ///
     /// Before `detail.plant_id`, the replay resolved ownership from
     /// `actuator_bindings` as they stood at replay time, so this charged B and
-    /// left A with a clean budget — the plant that had just been watered was the
+    /// left A with a clean budget - the plant that had just been watered was the
     /// one free to be watered again.
     #[tokio::test]
     async fn safety_016_a_replayed_dose_is_charged_to_the_plant_the_device_named() {
@@ -994,7 +994,7 @@ mod reconcile {
     ///
     /// This is what proves the test above is testing the field and not the
     /// fixture. It also pins the documented behaviour for a v1 device that
-    /// predates the field — binding-based attribution, which is the best the
+    /// predates the field - binding-based attribution, which is the best the
     /// edge can do when the device says nothing.
     #[tokio::test]
     async fn without_a_named_plant_the_dose_follows_the_binding() {

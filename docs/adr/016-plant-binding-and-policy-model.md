@@ -1,8 +1,8 @@
-# ADR-016 — Plant, binding, and policy model
+# ADR-016 - Plant, binding, and policy model
 
 ## Status
 
-Accepted — 2026-08-26. Contract in M1, entities in M5, enforcement in M6.
+Accepted - 2026-08-26. Contract in M1, entities in M5, enforcement in M6.
 
 **Supersedes the `PlantProfile`-centric model** sketched in
 [ADR-011](011-configuration-and-secrets-model.md) layer L4 and
@@ -18,9 +18,9 @@ target and a dose. That is a demo, not a product.
 Real deployments diverge immediately:
 
 ```text
-Plant A   moisture 28–45 %, confirm 30 min, dose 35 ml, has a pump
-Plant B   moisture 18–30 %, confirm 4 h,    dose 15 ml, has a pump
-Plant C   monitoring only — alerts, no actuator, must never be "waiting for a pump"
+Plant A   moisture 28-45 %, confirm 30 min, dose 35 ml, has a pump
+Plant B   moisture 18-30 %, confirm 4 h,    dose 15 ml, has a pump
+Plant C   monitoring only - alerts, no actuator, must never be "waiting for a pump"
 Plant D   two probes at different depths on one device
 Plant E   ambient temperature and light from a shared room sensor,
           soil moisture from its own probe
@@ -59,7 +59,7 @@ Device
 ├── capabilities
 │   ├── sensors[]    { sensor_id, kinds[], point }
 │   └── actuators[]  { actuator_id, kind, limits }
-└── (declared by the device, never assumed — see §Capability discovery)
+└── (declared by the device, never assumed - see §Capability discovery)
 
 Plant
 ├── plant_id, name, species, pot_volume_ml, soil_type
@@ -71,11 +71,11 @@ Plant
 │   ├── kind                        which measurement this binding supplies
 │   └── role                        Control | Required | Advisory
 │
-├── ActuatorBinding[0..1]           OPTIONAL — see §Optional actuator
+├── ActuatorBinding[0..1]           OPTIONAL - see §Optional actuator
 │   ├── device_id, actuator_id
 │   └── kind                        IrrigationPump today; extensible
 │
-├── MeasurementPolicy[]             one per bound kind — see ADR-017 §thresholds
+├── MeasurementPolicy[]             one per bound kind - see ADR-017 §thresholds
 │   ├── kind
 │   ├── target_min / target_max     optional
 │   ├── warning_low / warning_high  optional
@@ -111,7 +111,7 @@ alert without ever gating the pump (SAFETY-017, SAFETY-018).
 ### The actuator is optional
 
 `ActuatorBinding` is `[0..1]`, and zero is a **first-class, fully supported
-state** — not a degraded one. A plant without an actuator gets telemetry,
+state** - not a degraded one. A plant without an actuator gets telemetry,
 history, thresholds, warnings, critical alerts, recommendations, and UI
 visibility. It simply has no actuation path.
 
@@ -136,10 +136,10 @@ A device **declares** its sensors and actuators in its retained status. The Edge
 never assumes `device == pump controller`. A binding that names a capability the
 device did not declare is rejected at write time with a specific error.
 
-Future actuator kinds — `valve`, `grow_light`, `fan`, `heater`, `humidifier`,
-`fertiliser_dosing_pump` — are representable in the enum as reserved variants
+Future actuator kinds - `valve`, `grow_light`, `fan`, `heater`, `humidifier`,
+`fertiliser_dosing_pump` - are representable in the enum as reserved variants
 with **no implementation and no automation semantics**. This is a protocol
-expansion point, not a feature: nothing in M1–M13 acts on them.
+expansion point, not a feature: nothing in M1-M13 acts on them.
 
 ### Profiles become templates
 
@@ -176,7 +176,7 @@ cold" means.
 
 **Make the actuator mandatory and model monitoring-only as "actuator disabled".**
 Rejected: it forces every monitoring plant into a permanent lockout-shaped state,
-and the UI would show watering controls for a plant that has no pump — which is
+and the UI would show watering controls for a plant that has no pump - which is
 how an operator ends up believing water is possible when it is not.
 
 **One `AutomationPolicy` used for both connected and offline.** Rejected: the
@@ -213,22 +213,22 @@ Negative, accepted:
 
 ## Risks
 
-- **Binding sprawl** — a plant with eight advisory bindings whose thresholds
+- **Binding sprawl** - a plant with eight advisory bindings whose thresholds
   nobody maintains. *Mitigation:* profiles seed a sensible minimum; the UI shows
   which bindings have no policy.
 - **A `Control` binding silently removed**, leaving an automating plant with no
   trigger. *Mitigation:* validation rejects removing the last `Control` binding
   while automation is enabled; the gate independently refuses on a missing
   control measurement.
-- **Role misuse** — marking the leak sensor `Advisory` and losing its veto.
+- **Role misuse** - marking the leak sensor `Advisory` and losing its veto.
   *Mitigation:* leak and tank are forced to `Required` for any plant with an
   actuator; validation rejects otherwise.
 
 ## Follow-up
 
-- [ADR-017](017-extensible-measurement-model.md) — the measurement kinds these
+- [ADR-017](017-extensible-measurement-model.md) - the measurement kinds these
   bindings and policies refer to.
-- [ADR-015](015-device-offline-autonomy.md) — the offline half of `AutomationPolicy`.
-- [configuration-model.md](../architecture/configuration-model.md) — updated layers.
+- [ADR-015](015-device-offline-autonomy.md) - the offline half of `AutomationPolicy`.
+- [configuration-model.md](../architecture/configuration-model.md) - updated layers.
 - M1 carries capabilities and policy on the wire; M5 builds the entities and
   validation; M6 consumes them in the gate; M12 exposes them in the UI.

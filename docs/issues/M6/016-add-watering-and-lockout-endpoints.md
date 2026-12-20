@@ -1,10 +1,10 @@
-# Issue M6-016 — Implement the watering and lockout REST endpoints
+# Issue M6-016 - Implement the watering and lockout REST endpoints
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-011, M6-003
 
 ## Context
 
-http-api-boundaries section 2.6 — the safety-critical endpoints. **409 is the
+http-api-boundaries section 2.6 - the safety-critical endpoints. **409 is the
 safety response**, carrying the structured lockout reason so the UI can explain
 why. There is no override parameter, anywhere.
 
@@ -23,7 +23,7 @@ Expose watering actions that cannot bypass the gate.
 
 ## Non-goals
 
-- Any endpoint that skips the domain gate — forbidden.
+- Any endpoint that skips the domain gate - forbidden.
 
 ## Dependencies
 
@@ -40,7 +40,7 @@ endpoint.
 409 bodies carry `{ reason, since, clearable, message }` so the UI can render
 what will clear the lockout (PRD 120 F-120-21).
 
-`lockout/clear` on an active leak returns 409 — that is the explicit reset
+`lockout/clear` on an active leak returns 409 - that is the explicit reset
 SAFETY-003 requires, and it must verify the signal is gone.
 
 ## Acceptance criteria

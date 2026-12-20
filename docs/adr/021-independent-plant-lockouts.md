@@ -1,8 +1,8 @@
-# ADR-021 — Independent plant lockouts: latches, holds, and derived conditions
+# ADR-021 - Independent plant lockouts: latches, holds, and derived conditions
 
 ## Status
 
-Accepted — 2026-10-22. Implemented on the edge in five stages between
+Accepted - 2026-10-22. Implemented on the edge in five stages between
 2026-10-21 and 2026-10-22 (commits `c7dfa76`, `2efa186`, `f1901ad`,
 `5fdbc23`, and the stage-6 change that records this ADR); the history is in
 [docs/reports/M9.md](../reports/M9.md) §14 and §15.
@@ -13,7 +13,7 @@ the authoritative lockout state, and `plants.lockout_reason` /
 
 **Amends [ADR-006](006-irrigation-state-machine-ownership.md)**: the safety gate
 reads recorded lockouts as two lists rather than one sticky reason, its step
-order changed, and `Locked(reason)` no longer clears itself — a latch clears
+order changed, and `Locked(reason)` no longer clears itself - a latch clears
 only by an operator, a hold only by time, and a derived condition only by
 re-evaluation.
 
@@ -104,7 +104,7 @@ gate, in order:
 Step 3 runs before step 2 so that a silent leak sensor cannot replace a latched
 `leak` with an auto-clearing reason (path C). Every early return refuses, so
 the order decides only which reason is *reported*. Which recorded reason is
-reported is `display_rank` — latches, then holds, then derived — a fixed total
+reported is `display_rank` - latches, then holds, then derived - a fixed total
 order, so the answer cannot depend on how many records exist or the order they
 were written in (`gate::recorded`, including a property test over every
 permutation).
@@ -143,7 +143,7 @@ and can only refuse.
 gate reported, for display and for the existing `lockout` API field.
 `the_summary_column_decides_nothing` writes a lie into it and asserts no
 decision changes. The summary emits `lockout_set` / `lockout_cleared` only for
-what no record covers — a derived block, or a hold that expired — so each block
+what no record covers - a derived block, or a hold that expired - so each block
 is counted once. The `lockouts_total{reason}` counter follows the summary;
 `plants_locked_out` counts plants the gate refuses.
 
@@ -201,14 +201,14 @@ no recall, and the device holds no notion of a plant lockout. See Risks.
 
 ## Consequences
 
-- An alarm can only be removed by the one thing allowed to end it. Paths A–E are
+- An alarm can only be removed by the one thing allowed to end it. Paths A-E are
   closed by construction rather than by care in each writer.
 - Clearing is per reason. An operator with two faults clears two times, and the
   response says what remains.
 - An unrecognised stored reason is visible (`recognised: false`) and blocks
   until cleared by name.
 - A command refused at publish time is `failed` with `blocked_by_lockout` and its
-  volume stays charged to the rolling window, as for `publish_failed` — which
+  volume stays charged to the rolling window, as for `publish_failed` - which
   errs towards less water.
 - Scenario resets and any test that hard-deletes a plant must delete
   `plant_lockouts` first; production only soft-deletes.

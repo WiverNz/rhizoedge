@@ -10,8 +10,8 @@
 //!    command** and exactly one `watering_event`.
 //! 3. A duplicate command produces one actuation.
 //!
-//! Plus the ADR-002 rule a mock could never check — that nothing retained is
-//! ever left on a command topic — and the sleeping-device paths ADR-018 adds.
+//! Plus the ADR-002 rule a mock could never check - that nothing retained is
+//! ever left on a command topic - and the sleeping-device paths ADR-018 adds.
 //!
 //! # Why `plant-node-02`
 //!
@@ -342,8 +342,8 @@ async fn boolean(
 /// Called immediately before each request rather than once during setup: the
 /// edge is subscribed to `status`, and a retained status left on the broker by
 /// an earlier test is redelivered on connect and rewrites
-/// `devices.connectivity_mode`. That is the registry working correctly — a
-/// retained status is what a real device's absence looks like — so the fixture
+/// `devices.connectivity_mode`. That is the registry working correctly - a
+/// retained status is what a real device's absence looks like - so the fixture
 /// states its intent at the moment it matters instead of racing the ingress.
 async fn mark_connected(db: &rhizo_storage::EdgeDb, now: chrono::DateTime<Utc>) {
     sqlx::query(
@@ -443,7 +443,7 @@ async fn restart_mid_command() {
         let command_id = body["command_id"].as_str().unwrap().to_owned();
 
         // Wait for the command to actually reach the broker **before** killing
-        // the edge. The invariant is about a crash *after* publication — a
+        // the edge. The invariant is about a crash *after* publication - a
         // crash before it is the ordinary "publish failed" path and is already
         // covered. Matched on the command id, not merely on the topic: this
         // broker is shared with the other test binaries.
@@ -520,7 +520,7 @@ async fn restart_mid_command() {
 /// **`command.result` durability, over a real broker** (protocol §5.14).
 ///
 /// The property: a device learns that its result is durable *here* only from
-/// `command.result.ack`, published after the edge's transaction commits — and a
+/// `command.result.ack`, published after the edge's transaction commits - and a
 /// redelivered result is acknowledged again, so a device whose acknowledgement
 /// was lost can still make progress.
 ///
@@ -887,7 +887,7 @@ async fn pending_intent_survives_edge_restart() {
 }
 
 /// A leak raised while the device slept refuses the held dose at delivery, and
-/// nothing is published — the gate genuinely re-runs, against current inputs.
+/// nothing is published - the gate genuinely re-runs, against current inputs.
 #[tokio::test]
 async fn leak_during_sleep_refuses_at_delivery() {
     let Some(broker) = support::broker("leak_during_sleep_refuses_at_delivery").await else {
@@ -1001,7 +1001,7 @@ async fn a_full_cycle_waters_a_real_simulated_plant() {
     // **SAFETY-016 in passing.** A device that reconnects with buffered history
     // holds its plants until the edge has read it, so the cycle cannot even
     // start until reconciliation completes. Waiting for that here is not test
-    // scaffolding around an inconvenience — it is the invariant, observed.
+    // scaffolding around an inconvenience - it is the invariant, observed.
     assert!(
         eventually_async(Duration::from_secs(10), || async {
             !edge_controller::control::reconcile::is_reconciling(&edge.db, "plant-node-02")

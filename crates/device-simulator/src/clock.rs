@@ -145,8 +145,8 @@ impl WorkBudget {
 ///
 /// # One clock per process
 ///
-/// Everything that ages — the monotonic clock, the physical model, the sampling
-/// schedule, the status heartbeat, the pump, the offline runtime state — is
+/// Everything that ages - the monotonic clock, the physical model, the sampling
+/// schedule, the status heartbeat, the pump, the offline runtime state - is
 /// advanced from this one source. A component that read the system clock
 /// directly would age at a different rate from everything around it once the
 /// scale is not 1, and the resulting bug is extremely confusing: readings that
@@ -202,7 +202,7 @@ impl AcceleratedClock {
     /// Returns virtual time that was taken but not applied.
     ///
     /// The next [`AcceleratedClock::take_elapsed_ms`] includes it again, so no
-    /// virtual time is lost — it is only applied later. The run loop uses this
+    /// virtual time is lost - it is only applied later. The run loop uses this
     /// when a tick runs out of its real-time budget.
     pub const fn defer_ms(&mut self, ms: u64) {
         self.reported_virtual_ms = self.reported_virtual_ms.saturating_sub(ms);
@@ -230,7 +230,7 @@ impl AcceleratedClock {
     /// At `--time-scale 600` a 100 ms tick is a minute of virtual time, and
     /// applying it as one step would make the exponential drying curve, the
     /// absorption pool, and the overshoot decay resolve to a single jump. The
-    /// model would then behave differently at different scales — which would
+    /// model would then behave differently at different scales - which would
     /// make an accelerated test a test of something other than the system.
     #[must_use]
     pub fn steps(virtual_ms: u64) -> Vec<u64> {

@@ -72,7 +72,7 @@ pub enum CommandVerdict<'a> {
         previous: &'a CommandResult,
     },
 }
-/// Executes protocol §5.8 checks 1–12 in exact order, without allocation or side effects.
+/// Executes protocol §5.8 checks 1-12 in exact order, without allocation or side effects.
 pub fn validate_water_command<'a>(
     cmd: &WaterCommand,
     state: &DeviceGuardState<'a>,
@@ -107,7 +107,7 @@ pub fn validate_water_command<'a>(
         return CommandVerdict::Reject(RejectReason::LeakUnknown);
     }
     // §5.8 step 7: an absent, unreadable, or unusably configured tank is
-    // `Unknown`, never `TankLow` — the latter is a *measured* condition.
+    // `Unknown`, never `TankLow` - the latter is a *measured* condition.
     let Some(tank) = state.tank_percent.filter(|t| t.is_finite()) else {
         return CommandVerdict::Reject(RejectReason::TankUnknown);
     };
@@ -160,13 +160,13 @@ pub enum DoseBound {
     Reject(RejectReason),
 }
 
-/// Protocol §5.8 steps 10–12: the firmware hard limits, alone.
+/// Protocol §5.8 steps 10-12: the firmware hard limits, alone.
 ///
 /// **The one implementation of the clamping rules**, extracted so the
 /// *autonomous* actuation path can apply them without also applying the steps
 /// that make no sense for it. An isolated device has no synchronised wall clock
-/// and no command TTL to evaluate — SAFETY-015 says so explicitly, and
-/// SAFETY-002 governs only edge commands — but the volume and duration ceilings
+/// and no command TTL to evaluate - SAFETY-015 says so explicitly, and
+/// SAFETY-002 governs only edge commands - but the volume and duration ceilings
 /// apply to every drop of water this device moves, whoever decided to move it
 /// (SAFETY-007, SAFETY-014).
 ///

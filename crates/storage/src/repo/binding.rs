@@ -174,7 +174,7 @@ pub async fn upsert_sensor_binding(
 /// Removes a sensor binding, and says so to the cloud in the same transaction.
 ///
 /// A delete is a real configuration change, so it carries the same canonical
-/// `plant.binding_changed` kind an upsert does — ADR-005's catalogue is closed,
+/// `plant.binding_changed` kind an upsert does - ADR-005's catalogue is closed,
 /// and a `plant.binding_removed` invented here would reach the cloud as an
 /// unknown kind and be quarantined. The `operation` field is what distinguishes
 /// them, and the identity of the row that went away is copied into the payload
@@ -701,7 +701,7 @@ mod tests {
         }
     }
 
-    /// A delete is a state change, so it owes the cloud an event — and the event
+    /// A delete is a state change, so it owes the cloud an event - and the event
     /// has to carry enough of the row that went away to be worth keeping.
     #[tokio::test]
     async fn deleting_a_sensor_binding_emits_the_canonical_kind_with_its_prior_identity() {
@@ -836,7 +836,7 @@ mod tests {
         assert_eq!(events(&db).await.len(), 1);
     }
 
-    /// With the cloud disabled there is no outbox row at all — the delete still
+    /// With the cloud disabled there is no outbox row at all - the delete still
     /// happens, and nothing accumulates for a drain that will never run.
     #[tokio::test]
     async fn a_delete_with_the_cloud_disabled_writes_no_outbox_row() {

@@ -4,15 +4,15 @@
 //!
 //! Every automatic dose also raises the moisture. Without attribution each one
 //! would *also* register as a manual watering, and the plant would appear to
-//! have received twice what it did — corrupting both the cooldown and the
+//! have received twice what it did - corrupting both the cooldown and the
 //! rolling 24-hour total SAFETY-006 depends on. A rise inside the absorption
 //! window of a completed command is therefore that command's rise, not a
 //! detection.
 //!
 //! # What a detection means afterwards
 //!
-//! A `detected` row is **excluded from the automatic daily cap** — it was not
-//! automatic — and **does reset the cooldown** — a human watered the plant, so
+//! A `detected` row is **excluded from the automatic daily cap** - it was not
+//! automatic - and **does reset the cooldown** - a human watered the plant, so
 //! the machine should wait. Those two facts live in the queries that consume the
 //! ledger; this module only decides that the event happened.
 use chrono::{DateTime, Duration, Utc};

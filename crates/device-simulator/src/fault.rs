@@ -9,7 +9,7 @@
 //!
 //! Every fault here makes the device behave *worse*, not more permissive. A
 //! fault can flood a tray, empty a reservoir, freeze a sensor, or kill the
-//! process — it cannot deliver a dose, and it cannot make the shared gate say
+//! process - it cannot deliver a dose, and it cannot make the shared gate say
 //! yes. Injection goes in at the same places real failure would.
 
 use std::collections::BTreeMap;
@@ -250,14 +250,14 @@ mod tests {
     }
 }
 
-/// Applies the transport faults — `duplicate` and `reorder` — to outgoing
+/// Applies the transport faults - `duplicate` and `reorder` - to outgoing
 /// publications.
 ///
 /// A separate, pure type so the two faults are unit-testable without a broker,
 /// and so the driver has one place that can perturb what goes out.
 ///
 /// `duplicate` republishes with an **identical `message_id`**. A fresh id would
-/// be a different message and would not test deduplication at all — it would
+/// be a different message and would not test deduplication at all - it would
 /// test that the edge stores two things, which it should. The whole point is a
 /// redelivery the edge must collapse.
 #[derive(Debug, Default)]

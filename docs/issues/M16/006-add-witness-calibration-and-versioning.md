@@ -1,4 +1,4 @@
-# Issue M16-006 — Add witness calibration and its versioning
+# Issue M16-006 - Add witness calibration and its versioning
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-005
 
@@ -47,13 +47,13 @@ degrades confidence rather than producing confident wrong numbers.
 **Bad calibration must degrade confidence, never create certainty.** The failure
 this rule exists to prevent: a witness with a wrong scale factor reporting 12 ml
 for a 40 ml dose, the system recording `DeliveredVerified: 12 ml`, and every
-downstream consumer — the operator, the audit trail, and eventually M15's
-dose-response estimator — believing a number that is simply wrong. Disagreement
+downstream consumer - the operator, the audit trail, and eventually M15's
+dose-response estimator - believing a number that is simply wrong. Disagreement
 with the pump calibration is the cheapest available cross-check and it is free:
 both numbers already exist for every dose.
 
 Note the asymmetry with the budget rule. `credited_ml` charges
-`max(estimated, measured)`, so a low-reading witness cannot buy budget — that
+`max(estimated, measured)`, so a low-reading witness cannot buy budget - that
 protects the *plant*. Degrading to `Degraded` on disagreement protects the
 *record*. Both are needed and neither substitutes for the other.
 

@@ -15,7 +15,7 @@
 //! `FIRMWARE_MAX_ML_PER_RUN`, `FIRMWARE_MAX_DAILY_ML`, and
 //! `FIRMWARE_MAX_RUN_SECONDS` are compile-time firmware constants. They are not
 //! in this payload, and a configuration that violates one is **rejected with
-//! 422** rather than published and clamped — the operator learns the real limit
+//! 422** rather than published and clamped - the operator learns the real limit
 //! while they are still editing (M1-007, ADR-011).
 
 use chrono::{DateTime, Utc};
@@ -89,7 +89,7 @@ impl ConfigRejection {
 /// The field names a configuration payload may never contain.
 ///
 /// A device ignores what it does not recognise, so smuggling one has no effect
-/// — but refusing it at the boundary is what tells the operator the limit is not
+/// \- but refusing it at the boundary is what tells the operator the limit is not
 /// theirs to set.
 pub const FORBIDDEN_CONFIG_FIELDS: [&str; 5] = [
     "max_ml_per_run",
@@ -292,7 +292,7 @@ fn pump_off_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> DeviceConfig 
 
 /// Republishes every device's configuration, with the pump disabled.
 ///
-/// Called when the broker appears to have lost its retained state — an absent
+/// Called when the broker appears to have lost its retained state - an absent
 /// retained status on resubscribe (protocol §8). Without this, a broker that
 /// lost its persistence leaves every device on stale configuration for ever,
 /// and nothing in the system would say so.
@@ -625,7 +625,7 @@ mod publish {
     }
 
     /// A late-connecting device receives the current configuration because the
-    /// broker retained it — which is what makes republication after a *lost*
+    /// broker retained it - which is what makes republication after a *lost*
     /// retained state the only recovery needed.
     #[tokio::test]
     async fn lost_retained_state_triggers_republication() {

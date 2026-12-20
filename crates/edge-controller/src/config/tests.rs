@@ -52,7 +52,7 @@ fn env(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Loading with no file and no environment — the pure-defaults path.
+/// Loading with no file and no environment - the pure-defaults path.
 fn defaults() -> EdgeConfig {
     load_from_env(&CliOverrides::default(), env(&[]))
         .expect("the built-in defaults must be a valid configuration")
@@ -271,7 +271,7 @@ password = "written-in-the-config-file"
 #[test]
 fn a_password_in_the_file_does_not_override_the_environment() {
     // The dangerous ordering: the file layer is merged after the defaults and
-    // before the environment, so an unsanitised file value would still lose —
+    // before the environment, so an unsanitised file value would still lose -
     // but a file value with no environment set would win. This asserts the
     // file value is gone, not merely outranked.
     let f = TempToml::new(
@@ -311,7 +311,7 @@ username = "rhizo-edge"
     assert!(keys.contains(&String::from("mqtt.password")));
     assert!(keys.contains(&String::from("mqtt.api_token")));
     assert!(keys.contains(&String::from("mqtt.client_secret")));
-    // The non-secret sibling survives — proving the filter is not just
+    // The non-secret sibling survives - proving the filter is not just
     // discarding the table.
     assert_eq!(loaded.config.mqtt.username, "rhizo-edge");
 }
@@ -345,7 +345,7 @@ fn debug_on_the_whole_config_redacts_the_password() {
         !rendered.contains("super-secret-value"),
         "the secret must not appear: {rendered}"
     );
-    // Non-secret fields are still legible — a config that redacted everything
+    // Non-secret fields are still legible - a config that redacted everything
     // would just be a different way of being useless in a bug report.
     assert!(rendered.contains("home-01"));
     assert!(rendered.contains("mqtt://localhost:1883"));

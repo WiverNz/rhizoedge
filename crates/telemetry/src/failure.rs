@@ -20,7 +20,7 @@ use core::fmt;
 /// [ADR-014](../../../../docs/adr/014-failure-and-retry-policy.md) §Decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FailureKind {
-    /// Retry with the shared full-jitter backoff — the operation may succeed later.
+    /// Retry with the shared full-jitter backoff - the operation may succeed later.
     ///
     /// Examples: MQTT connection refused, `SQLITE_BUSY`, cloud 5xx or timeout.
     Transient,
@@ -33,7 +33,7 @@ pub enum FailureKind {
     /// 4xx that is not 429.
     Permanent,
 
-    /// The process cannot continue correctly — log at ERROR and exit non-zero.
+    /// The process cannot continue correctly - log at ERROR and exit non-zero.
     ///
     /// A process that is up but not evaluating safety is worse than a process
     /// that is down, because supervision and alerting see "healthy" while
@@ -48,7 +48,7 @@ impl FailureKind {
     /// True only for [`FailureKind::Transient`]. Note that "may be retried"
     /// is a property of the *failure*, not of the operation: an operation
     /// which is not idempotent must not be retried even on a transient
-    /// failure. Command publication is the worked example — ADR-014 requires
+    /// failure. Command publication is the worked example - ADR-014 requires
     /// the same `command_id` to be republished, never a fresh one.
     #[must_use]
     pub const fn is_retryable(self) -> bool {
@@ -100,7 +100,7 @@ impl fmt::Display for FailureKind {
 /// A `_ => FailureKind::Transient` arm would compile forever, silently
 /// swallowing every variant added afterwards into whatever the catch-all
 /// happened to say. Without it, a new variant fails to compile until someone
-/// decides whether it is retryable — which is the entire point of the trait.
+/// decides whether it is retryable - which is the entire point of the trait.
 /// That decision is the cheapest possible moment to make it, and the only one
 /// where the person adding the variant still has the context.
 ///
@@ -129,7 +129,7 @@ mod tests {
 
     impl Classify for SampleError {
         fn classify(&self) -> FailureKind {
-            // Exhaustive by construction — no catch-all arm.
+            // Exhaustive by construction - no catch-all arm.
             match self {
                 Self::BrokerUnreachable => FailureKind::Transient,
                 Self::MalformedPayload => FailureKind::Permanent,

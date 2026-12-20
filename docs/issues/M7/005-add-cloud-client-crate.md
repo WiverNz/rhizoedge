@@ -1,4 +1,4 @@
-# Issue M7-005 — Create the cloud-client crate
+# Issue M7-005 - Create the cloud-client crate
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-003, M3-013
 

@@ -1,4 +1,4 @@
-# PRD 010 — Domain Model and MQTT Protocol
+# PRD 010 - Domain Model and MQTT Protocol
 
 **Milestone:** M1 · **Status:** IMPLEMENTED · **Depends on:** M0
 
@@ -43,7 +43,7 @@ in pots. Two specific dangers:
 
 1. `rhizo-mqtt-contract`, `no_std` + `alloc`, implementing
    [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) exactly.
-2. `validate_water_command` — the single shared actuation gate.
+2. `validate_water_command` - the single shared actuation gate.
 3. `rhizo-domain` skeleton: identifiers, measurement types, plant/irrigation
    state enums, `Clock` trait. (The state machine itself is M6.)
 4. A protocol fixture corpus run by both workspaces.
@@ -54,7 +54,7 @@ in pots. Two specific dangers:
 
 - The irrigation state machine and safety gate logic (M6).
 - The recommendation engine (M5).
-- Any MQTT client, storage, or I/O — this crate describes bytes, not transport.
+- Any MQTT client, storage, or I/O - this crate describes bytes, not transport.
 - Protocol v2 or any binary encoding (M14).
 
 ## User/system flows
@@ -85,7 +85,7 @@ guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
 | F-010-08 | Inbound types use `#[serde(default)]`; unknown fields ignored |
 | F-010-09 | Safety-relevant enums decode unknown values to a conservative variant |
 | F-010-10 | Hard-limit constants (`FIRMWARE_MAX_*`) defined here |
-| F-010-11 | `validate_water_command` implements protocol §5.8 steps 1–12 in order, allocation-free |
+| F-010-11 | `validate_water_command` implements protocol §5.8 steps 1-12 in order, allocation-free |
 | F-010-12 | `NaN`/`Infinity` never serialised; treated as out-of-range on decode |
 
 ### Domain crate
@@ -171,11 +171,11 @@ pub enum LockoutReason { Leak, TankLow, StaleData, SensorFault, DailyLimit,
 
 | Failure | Behaviour |
 |---|---|
-| Malformed JSON | `DecodeError::Json` — caller quarantines |
+| Malformed JSON | `DecodeError::Json` - caller quarantines |
 | `v` != 1 | `DecodeError::UnsupportedVersion` |
 | topic/payload `device_id` mismatch | `DecodeError::DeviceMismatch` |
 | invalid `device_id` grammar | `TopicError::InvalidDeviceId` |
-| field out of range | not a decode error — decodes with the field `None` plus a `ValidationReport` listing what was clamped, so the caller can store the good fields |
+| field out of range | not a decode error - decodes with the field `None` plus a `ValidationReport` listing what was clamped, so the caller can store the good fields |
 | unknown enum value | decodes to the conservative variant |
 
 The out-of-range behaviour is the important one: a message with one bad field
@@ -186,10 +186,10 @@ must remain usable (protocol §10).
 This PRD delivers the mechanism for three invariants, though enforcement is
 tested in M6:
 
-- **SAFETY-002** — `validate_water_command` steps 2 and 3 (clock unsynced,
+- **SAFETY-002** - `validate_water_command` steps 2 and 3 (clock unsynced,
   expired).
-- **SAFETY-007** — steps 10–12 (clamping against compile-time hard limits).
-- **SAFETY-012** — conservative decoding of unknown enum values, and `Option`
+- **SAFETY-007** - steps 10-12 (clamping against compile-time hard limits).
+- **SAFETY-012** - conservative decoding of unknown enum values, and `Option`
   rather than defaults for absent safety inputs.
 
 The single most consequential requirement here is F-010-11: **one validator,
@@ -199,7 +199,7 @@ in M6 tests a simulator that hardware does not resemble
 
 ## Observability
 
-The contract crate has no logging — it is `no_std` and must not assume a
+The contract crate has no logging - it is `no_std` and must not assume a
 subscriber. Errors are typed and carry enough detail (which field, which
 expectation) for the caller to log usefully.
 

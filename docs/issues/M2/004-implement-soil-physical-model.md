@@ -1,4 +1,4 @@
-# Issue M2-004 — Implement the soil moisture and temperature model
+# Issue M2-004 - Implement the soil moisture and temperature model
 
 **Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
 
@@ -6,7 +6,7 @@
 
 Simulator-strategy section 3 specifies exponential drying, absorption lag,
 probe overshoot, and drainage beyond field capacity. The last two exist
-specifically because they punish a naive controller — a controller that doses
+specifically because they punish a naive controller - a controller that doses
 again on an overshoot-inflated reading should fail in tests, not in a pot.
 
 ## Goal

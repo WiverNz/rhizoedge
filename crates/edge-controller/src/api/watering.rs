@@ -213,7 +213,7 @@ async fn immediate(
         return storage_error();
     };
     // Retried on a busy database, not on a refusal. `run_pass` runs the gate
-    // and, if it passes, persists and publishes — so a retry after a *successful*
+    // and, if it passes, persists and publishes - so a retry after a *successful*
     // pass would be a second dose. It cannot happen: the only retried error is
     // `Busy`, which is raised by a statement that did not commit.
     let pass = match super::support::with_busy_retry(|| async {
@@ -300,7 +300,7 @@ async fn hold_for_wake(
 ) -> Response {
     // The gate runs here too, so an obviously impossible request is refused
     // immediately rather than fifteen minutes later. It runs again, **in full**,
-    // at delivery — which is what makes this path stricter than the immediate
+    // at delivery - which is what makes this path stricter than the immediate
     // one, not looser.
     let Ok(analysis) = plant::analyse(&state.db, loaded, now).await else {
         return storage_error();
@@ -331,7 +331,7 @@ async fn hold_for_wake(
     {
         Ok(intent) => (
             StatusCode::ACCEPTED,
-            // Deliberately a different shape. **No `command_id`** — the field is
+            // Deliberately a different shape. **No `command_id`** - the field is
             // absent rather than null, so a client that reads it unconditionally
             // fails loudly instead of polling an id that does not exist.
             Json(serde_json::json!({
@@ -410,7 +410,7 @@ pub async fn clear_lockout(
     let now_ms = now.timestamp_millis();
 
     // One request names one record, and clears at most that one (F-060-41). The
-    // records — not the display summary — say what the plant is locked by.
+    // records - not the display summary - say what the plant is locked by.
     let Ok(records) = lockout_repo::active(&state.db, &id, now_ms).await else {
         return storage_error();
     };
@@ -718,7 +718,7 @@ mod water {
     }
 
     /// **SAFETY-003, the headline acceptance criterion.** A leak returns 409 and
-    /// **nothing is published** — which is the property, and which a status code
+    /// **nothing is published** - which is the property, and which a status code
     /// alone would not show.
     #[tokio::test]
     async fn safety_003_leak_blocks_manual_api() {
@@ -1055,7 +1055,7 @@ mod water {
         assert_eq!(status, StatusCode::CONFLICT, "{body}");
     }
 
-    /// Once the tray is positively dry, an operator may clear it — and only
+    /// Once the tray is positively dry, an operator may clear it - and only
     /// then.
     #[tokio::test]
     async fn a_leak_lockout_clears_once_the_signal_is_positively_clear() {
@@ -1117,7 +1117,7 @@ mod water {
     ///
     /// The defect this pins: a stale leak reading made the gate answer
     /// `Uncertain` ahead of the sticky `Leak`, the tick persisted `uncertain`
-    /// over `leak`, and `uncertain` auto-cleared the moment telemetry resumed —
+    /// over `leak`, and `uncertain` auto-cleared the moment telemetry resumed -
     /// no operator involved. Found by `scenario_leak` on CI.
     #[tokio::test]
     async fn safety_003_a_leak_lockout_survives_a_silent_sensor_and_its_return() {
@@ -1493,7 +1493,7 @@ mod water {
 
     /// After a restart each record still ends only its own way: the leak by
     /// its reset, the clock-step and `clock_unsynced` holds by time and never
-    /// by a request, the other fault by its own reset — and watering is
+    /// by a request, the other fault by its own reset - and watering is
     /// refused until the last of them is gone.
     #[tokio::test]
     async fn safety_003_after_a_restart_each_lockout_ends_only_its_own_way() {
@@ -1682,8 +1682,8 @@ mod water {
             .collect()
     }
 
-    /// GET shows every active record in display order — latches by rank, an
-    /// unrecognised name among them, then holds — never an expired hold, and
+    /// GET shows every active record in display order - latches by rank, an
+    /// unrecognised name among them, then holds - never an expired hold, and
     /// keeps the one-reason `lockout` field for existing clients. The plant
     /// list and the overview agree with it.
     #[tokio::test]
@@ -1740,7 +1740,7 @@ mod water {
     /// Clearing names exactly one latch and answers with what remains; the
     /// same request again, a hold, or a reason never recorded are refused and
     /// change nothing; an unrecognised name clears by that name. One
-    /// `lockout_cleared` event and one outbox row per clear — the summary
+    /// `lockout_cleared` event and one outbox row per clear - the summary
     /// following it adds none.
     #[tokio::test]
     async fn clearing_answers_with_what_remains_and_clears_nothing_else() {
@@ -1963,7 +1963,7 @@ mod water {
     }
     /// **SAFETY-005, the regression this pass closed.** `stale_after_ms` is
     /// validated only as positive, so an operator may set a day. The cadence
-    /// bound — `min(policy, max(15 min, 3 x telemetry interval))` — is what
+    /// bound - `min(policy, max(15 min, 3 x telemetry interval))` - is what
     /// stops that becoming a day-long licence to water on old data, and it was
     /// applied on the *recommendation* path while the **gate** read the raw
     /// stored value. A 4-hour-old reading was therefore accepted and a real
@@ -2010,7 +2010,7 @@ mod water {
         // thing that can refuse is the control sample's own age.
         //
         // One hour, deliberately: the device's cadence is 300 s, so the bound
-        // is max(15 min, 15 min) and an hour is far past it — while staying
+        // is max(15 min, 15 min) and an hour is far past it - while staying
         // *inside* the domain's three-hour backstop. A four-hour sample would
         // be refused by the clamp alone and this test would still pass with the
         // adapter's narrowing removed, pinning nothing.

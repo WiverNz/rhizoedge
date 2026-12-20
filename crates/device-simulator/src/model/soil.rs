@@ -11,7 +11,7 @@
 //! **Probe overshoot** and the **drainage cap** are here because they punish a
 //! naive controller. A controller that doses again immediately after seeing an
 //! overshoot-inflated reading, or that believes a dose beyond field capacity
-//! raised moisture proportionally, will misbehave — and should, in tests, before
+//! raised moisture proportionally, will misbehave - and should, in tests, before
 //! it does so with real water.
 //!
 //! # No clock
@@ -215,7 +215,7 @@ impl SoilModel {
 
         // Drying: exponential towards the floor, scaled by temperature. Wet
         // soil loses water faster than dry soil, so a plant approaches the dry
-        // threshold gradually rather than falling off a cliff — which is what
+        // threshold gradually rather than falling off a cliff - which is what
         // exercises the Drying -> DryConfirmed debounce.
         let factor = temperature_factor(self.true_temperature_c());
         let k = self.params.drying_rate_per_hour * factor;
@@ -275,7 +275,7 @@ impl SoilModel {
 
 /// The fraction of a first-order pool that transfers in `dt`.
 ///
-/// `1 - exp(-dt/tau)`, so exactly 63 % has transferred when `dt == tau` — the
+/// `1 - exp(-dt/tau)`, so exactly 63 % has transferred when `dt == tau` - the
 /// definition of a time constant, and what the strategy document specifies.
 fn transfer_fraction(dt_ms: f64, tau_ms: u64) -> f64 {
     if tau_ms == 0 {

@@ -50,7 +50,7 @@ proptest! {
     }
 
     /// The window grows monotonically until it reaches the cap, and never
-    /// shrinks afterwards — the failure mode a wrapping shift would produce.
+    /// shrinks afterwards - the failure mode a wrapping shift would produce.
     #[test]
     fn backoff_window_is_monotonic_up_to_the_cap(
         base_ms in 1u64..5_000,
@@ -121,7 +121,7 @@ proptest! {
         prop_assert!(b.next_delay() <= cap);
     }
 
-    /// Same seed, same sequence — the guarantee every deterministic test of a
+    /// Same seed, same sequence - the guarantee every deterministic test of a
     /// retry loop will rely on from M3 onward.
     #[test]
     fn backoff_is_reproducible_for_a_given_seed(seed: u64) {

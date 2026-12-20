@@ -30,7 +30,7 @@ jobs:
     # Fifteen was set when this job had never once reached the scenarios, so
     # nothing about it had been measured. Two runs since have measured it: a
     # cold topology build takes about 14 minutes, and the suite is far from
-    # uniform — the median scenario is 3 seconds and the slowest are 30 to 70,
+    # uniform - the median scenario is 3 seconds and the slowest are 30 to 70,
     # because they drive hours of virtual time through a real simulator.
     #
     # Measured: 648 s for all 41 scenarios on a fast developer machine, and a
@@ -50,7 +50,7 @@ jobs:
 
       # Every `change-me-*` placeholder, not just the edge's. `.env.example`
       # carries one per device in `DEVICE_IDS`, and `gen-mosquitto-passwd.sh`
-      # refuses a placeholder by design — so filling only `MQTT_PASSWORD` here
+      # refuses a placeholder by design - so filling only `MQTT_PASSWORD` here
       # failed the job before a single image was built. The script is the same
       # one a developer runs on a fresh clone, so the two cannot drift.
       - name: Generate throwaway credentials
@@ -61,7 +61,7 @@ jobs:
           ./scripts/gen-mosquitto-passwd.sh
 
       # `COMPOSE_PROFILES` so the scenario runner is in the bake set. It sits
-      # behind the `runner` profile — `up` must not start it — and Compose
+      # behind the `runner` profile - `up` must not start it - and Compose
       # derives bake targets from the services it would start, so without this
       # the runner is the one image built *outside* the layer cache, by
       # `run-scenarios.sh`, on every run.
@@ -86,13 +86,13 @@ jobs:
       # runner as a one-shot container, and collects diagnostics on failure. It
       # is not `up --abort-on-container-exit`, because a third of these
       # scenarios stop containers on purpose and that flag would read the first
-      # such stop as a reason to end the run — see the script's own header.
+      # such stop as a reason to end the run - see the script's own header.
       - name: Run complete scenario suite once
         id: suite
         # Twenty-five minutes, measured rather than extrapolated.
         #
         # An earlier ten was sized from the first fourteen scenarios, which are
-        # the fast ones — a median of 3 seconds each. That sample was not
+        # the fast ones - a median of 3 seconds each. That sample was not
         # representative: `scenario_offline_budget` takes 73 seconds on a
         # runner, `scenario_long_isolation` 50, and `scenario_history_gap`
         # several minutes because it must fill a 256-entry buffer at the

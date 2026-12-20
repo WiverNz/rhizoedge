@@ -1,9 +1,9 @@
-//! Autonomous watering while isolated — **the one call site** of the shared
+//! Autonomous watering while isolated - **the one call site** of the shared
 //! evaluator (M6-019, ADR-015, ADR-008).
 //!
 //! M2 built the seam and stopped deliberately: it gathered inputs, persisted
 //! monotonic state, and classified nothing. This module adds the one line M2 was
-//! shaped around — `rhizo_policy::evaluate_offline(..)` — and the scheduling that
+//! shaped around - `rhizo_policy::evaluate_offline(..)` - and the scheduling that
 //! turns its answer into a dose.
 //!
 //! # Why there is exactly one call, and one actuation path
@@ -15,13 +15,13 @@
 //!
 //! The dose it produces goes through [`crate::device::Device::autonomous_dose`],
 //! which reaches `start_pump` through the same `begin_dose` an edge command does
-//! — the same in-flight NVS write before actuation (SAFETY-011), the same dedup
+//! \- the same in-flight NVS write before actuation (SAFETY-011), the same dedup
 //! ring, the same firmware hard limits through `bound_dose` (SAFETY-007,
 //! SAFETY-014).
 //!
 //! # What an autonomous dose does *not* go through, and why
 //!
-//! `validate_water_command` steps 2 and 3 — `clock_unsynced` and `expired` — are
+//! `validate_water_command` steps 2 and 3 - `clock_unsynced` and `expired` - are
 //! about a **command**: a decision another machine made at a wall-clock instant
 //! this device must be able to compare against. An autonomous dose has no
 //! issuer, no TTL, and by construction no synchronised clock; SAFETY-015 says
@@ -105,7 +105,7 @@ impl Device {
                 let publications = self.autonomous_dose(ml);
                 // The audit record of what the machine did to a living plant.
                 // Buffered rather than published, because there is nobody to
-                // publish to — that is what being isolated means.
+                // publish to - that is what being isolated means.
                 let trigger = self.offline_control_value(&plant_id).unwrap_or(f64::NAN);
                 self.record_event(
                     EventTier::Audit,

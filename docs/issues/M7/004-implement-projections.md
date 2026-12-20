@@ -1,4 +1,4 @@
-# Issue M7-004 — Implement order-insensitive projections
+# Issue M7-004 - Implement order-insensitive projections
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-003
 

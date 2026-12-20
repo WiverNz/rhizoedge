@@ -27,7 +27,7 @@ Rationale for these boundaries is in [ADR-001](../adr/001-rust-workspace-and-cra
 
 ---
 
-## 2. `rhizo-mqtt-contract` — the shared wire contract
+## 2. `rhizo-mqtt-contract` - the shared wire contract
 
 One of two firmware-facing shared crates. `rhizo-mqtt-contract` is shared by the
 Edge Controller, Device Simulator, and ESP32 firmware; `rhizo-policy` is the
@@ -64,7 +64,7 @@ contract and its normative specification rather than being copied here. See
 
 ---
 
-## 2b. `rhizo-policy` — the offline decision subset
+## 2b. `rhizo-policy` - the offline decision subset
 
 The **second** crate shared with the firmware
 ([ADR-015](../adr/015-device-offline-autonomy.md)). It holds the deliberately
@@ -97,7 +97,7 @@ what an isolated device will do. Full model:
 
 ---
 
-## 3. `rhizo-domain` — pure decision logic
+## 3. `rhizo-domain` - pure decision logic
 
 Owns every rule that decides plant state, recommendations, and irrigation
 transitions. It is the crate the safety invariants are proved against.
@@ -106,7 +106,7 @@ Owns:
 
 - `PlantState`, `IrrigationState`, `LockoutReason` enums
 - the irrigation state machine as a pure transition function
-- the safety gate (`SafetyEvaluation`) — the single place lockouts are decided
+- the safety gate (`SafetyEvaluation`) - the single place lockouts are decided
 - the rule-based recommendation engine and its explanation structures
 - moisture trend and manual-watering-detection algorithms
 - plant profile types and their validation
@@ -161,7 +161,7 @@ Must never:
 
 ---
 
-## 4. `rhizo-storage` — persistence and transactional boundaries
+## 4. `rhizo-storage` - persistence and transactional boundaries
 
 Owns:
 
@@ -184,7 +184,7 @@ Must never:
 
 ---
 
-## 5. `rhizo-telemetry` — observability wiring
+## 5. `rhizo-telemetry` - observability wiring
 
 Owns `tracing` subscriber construction, log format selection (JSON, compact, or
 pretty), the metric registry, and metric name constants. Shared by all three
@@ -195,7 +195,7 @@ Deliberately small. See [ADR-010](../adr/010-observability-strategy.md).
 
 ---
 
-## 6. `device-simulator` — the reference device
+## 6. `device-simulator` - the reference device
 
 A host binary that behaves like an ESP32 plant node and speaks the identical
 protocol.
@@ -205,7 +205,7 @@ Owns:
 - a physical model: soil drying curve, watering absorption, temperature drift,
   EC response, tank depletion, pot weight
 - pump execution with calibrated `ml_per_second`
-- **the same hard-limit refusal logic the firmware has** — the simulator must
+- **the same hard-limit refusal logic the firmware has** - the simulator must
   reject an over-large or expired command exactly as hardware would, otherwise
   safety tests would be testing a more permissive device than reality
 - fault injection: disconnects, duplicate publishes, out-of-order sequences,
@@ -225,7 +225,7 @@ function. This is the mechanism that makes SAFETY-007 testable before hardware.
 
 ---
 
-## 7. `edge-controller` — the control plane
+## 7. `edge-controller` - the control plane
 
 Owns connected-mode and rich plant decisions. An isolated device may execute
 only the persisted restricted offline policy; every actuation still ends at the
@@ -270,7 +270,7 @@ Interfaces exposed: see [docs/protocol/http-api-boundaries.md](../protocol/http-
 
 ---
 
-## 8. `cloud-api` + PostgreSQL — append-only history
+## 8. `cloud-api` + PostgreSQL - append-only history
 
 Owns:
 
@@ -288,7 +288,7 @@ Must never:
 
 ---
 
-## 9. `rhizo-ui` — thin desktop client
+## 9. `rhizo-ui` - thin desktop client
 
 Tauri 2 shell + Leptos CSR frontend. Talks HTTP to the Edge Controller.
 
@@ -306,7 +306,7 @@ defect against [ADR-009](../adr/009-ui-architecture-and-rust-web-stack.md).
 
 ---
 
-## 10. `esp32-node` — firmware and final safety boundary
+## 10. `esp32-node` - firmware and final safety boundary
 
 Lives in its own Cargo workspace because it uses a different target, toolchain,
 and `std` implementation ([ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md)).
@@ -337,16 +337,16 @@ Must never:
 
 - accept a dose larger than `FIRMWARE_MAX_ML_PER_RUN`
 - accept any water command while its wall clock is unsynced (it cannot evaluate
-  TTL, so it must refuse — see [time-model.md](time-model.md))
+  TTL, so it must refuse - see [time-model.md](time-model.md))
 - keep the pump energised across a watchdog reset
 - enter deep sleep while a dose is in progress, or before the `command.result`
   has been acknowledged
 - credit elapsed time across a sleep from anything but a timer wake with a valid
   RTC checksum (SAFETY-015)
 - read battery voltage, charge state, or solar availability as permission to
-  water — power is telemetry and is not an input to the gate
+  water - power is telemetry and is not an input to the gate
 - name a GPIO number, a pin polarity, or a board-specific peripheral outside
-  `src/board/` — a board is a hardware adapter, and the moment a pin number
+  `src/board/` - a board is a hardware adapter, and the moment a pin number
   reaches `app/` or `safety/` it has become a domain architecture choice
 - select a board profile at runtime, or default to one when none is chosen
 

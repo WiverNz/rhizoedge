@@ -8,13 +8,13 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/edge
 /// present and non-empty. **That includes a fresh create**: `EdgeDb::connect`
 /// sets `journal_mode = WAL`, which writes the 4 KiB header before this
 /// function runs, so a brand-new database is non-empty and gets a 4 KiB backup
-/// of nothing. Harmless — it is overwritten by the next real one — but it is
+/// of nothing. Harmless - it is overwritten by the next real one - but it is
 /// what happens, and
 /// [`tests::a_fresh_file_database_is_backed_up_before_its_first_migration`]
 /// holds that to be true so the next reader does not have to guess.
 ///
 /// The queries here are deliberately *not* compile-time checked (M3-004). They
-/// read `sqlite_master` and `_sqlx_migrations` — the migrator's own bookkeeping
+/// read `sqlite_master` and `_sqlx_migrations` - the migrator's own bookkeeping
 /// table, which does not exist on a fresh database and is created by the very
 /// call this function is about to make. A macro would have to describe a table
 /// whose existence is the question being asked. They reference no application
@@ -76,8 +76,8 @@ mod tests {
 
     /// The pre-migration backup on a **fresh** file database.
     ///
-    /// Written because the obvious assumption — "a fresh database is absent or
-    /// empty, so the backup is skipped" — is wrong, and was stated as fact in
+    /// Written because the obvious assumption - "a fresh database is absent or
+    /// empty, so the backup is skipped" - is wrong, and was stated as fact in
     /// this file and in ADR-004 until this test was written.
     /// `EdgeDb::connect` applies `journal_mode = WAL`, and switching journal
     /// mode writes the SQLite header, so by the time [`run`] looks the file
@@ -86,7 +86,7 @@ mod tests {
     /// The behaviour is left alone: a 4 KiB copy of an empty database on first
     /// start is harmless, and tightening the condition risks skipping a backup
     /// that matters. This test exists to keep the *documentation* honest, and
-    /// will fail if the pragmas or the backup condition change — at which point
+    /// will fail if the pragmas or the backup condition change - at which point
     /// the comments above need revisiting too.
     #[tokio::test]
     async fn a_fresh_file_database_is_backed_up_before_its_first_migration() {
@@ -117,11 +117,11 @@ mod tests {
     /// (`versioning-policy.md` §4). Before the first release the answer is the
     /// baseline; either way the decision gets made rather than defaulted into.
     ///
-    /// The rest pins the schema itself — the table set, the index set, the
+    /// The rest pins the schema itself - the table set, the index set, the
     /// column order of every table, the partial-index predicates, and the
-    /// cascade count — so an edit to the baseline has to be deliberate too.
+    /// cascade count - so an edit to the baseline has to be deliberate too.
     ///
-    /// The backup also runs on a fresh create — see
+    /// The backup also runs on a fresh create - see
     /// [`tests::a_fresh_file_database_is_backed_up_before_its_first_migration`],
     /// which pins what actually happens rather than what is easy to assume.
     #[tokio::test]

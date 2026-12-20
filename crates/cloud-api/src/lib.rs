@@ -217,7 +217,7 @@ async fn ingest_batch(
 
 /// The ADR-005 V1 event catalogue, in the ADR's order.
 ///
-/// The cloud cannot share the edge's `EventKind` constants — `cloud-api` does
+/// The cloud cannot share the edge's `EventKind` constants - `cloud-api` does
 /// not depend on `rhizo-storage`, and making it do so would point the dependency
 /// arrow the wrong way. What keeps the two lists identical is that each is
 /// checked against ADR-005 itself: `known_kinds_match_adr_005` here and

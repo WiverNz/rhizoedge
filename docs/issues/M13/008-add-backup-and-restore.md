@@ -1,4 +1,4 @@
-# Issue M13-008 — Add backup and restore tooling
+# Issue M13-008 - Add backup and restore tooling
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-007
 

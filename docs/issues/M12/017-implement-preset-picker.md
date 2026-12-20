@@ -1,4 +1,4 @@
-# Issue M12-017 — Implement the species preset picker and review step
+# Issue M12-017 - Implement the species preset picker and review step
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -20,7 +20,7 @@ are responsible for.
 ## Goal
 
 Search a species, generate a configuration from it, review and edit it, then
-save — with the manual path untouched.
+save - with the manual path untouched.
 
 ## Scope
 
@@ -33,7 +33,7 @@ save — with the manual path untouched.
   differently from one Rhizo derived, in words rather than a bare icon
 - The catalogue version and the entry's source and licence visible on the review
   screen
-- **"Configure manually"** as an equal, always-available path — not a fallback
+- **"Configure manually"** as an equal, always-available path - not a fallback
   reached by dismissing the preset flow
 - Applying to an already-configured plant shows the field-level diff M5-018
   returns and requires confirmation
@@ -41,13 +41,13 @@ save — with the manual path untouched.
   field
 - **Monitoring-only plants are a normal target**: the flow completes for a plant
   with no actuator, showing its measurement thresholds and **no watering
-  control at all** — not a disabled one
+  control at all** - not a disabled one
 - The review screen shows thresholds **per measurement kind**, resolved against
   the plant's existing bindings; it offers no sensor or device picker
 
 ## Non-goals
 
-- The catalogue and its application — M5-017, M5-018.
+- The catalogue and its application - M5-017, M5-018.
 - Editing or authoring presets in the UI.
 - Any new watering control. This flow writes configuration and issues nothing.
 
@@ -63,7 +63,7 @@ save — with the manual path untouched.
 soil moisture 'moderate'" and "Rhizo starting value, derived from a moderate
 moisture preference" are different sentences, and the second one invites the
 edit that the operator is far better placed to make than the catalogue is. An
-asterisk or a tooltip is not enough — this is the one screen where the
+asterisk or a tooltip is not enough - this is the one screen where the
 distinction changes what someone does.
 
 **Nothing is written before the review screen is confirmed.** The draft is built
@@ -83,11 +83,11 @@ differently. A kind the plant has no binding for is shown as unconfigured with a
 route to the binding editor, not silently filled in.
 
 **A plant with no pump is not a broken preset.** Monitoring-only is the common
-case, so the flow finishes normally and simply renders no watering control —
+case, so the flow finishes normally and simply renders no watering control -
 consistent with SAFETY-018 and with the existing M12 rule that a monitoring-only
 plant shows no watering control rather than a disabled one.
 
-**No override control appears here** — the M12 prohibition is unchanged and
+**No override control appears here** - the M12 prohibition is unchanged and
 unaffected. This screen writes thresholds; it does not water, and it offers no
 path to bypass a lockout. Automation stays off after creation, exactly as
 M5-018 leaves it, so enabling it remains a separate deliberate act through the

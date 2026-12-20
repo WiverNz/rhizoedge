@@ -1,4 +1,4 @@
-# Issue M14-004 — Design the zone and multi-depth data model
+# Issue M14-004 - Design the zone and multi-depth data model
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-001
 
@@ -32,7 +32,7 @@ Design the model without building it.
 
 The valve-stuck-open case deserves attention: a valve on a pressurised
 supply can drain a reservoir or worse, and unlike a pump it has no natural
-duration bound. It will need a hardware-level bound independent of firmware —
+duration bound. It will need a hardware-level bound independent of firmware -
 the field equivalent of SAFETY-007.
 
 Root-zone aggregation is a domain function, not a schema change, since

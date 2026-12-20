@@ -33,7 +33,7 @@ impl PowerMode {
 }
 /// Why the device is awake.
 ///
-/// Diagnostic only. Nothing decides anything from it — which is why an
+/// Diagnostic only. Nothing decides anything from it - which is why an
 /// unrecognised value decodes to [`WakeReason::Unknown`] rather than failing:
 /// a field nobody acts on must never be able to take a fleet offline.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -599,7 +599,7 @@ mod power_mode {
         );
     }
 
-    /// Rejected, never clamped — and against the *same* bounds the status side
+    /// Rejected, never clamped - and against the *same* bounds the status side
     /// publishes, so a device cannot be configured to sleep for a duration it
     /// could not legally announce.
     #[test]

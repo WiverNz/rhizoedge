@@ -1,11 +1,11 @@
-# Issue M13-004 — Implement shared reservoir lockout
+# Issue M13-004 - Implement shared reservoir lockout
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-003
 
 ## Context
 
 PRD 130 F-130-22/23: a low reservoir locks out **every** plant drawing from
-it, and disagreeing sensors resolve to the **lowest** value — with two
+it, and disagreeing sensors resolve to the **lowest** value - with two
 disagreeing sensors, the safe belief is the one that prevents pumping.
 
 ## Goal

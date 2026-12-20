@@ -24,7 +24,7 @@ pub const DEFAULT_CONTROL_PORT: u16 = 9090;
 /// A group, not a measurement kind: real hardware is a probe that produces
 /// several kinds at once, and `--sensors` selects hardware. The kinds each
 /// group produces are declared once in `capabilities`, which is also what
-/// drives sampling — a device must not declare what it does not publish.
+/// drives sampling - a device must not declare what it does not publish.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SensorGroup {
     /// Soil probe: moisture, temperature, EC.
@@ -264,7 +264,7 @@ impl FromStr for PolicyStep {
 ///
 /// The catalogue is simulator-strategy.md §6 plus `policy-interrupt`, added by
 /// M2-016 for the activation sequence. Parsing lives here so `--fault` and
-/// `POST /sim/fault` accept exactly the same vocabulary — two spellings of the
+/// `POST /sim/fault` accept exactly the same vocabulary - two spellings of the
 /// same fault would be two things to keep in step.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fault {

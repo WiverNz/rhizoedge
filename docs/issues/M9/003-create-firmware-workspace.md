@@ -1,18 +1,18 @@
-# Issue M9-003 — Create the firmware workspace and module layout
+# Issue M9-003 - Create the firmware workspace and module layout
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-001
 
 ## Context
 
 ADR-001 and ADR-007. A separate workspace with a path dependency on the
-contract crate — one source of truth on disk, so the two cannot drift.
+contract crate - one source of truth on disk, so the two cannot drift.
 
 ADR-007's 2026-08-28 amendment adds the second half of this issue.
 **The official Espressif ESP32-C3-DEVKITM-1-N4X is the development and
 reference board; it is not a
 commitment to a product board.** The battery deployment
 ([ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)) will likely run
-on a Seeed XIAO ESP32-C3 or a custom ESP32-C3 PCB. Same chip, different wiring —
+on a Seeed XIAO ESP32-C3 or a custom ESP32-C3 PCB. Same chip, different wiring -
 so the board must be a compile-time profile from the first commit, not something
 retrofitted once a second board exists. Retrofitting it means editing safety
 code to change hardware, which is the outcome this structure exists to prevent.
@@ -37,7 +37,7 @@ board wiring out of application and safety code.
 - Cargo features `board-devkitm1` (implemented) and the reserved name
   `board-xiao-esp32c3` (declared only when the board profile is written), with a
   `compile_error!` in `src/board/mod.rs` when zero or more than one is selected
-- A board interface — trait or struct, whichever is cleaner — through which the
+- A board interface - trait or struct, whichever is cleaner - through which the
   rest of the firmware obtains already-constructed peripherals and never a pin
   number
 - A **structural test** that fails when a literal GPIO number or pin polarity
@@ -58,7 +58,7 @@ board wiring out of application and safety code.
 
 ## Implementation notes
 
-`app/` must import no `esp_idf_*` symbols — it is the host-testable
+`app/` must import no `esp_idf_*` symbols - it is the host-testable
 orchestration layer, and that constraint is what lets SAFETY-002, -007, and -011
 be covered by `cargo test` without a board.
 
@@ -74,15 +74,15 @@ Compile-time selection rather than a runtime pin table is deliberate. A runtime
 table would make "which pin energises the pump" a configurable value, which is
 the same category ADR-011 keeps out of messages, and it buys nothing: the board
 is soldered in place before the firmware is flashed. Zero or two features
-selected must be a `compile_error!` naming the available profiles — a silent
+selected must be a `compile_error!` naming the available profiles - a silent
 default here means a board that drives the wrong pin, and that is not a defect
 to find with a pump attached.
 
 The structural test is the load-bearing part. Board isolation that is only a
 convention stops being true the first time somebody is in a hurry, exactly as
 `grep -r esp_idf src/app` is what actually keeps `app/` host-testable. Match on
-the forms the ESP-IDF HAL actually uses — `Gpio<n>`, `gpio<n>`, `pins.gpio<n>`,
-and bare pin-number constants — and keep the allowed exception list to
+the forms the ESP-IDF HAL actually uses - `Gpio<n>`, `gpio<n>`, `pins.gpio<n>`,
+and bare pin-number constants - and keep the allowed exception list to
 `src/board/` alone. A test that can be satisfied by moving a constant into
 `src/app/consts.rs` is not doing its job.
 
@@ -126,7 +126,7 @@ the assertion. A silent success there is the defect.
 
 ## Documentation impact
 
-- [ADR-007](../../adr/007-esp32-rust-framework-and-toolchain.md) — the firmware
+- [ADR-007](../../adr/007-esp32-rust-framework-and-toolchain.md) - the firmware
   structure section, corrected to the layout actually built.
 
 ## Files likely affected

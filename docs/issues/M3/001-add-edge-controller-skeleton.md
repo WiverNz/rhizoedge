@@ -1,11 +1,11 @@
-# Issue M3-001 — Create the edge-controller binary and task supervisor
+# Issue M3-001 - Create the edge-controller binary and task supervisor
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M0-013, M1-019
 
 ## Context
 
 The edge controller is the control plane. Its task structure is established
-now, including the supervisor that exits the process on a task panic — a process
+now, including the supervisor that exits the process on a task panic - a process
 that is up but not evaluating safety is worse than one that is down.
 
 ## Goal
@@ -34,7 +34,7 @@ Create the binary, its Tokio task structure, and the supervising runtime.
 ## Implementation notes
 
 The supervisor is the important part. Watching a `JoinHandle` and logging
-the error is not enough — the process must exit, or supervision and alerting
+the error is not enough - the process must exit, or supervision and alerting
 will report 'healthy' while nothing watches the plant (failure-model 3.6).
 
 Distinguish shutdown from panic: SIGTERM exits 0, a panic exits non-zero, so a

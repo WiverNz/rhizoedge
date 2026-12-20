@@ -13,7 +13,7 @@
 //! # EC is a warning, never a lockout
 //!
 //! High salinity is a horticultural problem for a human to solve. It is not a
-//! reason to refuse water — if anything it is a reason to flush the pot. Nothing
+//! reason to refuse water - if anything it is a reason to flush the pot. Nothing
 //! in this module produces a [`crate::state::LockoutReason`], and
 //! [`crate::recommend::RecommendationInputs`] has no EC field at all, which is
 //! the structural form of the same promise.
@@ -53,7 +53,7 @@ pub struct EcWarning {
 /// Whether the latest reading warrants a warning event.
 ///
 /// `None` for an absent, non-finite, or below-threshold reading. An absent
-/// reading is not a warning — silence is not evidence of salt.
+/// reading is not a warning - silence is not evidence of salt.
 #[must_use]
 pub fn ec_warning(latest_us_cm: Option<f64>, warning_high_us_cm: f64) -> Option<EcWarning> {
     let us_cm = latest_us_cm.filter(|v| v.is_finite())?;
@@ -112,7 +112,7 @@ mod tests {
     /// The explicit negative control: EC cannot reach a watering decision,
     /// because the recommendation engine has no way to be told about it.
     ///
-    /// A structural check rather than a behavioural one — a behavioural test
+    /// A structural check rather than a behavioural one - a behavioural test
     /// could only demonstrate that EC does not *currently* matter, whereas this
     /// fails the moment somebody wires the two modules together.
     #[test]

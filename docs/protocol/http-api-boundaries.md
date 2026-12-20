@@ -2,7 +2,7 @@
 
 Two HTTP surfaces exist: the **Edge REST API** (local operations, consumed by
 the UI) and the **Cloud API** (event ingestion and historical reads). This
-document defines both, and — more importantly — what neither is allowed to do.
+document defines both, and - more importantly - what neither is allowed to do.
 
 ---
 
@@ -26,7 +26,7 @@ The UI has no MQTT client dependency, so the shortcut does not compile
 
 Base: `http://{edge}:8080/api/v1`
 Bind: `127.0.0.1:8080` by default; a LAN address is an explicit configuration
-choice. No authentication in V1 — the network is the boundary
+choice. No authentication in V1 - the network is the boundary
 ([ADR-011](../adr/011-configuration-and-secrets-model.md) §5).
 
 Content type `application/json`. Timestamps are RFC 3339 with `Z`.
@@ -114,7 +114,7 @@ POST /api/v1/devices/{device_id}/commands/calibrate  { "run_seconds": 10 } → 2
 }
 ```
 
-`PATCH` changes the **display name only**. `device_id` is immutable — changing
+`PATCH` changes the **display name only**. `device_id` is immutable - changing
 it would orphan history ([ADR-012](../adr/012-device-identity-and-provisioning.md)).
 
 `connectivity` is one of `connected`, `sleeping`, `isolated`, or `reconciling`
@@ -127,7 +127,7 @@ computed from the **edge's** `received_at` for the sleep announcement plus the
 announced `wake_interval_seconds`. Every other state reports `null`, including a
 device that has just woken and one that went overdue: a wake instant that has
 already been missed is not an expectation. A device past its window derives
-`isolated` — never `sleeping` (SAFETY-021).
+`isolated` - never `sleeping` (SAFETY-021).
 
 The deadline is re-checked on **every read**, so an overdue sleeper reports
 `isolated` whether or not the liveness timer has run. `missed_wake_count` is the
@@ -136,7 +136,7 @@ it may therefore still be zero on the first read after a missed wake.
 
 `power_mode` is `always_on` or `battery`. M5-019 added the
 `device.config.power` block the edge will publish, but **nothing publishes device
-configuration yet** — the config publisher is M6's — so the field's source is
+configuration yet** - the config publisher is M6's - so the field's source is
 still the device's own `power` declaration on `device.status`: `battery` while the device declares it, `always_on` on any
 other explicit declaration, and unchanged when a status carries no `power` block
 at all. `wake_interval_seconds` is the interval of the most recent accepted sleep
@@ -209,7 +209,7 @@ A locked-out plant carries:
 renders no clear button in that case.
 
 `lockout` is a **one-reason summary**, kept for existing clients. What actually
-refuses watering is every recorded lockout, listed in `lockouts` — also on each
+refuses watering is every recorded lockout, listed in `lockouts` - also on each
 entry of `GET /api/v1/plants` and `GET /api/v1/overview`:
 
 ```json
@@ -228,7 +228,7 @@ entry of `GET /api/v1/plants` and `GET /api/v1/overview`:
   edge does not recognise), then holds; ties by name.
 - A **latch** stays until an operator clears that one reason. A **hold** ends
   at `hold_until` and cannot be cleared; an expired hold is not listed.
-- `recognised: false` marks a stored name this edge does not know — typically
+- `recognised: false` marks a stored name this edge does not know - typically
   carried over from an older database. It still refuses watering, and is
   cleared by sending that exact name.
 - Derived conditions (stale data, tank low, a silent sensor) are never listed:
@@ -260,7 +260,7 @@ GET /api/v1/plants/{plant_id}/recommendation
 carries the lockout. Reasons are structured, not prose, so the UI renders them
 and tests assert on them ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 
-### 2.6 Watering actions — the safety-critical endpoints
+### 2.6 Watering actions - the safety-critical endpoints
 
 ```text
 POST /api/v1/plants/{plant_id}/water
@@ -306,7 +306,7 @@ re-running the full safety gate against current inputs
 ```
 
 Still **202**, and deliberately a different shape. **There is no `command_id`**,
-because no command exists yet — the field is *absent* rather than null, so a
+because no command exists yet - the field is *absent* rather than null, so a
 client that reads it unconditionally fails loudly instead of polling a null id.
 `pending_for_device_wake` and `sent` are distinct states and must be presented
 distinctly (M12-018); a pending dose is never rendered as sent.
@@ -337,7 +337,7 @@ POST /api/v1/plants/{plant_id}/lockout/clear     { "reason": "leak" }
 clear a still-active leak returns 409. This is the explicit reset SAFETY-003
 requires.
 
-A plant may carry several recorded lockouts at once — independent latches
+A plant may carry several recorded lockouts at once - independent latches
 (`leak`, `pump_fault`, `no_delivery_detected`, `max_doses_reached`, or an
 unrecognised stored name) and time-bounded holds (`uncertain` after a forward
 clock step, `clock_unsynced`). One request clears **exactly one latch**, named by
@@ -346,7 +346,7 @@ For `leak`, the latest reading on the bound leak stream must be `ok`, dry, and
 fresh, checked inside the same write transaction that removes the latch. A hold
 is never an operator's to clear: naming one returns **409 `hold_not_clearable`**
 with its `hold_until`, and it ends at its deadline. Naming a reason the plant is
-not locked by — never recorded, already cleared, or a typo — returns **409
+not locked by - never recorded, already cleared, or a typo - returns **409
 `not_locked_out`** with `details.lockouts` listing what is recorded; it clears
 nothing in its place. (An earlier `wrong_reason` code is retired.)
 
@@ -369,7 +369,7 @@ GET   /api/v1/profiles/{profile_id}
 PUT   /api/v1/profiles/{profile_id}
 ```
 
-Validation failures return **422** with the specific violated rule — for example
+Validation failures return **422** with the specific violated rule - for example
 `dose_ml (200) exceeds the device hard limit FIRMWARE_MAX_ML_PER_RUN (80)`.
 Values are rejected, never silently clamped
 ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
@@ -380,7 +380,7 @@ Values are rejected, never silently clamped
 GET /api/v1/overview
 ```
 
-One composite response for the UI dashboard — the single permitted
+One composite response for the UI dashboard - the single permitted
 UI-shaped endpoint:
 
 ```json
@@ -429,7 +429,7 @@ POST /api/v1/edges/{edge_id}/events
 { "events": [ { "event_id": "018f…", "kind": "measurement.soil", "occurred_at": "…", "payload": { } } ] }
 ```
 
-Response — **200 with per-event results, even on partial failure**:
+Response - **200 with per-event results, even on partial failure**:
 
 ```json
 {

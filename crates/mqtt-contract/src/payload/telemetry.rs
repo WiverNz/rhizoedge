@@ -88,7 +88,7 @@ impl MeasurementKind {
     Requires a recognised *scalar* kind: `trigger_below` / `resume_above`
     hysteresis and "continuous time below trigger" have no meaning for a boolean
     kind (§5.11, ADR-015 §4). A boolean safety input such as `leak_state`
-    remains an independent hard veto — gate step 3 — and is never the control
+    remains an independent hard veto - gate step 3 - and is never the control
     measurement. */
     pub const fn control_eligible(&self) -> bool {
         // Power is never a safety input (ADR-018 section 7): battery voltage

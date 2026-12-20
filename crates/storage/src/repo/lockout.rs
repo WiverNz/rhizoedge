@@ -164,7 +164,7 @@ pub async fn hold(
     Ok(activated)
 }
 
-/// [`hold`], inside a caller's transaction — so a settlement can hold a plant
+/// [`hold`], inside a caller's transaction - so a settlement can hold a plant
 /// in the same transaction that records why.
 pub(crate) async fn hold_in_tx(
     tx: &mut Transaction<'_, Sqlite>,
@@ -216,7 +216,7 @@ pub enum ClearOutcome {
         /// When it was first latched.
         since: i64,
     },
-    /// The plant has no latch by that name — never latched, already cleared,
+    /// The plant has no latch by that name - never latched, already cleared,
     /// or a hold, which is not an operator's to clear.
     NotLatched,
     /// A `leak` latch whose evidence is not a fresh, positively dry reading
@@ -303,8 +303,8 @@ pub async fn clear_latch(
     Ok(ClearOutcome::Cleared { since })
 }
 
-/// The stored names of every lockout blocking `plant_id` at `now` — each
-/// latch, and each hold whose deadline is ahead — inside a caller's
+/// The stored names of every lockout blocking `plant_id` at `now` - each
+/// latch, and each hold whose deadline is ahead - inside a caller's
 /// transaction, sorted. Not joined to `plants`: a soft-deleted plant is not
 /// one to water either, so its records still refuse.
 pub(crate) async fn blocking_in_tx(
@@ -397,7 +397,7 @@ pub async fn active(
 }
 
 /// Every live plant's blocking lockouts at `now`, as `(plant_id, record)`, in
-/// one read — for views that list many plants. Same rule as [`active`].
+/// one read - for views that list many plants. Same rule as [`active`].
 ///
 /// # Errors
 ///
@@ -740,7 +740,7 @@ mod tests {
     }
 
     /// The core property: several reasons coexist, and clearing one touches
-    /// nothing else — not another latch, and not a hold.
+    /// nothing else - not another latch, and not a hold.
     #[tokio::test]
     async fn reasons_are_independent_and_clearing_one_removes_only_it() {
         let db = db().await;
@@ -858,7 +858,7 @@ mod tests {
     }
 
     /// An unrecognised reason is a latch, is reported by its exact name, and
-    /// can be cleared by that name — the diagnosable way out.
+    /// can be cleared by that name - the diagnosable way out.
     #[tokio::test]
     async fn an_unrecognised_reason_latches_and_clears_by_its_exact_name() {
         let db = db().await;

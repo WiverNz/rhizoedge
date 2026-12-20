@@ -1,11 +1,11 @@
-# Issue M14-002 — Document the connectivity assumptions that break at field scale
+# Issue M14-002 - Document the connectivity assumptions that break at field scale
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-001
 
 ## Context
 
 PRD 140's central finding: five of the six high-severity breakages are one
-problem wearing five hats — **the V1 architecture assumes a device that is
+problem wearing five hats - **the V1 architecture assumes a device that is
 awake**, and that assumption is load-bearing for Last Will, command TTL, and
 therefore SAFETY-002.
 

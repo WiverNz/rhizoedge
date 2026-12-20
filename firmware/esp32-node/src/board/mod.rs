@@ -1,10 +1,10 @@
-//! The board layer — **the only place a GPIO number, a pin polarity, or a
+//! The board layer - **the only place a GPIO number, a pin polarity, or a
 //! board-specific peripheral construction may appear** (ADR-007, F-090-44).
 //!
 //! # Compile-time, not runtime
 //!
 //! Exactly one board profile is selected per build, by a Cargo feature. Zero or
-//! two is a `compile_error!` naming the available profiles — not a runtime
+//! two is a `compile_error!` naming the available profiles - not a runtime
 //! panic and not a silent default. A device that boots with the wrong pin map
 //! drives the pump GPIO as something else, which is the one failure class this
 //! project refuses to discover on hardware.
@@ -16,8 +16,8 @@
 //!
 //! # What is above this line cannot see below it
 //!
-//! Everything above receives already-constructed trait objects — `Pump`,
-//! `PowerRail`, and the rest of `rhizo_node_app::ports` — and cannot observe
+//! Everything above receives already-constructed trait objects - `Pump`,
+//! `PowerRail`, and the rest of `rhizo_node_app::ports` - and cannot observe
 //! which board it is running on. `rhizo-node-app` does not depend on this crate
 //! at all, so that is a fact about the dependency graph rather than a
 //! convention. `../node-app/tests/board_isolation.rs` additionally checks the
@@ -129,7 +129,7 @@ pub struct Board<P: BoardProfile> {
     ///
     /// Handed up with the rest rather than claimed separately, because
     /// `Peripherals::take()` may only be called once and the board is what
-    /// calls it. Every ESP32-C3 has exactly one, so this is not board detail —
+    /// calls it. Every ESP32-C3 has exactly one, so this is not board detail -
     /// no profile can differ about it, and nothing above can name a pin
     /// through it.
     pub modem: Modem<'static>,

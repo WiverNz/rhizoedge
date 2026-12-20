@@ -1,9 +1,9 @@
 {
-  // Rhizo Edge — run and debug the edge controller and the device simulator.
+  // Rhizo Edge - run and debug the edge controller and the device simulator.
   //
   // These are the *interactive* configurations: start a node, watch it dry a
   // plant, break it with a fault, and step through what happens. Tests are not
-  // launched from here — `cargo test` and the gate in README.md cover those.
+  // launched from here - `cargo test` and the gate in README.md cover those.
   //
   // Before the first launch:
   //
@@ -25,21 +25,21 @@
   "configurations": [
     {
       // The control plane. Bind loopback, talk to the containerised broker,
-      // keep the cloud off — the normal way to work on M0-M6 (ADR-003).
+      // keep the cloud off - the normal way to work on M0-M6 (ADR-003).
       //
       // `preLaunchTask` starts the broker and waits for it to be healthy.
       //
-      // Every *edge* configuration carries it — there are four, and the
+      // Every *edge* configuration carries it - there are four, and the
       // compounds below use all four. The simulators deliberately do not: a
       // simulator launched on its own is then independent of Docker, and every
       // compound pairs its simulators with an edge that has already waited.
       //
       // Without it the edge and the simulator both come up against a refused
       // socket and retry with backoff, which reads like a configuration problem
-      // rather than "the broker is not running". Neither is wrong to do that —
+      // rather than "the broker is not running". Neither is wrong to do that -
       // the edge starting without a broker is SAFETY-008's structural half, and
       // the simulator buffering and recording `history.gap` markers is
-      // SAFETY-020 — but it is a poor way to find out the container is down.
+      // SAFETY-020 - but it is a poor way to find out the container is down.
       //
       // `docker compose up -d --wait` is idempotent, so this costs a second or
       // two when the broker is already running.
@@ -148,7 +148,7 @@
     },
     {
       // A monitoring-only device: no actuators at all. This is the common
-      // shape in a real home, not a degraded one — `POST /water` on its plant
+      // shape in a real home, not a degraded one - `POST /water` on its plant
       // answers 422 `no_actuator_bound` rather than a safety refusal
       // (SAFETY-018).
       "name": "Simulator: monitoring only (no pump)",
@@ -395,7 +395,7 @@
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node — MQTT debug",
+      "name": "Edge + one plant node - MQTT debug",
       "configurations": [
         "Edge controller (MQTT debug)",
         "Simulator: plant-node-01 (MQTT debug)"
@@ -403,7 +403,7 @@
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node — Storage debug",
+      "name": "Edge + one plant node - Storage debug",
       "configurations": [
         "Edge controller (storage debug)",
         "Simulator: plant-node-01 (fast virtual time)"
@@ -411,7 +411,7 @@
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node — Full debug",
+      "name": "Edge + one plant node - Full debug",
       "configurations": [
         "Edge controller (full debug)",
         "Simulator: plant-node-01 (full debug)"

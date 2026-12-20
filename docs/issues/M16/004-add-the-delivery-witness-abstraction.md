@@ -1,4 +1,4 @@
-# Issue M16-004 — Add the delivery witness abstraction and fakes
+# Issue M16-004 - Add the delivery witness abstraction and fakes
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-003
 
@@ -7,7 +7,7 @@
 M9-005 established the pattern: hardware behind traits, with fakes, so the
 firmware's logic is testable on a host and a real driver is a later, smaller
 change. The witness is a new instance of that pattern, and getting the trait
-right matters more than the first implementation — an inline flow meter must be
+right matters more than the first implementation - an inline flow meter must be
 able to arrive later as a driver rather than as a redesign.
 
 ## Goal
@@ -17,12 +17,12 @@ able to arrive later as a driver rather than as a redesign.
 ## Scope
 
 - `trait DeliveryWitness` in the firmware workspace:
-  `cumulative_ml(&mut self) -> Option<f32>` — monotonic since the last baseline,
-  `None` when unusable — and `health(&self) -> WitnessHealth`.
+  `cumulative_ml(&mut self) -> Option<f32>` - monotonic since the last baseline,
+  `None` when unusable - and `health(&self) -> WitnessHealth`.
 - `WitnessHealth`: `Healthy`, `Degraded { reason }`, `Faulted { reason }`,
   `Absent`.
-- `NullWitness` — the no-witness-fitted case, always `Absent`, always `None`.
-- `FakeWitness` — scriptable for tests: normal delivery, no flow, slow start,
+- `NullWitness` - the no-witness-fitted case, always `Absent`, always `None`.
+- `FakeWitness` - scriptable for tests: normal delivery, no flow, slow start,
   partial, over-delivery, residual flow, non-monotonic, non-finite, and
   mid-dose failure.
 - Wiring into the device's hardware bundle, defaulting to `NullWitness`.
@@ -46,7 +46,7 @@ rate-based trait would force the scale implementation to differentiate and then
 force the state machine to re-integrate, adding error at both ends.
 
 `Option<f32>`, not `f32`. A witness that cannot currently answer must say so, and
-`0.0` is a specific, dangerous lie — it is indistinguishable from "no water
+`0.0` is a specific, dangerous lie - it is indistinguishable from "no water
 moved", which is the exact conclusion that latches an actuator and calls a
 person.
 

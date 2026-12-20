@@ -21,8 +21,8 @@
 #
 # `MQTT_PASSWORD` is the account `scripts/gen-mosquitto-passwd.sh` creates in
 # the broker; `RHIZO_EDGE__MQTT__PASSWORD` is the one the edge connects with.
-# They are separate keys because they belong to separate layers — the broker's
-# account list and the edge's own configuration — and if they disagree the edge
+# They are separate keys because they belong to separate layers - the broker's
+# account list and the edge's own configuration - and if they disagree the edge
 # is refused with `NotAuthorized` and nothing else explains why. Generating them
 # independently is the obvious mistake, so this generates one value and writes
 # it to both.
@@ -48,7 +48,7 @@ if [ -e "$target" ] && [ "${FORCE:-}" != "1" ]; then
     exit 1
 fi
 
-# 24 random bytes, base64 — what ADR-012 §Credentials recommends. `+` and `/`
+# 24 random bytes, base64 - what ADR-012 §Credentials recommends. `+` and `/`
 # are dropped so a value is safe to carry through a `sed` replacement below.
 secret() {
     head -c 24 /dev/urandom | base64 | tr -d '=+/'

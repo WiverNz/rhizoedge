@@ -1,8 +1,8 @@
-# ADR-015 — Device offline autonomy
+# ADR-015 - Device offline autonomy
 
 ## Status
 
-Accepted — 2026-08-26. Contract in M1, evaluator in M6, firmware in M9.
+Accepted - 2026-08-26. Contract in M1, evaluator in M6, firmware in M9.
 
 **Amends [ADR-003](003-edge-first-ownership-model.md) and
 [ADR-006](006-irrigation-state-machine-ownership.md)**, both of which previously
@@ -13,7 +13,7 @@ too strong and is corrected here.
 
 The project's governing principle was expressed as "a plant must remain safely
 monitored and controllable locally even when Internet/cloud connectivity is
-unavailable". Every design decision honoured it — for the *cloud*.
+unavailable". Every design decision honoured it - for the *cloud*.
 
 It did not honour it for the case that actually kills houseplants: **the Wi-Fi
 router reboots, or the edge host dies, while the owner is away for two weeks**.
@@ -69,7 +69,7 @@ crates/policy → rhizo-policy      no_std + alloc
 
 `evaluate_offline(policy, state, inputs, elapsed) -> OfflineDecision` is pure,
 allocation-frugal, and called from **exactly one place** in the firmware and one
-place in the simulator — the same discipline that makes
+place in the simulator - the same discipline that makes
 `validate_water_command` trustworthy
 ([ADR-008](008-shared-code-simulator-and-firmware.md)).
 
@@ -82,7 +82,7 @@ Dependency direction: `mqtt-contract ← policy ← domain`.
 
 ### Offline autonomy runs on monotonic time
 
-Every offline rule is a duration — confirmation, hysteresis dwell, cooldown,
+Every offline rule is a duration - confirmation, hysteresis dwell, cooldown,
 absorption wait, staleness, budget window. Durations need a monotonic timer, not
 a calendar.
 
@@ -106,7 +106,7 @@ explicit **gap marker** that is reported, stored, and shown in history
 Replay deduplicates on device-generated `event_id` through the existing
 `processed_messages` mechanism. Autonomous doses become `watering_events` with
 `origin = offline_autonomous` and count toward the **same** rolling budget as
-commanded doses — one budget per plant, not one per control path.
+commanded doses - one budget per plant, not one per control path.
 
 The Edge holds a reconnecting plant in `Uncertain` until replay completes, so it
 cannot issue a dose on top of an autonomous dose delivered ninety seconds ago
@@ -127,7 +127,7 @@ restricted subset exists precisely so the firmware stays auditable.
 decision computed against six-hour-old soil is not evidence about current soil,
 and the mechanism has no way to stop.
 
-**A timer-based fallback** — "water 30 ml every 48 h if isolated". Rejected: this
+**A timer-based fallback** - "water 30 ml every 48 h if isolated". Rejected: this
 is open-loop irrigation. It ignores the sensor the device is holding, and it
 keeps watering a pot that is already saturated. It is the single most common way
 hobby irrigation projects drown plants.
@@ -149,12 +149,12 @@ Positive:
 - A plant survives a router outage, which is the failure the owner actually
   experiences.
 - The offline safety surface is a pure function, so SAFETY-013…020 are
-  property-testable without hardware — the same economics that made SAFETY-006
+  property-testable without hardware - the same economics that made SAFETY-006
   affordable.
 - The Edge can validate and predict, because it links the same crate.
 - Simulator-first still holds: M2 delivers the device mechanics, M6 installs the
   shared evaluator and simulator call site, and M8 tests full autonomy end to
-  end — all before an ESP32 is involved.
+  end - all before an ESP32 is involved.
 
 Negative, accepted:
 
@@ -187,9 +187,9 @@ Negative, accepted:
 
 ## Follow-up
 
-- [offline-autonomy.md](../architecture/offline-autonomy.md) — normative model.
-- [connectivity-modes.md](../architecture/connectivity-modes.md) — mode definitions.
-- [ADR-016](016-plant-binding-and-policy-model.md) — where the policy comes from.
+- [offline-autonomy.md](../architecture/offline-autonomy.md) - normative model.
+- [connectivity-modes.md](../architecture/connectivity-modes.md) - mode definitions.
+- [ADR-016](016-plant-binding-and-policy-model.md) - where the policy comes from.
 - SAFETY-013…020 in [safety-invariants.md](../architecture/safety-invariants.md).
 - M1 adds the policy payload and capability contract; M6 the evaluator and its
   property tests; M9 the firmware side; M8 the isolation scenarios.

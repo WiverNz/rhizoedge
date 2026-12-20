@@ -1,11 +1,11 @@
-# PRD 080 — End-to-End Test Environment
+# PRD 080 - End-to-End Test Environment
 
 **Milestone:** M8 · **Status:** DELIVERED · **Depends on:** M7
 
 ## Summary
 
 Make the entire software system reproducible and verifiable with one command, no
-hardware, and no manual steps — and prove the first major demo with automated
+hardware, and no manual steps - and prove the first major demo with automated
 tests rather than a screen recording.
 
 ## Problem
@@ -71,7 +71,7 @@ developer / CI
 
 | ID | Requirement |
 |---|---|
-| F-080-10 | A Rust binary (or `rhizo-testkit` integration test) — **not** a shell script, so assertions are typed and failures are legible |
+| F-080-10 | A Rust binary (or `rhizo-testkit` integration test) - **not** a shell script, so assertions are typed and failures are legible |
 | F-080-11 | Drives the system through the edge REST API and the simulator control API |
 | F-080-12 | Asserts on **observable state**: API responses, database rows, and MQTT messages captured by a spy subscriber. **Never on log strings.** |
 | F-080-13 | Can stop and start containers to simulate outages |
@@ -115,7 +115,7 @@ docker compose -f deploy/docker-compose.yml down -v
 > scenario, which reads as a scenario failure and is not one. `run-scenarios.sh`
 > brings the topology up, waits on its health gates, runs the runner as a
 > one-shot container, collects diagnostics on failure, and exits with the
-> runner's status — still one command, and still non-zero on any failure.
+> runner's status - still one command, and still non-zero on any failure.
 
 Scenario-runner interfaces: the edge REST API
 ([http-api-boundaries.md](../protocol/http-api-boundaries.md) §2), the simulator
@@ -126,7 +126,7 @@ stop/start, and direct SQLite/PostgreSQL reads for assertions.
 
 None new. M8 consumes the edge and cloud schemas.
 
-The runner reads both databases directly for assertions — deliberately, because
+The runner reads both databases directly for assertions - deliberately, because
 asserting through the API alone would leave a bug in the API able to hide a bug
 in the data.
 
@@ -169,11 +169,11 @@ simulator (SCEN-026 moves to M9 for firmware, M11 for hardware).
 
 The two scenarios that justify the milestone on their own:
 
-- **SCEN-061** (`safety_009_decisions_identical_with_cloud_down`) — the same
+- **SCEN-061** (`safety_009_decisions_identical_with_cloud_down`) - the same
   seeded run with the cloud up and down produces identical command sequences.
   This is the strongest single statement the project can make about edge-first
   correctness.
-- **SCEN-051** (restart mid-command) — proves SAFETY-010 across real process
+- **SCEN-051** (restart mid-command) - proves SAFETY-010 across real process
   boundaries rather than in a simulated restart.
 
 ## Observability
@@ -187,7 +187,7 @@ The suite asserts that the observability itself works:
 
 On failure, the runner collects: the last 200 log lines per container, a dump of
 `measurements`, `commands`, `watering_events`, `irrigation_state`, and
-`pending_cloud_events`, plus captured MQTT traffic — so a CI failure is
+`pending_cloud_events`, plus captured MQTT traffic - so a CI failure is
 diagnosable without reproducing it locally.
 
 ## Testing strategy
@@ -220,7 +220,7 @@ This table is how M8 proves it is not.
 - [ ] Every `e2e` scenario in [failure-scenarios.md](../testing/failure-scenarios.md)
       is implemented and green.
 - [ ] `scenario_first_demo` reproduces all 18 steps of the project-plan demo.
-- [ ] Each of the seven mutations turns the suite red — the six above, plus
+- [ ] Each of the seven mutations turns the suite red - the six above, plus
       M8-017's: publishing a command immediately to a sleeping device instead of
       holding it as an intent.
 - [ ] CI runs the suite on every change to `crates/**` or `deploy/**`.

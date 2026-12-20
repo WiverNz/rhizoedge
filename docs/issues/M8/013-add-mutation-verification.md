@@ -1,4 +1,4 @@
-# Issue M8-013 — Add mutation verification of the safety tests
+# Issue M8-013 - Add mutation verification of the safety tests
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-012
 
@@ -33,7 +33,7 @@ Demonstrate that each safety mechanism's removal turns the suite red.
 
 Run these once during M8 acceptance and record the results in the milestone
 report. Automating them permanently would mean maintaining six broken variants of
-the codebase, which is not worth it — but running them once is what converts the
+the codebase, which is not worth it - but running them once is what converts the
 test suite from assumed-effective to demonstrated-effective.
 
 If any mutation does **not** turn the suite red, that is a finding: the

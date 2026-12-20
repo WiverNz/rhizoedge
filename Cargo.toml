@@ -1,4 +1,4 @@
-# Root workspace — all host code (ADR-001).
+# Root workspace - all host code (ADR-001).
 #
 # `firmware/` and `ui/` are deliberately excluded so `cargo test --workspace`
 # means exactly "all host code" and never attempts a cross build. Each of those
@@ -40,8 +40,8 @@ publish = false
 # literal, so two crates cannot disagree on a `chrono` or `uuid` version and
 # have their types stop unifying. A version appears here and nowhere else.
 #
-# `cargo tree -d` is the check. It currently reports one duplicate — `getrandom`
-# 0.3 and 0.4 — which lives entirely inside `proptest`'s own tree (`rand_core`
+# `cargo tree -d` is the check. It currently reports one duplicate - `getrandom`
+# 0.3 and 0.4 - which lives entirely inside `proptest`'s own tree (`rand_core`
 # pulls 0.3, `tempfile` pulls 0.4). Nothing declared here appears twice, and
 # that one is not resolvable from this file.
 [workspace.dependencies]
@@ -76,7 +76,7 @@ uuid = { version = "1.25.0", default-features = false, features = ["serde"] }
 # out of a failure it should have classified. Tests opt out per-module with
 # `#![cfg_attr(test, allow(clippy::unwrap_used))]` or a scoped `#[allow]`.
 # Where an invariant genuinely cannot be violated, `expect()` is permitted with
-# a message stating *why* — that message is the documentation.
+# a message stating *why* - that message is the documentation.
 #
 # `missing_docs` and `todo` are warnings, which CI's `-D warnings` promotes to
 # errors: an undocumented public item and a `todo!()` are both ways for

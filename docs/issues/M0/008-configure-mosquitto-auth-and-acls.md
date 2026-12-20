@@ -1,4 +1,4 @@
-# Issue M0-008 — Configure Mosquitto with authentication and per-device ACLs
+# Issue M0-008 - Configure Mosquitto with authentication and per-device ACLs
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-001
 
@@ -6,7 +6,7 @@
 
 ADR-012 makes device identity a real boundary using the Mosquitto ACL pattern
 `rhizo/v1/devices/%u/#`, which ties a device's topic subtree to its
-authenticated username. Anonymous access is disabled from the first commit —
+authenticated username. Anonymous access is disabled from the first commit -
 retrofitting authentication later means a period where it is absent.
 
 ## Goal

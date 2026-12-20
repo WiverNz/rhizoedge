@@ -4,8 +4,8 @@
 //!
 //! [`crate::offline::evaluate_and_act`] decides and acts on **one** instant.
 //! Everything that has to be remembered *between* instants lives here, so the
-//! ESP32 crate stays what its own module documentation says it is — a layer
-//! that moves bytes and time — rather than accumulating safety-relevant state
+//! ESP32 crate stays what its own module documentation says it is - a layer
+//! that moves bytes and time - rather than accumulating safety-relevant state
 //! in the loop that is hardest to test.
 //!
 //! Three things are remembered, and each is load-bearing:
@@ -15,7 +15,7 @@
 //!   loop is precisely where a since-boot number gets passed where a credit
 //!   belongs;
 //! * **whether the edge has been in control since**, because time spent
-//!   connected must not be credited to an offline cooldown — the edge was
+//!   connected must not be credited to an offline cooldown - the edge was
 //!   pacing the plant then, from rows, and crediting it here would shorten the
 //!   first offline cooldown by however long the session lasted;
 //! * **the refusal last buffered**, because a leak that lasts a week would
@@ -63,7 +63,7 @@ impl IsolationDriver {
     /// Called when a session opens. It clears the evaluation instant so the
     /// first evaluation after the *next* isolation credits zero rather than the
     /// whole connected period, and clears the remembered refusal so the first
-    /// refusal of a new isolation is always recorded — an operator reading the
+    /// refusal of a new isolation is always recorded - an operator reading the
     /// replayed history needs to see why *this* isolation refused, not be told
     /// it looks like the last one.
     pub const fn on_edge_control(&mut self) {
@@ -88,7 +88,7 @@ impl IsolationDriver {
     /// The cadence is tracked **here** rather than in the loop because the loop
     /// is re-entered once per connection attempt, and a full-jitter backoff
     /// starts at a second or two. A loop that evaluated on entry would evaluate
-    /// every couple of seconds while the radio was flapping — hundreds of
+    /// every couple of seconds while the radio was flapping - hundreds of
     /// pointless decisions, each of them a candidate NVS write, on a part with
     /// a flash-endurance limit. Holding the instant across calls makes the
     /// cadence a property of the plant's sampling interval, which is what it
@@ -175,13 +175,13 @@ pub fn plant_to_evaluate(state: &PersistedState) -> Option<&str> {
 
 /// Marshals a freshly read telemetry batch into the evaluator's inputs.
 ///
-/// **Marshalling only — nothing here classifies.** Every threshold, veto and
+/// **Marshalling only - nothing here classifies.** Every threshold, veto and
 /// staleness rule belongs to `rhizo_policy::offline_gate`, which this feeds.
 /// The one judgement call is the age it stamps on the samples: a batch this
 /// device has just read is zero milliseconds old, and that is a fact about when
 /// it was read rather than an opinion about whether it is usable. A sensor that
 /// failed to read arrives as `value: None, quality: Fault` and the gate refuses
-/// it — which is why a failed read must reach here as a sample rather than be
+/// it - which is why a failed read must reach here as a sample rather than be
 /// dropped from the batch.
 ///
 /// A kind the batch does not contain is **absent**, and absence refuses. That
@@ -511,8 +511,8 @@ mod tests {
     /// The evaluator and the gate were host-tested from the start; what was
     /// missing was any path from the loop to them, so a provisioned device
     /// spent every outage doing nothing at all. This drives the driver exactly
-    /// as `run::serve_isolated` does — one evaluation per sampling interval,
-    /// monotonic instants, nothing else — and asserts that a dose reaches the
+    /// as `run::serve_isolated` does - one evaluation per sampling interval,
+    /// monotonic instants, nothing else - and asserts that a dose reaches the
     /// pump.
     #[test]
     fn safety_013_an_isolated_device_with_a_valid_policy_waters_through_the_driver() {
@@ -648,7 +648,7 @@ mod tests {
     }
     /// **The cadence survives a flapping radio.** A full-jitter backoff
     /// re-enters the isolated loop every second or two, and evaluating on each
-    /// entry would mean hundreds of decisions — and candidate NVS writes — for
+    /// entry would mean hundreds of decisions - and candidate NVS writes - for
     /// one sampling interval's worth of readings.
     #[test]
     fn the_evaluation_cadence_is_held_across_reconnection_attempts() {

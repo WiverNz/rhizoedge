@@ -24,7 +24,7 @@ pub const DERIVED_PREFIX: &str = "plant-node-";
 /// # Errors
 ///
 /// Only if the grammar of ADR-012 rejects the result, which it cannot for hex
-/// digits — the signature carries the error anyway rather than unwrapping,
+/// digits - the signature carries the error anyway rather than unwrapping,
 /// because `DeviceId::parse` is the one constructor and bypassing it here would
 /// be the start of a second grammar.
 pub fn derive_from_mac(mac: [u8; 6]) -> Result<DeviceId, DeviceIdError> {

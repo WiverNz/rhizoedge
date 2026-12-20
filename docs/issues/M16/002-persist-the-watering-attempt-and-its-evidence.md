@@ -1,4 +1,4 @@
-# Issue M16-002 — Persist the watering attempt and its evidence
+# Issue M16-002 - Persist the watering attempt and its evidence
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-001
 
@@ -7,7 +7,7 @@
 `commands` records what was asked; `watering_events` records the claim that
 water reached the plant, and is created only for `completed`
 (`creates_watering_event`). Neither can hold the evidence for an attempt that
-delivered nothing — which is exactly the attempt an operator most needs to see.
+delivered nothing - which is exactly the attempt an operator most needs to see.
 
 ## Goal
 
@@ -21,8 +21,8 @@ that a replay can never create a second attempt.
   level, outcome, unknown reason, timings, `settle_ok`, witness health,
   calibration version and date, firmware version, reconciliation status, and
   `credited_ml`.
-- `delivery_observations` — bounded raw witness samples per attempt.
-- `actuator_health` — one row per `(device_id, actuator_id)`.
+- `delivery_observations` - bounded raw witness samples per attempt.
+- `actuator_health` - one row per `(device_id, actuator_id)`.
 - `crates/storage/src/repo/delivery.rs`, every statement compile-time checked.
 - Retention: bound `delivery_observations` by per-attempt and total row count;
   **`watering_deliveries` is audit data and is never pruned**.
@@ -56,7 +56,7 @@ for the same reason.
 If M15-002 has already landed, this is `0003` onto `0002`. If M16 runs first,
 this is the migration that ends the single-baseline regime, and
 `canonical_baseline_contains_the_final_schema` must be converted to a
-forward-migration assertion here instead — the test fires deliberately, as the
+forward-migration assertion here instead - the test fires deliberately, as the
 prompt to ask whether the first release has happened. By M16 it has.
 
 ## Acceptance criteria

@@ -1,4 +1,4 @@
-# Issue M14-005 — Document the weather integration boundary
+# Issue M14-005 - Document the weather integration boundary
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-004
 
@@ -15,10 +15,10 @@ Define where weather may and may not influence decisions.
 ## Scope
 
 - Weather as a recommendation input only
-- **The safety gate stays local and physical** — no remote data may relax it
+- **The safety gate stays local and physical** - no remote data may relax it
 - Evapotranspiration estimation from weather
 - Forecast uncertainty handling
-- Behaviour when the weather source is unavailable — degrade to no weather, never to permissive
+- Behaviour when the weather source is unavailable - degrade to no weather, never to permissive
 
 ## Non-goals
 
@@ -34,7 +34,7 @@ The unavailable-source rule is the SAFETY-012 application: a missing
 forecast must degrade to 'decide without weather', never to 'assume no rain and
 irrigate'. Absence of a forecast is not evidence about the sky.
 
-Structurally, weather data must not reach `IrrigationInputs`' safety fields —
+Structurally, weather data must not reach `IrrigationInputs`' safety fields -
 the same discipline that keeps cloud state out (SAFETY-009).
 
 ## Acceptance criteria

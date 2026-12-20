@@ -1,4 +1,4 @@
-# Issue M4-004 — Implement sample staleness and the liveness timer
+# Issue M4-004 - Implement sample staleness and the liveness timer
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
 
@@ -37,7 +37,7 @@ be stale about staleness.
 The timer exists only to emit events and update metrics; the authoritative
 answer is always computed.
 
-Use `received_at`, never `device_time_ms` — this is the requirement SAFETY-005
+Use `received_at`, never `device_time_ms` - this is the requirement SAFETY-005
 depends on downstream.
 
 ## Acceptance criteria

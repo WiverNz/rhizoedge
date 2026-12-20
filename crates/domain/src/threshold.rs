@@ -2,7 +2,7 @@
 //!
 //! A warning and a control condition are different things. A critical ambient
 //! temperature is real and worth alerting on, and it is **not** a reason to pump
-//! water — wiring thresholds into actuation would be the category error the role
+//! water - wiring thresholds into actuation would be the category error the role
 //! model (M5-013) exists to prevent. Nothing in this module produces a decision,
 //! a command, or a [`crate::state::LockoutReason`], and
 //! [`tests::thresholds_never_actuate`] fails if that changes.
@@ -72,7 +72,7 @@ pub struct Crossing {
 /// The severity a reading has on its own, ignoring history.
 ///
 /// `hysteresis` widens the band the reading must re-enter to *leave* the current
-/// severity, and is applied only in the improving direction — a deteriorating
+/// severity, and is applied only in the improving direction - a deteriorating
 /// reading is never held back.
 #[must_use]
 pub fn raw_severity(value: f64, policy: &MeasurementPolicy, current: Severity) -> Severity {

@@ -1,11 +1,11 @@
-# Issue M9-004 — Implement NVS storage and device identity
+# Issue M9-004 - Implement NVS storage and device identity
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-003
 
 ## Context
 
 ADR-012: identity derived from MAC at first boot, stored in NVS, overridable
-by serial provisioning — so one firmware image serves every device.
+by serial provisioning - so one firmware image serves every device.
 
 ## Goal
 
@@ -30,14 +30,14 @@ Implement persistent device state and identity.
 
 ## Implementation notes
 
-Corrupt NVS must not block boot but must not be trusted either — the same
+Corrupt NVS must not block boot but must not be trusted either - the same
 posture as the simulator's state file (M2-007).
 
 The dedup ring in NVS is what makes SAFETY-001 survive a power cycle: a
 `command_id` executed before a reboot must still be recognised after it.
 
 Writing NVS on every dose is a flash-wear consideration; the ring is small and
-doses are infrequent, so it is acceptable — note it.
+doses are infrequent, so it is acceptable - note it.
 
 ## Acceptance criteria
 

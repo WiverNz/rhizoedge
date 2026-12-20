@@ -1,6 +1,6 @@
-# Issue M12-013 — Implement the sensor binding and measurement policy editor
+# Issue M12-013 - Implement the sensor binding and measurement policy editor
 
-> **Execution scope, 2026-11-22:** **Status: PLANNED — prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 
 **Milestone:** M12 · **PRD:** [PRD 120](../../prd/120-rust-ui.md) · **Depends on:** M12-008
@@ -37,7 +37,7 @@ Let the operator manage a plant's sensors and what its measurements mean.
 
 Offer only capabilities the device actually declared. A free-text sensor field
 would let an operator create a binding that can never produce data and that the
-server will reject anyway — surfacing the real options is both friendlier and
+server will reject anyway - surfacing the real options is both friendlier and
 safer.
 
 A plant with no actuator must render as a **normal monitoring plant**, not as a

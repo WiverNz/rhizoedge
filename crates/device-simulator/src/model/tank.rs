@@ -8,7 +8,7 @@
 //! The leak state is **never** produced by the model: a leak is a fault an
 //! operator or a scenario injects, because the point of the leak input is to
 //! test what the controller does when it is asserted, not to model plumbing.
-//! It is nonetheless a tri-state — a sensor that cannot be read is `Unknown`,
+//! It is nonetheless a tri-state - a sensor that cannot be read is `Unknown`,
 //! and `Unknown` maps to a lockout, never to permission (SAFETY-012).
 
 use rhizo_mqtt_contract::safety::LeakState;
@@ -88,7 +88,7 @@ impl TankModel {
     /// Draws water for a delivery, returning what was actually available.
     ///
     /// A pump cannot deliver water that is not there, and the level never goes
-    /// negative — which is what makes "tank empty" a testable condition rather
+    /// negative - which is what makes "tank empty" a testable condition rather
     /// than an arithmetic curiosity.
     pub fn draw(&mut self, ml: f64) -> f64 {
         if !ml.is_finite() || ml <= 0.0 {

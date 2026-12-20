@@ -1,6 +1,6 @@
 //! The composite operator overview (M8-002, M8-004).
 //!
-//! One request that answers "is this site healthy?" — the landing view the
+//! One request that answers "is this site healthy?" - the landing view the
 //! Compose topology's own smoke check uses, and the endpoint M8-004 reads the
 //! running time scale from.
 //!
@@ -9,7 +9,7 @@
 //! `devices.connectivity_mode` is what the liveness timer *wrote*; whether a
 //! device is still inside its wake window is a question about the clock now.
 //! Counting the column directly would report a device as `sleeping` for ever if
-//! the timer stopped, wedged, or had not run since startup — which is exactly
+//! the timer stopped, wedged, or had not run since startup - which is exactly
 //! the place SAFETY-021 says dead devices must not be allowed to hide. Every
 //! read-side projection in this crate goes through
 //! [`connectivity::from_projection`](crate::device::connectivity::from_projection),

@@ -12,7 +12,7 @@
 //! corrupt file produces a **persistent-state fault**: the simulator starts, it
 //! keeps sensing and reporting, and actuation is disabled until the state is
 //! explicitly recovered. Corruption can only ever make the device *less*
-//! permissive — never more.
+//! permissive - never more.
 //!
 //! Concretely, a corrupt load never:
 //!
@@ -28,7 +28,7 @@
 //! 460.0` silently becoming `60.0` would decode cleanly and hand the device
 //! four hundred millilitres of budget it had already spent. A property test
 //! found exactly that case. The file therefore carries a checksum over its
-//! entire contents, and a mismatch is corruption — which fails closed like any
+//! entire contents, and a mismatch is corruption - which fails closed like any
 //! other corruption.
 //!
 //! # Writes are atomic
@@ -36,7 +36,7 @@
 //! Write to a temporary file, flush it to disk, then rename over the target.
 //! Without this, `--fault restart-mid-dose` produces a truncated file and the
 //! test then exercises the corrupt-file path instead of the interrupted-dose
-//! path it was written to test — a test that passes for the wrong reason.
+//! path it was written to test - a test that passes for the wrong reason.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -292,7 +292,7 @@ impl PersistentState {
     /// takes the value that permits the least: the budget is spent, the cooldown
     /// is as long as it can be, the dose count is at its ceiling, and no policy
     /// is active. Actuation is refused outright while the fault stands, so these
-    /// values are belt and braces — but they are the difference between a
+    /// values are belt and braces - but they are the difference between a
     /// lockout that is enforced in one place and one that survives someone
     /// later removing that place.
     #[must_use]
@@ -355,7 +355,7 @@ impl PersistentState {
         self.delivered_today_ml = (self.delivered_today_ml + ml).max(0.0);
     }
 
-    /// Resets the daily total when — and only when — a trustworthy clock shows
+    /// Resets the daily total when - and only when - a trustworthy clock shows
     /// a new day.
     ///
     /// An unsynchronised device does **not** roll the day over. It cannot prove
@@ -432,7 +432,7 @@ impl StateStore {
     /// Loads the state file, or fails closed if it cannot be trusted.
     ///
     /// Never returns an error: a device with unreadable state still boots, still
-    /// senses, and still reports — it simply refuses to actuate. Refusing to
+    /// senses, and still reports - it simply refuses to actuate. Refusing to
     /// start at all would turn a recoverable fault into a dead plant.
     #[must_use]
     pub fn load(path: impl Into<PathBuf>) -> Self {
@@ -499,8 +499,8 @@ impl StateStore {
             write_delay: std::time::Duration::ZERO,
         };
         store.state.boot_count = store.state.boot_count.saturating_add(1);
-        // Persist the incremented boot count — and, after a corrupt load, the
-        // fault itself — so the lockout survives the next restart too.
+        // Persist the incremented boot count - and, after a corrupt load, the
+        // fault itself - so the lockout survives the next restart too.
         if let Err(e) = store.save() {
             tracing::error!(error = %e, "could not record the boot");
         }
@@ -553,7 +553,7 @@ impl StateStore {
     ///
     /// **Only for a change whose loss is conservative**: one that, if a crash
     /// discards it, leaves the restored state *more* restrictive than reality
-    /// — a cooldown longer, a confirmation shorter, a budget window less
+    /// \- a cooldown longer, a confirmation shorter, a budget window less
     /// credited. The caller decides that; [`crate::device::Device`] does so
     /// field by field and writes anything else with [`StateStore::mutate`].
     /// Every `mutate`, and every [`StateStore::flush`], writes the whole state,
@@ -676,7 +676,7 @@ enum StateDecode {
 ///
 /// The payload is deserialised into [`PersistentState`] first and the checksum
 /// is computed from that. A field this build does not know about is therefore
-/// dropped before hashing and cannot make a perfectly good file look corrupt —
+/// dropped before hashing and cannot make a perfectly good file look corrupt -
 /// protocol §9's forward-compatibility rule applied to storage, and what lets a
 /// device downgrade without its budget and cooldown being quarantined. Any
 /// change to a value this build *does* act on still fails the check, which is
@@ -951,7 +951,7 @@ mod tests {
             let store = StateStore::load(scratch.path());
             assert!(!store.actuation_permitted());
         }
-        // The second boot reads a perfectly valid file — one that records the
+        // The second boot reads a perfectly valid file - one that records the
         // fault. A lockout that evaporated on the next restart would be no
         // lockout at all.
         let store = StateStore::load(scratch.path());
@@ -1119,8 +1119,8 @@ mod tests {
         //
         // The checksum covers the *decoded* state, not the raw bytes, and that
         // distinction is deliberate. It means a field this build does not know
-        // about is transparently ignored — protocol §9's forward-compatibility
-        // rule applied to storage — while any change to a value this build
+        // about is transparently ignored - protocol §9's forward-compatibility
+        // rule applied to storage - while any change to a value this build
         // *does* act on still fails the check.
         let state = PersistentState {
             boot_count: 4,

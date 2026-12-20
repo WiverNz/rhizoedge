@@ -103,7 +103,7 @@ fn main() {
     check_links(&root, &docs, &mut r);
     check_dependency_graph(&root, &issues, &mut r);
 
-    println!("rhizo-docscheck — planning artefact validation");
+    println!("rhizo-docscheck - planning artefact validation");
     println!(
         "  artefacts: {} issues, {} ADRs, {} PRDs, {} invariants, {} scenarios, {} markdown files",
         issues.values().map(|v| v.len()).sum::<usize>(),
@@ -116,7 +116,7 @@ fn main() {
     println!("  checks run: {}", r.checks);
 
     if r.failures.is_empty() {
-        println!("\nOK — no inconsistencies found.");
+        println!("\nOK - no inconsistencies found.");
     } else {
         println!("\n{} FAILURE(S):\n", r.failures.len());
         for f in &r.failures {
@@ -379,7 +379,7 @@ fn check_roadmap(root: &Path, issues: &BTreeMap<usize, BTreeSet<String>>, r: &mu
     }
     let txt = read(&path);
     for m in 0..MILESTONES {
-        // Match "| M0 |" or "### M0 —" so a stray "M0-001" does not satisfy it.
+        // Match "| M0 |" or "### M0 -" so a stray "M0-001" does not satisfy it.
         let table = format!("| M{m} |");
         let heading = format!("### M{m} ");
         r.check(
@@ -468,7 +468,7 @@ fn completed_prd_status(header: &str) -> bool {
 
 /// The one-line implementation-status summary near the top of the ROADMAP is
 /// prose, and prose drifts: the table said M1 was `DONE` while the summary still
-/// read "M0 complete; M1 next". This does not read the sentence — it only
+/// read "M0 complete; M1 next". This does not read the sentence - it only
 /// requires that the milestone identifiers appearing in it are the two the table
 /// implies: the last `DONE` milestone and the first one that is not.
 fn check_status_summary(root: &Path, r: &mut Report) {
@@ -518,7 +518,7 @@ fn check_status_summary(root: &Path, r: &mut Report) {
 /// The ROADMAP names one issue as the implementation starting point. It goes
 /// stale silently: a milestone is completed, its status column is updated, and
 /// the pointer at the bottom of the file keeps naming an issue that was
-/// finished weeks ago. This is a structural check, not a reading of the prose —
+/// finished weeks ago. This is a structural check, not a reading of the prose -
 /// it extracts the issue id from the fenced block and compares its milestone
 /// against the status column in the milestone table.
 fn check_starting_point(root: &Path, issues: &BTreeMap<usize, BTreeSet<String>>, r: &mut Report) {
@@ -773,7 +773,7 @@ fn check_dependency_graph(root: &Path, issues: &BTreeMap<usize, BTreeSet<String>
             };
             let after = line.split("**Depends on:**").nth(1).unwrap_or("").trim();
             let mut list = Vec::new();
-            if after != "—" && !after.is_empty() {
+            if after != "-" && !after.is_empty() {
                 for tok in after.split(',') {
                     let tok = tok.trim();
                     if let Some((ms, is)) = parse_issue_id(tok) {

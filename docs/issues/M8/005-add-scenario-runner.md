@@ -1,12 +1,12 @@
-# Issue M8-005 — Implement the scenario runner harness
+# Issue M8-005 - Implement the scenario runner harness
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-004
 
 ## Context
 
 PRD 080: a Rust binary rather than a shell script, so assertions are typed and
-failures are legible. It asserts on **observable state** — API responses,
-database rows, and captured MQTT — never on log strings.
+failures are legible. It asserts on **observable state** - API responses,
+database rows, and captured MQTT - never on log strings.
 
 ## Goal
 
@@ -23,7 +23,7 @@ Build the harness every scenario is written against.
 
 ## Non-goals
 
-- A YAML scenario DSL — deferred until ~30 scenarios justify it (PRD 080).
+- A YAML scenario DSL - deferred until ~30 scenarios justify it (PRD 080).
 
 ## Dependencies
 
@@ -36,7 +36,7 @@ reproduction. Collect: last 200 log lines per container, `measurements`,
 `commands`, `watering_events`, `irrigation_state`, `pending_cloud_events`, and
 captured MQTT.
 
-Reading both databases directly is deliberate — asserting only through the API
+Reading both databases directly is deliberate - asserting only through the API
 would let an API bug hide a data bug.
 
 Per-scenario isolation costs container restarts and removes an entire class of

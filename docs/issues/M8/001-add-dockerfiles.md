@@ -1,4 +1,4 @@
-# Issue M8-001 — Add Dockerfiles for the Rust services
+# Issue M8-001 - Add Dockerfiles for the Rust services
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M7-015
 
@@ -21,7 +21,7 @@ Containerise the edge controller, simulator, and cloud API.
 
 ## Non-goals
 
-- The UI image — it is a desktop app (ADR-009).
+- The UI image - it is a desktop app (ADR-009).
 
 ## Dependencies
 
@@ -33,7 +33,7 @@ Signal handling is the one that bites: without an init or correct PID 1
 behaviour, `docker compose stop` sends SIGTERM to a shell rather than the
 binary, and the graceful shutdown path (M3-014) never runs. Test it explicitly.
 
-Dependency caching matters here more than image size — the whole suite is
+Dependency caching matters here more than image size - the whole suite is
 rebuilt on every change during M8 development.
 
 ## Acceptance criteria

@@ -1,7 +1,7 @@
 //! The irrigation state machine (M6-006).
 //!
 //! [`evaluate`] is **the only public decision function in this crate**, it is
-//! **pure** — no `self`, no mutation, no I/O, no clock — and it is **total**:
+//! **pure** - no `self`, no mutation, no I/O, no clock - and it is **total**:
 //! every (state, input) pair yields a defined [`IrrigationDecision`], including
 //! inputs that are absent, which resolve to a lockout through the gate
 //! (F-060-10, F-060-11, ADR-006).
@@ -94,7 +94,7 @@ fn automatic(inputs: &IrrigationInputs<'_>) -> IrrigationDecision {
         }
         IrrigationState::DryConfirmed => drying_cycle(inputs),
         // A command is on the wire. Its result, or its expiry, moves the plant
-        // on — the machine's job here is to not issue a second one.
+        // on - the machine's job here is to not issue a second one.
         IrrigationState::DoseIssued => IrrigationDecision::Wait {
             until: inputs.now + inputs.automation.command_ttl,
         },
@@ -855,7 +855,7 @@ mod machine {
 
     proptest! {
         /// F-060-11. Every (state, input) pair yields a defined decision, and
-        /// nothing panics — including on `NaN`, absent readings, and impossible
+        /// nothing panics - including on `NaN`, absent readings, and impossible
         /// combinations. A partial function would panic in production on an
         /// input nobody anticipated.
         #[test]

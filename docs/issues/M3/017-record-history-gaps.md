@@ -1,4 +1,4 @@
-# Issue M3-017 — Record and expose reported history gaps
+# Issue M3-017 - Record and expose reported history gaps
 
 **Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-016
 
@@ -31,8 +31,8 @@ A gap is data, not an error. Storing it means a chart can show a break rather
 than interpolating across it, and an operator reviewing why a plant looks odd can
 see that four hours of history are genuinely missing.
 
-An audit-tier gap is more serious than a telemetry-tier gap — it means an
-autonomous action may be unrecorded — so carry the tier and let the UI and the
+An audit-tier gap is more serious than a telemetry-tier gap - it means an
+autonomous action may be unrecorded - so carry the tier and let the UI and the
 severity reflect it.
 
 A gap marker is immutable once the device has sent it, and takes its
@@ -41,7 +41,7 @@ a marker is deduplicated on `event_id` like any other event, so a re-replayed
 marker must not create a second row; and a marker is acknowledged by sequence
 like any other event, so M3-016's cumulative `event.ack` needs no special case
 for gaps. A second, wider marker for the same device is a **new** loss, not a
-correction of the first — store both.
+correction of the first - store both.
 
 ## Acceptance criteria
 

@@ -26,7 +26,7 @@ services:
       # time. The production default of 30 becomes a pass every 8 ms, and at
       # that rate the control loop, the telemetry pipeline, and the REST API
       # contend for the same SQLite file hard enough to exhaust the five-second
-      # busy timeout — the API starts answering 500 and the suite fails on an
+      # busy timeout - the API starts answering 500 and the suite fails on an
       # artefact of its own acceleration. Every threshold the loop watches is
       # far coarser than two virtual minutes: dry-confirm is 30, absorption 15,
       # and the cooldown six virtual hours.
@@ -39,8 +39,8 @@ services:
     environment:
       RHIZO_TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
       RHIZO_SIMULATOR__CONTROL_BIND: 0.0.0.0:9090
-    # Published so M8-004's documented check — `curl localhost:9090/sim/scale`
-    # — works from the host. The bind is routable only because
+    # Published so M8-004's documented check - `curl localhost:9090/sim/scale`
+    # - works from the host. The bind is routable only because
     # `--allow-remote-control-api` says so, and only on this isolated overlay.
     ports:
       - "9090:9090"
@@ -66,8 +66,8 @@ services:
 
   scenario-runner:
     # Behind a profile so `up` brings up the *topology* and nothing else. The
-    # runner is a one-shot process, started by `docker compose run` — which
-    # enables its profile automatically — and it stops and starts the other
+    # runner is a one-shot process, started by `docker compose run` - which
+    # enables its profile automatically - and it stops and starts the other
     # services as it works. Left in the default set, `up --wait` would launch it
     # alongside the services it is about to stop, and then fail because a
     # container it stopped is no longer running.
@@ -111,7 +111,7 @@ services:
   # Not behind a Compose profile, deliberately. Five scenarios (SCEN-113…117)
   # need a sleeping device, and PRD 080's headline command is a single
   # `up --abort-on-container-exit --exit-code-from scenario-runner` that must
-  # exit 0 — so a topology whose default form cannot run part of its own suite
+  # exit 0 - so a topology whose default form cannot run part of its own suite
   # would make that command false. The base topology still has no battery node:
   # this service exists only in the test overlay.
   battery-simulator:
@@ -139,7 +139,7 @@ services:
       - mqtt://mosquitto:1883
       - --power-mode
       - battery
-      # These are *logical* seconds, and the overlay runs at 3600x — so the
+      # These are *logical* seconds, and the overlay runs at 3600x - so the
       # numbers have to be chosen for the real-time windows they produce, not
       # for how they read. A 900/1 pair looks like a device that wakes every
       # fifteen minutes and is awake for a second; in real time it is awake for
@@ -149,7 +149,7 @@ services:
       #
       # 1800/1200 is 167 ms asleep and 333 ms awake per cycle.
       #
-      # The awake window has to cover the whole delivery path — the wake status
+      # The awake window has to cover the whole delivery path - the wake status
       # reaching the Edge, a control tick noticing it, `edge.time` and then the
       # command going out, and the device acting. At a 120-logical-second tick
       # that is ten ticks of margin. An earlier 900/1 pair gave *less than one*

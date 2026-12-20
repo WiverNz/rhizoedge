@@ -1,4 +1,4 @@
-# Issue M6-007 — Implement the rolling 24-hour water cap
+# Issue M6-007 - Implement the rolling 24-hour water cap
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-006, M3-003
 
@@ -15,7 +15,7 @@ Compute and enforce the rolling daily cap from persisted rows.
 ## Scope
 
 - Sum `watering_events.delivered_ml` over `now - 24h`
-- **Derived from rows, never a counter** — a restart cannot reset it
+- **Derived from rows, never a counter** - a restart cannot reset it
 - `mode IN ('automatic','recommended')`; `manual` and `detected` excluded
 - Checked before issuing, and again with the dose included
 - `interrupted` and `failed` credit `requested_ml` conservatively
@@ -40,7 +40,7 @@ interruption was early. That is deliberate: over-counting reduces the next dose,
 under-counting could permit an extra one. The conservative direction is the safe
 one.
 
-Check twice — before selecting a dose and again with the dose added — so a dose
+Check twice - before selecting a dose and again with the dose added - so a dose
 that would cross the cap is not issued at all.
 
 ## Acceptance criteria
@@ -61,7 +61,7 @@ PROPTEST_CASES=10000 cargo test safety_006
 
 ## Tests required
 
-- **`safety_006_rolling_24h_cap_never_exceeded`** — the flagship property test, generating adversarial histories with restarts, clock steps, and interrupted doses.
+- **`safety_006_rolling_24h_cap_never_exceeded`** - the flagship property test, generating adversarial histories with restarts, clock steps, and interrupted doses.
 - Mode exclusion.
 - Restart survival.
 - Conservative interrupted crediting.

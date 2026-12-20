@@ -6,7 +6,7 @@
 //!
 //! That shape is not decoration. Every protocol and safety property in PRD 020
 //! is then assertable in a unit test with no broker and no sleeping, and the
-//! MQTT driver reduces to "hand it events, publish what comes back" — which is
+//! MQTT driver reduces to "hand it events, publish what comes back" - which is
 //! the part that would otherwise be untestable.
 
 use rhizo_mqtt_contract::payload::{
@@ -184,7 +184,7 @@ impl Device {
     /// **The plant does not reboot.** The soil, the reservoir, and the pot keep
     /// their state across a restart, because they are outside the device. A
     /// restart that reset moisture to its starting value would hide every
-    /// consequence of the dose that was interrupted — the one thing the
+    /// consequence of the dose that was interrupted - the one thing the
     /// interrupted-dose path exists to make visible.
     ///
     /// Injected faults carry across too, for the same reason: a leak does not
@@ -363,7 +363,7 @@ impl Device {
     /// Starts the pump for an already-authorised run.
     ///
     /// Called from exactly one place: the accept arm of the shared gate. It
-    /// takes an authorisation, never a request — there is nothing here that
+    /// takes an authorisation, never a request - there is nothing here that
     /// could decide to run.
     pub(crate) fn start_pump(
         &mut self,
@@ -380,7 +380,7 @@ impl Device {
 
     /// Reports a dose that a restart interrupted.
     ///
-    /// `delivered_ml: null` — the volume is genuinely unknown, and inventing a
+    /// `delivered_ml: null` - the volume is genuinely unknown, and inventing a
     /// number would put a fiction into the plant's history. The daily total is
     /// credited the **full requested volume** instead, because a device that
     /// cannot know what it delivered must assume the worst (protocol §5.10).
@@ -452,7 +452,7 @@ impl Device {
     ///
     /// Compiled only under `cfg(test)` and for this crate's own test binaries.
     /// It exists so a test can start from a device that has *already* been
-    /// running for a day — a cooldown part-served, a budget part-spent — which
+    /// running for a day - a cooldown part-served, a budget part-spent - which
     /// is otherwise reachable only by simulating a day. It cannot start a dose:
     /// it reaches the store, and the only thing that moves the pump is the
     /// accept arm of the shared gate.
@@ -471,7 +471,7 @@ impl Device {
     /// Whether actuation is permitted at all.
     ///
     /// `false` while a persistent-state fault stands. Monitoring, telemetry, and
-    /// diagnostics continue regardless — a device that cannot trust its stored
+    /// diagnostics continue regardless - a device that cannot trust its stored
     /// safety state is still a working sensor node, it simply must not water.
     #[must_use]
     pub const fn actuation_permitted(&self) -> bool {
@@ -621,7 +621,7 @@ impl Device {
         }
         if !self.faults.is_enabled("stuck-sensor") {
             // Disabling really unfreezes. A fault that could not be undone
-            // would make a scenario's later phases untestable — and a sensor
+            // would make a scenario's later phases untestable - and a sensor
             // that stayed stuck after the fault was cleared would be a second,
             // undocumented fault.
             self.stuck_readings = None;
@@ -654,7 +654,7 @@ impl Device {
     /// Whether the device's wall clock is currently trustworthy.
     ///
     /// `clock-unsync` forces this false whatever the Edge has said, which makes
-    /// every water command refuse with `clock_unsynced` — the fault's whole
+    /// every water command refuse with `clock_unsynced` - the fault's whole
     /// purpose.
     #[must_use]
     pub fn clock_synced(&self) -> bool {
@@ -872,14 +872,14 @@ impl Device {
     ///
     /// **M2 advances it; M2 does not act on it.** The cooldown counts down and
     /// the budget window fills from monotonic milliseconds the device actually
-    /// observed — never from a wall-clock difference across a reboot, which it
+    /// observed - never from a wall-clock difference across a reboot, which it
     /// cannot vouch for (SAFETY-015).
     ///
     /// The write is coalesced: persisting on every 100 ms tick would rewrite the
     /// state file ten times a second for a value that only matters across a
     /// restart. The in-memory value is always current; the file is brought up to
     /// date at least every `OFFLINE_RUNTIME_PERSIST_MS` of virtual time, which
-    /// bounds how much observed time a crash can discard — and discarding
+    /// bounds how much observed time a crash can discard - and discarding
     /// observed time is conservative, since it leaves the cooldown *longer* and
     /// the budget window *shorter* than reality.
     /// A fresh identifier from the device's own generator.
@@ -1046,7 +1046,7 @@ impl Device {
     /// Two shapes, alternating on the deterministic draw, because the edge has
     /// to handle both: an out-of-range but finite value (protocol §10 stores the
     /// message and nulls that field), and a failed read (`value: null` with
-    /// `quality: "fault"`). Emitting `NaN` is **not** one of them — §4 forbids
+    /// `quality: "fault"`). Emitting `NaN` is **not** one of them - §4 forbids
     /// putting a non-finite number on the wire at all, so a real faulty sensor
     /// publishes null instead.
     fn spoil_soil_readings(&mut self, batch: &mut TelemetryBatch) {
@@ -1069,7 +1069,7 @@ impl Device {
         }
     }
 
-    /// Seals a telemetry batch. Never retained — the flag comes from the topic.
+    /// Seals a telemetry batch. Never retained - the flag comes from the topic.
     fn telemetry_publication(
         &mut self,
         batch: TelemetryBatch,
@@ -1119,7 +1119,7 @@ impl Device {
         let now = self.time_sync.synced_now_ms(self.monotonic.elapsed_ms())?;
         // `clock-skew` offsets the device's idea of the time. It is applied
         // here, at the one place wall time is read, so the skew reaches the
-        // envelope *and* the expiry check together — a device whose published
+        // envelope *and* the expiry check together - a device whose published
         // timestamps disagreed with the times it validated against would be a
         // fault nobody has.
         Some(rhizo_mqtt_contract::UtcMillis(
@@ -1143,7 +1143,7 @@ impl Device {
             Topic::CommandResultAck(_) => self.on_command_result_ack(payload),
             // Never subscribed to: the device publishes all of these. Since the
             // subscriptions became exact topics, the broker cannot deliver one
-            // here at all — refusing again is belt and braces, so no future call
+            // here at all - refusing again is belt and braces, so no future call
             // site can route one in by mistake.
             Topic::CommandResult(_)
             | Topic::Telemetry(_)
@@ -1156,7 +1156,7 @@ impl Device {
     /// Advances the pump and turns a completed run into water and a result.
     ///
     /// The delivery happens **after** the run finishes rather than at accept
-    /// time, so a restart mid-dose really does leave the outcome unknown — the
+    /// time, so a restart mid-dose really does leave the outcome unknown - the
     /// property `--fault restart-mid-dose` exists to exercise.
     fn step_pump(&mut self, elapsed_ms: u64) -> Vec<Publication> {
         let (command_id, duration_ms, effective_ml, status) = match self.pump.step(elapsed_ms) {
@@ -1261,7 +1261,7 @@ impl Device {
                 // to strand a device.
                 //
                 // An **absent** `power` block declares nothing and changes
-                // nothing — it is what every configuration written before
+                // nothing - it is what every configuration written before
                 // ADR-018 carries, and treating it as an explicit `always_on`
                 // would let a stale retained config silently retire a battery
                 // device's sleep. That is not hypothetical: it is exactly what a
@@ -1370,7 +1370,7 @@ impl Device {
         self.decode(payload, kind)
     }
 
-    /// Seals a `command.result`. Never retained — the flag comes from the topic.
+    /// Seals a `command.result`. Never retained - the flag comes from the topic.
     pub(crate) fn seal_result(
         &mut self,
         topic: Topic,
@@ -1431,14 +1431,14 @@ impl Device {
         }
         // The edge has control again, so the next isolation's first refusal is
         // always recorded, as the firmware's `IsolationDriver::on_edge_control`
-        // does. Without this a refusal buffered before the first connect — and
-        // acknowledged out of the buffer by its replay — silences the same
+        // does. Without this a refusal buffered before the first connect - and
+        // acknowledged out of the buffer by its replay - silences the same
         // refusal in every later isolation, and the edge never learns why
         // *that* isolation did not water.
         self.set_last_offline_refusal(None);
         let mut publications = vec![self.status_publication(DeviceStatusValue::Online, None)?];
         // Flush the bounded ring, oldest first. A device MUST NOT flush a
-        // backlog beyond it (protocol §8 step 5) — the ring is the bound.
+        // backlog beyond it (protocol §8 step 5) - the ring is the bound.
         for batch in self.telemetry_ring.drain() {
             publications.push(self.telemetry_publication(batch)?);
         }
@@ -1456,7 +1456,7 @@ impl Device {
     ///
     /// Publishes nothing: the broker delivers the will. A device that could
     /// publish its own `offline` on an *unclean* disconnect would not be a
-    /// device — that is precisely the case the will exists to cover.
+    /// device - that is precisely the case the will exists to cover.
     pub fn on_disconnected(&mut self) {
         self.isolation.on_disconnected(self.monotonic.elapsed_ms());
         self.connected = false;
@@ -1465,7 +1465,7 @@ impl Device {
     /// The device's own view of its connectivity (protocol §5.5).
     ///
     /// While isolated, `isolated_ms` is how long the current isolation has run.
-    /// While connected it is how long the **most recent** isolation lasted —
+    /// While connected it is how long the **most recent** isolation lasted -
     /// which is the only way the edge can ever learn it, since a device cannot
     /// publish while it is isolated. `mode` disambiguates the two, and the
     /// value is stable rather than reported once, so a lost status message does
@@ -1489,7 +1489,7 @@ impl Device {
 
         // An acknowledgement names the boot whose replay it covers. A delayed
         // one from a previous run says nothing about the history this run is
-        // holding — sequences continue across boots, so a stale acknowledgement
+        // holding - sequences continue across boots, so a stale acknowledgement
         // would silently cover events buffered since. Refuse it.
         if ack.boot_id != self.identity.boot_id() {
             tracing::warn!(
@@ -1560,7 +1560,7 @@ impl Device {
     /// The id is drawn **here**, at buffering time, and every replay reuses it.
     /// Generating it at publish time instead would give the edge a different id
     /// for the same event on each replay, defeating deduplication and creating
-    /// duplicate watering history — SAFETY-016's central failure.
+    /// duplicate watering history - SAFETY-016's central failure.
     ///
     /// M2 produces the events it genuinely has: policy activation, and the
     /// lockout a persistent-state fault imposes. Autonomous outcomes arrive with
@@ -2459,7 +2459,7 @@ mod tests {
         let seqs = buffer_events(&mut device, 4);
         let ids = replayed_ids(&device);
 
-        // The acknowledgement is dropped in flight — simply never delivered.
+        // The acknowledgement is dropped in flight - simply never delivered.
         device.on_disconnected();
         let _ = device.on_connected().unwrap();
 
@@ -2538,7 +2538,7 @@ mod tests {
     }
 
     /// An acknowledgement names a boot. One from a previous boot says nothing
-    /// about the history *this* boot holds — sequences continue across
+    /// about the history *this* boot holds - sequences continue across
     /// restarts, so honouring a stale acknowledgement would delete events
     /// buffered since it was sent.
     #[test]
@@ -2584,7 +2584,7 @@ mod tests {
     }
 
     /// A gap marker can only be acknowledged once the edge has actually been
-    /// told about the gap — which means after the marker has been sealed and
+    /// told about the gap - which means after the marker has been sealed and
     /// replayed. Nothing about a run of losses is discarded on the strength of
     /// an acknowledgement that predates the device saying anything about it.
     #[test]

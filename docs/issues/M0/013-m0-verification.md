@@ -1,11 +1,11 @@
-# Issue M0-013 — M0 verification and exit criteria
+# Issue M0-013 - M0 verification and exit criteria
 
 **Milestone:** M0 · **PRD:** [PRD 000](../../prd/000-platform-foundation.md) · **Depends on:** M0-001, M0-002, M0-003, M0-004, M0-005, M0-006, M0-007, M0-008, M0-009, M0-010, M0-011, M0-012
 
 ## Context
 
 Final gate for M0. A milestone is complete only when its acceptance criteria
-are demonstrably met — not when its issues are closed.
+are demonstrably met - not when its issues are closed.
 
 ## Goal
 
@@ -54,7 +54,7 @@ tests added, commands run, results, known limitations, next milestone.
 - [x] Anonymous MQTT is refused; cross-device publish is refused.
 - [x] Invalid config exits non-zero naming the key.
 - [x] `Debug` on the config shows `[redacted]`.
-- [ ] CI is green. — *the five gate commands are green from a fresh checkout and
+- [ ] CI is green. - *the five gate commands are green from a fresh checkout and
       `actionlint` passes on the workflow; a GitHub run has not been observed
       because the working tree is uncommitted by request.*
 - [x] ROADMAP.md M0 status is DONE.

@@ -124,7 +124,7 @@ impl OfflineRuntime {
     /// Advances the rolling budget window by observed elapsed time.
     ///
     /// Delegates to [`rhizo_policy::BudgetWindow::credit`], which is **the one
-    /// implementation** of this arithmetic — the simulator calls the same
+    /// implementation** of this arithmetic - the simulator calls the same
     /// function. It used to live here and a second copy lived in the simulator,
     /// and the two disagreed about what a credit longer than the window leaves
     /// behind; the shared crate's module documentation records the divergence

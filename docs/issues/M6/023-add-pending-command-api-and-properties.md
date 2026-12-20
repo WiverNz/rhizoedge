@@ -1,4 +1,4 @@
-# Issue M6-023 — Expose pending-command state and add its safety properties
+# Issue M6-023 - Expose pending-command state and add its safety properties
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-022, M6-018
 
@@ -6,7 +6,7 @@
 
 M6-022 holds a dose for a sleeping device. A caller that cannot tell "held" from
 "sent" will read the 202 as "the pump is about to run", and when nothing happens
-for fifteen minutes will press the button again — which is the behaviour the
+for fifteen minutes will press the button again - which is the behaviour the
 single-open-intent rule exists to survive, but not the behaviour the API should
 invite.
 
@@ -121,7 +121,7 @@ grep -rn 'override\|force\|expedite' crates/edge-controller/src/api/ | grep -v '
 ## Documentation impact
 
 - [http-api-boundaries.md](../../protocol/http-api-boundaries.md) §2.6.
-- [PRD 060](../../prd/060-irrigation-control-and-safety.md) — acceptance criteria
+- [PRD 060](../../prd/060-irrigation-control-and-safety.md) - acceptance criteria
   and the cancel open question.
 
 ## Files likely affected

@@ -1,8 +1,8 @@
-# Issue M5-019 — Add power mode, sleep announcement, and battery measurement kinds to the contract
+# Issue M5-019 - Add power mode, sleep announcement, and battery measurement kinds to the contract
 
-**Status:** REDUCED before M5 started. The `device.status` half of this issue —
+**Status:** REDUCED before M5 started. The `device.status` half of this issue -
 `PowerMode`, `PowerStatus`, the `sleeping` reason, the bounded sleep-announcement
-rule, and their fixtures — was delivered by the 2026-08-28 post-M4 correction and
+rule, and their fixtures - was delivered by the 2026-08-28 post-M4 correction and
 its dated review, both recorded in `docs/reports/M4.md`. **The Scope section below
 is what is left**, and it is genuinely unimplemented. M5 has not started.
 
@@ -14,7 +14,7 @@ Delivered, and therefore *not* M5 work:
 - `reason: "sleeping"`, with anything unrecognised resolving to
   `connection_lost`
 - `DeviceStatus::announces_sleep`, `announced_sleep_interval_seconds`,
-  `declared_power_mode`, and `validate` — the single place the sleep rule lives
+  `declared_power_mode`, and `validate` - the single place the sleep rule lives
 - fixtures `valid/status-sleeping.json` and the three under
   `invalid/status_sleep_wake_interval/`, with their `Expected` arm
 
@@ -27,9 +27,9 @@ the change is additive and costs one fixture.
 ## Context
 
 [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) adds a battery
-device that sleeps between samples. Every later piece of that work — the edge's
+device that sleeps between samples. Every later piece of that work - the edge's
 liveness model (M5-020), the simulator (M5-021), pending commands (M6-022), the
-firmware (M9-019…M9-021), the UI (M12-018) — needs the same handful of wire
+firmware (M9-019…M9-021), the UI (M12-018) - needs the same handful of wire
 fields, so they land once, here, before anything consumes them.
 
 **This is entirely additive within v1 and forces no version bump.**
@@ -49,7 +49,7 @@ that every consumer decodes the same thing.
 - `MeasurementKind::BatteryVoltage` and `MeasurementKind::BatteryPercent` with
   their `const fn spec()` entries (units `V` and `%`, valid ranges, advisory)
 - `device.config.data.power`: `mode` (`always_on` | `battery`),
-  `wake_interval_seconds`, `sensor_warmup_ms`, `awake_budget_seconds` — all
+  `wake_interval_seconds`, `sensor_warmup_ms`, `awake_budget_seconds` - all
   optional, with an absent block meaning `always_on`
 - Config validation: `wake_interval_seconds` within the same
   `SLEEP_WAKE_INTERVAL_MIN_SECONDS..=SLEEP_WAKE_INTERVAL_MAX_SECONDS` range the
@@ -67,7 +67,7 @@ that every consumer decodes the same thing.
 
 ## Non-goals
 
-- Any edge or device behaviour — this issue defines types and validation only.
+- Any edge or device behaviour - this issue defines types and validation only.
 - A new topic or a change to retention, QoS, or the subscription set. The device
   subscription list stays at seven exact topics.
 - `MeasurementKind` variants for solar production or charge state. Nothing
@@ -143,7 +143,7 @@ cargo run -p rhizo-docscheck
 ## Documentation impact
 
 - [mqtt-v1.md](../../protocol/mqtt-v1.md) §5.1, §5.5, §5.6, §5.7.
-- [versioning-policy.md](../../protocol/versioning-policy.md) — the additive
+- [versioning-policy.md](../../protocol/versioning-policy.md) - the additive
   change recorded.
 
 ## Files likely affected

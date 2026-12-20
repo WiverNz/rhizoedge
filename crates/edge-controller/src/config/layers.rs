@@ -7,7 +7,7 @@
 //! precedence tests hermetic and parallel-safe.
 //!
 //! Both providers carry [`Metadata`] naming their source, so a malformed value
-//! produces an error that says *which* layer supplied it — the thing that
+//! produces an error that says *which* layer supplied it - the thing that
 //! decided `figment` over `config` in the first place.
 
 use figment::value::{Dict, Map, Value};
@@ -44,7 +44,7 @@ impl Provider for NamedDict {
 /// `mqtt.broker_url = "mqtt://host:1883"`.
 ///
 /// Values are parsed with `figment`'s own `Value` grammar, so `true` becomes a
-/// boolean and `30` a number — exactly as `figment::providers::Env` does, and
+/// boolean and `30` a number - exactly as `figment::providers::Env` does, and
 /// for the same reason: a typed field must be settable from a variable.
 pub(super) struct PrefixedEnv {
     prefix: String,

@@ -13,7 +13,7 @@
 //! `plant_id` or `command_id` across ingestion, control, and sync.
 //!
 //! ```text
-//! // wrong — unsearchable
+//! // wrong - unsearchable
 //! info!("watering plant {} with {} ml", plant_id, ml);
 //!
 //! // right
@@ -101,7 +101,7 @@ const ENV_FILTER_VAR: &str = "RUST_LOG";
 /// `RUST_LOG` wins when it is set to something non-empty, so raising verbosity
 /// on a running deployment is a restart with one variable rather than a
 /// configuration change. A variable that is present but empty is treated as
-/// absent — an empty `RUST_LOG` is how a shell script unsets one, and honouring
+/// absent - an empty `RUST_LOG` is how a shell script unsets one, and honouring
 /// it literally would silence the process.
 ///
 /// Pure and taking the environment as an argument, so the precedence rule can
@@ -142,7 +142,7 @@ fn build_filter(directive: &str) -> Result<EnvFilter, TelemetryError> {
 /// and non-empty it takes precedence.
 ///
 /// The subscriber is composed as a layered `Registry`, so an OpenTelemetry
-/// layer can be added later without touching a single call site — which is why
+/// layer can be added later without touching a single call site - which is why
 /// ADR-010 can defer distributed tracing without painting the project into a
 /// corner.
 ///
@@ -160,7 +160,7 @@ pub fn init_tracing(format: LogFormat, filter: &str) -> Result<(), TelemetryErro
 /// [`init_tracing`] against an explicit writer and an explicit directive.
 ///
 /// `filter` is used verbatim: unlike [`init_tracing`], this function does not
-/// consult `RUST_LOG`. That keeps it deterministic, which is the point — tests
+/// consult `RUST_LOG`. That keeps it deterministic, which is the point - tests
 /// assert on the exact bytes a real subscriber produces rather than on a
 /// reimplementation of its formatting, and must not depend on the developer's
 /// environment.

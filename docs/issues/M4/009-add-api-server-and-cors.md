@@ -1,4 +1,4 @@
-# Issue M4-009 — Add the Axum API server with CORS configuration
+# Issue M4-009 - Add the Axum API server with CORS configuration
 
 **Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-008
 
@@ -22,7 +22,7 @@ Serve the API with correct binding and optional CORS.
 
 ## Non-goals
 
-- Authentication — deferred, and stated as a V1 limitation.
+- Authentication - deferred, and stated as a V1 limitation.
 
 ## Dependencies
 

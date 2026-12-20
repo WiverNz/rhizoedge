@@ -1,4 +1,4 @@
-# Issue M14-007 — Plan optional Helm packaging for server-side components
+# Issue M14-007 - Plan optional Helm packaging for server-side components
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M14-001
 

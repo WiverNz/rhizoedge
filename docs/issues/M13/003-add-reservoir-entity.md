@@ -1,4 +1,4 @@
-# Issue M13-003 — Add the reservoir entity
+# Issue M13-003 - Add the reservoir entity
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 

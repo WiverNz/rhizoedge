@@ -1,4 +1,4 @@
-# Issue M8-003 — Add the test Compose overlay
+# Issue M8-003 - Add the test Compose overlay
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-002
 
@@ -31,7 +31,7 @@ Provide a deterministic, accelerated test topology.
 ## Implementation notes
 
 Disabling restart is essential. With a restart policy, a crashing edge
-silently recovers and the suite passes while hiding a real defect — which is the
+silently recovers and the suite passes while hiding a real defect - which is the
 opposite of what a test environment should do.
 
 Intervals must scale together: a 600x clock with a real-time 30-second control

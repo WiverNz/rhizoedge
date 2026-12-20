@@ -64,7 +64,7 @@ pub enum EventDetail {
         /// water went into the pot: bindings can be edited, moved, or deleted
         /// while a device is isolated, and the budget would then be charged to
         /// whichever plant happens to be bound now. That misattribution is
-        /// unsafe in both directions at once — the plant that really was watered
+        /// unsafe in both directions at once - the plant that really was watered
         /// keeps a clean budget and may be watered again, and a plant that was
         /// never touched is charged for water it did not receive.
         ///
@@ -152,7 +152,7 @@ pub struct DeviceEventBatch {
 /// A prefix acknowledgement rather than an array of `event_id` values because it
 /// is bounded on the wire whatever the buffer holds, is naturally idempotent, is
 /// cheap for a device with kilobytes of RAM to apply, and matches the replay it
-/// acknowledges — which is emitted in `device_seq` order, so every batch the
+/// acknowledges - which is emitted in `device_seq` order, so every batch the
 /// edge can have persisted is a prefix.
 ///
 /// # What it asserts

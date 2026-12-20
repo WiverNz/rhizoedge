@@ -42,8 +42,8 @@ impl State {
 /// A string column becomes a *type* before anything decides on it, because a
 /// `match` on `&str` can never be exhaustive: it needs a `_` arm, and that arm
 /// is where "a value we do not recognise" quietly acquires a meaning nobody
-/// chose. This one used to resolve an unrecognised mode to `Reconciling` — a
-/// **reachable** state — directly against the rule the derivation below states,
+/// chose. This one used to resolve an unrecognised mode to `Reconciling` - a
+/// **reachable** state - directly against the rule the derivation below states,
 /// and against SAFETY-012.
 ///
 /// With the parse split out, [`from_projection`]'s match is exhaustive and
@@ -86,7 +86,7 @@ impl StoredMode {
 ///
 /// The deadline is re-checked on every read, which is what makes SAFETY-021 hold
 /// without depending on a writer. The liveness timer still performs the durable
-/// transition, its event, and its counter — but if that timer is late, wedged,
+/// transition, its event, and its counter - but if that timer is late, wedged,
 /// or has not run since the process started, an overdue sleeper is *still*
 /// reported as `isolated`, because "asleep" is computed here rather than
 /// remembered. A stored state needs a writer, and a writer that fails leaves a
@@ -97,7 +97,7 @@ impl StoredMode {
 /// (SAFETY-012). A `sleeping` row missing either half of its window is
 /// inconsistent, and so is a mode this build does not recognise: both answer
 /// [`State::OfflineUnexpectedly`]. Absent is the answer an operator can act on
-/// — it says a device needs attention — where `reconciling` says the opposite,
+/// \- it says a device needs attention - where `reconciling` says the opposite,
 /// that something transient is already resolving itself.
 pub fn from_projection(
     mode: &str,
@@ -108,7 +108,7 @@ pub fn from_projection(
     match StoredMode::parse(mode) {
         StoredMode::Connected => State::Online,
         // Spelled out rather than closed with a `_` arm. A guard is not
-        // exhaustiveness — `if now_ms < deadline` would still need a fallback —
+        // exhaustiveness - `if now_ms < deadline` would still need a fallback -
         // so the completeness question and the deadline question are asked
         // separately, and neither is answered by a wildcard.
         StoredMode::Sleeping => match (expected_wake_at, overdue_at) {
@@ -195,7 +195,7 @@ mod tests {
     /// *absent*, not reachable.
     ///
     /// The catch-all used to answer `Reconciling`, which reads to an operator
-    /// as "reachable, and already sorting itself out" — the opposite of what an
+    /// as "reachable, and already sorting itself out" - the opposite of what an
     /// unrecognised value warrants. Nothing writes such a value today; that is
     /// a claim about code that can change, and the cost of being wrong is a
     /// device reported as reachable when nothing knows where it is.
@@ -234,7 +234,7 @@ mod tests {
     /// **The only wildcard in this file turns a string into `Unrecognised`.**
     ///
     /// A `match` on `&str` cannot be exhaustive, so one catch-all is
-    /// unavoidable — the point of [`StoredMode`] is to concentrate it in the
+    /// unavoidable - the point of [`StoredMode`] is to concentrate it in the
     /// parse, where it produces a *named* variant, and to leave the derivation
     /// exhaustive so a mode added to the schema fails to compile until someone
     /// decides what it means for watering.

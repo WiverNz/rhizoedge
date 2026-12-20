@@ -1,14 +1,14 @@
-# ADR-003 — Edge-first ownership and edge/cloud consistency model
+# ADR-003 - Edge-first ownership and edge/cloud consistency model
 
 ## Status
 
-Accepted — 2026-08-25. Structural; enforced from M3 onward.
+Accepted - 2026-08-25. Structural; enforced from M3 onward.
 
 **Amended 2026-08-26 by [ADR-015](015-device-offline-autonomy.md).** This ADR
 originally said the Edge is the only component capable of making irrigation
 decisions. That is now true only while the device can reach the Edge. A device
 explicitly provisioned with a validated offline policy may act alone when
-isolated — see §Device isolation below. The edge/cloud relationship described
+isolated - see §Device isolation below. The edge/cloud relationship described
 here is unchanged.
 
 ## Context
@@ -79,15 +79,15 @@ history is far more expensive than carrying an extra column now. See
 
 ### Device isolation (added by ADR-015)
 
-This ADR's original framing had one axis — cloud reachable or not. There are
+This ADR's original framing had one axis - cloud reachable or not. There are
 three, defined in
 [connectivity-modes.md](../architecture/connectivity-modes.md):
 
 | Mode | Meaning | Who decides irrigation |
 |---|---|---|
-| A — cloud offline | cloud unreachable, LAN fine | **Edge**, unchanged |
-| B — site offline | no internet, LAN fine | **Edge**, unchanged — devices take wall time from the Edge over MQTT, so no internet is needed for clocks |
-| C — device isolated | device cannot reach the Edge | **Device**, from a persisted validated policy, or not at all |
+| A - cloud offline | cloud unreachable, LAN fine | **Edge**, unchanged |
+| B - site offline | no internet, LAN fine | **Edge**, unchanged - devices take wall time from the Edge over MQTT, so no internet is needed for clocks |
+| C - device isolated | device cannot reach the Edge | **Device**, from a persisted validated policy, or not at all |
 
 The ownership statement below therefore becomes:
 
@@ -127,13 +127,13 @@ controller, which is absurd on the merits.
 
 **Bidirectional sync with conflict resolution (CRDTs, vector clocks).** Rejected
 as unjustified complexity. There is one writer per partition. Introducing merge
-semantics would add a class of bug — a merge that resurrects a cleared lockout —
+semantics would add a class of bug - a merge that resurrects a cleared lockout -
 in exchange for a capability nothing needs.
 
 **Cloud-pushed desired state (config from cloud).** Deferred, not rejected. It
 is a genuinely useful feature for a multi-site deployment. It is excluded from
 V1 because it introduces split-brain between local edits and cloud desired
-state, and because it creates a network path that can alter device behaviour —
+state, and because it creates a network path that can alter device behaviour -
 which needs an authentication story that V1 does not have
 ([ADR-011](011-configuration-and-secrets-model.md) §5). Revisit in M14.
 
@@ -146,14 +146,14 @@ Positive:
 
 - The core requirement is satisfied structurally; there is no code path to audit
   for accidental cloud dependence, because the type system forbids it.
-- Cloud development can lag freely. M0–M6 deliver a fully useful system with no
+- Cloud development can lag freely. M0-M6 deliver a fully useful system with no
   cloud at all, and `cloud.enabled` defaults to `false`.
 - Testing is simple: "run the scenario with the cloud container stopped" is a
   valid and cheap test.
 
 Negative, accepted:
 
-- The edge must implement durable state, idempotency, and crash recovery itself —
+- The edge must implement durable state, idempotency, and crash recovery itself -
   work that a cloud-first design would push to a managed database. This is the
   substance of M3 and M6 and is a deliberate cost.
 - Two schemas (SQLite and PostgreSQL) must be kept semantically aligned.
@@ -171,12 +171,12 @@ Negative, accepted:
   value-tiered pruning specified in
   [failure-model.md](../architecture/failure-model.md) §4.5. Issue M7-008.
 - **Operators assuming cloud data is authoritative** and editing there.
-  *Mitigation:* the cloud exposes no write API for configuration in V1 — there is
+  *Mitigation:* the cloud exposes no write API for configuration in V1 - there is
   nothing to edit.
 
 ## Follow-up
 
-- [ADR-005](005-cloud-event-model-and-idempotency.md) — event schema and idempotency.
-- [ADR-014](014-failure-and-retry-policy.md) — outbox backoff parameters.
-- [PRD 070](../prd/070-cloud-sync-and-storage.md) — cloud sync requirements.
+- [ADR-005](005-cloud-event-model-and-idempotency.md) - event schema and idempotency.
+- [ADR-014](014-failure-and-retry-policy.md) - outbox backoff parameters.
+- [PRD 070](../prd/070-cloud-sync-and-storage.md) - cloud sync requirements.
 - M7-010 implements the differential cloud-up/cloud-down test.

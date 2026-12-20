@@ -11,8 +11,8 @@ kind or failure class that already exists needs **no Rust change**.
 
 ## `valid/`
 
-Each file decodes into its **concrete payload type** — chosen from the envelope's
-`kind` — and then runs that payload's own validation. Every JSON path present in
+Each file decodes into its **concrete payload type** - chosen from the envelope's
+`kind` - and then runs that payload's own validation. Every JSON path present in
 the file must survive a decode/re-encode round trip with its value intact. A type
 may add a field the fixture omits (a `#[serde(default)]` such as `point`); it may
 never lose or alter one the fixture states. That asymmetry is the whole point:
@@ -31,7 +31,7 @@ invalid/<expected_variant>/<case>.json
 ```
 
 The directory name maps to a case of `Expected` in the test, which asserts the
-exact typed error — `DecodeError::UnsupportedVersion`,
+exact typed error - `DecodeError::UnsupportedVersion`,
 `PolicyError::DoseAboveHardLimit`, `EventBatchError::DuplicateEventId`, and so
 on. Asserting merely "it failed" would let a fixture keep passing for the wrong
 reason.
@@ -44,8 +44,8 @@ unclassified fixture proves nothing, so the suite refuses to ignore it.
 `event-ack.json` and `event-ack-first.json` were added by the post-M2 protocol
 seam cleanup, which defined `event.ack` (§5.13). The second is not redundant:
 `through_device_seq: 0` is a legitimate acknowledgement of the very first event,
-and a decoder that treats zero as "absent" — an easy mistake behind a
-`#[serde(default)]` or a truthiness check — passes the first fixture and fails
+and a decoder that treats zero as "absent" - an easy mistake behind a
+`#[serde(default)]` or a truthiness check - passes the first fixture and fails
 this one.
 
 The corpus was hardened before M2 began. The original M1 harness decoded valid

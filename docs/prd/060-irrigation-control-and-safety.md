@@ -1,4 +1,4 @@
-# PRD 060 — Irrigation Control and Safety
+# PRD 060 - Irrigation Control and Safety
 
 **Milestone:** M6 · **Status:** DELIVERED · **Depends on:** M5
 
@@ -14,7 +14,7 @@
 >
 > The reconnection seam is the new safety-critical surface. Two rules carry it:
 > replay applies exactly once on `event_id`, and **the edge issues no dose to a
-> plant whose reconciliation is incomplete** — a device that autonomously watered
+> plant whose reconciliation is incomplete** - a device that autonomously watered
 > ninety seconds ago has that dose in its buffer, not yet in the budget
 > (SAFETY-016).
 >
@@ -25,7 +25,7 @@
 > `PROPTEST_CASES=10000 cargo test safety_014` passes; an MQTT spy confirms no
 > command is published while a plant is reconciling.
 
-> **Extended 2026-08-28 — commands for sleeping devices.**
+> **Extended 2026-08-28 - commands for sleeping devices.**
 > [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 adds M6-022 and
 > M6-023: a durable **command intent**, held while a battery device sleeps and
 > turned into an ordinary command at the next wake.
@@ -33,7 +33,7 @@
 > The safety argument rests on one distinction. **An intent is not a command.** No
 > `command_id` exists until delivery, so there is still exactly one
 > persist-before-publish moment per command and a delivery retry still reuses the
-> `command_id` allocated at that moment — SAFETY-001 and SAFETY-010 are untouched,
+> `command_id` allocated at that moment - SAFETY-001 and SAFETY-010 are untouched,
 > and `commands` gains no column. The full safety gate then **re-runs at
 > delivery** against current inputs, which makes this path stricter than the
 > immediate one: a leak, an empty tank, an exhausted rolling window, or a stale
@@ -140,7 +140,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 | ID | Requirement |
 |---|---|
 | F-060-10 | `evaluate` is pure: no I/O, no clock access, no mutation |
-| F-060-11 | The function is **total** — every (state, input) pair yields a defined decision |
+| F-060-11 | The function is **total** - every (state, input) pair yields a defined decision |
 | F-060-12 | `Locked` is reachable from every state on every tick |
 | F-060-13 | State is loaded from SQLite each tick, never from memory alone |
 | F-060-14 | Transitions persist in one transaction with their side effects |
@@ -173,7 +173,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 
 | ID | Requirement |
 |---|---|
-| F-060-40 | Auto-clearing lockouts: `StaleData`, `SensorFault`, `TankLow`, `DailyLimit`, `Uncertain` — when the condition demonstrably resolves |
+| F-060-40 | Auto-clearing lockouts: `StaleData`, `SensorFault`, `TankLow`, `DailyLimit`, `Uncertain` - when the condition demonstrably resolves |
 | F-060-41 | Explicit-clear lockouts: `Leak`, `PumpFault`, `NoDeliveryDetected`, `MaxDosesReached` |
 | F-060-42 | `POST /plants/{id}/lockout/clear` returns 409 if the condition is still active |
 | F-060-43 | Lockout reason, since-timestamp, and clearability exposed in the API |
@@ -185,8 +185,8 @@ out:
 - **F-060-40.** These reasons are *derived*: re-evaluated from the inputs on
   every pass and **never stored**, so "clears when the condition resolves" means
   the next evaluation no longer derives it. Two `Uncertain`/`ClockUnsynced`
-  sources are not derived but **holds** — the forward clock step (F-060-51) and a
-  device's `clock_unsynced` refusal — stored with a deadline and ending only when
+  sources are not derived but **holds** - the forward clock step (F-060-51) and a
+  device's `clock_unsynced` refusal - stored with a deadline and ending only when
   it passes, never by a request.
 - **F-060-41.** Each explicit-clear reason is a **latch**: one
   `plant_lockouts` row per `(plant, reason)`, written beside any other record and
@@ -204,7 +204,7 @@ out:
   `hold_until`, `operator_clearable`, `recognised`) in a fixed display order;
   `lockout` remains the one-reason summary. The existing `lockout.clearable`
   field means *clears by itself* there and *needs an operator* in `POST /water`'s
-  409 body — a known inconsistency, left for a decision (M9 report §15).
+  409 body - a known inconsistency, left for a decision (M9 report §15).
 - Additionally, `command_repo::issue` refuses a command for a plant with any
   record, and `authorize_publish` re-checks before **every** publish attempt
   (`failed` / `blocked_by_lockout`). A lockout recorded after that last check
@@ -342,7 +342,7 @@ WHERE plant_id = ?1
 
 Derived from rows rather than a counter, so a restart cannot reset it.
 
-## State model — normative transition table
+## State model - normative transition table
 
 | From | Condition | To | Side effect |
 |---|---|---|---|
@@ -350,24 +350,24 @@ Derived from rows rather than a counter, so a restart cannot reset it.
 | `Locked(r)` | r derived and no longer derived, no record remains | `Normal` | summary cleared, event |
 | `Locked(r)` | a hold's deadline passes, no record remains | `Normal` | summary cleared, event |
 | `Locked(r)` | operator clears latch `r`, no record remains | `Normal` | `lockout_cleared` event, outbox |
-| `Normal` | moisture < `target_min` | `Drying` | — |
+| `Normal` | moisture < `target_min` | `Drying` | - |
 | `Drying` | moisture ≥ `target_min` | `Normal` | reset dry duration |
-| `Drying` | dry ≥ `dry_confirm_minutes` | `DryConfirmed` | — |
+| `Drying` | dry ≥ `dry_confirm_minutes` | `DryConfirmed` | - |
 | `DryConfirmed` | auto disabled | `DryConfirmed` | emit recommendation only |
 | `DryConfirmed` | auto enabled, cooldown elapsed, gate passes | `DoseIssued` | persist + publish command |
 | `DoseIssued` | result `completed` | `WaitForAbsorption` | watering_event, `wait_until` |
 | `DoseIssued` | result `rejected` | `Recheck` | record reason, no event |
 | `DoseIssued` | result `interrupted`/`failed` | `Recheck` | credit `requested_ml`, no event |
 | `DoseIssued` | `expires_at` passed, no result | `Recheck` | command → `expired` |
-| `WaitForAbsorption` | `now < wait_until` | `WaitForAbsorption` | — |
-| `WaitForAbsorption` | `now ≥ wait_until` | `Recheck` | — |
+| `WaitForAbsorption` | `now < wait_until` | `WaitForAbsorption` | - |
+| `WaitForAbsorption` | `now ≥ wait_until` | `Recheck` | - |
 | `Recheck` | moisture ≥ pre-dose + `recovery_delta` | `Normal` | `CycleComplete`, set `last_cycle_completed_at` |
-| `Recheck` | still dry, `doses < max` | `DryConfirmed` | — |
+| `Recheck` | still dry, `doses < max` | `DryConfirmed` | - |
 | `Recheck` | still dry, `doses = max` | `Locked(MaxDosesReached)` | alert |
 | `Recheck` | 2 doses, no moisture and no weight response | `Locked(NoDeliveryDetected)` | alert |
 
 **Totality:** every state has a defined outcome for every input, including
-absent inputs — which resolve to `Locked(Uncertain)` via the gate. This is
+absent inputs - which resolve to `Locked(Uncertain)` via the gate. This is
 asserted by `prop_state_machine_total`.
 
 ## Failure modes
@@ -377,7 +377,7 @@ asserted by `prop_state_machine_total`.
 | Crash between commit and publish | recovery finds `issued` with no result; awaits or expires it. **Never re-publishes.** |
 | Crash between publish and result | same; a late result matches the existing `command_id` |
 | Crash during `WaitForAbsorption` | state and `wait_until` restored from SQLite; cycle continues |
-| Result arrives for an unknown `command_id` | logged, ignored — no watering event invented |
+| Result arrives for an unknown `command_id` | logged, ignored - no watering event invented |
 | Duplicate result | dedup at M3's layer plus a terminal-status check |
 | **Crash between receiving a result and committing it** | **Currently loses the result: `rumqttc` PUBACKs before the pipeline commits, and protocol section 5.10 stops the device retrying at the PUBACK. Must be closed before M6 enables watering ([M6-010](../issues/M6/010-implement-command-result-handling.md)).** |
 | Device offline when a dose is due | no command issued; `device_online: false` is a gate input |
@@ -396,7 +396,7 @@ M6 is where nine invariants become enforced. Each maps to a requirement and a te
 | SAFETY-002 | device TTL check via shared validator | `safety_002_expired_command_rejected` |
 | SAFETY-003 | gate check 1, applies to manual too | `safety_003_leak_blocks_manual_api` |
 | SAFETY-004 | gate check 2, `None` → lockout | `safety_004_tank_unknown_or_low_blocks` |
-| SAFETY-005 | gate checks 3–4 using `received_at` | `safety_005_stale_or_invalid_blocks_auto` |
+| SAFETY-005 | gate checks 3-4 using `received_at` | `safety_005_stale_or_invalid_blocks_auto` |
 | SAFETY-006 | rolling window from rows | `safety_006_rolling_24h_cap_never_exceeded` |
 | SAFETY-007 | shared validator clamps | `safety_007_clamp_never_exceeds_hard_max` |
 | SAFETY-010 | persist-before-publish + reconciliation | `safety_010_restart_mid_command_no_replay` |
@@ -425,7 +425,7 @@ control_tick_duration_seconds
 ```
 
 Every state transition is persisted, so "what did the system think, and when"
-is reconstructable months later — the question actually asked when a plant dies.
+is reconstructable months later - the question actually asked when a plant dies.
 
 Logging: INFO for every dose issued, every result, every lockout set or cleared.
 These are world-changing events and should be visible in a log skimmed after a
@@ -435,16 +435,16 @@ two-week absence.
 
 The heaviest test investment in the project.
 
-- **Property tests** — the flagship layer. All ten listed in
+- **Property tests** - the flagship layer. All ten listed in
   [strategy.md](../testing/strategy.md) §4, especially
   `safety_006_rolling_24h_cap_never_exceeded` with adversarial histories
   (restarts between publish and result, clock steps, interrupted doses).
-- **Unit** — every row of the transition table, including illegal transitions;
+- **Unit** - every row of the transition table, including illegal transitions;
   each gate reason in isolation; manual-mode privilege differences; TTL
   arithmetic; publish-retry semantics.
-- **Integration** — SCEN-011, -030, -032, -033, -035, -040, -041, -042, -043,
+- **Integration** - SCEN-011, -030, -032, -033, -035, -040, -041, -042, -043,
   -051, -052, -054, -070, -071, -072.
-- **Regression corpus** — `proptest-regressions/` committed; every shrunk
+- **Regression corpus** - `proptest-regressions/` committed; every shrunk
   counterexample is permanent evidence.
 
 ## Acceptance criteria
@@ -464,14 +464,14 @@ The heaviest test investment in the project.
       be watered manually.
 - [x] `evaluate` has no `_ =>` arm on any safety match (reviewed and asserted by
       `safety_012_no_catch_all_arm_on_a_safety_match`, which reads the gate's own
-      source; a `trybuild` compile-fail case was not added — see
+      source; a `trybuild` compile-fail case was not added - see
       [docs/reports/M6.md](../reports/M6.md) §Deviations).
 - [x] `PROPTEST_CASES=10000 cargo test safety_006` passes.
 - [x] The shared offline evaluator, its sole simulator call site, reconciliation,
       and SAFETY-013…020 property coverage required by M6-019…M6-021 are green.
 - [x] No MQTT water command is published while reconciliation is incomplete.
 - [x] A `command.result` acknowledged to a device survives an edge crash between
-      receipt and commit — the device's retry stops on the edge's durable
+      receipt and commit - the device's retry stops on the edge's durable
       commit, not on the broker PUBACK. Carried forward from the M3 audit; a
       lost delivered dose under-counts the SAFETY-006 budget. Closed by manual
       acknowledgement on the ingress: the PUBACK is sent by the pipeline after
@@ -480,7 +480,7 @@ The heaviest test investment in the project.
 ## Dependencies
 
 - M5 (plants, profiles, recommendations, trends).
-- M2 (a device that refuses like hardware — without it, SAFETY-007 and
+- M2 (a device that refuses like hardware - without it, SAFETY-007 and
   SAFETY-002 cannot be tested here at all).
 
 ## Open questions
@@ -493,7 +493,7 @@ The heaviest test investment in the project.
    interruption happened early. Chosen deliberately: over-counting reduces the
    next dose, under-counting could permit an extra one. The conservative
    direction is the safe one.
-3. **Default `command_ttl` of 120 s** — long enough for a healthy LAN, short
+3. **Default `command_ttl` of 120 s** - long enough for a healthy LAN, short
    enough that a reconnecting device sees only stale commands. Tunable per
    profile.
 

@@ -1,4 +1,4 @@
-# PRD 140 — Field Readiness Architecture
+# PRD 140 - Field Readiness Architecture
 
 > **Deferred, 2026-11-22:** This is future scope, not a prerequisite for
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
@@ -18,7 +18,7 @@
 > Kubernetes is never required for an indoor plant.
 >
 > The actuator item verifies that the reserved kinds are genuinely representable
-> and specifies what each would need — with particular attention to the
+> and specifies what each would need - with particular attention to the
 > **valve-stuck-open** failure, which is worse than a stuck pump because a valve
 > on a pressurised supply has no natural duration bound and needs a hardware-level
 > fail-closed bound independent of firmware.
@@ -32,8 +32,8 @@
 ## Summary
 
 Establish the architecture and the honest constraint list for greenhouse and
-agricultural deployments — multi-depth probes, RS485 buses, LoRaWAN/LTE-M/NB-IoT,
-gateways, irrigation zones, weather inputs, and battery power — **without
+agricultural deployments - multi-depth probes, RS485 buses, LoRaWAN/LTE-M/NB-IoT,
+gateways, irrigation zones, weather inputs, and battery power - **without
 speculative implementation**.
 
 ## Problem
@@ -43,7 +43,7 @@ farm-scale platform designed before one plant works reliably would be expensive,
 unvalidated, and probably wrong.
 
 The opposite risk is real too. Some V1 decisions are cheap now and very expensive
-later — a data model that assumes one measurement per plant, or an MQTT contract
+later - a data model that assumes one measurement per plant, or an MQTT contract
 that assumes an always-connected device. This PRD identifies which those are,
 confirms the ones already handled, and names the ones that will genuinely require
 new design.
@@ -54,7 +54,7 @@ new design.
 2. Confirm the expansion points already reserved.
 3. Specify what a v2 protocol would need for constrained radio links.
 4. Document the constraints honestly, including the ones with no good answer yet.
-5. Recommend the minimum abstractions worth adding in V1 — and reject the rest.
+5. Recommend the minimum abstractions worth adding in V1 - and reject the rest.
 
 ## Non-goals
 
@@ -65,8 +65,8 @@ produces documentation and, at most, two or three small reserved seams.
 Battery operation itself is explicitly **not** deferred here any more: it landed
 in v1 across M5, M6, M9, M10, M12, and M13
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)). What remains in
-M14 is the outdoor power case — solar, charging, enclosure, and the seasonal
-arithmetic — planned in M14-009 and settled by M10-012's measurements.
+M14 is the outdoor power case - solar, charging, enclosure, and the seasonal
+arithmetic - planned in M14-009 and settled by M10-012's measurements.
 
 Also out of scope permanently: **deriving N/P/K from EC.** See §"Fertility" below.
 
@@ -99,7 +99,7 @@ short list of reserved seams.
 These cost one column and one default each, and they are the reason the field
 version is an extension rather than a rewrite.
 
-### V1 assumptions that break — the honest list
+### V1 assumptions that break - the honest list
 
 | Assumption | Breaks because | Severity |
 |---|---|---|
@@ -116,7 +116,7 @@ version is an extension rather than a rewrite.
 | Weather is irrelevant | rain forecast dominates irrigation decisions | medium |
 | The LAN is the security boundary | a field gateway is on a public network | **high** |
 
-### Correction, 2026-08-28 — the sleep problem was not the radio problem
+### Correction, 2026-08-28 - the sleep problem was not the radio problem
 
 This document previously bundled five "high" rows into one finding: *the V1
 architecture assumes a device that is awake*, load-bearing for Last Will, for
@@ -133,7 +133,7 @@ command TTL:
   wake**, not at the request; the latency lives in an Edge-side intent that never
   reaches a device.
 - A waking device receives a fresh, never-retained `edge.time` before any command
-  is delivered — the mechanism F-040-17 already provided.
+  is delivered - the mechanism F-040-17 already provided.
 - Mains power is no longer assumed.
 
 The battery Wi-Fi node was never the same problem as LoRaWAN. It is not
@@ -155,12 +155,12 @@ command delivery: rather than the edge pushing a short-lived command, the device
 polls for pending commands on wake, and the edge holds them with an expiry it
 knows the device will evaluate. TTL becomes a wake-count or an absolute time the
 device can verify with a slow-drift RTC. Last Will is replaced by an expected
-next-contact time — a device is "offline" when it misses its window, not when a
+next-contact time - a device is "offline" when it misses its window, not when a
 TCP session drops.
 
-Half of that already exists. **The edge-side holding is built** — the durable
+Half of that already exists. **The edge-side holding is built** - the durable
 command intent of
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 — and the
+[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 - and the
 "expected next-contact time" is the wake window of SAFETY-021. What v2 still has
 to add is the *pull*: a device that cannot be pushed to must ask for its pending
 work, which needs a new topic pair and a round trip that a Wi-Fi device does not
@@ -170,7 +170,7 @@ synchronised clock** on a device the edge cannot reach on demand.
 
 ### Battery and solar power (M14-009)
 
-Battery operation is no longer a field-only topic — a balcony pot on a battery is
+Battery operation is no longer a field-only topic - a balcony pot on a battery is
 an M13 home deployment. What M14-009 plans is the **outdoor** case: solar,
 charging, enclosure, and the seasonal arithmetic.
 
@@ -188,7 +188,7 @@ and bright sun "having margin to spare" and watering more freely than one on a
 cloudy day, which would make irrigation a function of weather through the least
 defensible possible route.
 
-A future low-power PCB might use — and this is a block diagram, **not a design**:
+A future low-power PCB might use - and this is a block diagram, **not a design**:
 
 ```text
 ESP32-C3 module
@@ -202,7 +202,7 @@ Nothing is fabricated, and M14's exit criterion that `git diff` shows no
 speculative implementation covers this in full: no schematic, no part number, no
 solar field in any payload or table.
 
-### Hardware targets — targets to verify, not specifications
+### Hardware targets - targets to verify, not specifications
 
 These are the engineering targets for a later battery hardware version. **Every
 one of them is unverified**, and none may be stated as a specification until
@@ -212,8 +212,8 @@ assembled hardware.
 | Target | Value | Status |
 |---|---|---|
 | Normal wake interval | ~15 min, configurable | design input |
-| Battery-only endurance | **≥ 6 months** under the defined reference workload | **target — requires M10-012** |
-| Outdoor/balcony solar | energy-neutral operation under documented assumptions | **target — requires M10-012 and M14-009** |
+| Battery-only endurance | **≥ 6 months** under the defined reference workload | **target - requires M10-012** |
+| Outdoor/balcony solar | energy-neutral operation under documented assumptions | **target - requires M10-012 and M14-009** |
 
 The reference workload must be stated alongside the figure or the figure means
 nothing: wake interval, sensors sampled, warm-up duration, whether the node
@@ -229,8 +229,8 @@ energy-neutral operation = measured production exceeds measured consumption
 
 **Indefinite or infinite autonomy is not a claim this project makes.** A panel
 sized for July at 40° is roughly a factor of ten short of the same job in
-December at 55°, so solar sizing is done for the worst realistic case — a run of
-overcast winter days — with battery days-of-autonomy covering it.
+December at 55°, so solar sizing is done for the worst realistic case - a run of
+overcast winter days - with battery days-of-autonomy covering it.
 
 The two currents that must never be conflated:
 
@@ -240,7 +240,7 @@ The two currents that must never be conflated:
 | **complete board/system sleep current** | regulator quiescent current, load-switch and level-shifter leakage, the RS485 transceiver, the sensor rail, pull-ups, and any indicator LED |
 
 The second determines battery life, is typically an order of magnitude or more
-above the first, and is knowable only with a meter — and not a handheld one,
+above the first, and is knowable only with a meter - and not a handheld one,
 since sleep current is microamps and wake current is hundreds of milliamps within
 the same second. **Complete-system sleep consumption is measured before any
 autonomy claim is made** (M10-012, F-100-45…F-100-49).
@@ -254,7 +254,7 @@ never learns about radios.
 
 **Zones.** A `zone` entity between plant and device: a zone has a valve, a flow
 target, and a set of measurement points. The V1 irrigation state machine ports
-directly — the state machine does not care whether its actuator is a pump or a
+directly - the state machine does not care whether its actuator is a pump or a
 valve, which is why `evaluate` returns `IssueDose { ml }` rather than
 `PumpOn { seconds }`.
 
@@ -271,7 +271,7 @@ certificates, signed firmware, and authenticated APIs. This is the largest
 single gap between V1 and any field deployment, and it must not be treated as an
 increment.
 
-### Fertility — a deliberate limit
+### Fertility - a deliberate limit
 
 The progression EC → pH → fertilisation tracking → calibrated nitrate sensing →
 laboratory correlation → crop nutrient models is a research programme, not a
@@ -283,17 +283,17 @@ species or soil calibration; presenting those numbers as nutrient measurements
 would be a false claim about a real field. This limit is permanent for V1 and is
 stated in [PRD 100](100-real-soil-sensor.md) as well.
 
-### Recommended V1 additions — deliberately almost none
+### Recommended V1 additions - deliberately almost none
 
 | Addition | Recommendation |
 |---|---|
 | `point` column | **already present** |
 | `edge_id` partitioning | **already present** |
 | Trait-based adapters | **already present** |
-| A `zone` entity | **no** — no consumer; add with valves |
-| A weather client | **no** — add with the recommendation change that uses it |
-| Binary payload encoding | **no** — add with the radio that needs it |
-| A generic "actuator" abstraction over pump/valve | **no** — one implementation is not a pattern |
+| A `zone` entity | **no** - no consumer; add with valves |
+| A weather client | **no** - add with the recommendation change that uses it |
+| Binary payload encoding | **no** - add with the radio that needs it |
+| A generic "actuator" abstraction over pump/valve | **no** - one implementation is not a pattern |
 
 The consistent answer is no. Every abstraction added without a second consumer is
 a guess about a requirement, and guesses accumulate as cost. The seams that *are*
@@ -312,8 +312,8 @@ planning horizon.
 
 No changes. The M6 state machine is expected to port to zones unchanged, which
 is itself a finding worth recording: the abstraction chosen in
-[ADR-006](../adr/006-irrigation-state-machine-ownership.md) — a pure function
-over inputs returning a volume — happens to be actuator-agnostic.
+[ADR-006](../adr/006-irrigation-state-machine-ownership.md) - a pure function
+over inputs returning a volume - happens to be actuator-agnostic.
 
 ## Failure modes
 
@@ -322,14 +322,14 @@ Field-specific failures, documented for future design rather than handled:
 | Failure | Note |
 |---|---|
 | Radio link down for days | telemetry gaps are normal, not a fault; staleness thresholds must scale with the duty cycle |
-| Device battery depleted | predicted from the voltage trend **where the trend supports one** — a LiFePO4 curve is flat across most of its range, so a projection is reported where defensible and absent where not, never fabricated (M13-016). It grants and refuses nothing: a depleted device stops reporting and its plants lock out on staleness. |
+| Device battery depleted | predicted from the voltage trend **where the trend supports one** - a LiFePO4 curve is flat across most of its range, so a projection is reported where defensible and absent where not, never fabricated (M13-016). It grants and refuses nothing: a depleted device stops reporting and its plants lock out on staleness. |
 | Solar production below consumption for a season | the battery covers it or it does not; this is why days-of-autonomy sizing exists and why energy-neutrality is stated with a period, a location, and a reserve margin |
-| Cold charging | LiFePO4 must not be charged below freezing without protection — a **charger requirement**, not an afterthought |
+| Cold charging | LiFePO4 must not be charged below freezing without protection - a **charger requirement**, not an afterthought |
 | Gateway offline | many devices vanish at once; a distinct condition from many devices failing |
 | Duty-cycle exhaustion | the device cannot transmit even when it wants to |
 | Extreme temperature | affects both sensors and battery chemistry |
 | Physical damage or theft | a real field failure mode with no software mitigation |
-| Valve stuck open | far worse than a stuck pump — a valve can drain a supply |
+| Valve stuck open | far worse than a stuck pump - a valve can drain a supply |
 
 The valve row is the field equivalent of SAFETY-007 and will need its own
 hardware-level bound, independent of firmware.
@@ -341,15 +341,15 @@ identified as **needing rework** for radio-connected devices:
 
 - **SAFETY-002** (expired commands) depends on a device with a synced clock
   evaluating an absolute expiry. A sleeping device with a drifting RTC and an
-  hour-long wake interval cannot satisfy the V1 formulation. A v2 mechanism —
-  wake-count TTL, or a device-verified sequence horizon — must be designed
+  hour-long wake interval cannot satisfy the V1 formulation. A v2 mechanism -
+  wake-count TTL, or a device-verified sequence horizon - must be designed
   before any radio deployment.
 - **SAFETY-005** (stale data) uses a threshold derived from the telemetry
   interval. That formula still works, but the intervals differ by two orders of
   magnitude, so the 15-minute floor becomes meaningless and the operator-facing
   meaning of "stale" changes.
 
-Everything else — leak, tank, daily caps, hard limits, uncertainty defaults —
+Everything else - leak, tank, daily caps, hard limits, uncertainty defaults -
 transfers unchanged, because they are about physical facts and local vetoes
 rather than about connectivity.
 
@@ -390,7 +390,7 @@ M14 delivers documentation, so its verification is review-based:
       appears; **no claim of indefinite or infinite autonomy exists anywhere.**
 - [ ] Every autonomy and battery-life figure in the repository is audited: either
       labelled a target requiring measurement, or traceable to M10-012's results.
-- [ ] The PCB block sketch is present and explicitly **not** a design — no
+- [ ] The PCB block sketch is present and explicitly **not** a design - no
       schematic, no part number, no solar field in any payload or table.
 
 ## Dependencies
@@ -405,8 +405,8 @@ These are genuinely unresolved and are the substance of a future field project:
 1. **Command delivery to a sleeping device.** Poll-on-wake versus a downlink
    window versus abandoning remote actuation for battery nodes entirely
    (monitoring-only field devices are a legitimate product).
-2. **TTL semantics without a reliable clock.** The V1 answer — refuse if unsynced
-   — would mean a battery node never waters. A different mechanism is required.
+2. **TTL semantics without a reliable clock.** The V1 answer - refuse if unsynced
+   \- would mean a battery node never waters. A different mechanism is required.
 3. **Whether field irrigation should be edge-controlled at all**, or whether the
    field controller should own a local schedule with the platform as an advisor.
    The edge-first principle may resolve differently when the "edge" is a solar

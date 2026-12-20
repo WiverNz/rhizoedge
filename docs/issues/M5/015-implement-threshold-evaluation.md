@@ -1,4 +1,4 @@
-# Issue M5-015 — Implement warning and critical threshold evaluation
+# Issue M5-015 - Implement warning and critical threshold evaluation
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-014
 
@@ -6,7 +6,7 @@
 
 A warning and a control condition are different things. A temperature warning
 must not imply actuation, and a critical threshold must raise a visible alert even
-when nothing can act on it — which is the normal situation for a monitoring-only
+when nothing can act on it - which is the normal situation for a monitoring-only
 plant.
 
 ## Goal
@@ -24,7 +24,7 @@ Evaluate thresholds per plant and raise events, without touching actuation.
 
 ## Non-goals
 
-- Any actuation consequence — thresholds inform, they do not water.
+- Any actuation consequence - thresholds inform, they do not water.
 - Notification delivery (M13-007).
 
 ## Dependencies

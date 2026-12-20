@@ -1,4 +1,4 @@
-# Issue M16-015 — Run the verified-watering hardware-in-the-loop suite
+# Issue M16-015 - Run the verified-watering hardware-in-the-loop suite
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-014
 
@@ -11,7 +11,7 @@ It only exists on a bench, with a real pump, a real tube, and a person who
 pinched it.
 
 The existing stage gate runs HIL-1 through HIL-7. This adds **HIL-8**, after
-HIL-6's dry cycle and before HIL-7's supervised plant — because a node that
+HIL-6's dry cycle and before HIL-7's supervised plant - because a node that
 cannot tell a blocked tube from a delivered dose has no business being pointed at
 a plant.
 
@@ -57,7 +57,7 @@ this is where they stop being guesses. `FLOW_START_TIMEOUT_MS` in particular is 
 real trade-off with a real number behind it: long enough for a peristaltic head
 to prime and a compliant tube to pressurise, short enough that a blocked line
 does not run for seconds. Record the priming time actually observed, over several
-runs, from both a primed and an unprimed start — an unprimed head is the slow
+runs, from both a primed and an unprimed start - an unprimed head is the slow
 case and the one that sets the bound.
 
 Record the disturbance behaviour PRD 160 §Open questions 1 asks about: what a

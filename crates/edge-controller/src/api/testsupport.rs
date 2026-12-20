@@ -29,7 +29,7 @@ pub fn base() -> DateTime<Utc> {
 ///
 /// The recorder is the point. "The endpoint returned 409" is a weaker claim than
 /// "and nothing appeared on a command topic", and the second is what SAFETY-003
-/// actually says — so every refusal test below can assert it.
+/// actually says - so every refusal test below can assert it.
 pub struct TestApi {
     pub db: EdgeDb,
     pub clock: Arc<rhizo_testkit::TestClock>,
@@ -45,7 +45,7 @@ impl TestApi {
         Self::start_on(db).await
     }
 
-    /// A fresh edge — new clock, commander, and API state — over an existing
+    /// A fresh edge - new clock, commander, and API state - over an existing
     /// database, which is what a restart is. Migrates first, as startup does.
     pub async fn start_on(db: EdgeDb) -> Self {
         db.migrate().await.unwrap();

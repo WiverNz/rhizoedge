@@ -1,4 +1,4 @@
-# Issue M6-004 — Implement the sensor validity gate check
+# Issue M6-004 - Implement the sensor validity gate check
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-002
 

@@ -1,4 +1,4 @@
-# Issue M15-011 — Expose the model and its explanation over the API
+# Issue M15-011 - Expose the model and its explanation over the API
 
 **Milestone:** M15 · **PRD:** [PRD 150](../../prd/150-per-plant-adaptive-water-model.md) · **Depends on:** M15-010
 
@@ -23,8 +23,8 @@ for every adaptive contribution.
 
 - `GET /api/v1/plants/{id}/hydration-model` returning epoch and its reason,
   learning state, confidence, both estimates with their spread and observation
-  counts and ages, `expected_dry_at`, `updated_at`, and — when the model
-  proposes nothing — `observations_needed` naming what is missing.
+  counts and ages, `expected_dry_at`, `updated_at`, and - when the model
+  proposes nothing - `observations_needed` naming what is missing.
 - An `adaptive` block on `GET /plants/{id}/recommendation`:
   `proposed_ml`, `clamped_ml`, `applied`, `confidence`, and the clamp reason.
 - New `Reason` variants, typed like every existing one:
@@ -58,7 +58,7 @@ enum is not simply "no adaptive block". A cold-start plant and a plant whose
 drying estimate went stale look identical from outside unless the response says
 which. `missing` is a typed enum, not a string.
 
-Reasons stay typed and prose stays in the API layer — the property M5 established
+Reasons stay typed and prose stays in the API layer - the property M5 established
 and the thing most likely to be eroded by an issue whose subject is explanation.
 A `String` reason added here would be the first one in the project.
 

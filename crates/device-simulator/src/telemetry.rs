@@ -110,7 +110,7 @@ impl SensorHealth {
 /// Takes one reading of everything the device declares.
 ///
 /// `health` is consulted per sensor so an injected sensor fault produces the
-/// normative shape — `value: null` with `quality: "fault"` — rather than a
+/// normative shape - `value: null` with `quality: "fault"` - rather than a
 /// missing sample or, far worse, a repeated last-good value. A repeated stale
 /// value would defeat both staleness detection and stuck-sensor detection at
 /// the edge (protocol §5.2).

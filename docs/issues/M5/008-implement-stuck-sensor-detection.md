@@ -1,4 +1,4 @@
-# Issue M5-008 — Implement stuck sensor detection
+# Issue M5-008 - Implement stuck sensor detection
 
 **Milestone:** M5 · **PRD:** [PRD 050](../../prd/050-plant-model-and-recommendations.md) · **Depends on:** M5-005
 
@@ -32,7 +32,7 @@ Compare bit-identically, not within a tolerance. Real sensors have noise, so
 genuinely identical consecutive readings are strong evidence of a fault; a
 tolerance-based comparison would false-positive on a stable environment.
 
-Twenty samples at a 300-second interval is over an hour and a half — long enough
+Twenty samples at a 300-second interval is over an hour and a half - long enough
 to avoid false positives, short enough to matter.
 
 ## Acceptance criteria

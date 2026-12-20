@@ -1,4 +1,4 @@
-# Issue M7-015 — M7 verification and exit criteria
+# Issue M7-015 - M7 verification and exit criteria
 
 **Milestone:** M7 · **PRD:** [PRD 070](../../prd/070-cloud-sync-and-storage.md) · **Depends on:** M7-001, M7-002, M7-003, M7-004, M7-005, M7-006, M7-007, M7-008, M7-009, M7-010, M7-011, M7-012, M7-013, M7-014
 
@@ -42,7 +42,7 @@ Verify every PRD 070 acceptance criterion.
 
 The defining verification: stop the cloud container for an entire watering
 scenario and confirm that ingestion, storage, recommendations, automatic
-watering, the API, and metrics all work — and that `/health/ready` stays 200.
+watering, the API, and metrics all work - and that `/health/ready` stays 200.
 An edge that reports itself unready because the cloud is down would contradict
 SAFETY-008 and could trigger a pointless restart loop.
 

@@ -1,4 +1,4 @@
-# Issue M1-001 — Create the no_std mqtt-contract crate skeleton
+# Issue M1-001 - Create the no_std mqtt-contract crate skeleton
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M0-002, M0-003
 
@@ -16,7 +16,7 @@ Establish the crate with `no_std` + `alloc`, a `std` feature, and the module lay
 ## Scope
 
 - `#![no_std]` with `extern crate alloc`
-- A `std` feature adding only `std::error::Error` impls — nothing semantic
+- A `std` feature adding only `std::error::Error` impls - nothing semantic
 - Module layout: `ids`, `time`, `topic`, `envelope`, `payload`, `safety`, `validation`
 - `serde` with `default-features = false`, `features = ["alloc", "derive"]`
 - No `chrono`, no `tokio`, no I/O of any kind
