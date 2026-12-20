@@ -10,5 +10,5 @@
       { "title": "Rhizo Edge | Soil telemetry", "width": 1080, "height": 900 }
     ]
   },
-  "bundle": { "active": false, "icon": ["../../../icon.png"] }
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
 }

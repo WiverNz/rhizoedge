@@ -154,7 +154,7 @@ pub fn Dashboard() -> impl IntoView {
     });
     view! {
         <main>
-        <header><b>"Rhizo Edge"</b><span>"Read only · Refreshes every 10 s"</span></header>
+        <header><b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b><span>"Read only · Refreshes every 10 s"</span></header>
         <h1>"Soil telemetry"</h1>
         <nav>
         <label>"Device "

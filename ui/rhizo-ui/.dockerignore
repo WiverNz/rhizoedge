@@ -3,6 +3,7 @@
 !Cargo.lock
 !Trunk.toml
 !src/
+!src-tauri/icons/
 !index.html
 !style.css
 !Caddyfile

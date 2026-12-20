@@ -8,8 +8,7 @@ body { margin: 0 }
 main { max-width: 1030px; margin: auto; padding: 0 4vw 28px }
 header, nav, .axis { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
 header { padding: 18px 0; border-bottom: 1px solid #d5dfd9 }
-header b { font-size: 18px; letter-spacing: -.5px }
-header b::before { content: ""; display: inline-block; background: #087561; width: 15px; height: 15px; border-radius: 80% 0; margin-right: 9px }
+header b { display: flex; align-items: center; gap: 9px; font-size: 18px; letter-spacing: -.5px }
 header span, footer, section div, .axis, aside { color: #50665e; font-size: 13px }
 h1 { margin: 20px 0 15px; font-size: 32px; letter-spacing: -1px }
 select, button { border: 1px solid #cddad3; border-radius: 8px; padding: 8px 12px; font: inherit; background: white; color: inherit; cursor: pointer }

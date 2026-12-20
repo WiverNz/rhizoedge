@@ -10,6 +10,7 @@ RUN curl -fsSL --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/d
 WORKDIR /app
 COPY Cargo.toml Cargo.lock Trunk.toml index.html style.css ./
 COPY src/ src/
+COPY src-tauri/icons/ src-tauri/icons/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
     RHIZO_UI_EDGE="" trunk build --release --locked
