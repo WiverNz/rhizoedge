@@ -53,6 +53,10 @@ async fn start() -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?;
     db.migrate().await.map_err(|e| e.to_string())?;
+    // SQL classifies events by this build's registry (`events_by_category`).
+    edge_controller::event_types::sync(db.pool())
+        .await
+        .map_err(|e| e.to_string())?;
     rhizo_storage::repo::outbox::configure(&db, c.cloud.enabled, c.cloud.outbox_max_rows)
         .await
         .map_err(|e| e.to_string())?;

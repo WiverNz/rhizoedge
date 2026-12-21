@@ -229,10 +229,20 @@ class Edge:
                 "faults": [{"start": FAULT[0], "end": FAULT[1] - 10_000, "n": 18}],
                 "suspects": [{"start": T0 - 5 * MIN, "end": T0 - 4 * MIN, "n": 7}],
                 "newest": {"t": T0, "origin": "live", "calibration_ref": None}})
-        events = [{"t": SILENCE[0], "kind": "offline", "severity": "warning", "detail": {"reason": "connection_lost"}},
-                  {"t": SILENCE[1], "kind": "boot", "severity": "info", "detail": None},
-                  {"t": SILENCE[1] + 200, "kind": "device_restart", "severity": "info", "detail": None},
-                  {"t": SILENCE[1] + 400, "kind": "some_future_kind", "severity": "info", "detail": None}]
+        events = [{"t": SILENCE[0], "kind": "offline", "severity": "warning", "detail": {"reason": "connection_lost"},
+                   "type": "offline", "category": "connectivity", "icon": "disconnected"},
+                  {"t": SILENCE[1], "kind": "boot", "severity": "info", "detail": None,
+                   "type": "boot", "category": "device_lifecycle", "icon": "power"},
+                  {"t": SILENCE[1] + 200, "kind": "device_restart", "severity": "info", "detail": {"reason": "cold_boot"},
+                   "type": "device_restart", "category": "device_lifecycle", "icon": "restart"},
+                  {"t": SILENCE[1] + 400, "kind": "some_future_kind", "severity": "info", "detail": None,
+                   "type": None, "category": "other", "icon": None},
+                  {"t": SILENCE[1] + 600, "kind": "online", "severity": "info", "detail": None,
+                   "type": "online", "category": "connectivity", "icon": "connected"},
+                  {"t": SILENCE[1] + 900, "kind": "device.reconciled", "severity": "info", "detail": {"events": 2},
+                   "type": "device.reconciled", "category": "recovery", "icon": "reconciled"}]
+        if self.mode == "old":
+            events = [{k: v for k, v in e.items() if k not in ("type", "category", "icon")} for e in events]
         return {"as_of": iso(now), "start": iso(start), "end": iso(end), "bucket_seconds": step // 1000,
                 "interval_seconds": 10, "stale_after_seconds": 900, "streams": streams,
                 "events": {"items": [e for e in events if start <= e["t"] <= end], "complete_from": None},
@@ -297,13 +307,61 @@ def check_gaps(page):
     assert chart.locator(".gap").count() >= 2
     # One line section each before, between and after the two interruptions.
     assert chart.locator("path.line").get_attribute("d").count("M") == 3
-    # Two device events, a pump run and a suspicion. The boot row repeats the
-    # restart, and unknown kinds are not invented.
-    expect(page.locator("#events li")).to_have_count(4)
-    expect(page.locator(".marker")).to_have_count(12)
+    # Four device events, a pump run and a suspicion. The boot row repeats the
+    # restart, and unknown kinds are not invented. On each chart the device
+    # events of the outage are one marker: three charts, three markers each.
+    expect(page.locator("#events li")).to_have_count(6)
+    expect(page.locator(".marker")).to_have_count(9)
+    expect(page.locator(".marker.episode")).to_have_count(3)
     expect(page.locator("#events")).to_contain_text("Disconnected")
     expect(chart).to_contain_text("Uncalibrated")
     expect(chart).to_contain_text("Samples not plotted: 18 sensor faults")
+
+
+def check_device_events(page, url):
+    """Device events have their own categories, a group chip and one marker per outage."""
+    episode = page.locator(".chart").first.locator(".marker.episode")
+    expect(episode).to_have_count(1)
+    expect(episode).to_have_class(re.compile(r"\bdevice_lifecycle\b"))
+    episode.hover()
+    tip = page.locator(".event-tip")
+    expect(tip).to_contain_text("Restart")
+    expect(tip).to_contain_text("Offline for 6 min")
+    expect(tip).to_contain_text("Restart reason: power-on or reset")
+    expect(tip).to_contain_text("2 buffered events reconciled")
+    expect(tip).to_contain_text("Click to list every event")
+    # A click pins the full list: each event with its own time, none merged away.
+    episode.click()
+    expect(episode).to_have_attribute("aria-expanded", "true")
+    pinned = page.locator(".event-tip.pinned")
+    expect(pinned.locator(".member")).to_have_count(4)
+    for name in ("Disconnected", "Restarted", "Connected", "Reconciled"):
+        expect(pinned).to_contain_text(name)
+    page.mouse.move(5, 5)
+    expect(pinned).to_be_visible()
+    episode.click()
+    expect(page.locator(".event-tip.pinned")).to_have_count(0)
+    # The list keeps every record and says why the device restarted.
+    expect(page.locator("#events")).to_contain_text("Restart reason: power-on or reset")
+    expect(page.locator("#events")).to_contain_text("Offline for 6 min")
+
+    # Groups toggle their categories; each category still has its own chip.
+    for group, name in (("watering", "Watering"), ("device", "Device")):
+        expect(page.locator(f".chip-group.{group} .chip.group")).to_contain_text(name)
+    expect(page.locator(".chip-group.device .chip.sub")).to_have_count(3)
+    device = page.locator(".chip-group.device .chip.group")
+    device.click()
+    expect(device).to_have_attribute("aria-pressed", "false")
+    expect(page.locator(".marker.episode")).to_have_count(0)
+    expect(page.locator("#events li")).to_have_count(2)
+    page.locator(".chip.sub.connectivity").click()
+    expect(device).to_have_attribute("aria-pressed", "mixed")
+    # Remembered per category, as before.
+    open_page(page, url)
+    expect(device).to_have_attribute("aria-pressed", "mixed")
+    device.click()
+    expect(device).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".marker.episode")).to_have_count(3)
 
 
 def window_of(page, edge):
@@ -357,6 +415,8 @@ def check_zoom(page, edge):
         assert abs(got - (start + (end - start) * share)) < 30_000, (got, share)
     click(page, "Reset zoom")
     assert edge.queries[-1][2] == {"minutes": "60"}
+    # Measured again: the click may have scrolled the page in a short window.
+    box = plot_box(page, 1)
     # A click is not a zoom, and a fixed range leads back to live data.
     count = len(edge.queries)
     page.mouse.click(at(.5), box["y"] + 50)
@@ -626,7 +686,9 @@ def check_events(page, edge, url):
     # A long range merges what would overlap, and other devices have their own.
     click(page, "30 days")
     expect(page.locator(".chart").first.locator(".marker")).to_have_count(1)
-    expect(page.locator(".marker small").first).to_have_text("3")
+    # The outage's four device events, the pump run and the suspicion, less the
+    # boot row that repeats the restart.
+    expect(page.locator(".marker small").first).to_have_text("5")
     page.select_option("#device", "node-b")
     expect(page.locator("#events")).not_to_contain_text("Automatic watering")
     page.select_option("#device", "node-a")
@@ -722,10 +784,11 @@ def run(page, url, saves_files):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
     open_page(page, url)
-    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9.]+ · Edge v9\.8\.7"))
+    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9a-z.]+)? · Edge v9\.8\.7"))
     assert page.locator("#device").input_value() == "node-a"
     for name, check in (
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
+            ("device events", lambda: check_device_events(page, url)),
             ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
             ("keyboard", lambda: check_keyboard(page, edge)), ("saved range", lambda: check_saved_range(page, edge)),
             ("custom range", lambda: check_custom(page, edge)),

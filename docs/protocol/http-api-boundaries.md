@@ -164,7 +164,7 @@ seconds. A longer answer is cut at a whole reading and `complete_from` gives its
 | `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
 | `GET /devices/{id}/timeline/export` | The same and device events as CSV |
 | `GET /storage` | Database size, retention, progress and expected growth |
-| `GET /event-types` | Registry of annotation types with labels, icons and details |
+| `GET /event-types` | Registry of event types with labels, categories, groups, icons and details |
 | `POST /devices/{id}/annotations` | Record an event by hand |
 | `GET`, `PUT`, `DELETE /devices/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
 
@@ -177,6 +177,20 @@ in `POST`, so a retry stores one event.
 optional details of that type. An unknown type or detail is `422 invalid_annotation`.
 Clients show a type they do not know by its `label` and treat an unknown `category` or
 `icon` as a plain one.
+
+Device events in `series` keep their stored `kind` and add `type`, `category` and
+`icon` from the registry. Categories are `device_lifecycle` (start, restart,
+shutdown, sleep, wake), `connectivity` (connected, connection lost, stale,
+isolated) and `recovery` (history reconciled or unavailable). `offline` is a lost
+connection, never lost power; only an offline status the device sent with reason
+`shutdown` is typed `device_shutdown`. A restart's `detail.reason` is the device's
+own wake reason (`cold_boot`, `watchdog`, `timer`, `external`) when it reported
+one. `GET /event-types` also lists `groups`, each naming its categories, for
+coarser filters. Hourly `reconciling` rows are not timeline events and stay out.
+
+In SQL, the view `events_by_category` lists device events, annotations and pump
+runs with `type`, `category` and `category_group`; Edge rewrites the table
+`event_types` from the registry at every start, so it never drifts from the code.
 
 A request never sets `origin` or `verification`. A user's event is
 `user_reported`. A detector's event stays `suspected` until a user classifies it

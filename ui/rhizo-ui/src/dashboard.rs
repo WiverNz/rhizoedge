@@ -411,6 +411,24 @@ impl Ctx {
                 h.insert(id.into());
             }
         });
+        self.save_hidden();
+    }
+
+    /// Hides every category of a group when all are shown, else shows them all.
+    pub fn toggle_all(self, ids: &[&str]) {
+        self.hidden.update(|h| {
+            if ids.iter().any(|id| h.contains(*id)) {
+                for id in ids {
+                    h.remove(*id);
+                }
+            } else {
+                h.extend(ids.iter().map(|id| (*id).to_owned()));
+            }
+        });
+        self.save_hidden();
+    }
+
+    fn save_hidden(self) {
         let list: Vec<_> = self.hidden.get_untracked().into_iter().collect();
         save_setting("hidden-events", &list.join(","));
     }

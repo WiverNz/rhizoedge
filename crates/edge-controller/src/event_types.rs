@@ -13,6 +13,42 @@ use serde_json::{Map, Value, json};
 /// The prefix the schema ties to an unconfirmed verification.
 pub const INFERRED: &str = "suspected_";
 
+/// What the device itself did: start, restart, shutdown, sleep, wake.
+pub const LIFECYCLE: &str = "device_lifecycle";
+/// Whether the edge can reach the device. Says nothing about its power.
+pub const CONNECTIVITY: &str = "connectivity";
+/// The edge catching up on what the device did while out of reach.
+pub const RECOVERY: &str = "recovery";
+/// Categories of what devices and the edge record. Never a person.
+pub const RECORDED: [&str; 3] = [LIFECYCLE, CONNECTIVITY, RECOVERY];
+
+/// (group, label, categories): a coarser filter over the categories. The
+/// dashboard's filter bar mirrors this in `ui/rhizo-ui/src/timeline.rs`.
+pub const GROUPS: [(&str, &str, &[&str]); 4] = [
+    (
+        "watering",
+        "Watering",
+        &[
+            "automatic_watering",
+            "manual_watering",
+            "external_watering",
+            "suspected_watering",
+        ],
+    ),
+    ("weather", "Weather", &["weather"]),
+    ("device", "Device", &[LIFECYCLE, CONNECTIVITY, RECOVERY]),
+    ("other", "Other", &["other"]),
+];
+
+/// The group of a category. One the groups do not name is "other".
+#[must_use]
+pub fn group_of(category: &str) -> &'static str {
+    GROUPS
+        .iter()
+        .find(|(_, _, members)| members.contains(&category))
+        .map_or("other", |(id, _, _)| id)
+}
+
 /// What an optional detail may hold.
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {
@@ -73,6 +109,20 @@ const fn plain(id: &'static str, label: &'static str, icon: &'static str) -> Eve
         volume: false,
         needs_note: false,
         fields: &[],
+    }
+}
+
+/// A type only a device or the edge records, under the kind it is stored as.
+const fn recorded(
+    id: &'static str,
+    label: &'static str,
+    category: &'static str,
+    icon: &'static str,
+) -> EventType {
+    EventType {
+        category,
+        recordable: false,
+        ..plain(id, label, icon)
     }
 }
 
@@ -175,7 +225,93 @@ pub const TYPES: &[EventType] = &[
         recordable: false,
         ..plain("suspected_watering", "Suspected watering", "suspected")
     },
+    // What devices report, by the kind `device_events` stores. Each needs
+    // evidence: `boot` is the first message of a new boot id, `device_restart` a
+    // status with a boot id other than the last one, sleep and wake the
+    // device's own announcement. `offline` is a lost connection (the broker's
+    // will): it never means lost power. `device_shutdown` is an offline status
+    // the device itself sent with `reason: "shutdown"`.
+    recorded("boot", "Device started", LIFECYCLE, "power"),
+    recorded("device_restart", "Device restarted", LIFECYCLE, "restart"),
+    recorded(
+        "device_shutdown",
+        "Shut down by the device",
+        LIFECYCLE,
+        "shutdown",
+    ),
+    recorded(
+        "device_slept",
+        "Went to sleep as announced",
+        LIFECYCLE,
+        "sleep",
+    ),
+    recorded("device_woke", "Woke up", LIFECYCLE, "wake"),
+    recorded(
+        "device_wake_missed",
+        "Missed its wake-up",
+        LIFECYCLE,
+        "missed",
+    ),
+    recorded("online", "Connected", CONNECTIVITY, "connected"),
+    recorded("offline", "Connection lost", CONNECTIVITY, "disconnected"),
+    recorded("stale", "No recent data", CONNECTIVITY, "stale"),
+    recorded(
+        "device.isolated",
+        "Isolated, working alone",
+        CONNECTIVITY,
+        "isolated",
+    ),
+    recorded(
+        "device.reconciled",
+        "History reconciled",
+        RECOVERY,
+        "reconciled",
+    ),
+    recorded(
+        "history_unavailable",
+        "History not available",
+        RECOVERY,
+        "history_gap",
+    ),
+    recorded("sensor_invalid", "Reading rejected", "other", "marker"),
 ];
+
+/// The type of a stored device event, or `None` for a kind that is not
+/// shown on the timeline. An offline status names its own reason.
+#[must_use]
+pub fn for_device_event(kind: &str, detail: Option<&Value>) -> Option<&'static EventType> {
+    let reason = detail.and_then(|d| d["reason"].as_str());
+    let id = match (kind, reason) {
+        ("offline", Some("shutdown")) => "device_shutdown",
+        _ => kind,
+    };
+    find(id).filter(|t| !t.recordable && !t.id.starts_with(INFERRED))
+}
+
+/// Rewrites the `event_types` table from the registry, in one transaction, so
+/// SQL classifies events exactly as this build does.
+///
+/// # Errors
+///
+/// If the database refuses the write.
+pub async fn sync(pool: &sqlx::SqlitePool) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM event_types")
+        .execute(&mut *tx)
+        .await?;
+    for t in TYPES {
+        sqlx::query("INSERT INTO event_types(type_id,label,category,category_group,icon,recordable) VALUES(?,?,?,?,?,?)")
+            .bind(t.id)
+            .bind(t.label)
+            .bind(t.category)
+            .bind(group_of(t.category))
+            .bind(t.icon)
+            .bind(t.recordable)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await
+}
 
 /// The type with this id.
 #[must_use]
@@ -290,14 +426,19 @@ pub fn to_json() -> Value {
         .iter()
         .map(|t| {
             json!({
-                "id":t.id, "label":t.label, "category":t.category, "icon":t.icon,
+                "id":t.id, "label":t.label, "category":t.category,
+                "group":group_of(t.category), "icon":t.icon,
                 "recordable":t.recordable, "inferred":t.id.starts_with(INFERRED),
                 "volume":t.volume, "needs_note":t.needs_note,
                 "fields":t.fields.iter().map(field).collect::<Vec<_>>(),
             })
         })
         .collect();
-    json!({"types":types})
+    let groups: Vec<_> = GROUPS
+        .iter()
+        .map(|(id, label, members)| json!({"id":id, "label":label, "categories":members}))
+        .collect();
+    json!({"types":types, "groups":groups})
 }
 
 #[cfg(test)]
@@ -313,9 +454,63 @@ mod tests {
         for (i, t) in TYPES.iter().enumerate() {
             assert!(TYPES[..i].iter().all(|o| o.id != t.id), "{} twice", t.id);
             assert!(t.id.len() <= 64 && !t.label.is_empty());
-            // A person records facts. Guesses come from a detector.
-            assert_eq!(t.recordable, !t.id.starts_with(INFERRED), "{}", t.id);
+            // A person records facts. Guesses come from a detector, and what a
+            // device did comes from the device.
+            if t.id.starts_with(INFERRED) || RECORDED.contains(&t.category) {
+                assert!(!t.recordable, "{}", t.id);
+            }
+            // Every category has exactly one group.
+            let homes = GROUPS.iter().filter(|g| g.2.contains(&t.category)).count();
+            assert_eq!(homes, 1, "{} in {}", t.id, t.category);
             assert!(!t.id.starts_with("pump"), "pump runs are not annotations");
+        }
+    }
+
+    #[test]
+    fn device_events_are_typed_by_what_the_device_reported() {
+        let of = |kind: &str, detail: Value| for_device_event(kind, Some(&detail)).map(|t| t.id);
+        assert_eq!(
+            of("offline", json!({"reason":"connection_lost"})),
+            Some("offline")
+        );
+        assert_eq!(
+            of("offline", json!({"reason":"shutdown"})),
+            Some("device_shutdown")
+        );
+        // An unknown reason is a lost connection (protocol §5), never a shutdown.
+        assert_eq!(
+            of("offline", json!({"reason":"power_cut"})),
+            Some("offline")
+        );
+        assert_eq!(
+            for_device_event("offline", None).map(|t| t.id),
+            Some("offline")
+        );
+        assert_eq!(
+            of("device_restart", json!({"reason":"cold_boot"})),
+            Some("device_restart")
+        );
+        let restart = find("device_restart").unwrap();
+        assert_eq!((restart.category, restart.recordable), (LIFECYCLE, false));
+        assert_eq!(find("online").unwrap().category, CONNECTIVITY);
+        assert_eq!(find("device.reconciled").unwrap().category, RECOVERY);
+        assert_eq!(
+            of("sensor_invalid", json!({"kind":"soil_ec"})),
+            Some("sensor_invalid")
+        );
+        assert_eq!(group_of(LIFECYCLE), "device");
+        assert_eq!(group_of("manual_watering"), "watering");
+        assert_eq!(group_of("a later category"), "other");
+        // Hourly hold markers, kinds the timeline does not show, and what only a
+        // person records stay out.
+        for kind in [
+            "reconciling",
+            "config_drift",
+            "boot_id_thrash",
+            "storm",
+            "note",
+        ] {
+            assert_eq!(for_device_event(kind, None).map(|t| t.id), None, "{kind}");
         }
     }
 

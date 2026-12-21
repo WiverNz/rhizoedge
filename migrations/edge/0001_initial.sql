@@ -70,6 +70,51 @@ CREATE INDEX idx_results_device_time ON command_results(device_id, received_at D
 CREATE TABLE device_events (event_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL, detail_json TEXT, occurred_at INTEGER NOT NULL, received_at INTEGER, boot_id TEXT, device_seq INTEGER, origin TEXT NOT NULL DEFAULT 'edge');
 CREATE INDEX idx_devevents_device_time ON device_events(device_id, occurred_at DESC);
 CREATE INDEX idx_devevents_replay ON device_events(device_id, boot_id, device_seq);
+-- Finds one device's events of some kinds, as the chart and the view below do.
+CREATE INDEX idx_devevents_kind ON device_events(device_id, kind, occurred_at);
+-- The event registry in `event_types.rs`, copied here so SQL can search and
+-- filter by category and group. Edge rewrites it at every start: never edit it.
+-- `recordable` 0 is a type only a device, the edge or a detector records.
+CREATE TABLE event_types (
+    type_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    category TEXT NOT NULL,
+    category_group TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    recordable INTEGER NOT NULL CHECK (recordable IN (0, 1))
+) WITHOUT ROWID;
+-- Every event with its type, category and group: device events, annotations
+-- that are not deleted, and pump runs, as the timeline API classifies them.
+-- A device kind that is not a timeline event, such as the hourly
+-- `reconciling`, has no category. An offline status the device sent with
+-- reason "shutdown" is a shutdown, never a lost connection.
+CREATE VIEW events_by_category AS
+SELECT 'device_event' AS source, e.event_id AS id, e.device_id, NULL AS plant_id,
+       e.occurred_at AS started_at, NULL AS ended_at, t.type_id AS type, e.kind AS stored_kind,
+       t.category, t.category_group, e.severity, e.detail_json, e.origin
+FROM device_events e
+LEFT JOIN event_types t ON t.recordable = 0 AND t.type_id = CASE
+    WHEN e.kind = 'offline' AND (CASE WHEN json_valid(e.detail_json)
+        THEN json_extract(e.detail_json, '$.reason') END) = 'shutdown' THEN 'device_shutdown'
+    ELSE e.kind END
+UNION ALL
+SELECT 'annotation', a.annotation_id, a.device_id, a.plant_id, a.started_at, a.ended_at,
+       a.event_type, a.event_type, coalesce(t.category, 'other'), coalesce(t.category_group, 'other'),
+       NULL, a.details_json, a.origin
+FROM annotations a LEFT JOIN event_types t ON t.type_id = a.event_type
+WHERE a.deleted_at IS NULL
+UNION ALL
+SELECT 'pump_run', w.watering_event_id, w.device_id, w.plant_id, w.started_at, w.completed_at,
+       CASE WHEN w.mode = 'detected' THEN 'suspected_watering' ELSE 'pump_run' END, w.mode,
+       CASE WHEN w.mode = 'detected' THEN 'suspected_watering'
+            WHEN w.origin = 'offline_autonomous' OR w.mode = 'automatic' THEN 'automatic_watering'
+            WHEN w.mode IN ('manual', 'recommended') THEN 'manual_watering'
+            ELSE 'other' END,
+       CASE WHEN w.mode IN ('detected', 'automatic', 'manual', 'recommended')
+                 OR w.origin = 'offline_autonomous' THEN 'watering'
+            ELSE 'other' END,
+       w.status, w.reason_json, w.origin
+FROM watering_events w;
 CREATE TABLE history_gaps (gap_id TEXT PRIMARY KEY, device_id TEXT NOT NULL, boot_id TEXT NOT NULL, from_seq INTEGER NOT NULL, to_seq INTEGER NOT NULL, lost_count INTEGER NOT NULL, tier TEXT NOT NULL, reported_at INTEGER NOT NULL);
 -- `complete` records only the sender's final-batch marker. It is not proof of
 -- a contiguous committed prefix and must never be used alone as reconciliation.

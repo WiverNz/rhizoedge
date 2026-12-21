@@ -536,7 +536,8 @@ pub(super) async fn recorded_events(
         "SELECT kind,severity,detail_json,occurred_at FROM device_events
          WHERE device_id=? AND occurred_at BETWEEN ? AND ?
          AND kind IN ('online','offline','stale','boot','device_restart','device_slept',
-           'device_woke','device_wake_missed','device.isolated','device.reconciled','sensor_invalid')
+           'device_woke','device_wake_missed','device.isolated','device.reconciled',
+           'history_unavailable','sensor_invalid')
          ORDER BY occurred_at DESC LIMIT ?",
     )
     .bind(device)
@@ -560,9 +561,14 @@ pub(super) async fn recorded_events(
             let detail = row
                 .get::<Option<String>, _>("detail_json")
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+            let kind: String = row.get("kind");
+            // Type and category from the registry; `kind` stays as stored.
+            let typed = crate::event_types::for_device_event(&kind, detail.as_ref());
             serde_json::json!({
-                "t":row.get::<i64,_>("occurred_at"), "kind":row.get::<String,_>("kind"),
+                "t":row.get::<i64,_>("occurred_at"), "kind":kind,
                 "severity":row.get::<String,_>("severity"), "detail":detail,
+                "type":typed.map(|t| t.id), "category":typed.map_or("other", |t| t.category),
+                "icon":typed.map(|t| t.icon),
             })
         })
         .collect();
@@ -988,6 +994,78 @@ mod tests {
         assert_eq!(kinds, ["offline", "device_restart"]);
         assert_eq!(events["items"][0]["detail"]["reason"], "connection_lost");
         assert!(events["complete_from"].is_null());
+        // Typed by the registry; the stored kind stays as it was.
+        let typed: Vec<_> = events["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["type"].as_str(),
+                    e["category"].as_str(),
+                    e["icon"].as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            typed,
+            [
+                (Some("offline"), Some("connectivity"), Some("disconnected")),
+                (
+                    Some("device_restart"),
+                    Some("device_lifecycle"),
+                    Some("restart")
+                ),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shutdown_the_device_announced_is_not_a_lost_connection() {
+        let (api, now) = device().await;
+        for (n, (kind, detail)) in [
+            ("offline", r#"{"reason":"shutdown"}"#),
+            ("offline", r#"{"reason":"connection_lost"}"#),
+            ("history_unavailable", r#"{"acked_through_device_seq":0}"#),
+            ("sensor_invalid", r#"{"kind":"soil_moisture"}"#),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            sqlx::query("INSERT INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at) VALUES(?,'plant-node-01',?,'info',?,?)")
+                .bind(n.to_string()).bind(kind).bind(detail).bind(now - 60_000 + n as i64)
+                .execute(api.db.pool()).await.unwrap();
+        }
+        let start = timestamp(Some(now - 60_000)).unwrap();
+        let end = timestamp(Some(now - 1)).unwrap();
+        let (_, body) = api
+            .get(&format!("{PATH}/series?start={start}&end={end}"))
+            .await;
+        let typed: Vec<_> = body["events"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["kind"].as_str().unwrap(),
+                    e["type"].as_str(),
+                    e["category"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            typed,
+            [
+                ("offline", Some("device_shutdown"), "device_lifecycle"),
+                ("offline", Some("offline"), "connectivity"),
+                (
+                    "history_unavailable",
+                    Some("history_unavailable"),
+                    "recovery"
+                ),
+                ("sensor_invalid", Some("sensor_invalid"), "other"),
+            ]
+        );
     }
 
     #[tokio::test]

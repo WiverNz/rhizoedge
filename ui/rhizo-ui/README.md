@@ -48,7 +48,15 @@ Each entry shows its type, origin and verification separately.
   optional details, such as wind speed, snow depth, or the old and new location.
 - **Edit and delete** your own events. Earlier versions stay in the database.
   Device records have no edit action.
-- **Filter** by category above the charts. The choice is stored in this browser.
+- **Filter** by group (watering, weather, device, other) or by category within it
+  above the charts. A group shows mixed when only some of its categories show.
+  The choice is stored in this browser, per category.
+- **Device events** have their own categories: lifecycle (start, restart,
+  shutdown, sleep, wake), connectivity and recovery. The events of one restart,
+  reconnection or sleep share one marker, with how long the device was away, the
+  restart reason when the device reported one, and what was reconciled; repeats
+  are counted. Click the marker to list each event with its time. The event list
+  keeps every record.
 - **Export events** saves the timeline and device events as CSV.
 
 A pump run is listed only after the device reported it. A command that was

@@ -55,6 +55,46 @@ pub fn icon(name: &str) -> AnyView {
             <path d="M6.6 8.4a1.5 1.5 0 1 1 2.1 1.3c-.5.2-.7.5-.7 1M8 12.4v.2" class="hollow"/>
         }
         .into_any(),
+        "device_lifecycle" | "power" => view! {
+            <path d="M5 3.8a5.2 5.2 0 1 0 6 0M8 1.6v6" class="hollow"/>
+        }.into_any(),
+        "restart" => view! {
+            <path d="M13 8a5 5 0 1 1-1.5-3.6" class="hollow"/>
+            <path d="M13.3 1.5v4.2H9.1z"/>
+        }.into_any(),
+        "shutdown" => view! {
+            <rect x="2" y="2" width="12" height="12" rx="2" class="hollow"/>
+            <path d="M8 4.4v4M5.7 6.3a3.1 3.1 0 1 0 4.6 0" class="hollow"/>
+        }.into_any(),
+        "sleep" => view! { <path d="M10.4 1.8a6.2 6.2 0 1 0 3.8 9.8 5.2 5.2 0 0 1-3.8-9.8Z"/> }.into_any(),
+        "wake" => view! {
+            <path d="M3.6 12.6a4.4 4.4 0 0 1 8.8 0Z"/>
+            <path d="M1.5 12.6h13M8 2v3.2M4.4 4.8l1.2 1.2M11.6 4.8l-1.2 1.2" class="hollow"/>
+        }.into_any(),
+        "missed" => view! {
+            <path d="M10.4 1.8a6.2 6.2 0 1 0 3.8 9.8 5.2 5.2 0 0 1-3.8-9.8Z" class="hollow dashed"/>
+            <path d="M7.4 5v3.6M7.4 10.6v.2" class="hollow"/>
+        }.into_any(),
+        "connectivity" | "connected" => view! {
+            <path d="M6.6 9.4 9.4 6.6M7.2 4.6 8.6 3.2a2.6 2.6 0 0 1 3.7 3.7L10.9 8.3M8.8 11.4l-1.4 1.4a2.6 2.6 0 0 1-3.7-3.7l1.4-1.4" class="hollow"/>
+        }.into_any(),
+        "disconnected" => view! {
+            <path d="M7.2 4.6 8.6 3.2a2.6 2.6 0 0 1 3.7 3.7L10.9 8.3M8.8 11.4l-1.4 1.4a2.6 2.6 0 0 1-3.7-3.7l1.4-1.4M1.8 1.8l2.4 2.4M11.8 11.8l2.4 2.4" class="hollow"/>
+        }.into_any(),
+        "stale" => view! {
+            <path d="M4 1.8h8M4 14.2h8M5 1.8c0 4.4 6 3.8 6 12.4M11 1.8c0 4.4-6 3.8-6 12.4" class="hollow"/>
+        }.into_any(),
+        "isolated" => view! {
+            <path d="M2.6 10.6a7.6 7.6 0 0 1 10.8 0M5.3 13.2a3.8 3.8 0 0 1 5.4 0M2.2 2.2l11.6 11.6" class="hollow"/>
+        }.into_any(),
+        "recovery" | "reconciled" => view! {
+            <path d="M3 7.2a5 5 0 0 1 8.7-2.6M13 8.8a5 5 0 0 1-8.7 2.6" class="hollow"/>
+            <path d="M13.2 1.6v4h-4zM2.8 14.4v-4h4z"/>
+        }.into_any(),
+        "history_gap" => view! {
+            <path d="M3 7.2a5 5 0 0 1 8.7-2.6M13 8.8a5 5 0 0 1-8.7 2.6" class="hollow dashed"/>
+            <path d="M8 5.2v3.2M8 10.6v.2" class="hollow"/>
+        }.into_any(),
         _ => view! { <path d="M8 2.5 13.5 8 8 13.5 2.5 8Z"/> }.into_any(),
     };
     view! { <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">{body}</svg> }.into_any()
@@ -75,6 +115,14 @@ pub fn facts(item: &Item, zone: Zone) -> Vec<String> {
     if !size.is_empty() {
         out.push(size.join(" · "));
     }
+    out.extend(item.away_ms.map(|ms| {
+        let key = if item.kind == "device_slept" {
+            "asleep_for"
+        } else {
+            "offline_for"
+        };
+        crate::i18n::message(key, &[&span_label(ms)])
+    }));
     out.push(format!(
         "{} · {}",
         item.origin_text(),
@@ -106,12 +154,34 @@ pub fn EventBar(ctx: Ctx) -> impl IntoView {
     };
     view! {
         <div class="event-bar" role="group" aria-label=tr("filters")>
-            {CATEGORIES.map(|(id, name)| view! {
-                <button class=format!("chip {id}") title=msg!("toggle",tr(name))
-                    aria-pressed=move || (!ctx.hidden.with(|h| h.contains(id))).to_string()
-                    on:click=move |_| ctx.toggle(id)>
-                    {icon(id)}{tr(name)}" "<small>{move || count(id)}</small>
-                </button>
+            {GROUPS.map(|(group, name, mark, members)| {
+                // true, false, or mixed when only some of its categories show.
+                let state = move || {
+                    let off = ctx.hidden.with(|h| members.iter().filter(|m| h.contains(**m)).count());
+                    match off { 0 => "true", n if n == members.len() => "false", _ => "mixed" }
+                };
+                let total = move || members.iter().map(|m| count(m)).sum::<usize>();
+                // A group of one is its category's chip.
+                let class = if members.len() == 1 { format!("chip {}", members[0]) } else { format!("chip group {group}") };
+                let parts = (members.len() > 1).then(|| members.iter().map(|&id| {
+                    let name = CATEGORIES.iter().find(|(c, _)| *c == id).map_or(id, |(_, n)| n);
+                    view! {
+                        <button class=format!("chip sub {id}") title=msg!("toggle",tr(name))
+                            aria-pressed=move || (!ctx.hidden.with(|h| h.contains(id))).to_string()
+                            on:click=move |_| ctx.toggle(id)>
+                            {icon(id)}{tr(name)}" "<small>{move || count(id)}</small>
+                        </button>
+                    }
+                }).collect_view());
+                view! {
+                    <span class=format!("chip-group {group}") role="group" aria-label=tr(name)>
+                        <button class=class title=msg!("toggle",tr(name)) aria-pressed=state
+                            on:click=move |_| ctx.toggle_all(members)>
+                            {icon(mark)}{tr(name)}" "<small>{total}</small>
+                        </button>
+                        {parts}
+                    </span>
+                }
             }).collect_view()}
             <Show when=move || { dismissed() > 0 }>
                 <button class="chip" aria-pressed=move || (!ctx.hidden.with(|h| h.contains("dismissed"))).to_string()
@@ -525,10 +595,19 @@ pub fn EventList(ctx: Ctx) -> impl IntoView {
     }
 }
 
+/// The episode a marker stands for: every event in it belongs to the same
+/// restart, reconnection or sleep, and there is more than one.
+fn episode_of(c: &Cluster) -> Option<i64> {
+    let first = c.items.first()?.episode?;
+    (c.items.len() > 1 && c.items.iter().all(|i| i.episode == Some(first))).then_some(first)
+}
+
 /// Markers, runtime bands and their tooltip, for one chart.
 #[component]
 pub fn Markers(kind: usize, ctx: Ctx) -> impl IntoView {
     let hint = RwSignal::new(None::<Cluster>);
+    // The episode whose every event is listed, pinned by a click.
+    let pinned = RwSignal::new(None::<i64>);
     let own = Memo::new(move |_| {
         ctx.shown.with(|all| {
             all.iter()
@@ -572,34 +651,71 @@ pub fn Markers(kind: usize, ctx: Ctx) -> impl IntoView {
             let count = c.items.len();
             let left = format!("{}%", c.left);
             let dismissed = c.items.iter().all(Item::dismissed);
-            let label = format!("{}{}", first.title(), if count > 1 { msg!("more", count - 1) } else { String::new() });
+            let episode = episode_of(&c);
+            let label = match episode {
+                Some(_) => format!("{}{}", summary(&c.items).0, msg!("more", count - 1)),
+                None => format!("{}{}", first.title(), if count > 1 { msg!("more", count - 1) } else { String::new() }),
+            };
             let cluster = c.clone();
             view! {
-                <i class=format!("rule {}", c.category) class:dismissed=dismissed style:left=left.clone()></i>
+                <i class=format!("rule {}{}", c.category, if dismissed { " dismissed" } else { "" }) style:left=left.clone()></i>
                 // The event list is the keyboard path to the same events.
-                <button class=format!("marker {}", c.category) class:dismissed=dismissed tabindex="-1" aria-label=label style:left=left
+                // One class string: an element updated in place loses `class:` switches
+                // whose value did not change when the string is rewritten.
+                <button class=format!("marker {}{}{}", c.category, if dismissed { " dismissed" } else { "" }, if episode.is_some() { " episode" } else { "" })
+                    tabindex="-1" aria-label=label style:left=left
                     on:pointerdown=|e| e.stop_propagation() on:pointerup=|e| e.stop_propagation()
                     on:dblclick=|e| e.stop_propagation() on:pointermove=|e| e.stop_propagation()
                     on:pointerenter=move |_| { ctx.cursor.set(None); hint.set(Some(cluster.clone())) }
                     on:pointerleave=move |_| hint.set(None)
-                    on:click=move |_| ctx.picked.set(Some(first.id.clone()))>
+                    aria-expanded=move || episode.map(|e| (pinned.get() == Some(e)).to_string())
+                    on:click=move |_| {
+                        ctx.picked.set(Some(first.id.clone()));
+                        if episode.is_some() {
+                            pinned.update(|p| *p = if *p == episode { None } else { episode });
+                        }
+                    }>
                     {icon(if count == 1 { c.items[0].icon() } else { c.category })}
                     {(count > 1).then(|| view! { <small>{count}</small> })}
                 </button>
             }
         }).collect_view()}
-        {move || hint.get().map(|c| {
-            let zone = ctx.zone.get();
-            let more = c.items.len().saturating_sub(4);
-            view! {
-                <div class="tooltip event-tip" class:flip={c.left > 55.} style:left=format!("{}%", c.left)>
-                    {c.items.iter().take(4).map(|i| view! {
-                        <strong>{i.title()}</strong>
-                        {facts(i, zone).into_iter().map(|l| view! { <span>{l}</span> }).collect_view()}
-                    }).collect_view()}
-                    {(more > 0).then(|| view! { <span class="event">{msg!("more_list",more)}</span> })}
-                </div>
-            }
-        })}
+        {move || {
+            // A pinned episode stays open; otherwise the one under the pointer.
+            let open = pinned.get().and_then(|e| {
+                clusters.with(|all| all.iter().find(|c| episode_of(c) == Some(e)).cloned())
+            });
+            let full = open.is_some();
+            open.or_else(|| hint.get()).map(|c| {
+                let zone = ctx.zone.get();
+                if episode_of(&c).is_some() {
+                    let (title, lines) = summary(&c.items);
+                    return view! {
+                        <div class="tooltip event-tip" class:flip={c.left > 55.} class:pinned=full style:left=format!("{}%", c.left)>
+                            <strong>{title}</strong>
+                            <span>{zone.full(c.items[0].t)}</span>
+                            {lines.into_iter().map(|l| view! { <span>{l}</span> }).collect_view()}
+                            {if full {
+                                c.items.iter().map(|i| view! {
+                                    <span class="member">{zone.full(i.t)}" · "{i.title()}{i.detail.as_deref().map(|d| format!(" · {}", known(d)))}</span>
+                                }).collect_view().into_any()
+                            } else {
+                                view! { <span class="event">{tr("episode_open")}</span> }.into_any()
+                            }}
+                        </div>
+                    }.into_any();
+                }
+                let more = c.items.len().saturating_sub(4);
+                view! {
+                    <div class="tooltip event-tip" class:flip={c.left > 55.} style:left=format!("{}%", c.left)>
+                        {c.items.iter().take(4).map(|i| view! {
+                            <strong>{i.title()}</strong>
+                            {facts(i, zone).into_iter().map(|l| view! { <span>{l}</span> }).collect_view()}
+                        }).collect_view()}
+                        {(more > 0).then(|| view! { <span class="event">{msg!("more_list",more)}</span> })}
+                    </div>
+                }.into_any()
+            })
+        }}
     }
 }

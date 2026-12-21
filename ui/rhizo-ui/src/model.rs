@@ -94,11 +94,19 @@ pub struct Events {
     pub complete_from: Option<i64>,
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, Default, PartialEq, Deserialize)]
 pub struct Event {
     pub t: i64,
+    /// As stored. `typed` refines it, for example a shutdown among offlines.
     pub kind: String,
     pub detail: Option<serde_json::Value>,
+    /// From Edge's registry; absent from older servers, which show "other".
+    #[serde(rename = "type", default)]
+    pub typed: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Default, PartialEq, Deserialize)]
@@ -498,6 +506,8 @@ pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
         "boot" => (t("boot"), "note"),
         "device_slept" => (t("sleep"), "note"),
         "device_woke" => (t("wake"), "note"),
+        "device_shutdown" => (t("shutdown_event"), "note"),
+        "history_unavailable" => (t("history_gap"), "bad"),
         _ => return None,
     })
 }
@@ -657,7 +667,7 @@ pub mod tests {
         let event = |kind: &str, t| Event {
             t,
             kind: kind.into(),
-            detail: None,
+            ..Event::default()
         };
         let all = [event("boot", 1000), event("device_restart", 1200)];
         assert!(all[0].repeats(&all));

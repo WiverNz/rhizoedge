@@ -1096,8 +1096,20 @@ pub async fn persist_status_with_transitions(
         record_status_transition(&mut transitions, inserted, "device_woke", "info", None);
     }
     if prior_boot.is_some() && prior_boot != boot {
-        let inserted = insert_edge_event(&mut tx, &dev, "device_restart", "info", None, at).await?;
-        record_status_transition(&mut transitions, inserted, "device_restart", "info", None);
+        // Why the new boot started, when the device says: its own wake reason,
+        // such as a cold boot (power-on or reset) or a watchdog reset.
+        let reason = e
+            .data
+            .power
+            .as_ref()
+            .and_then(|p| p.wake_reason)
+            .filter(|r| *r != rhizo_mqtt_contract::payload::WakeReason::Unknown)
+            .and_then(|r| serde_json::to_value(r).ok())
+            .and_then(|v| v.as_str().map(ToOwned::to_owned));
+        let detail = reason.as_deref();
+        let inserted =
+            insert_edge_event(&mut tx, &dev, "device_restart", "info", detail, at).await?;
+        record_status_transition(&mut transitions, inserted, "device_restart", "info", detail);
     }
     if replace_capabilities(&mut tx, &dev, &e.data.capabilities, at, prior_boot != boot).await? {
         record_status_transition(

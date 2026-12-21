@@ -259,7 +259,8 @@ pub async fn export(
     }
     for e in events["items"].as_array().into_iter().flatten() {
         items.push(json!({
-            "id":null, "start":e["t"].as_i64().map(text), "category":"other", "type":e["kind"],
+            "id":null, "start":e["t"].as_i64().map(text), "category":e["category"],
+            "type":if e["type"].is_null() { &e["kind"] } else { &e["type"] },
             "origin":"device_event", "verification":"recorded", "time_basis":"edge_clock",
             "detail":e["detail"].as_object().map(|_| e["detail"].to_string()),
         }));
@@ -940,6 +941,111 @@ mod tests {
                 .bind(id).bind(mode).bind(sent).bind(sent + 9001)
                 .execute(pool).await.unwrap();
         }
+    }
+
+    /// The SQL view classifies every event as the timeline and the chart do,
+    /// so a query by category or group finds what the dashboard shows.
+    #[tokio::test]
+    async fn the_category_view_agrees_with_the_timeline() {
+        let api = api().await;
+        crate::event_types::sync(api.db.pool()).await.unwrap();
+        let done = json!({"status":"completed","duration_ms":8000,"delivered_ml":38.0});
+        for (id, mode) in [
+            ("auto", "automatic"),
+            ("hand", "manual"),
+            ("advice", "recommended"),
+            ("odd", "from_the_future"),
+        ] {
+            pump(&api, id, mode, "water", done.clone()).await;
+        }
+        api.json("POST", &format!("{DEVICE}/annotations"), watering(30))
+            .await;
+        let storm = json!({"type":"storm","start":at(20),"details":{"wind_kmh":80}});
+        api.json("POST", &format!("{DEVICE}/annotations"), storm)
+            .await;
+        let at_ms = base().timestamp_millis() - 300_000;
+        for (n, kind, detail) in [
+            (0, "offline", r#"{"reason":"shutdown"}"#),
+            (1, "offline", r#"{"reason":"connection_lost"}"#),
+            (2, "device_restart", r#"{"reason":"cold_boot"}"#),
+            (3, "reconciling", "null"),
+            (4, "sensor_invalid", r#"{"kind":"soil_ec"}"#),
+        ] {
+            sqlx::query("INSERT INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at) VALUES(?,'plant-node-01',?,'info',?,?)")
+                .bind(format!("e{n}")).bind(kind).bind(detail).bind(at_ms + n)
+                .execute(api.db.pool()).await.unwrap();
+        }
+        let view: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT source,stored_kind,category,category_group FROM events_by_category ORDER BY source,started_at,id",
+        )
+        .fetch_all(api.db.pool())
+        .await
+        .unwrap();
+        let category = |source: &str, kind: &str| {
+            view.iter()
+                .filter(|(s, k, _, _)| s == source && k == kind)
+                .map(|(_, _, c, g)| (c.clone(), g.clone()))
+                .collect::<Vec<_>>()
+        };
+        let some = |c: &str, g: &str| (Some(c.to_owned()), Some(g.to_owned()));
+        // Pump runs as the timeline names them.
+        let timeline = items(&api, 60).await;
+        for (mode, run) in [
+            ("automatic", "w-auto"),
+            ("manual", "w-hand"),
+            ("recommended", "w-advice"),
+            ("from_the_future", "w-odd"),
+        ] {
+            let shown = timeline
+                .iter()
+                .find(|i| i["id"] == format!("pump:{run}"))
+                .map(|i| i["category"].as_str().unwrap().to_owned());
+            let stored = category("pump_run", mode);
+            assert_eq!(stored.len(), 1, "{mode}");
+            assert_eq!(stored[0].0, shown, "{mode}");
+        }
+        assert_eq!(
+            category("pump_run", "automatic"),
+            [some("automatic_watering", "watering")]
+        );
+        assert_eq!(
+            category("pump_run", "from_the_future"),
+            [some("other", "other")]
+        );
+        // Annotations by their registry type.
+        assert_eq!(
+            category("annotation", "external_watering"),
+            [some("external_watering", "watering")]
+        );
+        assert_eq!(
+            category("annotation", "storm"),
+            [some("weather", "weather")]
+        );
+        // Device events as the chart types them; internal kinds have none.
+        assert_eq!(
+            category("device_event", "offline"),
+            [
+                some("device_lifecycle", "device"),
+                some("connectivity", "device")
+            ],
+            "a shutdown first, then a lost connection"
+        );
+        assert_eq!(
+            category("device_event", "device_restart"),
+            [some("device_lifecycle", "device")]
+        );
+        assert_eq!(
+            category("device_event", "sensor_invalid"),
+            [some("other", "other")]
+        );
+        assert_eq!(category("device_event", "reconciling"), [(None, None)]);
+        // Rewriting the table is idempotent.
+        crate::event_types::sync(api.db.pool()).await.unwrap();
+        let types: i64 = sqlx::query_scalar("SELECT count(*) FROM event_types")
+            .fetch_one(api.db.pool())
+            .await
+            .unwrap();
+        assert_eq!(types as usize, crate::event_types::TYPES.len());
     }
 
     #[tokio::test]

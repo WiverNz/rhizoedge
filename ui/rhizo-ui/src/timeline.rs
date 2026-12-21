@@ -4,14 +4,50 @@ use crate::model::{Event, event_label, millis};
 use serde::Deserialize;
 
 /// (id, name). The order is also the priority when markers merge.
-pub const CATEGORIES: [(&str, &str); 6] = [
+pub const CATEGORIES: [(&str, &str); 9] = [
     ("automatic_watering", "auto"),
     ("manual_watering", "manual"),
     ("external_watering", "external"),
     ("suspected_watering", "suspected"),
     ("weather", "weather"),
+    ("device_lifecycle", "lifecycle"),
+    ("recovery", "recovery"),
+    ("connectivity", "connectivity"),
     ("other", "other_events"),
 ];
+
+/// Filter groups: (id, name, icon, categories). A group chip shows or hides
+/// all of its categories at once; each category keeps its own chip. Only the
+/// categories are saved, so a stored filter stays valid if groups change.
+pub const GROUPS: [(&str, &str, &str, &[&str]); 4] = [
+    (
+        "watering",
+        "group_watering",
+        "automatic_watering",
+        &[
+            "automatic_watering",
+            "manual_watering",
+            "external_watering",
+            "suspected_watering",
+        ],
+    ),
+    ("weather", "weather", "weather", &["weather"]),
+    (
+        "device",
+        "group_device",
+        "device_lifecycle",
+        &["device_lifecycle", "connectivity", "recovery"],
+    ),
+    ("other", "other_events", "other", &["other"]),
+];
+
+/// What the device and the edge record about the device itself.
+pub const RECORDED: [&str; 3] = ["device_lifecycle", "connectivity", "recovery"];
+/// Device events further apart than this start a new episode, unless the
+/// device is still away.
+pub const EPISODE_GAP_MS: i64 = 120_000;
+/// No episode is longer, so a device that never comes back is not one marker.
+pub const EPISODE_MAX_MS: i64 = 86_400_000;
 
 /// The event types Edge knows, from `GET /event-types`. Names, icons and
 /// details live there, so a new type needs no change in this app.
@@ -111,19 +147,44 @@ pub struct Item {
     /// Set when the event concerns a single quantity.
     #[serde(skip)]
     pub quantity: Option<String>,
+    /// The start of the restart, reconnection or sleep this device event
+    /// belongs to. Its events share one marker.
+    #[serde(skip)]
+    pub episode: Option<i64>,
+    /// For an event that took the device away, how long until it was back.
+    #[serde(skip)]
+    pub away_ms: Option<i64>,
 }
 
 impl Item {
     fn device(e: &Event) -> Self {
+        let kind = e.typed.clone().unwrap_or_else(|| e.kind.clone());
+        let category = e
+            .category
+            .as_deref()
+            .filter(|c| CATEGORIES.iter().any(|(id, _)| id == c))
+            .unwrap_or("other");
+        let detail = match kind.as_str() {
+            // Its own reason, as the device reported it: never a guess.
+            "device_restart" => e
+                .detail
+                .as_ref()
+                .and_then(|d| d["reason"].as_str())
+                .map(|r| crate::i18n::message("restart_reason", &[&wake_reason(r)])),
+            "device_shutdown" => None,
+            _ => Some(e.reason()).filter(|r| !r.is_empty()),
+        };
         Self {
             id: format!("device:{}:{}", e.t, e.kind),
             source: "device_events".into(),
-            category: "other".into(),
-            kind: e.kind.clone(),
+            category: category.into(),
+            kind,
+            icon: e.icon.clone(),
+            details: e.detail.clone(),
             origin: "device_event".into(),
             verification: "recorded".into(),
             time_basis: "edge_clock".into(),
-            detail: Some(e.reason()).filter(|r| !r.is_empty()),
+            detail,
             t: e.t,
             quantity: (e.kind == "sensor_invalid")
                 .then(|| e.detail.as_ref()?["kind"].as_str().map(Into::into))
@@ -230,6 +291,121 @@ pub fn span_label(ms: i64) -> String {
 }
 
 /// One list in time order from the timeline and the device event log.
+/// A reported wake reason in words. A cold boot is a power-on or a reset; the
+/// device cannot tell which, so neither is claimed.
+pub fn wake_reason(reason: &str) -> String {
+    match reason {
+        "cold_boot" => tr("wake_cold_boot").into(),
+        "watchdog" => tr("wake_watchdog").into(),
+        "timer" => tr("wake_timer").into(),
+        "external" => tr("wake_external").into(),
+        other => other.replace('_', " "),
+    }
+}
+
+fn leaves(kind: &str) -> bool {
+    matches!(
+        kind,
+        "offline" | "stale" | "device.isolated" | "device_shutdown" | "device_slept"
+    )
+}
+
+fn returns(kind: &str) -> bool {
+    matches!(kind, "online" | "device_woke")
+}
+
+/// Groups device events into episodes: what happened around one restart,
+/// reconnection or sleep. Events closer than [`EPISODE_GAP_MS`] belong
+/// together, and so does everything while the device is away, up to
+/// [`EPISODE_MAX_MS`]. The first event that took it away gets the time until
+/// it was back. Other events are left alone. `items` must be in time order.
+pub fn episodes(items: &mut [Item]) {
+    // (start, last, away, index of the event that took it away)
+    let mut open: Option<(i64, i64, bool, Option<usize>)> = None;
+    for i in 0..items.len() {
+        if items[i].source != "device_events" || !RECORDED.contains(&items[i].category.as_str()) {
+            continue;
+        }
+        let t = items[i].t;
+        let joins = open.is_some_and(|(start, last, away, _)| {
+            t - start <= EPISODE_MAX_MS && (away || t - last <= EPISODE_GAP_MS)
+        });
+        let (start, _, mut away, mut left) = if joins {
+            open.unwrap_or_default()
+        } else {
+            (t, t, false, None)
+        };
+        let kind = items[i].kind.clone();
+        if leaves(&kind) && !away {
+            away = true;
+            left = Some(i);
+        } else if returns(&kind) && away {
+            if let Some(j) = left.take() {
+                items[j].away_ms = Some(t - items[j].t);
+                items[j].until = Some(t);
+            }
+            away = false;
+        }
+        items[i].episode = Some(start);
+        open = Some((start, t, away, left));
+    }
+}
+
+/// The lines that sum up one episode: how long the device was away, why it
+/// restarted when it said so, what was reconciled, then its events with
+/// repeats counted instead of listed.
+pub fn summary(items: &[Item]) -> (String, Vec<String>) {
+    let has = |kind: &str| items.iter().any(|i| i.kind == kind);
+    let title = if has("device_restart") || has("boot") || has("device_shutdown") {
+        tr("episode_restart")
+    } else if has("device_slept") || has("device_woke") {
+        tr("episode_sleep")
+    } else {
+        tr("episode_connection")
+    };
+    let mut lines = Vec::new();
+    for item in items.iter().filter(|i| leaves(&i.kind)) {
+        match item.away_ms {
+            Some(ms) if item.kind == "device_slept" => {
+                lines.push(crate::i18n::message("asleep_for", &[&span_label(ms)]));
+            }
+            Some(ms) => lines.push(crate::i18n::message("offline_for", &[&span_label(ms)])),
+            None if !items.iter().any(|i| i.t > item.t && returns(&i.kind)) => {
+                lines.push(tr("not_back").into());
+            }
+            None => {}
+        }
+    }
+    lines.extend(
+        items
+            .iter()
+            .filter(|i| i.kind == "device_restart")
+            .filter_map(|i| i.detail.clone()),
+    );
+    let reconciled: i64 = items
+        .iter()
+        .filter(|i| i.kind == "device.reconciled")
+        .filter_map(|i| i.details.as_ref()?["events"].as_i64())
+        .sum();
+    if reconciled > 0 {
+        lines.push(crate::i18n::message("reconciled_n", &[&reconciled]));
+    }
+    let mut counted: Vec<(String, usize)> = Vec::new();
+    for item in items {
+        let name = item.title();
+        match counted.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, n)) => *n += 1,
+            None => counted.push((name, 1)),
+        }
+    }
+    lines.extend(counted.into_iter().map(
+        |(name, n)| {
+            if n > 1 { format!("{name} ×{n}") } else { name }
+        },
+    ));
+    (title.into(), lines)
+}
+
 pub fn merge(timeline: Option<&Timeline>, device: &[Event]) -> Vec<Item> {
     let mut out: Vec<Item> = timeline
         .into_iter()
@@ -244,6 +420,7 @@ pub fn merge(timeline: Option<&Timeline>, device: &[Event]) -> Vec<Item> {
         .collect();
     out.extend(device.iter().map(Item::device));
     out.sort_by_key(|i| i.t);
+    episodes(&mut out);
     out
 }
 
@@ -268,8 +445,12 @@ pub fn cluster(items: &[Item], (start, end): (i64, i64), apart: f64) -> Vec<Clus
     for item in items.iter().filter(|i| (start..=end).contains(&i.t)) {
         let left = 100. * (item.t - start) as f64 / (end - start) as f64;
         let own = rank(&item.category);
+        let same_episode = |c: &Cluster| {
+            item.episode.is_some() && c.items.last().and_then(|i| i.episode) == item.episode
+        };
         match out.last_mut() {
-            Some(c) if left - c.left < apart => {
+            // One restart or reconnection is one marker, however far apart.
+            Some(c) if left - c.left < apart || same_episode(c) => {
                 c.category = CATEGORIES[own.min(rank(c.category))].0;
                 c.items.push(item.clone());
             }
@@ -317,7 +498,7 @@ mod tests {
         let device = [Event {
             t: 10_000,
             kind: "device_restart".into(),
-            detail: None,
+            ..Event::default()
         }];
         let all = merge(Some(&timeline), &device);
         assert_eq!(all.len(), 3);
@@ -326,6 +507,192 @@ mod tests {
         assert_eq!((c[0].items.len(), c[0].category), (2, "external_watering"));
         assert_eq!((c[1].left, c[1].category), (50., "automatic_watering"));
         assert!(cluster(&all, (60_000, 70_000), 2.).is_empty());
+    }
+
+    fn recorded(
+        t: i64,
+        kind: &str,
+        typed: &str,
+        category: &str,
+        detail: serde_json::Value,
+    ) -> Event {
+        Event {
+            t,
+            kind: kind.into(),
+            detail: Some(detail).filter(|d| !d.is_null()),
+            typed: Some(typed.into()),
+            category: Some(category.into()),
+            icon: None,
+        }
+    }
+
+    #[test]
+    fn a_restart_and_its_reconnection_are_one_episode_with_its_facts() {
+        use serde_json::json;
+        const MIN: i64 = 60_000;
+        let device = [
+            recorded(
+                0,
+                "offline",
+                "offline",
+                "connectivity",
+                json!({"reason":"connection_lost"}),
+            ),
+            recorded(
+                MIN,
+                "device.isolated",
+                "device.isolated",
+                "connectivity",
+                json!(null),
+            ),
+            // A lost connection is not lost power: the restart says why it began.
+            recorded(
+                9 * MIN,
+                "device_restart",
+                "device_restart",
+                "device_lifecycle",
+                json!({"reason":"cold_boot"}),
+            ),
+            recorded(
+                9 * MIN + 500,
+                "online",
+                "online",
+                "connectivity",
+                json!(null),
+            ),
+            recorded(
+                9 * MIN + 2000,
+                "device.reconciled",
+                "device.reconciled",
+                "recovery",
+                json!({"events":3}),
+            ),
+            // A quarter of an hour later is something else.
+            recorded(
+                25 * MIN,
+                "offline",
+                "offline",
+                "connectivity",
+                json!({"reason":"connection_lost"}),
+            ),
+            recorded(
+                25 * MIN + 30_000,
+                "online",
+                "online",
+                "connectivity",
+                json!(null),
+            ),
+            recorded(
+                26 * MIN,
+                "sensor_invalid",
+                "sensor_invalid",
+                "other",
+                json!({"kind":"soil_ec"}),
+            ),
+        ];
+        let all = merge(None, &device);
+        let episode: Vec<_> = all.iter().map(|i| i.episode).collect();
+        assert_eq!(&episode[..5], &[Some(0); 5]);
+        assert_eq!(&episode[5..7], &[Some(25 * MIN); 2]);
+        assert_eq!(episode[7], None, "not a device lifecycle event");
+        assert_eq!(
+            (all[0].away_ms, all[0].until),
+            (Some(9 * MIN + 500), Some(9 * MIN + 500))
+        );
+        assert_eq!(
+            all[1].away_ms, None,
+            "the first event that took it away carries the time"
+        );
+        // Eight minutes apart on a half-hour chart, still one marker.
+        let markers = cluster(&all, (0, 30 * MIN), 0.5);
+        assert_eq!(
+            markers.iter().map(|c| c.items.len()).collect::<Vec<_>>(),
+            [5, 2, 1]
+        );
+        assert_eq!(markers[0].category, "device_lifecycle");
+        let (title, lines) = summary(&markers[0].items);
+        assert_eq!(title, "Restart");
+        assert_eq!(
+            lines,
+            [
+                "Offline for 9 min 1 s",
+                "Restart reason: power-on or reset",
+                "3 buffered events reconciled",
+                "Disconnected",
+                "Isolated",
+                "Restarted",
+                "Connected",
+                "Reconciled",
+            ]
+        );
+    }
+
+    #[test]
+    fn repeats_are_counted_and_a_device_still_away_is_said_to_be() {
+        use serde_json::json;
+        let flap: Vec<_> = (0..6)
+            .map(|n| {
+                let (kind, detail) = if n % 2 == 0 {
+                    ("offline", json!({"reason":"connection_lost"}))
+                } else {
+                    ("online", json!(null))
+                };
+                recorded(n * 10_000, kind, kind, "connectivity", detail)
+            })
+            .chain([recorded(
+                70_000,
+                "offline",
+                "device_shutdown",
+                "device_lifecycle",
+                json!({"reason":"shutdown"}),
+            )])
+            .collect();
+        let all = merge(None, &flap);
+        assert!(all.iter().all(|i| i.episode == Some(0)));
+        let (title, lines) = summary(&all);
+        assert_eq!(title, "Restart");
+        assert_eq!(
+            lines,
+            [
+                "Offline for 10 s",
+                "Offline for 10 s",
+                "Offline for 10 s",
+                "Not back yet in this range",
+                "Disconnected ×3",
+                "Connected ×3",
+                "Shut down by the device",
+            ]
+        );
+        assert_eq!(all[6].title(), "Shut down by the device");
+        assert_eq!(all[6].detail, None, "a shutdown is not a lost connection");
+    }
+
+    #[test]
+    fn every_category_is_in_exactly_one_group() {
+        for (id, _) in CATEGORIES {
+            let homes = GROUPS.iter().filter(|g| g.3.contains(&id)).count();
+            assert_eq!(homes, 1, "{id}");
+        }
+        assert_eq!(
+            GROUPS.iter().map(|g| g.3.len()).sum::<usize>(),
+            CATEGORIES.len()
+        );
+    }
+
+    #[test]
+    fn an_older_edge_without_types_shows_other_events_as_before() {
+        let old = Event {
+            t: 0,
+            kind: "device_restart".into(),
+            ..Event::default()
+        };
+        let item = &merge(None, &[old])[0];
+        assert_eq!(
+            (item.category.as_str(), item.kind.as_str()),
+            ("other", "device_restart")
+        );
+        assert_eq!(item.episode, None);
+        assert_eq!(item.detail, None, "no reason is invented");
     }
 
     #[test]
