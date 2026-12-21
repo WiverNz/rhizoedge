@@ -25,28 +25,94 @@
 //!
 //! # Adding a board
 //!
-//! A new file here, a feature entry in `Cargo.toml`, and a matrix line in CI.
-//! No change to application, safety, sensor, pump, or networking code, and no
-//! change to the MQTT contract, identity semantics, configuration semantics, or
-//! the NVS data model (F-090-47).
+//! A new file here, a feature entry in `Cargo.toml`, its name in
+//! `exactly_one!` and `available!` below, a chip guard, and a matrix line in
+//! CI. No change to application, safety, sensor, pump, or networking code, and
+//! no change to the MQTT contract, identity semantics, configuration
+//! semantics, or the NVS data model (F-090-47).
+//!
+//! # Chips
+//!
+//! `build.rs` sets `cfg(rhizo_mcu = "...")` from `MCU` after checking it
+//! against the Rust target. Each implemented profile refuses any other chip.
 
-#[cfg(all(feature = "board-devkitm1", feature = "board-xiao-esp32c3"))]
-compile_error!(
-    "exactly one board profile must be selected, and two are: \
-     `board-devkitm1` and `board-xiao-esp32c3`. \
-     Available board profiles: `board-devkitm1` (Espressif ESP32-C3-DEVKITM-1-N4X, \
-     the reference board), `board-xiao-esp32c3` (Seeed XIAO ESP32-C3, reserved). \
-     Build with `--no-default-features --features <one profile>`."
+/// Every board profile and what it is, for the selection errors. Only expanded
+/// when one of them fires.
+#[allow(unused_macros)]
+macro_rules! available {
+    () => {
+        "Available board profiles: \
+         `board-devkitm1` (Espressif ESP32-C3-DEVKITM-1-N4X, the reference board), \
+         `board-xiao-esp32c3` (Seeed XIAO ESP32-C3, reserved), \
+         `board-firebeetle2-esp32c6` (DFRobot FireBeetle 2 ESP32-C6, reserved), \
+         `board-xiao-esp32c6` (Seeed XIAO ESP32-C6, reserved), \
+         `board-olimex-esp32c6-devkit-lipo` (Olimex ESP32-C6-DevKit-Lipo, reserved)."
+    };
+}
+
+/// Zero or two selected profiles fail the build: one error for each selected
+/// pair, and one when none is selected.
+macro_rules! exactly_one {
+    (@pairs) => {};
+    (@pairs $first:literal $(, $rest:literal)*) => {
+        $(
+            #[cfg(all(feature = $first, feature = $rest))]
+            compile_error!(concat!(
+                "exactly one board profile must be selected, and two are: `",
+                $first, "` and `", $rest, "`. ", available!(),
+                " Build with `--no-default-features --features <one profile>`."
+            ));
+        )*
+        exactly_one!(@pairs $($rest),*);
+    };
+    ($($profile:literal),+ $(,)?) => {
+        exactly_one!(@pairs $($profile),+);
+        #[cfg(not(any($(feature = $profile),+)))]
+        compile_error!(concat!(
+            "no board profile is selected. ", available!(),
+            " Build with `--features <one profile>`; there is deliberately no \
+             default at this layer, because a board that boots with the wrong \
+             pin map drives the pump GPIO as something else."
+        ));
+    };
+}
+exactly_one!(
+    "board-devkitm1",
+    "board-xiao-esp32c3",
+    "board-firebeetle2-esp32c6",
+    "board-xiao-esp32c6",
+    "board-olimex-esp32c6-devkit-lipo",
 );
 
-#[cfg(not(any(feature = "board-devkitm1", feature = "board-xiao-esp32c3")))]
+#[cfg(all(feature = "board-devkitm1", not(rhizo_mcu = "esp32c3")))]
 compile_error!(
-    "no board profile is selected. \
-     Available board profiles: `board-devkitm1` (Espressif ESP32-C3-DEVKITM-1-N4X, \
-     the reference board), `board-xiao-esp32c3` (Seeed XIAO ESP32-C3, reserved). \
-     Build with `--features <one profile>`; there is deliberately no default \
-     at this layer, because a board that boots with the wrong pin map drives \
-     the pump GPIO as something else."
+    "`board-devkitm1` is an ESP32-C3 board. Build it for the default target, \
+     riscv32imc-esp-espidf, with MCU=esp32c3."
+);
+
+/// The ESP32-C6 boards are equal alternatives, and none has been inspected.
+macro_rules! reserved_esp32c6 {
+    ($($profile:literal => $board:literal),+ $(,)?) => {
+        $(
+            #[cfg(feature = $profile)]
+            compile_error!(concat!(
+                "`", $profile, "` (", $board, ") is a reserved ESP32-C6 profile \
+                 and has no pin map. No pin map exists until the board is \
+                 inspected: its pinout, strapping pins, power paths and the \
+                 pump output's state through reset must first be confirmed from \
+                 the vendor schematic and on the bench. The three ESP32-C6 \
+                 boards are equal alternatives. Adding one is a new file in \
+                 `src/board/` and a CI matrix line, built for \
+                 riscv32imac-esp-espidf with MCU=esp32c6 -- and no change to \
+                 application, safety, sensor, pump, or networking code."
+            ));
+        )+
+    };
+}
+reserved_esp32c6!(
+    "board-firebeetle2-esp32c6" => "DFRobot FireBeetle 2 ESP32-C6",
+    "board-xiao-esp32c6" => "Seeed XIAO ESP32-C6",
+    "board-olimex-esp32c6-devkit-lipo" => "Olimex ESP32-C6-DevKit-Lipo",
 );
 
 #[cfg(feature = "board-xiao-esp32c3")]

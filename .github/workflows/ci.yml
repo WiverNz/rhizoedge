@@ -411,7 +411,16 @@ jobs:
             exit 1
           fi
           grep -q "exactly one board profile must be selected" /tmp/two.txt
-          echo "both guards fire with a message naming the profiles"
+
+          # Reserved ESP32-C6 profiles must refuse to build without a pin map.
+          for profile in board-firebeetle2-esp32c6 board-xiao-esp32c6 board-olimex-esp32c6-devkit-lipo; do
+            if cargo build --locked --release --no-default-features --features "$profile" 2>/tmp/reserved.txt; then
+              echo "reserved profile $profile built; the guard is gone" >&2
+              exit 1
+            fi
+            grep -q "\`$profile\` (.*) is a reserved ESP32-C6 profile and has no pin map" /tmp/reserved.txt
+          done
+          echo "all guards fire with a message naming the profiles"
 
   # ---------------------------------------------------------------------------
   # Jobs added by later milestones. Listed so their absence is visible rather

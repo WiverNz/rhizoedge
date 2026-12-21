@@ -1,6 +1,13 @@
+# ESP32-C3 is the default chip. Another chip is selected per build, without
+# editing this file, by its target and a matching `MCU` (build.rs refuses a
+# mismatch):
+#
+#   MCU=esp32c6 cargo build --release --target riscv32imac-esp-espidf \
+#       --no-default-features --features <an ESP32-C6 board profile>
 [build]
 target = "riscv32imc-esp-espidf"
 
+# ESP32-C3.
 [target.riscv32imc-esp-espidf]
 linker = "ldproxy"
 runner = "espflash flash --monitor"
@@ -9,12 +16,20 @@ runner = "espflash flash --monitor"
 # timestamp, which is the worst class of bug this project could have.
 rustflags = ["--cfg", "espidf_time64"]
 
+# ESP32-C6. Same settings; only the target differs.
+[target.riscv32imac-esp-espidf]
+linker = "ldproxy"
+runner = "espflash flash --monitor"
+rustflags = ["--cfg", "espidf_time64"]
+
 [unstable]
 # Tier-3 target: no `std` is distributed, so it is built from source. See
 # rust-toolchain.toml.
 build-std = ["std", "panic_abort"]
 
 [env]
+# The default. An `MCU` already set in the environment wins, which is how
+# another chip is selected.
 MCU = "esp32c3"
 # Pinned. `esp-idf-sys` clones and builds this itself; espup does not provide
 # it (M9-001).

@@ -4,7 +4,31 @@
 //! `esp-idf-sys` produced while building ESP-IDF itself. Without this the crate
 //! compiles against no framework at all and fails at link time with missing
 //! symbols rather than with anything that names the cause.
+//!
+//! It also checks that `MCU` matches the Rust target and exposes the chip as
+//! `cfg(rhizo_mcu = "...")`, so a board profile can refuse the wrong chip.
+
+/// Supported chips: `MCU` value and the Rust target it requires.
+const CHIPS: &[(&str, &str)] = &[
+    ("esp32c3", "riscv32imc-esp-espidf"),
+    ("esp32c6", "riscv32imac-esp-espidf"),
+];
+
 fn main() {
+    println!("cargo::rerun-if-env-changed=MCU");
+    println!("cargo::rustc-check-cfg=cfg(rhizo_mcu, values(\"esp32c3\", \"esp32c6\"))");
+    let mcu = std::env::var("MCU").unwrap_or_default();
+    let target = std::env::var("TARGET").unwrap_or_default();
+    match CHIPS.iter().find(|(chip, _)| *chip == mcu) {
+        Some((_, required)) if *required == target => {
+            println!("cargo::rustc-cfg=rhizo_mcu=\"{mcu}\"");
+        }
+        Some((_, required)) => {
+            panic!("MCU={mcu} needs --target {required}, but the target is {target}");
+        }
+        None => panic!("MCU={mcu:?} is not a supported chip; use esp32c3 or esp32c6"),
+    }
+
     embuild::espidf::sysenv::output();
     let Some(cfg) = embuild::espidf::sysenv::cfg_args() else {
         panic!("ESP-IDF configuration is required");

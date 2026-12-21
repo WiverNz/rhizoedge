@@ -16,6 +16,10 @@ board wiring is moved behind a compile-time-selected board profile. See
 "Board: development board versus product board" and the revised firmware
 structure. No other part of this ADR changed.
 
+**Proposed amendment 2026-12-21 - ESP32-C6 as a second chip. Not accepted.**
+See "Proposed amendment: ESP32-C6" at the end. Until it is accepted, the chip
+commitment above (ESP32-C3) stands unchanged.
+
 ## Context
 
 The firmware must do Wi-Fi, MQTT, NVS persistence, GPIO for a pump, ADC or
@@ -689,3 +693,64 @@ flash and interpret an empty relocated NVS as new state. See the M9 report for
 migration evidence. Protocol, ledger capacity and no-eviction semantics remain
 unchanged. The host layout check reserves room for two maximum blobs, a
 replacement blob and GC metadata and rejects overlapping/out-of-flash regions.
+
+## Proposed amendment: ESP32-C6
+
+**Status: Proposed, 2026-12-21. Not accepted.** Nothing in this section
+changes the decision above until it is accepted.
+
+### Context
+
+Three ESP32-C6 boards are planned as equal alternatives to the reference
+ESP32-C3-DevKitM-1: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6 and
+Olimex ESP32-C6-DevKit-Lipo. Whichever is available first is used. See
+[the device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+None of them blocks the first watering prototype on the ESP32-C3.
+
+### Proposal
+
+Accept ESP32-C6 as a second supported chip next to ESP32-C3, with ESP32-C3
+remaining the default.
+
+- **Same reasoning as the C3.** The ESP32-C6 is RISC-V
+  (`riscv32imac-esp-espidf`), so it uses the upstream compiler, the same pinned
+  nightly with `build-std`, the same ESP-IDF v5.5.1 and the same pinned
+  `esp-idf-*` crates. No `espup` fork is needed.
+- **Per-build chip selection.** The target and a matching `MCU` select the chip
+  without editing `.cargo/config.toml`, which keeps ESP32-C3 as its default.
+  `build.rs` refuses a mismatched pair and sets `cfg(rhizo_mcu = "...")`.
+  Each implemented board profile refuses any other chip.
+- **The board layer is unchanged.** A C6 board is a profile like any other.
+  The three planned profiles are reserved: each fails the build until its
+  board has been inspected. Vendor names stay in profile names and
+  `src/board/`. No interface, configuration key or MQTT field names a vendor.
+- **No change above the board layer.** Application, safety, sensor, pump and
+  networking code, the MQTT contract, identity and the NVS data model are
+  shared unchanged.
+
+### Implemented so far (2026-12-21)
+
+The chip selection, the `build.rs` check, the `cfg(rhizo_mcu)` guard on
+`board-devkitm1`, and the three reserved profiles with their CI guard.
+On 2026-12-21 in WSL, `MCU=esp32c6 cargo build --locked --release --target
+riscv32imac-esp-espidf --no-default-features --features board-xiao-esp32c6`
+built `std`, ESP-IDF v5.5.1 and the pinned `esp-idf-sys`, `esp-idf-hal` and
+`esp-idf-svc` for ESP32-C6. It then stopped at the reserved-profile error, as
+intended. No C6 image exists yet, and nothing ran on a C6.
+
+### Open before acceptance
+
+1. A first real C6 profile from an inspected board, and its image built in CI.
+2. Whether the C6 needs its own `sdkconfig.defaults` entries. Recheck the
+   watchdog, brownout and NVS settings.
+3. Each board's flash size against `partitions.csv`, which assumes 4 MiB.
+4. The pump output's state through power-up, reset, brownout, watchdog reset
+   and flashing on that board, including its strapping pins. This needs a
+   scope capture and a hardware pull-down, with no pump power until it passes.
+5. Whether the `device.status` board-profile diagnostic may carry a
+   vendor-specific profile name.
+
+### Consequences
+
+A second chip doubles the image matrix and the bench checks for each board. It
+adds no new toolchain, framework or language.

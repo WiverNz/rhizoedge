@@ -38,6 +38,12 @@ bench-corrupt-rtc = ["bench-accounting"]
 # seam and not an unverifiable pin map. Selecting this feature today fails the
 # build with a message saying exactly that.
 board-xiao-esp32c3 = []
+# Reserved ESP32-C6 boards, equal alternatives (docs/DEVICE_EXTENSIBILITY.md).
+# None has been inspected, so none has a pin map; selecting one fails the build
+# with that explanation. Build for `riscv32imac-esp-espidf` with MCU=esp32c6.
+board-firebeetle2-esp32c6 = []
+board-xiao-esp32c6 = []
+board-olimex-esp32c6-devkit-lipo = []
 
 [dependencies]
 # By path, default features off (F-090-04). One source of truth on disk, so the

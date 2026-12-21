@@ -256,13 +256,30 @@ cargo build --locked --release --no-default-features --features board-devkitm1
 |---|---|---|
 | `board-devkitm1` | Espressif ESP32-C3-DEVKITM-1-N4X | the reference board; the default |
 | `board-xiao-esp32c3` | Seeed XIAO ESP32-C3 | **reserved name, no pin map** |
+| `board-firebeetle2-esp32c6` | DFRobot FireBeetle 2 ESP32-C6 | **reserved name, no pin map** |
+| `board-xiao-esp32c6` | Seeed XIAO ESP32-C6 | **reserved name, no pin map** |
+| `board-olimex-esp32c6-devkit-lipo` | Olimex ESP32-C6-DevKit-Lipo | **reserved name, no pin map** |
 
 Zero or two profiles is a `compile_error!` naming the available profiles - not a
 runtime default, because a device that boots with the wrong pin map drives the
-pump GPIO as something else.
+pump GPIO as something else. A reserved profile fails the same way until its
+board has been inspected. The three ESP32-C6 boards are equal alternatives.
 
-Adding a board is a new file in `src/board/`, a feature entry, and a line in
-CI's matrix. It is not a change to application, safety, sensor, pump, or
+ESP32-C3 is the default chip. Another chip is chosen per build with its target
+and a matching `MCU`, without editing `.cargo/config.toml`:
+
+```bash
+MCU=esp32c6 cargo build --locked --release --target riscv32imac-esp-espidf \
+    --no-default-features --features <an ESP32-C6 profile>
+```
+
+A mismatched `MCU` and target is refused. `build.rs` sets
+`cfg(rhizo_mcu = "...")`, and each implemented profile refuses any other chip.
+ESP32-C6 support is a proposed ADR-007 amendment, not yet accepted.
+
+Adding a board is a new file in `src/board/`, a feature entry, its name in
+`exactly_one!` and `available!` in `src/board/mod.rs`, a chip guard, and a line
+in CI's matrix. It is not a change to application, safety, sensor, pump, or
 networking code, and `node-app/tests/board_isolation.rs` fails if it becomes
 one.
 
