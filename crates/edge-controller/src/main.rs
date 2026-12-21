@@ -11,7 +11,7 @@ use edge_controller::{
 use std::{path::PathBuf, process::ExitCode, sync::Arc, time::Duration};
 
 #[derive(Debug, Parser)]
-#[command(name = "edge-controller", version)]
+#[command(name = "edge-controller", version = env!("RHIZO_BUILD_VERSION"))]
 struct Cli {
     #[arg(long, value_name = "PATH")]
     config: Option<PathBuf>,
@@ -43,7 +43,7 @@ async fn start() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     rhizo_telemetry::init_tracing(format, &loaded.config.log.level).map_err(|e| e.to_string())?;
     tracing::info!(
-        version = env!("CARGO_PKG_VERSION"),
+        version = env!("RHIZO_BUILD_VERSION"),
         "edge controller starting"
     );
     loaded.emit_warnings();

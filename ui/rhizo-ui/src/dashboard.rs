@@ -658,7 +658,7 @@ fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
             <h1>{t("title")}</h1>
             <small class="muted">
-                "UI v"{env!("CARGO_PKG_VERSION")}" · Edge "
+                "UI v"{env!("RHIZO_BUILD_VERSION")}" · Edge "
                 {move || ctx.edge_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
             </small>
             <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {

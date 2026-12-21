@@ -298,6 +298,7 @@ dependencies = [
  "axum",
  "clap",
  "rand",
+ "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",
  "rhizo-telemetry",
@@ -884,6 +885,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "rhizo-build-info"
+version = "0.1.0"
+
+[[package]]
 name = "rhizo-mqtt-contract"
 version = "0.1.0"
 dependencies = [
@@ -899,6 +904,7 @@ dependencies = [
  "clap",
  "device-simulator",
  "proptest",
+ "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",
  "serde",

@@ -356,6 +356,7 @@ dependencies = [
  "clap",
  "prometheus",
  "proptest",
+ "rhizo-build-info",
  "rhizo-telemetry",
  "serde",
  "serde_json",
@@ -498,6 +499,7 @@ dependencies = [
  "device-simulator",
  "proptest",
  "rand 0.9.5",
+ "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",
  "rhizo-telemetry",
@@ -566,6 +568,7 @@ dependencies = [
  "figment",
  "futures-util",
  "prometheus",
+ "rhizo-build-info",
  "rhizo-cloud-client",
  "rhizo-domain",
  "rhizo-mqtt-contract",
@@ -1726,6 +1729,10 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
 ]
+
+[[package]]
+name = "rhizo-build-info"
+version = "0.1.0"
 
 [[package]]
 name = "rhizo-cloud-client"

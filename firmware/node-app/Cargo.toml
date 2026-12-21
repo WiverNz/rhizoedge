@@ -44,3 +44,6 @@ missing_docs = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 todo = "warn"
+
+[build-dependencies]
+rhizo-build-info = { path = "../../crates/build-info" }

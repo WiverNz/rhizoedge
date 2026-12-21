@@ -3,8 +3,12 @@ name: rhizo-telemetry
 services:
   dashboard:
     build:
-      context: ../ui/rhizo-ui
-      dockerfile: Dockerfile
+      # The repository root, for the shared build-version crate. The allowlist
+      # in ui/rhizo-ui/Dockerfile.dockerignore keeps the context small.
+      context: ..
+      dockerfile: ui/rhizo-ui/Dockerfile
+      args:
+        RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
     ports:
       - "127.0.0.1:18081:8080"

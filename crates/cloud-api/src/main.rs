@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand};
 use std::{net::SocketAddr, process::ExitCode};
 
 #[derive(Parser)]
-#[command(name = "cloud-api", version)]
+#[command(name = "cloud-api", version = env!("RHIZO_BUILD_VERSION"))]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -38,7 +38,7 @@ async fn main() -> ExitCode {
 async fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
     rhizo_telemetry::init_tracing(rhizo_telemetry::LogFormat::Json, "info")?;
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), "cloud API starting");
+    tracing::info!(version = env!("RHIZO_BUILD_VERSION"), "cloud API starting");
     let pool = cloud_api::connect(&cli.database_url).await?;
     if let Some(Command::Reproject { edge_id }) = cli.command {
         let count = cloud_api::reproject(&pool, &edge_id)

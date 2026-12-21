@@ -46,7 +46,7 @@ impl CloudMetrics {
         let registry = rhizo_telemetry::registry();
         rhizo_telemetry::metrics::register_build_info(
             env!("CARGO_PKG_NAME"),
-            env!("CARGO_PKG_VERSION"),
+            env!("RHIZO_BUILD_VERSION"),
         )?;
         registry.register(Box::new(ingested.clone()))?;
         registry.register(Box::new(duration.clone()))?;
@@ -90,7 +90,7 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn live() -> Json<Value> {
-    Json(json!({"status":"live","version":env!("CARGO_PKG_VERSION")}))
+    Json(json!({"status":"live","version":env!("RHIZO_BUILD_VERSION")}))
 }
 async fn ready(State(s): State<Arc<AppState>>) -> Response {
     match sqlx::query_scalar::<_, i32>("SELECT 1")
@@ -99,12 +99,12 @@ async fn ready(State(s): State<Arc<AppState>>) -> Response {
     {
         Ok(_) => (
             StatusCode::OK,
-            Json(json!({"status":"ready","version":env!("CARGO_PKG_VERSION"),"checks":{"postgres":"ok"}})),
+            Json(json!({"status":"ready","version":env!("RHIZO_BUILD_VERSION"),"checks":{"postgres":"ok"}})),
         )
             .into_response(),
         Err(_) => (
             StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"status":"not_ready","version":env!("CARGO_PKG_VERSION"),"checks":{"postgres":"unreachable"}})),
+            Json(json!({"status":"not_ready","version":env!("RHIZO_BUILD_VERSION"),"checks":{"postgres":"unreachable"}})),
         )
             .into_response(),
     }

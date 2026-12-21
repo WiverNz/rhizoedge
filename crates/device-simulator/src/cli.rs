@@ -577,7 +577,12 @@ pub enum CliError {
 ///
 /// Runs against a bare broker: the edge controller is not a dependency.
 #[derive(Clone, Debug, Parser)]
-#[command(name = "device-simulator", version, about, long_about = None)]
+#[command(
+    name = "device-simulator",
+    version = env!("RHIZO_BUILD_VERSION"),
+    about,
+    long_about = None
+)]
 pub struct Cli {
     /// Device identity. Also the MQTT client id and broker username (ADR-012).
     #[arg(long, value_name = "ID")]

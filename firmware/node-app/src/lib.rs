@@ -89,7 +89,7 @@ pub mod sensors;
 pub mod telemetry;
 
 /// The firmware version reported in `device.status`.
-pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("CARGO_PKG_VERSION"));
+pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));
 
 /// The compile-time limits reported read-only in `device.status`.
 ///

@@ -1161,6 +1161,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rhizo-build-info"
+version = "0.1.0"
+
+[[package]]
 name = "rhizo-mqtt-contract"
 version = "0.1.0"
 dependencies = [
@@ -1173,6 +1177,7 @@ dependencies = [
 name = "rhizo-node-app"
 version = "0.1.0"
 dependencies = [
+ "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",
  "serde",

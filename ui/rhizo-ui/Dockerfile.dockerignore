@@ -1,0 +1,12 @@
+*
+!Cargo.toml
+!crates/build-info/
+!ui/rhizo-ui/Cargo.toml
+!ui/rhizo-ui/Cargo.lock
+!ui/rhizo-ui/Trunk.toml
+!ui/rhizo-ui/build.rs
+!ui/rhizo-ui/src/
+!ui/rhizo-ui/src-tauri/icons/
+!ui/rhizo-ui/index.html
+!ui/rhizo-ui/style.css
+!ui/rhizo-ui/Caddyfile

@@ -493,7 +493,7 @@ mod tests {
         let state = state(&["--initial-moisture", "42"]);
         let (status, before) = request(&state, "GET", "/sim/state", None).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(before["firmware_version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(before["firmware_version"], env!("RHIZO_BUILD_VERSION"));
         assert_eq!(before["moisture_vwc"], 42.0);
         assert_eq!(before["leak"], "clear");
 

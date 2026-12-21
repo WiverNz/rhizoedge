@@ -31,6 +31,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/edge-controller.Dockerfile
+      args:
+        RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
     depends_on:
       mosquitto:
@@ -64,6 +66,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/device-simulator.Dockerfile
+      args:
+        RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
     depends_on:
       mosquitto:
@@ -132,6 +136,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/cloud-api.Dockerfile
+      args:
+        RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
     depends_on:
       postgres:

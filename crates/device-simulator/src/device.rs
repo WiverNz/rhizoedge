@@ -41,7 +41,7 @@ use crate::time_sync::{TimeSync, UNSYNCED_STATUS_INTERVAL_MS};
 ///
 /// It reports the crate version rather than inventing one, so a device on the
 /// broker can be traced back to a build.
-pub const FIRMWARE_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const FIRMWARE_VERSION: &str = env!("RHIZO_BUILD_VERSION");
 
 /// The simulated free heap, in bytes.
 ///

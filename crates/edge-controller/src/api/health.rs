@@ -18,13 +18,13 @@ struct Health {
 }
 
 pub async fn live() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"status":"ok","version":env!("CARGO_PKG_VERSION")}))
+    Json(serde_json::json!({"status":"ok","version":env!("RHIZO_BUILD_VERSION")}))
 }
 
 pub async fn ready(State(state): State<ApiState>) -> (StatusCode, Json<impl Serialize>) {
     let subscribed = state.metrics.connection.get() == 3;
     let body = Health {
-        version: env!("CARGO_PKG_VERSION"),
+        version: env!("RHIZO_BUILD_VERSION"),
         status: if subscribed { "ready" } else { "not_ready" },
         migrations: Check { status: "ok" },
         mqtt: Check {
@@ -100,7 +100,7 @@ mod tests {
     #[tokio::test]
     async fn release_version_matches_registry_health_and_metrics() {
         let api = crate::api::testsupport::TestApi::start().await;
-        let version = env!("CARGO_PKG_VERSION");
+        let version = env!("RHIZO_BUILD_VERSION");
         for (path, field) in [
             ("/health/live", "version"),
             ("/health/ready", "version"),

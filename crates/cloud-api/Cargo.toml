@@ -32,3 +32,6 @@ tower = { workspace = true }
 
 [lints]
 workspace = true
+
+[build-dependencies]
+rhizo-build-info = { path = "../build-info" }

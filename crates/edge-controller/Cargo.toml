@@ -69,3 +69,6 @@ uuid = { workspace = true, features = ["v4", "v7"] }
 
 [lints]
 workspace = true
+
+[build-dependencies]
+rhizo-build-info = { path = "../build-info" }

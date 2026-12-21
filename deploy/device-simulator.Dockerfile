@@ -9,6 +9,10 @@ RUN cargo chef prepare --recipe-path recipe.json
 FROM chef AS builder
 COPY --from=planner /src/recipe.json recipe.json
 RUN cargo chef cook --release --locked --package device-simulator --recipe-path recipe.json
+# `scripts/version.sh`: X.Y.Z at a release tag, X.Y.Z-dev.<commit>[.dirty]
+# otherwise. Empty builds `X.Y.Z-dev.unknown`. After `cook`, so a new commit
+# does not rebuild the dependencies.
+ARG RHIZO_BUILD_VERSION=""
 COPY . .
 RUN cargo build --release --locked --package device-simulator
 

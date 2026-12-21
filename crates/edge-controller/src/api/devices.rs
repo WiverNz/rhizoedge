@@ -110,7 +110,7 @@ pub async fn list(State(state): State<ApiState>) -> Response {
             }
         }
     }
-    Json(serde_json::json!({"devices":devices,"edge_version":env!("CARGO_PKG_VERSION")}))
+    Json(serde_json::json!({"devices":devices,"edge_version":env!("RHIZO_BUILD_VERSION")}))
         .into_response()
 }
 pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
