@@ -1,10 +1,102 @@
 //! Configuration-selected soil adapters and the SEN0601 read-only RTU subset.
+//!
+//! Every adapter is one entry in [`ADAPTERS`]. Validation, construction,
+//! capability declarations, health and fault samples are all derived from that
+//! entry, so supporting another soil probe is a new entry plus its decoder.
 use crate::ports::{SensorError, SoilReading, SoilSensor};
+use rhizo_mqtt_contract::payload::{MeasurementKind, Unit};
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, rc::Rc};
 
 /// One bounded RTU transaction. The transport returns the actual response length.
 pub type Exchange = dyn FnMut(&[u8; 8], &mut [u8; 11]) -> Result<usize, SensorError>;
+
+/// The serial bus shared by every sensor of one adapter.
+type SharedBus = Rc<RefCell<Box<Exchange>>>;
+
+/// What an adapter needs from the board before it can be constructed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoilTransport {
+    /// No board peripheral.
+    None,
+    /// The board's soil serial bus.
+    SerialBus,
+}
+
+/// How one adapter builds a sensor for one configured address.
+enum Build {
+    /// Declares and samples nothing.
+    Nothing,
+    /// Needs no board transport.
+    Standalone(fn(u8) -> Box<dyn SoilSensor>),
+    /// Shares the board serial bus. The text is the error when the bus is missing.
+    OnBus(fn(u8, SharedBus) -> Box<dyn SoilSensor>, &'static str),
+}
+
+/// One supported soil adapter, keyed by its persisted configuration name.
+struct AdapterSpec {
+    /// Stable configuration name. Persisted in NVS, so never renamed.
+    key: &'static str,
+    build: Build,
+    /// Declared channels in sample order. The first is the primary reading;
+    /// the rest are companions that fail together with it.
+    channels: &'static [(MeasurementKind, Unit)],
+    /// Whether two-point moisture calibration is accepted.
+    calibration: bool,
+    /// Whether a successful read proves a physical sensor is present.
+    reports_presence: bool,
+}
+impl AdapterSpec {
+    fn transport(&self) -> SoilTransport {
+        match self.build {
+            Build::OnBus(..) => SoilTransport::SerialBus,
+            Build::Nothing | Build::Standalone(_) => SoilTransport::None,
+        }
+    }
+}
+
+/// Every supported soil adapter. Keys must stay unique and stable.
+static ADAPTERS: &[AdapterSpec] = &[
+    AdapterSpec {
+        key: "none",
+        build: Build::Nothing,
+        channels: &[],
+        calibration: false,
+        reports_presence: false,
+    },
+    AdapterSpec {
+        key: "fake",
+        build: Build::Standalone(|_| Box::new(crate::fakes::FakeSoil::reading(32.5))),
+        channels: &[(MeasurementKind::SoilMoisture, Unit::VwcPercent)],
+        // A calibrated fake would look like trusted soil data.
+        calibration: false,
+        reports_presence: false,
+    },
+    AdapterSpec {
+        key: "sen0601",
+        build: Build::OnBus(
+            |address, bus| Box::new(Sen0601 { address, bus }),
+            "SEN0601 requires a board UART",
+        ),
+        channels: &[
+            (MeasurementKind::SoilMoisture, Unit::VwcPercent),
+            (MeasurementKind::SoilTemperature, Unit::Celsius),
+            (MeasurementKind::SoilEc, Unit::UsCm),
+        ],
+        calibration: true,
+        reports_presence: true,
+    },
+];
+
+/// Console error texts, kept byte-for-byte. A test checks that every key they
+/// name is in the table and that the calibration text names exactly the
+/// calibratable adapters.
+const UNKNOWN_ADAPTER: &str = "unknown soil adapter: use none, fake, or sen0601";
+const NOT_CALIBRATABLE: &str = "only sen0601 can be calibrated";
+
+fn find(table: &'static [AdapterSpec], key: &str) -> Result<&'static AdapterSpec, &'static str> {
+    table.iter().find(|a| a.key == key).ok_or(UNKNOWN_ADAPTER)
+}
 
 /// Local hardware configuration, persisted by the existing provisioning console.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,9 +174,22 @@ impl Default for SoilConfig {
 impl SoilConfig {
     /// Reject unsupported adapters and ambiguous bus configurations.
     pub fn validate(&self) -> Result<(), &'static str> {
-        if !matches!(self.kind.as_str(), "none" | "fake" | "sen0601") {
-            return Err("unknown soil adapter: use none, fake, or sen0601");
-        }
+        self.validate_with(ADAPTERS).map(|_| ())
+    }
+
+    /// The board transport the selected adapter needs.
+    ///
+    /// # Errors
+    /// If the configuration is invalid.
+    pub fn transport(&self) -> Result<SoilTransport, &'static str> {
+        Ok(self.validate_with(ADAPTERS)?.transport())
+    }
+
+    fn validate_with(
+        &self,
+        table: &'static [AdapterSpec],
+    ) -> Result<&'static AdapterSpec, &'static str> {
+        let adapter = find(table, &self.kind)?;
         if self.addresses.is_empty()
             || self.addresses.len() > 3
             || self
@@ -95,9 +200,8 @@ impl SoilConfig {
         {
             return Err("soil requires 1-3 unique addresses in 1..=254");
         }
-        // A calibrated fake would look like trusted soil data.
-        if !self.calibrations.is_empty() && self.kind != "sen0601" {
-            return Err("only sen0601 can be calibrated");
+        if !self.calibrations.is_empty() && !adapter.calibration {
+            return Err(NOT_CALIBRATABLE);
         }
         for (i, calibration) in self.calibrations.iter().enumerate() {
             calibration.validate()?;
@@ -109,7 +213,7 @@ impl SoilConfig {
                 return Err("soil-cal needs one configured sensor address");
             }
         }
-        Ok(())
+        Ok(adapter)
     }
 
     /// This configuration with one calibration set or cleared, from console
@@ -215,34 +319,35 @@ impl SoilSensor for Sen0601 {
 /// Selected adapters, sharing a single serial bus and the existing telemetry path.
 pub struct SoilAdapters {
     config: SoilConfig,
+    adapter: &'static AdapterSpec,
     sensors: Vec<Box<dyn SoilSensor>>,
     capabilities: Vec<rhizo_mqtt_contract::payload::SensorCapability>,
 }
 impl SoilAdapters {
     /// Construct once at boot. Fake/absent modes never require a bus.
     pub fn new(config: SoilConfig, bus: Option<Box<Exchange>>) -> Result<Self, &'static str> {
-        config.validate()?;
-        let mut sensors: Vec<Box<dyn SoilSensor>> = Vec::new();
-        match config.kind.as_str() {
-            "sen0601" => {
-                let bus = Rc::new(RefCell::new(bus.ok_or("SEN0601 requires a board UART")?));
-                for address in &config.addresses {
-                    sensors.push(Box::new(Sen0601 {
-                        address: *address,
-                        bus: bus.clone(),
-                    }));
-                }
+        Self::with_table(config, bus, ADAPTERS)
+    }
+
+    fn with_table(
+        config: SoilConfig,
+        bus: Option<Box<Exchange>>,
+        table: &'static [AdapterSpec],
+    ) -> Result<Self, &'static str> {
+        let adapter = config.validate_with(table)?;
+        let sensors: Vec<Box<dyn SoilSensor>> = match adapter.build {
+            Build::Nothing => Vec::new(),
+            Build::Standalone(build) => config.addresses.iter().map(|a| build(*a)).collect(),
+            Build::OnBus(build, missing) => {
+                let bus: SharedBus = Rc::new(RefCell::new(bus.ok_or(missing)?));
+                config
+                    .addresses
+                    .iter()
+                    .map(|a| build(*a, bus.clone()))
+                    .collect()
             }
-            "fake" => {
-                for _ in &config.addresses {
-                    sensors.push(Box::new(crate::fakes::FakeSoil::reading(32.5)));
-                }
-            }
-            _ => {}
-        }
-        use rhizo_mqtt_contract::payload::{
-            MeasurementKind, MeasurementPoint, SensorCapability, SensorId,
         };
+        use rhizo_mqtt_contract::payload::{MeasurementPoint, SensorCapability, SensorId};
         let capabilities = config
             .addresses
             .iter()
@@ -254,15 +359,7 @@ impl SoilAdapters {
                         .unwrap_or_else(|_| unreachable!("valid sensor id")),
                     point: MeasurementPoint::parse(&id)
                         .unwrap_or_else(|_| unreachable!("valid point")),
-                    kinds: if config.kind == "sen0601" {
-                        vec![
-                            MeasurementKind::SoilMoisture,
-                            MeasurementKind::SoilTemperature,
-                            MeasurementKind::SoilEc,
-                        ]
-                    } else {
-                        vec![MeasurementKind::SoilMoisture]
-                    },
+                    kinds: adapter.channels.iter().map(|(k, _)| k.clone()).collect(),
                     present: false,
                     healthy: false,
                     errors: 0,
@@ -272,6 +369,7 @@ impl SoilAdapters {
             .collect();
         Ok(Self {
             config,
+            adapter,
             sensors,
             capabilities,
         })
@@ -289,7 +387,7 @@ impl SoilAdapters {
         batch: &mut rhizo_mqtt_contract::payload::TelemetryBatch,
     ) -> crate::telemetry::SensorErrors {
         use rhizo_mqtt_contract::payload::{
-            CalibrationRef, MeasurementKind, MeasurementValue, Quality, Unit,
+            CalibrationRef, MeasurementValue, Quality,
         };
         let mut errors = crate::telemetry::SensorErrors::default();
         for ((capability, soil), address) in self
@@ -315,18 +413,16 @@ impl SoilAdapters {
             errors.read_failures += current.read_failures;
             errors.not_present += current.not_present;
             errors.warmup_incomplete += current.warmup_incomplete;
-            capability.present = self.config.kind == "sen0601" && current.total() == 0;
+            capability.present = self.adapter.reports_presence && current.total() == 0;
             capability.healthy = capability.present;
             capability.errors = capability.errors.saturating_add(current.total());
-            if self.config.kind == "sen0601" && current.total() > 0 {
-                // The whole register read failed, including its companion channels.
-                for (kind, unit) in [
-                    (MeasurementKind::SoilTemperature, Unit::Celsius),
-                    (MeasurementKind::SoilEc, Unit::UsCm),
-                ] {
-                    let mut failed = readings.samples[0].clone();
-                    failed.kind = kind;
-                    failed.unit = unit;
+            if let (true, Some(primary)) = (current.total() > 0, readings.samples.first().cloned())
+            {
+                // The whole read failed, including its declared companion channels.
+                for (kind, unit) in self.adapter.channels.iter().skip(1) {
+                    let mut failed = primary.clone();
+                    failed.kind = kind.clone();
+                    failed.unit = *unit;
                     readings.samples.push(failed);
                 }
             }
@@ -587,5 +683,126 @@ mod tests {
         console.handle("provision soil sen0601", &mut state);
         console.handle("provision commit", &mut state);
         assert_eq!(state.provisioning.soil.addresses, vec![1]);
+    }
+    #[test]
+    fn adapter_keys_are_unique_and_error_texts_match_the_table() {
+        for (i, adapter) in ADAPTERS.iter().enumerate() {
+            assert!(
+                ADAPTERS[..i].iter().all(|a| a.key != adapter.key),
+                "duplicate adapter key {}",
+                adapter.key
+            );
+        }
+        assert!(find(ADAPTERS, &SoilConfig::default().kind).is_ok());
+        let named = UNKNOWN_ADAPTER
+            .strip_prefix("unknown soil adapter: use ")
+            .unwrap()
+            .split(", ")
+            .map(|w| w.trim_start_matches("or "));
+        for key in named {
+            assert!(find(ADAPTERS, key).is_ok(), "{key} is not an adapter");
+        }
+        let calibratable: Vec<_> = ADAPTERS
+            .iter()
+            .filter(|a| a.calibration)
+            .map(|a| a.key)
+            .collect();
+        assert_eq!(calibratable, ["sen0601"], "update NOT_CALIBRATABLE");
+        assert!(NOT_CALIBRATABLE.contains(calibratable[0]));
+    }
+    #[test]
+    fn unknown_selector_and_missing_bus_are_rejected() {
+        assert_eq!(config("typo", &[1]).validate(), Err(UNKNOWN_ADAPTER));
+        assert_eq!(config("typo", &[1]).transport(), Err(UNKNOWN_ADAPTER));
+        assert_eq!(
+            SoilAdapters::new(config("typo", &[1]), None).err(),
+            Some(UNKNOWN_ADAPTER)
+        );
+        assert_eq!(
+            config("sen0601", &[1]).transport(),
+            Ok(SoilTransport::SerialBus)
+        );
+        for kind in ["none", "fake"] {
+            assert_eq!(config(kind, &[1]).transport(), Ok(SoilTransport::None));
+        }
+        assert_eq!(
+            SoilAdapters::new(config("sen0601", &[1]), None).err(),
+            Some("SEN0601 requires a board UART")
+        );
+    }
+
+    struct Probe(u8);
+    impl SoilSensor for Probe {
+        fn read(&mut self) -> Result<SoilReading, SensorError> {
+            if self.0 == 2 {
+                return Err(SensorError::ReadFailed);
+            }
+            Ok(SoilReading {
+                vwc_percent: 40.0,
+                temperature_c: Some(20.0),
+                ec_us_cm: None,
+            })
+        }
+    }
+    /// A second probe exactly as a contributor would add it: one table entry.
+    static WITH_PROBE: &[AdapterSpec] = &[AdapterSpec {
+        key: "probe-x",
+        build: Build::OnBus(|address, _bus| Box::new(Probe(address)), "probe-x needs a bus"),
+        channels: &[
+            (MeasurementKind::SoilMoisture, Unit::VwcPercent),
+            (MeasurementKind::SoilTemperature, Unit::Celsius),
+        ],
+        calibration: false,
+        reports_presence: true,
+    }];
+    #[test]
+    fn a_new_table_entry_needs_no_other_edit() {
+        let probe = config("probe-x", &[1, 2]);
+        let adapter = probe.validate_with(WITH_PROBE).unwrap();
+        assert_eq!(adapter.transport(), SoilTransport::SerialBus);
+        assert_eq!(
+            SoilAdapters::with_table(probe.clone(), None, WITH_PROBE).err(),
+            Some("probe-x needs a bus")
+        );
+        let mut calibrated = probe.clone();
+        calibrated.calibrations.push(SoilCalibration {
+            address: 1,
+            raw_low: 100,
+            vwc_low: 100,
+            raw_high: 300,
+            vwc_high: 300,
+        });
+        assert_eq!(
+            calibrated.validate_with(WITH_PROBE).err(),
+            Some(NOT_CALIBRATABLE)
+        );
+
+        let bus: Box<Exchange> = Box::new(|_, _| Err(SensorError::ReadFailed));
+        let mut soil = SoilAdapters::with_table(probe, Some(bus), WITH_PROBE).unwrap();
+        let declared = soil.capabilities();
+        assert_eq!(declared.len(), 2);
+        assert_eq!(
+            declared[0].kinds,
+            [MeasurementKind::SoilMoisture, MeasurementKind::SoilTemperature]
+        );
+        let mut readings = batch();
+        soil.sample(&mut readings);
+        assert!(readings.validate().is_ok());
+        let health = soil.capabilities();
+        assert!(health[0].present && health[0].healthy);
+        assert!(!health[1].present && health[1].errors == 1);
+        let failed: Vec<_> = readings
+            .samples
+            .iter()
+            .filter(|s| s.point.as_str() == "soil-2")
+            .map(|s| (s.kind.clone(), s.quality))
+            .collect();
+        assert_eq!(
+            failed,
+            [
+                (MeasurementKind::SoilMoisture, Quality::Fault),
+                (MeasurementKind::SoilTemperature, Quality::Fault)
+            ]
+        );
     }
 }

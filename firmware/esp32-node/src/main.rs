@@ -158,20 +158,27 @@ fn main() {
     hal::console::before_network(&mut state, &mut nvs, &mut watchdog);
 
     let soil_config = state.provisioning.soil.clone();
-    if let Err(error) = soil_config.validate() {
-        log::error!("soil configuration: {error}");
-        halt();
-    }
-    let bus = if soil_config.kind == "sen0601" {
-        match board.soil_bus.take().map(|factory| factory()) {
-            Some(Ok(bus)) => Some(bus),
-            _ => {
-                log::error!("SEN0601 UART unavailable on this board profile");
-                halt();
+    let transport = match soil_config.transport() {
+        Ok(transport) => transport,
+        Err(error) => {
+            log::error!("soil configuration: {error}");
+            halt();
+        }
+    };
+    let bus = match transport {
+        rhizo_node_app::sensors::SoilTransport::SerialBus => {
+            match board.soil_bus.take().map(|factory| factory()) {
+                Some(Ok(bus)) => Some(bus),
+                _ => {
+                    log::error!(
+                        "soil adapter {} needs a UART unavailable on this board profile",
+                        soil_config.kind
+                    );
+                    halt();
+                }
             }
         }
-    } else {
-        None
+        rhizo_node_app::sensors::SoilTransport::None => None,
     };
     let mut soil = match rhizo_node_app::sensors::SoilAdapters::new(soil_config, bus) {
         Ok(soil) => soil,
