@@ -626,6 +626,44 @@ More: [local development](docs/testing/local-development.md) - watching MQTT
 directly, injecting faults through the simulator's control API, and what each
 symptom usually means.
 
+## Releases and running versions
+
+The root Cargo workspace owns the release number. The release scripts keep the
+host, node application, ESP32 binary, Soil telemetry UI and Tauri shell in sync,
+including local packages in all five lockfiles. MQTT protocol, database schema
+and device configuration versions have separate lifecycles.
+
+Use Git and Python 3.11+ from a checkout with the relevant tags. Preview a
+patch, minor, major or explicit higher X.Y.Z release with either command.
+
+```bash
+./scripts/release.sh minor --dry-run
+```
+
+```powershell
+.\scripts\release.ps1 minor -DryRun
+```
+
+Omit the bump for a patch. Use `--check` or `-Check` alone to check consistency
+as CI does. Remove the dry-run switch to prepare a release from a clean branch.
+After confirmation the script updates metadata, creates a local release commit
+and adds an annotated `vX.Y.Z` tag. Use `--yes` or `-Yes` to skip confirmation.
+Every run, dry runs included, refuses a tag that already exists on origin and a
+branch that is behind origin; unreachable origin only stops `--push`. `--push`
+or `-Push` pushes the current branch and tag atomically. If a step fails, inspect Git status and history before retrying.
+Build and deploy from the tag separately. Existing processes and flashed nodes
+keep their previous versions until updated.
+
+- Soil telemetry shows the UI build and the last Edge version returned by
+  `GET /api/v1/devices` (`edge_version`). Older servers show as unknown.
+  The selected device reports its own firmware version in the status row.
+- Edge and Cloud expose `version` on `/health/live` and `/health/ready`.
+  Scrape `/metrics` for `rhizo_build_info{component="edge-controller",version="X.Y.Z"} 1`
+  or the corresponding `cloud-api` series.
+- Check startup logs for Edge, Cloud, simulator and firmware. Host binaries
+  also accept `--version`. The simulator exposes `firmware_version` on
+  `GET /sim/state` and in MQTT status.
+
 ## Development flow
 
 ```text

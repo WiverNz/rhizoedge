@@ -128,7 +128,8 @@ class Edge:
             return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply({"types": TYPES})
         parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
         if parts == [""]:
-            return reply({"devices": self.devices})
+            return reply({"devices": self.devices} if self.mode == "old" else
+                         {"devices": self.devices, "edge_version": "9.8.7"})
         name, what = parts[0], parts[-1]
         now = int(time.time() * 1000)
         if what == "latest":
@@ -704,6 +705,7 @@ def check_reconnect(page, edge):
 def check_older_edge(page, edge, url):
     edge.mode = "old"
     open_page(page, url)
+    expect(page.locator(".top small")).to_contain_text("Edge unknown")
     assert [q[1] for q in edge.queries[-2:]] == ["series", "history"]
     for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True),
                       ("Export events", True)):
@@ -720,6 +722,7 @@ def run(page, url, saves_files):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
     open_page(page, url)
+    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9.]+ · Edge v9\.8\.7"))
     assert page.locator("#device").input_value() == "node-a"
     for name, check in (
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),

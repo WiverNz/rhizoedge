@@ -59,8 +59,9 @@ fn main() {
     };
     board.pump.off();
     log::info!(
-        "boot: pump de-energised first (board profile {})",
-        board::PROFILE
+        "boot: pump de-energised first (board profile {}), firmware {}",
+        board::PROFILE,
+        rhizo_node_app::FIRMWARE_VERSION
     );
 
     // ---------------------------------------------------------------- STEP 2

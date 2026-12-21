@@ -42,6 +42,20 @@ pub fn registry() -> &'static Registry {
     REGISTRY.get_or_init(Registry::new)
 }
 
+/// Register one constant series per running service, independent of fleet size.
+pub fn register_build_info(
+    component: &'static str,
+    version: &'static str,
+) -> Result<(), prometheus::Error> {
+    let info = prometheus::IntGauge::with_opts(
+        Opts::new("rhizo_build_info", "Running Rhizo service release")
+            .const_label("component", component)
+            .const_label("version", version),
+    )?;
+    info.set(1);
+    registry().register(Box::new(info))
+}
+
 /// Caches of already-registered metrics, keyed by name, so registration is
 /// idempotent. Each `prometheus` metric handle is internally an `Arc`, so
 /// cloning one out of the cache is cheap and shares the same counter.

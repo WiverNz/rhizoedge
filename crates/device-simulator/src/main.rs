@@ -52,6 +52,7 @@ async fn run(cli: Cli) -> ExitCode {
     let _entered = span.enter();
 
     tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
         broker = %cli.broker,
         time_scale = cli.time_scale,
         telemetry_interval_seconds = cli.telemetry_interval,

@@ -64,6 +64,10 @@ impl Metrics {
             return Ok(existing.clone());
         }
         let r = rhizo_telemetry::registry();
+        rhizo_telemetry::metrics::register_build_info(
+            env!("CARGO_PKG_NAME"),
+            env!("CARGO_PKG_VERSION"),
+        )?;
         macro_rules! reg {
             ($m:expr) => {{
                 let m = $m;

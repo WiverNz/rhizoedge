@@ -42,6 +42,10 @@ async fn start() -> Result<(), String> {
         .parsed_format()
         .map_err(|e| e.to_string())?;
     rhizo_telemetry::init_tracing(format, &loaded.config.log.level).map_err(|e| e.to_string())?;
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        "edge controller starting"
+    );
     loaded.emit_warnings();
     let c = loaded.config;
     let metrics = Metrics::new().map_err(|e| e.to_string())?;

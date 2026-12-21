@@ -10,6 +10,7 @@ struct Check {
 }
 #[derive(Serialize)]
 struct Health {
+    version: &'static str,
     status: &'static str,
     migrations: Check,
     mqtt: Check,
@@ -17,12 +18,13 @@ struct Health {
 }
 
 pub async fn live() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"status":"ok"}))
+    Json(serde_json::json!({"status":"ok","version":env!("CARGO_PKG_VERSION")}))
 }
 
 pub async fn ready(State(state): State<ApiState>) -> (StatusCode, Json<impl Serialize>) {
     let subscribed = state.metrics.connection.get() == 3;
     let body = Health {
+        version: env!("CARGO_PKG_VERSION"),
         status: if subscribed { "ready" } else { "not_ready" },
         migrations: Check { status: "ok" },
         mqtt: Check {
@@ -95,6 +97,22 @@ mod tests {
             retention: crate::config::RetentionConfig::default(),
         }
     }
+    #[tokio::test]
+    async fn release_version_matches_registry_health_and_metrics() {
+        let api = crate::api::testsupport::TestApi::start().await;
+        let version = env!("CARGO_PKG_VERSION");
+        for (path, field) in [
+            ("/health/live", "version"),
+            ("/health/ready", "version"),
+            ("/api/v1/devices", "edge_version"),
+        ] {
+            assert_eq!(api.get(path).await.1[field], version);
+        }
+        let expected =
+            format!(r#"rhizo_build_info{{component="edge-controller",version="{version}"}} 1"#);
+        assert!(rhizo_telemetry::render_prometheus().contains(&expected));
+    }
+
     #[tokio::test]
     async fn subscribed_is_ready_and_cloud_is_not_a_check() {
         let _guard = gauge_lock().lock().await;

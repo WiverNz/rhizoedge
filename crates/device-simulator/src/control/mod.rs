@@ -148,6 +148,8 @@ const fn yes() -> bool {
 /// What the device is doing, as far as the control API can see.
 #[derive(Debug, Serialize)]
 pub struct StateResponse {
+    /// Same release this simulator reports in MQTT device status.
+    pub firmware_version: &'static str,
     /// Device identity.
     pub device_id: String,
     /// Milliseconds since boot.
@@ -364,6 +366,7 @@ fn snapshot(device: &Device) -> StateResponse {
     use rhizo_mqtt_contract::safety::LeakState;
     let environment = device.environment();
     StateResponse {
+        firmware_version: crate::device::FIRMWARE_VERSION,
         device_id: device.device_id().to_string(),
         uptime_ms: device.uptime_ms(),
         connected: device.is_connected(),
@@ -490,6 +493,7 @@ mod tests {
         let state = state(&["--initial-moisture", "42"]);
         let (status, before) = request(&state, "GET", "/sim/state", None).await;
         assert_eq!(status, StatusCode::OK);
+        assert_eq!(before["firmware_version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(before["moisture_vwc"], 42.0);
         assert_eq!(before["leak"], "clear");
 

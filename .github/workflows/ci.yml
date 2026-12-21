@@ -44,6 +44,10 @@ jobs:
 
       # No toolchain action and no cache: `rust-toolchain.toml` pins the
       # version, and the runner's preinstalled rustup honours it.
+      - name: Check release versions
+        run: |
+          ./scripts/release.sh --check
+          python3 scripts/test_release.py
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
 

@@ -23,7 +23,7 @@
 </style>
 </head>
 <body>
-<h1>Rhizo Edge</h1>
+<h1>Rhizo Edge <small id="edge-version"></small></h1>
 
 <section>
   <label>Plant <select id="plant"></select></label>
@@ -109,6 +109,7 @@ function reading(kind, sample) {
 async function refresh() {
   try {
     const [plants, found] = await Promise.all([api("GET", "/plants"), api("GET", "/devices")]);
+    document.getElementById("edge-version").textContent = found.edge_version ? "v" + found.edge_version : "";
     devices = found.devices;
     const select = $("plant"), chosen = select.value;
     select.replaceChildren(...plants.plants.map(p => new Option(p.name, p.plant_id)));

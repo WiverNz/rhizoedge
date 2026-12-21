@@ -34,6 +34,7 @@ const PRESETS: [(i64, &str, &str); 9] = [
 
 #[derive(Deserialize)]
 struct Registry {
+    edge_version: Option<String>,
     devices: Vec<Device>,
 }
 #[derive(Deserialize)]
@@ -107,6 +108,7 @@ pub struct Ctx {
     pub selection: RwSignal<Option<(i64, i64)>>,
     /// Read by assistive technology after keyboard movement.
     pub announce: RwSignal<String>,
+    edge_version: RwSignal<Option<String>>,
     devices: RwSignal<Vec<Device>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
@@ -245,13 +247,14 @@ impl Ctx {
     /// arrives, and its age keeps counting.
     async fn fetch(self, generation: u64) -> Result<(), String> {
         let current = move || generation == self.generation.get_value();
-        let mut devices = get::<Registry>("", 4000)
-            .await
-            .map_err(Failure::text)?
-            .devices;
+        let Registry {
+            mut devices,
+            edge_version,
+        } = get::<Registry>("", 4000).await.map_err(Failure::text)?;
         if !current() {
             return Ok(());
         }
+        self.edge_version.set(edge_version);
         devices.sort_by(|a, b| a.device_id.cmp(&b.device_id));
         if self.selected.with_untracked(String::is_empty)
             // Prefer a reporting node over historical simulator entries.
@@ -555,6 +558,7 @@ pub fn Dashboard() -> impl IntoView {
         cursor: RwSignal::new(None),
         selection: RwSignal::new(None),
         announce: RwSignal::new(String::new()),
+        edge_version: RwSignal::new(None),
         devices: RwSignal::new(Vec::new()),
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
@@ -653,6 +657,10 @@ fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
         <header class="top">
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
             <h1>{t("title")}</h1>
+            <small class="muted">
+                "UI v"{env!("CARGO_PKG_VERSION")}" · Edge "
+                {move || ctx.edge_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
+            </small>
             <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {
                 let code=event_target_value(&e);
                 if let Some(i)=LANGUAGES.iter().position(|l|l.code==code){
