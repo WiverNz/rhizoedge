@@ -140,6 +140,7 @@ Reuse these issues; do not generate a new validation project:
 | Extended HIL-1…HIL-7 campaigns | Repeated reset/power-cut matrices, endurance and exhaustive fault injection later; essential driver behavior remains a pre-actuation gate |
 | M12-005, M12-007, M12-009, M12-011, M12-012, M12-015…M12-018 | Rich device/history/cloud views, charts, packaging and multi-platform CI after usable controls |
 | M13…M16 | Fleet/scalability, field/Helm, adaptive models and new delivery witnesses after real usage establishes need |
+| Additional boards: FireBeetle 2 ESP32-C6, XIAO ESP32-C6, Olimex ESP32-C6-DevKit-Lipo, Raspberry Pi Pico 2 W ([assessment](docs/DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)) | Parallel track below; never gates the first watering prototype on the DevKitM-1 |
 | Cross-platform device modules and plugins ([assessment](docs/DEVICE_EXTENSIBILITY.md#cross-platform-modules)) | Stages below; no runtime now |
 | Additional cloud and production reliability work | Existing optional cloud stays available but disabled for the prototype; no new cloud dependency |
 
@@ -162,6 +163,26 @@ IDs, so these stages are tracked here until they are scheduled:
    install without an Edge rebuild, and rollback. Native `.so`/`.dll` is the
    preferred direction, to be confirmed with the first real plugin. Plugins are
    permanently monitoring-only and never reach the pump path. ESP32 firmware has no runtime plugins.
+
+### Additional boards and hardware prototyping
+
+The ESP32-C3-DevKitM-1 remains the board for M11 and the first supervised
+watering. Other boards are a parallel track without new issue IDs. New boards
+are added as board profiles or as a new firmware family crate over the
+unchanged `node-app` logic:
+
+1. **Pico 2 W breadboard trial:** a Pico 2 WH with factory-soldered headers on
+   the breadboard, at 3.3 V signal level, with a virtual or indicator pump
+   output. Prerequisites: an RP2350 ADR, `node-app` on `no_std` with `alloc`,
+   and a `firmware/rp2350-node` crate.
+2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
+   ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
+   available. Prerequisites are an ADR-007 chip amendment and per-chip target
+   selection. Vendor choice affects only the board profile.
+3. **Carrier board:** a perfboard or prototype PCB with female header sockets
+   for a removable microcontroller board, screw terminals and rated pump wiring.
+4. **Pump power** on any new board or carrier only after the essential
+   pre-power checks pass for that exact combination.
 
 Use available hardware. Do not require a new sensor, driver, battery, scale,
 oscope or interlock merely to finish a checklist. Confirm any actually missing

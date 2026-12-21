@@ -27,7 +27,7 @@ driver below are design guidance. [MQTT v1](protocol/mqtt-v1.md),
 | Independent monitoring node | A separately built publisher can speak v1 with its own provisioned identity, boot and sequence tracking, status, connectivity and telemetry. Empty actuators are valid. | Follow the full device lifecycle and broker permissions. A new sensor instance needs no Edge device-type switch. A new display or control meaning needs more work. |
 | Another soil probe | `firmware/node-app/src/ports.rs` defines `SoilSensor::read` and `SoilReading` with moisture and optional temperature and EC. Host fakes exercise this path. | `sensors.rs` repeats model checks in validation, construction, calibration, declarations, health and fault handling. One model per configuration, up to three addresses. ESP startup also checks the model. |
 | Environmental sensor | Ambient temperature, humidity and illuminance already have canonical kinds and units. | `firmware/node-app/src/telemetry.rs` has fixed sensor slots. Add sampling and declaration in `firmware/esp32-node/src/run.rs` plus configuration and transport. A soil reading cannot represent a humidity-only device. |
-| ESP32 board or chip | [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) isolates pins and peripherals behind `firmware/esp32-node/src/board/`. | Add a profile, feature, exclusivity checks in `board/mod.rs` and CI coverage. XIAO is reserved. A different chip also requires reviewing `.cargo/config.toml`, target, SDK, toolchain and HAL assumptions. Keep pin selection compile-time. |
+| Board or microcontroller family | [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) isolates pins and peripherals behind `firmware/esp32-node/src/board/`. All application and safety logic is in `firmware/node-app`, which has no board dependency. | Another ESP32-C3 board needs a profile, a feature, exclusivity checks in `board/mod.rs` and CI coverage. An ESP32-C6 also needs a second target and chip configuration. A non-ESP family such as RP2350 needs its own firmware crate. See [Boards and microcontroller families](#boards-and-microcontroller-families). Keep pin selection compile-time. |
 | Another actuator | Status has a separate actuator list. | Only `irrigation_pump` has v1 control semantics. Other named variants are reserved and unfamiliar names collapse to `ActuatorKind::Unknown`. A new action needs its own reviewed commands, limits, failure behavior, binding and tests. |
 
 ### What is dynamic?
@@ -165,7 +165,7 @@ cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_voc
 | --- | --- | --- | --- |
 | Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Partly verified. On 2026-12-21, native Windows Rust (`x86_64-pc-windows-msvc`) passed the two compatibility tests in this document and `rhizo-docscheck`. A full workspace build and test on Windows has not been verified. | No Windows CI job, so a Windows regression is found only by running it locally. |
 | `firmware/node-app` adapter logic and fakes | Host tests run. | `sensors::` tests passed with native Windows Rust on 2026-12-21. The full suite has not been verified on Windows. | The same adapter source and its tests are used on both. |
-| ESP32 firmware image | CI builds the `board-devkitm1` image. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3 (`riscv32imc-esp-espidf`) has a board profile. |
+| ESP32 firmware image | CI builds the `board-devkitm1` image. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3-DevKitM-1 (`riscv32imc-esp-espidf`) has a board profile. Other boards are planned, not built. |
 | Edge deployment | Docker on Debian bookworm, x86_64 or aarch64 (Raspberry Pi per [ADR-004](adr/004-sqlite-edge-persistence-model.md)). | Not a documented deployment. | |
 | Independent MQTT v1 device | Any host or language that follows the protocol and broker permissions. | Same. | Needs no Rhizo build. |
 | Binary plugins | None. | None. | No plugin API, loader, packaging or install flow exists. |
@@ -243,6 +243,62 @@ choice with the first real third-party plugin before freezing the ABI. WASM
 stays a possible later addition for one portable artifact and stronger
 isolation. Because the ABI is data-only, a WASM host could use the same
 descriptor and functions. Neither choice changes the safety rules below.
+
+## Boards and microcontroller families
+
+The ESP32-C3-DevKitM-1 remains the reference board and the only one used for
+the first watering prototype. The boards below are planned. None has a pin map,
+a build or a measurement yet, and none blocks the prototype.
+
+### Two extension levels
+
+| Level | What changes | What does not change |
+| --- | --- | --- |
+| Board profile within a supported family | One file in `firmware/esp32-node/src/board/`, a Cargo feature, the exclusivity checks in `board/mod.rs` and a CI matrix line. A new chip in the family also needs its target, `MCU` value and ESP-IDF configuration. | `node-app`, the MQTT contract, identity, configuration semantics, persisted data model, safety logic, Edge and UI. |
+| New microcontroller family | A new firmware crate beside `esp32-node` that implements the `rhizo_node_app::ports` traits with that family's HAL, plus its own board profiles, toolchain pin, flash method and CI job. | Application and safety logic stays in `node-app` and is reused unchanged. MQTT v1, Edge and UI see an ordinary device. |
+
+`firmware/node-app` currently uses `std`, but only for `Rc`, `RefCell`,
+collections, `Error` and `mem`. Moving it to `no_std` with `alloc` is a
+mechanical import change. It is required for the first family without an
+ESP-IDF `std` environment. `rhizo-mqtt-contract` and `rhizo-policy` already
+build without `std`. `board_isolation.rs` keeps checking that no board or HAL
+code enters `node-app`.
+
+### Planned boards
+
+The three ESP32-C6 boards are equal alternatives. Pick whichever is available
+first. No code above the board profile may depend on the vendor, and no
+interface, configuration key or MQTT field may name one. Each board becomes its
+own profile file, and every board must meet the same checks.
+
+| Board | Family and target | Level | Before it can be built |
+| --- | --- | --- | --- |
+| Espressif ESP32-C3-DevKitM-1 | ESP32-C3, `riscv32imc-esp-espidf`, ESP-IDF | Reference profile, in use | Nothing. |
+| DFRobot FireBeetle 2 ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | Amend ADR-007's chip commitment, select the target and `MCU` per chip instead of fixing them in `.cargo/config.toml`, and confirm the pinout, strapping pins, on-board charger and power paths from the vendor schematic. |
+| Seeed XIAO ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | The same chip work as above, and the XIAO's antenna and RF-switch control and its limited pin count from the vendor schematic. The reserved `board-xiao-esp32c3` profile stays reserved. |
+| Olimex ESP32-C6-DevKit-Lipo | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | The same chip work as above, and the pinout, the UEXT connector, the LiPo charger, the battery and USB power paths and the USB console from the open vendor schematic. |
+| Raspberry Pi Pico 2 W (RP2350, CYW43439 radio) | RP2350, `thumbv8m.main-none-eabihf`, no ESP-IDF | New family | A new ADR for the RP2350 stack, for example Embassy with `embassy-rp`, `cyw43` and `embassy-net`. `node-app` on `no_std` with `alloc`. A `firmware/rp2350-node` crate with ports for persistent configuration in flash, watchdog, clock, console, Wi-Fi, MQTT, UART and the pump output. |
+
+The RP2350 target is a stable Rust target, so the Pico can use the pinned host
+toolchain without the ESP nightly. Flash it as UF2 in BOOTSEL mode, or with
+`probe-rs` and a debug probe. Both work from Linux and Windows. The Pico needs
+its own MQTT client and flash-storage layout, but it must produce the same
+MQTT v1 messages, identity and configuration meaning as the ESP image.
+
+### Safety for every new board
+
+A new board or carrier changes the pump's electrical path, so it repeats the
+essential pre-power checks before pump power. The pump output must stay off
+through power-up, reset, brownout, watchdog reset and flashing, which needs a
+scope capture of the control line. Put a hardware pull-down on that line rather
+than relying on the internal one. Check the chip errata. For RP2350, review
+erratum E9 on GPIO input pull-downs. The device keeps its veto, run guard and
+hard limits unchanged. A board profile cannot change limits or policy. Until a
+board passes these checks, use it with the virtual actuator or with no pump
+connected.
+
+See the [home node hardware guide](hardware/home-node-hardware-guide.md#board-expansion-and-prototype-assembly)
+for the physical prototyping sequence.
 
 ## Execution and safety boundaries
 

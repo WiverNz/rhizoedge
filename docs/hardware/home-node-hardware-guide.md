@@ -19,7 +19,7 @@ This guide follows the milestones in which hardware becomes necessary and separa
 For the installed scope, see the living [PicoScope 2205A runbook](picoscope-2205a.md):
 GPIO/AWG wiring, Windows ps2000 capture from WSL, recovery and measurement limits.
 
-The MCU remains ESP32-C3. The primary M9 board is the **official Espressif ESP32-C3-DEVKITM-1-N4X**. The older **ESP32-C3-DevKitC-02 is obsolete for this project and is not a recommended new purchase**. Generic boards with similar names are not official Espressif boards unless their manufacturer and exact revision are traceable. ESP32-C3 Super Mini and Seeed Studio XIAO ESP32-C3 boards are compact secondary/production candidates, not the M9 reference board.
+The MCU for the first prototype remains ESP32-C3. ESP32-C6 boards and the Raspberry Pi Pico 2 W are planned additions; see [Board expansion and prototype assembly](#board-expansion-and-prototype-assembly). The primary M9 board is the **official Espressif ESP32-C3-DEVKITM-1-N4X**. The older **ESP32-C3-DevKitC-02 is obsolete for this project and is not a recommended new purchase**. Generic boards with similar names are not official Espressif boards unless their manufacturer and exact revision are traceable. ESP32-C3 Super Mini and Seeed Studio XIAO ESP32-C3 boards are compact secondary/production candidates, not the M9 reference board.
 
 All concrete GPIO assignments, polarity, and peripheral construction stay in `board.rs` (or files wholly owned by that board layer). Application, safety, MQTT, sensor, and pump logic must not depend on the board.
 
@@ -257,6 +257,40 @@ LiFePO4 + ─ main fuse ─┬─ low-Iq regulator ─ controller
 **Solar increment: €65-130; complete solar variant: €255-460.**
 
 Battery autonomy is **target/TBD, never guaranteed**. Calculate it from measured complete-system sleep power, wake frequency, sensor stabilization energy, Wi-Fi/MQTT energy, watering frequency and pump energy, conversion loss, usable battery capacity under intended conditions, and safety margin. Solar additionally needs site/season generation and controller self-consumption. Never describe autonomy as unlimited.
+
+## Board expansion and prototype assembly
+
+This track runs beside the first watering prototype and never blocks it. The
+DevKitM-1 stays the M11 board. Architecture and per-board prerequisites are in
+the [device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+
+Planned boards: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6, Olimex
+ESP32-C6-DevKit-Lipo and Raspberry Pi Pico 2 W. The three ESP32-C6 boards are
+equal alternatives. Use whichever one is available first. Inspect each board and its schematic before wiring it.
+Listing it here does not verify its pinout, revision or power behavior.
+
+1. **Breadboard trial of the Pico 2 W.** Use the version with factory-soldered
+   headers (Pico 2 WH), so no soldering is needed. Power it from USB and keep
+   the breadboard at 3.3 V signal level: console, Wi-Fi and MQTT, the RS485
+   adapter on a UART, and optional I2C accessories. Represent the pump with the
+   virtual actuator or a logic-level indicator. Connect no pump, 12 V sensor
+   supply or 2.5 A path through the breadboard.
+2. **ESP32-C6 boards.** When available, bring each up the same way on the
+   breadboard after its board profile exists.
+3. **Perfboard or prototype PCB carrier.** After the breadboard wiring is
+   proven, move to a soldered carrier with female header sockets so the
+   microcontroller board can be removed and replaced. Use screw terminals for
+   external power, RS485 and the pump driver's control input. Run pump power
+   only through rated wiring and terminals, never through thin traces or
+   jumpers. Fit a hardware pull-down on the pump control line. Label the
+   carrier with its board profile. A carrier is wired for one board footprint,
+   so a different board needs its own carrier or adapter and its matching
+   compile-time profile. A socket does not make boards interchangeable at
+   runtime.
+4. **Pump power on a new board or carrier** only after the essential pre-power
+   checks in the [safety rules](#safety-rules) and the assessment pass on that
+   exact combination. The perfboard stage needs soldering tools, perfboard,
+   female headers and terminals. Check what is available before buying.
 
 ## Procurement sequence
 
