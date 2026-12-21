@@ -163,6 +163,7 @@ pub async fn persist_telemetry(
         received_at,
     )
     .await?;
+    let (taken_at, basis) = acquisition_time(envelope, received_at);
     let mut accepted = 0;
     for (sample_index, sample) in envelope.data.samples.iter().enumerate() {
         let valid = sample.validate().is_valid();
@@ -172,7 +173,7 @@ pub async fn persist_telemetry(
             &batch_id,
             sample,
             valid,
-            received_at,
+            (taken_at, basis),
             envelope.device_time_ms.map(|v| v.0),
             envelope.boot_id.as_ref().map(ToString::to_string),
             envelope.sequence,
@@ -211,6 +212,25 @@ pub async fn persist_telemetry(
     Ok((Dedup::New, accepted))
 }
 
+/// When a batch's readings were taken, on the edge's timeline, and how that is
+/// known. Never later than its arrival: a reading cannot come from the future,
+/// and a device clock ahead of the edge must not place it there.
+#[must_use]
+pub fn acquisition_time(
+    envelope: &Envelope<rhizo_mqtt_contract::payload::TelemetryBatch>,
+    received_at: i64,
+) -> (i64, &'static str) {
+    let Some(age) = envelope.data.age_ms.and_then(|a| i64::try_from(a).ok()) else {
+        return (received_at, "arrival");
+    };
+    match envelope.device_time_ms {
+        Some(sent) if envelope.clock_synced == Some(true) => {
+            (sent.0.min(received_at).saturating_sub(age), "device_clock")
+        }
+        _ => (received_at.saturating_sub(age), "arrival_offset"),
+    }
+}
+
 #[allow(
     clippy::too_many_arguments,
     reason = "one explicit value per narrow measurement column keeps the SQL reviewable"
@@ -221,7 +241,7 @@ async fn insert_sample(
     batch: &str,
     s: &MeasurementSample,
     valid: bool,
-    received: i64,
+    (received, basis): (i64, &str),
     device_time: Option<i64>,
     boot: Option<String>,
     sequence: Option<u64>,
@@ -245,26 +265,27 @@ async fn insert_sample(
     let quality = json_name(&s.quality)?;
     let calibration_ref = s.calibration_ref.as_ref().map(|v| v.as_str());
     let sequence = sequence.map(|v| v as i64);
-    sqlx::query!(
-        "INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,calibration_ref,received_at,device_time_ms,boot_id,sequence,batch_id,origin,source_message_id,sample_index) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        device,
-        sensor_id,
-        point,
-        kind,
-        num,
-        bval,
-        unit,
-        quality,
-        calibration_ref,
-        received,
-        device_time,
-        boot,
-        sequence,
-        batch,
-        origin,
-        source_message_id,
-        sample_index
+    sqlx::query(
+        "INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,calibration_ref,received_at,device_time_ms,boot_id,sequence,batch_id,origin,source_message_id,sample_index,time_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )
+    .bind(device)
+    .bind(sensor_id)
+    .bind(point)
+    .bind(kind)
+    .bind(num)
+    .bind(bval)
+    .bind(unit)
+    .bind(quality)
+    .bind(calibration_ref)
+    .bind(received)
+    .bind(device_time)
+    .bind(boot)
+    .bind(sequence)
+    .bind(batch)
+    .bind(origin)
+    .bind(source_message_id)
+    .bind(sample_index)
+    .bind(basis)
     .execute(&mut **tx)
     .await
     .map_err(StorageError::from_sqlx)?;

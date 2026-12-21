@@ -383,6 +383,7 @@ mod tests {
     }
     fn batch() -> TelemetryBatch {
         TelemetryBatch {
+            age_ms: None,
             batch_id: uuid::Uuid::nil(),
             samples: vec![],
         }

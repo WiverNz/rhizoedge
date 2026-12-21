@@ -302,7 +302,8 @@ mod tests {
                 "batch_id",
                 "origin",
                 "source_message_id",
-                "sample_index"
+                "sample_index",
+                "time_basis"
             ]
         );
 

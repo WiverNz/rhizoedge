@@ -36,9 +36,12 @@ pub const TELEMETRY_RING: usize = 16;
 /// A bounded ring of batches waiting for a connection.
 #[derive(Clone, Debug, Default)]
 pub struct TelemetryRing {
-    batches: Vec<TelemetryBatch>,
+    /// Each batch with the monotonic instant its readings were taken.
+    batches: Vec<(u64, TelemetryBatch)>,
     /// How many batches have been dropped because the ring was full.
     pub dropped: u32,
+    /// When the newest reading was taken, published or buffered.
+    last_taken_ms: Option<u64>,
 }
 
 impl TelemetryRing {
@@ -61,8 +64,10 @@ impl TelemetryRing {
     }
 
     /// Buffers a batch, dropping the oldest when full.
-    pub fn push(&mut self, batch: TelemetryBatch) {
-        self.batches.push(batch);
+    /// Buffers a batch whose readings were taken at `taken_mono_ms`.
+    pub fn push(&mut self, batch: TelemetryBatch, taken_mono_ms: u64) {
+        self.last_taken_ms = Some(taken_mono_ms);
+        self.batches.push((taken_mono_ms, batch));
         while self.batches.len() > TELEMETRY_RING {
             self.batches.remove(0);
             self.dropped = self.dropped.saturating_add(1);
@@ -70,8 +75,26 @@ impl TelemetryRing {
     }
 
     /// Takes everything buffered, oldest first.
-    pub fn drain(&mut self) -> Vec<TelemetryBatch> {
+    /// When the next reading is due, whatever path took the last one. It
+    /// outlives a session, so a broker that refuses every connection, and so
+    /// ends every session within seconds, does not stop the readings.
+    #[must_use]
+    pub fn next_due(&self, interval_ms: u64) -> u64 {
+        self.last_taken_ms
+            .map_or(0, |taken| taken.saturating_add(interval_ms))
+    }
+
+    /// Empties the ring, oldest first, each batch carrying its age at `now_mono_ms`.
+    /// The monotonic clock only runs within one boot and so does the ring, so
+    /// the age is exact whether or not the edge clock was ever synchronised.
+    pub fn drain(&mut self, now_mono_ms: u64) -> Vec<TelemetryBatch> {
         std::mem::take(&mut self.batches)
+            .into_iter()
+            .map(|(taken, mut batch)| {
+                batch.age_ms = Some(now_mono_ms.saturating_sub(taken));
+                batch
+            })
+            .collect()
     }
 }
 
@@ -245,7 +268,14 @@ pub fn sample(
         }
     }
 
-    (TelemetryBatch { batch_id, samples }, errors)
+    (
+        TelemetryBatch {
+            age_ms: None,
+            batch_id,
+            samples,
+        },
+        errors,
+    )
 }
 
 fn scalar(
@@ -461,17 +491,60 @@ mod tests {
     fn the_telemetry_ring_caps_at_sixteen_and_counts_what_it_drops() {
         let mut ring = TelemetryRing::new();
         for n in 0..20u128 {
-            ring.push(TelemetryBatch {
-                batch_id: Uuid::from_u128(n),
-                samples: Vec::new(),
-            });
+            ring.push(
+                TelemetryBatch {
+                    age_ms: None,
+                    batch_id: Uuid::from_u128(n),
+                    samples: Vec::new(),
+                },
+                n as u64 * 10_000,
+            );
         }
         assert_eq!(ring.len(), TELEMETRY_RING);
         assert_eq!(ring.dropped, 4);
-        let drained = ring.drain();
+        let drained = ring.drain(200_000);
         assert_eq!(drained.len(), TELEMETRY_RING);
         assert_eq!(drained[0].batch_id, Uuid::from_u128(4), "oldest dropped");
         assert!(ring.is_empty());
+        // Taken at 40 s, 50 s, ... 190 s, all sent at 200 s.
+        let ages: Vec<_> = drained.iter().map(|b| b.age_ms).collect();
+        assert_eq!(ages[0], Some(160_000));
+        assert_eq!(ages[15], Some(10_000));
+        assert!(
+            ages.windows(2).all(|w| w[0] > w[1]),
+            "oldest first, ages strictly falling"
+        );
+    }
+
+    #[test]
+    fn the_cadence_survives_draining_and_starts_at_once() {
+        let mut ring = TelemetryRing::new();
+        assert_eq!(ring.next_due(10_000), 0, "nothing read yet: due now");
+        let batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: Uuid::from_u128(1),
+            samples: Vec::new(),
+        };
+        ring.push(batch, 42_000);
+        assert_eq!(ring.next_due(10_000), 52_000);
+        let _ = ring.drain(42_100);
+        assert_eq!(
+            ring.next_due(10_000),
+            52_000,
+            "publishing is not a new reading"
+        );
+    }
+
+    #[test]
+    fn a_live_batch_is_sent_with_age_zero() {
+        let mut ring = TelemetryRing::new();
+        let batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: Uuid::from_u128(1),
+            samples: Vec::new(),
+        };
+        ring.push(batch, 93_749);
+        assert_eq!(ring.drain(93_749)[0].age_ms, Some(0));
     }
 
     #[test]

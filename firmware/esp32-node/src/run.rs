@@ -106,6 +106,11 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                         return;
                     }
                     connected = true;
+                    // On the existing cadence: the publish also flushes what
+                    // was buffered while the broker was out of reach.
+                    let interval_ms =
+                        u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
+                    next_telemetry_ms = ring.next_due(interval_ms);
                     replays.kick(now_mono);
                     // Control returns to the edge. The driver forgets its
                     // evaluation instant, so the time this session lasts is
@@ -122,7 +127,16 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                 }
                 Inbound::Message { topic, payload } => {
                     if let Some(topic) = topic {
-                        dispatch(context, session, clock, cycle, &topic, &payload, now_mono, &mut replays);
+                        dispatch(
+                            context,
+                            session,
+                            clock,
+                            cycle,
+                            &topic,
+                            &payload,
+                            now_mono,
+                            &mut replays,
+                        );
                     }
                 }
                 // Logged and otherwise ignored. A broker PUBACK is not
@@ -134,13 +148,23 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             }
         }
 
+        // Telemetry on its own cadence, with a status heartbeat every fifth.
+        let interval_ms = u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
         if !connected {
+            // The client retries the broker by itself, so an unreachable broker
+            // keeps the loop here, not in `serve_isolated`. Readings are still
+            // taken and buffered, with their age, as the isolated path does;
+            // nothing else runs, and no watering decision is made here. The
+            // ring keeps the cadence, because each refused connection ends the
+            // session and this loop starts again.
+            if now_mono >= ring.next_due(interval_ms) {
+                if let Some(batch) = read_batch(context, now_mono) {
+                    ring.push(batch, now_mono);
+                }
+            }
             FreeRtos::delay_ms(TICK_MS);
             continue;
         }
-
-        // Telemetry on its own cadence, with a status heartbeat every fifth.
-        let interval_ms = u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
         if now_mono >= next_telemetry_ms {
             next_telemetry_ms = now_mono.saturating_add(interval_ms);
             publish_telemetry(context, session, clock, ring, now_mono);
@@ -245,7 +269,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     // the same evidence the decision was made on.
     let batch = read_batch(context, now_mono);
     if let Some(batch) = batch.clone() {
-        ring.push(batch);
+        ring.push(batch, now_mono);
     }
 
     let Some(plant_id) = plant_to_evaluate(context.state).map(ToOwned::to_owned) else {
@@ -264,6 +288,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     let inputs = seam_inputs(
         &policy,
         batch.as_ref().unwrap_or(&TelemetryBatch {
+            age_ms: None,
             batch_id: uuid::Uuid::nil(),
             samples: Vec::new(),
         }),
@@ -314,6 +339,10 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
 }
 
 /// Routes one inbound message to the application logic that owns it.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct piece of loop state the handlers mutate"
+)]
 fn dispatch<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
@@ -704,8 +733,8 @@ fn publish_telemetry<N: NvsStore, P: Pump>(
     let Some(batch) = read_batch(context, now_mono) else {
         return;
     };
-    ring.push(batch);
-    for batch in ring.drain() {
+    ring.push(batch, now_mono);
+    for batch in ring.drain(now_mono) {
         let envelope = envelope_for(context, clock, MessageKind::TelemetryBatch, now_mono, batch);
         let topic = Topic::Telemetry(context.device_id.clone());
         publish(session.client(), &topic, &envelope);

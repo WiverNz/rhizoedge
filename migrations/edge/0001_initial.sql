@@ -48,7 +48,14 @@ CREATE TABLE measurements (
     value_num REAL, value_bool INTEGER, unit TEXT NOT NULL, quality TEXT NOT NULL,
     calibration_ref TEXT, received_at INTEGER NOT NULL, device_time_ms INTEGER,
     boot_id TEXT, sequence INTEGER, batch_id TEXT NOT NULL,
-    origin TEXT NOT NULL DEFAULT 'live', source_message_id TEXT, sample_index INTEGER
+    origin TEXT NOT NULL DEFAULT 'live', source_message_id TEXT, sample_index INTEGER,
+    -- How received_at, the reading's place on the timeline, was obtained:
+    -- 'arrival' (when the edge received it; late for readings buffered offline
+    -- by firmware that does not report age_ms), 'device_clock' (the device's
+    -- synchronised clock at publish minus age_ms) or 'arrival_offset' (arrival
+    -- minus age_ms; late by the transit time only). Arrival itself stays in
+    -- processed_messages.received_at.
+    time_basis TEXT NOT NULL DEFAULT 'arrival'
 );
 CREATE INDEX idx_meas_lookup ON measurements(device_id, point, kind, received_at DESC);
 -- Finds the newest row of each exact stream without reading its history.

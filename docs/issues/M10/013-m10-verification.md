@@ -122,3 +122,60 @@ every boot and reconnect.
 Not covered: losing Wi-Fi in the middle of a session (needs the access point
 switched off); long runs. Readings taken offline before the first time sync are
 published on reconnect and stored at the reconnect time, not when they were taken.
+
+## Offline timestamps and Wi-Fi reconnection, 2026-12-21
+
+**Offline readings were filed at the reconnect.** A batch kept in the
+firmware's ring while offline was published on reconnect and stored at its
+arrival: several readings within 40 ms, none where it was taken. Fixed with an
+optional `age_ms` per batch (protocol §5.2): the device's monotonic time from
+reading to publish, exact within a boot. Edge stores the reading at the
+device's synchronised clock minus `age_ms`, or at arrival minus `age_ms` when
+the device was not yet synchronised, never later than arrival, and records
+which in `measurements.time_basis` (`device_clock`, `arrival_offset`, or
+`arrival` for old firmware and history). The CSV export carries the column.
+
+**Readings during a broker outage were not taken at all.** While the broker
+refused connections the firmware stayed in its connected loop waiting, so no
+reading was read or buffered. It now reads on the usual cadence and buffers,
+without making any watering decision there; the cadence is kept by the ring
+across the failing sessions.
+
+**Wi-Fi.** The delay was retry scheduling, not the access point alone. Each
+failed association ("no AP found", reason 201, about 2.4 s) was followed by the
+rest of a fixed 15 s wait, because the driver does not retry by itself. An
+attempt now ends when the driver reports the disconnect; backoff is unchanged.
+
+| Boot with | Before (old firmware) | After (6 reboots) |
+|---|---|---|
+| no failed association | 9.0 s to IP | 9.0 s |
+| one | 27 s | 11.8 to 13.4 s |
+| two | about 45 s | 16.3 to 17.8 s |
+| four | 92 s | not seen |
+
+Reason 201 still occurs on most boots; why the first scan misses the access
+point is not known.
+
+**Physical verification, board #1**, firmware built from the working tree on
+top of `d239ed8` (ELF `ffb2ebe56f39809d...`), Edge image `e05392105e5d`. Pump
+not offered; `pump armed: false` on every boot:
+
+- 30 s broker outage, Edge reconnected first: the three readings taken during
+  the outage arrived together 10 to 39 s late and were stored at their
+  acquisition times (`device_clock`), 11 to 14 s apart, with no gap and no
+  repeated time.
+- A reading taken before the first connection at boot, stored 10.4 s before it
+  arrived.
+- Event acknowledgement unchanged: each boot that buffered events offline was
+  acknowledged on connect.
+
+STABILITY_PLACEHOLDER
+
+**Limits.** A reading taken in an earlier boot cannot be placed: the ring is in
+RAM and is lost on reboot. Readings published while Edge itself is reconnecting
+to the broker are lost, because Edge keeps a clean session by design (§5, ADR-002); after a
+70 s broker outage Edge took up to 35 s longer than the node to return. While
+the broker refuses connections the node reads only in the about 2 s of each
+attempt, so readings are 11 to 14 s apart instead of 10. Losing Wi-Fi in the
+middle of a session was not tested; it needs the access point switched off.
+

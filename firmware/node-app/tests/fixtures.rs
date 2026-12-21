@@ -78,6 +78,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<EventAck>("event-ack-first.json");
     decodes::<EventAck>("event-ack.json");
     decodes::<DeviceEventBatch>("events-replay-gap.json");
+    decodes::<DeviceEventBatch>("events-replay-prefix.json");
     decodes::<DeviceEventBatch>("events.json");
     decodes::<OfflinePolicySet>("policy-disabled.json");
     decodes::<OfflinePolicySet>("policy-enabled.json");
@@ -85,6 +86,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<DeviceStatus>("status-sleeping.json");
     decodes::<DeviceStatus>("status-with-capabilities.json");
     decodes::<TelemetryBatch>("telemetry-batch.json");
+    decodes::<TelemetryBatch>("telemetry-buffered.json");
     decodes::<TelemetryBatch>("telemetry-battery-kinds.json");
     decodes::<TelemetryBatch>("telemetry-partial.json");
     decodes::<TelemetryBatch>("telemetry-unknown.json");
@@ -104,8 +106,8 @@ fn the_named_list_covers_the_whole_corpus() {
         .collect();
     assert_eq!(
         present.len(),
-        24,
-        "the corpus has {} fixtures and this test names 24; add the new one to \
+        26,
+        "the corpus has {} fixtures and this test names 26; add the new one to \
          `every_valid_fixture_decodes_as_its_concrete_payload_type`: {present:?}",
         present.len()
     );

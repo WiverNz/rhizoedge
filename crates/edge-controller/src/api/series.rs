@@ -633,7 +633,7 @@ pub async fn series(
 }
 
 const CSV_HEADER: &str = "received_at,device_id,sensor_id,point,kind,value,unit,quality,\
-calibration_ref,origin,device_time_ms,boot_id,sequence,resolution_seconds,samples,min,max\r\n";
+calibration_ref,origin,device_time_ms,boot_id,sequence,resolution_seconds,samples,min,max,time_basis\r\n";
 
 /// Quotes a text field, and stops a spreadsheet from running it as a formula.
 pub(super) fn csv_text(text: &str) -> String {
@@ -657,7 +657,7 @@ async fn csv_page(
 ) -> Result<(String, Option<(i64, i64)>), sqlx::Error> {
     let rows = sqlx::query(
         "SELECT id,sensor_id,point,kind,value_num,unit,quality,received_at,calibration_ref,origin,
-           device_time_ms,boot_id,sequence
+           device_time_ms,boot_id,sequence,time_basis
          FROM measurements INDEXED BY idx_meas_time
          WHERE received_at BETWEEN ?1 AND ?2 AND (received_at>?1 OR id>?3) AND device_id=?4
          AND kind IN ('soil_moisture','soil_temperature','soil_ec')
@@ -697,8 +697,10 @@ async fn csv_page(
             number(row.get("sequence")),
         ];
         out.push_str(&fields.join(","));
-        // One sample, not a summary.
-        out.push_str(",,,,\r\n");
+        // One sample, not a summary; then how its time is known.
+        out.push_str(",,,,");
+        out.push_str(&text(row, "time_basis"));
+        out.push_str("\r\n");
     }
     let next = rows
         .last()
@@ -741,7 +743,8 @@ async fn csv_summaries(db: &EdgeDb, device: &str, part: Part) -> Result<String, 
                     some(c.min),
                     some(c.max),
                 ];
-                rows.push((c.first_at, line.join(",") + "\r\n"));
+                // A summary spans many readings: no single time basis.
+                rows.push((c.first_at, line.join(",") + ",\r\n"));
             }
         }
     }
@@ -1015,11 +1018,11 @@ mod tests {
         assert_eq!(lines.len() as i64, 1 + 2 + PAGE + 5);
         assert_eq!(
             lines[1],
-            "2026-08-29T11:59:58.000Z,plant-node-01,soil-1,soil-1,soil_moisture,19.5,vwc_percent,uncalibrated,\"'=a,\"\"b\",live,,,,,,,"
+            "2026-08-29T11:59:58.000Z,plant-node-01,soil-1,soil-1,soil_moisture,19.5,vwc_percent,uncalibrated,\"'=a,\"\"b\",live,,,,,,,arrival"
         );
         assert_eq!(
             lines[2],
-            "2026-08-29T11:59:59.000Z,plant-node-01,soil-1,soil-1,soil_ec,,us_cm,fault,,live,,,,,,,"
+            "2026-08-29T11:59:59.000Z,plant-node-01,soil-1,soil-1,soil_ec,,us_cm,fault,,live,,,,,,,arrival"
         );
     }
 

@@ -36,6 +36,8 @@ pub const TELEMETRY_RING: usize = 16;
 pub struct BufferedBatch {
     /// The batch itself, already assigned its `batch_id`.
     pub batch: TelemetryBatch,
+    /// When its readings were taken, on this boot's monotonic clock.
+    pub taken_ms: u64,
 }
 
 /// The bounded telemetry ring.
@@ -47,17 +49,24 @@ pub struct TelemetryRing {
 
 impl TelemetryRing {
     /// Adds a batch, evicting the oldest if the ring is full.
-    pub fn push(&mut self, batch: TelemetryBatch) {
+    pub fn push(&mut self, batch: TelemetryBatch, taken_ms: u64) {
         if self.batches.len() == TELEMETRY_RING {
             self.batches.pop_front();
             self.dropped = self.dropped.saturating_add(1);
         }
-        self.batches.push_back(BufferedBatch { batch });
+        self.batches.push_back(BufferedBatch { batch, taken_ms });
     }
 
-    /// Takes everything buffered, oldest first.
-    pub fn drain(&mut self) -> Vec<TelemetryBatch> {
-        self.batches.drain(..).map(|b| b.batch).collect()
+    /// Takes everything buffered, oldest first, each with its age at `now_ms`
+    /// (protocol §5.2), as the firmware's ring does.
+    pub fn drain(&mut self, now_ms: u64) -> Vec<TelemetryBatch> {
+        self.batches
+            .drain(..)
+            .map(|b| TelemetryBatch {
+                age_ms: Some(now_ms.saturating_sub(b.taken_ms)),
+                ..b.batch
+            })
+            .collect()
     }
 
     /// How many batches are waiting.
@@ -149,7 +158,11 @@ pub fn sample_cycle(
             });
         }
     }
-    TelemetryBatch { batch_id, samples }
+    TelemetryBatch {
+        age_ms: None,
+        batch_id,
+        samples,
+    }
 }
 
 /// Reads one kind from the models.
@@ -443,6 +456,7 @@ mod tests {
 
     fn batch(n: u128) -> TelemetryBatch {
         TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::from_u128(n),
             samples: Vec::new(),
         }
@@ -453,12 +467,22 @@ mod tests {
         let mut ring = TelemetryRing::default();
         assert!(ring.is_empty());
         for n in 0..40 {
-            ring.push(batch(n));
+            ring.push(batch(n), n as u64 * 10_000);
         }
         assert_eq!(ring.len(), TELEMETRY_RING);
         assert_eq!(ring.dropped(), 24);
-        let drained = ring.drain();
+        let drained = ring.drain(400_000);
         assert_eq!(drained.len(), TELEMETRY_RING);
+        assert_eq!(
+            drained.first().unwrap().age_ms,
+            Some(160_000),
+            "taken at 240 s"
+        );
+        assert_eq!(
+            drained.last().unwrap().age_ms,
+            Some(10_000),
+            "taken at 390 s"
+        );
         assert_eq!(
             drained.first().unwrap().batch_id,
             Uuid::from_u128(24),
@@ -472,9 +496,9 @@ mod tests {
     fn a_short_disconnect_loses_nothing() {
         let mut ring = TelemetryRing::default();
         for n in 0..TELEMETRY_RING as u128 {
-            ring.push(batch(n));
+            ring.push(batch(n), n as u64 * 10_000);
         }
         assert_eq!(ring.dropped(), 0);
-        assert_eq!(ring.drain().len(), TELEMETRY_RING);
+        assert_eq!(ring.drain(0).len(), TELEMETRY_RING);
     }
 }

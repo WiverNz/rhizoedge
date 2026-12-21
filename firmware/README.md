@@ -225,6 +225,12 @@ with no plant attached.
 The physical image has no runtime serial reader. Reboot to use the pre-network
 window; `provision unlock` is a parser command, not a wired runtime entry point.
 
+**Reconnection.** A Wi-Fi attempt ends as soon as the driver reports the
+disconnect (for example "no AP found"), then the jittered backoff applies.
+Readings taken while Wi-Fi or the broker is unreachable are kept in a 16-batch
+RAM ring and sent on reconnect with `age_ms`, so Edge stores them at the time
+they were taken. The ring does not survive a reboot.
+
 ---
 
 ## Board profiles

@@ -26,9 +26,10 @@ use esp_idf_svc::wifi::{
     AuthMethod, BlockingWifi, ClientConfiguration, Configuration, EspWifi, WifiEvent,
 };
 use std::sync::{
-    atomic::{AtomicU32, Ordering},
+    atomic::{AtomicU16, AtomicU32, Ordering},
     Arc,
 };
+use std::time::{Duration, Instant};
 
 use rhizo_node_app::ports::Rng;
 
@@ -36,6 +37,13 @@ use rhizo_node_app::ports::Rng;
 pub const BACKOFF_BASE_MS: u64 = 2_000;
 /// Backoff cap, in milliseconds.
 pub const BACKOFF_CAP_MS: u64 = 300_000;
+
+/// The longest one association attempt may take, as `BlockingWifi` allows.
+const CONNECT_LIMIT: Duration = Duration::from_secs(15);
+/// How often a pending association is checked.
+const CONNECT_POLL: Duration = Duration::from_millis(50);
+/// No disconnect reported during the current attempt.
+const NO_REASON: u16 = 0;
 
 /// The full-jitter delay before attempt number `attempt` (zero-based).
 ///
@@ -58,6 +66,8 @@ pub struct Station<'d> {
     wifi: BlockingWifi<EspWifi<'d>>,
     attempt: u32,
     diagnostic_attempt: Arc<AtomicU32>,
+    /// The reason of the last `STA_DISCONNECTED`, reset by each attempt.
+    disconnect_reason: Arc<AtomicU16>,
     _wifi_events: EspSubscription<'static, System>,
     _ip_events: EspSubscription<'static, System>,
 }
@@ -76,7 +86,13 @@ impl<'d> Station<'d> {
         trace(0, "driver_init_begin", None);
         let diagnostic_attempt = Arc::new(AtomicU32::new(0));
         let current = diagnostic_attempt.clone();
+        let disconnect_reason = Arc::new(AtomicU16::new(NO_REASON));
+        let reason_seen = disconnect_reason.clone();
         let wifi_events = sysloop.subscribe::<WifiEvent, _>(move |event| {
+            if let WifiEvent::StaDisconnected(data) = &event {
+                // Never zero: reason codes start at 1.
+                reason_seen.store(data.reason().max(1), Ordering::Relaxed);
+            }
             let (name, reason) = match event {
                 WifiEvent::StaStarted => ("sta_start", None),
                 WifiEvent::StaStopped => ("sta_stop", None),
@@ -102,6 +118,7 @@ impl<'d> Station<'d> {
             wifi,
             attempt: 0,
             diagnostic_attempt,
+            disconnect_reason,
             _wifi_events: wifi_events,
             _ip_events: ip_events,
         })
@@ -138,7 +155,7 @@ impl<'d> Station<'d> {
         let attempt = self.attempt.saturating_add(1);
         self.diagnostic_attempt.store(attempt, Ordering::Relaxed);
         trace(attempt, "connect_begin", None);
-        if let Err(error) = self.wifi.connect() {
+        if let Err(error) = self.associate() {
             trace(attempt, "connect_error", None);
             return Err(error);
         }
@@ -151,6 +168,35 @@ impl<'d> Station<'d> {
         trace(attempt, "ip_wait_end", None);
         self.attempt = 0;
         Ok(())
+    }
+
+    /// Associates, or fails as soon as the driver gives up.
+    ///
+    /// `BlockingWifi::connect` waits its full 15 s even after the driver has
+    /// reported `STA_DISCONNECTED`, and the driver does not retry on its own,
+    /// so nothing could succeed in that time. On the M10 bench that turned
+    /// four "no AP found" scans of about 2.4 s each into 91 s before the node
+    /// was online. The backoff between attempts is unchanged.
+    fn associate(&mut self) -> Result<(), esp_idf_sys::EspError> {
+        self.disconnect_reason.store(NO_REASON, Ordering::Relaxed);
+        self.wifi.wifi_mut().connect()?;
+        let started = Instant::now();
+        loop {
+            if self.wifi.wifi().is_connected()? {
+                return Ok(());
+            }
+            if self.disconnect_reason.load(Ordering::Relaxed) != NO_REASON {
+                return Err(esp_idf_sys::EspError::from_infallible::<
+                    { esp_idf_sys::ESP_ERR_WIFI_NOT_CONNECT },
+                >());
+            }
+            if started.elapsed() >= CONNECT_LIMIT {
+                return Err(esp_idf_sys::EspError::from_infallible::<
+                    { esp_idf_sys::ESP_ERR_TIMEOUT },
+                >());
+            }
+            std::thread::sleep(CONNECT_POLL);
+        }
     }
 
     /// Records a failed attempt and returns how long to wait.

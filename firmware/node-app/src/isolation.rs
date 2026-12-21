@@ -295,6 +295,7 @@ mod tests {
 
     fn empty_batch() -> TelemetryBatch {
         TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: Vec::new(),
         }
@@ -419,6 +420,7 @@ mod tests {
             calibration_ref: None,
         };
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![sample.clone()],
         };
@@ -429,6 +431,7 @@ mod tests {
 
         sample.quality = Quality::Fault;
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![sample.clone()],
         };
@@ -441,6 +444,7 @@ mod tests {
         sample.value = Some(MeasurementValue::Boolean(true));
         sample.quality = Quality::Ok;
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![sample],
         };
@@ -458,6 +462,7 @@ mod tests {
         let mut wrong_point = scalar(MeasurementKind::SoilMoisture, Unit::VwcPercent, 12.0);
         wrong_point.point = MeasurementPoint::parse("deep").expect("point");
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![wrong_point],
         };
@@ -469,6 +474,7 @@ mod tests {
         );
 
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![scalar(
                 MeasurementKind::SoilMoisture,
@@ -489,6 +495,7 @@ mod tests {
         let mut sample = scalar(MeasurementKind::TankLevel, Unit::Percent, 70.0);
         sample.quality = Quality::Suspect;
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![sample],
         };
@@ -528,6 +535,7 @@ mod tests {
 
         // A dry reading, well below the policy's 25 % trigger.
         let batch = TelemetryBatch {
+            age_ms: None,
             batch_id: Uuid::nil(),
             samples: vec![
                 scalar(MeasurementKind::SoilMoisture, Unit::VwcPercent, 10.0),

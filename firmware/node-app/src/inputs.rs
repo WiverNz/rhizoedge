@@ -155,6 +155,7 @@ mod tests {
     #[test]
     fn samples_match_the_declared_sensors_and_validate() {
         let mut batch = TelemetryBatch {
+            age_ms: None,
             batch_id: uuid::Uuid::from_u128(1),
             samples: Vec::new(),
         };

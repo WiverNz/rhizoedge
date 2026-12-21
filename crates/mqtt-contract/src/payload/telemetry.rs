@@ -290,6 +290,10 @@ pub struct TelemetryBatch {
     pub batch_id: Uuid,
     /** One to 64 samples. */
     pub samples: Vec<MeasurementSample>,
+    /** Milliseconds on the device's monotonic clock from taking the readings to
+    publishing this message (§5.2). Absent from devices built before it. */
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub age_ms: Option<u64>,
 }
 /// Batch structural validation error.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

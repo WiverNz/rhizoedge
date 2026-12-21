@@ -728,7 +728,8 @@ impl Device {
             match self.telemetry_publication(batch.clone()) {
                 Ok(p) if self.connected => publications.push(p),
                 Ok(_) => {
-                    self.telemetry_ring.push(batch);
+                    let taken = self.elapsed_ms();
+                    self.telemetry_ring.push(batch, taken);
                     if !self.power.is_battery() {
                         self.record_event(
                             EventTier::Telemetry,
@@ -1439,7 +1440,8 @@ impl Device {
         let mut publications = vec![self.status_publication(DeviceStatusValue::Online, None)?];
         // Flush the bounded ring, oldest first. A device MUST NOT flush a
         // backlog beyond it (protocol §8 step 5) - the ring is the bound.
-        for batch in self.telemetry_ring.drain() {
+        let now = self.elapsed_ms();
+        for batch in self.telemetry_ring.drain(now) {
             publications.push(self.telemetry_publication(batch)?);
         }
         // Republish any result that outlived a disconnect or a reboot. A result

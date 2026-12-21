@@ -647,6 +647,47 @@ async fn mqtt_ingress_persists_and_deduplicates_qos1() {
     );
 }
 
+/// A batch buffered offline arrives with its age and is stored where it was
+/// taken, not at the reconnect (protocol §5.2).
+#[tokio::test]
+async fn a_buffered_batch_is_stored_at_its_acquisition_time_over_mqtt() {
+    let Some(b) =
+        support::broker("a_buffered_batch_is_stored_at_its_acquisition_time_over_mqtt").await
+    else {
+        return;
+    };
+    let edge = EdgeHarness::start(&b).await;
+    publish(
+        &b,
+        include_bytes!("../../../test/fixtures/protocol/valid/telemetry-buffered.json"),
+    )
+    .await;
+    let mut stored = Vec::new();
+    for _ in 0..60 {
+        stored =
+            sqlx::query_as::<_, (i64, String)>("SELECT received_at, time_basis FROM measurements")
+                .fetch_all(edge.db.pool())
+                .await
+                .unwrap();
+        if !stored.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(stored.len(), 2, "both samples");
+    // Arrival as the edge recorded it, on the edge's own clock.
+    let arrived: i64 = sqlx::query_scalar(
+        "SELECT received_at FROM processed_messages WHERE kind='telemetry.batch'",
+    )
+    .fetch_one(edge.db.pool())
+    .await
+    .unwrap();
+    for (at, basis) in stored {
+        // Unsynchronised at publish: arrival minus the 72 s the device counted.
+        assert_eq!((at, basis.as_str()), (arrived - 72_000, "arrival_offset"));
+    }
+}
+
 #[tokio::test]
 async fn real_m2_simulator_telemetry_reaches_sqlite() {
     let Some(b) = support::broker("real_m2_simulator_telemetry_reaches_sqlite").await else {

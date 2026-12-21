@@ -347,6 +347,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 | `samples[].quality` | string | yes | `ok` \| `uncalibrated` \| `suspect` \| `fault` |
 | `samples[].sensor_id` | string | no | MUST match a declared capability when present |
 | `samples[].calibration_ref` | string | no | opaque reference to a calibration record |
+| `age_ms` | integer | no | milliseconds on the device's monotonic clock from taking the readings to publishing this message; `0` for a live cycle |
 
 Normative behaviour:
 
@@ -361,6 +362,16 @@ Normative behaviour:
   (§10).
 - A device MUST publish all samples of one cycle in one batch. Splitting a cycle
   across messages breaks batch atomicity and is a conformance failure.
+- **A batch buffered while disconnected SHOULD carry `age_ms`.** It is exact
+  within one boot whether or not the clock was ever synchronised, so a reading
+  taken offline before the first `edge.time` keeps its place. The edge stores
+  the reading at `device_time_ms - age_ms` when the envelope says
+  `clock_synced: true`, otherwise at its own arrival time minus `age_ms`, which
+  is late by the transit time only. Never later than arrival. It records which
+  in `time_basis` (`device_clock`, `arrival_offset`, or `arrival` for a batch
+  without `age_ms`), so a reconstructed time is never presented as measured.
+  A batch from an earlier boot cannot be placed this way; the bench ring is in
+  RAM and does not survive a reboot.
 
 ### 5.3 `actuator.state` → `actuator`
 
