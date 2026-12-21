@@ -111,9 +111,18 @@ this computer can edit events.
 
 ## Using the dashboard
 
+- **Devices.** All registered nodes stay selectable. The dashboard remembers
+  the selected ID in `rhizo-ui-device`. An explicit sleep announcement shows
+  Sleeping and the expected wake time when available. Last contact refers to
+  the registry. Each measurement has its own timestamp and age. If Edge is
+  unreachable, the open page retains the last response and shows Unknown.
 - **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
   The range stays when you switch devices. This browser or desktop profile
   saves the selection in `rhizo-ui-range`. Presets move with the current time.
+  If the newest soil measurement has fallen outside the preset, the dashboard
+  shows the same duration ending at that measurement and labels the change.
+  New samples automatically bring the window back to the present. Choose a
+  longer range to see gaps or use custom dates to inspect any stored interval.
   Custom ranges keep both UTC timestamps and the last live preset. Zoom is
   temporary. Reloading restores the selected range before zooming.
 - **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not
@@ -166,7 +175,7 @@ its static assets in a dedicated project. It connects to the existing
 existing Edge and MQTT containers on this Docker daemon. Do not start the
 whole base Compose stack to run the dashboard. It includes a simulator.
 The dashboard starts none. Previously recorded simulator devices may still
-appear in the registry. The initial selection prefers online devices.
+appear in the registry. Without a saved selection, the dashboard prefers a fresh online node, then the most recent contact.
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
 GETs for the device list, latest readings, history, series, timeline and exports,
@@ -383,7 +392,7 @@ uses this probe to read telemetry.
 - An entry from the plant loop's own detector cannot be dismissed here.
 - Real pump runs have not been seen yet. See
   [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).
-- Device selection resets on reload. The URL contains neither device nor range.
+- The URL contains neither device nor range. Selections are local to the browser profile.
 - No table of samples in the page. Use the arrow keys or the CSV export.
 - The chart does not mark which of several sensors an isolated event concerned,
   except for rejected readings.

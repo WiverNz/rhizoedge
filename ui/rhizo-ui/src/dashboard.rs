@@ -115,6 +115,11 @@ pub struct Ctx {
     /// Browser time of the last registry response. Ages count on from here, so
     /// a wrong browser clock does not matter.
     fetched: RwSignal<i64>,
+    samples_fetched: RwSignal<i64>,
+    registry_unavailable: RwSignal<bool>,
+    /// Effective REST window. A preset can follow the last sample until
+    /// publishing resumes without changing the saved selection.
+    query_window: RwSignal<Window>,
     window: RwSignal<Window>,
     /// The window before the first zoom.
     unzoomed: RwSignal<Option<Window>>,
@@ -208,6 +213,7 @@ impl Ctx {
     }
 
     fn select(self, id: String) {
+        save_setting("device", &id);
         self.selected.set(id);
         // Another device's values must never appear under this name.
         self.latest.set(Vec::new());
@@ -247,20 +253,40 @@ impl Ctx {
     /// arrives, and its age keeps counting.
     async fn fetch(self, generation: u64) -> Result<(), String> {
         let current = move || generation == self.generation.get_value();
-        let Registry {
-            mut devices,
-            edge_version,
-        } = get::<Registry>("", 4000).await.map_err(Failure::text)?;
+        let registry = get::<Registry>("", 4000).await;
         if !current() {
             return Ok(());
         }
+        self.registry_unavailable.set(registry.is_err());
+        let Registry {
+            mut devices,
+            edge_version,
+        } = registry.map_err(Failure::text)?;
         self.edge_version.set(edge_version);
         devices.sort_by(|a, b| a.device_id.cmp(&b.device_id));
-        if self.selected.with_untracked(String::is_empty)
-            // Prefer a reporting node over historical simulator entries.
-            && let Some(first) = devices.iter().min_by_key(|d| d.stale || d.status != "online")
-        {
-            self.selected.set(first.device_id.clone());
+        if self.selected.with_untracked(String::is_empty) {
+            let saved = setting("device");
+            let preferred = devices
+                .iter()
+                .find(|d| Some(&d.device_id) == saved.as_ref())
+                .or_else(|| {
+                    devices.iter().min_by_key(|d| {
+                        let live = d.status == "online" && !d.stale;
+                        // If all nodes are offline, prefer the most recent contact.
+                        (
+                            !live,
+                            if live {
+                                0
+                            } else {
+                                d.sample_age_seconds.unwrap_or(f64::MAX) as u64
+                            },
+                        )
+                    })
+                });
+            if let Some(first) = preferred {
+                save_setting("device", &first.device_id);
+                self.selected.set(first.device_id.clone());
+            }
         }
         let id = self.selected.get_untracked();
         let known = devices.iter().any(|d| d.device_id == id);
@@ -275,20 +301,33 @@ impl Ctx {
         {
             return Err(t("invalid_id").into());
         }
-        let latest = async {
-            let path = format!("/{id}/measurements/latest");
-            let latest = get::<Latest>(&path, 4000).await.map_err(Failure::text)?;
-            if current() {
-                self.latest.set(latest.measurements);
-                self.fetched.set(now());
-            }
-            Ok(())
-        };
+        let path = format!("/{id}/measurements/latest");
+        let latest = get::<Latest>(&path, 4000).await;
+        if !current() {
+            return Ok(());
+        }
+        let latest = latest.map(|rows| {
+            self.latest.set(rows.measurements);
+            self.samples_fetched.set(now());
+        });
+        let mut window = self.window.get_untracked();
+        if let Window::Live(minutes) = window
+            && let Some((at, age)) = self.latest.with_untracked(|rows| last_soil_sample(rows))
+            && age + (now() - self.samples_fetched.get_untracked()).max(0) as f64 / 1000.
+                >= (minutes * 60) as f64
+        {
+            // Include the last millisecond even on a half-open series endpoint.
+            let end = at + 1;
+            window = Window::Fixed((end - minutes * MINUTE).max(0), end);
+        }
+        if window != self.query_window.get_untracked() {
+            self.query_window.set(window);
+            self.series_due.set_value(0);
+        }
         let series = async {
             if now() < self.series_due.get_value() {
                 return;
             }
-            let window = self.window.get_untracked();
             let result = self.fetch_series(&id, window).await;
             if !current() {
                 return;
@@ -312,7 +351,8 @@ impl Ctx {
                 Err(message) => self.series_error.set(Some(message)),
             }
         };
-        futures::join!(latest, series, self.load_timeline(&id)).0
+        futures::join!(series, self.load_timeline(&id));
+        latest.map_err(Failure::text)
     }
 
     async fn fetch_series(self, id: &str, window: Window) -> Result<Series, String> {
@@ -356,10 +396,11 @@ impl Ctx {
         {
             self.types.set(registry.types);
         }
-        let window = self.window.get_untracked();
+        let window = self.query_window.get_untracked();
         let result = get::<Timeline>(&format!("/{id}/timeline?{}", window.query()), 8000).await;
         // A newer choice of device or range has its own request.
-        if self.window.get_untracked() != window || self.selected.with_untracked(|s| s != id) {
+        if self.query_window.get_untracked() != window || self.selected.with_untracked(|s| s != id)
+        {
             return;
         }
         match result {
@@ -497,7 +538,11 @@ impl Ctx {
             .with(|all| all.iter().find(|d| d.device_id == id).cloned())
     }
 
-    /// Seconds since the last response from Edge.
+    fn sample_elapsed(self) -> f64 {
+        (self.now.get() - self.samples_fetched.get()).max(0) as f64 / 1000.
+    }
+
+    /// Seconds since the last registry response from Edge.
     fn since_fetch(self) -> f64 {
         (self.now.get() - self.fetched.get()).max(0) as f64 / 1000.
     }
@@ -581,6 +626,9 @@ pub fn Dashboard() -> impl IntoView {
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
         fetched: RwSignal::new(now()),
+        samples_fetched: RwSignal::new(now()),
+        registry_unavailable: RwSignal::new(false),
+        query_window: RwSignal::new(window),
         window: RwSignal::new(window),
         unzoomed: RwSignal::new(None),
         preset: RwSignal::new(preset),
@@ -738,25 +786,32 @@ fn Status(ctx: Ctx) -> impl IntoView {
                     let name = d.name.clone().filter(|n| !n.is_empty());
                     let label =
                         name.map_or(d.device_id.clone(), |n| format!("{n} ({})", d.device_id));
-                    (d.device_id.clone(), label)
+                    let status = if ctx.registry_unavailable.get() {
+                        t("unknown_state")
+                    } else {
+                        d.badge().1
+                    };
+                    (d.device_id.clone(), format!("{label} · {status}"))
                 })
                 .collect::<Vec<_>>()
         })
     });
     let state = Memo::new(move |_| {
         let d = ctx.device()?;
-        // A registry answer from a minute ago no longer says what is online.
-        let lost = ctx.error.with(Option::is_some) && ctx.since_fetch() > 30.;
-        let (tone, text) = match d.status.as_str() {
-            _ if lost => ("unknown", t("lost")),
-            "online" if d.stale => ("bad", t("stale_online")),
-            "online" => ("good", t("online")),
-            "offline" => ("bad", t("offline")),
-            _ => ("unknown", t("unknown_state")),
+        let (tone, text) = if ctx.registry_unavailable.get() {
+            ("unknown", t("lost"))
+        } else {
+            d.badge()
         };
+        let wake = d
+            .expected_wake_at
+            .as_deref()
+            .and_then(millis)
+            .filter(|_| !ctx.registry_unavailable.get());
         Some((
             tone,
             text,
+            wake,
             d.connectivity,
             d.firmware_version,
             d.telemetry_interval_seconds,
@@ -782,10 +837,11 @@ fn Status(ctx: Ctx) -> impl IntoView {
                     }).collect_view()}
                 </select>
             </label>
-            {move || state.get().map(|(tone, text, connectivity, firmware, interval)| view! {
+            {move || state.get().map(|(tone, text, wake, connectivity, firmware, interval)| view! {
                 <b class=format!("badge state {tone}")>{text}</b>
                 {source.get().map(|(class, text)| view! { <b class=format!("badge source {class}")>{text}</b> })}
-                <span class="muted">{known(&connectivity).to_owned()}" · "{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
+                {wake.map(|at| view! { <span class="wake">{move || msg!("next_wake", ctx.zone.get().full(at))}</span> })}
+                <span class="muted">{if tone=="sleeping" || ctx.registry_unavailable.get() { String::new() } else {format!("{} · ",known(&connectivity))}}{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
                     {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
             <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or(t("unknown").into())}</b></span>
@@ -810,7 +866,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
             r.as_ref()?
                 .age_seconds
                 .filter(|a| a.is_finite() && *a >= 0.)
-                .map(|a| a + ctx.since_fetch())
+                .map(|a| a + ctx.sample_elapsed())
         })
     };
     // Same limits as Edge, plus an early hint after three missed samples.
@@ -823,7 +879,11 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         });
         match age() {
             None => ("unknown", t("no_reading")),
-            Some(a) if a >= stale => ("bad", t("stale")),
+            Some(a) if a > late && ctx.device().is_some_and(|d| d.sleeping()) => (
+                "sleeping",
+                if a >= stale { t("stale") } else { t("asleep") },
+            ),
+            Some(a) if a >= stale => ("late", t("stale")),
             Some(a) if a > late => ("late", t("late")),
             Some(_) => ("good", t("fresh")),
         }
@@ -898,7 +958,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
     view! {
         <article class=format!("panel card {css}")>
             <h2>{title}</h2>
-            <p class="value" class:dim=move || freshness().0 == "bad">
+            <p class="value" class:dim=move || ctx.registry_unavailable.get() || matches!(freshness().0, "late" | "sleeping")>
                 {move || value.get().map_or(t("na").into(), |v| decimal(format!("{v:.*}", usize::from(css != "ec"))))}
                 " "<small>{unit}</small>
             </p>
@@ -994,7 +1054,15 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
                 <button on:click=move |_| ctx.reset_zoom()>{t("reset_zoom")}</button>
             </Show>
             <Show when=move || matches!(ctx.window.get(), Window::Fixed(..))
-                fallback=|| view! { <b class="badge state good">{t("live")}</b> }>
+                fallback=move || view! {
+                    {move || if matches!(ctx.query_window.get(),Window::Fixed(..)) {
+                        view! { <b class="badge anchored">{t("last_window")}</b> }.into_any()
+                    } else if ctx.registry_unavailable.get() || ctx.device().is_none_or(|d| d.status!="online" || d.stale || d.sleeping()) {
+                        view! { <b class="badge">{t("history")}</b> }.into_any()
+                    } else {
+                        view! { <b class="badge state good">{t("live")}</b> }.into_any()
+                    }}
+                }>
                 <button class="primary" on:click=move |_| ctx.choose(Window::Live(ctx.preset.get_untracked()))>{t("return_live")}</button>
             </Show>
             <button class="export" on:click=move |_| export("measurements", "")

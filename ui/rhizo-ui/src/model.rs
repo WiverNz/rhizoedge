@@ -13,12 +13,39 @@ pub struct Device {
     pub status: String,
     pub connectivity: String,
     pub stale: bool,
+    pub expected_wake_at: Option<String>,
     pub last_seen_at: Option<String>,
     pub sample_age_seconds: Option<f64>,
     /// How often the device samples and publishes.
     pub telemetry_interval_seconds: Option<i64>,
     pub firmware_version: Option<String>,
     pub sensors: Vec<Sensor>,
+}
+
+impl Device {
+    pub fn sleeping(&self) -> bool {
+        self.connectivity == "sleeping" || self.status == "sleeping"
+    }
+
+    pub fn badge(&self) -> (&'static str, &'static str) {
+        match self.status.as_str() {
+            _ if self.sleeping() => ("sleeping", t("asleep")),
+            "online" if self.stale => ("late", t("stale")),
+            "online" => ("good", t("online")),
+            "offline" => ("offline", t("offline")),
+            "stale" => ("late", t("stale")),
+            _ => ("unknown", t("unknown_state")),
+        }
+    }
+}
+
+/// A last will can omit the sensor list. Use persisted sample times, never
+/// registry contact time, to locate the last soil measurements.
+pub fn last_soil_sample(rows: &[Sample]) -> Option<(i64, f64)> {
+    rows.iter()
+        .filter(|r| SOIL.contains(&r.kind.as_str()))
+        .filter_map(|r| Some((millis(&r.received_at)?, r.age_seconds?)))
+        .max_by_key(|(at, _)| *at)
 }
 
 #[derive(Clone, PartialEq, Deserialize)]
