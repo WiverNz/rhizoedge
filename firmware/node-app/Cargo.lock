@@ -293,7 +293,7 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "device-simulator"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "clap",
@@ -886,11 +886,11 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "rhizo-build-info"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "rhizo-mqtt-contract"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-node-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "device-simulator",
@@ -914,14 +914,14 @@ dependencies = [
 
 [[package]]
 name = "rhizo-policy"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rhizo-mqtt-contract",
 ]
 
 [[package]]
 name = "rhizo-telemetry"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "prometheus",

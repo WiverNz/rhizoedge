@@ -15,7 +15,7 @@ members = ["."]
 [package]
 name = "esp32-node"
 description = "Rhizo Edge ESP32-C3 plant node firmware"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 license = "LicenseRef-Rhizo-Edge-Proprietary"
 publish = false
