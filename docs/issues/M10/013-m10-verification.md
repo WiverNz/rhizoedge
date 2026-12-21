@@ -169,7 +169,11 @@ not offered; `pump armed: false` on every boot:
 - Event acknowledgement unchanged: each boot that buffered events offline was
   acknowledged on connect.
 
-STABILITY_PLACEHOLDER
+30 minutes of normal running afterwards (00:49-01:19Z): 179 of about 180
+readings stored, the largest spacing 14.3 s, every one `device_clock`, no time
+repeated and no batch stored twice, no `reconciling` event, plant healthy. 434
+messages an hour from the node and 0.63 MB/h of database growth, as after the
+acknowledgement fix (431 and 0.65).
 
 **Limits.** A reading taken in an earlier boot cannot be placed: the ring is in
 RAM and is lost on reboot. Readings published while Edge itself is reconnecting
