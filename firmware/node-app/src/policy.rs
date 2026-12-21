@@ -21,6 +21,8 @@
 //! No default is substituted, ever. A default threshold nobody authorised is
 //! precisely what SAFETY-013 forbids, and "absence is never permission" is the
 //! rule the whole of offline autonomy rests on.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{OfflinePolicy, OfflinePolicySet, PolicyError};
 
@@ -179,7 +181,7 @@ pub fn active_for_plant<'a>(
 
 /// The `applied_policy_versions` map for `device.status`.
 #[must_use]
-pub fn applied_versions(state: &PersistedState) -> std::collections::BTreeMap<String, u32> {
+pub fn applied_versions(state: &PersistedState) -> alloc::collections::BTreeMap<String, u32> {
     active(state)
         .map(|set| {
             set.policies

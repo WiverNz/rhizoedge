@@ -253,6 +253,14 @@ jobs:
         working-directory: firmware/node-app
         run: cargo test --all-features
 
+      # The same logic must build without `std` for families with no ESP-IDF
+      # `std` environment (RP2350, docs/DEVICE_EXTENSIBILITY.md).
+      - name: no_std build (thumbv8m.main-none-eabihf)
+        working-directory: firmware/node-app
+        run: |
+          rustup target add thumbv8m.main-none-eabihf
+          cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
+
   # The ESP32-C3 image itself (M9-002).
   #
   # Separate and slow: `esp-idf-sys` clones ESP-IDF and builds its C components,

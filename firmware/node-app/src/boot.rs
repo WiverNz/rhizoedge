@@ -19,6 +19,8 @@
 //!
 //! The ordering is asserted here by recording the sequence of adapter calls: an
 //! ordering regression is otherwise invisible until hardware exists.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::CommandResult;
 

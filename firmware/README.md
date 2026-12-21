@@ -36,6 +36,17 @@ and -021 are covered, where the simulator/firmware conformance suite lives
 (M9-014), and where the structural board-isolation checks run. If you are
 changing firmware behaviour, this is the loop to work in.
 
+`rhizo-node-app` is `no_std` with `alloc`. The default `std` feature only
+enables `std` in its dependencies. CI also checks that it builds without `std`
+for the RP2350 target, so the same logic can serve boards without an ESP-IDF
+`std` environment:
+
+```bash
+cd firmware/node-app
+rustup target add thumbv8m.main-none-eabihf
+cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
+```
+
 ---
 
 ## Building the image

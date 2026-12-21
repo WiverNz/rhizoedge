@@ -9,6 +9,8 @@
 //!
 //! **Never resume.** The correct response to an unknown partial delivery is to
 //! report it and let the edge re-evaluate with fresh soil data.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{CommandOrigin, CommandResult};
 

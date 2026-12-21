@@ -10,6 +10,8 @@
 //! * **Activation is one atomic pointer flip.** Everything before it is
 //!   non-destructive, so an interruption anywhere leaves the previous value
 //!   intact; after it, the new value is complete (SAFETY-019, M9-015).
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
 

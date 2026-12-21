@@ -29,6 +29,8 @@
 //!
 //! Gating is a battery-mode behaviour and must not become a new failure mode
 //! for a mains device (F-090-61).
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::PowerMode;
 

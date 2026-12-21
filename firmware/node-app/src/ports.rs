@@ -8,6 +8,8 @@
 //! [`Clock::now_ms`] returns `Option` rather than a sentinel deliberately: an
 //! unsynchronised clock is not a time, and the type makes forgetting to check
 //! impossible. That is the mechanism behind SAFETY-002's refusal path.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use core::fmt;
 
@@ -57,9 +59,9 @@ impl fmt::Display for NvsError {
         write!(f, "{self:?}")
     }
 }
-impl std::error::Error for SensorError {}
-impl std::error::Error for PumpError {}
-impl std::error::Error for NvsError {}
+impl core::error::Error for SensorError {}
+impl core::error::Error for PumpError {}
+impl core::error::Error for NvsError {}
 
 /// A soil moisture reading and, where the probe supports it, its companions.
 #[derive(Clone, Copy, Debug, PartialEq)]

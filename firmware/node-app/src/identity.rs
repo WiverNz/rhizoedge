@@ -4,6 +4,8 @@
 //! at first boot and persisted, and a serial-provisioned override wins over the
 //! derived value. No binary contains a device name and no binary contains a
 //! secret.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::{
     BootId, DeviceId, UtcMillis,

@@ -18,6 +18,8 @@
 //! and **not** a power cut, brownout, or most other resets. Its checksum is
 //! therefore not defensive, it is the discriminator between "we know how long
 //! we slept" and "we do not" - see [`crate::budget::credit_elapsed`].
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
 

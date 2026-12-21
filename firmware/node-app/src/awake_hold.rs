@@ -16,9 +16,11 @@
 //! The two mechanisms are unrelated and must stay that way - one bounds how
 //! long water can flow, the other bounds when the device may stop paying
 //! attention.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
-use std::cell::Cell;
-use std::rc::Rc;
+use alloc::rc::Rc;
+use core::cell::Cell;
 
 /// A shared count of outstanding holds.
 ///

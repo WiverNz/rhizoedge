@@ -4,9 +4,12 @@
 //! capability declarations, health and fault samples are all derived from that
 //! entry, so supporting another soil probe is a new entry plus its decoder.
 use crate::ports::{SensorError, SoilReading, SoilSensor};
+#[allow(unused_imports)]
+use crate::prelude::*;
+use alloc::rc::Rc;
+use core::cell::RefCell;
 use rhizo_mqtt_contract::payload::{MeasurementKind, Unit};
 use serde::{Deserialize, Serialize};
-use std::{cell::RefCell, rc::Rc};
 
 /// One bounded RTU transaction. The transport returns the actual response length.
 pub type Exchange = dyn FnMut(&[u8; 8], &mut [u8; 11]) -> Result<usize, SensorError>;
@@ -147,7 +150,7 @@ impl SoilCalibration {
     pub fn apply(self, raw_percent: f64) -> (f64, bool) {
         let (raw_low, raw_high) = (f64::from(self.raw_low), f64::from(self.raw_high));
         let (vwc_low, vwc_high) = (f64::from(self.vwc_low), f64::from(self.vwc_high));
-        let raw = (raw_percent * 10.0).round();
+        let raw = round(raw_percent * 10.0);
         let held = raw.clamp(raw_low, raw_high);
         let vwc = vwc_low + (held - raw_low) / (raw_high - raw_low) * (vwc_high - vwc_low);
         (vwc / 10.0, raw == held)
@@ -228,7 +231,7 @@ impl SoilConfig {
             text.parse::<f32>()
                 .ok()
                 .filter(|v| (0.0..=100.0).contains(v))
-                .map(|v| (v * 10.0).round() as u16)
+                .map(|v| round(f64::from(v * 10.0)) as u16)
                 .ok_or(USAGE)
         };
         let address = args
@@ -250,6 +253,28 @@ impl SoilConfig {
         }
         next.validate()?;
         Ok(next)
+    }
+}
+
+/// `f64::round` (half away from zero) without `std`, which `core` lacks.
+///
+/// Exact: for |x| < 2^52, `x - trunc(x)` is representable, and larger values,
+/// infinities and NaN are returned unchanged, as `round` does.
+fn round(x: f64) -> f64 {
+    const LIMIT: f64 = 4_503_599_627_370_496.0; // 2^52
+    if x.is_nan() || !(-LIMIT..LIMIT).contains(&x) {
+        return x;
+    }
+    let whole = x as i64 as f64;
+    let fraction = x - whole;
+    if fraction >= 0.5 {
+        whole + 1.0
+    } else if fraction <= -0.5 {
+        whole - 1.0
+    } else if whole == 0.0 && x.is_sign_negative() {
+        -0.0
+    } else {
+        whole
     }
 }
 
@@ -386,9 +411,7 @@ impl SoilAdapters {
         &mut self,
         batch: &mut rhizo_mqtt_contract::payload::TelemetryBatch,
     ) -> crate::telemetry::SensorErrors {
-        use rhizo_mqtt_contract::payload::{
-            CalibrationRef, MeasurementValue, Quality,
-        };
+        use rhizo_mqtt_contract::payload::{CalibrationRef, MeasurementValue, Quality};
         let mut errors = crate::telemetry::SensorErrors::default();
         for ((capability, soil), address) in self
             .capabilities
@@ -685,6 +708,32 @@ mod tests {
         assert_eq!(state.provisioning.soil.addresses, vec![1]);
     }
     #[test]
+    fn round_matches_std() {
+        let mut values = vec![
+            0.0,
+            -0.0,
+            0.5,
+            -0.5,
+            1.5,
+            2.5,
+            -2.5,
+            0.499_999_999_999_999_94,
+            -0.499_999_999_999_999_94,
+            4_503_599_627_370_495.5,
+            4_503_599_627_370_496.0,
+            1e300,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::MIN_POSITIVE,
+        ];
+        values.extend((0..=100_000).map(|i| f64::from(i) * 0.01 - 500.0));
+        values.extend((0..=1000).map(|i| f64::from(i as f32 * 0.1_f32 * 10.0)));
+        for x in values {
+            assert_eq!(round(x).to_bits(), x.round().to_bits(), "{x}");
+        }
+        assert!(round(f64::NAN).is_nan());
+    }
+    #[test]
     fn adapter_keys_are_unique_and_error_texts_match_the_table() {
         for (i, adapter) in ADAPTERS.iter().enumerate() {
             assert!(
@@ -747,7 +796,10 @@ mod tests {
     /// A second probe exactly as a contributor would add it: one table entry.
     static WITH_PROBE: &[AdapterSpec] = &[AdapterSpec {
         key: "probe-x",
-        build: Build::OnBus(|address, _bus| Box::new(Probe(address)), "probe-x needs a bus"),
+        build: Build::OnBus(
+            |address, _bus| Box::new(Probe(address)),
+            "probe-x needs a bus",
+        ),
         channels: &[
             (MeasurementKind::SoilMoisture, Unit::VwcPercent),
             (MeasurementKind::SoilTemperature, Unit::Celsius),
@@ -783,7 +835,10 @@ mod tests {
         assert_eq!(declared.len(), 2);
         assert_eq!(
             declared[0].kinds,
-            [MeasurementKind::SoilMoisture, MeasurementKind::SoilTemperature]
+            [
+                MeasurementKind::SoilMoisture,
+                MeasurementKind::SoilTemperature
+            ]
         );
         let mut readings = batch();
         soil.sample(&mut readings);

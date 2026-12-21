@@ -9,9 +9,11 @@
 //! No fake here knows what a GPIO is. That is the point: a host test drives the
 //! full app with **no board profile involved at all**, which is what makes the
 //! `app` tests board-independent by construction rather than by convention.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use alloc::rc::Rc;
+use core::cell::RefCell;
 
 use crate::persist::PersistedState;
 use crate::ports::{

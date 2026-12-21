@@ -60,6 +60,8 @@
 //! rejection reports zero delivered water, so losing it cannot under-count
 //! anything. The saturation audit event is what carries the fact to the edge
 //! durably.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
 

@@ -29,6 +29,8 @@
 //! Zero is the conservative answer in both cases and is the same rule
 //! `credit_elapsed` applies to a wake: with no trustworthy evidence that time
 //! passed, assume none did (SAFETY-015).
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{
     MeasurementKind, MeasurementValue, OfflinePolicy, Quality, TelemetryBatch,

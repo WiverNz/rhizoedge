@@ -21,6 +21,8 @@
 //! percentage is worse than an absent one, and for LiFePO4 the discharge curve
 //! is famously flat across most of its range. Neither is ever an input to a
 //! decision (ADR-018 §7).
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{
     MeasurementKind, MeasurementPoint, MeasurementSample, MeasurementValue, Quality,
@@ -88,7 +90,7 @@ impl TelemetryRing {
     /// The monotonic clock only runs within one boot and so does the ring, so
     /// the age is exact whether or not the edge clock was ever synchronised.
     pub fn drain(&mut self, now_mono_ms: u64) -> Vec<TelemetryBatch> {
-        std::mem::take(&mut self.batches)
+        core::mem::take(&mut self.batches)
             .into_iter()
             .map(|(taken, mut batch)| {
                 batch.age_ms = Some(now_mono_ms.saturating_sub(taken));

@@ -35,6 +35,8 @@
 //! not - evicting an unacknowledged `command.result` removes a **quantity the
 //! edge's rolling budget is derived from**, and the edge learns nothing at all.
 //! The two share no overflow decision, deliberately.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

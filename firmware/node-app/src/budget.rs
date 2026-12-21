@@ -23,6 +23,8 @@
 //! interval; every other reset reason and any checksum failure credits zero.
 //! There is no third branch. Get this backwards and a corrupted RTC word
 //! becomes free watering budget.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use serde::{Deserialize, Serialize};
 

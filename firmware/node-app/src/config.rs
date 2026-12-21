@@ -12,6 +12,8 @@
 //!   attempt to smuggle a safety limit through the config topic has no effect.
 //!   The hard limits are compile-time constants in the shared contract crate
 //!   and no message can reach them (ADR-011, SAFETY-007).
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{ConfigError, DeviceConfig, PowerMode};
 

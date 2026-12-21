@@ -30,6 +30,8 @@
 //! `evaluate_offline` cannot read a clock - the crate has no dependency that
 //! could - so the only way to get this wrong is at the call site, which is
 //! exactly where the test looks.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::OfflinePolicy;
 use rhizo_mqtt_contract::{
@@ -376,12 +378,12 @@ mod tests {
     use super::*;
     use crate::fakes::{FakeNvs, FakePump, call_log};
     use crate::policy::UpdateStep;
+    use core::cell::Cell;
     use rhizo_mqtt_contract::EventId;
     use rhizo_mqtt_contract::payload::{
         ActuatorKind, ControlMeasurement, MeasurementPoint, OfflineActuator, OfflineLimits,
         OfflinePolicySet, OfflineSafety, SensorId,
     };
-    use std::cell::Cell;
     use uuid::Uuid;
 
     fn policy_set(enabled: bool) -> OfflinePolicySet {

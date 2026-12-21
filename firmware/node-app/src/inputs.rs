@@ -3,6 +3,8 @@
 //! Both are wired so that a **closed contact means safe**. A broken wire, an
 //! unplugged connector or a missing sensor therefore reads as unsafe. Until an
 //! input is provisioned it is *unknown*, which the shared gate also refuses.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{
     ActuatorCapability, ActuatorKind, MeasurementKind, MeasurementPoint, MeasurementSample,

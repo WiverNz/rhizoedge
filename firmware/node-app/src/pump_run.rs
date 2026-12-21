@@ -1,4 +1,6 @@
 //! Bounded pump runs and the arming rule (M11-001, M11-002), hardware-free.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use rhizo_mqtt_contract::payload::DeviceConfig;

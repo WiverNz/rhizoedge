@@ -11,6 +11,8 @@
 //!   reachable at runtime is a credential-disclosure path on a device somebody
 //!   might place in a shared space, so provisioning is available only in the
 //!   pre-network window or behind an explicit unlock.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use crate::persist::PersistedState;
 

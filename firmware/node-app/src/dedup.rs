@@ -9,6 +9,8 @@
 //! The ring is written on every dose. That is flash wear, and it is accepted:
 //! doses are infrequent, entries are small, and the alternative is a device
 //! that re-waters a plant after a power cut.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::{CommandId, payload::CommandResult, safety::COMMAND_DEDUP_RING};
 

@@ -58,11 +58,32 @@
 //! `tests/single_actuation_path.rs` checks both against the source text, the
 //! same way the simulator's does.
 
+#![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 // Tests may `unwrap()`: a panic in a test is a failed assertion, not an
 // unhandled failure (workspace lint policy, root Cargo.toml).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+
+// `no_std` with `alloc`, so the same logic serves boards without an ESP-IDF
+// `std` environment. The default `std` feature only enables `std` in the
+// dependencies; tests always have `std`.
+extern crate alloc;
+#[cfg(any(feature = "std", test))]
+extern crate std;
+
+/// The `alloc` names the `std` prelude would otherwise provide.
+mod prelude {
+    #[allow(unused_imports)]
+    pub(crate) use alloc::{
+        borrow::ToOwned,
+        boxed::Box,
+        format,
+        string::{String, ToString},
+        vec,
+        vec::Vec,
+    };
+}
 
 pub mod awake_hold;
 pub mod boot;

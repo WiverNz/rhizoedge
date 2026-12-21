@@ -26,6 +26,8 @@
 //! additional veto after an acceptance. It reads no gate step and satisfies
 //! none; it can only ever stop a dose. See [`crate::ledger`] for the decision
 //! and its reasoning.
+#[allow(unused_imports)]
+use crate::prelude::*;
 
 use rhizo_mqtt_contract::{
     CommandId, UtcMillis,
