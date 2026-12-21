@@ -20,6 +20,19 @@ pub struct Device {
     pub telemetry_interval_seconds: Option<i64>,
     pub firmware_version: Option<String>,
     pub sensors: Vec<Sensor>,
+    /// Normalized declarations. Absent from older Edge servers.
+    #[serde(default)]
+    pub capabilities: Vec<Capability>,
+}
+
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Capability {
+    pub id: String,
+    /// `sensor` or `actuator`.
+    pub class: String,
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    pub point: Option<String>,
 }
 
 impl Device {

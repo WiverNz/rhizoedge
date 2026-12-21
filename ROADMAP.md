@@ -150,14 +150,14 @@ Linux and Windows are equal hosts for module development and builds. Linux
 remains the primary Edge deployment. The current planning period adds no issue
 IDs, so these stages are tracked here until they are scheduled:
 
-1. **Now, at each new adapter:** portable source that builds and tests on both
-   hosts; the adapter table in `sensors.rs`. Firmware adapters stay compiled
-   into the image.
-2. **With the generic measurements view:** read-only UI discovery of
-   unfamiliar sensors, with no new control authority.
-3. **Before publishing a plugin API:** a Windows host CI job, a versioned
-   `rhizo-plugin-api` C ABI, and an example `cdylib` built for Linux x86_64,
-   Linux aarch64 and Windows x86_64.
+1. **At each new adapter:** portable source that builds and tests on both
+   hosts. The adapter table in `sensors.rs` is done (2026-12-22). Firmware
+   adapters stay compiled into the image.
+2. **Generic measurements view: done (2026-12-22).** A read-only UI panel
+   lists unfamiliar sensors and streams, with no new control authority.
+3. **Before publishing a plugin API:** a versioned `rhizo-plugin-api` C ABI and
+   an example `cdylib` built for Linux x86_64, Linux aarch64 and Windows x86_64.
+   The Windows host CI job is done (2026-12-22) and has not yet run in CI.
 4. **When a real third-party module needs binary distribution:** an
    out-of-process plugin host, signed per-target packages, operator approval,
    install without an Edge rebuild, and rollback. Native `.so`/`.dll` is the
@@ -173,12 +173,15 @@ unchanged `node-app` logic:
 
 1. **Pico 2 W breadboard trial:** a Pico 2 WH with factory-soldered headers on
    the breadboard, at 3.3 V signal level, with a virtual or indicator pump
-   output. Prerequisites: an RP2350 ADR, `node-app` on `no_std` with `alloc`,
-   and a `firmware/rp2350-node` crate.
+   output. Done: `node-app` on `no_std` with `alloc`, built for the RP2350
+   target in CI. Remaining: accept the proposed
+   [ADR-022](docs/adr/022-rp2350-firmware-family.md), then a
+   `firmware/rp2350-node` crate.
 2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
    ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
-   available. Prerequisites are an ADR-007 chip amendment and per-chip target
-   selection. Vendor choice affects only the board profile.
+   available. Done: per-chip target selection and three reserved profiles that
+   refuse to build. Remaining: accept the proposed ADR-007 amendment, inspect a
+   board and write its pin map. Vendor choice affects only the board profile.
 3. **Carrier board:** a perfboard or prototype PCB with female header sockets
    for a removable microcontroller board, screw terminals and rated pump wiring.
 4. **Pump power** on any new board or carrier only after the essential

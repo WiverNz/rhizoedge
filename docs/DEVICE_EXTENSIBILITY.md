@@ -25,7 +25,7 @@ driver below are design guidance. [MQTT v1](protocol/mqtt-v1.md),
 | Extension | What already works | Remaining coupling |
 | --- | --- | --- |
 | Independent monitoring node | A separately built publisher can speak v1 with its own provisioned identity, boot and sequence tracking, status, connectivity and telemetry. Empty actuators are valid. | Follow the full device lifecycle and broker permissions. A new sensor instance needs no Edge device-type switch. A new display or control meaning needs more work. |
-| Another soil probe | `firmware/node-app/src/ports.rs` defines `SoilSensor::read` and `SoilReading` with moisture and optional temperature and EC. Host fakes exercise this path. | `sensors.rs` repeats model checks in validation, construction, calibration, declarations, health and fault handling. One model per configuration, up to three addresses. ESP startup also checks the model. |
+| Another soil probe | `firmware/node-app/src/ports.rs` defines `SoilSensor::read` and `SoilReading` with moisture and optional temperature and EC. Host fakes exercise this path. | Since 2026-12-22, one `ADAPTERS` table entry in `sensors.rs` declares the key, transport, channels, calibration support and presence rule, and validation, construction, declarations, health and fault samples derive from it. ESP startup asks the adapter for its transport. Remaining: one model per configuration, up to three addresses, and the fixed 8-byte request and 11-byte response of `Exchange`. |
 | Environmental sensor | Ambient temperature, humidity and illuminance already have canonical kinds and units. | `firmware/node-app/src/telemetry.rs` has fixed sensor slots. Add sampling and declaration in `firmware/esp32-node/src/run.rs` plus configuration and transport. A soil reading cannot represent a humidity-only device. |
 | Board or microcontroller family | [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) isolates pins and peripherals behind `firmware/esp32-node/src/board/`. All application and safety logic is in `firmware/node-app`, which has no board dependency. | Another ESP32-C3 board needs a profile, a feature, exclusivity checks in `board/mod.rs` and CI coverage. An ESP32-C6 also needs a second target and chip configuration. A non-ESP family such as RP2350 needs its own firmware crate. See [Boards and microcontroller families](#boards-and-microcontroller-families). Keep pin selection compile-time. |
 | Another actuator | Status has a separate actuator list. | Only `irrigation_pump` has v1 control semantics. Other named variants are reserved and unfamiliar names collapse to `ActuatorKind::Unknown`. A new action needs its own reviewed commands, limits, failure behavior, binding and tests. |
@@ -62,9 +62,18 @@ driver below are design guidance. [MQTT v1](protocol/mqtt-v1.md),
 
 `GET /api/v1/devices/{id}` exposes sensors and normalized capabilities.
 `GET /api/v1/devices/{id}/measurements/latest` returns the latest value per
-sensor, point and kind, with unit, quality and age. The desktop can discover
-additional streams of the three soil quantities. It cannot automatically render
-arbitrary sensors, units or actuator capabilities.
+sensor, point and kind, with unit, quality and age.
+
+Since 2026-12-22 the desktop has a read-only "All declared measurements" panel
+(`ui/rhizo-ui/src/measurements.rs`). It joins declared sensors and capabilities
+with the latest rows by sensor, point and kind. It keeps missing, stale, fault,
+suspect, uncalibrated, boolean false and numeric zero distinct. It marks
+undeclared streams, unknown kinds and sensors that report a problem, and shows
+unknown kind, unit and quality names as bounded text with control and
+direction-override characters removed. Actuator declarations are listed without
+any controls. It needs no new REST endpoint, and an older Edge without
+`capabilities` still works. Charts and cards still cover only the three soil
+quantities.
 
 * `crates/edge-controller/src/api/devices.rs` filters history to moisture,
   soil temperature and EC. Its sibling `series.rs` repeats that selection and
@@ -73,13 +82,9 @@ arbitrary sensors, units or actuator capabilities.
   indexed titles, units and ranges. `dashboard.rs` filters sensors and
   `chart.rs` indexes scale settings. Model inference from firmware version,
   IDs and channel count can mislabel a second vendor as SEN0601 or simulated.
-* First show a read-only list joining declarations and latest rows by device,
-  sensor, point and kind. Preserve missing, stale, fault, uncalibrated, boolean
-  false and numeric zero as distinct states. Mark undeclared streams and unknown
-  sources explicitly. Render bounded escaped text and raw unit names for
-  unfamiliar kinds. Show actuator declarations without creating buttons. Later expose
-  optional REST metadata derived from `KindSpec` with local translation keys
-  and formatting hints. Keep existing soil charts and old Edge compatibility.
+* Next, when needed: optional REST metadata derived from `KindSpec`, with local
+  translation keys and formatting hints. Keep existing soil charts and old Edge
+  compatibility.
 
 ## Adding a second soil probe
 
@@ -91,11 +96,17 @@ or control binding. This is a software change list for the current tree.
 | Action | Exact path | Work |
 | --- | --- | --- |
 | Add | `firmware/node-app/src/sensors/probe_b.rs` | Implement `SoilSensor` over the existing shared `Exchange`. Encode the read, check length, address, function, byte count, CRC, scaling and ranges. Return a complete `SoilReading` or `SensorError`. Include frame and timeout tests here. |
-| Edit | `firmware/node-app/src/sensors.rs` | Declare `mod probe_b`, accept the new selector, construct one adapter per address and expose a bus requirement. Declare moisture, temperature and EC. Use `probe-b-<address>` for both ID and point to avoid inheriting old bindings, history or model inference. Update presence, health and three-channel fault handling. Keep successful samples uncalibrated and reject soil calibration for this model. |
-| Edit | `firmware/esp32-node/src/main.rs` | Replace the SEN0601-only UART condition with the validated bus requirement. Keep failure on missing transport and preserve fake and absent modes. |
+| Edit | `firmware/node-app/src/sensors.rs` | Declare `mod probe_b` and add one `ADAPTERS` entry: key `probe-b`, `Build::OnBus` with its missing-bus error, the three channels in sample order, `calibration: false` and `reports_presence: true`. Validation, construction, declarations, health, companion fault samples and the ESP's bus requirement all follow from that entry. The console's unknown-adapter text lists keys by hand, so add `probe-b` there if it should be named. |
 | Edit | `firmware/README.md` | Document the hypothetical selector `provision soil probe-b 1`, boot selection, units, limitations and fault behavior when implemented. |
 
-Put factory tests alongside the existing ones in `sensors.rs`. Exercise console
+`main.rs` needs no edit: it opens the UART whenever the selected adapter
+declares a serial bus. Sensor IDs remain `soil-<address>` for every adapter, so
+a new probe at an address previously used by SEN0601 inherits that stream. Use
+distinct addresses or clear old bindings when switching models.
+
+The test `a_new_table_entry_needs_no_other_edit` in `sensors.rs` shows such an
+entry working with no other change. Put factory tests alongside the existing ones
+in `sensors.rs`. Exercise console
 staging, persistence, duplicate addresses, missing bus, stable IDs on reorder,
 matching status and batch, and three null fault samples after a bad frame.
 Recheck old selectors and calibration data. Run these checks from the repository root.
@@ -128,21 +139,21 @@ cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_voc
 
 ## Incremental path to third-party adapters
 
-1. **When adding the next driver, consolidate selection.** Use a small static
+1. **Consolidate selection. Done 2026-12-22.** `sensors.rs` has one static
    table keyed by stable configuration name with factory, required transport,
-   supported channels and calibration support. Derive declarations and fault
-   samples from the same channels. Reject duplicate keys and unsupported
-   settings. Preserve old IDs, defaults and serialized configuration. Keep
-   per-instance health separate. Start with a module. For an independent Rust
+   channels, calibration support and presence rule. Declarations and fault
+   samples derive from the same channels. Tests reject duplicate keys. Old IDs,
+   defaults, serialized configuration and console texts are unchanged.
+   Per-instance health stays separate. For an independent Rust
    crate, put the decoder and bounded reads there and implement the node trait
    on a local wrapper. This avoids a dependency cycle with `node-app`. Add the
    path dependency to its manifest and refresh affected lockfiles. Extract a
    small versioned ports crate only once multiple adapters need it. Workspace
    crates are unpublished. Review distribution rights under [LICENSE](../LICENSE)
    before offering an SDK.
-2. **Enable discovery without granting authority.** Ship the generic REST view
-   above. Test multiple sensors of one kind, unknown names, missing metadata
-   and older servers. Add a general sensor interface only when a non-soil
+2. **Enable discovery without granting authority. View done 2026-12-22.** The
+   read-only measurements panel above is tested with unknown names, undeclared
+   streams, missing data and an older server. Add a general sensor interface only when a non-soil
    adapter needs it. Have it describe channels and read into a bounded sample
    sink. The host owns identity, timestamps, quality checks and batch creation.
    Keep the shared contract and policy crates usable without `std`.
@@ -163,9 +174,9 @@ cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_voc
 
 | Area | Linux | Windows | Limits |
 | --- | --- | --- | --- |
-| Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Partly verified. On 2026-12-21, native Windows Rust (`x86_64-pc-windows-msvc`) passed the two compatibility tests in this document and `rhizo-docscheck`. A full workspace build and test on Windows has not been verified. | No Windows CI job, so a Windows regression is found only by running it locally. |
-| `firmware/node-app` adapter logic and fakes | Host tests run. | `sensors::` tests passed with native Windows Rust on 2026-12-21. The full suite has not been verified on Windows. | The same adapter source and its tests are used on both. |
-| ESP32 firmware image | CI builds the `board-devkitm1` image. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3-DevKitM-1 (`riscv32imc-esp-espidf`) has a board profile. Other boards are planned, not built. |
+| Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Builds and tests. On 2026-12-22, `cargo test --workspace --all-features --locked` passed with native Windows Rust (`x86_64-pc-windows-msvc`). A `windows-host` CI job now runs it on `windows-latest`; it has not yet run in CI. | Formatting, clippy, SQLx metadata and the broker suite run on Linux only. |
+| `firmware/node-app` adapter logic and fakes | Host tests run in CI. It is `no_std` with `alloc`, and CI builds it for `thumbv8m.main-none-eabihf`. | All tests passed with native Windows Rust on 2026-12-22, and the `windows-host` job runs them. | The same adapter source and its tests are used on both. |
+| ESP32 firmware image | CI builds the `board-devkitm1` image and checks the profile guards. The chip is chosen per build: ESP32-C3 by default, ESP32-C6 with `--target riscv32imac-esp-espidf` and `MCU=esp32c6`. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3-DevKitM-1 has a pin map. The three ESP32-C6 profiles are reserved and fail the build. ESP32-C6 support is a proposed ADR-007 amendment. |
 | Edge deployment | Docker on Debian bookworm, x86_64 or aarch64 (Raspberry Pi per [ADR-004](adr/004-sqlite-edge-persistence-model.md)). | Not a documented deployment. | |
 | Independent MQTT v1 device | Any host or language that follows the protocol and broker permissions. | Same. | Needs no Rhizo build. |
 | Binary plugins | None. | None. | No plugin API, loader, packaging or install flow exists. |
@@ -234,8 +245,8 @@ these decisions before any loader is written:
    and update by restarting the plugin host only. Keep the previous version for
    rollback and disable a plugin that fails repeatedly. In Docker, mount the
    plugin directory read-only.
-6. **CI.** Add a Windows host job, and build and test one example plugin on
-   all three targets before publishing the API.
+6. **CI.** The Windows host job exists (`windows-host`). Build and test one
+   example plugin on all three targets before publishing the API.
 
 Native `.so` and `.dll` plugins are the preferred direction because they
 match how third-party developers build on Linux and Windows. Confirm that
@@ -248,7 +259,8 @@ descriptor and functions. Neither choice changes the safety rules below.
 
 The ESP32-C3-DevKitM-1 remains the reference board and the only one used for
 the first watering prototype. The boards below are planned. None has a pin map,
-a build or a measurement yet, and none blocks the prototype.
+an image or a measurement yet, and none blocks the prototype. The three ESP32-C6
+boards exist as reserved build profiles that refuse to build.
 
 ### Two extension levels
 
@@ -257,12 +269,13 @@ a build or a measurement yet, and none blocks the prototype.
 | Board profile within a supported family | One file in `firmware/esp32-node/src/board/`, a Cargo feature, the exclusivity checks in `board/mod.rs` and a CI matrix line. A new chip in the family also needs its target, `MCU` value and ESP-IDF configuration. | `node-app`, the MQTT contract, identity, configuration semantics, persisted data model, safety logic, Edge and UI. |
 | New microcontroller family | A new firmware crate beside `esp32-node` that implements the `rhizo_node_app::ports` traits with that family's HAL, plus its own board profiles, toolchain pin, flash method and CI job. | Application and safety logic stays in `node-app` and is reused unchanged. MQTT v1, Edge and UI see an ordinary device. |
 
-`firmware/node-app` currently uses `std`, but only for `Rc`, `RefCell`,
-collections, `Error` and `mem`. Moving it to `no_std` with `alloc` is a
-mechanical import change. It is required for the first family without an
-ESP-IDF `std` environment. `rhizo-mqtt-contract` and `rhizo-policy` already
+Since 2026-12-22, `firmware/node-app` is `no_std` with `alloc`. Its default
+`std` feature only enables `std` in its dependencies, and CI builds it without
+`std` for `thumbv8m.main-none-eabihf`. That is what a family without an ESP-IDF
+`std` environment needs. `rhizo-mqtt-contract` and `rhizo-policy` already
 build without `std`. `board_isolation.rs` keeps checking that no board or HAL
-code enters `node-app`.
+code enters `node-app`, and that every board profile in the ESP manifest is
+guarded and either implemented or reserved.
 
 ### Planned boards
 
@@ -274,10 +287,10 @@ own profile file, and every board must meet the same checks.
 | Board | Family and target | Level | Before it can be built |
 | --- | --- | --- | --- |
 | Espressif ESP32-C3-DevKitM-1 | ESP32-C3, `riscv32imc-esp-espidf`, ESP-IDF | Reference profile, in use | Nothing. |
-| DFRobot FireBeetle 2 ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | Amend ADR-007's chip commitment, select the target and `MCU` per chip instead of fixing them in `.cargo/config.toml`, and confirm the pinout, strapping pins, on-board charger and power paths from the vendor schematic. |
-| Seeed XIAO ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | The same chip work as above, and the XIAO's antenna and RF-switch control and its limited pin count from the vendor schematic. The reserved `board-xiao-esp32c3` profile stays reserved. |
-| Olimex ESP32-C6-DevKit-Lipo | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Board profile plus a second ESP chip | The same chip work as above, and the pinout, the UEXT connector, the LiPo charger, the battery and USB power paths and the USB console from the open vendor schematic. |
-| Raspberry Pi Pico 2 W (RP2350, CYW43439 radio) | RP2350, `thumbv8m.main-none-eabihf`, no ESP-IDF | New family | A new ADR for the RP2350 stack, for example Embassy with `embassy-rp`, `cyw43` and `embassy-net`. `node-app` on `no_std` with `alloc`. A `firmware/rp2350-node` crate with ports for persistent configuration in flash, watchdog, clock, console, Wi-Fi, MQTT, UART and the pump output. |
+| DFRobot FireBeetle 2 ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Reserved profile `board-firebeetle2-esp32c6` | Accept the proposed ADR-007 amendment. Confirm the pinout, strapping pins, on-board charger and power paths from the vendor schematic. Per-chip target selection is done. |
+| Seeed XIAO ESP32-C6 | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Reserved profile `board-xiao-esp32c6` | The same as above, and the XIAO's antenna and RF-switch control and its limited pin count from the vendor schematic. The reserved `board-xiao-esp32c3` profile stays reserved. |
+| Olimex ESP32-C6-DevKit-Lipo | ESP32-C6, `riscv32imac-esp-espidf`, ESP-IDF | Reserved profile `board-olimex-esp32c6-devkit-lipo` | The same as above, and the pinout, the UEXT connector, the LiPo charger, the battery and USB power paths and the USB console from the open vendor schematic. |
+| Raspberry Pi Pico 2 W (RP2350, CYW43439 radio) | RP2350, `thumbv8m.main-none-eabihf`, no ESP-IDF | New family | Accept the proposed [ADR-022](adr/022-rp2350-firmware-family.md) (Embassy with `embassy-rp`, `cyw43` and `embassy-net`). `node-app` on `no_std` with `alloc` is done. Then a `firmware/rp2350-node` crate with ports for persistent configuration in flash, watchdog, clock, console, Wi-Fi, MQTT, UART and the pump output. |
 
 The RP2350 target is a stable Rust target, so the Pico can use the pinned host
 toolchain without the ESP nightly. Flash it as UF2 in BOOTSEL mode, or with

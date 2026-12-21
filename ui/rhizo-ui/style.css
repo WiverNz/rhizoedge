@@ -271,6 +271,14 @@ summary { cursor: pointer; font-weight: 600 }
 .storage td { padding: 4px 24px 4px 0; border-top: 1px solid var(--line) }
 .storage td:first-child { color: var(--muted) }
 .storage td:first-child::first-letter { text-transform: uppercase }
+.measurements th { padding: 4px 24px 4px 0; text-align: left; color: var(--muted); font-weight: 600 }
+.measurements td:first-child::first-letter { text-transform: none }
+.measurements td { overflow-wrap: anywhere }
+.measurements .m-fault td:last-child { color: var(--bad) }
+.measurements .m-stale td:last-child, .measurements .m-suspect td:last-child, .measurements .m-unknown td:last-child { color: var(--warn) }
+.measurements .m-missing td:last-child, .measurements .m-uncalibrated td:last-child { color: var(--muted) }
+.measurements .m-ok td:last-child { color: var(--good) }
+.measurements .actuators { margin: 4px 0 8px; padding-left: 18px; font-size: 13px }
 .events ul { max-height: 420px; margin: 8px 0 0; padding: 0; overflow: auto; list-style: none }
 .events li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); font-size: 13px }
 .events li.picked { background: var(--note-wash) }

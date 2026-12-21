@@ -704,6 +704,7 @@ pub fn Dashboard() -> impl IntoView {
                 </section>
                 <Legend/>
                 <EventList ctx/>
+                <Measurements ctx/>
                 <Storage/>
                 {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
@@ -1211,6 +1212,108 @@ fn Storage() -> impl IntoView {
                 Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
             })}
             <p class="muted">{t("retention")}</p>
+        </details>
+    }
+}
+
+/// Every declared sensor and stream, including kinds this UI does not know,
+/// joined with the latest readings. Read-only: actuators get no controls.
+#[component]
+fn Measurements(ctx: Ctx) -> impl IntoView {
+    use crate::measurements::{Reading, State, actuators, bounded, number, rows, unit_label};
+    let content = move || {
+        let device = ctx.device()?;
+        let elapsed = ctx.sample_elapsed();
+        let list = ctx.latest.with(|latest| rows(&device, latest, elapsed));
+        Some((list, actuators(&device)))
+    };
+    let kind_label = |kind: &str| match kind {
+        "soil_moisture" => t("moisture").to_owned(),
+        "soil_temperature" => t("temperature").to_owned(),
+        "soil_ec" => t("ec").to_owned(),
+        other => bounded(other),
+    };
+    let render = move |(list, acts): (
+        Vec<crate::measurements::Row>,
+        Vec<crate::measurements::Actuator>,
+    )| {
+        if list.is_empty() && acts.is_empty() {
+            return view! { <p class="muted">{t("m_none")}</p> }.into_any();
+        }
+        let body = list
+            .into_iter()
+            .map(|r| {
+                let value = match &r.reading {
+                    Reading::Absent => "—".to_owned(),
+                    Reading::Bool(true) => t("m_true").to_owned(),
+                    Reading::Bool(false) => t("m_false").to_owned(),
+                    Reading::Number(v) => number(*v),
+                    Reading::Other(text) => text.clone(),
+                };
+                let (class, state) = match r.state {
+                    State::Missing => ("missing", t("m_missing").to_owned()),
+                    State::Stale => ("stale", t("stale").to_owned()),
+                    State::Fault => ("fault", t("fault").to_owned()),
+                    State::Suspect => ("suspect", t("m_suspect").to_owned()),
+                    State::Uncalibrated => ("uncalibrated", t("m_uncalibrated").to_owned()),
+                    State::Ok => ("ok", t("m_ok").to_owned()),
+                    State::Unrecognized => (
+                        "unknown",
+                        format!("{} ({})", t("m_quality_unknown"), bounded(&r.quality)),
+                    ),
+                };
+                let marks = [
+                    (!r.declared).then(|| t("m_undeclared")),
+                    (!r.known_kind).then(|| t("m_unknown_kind")),
+                    (r.healthy == Some(false)).then(|| t("m_unhealthy")),
+                ];
+                let marks = marks
+                    .into_iter()
+                    .flatten()
+                    .map(|m| view! { <b class="badge note">{m}</b> })
+                    .collect_view();
+                view! {
+                    <tr class=format!("m-{class}")>
+                        <td>{bounded(&r.sensor)}</td>
+                        <td>{bounded(&r.point)}</td>
+                        <td>{kind_label(&r.kind)}" "{marks}</td>
+                        <td>{value}</td>
+                        <td>{unit_label(&r.unit)}</td>
+                        <td>{state}</td>
+                    </tr>
+                }
+            })
+            .collect_view();
+        let acts = acts
+            .into_iter()
+            .map(|a| {
+                let kinds = a
+                    .kinds
+                    .iter()
+                    .map(|k| bounded(k))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                view! { <li>{bounded(&a.id)}" · "{bounded(&a.point)}" · "{kinds}</li> }
+            })
+            .collect_view();
+        view! {
+            <table>
+                <tr>
+                    <th>{t("m_sensor")}</th><th>{t("m_point")}</th><th>{t("m_kind")}</th>
+                    <th>{t("m_value")}</th><th>{t("m_unit")}</th><th>{t("m_state")}</th>
+                </tr>
+                {body}
+            </table>
+            <p class="muted">{t("m_actuators")}</p>
+            <ul class="actuators">{acts}</ul>
+        }
+        .into_any()
+    };
+    view! {
+        <details class="panel storage measurements">
+            <summary>{t("m_title")}</summary>
+            <p class="muted">{t("m_note")}</p>
+            {move || content().map(render)}
         </details>
     }
 }

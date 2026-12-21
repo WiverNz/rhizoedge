@@ -106,6 +106,7 @@ normalised out of the project plan.
 | [ADR-019](adr/019-per-plant-adaptive-water-model.md) | A per-plant learned water model that may narrow a dose and never widen one |
 | [ADR-020](adr/020-verified-watering-and-delivery-evidence.md) | Measured delivery evidence, an explicit outcome taxonomy, and a reservoir scale rather than a flow meter |
 | [ADR-021](adr/021-independent-plant-lockouts.md) | Plant lockouts are independent records: latches cleared one by one by an operator, holds by time, derived conditions never stored |
+| [ADR-022](adr/022-rp2350-firmware-family.md) | **Proposed, not accepted.** An Embassy-based RP2350 firmware family for the Pico 2 W over the shared `node-app` logic |
 
 ## Product requirements
 

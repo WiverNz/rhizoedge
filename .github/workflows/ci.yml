@@ -261,6 +261,46 @@ jobs:
           rustup target add thumbv8m.main-none-eabihf
           cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
 
+  # The same host code on native Windows. Linux and Windows are both
+  # first-class development hosts (docs/DEVICE_EXTENSIBILITY.md). Formatting,
+  # clippy, SQLx metadata and the broker suite stay on Linux; this job proves
+  # the workspace and the firmware app logic build and pass their tests here.
+  # The ESP image is not built on Windows in CI.
+  windows-host:
+    name: host build and test (Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchains
+        run: |
+          rustup show active-toolchain
+          (cd firmware/node-app && rustup show active-toolchain)
+
+      - name: Cache cargo registry and targets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+            firmware/node-app/target
+          key: >-
+            ${{ runner.os }}-host-${{ hashFiles('rust-toolchain.toml', 'firmware/node-app/rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock', 'firmware/node-app/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-host-${{ hashFiles('rust-toolchain.toml', 'firmware/node-app/rust-toolchain.toml') }}-
+
+      - name: cargo test (workspace)
+        run: cargo test --workspace --all-features --locked
+
+      - name: cargo test (firmware/node-app)
+        working-directory: firmware/node-app
+        run: cargo test --all-features --locked
+
   # The ESP32-C3 image itself (M9-002).
   #
   # Separate and slow: `esp-idf-sys` clones ESP-IDF and builds its C components,
@@ -428,6 +468,7 @@ jobs:
   #
   #   no_std contract build    M1-011  (in `rust`, above)
   #   firmware app             M9-002  (in `firmware-app`, above)
+  #   Windows host             device modularity (in `windows-host`, above)
   #   firmware image           M9-002  (in `firmware-image`, above)
   #   UI                       M12
   #   release                  M13

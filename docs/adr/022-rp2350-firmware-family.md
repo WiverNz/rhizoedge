@@ -1,0 +1,137 @@
+# ADR-022 - RP2350 firmware family for the Raspberry Pi Pico 2 W
+
+## Status
+
+**Proposed - 2026-12-22. Not accepted.** Nothing here is implemented, and no
+`firmware/rp2350-node` crate exists. Until it is accepted,
+[ADR-007](007-esp32-rust-framework-and-toolchain.md) remains the only firmware
+framework decision.
+
+If accepted, it adds a second firmware family next to ADR-007's ESP-IDF image.
+It changes no wire format, no Edge behavior and no shared crate.
+
+## Context
+
+The Raspberry Pi Pico 2 W (RP2350 with a CYW43439 radio) is planned as a
+breadboard trial board. See
+[the device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)
+and the [hardware guide](../hardware/home-node-hardware-guide.md#board-expansion-and-prototype-assembly).
+It does not block the first watering prototype on the ESP32-C3.
+
+The RP2350 has no ESP-IDF and no `std` environment. All application and safety
+logic is in `firmware/node-app`, which now builds as `no_std` with `alloc`. CI
+checks that build for `thumbv8m.main-none-eabihf`. The shared contract and
+policy crates already build without `std`.
+
+## Decision (proposed)
+
+### Stack
+
+- **Embassy** on the RP2350's Arm Cortex-M33 cores: `embassy-rp`,
+  `embassy-executor`, `embassy-time`, `cyw43` with `cyw43-pio` for the radio,
+  and `embassy-net` for DHCP, DNS and TCP. The RISC-V Hazard3 cores are not
+  used.
+- **Target `thumbv8m.main-none-eabihf`.** It is a stable Rust target, so the
+  crate can use the host toolchain pin without the ESP nightly. The chosen
+  Embassy versions must build with that pin.
+- **A `no_std` MQTT client over `embassy-net`.** It is chosen at
+  implementation time, and it must support everything MQTT v1 uses: QoS 1,
+  retained messages, the last will and the session behavior of the ESP image.
+- **A heap for `alloc`**, sized and bounded, with allocation failure treated as
+  a fault that leaves the pump off.
+
+### Crate
+
+`firmware/rp2350-node`, its own workspace excluded from the root, like
+`esp32-node` ([ADR-001](001-rust-workspace-and-crate-boundaries.md)). It
+depends on `rhizo-node-app` with `default-features = false`, and on the
+contract and policy crates without `std`. It implements
+`rhizo_node_app::ports`:
+
+| Port | RP2350 implementation |
+| --- | --- |
+| Pump, rails | GPIO from the board profile, constructed de-energised |
+| Soil serial bus (`Exchange`) | UART plus the RS485 direction control from the board profile |
+| Persistent state | Flash-backed storage, below |
+| Watchdog | RP2350 hardware watchdog |
+| Clock, RNG | Timer and SNTP as on the ESP image ([ADR-013](013-clock-and-time-semantics.md)); hardware TRNG for boot IDs |
+| Console | USB CDC or UART, running the same `provision` console from `node-app` |
+
+Board profiles follow ADR-007's rules unchanged: exactly one profile per build
+by Cargo feature, compile-time pin maps only in `src/board/`, and a
+board-isolation check. No vendor name appears above the board layer.
+
+### Persistent storage with NVS semantics
+
+A reserved flash region, outside the program image, holds the same records
+`esp32-node` keeps in NVS, with the same keys, serialization and limits:
+
+- **Atomic replacement.** A record is written to a new location with a CRC,
+  and only then made current. A power cut leaves the previous valid version.
+- **Detected corruption.** A failed CRC reads as corrupt, never as empty state,
+  exactly as `node-app` already handles it.
+- **Wear.** Writes are spread across sectors, and the expected write rate stays
+  within the flash's rated endurance.
+- **XIP stalls.** Flash erase and program stall execution from flash, so the
+  writing code runs from RAM, and the second core and radio are not executing
+  from flash during the write.
+
+### MQTT v1 parity
+
+The image publishes the same topics, payloads, QoS, retained status, last will,
+boot IDs and sequence numbers as the ESP image. It applies the same deduplication
+and command handling, because those come from `node-app`. The
+simulator/firmware conformance suite (M9-014) is the reference.
+
+### Flashing from Linux and Windows
+
+- **UF2 in BOOTSEL mode**, with `picotool` or by copying the file to the
+  mass-storage device.
+- **`probe-rs` with a debug probe** on the SWD pins, for flashing and logs.
+
+Both work on Linux and Windows. The exact commands are documented and executed
+when the crate exists.
+
+### Pre-power safety requirements
+
+No pump power on a Pico 2 W board or carrier until all of these pass for that
+exact combination:
+
+1. **External pull-down** on the pump control line, so the driver input is
+   defined while the RP2350 is in reset or its GPIO is unconfigured.
+2. **RP2350 erratum E9 review.** Internal GPIO pull-downs can fail to pull a
+   pin low under some conditions. The design must not rely on them for any
+   safety-relevant input or output.
+3. **Scope capture of the pump control line** through power-up, reset,
+   brownout, watchdog reset and flashing (BOOTSEL/UF2 and SWD). The line must
+   show no pulse that could energize the driver.
+4. **Unchanged device-side safety.** The final veto, the independent run guard,
+   the hard limits from the contract crate, frequency and cumulative budgets,
+   cooldown and conservative restart all come from `node-app` and are not
+   reimplemented.
+
+Until then, the board runs with the virtual actuator or with no pump connected.
+
+## Alternatives considered
+
+- **The Pico C SDK with Rust over FFI.** Rejected: it adds C to the firmware
+  and a second build system.
+- **RTIC instead of Embassy.** Possible, but Embassy provides the radio driver,
+  network stack and async executor together.
+- **Porting ESP-IDF's `std` approach.** Not available for the RP2350.
+
+## Consequences
+
+- A second firmware family, with its own crate, CI job, flashing procedure and
+  bench checks.
+- No change to `node-app`'s behavior, MQTT v1, Edge or the UI.
+- The board seam proves itself across chip families, not only across ESP32
+  boards.
+
+## Open before acceptance
+
+1. Choose the MQTT client crate and confirm it covers MQTT v1's features.
+2. Confirm the Embassy versions build with the host toolchain pin.
+3. Define the flash storage layout and check its endurance.
+4. Run the breadboard trial with the virtual actuator.
+5. Add the CI job that builds the image.
