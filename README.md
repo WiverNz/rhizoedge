@@ -654,11 +654,30 @@ or `-Push` pushes the current branch and tag atomically. If a step fails, inspec
 Build and deploy from the tag separately. Existing processes and flashed nodes
 keep their previous versions until updated.
 
+Every binary reports a build version, computed once by `crates/build-info`:
+`X.Y.Z` only for a clean build of the annotated tag `vX.Y.Z`, otherwise
+`X.Y.Z-dev.<commit>` with `.dirty` when tracked code (`crates`, `firmware`, `ui`,
+`migrations`, `tools`, the root manifests) differs from that commit. Docs-only
+changes do not count. Docker builds have no `.git`, so pass the version in;
+without it they report `X.Y.Z-dev.unknown`, never a release:
+
+```bash
+RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.yml build edge-controller
+RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.telemetry.yml build
+```
+
+```powershell
+$env:RHIZO_BUILD_VERSION = .\scripts\version.ps1
+```
+
+A value for another release fails the build. Firmware and local Cargo builds
+read Git directly; flashed nodes report `rhizo-node-<version>`.
+
 - Soil telemetry shows the UI build and the last Edge version returned by
   `GET /api/v1/devices` (`edge_version`). Older servers show as unknown.
   The selected device reports its own firmware version in the status row.
 - Edge and Cloud expose `version` on `/health/live` and `/health/ready`.
-  Scrape `/metrics` for `rhizo_build_info{component="edge-controller",version="X.Y.Z"} 1`
+  Scrape `/metrics` for `rhizo_build_info{component="edge-controller",version="<build version>"} 1`
   or the corresponding `cloud-api` series.
 - Check startup logs for Edge, Cloud, simulator and firmware. Host binaries
   also accept `--version`. The simulator exposes `firmware_version` on
