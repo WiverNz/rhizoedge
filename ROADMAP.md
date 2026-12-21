@@ -159,8 +159,9 @@ IDs, so these stages are tracked here until they are scheduled:
    Linux aarch64 and Windows x86_64.
 4. **When a real third-party module needs binary distribution:** an
    out-of-process plugin host, signed per-target packages, operator approval,
-   install without an Edge rebuild, and rollback. Plugins stay monitoring-only
-   and never reach the pump path. ESP32 firmware has no runtime plugins.
+   install without an Edge rebuild, and rollback. Native `.so`/`.dll` is the
+   preferred direction, to be confirmed with the first real plugin. Plugins are
+   permanently monitoring-only and never reach the pump path. ESP32 firmware has no runtime plugins.
 
 Use available hardware. Do not require a new sensor, driver, battery, scale,
 oscope or interlock merely to finish a checklist. Confirm any actually missing

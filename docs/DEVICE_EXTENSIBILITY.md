@@ -8,9 +8,11 @@ a plugin runtime.
 
 Linux and Windows are both first-class hosts for developing and building
 modules from the same portable Rust source. Linux remains the primary Edge
-deployment. Future Edge plugins will ship as Linux `.so` and Windows `.dll`
-files built against one documented, versioned C ABI and installed without
-rebuilding Edge. That runtime does not exist yet; see
+deployment. The preferred direction for future Edge plugins is native Linux
+`.so` and Windows `.dll` files built against one documented, versioned C ABI
+and installed without rebuilding Edge. This is a direction, not a final
+decision. Plugins never take part in pump control. The runtime does not exist
+yet; see
 [Cross-platform modules](#cross-platform-modules).
 
 This is an assessment of the prototype. The proposed interfaces and example
@@ -151,6 +153,7 @@ cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_voc
    known kinds. Require an independently maintained trusted-source allowlist
    for control, required inputs and actuator bindings, including offline policy.
    Test impersonation, forged healthy inputs, stale data and adapter loss.
+   This applies to independent MQTT devices only. Edge plugins never qualify.
 4. **Add binary Edge plugins as a separate, later step.** Follow the plugin
    requirements below. Firmware adapters stay source-linked.
 
@@ -160,8 +163,8 @@ cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_voc
 
 | Area | Linux | Windows | Limits |
 | --- | --- | --- | --- |
-| Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Builds and tests with native Windows Rust. The checks in this document were run there. | No Windows CI job, so a Windows regression is found only by running it locally. |
-| `firmware/node-app` adapter logic and fakes | Host tests run. | Host tests run. | The same adapter source and its tests are used on both. |
+| Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Partly verified. On 2026-12-21, native Windows Rust (`x86_64-pc-windows-msvc`) passed the two compatibility tests in this document and `rhizo-docscheck`. A full workspace build and test on Windows has not been verified. | No Windows CI job, so a Windows regression is found only by running it locally. |
+| `firmware/node-app` adapter logic and fakes | Host tests run. | `sensors::` tests passed with native Windows Rust on 2026-12-21. The full suite has not been verified on Windows. | The same adapter source and its tests are used on both. |
 | ESP32 firmware image | CI builds the `board-devkitm1` image. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3 (`riscv32imc-esp-espidf`) has a board profile. |
 | Edge deployment | Docker on Debian bookworm, x86_64 or aarch64 (Raspberry Pi per [ADR-004](adr/004-sqlite-edge-persistence-model.md)). | Not a documented deployment. | |
 | Independent MQTT v1 device | Any host or language that follows the protocol and broker permissions. | Same. | Needs no Rhizo build. |
@@ -234,10 +237,12 @@ these decisions before any loader is written:
 6. **CI.** Add a Windows host job, and build and test one example plugin on
    all three targets before publishing the API.
 
-WASM remains an alternative that gives one artifact for every host and
-stronger isolation. Because the ABI is data-only, a WASM runtime could adopt
-the same descriptor and functions later. Do not choose between them until a
-real third-party plugin exists.
+Native `.so` and `.dll` plugins are the preferred direction because they
+match how third-party developers build on Linux and Windows. Confirm that
+choice with the first real third-party plugin before freezing the ABI. WASM
+stays a possible later addition for one portable artifact and stronger
+isolation. Because the ABI is data-only, a WASM host could use the same
+descriptor and functions. Neither choice changes the safety rules below.
 
 ## Execution and safety boundaries
 
@@ -250,8 +255,11 @@ real third-party plugin exists.
 
 **Pump safety stays in trusted code.** No plugin or third-party module can
 command or enable an actuator, or bypass the device's veto, on any platform. The plugin host gets
-no MQTT credentials, database access or actuator channel, and its samples stay
-monitoring-only until a trusted-source allowlist admits them. Give sensor adapters no pump or GPIO
+no MQTT credentials, database access or actuator channel. Plugin samples are
+permanently monitoring-only: they can never become a control input, a required
+safety input or an actuator binding, and no allowlist or configuration can
+promote them. The trusted-source allowlist in step 3 applies only to
+independent MQTT devices. Give sensor adapters no pump or GPIO
 handle, raw shared bus writes to actuators, command publisher, policy store,
 database or credentials. A decoder should receive bounded input bytes wherever
 possible. Treat timeouts and invalid data as unavailable. Never substitute
