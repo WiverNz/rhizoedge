@@ -1,5 +1,7 @@
 # Rhizo Edge - Documentation Index
 
+See the [device extensibility assessment](DEVICE_EXTENSIBILITY.md) for adapter boundaries, a worked soil probe example, cross-platform (Linux and Windows) module development and the future plugin path.
+
 Everything needed to implement Rhizo Edge without rediscovering the
 architecture. **M0-M8 are complete; M9 remains incomplete; M10 is complete for the prototype; M11 is IN PROGRESS.**
 

@@ -335,6 +335,81 @@ pub async fn quarantined(State(state): State<ApiState>) -> Response {
 #[cfg(test)]
 mod tests {
     #[tokio::test]
+    async fn vendor_sensor_round_trips_without_granting_control() {
+        use rhizo_mqtt_contract::{
+            Envelope,
+            payload::{DeviceStatus, TelemetryBatch},
+        };
+        use rhizo_storage::repo::ingest;
+        use serde_json::json;
+
+        let api = crate::api::testsupport::TestApi::start().await;
+        let at = crate::api::testsupport::base().timestamp_millis();
+        let mut status: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+        ))
+        .unwrap();
+        status["data"]["capabilities"] = json!({
+            "sensors": [{
+                "sensor_id": "leaf-1", "point": "canopy", "kinds": ["vendor_leaf_wetness"],
+                "present": true, "healthy": true, "errors": 0
+            }],
+            "actuators": []
+        });
+        let status = Envelope::<DeviceStatus>::from_json(status.to_string().as_bytes()).unwrap();
+        ingest::persist_status(&api.db, &status, at).await.unwrap();
+
+        let mut batch: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../test/fixtures/protocol/valid/telemetry-partial.json"
+        ))
+        .unwrap();
+        batch["sequence"] = json!(13);
+        batch["data"]["samples"] = json!([{
+            "sensor_id": "leaf-1", "point": "canopy", "kind": "vendor_leaf_wetness",
+            "value": 37.5, "unit": "percent", "quality": "ok"
+        }]);
+        let telemetry =
+            Envelope::<TelemetryBatch>::from_json(batch.to_string().as_bytes()).unwrap();
+        assert!(!telemetry.data.samples[0].kind.control_eligible());
+        ingest::persist_telemetry(&api.db, &telemetry, at + 1)
+            .await
+            .unwrap();
+
+        let path = "/api/v1/devices/plant-node-01";
+        let (code, device) = api.get(path).await;
+        assert_eq!(code, 200);
+        assert_eq!(
+            device["capabilities"],
+            json!([{
+                "id": "leaf-1", "class": "sensor", "point": "canopy", "kinds": ["vendor_leaf_wetness"]
+            }])
+        );
+        let (code, body) = api.get(&format!("{path}/measurements/latest")).await;
+        assert_eq!(code, 200);
+        let sample = &body["measurements"][0];
+        assert_eq!(sample["sensor_id"], "leaf-1");
+        assert_eq!(sample["point"], "canopy");
+        assert_eq!(sample["kind"], "vendor_leaf_wetness");
+        assert_eq!(sample["value"], 37.5);
+        assert_eq!(sample["unit"], "percent");
+        assert_eq!(sample["quality"], "ok");
+
+        api.plant("monstera-01").await;
+        let (code, refused) = api
+            .json(
+                "PUT",
+                "/api/v1/plants/monstera-01/bindings/sensors",
+                json!({
+                    "device_id": "plant-node-01", "sensor_id": "leaf-1", "point": "canopy",
+                    "kind": "vendor_leaf_wetness", "role": "control"
+                }),
+            )
+            .await;
+        assert_eq!(code, 422, "{refused}");
+        assert_eq!(refused["error"]["code"], "control_kind_not_eligible");
+    }
+
+    #[tokio::test]
     async fn soil_history_preserves_gaps_without_a_plant_binding() {
         let api = crate::api::testsupport::TestApi::start().await;
         api.with_device().await;

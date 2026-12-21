@@ -403,6 +403,11 @@ mod tests {
         assert!(matches!(s.kind,MeasurementKind::Unknown(ref v)if v=="future_sensor"));
         assert!(s.advisory_only());
     }
+    #[test]
+    fn a_future_kind_does_not_open_the_unit_vocabulary() {
+        let raw = r#"{"kind":"future_sensor","value":4.0,"unit":"vendor_unit","quality":"ok"}"#;
+        assert!(serde_json::from_str::<MeasurementSample>(raw).is_err());
+    }
     /// Advisory status tracks recognition; control eligibility tracks value
     /// class. A healthy `leak_state` sample is a recognised boolean safety input
     /// that gates actuation, yet may never be a policy control measurement.

@@ -327,6 +327,8 @@ see M9 report §13. Never erase NVS to make saturation pass.
 
 ## SEN0601 prototype configuration (M10-001)
 
+For another sensor model, see the [adapter change list](../docs/DEVICE_EXTENSIBILITY.md#adding-a-second-soil-probe).
+
 The same default `board-devkitm1` image selects soil adapters from local NVS
 provisioning. In the existing pre-network serial console, run:
 

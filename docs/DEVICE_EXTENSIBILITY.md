@@ -1,0 +1,262 @@
+# Device extensibility assessment
+
+**Recommendation.** Keep MQTT v1 as the integration boundary for independent
+devices. For drivers shipped in the Rhizo firmware, link reviewed Rust adapters
+at build time and select among them at boot. The next useful changes are a
+single adapter table and a generic read-only measurements view. Neither needs
+a plugin runtime.
+
+Linux and Windows are both first-class hosts for developing and building
+modules from the same portable Rust source. Linux remains the primary Edge
+deployment. Future Edge plugins will ship as Linux `.so` and Windows `.dll`
+files built against one documented, versioned C ABI and installed without
+rebuilding Edge. That runtime does not exist yet; see
+[Cross-platform modules](#cross-platform-modules).
+
+This is an assessment of the prototype. The proposed interfaces and example
+driver below are design guidance. [MQTT v1](protocol/mqtt-v1.md),
+[ADR-016](adr/016-plant-binding-and-policy-model.md) and
+[ADR-017](adr/017-extensible-measurement-model.md) govern existing behavior.
+
+## Where a change spreads today
+
+| Extension | What already works | Remaining coupling |
+| --- | --- | --- |
+| Independent monitoring node | A separately built publisher can speak v1 with its own provisioned identity, boot and sequence tracking, status, connectivity and telemetry. Empty actuators are valid. | Follow the full device lifecycle and broker permissions. A new sensor instance needs no Edge device-type switch. A new display or control meaning needs more work. |
+| Another soil probe | `firmware/node-app/src/ports.rs` defines `SoilSensor::read` and `SoilReading` with moisture and optional temperature and EC. Host fakes exercise this path. | `sensors.rs` repeats model checks in validation, construction, calibration, declarations, health and fault handling. One model per configuration, up to three addresses. ESP startup also checks the model. |
+| Environmental sensor | Ambient temperature, humidity and illuminance already have canonical kinds and units. | `firmware/node-app/src/telemetry.rs` has fixed sensor slots. Add sampling and declaration in `firmware/esp32-node/src/run.rs` plus configuration and transport. A soil reading cannot represent a humidity-only device. |
+| ESP32 board or chip | [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) isolates pins and peripherals behind `firmware/esp32-node/src/board/`. | Add a profile, feature, exclusivity checks in `board/mod.rs` and CI coverage. XIAO is reserved. A different chip also requires reviewing `.cargo/config.toml`, target, SDK, toolchain and HAL assumptions. Keep pin selection compile-time. |
+| Another actuator | Status has a separate actuator list. | Only `irrigation_pump` has v1 control semantics. Other named variants are reserved and unfamiliar names collapse to `ActuatorKind::Unknown`. A new action needs its own reviewed commands, limits, failure behavior, binding and tests. |
+
+### What is dynamic?
+
+1. **Instances and declarations.** In `crates/mqtt-contract/src/payload/status.rs`,
+   sensors declare stable IDs, points, kinds, presence, health, error counts and
+   optional calibration status. Edge decodes by topic in
+   `crates/edge-controller/src/pipeline/mod.rs`. Accepted status replaces the
+   device's `device_capabilities` rows transactionally in
+   `crates/storage/src/repo/ingest.rs`. The change event compares a nonempty
+   previous set on reboot. Treat changes as boot-time declarations. Registration
+   does not install code. The simulator already uses one `SensorSpec` table for
+   declaration and sampling in `crates/device-simulator/src/{capabilities,telemetry}.rs`.
+2. **Samples.** The same batch carries 1-64 samples. SQLite stores narrow rows
+   with numeric or boolean values, unit, quality and provenance. No per-model
+   column or topic is needed. A decoded invalid sample can be nulled while its
+   valid siblings survive. `crates/mqtt-contract/src/payload/telemetry.rs`
+   preserves unfamiliar kind strings as `Unknown(String)` for advisory use.
+   `Unit` is closed. An unrecognized unit fails deserialization of the enclosing
+   batch before per-sample validation. A known unit paired with the wrong known
+   kind fails sample validation. Never relabel a quantity to fit an existing unit.
+3. **Meaning and authority.** Known kinds require wire mapping in both directions
+   and a compiled `KindSpec` for class, unit and range. Review every addition
+   against `control_eligible()` because recognized non-power scalars currently
+   qualify by default. `crates/domain/src/binding.rs` checks declared device,
+   sensor, point, kind and control eligibility. The telemetry insert loop checks
+   sample validity without joining declarations. A stored row is no proof of
+   authorization or physical identity. In particular, an untrusted source could
+   claim an existing kind. Rejecting unknown control kinds alone is insufficient.
+
+### What the desktop can discover
+
+`GET /api/v1/devices/{id}` exposes sensors and normalized capabilities.
+`GET /api/v1/devices/{id}/measurements/latest` returns the latest value per
+sensor, point and kind, with unit, quality and age. The desktop can discover
+additional streams of the three soil quantities. It cannot automatically render
+arbitrary sensors, units or actuator capabilities.
+
+* `crates/edge-controller/src/api/devices.rs` filters history to moisture,
+  soil temperature and EC. Its sibling `series.rs` repeats that selection and
+  plotting rules for series and CSV.
+* `ui/rhizo-ui/src/model.rs` accepts string kinds and units, then uses `SOIL`,
+  indexed titles, units and ranges. `dashboard.rs` filters sensors and
+  `chart.rs` indexes scale settings. Model inference from firmware version,
+  IDs and channel count can mislabel a second vendor as SEN0601 or simulated.
+* First show a read-only list joining declarations and latest rows by device,
+  sensor, point and kind. Preserve missing, stale, fault, uncalibrated, boolean
+  false and numeric zero as distinct states. Mark undeclared streams and unknown
+  sources explicitly. Render bounded escaped text and raw unit names for
+  unfamiliar kinds. Show actuator declarations without creating buttons. Later expose
+  optional REST metadata derived from `KindSpec` with local translation keys
+  and formatting hints. Keep existing soil charts and old Edge compatibility.
+
+## Adding a second soil probe
+
+Assume a hypothetical `probe-b` returning the same three quantities from a
+different register block, with the current transport timing, 8-byte request,
+11-byte response and exception framing. Scope is monitoring with no calibration
+or control binding. This is a software change list for the current tree.
+
+| Action | Exact path | Work |
+| --- | --- | --- |
+| Add | `firmware/node-app/src/sensors/probe_b.rs` | Implement `SoilSensor` over the existing shared `Exchange`. Encode the read, check length, address, function, byte count, CRC, scaling and ranges. Return a complete `SoilReading` or `SensorError`. Include frame and timeout tests here. |
+| Edit | `firmware/node-app/src/sensors.rs` | Declare `mod probe_b`, accept the new selector, construct one adapter per address and expose a bus requirement. Declare moisture, temperature and EC. Use `probe-b-<address>` for both ID and point to avoid inheriting old bindings, history or model inference. Update presence, health and three-channel fault handling. Keep successful samples uncalibrated and reject soil calibration for this model. |
+| Edit | `firmware/esp32-node/src/main.rs` | Replace the SEN0601-only UART condition with the validated bus requirement. Keep failure on missing transport and preserve fake and absent modes. |
+| Edit | `firmware/README.md` | Document the hypothetical selector `provision soil probe-b 1`, boot selection, units, limitations and fault behavior when implemented. |
+
+Put factory tests alongside the existing ones in `sensors.rs`. Exercise console
+staging, persistence, duplicate addresses, missing bus, stable IDs on reorder,
+matching status and batch, and three null fault samples after a bad frame.
+Recheck old selectors and calibration data. Run these checks from the repository root.
+
+```sh
+cargo test --manifest-path firmware/node-app/Cargo.toml --lib sensors::
+cargo test --manifest-path firmware/node-app/Cargo.toml --test board_isolation
+```
+
+The generic console in `firmware/node-app/src/provision.rs` delegates validation
+to `SoilConfig`. Existing `run.rs` consumes the adapters' capabilities and
+samples. No edits to those files, manifests, board profile, MQTT, schema,
+simulator, Edge or UI are needed under these assumptions. The UI will show
+the existing soil quantities with unknown source. A different frame size would
+also require revisiting `Exchange` and `firmware/esp32-node/src/hal/soil_bus.rs`.
+Host tests cannot verify the ESP image or physical behavior.
+
+### Executable compatibility check
+
+A second example uses `vendor_leaf_wetness` with the existing `percent` unit.
+The Edge test decodes v1 envelopes, persists them in migrated in-memory SQLite,
+reads declarations and latest data through the router, and checks that a control
+binding returns HTTP 422 with `control_kind_not_eligible`. The contract test
+records the unknown-unit limitation. Neither test runs a broker or hardware.
+
+```sh
+cargo test -p edge-controller --lib vendor_sensor_round_trips_without_granting_control
+cargo test -p rhizo-mqtt-contract --lib a_future_kind_does_not_open_the_unit_vocabulary
+```
+
+## Incremental path to third-party adapters
+
+1. **When adding the next driver, consolidate selection.** Use a small static
+   table keyed by stable configuration name with factory, required transport,
+   supported channels and calibration support. Derive declarations and fault
+   samples from the same channels. Reject duplicate keys and unsupported
+   settings. Preserve old IDs, defaults and serialized configuration. Keep
+   per-instance health separate. Start with a module. For an independent Rust
+   crate, put the decoder and bounded reads there and implement the node trait
+   on a local wrapper. This avoids a dependency cycle with `node-app`. Add the
+   path dependency to its manifest and refresh affected lockfiles. Extract a
+   small versioned ports crate only once multiple adapters need it. Workspace
+   crates are unpublished. Review distribution rights under [LICENSE](../LICENSE)
+   before offering an SDK.
+2. **Enable discovery without granting authority.** Ship the generic REST view
+   above. Test multiple sensors of one kind, unknown names, missing metadata
+   and older servers. Add a general sensor interface only when a non-soil
+   adapter needs it. Have it describe channels and read into a bounded sample
+   sink. The host owns identity, timestamps, quality checks and batch creation.
+   Keep the shared contract and policy crates usable without `std`.
+3. **Before accepting untrusted sources, enforce isolation.** Bind authenticated
+   identities to permitted topics and source IDs. Permit only approved inbound
+   data through a validating gateway. Enforce size, rate, freshness, declaration
+   and unit checks. Keep untrusted streams monitoring-only even when they claim
+   known kinds. Require an independently maintained trusted-source allowlist
+   for control, required inputs and actuator bindings, including offline policy.
+   Test impersonation, forged healthy inputs, stale data and adapter loss.
+4. **Add binary Edge plugins as a separate, later step.** Follow the plugin
+   requirements below. Firmware adapters stay source-linked.
+
+## Cross-platform modules
+
+### What works today
+
+| Area | Linux | Windows | Limits |
+| --- | --- | --- | --- |
+| Host workspace: contract, domain, policy, storage, Edge, simulator | Builds and tests. CI runs on `ubuntu-latest`. | Builds and tests with native Windows Rust. The checks in this document were run there. | No Windows CI job, so a Windows regression is found only by running it locally. |
+| `firmware/node-app` adapter logic and fakes | Host tests run. | Host tests run. | The same adapter source and its tests are used on both. |
+| ESP32 firmware image | CI builds the `board-devkitm1` image. | Native build verified in [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) with `espup`. | Windows needs a short `CARGO_TARGET_DIR`. Only ESP32-C3 (`riscv32imc-esp-espidf`) has a board profile. |
+| Edge deployment | Docker on Debian bookworm, x86_64 or aarch64 (Raspberry Pi per [ADR-004](adr/004-sqlite-edge-persistence-model.md)). | Not a documented deployment. | |
+| Independent MQTT v1 device | Any host or language that follows the protocol and broker permissions. | Same. | Needs no Rhizo build. |
+| Binary plugins | None. | None. | No plugin API, loader, packaging or install flow exists. |
+
+Today, a third-party module is source code. A soil adapter added to
+`node-app` builds and tests the same way on both hosts. To deploy it, rebuild
+and flash the firmware image. Edge does not change.
+
+### Development rules for every module
+
+* Write portable Rust. Use `std::path`, not literal separators. Put
+  OS-specific code behind `cfg(unix)` or `cfg(windows)` in one platform module,
+  with both branches compiled in CI.
+* A module never opens a serial port, USB device or GPIO by name. `/dev/ttyUSB0`
+  and `COM5` belong to host or board code, which passes bounded bytes in.
+* Check in the lockfile, pin the toolchain, and keep files LF.
+* Keep the shared contract and policy crates `no_std`-compatible so the same
+  types serve firmware, host tests and future plugins.
+* Run a module's tests on Linux and Windows before claiming support.
+
+### Firmware adapters on either host
+
+The ESP32 has no runtime plugin loading, and none is planned. Loading code at
+runtime would put unreviewed code in the image next to the pump controller and
+exceed the platform's memory and safety budget. A firmware adapter is a Rust
+module or crate that is compiled into the image. Build it on Linux or Windows
+with the `espup` toolchain and the target, linker and ESP-IDF version pinned in
+`firmware/esp32-node/.cargo/config.toml`. Other ESP32 variants need their own
+target, board profile and toolchain check (Xtensa or RISC-V). `espup` installs
+those on both hosts. Distribute firmware adapters as source, then as reviewed
+firmware images. Never distribute them as loadable binaries.
+
+### Requirements for future Edge plugins
+
+Native plugins are feasible on both platforms with standard Rust. They need
+these decisions before any loader is written:
+
+1. **One plugin API crate.** Add a versioned `rhizo-plugin-api` with
+   `#[repr(C)]` types and `extern "C"` functions. The same source becomes
+   `lib<name>.so` on Linux and `<name>.dll` on Windows through
+   `crate-type = ["cdylib"]`. Because plugins use only the C ABI, they need not
+   match the Edge Rust version.
+2. **A data-only ABI.** One exported entry point returns a descriptor with
+   the ABI major and minor version, plugin ID, version and declared channels.
+   Functions take bounded byte input and write samples into buffers the host
+   owns. Use fixed-width integers and `f64` only, never `c_long` (32-bit on
+   Windows, 64-bit on Linux). Pass no Rust `String`, `Vec`, trait object or
+   allocator across the boundary. Return an error code and catch panics inside
+   the plugin.
+3. **Out-of-process loading.** The Edge controller process never loads native
+   plugin code. A separate plugin-host process loads plugins with absolute
+   paths only. On Linux, ignore the library search path. On Windows, restrict
+   DLL search to the plugin's own directory and System32 to prevent DLL
+   planting. The plugin host exchanges size-limited messages with Edge over
+   stdio, which works the same on both OSes. If a plugin crashes, only the
+   plugin host stops.
+4. **Per-target binaries.** Supported targets are `x86_64-unknown-linux-gnu`,
+   `aarch64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`. On Linux, build
+   against a glibc no newer than the Edge runtime (Debian bookworm). On
+   Windows, link the CRT statically (`+crt-static`) so no redistributable
+   runtime is needed.
+5. **Packaging and install.** A package holds a manifest with ID, version, ABI
+   version, target triple, SHA-256 and requested channels, plus one binary per
+   target. Edge verifies the hash and signature, rejects an incompatible ABI,
+   a wrong target or an ID collision, and requires operator approval. Install
+   and update by restarting the plugin host only. Keep the previous version for
+   rollback and disable a plugin that fails repeatedly. In Docker, mount the
+   plugin directory read-only.
+6. **CI.** Add a Windows host job, and build and test one example plugin on
+   all three targets before publishing the API.
+
+WASM remains an alternative that gives one artifact for every host and
+stronger isolation. Because the ABI is data-only, a WASM runtime could adopt
+the same descriptor and functions later. Do not choose between them until a
+real third-party plugin exists.
+
+## Execution and safety boundaries
+
+| Location | Future execution model |
+| --- | --- |
+| Edge | Run independently deployed native plugins only in the separate plugin-host process. Run it as a dedicated low-privilege user on either OS, adding systemd or container sandboxing on Linux and a restricted token or job object on Windows. For portable decoders, consider WASM with only explicitly linked read/emit functions, memory and execution budgets, deadlines and trap handling. Deny ambient filesystem, network and device access. See [Wasmtime isolation](https://docs.wasmtime.dev/security.html). |
+| Native `.so` or `.dll` | Both use the same source and versioned C ABI. Native code shares the privileges of the process that loads it, so load it only in the plugin host, with explicit buffer ownership, length checks and error codes. Keep Rust trait objects and unwinding inside the module. The [Rust ABI has no stability guarantee](https://doc.rust-lang.org/reference/items/external-blocks.html#abi). |
+| Desktop | Leptos and Tauri consume Edge REST data on Linux and Windows alike, so adapters need no desktop build. Keep rendering and user actions in trusted UI code. No vendor JavaScript, HTML, native libraries, MQTT credentials or hardware access. |
+| Firmware | Link reviewed source only and use board-owned transports. A Rust trait limits ordinary calls but cannot sandbox malicious code in the image. Keep untrusted implementations outside the actuator controller. A third-party controller with physical pump access requires independent safety validation. Edge cannot enforce its internal behavior. |
+
+**Pump safety stays in trusted code.** No plugin or third-party module can
+command or enable an actuator, or bypass the device's veto, on any platform. The plugin host gets
+no MQTT credentials, database access or actuator channel, and its samples stay
+monitoring-only until a trusted-source allowlist admits them. Give sensor adapters no pump or GPIO
+handle, raw shared bus writes to actuators, command publisher, policy store,
+database or credentials. A decoder should receive bounded input bytes wherever
+possible. Treat timeouts and invalid data as unavailable. Never substitute
+healthy tank or leak readings. Preserve existing manual and automatic rules,
+Edge validation, persistence before publish, deduplication and the single
+`rhizo_policy::evaluate_offline` implementation. The device retains final veto,
+independent run guard, hard limits, frequency and cumulative budgets, cooldown
+and conservative restart. A capability declaration cannot widen those limits.

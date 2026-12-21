@@ -140,7 +140,27 @@ Reuse these issues; do not generate a new validation project:
 | Extended HIL-1…HIL-7 campaigns | Repeated reset/power-cut matrices, endurance and exhaustive fault injection later; essential driver behavior remains a pre-actuation gate |
 | M12-005, M12-007, M12-009, M12-011, M12-012, M12-015…M12-018 | Rich device/history/cloud views, charts, packaging and multi-platform CI after usable controls |
 | M13…M16 | Fleet/scalability, field/Helm, adaptive models and new delivery witnesses after real usage establishes need |
+| Cross-platform device modules and plugins ([assessment](docs/DEVICE_EXTENSIBILITY.md#cross-platform-modules)) | Stages below; no runtime now |
 | Additional cloud and production reliability work | Existing optional cloud stays available but disabled for the prototype; no new cloud dependency |
+
+### Device modules and plugins
+
+Linux and Windows are equal hosts for module development and builds. Linux
+remains the primary Edge deployment. The current planning period adds no issue
+IDs, so these stages are tracked here until they are scheduled:
+
+1. **Now, at each new adapter:** portable source that builds and tests on both
+   hosts; the adapter table in `sensors.rs`. Firmware adapters stay compiled
+   into the image.
+2. **With the generic measurements view:** read-only UI discovery of
+   unfamiliar sensors, with no new control authority.
+3. **Before publishing a plugin API:** a Windows host CI job, a versioned
+   `rhizo-plugin-api` C ABI, and an example `cdylib` built for Linux x86_64,
+   Linux aarch64 and Windows x86_64.
+4. **When a real third-party module needs binary distribution:** an
+   out-of-process plugin host, signed per-target packages, operator approval,
+   install without an Edge rebuild, and rollback. Plugins stay monitoring-only
+   and never reach the pump path. ESP32 firmware has no runtime plugins.
 
 Use available hardware. Do not require a new sensor, driver, battery, scale,
 oscope or interlock merely to finish a checklist. Confirm any actually missing
