@@ -352,8 +352,13 @@ jobs:
       # install writes an *empty* export script and installs no LLVM, and
       # `esp-idf-sys`'s bindgen then fails with "Unable to find libclang".
       # M9-001 found this by hitting it; the comment is the finding.
+      # espup asks the GitHub API for the latest Xtensa Rust release. Without a
+      # token it shares the runner's anonymous rate limit and fails with "rate
+      # limit exceeded" (run 50743099295); the job token raises the limit.
       - name: Install ldproxy and the ESP toolchain
         if: steps.changed.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           cargo install ldproxy --locked
