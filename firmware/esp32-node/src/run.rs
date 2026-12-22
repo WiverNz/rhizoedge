@@ -60,6 +60,8 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub state: &'a mut PersistedState,
     /// Durable storage.
     pub nvs: &'a mut N,
+    /// Observed time for the daily limit.
+    pub daily_clock: &'a mut rhizo_node_app::budget::DailyClock,
     /// The pump.
     pub pump: &'a mut P,
     /// When the last pump run ended, in monotonic time. A reset forgets it, and
@@ -123,6 +125,9 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     loop {
         watchdog.feed();
         let now_mono = monotonic_ms();
+        context
+            .daily_clock
+            .tick(context.state, context.nvs, now_mono);
         context.lights.tick(now_mono);
         refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
@@ -294,6 +299,9 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
     loop {
         watchdog.feed();
         let now_mono = monotonic_ms();
+        context
+            .daily_clock
+            .tick(context.state, context.nvs, now_mono);
         // A lease ends whether or not the Hub is reachable.
         context.lights.tick(now_mono);
         refresh_display(context, false, clock.is_synced(now_mono), now_mono);
@@ -413,7 +421,10 @@ fn dispatch<N: NvsStore, P: Pump>(
             if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
                 let was_synced = clock.is_synced(now_mono);
                 if clock.apply(envelope.data.hub_time_ms, now_mono) {
-                    log::info!("clock synchronised from the Hub");
+                    log::info!(
+                        "clock synchronised from the Hub; main stack never used: {} bytes",
+                        stack_never_used_bytes()
+                    );
                     // Hub responds to status with time; announce only the
                     // transition to synchronised to avoid a feedback loop.
                     if !was_synced {
@@ -500,7 +511,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                         let result = rhizo_node_app::command::result_for(
                             envelope.data.command_id,
                             0.0,
-                            context.state.daily.delivered_ml,
+                            context.state.daily_usage.delivered_ml(),
                             rhizo_mqtt_contract::payload::CommandOrigin::HubCommand,
                             rhizo_node_app::command::ResultOutcome::Rejected(reason),
                         );
@@ -1076,6 +1087,9 @@ fn announce_sleep<N: NvsStore, P: Pump>(
 
     // Persist before sleeping: RTC memory does not survive a power cut, and the
     // budget floor must.
+    context
+        .daily_clock
+        .tick(context.state, context.nvs, monotonic_ms());
     if let Err(error) = context.nvs.store(context.state) {
         log::error!("sleep refused: accounting could not be persisted: {error}");
         return false;
@@ -1104,6 +1118,9 @@ pub fn sleep<N: NvsStore, P: Pump>(
     if action != rhizo_node_app::power::WakeAction::Sleep {
         return;
     }
+    context
+        .daily_clock
+        .tick(context.state, context.nvs, monotonic_ms());
     if let Err(error) = context.nvs.store(context.state) {
         log::error!("sleep refused: accounting could not be persisted: {error}");
         return;
@@ -1125,6 +1142,13 @@ pub fn sleep<N: NvsStore, P: Pump>(
         context.identity.boot_generation,
         context.state.offline_runtime.cooldown_remaining_ms,
     );
+}
+
+/// The part of the calling task's stack that has never been used. A stack that
+/// is too small only shows on the board, as a panic at start.
+fn stack_never_used_bytes() -> u32 {
+    // SAFETY: a null handle means the calling task; the call only reads.
+    unsafe { esp_idf_sys::uxTaskGetStackHighWaterMark(core::ptr::null_mut()) }
 }
 
 /// Free heap, reported in status.

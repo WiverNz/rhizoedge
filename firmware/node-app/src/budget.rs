@@ -227,9 +227,38 @@ pub fn restore_sleep_accounting(
         .offline_runtime
         .cooldown_remaining_ms
         .saturating_sub(elapsed.0);
+    state.daily_usage.observe(elapsed.0);
     // Sleep is not evidence of continuously dry samples; confirmation and
-    // dose count are untouched. The UTC-based command daily total is separate.
+    // dose count are untouched.
     elapsed
+}
+
+/// Feeds awake time into the daily limit (SAFETY-007, SAFETY-015).
+///
+/// Holds the last instant in RAM only. A restart begins again from the first
+/// tick, so the time around it is not counted.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DailyClock {
+    last_ms: Option<u64>,
+}
+
+impl DailyClock {
+    /// Counts the monotonic time since the previous tick. Saves the state when
+    /// an hour ended with something charged, and at no other time: the flash
+    /// takes at most 25 extra writes after a dose, none on an idle Node.
+    pub fn tick(
+        &mut self,
+        state: &mut crate::persist::PersistedState,
+        nvs: &mut impl crate::ports::NvsStore,
+        now_mono: u64,
+    ) {
+        let elapsed = now_mono.saturating_sub(self.last_ms.unwrap_or(now_mono));
+        self.last_ms = Some(now_mono);
+        if state.daily_usage.observe(elapsed) {
+            // A failed write loses observed time, which only waits longer.
+            let _ = nvs.store(state);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -176,7 +176,7 @@ accepted.
 | Step | Issues | When |
 |---|---|---|
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
-| Reset of the Node's daily total. Without it a Node stops watering after 500 ml in all | M11-015 | Before longer use. Needs approval, because it changes firmware |
+| Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
 | Board, link quality, uptime | M13-018 | Any time, small |
 | Hub page, catalog, manifest, Component UI | M13-019 to M13-022 | After the first watering |
 | Restart, diagnostics, one action list, audit | M13-023, M13-024 | After the manifest |

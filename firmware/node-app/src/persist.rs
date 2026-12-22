@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use rhizo_mqtt_contract::{
     BootId, CommandId, UtcMillis,
     payload::{CommandResult, NodeConfig, OfflinePolicySet},
+    safety::DailyUsage,
 };
 
 use crate::budget::OfflineRuntime;
@@ -88,15 +89,6 @@ pub struct DedupEntry {
     pub result: CommandResult,
 }
 
-/// The rolling Node daily total (F-090-36).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct DailyTotal {
-    /// Volume delivered in the current day window.
-    pub delivered_ml: f32,
-    /// The day this total belongs to, as whole days since the epoch.
-    pub day_epoch: u32,
-}
-
 /// Everything the Node keeps across a power cycle.
 ///
 /// Deliberately identical in content to the simulator's state file so restart
@@ -118,9 +110,10 @@ pub struct PersistedState {
     /// Last applied configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config: Option<NodeConfig>,
-    /// Rolling Node daily total.
-    #[serde(default)]
-    pub daily: DailyTotal,
+    /// What the pump did in the last 24 observed hours (F-090-36). A stored
+    /// state without it proves nothing, so it reads as a used-up limit.
+    #[serde(default = "DailyUsage::spent")]
+    pub daily_usage: DailyUsage,
     /// The 16-entry command dedup ring, oldest first.
     #[serde(default)]
     pub dedup_ring: Vec<DedupEntry>,
@@ -142,6 +135,25 @@ pub struct PersistedState {
     /// Bounded tiered event buffer, gap marker, and replay progress.
     #[serde(default)]
     pub buffer: BufferState,
+}
+
+impl PersistedState {
+    /// Loads the stored state, or starts fresh. The flag says that it is fresh.
+    ///
+    /// A blank store belongs to a new Node. A store that holds something
+    /// unreadable belongs to one that may have watered a minute ago, so it starts
+    /// with the daily limit used up.
+    #[must_use]
+    pub fn load_or_fresh(nvs: &impl crate::ports::NvsStore) -> (Self, bool) {
+        if let Some(state) = nvs.load() {
+            return (state, false);
+        }
+        let mut state = Self::default();
+        if !nvs.is_blank() {
+            state.daily_usage = DailyUsage::spent();
+        }
+        (state, true)
+    }
 }
 
 /// A policy set with the version and checksum that make activation atomic.

@@ -43,12 +43,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use rhizo_mqtt_contract::payload::{BufferedEvent, CommandResult, EventTier, OfflinePolicySet};
-use rhizo_mqtt_contract::safety::{COMMAND_DEDUP_RING, FIRMWARE_MAX_DAILY_ML};
+use rhizo_mqtt_contract::safety::{COMMAND_DEDUP_RING, DailyUsage, FIRMWARE_MAX_DAILY_ML};
 use rhizo_mqtt_contract::{CommandId, UtcMillis};
 use serde::{Deserialize, Serialize};
-
-/// Milliseconds in a day, for the daily hard-limit rollover.
-const MS_PER_DAY: i64 = 86_400_000;
 
 /// A dose the Node began but has not recorded the end of.
 ///
@@ -69,6 +66,8 @@ pub struct InFlightDose {
     pub requested_ml: f32,
     /// What the validator authorised after clamping.
     pub effective_ml: f32,
+    /// The authorised run time.
+    pub run_ms: u32,
 }
 
 /// One entry of the dedup ring: a command and what it did.
@@ -234,17 +233,17 @@ impl PersistentStateFault {
 }
 
 /// Everything that survives a restart.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct PersistentState {
     /// How many times this Node has booted.
     pub boot_count: u64,
     /// The configuration version currently applied.
     pub applied_config_version: Option<u32>,
-    /// Volume delivered against the compile-time daily cap.
-    pub delivered_today_ml: f32,
-    /// Which day that total belongs to, in days since the Unix epoch.
-    pub delivered_day_epoch: Option<i64>,
+    /// What the pump did in the last 24 observed hours, against the
+    /// compile-time daily limits. A stored state without it reads as used up.
+    #[serde(default = "DailyUsage::spent")]
+    pub daily_usage: DailyUsage,
     /// The last [`COMMAND_DEDUP_RING`] commands and their outcomes.
     pub command_ring: Vec<CommandRecord>,
     /// A dose begun but not completed.
@@ -265,26 +264,6 @@ pub struct PersistentState {
     pub persistent_state_fault: Option<PersistentStateFault>,
 }
 
-impl Default for PersistentState {
-    fn default() -> Self {
-        Self {
-            boot_count: 0,
-            applied_config_version: None,
-            delivered_today_ml: 0.0,
-            delivered_day_epoch: None,
-            command_ring: Vec::new(),
-            in_flight_dose: None,
-            pending_results: Vec::new(),
-            policy_active: None,
-            policy_staging: None,
-            applied_policy_versions: BTreeMap::new(),
-            offline_runtime: OfflineRuntime::default(),
-            offline_events: EventBufferState::default(),
-            persistent_state_fault: None,
-        }
-    }
-}
-
 impl PersistentState {
     /// The state a Node adopts when its stored state cannot be trusted.
     ///
@@ -298,7 +277,7 @@ impl PersistentState {
     #[must_use]
     pub fn failed_closed(fault: PersistentStateFault) -> Self {
         Self {
-            delivered_today_ml: FIRMWARE_MAX_DAILY_ML,
+            daily_usage: DailyUsage::spent(),
             offline_runtime: OfflineRuntime {
                 cycle: crate::offline_state::CyclePhase::Idle,
                 budget_window: BudgetWindow {
@@ -346,35 +325,6 @@ impl PersistentState {
         self.command_ring.push(record);
         while self.command_ring.len() > COMMAND_DEDUP_RING {
             self.command_ring.remove(0);
-        }
-    }
-
-    /// Adds to the daily total, rolling the day over first if the clock allows.
-    pub fn credit_delivery(&mut self, ml: f32, now: Option<UtcMillis>) {
-        self.roll_day(now);
-        self.delivered_today_ml = (self.delivered_today_ml + ml).max(0.0);
-    }
-
-    /// Resets the daily total when - and only when - a trustworthy clock shows
-    /// a new day.
-    ///
-    /// An unsynchronised Node does **not** roll the day over. It cannot prove
-    /// a day has passed, and a Node that cannot prove it is under budget must
-    /// assume it is not: rolling over on a guess would hand out a fresh daily
-    /// allowance to a Node with a broken clock (SAFETY-015).
-    pub fn roll_day(&mut self, now: Option<UtcMillis>) {
-        let Some(now) = now else { return };
-        let today = now.0.div_euclid(MS_PER_DAY);
-        match self.delivered_day_epoch {
-            Some(stored) if stored == today => {}
-            Some(stored) if today < stored => {
-                // The clock moved backwards. Keeping the higher total is the
-                // conservative reading of a day that may not have ended.
-            }
-            _ => {
-                self.delivered_day_epoch = Some(today);
-                self.delivered_today_ml = 0.0;
-            }
         }
     }
 }
@@ -788,7 +738,7 @@ mod tests {
             store
                 .mutate(|s| {
                     s.applied_config_version = Some(7);
-                    s.delivered_today_ml = 130.0;
+                    s.daily_usage.charge(130.0, 0);
                     s.record_command(record(1));
                     s.offline_runtime.cooldown_remaining_ms = 14_400_000;
                 })
@@ -797,7 +747,7 @@ mod tests {
         let store = StateStore::load(scratch.path());
         assert_eq!(store.state().boot_count, 2, "the boot count advances");
         assert_eq!(store.state().applied_config_version, Some(7));
-        assert_eq!(store.state().delivered_today_ml, 130.0);
+        assert_eq!(store.state().daily_usage.delivered_ml(), 130.0);
         assert_eq!(
             store.state().offline_runtime.cooldown_remaining_ms,
             14_400_000
@@ -852,47 +802,6 @@ mod tests {
         );
     }
 
-    // --------------------------------------------------------- daily rollover
-
-    #[test]
-    fn the_daily_total_resets_on_a_day_boundary() {
-        let mut state = PersistentState::default();
-        let day_one = UtcMillis(20_325 * MS_PER_DAY + 3_600_000);
-        state.credit_delivery(130.0, Some(day_one));
-        assert_eq!(state.delivered_today_ml, 130.0);
-        state.credit_delivery(40.0, Some(UtcMillis(day_one.0 + 1_000)));
-        assert_eq!(state.delivered_today_ml, 170.0);
-
-        let day_two = UtcMillis(20_326 * MS_PER_DAY + 60_000);
-        state.credit_delivery(10.0, Some(day_two));
-        assert_eq!(state.delivered_today_ml, 10.0, "a new day starts fresh");
-        assert_eq!(state.delivered_day_epoch, Some(20_326));
-    }
-
-    /// SAFETY-015: a Node that cannot prove a day passed must not be handed a
-    /// fresh allowance.
-    #[test]
-    fn an_unsynchronised_node_never_rolls_the_day_over() {
-        let mut state = PersistentState::default();
-        state.credit_delivery(400.0, Some(UtcMillis(20_325 * MS_PER_DAY)));
-        for _ in 0..100 {
-            state.credit_delivery(0.0, None);
-        }
-        assert_eq!(state.delivered_today_ml, 400.0);
-        assert_eq!(state.delivered_day_epoch, Some(20_325));
-    }
-
-    #[test]
-    fn a_clock_that_steps_backwards_never_replenishes_the_budget() {
-        let mut state = PersistentState::default();
-        state.credit_delivery(400.0, Some(UtcMillis(20_325 * MS_PER_DAY)));
-        state.roll_day(Some(UtcMillis(20_000 * MS_PER_DAY)));
-        assert_eq!(
-            state.delivered_today_ml, 400.0,
-            "a backwards clock is not a new day"
-        );
-    }
-
     // -------------------------------------------------------------- fail closed
 
     #[test]
@@ -921,7 +830,8 @@ mod tests {
         let state = store.state();
 
         assert_eq!(
-            state.delivered_today_ml, FIRMWARE_MAX_DAILY_ML,
+            state.daily_usage.delivered_ml(),
+            FIRMWARE_MAX_DAILY_ML,
             "the budget is spent, never replenished"
         );
         assert_eq!(
@@ -967,7 +877,7 @@ mod tests {
         assert!(store.actuation_permitted());
         assert!(store.fault().is_none());
         assert_eq!(store.state().boot_count, 1);
-        assert_eq!(store.state().delivered_today_ml, 0.0);
+        assert_eq!(store.state().daily_usage.delivered_ml(), 0.0);
     }
 
     // ------------------------------------------------------------- atomicity
@@ -997,12 +907,12 @@ mod tests {
         // the temp-then-rename discipline guarantees.
         let scratch = Scratch::new("kill-mid-write");
         let mut store = StateStore::load(scratch.path());
-        store.mutate(|s| s.delivered_today_ml = 42.0).unwrap();
+        store.mutate(|s| s.daily_usage.charge(42.0, 0)).unwrap();
         std::fs::write(scratch.path().with_extension("json.tmp"), b"{partial").unwrap();
 
         let reloaded = StateStore::load(scratch.path());
         assert!(reloaded.actuation_permitted());
-        assert_eq!(reloaded.state().delivered_today_ml, 42.0);
+        assert_eq!(reloaded.state().daily_usage.delivered_ml(), 42.0);
         let _ = std::fs::remove_file(scratch.path().with_extension("json.tmp"));
     }
 
@@ -1050,8 +960,7 @@ mod tests {
         store
             .mutate(|s| {
                 s.applied_config_version = Some(7);
-                s.delivered_today_ml = 130.0;
-                s.delivered_day_epoch = Some(20_325);
+                s.daily_usage.charge(130.0, 16_000);
                 s.record_command(record(1));
                 s.in_flight_dose = Some(InFlightDose {
                     command_id: command_id(2),
@@ -1059,6 +968,7 @@ mod tests {
                     started_at_monotonic_ms: 912_344,
                     requested_ml: 40.0,
                     effective_ml: 40.0,
+                    run_ms: 5_000,
                 });
                 s.pending_results.push(record(3).result);
                 s.policy_active = Some(StoredPolicy::new(
@@ -1144,7 +1054,7 @@ mod tests {
         let scratch = Scratch::new("flipped-digit");
         {
             let mut store = StateStore::load(scratch.path());
-            store.mutate(|s| s.delivered_today_ml = 460.0).unwrap();
+            store.mutate(|s| s.daily_usage.charge(460.0, 0)).unwrap();
         }
         // Still perfectly valid JSON, and four hundred millilitres more
         // permissive. Without a whole-file checksum this would be applied
@@ -1161,7 +1071,7 @@ mod tests {
             PersistentStateFault::CHECKSUM
         );
         assert_eq!(
-            store.state().delivered_today_ml,
+            store.state().daily_usage.delivered_ml(),
             FIRMWARE_MAX_DAILY_ML,
             "and the budget is treated as spent, not as the damaged value"
         );

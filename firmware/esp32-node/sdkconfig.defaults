@@ -1,5 +1,6 @@
-# The main task needs room for JSON encoding plus the MQTT client's own frames.
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=10000
+# The main task needs room for JSON encoding, the MQTT client's own frames and
+# copies of the persisted state, which holds 25 hourly records of the daily limit.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 
 # The interrupt watchdog and the task watchdog are both enabled: F-090-38
 # requires a hardware watchdog, and a watchdog reset must leave the pump off,

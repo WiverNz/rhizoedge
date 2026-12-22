@@ -136,6 +136,8 @@ pub struct Node {
     pub(crate) last_policy_rejection: Option<crate::policy::PolicyRejection>,
     /// Observed monotonic time not yet folded into the persisted runtime state.
     unpersisted_runtime_ms: u64,
+    /// Observed time not yet added to the daily limit.
+    unobserved_daily_ms: u64,
     /// Virtual time since a deferred store change was first left unwritten.
     deferred_state_ms: u64,
     /// What the most recent `event.ack` did.
@@ -288,6 +290,7 @@ impl Node {
             recent_samples: RecentSamples::default(),
             last_policy_rejection: None,
             unpersisted_runtime_ms: 0,
+            unobserved_daily_ms: 0,
             deferred_state_ms: 0,
             last_offline_refusal: None,
             last_ack_outcome: None,
@@ -382,7 +385,7 @@ impl Node {
     ///
     /// `delivered_ml: null` - the volume is genuinely unknown, and inventing a
     /// number would put a fiction into the plant's history. The daily total is
-    /// credited the **full requested volume** instead, because a Node that
+    /// charged the **full authorised volume** instead, because a Node that
     /// cannot know what it delivered must assume the worst (protocol §5.10).
     fn report_interrupted_dose(&mut self) {
         let Some(dose) = self.store.state().in_flight_dose.clone() else {
@@ -393,9 +396,8 @@ impl Node {
             requested_ml = dose.requested_ml,
             "a dose was in flight at the last shutdown; reporting it as interrupted"
         );
-        let wall = self.wall_now();
         if let Err(e) = self.store.mutate(|state| {
-            state.credit_delivery(dose.requested_ml, wall);
+            state.daily_usage.charge(dose.effective_ml, dose.run_ms);
             state.in_flight_dose = None;
         }) {
             tracing::error!(error = %e, "could not clear the interrupted dose");
@@ -408,7 +410,7 @@ impl Node {
             duration_ms: None,
             clamped: false,
             reason: None,
-            delivered_today_ml: self.store.state().delivered_today_ml,
+            delivered_today_ml: self.store.state().daily_usage.delivered_ml(),
             origin: CommandOrigin::HubCommand,
             detail: Some(String::from("Node restarted during actuation")),
         };
@@ -486,8 +488,8 @@ impl Node {
 
     /// Volume delivered against the compile-time daily cap.
     #[must_use]
-    pub const fn delivered_today_ml(&self) -> f32 {
-        self.store.state().delivered_today_ml
+    pub fn delivered_today_ml(&self) -> f32 {
+        self.store.state().daily_usage.delivered_ml()
     }
 
     /// Volume charged to the current offline-policy rolling window.
@@ -693,6 +695,8 @@ impl Node {
             return Vec::new();
         }
         self.monotonic.advance_ms(elapsed_ms);
+        // Before the sleep check: a timer sleep is observed time (SAFETY-015).
+        self.observe_daily(elapsed_ms);
         self.flush_deferred_if_due(elapsed_ms);
         self.environment.step(elapsed_ms);
         // The plant does not sleep. Soil, reservoir, and pot keep evolving while
@@ -904,6 +908,21 @@ impl Node {
         self.last_offline_refusal = reason;
     }
 
+    /// Adds observed time to the daily limit, in memory. Losing it to a crash
+    /// only makes the Node wait longer.
+    fn observe_daily(&mut self, elapsed_ms: u64) {
+        if self.store.state().daily_usage.is_empty() {
+            return;
+        }
+        self.unobserved_daily_ms = self.unobserved_daily_ms.saturating_add(elapsed_ms);
+        if self.unobserved_daily_ms >= OFFLINE_RUNTIME_PERSIST_MS {
+            let pending = std::mem::take(&mut self.unobserved_daily_ms);
+            self.store.mutate_deferred(|state| {
+                state.daily_usage.observe(pending);
+            });
+        }
+    }
+
     fn advance_offline_runtime(&mut self, elapsed_ms: u64) {
         if elapsed_ms == 0 {
             return;
@@ -1093,7 +1112,7 @@ impl Node {
             kind: actuator.kind,
             active: self.actuator_active,
             last_run_ms: self.actuator_last_run_ms,
-            delivered_today_ml: self.store.state().delivered_today_ml,
+            delivered_today_ml: self.store.state().daily_usage.delivered_ml(),
             faulted: self.actuator_faulted,
         };
         if self.last_actuator.as_ref() == Some(&current) {
@@ -1215,9 +1234,8 @@ impl Node {
             // authorised rather than what was observed.
             _ => effective_ml,
         };
-        let wall = self.wall_now();
         if let Err(e) = self.store.mutate(|state| {
-            state.credit_delivery(credited, wall);
+            state.daily_usage.charge(credited, duration_ms);
             state.in_flight_dose = None;
         }) {
             tracing::error!(error = %e, "could not record the delivery");
@@ -1233,7 +1251,7 @@ impl Node {
             duration_ms: Some(duration_ms),
             clamped: self.pending_clamped,
             reason: None,
-            delivered_today_ml: self.store.state().delivered_today_ml,
+            delivered_today_ml: self.store.state().daily_usage.delivered_ml(),
             origin: self.pending_origin,
             detail: self.pending_detail.take(),
         };

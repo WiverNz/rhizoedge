@@ -24,7 +24,7 @@ impl Pump for VirtualPump {
 pub fn snapshot(label: &str, state: &PersistedState) {
     let value = serde_json::json!({
         "label": label, "generation": state.boot_generation,
-        "daily": state.daily, "pending": state.pending_results.entries().iter().map(|e| e.result.command_id).collect::<Vec<_>>(),
+        "daily": state.daily_usage, "pending": state.pending_results.entries().iter().map(|e| e.result.command_id).collect::<Vec<_>>(),
         "unacknowledged_ml": state.pending_results.unacknowledged_ml(),
         "dedup": state.dedup_ring.iter().map(|e| e.command_id).collect::<Vec<_>>(), "in_flight": state.in_flight_dose,
         "offline": state.offline_runtime,

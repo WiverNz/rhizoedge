@@ -57,7 +57,7 @@ Console commands are typed in the pre-network serial window
   FireBeetle and XIAO: add
   `ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.usb-console"`
   for the console on native USB (not yet tried on hardware).
-- Flash: `espflash flash --monitor` on the board's port. Hold BOOT if it does
+- Flash: the command in [firmware/README.md](../../firmware/README.md#flashing-and-monitoring). Hold BOOT if it does
   not enter download mode.
 - XIAO: solder headers first. Check Wi-Fi works with GPIO3/GPIO14 driven low
   (Seeed: RF switch on, built-in antenna).

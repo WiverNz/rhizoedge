@@ -24,7 +24,10 @@ must not disable a home.
 4. No fleet-wide action except a staged firmware rollout and "stop all pumps".
    Stop is never delayed by limits or approvals.
 5. Nodes keep compiled limits for dose, day, run time and sleep. New limits for
-   restarts, updates and jumps of `config_version` are added in the Node.
+   restarts, updates, jumps of `config_version` and sleep are added in the Node.
+   The Hub can set at most one hour of sleep, and every Node is awake for ten
+   minutes in 24 hours
+   ([details](../architecture/threat-model.md#keeping-a-node-switched-off)).
 6. TLS, per-Node certificates, API accounts, roles and audit are required
    together before any access from outside.
 7. We state openly that a compromised Hub can run every pump within its compiled

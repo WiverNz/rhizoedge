@@ -134,6 +134,19 @@ impl<F: RawFlash> NvsStore for SlotStore<F> {
         self.newest_valid().map(|(_, _, state)| state)
     }
 
+    /// Erased flash reads as `0xff`. The header is written last, so a first
+    /// write that was cut short still counts as blank. A read error does not.
+    fn is_blank(&self) -> bool {
+        (0..2).all(|slot| {
+            let mut bytes = [0u8; HEADER as usize];
+            self.flash
+                .borrow_mut()
+                .read(slot * self.slot_size, &mut bytes)
+                .is_ok()
+                && bytes.iter().all(|byte| *byte == 0xff)
+        })
+    }
+
     fn store(&mut self, state: &PersistedState) -> Result<(), NvsError> {
         let payload = serde_json::to_vec(state).map_err(|_| NvsError::WriteFailed)?;
         let len = u32::try_from(payload.len()).map_err(|_| NvsError::OutOfSpace)?;

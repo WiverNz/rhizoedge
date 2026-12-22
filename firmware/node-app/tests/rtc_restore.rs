@@ -14,7 +14,7 @@ fn seeded() -> PersistedState {
     state.offline_runtime.budget_used_ml = 40.0;
     state.offline_runtime.window_elapsed_ms = 30_000;
     state.offline_runtime.cooldown_remaining_ms = 120_000;
-    state.daily.delivered_ml = 40.0;
+    state.daily_usage.charge(40.0, 5_000);
     let mut policy = Envelope::<OfflinePolicySet>::from_json(include_bytes!(
         "../../../test/fixtures/protocol/valid/policy-disabled.json"
     ))
@@ -35,7 +35,7 @@ fn timer_wake_advances_shared_window_and_cooldown_without_replenishing_early() {
     assert_eq!(state.offline_runtime.budget_used_ml, 40.0);
     assert_eq!(state.offline_runtime.window_elapsed_ms, 90_000);
     assert_eq!(state.offline_runtime.cooldown_remaining_ms, 60_000);
-    assert_eq!(state.daily.delivered_ml, 40.0);
+    assert_eq!(state.daily_usage.delivered_ml(), 40.0);
     // begin_boot advances this persisted generation before returning to work.
     state.boot_generation += 1;
     let before = state.clone();
@@ -121,7 +121,7 @@ fn reboot_makes_unacknowledged_results_due_without_changing_accounting() {
     }))
     .expect("valid result");
     let mut state = rhizo_node_app::persist::PersistedState::default();
-    state.daily.delivered_ml = 4.0;
+    state.daily_usage.charge(4.0, 1_000);
     state.pending_results.insert(result.clone()).expect("space");
     state
         .pending_results
@@ -129,7 +129,7 @@ fn reboot_makes_unacknowledged_results_due_without_changing_accounting() {
     let bytes = serde_json::to_vec(&state).expect("encode");
     let mut restored = serde_json::from_slice(&bytes).expect("decode");
     begin_boot(&mut restored, None, &mut CountingRng::new(1));
-    assert_eq!(restored.daily.delivered_ml, 4.0);
+    assert_eq!(restored.daily_usage.delivered_ml(), 4.0);
     assert_eq!(restored.pending_results.due(0), vec![&result]);
     assert_eq!(restored.pending_results.entries()[0].publish_count, 1);
 }

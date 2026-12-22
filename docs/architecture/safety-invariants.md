@@ -499,8 +499,9 @@ firmware.
 
 **Statement.** No command from the Hub or cloud, however well-formed, causes
 the Node to run the pump longer than `FIRMWARE_MAX_RUN_SECONDS` or deliver
-more than `FIRMWARE_MAX_ML_PER_RUN` in one command, or exceed
-`FIRMWARE_MAX_DAILY_ML` per Node per day.
+more than `FIRMWARE_MAX_ML_PER_RUN` in one command. In any 24 hours it delivers at
+most `FIRMWARE_MAX_DAILY_ML` and runs the pump at most
+`FIRMWARE_MAX_DAILY_RUN_SECONDS`.
 
 **Rationale.** This is the invariant that makes the system trustworthy with a
 real plant and a real floor. Every other component may be compromised, buggy, or
@@ -514,8 +515,35 @@ can change them.
 `pump_off()` timer independent of the MQTT task, so that a hung task cannot
 leave the pump energised.
 
-**Persisted state required.** Per-day delivered total in NVS, so the daily
-Node cap survives reboot.
+**Persisted state required.** Volume and run time per observed hour in NVS
+(`DailyUsage` in `rhizo-mqtt-contract`, one implementation for firmware and
+simulator).
+
+**How the 24 hours are counted** (M11-015, 2026-12-22):
+
+| Option | Verdict |
+|---|---|
+| Calendar day | Rejected. Two allowances fit around midnight, and the Hub sets the clock |
+| Fixed 24-hour window from the first dose | Rejected. Two allowances fit around its end |
+| Sliding window, one bucket per hour | **Chosen.** A dose is released 24 to 25 observed hours later |
+
+- Only time the Node measured itself counts: awake time from the monotonic timer
+  and a timer sleep with valid retained memory. A restart, a power cut, a lost
+  connection or a new wall clock adds nothing. Without a trusted clock the limit
+  works the same.
+- There is no command, setting or message that clears it. The Hub can only lower
+  what is allowed.
+- A dose is charged in full in the write that comes before the pump starts, and
+  corrected to the real run afterwards. A power cut or a driver error keeps the full
+  charge.
+- The run time limit exists because the Hub sets `pump.ml_per_second`. A false value
+  makes the millilitres wrong, but not the seconds.
+- Unreadable or missing records count as a used-up limit. Only an erased store, which
+  needs physical access, starts at zero.
+- Flash: no write of its own on an idle Node, at most 25 extra writes after a dose.
+  A restart loses at most one hour of progress, which only waits longer. A Node
+  that restarts more often than once an hour never releases anything and stops
+  watering. That is intended.
 
 **Failure scenarios covered.** Malicious or buggy Hub sending `10000 ml`; a
 compromised cloud; an operator typo; Hub software regression.
@@ -530,6 +558,8 @@ compromised cloud; an operator typo; Hub software regression.
 - `safety_007_oversized_command_clamped_not_delivered` (unit, M2).
 - `safety_007_simulator_refuses_like_hardware` (integration, M6) - the simulator
   must be no more permissive than firmware.
+- `firmware/node-app/tests/daily_limit.rs` and the property test in
+  `safety.rs`: 24-hour window, restarts, clock jumps, power cuts, flash writes.
 - M11: hardware-in-the-loop test with a measuring cup.
 
 **Enforced since M6 (2026-08-31)** for the shared validator and the simulator;

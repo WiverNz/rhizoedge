@@ -61,10 +61,9 @@ fn a_node_with_history() -> PersistentState {
     let command_id = CommandId::from_uuid(Uuid::from_u128(7));
     let mut state = PersistentState {
         applied_config_version: Some(7),
-        delivered_today_ml: 460.0,
-        delivered_day_epoch: Some(20_325),
         ..PersistentState::default()
     };
+    state.daily_usage.charge(460.0, 57_500);
     state.record_command(CommandRecord {
         command_id,
         result: CommandResult {
@@ -86,6 +85,7 @@ fn a_node_with_history() -> PersistentState {
         started_at_monotonic_ms: 912_344,
         requested_ml: 40.0,
         effective_ml: 40.0,
+        run_ms: 5_000,
     });
     state.offline_runtime = OfflineRuntime {
         cycle: node_simulator::offline_state::CyclePhase::Cooldown,
@@ -153,8 +153,7 @@ fn assert_never_more_permissive(loaded: &PersistentState, history: &PersistentSt
     // reset: a reset produces a permissive default, the early return fires, and
     // the property proves nothing. `boot_count` is excluded because it is not
     // safety state and advances on every load by design.
-    let history_intact = loaded.delivered_today_ml == history.delivered_today_ml
-        && loaded.delivered_day_epoch == history.delivered_day_epoch
+    let history_intact = loaded.daily_usage == history.daily_usage
         && loaded.offline_runtime == history.offline_runtime
         && loaded.command_ring == history.command_ring
         && loaded.in_flight_dose == history.in_flight_dose
@@ -163,8 +162,8 @@ fn assert_never_more_permissive(loaded: &PersistentState, history: &PersistentSt
     assert!(
         history_intact || !loaded.actuation_permitted(),
         "safety history was lost yet actuation is still permitted:          budget {} (was {}), cooldown {} (was {}), ring {} entries (was {}),          in-flight {:?}, policy {}",
-        loaded.delivered_today_ml,
-        history.delivered_today_ml,
+        loaded.daily_usage.delivered_ml(),
+        history.daily_usage.delivered_ml(),
         loaded.offline_runtime.cooldown_remaining_ms,
         history.offline_runtime.cooldown_remaining_ms,
         loaded.command_ring.len(),
@@ -174,10 +173,10 @@ fn assert_never_more_permissive(loaded: &PersistentState, history: &PersistentSt
     );
 
     assert!(
-        loaded.delivered_today_ml >= history.delivered_today_ml,
+        loaded.daily_usage.delivered_ml() >= history.daily_usage.delivered_ml(),
         "a corrupt load replenished the daily budget: {} < {}",
-        loaded.delivered_today_ml,
-        history.delivered_today_ml
+        loaded.daily_usage.delivered_ml(),
+        history.daily_usage.delivered_ml()
     );
     assert!(
         loaded.offline_runtime.cooldown_remaining_ms
@@ -283,7 +282,7 @@ fn an_undamaged_file_loads_with_its_history_intact_and_actuation_permitted() {
 
     let store = StateStore::load(&path);
     assert!(store.actuation_permitted());
-    assert_eq!(store.state().delivered_today_ml, 460.0);
+    assert_eq!(store.state().daily_usage.delivered_ml(), 460.0);
     assert_eq!(
         store.state().offline_runtime.cooldown_remaining_ms,
         21_600_000
@@ -301,7 +300,7 @@ fn the_failed_closed_state_is_at_the_permissive_ceiling_of_every_field() {
     };
     let state = PersistentState::failed_closed(fault);
     assert!(!state.actuation_permitted());
-    assert_eq!(state.delivered_today_ml, FIRMWARE_MAX_DAILY_ML);
+    assert_eq!(state.daily_usage.delivered_ml(), FIRMWARE_MAX_DAILY_ML);
     assert_eq!(state.offline_runtime.cooldown_remaining_ms, u64::MAX);
     assert_eq!(state.offline_runtime.dose_count, u16::MAX);
     assert_eq!(

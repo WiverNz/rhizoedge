@@ -314,7 +314,7 @@ impl Node {
         let bound = rhizo_mqtt_contract::safety::bound_dose(
             ml,
             self.config().pump.ml_per_second,
-            self.store().state().delivered_today_ml,
+            &self.store().state().daily_usage,
         );
         let rhizo_mqtt_contract::safety::DoseBound::Accept {
             effective_ml,
@@ -380,7 +380,7 @@ impl Node {
                 && self.capabilities().primary_actuator().is_some(),
             pump_faulted: self.actuator_faulted(),
             pump_ml_per_second: self.config().pump.ml_per_second,
-            delivered_today_ml: state.delivered_today_ml,
+            daily: state.daily_usage,
         };
         match validate_water_command(command, &guard) {
             CommandVerdict::Accept {
@@ -415,6 +415,7 @@ impl Node {
             started_at_monotonic_ms: self.uptime_ms(),
             requested_ml: command.requested_ml,
             effective_ml,
+            run_ms,
         };
         // Step 13 before step 14, always. If the process dies between this
         // write and the pump starting, the next boot reports `interrupted` -

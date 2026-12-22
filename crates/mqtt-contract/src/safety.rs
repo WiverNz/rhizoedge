@@ -1,4 +1,6 @@
 //! The single normative, pure, allocation-free water-command gate.
+use serde::{Deserialize, Serialize};
+
 use crate::{
     CommandId, UtcMillis,
     payload::{CommandResult, RejectReason, WaterCommand},
@@ -9,6 +11,13 @@ pub const FIRMWARE_MAX_RUN_SECONDS: u32 = 20;
 pub const FIRMWARE_MAX_ML_PER_RUN: f32 = 80.0;
 /// Compile-time rolling Node budget.
 pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
+/// Compile-time pump run time in the same 24 hours.
+///
+/// Millilitres are computed from `pump.ml_per_second`, and the Hub sets that
+/// value. A wrong or hostile one would make the volume limit count far less water
+/// than flows. Seconds need no calibration. 360 s is what the project's pump
+/// needs for 500 ml at its maximum of 85 ml/min.
+pub const FIRMWARE_MAX_DAILY_RUN_SECONDS: u32 = 360;
 /// TTL skew allowance.
 pub const MAX_CLOCK_SKEW_SECONDS: i64 = 5;
 /// Fixed NVS command outcome ring size.
@@ -49,8 +58,8 @@ pub struct NodeGuardState<'a> {
     pub pump_faulted: bool,
     /** Pump calibration. */
     pub pump_ml_per_second: f32,
-    /** Rolling delivered volume. */
-    pub delivered_today_ml: f32,
+    /** What the pump did in the last 24 observed hours. */
+    pub daily: DailyUsage,
 }
 /// Ordered gate outcome.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,11 +135,7 @@ pub fn validate_water_command<'a>(
     {
         return CommandVerdict::Reject(RejectReason::PumpUnavailable);
     }
-    match bound_dose(
-        cmd.requested_ml,
-        state.pump_ml_per_second,
-        state.delivered_today_ml,
-    ) {
+    match bound_dose(cmd.requested_ml, state.pump_ml_per_second, &state.daily) {
         DoseBound::Accept {
             effective_ml,
             run_ms,
@@ -141,6 +146,96 @@ pub fn validate_water_command<'a>(
             clamped,
         },
         DoseBound::Reject(reason) => CommandVerdict::Reject(reason),
+    }
+}
+
+/// Hours kept in [`DailyUsage`]: 24 full ones and the current one.
+const USAGE_HOURS: usize = 25;
+const HOUR_MS: u64 = 3_600_000;
+
+/// What the pump did in the last 24 hours that the Node observed itself.
+///
+/// **The one implementation of the Node's daily limit**, used by the firmware and
+/// the simulator. It is a sliding window in steps of one hour. A charge is
+/// released after at least 24 and at most 25 observed hours, so no 24 hours ever
+/// hold more than the limit. A calendar day would allow two allowances around
+/// midnight and needs a clock, and the Hub sets the clock.
+///
+/// Time enters only through [`observe`](Self::observe), as a duration from the
+/// monotonic timer. There is no way to clear a charge: a restart, a power cut, a
+/// lost connection or a new wall clock simply adds no time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DailyUsage {
+    /// Volume per hour, the current hour first.
+    ml: [f32; USAGE_HOURS],
+    /// Pump run time per hour, the current hour first.
+    run_ms: [u32; USAGE_HOURS],
+    /// Observed time in the current hour.
+    into_hour_ms: u32,
+}
+
+impl DailyUsage {
+    /// The limit is used up. For a Node that lost its records: it cannot prove
+    /// that it did not water, so it waits a full window.
+    #[must_use]
+    pub fn spent() -> Self {
+        let mut usage = Self::default();
+        usage.charge(FIRMWARE_MAX_DAILY_ML, FIRMWARE_MAX_DAILY_RUN_SECONDS * 1000);
+        usage
+    }
+
+    /// Volume in the window.
+    #[must_use]
+    pub fn delivered_ml(&self) -> f32 {
+        self.ml.iter().sum()
+    }
+
+    /// Pump run time in the window.
+    #[must_use]
+    pub fn run_ms(&self) -> u32 {
+        self.run_ms
+            .iter()
+            .fold(0, |sum, ms| sum.saturating_add(*ms))
+    }
+
+    /// Whether nothing is charged.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.run_ms() == 0 && self.ml.iter().all(|ml| *ml == 0.0)
+    }
+
+    /// Charges a run. A volume that is not a usable number counts as the limit.
+    pub fn charge(&mut self, ml: f32, run_ms: u32) {
+        self.ml[0] += if ml.is_finite() && ml >= 0.0 {
+            ml
+        } else {
+            FIRMWARE_MAX_DAILY_ML
+        };
+        self.run_ms[0] = self.run_ms[0].saturating_add(run_ms);
+    }
+
+    /// Adds time the Node observed. Returns whether an hour ended while
+    /// something was charged, which is the moment worth saving: at most 25
+    /// writes after the last run, and none for a Node that does not water.
+    pub fn observe(&mut self, elapsed_ms: u64) -> bool {
+        if self.is_empty() {
+            self.into_hour_ms = 0;
+            return false;
+        }
+        let total = u64::from(self.into_hour_ms).saturating_add(elapsed_ms);
+        // The remainder is below one hour, so it fits.
+        self.into_hour_ms = (total % HOUR_MS) as u32;
+        let hours = usize::try_from(total / HOUR_MS)
+            .unwrap_or(USAGE_HOURS)
+            .min(USAGE_HOURS);
+        if hours == 0 {
+            return false;
+        }
+        self.ml.copy_within(..USAGE_HOURS - hours, hours);
+        self.ml[..hours].fill(0.0);
+        self.run_ms.copy_within(..USAGE_HOURS - hours, hours);
+        self.run_ms[..hours].fill(0);
+        true
     }
 }
 
@@ -173,11 +268,7 @@ pub enum DoseBound {
 /// A second copy of these three steps for the offline path is exactly the
 /// divergence ADR-008 exists to prevent, which is why this function exists
 /// rather than a duplicated block.
-pub fn bound_dose(
-    requested_ml: f32,
-    pump_ml_per_second: f32,
-    delivered_today_ml: f32,
-) -> DoseBound {
+pub fn bound_dose(requested_ml: f32, pump_ml_per_second: f32, daily: &DailyUsage) -> DoseBound {
     if !requested_ml.is_finite() || requested_ml <= 0.0 {
         return DoseBound::Reject(RejectReason::MalformedCommand);
     }
@@ -190,7 +281,8 @@ pub fn bound_dose(
     let mut clamped = effective < requested_ml;
     // §5.8 step 11: a Node that cannot prove it is under budget assumes it is
     // not. `NaN + x > max` is false, so the guard must precede the comparison.
-    if !delivered_today_ml.is_finite() || delivered_today_ml + effective > FIRMWARE_MAX_DAILY_ML {
+    let delivered_ml = daily.delivered_ml();
+    if !delivered_ml.is_finite() || delivered_ml + effective > FIRMWARE_MAX_DAILY_ML {
         return DoseBound::Reject(RejectReason::OverDailyMax);
     }
     let max_run_ms = FIRMWARE_MAX_RUN_SECONDS * 1000;
@@ -203,6 +295,10 @@ pub fn bound_dose(
         let truncated = calculated as u32;
         truncated + u32::from((truncated as f32) < calculated)
     };
+    // Step 12a: the same limit in pump time, which no calibration can change.
+    if daily.run_ms().saturating_add(run_ms) > FIRMWARE_MAX_DAILY_RUN_SECONDS * 1000 {
+        return DoseBound::Reject(RejectReason::OverDailyMax);
+    }
     DoseBound::Accept {
         effective_ml: effective,
         run_ms,
@@ -235,7 +331,7 @@ mod tests {
             pump_enabled: true,
             pump_faulted: false,
             pump_ml_per_second: 10.,
-            delivered_today_ml: 0.,
+            daily: DailyUsage::default(),
         }
     }
     fn result() -> CommandResult {
@@ -310,7 +406,7 @@ mod tests {
             CommandVerdict::Reject(RejectReason::PumpUnavailable)
         );
         let mut s = state(&[]);
-        s.delivered_today_ml = 490.;
+        s.daily.charge(490., 0);
         assert_eq!(
             validate_water_command(&cmd(), &s),
             CommandVerdict::Reject(RejectReason::OverDailyMax)
@@ -343,7 +439,7 @@ mod tests {
                 "pump_ml_per_second {bad}"
             );
             let mut s = state(&[]);
-            s.delivered_today_ml = bad;
+            s.daily.charge(bad, 0);
             assert_eq!(
                 validate_water_command(&cmd(), &s),
                 CommandVerdict::Reject(RejectReason::OverDailyMax),
@@ -393,5 +489,97 @@ mod tests {
                 clamped: true
             }
         );
+    }
+
+    const HOUR: u64 = HOUR_MS;
+
+    #[test]
+    fn a_charge_is_released_after_24_to_25_observed_hours() {
+        let mut usage = DailyUsage::default();
+        usage.charge(500.0, 60_000);
+        assert!(!usage.observe(HOUR - 1));
+        usage.observe(23 * HOUR + 1);
+        assert_eq!(usage.delivered_ml(), 500.0, "24 hours are not enough");
+        assert_eq!(usage.run_ms(), 60_000);
+        assert!(usage.observe(HOUR));
+        assert!(usage.is_empty());
+    }
+
+    #[test]
+    fn one_long_step_equals_many_short_ones() {
+        let (mut long, mut short) = (DailyUsage::default(), DailyUsage::default());
+        for usage in [&mut long, &mut short] {
+            usage.charge(80.0, 10_000);
+            usage.observe(HOUR / 2);
+            usage.charge(40.0, 5_000);
+        }
+        long.observe(5 * HOUR + 7);
+        for _ in 0..5 {
+            short.observe(HOUR);
+        }
+        short.observe(7);
+        assert_eq!(long, short);
+        long.observe(u64::MAX);
+        assert!(long.is_empty());
+    }
+
+    #[test]
+    fn a_spent_or_unusable_total_refuses_the_smallest_dose() {
+        let mut broken = DailyUsage::default();
+        broken.charge(f32::NAN, 0);
+        for usage in [DailyUsage::spent(), broken] {
+            assert_eq!(
+                bound_dose(0.1, 10.0, &usage),
+                DoseBound::Reject(RejectReason::OverDailyMax)
+            );
+        }
+    }
+
+    /// The Hub sets `ml_per_second`. A false low value makes the volume limit
+    /// count too little, and the run time limit still holds.
+    #[test]
+    fn safety_007_a_false_calibration_cannot_pass_the_daily_run_time() {
+        let mut usage = DailyUsage::default();
+        let mut total_ms = 0;
+        while let DoseBound::Accept {
+            effective_ml,
+            run_ms,
+            ..
+        } = bound_dose(80.0, 0.1, &usage)
+        {
+            usage.charge(effective_ml, run_ms);
+            total_ms += run_ms;
+        }
+        assert_eq!(total_ms, FIRMWARE_MAX_DAILY_RUN_SECONDS * 1000);
+        assert!(usage.delivered_ml() < 40.0, "the volume alone saw nothing");
+    }
+
+    proptest! {
+        /// Whatever the requests and the pauses are, no 24 hours of observed time
+        /// hold more than the limits.
+        #[test]
+        fn safety_007_no_24_hours_exceed_the_limits(
+            rate in 0.1f32..100.0,
+            script in proptest::collection::vec((0.1f32..200.0, 0u64..3 * HOUR_MS), 1..200),
+        ) {
+            let mut usage = DailyUsage::default();
+            let mut now = 0u64;
+            let mut runs: std::vec::Vec<(u64, f32, u32)> = std::vec::Vec::new();
+            for (requested, pause) in script {
+                if let DoseBound::Accept { effective_ml, run_ms, .. } =
+                    bound_dose(requested, rate, &usage)
+                {
+                    usage.charge(effective_ml, run_ms);
+                    runs.push((now, effective_ml, run_ms));
+                }
+                let recent = || runs.iter().filter(|(at, ..)| now - at < 24 * HOUR_MS);
+                let ml: f32 = recent().map(|(_, ml, _)| ml).sum();
+                let ms: u32 = recent().map(|(.., ms)| ms).sum();
+                prop_assert!(ml <= FIRMWARE_MAX_DAILY_ML + 0.01);
+                prop_assert!(ms <= FIRMWARE_MAX_DAILY_RUN_SECONDS * 1000);
+                now += pause;
+                usage.observe(pause);
+            }
+        }
     }
 }

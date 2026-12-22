@@ -157,10 +157,14 @@ fn envelope<T: serde::Serialize>(kind: rhizo_mqtt_contract::MessageKind, data: T
 
 /// Synchronises the simulator's clock, as the Hub does on receiving a status.
 fn sync_clock(node: &mut Node) {
+    sync_clock_to(node, HUB_TIME_MS);
+}
+
+fn sync_clock_to(node: &mut Node, hub_time_ms: i64) {
     let payload = envelope(
         rhizo_mqtt_contract::MessageKind::HubTime,
         rhizo_mqtt_contract::payload::HubTime {
-            hub_time_ms: UtcMillis(HUB_TIME_MS),
+            hub_time_ms: UtcMillis(hub_time_ms),
         },
     );
     node.on_message(&Topic::Time(node_id()), payload.as_bytes());
@@ -401,6 +405,36 @@ fn conformance_over_daily_max_refusal() {
         Some(6),
         "the cap must be reached on the seventh dose in both"
     );
+
+    // M11-015: both release it after the same observed time. The wall clock says
+    // that a year went by each time, and neither believes it.
+    let mut clock = rhizo_node_app::budget::DailyClock::default();
+    clock.tick(&mut firmware.state, &mut firmware.nvs, 0);
+    for (hours, n, refused) in [(24u64, 200u128, true), (25, 201, false)] {
+        let step = if hours == 24 { 24 } else { 1 };
+        for _ in 0..step * 60 {
+            node.tick(60_000);
+        }
+        clock.tick(&mut firmware.state, &mut firmware.nvs, hours * 3_600_000);
+        let wall_ms = HUB_TIME_MS + hours as i64 * 365 * 86_400_000;
+        sync_clock_to(&mut node, wall_ms);
+        let mut command = command(n, 80.0);
+        command.issued_at_ms = UtcMillis(wall_ms);
+        command.expires_at_ms = UtcMillis(wall_ms + 120_000);
+        let inputs = inputs_from(&node, UtcMillis(wall_ms));
+        let (simulated, _) = simulator_result(&mut node, &command);
+        let actual = firmware.result(&command, &inputs);
+        assert_eq!(
+            actual.reason == Some(RejectReason::OverDailyMax),
+            refused,
+            "{hours} h: {actual:?}"
+        );
+        assert_eq!(
+            Decision::from(&simulated),
+            Decision::from(&actual),
+            "{hours} h diverged: {simulated:?}"
+        );
+    }
 }
 
 /// The Node subscribes to exactly the eight exact topics, and both take the

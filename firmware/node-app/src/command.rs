@@ -115,7 +115,7 @@ pub fn authorise(
         pump_enabled: inputs.pump_enabled,
         pump_faulted: inputs.pump_faulted,
         pump_ml_per_second: inputs.pump_ml_per_second,
-        delivered_today_ml: state.daily.delivered_ml,
+        daily: state.daily_usage,
     };
 
     match validate_water_command(command, &guard) {
@@ -206,6 +206,17 @@ pub fn execute_authorised(
         started_at_ms,
         autonomous,
     } = dose;
+    // The operating limit can only shorten what the hard limits already allow.
+    let allowed_ms = state
+        .config
+        .and_then(|config| config.pump.run_limit_seconds)
+        .map_or(run_ms, |seconds| run_ms.min(seconds.saturating_mul(1000)));
+
+    // The whole dose is charged to the daily limit in the same write that
+    // records it, before anything moves. A power cut during the dose therefore
+    // costs allowance and never returns it.
+    let before = state.daily_usage;
+    state.daily_usage.charge(effective_ml, allowed_ms);
     state.in_flight_dose = Some(InFlightDose {
         command_id,
         started_at_ms,
@@ -216,14 +227,10 @@ pub fn execute_authorised(
         // The record did not commit, so an interruption during this dose would
         // be invisible. Abort before anything moves.
         state.in_flight_dose = None;
+        state.daily_usage = before;
         return Err(ExecutionFault::NvsWriteFailed);
     }
 
-    // The operating limit can only shorten what the hard limits already allow.
-    let allowed_ms = state
-        .config
-        .and_then(|config| config.pump.run_limit_seconds)
-        .map_or(run_ms, |seconds| run_ms.min(seconds.saturating_mul(1000)));
     let outcome = pump.run_for(allowed_ms);
     pump.off();
 
@@ -236,7 +243,9 @@ pub fn execute_authorised(
             } else {
                 effective_ml * duration_ms as f32 / run_ms as f32
             };
-            state.daily.delivered_ml += ml;
+            // The real run replaces the charge made before it.
+            state.daily_usage = before;
+            state.daily_usage.charge(ml, duration_ms);
             state.in_flight_dose = None;
             Ok(Delivered {
                 ml,
@@ -245,12 +254,9 @@ pub fn execute_authorised(
             })
         }
         Err(_) => {
-            // A pump that refused delivered nothing, but the Node cannot
-            // prove that, so the in-flight record is cleared only because the
-            // failure is being reported in the same breath. The volume is not
-            // credited: crediting water that may not have moved is the
-            // direction that under-waters, which is the safe one here because
-            // the Hub is told the dose failed.
+            // The driver failed, so the Node cannot say how much water moved.
+            // The Hub is told the dose failed, and the charge made before the
+            // run stays: the daily limit assumes the worst.
             state.in_flight_dose = None;
             Err(ExecutionFault::PumpFailed)
         }
@@ -395,7 +401,7 @@ pub fn handle_water(
             let result = result_for(
                 command.command_id,
                 command.requested_ml,
-                state.daily.delivered_ml,
+                state.daily_usage.delivered_ml(),
                 CommandOrigin::HubCommand,
                 ResultOutcome::Rejected(reason),
             );
@@ -435,7 +441,7 @@ pub fn handle_water(
             let result = result_for(
                 command.command_id,
                 command.requested_ml,
-                state.daily.delivered_ml,
+                state.daily_usage.delivered_ml(),
                 CommandOrigin::HubCommand,
                 result_outcome,
             );
@@ -579,7 +585,7 @@ mod tests {
         assert_eq!(handled.result.duration_ms, Some(2_000));
         assert_eq!(handled.result.delivered_ml, Some(16.0));
         assert!(handled.result.clamped);
-        assert_eq!(state.daily.delivered_ml, 16.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 16.0);
     }
 
     #[test]
@@ -595,7 +601,7 @@ mod tests {
         );
         assert_eq!(handled.result.duration_ms, Some(1_000));
         assert_eq!(handled.result.delivered_ml, Some(8.0));
-        assert_eq!(state.daily.delivered_ml, 8.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 8.0);
     }
 
     #[test]
@@ -634,7 +640,7 @@ mod tests {
         assert_eq!(handled.result.status, CommandStatus::Completed);
         assert_eq!(handled.result.delivered_ml, Some(40.0));
         assert_eq!(handled.result.duration_ms, Some(5_000));
-        assert_eq!(state.daily.delivered_ml, 40.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 40.0);
         assert!(state.in_flight_dose.is_none());
         assert_eq!(state.pending_results.len(), 1);
     }
@@ -667,7 +673,11 @@ mod tests {
         assert!(!handled.actuated);
         assert_eq!(pump.total_run_ms, runs_before, "the pump did not run again");
         assert_eq!(handled.result.status, CommandStatus::Completed);
-        assert_eq!(state.daily.delivered_ml, 40.0, "the total did not double");
+        assert_eq!(
+            state.daily_usage.delivered_ml(),
+            40.0,
+            "the total did not double"
+        );
     }
 
     /// If the Node cannot record that it is about to pump, it must not pump.
@@ -686,7 +696,7 @@ mod tests {
         assert_eq!(handled.result.status, CommandStatus::Failed);
         assert_eq!(handled.result.delivered_ml, None);
         assert_eq!(pump.total_run_ms, 0, "nothing was pumped");
-        assert_eq!(state.daily.delivered_ml, 0.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 0.0);
         assert!(state.in_flight_dose.is_none());
     }
 
@@ -726,7 +736,7 @@ mod tests {
     #[test]
     fn safety_007_the_node_daily_cap_is_enforced_independently_of_the_hub() {
         let (mut state, mut nvs, mut pump) = rig();
-        state.daily.delivered_ml = 480.0;
+        state.daily_usage.charge(480.0, 0);
         let handled = handle_water(
             &mut state,
             &mut nvs,

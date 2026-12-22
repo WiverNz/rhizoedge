@@ -237,8 +237,13 @@ sandbox before concluding anything about the hardware.
 ## Flashing and monitoring
 
 ```bash
-espflash flash --monitor "$CARGO_TARGET_DIR/riscv32imc-esp-espidf/release/esp32-node"
+espflash flash --monitor --partition-table partitions.csv --partition-table-offset 0x8000 \
+  "$CARGO_TARGET_DIR/riscv32imc-esp-espidf/release/esp32-node"
 ```
+
+Run it in `firmware/esp32-node`. Always give the offset: `espflash` 4.6 does not
+take it from `espflash.toml`, and an erased board then restarts in a loop with
+`load partition table error`.
 
 On Linux, `espflash` needs `libudev-dev`.
 
@@ -454,9 +459,8 @@ are logged. Broker capture and Hub database queries provide independent result
 and accounting counts. Do not describe simulated delivered amounts as water.
 
 
-**Partition table:** flash from `firmware/esp32-node` using its `espflash.toml`,
-or supply `--partition-table firmware/esp32-node/partitions.csv
---partition-table-offset 0x8000` from the root.
+**Partition table:** always flash with `partitions.csv` at offset 0x8000, as in
+[Flashing and monitoring](#flashing-and-monitoring).
 The 192 KiB NVS partition is required for the durable ledger. Previously flashed
 boards using the default 24 KiB NVS require a preserved-state migration first;
 see M9 report §13. Never erase NVS to make saturation pass.

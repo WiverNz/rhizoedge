@@ -110,6 +110,13 @@ impl NvsStore for EspNvsStore {
             .or_else(|| self.read_slot(1 - self.active))
     }
 
+    fn is_blank(&self) -> bool {
+        // A read error is not proof of an empty store.
+        SLOTS
+            .iter()
+            .all(|slot| matches!(self.nvs.blob_len(slot), Ok(None)))
+    }
+
     fn store(&mut self, state: &PersistedState) -> Result<(), NvsError> {
         let mut payload = serde_json::to_vec(state).map_err(|error| {
             log::error!("NVS write failed: {error}");

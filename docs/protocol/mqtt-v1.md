@@ -868,11 +868,15 @@ The Node MUST evaluate these checks in this order and MUST publish a
 12. run_ms = effective_ml / pump.ml_per_second * 1000
     if run_ms > FIRMWARE_MAX_RUN_SECONDS * 1000
         → CLAMP run_ms, recompute effective_ml, set clamped = true [SAFETY-007]
+12a. pump run time in the last 24 hours + run_ms
+    > FIRMWARE_MAX_DAILY_RUN_SECONDS * 1000
+        → reject(over_daily_max)        [SAFETY-007]
 13a. the node's durable pending-result ledger is saturated
         → reject(result_ledger_full)     [SAFETY-006, ADR-014]
 13b. less than pump.cooldown_seconds since the last pump run
         → reject(cooldown_active)
-13. persist (command_id, started_at, requested_ml) to NVS   [SAFETY-011]
+13. persist (command_id, started_at, requested_ml) and the full
+    charge to the daily limit in one NVS write              [SAFETY-011]
 14. actuate
 ```
 

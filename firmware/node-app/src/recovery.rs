@@ -37,7 +37,7 @@ pub fn report_interrupted(
     let result = result_for(
         dose.command_id,
         dose.requested_ml,
-        state.daily.delivered_ml,
+        state.daily_usage.delivered_ml(),
         origin,
         ResultOutcome::Interrupted,
     );

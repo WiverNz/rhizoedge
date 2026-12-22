@@ -345,6 +345,10 @@ impl NvsStore for FakeNvs {
         serde_json::from_slice(&bytes).ok()
     }
 
+    fn is_blank(&self) -> bool {
+        self.stored.borrow().is_none()
+    }
+
     fn store(&mut self, state: &PersistedState) -> Result<(), NvsError> {
         *self.writes.borrow_mut() += 1;
         if *self.write_fails.borrow() {

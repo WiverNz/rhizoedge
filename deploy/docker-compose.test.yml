@@ -1,9 +1,15 @@
+# Its own project and no host ports for the shared services. The suite ends with
+# `down --volumes`, so it must never share a project with a running Hub.
+name: rhizo-e2e
+
 services:
   mosquitto:
     restart: "no"
+    ports: !reset []
 
   hub:
     restart: "no"
+    ports: !reset []
     # The scenario suite needs a Hub that can kill itself at an exact instant
     # (SCEN-051, SCEN-102). That is a compile-time feature, never an
     # environment variable, so the overlay builds its own image; the runner
@@ -60,9 +66,11 @@ services:
 
   postgres:
     restart: "no"
+    ports: !reset []
 
   cloud-api:
     restart: "no"
+    ports: !reset []
 
   scenario-runner:
     # Behind a profile so `up` brings up the *topology* and nothing else. The

@@ -199,7 +199,7 @@ hub publishes command.water
 | F-090-33 | 16-entry `command_id` dedup ring persisted in NVS; a repeat re-publishes the stored result and does **not** actuate |
 | F-090-34 | `(command_id, started_at, requested_ml)` written to NVS **before** actuation |
 | F-090-35 | An unfinished NVS dose record on boot produces `status: "interrupted"`, `delivered_ml: null` |
-| F-090-36 | `delivered_today_ml` persisted in NVS so the Node daily cap survives reboot |
+| F-090-36 | Volume and pump run time of the last 24 observed hours persisted in NVS so the Node daily cap survives reboot |
 | F-090-37 | A run-duration timer independent of the MQTT task de-energises at `FIRMWARE_MAX_RUN_SECONDS` |
 | F-090-38 | Hardware watchdog enabled; a watchdog reset leaves the pump off |
 | F-090-39 | Every water command is refused while `clock_synced == false` |
@@ -280,8 +280,7 @@ namespace "rhizo"
   mqtt_host/user/pass  str
   config_version       u32
   config_blob          blob (validated node config)
-  delivered_today_ml   f32
-  delivered_day_epoch  u32
+  daily_usage          blob (volume and run time per observed hour, 25 hours)
   cmd_ring             blob (16 × { command_id, outcome })
   in_flight_dose       blob (command_id, started_at, requested_ml) | absent
   pending_results      bounded durable ledger of results the hub has not

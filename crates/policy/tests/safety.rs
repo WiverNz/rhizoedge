@@ -121,6 +121,13 @@ impl Window {
     }
 }
 
+/// A Node that already delivered `ml` today.
+fn daily(ml: f32) -> rhizo_mqtt_contract::safety::DailyUsage {
+    let mut usage = rhizo_mqtt_contract::safety::DailyUsage::default();
+    usage.charge(ml, 0);
+    usage
+}
+
 // ------------------------------------------------------------------ SAFETY-013
 
 proptest! {
@@ -228,7 +235,7 @@ proptest! {
                         continue;
                     }
                     let rhizo_mqtt_contract::safety::DoseBound::Accept { effective_ml, .. } =
-                        bound_dose(requested, 8.0, window.used_ml)
+                        bound_dose(requested, 8.0, &daily(window.used_ml))
                     else {
                         continue;
                     };
@@ -489,7 +496,7 @@ fn safety_014_hard_limit_applies_offline() {
 
     // ...and the actuation path clamps regardless, which is the second. Both
     // are the same shared function the commanded path uses.
-    match bound_dose(FIRMWARE_MAX_ML_PER_RUN + 100.0, 8.0, 0.0) {
+    match bound_dose(FIRMWARE_MAX_ML_PER_RUN + 100.0, 8.0, &daily(0.0)) {
         rhizo_mqtt_contract::safety::DoseBound::Accept {
             effective_ml,
             clamped,

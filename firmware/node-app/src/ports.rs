@@ -150,6 +150,8 @@ pub trait Monotonic {
 pub trait NvsStore {
     /// Loads the persisted state, or `None` when absent or unreadable.
     fn load(&self) -> Option<crate::persist::PersistedState>;
+    /// Whether nothing was ever stored here, as opposed to stored and unreadable.
+    fn is_blank(&self) -> bool;
     /// Commits the state durably.
     fn store(&mut self, state: &crate::persist::PersistedState) -> Result<(), NvsError>;
 }

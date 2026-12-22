@@ -180,7 +180,7 @@ pub fn evaluate_and_act(
             // The volume ceilings apply to every drop this Node moves,
             // whoever decided to move it, and they come from the same shared
             // function the commanded path uses.
-            match bound_dose(ml, inputs.pump_ml_per_second, state.daily.delivered_ml) {
+            match bound_dose(ml, inputs.pump_ml_per_second, &state.daily_usage) {
                 DoseBound::Reject(reason) => AutonomousOutcome::BoundRefused(reason),
                 DoseBound::Accept {
                     effective_ml,
@@ -233,7 +233,7 @@ pub fn evaluate_and_act(
                             let result = result_for(
                                 command_id,
                                 ml,
-                                state.daily.delivered_ml,
+                                state.daily_usage.delivered_ml(),
                                 CommandOrigin::OfflineAutonomous,
                                 ResultOutcome::Completed {
                                     delivered_ml,
@@ -554,7 +554,7 @@ mod tests {
                 policy_version: 1
             }
         );
-        assert_eq!(state.daily.delivered_ml, 40.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 40.0);
         assert_eq!(pump.total_run_ms, 5_000);
         assert!(state.in_flight_dose.is_none());
         // The audit record and the result both exist: the Hub learns what
@@ -604,7 +604,7 @@ mod tests {
             assert_eq!(outcome, AutonomousOutcome::Waiting);
         }
         assert_eq!(pump.total_run_ms, 0);
-        assert_eq!(state.daily.delivered_ml, 0.0);
+        assert_eq!(state.daily_usage.delivered_ml(), 0.0);
     }
 
     /// SAFETY-007/-014: the hard limits bound an autonomous dose exactly as
@@ -612,7 +612,7 @@ mod tests {
     #[test]
     fn safety_014_the_shared_hard_limits_bound_an_autonomous_dose() {
         let (mut state, mut nvs, mut pump) = rig(true);
-        state.daily.delivered_ml = 480.0;
+        state.daily_usage.charge(480.0, 0);
         let ids = Ids::new();
         run(
             &mut state,

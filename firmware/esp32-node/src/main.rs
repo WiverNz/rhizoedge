@@ -112,14 +112,13 @@ fn main() {
     log::info!("nvs active slot {}", nvs.active_slot());
     let mut rng = hal::rng::EspRng;
 
-    let loaded = nvs.load();
-    if loaded.is_none() {
+    let (mut state, fresh) = rhizo_node_app::persist::PersistedState::load_or_fresh(&nvs);
+    if fresh {
         // Not a clean slate: an empty dedup ring is *no evidence* about past
         // commands, and the caller treats it as a reason to refuse autonomous
         // actuation rather than as permission.
         log::warn!("nvs empty or unreadable; starting fresh and reporting nvs_reset");
     }
-    let mut state = loaded.unwrap_or_default();
     #[cfg(feature = "bench-virtual-actuator")]
     crate::bench::snapshot("loaded", &state);
     let credited = rhizo_node_app::budget::restore_sleep_accounting(
@@ -267,6 +266,7 @@ fn main() {
     let mut pump = board.pump;
     let contacts = board.contacts;
     let mut last_run_end_ms = None;
+    let mut daily_clock = rhizo_node_app::budget::DailyClock::default();
 
     let mut station = match net::wifi::Station::new(modem, sysloop, partition) {
         Ok(station) => station,
@@ -341,6 +341,7 @@ fn main() {
             last_run_end_ms: &mut last_run_end_ms,
             state: &mut state,
             nvs: &mut nvs,
+            daily_clock: &mut daily_clock,
             pump: &mut pump,
             identity,
             node_id: node_id.clone(),

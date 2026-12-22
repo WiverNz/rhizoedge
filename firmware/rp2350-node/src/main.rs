@@ -165,11 +165,10 @@ async fn main(spawner: Spawner) {
         Irqs,
         embassy_rp::trng::Config::default(),
     ));
-    let loaded = nvs.load();
-    if loaded.is_none() {
+    let (mut state, fresh) = rhizo_node_app::persist::PersistedState::load_or_fresh(&nvs);
+    if fresh {
         log::warn!("state empty or unreadable; starting fresh and reporting nvs_reset");
     }
-    let mut state = loaded.unwrap_or_default();
     let identity = rhizo_node_app::identity::begin_boot(&mut state, None, &mut rng);
     if let Some(result) = rhizo_node_app::recovery::report_interrupted(&mut state, &mut nvs) {
         log::warn!(
@@ -310,6 +309,7 @@ async fn main(spawner: Spawner) {
         clock: rhizo_node_app::clock::HubClock::new(),
         ring: rhizo_node_app::telemetry::TelemetryRing::new(),
         last_run_end_ms: None,
+        daily_clock: rhizo_node_app::budget::DailyClock::default(),
         display: rhizo_node_app::display::StatusDisplay::new(peripherals.oled),
         last_batch: None,
         rssi_dbm: None,

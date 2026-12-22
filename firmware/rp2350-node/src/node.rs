@@ -68,6 +68,8 @@ pub struct Node {
     pub state: PersistedState,
     /// Durable storage.
     pub nvs: SlotStore<StateFlash>,
+    /// Observed time for the daily limit.
+    pub daily_clock: rhizo_node_app::budget::DailyClock,
     /// The pump.
     pub pump: hw::ServoPump,
     /// Contact levels.
@@ -472,6 +474,8 @@ pub async fn session(
             Either::Second(()) => {}
         }
         let now_mono = monotonic_ms();
+        node.daily_clock
+            .tick(&mut node.state, &mut node.nvs, now_mono);
         node.lights.tick(now_mono);
         node.refresh_display(true, now_mono);
 
@@ -646,7 +650,7 @@ async fn dispatch(
                         let result = rhizo_node_app::command::result_for(
                             envelope.data.command_id,
                             0.0,
-                            node.state.daily.delivered_ml,
+                            node.state.daily_usage.delivered_ml(),
                             CommandOrigin::HubCommand,
                             ResultOutcome::Rejected(reason),
                         );
@@ -706,6 +710,7 @@ async fn dispatch(
 /// Readings while the broker is out of reach, buffered with their age.
 pub fn sample_offline(node: &mut Node, next_due_ms: &mut u64) {
     let now = monotonic_ms();
+    node.daily_clock.tick(&mut node.state, &mut node.nvs, now);
     node.lights.tick(now);
     node.refresh_display(false, now);
     let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
