@@ -33,14 +33,14 @@ features remain supported directions, not prerequisites for this prototype.
 | M8 | End-to-End Test Environment | The whole software system reproducible and verifiable with one command, no hardware | M7 | 18 | **DONE** |
 | M9 | ESP32 firmware foundation | Reuse demonstrated firmware; resolve relevant gaps when integrating hardware | M8 | 22 | IN PROGRESS |
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
-| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 16 | IN PROGRESS |
+| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 17 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
 | M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 30 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 16 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**307 issues**, no new milestones. On 2026-12-22 the owner asked for Node
+**308 issues**, no new milestones. On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 20 issues (see
 [Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
@@ -78,6 +78,8 @@ implementation may proceed independently once their own interfaces are available
 5. **Cup before plant:** M11-009…M11-012. With pump disabled first, check
    startup/reset/watchdog and loss-of-control-signal safety on the actual driver
    ([test plan](docs/hardware/dfr0523-signal-loss-test.md), M11-001, before any motor power).
+   The watchdog and mid-dose cases need the bench program M11-017 (postponed, not dropped).
+   After the first dose read the unused stack in the board log (M11-010).
    Then calibrate small doses into a cup; demonstrate stop, maximum runtime,
    volume cap/cooldown, invalid or missing inputs, communication loss and safe
    restart without duplicate watering. Keep a reachable power disconnect.

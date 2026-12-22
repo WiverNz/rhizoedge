@@ -121,8 +121,9 @@ Console commands are typed in the pre-network serial window
 
 ### SHT45 (`sht45`, ordered)
 
-- Supply 3.3 V at VIN; I2C.
-- `provision sht45 on`.
+- Supply 3.3 V at VIN; I2C. On the ESP32-C3 SDA is GPIO3, SCL is GPIO2.
+- The header is delivered loose: solder it, or use a STEMMA QT cable with Dupont ends.
+- `provision sht45 on`, then `provision commit`. The charts then appear by themselves.
 - Expect `ambient_temperature` and `ambient_humidity` at `air`; the Hub shows VPD.
 - Keep it out of the lamp's direct heat and away from the pump's water.
 

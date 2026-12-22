@@ -1,6 +1,6 @@
 # Issue M11-016 - Add pump limits the Hub cannot loosen
 
-> **Status, 2026-12-22:** **DONE in code and host tests**, not flashed. See [ROADMAP](../../../ROADMAP.md).
+> **Status, 2026-12-22:** **DONE in code and host tests**, flashed on `node-579814` on 2026-12-22. The pump range is not set there, so every dose is refused. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M11-015
 

@@ -190,7 +190,7 @@ the board is a compile-time profile.
 
 ## Implementation issues
 
-307 issues across 17 milestones, each with context, scope, dependencies,
+308 issues across 17 milestones, each with context, scope, dependencies,
 acceptance criteria, and verification commands.
 
 | Milestone | Issues | Subject |

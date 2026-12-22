@@ -60,7 +60,8 @@ Output on means a 2 ms mean of |M+ - M-| above 0.3 V. 10 s records, 10 µs per s
 **Series 11 decides about a crash during watering**, and only it gives the timeout after a
 valid forward command. The Node firmware sends no forward pulses while the pump is disabled, and
 cannot be made to hang for a watchdog reset. It needs a small bench program on the spare board,
-separate from the Node firmware. It is not written yet and needs the owner's approval.
+separate from the Node firmware: [M11-017](../issues/M11/017-write-pump-fault-bench-program.md), postponed
+by the owner on 2026-12-22.
 
 Series 1-10 use the unchanged Node firmware. Scripts and records:
 `local/evidence/dho814/dfr0523-failsafe/`.
