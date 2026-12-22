@@ -8,6 +8,7 @@ pub mod intents;
 pub mod lights;
 pub mod measurement_policies;
 pub mod moisture_reference;
+pub mod names;
 pub mod offline_policy;
 pub mod overview;
 pub mod plants;

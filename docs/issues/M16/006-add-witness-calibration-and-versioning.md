@@ -21,7 +21,7 @@ degrades confidence rather than producing confident wrong numbers.
 
 ## Scope
 
-- Scale factor and zero-offset for the reservoir scale, stored in device config
+- Scale factor and zero-offset for the reservoir scale, stored in Node config
   with `calibration_version` and `calibrated_at`.
 - A calibration procedure reusing `command.calibrate`'s discipline: repeated
   known deliveries, mean and standard deviation, variance rejection.
@@ -69,7 +69,7 @@ bypass or subset validator.
 ## Acceptance criteria
 
 - [ ] Scale factor, zero offset, `calibration_version`, and `calibrated_at` are
-      stored in device config.
+      stored in Node config.
 - [ ] The procedure rejects a high-variance calibration set.
 - [ ] Disagreement with `ml_per_second` beyond the factor yields `Degraded`.
 - [ ] Calibration older than `CALIBRATION_MAX_AGE_DAYS` degrades the evidence

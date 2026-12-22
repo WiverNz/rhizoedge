@@ -7,8 +7,8 @@ Accepted - 2026-08-25. Baseline in M0, layers completed through M6.
 **Revised 2026-08-26.** Layer L4 splits: a `PlantProfile` is now a *template*,
 and the authoritative per-plant configuration is the binding/policy model of
 [ADR-016](016-plant-binding-and-policy-model.md). A new layer **L3b** carries the
-**offline policy** ([ADR-015](015-device-offline-autonomy.md)) - edge-authored,
-device-applied, and the only configuration a device may *act* on alone.
+**offline policy** ([ADR-015](015-device-offline-autonomy.md)) - Hub-authored,
+Node-applied, and the only configuration a Node may *act* on alone.
 
 ## Context
 
@@ -36,10 +36,10 @@ L1  firmware hard limits  compile-time, unchangeable at runtime
 ```
 
 **L3b is the layer that changed the shape of this model.** Every other layer
-*tunes* something; L3b *authorises* a device to act without supervision. Its
+*tunes* something; L3b *authorises* a Node to act without supervision. Its
 rules are correspondingly stricter:
 
-- validated by the Edge before publication, and re-validated by the device
+- validated by the Hub before publication, and re-validated by the Node
   against its own declared capabilities and compile-time hard limits;
 - staged and activated atomically, so a bad or interrupted policy never replaces
   the last known good one (SAFETY-019);
@@ -56,7 +56,7 @@ is not a feature. See [ADR-016](016-plant-binding-and-policy-model.md).
 
 The single rule that carries the safety weight: **a lower layer always wins, and
 L1 is unreachable from the network.** L4 may ask for 120 ml; if L1 caps a run at
-80 ml, the device delivers 80 ml and reports `clamped: true`.
+80 ml, the Node delivers 80 ml and reports `clamped: true`.
 
 ### L1 is compile-time, and lives in the shared contract crate
 
@@ -66,10 +66,10 @@ are `const` in `rhizo-mqtt-contract`. Consequences, all deliberate:
 - No message, topic, API call, or cloud field can change them (SAFETY-007).
 - The simulator enforces byte-identical values
   ([ADR-008](008-shared-code-simulator-and-firmware.md)).
-- Changing them requires reflashing every device - a real operational cost,
+- Changing them requires reflashing every Node - a real operational cost,
   accepted as the price of a limit that cannot be talked out of.
 
-They are *reported* in the device status message for observability. Reporting is
+They are *reported* in the Node status message for observability. Reporting is
 strictly one-way.
 
 ### L2 is a TOML file plus environment overrides
@@ -79,25 +79,25 @@ set of CLI flags. Nested keys use `__` (`RHIZO_EDGE__MQTT__BROKER_URL`).
 
 Implemented with the `figment` or `config` crate - the choice is made in M0-005
 based on which gives cleaner error messages for a malformed key, since a
-misconfigured edge that starts with silently wrong values is far worse than one
+misconfigured Hub that starts with silently wrong values is far worse than one
 that refuses to start.
 
-**Fail fast on invalid configuration.** The edge validates the whole
+**Fail fast on invalid configuration.** The Hub validates the whole
 configuration at startup and exits non-zero with a specific message rather than
 starting with a default substituted for something the operator got wrong.
 
-### L3 is edge-owned desired state, delivered retained
+### L3 is Hub-owned desired state, delivered retained
 
-The edge is the only writer of device config. It publishes retained on
-`rhizo/v1/devices/{id}/config` with a monotonic `config_version`; the device
+The Hub is the only writer of Node config. It publishes retained on
+`rhizo/v1/devices/{id}/config` with a monotonic `config_version`; the Node
 persists it in NVS and echoes `applied_config_version` in status.
 
-Retention is what makes this work without liveness tracking: a device that boots
-three days later receives current desired state with no edge-side bookkeeping
+Retention is what makes this work without liveness tracking: a Node that boots
+three days later receives current desired state with no Hub-side bookkeeping
 about who is awake.
 
 Drift (desired ≠ applied for longer than two telemetry intervals) raises a
-`config_drift` device event and is visible in the API. Silent drift is the
+`config_drift` Node event and is visible in the API. Silent drift is the
 failure mode this design exists to prevent.
 
 ### L4 validation rejects rather than clamps
@@ -122,7 +122,7 @@ configuration: the default for an unconfigured system is to do nothing.
 
 Stated as a decision rather than an omission. Cloud-pushed desired state
 introduces split-brain between local edits and remote state, and creates a
-network path that alters device behaviour - which requires an authentication
+network path that alters Node behaviour - which requires an authentication
 story V1 does not have. Deferred to M14 planning
 ([ADR-003](003-edge-first-ownership-model.md)).
 
@@ -133,8 +133,8 @@ exposure.
 
 | Secret | Development | Home deployment |
 |---|---|---|
-| MQTT password (edge) | `.env`, gitignored | systemd `EnvironmentFile=`, mode 0600 |
-| MQTT per-device credentials | generated `deploy/mosquitto/passwd` | same, one per device at provisioning |
+| MQTT password (Hub) | `.env`, gitignored | systemd `EnvironmentFile=`, mode 0600 |
+| MQTT per-Node credentials | generated `deploy/mosquitto/passwd` | same, one per Node at provisioning |
 | PostgreSQL password | `.env` / compose env | environment variable |
 | Cloud API token | unused in V1 | reserved for M14 |
 
@@ -147,11 +147,11 @@ Rules:
 3. No secret is logged - enforced by the redacting `Debug` impl
    ([ADR-010](010-observability-strategy.md)).
 4. Anonymous MQTT access is disabled from M0. Mosquitto ACLs restrict each
-   device to its own topic subtree via the `%u` pattern
+   Node to its own topic subtree via the `%u` pattern
    ([ADR-012](012-device-identity-and-provisioning.md)).
 
 **What V1 does not have, stated plainly:** no TLS on MQTT, no authentication on
-the Edge REST API, no per-device certificates, no signed firmware. Anyone on the
+the Hub REST API, no per-Node certificates, no signed firmware. Anyone on the
 home LAN who can reach port 8080 can water a plant. This is an accepted V1
 limitation, not an oversight, and it is the first thing to change for any
 deployment that is not a single trusted home network. It is deliberately
@@ -165,7 +165,7 @@ push a file.
 
 **Hard limits in NVS, settable via a privileged provisioning command.**
 Rejected for V1: it creates a network path to the limit, which needs
-authentication and an audit trail to be trustworthy. Revisit only with per-device
+authentication and an audit trail to be trustworthy. Revisit only with per-Node
 certificates in place.
 
 **Cloud-pushed desired state.** Deferred - see above.
@@ -205,8 +205,8 @@ Negative, accepted:
   ignored, and startup logs a warning if a password-shaped key appears in the
   file. Issue M0-005.
 - **Config drift going unnoticed** if the drift event is not surfaced.
-  *Mitigation:* drift is both a device event and a field in the device API
-  response, and the UI shows it on the device page (M12-005).
+  *Mitigation:* drift is both a Node event and a field in the Node API
+  response, and the UI shows it on the Node page (M12-005).
 - **Someone adds a "force" parameter to the water endpoint** to work around a
   lockout. *Mitigation:* reviewed as a safety change; `safety_003_leak_blocks_manual_api`
   asserts the endpoint refuses regardless of parameters.

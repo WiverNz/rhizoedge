@@ -41,9 +41,9 @@ Read only the component and failure/time/offline contracts relevant to the chang
 - The host MSRV is Rust 1.100.1. Respect `rust-toolchain.toml`; never silently raise the MSRV or downgrade host Rust for embedded tooling. Firmware may use its separately documented ESP toolchain.
 - `rhizo-domain` is pure and obtains time through `Clock`; no direct wall-clock calls.
 - `rhizo-mqtt-contract` and `rhizo-policy` remain `no_std` compatible and are the shared firmware-facing crates.
-- While connected, the Edge owns high-level decisions and authoritative state. The device is always the final hardware safety boundary.
+- While connected, the Hub owns high-level decisions and authoritative state. The Node is always the final hardware safety boundary.
 - Offline autonomy uses exactly one pure shared `rhizo_policy::evaluate_offline` implementation. Do not create simulator- or firmware-specific copies.
-- The UI talks to Edge REST APIs, never directly to MQTT or hardware.
+- The UI talks to Hub REST APIs, never directly to MQTT or hardware.
 - Cloud is an optional append-only history sink and must never enter the local control path or originate commands.
 - Persist-before-publish and documented transactional deduplication boundaries are safety properties, not implementation details.
 
@@ -51,7 +51,7 @@ Read only the component and failure/time/offline contracts relevant to the chang
 
 - Missing, stale, invalid or contradictory required inputs fail closed. Never
   add bypass, raw-pump, force or debug paths around the shared validator.
-- Retain device hard limits, duration guard independent of MQTT, frequency and
+- Retain Node hard limits, duration guard independent of MQTT, frequency and
   cumulative volume accounting, cooldown, deduplication and conservative restart.
 - Before hardware work read the local inventory in full and follow local status
   checks. Verify physical wiring, polarity, supply voltages, logic levels and
@@ -73,7 +73,7 @@ basic integration smoke; add tests for important behavior, regressions and
 realistic failures. Use real Mosquitto/SQLite for integration claims; enable
 `RHIZO_REQUIRE_BROKER=1` for selected broker tests so absence is not a pass.
 Use the separate `firmware/node-app` host suite for firmware application logic.
-Never test against a broker or database that a real Edge uses. Run broker tests
+Never test against a broker or database that a real Hub uses. Run broker tests
 through `scripts/test-broker.sh`, which starts a throwaway one. There is no
 default broker address, and tests create their own databases.
 
@@ -124,7 +124,7 @@ so and continue with the docs; do not invent catalog types.
    and use a saved state only if its source and freshness are known. If the
    state is empty, incomplete, stale or unknown, ask for the missing wiring
    details before giving instructions that depend on them.
-2. Use that state as the starting layout. Preserve devices, connections and
+2. Use that state as the starting layout. Preserve Nodes, connections and
    physical placement except where the task explicitly requires changes.
    Create or update the separate walkthrough in `docs/wiring/<slug>.json`,
    publish it and provide a direct browser link. Consult the Bench Wiring

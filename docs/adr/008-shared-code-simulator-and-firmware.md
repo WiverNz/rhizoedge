@@ -50,9 +50,9 @@ publishable, which nothing requires.
 **`rhizo-policy` is shared for exactly the same reason as the validator.** If the
 firmware had its own offline evaluator, every offline safety test in M6 and every
 isolation scenario in M8 would be exercising rules the hardware does not follow -
-the identical failure this ADR exists to prevent, one layer up. The Edge links it
+the identical failure this ADR exists to prevent, one layer up. The Hub links it
 too, which additionally lets it reject a policy it cannot evaluate and predict
-what an isolated device will do.
+what an isolated Node will do.
 
 Milestone sequencing is deliberate: M2 persists policies and evaluator state,
 models isolation/reconnection, and buffers/replays history, but makes no offline
@@ -68,7 +68,7 @@ point may the simulator or firmware contain its own copy of the rules.
 | Topic grammar (build + parse) | Sensor drivers |
 | `DeviceId` validation | Pump drivers |
 | Protocol version and compatibility rules | Storage |
-| Physical range constants | Irrigation logic (edge only) |
+| Physical range constants | Irrigation logic (Hub only) |
 | **`validate_water_command`** | Networking, Wi-Fi, NVS |
 | **Firmware hard-limit constants** | The physical model (simulator only) |
 
@@ -202,9 +202,9 @@ for V1: adds a release step to every protocol change and permits the firmware to
 lag behind by a version. Revisit if the firmware ever needs to be built outside
 this repository.
 
-**Share `rhizo-domain` too.** Rejected: the device deliberately has no
+**Share `rhizo-domain` too.** Rejected: the Node deliberately has no
 irrigation intelligence ([ADR-006](006-irrigation-state-machine-ownership.md)).
-Sharing it would invite that intelligence onto the device and would force the
+Sharing it would invite that intelligence onto the Node and would force the
 domain crate to be `no_std` for no benefit.
 
 **Generate the contract types from a schema (JSON Schema, protobuf).** Rejected
@@ -233,7 +233,7 @@ Negative, accepted:
 - The firmware workspace cannot be relocated out of this repository without
   changing the dependency style.
 - Hard limits being compile-time constants means changing them requires
-  reflashing every device. This is intentional (SAFETY-007) but is a genuine
+  reflashing every Node. This is intentional (SAFETY-007) but is a genuine
   operational cost worth stating plainly.
 
 ## Risks

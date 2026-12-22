@@ -29,7 +29,7 @@ trait from M16-004.
 - Publishing `reservoir_weight` samples on the normal telemetry cadence.
 - Reservoir tare, reusing the existing `command.tare` path rather than adding a
   command.
-- Hardware config: the new sensor in the device config schema.
+- Hardware config: the new sensor in the Node config schema.
 - Hardware guide: the part, its wiring, and its placement.
 
 ## Non-goals
@@ -103,7 +103,7 @@ cd firmware/esp32-node && cargo test scale::
 
 - `docs/hardware/home-node-hardware-guide.md`: the reservoir load cell, its
   amplifier, wiring, and placement.
-- `docs/protocol/mqtt-v1.md` §5.7: the device config schema gains the sensor.
+- `docs/protocol/mqtt-v1.md` §5.7: the Node config schema gains the sensor.
 - PRD 160 §Data model, if the health rules deviate.
 
 ## Files likely affected

@@ -4,7 +4,7 @@
 
 M10 is **READY** for SEN0601 via ESP32-C3/RS485. Entry uses the demonstrated
 M9 traits/config/telemetry, not full M9 acceptance. Implement the minimum Modbus
-read client and SEN0601 register map first, reusing existing Edge storage and API.
+read client and SEN0601 register map first, reusing existing Hub storage and API.
 One real sensor and one plant suffice; no analogue adapter or new purchase is
 required. Basic units/scaling and calibration provenance, startup settling in the
 intended soil, plausible repeatable readings and fail-closed read errors are
@@ -95,7 +95,7 @@ probe in known soil → optional two-point check
 | ID | Requirement |
 |---|---|
 | F-100-10 | Two-point calibration (`raw_dry`, `raw_wet`) → linear VWC mapping |
-| F-100-11 | Calibration stored in device config, versioned like any other config |
+| F-100-11 | Calibration stored in Node config, versioned like any other config |
 | F-100-12 | Readings outside the calibrated range are clamped **and flagged**, never silently extrapolated |
 | F-100-13 | Optional temperature compensation where the probe reports temperature |
 | F-100-14 | An uncalibrated sensor publishes `moisture_vwc: null` - **not** a raw value pretending to be VWC |
@@ -128,7 +128,7 @@ probe in known soil → optional two-point check
 | F-100-42 | Measured in dry and saturated soil and at cold as well as room temperature - a bench figure at 22 °C is not a balcony figure in February |
 | F-100-43 | Time to first valid Modbus response reported **separately** from time to stable value; electrical settling reported separately from sensor settling |
 | F-100-44 | A recommended `sensor_warmup_ms` derived from the measured distribution with a stated margin and its reasoning; the firmware takes it from configuration (F-090-56) and hardcodes nothing |
-| F-100-45 | **Complete-system sleep current** measured on the assembled device with sensor and RS485 attached, at a stated supply voltage, with the instrument named |
+| F-100-45 | **Complete-system sleep current** measured on the assembled Node with sensor and RS485 attached, at a stated supply voltage, with the instrument named |
 | F-100-46 | **Chip deep-sleep current reported separately and explicitly labelled as not being the system figure** - the two are routinely confused and differ by an order of magnitude or more |
 | F-100-47 | Wake-cycle energy integrated and broken into named phases (rail-on and warm-up, sampling, Wi-Fi association, MQTT, receive window, sleep entry); a watering wake measured separately |
 | F-100-48 | The energy-budget model recorded with **every input labelled measured or assumed**, the dominant term identified, and a sensitivity statement per input |
@@ -167,7 +167,7 @@ pub enum SensorError { Timeout, Crc, ModbusException(u8), OutOfRange(u16),
                        Stuck, NotCalibrated }
 ```
 
-Device config gains:
+Node config gains:
 
 ```json
 "soil_sensor": {
@@ -185,8 +185,8 @@ No measurement-table shape change. M3 already stores narrow typed rows using
 sensor identity, and `calibration_ref`; `point` supports multi-probe use
 ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
 
-Calibration lives in device config, not in the database, because it is a
-property of the physical installation and must survive an edge rebuild.
+Calibration lives in Node config, not in the database, because it is a
+property of the physical installation and must survive a Hub rebuild.
 
 ## State model
 
@@ -200,8 +200,8 @@ Sensor: Uninitialised ──► Calibrating ──► Healthy ◄──┐
 Unhealthy publishes null → edge raises SensorFault → automatic watering locked
 ```
 
-The device does not decide what an unhealthy sensor *means* - it reports, and
-the edge locks out. That division is unchanged from M6.
+The Node does not decide what an unhealthy sensor *means* - it reports, and
+the Hub locks out. That division is unchanged from M6.
 
 ## Failure modes
 
@@ -238,7 +238,7 @@ Requirements carrying safety weight:
 - **F-100-12** - out-of-calibration-range readings are flagged rather than
   extrapolated.
 
-Reuse the same Edge lockouts, gate and storage. Small integration fixes are
+Reuse the same Hub lockouts, gate and storage. Small integration fixes are
 allowed when an actual defect is found; avoid architectural redesign.
 
 ## Observability
@@ -251,7 +251,7 @@ sensor_read_duration_seconds{sensor}
 Status reports per-sensor `present`, `healthy`, and `errors`. Raw readings
 alongside converted values are published at DEBUG for calibration work.
 
-Device events: `sensor_invalid`, `sensor_stuck`, `sensor_unhealthy`,
+Node events: `sensor_invalid`, `sensor_stuck`, `sensor_unhealthy`,
 `calibration_missing`.
 
 ## Testing strategy
@@ -272,7 +272,7 @@ Device events: `sensor_invalid`, `sensor_stuck`, `sensor_unhealthy`,
 
 ## Acceptance criteria
 
-- [ ] One real SEN0601 reports useful moisture/temperature/EC through ESP32-C3, MQTT, Edge, SQLite and REST.
+- [ ] One real SEN0601 reports useful moisture/temperature/EC through ESP32-C3, MQTT, Hub, SQLite and REST.
 - [ ] Sensor selection, address, scaling and calibration provenance are configured; fakes remain for host tests.
 - [ ] Readings are plausible and repeatable in the intended soil after basic startup settling; limitations are recorded briefly.
 - [ ] Missing, invalid and stale soil readings are visible and block automatic watering, without repeating old data as fresh.
@@ -284,7 +284,7 @@ of measured accuracy or battery lifetime is made.
 
 ## Dependencies
 
-- Existing M9 sensor/config/telemetry interfaces and the already implemented local Edge path.
+- Existing M9 sensor/config/telemetry interfaces and the already implemented local Hub path.
 - The requested SEN0601 and an RS485 interface compatible with ESP32-C3 logic.
 - Before power: verify the actual supply, connectors, wiring and isolation from the local inventory. Do not hot-plug the DFR0845; test sensor loss by safe removal of probe power or power-off rewiring.
 - No analogue sensor, reference oven, power profiler or cloud service is required for this prototype.

@@ -13,7 +13,7 @@ value presented as current.
 
 ## Goal
 
-Degrade legibly when the edge is unreachable.
+Degrade legibly when the Hub is unreachable.
 
 ## Scope
 
@@ -42,7 +42,7 @@ broker is unreachable', which is actionable.
 
 ## Acceptance criteria
 
-- [ ] An unreachable edge shows a banner naming the URL.
+- [ ] An unreachable Hub shows a banner naming the URL.
 - [ ] **Last known data is shown greyed with its age.**
 - [ ] Reconnection is attempted with backoff and is visible.
 - [ ] A 503 renders the failing readiness checks.

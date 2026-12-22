@@ -55,8 +55,9 @@ async fn one(
         .get::<Option<String>, _>("status_json")
         .and_then(|value| serde_json::from_str(&value).ok())
         .unwrap_or(serde_json::Value::Null);
+    let mut names = super::names::components(db, id).await?;
     let capabilities = sqlx::query("SELECT capability_id,class,kinds_json,point FROM device_capabilities WHERE device_id=? ORDER BY class,capability_id").bind(id).fetch_all(db.pool()).await?
-        .into_iter().map(|r| serde_json::json!({"id":r.get::<String,_>("capability_id"),"class":r.get::<String,_>("class"),"kinds":serde_json::from_str::<serde_json::Value>(r.get::<&str,_>("kinds_json")).unwrap_or_else(|_|serde_json::json!([])),"point":r.get::<Option<String>,_>("point")})).collect::<Vec<_>>();
+        .into_iter().map(|r| serde_json::json!({"id":r.get::<String,_>("capability_id"),"name":names.remove(r.get::<&str,_>("capability_id")),"class":r.get::<String,_>("class"),"kinds":serde_json::from_str::<serde_json::Value>(r.get::<&str,_>("kinds_json")).unwrap_or_else(|_|serde_json::json!([])),"point":r.get::<Option<String>,_>("point")})).collect::<Vec<_>>();
     // Derived at read time against the edge's own clock, so an overdue sleeper
     // reports `isolated` even if the liveness timer has not run (SAFETY-021).
     let mode: String = row.get("connectivity_mode");
@@ -111,8 +112,13 @@ pub async fn list(State(state): State<ApiState>) -> Response {
             }
         }
     }
-    Json(serde_json::json!({"devices":devices,"edge_version":env!("RHIZO_BUILD_VERSION")}))
-        .into_response()
+    let Ok(hub) = super::names::hub(&state).await else {
+        return super::support::storage_error();
+    };
+    Json(
+        serde_json::json!({"devices":devices,"edge_version":env!("RHIZO_BUILD_VERSION"),"hub":hub}),
+    )
+    .into_response()
 }
 pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     match one(&state.db, &id).await {
@@ -272,31 +278,6 @@ pub async fn latest_measurements(
     Json(serde_json::json!({"device_id":id,"measurements":measurements})).into_response()
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PatchDevice {
-    name: String,
-}
-pub async fn patch(
-    State(state): State<ApiState>,
-    Path(id): Path<String>,
-    Json(body): Json<PatchDevice>,
-) -> Response {
-    match sqlx::query("UPDATE devices SET name=? WHERE device_id=?")
-        .bind(body.name)
-        .bind(&id)
-        .execute(state.db.pool())
-        .await
-    {
-        Ok(done) if done.rows_affected() == 1 => get(State(state), Path(id)).await,
-        Ok(_) => error(StatusCode::NOT_FOUND, "device_not_found", "unknown device"),
-        Err(_) => error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "storage_error",
-            "registry update failed",
-        ),
-    }
-}
-#[derive(Deserialize)]
 pub struct EventQuery {
     since: Option<String>,
     limit: Option<u32>,
@@ -382,7 +363,8 @@ mod tests {
         assert_eq!(
             device["capabilities"],
             json!([{
-                "id": "leaf-1", "class": "sensor", "point": "canopy", "kinds": ["vendor_leaf_wetness"]
+                "id": "leaf-1", "name": null, "class": "sensor", "point": "canopy",
+                "kinds": ["vendor_leaf_wetness"]
             }])
         );
         let (code, body) = api.get(&format!("{path}/measurements/latest")).await;

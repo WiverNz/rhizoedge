@@ -19,7 +19,7 @@ Produce installable builds on the target platforms.
 - Windows installer with WebView2 bootstrapping
 - Linux AppImage or deb
 - Application icon and metadata
-- Edge URL configuration on first run
+- Hub URL configuration on first run
 - Documented unsigned-build limitation
 
 ## Non-goals
@@ -37,14 +37,14 @@ letting a user discover it via an OS warning. It is a real distribution
 limitation, not a defect.
 
 First-run URL configuration matters: the default `localhost:8080` is wrong for
-an operator whose edge runs on a Pi.
+an operator whose Hub runs on a Pi.
 
 ## Acceptance criteria
 
 - [ ] A Windows installer is produced and bootstraps WebView2.
 - [ ] A Linux package is produced.
 - [ ] The app runs on a clean Windows machine without WebView2 pre-installed.
-- [ ] First run prompts for the edge URL.
+- [ ] First run prompts for the Hub URL.
 - [ ] The URL persists.
 - [ ] The unsigned-build limitation is documented.
 

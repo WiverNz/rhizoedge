@@ -7,8 +7,8 @@
 
 ## Context
 
-**Tests the device's independent veto** by publishing directly to the MQTT
-command topic, bypassing the edge entirely. This is where SAFETY-007 stops being
+**Tests the Node's independent veto** by publishing directly to the MQTT
+command topic, bypassing the Hub entirely. This is where SAFETY-007 stops being
 a claim about the simulator.
 
 ## Goal

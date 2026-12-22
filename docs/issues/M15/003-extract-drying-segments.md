@@ -45,7 +45,7 @@ than salvaged.
 
 ## Implementation notes
 
-Use the **edge** `received_at` throughout, never a device timestamp - the same
+Use the **Hub** `received_at` throughout, never a Node timestamp - the same
 rule SAFETY-005 imposes on freshness, for the same reason.
 
 A rise inside a span is the interesting case. A small rise is noise; a rise past

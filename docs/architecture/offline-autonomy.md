@@ -1,6 +1,6 @@
 # Offline Autonomy
 
-How a plant-side device keeps a plant alive when it cannot reach the Edge
+How a plant-side Node keeps a plant alive when it cannot reach the Edge
 Controller - without improvising, and without weakening any safety rule.
 
 Decision record: [ADR-015](../adr/015-device-offline-autonomy.md).
@@ -10,13 +10,13 @@ Connectivity definitions: [connectivity-modes.md](connectivity-modes.md).
 
 ## 1. The rule that makes this safe
 
-> **A device may act autonomously only from a policy the Edge Controller
-> previously validated, versioned, and the device persisted and activated
+> **A Node may act autonomously only from a policy the Edge Controller
+> previously validated, versioned, and the Node persisted and activated
 > atomically.**
 
-The device never invents a rule, never falls back to a default threshold, and
+The Node never invents a rule, never falls back to a default threshold, and
 never "does something sensible" because it lacks configuration. An unprovisioned
-device in mode C is a data logger, and that is the correct behaviour.
+Node in mode C is a data logger, and that is the correct behaviour.
 
 The corollary matters as much: **absence of a policy is not permission**. No
 policy, an unparseable policy, or a policy whose required sensors are missing all
@@ -24,20 +24,20 @@ resolve to *do not actuate* (SAFETY-013).
 
 ## 2. Ownership: what moved, what did not
 
-Earlier versions of this plan said the device contains no irrigation
+Earlier versions of this plan said the Node contains no irrigation
 intelligence. That is now too strong. The accurate statement is:
 
 | Concern | Owner |
 |---|---|
-| Recommendations, trends, explanations | **Edge only** |
-| Manual-watering detection, EC correlation | **Edge only** |
-| Plant profiles, policy authoring and validation | **Edge only** |
-| Cross-plant and reservoir-wide reasoning | **Edge only** |
-| Connected-mode watering decisions | **Edge** |
-| **Offline bounded watering from a persisted policy** | **Device** |
-| Final hardware safety veto | **Device, always** |
+| Recommendations, trends, explanations | **Hub only** |
+| Manual-watering detection, EC correlation | **Hub only** |
+| Plant profiles, policy authoring and validation | **Hub only** |
+| Cross-plant and reservoir-wide reasoning | **Hub only** |
+| Connected-mode watering decisions | **Hub** |
+| **Offline bounded watering from a persisted policy** | **Node** |
+| Final hardware safety veto | **Node, always** |
 
-The device gained a deliberately restricted evaluator. It did not gain the Edge
+The Node gained a deliberately restricted evaluator. It did not gain the Edge
 Controller.
 
 ### What the offline evaluator may do
@@ -58,13 +58,13 @@ cross-plant reasoning  reservoir arbitration          policy authoring
 unbounded dosing       dose sizing from a computation rather than the policy
 ```
 
-If a rule needs history longer than the device's buffer, or data from another
-device, it belongs to the Edge and is simply unavailable in mode C.
+If a rule needs history longer than the Node's buffer, or data from another
+Node, it belongs to the Hub and is simply unavailable in mode C.
 
 ## 3. The offline policy
 
-One policy per plant, delivered to the device that carries that plant's
-actuator. A device serving several plants holds several policies.
+One policy per plant, delivered to the Node that carries that plant's
+actuator. A Node serving several plants holds several policies.
 
 ```text
 OfflinePolicy
@@ -102,13 +102,13 @@ OfflinePolicy
 
 Design points that are not arbitrary:
 
-- **`dose_ml` is a value, not a formula.** The device delivers exactly the dose
-  the Edge authored, up to `max_doses_per_cycle` times. Computing a dose on the
-  device would be the beginning of reimplementing the recommendation engine.
+- **`dose_ml` is a value, not a formula.** The Node delivers exactly the dose
+  the Hub authored, up to `max_doses_per_cycle` times. Computing a dose on the
+  Node would be the beginning of reimplementing the recommendation engine.
 - **`enabled` defaults to false.** Offline autonomy is opted into per plant, by a
   human, exactly like `auto_watering_enabled` (SAFETY-012 applied to
   provisioning).
-- **`required_measurements` is explicit.** The device does not guess which
+- **`required_measurements` is explicit.** The Node does not guess which
   sensors matter. A plant whose policy requires tank level will not water when
   the tank sensor is silent, and a plant whose policy does not require pot
   weight is unaffected by a broken scale (SAFETY-017).
@@ -123,7 +123,7 @@ Design points that are not arbitrary:
 ## 4. Evaluation
 
 The offline evaluator is a **pure function**, in the shared `rhizo-policy`
-crate, called identically by the firmware, the simulator, and the Edge:
+crate, called identically by the firmware, the simulator, and the Hub:
 
 ```rust
 pub fn evaluate_offline(
@@ -154,7 +154,7 @@ pub fn next_offline_state(
 M6-019 implemented this). It is exactly what §5b's
 `credit_elapsed(wake_reason, rtc_state) -> Duration` produces. It has to be a
 delta because §5 stores the cooldown as a **remaining duration** and never as an
-absolute deadline - a device that may have no absolute time cannot interpret one
+absolute deadline - a Node that may have no absolute time cannot interpret one
 after a boot - so with remaining durations on one side and an instant on the
 other there is nothing to subtract. Crediting zero is what a reboot does, and it
 never advances anything. The essential property is unchanged: never a wall clock,
@@ -162,7 +162,7 @@ always a parameter.
 
 The decision variants carry no remaining durations: the caller already holds the
 state, and `next_offline_state` returns the updated one. Splitting *what to do*
-from *where that leaves the device* is the same split `rhizo-domain`'s `evaluate`
+from *where that leaves the Node* is the same split `rhizo-domain`'s `evaluate`
 and `next_state` use, and it lets the caller persist the second atomically with
 the first.
 
@@ -170,9 +170,9 @@ Purity buys the same thing it buys in `rhizo-domain`: the whole offline safety
 surface is property-testable in microseconds, with no board, no broker, and no
 soil.
 
-The Edge links the same crate, which is what lets it **predict** what an
-isolated device will do and **verify** a policy before publishing it. A policy
-the Edge cannot evaluate is a policy it must not send.
+The Hub links the same crate, which is what lets it **predict** what an
+isolated Node will do and **verify** a policy before publishing it. A policy
+the Hub cannot evaluate is a policy it must not send.
 
 ### The gate runs first, always
 
@@ -194,26 +194,26 @@ the Edge cannot evaluate is a policy it must not send.
 ```
 
 Exhaustive matches, no catch-all arm, `Option`/tri-state for every absent-able
-input - the same discipline as the Edge's gate
+input - the same discipline as the Hub's gate
 ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 
 Two notes on the implemented order (M6-019, 2026-08-31). The **cooldown is
 counted down before the gate**, because being in a cooldown is the cycle working
 rather than a refusal. And there is **no timebase step**: the earlier draft's
 `Refuse(TimebaseUnusable)` had nothing to check, because `elapsed` arrives as a
-parameter the caller has already credited - a device that cannot measure the
+parameter the caller has already credited - a Node that cannot measure the
 interval credits zero, and zero advances nothing. Making the impossibility
 structural was the point of taking elapsed time as an argument, so a runtime
 check for it would be a check that can never fire.
 
 Reaching `max_doses_per_cycle` inside a cycle ends it into a cooldown rather than
-refusing for ever: it is a cycle outcome, not a fault. The Edge's machine draws
-the same distinction and locks `MaxDosesReached` instead, because the Edge has
+refusing for ever: it is a cycle outcome, not a fault. The Hub's machine draws
+the same distinction and locks `MaxDosesReached` instead, because the Hub has
 the history to know the model of the plant is wrong and a person to tell.
 
 ## 5. Persisted offline state
 
-NVS on the device, mirrored in the simulator's state file so restart behaviour is
+NVS on the Node, mirrored in the simulator's state file so restart behaviour is
 comparable:
 
 ```text
@@ -230,24 +230,24 @@ last_reconciled_seq
 ```
 
 `cooldown_remaining_ms` is stored as a remaining duration rather than an absolute
-deadline precisely because the device may have no absolute time. On boot the
+deadline precisely because the Node may have no absolute time. On boot the
 remaining duration is restored intact, so a reboot cannot shorten a cooldown.
 
 The simulator batches the writes of a cooldown counting down, a confirmation
 advancing, and the budget window being credited, because losing any of them
-leaves the restored device more restrictive than reality, never less. Everything
+leaves the restored Node more restrictive than reality, never less. Everything
 else is written at once ([simulator-strategy.md](../testing/simulator-strategy.md)
 §5). A crash may therefore restore a cooldown that is *longer* than the one in
 memory, by at most one 15-minute batch, and never one that is shorter.
 
 Likewise `budget_used_ml` is **not** cleared on boot. It is reduced only when the
-device can demonstrate that the window elapsed - either from monotonic time it
-actually observed, or from a wall clock it trusts. A device that reboots
+Node can demonstrate that the window elapsed - either from monotonic time it
+actually observed, or from a wall clock it trusts. A Node that reboots
 repeatedly does not thereby earn more water (SAFETY-014, SAFETY-015).
 
 ### 5b. The same state across deep sleep
 
-A battery device ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
+A battery Node ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
 sleeps around a hundred times a day, and deep sleep destroys RAM. Applied
 naively, §5's "a reboot cannot shorten a cooldown" would make every wake look
 like a reboot and freeze the evaluator permanently - a cooldown that never
@@ -279,7 +279,7 @@ trusted would become free watering budget. Any reset reason other than a timer
 wake, and any checksum failure, falls back to assuming no time has passed.
 
 Writing the accounting to NVS on every wake is not an option - at ~96 wakes a day
-the NVS write endurance becomes the limiting component of the device. NVS is
+the NVS write endurance becomes the limiting component of the Node. NVS is
 written on change and on watering; the per-wake accounting lives in RTC memory
 and is treated as a cache that may vanish.
 
@@ -298,9 +298,9 @@ design that fails quietly in the field.
 | **audit** | autonomous dose, refuse-with-reason, lockout set/cleared, policy activation, pump fault, leak | 64 events, never evicted by telemetry | oldest audit event evicted, `gap` recorded |
 | **telemetry** | measurement samples | remaining space, target ~256 samples | oldest evicted silently |
 
-Every event carries a device-generated `event_id` (UUID) and a `device_seq` that
-increases strictly for the lifetime of the device, across reboots. When eviction
-occurs the device records a **gap marker**: the `device_seq` range lost and how
+Every event carries a Node-generated `event_id` (UUID) and a `device_seq` that
+increases strictly for the lifetime of the Node, across reboots. When eviction
+occurs the Node records a **gap marker**: the `device_seq` range lost and how
 many events. On reconnect the gap is reported explicitly.
 
 > A gap is data. It is reported, stored, and visible in the plant's history -
@@ -309,16 +309,16 @@ many events. On reconnect the gap is reported explicitly.
 A marker accumulates locally while the run of losses continues and is **sealed**
 when it first enters a replay batch: at that moment its range and count are
 fixed for ever, and it takes its `device_seq`. Later losses open a new marker.
-Both halves matter. The edge deduplicates on `event_id`, so a marker
+Both halves matter. The Hub deduplicates on `event_id`, so a marker
 republished with a wider range would be discarded as a duplicate of the smaller
 first version - the extra loss would never be recorded. And taking the sequence
-at send time keeps a marker above anything the edge can already have
+at send time keeps a marker above anything the Hub can already have
 acknowledged ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.4, §5.13), so a
-cumulative acknowledgement cannot bury a marker the edge has never seen.
+cumulative acknowledgement cannot bury a marker the Hub has never seen.
 
 Audit events outrank telemetry because the record of what the machine did to a
 living plant is not optional, while a missing moisture sample is a missing pixel
-in a chart. This mirrors the edge outbox's value tiers
+in a chart. This mirrors the Hub outbox's value tiers
 ([ADR-014](../adr/014-failure-and-retry-policy.md)).
 
 ## 7. Policy delivery and activation
@@ -347,14 +347,14 @@ Guarantees:
 - **Power loss at any step leaves exactly one valid policy active** - the old one
   before step 5, the new one after (SAFETY-019).
 - **`policy_version` ≤ the applied version is ignored**, so a retained
-  republication after a rollback cannot silently regress the device.
+  republication after a rollback cannot silently regress the Node.
 - **Hard limits win.** A policy asking for a dose above
   `FIRMWARE_MAX_ML_PER_RUN` is *rejected at step 2*, not clamped at actuation
   time - the operator learns the real limit while editing
   ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
 
-The Edge surfaces `desired_policy_version` vs `applied_policy_version` as drift,
-exactly as it already does for device config.
+The Hub surfaces `desired_policy_version` vs `applied_policy_version` as drift,
+exactly as it already does for Node config.
 
 ## 8. Reconnection and reconciliation
 
@@ -376,10 +376,10 @@ edge resumes normal control
 
 Three properties, each with an invariant:
 
-1. **Exactly once.** Replay is idempotent on `event_id`; a device that
+1. **Exactly once.** Replay is idempotent on `event_id`; a Node that
    reconnects, disconnects, and reconnects mid-replay creates no duplicates
    (SAFETY-016).
-2. **No double dosing across the seam.** The edge does not issue a dose to a
+2. **No double dosing across the seam.** The Hub does not issue a dose to a
    plant whose reconciliation is incomplete. An autonomous dose delivered ninety
    seconds ago is in the buffer, not yet in the budget - issuing on top of it is
    exactly the failure this rule prevents (SAFETY-016).
@@ -388,29 +388,29 @@ Three properties, each with an invariant:
    (SAFETY-014).
 4. **Attribution by name, not by binding.** A replayed
    `watering.offline_autonomous` carries `detail.plant_id` - the plant whose
-   policy the device evaluated - and the edge charges *that* plant, writing the
+   policy the Node evaluated - and the Hub charges *that* plant, writing the
    name in the same transaction as the event. Resolving it from the actuator
    bindings that exist at replay time would ask a question about the present and
-   apply the answer to the past: an isolated device is exactly when someone has
+   apply the answer to the past: an isolated Node is exactly when someone has
    time to move a pump, and the dose would land in the wrong budget, leaving the
    plant that was watered free to be watered again. Binding-based attribution
-   survives only as the fallback for a device that names no plant.
+   survives only as the fallback for a Node that names no plant.
 
-The device retains replayed events until the edge acknowledges them with an
-`event.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.13), so an edge
+The Node retains replayed events until the Hub acknowledges them with an
+`event.ack` ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.13), so a Hub
 crash mid-reconciliation loses nothing - it simply replays again. The same holds
 for `command.result` and `command.result.ack` (§5.14): in both cases the
-acknowledgement that counts is the **edge's**, published after its commit, never
+acknowledgement that counts is the **Hub's**, published after its commit, never
 the broker's QoS 1 PUBACK.
 
 ## 9. What this costs
 
 Stated plainly, because it is real:
 
-- **Two evaluators exist.** The Edge's rich engine and the device's restricted
+- **Two evaluators exist.** The Hub's rich engine and the Node's restricted
   one can disagree about whether a plant needs water. Mitigated by sharing
-  `rhizo-policy` so the *offline* rules have one implementation, and by the Edge
-  linking that crate so it can predict device behaviour. Not eliminated.
+  `rhizo-policy` so the *offline* rules have one implementation, and by the Hub
+  linking that crate so it can predict Node behaviour. Not eliminated.
 - **Firmware complexity grows.** NVS state, an event ring, atomic activation, and
   a monotonic budget are genuinely more code in the place hardest to debug.
 - **A window of divergence exists at reconnection.** Bounded by §8's rules, not
@@ -424,7 +424,7 @@ was away - is worse. But this is a considered trade, not a free feature.
 
 ### Milestone ownership
 
-- **M2:** device mechanics only - atomic policy persistence and acknowledgement,
+- **M2:** Node mechanics only - atomic policy persistence and acknowledgement,
   monotonic evaluator-state persistence, isolation/reconnect modelling, and the
   bounded event/replay protocol. It neither evaluates policy nor schedules an
   autonomous dose.

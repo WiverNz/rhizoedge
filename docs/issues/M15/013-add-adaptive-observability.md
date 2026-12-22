@@ -77,7 +77,7 @@ that includes its own outcome.
 
 - [ ] Every metric is registered, documented in the catalogue, and
       bounded-cardinality.
-- [ ] No metric label carries a plant, device, or sensor identifier.
+- [ ] No metric label carries a plant, Node, or sensor identifier.
 - [ ] Epoch changes and confidence transitions appear in the plant's history.
 - [ ] `predicted_rise_vwc` is recorded from the pre-observation model.
 - [ ] A non-finite estimator refusal produces exactly one `warn` and one counter

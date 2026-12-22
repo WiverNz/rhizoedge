@@ -22,7 +22,7 @@ rows stayed `PLANNED` throughout, because a partial enforcement point is not the
 invariant.
 
 Fourteen of them moved to `ENFORCED` when M6 landed (see below), and several are
-qualified in the table: an invariant whose device half is M9 or M11 says so in
+qualified in the table: an invariant whose Node half is M9 or M11 says so in
 its status rather than claiming the whole. **No firmware or hardware work is
 claimed complete here.**
 
@@ -50,37 +50,37 @@ remaining runtime rail/result-sleep ordering gaps are also mandatory closure wor
 
 | ID | Invariant | Primary enforcer | Enforced at | Status |
 |---|---|---|---|---|
-| SAFETY-001 | A duplicate watering command never causes duplicate physical watering | Device + Edge | M6 (edge), M9 (device) | ENFORCED (edge, simulator); firmware logic host-tested, hardware pending |
-| SAFETY-002 | An expired watering command never executes | Device | M6 (sim), M9 (fw) | ENFORCED (simulator); firmware logic host-tested, hardware pending |
-| SAFETY-003 | Leak detected disables all watering | Edge + Device | M6 | ENFORCED (edge, independent lockout records since 2026-10-22, ADR-021); publish-race window F narrowed, not closed; real sensor M11 |
-| SAFETY-004 | Tank below minimum disables watering | Edge + Device | M6 | ENFORCED |
-| SAFETY-005 | Stale or invalid moisture disables automatic watering | Edge | M6 | ENFORCED |
-| SAFETY-006 | Daily automatic water never exceeds the configured maximum | Edge | M6 | ENFORCED |
-| SAFETY-007 | The device hard maximum cannot be bypassed by edge or cloud | Device firmware | M6 (sim), M11 (hw) | ENFORCED (validator, simulator) |
-| SAFETY-008 | Cloud unavailability never disables local monitoring | Edge | M7 | ENFORCED |
-| SAFETY-009 | Cloud unavailability never bypasses local watering safety | Edge | M7 | ENFORCED |
-| SAFETY-010 | Edge restart never re-executes a completed command | Edge | M6 | ENFORCED |
-| SAFETY-011 | Device restart during watering converges to pump-off | Device | M9 (fw), M11 (hw) | PLANNED - firmware logic host-tested; **HIL-1 unmeasured**; October bare-board bring-up does not prove GPIO safety |
-| SAFETY-012 | Uncertainty defaults to not watering | Edge domain + device | M6 | ENFORCED |
-| SAFETY-013 | Autonomous action requires a validated persisted policy | Device | M6 (sim), M9 (fw) | ENFORCED (evaluator, simulator); firmware logic host-tested, hardware pending |
-| SAFETY-014 | Offline doses obey the same caps and hard limits as commanded doses | Device + Edge | M6 | ENFORCED |
-| SAFETY-015 | Clock uncertainty never grants budget or shortens a cooldown | Device | M6 (sim), M9 (fw) | ENFORCED (evaluator, simulator); firmware restore integration host-tested; physical timer, cold power-cycle and corrupt-RTC cases evidenced in M9 report §11; other reset classes pending |
-| SAFETY-016 | Offline actions reconcile exactly once; no dose spans the seam twice | Edge + Device | M6 (edge), M9 (device) | ENFORCED (edge); firmware `event_id` stability host-tested, hardware pending |
-| SAFETY-017 | A required measurement that is missing or stale blocks autonomous action | Device | M6 | ENFORCED |
-| SAFETY-018 | A plant with no actuator binding has no actuation path at all | Edge | M5 | ENFORCED |
-| SAFETY-019 | Policy activation is atomic; a bad update never replaces a good policy | Device | M9 | PLANNED - interruption at every step host-tested; **real flash pending** |
-| SAFETY-020 | Lost buffered history is reported as an explicit gap, never silently dropped | Device + Edge | M9 | PLANNED - firmware buffer host-tested; **real flash and replay pending** |
-| SAFETY-021 | Expected sleep is bounded and never masks an unexpected absence | Edge | M4 | ENFORCED |
-| SAFETY-022 | A learned estimate may narrow a watering decision, never widen one | Edge domain | M15 | PLANNED |
-| SAFETY-023 | An unknown delivery outcome is never credited as zero | Edge | M16 | PLANNED |
-| SAFETY-024 | Water movement no command authorised is a fault, not an observation | Device + Edge | M16 | PLANNED |
+| SAFETY-001 | A duplicate watering command never causes duplicate physical watering | Node + Hub | M6 (Hub), M9 (Node) | ENFORCED (Hub, simulator); firmware logic host-tested, hardware pending |
+| SAFETY-002 | An expired watering command never executes | Node | M6 (sim), M9 (fw) | ENFORCED (simulator); firmware logic host-tested, hardware pending |
+| SAFETY-003 | Leak detected disables all watering | Hub + Node | M6 | ENFORCED (Hub, independent lockout records since 2026-10-22, ADR-021); publish-race window F narrowed, not closed; real sensor M11 |
+| SAFETY-004 | Tank below minimum disables watering | Hub + Node | M6 | ENFORCED |
+| SAFETY-005 | Stale or invalid moisture disables automatic watering | Hub | M6 | ENFORCED |
+| SAFETY-006 | Daily automatic water never exceeds the configured maximum | Hub | M6 | ENFORCED |
+| SAFETY-007 | The Node hard maximum cannot be bypassed by Hub or cloud | Node firmware | M6 (sim), M11 (hw) | ENFORCED (validator, simulator) |
+| SAFETY-008 | Cloud unavailability never disables local monitoring | Hub | M7 | ENFORCED |
+| SAFETY-009 | Cloud unavailability never bypasses local watering safety | Hub | M7 | ENFORCED |
+| SAFETY-010 | Hub restart never re-executes a completed command | Hub | M6 | ENFORCED |
+| SAFETY-011 | Node restart during watering converges to pump-off | Node | M9 (fw), M11 (hw) | PLANNED - firmware logic host-tested; **HIL-1 unmeasured**; October bare-board bring-up does not prove GPIO safety |
+| SAFETY-012 | Uncertainty defaults to not watering | Hub domain + Node | M6 | ENFORCED |
+| SAFETY-013 | Autonomous action requires a validated persisted policy | Node | M6 (sim), M9 (fw) | ENFORCED (evaluator, simulator); firmware logic host-tested, hardware pending |
+| SAFETY-014 | Offline doses obey the same caps and hard limits as commanded doses | Node + Hub | M6 | ENFORCED |
+| SAFETY-015 | Clock uncertainty never grants budget or shortens a cooldown | Node | M6 (sim), M9 (fw) | ENFORCED (evaluator, simulator); firmware restore integration host-tested; physical timer, cold power-cycle and corrupt-RTC cases evidenced in M9 report §11; other reset classes pending |
+| SAFETY-016 | Offline actions reconcile exactly once; no dose spans the seam twice | Hub + Node | M6 (Hub), M9 (Node) | ENFORCED (Hub); firmware `event_id` stability host-tested, hardware pending |
+| SAFETY-017 | A required measurement that is missing or stale blocks autonomous action | Node | M6 | ENFORCED |
+| SAFETY-018 | A plant with no actuator binding has no actuation path at all | Hub | M5 | ENFORCED |
+| SAFETY-019 | Policy activation is atomic; a bad update never replaces a good policy | Node | M9 | PLANNED - interruption at every step host-tested; **real flash pending** |
+| SAFETY-020 | Lost buffered history is reported as an explicit gap, never silently dropped | Node + Hub | M9 | PLANNED - firmware buffer host-tested; **real flash and replay pending** |
+| SAFETY-021 | Expected sleep is bounded and never masks an unexpected absence | Hub | M4 | ENFORCED |
+| SAFETY-022 | A learned estimate may narrow a watering decision, never widen one | Hub domain | M15 | PLANNED |
+| SAFETY-023 | An unknown delivery outcome is never credited as zero | Hub | M16 | PLANNED |
+| SAFETY-024 | Water movement no command authorised is a fault, not an observation | Node + Hub | M16 | PLANNED |
 
 **Fourteen invariants moved to `ENFORCED` on 2026-08-31**, when M6 landed the
 safety gate, the irrigation machine, the command lifecycle, the shared offline
 evaluator, and reconciliation. Four of them are enforced for the halves M6 owns
 and name the milestone that completes them:
 
-- **SAFETY-001** holds on the edge (`commands.command_id` as the primary key, a
+- **SAFETY-001** holds on the Hub (`commands.command_id` as the primary key, a
   terminal-status check on every result) and in the simulator's dedup ring. The
   firmware half is M9.
 - **SAFETY-002** and **SAFETY-007** are enforced by the shared validator and by
@@ -88,8 +88,8 @@ and name the milestone that completes them:
   the hardware backstop.
 - **SAFETY-013** and **SAFETY-015** are enforced by `rhizo_policy` and by the
   simulator's single call site. M9 adds the firmware NVS path.
-- **SAFETY-016** is enforced on the edge - replay is idempotent on `event_id`
-  and no dose is issued to a reconciling plant. The device half shipped in M2.
+- **SAFETY-016** is enforced on the Hub - replay is idempotent on `event_id`
+  and no dose is issued to a reconciling plant. The Node half shipped in M2.
 
 
 Milestone M8 re-verifies SAFETY-001 … SAFETY-010 and SAFETY-012 end-to-end in
@@ -115,8 +115,8 @@ appended, in four dated batches:
 
 | Added | Invariants | Why |
 |---|---|---|
-| 2026-08-26 | SAFETY-013 … SAFETY-020 | Device offline autonomy became a requirement ([ADR-015](../adr/015-device-offline-autonomy.md)) |
-| 2026-08-28 | SAFETY-021 | A device that sleeps between samples is not an offline device ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)) |
+| 2026-08-26 | SAFETY-013 … SAFETY-020 | Node offline autonomy became a requirement ([ADR-015](../adr/015-device-offline-autonomy.md)) |
+| 2026-08-28 | SAFETY-021 | A Node that sleeps between samples is not an offline Node ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)) |
 | 2026-09-01 | SAFETY-022 | A per-plant learned model may narrow a dose and never widen one ([ADR-019](../adr/019-per-plant-adaptive-water-model.md)) |
 | 2026-09-01 | SAFETY-023, SAFETY-024 | Measured delivery evidence, and water moving with no command ([ADR-020](../adr/020-verified-watering-and-delivery-evidence.md)) |
 
@@ -127,15 +127,15 @@ Two existing invariants gained scope on 2026-08-26 rather than changing meaning:
 
 - **SAFETY-006** (rolling cap) now counts autonomous doses in the same window -
   one budget per plant, not one per control path. See SAFETY-014.
-- **SAFETY-012** (uncertainty ⇒ no watering) now also governs the device's
-  offline gate, which is why it lists the device as an enforcer.
+- **SAFETY-012** (uncertainty ⇒ no watering) now also governs the Node's
+  offline gate, which is why it lists the Node as an enforcer.
 
-**Edge time synchronisation added no invariant.** When the device clock source
+**Hub time synchronisation added no invariant.** When the Node clock source
 changed from NTP to `edge.time` over MQTT on 2026-08-26
 ([ADR-013](../adr/013-clock-and-time-semantics.md)), the count stayed at twenty
 deliberately. The mechanism is a *means* of satisfying SAFETY-002 - "an expired
 command never executes" - not a new safety property, so SAFETY-002 gained the
-enforcing rule, the failure scenarios, and three tests instead. The isolated-device
+enforcing rule, the failure scenarios, and three tests instead. The isolated-Node
 case, where no synchronisation is possible at all, is already SAFETY-015. A
 further invariant would have restated one of the two without constraining
 anything new, and an invariant catalogue is only useful while every entry earns
@@ -152,40 +152,40 @@ none restated one.
 ## SAFETY-001 - Duplicate command, single watering
 
 **Statement.** If the same watering command (`command_id`) is delivered to a
-device more than once - by MQTT QoS 1 redelivery, by an edge retry, or by a
+Node more than once - by MQTT QoS 1 redelivery, by a Hub retry, or by a
 broker restart - the pump runs at most once.
 
 **Rationale.** QoS 1 is at-least-once by definition. Without command-level
 idempotency, every network hiccup is an over-watering event.
 
 **Enforcing components.**
-- *Device*: maintains a bounded set of recently executed `command_id`s. Before
+- *Node*: maintains a bounded set of recently executed `command_id`s. Before
   actuating, the id is written to NVS; on repeat, the stored result is
   re-published rather than the pump re-run.
-- *Edge*: `commands.command_id` is the primary key; a result for an already
+- *Hub*: `commands.command_id` is the primary key; a result for an already
   terminal command updates nothing and creates no second `watering_event`.
 
 **Persisted state required.**
-- Device NVS: ring of last 16 `command_id`s + their outcomes.
-- Edge SQLite: `commands` (PK `command_id`), `processed_messages`.
+- Node NVS: ring of last 16 `command_id`s + their outcomes.
+- Hub SQLite: `commands` (PK `command_id`), `processed_messages`.
 
-**Failure scenarios covered.** Broker redelivery after reconnect; edge crash
-between publish and result; device reboot between receipt and result publish.
+**Failure scenarios covered.** Broker redelivery after reconnect; Hub crash
+between publish and result; Node reboot between receipt and result publish.
 
 **Planned tests.**
 - `safety_001_duplicate_command_single_actuation` - **green since M2**
   (`device-simulator`, unit) plus
   `safety_001_the_same_command_published_three_times_actuates_once`
   (`tests/safety_007.rs`, real broker): three publications, three results, one
-  actuation, confirmed against the reservoir. The edge half remains M6.
+  actuation, confirmed against the reservoir. The Hub half remains M6.
 - `safety_001_duplicate_command_single_actuation` (integration, M6): publish the
   same command twice, assert exactly one `watering_event` and one pump run.
 - `safety_001_repeat_result_is_idempotent` (unit, M6).
 - Property test: N random duplications of a command sequence produce actuation
   count == distinct `command_id` count.
 
-**Enforced since M6 (2026-08-31)** for the edge and the simulator; M9 for
-firmware; re-verified in M8 scenario `duplicate-command`. The edge half is
+**Enforced since M6 (2026-08-31)** for the Hub and the simulator; M9 for
+firmware; re-verified in M8 scenario `duplicate-command`. The Hub half is
 `safety_001_duplicate_command_single_actuation` (`edge-controller`, real
 broker): one command, three identical results with distinct `message_id`s, one
 `watering_event`.
@@ -195,35 +195,35 @@ broker): one command, three identical results with distinct `message_id`s, one
 ## SAFETY-002 - Expired command never executes
 
 **Statement.** A water command whose `expires_at` has passed is refused by the
-device and never actuates the pump.
+Node and never actuates the pump.
 
-**Rationale.** A device that was offline for six hours must not wake up and
+**Rationale.** A Node that was offline for six hours must not wake up and
 execute the queue of commands the broker held for it. Yesterday's decision is
 not evidence about today's soil.
 
-**Enforcing component.** Device (authoritative). The edge also refuses to count
+**Enforcing component.** Node (authoritative). The Hub also refuses to count
 an expired command as delivered.
 
-**Persisted state required.** None beyond the command itself - but the device
+**Persisted state required.** None beyond the command itself - but the Node
 needs a trustworthy wall clock, which is why:
 
-> **A device that is not synchronised to the Edge clock must refuse every water
+> **A Node that is not synchronised to the Hub clock must refuse every water
 > command** with `reason = clock_unsynced`. It cannot evaluate TTL, so under
 > SAFETY-012 it must decline. Synchronisation arrives over MQTT
 > ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.12) and expires by age, so this covers
 > both "never synchronised" and "synchronisation too old". See
 > [time-model.md](time-model.md).
 
-**Failure scenarios covered.** Long device offline period; broker holding QoS 1
-messages; clock skew; device booting with an unset RTC; **a stale `edge.time`
-attempting to move the device clock backwards**; **a duplicated `edge.time`
-replayed to keep the synchronisation window alive without a newer Edge
+**Failure scenarios covered.** Long Node offline period; broker holding QoS 1
+messages; clock skew; Node booting with an unset RTC; **a stale `edge.time`
+attempting to move the Node clock backwards**; **a duplicated `edge.time`
+replayed to keep the synchronisation window alive without a newer Hub
 timestamp**; synchronisation ageing out while connected; commands arriving in the
 window after reconnect but before re-synchronisation.
 
 **Planned tests.**
 - `safety_002_expired_command_rejected` (unit, contract crate; and **green
-  since M2** at device level in `device-simulator`).
+  since M2** at Node level in `device-simulator`).
 - `safety_002_offline_device_rejects_queued_commands` (integration, M6).
 - `safety_002_unsynced_clock_rejects_command` (unit, M9 shared logic).
 - `safety_002_stale_time_sync_never_applied` (unit): an `edge.time` older than
@@ -252,17 +252,17 @@ thing that must not happen next is more water. Manual override is excluded
 deliberately: the operator who would click "water anyway" is exactly the person
 who has not yet looked at the floor.
 
-**Enforcing components.** Edge (gate, first check in `evaluate`) and device
-(local refusal, in case the edge is stale).
+**Enforcing components.** Hub (gate, first check in `evaluate`) and Node
+(local refusal, in case the Hub is stale).
 
 **Persisted state required.** One `plant_lockouts` row per latched or held
 reason (since 2026-10-22, [ADR-021](../adr/021-independent-plant-lockouts.md));
 `plants.lockout_reason` / `lockout_since` are a display summary only. Leak state
-on device in RAM.
+on Node in RAM.
 
-**Failure scenarios covered.** Leak during a dose; leak while the edge is
+**Failure scenarios covered.** Leak during a dose; leak while the Hub is
 restarting; leak sensor asserting between the safety check and actuation
-(caught by the device's own check).
+(caught by the Node's own check).
 
 **Planned tests.**
 - `safety_003_leak_blocks_automatic` (property, domain).
@@ -278,7 +278,7 @@ status code cannot make - that no message appears on any command topic.
 
 **Correction (2026-10-21): a stale leak reading erased the latch.** The gate
 answered `LeakState::Unknown` with `Uncertain` *before* consulting the sticky
-lockout, the edge persisted that answer over `leak`, and `uncertain` auto-cleared
+lockout, the Hub persisted that answer over `leak`, and `uncertain` auto-cleared
 the moment telemetry resumed - a leak lockout lifted with no operator. Found by
 `scenario_leak` on CI (End-to-end run 39663877363). `safety_gate` now refuses
 `Detected` first, then honours a sticky or held lockout, and only then answers
@@ -321,8 +321,8 @@ clock-step hold, and a `clock_unsynced` hold across a restart, each ending only
 its own way) and the end-to-end SCEN-046 `scenario_concurrent_latches`
 (`no_delivery_detected` → leak → leak reset → `no_delivery_detected` still
 refuses manual and automatic watering → its own reset → the next automatic dose).
-**Status: enforced on the edge with one documented residual window (F); not
-declared closed.** The device-side half (the device's own leak refusal) is
+**Status: enforced on the Hub with one documented residual window (F); not
+declared closed.** The Node-side half (the Node's own leak refusal) is
 unchanged and still awaits a real sensor in M11.
 
 ---
@@ -330,13 +330,13 @@ unchanged and still awaits a real sensor in M11.
 ## SAFETY-004 - Empty reservoir lockout
 
 **Statement.** When the tank level is at or below `tank_min_percent`, no command
-is issued and the device refuses to run the pump.
+is issued and the Node refuses to run the pump.
 
 **Rationale.** Peristaltic pumps are damaged by dry running, and a dose that
 delivers nothing while the system believes it delivered 50 ml corrupts the daily
 budget and the moisture model.
 
-**Enforcing components.** Edge gate; device local check.
+**Enforcing components.** Hub gate; Node local check.
 
 **Persisted state required.** Latest tank telemetry with its age; the same
 staleness rule as SAFETY-005 applies - an unknown tank level is not a permissive
@@ -367,9 +367,9 @@ interval, minimum 15 minutes). Otherwise the plant enters `SensorFault` or
 **Rationale.** Automatic irrigation is a control loop. A control loop without
 fresh feedback is an open-loop timer pointed at a plant.
 
-**Enforcing component.** Edge domain gate.
+**Enforcing component.** Hub domain gate.
 
-**Persisted state required.** `measurements.received_at` (edge clock - see
+**Persisted state required.** `measurements.received_at` (Hub clock - see
 [time-model.md](time-model.md)); `devices.last_seen_at`.
 
 **Note.** This invariant constrains *automatic* watering. Explicit operator
@@ -381,14 +381,14 @@ This asymmetry is intentional and must be visible in the UI.
 configured telemetry interval and from per-plant `MeasurementPolicy.stale_after`,
 and from nothing else. **Neither half may be dropped.** The threshold is
 `min(policy.stale_after_ms, max(15 min, 3 x telemetry_interval))`, resolved by
-the edge adapter in `control::inputs::resolved_freshness` and passed into the
+the Hub adapter in `control::inputs::resolved_freshness` and passed into the
 gate as `IrrigationInputs::control_max_age` - the domain cannot compute it,
-because the cadence is a device row the domain may not read. An earlier revision
+because the cadence is a Node row the domain may not read. An earlier revision
 passed the raw `MeasurementPolicy` list into the gate and applied only the policy
 half: `stale_after_ms` is validated solely as positive, so an operator could set
 a day and have the gate water on day-old data. The gate now clamps whatever it is
 handed to `gate::MAX_FRESHNESS_SECONDS` (three hours - the slowest cadence the
-edge will ever configure, tripled) as a backstop, so forgetting the cadence half
+Hub will ever configure, tripled) as a backstop, so forgetting the cadence half
 again is bounded rather than unbounded.
 
 **One limit per kind, never one limit across kinds.** The same earlier revision
@@ -396,18 +396,18 @@ took the *minimum* `stale_after_ms` across every configured kind, so a plant's
 ambient-temperature policy silently set its soil-moisture threshold. Each check
 now reads its own kind's resolved limit - `control_max_age` for the control
 sample, `tank_max_age` for the reservoir - and a plant may read the two from
-different devices with different cadences. A battery device's `wake_interval_seconds` is a
-*device-declared* field admitting values up to 86 400 seconds; it feeds the
+different Nodes with different cadences. A battery Node's `wake_interval_seconds` is a
+*Node-declared* field admitting values up to 86 400 seconds; it feeds the
 registry's connectivity/liveness indication and is bounded there
 ([PRD 040](../prd/040-device-registry-and-health.md) F-040-26), but it must never
-reach this threshold. Otherwise a device could advertise itself a three-day
+reach this threshold. Otherwise a Node could advertise itself a three-day
 freshness window and make an old moisture reading look like grounds for watering
 \- SAFETY-021's failure arriving through the staleness door. The two calculations
 are deliberately separate functions, `max_sample_age_seconds` and
 `liveness_interval_seconds`, so that using the wrong one is a visible choice.
 
-**Failure scenarios covered.** Sensor unplugged; device offline; probe returning
-a constant; NaN readings; a battery device declaring a very long wake interval.
+**Failure scenarios covered.** Sensor unplugged; Node offline; probe returning
+a constant; NaN readings; a battery Node declaring a very long wake interval.
 
 **Planned tests.**
 - `safety_005_stale_sample_blocks_auto` (property over random sample ages).
@@ -438,7 +438,7 @@ machine. Every other rule can fail and this one still bounds the damage.
 daily allowances within a few hours around midnight. The cap is computed over
 `now - 24h`, summing `delivered_ml` from `watering_events`.
 
-**Enforcing component.** Edge, checked immediately before issuing each dose and
+**Enforcing component.** Hub, checked immediately before issuing each dose and
 again with the dose included (`delivered_today + dose <= max`).
 
 **Persisted state required.** `watering_events(plant_id, completed_at,
@@ -463,15 +463,15 @@ and backward clock steps, interrupted doses, and duplicate results.
 loses or misfiles a row weakens it silently, in the over-watering direction. Two
 such paths were found and closed:
 
-- **A lost `command.result`.** Protocol §5.10 previously stopped a device's
+- **A lost `command.result`.** Protocol §5.10 previously stopped a Node's
   retry on the broker's QoS 1 PUBACK, which is written on receipt and says
-  nothing about whether the edge committed. An edge that crashed in between lost
-  the row and the device never sent it again, so a delivered dose was never
+  nothing about whether the Hub committed. A Hub that crashed in between lost
+  the row and the Node never sent it again, so a delivered dose was never
   counted. Closed by `command.result.ack` (§5.14): a result is retained on the
-  device until the edge acknowledges its own commit.
+  Node until the Hub acknowledges its own commit.
 - **A misattributed offline dose.** A replayed `watering.offline_autonomous`
   event was charged to whichever plant held the actuator binding *at replay
-  time*. Rebinding the pump while a device was isolated therefore charged the
+  time*. Rebinding the pump while a Node was isolated therefore charged the
   wrong plant - leaving the plant that really was watered with a clean budget
   and free to be watered again. Closed by `detail.plant_id` (§5.4): the dose
   names its own subject, and that name is written in the same transaction as the
@@ -480,13 +480,13 @@ such paths were found and closed:
 Both are covered by named tests; neither changed the invariant's statement, its
 enforcing component, or its rolling-window derivation.
 
-**The same argument has a device-side half, and it is M9 work.** Retaining a
-result until the edge acknowledges it turns the device's single `pending_result`
+**The same argument has a Node-side half, and it is M9 work.** Retaining a
+result until the Hub acknowledges it turns the Node's single `pending_result`
 slot into a **bounded durable ledger**, and a bounded ledger saturates. Firmware
 must therefore fail closed when it is full and must not silently discard an
 unacknowledged watering result in a way that can under-count delivered water -
 which would starve this cap from the far end, invisibly. The requirement is
-[ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result
+[ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result
 ledger and PRD 090 F-090-17…19; M9-011 decides the mechanism and M9-022 verifies
 it. **Not enforced today**, because no firmware exists: the device simulator
 bounds its ledger at 32 entries and evicts the oldest, which is acceptable for a
@@ -495,18 +495,18 @@ firmware.
 
 ---
 
-## SAFETY-007 - Device hard maximum cannot be bypassed
+## SAFETY-007 - Node hard maximum cannot be bypassed
 
-**Statement.** No command from the edge or cloud, however well-formed, causes
-the device to run the pump longer than `FIRMWARE_MAX_RUN_SECONDS` or deliver
+**Statement.** No command from the Hub or cloud, however well-formed, causes
+the Node to run the pump longer than `FIRMWARE_MAX_RUN_SECONDS` or deliver
 more than `FIRMWARE_MAX_ML_PER_RUN` in one command, or exceed
-`FIRMWARE_MAX_DAILY_ML` per device per day.
+`FIRMWARE_MAX_DAILY_ML` per Node per day.
 
 **Rationale.** This is the invariant that makes the system trustworthy with a
 real plant and a real floor. Every other component may be compromised, buggy, or
-misconfigured; the device still cannot flood the room.
+misconfigured; the Node still cannot flood the room.
 
-**Enforcing component.** Device firmware **only**. These constants are compile-
+**Enforcing component.** Node firmware **only**. These constants are compile-
 time, are not present in the retained config topic, and there is no message that
 can change them.
 
@@ -515,10 +515,10 @@ can change them.
 leave the pump energised.
 
 **Persisted state required.** Per-day delivered total in NVS, so the daily
-device cap survives reboot.
+Node cap survives reboot.
 
-**Failure scenarios covered.** Malicious or buggy edge sending `10000 ml`; a
-compromised cloud; an operator typo; edge software regression.
+**Failure scenarios covered.** Malicious or buggy Hub sending `10000 ml`; a
+compromised cloud; an operator typo; Hub software regression.
 
 **Planned tests.**
 - `safety_007_oversized_command_rejected` (unit, contract crate - the shared
@@ -546,7 +546,7 @@ plant state, recommendations, the REST API, and metrics all continue to work.
 
 **Rationale.** The whole thesis of the project.
 
-**Enforcing component.** Edge architecture - the outbox pattern. The control
+**Enforcing component.** Hub architecture - the outbox pattern. The control
 loop has no code path that awaits a cloud response.
 
 **Persisted state required.** `pending_cloud_events` grows; a configured cap
@@ -556,7 +556,7 @@ events, lockouts) and raising an alert.
 
 **Planned tests.** Demonstrated in M7:
 - `safety_008_edge_readiness_stays_200_without_cloud` and the real-Mosquitto
-  Edge integration/irrigation suites with `cloud-api` stopped (M7).
+  Hub integration/irrigation suites with `cloud-api` stopped (M7).
 - M8 scenario `cloud-outage-recovery`.
 
 **Enforced since M7 (2026-08-31).**
@@ -573,7 +573,7 @@ with the cloud up.
 in safety. A "we cannot reach the cloud so we will assume it is fine" path is
 exactly the class of bug this forbids.
 
-**Enforcing component.** Edge - cloud state is not an input to
+**Enforcing component.** Hub - cloud state is not an input to
 `rhizo_domain::evaluate`. This is enforced structurally: `IrrigationInputs` has
 no cloud-derived field, and the `domain` crate cannot depend on `cloud-client`.
 
@@ -586,7 +586,7 @@ no cloud-derived field, and the `domain` crate cannot depend on `cloud-client`.
 
 ---
 
-## SAFETY-010 - Edge restart does not replay completed commands
+## SAFETY-010 - Hub restart does not replay completed commands
 
 **Statement.** Restarting the Edge Controller - at any point, including mid-dose
 \- never causes a previously completed command to be re-issued or a completed
@@ -595,7 +595,7 @@ watering event to be double-counted.
 **Rationale.** Crash-restart loops are common in practice. A restart that
 re-waters is a restart that floods.
 
-**Enforcing component.** Edge, via the persist-before-publish ordering and
+**Enforcing component.** Hub, via the persist-before-publish ordering and
 terminal command states.
 
 **Recovery procedure on boot:**
@@ -623,26 +623,26 @@ second command, and exactly one `watering_event`.
 
 ---
 
-## SAFETY-011 - Device restart converges to pump off
+## SAFETY-011 - Node restart converges to pump off
 
-**Statement.** However a device restarts - power loss, watchdog, panic, OTA - it
+**Statement.** However a Node restarts - power loss, watchdog, panic, OTA - it
 comes up with the pump de-energised and does not resume an interrupted dose.
 
 **Rationale.** An interrupted dose of unknown delivered volume must not be
 completed blindly; the correct response is to report what is known and let the
-edge re-evaluate with fresh soil data.
+Hub re-evaluate with fresh soil data.
 
-**Enforcing component.** Device firmware.
+**Enforcing component.** Node firmware.
 
 **Requirements this places on the design:**
 - The pump GPIO must be driven to the inactive level as the first action in
   `main`, before Wi-Fi, before MQTT. The driver must be chosen so the *default*
   electrical state of an un-driven pin is pump-off (pull-down on the MOSFET
   gate), so the pump is also off during the bootloader window.
-- Before actuating, the device records `command_id` + `started_at` in NVS.
+- Before actuating, the Node records `command_id` + `started_at` in NVS.
 - On boot, an unfinished record produces a `command_result` with
   `status = interrupted` and `delivered_ml = null`.
-- The edge treats `interrupted` as a terminal, non-crediting outcome and moves
+- The Hub treats `interrupted` as a terminal, non-crediting outcome and moves
   to `Recheck` rather than assuming success or failure.
 
 **Planned tests.**
@@ -696,26 +696,26 @@ compile-time half, asserted against the gate's own source.
 
 ## SAFETY-013 - Autonomous action requires a validated, persisted policy
 
-**Statement.** An isolated device actuates only from an offline policy that the
-Edge validated, that the device re-validated and persisted, and that is currently
+**Statement.** An isolated Node actuates only from an offline policy that the
+Edge validated, that the Node re-validated and persisted, and that is currently
 active. No policy, an unparseable policy, a failed CRC, an unknown version, or
 `enabled = false` all mean **no actuation**.
 
 **Rationale.** This is the invariant that separates "provisioned autonomy" from
-"a device improvising". A device that invents a threshold because it has none is
-more dangerous than a device that does nothing, because nobody authorised what it
+"a Node improvising". A Node that invents a threshold because it has none is
+more dangerous than a Node that does nothing, because nobody authorised what it
 does and nobody can predict it. Absence of configuration is not permission -
 SAFETY-012 applied to the offline path.
 
-**Enforcing component.** Device, in `rhizo_policy::evaluate_offline`, gate steps
+**Enforcing component.** Node, in `rhizo_policy::evaluate_offline`, gate steps
 1-2 ([offline-autonomy.md](offline-autonomy.md) §4).
 
 **Persisted state required.** NVS: `policy_blob` + `policy_version` + CRC, and the
 active/staging pointer. The simulator mirrors this in its state file.
 
-**Failure scenarios covered.** Never-provisioned device; NVS erased by a
+**Failure scenarios covered.** Never-provisioned Node; NVS erased by a
 reflash; corrupted flash sector; policy for a plant whose actuator binding was
-removed; operator disabled autonomy but the device has not yet been told.
+removed; operator disabled autonomy but the Node has not yet been told.
 
 **Planned tests.**
 - `safety_013_no_policy_never_actuates` (property, `rhizo-policy`): generate
@@ -737,22 +737,22 @@ volume window as commanded water, and is bounded by the same firmware hard
 limits. There is one budget per plant, not one per control path.
 
 **Rationale.** Two independent budgets is the obvious way to build this and the
-obvious way to double-water a plant: the device spends its allowance while
-isolated, reconnects, and the Edge - whose own counter never moved - spends the
+obvious way to double-water a plant: the Node spends its allowance while
+isolated, reconnects, and the Hub - whose own counter never moved - spends the
 allowance again.
 
 **Enforcing components.**
-- *Device*: `budget_used_ml` accumulator checked before every autonomous dose;
+- *Node*: `budget_used_ml` accumulator checked before every autonomous dose;
   `validate_water_command`'s hard limits apply unchanged to the actuation path.
-- *Edge*: after reconciliation the rolling window is recomputed from
+- *Hub*: after reconciliation the rolling window is recomputed from
   `watering_events` rows, which now include `origin = 'offline_autonomous'`
-  entries - so the Edge's budget absorbs the device's spending automatically.
+  entries - so the Hub's budget absorbs the Node's spending automatically.
 
-**Persisted state required.** Device NVS accumulator + window start; edge
+**Persisted state required.** Node NVS accumulator + window start; Hub
 `watering_events` with `origin`.
 
 **Failure scenarios covered.** Long isolation with several autonomous cycles;
-reconnect immediately after an autonomous dose; device and edge disagreeing about
+reconnect immediately after an autonomous dose; Node and Hub disagreeing about
 elapsed time; repeated reboots during isolation.
 
 **Planned tests.**
@@ -771,7 +771,7 @@ elapsed time; repeated reboots during isolation.
 
 ## SAFETY-015 - Clock uncertainty never grants budget or shortens a cooldown
 
-**Statement.** An isolated device evaluates every offline rule from **monotonic
+**Statement.** An isolated Node evaluates every offline rule from **monotonic
 elapsed time**. Loss of wall-clock sync, clock drift, or a reboot never
 replenishes the volume budget, never shortens a cooldown, and never shortens a
 confirmation or absorption interval.
@@ -779,22 +779,22 @@ confirmation or absorption interval.
 **Rationale.** Offline rules are durations, so they do not need a calendar
 ([ADR-013](../adr/013-clock-and-time-semantics.md)). But a reboot resets the
 monotonic clock, and the naive recovery - "start the day fresh" - would let a
-device in a reboot loop water without limit. The safe direction is to assume no
+Node in a reboot loop water without limit. The safe direction is to assume no
 time has passed.
 
-**Enforcing component.** Device. `evaluate_offline` takes elapsed time as a
+**Enforcing component.** Node. `evaluate_offline` takes elapsed time as a
 parameter and has no clock access at all, so this is structural rather than
 disciplined.
 
 **Persisted state required.** `budget_used_ml`, `window_started_monotonic`, and
 `cooldown_remaining_ms` - the cooldown stored as a **remaining duration**, never
-as an absolute deadline the device might not be able to interpret after boot.
+as an absolute deadline the Node might not be able to interpret after boot.
 
-**Note.** Edge commands are unaffected: they still require a synced wall clock and
+**Note.** Hub commands are unaffected: they still require a synced wall clock and
 are still refused otherwise (SAFETY-002). This invariant governs only the
 autonomous path.
 
-**Failure scenarios covered.** Boot with no Edge synchronisation ever;
+**Failure scenarios covered.** Boot with no Hub synchronisation ever;
 synchronisation lost mid-isolation; wall clock jumping backward or forward when a
 late `edge.time` is applied on reconnect; repeated power cycling; overflow of the
 monotonic counter.
@@ -819,45 +819,45 @@ the crate cannot read a clock, so this is structural rather than disciplined.
 
 ## SAFETY-016 - Offline actions reconcile exactly once
 
-**Statement.** Events buffered during isolation are applied to Edge history
-exactly once however many times they are replayed, and the Edge issues no dose to
+**Statement.** Events buffered during isolation are applied to Hub history
+exactly once however many times they are replayed, and the Hub issues no dose to
 a reconnecting plant until reconciliation completes.
 
 **Rationale.** Two failure modes meet at the reconnection seam. Replaying a
 buffered dose twice inflates history and the budget. Issuing a fresh dose to a
 plant that autonomously watered ninety seconds ago delivers double water to a
-plant that already has enough - and the Edge cannot know that until it has read
+plant that already has enough - and the Hub cannot know that until it has read
 the buffer.
 
 **Enforcing components.**
-- *Device*: stable `event_id` per buffered event, generated once at buffering
+- *Node*: stable `event_id` per buffered event, generated once at buffering
   time and never regenerated on replay; events retained until acknowledged.
-- *Edge*: dedup on `event_id` through the existing `processed_messages`
-  transaction; plant held in `Uncertain` until the device signals replay complete
-  and the Edge has committed it.
+- *Hub*: dedup on `event_id` through the existing `processed_messages`
+  transaction; plant held in `Uncertain` until the Node signals replay complete
+  and the Hub has committed it.
 
-**Persisted state required.** Device event ring with ids and `device_seq`;
-`last_reconciled_seq`; edge `processed_messages`, `watering_events.origin`.
+**Persisted state required.** Node event ring with ids and `device_seq`;
+`last_reconciled_seq`; Hub `processed_messages`, `watering_events.origin`.
 
-**Failure scenarios covered.** Device disconnects mid-replay and reconnects; edge
-crashes mid-reconciliation; broker redelivers a replay batch; device reboots
+**Failure scenarios covered.** Node disconnects mid-replay and reconnects; Hub
+crashes mid-reconciliation; broker redelivers a replay batch; Node reboots
 after replay but before acknowledgement; two reconnections racing.
 
 **Planned tests.**
 - `safety_016_replay_is_idempotent` - **green since M2**
   (`device-simulator`, `tests/replay.rs`), with
   `safety_016_event_id_is_stable_across_every_replay` (unit) and
-  `event_ids_survive_a_restart_unchanged`. The device half is complete; the edge
+  `event_ids_survive_a_restart_unchanged`. The Node half is complete; the Hub
   half remains M6.
 - `safety_016_replay_is_idempotent` (property): replay a buffered set an
   arbitrary number of times in arbitrary order; assert one `watering_event` per
   distinct `event_id`.
 - `safety_016_no_dose_before_reconciliation_completes` (integration, M6): assert
-  the Edge publishes no command while a plant is reconciling.
+  the Hub publishes no command while a plant is reconciling.
 - `safety_016_edge_crash_midreplay_loses_nothing` (integration).
 - SCEN-100, SCEN-101, SCEN-102.
 
-**Enforced since M6 (2026-08-31)** on the edge; the device side shipped in M2;
+**Enforced since M6 (2026-08-31)** on the Hub; the Node side shipped in M2;
 re-verified M8. The hold is derived from `replay_progress` rather than stored in
 a flag, so a routine `device.status` cannot clear it.
 
@@ -865,7 +865,7 @@ a flag, so a routine `device.status` cannot clear it.
 2026-08-31). Idempotence on `event_id` guarantees one row per dose; it says
 nothing about *whose* row it is. Attribution originally resolved the plant from
 `actuator_bindings` at replay time, which asks a question about the present and
-applies the answer to the past - and an isolated device is precisely when an
+applies the answer to the past - and an isolated Node is precisely when an
 operator has time to rebind a pump. A dose delivered to plant A while A was
 alone was then charged to plant B, leaving A with a clean budget and free to be
 watered again immediately. A replayed `watering.offline_autonomous` event now
@@ -875,7 +875,7 @@ history is committed. Covered by
 `safety_016_a_replayed_dose_is_charged_to_the_plant_the_device_named` and
 `safety_016_a_named_dose_survives_repeated_replay_and_further_rebinding`, with
 `without_a_named_plant_the_dose_follows_the_binding` as the negative control
-that pins the fallback for a device predating the field.
+that pins the fallback for a Node predating the field.
 
 ---
 
@@ -885,17 +885,17 @@ that pins the fallback for a device predating the field.
 required measurement is absent, stale beyond its limit, or of non-`Ok` quality,
 autonomous actuation is refused. Advisory measurements never gate actuation.
 
-**Rationale.** SAFETY-005 says the same thing about the Edge's control loop; this
-extends it to the device and makes it *per plant*. It also states the converse,
+**Rationale.** SAFETY-005 says the same thing about the Hub's control loop; this
+extends it to the Node and makes it *per plant*. It also states the converse,
 which matters just as much: a plant that never had a pot scale must not be
 blocked by the absence of one. Requirements are declared, not inferred.
 
-**Enforcing component.** Device, gate steps 6-7. The `role` on each
+**Enforcing component.** Node, gate steps 6-7. The `role` on each
 `SensorBinding` (`Control` / `Required` / `Advisory`) is the source of truth
 ([ADR-016](../adr/016-plant-binding-and-policy-model.md)).
 
 **Persisted state required.** The required-measurement list inside the persisted
-policy; per-kind last-sample timestamps in device RAM.
+policy; per-kind last-sample timestamps in Node RAM.
 
 **Failure scenarios covered.** Probe unplugged mid-isolation; sensor returns
 `Fault` quality; one of several required kinds goes stale; a kind the plant never
@@ -911,7 +911,7 @@ bound is missing (must **not** block); uncalibrated sensor reporting a value.
 - SCEN-099, SCEN-105.
 
 **Enforced since M6 (2026-08-31)**, on both the offline path
-(`safety_017_missing_required_blocks`) and the edge's own gate, which reads the
+(`safety_017_missing_required_blocks`) and the Hub's own gate, which reads the
 `required` role from the plant's bindings. The converse,
 `safety_017_missing_advisory_does_not_block`, is asserted alongside it.
 
@@ -929,7 +929,7 @@ a permanent lockout and a UI offering watering controls for hardware that does n
 exist - which is how an operator comes to believe water is possible when it is
 not.
 
-**Enforcing component.** Edge, at validation and at the API boundary.
+**Enforcing component.** Hub, at validation and at the API boundary.
 
 **Persisted state required.** Absence of a row in `actuator_bindings` - the
 `[0..1]` cardinality is the mechanism.
@@ -940,7 +940,7 @@ UI renders no watering controls at all rather than disabled ones.
 
 **Failure scenarios covered.** Watering a monitoring-only plant via API; enabling
 connected or offline automation without an actuator; removing an actuator binding
-while automation is enabled; a policy naming an actuator the device never
+while automation is enabled; a policy naming an actuator the Node never
 declared; **applying a species preset carrying dose and cooldown defaults to a
 plant with no actuator** (M5-018) - which must succeed and create measurement
 policies, while creating no actuator binding and no actuation path.
@@ -974,11 +974,11 @@ the previously active policy in force. At every instant exactly one valid policy
 is active, or none.
 
 **Rationale.** The dangerous failure is a half-written policy taking effect - a
-device acting on a dose field from the new policy and a cooldown from the old.
+Node acting on a dose field from the new policy and a cooldown from the old.
 Power loss during a flash write is not exotic; it is the normal way an
-unmaintained device eventually fails.
+unmaintained Node eventually fails.
 
-**Enforcing component.** Device: validate → stage → verify read-back → atomic
+**Enforcing component.** Node: validate → stage → verify read-back → atomic
 activate → acknowledge ([offline-autonomy.md](offline-autonomy.md) §7). Steps
 before activation are non-destructive.
 
@@ -1009,7 +1009,7 @@ rollback); repeated redelivery of the same policy.
 
 ## SAFETY-020 - Lost buffered history is reported as an explicit gap
 
-**Statement.** When the device event buffer overflows, the loss is recorded as a
+**Statement.** When the Node event buffer overflows, the loss is recorded as a
 gap marker carrying the lost `device_seq` range and count, replayed on reconnect,
 stored, and made visible. Audit events are never evicted to make room for
 telemetry.
@@ -1020,11 +1020,11 @@ direction that matters - the operator and the budget both under-count water that
 was actually delivered. Making the gap first-class keeps the ledger truthful even
 when it is incomplete.
 
-**Enforcing components.** Device (tiered ring, gap markers); Edge (`history_gaps`
+**Enforcing components.** Node (tiered ring, gap markers); Hub (`history_gaps`
 table, API exposure, UI rendering).
 
-**Persisted state required.** Device: ring with tier tags and eviction counters.
-Edge: `history_gaps` ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
+**Persisted state required.** Node: ring with tier tags and eviction counters.
+Hub: `history_gaps` ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
 
 **Failure scenarios covered.** Very long isolation; high-rate telemetry filling
 the ring; an audit-event storm (repeated refusals); reboot with a partially full
@@ -1034,59 +1034,59 @@ ring; overflow during replay.
 - `safety_020_telemetry_never_evicts_audit` and
   `safety_020_overflow_emits_gap_marker` - **green since M2**
   (`device-simulator`): audit survives ten times the telemetry capacity, and the
-  gap carries its range, count, and tier. The edge and UI halves remain M6/M12.
+  gap carries its range, count, and tier. The Hub and UI halves remain M6/M12.
 - `safety_020_telemetry_never_evicts_audit` (property): fill with mixed events;
   assert audit-tier survival.
 - `safety_020_overflow_emits_gap_marker` (unit): assert range and count.
 - `safety_020_gap_reaches_edge_and_api` (integration).
 - SCEN-104.
 
-**Becomes enforced.** M9 (device); M6 (simulator model); surfaced in M12.
+**Becomes enforced.** M9 (Node); M6 (simulator model); surfaced in M12.
 
 ---
 
 ## SAFETY-021 - Expected sleep is bounded and never masks an unexpected absence
 
-**Statement.** A device is reported as `sleeping` only while it is inside a wake
-window the **edge** computed from its own clock, and only after the device
-announced the sleep. A device that is overdue past `overdue_at`, or that vanished
+**Statement.** A Node is reported as `sleeping` only while it is inside a wake
+window the **Hub** computed from its own clock, and only after the Node
+announced the sleep. A Node that is overdue past `overdue_at`, or that vanished
 without an announcement, is reported as `isolated`. No configuration, and no
-field of any device-supplied message, can extend a wake window indefinitely or
+field of any Node-supplied message, can extend a wake window indefinitely or
 convert an unannounced absence into an expected one.
 
-**Rationale.** A battery device is quiet almost all the time, so "quiet" stops
+**Rationale.** A battery Node is quiet almost all the time, so "quiet" stops
 being evidence of anything ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
 §1). Without a bound, `sleeping` becomes the state a flat battery, a failed wake
-timer, a crashed device, and a stolen node all sit in for ever, and the operator
+timer, a crashed Node, and a stolen node all sit in for ever, and the operator
 loses the one indication that something has died. The invariant is what makes the
 new state safe to add: it can only ever *defer* the offline indication, never
 suppress it.
 
 The direction of the two derivations is load-bearing. The window is computed by
-the edge, so a device with a wrong clock cannot make itself look punctual - the
+the Hub, so a Node with a wrong clock cannot make itself look punctual - the
 same reason SAFETY-005 uses `received_at`. And an unrecognised `reason` on an
 offline status resolves to `connection_lost`, so uncertainty produces *absent*,
 never *asleep* (SAFETY-012).
 
-**Enforcing components.** Edge (`device` liveness derivation and the liveness
-timer). The device's announcement and its `expected_wake_ms` are advisory inputs
+**Enforcing components.** Hub (`device` liveness derivation and the liveness
+timer). The Node's announcement and its `expected_wake_ms` are advisory inputs
 and are never authoritative.
 
-**Persisted state required.** Edge: `power_mode`, `wake_interval_seconds`,
+**Persisted state required.** Hub: `power_mode`, `wake_interval_seconds`,
 `expected_wake_at`, `missed_wake_count` on `devices`. Derived per read, in the
 same way and for the same reason as `stale` (PRD 040 state model).
 
-**Failure scenarios covered.** A battery device that stops waking; a device that
-announces sleep and is then unplugged; a device whose announced
-`expected_wake_ms` is years in the future; a device that announces sleep with an
-unrecognised reason; a device that misses one wake and returns on the next.
+**Failure scenarios covered.** A battery Node that stops waking; a Node that
+announces sleep and is then unplugged; a Node whose announced
+`expected_wake_ms` is years in the future; a Node that announces sleep with an
+unrecognised reason; a Node that misses one wake and returns on the next.
 
 **The reported state is derived, not read back.** `connectivity_mode` is stored,
 because the liveness timer needs somewhere to record the transition it makes, the
 event it emits, and the counter it increments. What is *reported* re-checks
-`overdue_at` against the edge clock on every read. The distinction is the
+`overdue_at` against the Hub clock on every read. The distinction is the
 invariant's whole margin of safety: a stored state needs a writer, and a writer
-that dies leaves a device permanently asleep - which is exactly the failure the
+that dies leaves a Node permanently asleep - which is exactly the failure the
 invariant exists to prevent, reintroduced by the mechanism meant to enforce it.
 So the timer is what makes the transition durable and observable, and the
 derivation is what makes it true in the meantime.
@@ -1107,14 +1107,14 @@ sibling of the domain's `no_catch_all_arm_on_a_safety_match`, which reads
 
 **Tests.**
 - `safety_021_overdue_sleeper_becomes_isolated` (unit,
-  `edge-controller::device::connectivity`): a device past `overdue_at` derives
+  `edge-controller::device::connectivity`): a Node past `overdue_at` derives
   `isolated`, not `sleeping`, and carries no `expected_wake_at`.
 - `safety_021_an_incomplete_sleep_window_is_never_reachable` (unit): a
   `sleeping` row missing either half of its window derives `isolated`, never a
   reachable state (SAFETY-012).
 - `safety_021_device_wake_time_is_advisory` (unit,
   `edge-controller::device::status`): an announced `expected_wake_ms` of
-  `u64::MAX` does not extend the edge-computed window.
+  `u64::MAX` does not extend the Hub-computed window.
 - `safety_021_unannounced_absence_is_never_sleeping` (unit): an LWT with
   `connection_lost`, an offline status with an unrecognised `reason`, a sleep
   claim without a battery declaration, and a sleep claim with an out-of-range
@@ -1131,7 +1131,7 @@ sibling of the domain's `no_catch_all_arm_on_a_safety_match`, which reads
   moves neither the window nor `last_seen_at`.
 - SCEN-111, SCEN-112.
 
-**Becomes enforced.** M4 - the edge derivation and the liveness timer landed in
+**Becomes enforced.** M4 - the Hub derivation and the liveness timer landed in
 the dated 2026-08-28 post-M4 battery-compatibility correction and its 2026-08-28
 post-M4 review, not in M5. Re-verified in M8 against a sleeping simulator (which
 M5-021 still owes) and in M12's presentation.
@@ -1143,7 +1143,7 @@ M5-021 still owes) and in M12's presentation.
 **Statement.** No value produced by a per-plant adaptive model may increase a
 dose above the plant's configured `AutomationPolicy::dose_ml`, add to a rolling
 budget, shorten a cooldown, relax a staleness threshold, satisfy a required
-measurement, clear or defer a lockout, or reach a device's `OfflinePolicy`. Its
+measurement, clear or defer a lockout, or reach a Node's `OfflinePolicy`. Its
 only permitted effects are to propose a **smaller** dose inside
 `[min_effective_ml, dose_ml]`, to supply advisory timing, and to populate
 explanations. The clamp that enforces the bound is applied in exactly one place,
@@ -1164,14 +1164,14 @@ ceiling all run on the clamped value and cannot tell where it came from, so
 adding a model does not add a second path through any of them
 ([ADR-019](../adr/019-per-plant-adaptive-water-model.md) §5).
 
-**Enforcing components.** Edge domain (`rhizo_domain::hydration::clamp_proposal`)
-and the control loop that is its only caller. The device is not involved: no
-learned value crosses the wire, and an isolated device keeps evaluating the
+**Enforcing components.** Hub domain (`rhizo_domain::hydration::clamp_proposal`)
+and the control loop that is its only caller. The Node is not involved: no
+learned value crosses the wire, and an isolated Node keeps evaluating the
 statically provisioned policy ADR-015 requires.
 
-**Persisted state required.** Edge: `plants.adaptive_mode`,
+**Persisted state required.** Hub: `plants.adaptive_mode`,
 `plant_hydration_model`, and `plant_adaptive_decisions` recording the proposal,
-the clamped value, and which was applied. Nothing on the device.
+the clamped value, and which was applied. Nothing on the Node.
 
 **Failure scenarios covered.** A model that proposes more than the configured
 dose; a model that proposes a dose crossing the rolling 24-hour cap; a corrupt
@@ -1219,31 +1219,31 @@ reconciliation failure may resolve an unknown outcome to zero delivery, to
 `NoFlow`, or to any other measured condition.
 
 **Rationale.** The tidiest possible state machine is also the most dangerous one
-here. From the edge, a dose whose result never arrived is indistinguishable from
+here. From the Hub, a dose whose result never arrived is indistinguishable from
 a dose that never happened - and resolving it to "nothing was delivered" makes
 every diagram simpler while freeing the entire budget of a plant that may have
-just received a full dose and then lost power. The device kept pumping under its
-own limits; the edge simply stopped hearing about it.
+just received a full dose and then lost power. The Node kept pumping under its
+own limits; the Hub simply stopped hearing about it.
 
 `NoFlow` is the specific confusion worth naming. It is a **measured** condition:
-it requires a working witness that observed nothing move. A silent device is not
+it requires a working witness that observed nothing move. A silent Node is not
 a witness, and treating silence as a measurement is how an uncertainty becomes a
 false certainty in the permissive direction.
 
-**Enforcing components.** Edge (`control::reconcile`, `repo::delivery`,
-`budget::credited_ml`). The device's contribution is the in-flight NVS record
+**Enforcing components.** Hub (`control::reconcile`, `repo::delivery`,
+`budget::credited_ml`). The Node's contribution is the in-flight NVS record
 that lets it report `interrupted` on the next boot - evidence that narrows the
 unknown, never evidence that erases it.
 
-**Persisted state required.** Edge: `watering_deliveries.outcome`,
+**Persisted state required.** Hub: `watering_deliveries.outcome`,
 `unknown_reason`, `reconciliation`, and `credited_ml`, written in the same
 transaction as the result's other effects. The charge is **stored**, not
 recomputed on read, so a later change to the rules cannot rewrite history.
 
-**Failure scenarios covered.** A device that loses power mid-dose; a network
-partition during actuation; an edge restart between actuation and result; a
-result lost before the edge commits; a command whose TTL expires with no result;
-a device replay whose buffer contains no result for the `command_id`; a witness
+**Failure scenarios covered.** A Node that loses power mid-dose; a network
+partition during actuation; a Hub restart between actuation and result; a
+result lost before the Hub commits; a command whose TTL expires with no result;
+a Node replay whose buffer contains no result for the `command_id`; a witness
 whose baseline is lost across a reboot.
 
 **Conservative is not the same as accurate, and that is accepted.** Charging the
@@ -1274,8 +1274,8 @@ for the accounting.
 
 **Statement.** Flow observed with no authorised actuation in progress, or flow
 that continues beyond the settle window after an actuator has been commanded off,
-is a high-severity fault. The device asserts the actuator-off path immediately,
-latches the actuator, and refuses further commands; the edge sets an
+is a high-severity fault. The Node asserts the actuator-off path immediately,
+latches the actuator, and refuses further commands; the Hub sets an
 explicit-clear lockout on **every** plant bound to that actuator. Neither half
 auto-clears.
 
@@ -1291,20 +1291,20 @@ where the system intended, at a time nothing authorised. Conflating them would
 mean the siphon is only caught once it has already flooded something, which is
 the failure this invariant exists to catch earlier.
 
-**Enforcing components.** Device firmware, because the response must be immediate
+**Enforcing components.** Node firmware, because the response must be immediate
 and cannot wait for a round trip - it extends the layer M11-002's independent run
-guard and M11-003's latched fault already occupy. The edge owns the lockout, the
+guard and M11-003's latched fault already occupy. The Hub owns the lockout, the
 audit record, and the recovery.
 
-**Persisted state required.** Device: the latched actuator fault, surviving until
-reboot. Edge: the lockout with its explicit-clear lifecycle,
+**Persisted state required.** Node: the latched actuator fault, surviving until
+reboot. Hub: the lockout with its explicit-clear lifecycle,
 `actuator_health.state`, and the `flow.unexpected` event - buffered through the
-device event ring so an isolated device's fault survives the isolation and
+Node event ring so an isolated Node's fault survives the isolation and
 replays.
 
 **Failure scenarios covered.** A siphon started by a tube below the waterline; a
 solenoid or check valve stuck open; a welded relay or shorted driver; a pump that
-continues after de-energising; a witness reporting depletion while the device is
+continues after de-energising; a witness reporting depletion while the Node is
 idle; cumulative flow beyond any plausible bound.
 
 **Locking every bound plant is deliberate.** Unauthorised water movement is a
@@ -1314,7 +1314,7 @@ place the milestone widens a blast radius, and it is the correct direction.
 
 **Detection is bounded by the sampling cadence, and that is stated rather than
 implied.** The idle detector runs on the telemetry cadence so a battery node can
-still sleep, which means an unauthorised flow on a sleeping device is detected at
+still sleep, which means an unauthorised flow on a sleeping Node is detected at
 the next wake. That is far earlier than an empty reservoir and far later than
 continuous vigilance; the power budget does not fund the latter and the invariant
 does not claim it.
@@ -1326,14 +1326,14 @@ does not claim it.
   (`edge-controller`): every plant bound to the actuator is locked, not only the
   last one watered.
 - `safety_024_unexpected_flow_does_not_auto_clear`: a reboot alone does not
-  clear the edge lockout, and clearing the edge record does not clear the
-  device's latched fault.
+  clear the Hub lockout, and clearing the Hub record does not clear the
+  Node's latched fault.
 - A leak and an unexpected flow are distinguishable in the record, and each fires
   on its own signal.
 - HIL-8's unexpected-flow cases (M16-015), run with the outlet in a measuring
   cup.
 
-**Becomes enforced.** M16 - M16-008 for the device half, M16-011 for the edge
+**Becomes enforced.** M16 - M16-008 for the Node half, M16-011 for the Hub
 half, re-verified physically in M16-015.
 
 ---
@@ -1354,7 +1354,7 @@ half, re-verified physically in M16-015.
 
 October 16-17 M9 evidence: real ESP32-C3 with compile-time virtual actuator
 verified single logical execution across USB power loss, full durable ledger
-without eviction, and result retries terminating on real Edge ACK. See
+without eviction, and result retries terminating on real Hub ACK. See
 [M9 report](../reports/M9.md) for the measured scope. Physical GPIO/pump safety
 is still unverified; this does not promote SAFETY-001 or SAFETY-011 to a fully
 hardware-verified invariant.

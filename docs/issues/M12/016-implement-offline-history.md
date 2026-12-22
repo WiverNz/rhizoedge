@@ -16,7 +16,7 @@ Present reconciled offline history and gaps truthfully.
 
 ## Scope
 
-- Watering history distinguishes `origin`: edge command versus offline autonomous
+- Watering history distinguishes `origin`: Hub command versus offline autonomous
 - Offline refusals with their reasons are visible
 - **Gaps rendered as gaps** in charts - never interpolated across
 - A gap shows its duration, event count, and tier

@@ -94,9 +94,9 @@ use, and the extended campaign is deferred. See
 
 | ID | Requirement |
 |---|---|
-| F-110-10 | `command.calibrate` maps duration to requested/effective volume and runs only after the same full shared device actuation gate used by watering; it has no bypass or subset validator |
+| F-110-10 | `command.calibrate` maps duration to requested/effective volume and runs only after the same full shared Node actuation gate used by watering; it has no bypass or subset validator |
 | F-110-11 | Five runs, mean and standard deviation recorded |
-| F-110-12 | `ml_per_second` stored in device config, versioned |
+| F-110-12 | `ml_per_second` stored in Node config, versioned |
 | F-110-13 | Accepted only if σ < 5 % of the mean; higher variance is a wiring or hardware problem, not a number to average |
 | F-110-14 | Calibration date recorded; drift detection where a scale exists |
 
@@ -106,7 +106,7 @@ use, and the extended campaign is deferred. See
 |---|---|
 | F-110-20 | `TankSensor` adapter (float switch, ultrasonic, or resistive) |
 | F-110-21 | Level published as a percentage; **absent or failed reads publish `null`** |
-| F-110-22 | Device refuses commands at or below `tank.min_percent` independently of the edge |
+| F-110-22 | Node refuses commands at or below `tank.min_percent` independently of the Hub |
 | F-110-23 | `null` is treated as Unknown → refusal, never as permission |
 | F-110-24 | A float switch reports 0 or 100 only; documented as coarse rather than interpolated |
 
@@ -116,7 +116,7 @@ use, and the extended campaign is deferred. See
 |---|---|
 | F-110-30 | `LeakSensor` adapter (conductive pad or optical) |
 | F-110-31 | A leak transition is published **immediately**, not at the next telemetry interval |
-| F-110-32 | The device refuses all water commands while a leak is asserted |
+| F-110-32 | The Node refuses all water commands while a leak is asserted |
 | F-110-33 | A leak asserted **during** a dose stops the pump within 1 second |
 | F-110-34 | Sensor absent or failed → `null` → Unknown → refusal |
 | F-110-35 | Leak state requires an explicit operator reset after the signal clears |
@@ -131,7 +131,7 @@ use, and the extended campaign is deferred. See
 
 ## Interfaces
 
-Traits unchanged from M9. Device config gains:
+Traits unchanged from M9. Node config gains:
 
 ```json
 "pump": {
@@ -144,7 +144,7 @@ Traits unchanged from M9. Device config gains:
 "leak": { "kind": "conductive", "active_low": true }
 ```
 
-No MQTT protocol change. No edge change. The whole point.
+No MQTT protocol change. No Hub change. The whole point.
 
 ## Data model
 
@@ -198,7 +198,7 @@ M11 is where SAFETY-003, -004, -007, and -011 are verified against physics.
 | Invariant | Verified by |
 |---|---|
 | SAFETY-003 | HIL-5: wet the sensor, confirm automatic **and** manual refusal, confirm reset requires a dry sensor |
-| SAFETY-004 | HIL-5: drain the reservoir, confirm device-side refusal; disconnect the sensor, confirm refusal |
+| SAFETY-004 | HIL-5: drain the reservoir, confirm Node-side refusal; disconnect the sensor, confirm refusal |
 | SAFETY-007 | HIL-4: publish `requested_ml: 10000` directly to the broker and **measure the cup** |
 | SAFETY-011 | HIL-1: 20 resets, a watchdog reset, and 10 mid-boot power cuts with a multimeter on the pump line |
 
@@ -273,6 +273,6 @@ gap blocks that operation, not sensor implementation.
   outcome taxonomy, and unexpected flow as a fault
   ([PRD 160](160-verified-watering.md)). M16 depends on this milestone's pump
   and HIL bench, and adds **HIL-8** after HIL-6.
-- Multiple pumps per device (M13).
+- Multiple pumps per Node (M13).
 - Solenoid valves and zones (M14).
 - Automatic calibration from the pot scale (post-V1).

@@ -19,7 +19,7 @@ through a breadboard, Dupont jumpers or 2.54 mm terminals. A diagram, a build
 or a simulator run is not physical verification; record evidence.
 
 Console commands are typed in the pre-network serial window
-(`provision unlock` first if the device is already configured), then
+(`provision unlock` first if the Node is already configured), then
 `provision commit`, which persists and reboots.
 
 ## Cross-cutting checks
@@ -123,7 +123,7 @@ Console commands are typed in the pre-network serial window
 
 - Supply 3.3 V at VIN; I2C.
 - `provision sht45 on`.
-- Expect `ambient_temperature` and `ambient_humidity` at `air`; Edge shows VPD.
+- Expect `ambient_temperature` and `ambient_humidity` at `air`; the Hub shows VPD.
 - Keep it out of the lamp's direct heat and away from the pump's water.
 
 ### SH1106 OLED (`sh1106`, owned)
@@ -132,7 +132,7 @@ Console commands are typed in the pre-network serial window
   go to VCC, not 5 V.
 - `provision oled 0x3c` (or `0x3d` if the address jumper is moved), then
   `provision commit`.
-- Expect six lines within 2 s of boot: device id, `MQTT up|down clock ok|--`,
+- Expect six lines within 2 s of boot: Node id, `MQTT up|down clock ok|--`,
   soil, air, tank and leak, pump. A missing value shows `--`, never 0.
 - Unplug it while running: the node logs `status display did not respond` and
   carries on; plug it back in and it redraws within 30 s.
@@ -145,7 +145,7 @@ Console commands are typed in the pre-network serial window
 - Address jumpers: 0x40 (none), 0x41 (A0), 0x45 (A0+A1).
 - `provision ina260 0x40 light-1`, `provision ina260 0x41 light-2`.
 - Expect `load_voltage` ≈ 24 V, `load_current` ≈ 0.78 A at full output,
-  `load_power` ≈ 18.7 W; Edge shows energy.
+  `load_power` ≈ 18.7 W; the Hub shows energy.
 - Measure: compare voltage with the multimeter; current in series with the
   meter's protected input for one reading.
 
@@ -180,7 +180,7 @@ Console commands are typed in the pre-network serial window
 - Supply 5.95 V adapter to + / −, never 12 V; rated wiring and terminals.
 - D to the pump pin through the 10 kΩ pull-down arrangement.
 - `provision tank fitted`, `provision leak fitted`; then a config with
-  `pump.enabled = true` from Edge arms it for this boot.
+  `pump.enabled = true` from the Hub arms it for this boot.
 - First with the motor disconnected: scope D at boot, reset, watchdog, power
   cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only.
 - Then into a cup: `POST /devices/{id}/commands/calibrate` for a few seconds,
@@ -197,7 +197,7 @@ Console commands are typed in the pre-network serial window
 - `provision light 1 on` (and `2`), no `dim`.
 - From the UI light panel or `PUT /devices/{id}/lights/light-1
   {"mode":"manual","output_percent":100}`: lamp on, `light_output` 100,
-  INA260 ≈ 0.78 A. Off: lamp off. Stop Edge: lamp off within 3 minutes.
+  INA260 ≈ 0.78 A. Off: lamp off. Stop Hub: lamp off within 3 minutes.
 - Dimming: only after scoping lamp current at 500 Hz and a few duty cycles
   and checking for flicker or noise; then `provision light 1 on dim`.
 - Watch lamp and supply temperature on a first long run.

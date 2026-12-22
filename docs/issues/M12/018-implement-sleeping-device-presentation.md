@@ -1,4 +1,4 @@
-# Issue M12-018 - Present sleeping devices and delayed commands
+# Issue M12-018 - Present sleeping Nodes and delayed commands
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -8,14 +8,14 @@
 ## Context
 
 M12-015 built the connectivity views that distinguish cloud offline, site
-offline, and device isolated. A battery device adds a fourth condition that is
+offline, and Node isolated. A battery Node adds a fourth condition that is
 not a degradation at all: it is asleep, on purpose, and will be back shortly.
 
 Getting this wrong has a specific cost.
 [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) rejects "show it
-as offline" precisely because a device that shows a red offline badge a hundred
+as offline" precisely because a Node that shows a red offline badge a hundred
 times a day trains its owner to ignore the badge - and that badge is the only
-indication that a device has actually died.
+indication that a Node has actually died.
 
 ## Goal
 
@@ -24,7 +24,7 @@ looks pending rather than ignored.
 
 ## Scope
 
-- Three visually distinct device states:
+- Three visually distinct Node states:
 
   ```text
   Sleeping - next wake expected around 14:45
@@ -36,10 +36,10 @@ looks pending rather than ignored.
   warning icon, not the offline treatment
 - `Offline unexpectedly` for an overdue sleeper, carrying the missed-wake count
   and how long it has been overdue
-- Last-known readings shown for a sleeping device with their age, in the same
+- Last-known readings shown for a sleeping Node with their age, in the same
   greyed-with-age treatment M12-010 already uses, since data from four minutes
   ago is normal here rather than suspect
-- Watering actions on a battery device: the button explains up front that the
+- Watering actions on a battery Node: the button explains up front that the
   dose will be delivered at the next wake, and the returned state renders as
   `Pending until device wakes` with the expected delivery time - never as a
   spinner, never as "sent"
@@ -47,19 +47,19 @@ looks pending rather than ignored.
 - The 409 on a second request rendered as "a dose is already waiting for this
   plant", not as a generic failure
 - `expired_before_wake` and `refused` shown in history with their reason
-- A monitoring-only battery device rendered as a first-class monitoring plant,
+- A monitoring-only battery Node rendered as a first-class monitoring plant,
   with no watering control at all - the M12-006 rule, unchanged and re-verified
-  for this device class
+  for this Node class
 - Battery voltage charted alongside other measurements, and a `battery_low`
   alert surfaced as a maintenance condition
 
 ## Non-goals
 
-- Any control that wakes a device, expedites a dose, or cancels an intent. The
+- Any control that wakes a Node, expedites a dose, or cancels an intent. The
   first two do not exist; the third is an open question in PRD 060.
 - Predicting remaining battery life. M13-016 owns trending; this view renders
   what the API gives it.
-- Distinguishing battery from mains devices anywhere the distinction does not
+- Distinguishing battery from mains Nodes anywhere the distinction does not
   change what the operator should do.
 
 ## Dependencies
@@ -76,10 +76,10 @@ rather than leaving to whoever picks the colours. `Sleeping` and
 words; they are different situations and one of them needs somebody to go and
 look at the plant. Reuse whatever `Reconciling` already does for the "temporary,
 expected, no action needed" register, and keep the offline treatment for the
-device that is genuinely missing.
+Node that is genuinely missing.
 
 "Next wake expected around 14:45" is deliberately approximate in its wording.
-The edge's window has a grace period and the device's own timer drifts, so
+The Hub's window has a grace period and the Node's own timer drifts, so
 minute-precision phrasing would be a false claim, and an operator who sees 14:45
 pass by a few seconds should not conclude anything is wrong.
 
@@ -96,12 +96,12 @@ not exist.
 
 ## Acceptance criteria
 
-- [ ] A sleeping device is visually distinct from an unexpectedly offline one and
+- [ ] A sleeping Node is visually distinct from an unexpectedly offline one and
       is not presented as a fault.
 - [ ] The expected wake time is shown and updates across cycles.
 - [ ] An overdue sleeper renders as offline with its missed-wake count.
 - [ ] Last-known readings are shown with their age rather than hidden.
-- [ ] A dose on a battery device announces the delay **before** it is requested
+- [ ] A dose on a battery Node announces the delay **before** it is requested
       and renders as `Pending until device wakes` afterwards.
 - [ ] The pending dose is visible from the plant view.
 - [ ] A second request renders the 409 as an explanation, not an error.
@@ -122,7 +122,7 @@ grep -rniE 'wake now|force|override|expedite' src/   # expect no matches
 
 ## Tests required
 
-- Rendering for each of the four device conditions.
+- Rendering for each of the four Node conditions.
 - Pending, refused, and expired intent rendering.
 - Monitoring-only battery plant shows no watering control.
 - Absence of any wake or override affordance.

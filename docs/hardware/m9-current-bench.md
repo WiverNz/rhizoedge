@@ -76,7 +76,7 @@ That status utility performs a setup reset; it is not a HIL trial.
 2026-11-01 protocol phase: advisory bench-sensors image flashed, NVS preserved;
 production safety inputs unchanged, pump disabled, always-on. Scope/probe/load
 wiring unchanged. LAN listeners restored by user Administrator action.
-LWT observation armed; physical USB removal CONFIRMED by user. LWT observed; Edge remained online due to duplicate nil message_id. Board stays unplugged pending serializer fix.
+LWT observation armed; physical USB removal CONFIRMED by user. LWT observed; the Hub remained online due to duplicate nil message_id. Board stays unplugged pending serializer fix.
 
 LWT defect reproduced and fixed in source; focused host/conformance and ESP
 builds passed. Corrected image not flashed while board is unplugged. Next action
@@ -88,14 +88,14 @@ config 12, production GpioPump with advisory bench-sensors. Serial monitor
 closed. LWT retest armed with host USB-removal polling; awaiting next unplug.
 
 Corrected LWT retest: user confirmed unplugged, host USB disappearance observed;
-unique will reached Edge, API offline/isolated. GPIO/HIL counts unchanged.
+unique will reached Hub, API offline/isolated. GPIO/HIL counts unchanged.
 
-Latest result: corrected will durably accepted; Edge offline/isolated. USB remains
+Latest result: corrected will durably accepted; Hub offline/isolated. USB remains
 unplugged. Keepalive mismatch corrected to canonical 60 s in source and builds,
 not yet flashed. Functional LWT fix verified; timing criterion remains open.
 
 Latest: user reconnected; discovery helper restored WSL attachment. Canonical
-60-second keepalive image flashed; broker confirms k60, Edge online/synced.
+60-second keepalive image flashed; broker confirms k60, Hub online/synced.
 Serial monitor closed, lwt60 capture armed; board currently powered.
 
 2026-11-02: WSL reattached using discovery helper; board publishing telemetry.

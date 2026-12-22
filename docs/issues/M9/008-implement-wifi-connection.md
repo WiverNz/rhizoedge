@@ -5,11 +5,11 @@
 ## Context
 
 Wi-Fi robustness is the most important non-safety behaviour in this firmware. A
-device spends its life on a domestic router that reboots, changes channel, and
+Node spends its life on a domestic router that reboots, changes channel, and
 occasionally refuses DHCP for a minute.
 
-The device's wall clock is **not** obtained here. There is no SNTP client: time
-arrives from the Edge over MQTT, so synchronisation belongs to M9-009, after the
+The Node's wall clock is **not** obtained here. There is no SNTP client: time
+arrives from the Hub over MQTT, so synchronisation belongs to M9-009, after the
 MQTT client exists ([ADR-013](../../adr/013-clock-and-time-semantics.md)).
 
 ## Goal
@@ -35,19 +35,19 @@ Connect to Wi-Fi reliably and stay useful when it is unavailable.
 
 ## Implementation notes
 
-An isolated device is still a monitoring device: keep sampling and keep the pump
+An isolated Node is still a monitoring Node: keep sampling and keep the pump
 off. Whether it may water autonomously is decided by its persisted offline policy
 (M9-015, M9-016), never by the network layer.
 
-Unlimited retry with a capped backoff is deliberate. A device that gives up after
-N attempts is a device that needs a human to power-cycle it, which is the failure
+Unlimited retry with a capped backoff is deliberate. A Node that gives up after
+N attempts is a Node that needs a human to power-cycle it, which is the failure
 mode this project exists to avoid.
 
 ## Acceptance criteria
 
-- [x] The device connects with NVS credentials.
+- [x] The Node connects with NVS credentials.
 - [x] Reconnect uses the documented backoff, with jitter, capped at 300 s.
-- [x] Retry is unlimited - the device never stops trying.
+- [x] Retry is unlimited - the Node never stops trying.
 - [x] Sampling continues while Wi-Fi is down.
 - [ ] The pump stays off while disconnected.
 - [x] RSSI is reported in status.

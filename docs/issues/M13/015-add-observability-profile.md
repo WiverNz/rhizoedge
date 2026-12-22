@@ -15,7 +15,7 @@ Offer an opt-in observability stack without making anything depend on it.
 ## Scope
 
 - A Compose profile `observability` adding Prometheus and Grafana
-- Prometheus scraping the edge and cloud `/metrics`
+- Prometheus scraping the Hub and cloud `/metrics`
 - Grafana provisioned with a Prometheus datasource for operational dashboards
 - Grafana provisioned with a SQL datasource for plant history
 - Starter dashboards: system health, and plant history

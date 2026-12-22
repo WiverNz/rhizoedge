@@ -56,13 +56,13 @@ async fn handle_message(&self, device_id: DeviceId, payload: &[u8]) -> Result<()
 |---|---|---|
 | ERROR | needs a human; the system is degraded | disk full, task panic, cloud 4xx quarantine |
 | WARN | self-healing but notable | MQTT reconnect, sensor invalid, SQLITE_BUSY retry |
-| INFO | significant state change | dose issued, lockout set/cleared, device online/offline, startup recovery |
+| INFO | significant state change | dose issued, lockout set/cleared, Node online/offline, startup recovery |
 | DEBUG | per-message pipeline detail | message decoded, dedup hit |
 | TRACE | development only | raw payloads |
 
 The rule that keeps INFO useful: **INFO is for things that changed the world.**
 Receiving a telemetry message did not change the world; issuing a dose did.
-At a 300-second interval with a handful of devices, INFO should produce a few
+At a 300-second interval with a handful of Nodes, INFO should produce a few
 lines per hour, which is a log a human can actually read after a two-week
 absence.
 
@@ -71,7 +71,7 @@ absence.
 
 ### Metrics: Prometheus text format at `/metrics`
 
-Pull-based, exposed by the edge (`:8080/metrics`) and the cloud
+Pull-based, exposed by the Hub (`:8080/metrics`) and the cloud
 (`:8081/metrics`). No push gateway, no agent - a Prometheus scrape or a `curl`
 in a terminal both work.
 
@@ -120,9 +120,9 @@ http_request_duration_seconds{route,status}
 ```
 
 **Cardinality discipline.** `device_id` appears as a label only on
-`device_restarts_total`, where the cardinality equals the (small) device count
-and the per-device breakdown is the whole point. It is deliberately absent from
-high-frequency counters - per-device ingestion rates are visible in the logs and
+`device_restarts_total`, where the cardinality equals the (small) Node count
+and the per-Node breakdown is the whole point. It is deliberately absent from
+high-frequency counters - per-Node ingestion rates are visible in the logs and
 would otherwise multiply every series by the fleet size.
 
 The three most operationally valuable series, worth stating explicitly:
@@ -144,7 +144,7 @@ me?", `ready` answers "am I actually doing my job?". A process with a dead MQTT
 connection is alive but not ready, and a supervisor that restarted it would
 achieve nothing while an operator dashboard showing "not ready" is exactly right.
 
-**Cloud reachability is deliberately excluded from readiness.** An edge with the
+**Cloud reachability is deliberately excluded from readiness.** A Hub with the
 cloud down is fully functional (SAFETY-008); reporting it unready would be a
 lie that could trigger a pointless restart loop.
 
@@ -198,7 +198,7 @@ mistake that makes Prometheus fall over:
 |---|---|---|
 | Examples | `mqtt_messages_received_total`, `plants_locked_out`, tick duration | soil moisture, EC, weight, watering events, threshold crossings |
 | Question answered | "is the software healthy?" | "is the plant healthy?" |
-| Store | Prometheus | SQLite (edge) / PostgreSQL (cloud) |
+| Store | Prometheus | SQLite (Hub) / PostgreSQL (cloud) |
 | Cardinality | low, bounded, no `plant_id` on hot paths | one series per plant per measurement kind |
 | Retention | days-weeks | years; downsampled, never aggregated away for the ledger |
 | Required for operation | no | **yes** - this is the control loop's input |
@@ -277,7 +277,7 @@ Positive:
   across ingestion, control, and sync.
 - The three-series dashboard (`pending_cloud_events`, `plants_locked_out`,
   `cloud_last_success_timestamp_seconds`) answers most operational questions.
-- Persisted device events mean the operator-facing story does not depend on log
+- Persisted Node events mean the operator-facing story does not depend on log
   retention.
 - A silently broken control loop is impossible: it either ticks or the process
   exits.
@@ -288,7 +288,7 @@ Negative, accepted:
   in development and by `jq` in production.
 - `#[instrument]` on hot paths has measurable overhead. At this message rate it
   is irrelevant; the annotation is omitted on per-sample inner functions.
-- Persisting device events adds write volume. Bounded by their low frequency and
+- Persisting Node events adds write volume. Bounded by their low frequency and
   covered by retention.
 
 ## Risks
@@ -297,8 +297,8 @@ Negative, accepted:
   *Mitigation:* the catalogue above is normative; additions are reviewed, and
   M3-012 adds a test asserting the exported series count stays under a threshold
   for a fixed fixture.
-- **Log volume from a misbehaving device** flooding the disk. *Mitigation:*
-  decode errors are rate-limited per device (10/min) before logging, matching
+- **Log volume from a misbehaving Node** flooding the disk. *Mitigation:*
+  decode errors are rate-limited per Node (10/min) before logging, matching
   the quarantine rate limit.
 - **`/health/ready` flapping** during normal MQTT reconnects. *Mitigation:* the
   MQTT check tolerates a disconnect shorter than one reconnect-backoff cycle

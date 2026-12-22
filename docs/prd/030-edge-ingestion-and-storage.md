@@ -1,4 +1,4 @@
-# PRD 030 - Edge Ingestion and Storage
+# PRD 030 - Hub Ingestion and Storage
 
 **Milestone:** M3 · **Status:** DELIVERED · **Depends on:** M1, M2
 
@@ -44,7 +44,7 @@ the mechanism must be right before there is anything to actuate.
 
 ## Non-goals
 
-- Device health and online/offline semantics (M4).
+- Node health and online/offline semantics (M4).
 - Plant state and recommendations (M5).
 - Any command issue or actuation (M6).
 - Cloud sync (M7) - the `pending_cloud_events` table is created here but not
@@ -79,9 +79,9 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 | F-030-03 | Topic parsed before payload; unknown topics dropped with a metric |
 | F-030-04 | Envelope decoded; `v != 1` rejected |
 | F-030-05 | Topic `device_id` vs payload `device_id` mismatch → rejected and quarantined |
-| F-030-06 | `received_at` stamped from the **edge** clock, and is authoritative |
-| F-030-07 | Malformed messages quarantined, capped at 1000 rows, rate-limited to 10/min/device |
-| F-030-08 | Out-of-range fields stored as `NULL` with a `sensor_invalid` device event; the message is **not** discarded |
+| F-030-06 | `received_at` stamped from the **Hub** clock, and is authoritative |
+| F-030-07 | Malformed messages quarantined, capped at 1000 rows, rate-limited to 10/min/Node |
+| F-030-08 | Out-of-range fields stored as `NULL` with a `sensor_invalid` Node event; the message is **not** discarded |
 | F-030-09 | `sequence` regression within a `boot_id` recorded as an event, not rejected |
 | F-030-10 | `boot_id` change recorded as a `boot` event; sequence restart not flagged |
 
@@ -91,11 +91,11 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 |---|---|
 | F-030-20 | `processed_messages(message_id)` is the bounded transport fast path; a conflict is a transport duplicate |
 | F-030-21 | **The transport marker and every effect share one transaction.** Rollback applies nothing. |
-| F-030-22 | Durable effects remain idempotent after marker pruning: telemetry uses `(device_id, batch_id, sample_index)`, actuator state its persisted message identity, command results `command_id`, offline events/gaps `event_id`, and status the per-device boot/sequence/LWT projection |
+| F-030-22 | Durable effects remain idempotent after marker pruning: telemetry uses `(device_id, batch_id, sample_index)`, actuator state its persisted message identity, command results `command_id`, offline events/gaps `event_id`, and status the per-Node boot/sequence/LWT projection |
 | F-030-23 | All writes flow through the single pipeline task |
 | F-030-24 | `SQLITE_BUSY` retried 3× with 50/100/200 ms jitter, then a clean failure that leaves the message unprocessed |
 | F-030-25 | WAL, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON` |
-| F-030-26 | A `command.result` is acknowledged to its device with `command.result.ack` (protocol §5.14) **after** the persisting transaction commits, and for a duplicate result as readily as for a new one. The edge's MQTT session stays clean: durability between device and edge is carried by this acknowledgement, not by broker session state |
+| F-030-26 | A `command.result` is acknowledged to its Node with `command.result.ack` (protocol §5.14) **after** the persisting transaction commits, and for a duplicate result as readily as for a new one. The Hub's MQTT session stays clean: durability between Node and Hub is carried by this acknowledgement, not by broker session state |
 | F-030-27 | A replayed `watering.offline_autonomous` event is charged to the plant named in `detail.plant_id`, resolved and written inside the same transaction as the event. An absent or unknown name falls back to binding-based attribution and is reported; an unknown name never fails the replay |
 
 ### Schema and migrations
@@ -113,7 +113,7 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 | ID | Requirement |
 |---|---|
 | F-030-40 | Graceful shutdown: stop accepting, finish the in-flight transaction, close the pool, exit 0 |
-| F-030-41 | Retention prunes all transport markers older than 7 d. Durable effects have independent stable uniqueness/order; `device.status` uses a bounded per-device boot-generation/sequence/LWT high-water projection, so retained/LWT redelivery cannot refresh state after marker pruning. Synced outbox rows older than 24 h and quarantine beyond 1000 rows are pruned. |
+| F-030-41 | Retention prunes all transport markers older than 7 d. Durable effects have independent stable uniqueness/order; `device.status` uses a bounded per-Node boot-generation/sequence/LWT high-water projection, so retained/LWT redelivery cannot refresh state after marker pruning. Synced outbox rows older than 24 h and quarantine beyond 1000 rows are pruned. |
 | F-030-42 | Every long-running task is supervised; a panic logs, increments `task_panics_total`, and **exits the process non-zero** |
 
 ## Interfaces
@@ -146,9 +146,9 @@ No HTTP interface yet - the read API is M4.
 ## Data model
 
 Exactly the schema in [ADR-004](../adr/004-sqlite-edge-persistence-model.md).
-The canonical pre-release `0001_initial.sql` creates the complete edge schema,
+The canonical pre-release `0001_initial.sql` creates the complete Hub schema,
 including the ingestion tables, stable telemetry and command-result
-effect identities, the bounded per-device status projection, M4 health and
+effect identities, the bounded per-Node status projection, M4 health and
 battery state, plant soft deletion, M5 analysis state, and preset provenance.
 Once the first release or deployment exists, this baseline is immutable and all
 schema changes use new forward-only numbered migrations.
@@ -188,7 +188,7 @@ must demonstrate:
 
 | Failure | Behaviour |
 |---|---|
-| Broker down at startup | edge starts; `/health/ready` not ready (endpoint lands in M4); reconnect loop runs |
+| Broker down at startup | Hub starts; `/health/ready` not ready (endpoint lands in M4); reconnect loop runs |
 | Broker restart | reconnect **and re-subscribe**; retained messages redelivered |
 | Duplicate QoS 1 | transport duplicate is counted; stable effect identity/order also makes a late replay a no-op after marker pruning |
 | Malformed payload | quarantined, pipeline continues |
@@ -208,7 +208,7 @@ can be violated yet (there are no commands until M6):
   `it_duplicate_qos1_creates_one_row`, and again in M6 against commands.
 - **SAFETY-010** - the same boundary, plus F-030-31's fail-fast migration.
 - **SAFETY-005** - F-030-06 establishes `received_at` as authoritative, which is
-  what makes staleness computable in M6. Using device time here would quietly
+  what makes staleness computable in M6. Using Node time here would quietly
   break SAFETY-005 three milestones later.
 - **SAFETY-012** - F-030-08's per-field nulling means a bad EC reading does not
   discard a good moisture reading, and a missing field is `None` rather than a
@@ -248,10 +248,10 @@ counters.
 ## Acceptance criteria
 
 - [x] Simulator telemetry appears in `measurements` with `received_at` set from
-      the edge clock.
+      the Hub clock.
 - [x] Publishing the same `message_id` twice produces one row and increments
       `mqtt_duplicate_messages_total`.
-- [x] Restarting the edge preserves all history; persisted device state is restored
+- [x] Restarting the Hub preserves all history; persisted Node state is restored
       from SQLite.
 - [x] Restarting Mosquitto results in reconnection **and** re-subscription;
       telemetry resumes without operator action.
@@ -264,7 +264,7 @@ counters.
 
 ## Dependencies
 
-- M1 (contract types), M2 (a device to ingest from), M0 (telemetry, config, CI).
+- M1 (contract types), M2 (a Node to ingest from), M0 (telemetry, config, CI).
 
 ## Open questions
 

@@ -60,7 +60,7 @@ is preferred for V1. This ADR records that decision and its consequences.
 ### The UI is a thin client
 
 The Tauri Rust side is deliberately minimal: window lifecycle, persisted
-settings (edge URL, window geometry), and optionally a secret store for a future
+settings (Hub URL, window geometry), and optionally a secret store for a future
 token. It contains:
 
 - **no** irrigation logic
@@ -68,7 +68,7 @@ token. It contains:
 - **no** MQTT client
 - **no** database
 
-Every piece of state the UI displays comes from the Edge REST API, and every
+Every piece of state the UI displays comes from the Hub REST API, and every
 action it takes is an HTTP call. If the UI is closed, deleted, or never
 installed, the system behaves identically - which is the correctness test for
 "thin".
@@ -118,7 +118,7 @@ and watering-event markers. Anything more elaborate is out of V1 scope.
 ### Deployment: on the host, not in Compose
 
 `docker compose up --build` remains the complete definition of the **software
-infrastructure** - Mosquitto, simulator, edge, cloud, PostgreSQL - and is
+infrastructure** - Mosquitto, simulator, Hub, cloud, PostgreSQL - and is
 sufficient for the M8 acceptance environment. The UI is not part of it.
 
 Consequences of that split, all intended:
@@ -128,14 +128,14 @@ Consequences of that split, all intended:
 - The operator runs a normal desktop application rather than opening a browser
   at a port.
 
-The Edge REST API is nonetheless kept **transport-agnostic and CORS-capable**
+The Hub REST API is nonetheless kept **transport-agnostic and CORS-capable**
 (configurable allowed origins, default none) so a browser-hosted Leptos frontend
 could be added later against the same API with no Edge Controller changes.
 Building that second frontend is explicitly out of V1 scope.
 
 ### Security posture for V1
 
-No authentication. The Edge API binds to loopback by default and to the LAN
+No authentication. The Hub API binds to loopback by default and to the LAN
 address when configured. The network boundary is the security boundary, matching
 [ADR-011](011-configuration-and-secrets-model.md) §5. The UI stores no
 credentials because there are none.
@@ -152,7 +152,7 @@ a port, and an SSR runtime to serve one local user, and a browser tab is a worse
 home for a monitoring app that should sit in the tray.
 
 **Axum + Askama + HTMX.** A legitimate, simpler option - server-rendered HTML
-from the edge itself, no wasm. Rejected because it would put presentation
+from the Hub itself, no wasm. Rejected because it would put presentation
 concerns inside the Edge Controller binary, blurring the boundary that keeps the
 control plane auditable, and because chart interactivity would be awkward.
 
@@ -170,7 +170,7 @@ the back door. The Cargo/Trunk workflow avoids Node entirely.
 Positive:
 
 - Zero Node.js anywhere in the repository.
-- One language across firmware, edge, cloud, and UI; types can be shared with
+- One language across firmware, Hub, cloud, and UI; types can be shared with
   the API layer if desired.
 - The UI's inability to bypass safety is structural (no MQTT dependency), not a
   policy.

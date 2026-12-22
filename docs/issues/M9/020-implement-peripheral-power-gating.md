@@ -4,7 +4,7 @@
 
 ## Context
 
-A device that sleeps for fourteen minutes out of every fifteen has achieved
+A Node that sleeps for fourteen minutes out of every fifteen has achieved
 nothing if its RS485 transceiver and soil probe stay powered the whole time. On
 the reference hardware those two parts dominate the idle draw, and they are
 needed for a few hundred milliseconds per cycle.
@@ -26,17 +26,17 @@ settled.
   **board profile** (M9-003), never by this module: a load switch that is
   active-low on one board and active-high on another is a board fact, and
   getting it backwards powers a rail through a whole sleep
-- Separate rails for the RS485 transceiver and the sensor supply, so a device
+- Separate rails for the RS485 transceiver and the sensor supply, so a Node
   with an analogue probe does not power a transceiver it has no use for
 - Rail control in the wake cycle: enable, wait `sensor_warmup_ms`, sample,
   disable - with `disable()` in a guard so an error path cannot leave a rail on
 - `sensor_warmup_ms` from configuration, **no compiled-in default for a specific
   sensor part**
-- A `sensor_warmup_incomplete` device event when a read is attempted before the
+- A `sensor_warmup_incomplete` Node event when a read is attempted before the
   delay has elapsed, so a misconfiguration is visible rather than silent
 - Rails driven off as part of M9-007's boot-safe sequence, alongside the pump
 - Rails left **on** in `AlwaysOn` mode, so gating is a battery-mode behaviour and
-  not a new failure mode for a mains device
+  not a new failure mode for a mains Node
 
 ## Non-goals
 
@@ -91,7 +91,7 @@ and the whole reason M10-011 exists is that nobody knows the real number yet.
 - [ ] `AlwaysOn` mode leaves rails enabled and its behaviour unchanged.
 - [x] No stabilisation constant for any specific sensor part appears in the
       firmware source.
-- [x] A device with no RS485 capability never enables that rail.
+- [x] A Node with no RS485 capability never enables that rail.
 - [x] Rail pins and polarity come from the board profile; `src/app/` and the
       sampling code name no GPIO and no active level.
 

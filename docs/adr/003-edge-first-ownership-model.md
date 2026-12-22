@@ -1,14 +1,14 @@
-# ADR-003 - Edge-first ownership and edge/cloud consistency model
+# ADR-003 - Edge-first ownership and Hub/cloud consistency model
 
 ## Status
 
 Accepted - 2026-08-25. Structural; enforced from M3 onward.
 
 **Amended 2026-08-26 by [ADR-015](015-device-offline-autonomy.md).** This ADR
-originally said the Edge is the only component capable of making irrigation
-decisions. That is now true only while the device can reach the Edge. A device
+originally said the Hub is the only component capable of making irrigation
+decisions. That is now true only while the Node can reach the Hub. A Node
 explicitly provisioned with a validated offline policy may act alone when
-isolated - see §Device isolation below. The edge/cloud relationship described
+isolated - see §Node isolation below. The Hub/cloud relationship described
 here is unchanged.
 
 ## Context
@@ -23,19 +23,19 @@ direction authority flows.
 
 ## Decision
 
-### The edge is the source of truth. The cloud is an append-only replica.
+### The Hub is the source of truth. The cloud is an append-only replica.
 
 | State | Owner | Cloud's role |
 |---|---|---|
-| Measurements | Edge SQLite | receives copies |
-| Device registry, health | Edge | receives copies |
-| Plant profiles, plant config | Edge | receives copies (read-only) |
-| Irrigation state, lockouts | Edge | receives copies |
-| Commands and their results | Edge | receives copies |
+| Measurements | Hub SQLite | receives copies |
+| Node registry, health | Hub | receives copies |
+| Plant profiles, plant config | Hub | receives copies (read-only) |
+| Irrigation state, lockouts | Hub | receives copies |
+| Commands and their results | Hub | receives copies |
 | Cross-site history, long-term analytics | Cloud | owns |
 
 The cloud never originates a command, never pushes configuration, and is never
-consulted during a decision. In V1 the only cloud→edge traffic is an HTTP
+consulted during a decision. In V1 the only cloud→Hub traffic is an HTTP
 response code acknowledging an event batch.
 
 ### Enforced structurally, not by discipline
@@ -60,24 +60,24 @@ straightforward differential test.
 
 ### Consistency model
 
-**Eventual consistency, edge-authoritative, no conflict resolution needed.**
+**Eventual consistency, Hub-authoritative, no conflict resolution needed.**
 
-Because the cloud is append-only and the edge is the only writer for a given
+Because the cloud is append-only and the Hub is the only writer for a given
 `edge_id`, there is no concurrent-write conflict to resolve. Each event carries
-an `event_id` (UUIDv7) that is unique per edge instance; the cloud stores
+an `event_id` (UUIDv7) that is unique per Hub instance; the cloud stores
 `(edge_id, event_id)` with a unique constraint. Replay is a no-op.
 
 There is deliberately **no** "cloud has newer state" case, because there is no
 path by which the cloud could acquire newer state.
 
-### Multiple edge instances
+### Multiple Hub instances
 
 The cloud data model is partitioned by `edge_id` from day one, even though V1
-has exactly one edge. Retrofitting a tenant key into a schema after it has
+has exactly one Hub. Retrofitting a tenant key into a schema after it has
 history is far more expensive than carrying an extra column now. See
 [ADR-005](005-cloud-event-model-and-idempotency.md).
 
-### Device isolation (added by ADR-015)
+### Node isolation (added by ADR-015)
 
 This ADR's original framing had one axis - cloud reachable or not. There are
 three, defined in
@@ -85,9 +85,9 @@ three, defined in
 
 | Mode | Meaning | Who decides irrigation |
 |---|---|---|
-| A - cloud offline | cloud unreachable, LAN fine | **Edge**, unchanged |
-| B - site offline | no internet, LAN fine | **Edge**, unchanged - devices take wall time from the Edge over MQTT, so no internet is needed for clocks |
-| C - device isolated | device cannot reach the Edge | **Device**, from a persisted validated policy, or not at all |
+| A - cloud offline | cloud unreachable, LAN fine | **Hub**, unchanged |
+| B - site offline | no internet, LAN fine | **Hub**, unchanged - Nodes take wall time from the Hub over MQTT, so no internet is needed for clocks |
+| C - Node isolated | Node cannot reach the Hub | **Node**, from a persisted validated policy, or not at all |
 
 The ownership statement below therefore becomes:
 
@@ -104,9 +104,9 @@ protect.
 
 ### What "offline" is allowed to degrade
 
-| Capability | Cloud down | Broker down | Device down |
+| Capability | Cloud down | Broker down | Node down |
 |---|---|---|---|
-| Telemetry ingestion | ✅ works | ❌ stops | ❌ stops for that device |
+| Telemetry ingestion | ✅ works | ❌ stops | ❌ stops for that Node |
 | Local storage | ✅ works | ✅ works | ✅ works |
 | Recommendations | ✅ works | ⚠️ data ages out | ⚠️ ages out |
 | Automatic watering | ✅ works | ⛔ locks out (stale) | ⛔ locks out |
@@ -115,14 +115,14 @@ protect.
 | Long-term history view | ⚠️ local only | ✅ works | ✅ works |
 
 The only capability the cloud outage removes is the cross-site historical view.
-Every degradation caused by broker or device loss is a *lockout*, never a
+Every degradation caused by broker or Node loss is a *lockout*, never a
 silently continuing automation.
 
 ## Alternatives considered
 
-**Cloud-first with an edge cache.** Rejected. It inverts the failure mode: the
+**Cloud-first with a Hub cache.** Rejected. It inverts the failure mode: the
 common case (home Internet flapping) becomes the dangerous case. It also makes
-the cloud a hard dependency for a device that is three metres away from the
+the cloud a hard dependency for a Node that is three metres away from the
 controller, which is absurd on the merits.
 
 **Bidirectional sync with conflict resolution (CRDTs, vector clocks).** Rejected
@@ -133,11 +133,11 @@ in exchange for a capability nothing needs.
 **Cloud-pushed desired state (config from cloud).** Deferred, not rejected. It
 is a genuinely useful feature for a multi-site deployment. It is excluded from
 V1 because it introduces split-brain between local edits and cloud desired
-state, and because it creates a network path that can alter device behaviour -
+state, and because it creates a network path that can alter Node behaviour -
 which needs an authentication story that V1 does not have
 ([ADR-011](011-configuration-and-secrets-model.md) §5). Revisit in M14.
 
-**Edge as a thin MQTT-to-HTTP bridge.** Rejected: it is the cloud-first design
+**Hub as a thin MQTT-to-HTTP bridge.** Rejected: it is the cloud-first design
 wearing a different hat.
 
 ## Consequences
@@ -153,13 +153,13 @@ Positive:
 
 Negative, accepted:
 
-- The edge must implement durable state, idempotency, and crash recovery itself -
+- The Hub must implement durable state, idempotency, and crash recovery itself -
   work that a cloud-first design would push to a managed database. This is the
   substance of M3 and M6 and is a deliberate cost.
 - Two schemas (SQLite and PostgreSQL) must be kept semantically aligned.
   Mitigated by generating both from the same conceptual model in the PRDs and by
   a round-trip test (M7-011).
-- No cross-edge coordination is possible in V1. Acceptable: V1 has one edge.
+- No cross-Hub coordination is possible in V1. Acceptable: V1 has one Hub.
 
 ## Risks
 

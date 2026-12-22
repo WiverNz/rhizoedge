@@ -15,7 +15,7 @@
 
 **2026-12-20, owner decision:** the prototype uses a relative moisture index, not a
 volumetric calibration. Two raw readings from the plant's own pot, "needs water" and
-"watered, drained and settled", become 0 and 100. Edge stores them per plant and probe
+"watered, drained and settled", become 0 and 100. The Hub stores them per plant and probe
 (`POST`/`DELETE /api/v1/plants/{id}/moisture-reference`) and waters automatically only
 below 10. Raw readings stay `uncalibrated` in telemetry, storage and the API, and the
 index is reported apart from them as `moisture_index` with `basis: relative`. A reading
@@ -24,7 +24,7 @@ Absolute calibration, temperature compensation and accuracy tests are deferred.
 
 ### Reference readings, raw
 
-Comparison points only. They are not stored in Edge as calibration references, and the
+Comparison points only. They are not stored in the Hub as calibration references, and the
 sensor stays `uncalibrated`.
 
 | Label | Window, UTC | n | Moisture | Temperature | EC |
@@ -33,11 +33,11 @@ sensor stays `uncalibrated`.
 | Original watered area, approximately 1.5 days later | 2026-12-22 08:41:37-08:50:17 | 6 | **18.4 %** (18.4-18.4) | **21.6 °C** (21.5-21.6) | **164 µS/cm** (164-165) |
 | Previously unwatered area - before watering | 2026-12-22 09:11:06-09:20:59 | 57 | **14.6 %** (14.6-14.7) | **21.9 °C** (21.8-22.0) | **105 µS/cm** (105-106) |
 
-Median (min-max) of one reading about every 10 s. Device `plant-node-579814`, sensor and
+Median (min-max) of one reading about every 10 s. Node `plant-node-579814`, sensor and
 point `soil-1`, plant `test-plant-01`, quality `uncalibrated`, no failed reads. Over the
 last hour moisture stayed within 18.9-19.2 %, while EC rose from 177 to 184.
 
-Row 2 (2026-12-22): probe not moved since row 1. The device now reports about every
+Row 2 (2026-12-22): probe not moved since row 1. The Node now reports about every
 2 minutes, so the 10-minute window holds 6 readings. Over the preceding 3 hours
 (05:52-08:50 UTC, n = 179) moisture stayed within 18.4-18.5 %, temperature
 21.4-21.6 °C and EC 164-166 µS/cm. Against row 1: moisture -0.7 points (-3.7 %),
@@ -63,7 +63,7 @@ Map raw readings to physical units, or refuse.
 ## Scope
 
 - Two-point calibration (`raw_dry`, `raw_wet`) to a linear VWC mapping
-- Calibration stored in device config, versioned
+- Calibration stored in Node config, versioned
 - **Uncalibrated publishes `null`** and raises `calibration_missing`
 - Out-of-calibrated-range readings clamped **and flagged**, never extrapolated
 - Optional linear temperature compensation, default zero
@@ -78,7 +78,7 @@ Map raw readings to physical units, or refuse.
 
 ## Implementation notes
 
-The refuse-when-uncalibrated rule is the safety-relevant one. A device
+The refuse-when-uncalibrated rule is the safety-relevant one. A Node
 shipping raw ADC counts as `moisture_vwc` would produce numbers that pass every
 range check while meaning nothing, and automatic watering would act on them.
 

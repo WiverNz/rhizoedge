@@ -43,17 +43,17 @@ shortcut that fills every placeholder with random bytes:
 ./scripts/gen-dev-env.sh           # writes .env; refuses to clobber an existing one
 ```
 
-There are **seven** placeholders, not one: the edge's broker password, the same
+There are **seven** placeholders, not one: the Hub's broker password, the same
 value again under `RHIZO_EDGE__MQTT__PASSWORD`, and one per entry in
-`DEVICE_IDS`. The two edge values have to match - one is the account the broker
-knows, the other is what the edge connects with, and when they disagree the
+`DEVICE_IDS`. The two Hub values have to match - one is the account the broker
+knows, the other is what the Hub connects with, and when they disagree the
 broker answers `NotAuthorized` and nothing else explains why. The script
 generates one value and writes it to both, and checks that every id in
 `DEVICE_IDS` has the variable the simulator will look for. CI runs the same
 script, so the two paths cannot drift.
 
 `gen-mosquitto-passwd.sh` creates one broker account per entry in `DEVICE_IDS`
-plus the edge's own, and refuses to run while any password is still a
+plus the Hub's own, and refuses to run while any password is still a
 placeholder. It runs `mosquitto_passwd` inside the same `eclipse-mosquitto:2`
 image the broker uses, so nothing needs to be installed locally. Re-running it
 is safe - the file is rebuilt from `.env` each time.
@@ -67,9 +67,9 @@ docker compose -f deploy/docker-compose.yml ps        # expect (healthy)
 
 `verify-mosquitto-acls.sh` asserts what
 [ADR-012](../adr/012-device-identity-and-provisioning.md) promises: anonymous
-and wrong-password connections are refused, a device can use its own
+and wrong-password connections are refused, a Node can use its own
 `rhizo/v1/devices/{device_id}/#` subtree, and it is denied every other
-device's. Configuring an ACL and enforcing one are different things, and a
+Node's. Configuring an ACL and enforcing one are different things, and a
 typo in the pattern leaves a broker that starts cleanly and protects nothing.
 
 The base Compose file starts the complete software topology: Mosquitto, the
@@ -84,7 +84,7 @@ docker compose -f deploy/docker-compose.yml down -v
 This removes all Rhizo Compose volumes and is destructive. The next `up
 --build -d` recreates both databases from their migrations.
 
-To run the edge on the host against the broker instead:
+To run the Hub on the host against the broker instead:
 
 ```bash
 RHIZO_EDGE__MQTT__BROKER_URL=mqtt://localhost:1883 \
@@ -92,7 +92,7 @@ RHIZO_EDGE__LOG__FORMAT=compact \
 cargo run -p edge-controller
 ```
 
-The complete topology exposes the edge on 8080, cloud API on 8081, and the
+The complete topology exposes the Hub on 8080, cloud API on 8081, and the
 development broker on 1883:
 
 ```bash
@@ -120,9 +120,9 @@ useful tasks are:
 - `Rhizo: Edge readiness`
 - `Rhizo: show Edge device state...`
 - `Rhizo: show plant recommendation...` - after the next simulator sample and
-  Edge control tick, inspect the latest decision for a configured plant
-- `Rhizo: show latest measurements...` - inspect the latest value Edge actually
-  persisted for every sensor/point/kind stream of the selected device
+  Hub control tick, inspect the latest decision for a configured plant
+- `Rhizo: show latest measurements...` - inspect the latest value the Hub actually
+  persisted for every sensor/point/kind stream of the selected Node
 - `Rhizo: simulator state`
 - `Rhizo: set soil moisture...`
 - `Rhizo: simulate event...` (leak, tank, restart, missed wake, disconnect, and
@@ -148,10 +148,10 @@ MQTT, Storage, and Full debug compounds are available in **Run and Debug** and
 never prompt during a normal F5 launch.
 
 These tasks call `rhizo-devctl`, a development-only Rust binary. It reads
-`.env`, with the process environment taking precedence. Edge remains governed
+`.env`, with the process environment taking precedence. The Hub remains governed
 by `RHIZO_EDGE__API__BIND`; the simulator and the tool share
 `RHIZO_SIMULATOR__CONTROL_BIND`. Neither address is embedded in a task. An
-unspecified Edge bind such as `0.0.0.0:8080` is converted to the corresponding
+unspecified Hub bind such as `0.0.0.0:8080` is converted to the corresponding
 loopback address only for the client's connection.
 
 Mutation and scenario tasks confirm success from a fresh `/sim/state` read-back,
@@ -167,12 +167,12 @@ the purpose of running them.
 
 To verify a fault without enabling per-message DEBUG logs, run `Rhizo scenario:
 leak while dry`, then `Rhizo: show latest measurements...`. Select the same
-device and confirm its separate persisted streams show dry `soil_moisture` and
+Node and confirm its separate persisted streams show dry `soil_moisture` and
 boolean `leak_state=true`. This is raw M5 inspection only; it does not add an M6
 leak lockout or irrigation interpretation.
 
 The simulator bind must stay loopback because its control API is a local test
-affordance, not a device or production API. A second simulator can still use
+affordance, not a Node or production API. A second simulator can still use
 the existing `--control-port` launch override; the standard presets intentionally
 control the primary simulator named by `.env`.
 
@@ -243,7 +243,7 @@ That last command is worth running after any change to the publish paths. A
 retained message on a `commands/*` topic is a protocol violation and would cause
 repeated watering ([ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md)).
 
-Injecting a command by hand, to test the device's independent veto:
+Injecting a command by hand, to test the Node's independent veto:
 
 ```bash
 mosquitto_pub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" \
@@ -315,14 +315,14 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml \
 At `--time-scale 3600` a full multi-dose cycle with two 15-minute absorption
 waits finishes in about a second, and the whole catalogue in a few minutes.
 
-**Pass `--build`, or run `build` first.** The overlay's edge is a *different
+**Pass `--build`, or run `build` first.** The overlay's Hub is a *different
 binary* from the base topology's: it carries the `e2e-faults` feature, which
 compiles in the process-boundary crash hooks SCEN-051 and SCEN-102 arm, and it
 is tagged `rhizo-edge-edge-controller:e2e` so it can never be mistaken for an
 image anyone might deploy. The runner refuses to start against a build without
 them rather than skipping those two scenarios quietly - one of three startup
 checks, alongside time-scale agreement across the services and proof that each
-device authenticates as itself rather than as the edge principal (ADR-012).
+Node authenticates as itself rather than as the Hub principal (ADR-012).
 
 The overlay also adds a second simulator in battery mode, `battery-node-01`,
 which SCEN-113…SCEN-117 need. It is deliberately not behind a Compose profile:
@@ -366,7 +366,7 @@ PROPTEST_CASES=10000 cargo test -p rhizo-domain safety_006   # hammer one invari
 ```
 
 Broker tests have no default address, because the broker on 1883 may serve a real
-Edge, which would store everything they publish. This starts a throwaway broker
+Hub, which would store everything they publish. This starts a throwaway broker
 with the repository's accounts and ACLs, runs the command and removes it:
 
 ```bash
@@ -461,20 +461,20 @@ packet. Select a focused compound only when that subsystem is the investigation.
 
 ### Expected scenario logs through M5
 
-Simulator scenarios mutate the physical model; they do not create an Edge
-plant, binding, or measurement policy. Plant-level Edge logs therefore require
+Simulator scenarios mutate the physical model; they do not create a Hub
+plant, binding, or measurement policy. Plant-level the Hub logs therefore require
 a configured plant bound to that simulator sensor. After the next published
-sample and 30-second Edge evaluation tick, change-only logging behaves as
+sample and 30-second Hub evaluation tick, change-only logging behaves as
 follows:
 
-| Scenario | Immediate feedback | Expected Edge application log |
+| Scenario | Immediate feedback | Expected Hub application log |
 |---|---|---|
 | `dry plant` | devctl confirms the read-back moisture | `recommendation changed` and `plant state changed` at INFO, only if the configured plant's decision/state actually changes |
 | `leak while dry` | Simulator warns about fault injection; devctl confirms moisture and leak | the same dry-plant transitions if dryness changes the M5 result; **no leak lockout log before M6**, because M5 does not interpret a detected leak as an irrigation lockout |
 | `recover normal` | devctl confirms moisture, leak, tank, connectivity, and remaining faults | recommendation/state recovery at INFO, only if those M5 values change |
-| `battery missed wake` | devctl confirms the active missed-wake fault | `device missed its expected wake` at WARN when the Edge health timer crosses the announced wake deadline |
+| `battery missed wake` | devctl confirms the active missed-wake fault | `device missed its expected wake` at WARN when the Hub health timer crosses the announced wake deadline |
 
-Edge also logs device connectivity/reconciliation events from their persisted
+Hub also logs Node connectivity/reconciliation events from their persisted
 M4 transitions, configuration drift detection/recovery, measurement-threshold
 warning/recovery, and stale telemetry. Repeated status, telemetry, replay, and
 steady evaluation ticks do not create INFO events. Use
@@ -504,14 +504,14 @@ logging a per-message event at the wrong level
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Edge starts, no telemetry | broker auth failure | check `.env`; `docker compose logs mosquitto` |
+| Hub starts, no telemetry | broker auth failure | check `.env`; `docker compose logs mosquitto` |
 | `SQLITE_BUSY` under load | two writers | all writes go through the pipeline task ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)) |
 | `sqlx` compile errors after a schema change | stale offline cache | `cargo sqlx prepare` (§9) |
-| Plant never leaves `Lock(StaleData)` | simulator not publishing, or scale mismatch | check `--sensors`; confirm edge and simulator use the same `--time-scale` |
+| Plant never leaves `Lock(StaleData)` | simulator not publishing, or scale mismatch | check `--sensors`; confirm Hub and simulator use the same `--time-scale` |
 | Plant never waters despite dry soil | `auto_watering_enabled` is `false` | it defaults to false by design ([ADR-011](../adr/011-configuration-and-secrets-model.md)) |
 | Watering cycle never completes in a test | real time, not virtual | set `--time-scale` |
 | `pending_cloud_events` grows forever | `cloud.enabled=true` with no cloud running | set it to `false`, or start the cloud |
-| Device rejects every command | `clock_synced: false` | confirm the edge is publishing `edge.time` on the device's `time` topic; in the simulator, clear the `clock-unsync` fault |
+| Node rejects every command | `clock_synced: false` | confirm the Hub is publishing `edge.time` on the Node's `time` topic; in the simulator, clear the `clock-unsync` fault |
 
 ---
 
@@ -553,7 +553,7 @@ cargo test --all-features            # 139 tests, seconds
 ```
 
 This is where SAFETY-001, -002, -007, -011, -012, -013, -015, -016, -019, -020
-and -021 are covered for the device, where the simulator/firmware conformance
+and -021 are covered for the Node, where the simulator/firmware conformance
 suite lives, and where the structural board-isolation checks run. **If you touch
 either shared crate, run it** - the conformance suite is what catches the
 firmware and the simulator drifting apart, and no type system does that job.
@@ -589,7 +589,7 @@ runner.
 *throughput* but leave `nproc` inside the containers reporting the host's core
 count, so their runtimes stay sized for a machine they no longer have. That is
 oversubscription a runner never experiences, and it invents failures: it
-produced a battery-intent "failure" that the edge's own log flatly contradicted.
+produced a battery-intent "failure" that the Hub's own log flatly contradicted.
 
 Pin the containers instead, so `nproc` inside them really is 2:
 

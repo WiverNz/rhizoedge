@@ -41,7 +41,7 @@ This is **SAFETY-022**.
   issue needs to touch one of them, the design is wrong and the answer is not to
   touch it.
 - Any override, force, or bypass parameter.
-- Any adaptive influence on `OfflinePolicy`, which is the device's, or on a
+- Any adaptive influence on `OfflinePolicy`, which is the Node's, or on a
   cooldown, budget, staleness threshold, or lockout.
 
 ## Dependencies
@@ -88,7 +88,7 @@ the reason there is no "the model asked for more, so allow more" path anywhere.
 - [ ] A proposal that would cross the rolling cap is refused with today's reason.
 - [ ] A smaller adaptive dose that fits under the cap is issued, and the 24-hour
       total still never exceeds `max_daily_ml`.
-- [ ] The cooldown, the cycle dose limit, the TTL, and the device gate are
+- [ ] The cooldown, the cycle dose limit, the TTL, and the Node gate are
       unaffected.
 - [ ] The corrected comments cite F-050-23.
 - [ ] No override, force, or bypass parameter exists on any path touched.

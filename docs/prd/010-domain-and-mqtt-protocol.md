@@ -4,7 +4,7 @@
 
 > **Revised 2026-08-26, before implementation.** Scope grew to cover the typed
 > `MeasurementKind` model and batched telemetry
-> ([ADR-017](../adr/017-extensible-measurement-model.md)), device capability
+> ([ADR-017](../adr/017-extensible-measurement-model.md)), Node capability
 > declaration ([ADR-016](../adr/016-plant-binding-and-policy-model.md)), the
 > offline policy and event payloads, and the new `rhizo-policy` crate
 > ([ADR-015](../adr/015-device-offline-autonomy.md)). Issues M1-014…M1-018 were
@@ -24,14 +24,14 @@
 ## Summary
 
 Define the shared wire contract (`rhizo-mqtt-contract`) and the pure domain
-types (`rhizo-domain`). This is the contract that lets the simulator, the edge,
+types (`rhizo-domain`). This is the contract that lets the simulator, the Hub,
 and the firmware be written independently and interoperate, and it is the crate
 the firmware imports.
 
 ## Problem
 
 Every later milestone depends on these types. Getting them wrong is expensive:
-the protocol is the one thing that cannot be changed cheaply once devices exist
+the protocol is the one thing that cannot be changed cheaply once Nodes exist
 in pots. Two specific dangers:
 
 1. A contract crate that accidentally requires `std` cannot be used by firmware,

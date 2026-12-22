@@ -8,7 +8,7 @@
 ## Context
 
 PRD 100 F-100-20 through F-100-25. Distinct error kinds, distinct counters,
-and a health state that reaches the edge as a lockout.
+and a health state that reaches the Hub as a lockout.
 
 ## Goal
 
@@ -24,7 +24,7 @@ Handle sensor failures without stalling telemetry.
 
 ## Non-goals
 
-- Deciding what unhealthy means - that is the edge's gate (M6-004).
+- Deciding what unhealthy means - that is the Hub's gate (M6-004).
 
 ## Dependencies
 
@@ -37,7 +37,7 @@ can map a range of raw values to the same displayed value, masking a genuinely
 frozen sensor.
 
 The telemetry loop must survive a bus that never responds. A blocking read
-without a timeout would take the whole device down.
+without a timeout would take the whole Node down.
 
 ## Acceptance criteria
 
@@ -46,7 +46,7 @@ without a timeout would take the whole device down.
 - [ ] Stuck detection operates on raw readings.
 - [ ] A persistently failing bus does not stall telemetry.
 - [ ] Recovery clears the unhealthy state.
-- [ ] Unhealthy state reaches the edge and produces `SensorFault`.
+- [ ] Unhealthy state reaches the Hub and produces `SensorFault`.
 
 ## Verification
 

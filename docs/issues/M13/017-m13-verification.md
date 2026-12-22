@@ -13,7 +13,7 @@ Verify every PRD 130 acceptance criterion.
 
 ## Scope
 
-- Full gate plus multi-device scenarios
+- Full gate plus multi-Node scenarios
 - Install on a real Pi, reboot, verify recovery
 - Verify backup and restore fidelity
 - Update ROADMAP.md; record the report
@@ -47,21 +47,21 @@ Two verifications carry the weight: cross-plant isolation (a new class of bug
 at this scale) and a real Pi reboot recovery (the difference between a
 deployment and a demonstration).
 
-Note plainly in the report that the Edge API still has no authentication - at 20
+Note plainly in the report that the Hub API still has no authentication - at 20
 plants across a household, that limitation becomes more consequential and should
 be the first thing addressed for any non-trusted network.
 
 ## Acceptance criteria
 
-- [ ] 5 simulated devices and 10 plants operate independently.
+- [ ] 5 simulated Nodes and 10 plants operate independently.
 - [ ] **SCEN-080 passes.**
 - [ ] `rhizo-provision new` produces working credentials in one command.
-- [ ] Provisioning refuses to reuse a device id without `--force`.
+- [ ] Provisioning refuses to reuse a Node id without `--force`.
 - [ ] A leak produces exactly one notification.
 - [ ] A dead notification channel does not delay the control loop.
 - [ ] The system survives a Pi reboot and resumes.
 - [ ] Backup and restore reproduce identical row counts and watering history.
-- [ ] Two devices on one reservoir: the lowest reading governs.
+- [ ] Two Nodes on one reservoir: the lowest reading governs.
 - [ ] 20 plants evaluate within one tick period.
 - [ ] The UI is legible at 20 plants.
 - [ ] ROADMAP.md updated; report records the authentication limitation.
@@ -76,7 +76,7 @@ cargo test --test integration multi_device
 
 ## Tests required
 
-- Full suite plus multi-device scenarios and the Pi checklist.
+- Full suite plus multi-Node scenarios and the Pi checklist.
 
 ## Documentation impact
 

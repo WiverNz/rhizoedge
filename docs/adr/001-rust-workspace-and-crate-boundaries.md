@@ -7,7 +7,7 @@ Accepted - 2026-08-25. Implemented in M0/M1.
 ## Context
 
 Rhizo Edge has five deliverables that share meaning but not runtime: an ESP32
-firmware, a host simulator, an edge service, a cloud service, and a desktop UI.
+firmware, a host simulator, a Hub service, a cloud service, and a desktop UI.
 Two constraints shape the layout:
 
 1. **The firmware and the host services cannot live in the same Cargo
@@ -50,7 +50,7 @@ CI job.
 | `rhizo-cloud-client` | lib | domain | HTTP client for the cloud |
 | `rhizo-testkit` | lib | domain, mqtt-contract, storage | fixtures, TestClock, assertions |
 | `edge-controller` | bin | all of the above | the control plane |
-| `device-simulator` | bin | mqtt-contract, telemetry, testkit | the reference device |
+| `device-simulator` | bin | mqtt-contract, telemetry, testkit | the reference Node |
 | `cloud-api` | bin | mqtt-contract, telemetry | ingest + read APIs |
 
 ### The five boundary rules
@@ -63,8 +63,8 @@ CI job.
    parameter (`MonotonicMillis`).
 3. `rhizo-domain` performs **no I/O and never reads a clock directly**. Every
    decision function is pure: `fn(inputs) -> decision`. It links `rhizo-policy`
-   so the Edge can validate a policy before publishing it and predict what an
-   isolated device will do.
+   so the Hub can validate a policy before publishing it and predict what an
+   isolated Node will do.
 4. `rhizo-storage` holds transactions but **no decisions**.
 5. Binaries depend on libraries. Libraries never depend on binaries. Integration
    tests are the only thing allowed to depend on `edge-controller`.

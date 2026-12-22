@@ -64,7 +64,7 @@ convention rather than a boundary, and the cost lands in M10-M14.
 **The pending-result ledger is the one host-testable thing most likely to be
 skipped.** It needs no board - fill it with fake adapters and the behaviour is
 reachable in seconds - but it is invisible in normal operation, so it only ever
-shows up in the field, during an edge outage, as a plant that was watered twice.
+shows up in the field, during a Hub outage, as a plant that was watered twice.
 Do not accept "bounded, evicts oldest" as an answer inherited from the simulator
 or from M9-017's event buffer; the reasoning for both is written out in M9-011
 and neither transfers. If the M9 report cannot state what happens when the
@@ -106,7 +106,7 @@ Host tests complement, but do not replace, the physical criteria below.
 - [x] **With a board:** a duplicate `command_id` across a power cycle is deduplicated. (Real ESP32-C3 NVS and virtual execution, October 16-17; report §13. No GPIO/pump claim.)
 - [ ] **With a board:** an oversized command is clamped or rejected.
 - [ ] **With a board:** HIL-1 passes with transient capture (DMM alone is insufficient).
-- [x] **With a board:** blocking the `time` topic (or disconnecting the edge) refuses commands with `clock_unsynced` while telemetry continues.
+- [x] **With a board:** blocking the `time` topic (or disconnecting the Hub) refuses commands with `clock_unsynced` while telemetry continues.
 - [x] Documentation updated; report recorded.
 
 ## Verification
@@ -125,7 +125,7 @@ espflash flash target/riscv32imc-esp-espidf/release/esp32-node --monitor
 ## Documentation impact
 
 - ADR-007.
-- [ADR-014](../../adr/014-failure-and-retry-policy.md) §Device-side
+- [ADR-014](../../adr/014-failure-and-retry-policy.md) §Node-side
   pending-result ledger - record the saturation decision.
 - [PRD 090](../../prd/090-esp32-rust-firmware.md) Open question 5 - mark it
   resolved.

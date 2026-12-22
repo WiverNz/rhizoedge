@@ -15,7 +15,7 @@ Specify what v2 must provide, without implementing it.
 
 - Binary encoding requirements (CBOR or postcard) and expected payload sizes
 - Envelope reduction: DevEUI implies `device_id`, shortened `message_id`
-- **Command delivery to a sleeping device**: poll-on-wake versus downlink window
+- **Command delivery to a sleeping Node**: poll-on-wake versus downlink window
 - **TTL semantics without a reliable clock** - the hardest problem
 - Last Will replaced by an expected next-contact time
 - The gateway translation boundary
@@ -33,9 +33,9 @@ Specify what v2 must provide, without implementing it.
 The TTL problem is the genuinely hard one and should be presented as such
 rather than resolved prematurely. The V1 answer - refuse if unsynced - would
 mean a battery node never waters. Options include a wake-count TTL, a
-device-verified sequence horizon, or accepting monitoring-only field devices.
+Node-verified sequence horizon, or accepting monitoring-only field Nodes.
 
-Monitoring-only field devices are a legitimate product and should be named as an
+Monitoring-only field Nodes are a legitimate product and should be named as an
 option, not treated as a failure.
 
 ## Acceptance criteria
@@ -46,7 +46,7 @@ option, not treated as a failure.
 - [ ] **TTL alternatives are analysed, none prematurely chosen.**
 - [ ] The Last Will replacement is specified.
 - [ ] The gateway translation boundary is defined.
-- [ ] Monitoring-only field devices are named as a legitimate option.
+- [ ] Monitoring-only field Nodes are named as a legitimate option.
 
 ## Verification
 

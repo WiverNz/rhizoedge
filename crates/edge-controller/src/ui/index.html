@@ -45,7 +45,7 @@
 <section>
   <h2>Supervised watering</h2>
   <button id="stop" type="button">STOP PUMP</button>
-  <p class="dim">Stop also disables the pump. It stays disabled after a device reset until you enable it again. Keep the pump power plug within reach.</p>
+  <p class="dim">Stop also disables the pump. It stays disabled after a Node reset until you enable it again. Keep the pump power plug within reach.</p>
   <form id="water">
     <label>Dose, ml <input id="ml" type="number" min="0.5" max="80" step="0.5" value="5" required></label>
     <button>Water now</button>
@@ -61,7 +61,7 @@
     <label>Pause between runs, s <input id="pause" type="number" min="0" max="86400" step="1" value="60" required></label>
     <button>Save and enable pump</button>
   </form>
-  <p class="dim">These are the last values saved in this browser, not values read from the device.</p>
+  <p class="dim">These are the last values saved in this browser, not values read from the Node.</p>
 </section>
 
 <script>
@@ -119,7 +119,7 @@ async function refresh() {
     deviceId = plant.bindings[0]?.device_id ?? null;
     const device = devices.find(d => d.device_id === deviceId);
     $("device").textContent = !device ? "No sensor is bound to this plant."
-      : device.device_id + ": " + device.status + (device.stale ? ", readings are stale" : "")
+      : (device.name ? device.name + " (" + device.device_id + ")" : device.device_id) + ": " + device.status + (device.stale ? ", readings are stale" : "")
         + (device.sensors.some(s => !s.healthy) ? ", sensor fault" : "")
         + (plant.has_actuator ? "" : ". No pump is bound.");
     $("device").className = !device || device.status !== "online" || device.stale ? "bad" : "dim";
@@ -137,7 +137,7 @@ async function refresh() {
     if (plant.lockouts?.length)
       $("readings").append(element("div", "Locked: " + plant.lockouts.map(l => l.reason).join(", "), "bad"));
   } catch (error) {
-    $("device").textContent = "Edge is not answering: " + error.message;
+    $("device").textContent = "Hub is not answering: " + error.message;
     $("device").className = "bad";
   }
 }
@@ -154,7 +154,7 @@ $("references").onsubmit = async event => {
   } catch (error) { say(error.message, true); }
 };
 
-// Every device gets the stop, so it works even when nothing is selected.
+// Every Node gets the stop, so it works even when nothing is selected.
 $("stop").onclick = async () => {
   say("Stopping…");
   try {
@@ -174,20 +174,20 @@ $("water").onsubmit = async event => {
   try {
     const issued = await api("POST", "/plants/" + encodeURIComponent(plant.plant_id) + "/water", { ml, mode: "manual" });
     if (!issued.command_id) return say("Accepted: " + issued.status);
-    say("Sent, waiting for the device…");
+    say("Sent, waiting for the Node…");
     for (let i = 0; i < 60; i++) {
       await new Promise(done => setTimeout(done, 500));
       const command = await api("GET", "/commands/" + issued.command_id);
       if (!["issued", "published"].includes(command.status))
-        return say("Device: " + command.status + (command.reason ? " (" + command.reason + ")" : ""), command.status !== "completed");
+        return say("Node: " + command.status + (command.reason ? " (" + command.reason + ")" : ""), command.status !== "completed");
     }
-    say("No answer from the device yet.", true);
+    say("No answer from the Node yet.", true);
   } catch (error) { say(error.message, true); }
 };
 
 $("limits").onsubmit = async event => {
   event.preventDefault();
-  if (!deviceId) return say("No device for this plant.", true);
+  if (!deviceId) return say("No Node for this plant.", true);
   const saved = { rate: $("rate").value, run: $("run").value, pause: $("pause").value };
   try {
     const device = devices.find(d => d.device_id === deviceId);

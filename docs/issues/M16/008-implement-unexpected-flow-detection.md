@@ -25,15 +25,15 @@ locally and immediately, and make the fault survive a reconnect.
 - Flow observed with no authorised actuation → the same fault class, raised from
   the idle sampling path.
 - Cumulative flow beyond the plausible bound during either → the same fault.
-- The fault buffered as a device event so an isolated device's fault survives and
+- The fault buffered as a Node event so an isolated Node's fault survives and
   replays.
 - `RejectReason::UnexpectedFlow` on every subsequent command.
 - The fault latched until reboot **and** an explicit operator clear.
 
 ## Non-goals
 
-- Edge-side lockout and recovery. M16-011.
-- Distinguishing *why* - siphon, stuck valve, welded relay. The device's job is
+- Hub-side lockout and recovery. M16-011.
+- Distinguishing *why* - siphon, stuck valve, welded relay. The Node's job is
   to stop and say so; diagnosis needs hands.
 - New hardware. The desirable production answer is a normally-closed solenoid,
   documented in PRD 160 §Hardware hard stop and deliberately not built here.
@@ -58,11 +58,11 @@ alone does not mean anyone looked at the tube.
 
 The idle detector must not cost a battery node its sleep. Sample the witness on
 the existing telemetry cadence rather than continuously, and accept that an
-unauthorised flow on a sleeping device is detected at the next wake - which is
+unauthorised flow on a sleeping Node is detected at the next wake - which is
 still far earlier than an empty reservoir. Say so explicitly rather than
 implying continuous vigilance the power budget cannot fund.
 
-Publish the event through the buffered ring, not only live. An isolated device
+Publish the event through the buffered ring, not only live. An isolated Node
 that detects a siphon and then cannot reach the broker must still report it on
 reconnect; a fault that only exists while the network is up is a fault that
 misses the outages it matters most during.
@@ -97,7 +97,7 @@ cargo test safety_024
 
 ## Documentation impact
 
-- `docs/architecture/safety-invariants.md`: SAFETY-024's device half.
+- `docs/architecture/safety-invariants.md`: SAFETY-024's Node half.
 - `docs/architecture/failure-model.md`: siphon and stuck-valve rows.
 - `docs/protocol/mqtt-v1.md` §5.4: the new event kind's detail.
 

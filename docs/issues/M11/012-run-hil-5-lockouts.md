@@ -20,7 +20,7 @@ Verify leak and tank lockouts physically.
 - **`POST /water` while wet -> 409**
 - Clear while wet -> 409; clear when dry -> succeeds
 - Leak during an active dose -> pump stops, partial delivery recorded
-- Drain the reservoir -> lockout; device refuses independently
+- Drain the reservoir -> lockout; Node refuses independently
 - Disconnect the tank sensor -> lockout
 - Disconnect the soil probe -> `SensorFault`; **manual watering still works**
 
@@ -49,7 +49,7 @@ claim the deferred full scope passed.
 - [ ] `POST /water` returns 409 while wet.
 - [ ] Clearing while wet returns 409; clearing when dry succeeds.
 - [ ] A leak during a dose stops the pump and records partial delivery.
-- [ ] A drained reservoir locks out and the device refuses independently.
+- [ ] A drained reservoir locks out and the Node refuses independently.
 - [ ] A disconnected tank sensor locks out.
 - [ ] **A disconnected soil probe blocks automatic but permits manual watering.**
 

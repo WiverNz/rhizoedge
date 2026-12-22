@@ -56,7 +56,7 @@ sleep honestly.
 
 **Sleep is entered from one place, and only from the top of the loop.** A
 `deep_sleep()` call reachable from a command handler or an error path is how a
-device sleeps with the pump energised. The state machine must make that
+Node sleeps with the pump energised. The state machine must make that
 unrepresentable rather than merely unlikely.
 
 The RTC-retained struct is the delicate part. `#[link_section = ".rtc.data"]`

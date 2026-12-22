@@ -7,10 +7,10 @@ M11 completion. Build a minimal single-plant interface on the development host
 using the existing Rust UI decision. Show measurements and age/health, configure
 bindings/thresholds and watering limits, manually water or stop, and display
 refusals/faults and connection loss. Enable automation only with the limits visible.
-The UI never bypasses Edge or talks directly to MQTT/hardware.
+The UI never bypasses Hub or talks directly to MQTT/hardware.
 
 M12-001/002/003/004/006/008/010/013/014/019 form the prototype slice. Keep editors
-and views minimal. Rich device views, charts, cloud/offline history, fleet/sleep
+and views minimal. Rich Node views, charts, cloud/offline history, fleet/sleep
 presentation, installers and multi-platform UI CI (other issues) are deferred,
 not passed. Detailed full-UI requirements below remain backlog reference; they
 do not gate the minimal exit.
@@ -36,7 +36,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > - **A monitoring-only plant shows no watering UI at all** - not disabled
 >   controls, which suggest water is possible (SAFETY-018).
 >
-> Unchanged: the UI sends every change through the Edge API, has no MQTT
+> Unchanged: the UI sends every change through the Hub API, has no MQTT
 > dependency, duplicates no safety evaluation, and offers no override control.
 > **Grafana does not replace this UI** - it is an optional engineering dashboard
 > ([ADR-010](../adr/010-observability-strategy.md)), and a chart cannot express a
@@ -59,11 +59,11 @@ why - particularly why it refused to do something.
 ## Goals
 
 1. A native desktop app with no JavaScript toolchain anywhere.
-2. Current state and history for every plant and device.
+2. Current state and history for every plant and Node.
 3. Recommendations with their reasons rendered legibly.
 4. Manual watering and automation toggles that cannot bypass safety.
 5. Lockouts shown prominently with their reason and what clears them.
-6. Edge and cloud health, including pending sync.
+6. Hub and cloud health, including pending sync.
 
 ## Non-goals
 
@@ -123,13 +123,13 @@ a pump to a program, and the limits should be visible at that moment.
 
 | ID | Requirement |
 |---|---|
-| F-120-10 | Overview: plants, states, latest moisture, lockouts, device online count, cloud sync |
+| F-120-10 | Overview: plants, states, latest moisture, lockouts, Node online count, cloud sync |
 | F-120-11 | Plant detail: current values, state, recommendation with reasons, water budget, last watering |
 | F-120-12 | Charts: moisture, EC, weight over selectable ranges, with the target band shaded and watering events marked |
 | F-120-13 | Watering history with mode, requested, delivered, and status |
-| F-120-14 | Device page: online state, firmware, sample age, sensor health, config drift, hard limits |
+| F-120-14 | Node page: online state, firmware, sample age, sensor health, config drift, hard limits |
 | F-120-15 | Profile editor with **client-side validation mirroring the server's**, and server 422 errors rendered specifically |
-| F-120-16 | Events view: device events with severity |
+| F-120-16 | Events view: Node events with severity |
 | F-120-17 | Sync view: pending count, last success, quarantined events |
 | F-120-18 | Binding editor supports sensor roles and only declared capabilities; an optional actuator binding makes monitoring-only plants first class |
 | F-120-19 | Per-measurement policies expose target, warning, critical, freshness, hysteresis, and confirmation settings without treating alert bands as actuation rules |
@@ -146,13 +146,13 @@ a pump to a program, and the limits should be visible at that moment.
 | F-120-25 | Automation toggle shows dose, daily cap, and cooldown before enabling |
 | F-120-26 | Stale data is shown as stale - a greyed value with its age, never a fresh-looking number |
 | F-120-27 | The manual/automatic privilege difference is explained where it matters (manual works with a faulty sensor; nothing works during a leak) |
-| F-120-40 | A **sleeping** device is rendered as a normal operating state - "Sleeping - next wake expected around 14:45" - with no error colour, warning icon, or offline treatment |
+| F-120-40 | A **sleeping** Node is rendered as a normal operating state - "Sleeping - next wake expected around 14:45" - with no error colour, warning icon, or offline treatment |
 | F-120-41 | An **overdue** sleeper is rendered as "Offline unexpectedly" with its missed-wake count and how long it has been overdue; the two treatments are visually distinct, not one treatment with different words |
-| F-120-42 | A held dose renders as "Pending until device wakes" with the expected delivery time - **never a spinner, never "sent"** - and the delay is stated on the control **before** the request, not after |
+| F-120-42 | A held dose renders as "Pending until Node wakes" with the expected delivery time - **never a spinner, never "sent"** - and the delay is stated on the control **before** the request, not after |
 | F-120-43 | A second water request renders the 409 as "a dose is already waiting for this plant", not as a generic failure; `expired_before_wake` and `refused` appear in history with their reason |
-| F-120-44 | Last-known readings for a sleeping device are shown greyed with their age, since data a few minutes old is normal here rather than suspect (F-120-26's treatment, applied) |
-| F-120-45 | **No control wakes a device, expedites a dose, or cancels an intent.** The first two have no mechanism; the third is an open question in [PRD 060](060-irrigation-control-and-safety.md) |
-| F-120-46 | A monitoring-only **battery** plant shows no watering control at all - F-120-24 and SAFETY-018 re-verified for a device class that makes the case common |
+| F-120-44 | Last-known readings for a sleeping Node are shown greyed with their age, since data a few minutes old is normal here rather than suspect (F-120-26's treatment, applied) |
+| F-120-45 | **No control wakes a Node, expedites a dose, or cancels an intent.** The first two have no mechanism; the third is an open question in [PRD 060](060-irrigation-control-and-safety.md) |
+| F-120-46 | A monitoring-only **battery** plant shows no watering control at all - F-120-24 and SAFETY-018 re-verified for a Node class that makes the case common |
 
 ### Technical
 
@@ -160,7 +160,7 @@ a pump to a program, and the limits should be visible at that moment.
 |---|---|
 | F-120-30 | Polling every 5 s for the open view; no WebSockets |
 | F-120-31 | Charts are inline SVG generated in Leptos - **no JS charting library** |
-| F-120-32 | Edge base URL configurable and persisted |
+| F-120-32 | Hub base URL configurable and persisted |
 | F-120-33 | Connection loss shows a clear banner and stops silently retrying forever |
 | F-120-34 | No MQTT client dependency - the shortcut must not compile |
 | F-120-35 | Connectivity shows connected/isolated/reconciling, desired/applied offline-policy versions, and whether autonomous control is enabled |
@@ -200,7 +200,7 @@ unchanged by it.
 
 ## Interfaces
 
-Consumes the Edge REST API
+Consumes the Hub REST API
 ([http-api-boundaries.md](../protocol/http-api-boundaries.md) §2) exclusively.
 `/api/v1/overview` is the one composite endpoint, existing for this app.
 
@@ -216,7 +216,7 @@ That is the whole Tauri surface. Anything more would be logic in the wrong place
 ## Data model
 
 None. The UI holds no authoritative state. In-memory view state only; window
-geometry and edge URL persisted by Tauri.
+geometry and Hub URL persisted by Tauri.
 
 ## State model
 
@@ -237,12 +237,12 @@ them would teach the operator to distrust correct behaviour.
 
 | Failure | UI behaviour |
 |---|---|
-| Edge unreachable | banner "Cannot reach controller at {url}"; last-known data greyed with its age; **never a blank screen** |
+| Hub unreachable | banner "Cannot reach controller at {url}"; last-known data greyed with its age; **never a blank screen** |
 | 409 on an action | specific lockout reason and what clears it |
 | 422 on a profile save | the violated rule inline on the field |
 | 503 (not ready) | "Controller starting" with the failing readiness checks listed |
 | Slow response | spinner after 500 ms; timeout at 10 s |
-| Clock skew between app and edge | timestamps rendered from edge values, never recomputed locally |
+| Clock skew between app and Hub | timestamps rendered from Hub values, never recomputed locally |
 | WebView2 missing on Windows | the installer bootstraps it; documented |
 
 The "never a blank screen" rule matters: an operator checking on a plant during
@@ -255,7 +255,7 @@ The UI enforces no invariant - it **must be incapable of violating one**.
 Structural guarantees:
 
 - **No MQTT dependency** (F-120-34). `UI → MQTT pump command` does not compile.
-- **Every action goes through the Edge API**, which runs the domain safety gate
+- **Every action goes through the Hub API**, which runs the domain safety gate
   ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 - **No override control exists** (F-120-24). Not hidden, not behind a flag -
   absent.
@@ -272,7 +272,7 @@ refusal as a bug, produces exactly the wrong human response.
 ## Observability
 
 The UI consumes observability rather than producing it: pending sync count, last
-cloud success, device online state, control loop health, and device events are
+cloud success, Node online state, control loop health, and Node events are
 all rendered from the API.
 
 Local logging to a file for troubleshooting the app itself. No telemetry is sent
@@ -293,7 +293,7 @@ project excludes ([strategy.md](../testing/strategy.md) §11).
 
 ## Acceptance criteria
 
-- [ ] Minimal single-plant interface runs on the development host through Edge REST only.
+- [ ] Minimal single-plant interface runs on the development host through Hub REST only.
 - [ ] Current measurements, freshness and faults are visible.
 - [ ] Bindings, thresholds and dose/cap/cooldown settings can be configured using existing APIs.
 - [ ] Manual water and stop work; refusal and disconnected states are clear.
@@ -305,7 +305,7 @@ Charts, installers, additional platforms and rich history/fleet/cloud views rema
 ## Dependencies
 
 - M6 (there must be state and actions worth showing).
-- M4 (device API), M5 (plant API and recommendations), M7 (sync status).
+- M4 (Node API), M5 (plant API and recommendations), M7 (sync status).
 - M11 is not a hard dependency - the UI works against the simulator - but the
   full picture needs real hardware.
 
@@ -316,7 +316,7 @@ Charts, installers, additional platforms and rich history/fleet/cloud views rema
    most of the value. Scope decided in M12-007.
 2. **Whether to bundle the edge controller inside the Tauri app** for a
    single-binary home deployment. Appealing, but it would blur the boundary that
-   keeps the control plane auditable and would make the edge's lifetime the
+   keeps the control plane auditable and would make the Hub's lifetime the
    app's lifetime - a closed laptop must not stop watering. Rejected for V1,
    recorded here because it will be asked.
 3. **Code signing and distribution.** V1 ships unsigned local builds. Documented,

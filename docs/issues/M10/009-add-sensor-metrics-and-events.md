@@ -12,7 +12,7 @@ real faults that need diagnosis at a distance.
 
 ## Goal
 
-Make sensor behaviour observable from the edge.
+Make sensor behaviour observable from the Hub.
 
 ## Scope
 

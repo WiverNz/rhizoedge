@@ -7,7 +7,7 @@
 
 ## Context
 
-M5-017 and M5-018 give the edge a species catalogue and a way to materialise it.
+M5-017 and M5-018 give the Hub a species catalogue and a way to materialise it.
 This is the surface that makes it usable: search for a species, take the
 recommended settings, then **review and edit them before anything is saved**.
 
@@ -37,13 +37,13 @@ save - with the manual path untouched.
   reached by dismissing the preset flow
 - Applying to an already-configured plant shows the field-level diff M5-018
   returns and requires confirmation
-- A validation rejection from the edge renders its reason against the offending
+- A validation rejection from the Hub renders its reason against the offending
   field
 - **Monitoring-only plants are a normal target**: the flow completes for a plant
   with no actuator, showing its measurement thresholds and **no watering
   control at all** - not a disabled one
 - The review screen shows thresholds **per measurement kind**, resolved against
-  the plant's existing bindings; it offers no sensor or device picker
+  the plant's existing bindings; it offers no sensor or Node picker
 
 ## Non-goals
 
@@ -67,7 +67,7 @@ asterisk or a tooltip is not enough - this is the one screen where the
 distinction changes what someone does.
 
 **Nothing is written before the review screen is confirmed.** The draft is built
-client-side from the preset the edge returned; the write happens once, on
+client-side from the preset the Hub returned; the write happens once, on
 confirm. A flow that creates the plant first and then edits it leaves a
 half-configured plant behind whenever someone changes their mind, and on a
 system that will later water things, a half-configured plant is worse than none.
@@ -102,10 +102,10 @@ existing control.
 - [ ] Catalogue version, source, and licence are visible on the review screen.
 - [ ] "Configure manually" reaches the full editor without going through a preset.
 - [ ] Re-applying to a configured plant shows the field-level diff and requires confirmation.
-- [ ] A 422 from the edge renders against the field that caused it.
+- [ ] A 422 from the Hub renders against the field that caused it.
 - [ ] Automation is still off after a plant is created from a preset.
 - [ ] The flow completes for a plant with **no actuator**, showing thresholds and **no watering control at all**.
-- [ ] The review screen offers **no sensor or device picker**; an unbound kind is shown as unconfigured with a route to the binding editor.
+- [ ] The review screen offers **no sensor or Node picker**; an unbound kind is shown as unconfigured with a route to the binding editor.
 - [ ] **No override control and no watering action exists anywhere in this flow.**
 - [ ] The flow works with no internet connection.
 

@@ -1,15 +1,15 @@
-# Issue M9-004 - Implement NVS storage and device identity
+# Issue M9-004 - Implement NVS storage and Node identity
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-003
 
 ## Context
 
 ADR-012: identity derived from MAC at first boot, stored in NVS, overridable
-by serial provisioning - so one firmware image serves every device.
+by serial provisioning - so one firmware image serves every Node.
 
 ## Goal
 
-Implement persistent device state and identity.
+Implement persistent Node state and identity.
 
 ## Scope
 

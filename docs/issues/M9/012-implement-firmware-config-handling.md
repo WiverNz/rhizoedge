@@ -1,4 +1,4 @@
-# Issue M9-012 - Implement device configuration handling
+# Issue M9-012 - Implement Node configuration handling
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-011
 
@@ -9,7 +9,7 @@ against retained-message replay after a rollback.
 
 ## Goal
 
-Apply and persist device configuration.
+Apply and persist Node configuration.
 
 ## Scope
 
@@ -21,7 +21,7 @@ Apply and persist device configuration.
 
 ## Non-goals
 
-- Publishing config - the edge's job.
+- Publishing config - the Hub's job.
 
 ## Dependencies
 

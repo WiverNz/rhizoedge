@@ -1,6 +1,6 @@
 # HTTP API Boundaries
 
-Two HTTP surfaces exist: the **Edge REST API** (local operations, consumed by
+Two HTTP surfaces exist: the **Hub REST API** (local operations, consumed by
 the UI) and the **Cloud API** (event ingestion and historical reads). This
 document defines both, and - more importantly - what neither is allowed to do.
 
@@ -22,7 +22,7 @@ The UI has no MQTT client dependency, so the shortcut does not compile
 
 ---
 
-## 2. Edge REST API
+## 2. Hub REST API
 
 Base: `http://{edge}:8080/api/v1`
 Bind: `127.0.0.1:8080` by default; a LAN address is an explicit configuration
@@ -71,12 +71,15 @@ GET /metrics           Prometheus text format
 
 Cloud reachability is deliberately **not** a readiness input (SAFETY-008).
 
-### 2.3 Devices
+### 2.3 Nodes
 
 ```text
+GET  /api/v1/hub
+PATCH /api/v1/hub                            { "name": "Home" }
 GET  /api/v1/devices
 GET  /api/v1/devices/{device_id}
 PATCH /api/v1/devices/{device_id}            { "name": "Window sill node" }
+PATCH /api/v1/devices/{device_id}/components/{component_id}   { "name": "Basil probe" }
 GET  /api/v1/devices/{device_id}/events?since=&limit=
 PUT  /api/v1/devices/{device_id}/config      → 202, bumps config_version
 POST /api/v1/devices/{device_id}/commands/tare       → 202
@@ -114,8 +117,20 @@ POST /api/v1/devices/{device_id}/commands/calibrate  { "run_seconds": 10 } → 2
 }
 ```
 
-`PATCH` changes the **display name only**. `device_id` is immutable - changing
-it would orphan history ([ADR-012](../adr/012-device-identity-and-provisioning.md)).
+`PATCH` changes the **custom name only**. `edge_id`, `device_id` and component IDs
+are immutable - changing one would orphan history
+([ADR-012](../adr/012-device-identity-and-provisioning.md),
+[ADR-024](../adr/024-hubs-nodes-and-names.md)).
+
+- `name` is required. `null` or an empty text removes the name. Spaces at the ends
+  are removed. More than 60 characters, control characters and characters that
+  change text direction are `422 invalid_name`.
+- Only a Component the Node has declared can be named, otherwise
+  `404 component_not_found`.
+- `GET /hub` returns `edge_id`, `name` and `edge_version`. `GET /devices` contains the
+  same object as `hub`, each entry of `capabilities` has a `name`, and the overview has
+  `hub_name`.
+- A browser needs an allowed origin, as for annotations.
 
 `connectivity` is one of `connected`, `sleeping`, `isolated`, or `reconciling`
 ([connectivity-modes.md](../architecture/connectivity-modes.md) §1b). It is
@@ -123,10 +138,10 @@ it would orphan history ([ADR-012](../adr/012-device-identity-and-provisioning.m
 is.
 
 `expected_wake_at` is present only while `connectivity` is `sleeping`, and is
-computed from the **edge's** `received_at` for the sleep announcement plus the
+computed from the **Hub's** `received_at` for the sleep announcement plus the
 announced `wake_interval_seconds`. Every other state reports `null`, including a
-device that has just woken and one that went overdue: a wake instant that has
-already been missed is not an expectation. A device past its window derives
+Node that has just woken and one that went overdue: a wake instant that has
+already been missed is not an expectation. A Node past its window derives
 `isolated` - never `sleeping` (SAFETY-021).
 
 The deadline is re-checked on **every read**, so an overdue sleeper reports
@@ -135,12 +150,12 @@ one stored half, because it counts events rather than describing the present, an
 it may therefore still be zero on the first read after a missed wake.
 
 `power_mode` is `always_on` or `battery`. M5-019 added the
-`device.config.power` block the edge will publish, but **nothing publishes device
+`device.config.power` block the Hub will publish, but **nothing publishes Node
 configuration yet** - the config publisher is M6's - so the field's source is
-still the device's own `power` declaration on `device.status`: `battery` while the device declares it, `always_on` on any
+still the Node's own `power` declaration on `device.status`: `battery` while the Node declares it, `always_on` on any
 other explicit declaration, and unchanged when a status carries no `power` block
 at all. `wake_interval_seconds` is the interval of the most recent accepted sleep
-announcement and is cleared when the device stops declaring battery mode. Neither
+announcement and is cleared when the Node stops declaring battery mode. Neither
 field is a safety input, and neither widens the freshness threshold the
 irrigation gate uses (SAFETY-005).
 
@@ -159,10 +174,10 @@ seconds. A longer answer is cut at a whole reading and `complete_from` gives its
 
 | Route | Purpose |
 |---|---|
-| `GET /devices/{id}/measurements/series` | Reduced soil series with gaps, faults and device events |
+| `GET /devices/{id}/measurements/series` | Reduced soil series with gaps, faults and Node events |
 | `GET /devices/{id}/measurements/export` | Every stored soil sample as CSV |
 | `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
-| `GET /devices/{id}/timeline/export` | The same and device events as CSV |
+| `GET /devices/{id}/timeline/export` | The same and Node events as CSV |
 | `GET /storage` | Database size, retention, progress and expected growth |
 | `GET /event-types` | Registry of event types with labels, categories, groups, icons and details |
 | `POST /devices/{id}/annotations` | Record an event by hand |
@@ -178,23 +193,23 @@ optional details of that type. An unknown type or detail is `422 invalid_annotat
 Clients show a type they do not know by its `label` and treat an unknown `category` or
 `icon` as a plain one.
 
-Device events in `series` keep their stored `kind` and add `type`, `category` and
+Node events in `series` keep their stored `kind` and add `type`, `category` and
 `icon` from the registry. Categories are `device_lifecycle` (start, restart,
 shutdown, sleep, wake), `connectivity` (connected, connection lost, stale,
 isolated) and `recovery` (history reconciled or unavailable). `offline` is a lost
-connection, never lost power; only an offline status the device sent with reason
-`shutdown` is typed `device_shutdown`. A restart's `detail.reason` is the device's
+connection, never lost power; only an offline status the Node sent with reason
+`shutdown` is typed `device_shutdown`. A restart's `detail.reason` is the Node's
 own wake reason (`cold_boot`, `watchdog`, `timer`, `external`) when it reported
 one. `GET /event-types` also lists `groups`, each naming its categories, for
 coarser filters. Hourly `reconciling` rows are not timeline events and stay out.
 
-In SQL, the view `events_by_category` lists device events, annotations and pump
-runs with `type`, `category` and `category_group`; Edge rewrites the table
+In SQL, the view `events_by_category` lists Node events, annotations and pump
+runs with `type`, `category` and `category_group`; the Hub rewrites the table
 `event_types` from the registry at every start, so it never drifts from the code.
 
 A request never sets `origin` or `verification`. A user's event is
 `user_reported`. A detector's event stays `suspected` until a user classifies it
-(`user_confirmed`) or dismisses it, and cannot be deleted. Pump runs and device
+(`user_confirmed`) or dismisses it, and cannot be deleted. Pump runs and Node
 events are `403 event_immutable`. Writes from a browser page need an allowlisted
 origin, or the origin of this host under an address or `localhost`. No route here
 can reach a command, a pump or a measurement.
@@ -280,10 +295,10 @@ entry of `GET /api/v1/plants` and `GET /api/v1/overview`:
 
 - **Order is display order**, never write order: latches by rank (`leak`,
   `pump_fault`, `no_delivery_detected`, `max_doses_reached`, then any name the
-  edge does not recognise), then holds; ties by name.
+  Hub does not recognise), then holds; ties by name.
 - A **latch** stays until an operator clears that one reason. A **hold** ends
   at `hold_until` and cannot be cleared; an expired hold is not listed.
-- `recognised: false` marks a stored name this edge does not know - typically
+- `recognised: false` marks a stored name this Hub does not know - typically
   carried over from an older database. It still refuses watering, and is
   cleared by sending that exact name.
 - Derived conditions (stale data, tank low, a silent sensor) are never listed:
@@ -342,11 +357,11 @@ Behaviour:
 
 The result is asynchronous. The caller polls the command or the plant.
 
-#### A sleeping device: `pending_for_device_wake`
+#### A sleeping Node: `pending_for_device_wake`
 
-A battery device is reachable for a few seconds per wake interval. Publishing to
+A battery Node is reachable for a few seconds per wake interval. Publishing to
 it immediately would deliver a command whose TTL expired while it slept, so the
-edge instead persists an **intent** and mints the command at the next wake, after
+Hub instead persists an **intent** and mints the command at the next wake, after
 re-running the full safety gate against current inputs
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3).
 
@@ -370,15 +385,15 @@ Intent states: `pending_for_device_wake` → `sent` | `refused` |
 `expired_before_wake`. On delivery the intent gains the `command_id` that was
 allocated at that moment, so a caller can follow the handover.
 
-Two expiries, deliberately separate. `intent_expires_at` is the edge's clock and
+Two expiries, deliberately separate. `intent_expires_at` is the Hub's clock and
 bounds how long it will keep trying; the wire TTL is unchanged at 120 s and is
-what the device validates (SAFETY-002). `intent_expires_at` never reaches a
-device.
+what the Node validates (SAFETY-002). `intent_expires_at` never reaches a
+Node.
 
 **At most one open water intent per plant.** A second request while one is
 pending returns **409** naming the pending intent, so an impatient operator
 cannot queue several doses that all deliver at one wake. There is no parameter
-that wakes a device, expedites a dose, or overrides any of this.
+that wakes a Node, expedites a dose, or overrides any of this.
 
 ```text
 GET  /api/v1/intents/{intent_id}
@@ -496,7 +511,7 @@ Response - **200 with per-event results, even on partial failure**:
 }
 ```
 
-- `duplicate` is a **success**; the edge marks the event synced.
+- `duplicate` is a **success**; the Hub marks the event synced.
 - `rejected` quarantines that one event; the batch proceeds.
 - 4xx only for a malformed request envelope; 5xx for genuine server faults.
 
@@ -519,7 +534,7 @@ GET /health/live   /health/ready   /metrics
 - **No command endpoints.** The cloud cannot water anything.
 - **No configuration write endpoints.** The cloud pushes no desired state in V1
   ([ADR-003](../adr/003-edge-first-ownership-model.md)).
-- **No endpoint the edge polls for instructions.** The edge→cloud relationship
+- **No endpoint the Hub polls for instructions.** The Hub→cloud relationship
   is write-only plus acknowledgement.
 
 These absences are the architecture. An endpoint added here would move the

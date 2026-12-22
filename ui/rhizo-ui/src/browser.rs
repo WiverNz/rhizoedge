@@ -72,7 +72,9 @@ async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Re
             let message = body.as_ref().and_then(|b| b["error"]["message"].as_str());
             Err(match (status, message) {
                 (404, None) => Failure::NoRoute,
-                (_, Some(message)) => Failure::Message(format!("Edge: {}", edge_error(message))),
+                (_, Some(message)) => {
+                    Failure::Message(format!("{}: {}", t("hub"), edge_error(message)))
+                }
                 _ => Failure::Message(msg!("http", status)),
             })
         }
@@ -80,14 +82,22 @@ async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Re
 }
 
 /// Changes something under `/devices`: an annotation or a light setting.
-/// The only requests here that are not reads.
 pub async fn write(
     method: Method,
     path: &str,
     body: Option<serde_json::Value>,
 ) -> Result<(), String> {
+    write_path(method, &format!("/devices{path}"), body).await
+}
+
+/// The only requests here that are not reads.
+pub async fn write_path(
+    method: Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> Result<(), String> {
     use futures::future::{Either, select};
-    let url = format!("{EDGE}/api/v1/devices{path}");
+    let url = format!("{EDGE}/api/v1{path}");
     let request = async {
         let request = gloo_net::http::RequestBuilder::new(&url).method(method);
         let request = match &body {

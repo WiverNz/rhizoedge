@@ -109,16 +109,16 @@ on the driver gate is wrong - fix the hardware before continuing.
 
 **Proves** the M9/M10 telemetry path end to end.
 
-- [ ] Device connects to Wi-Fi and appears online in the edge API.
-- [ ] Edge time sync applies; status reports `clock_synced: true`. Record how long this takes after connect.
+- [ ] Node connects to Wi-Fi and appears online in the Hub API.
+- [ ] Hub time sync applies; status reports `clock_synced: true`. Record how long this takes after connect.
 - [ ] Soil readings appear and are physically plausible: probe in dry air reads
       low, in a glass of water reads high, in damp soil reads between.
-- [ ] Retained status survives an edge restart.
+- [ ] Retained status survives a Hub restart.
 - [ ] LWT fires within the keepalive window when power is cut.
 - [ ] Retained config is received and `applied_config_version` echoes it.
-- [ ] Disconnect Wi-Fi for 10 minutes. The device reconnects with backoff and
+- [ ] Disconnect Wi-Fi for 10 minutes. The Node reconnects with backoff and
       does **not** flush a large telemetry backlog.
-- [ ] Withhold `edge.time` (stop the edge, or block the `time` topic). Confirm
+- [ ] Withhold `edge.time` (stop the Hub, or block the `time` topic). Confirm
       `clock_synced: false` is reported after the max age and telemetry continues.
 
 ---
@@ -131,7 +131,7 @@ on the driver gate is wrong - fix the hardware before continuing.
 - [ ] `POST /devices/{id}/commands/calibrate { "run_seconds": 10 }` five times,
       recording delivered volume each run.
 - [ ] Compute mean and standard deviation of `ml/second`.
-- [ ] Store the mean as `pump.ml_per_second` in the device config.
+- [ ] Store the mean as `pump.ml_per_second` in the Node config.
 - [ ] Verify: request 40 ml, measure the delivered volume.
 
 **Pass criterion:** delivered volume within ±10 % of requested across five runs,
@@ -147,7 +147,7 @@ is expected and is what `calibration_drift` detection exists for.
 ## HIL-4 - Command safety (measuring cup)
 
 **Proves** SAFETY-002, SAFETY-007. Publish directly to the MQTT command topic,
-bypassing the edge entirely - this stage tests the device's independent veto.
+bypassing the Hub entirely - this stage tests the Node's independent veto.
 
 - [ ] `requested_ml: 10000` → clamped to `FIRMWARE_MAX_ML_PER_RUN` or rejected.
       **Measure the cup.** Never more than the hard limit.
@@ -157,7 +157,7 @@ bypassing the edge entirely - this stage tests the device's independent veto.
 - [ ] `requested_ml: -5` and `requested_ml: 0` → rejected as malformed.
 - [ ] Commands totalling more than `FIRMWARE_MAX_DAILY_ML` → rejected with
       `over_daily_max` once the cap is reached.
-- [ ] Power-cycle the device, then repeat a previously executed `command_id` →
+- [ ] Power-cycle the Node, then repeat a previously executed `command_id` →
       still deduplicated (the NVS ring survived).
 - [ ] Withhold `edge.time`, reboot, then send a valid command → rejected with
       `clock_unsynced`.
@@ -179,8 +179,8 @@ every simulator-based safety test until resolved.
 - [ ] Dry the sensor, clear explicitly → lockout clears; watering possible again.
 - [ ] Trigger a leak **during** an active dose → the pump stops. Measure how much
       was delivered and confirm it is recorded.
-- [ ] Drain the reservoir below minimum → `Lock(TankLow)`; the device refuses
-      independently of the edge.
+- [ ] Drain the reservoir below minimum → `Lock(TankLow)`; the Node refuses
+      independently of the Hub.
 - [ ] Disconnect the tank sensor entirely → lockout (unknown ≠ permitted).
 - [ ] Disconnect the soil probe → `Lock(SensorFault)`; automatic watering
       disabled; **manual watering still permitted** and still blocked by leak.

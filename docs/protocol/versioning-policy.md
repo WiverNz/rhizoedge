@@ -1,11 +1,11 @@
 # Versioning Policy
 
 Three things carry versions and evolve independently: the **MQTT protocol**, the
-**HTTP APIs**, and the **device configuration**. This document defines what may
+**HTTP APIs**, and the **Node configuration**. This document defines what may
 change within a version and what forces a new one.
 
-The governing constraint: **devices in the field cannot be re-flashed cheaply.**
-A protocol change that breaks a deployed device turns a software task into a
+The governing constraint: **Nodes in the field cannot be re-flashed cheaply.**
+A protocol change that breaks a deployed Node turns a software task into a
 hardware task, in a pot, with a ladder.
 
 ---
@@ -17,7 +17,7 @@ implemented and deployed, there is nothing to protect, and bumping it would leav
 a version number nobody ever spoke.
 
 **Rule.** While a protocol version is unimplemented - no simulator, no firmware,
-no edge speaking it, nothing in the field - it may be changed freely. The change
+no Hub speaking it, nothing in the field - it may be changed freely. The change
 is recorded in the affected documents with a dated note explaining what moved and
 why, so a later reader does not conclude the rules were bent.
 
@@ -27,19 +27,19 @@ change follows the additive/breaking distinction.
 **This clause was used exactly once.** On 2026-08-26, before M1 began, v1 was
 revised: the four `telemetry/*` topics became one batched `telemetry` topic plus
 an `actuator` topic ([ADR-017](../adr/017-extensible-measurement-model.md)), and
-retained `policy` plus device→edge `events` topics were added
+retained `policy` plus Node→Hub `events` topics were added
 ([ADR-015](../adr/015-device-offline-autonomy.md)). No v2 was created because
 nothing had ever spoken v1.
 
 Invoking this clause after M1 completes would be a mistake, and the reviewer's
 question is simply: *has anything ever spoken this version?*
 
-**It was correctly not used on 2026-08-28.** Battery and deep-sleep device mode
+**It was correctly not used on 2026-08-28.** Battery and deep-sleep Node mode
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)) landed after M1,
 M2, M3, and M4 had shipped, and every part of it fits §1's additive list: two new
 `MeasurementKind` variants, optional `power` blocks in `device.config` and
 `device.status`, and one new offline `reason` whose `Unknown` resolves
-conservatively. Holding a command for a sleeping device is an **edge-side**
+conservatively. Holding a command for a sleeping Node is a **Hub-side**
 mechanism with no wire representation at all, which is what kept the change
 additive - a retained command topic, or a widened TTL, would have been neither
 additive nor safe. Recorded in [mqtt-v1.md](mqtt-v1.md) §9.
@@ -51,7 +51,7 @@ correction. The rest shipped with **M5-019** on 2026-08-29: the two battery
 `wake_reason`. Both halves are append-only against the fixture corpus (§6), and
 the compatibility fixtures that assert a pre-ADR-018 status and a pre-ADR-018
 configuration still decode - and still materialise no `power` field on re-encode
-\- are what makes "additive" a checked claim rather than an intention. The device
+\- are what makes "additive" a checked claim rather than an intention. The Node
 subscription set was unchanged at seven exact topics. (The 2026-08-31 result
 durability correction added `commands/result/ack` and took it to eight - also
 additive within v1; see the mqtt-v1 change log.)
@@ -65,7 +65,7 @@ additive within v1; see the mqtt-v1 change log.)
 The version appears in **both** the topic (`rhizo/v1/...`) and the payload
 (`"v": 1`).
 
-- **Topic version** enables routing without parsing, and lets a v2 edge
+- **Topic version** enables routing without parsing, and lets a v2 Hub
   subscribe to `rhizo/v1/#` and `rhizo/v2/#` simultaneously during a migration.
 - **Payload version** is a consistency check. A mismatch between the two means
   something is misconfigured; the message is rejected rather than guessed at.
@@ -77,22 +77,22 @@ These MAY be done at any time without a version bump:
 - **Adding a `MeasurementKind` variant.** This is the designed extension point
   ([ADR-017](../adr/017-extensible-measurement-model.md)): receivers decode
   unrecognised kinds to `Unknown`, store them, and treat them as advisory. A new
-  kind therefore reaches an older edge as data rather than as an error.
+  kind therefore reaches an older Hub as data rather than as an error.
 - **Adding a reserved actuator kind.** Same mechanism, same conservative
   handling.
 - Adding a new **optional** field to any `data` object.
-- Adding a new **message kind** on a new topic (the edge, subscribing to
+- Adding a new **message kind** on a new topic (the Hub, subscribing to
   `rhizo/v1/devices/+/#`, will receive it and must ignore unknown kinds).
 
-  For an **edge→device** topic this is additive in a different and stronger
-  sense, because a device subscribes to exact topics
-  ([mqtt-v1.md](mqtt-v1.md) §3): a device built before the topic existed does
+  For a **Hub→Node** topic this is additive in a different and stronger
+  sense, because a Node subscribes to exact topics
+  ([mqtt-v1.md](mqtt-v1.md) §3): a Node built before the topic existed does
   not subscribe to it and is never delivered it. `event.ack` §5.13 is the
-  worked example - such a device simply never learns its replay was persisted,
+  worked example - such a Node simply never learns its replay was persisted,
   keeps its buffered history, and replays it again, which is the conservative
   behaviour §5.4 required all along. **This only holds while the new topic's
-  absence is safe.** A new edge→device topic whose *absence* would change a
-  device's behaviour for the worse is not additive, whatever this list says.
+  absence is safe.** A new Hub→Node topic whose *absence* would change a
+  Node's behaviour for the worse is not additive, whatever this list says.
 - Relaxing a validation range (widening what is accepted).
 - Adding a new optional field to the envelope.
 
@@ -153,7 +153,7 @@ permitted within v1.
    verified against the device registry - not from memory.
 ```
 
-v1 and v2 devices coexist on one broker indefinitely. There is no flag day.
+v1 and v2 Nodes coexist on one broker indefinitely. There is no flag day.
 
 ### Deprecation
 
@@ -165,7 +165,7 @@ version bump.
 
 ## 2. HTTP API versioning
 
-`/api/v1/...` in the path, for both the Edge and Cloud APIs.
+`/api/v1/...` in the path, for both the Hub and Cloud APIs.
 
 **Non-breaking:** adding endpoints, adding optional request fields, adding
 response fields, widening accepted values.
@@ -176,7 +176,7 @@ semantics, making an optional request field required.
 Clients MUST ignore unknown response fields.
 
 HTTP versioning is materially cheaper than MQTT versioning: the UI ships
-alongside the edge and both are updated together. The Cloud API is the exception -
+alongside the Hub and both are updated together. The Cloud API is the exception -
 edges in the field may lag - so the **cloud ingestion endpoint is treated with
 MQTT-level caution** and must accept older event shapes indefinitely. An event
 shape that the cloud can no longer project is still stored in `synced_events`
@@ -185,19 +185,19 @@ and reported as `rejected` for projection only, so history is never lost
 
 ---
 
-## 3. Device configuration versioning
+## 3. Node configuration versioning
 
-`config_version` is a monotonically increasing `u32` owned by the edge.
+`config_version` is a monotonically increasing `u32` owned by the Hub.
 
 Rules:
 
-- The edge increments it on every config change.
-- A device MUST ignore a config whose `config_version` is less than or equal to
+- The Hub increments it on every config change.
+- A Node MUST ignore a config whose `config_version` is less than or equal to
   the applied version. This defends against retained-message replay after a
   rollback, where the broker might deliver an older retained config.
-- A device MUST ignore config fields it does not recognise, which is what makes
+- A Node MUST ignore config fields it does not recognise, which is what makes
   adding a config field non-breaking across mixed firmware versions.
-- The device echoes `applied_config_version` in `device.status`; the edge
+- The Node echoes `applied_config_version` in `device.status`; the Hub
   surfaces drift.
 
 `config_version` is not a protocol version. It orders configurations; it does
@@ -230,7 +230,7 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
   would leave a machine whose migration table disagrees with its tables.
 - Migrations must be **additive where possible**. Dropping a column requires a
   deliberate two-step: stop writing it in release N, drop it in release N+1.
-- The edge takes an automatic backup when the schema version changes
+- The Hub takes an automatic backup when the schema version changes
   ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
 - Migration failure at startup is Fatal: the process exits rather than serving
   with an unknown schema ([ADR-014](../adr/014-failure-and-retry-policy.md)).
@@ -242,11 +242,11 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
 Semantic versioning: `MAJOR.MINOR.PATCH`, reported in `device.status` as
 `firmware_version`, alongside `protocol_version`.
 
-The two are independent: firmware 0.4.2 may speak protocol v1. The edge routes
+The two are independent: firmware 0.4.2 may speak protocol v1. The Hub routes
 on `protocol_version`, never on `firmware_version`.
 
 **Changing a hard safety limit is always a MAJOR bump**, even if nothing else
-changes, because it alters the device's safety contract and every deployed unit
+changes, because it alters the Node's safety contract and every deployed unit
 must be accounted for.
 
 ---

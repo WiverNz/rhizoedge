@@ -68,7 +68,7 @@ contract and its normative specification rather than being copied here. See
 
 The **second** crate shared with the firmware
 ([ADR-015](../adr/015-device-offline-autonomy.md)). It holds the deliberately
-restricted rules an isolated device may evaluate, and nothing else.
+restricted rules an isolated Node may evaluate, and nothing else.
 
 Owns:
 
@@ -91,8 +91,8 @@ Must never:
   watering, reason across plants, author a policy, or compute a dose size
 - be called from more than one place per consumer
 
-The Edge links it too, so it can validate a policy before publishing and predict
-what an isolated device will do. Full model:
+The Hub links it too, so it can validate a policy before publishing and predict
+what an isolated Node will do. Full model:
 [offline-autonomy.md](offline-autonomy.md).
 
 ---
@@ -165,7 +165,7 @@ Must never:
 
 Owns:
 
-- SQLite schema and embedded migrations for the edge
+- SQLite schema and embedded migrations for the Hub
 - repository types (`MeasurementRepo`, `DeviceRepo`, `PlantRepo`,
   `CommandRepo`, `OutboxRepo`, `IrrigationStateRepo`)
 - the **deduplicate-and-persist transaction**, the mechanism behind SAFETY-001
@@ -195,7 +195,7 @@ Deliberately small. See [ADR-010](../adr/010-observability-strategy.md).
 
 ---
 
-## 6. `device-simulator` - the reference device
+## 6. `device-simulator` - the reference Node
 
 A host binary that behaves like an ESP32 plant node and speaks the identical
 protocol.
@@ -207,7 +207,7 @@ Owns:
 - pump execution with calibrated `ml_per_second`
 - **the same hard-limit refusal logic the firmware has** - the simulator must
   reject an over-large or expired command exactly as hardware would, otherwise
-  safety tests would be testing a more permissive device than reality
+  safety tests would be testing a more permissive Node than reality
 - fault injection: disconnects, duplicate publishes, out-of-order sequences,
   invalid values, restarts, clock desync
 - virtual time with a configurable acceleration factor
@@ -216,7 +216,7 @@ Must never:
 
 - be more permissive than the firmware
 - implement its own irrigation rules. While connected, decisions belong to the
-  Edge. M6 installs exactly one simulator call site for the shared restricted
+  Hub. M6 installs exactly one simulator call site for the shared restricted
   `rhizo_policy::evaluate_offline` evaluator used only while isolated.
 
 The shared refusal logic lives in `rhizo-mqtt-contract` (as
@@ -227,9 +227,9 @@ function. This is the mechanism that makes SAFETY-007 testable before hardware.
 
 ## 7. `edge-controller` - the control plane
 
-Owns connected-mode and rich plant decisions. An isolated device may execute
+Owns connected-mode and rich plant decisions. An isolated Node may execute
 only the persisted restricted offline policy; every actuation still ends at the
-device's hardware safety veto. The controller is structured as cooperating
+Node's hardware safety veto. The controller is structured as cooperating
 Tokio tasks, delivered by milestone:
 
 | Task | Responsibility |
@@ -246,11 +246,11 @@ Owns:
 
 - MQTT subscription and connection lifecycle
 - the ingestion pipeline
-- device registry and health
+- Node registry and health
 - plant state
 - irrigation execution and command lifecycle
-- **device reachability**: the announced-sleep wake window, the overdue
-  transition, and the durable command intents held for sleeping devices
+- **Node reachability**: the announced-sleep wake window, the overdue
+  transition, and the durable command intents held for sleeping Nodes
   ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
 - local REST API and metrics endpoint
 - the cloud outbox
@@ -261,10 +261,10 @@ Must never:
 - allow the API layer to publish an MQTT command without passing the domain
   safety gate
 - lose safety state across restart (all of it is in SQLite)
-- report a device as sleeping past the wake window it computed, or treat a
-  device's own claimed wake time as authoritative (SAFETY-021)
+- report a Node as sleeping past the wake window it computed, or treat a
+  Node's own claimed wake time as authoritative (SAFETY-021)
 - deliver a held intent without re-running the full safety gate against current
-  inputs, or retain anything on MQTT to reach a sleeping device
+  inputs, or retain anything on MQTT to reach a sleeping Node
 
 Interfaces exposed: see [docs/protocol/http-api-boundaries.md](../protocol/http-api-boundaries.md).
 
@@ -275,13 +275,13 @@ Interfaces exposed: see [docs/protocol/http-api-boundaries.md](../protocol/http-
 Owns:
 
 - idempotent event ingestion keyed by `(edge_id, event_id)`
-- historical storage of measurements, watering events, device events
+- historical storage of measurements, watering events, Node events
 - read APIs for multi-site history
-- a data model that supports many edge instances from day one
+- a data model that supports many Hub instances from day one
 
 Must never:
 
-- issue commands to devices
+- issue commands to Nodes
 - be a dependency of any safety decision
 - reject an event in a way that requires human intervention to drain the outbox
   (poison events are quarantined, not retried forever at full rate)
@@ -300,7 +300,7 @@ Must never:
 - re-implement irrigation, recommendation, or safety logic
 - hold authoritative state
 
-The Tauri Rust side stays thin: window management, the edge base URL, and
+The Tauri Rust side stays thin: window management, the Hub base URL, and
 optionally a local secret store. Business logic that leaks into the UI is a
 defect against [ADR-009](../adr/009-ui-architecture-and-rust-web-stack.md).
 
@@ -316,7 +316,7 @@ Owns:
 - sensor acquisition through a `SoilSensor` / `TankSensor` / `LeakSensor` /
   `Scale` trait set
 - pump actuation through a `Pump` trait
-- Wi-Fi, MQTT, NVS; wall time synchronised from the Edge over MQTT (no SNTP client)
+- Wi-Fi, MQTT, NVS; wall time synchronised from the Hub over MQTT (no SNTP client)
 - **hard safety limits compiled into the binary and not remotely configurable**
 - command TTL validation, command deduplication across reboot
 - boot-safe state: pump off before anything else initialises

@@ -25,7 +25,7 @@ able to arrive later as a driver rather than as a redesign.
 - `FakeWitness` - scriptable for tests: normal delivery, no flow, slow start,
   partial, over-delivery, residual flow, non-monotonic, non-finite, and
   mid-dose failure.
-- Wiring into the device's hardware bundle, defaulting to `NullWitness`.
+- Wiring into the Node's hardware bundle, defaulting to `NullWitness`.
 
 ## Non-goals
 

@@ -20,7 +20,7 @@ the starting-value constants against real data, and write the milestone report.
   `docs/testing/failure-scenarios.md` with identifiers allocated at this point:
   cold start, learning to confidence, an adaptive dose clamped at the static
   ceiling, an adaptive dose refused by the rolling cap, a repot mid-learning, a
-  sensor replacement mid-learning, contamination by manual watering, an edge
+  sensor replacement mid-learning, contamination by manual watering, a Hub
   restart mid-learning, a stale-reading fallback, and a corrupt-model fallback.
 - The replay proof: for every scenario plant, `rebuild` from the observation
   ledger equals the incrementally maintained model, exactly.

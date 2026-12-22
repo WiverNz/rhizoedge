@@ -22,7 +22,7 @@
 		method GET
 		path_regexp ^/api/v1/(event-types|storage|devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
 	}
-	# The only writes: annotations and the power mode, only from this dashboard's own page on a
+	# The only writes: annotations, the power mode and names, only from this dashboard's own page on a
 	# loopback name. Anything else keeps the 405 below.
 	@add {
 		method POST
@@ -43,6 +43,13 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/devices/[a-z0-9-]+/power$
 	}
+	# Names of the Hub, a Node and its components.
+	@rename {
+		method PATCH
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(hub|devices/[a-z0-9-]+(/components/[A-Za-z0-9_.-]+)?)$
+	}
 	@write not method GET HEAD
 	route {
 		request_body {
@@ -51,6 +58,7 @@
 		import edge @add
 		import edge @edit
 		import edge @power
+		import edge @rename
 		respond @write 405
 		import edge @read
 		respond /api/* 404

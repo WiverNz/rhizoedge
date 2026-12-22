@@ -5,7 +5,7 @@
 ## Context
 
 A learned model describes a physical setup. Repot the plant, change the
-substrate, move the probe two centimetres, or swap the device, and the model now
+substrate, move the probe two centimetres, or swap the Node, and the model now
 describes something that no longer exists - while continuing to report high
 confidence, because nothing about its observations changed.
 
@@ -64,7 +64,7 @@ it - the binding write - so a crash cannot leave a changed binding with an
 unreset model. This is the same persist-together discipline SAFETY-001 imposes
 on the dedup marker and its effects.
 
-`EPOCH_STALE_DAYS` is a starting value. A plant whose device was replaced during
+`EPOCH_STALE_DAYS` is a starting value. A plant whose Node was replaced during
 a long holiday should come back to a fresh model; a plant that missed four days
 should not.
 

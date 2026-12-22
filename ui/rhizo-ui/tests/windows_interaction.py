@@ -102,6 +102,7 @@ class Edge:
         self.queries, self.methods, self.writes, self.unsafe = [], set(), [], []
         self.items = first_events()
         self.mode, self.slow_device = "ok", None
+        self.hub, self.renames = {"edge_id": "edge-1", "name": None}, []
         self.complete_from, self.coarser = None, []
         self.devices = [device("node-a"), device("node-b"), device("node-empty"),
                         device("sim", firmware_version="0.1.0", status="offline", sensors=[
@@ -115,6 +116,8 @@ class Edge:
             return route.fulfill(status=200, body="")
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         self.methods.add(request.method)
+        if request.method == "PATCH":
+            return self.rename(route, url.path, json.loads(request.post_data))
         if request.method not in ("GET", "OPTIONS") and "/annotations" not in url.path:
             self.unsafe.append((request.method, url.path))
         if self.mode == "down":
@@ -129,7 +132,7 @@ class Edge:
         parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
         if parts == [""]:
             return reply({"devices": self.devices} if self.mode == "old" else
-                         {"devices": self.devices, "edge_version": "9.8.7"})
+                         {"devices": self.devices, "edge_version": "9.8.7", "hub": self.hub})
         name, what = parts[0], parts[-1]
         now = int(time.time() * 1000)
         if what == "latest":
@@ -167,6 +170,21 @@ class Edge:
         if name == self.slow_device:
             time.sleep(1.5)
         reply(self.series(name, start, end, now))
+
+    def rename(self, route, path, body):
+        self.renames.append((path, body))
+        name = body["name"].strip() or None
+        if len(name or "") > 60 or "bad" in (name or ""):
+            return route.fulfill(status=422, headers=CORS, json={"error": {
+                "code": "invalid_name", "message": "Name cannot contain control characters", "details": {}}})
+        parts = path.split("/api/v1/")[1].split("/")
+        if parts == ["hub"]:
+            self.hub["name"] = name
+            return route.fulfill(status=200, headers=CORS, json=self.hub)
+        node = next(d for d in self.devices if d["device_id"] == parts[1])
+        owner = node if len(parts) == 2 else next(c for c in node["capabilities"] if c["id"] == parts[3])
+        owner["name"] = name
+        route.fulfill(status=200, headers=CORS, json=node)
 
     def write(self, route, device, parts, query, reply):
         method = route.request.method
@@ -346,7 +364,7 @@ def check_device_events(page, url):
     expect(page.locator("#events")).to_contain_text("Offline for 6 min")
 
     # Groups toggle their categories; each category still has its own chip.
-    for group, name in (("watering", "Watering"), ("device", "Device")):
+    for group, name in (("watering", "Watering"), ("device", "Node")):
         expect(page.locator(f".chip-group.{group} .chip.group")).to_contain_text(name)
     expect(page.locator(".chip-group.device .chip.sub")).to_have_count(3)
     device = page.locator(".chip-group.device .chip.group")
@@ -537,13 +555,13 @@ def check_events(page, edge, url):
     # The pump's own record: shown as an interval, and not editable.
     pump = row(page, "Automatic watering")
     expect(pump).to_contain_text("18 s long · 38 of 40 mL")
-    expect(pump).to_contain_text("Edge automation · Confirmed by the device")
+    expect(pump).to_contain_text("Hub automation · Confirmed by the Node")
     assert pump.locator(".actions button").count() == 0
     expect(page.locator(".plot .span.automatic_watering")).to_have_count(3)
     marker = page.locator(".marker.automatic_watering").first
     marker.scroll_into_view_if_needed()
     marker.hover()
-    expect(page.locator(".event-tip")).to_contain_text("Confirmed by the device")
+    expect(page.locator(".event-tip")).to_contain_text("Confirmed by the Node")
     marker.click()
     expect(pump).to_have_class(re.compile("picked"))
     page.mouse.move(5, 5)
@@ -708,7 +726,7 @@ def check_export(page, edge, saves_files):
         assert edge.queries[-1][1] == "events"
     edge.mode = "no-export"
     page.locator(".export:enabled").click(timeout=70000)
-    expect(page.get_by_role("alert")).to_have_text("Export failed · Edge: series query failed")
+    expect(page.get_by_role("alert")).to_have_text("Export failed · Hub: series query failed")
     edge.mode = "ok"
 
 
@@ -729,9 +747,9 @@ def check_refresh(page, edge, url):
     expect(page.locator("#refresh")).to_have_value("5")
     page.select_option("#refresh", "10")
     page.locator("summary", has_text="Storage").click()
-    expect(page.locator(".storage")).to_contain_text("Low disk space")
-    expect(page.locator(".storage")).to_contain_text("25,920 rows, about 13.7 MB a day")
-    expect(page.locator(".storage")).to_contain_text("about 2.5 GB")
+    expect(page.locator("#storage")).to_contain_text("Low disk space")
+    expect(page.locator("#storage")).to_contain_text("25,920 rows, about 13.7 MB a day")
+    expect(page.locator("#storage")).to_contain_text("about 2.5 GB")
 
 
 def check_devices(page, edge):
@@ -755,6 +773,42 @@ def check_devices(page, edge):
     expect(page.locator(".status")).to_contain_text("Hardware")
 
 
+def check_names(page, edge):
+    """Names are labels: the ids stay visible and every request uses them."""
+    edge.devices[0]["capabilities"] = [{"id": "soil-1", "name": None, "class": "sensor", "point": "soil-1",
+                                        "kinds": ["soil_moisture"]}]
+    panel = page.locator(".names")
+    panel.locator("summary").click()
+    expect(panel.locator("form")).to_have_count(3, timeout=25000)
+    # Saving one name keeps what is being typed in another row.
+    panel.locator("form").nth(2).locator("input").fill("Draft")
+    for row, name in ((0, "Home"), (1, "Kitchen"), (2, "Basil")):
+        form = panel.locator("form").nth(row)
+        if row == 2:
+            expect(form.locator("input")).to_have_value("Draft")
+        else:
+            expect(form.locator("button")).to_be_disabled()
+        form.locator("input").fill(name)
+        form.locator("button").click()
+        expect(panel.locator("form").nth(row).locator("input")).to_have_value(name)
+        expect(panel.locator("form").nth(row).locator("button")).to_be_disabled(timeout=25000)
+    assert [r[0] for r in edge.renames] == ["/api/v1/hub", "/api/v1/devices/node-a",
+                                            "/api/v1/devices/node-a/components/soil-1"], edge.renames
+    expect(page.locator(".top small")).to_contain_text("Home")
+    expect(page.locator("#device option").first).to_contain_text("Kitchen (node-a)")
+    expect(page.locator(".card").first).to_contain_text("Basil (soil-1)")
+    form = panel.locator("form").first
+    form.locator("input").fill("bad")
+    form.locator("button").click()
+    expect(form.get_by_role("alert")).to_have_text("Hub: Name cannot contain control characters")
+    # What is being typed survives a refresh.
+    page.wait_for_timeout(11000)
+    expect(form.locator("input")).to_have_value("bad")
+    form.locator("input").fill("")
+    form.locator("button").click()
+    expect(page.locator(".top small")).not_to_contain_text("Home", timeout=25000)
+
+
 def check_reconnect(page, edge):
     edge.mode = "down"
     banner = page.get_by_role("status").first
@@ -767,7 +821,7 @@ def check_reconnect(page, edge):
 def check_older_edge(page, edge, url):
     edge.mode = "old"
     open_page(page, url)
-    expect(page.locator(".top small")).to_contain_text("Edge unknown")
+    expect(page.locator(".top small")).to_contain_text("Hub unknown")
     assert [q[1] for q in edge.queries[-2:]] == ["series", "history"]
     for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True),
                       ("Export events", True)):
@@ -782,9 +836,9 @@ def check_older_edge(page, edge, url):
 def run(page, url, saves_files):
     edge, errors = Edge(), []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage|hub)|health/live).*"), edge.handle)
     open_page(page, url)
-    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9a-z.]+)? · Edge v9\.8\.7"))
+    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9a-z.]+)? · Hub v9\.8\.7"))
     assert page.locator("#device").input_value() == "node-a"
     for name, check in (
             ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
@@ -793,6 +847,7 @@ def run(page, url, saves_files):
             ("keyboard", lambda: check_keyboard(page, edge)), ("saved range", lambda: check_saved_range(page, edge)),
             ("custom range", lambda: check_custom(page, edge)),
             ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("refresh and storage", lambda: check_refresh(page, edge, url)), ("devices", lambda: check_devices(page, edge)),
+            ("names", lambda: check_names(page, edge)),
             ("reconnect", lambda: check_reconnect(page, edge)),
             ("export", lambda: check_export(page, edge, saves_files)),
             ("older Edge", lambda: check_older_edge(page, edge, url))):

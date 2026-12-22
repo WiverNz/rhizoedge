@@ -5,7 +5,7 @@
 ## Context
 
 ADR-012 prefers serial provisioning over build-time credentials, so one
-firmware image serves every device and no binary contains a secret.
+firmware image serves every Node and no binary contains a secret.
 
 ## Goal
 
@@ -31,7 +31,7 @@ Provision credentials over serial into NVS.
 
 Restricting provisioning to the pre-network window (or an explicit unlock)
 matters: a serial console reachable at runtime is a credential-disclosure path
-on a device someone might place in a shared space.
+on a Node someone might place in a shared space.
 
 `show` must redact - the whole point of serial provisioning is that credentials
 never appear in a binary or a log.
@@ -42,7 +42,7 @@ never appear in a binary or a log.
 - [x] `show` redacts secrets.
 - [x] Settings take effect after reboot.
 - [x] Provisioning is unavailable at runtime without an explicit unlock.
-- [x] One firmware image works for multiple devices.
+- [x] One firmware image works for multiple Nodes.
 - [x] The procedure is documented.
 
 ## Verification

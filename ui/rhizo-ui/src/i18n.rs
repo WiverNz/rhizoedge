@@ -91,8 +91,20 @@ static ENGLISH: LazyLock<BTreeMap<&str, &str>> = LazyLock::new(|| {
     CATALOGS[0]
         .iter()
         .map(|(key, value)| (value.as_str(), key.as_str()))
+        .chain(WIRE)
         .collect()
 });
+/// Texts the Hub sends that this page words differently. The API keeps them.
+const WIRE: [(&str, &str); 5] = [
+    ("Device", "group_device"),
+    ("unknown device", "no_device"),
+    ("this device has no such sensor", "no_sensor_api"),
+    (
+        "this event type cannot be recorded by hand. Pump runs come from the device",
+        "bad_type",
+    ),
+    ("Shut down by the device", "shutdown_event"),
+];
 pub fn known(value: &str) -> &str {
     ENGLISH.get(value).map_or(value, |key| t(key))
 }
@@ -223,6 +235,8 @@ mod tests {
             );
             assert!(detail("From: Rain 2.5 {}").ends_with(": Rain 2.5 {}"));
             assert_eq!(known("Future event"), "Future event");
+            assert_eq!(edge_error("unknown device"), t("no_device"));
+            assert!(WIRE.iter().all(|(text, key)| known(text) == t(key)));
         }
         CURRENT.set(0);
     }

@@ -19,7 +19,7 @@
 
 ## Summary
 
-Teach the Edge the water behaviour of one *specific physical setup* - this
+Teach the Hub the water behaviour of one *specific physical setup* - this
 plant, in this pot, in this substrate, with the probe at this depth, in this
 room, this season - and use it to answer questions the static policy cannot:
 when will this plant be dry, what does a millilitre actually do here, and is
@@ -84,7 +84,7 @@ authority a conclusion may have.
   `max_daily_ml`, `target_min_vwc`, staleness thresholds, and every lockout rule
   stay authored. The model produces a dose proposal and advisory timing, and
   nothing else.
-- **Learning on the device.** No protocol change, no firmware change, no learned
+- **Learning on the Node.** No protocol change, no firmware change, no learned
   value inside an `OfflinePolicy`.
 - **A cloud representation.** The ADR-005 catalogue is not amended.
 - **Weather, forecast, or external environmental inputs.** The model uses what
@@ -118,7 +118,7 @@ recommendation surface starts carrying the adaptive block -
 crosses its target, the debounce elapses, and the control loop computes a
 proposal of 31 ml, clamps it to `[min_effective_ml, dose_ml] = [5, 40]`, and
 offers **31 ml** to the unchanged `evaluate`. The gate, the rolling cap, the
-cooldown, the cycle-dose limit, the TTL, and the device's own firmware ceiling
+cooldown, the cycle-dose limit, the TTL, and the Node's own firmware ceiling
 all run exactly as they do today. The command is issued for 31 ml, or refused
 for one of today's reasons.
 
@@ -161,7 +161,7 @@ system could never answer.
 | F-150-19 | In `shadow` and `advisory` mode the model computes and persists a proposal that no watering path reads |
 | F-150-20 | Every tick that evaluates a plant with a model records the static answer, the adaptive proposal, the clamped value, and which one was used |
 | F-150-21 | An epoch change is recorded with its trigger, its instant, and the operator or subsystem that caused it, and emits a `plant_events` row |
-| F-150-22 | A binding change to a `control`-role sensor, an actuator rebinding, a device replacement on a bound sensor, or a calibration-reference change opens a new epoch automatically |
+| F-150-22 | A binding change to a `control`-role sensor, an actuator rebinding, a Node replacement on a bound sensor, or a calibration-reference change opens a new epoch automatically |
 | F-150-23 | Repot, substrate change, pot change, and plant replacement open a new epoch through the explicit reset endpoint |
 | F-150-24 | A measurement outage longer than `EPOCH_STALE_DAYS` for the control sensor opens a new epoch on the next sample |
 | F-150-25 | Observations from a superseded epoch are retained, marked, and never read by an estimator |
@@ -378,7 +378,7 @@ is F-150-13, and it is the cold-start safety property.
 | Proposal exceeds the static dose | Clamped down to `dose_ml`, difference recorded and explained |
 | Proposal below `min_effective_ml` | Clamped up to `min_effective_ml`, which is itself `<= dose_ml` |
 | Proposal would cross the rolling cap | Refused by `budget::dose_fits`, exactly as a static dose is |
-| Edge restart mid-learning | Model loaded from storage; recommendations identical across the restart |
+| Hub restart mid-learning | Model loaded from storage; recommendations identical across the restart |
 
 ## Safety implications
 
@@ -407,7 +407,7 @@ Every existing invariant keeps its existing enforcement point. Specifically:
 - **SAFETY-012** - every estimator answers `Option`, and `None` means the static
   policy answers. There is no `unwrap_or_default` on a learned value and no
   catch-all arm on a confidence match.
-- **SAFETY-013/014** - the device's offline behaviour is untouched; no learned
+- **SAFETY-013/014** - the Node's offline behaviour is untouched; no learned
   number reaches an `OfflinePolicy`.
 - **SAFETY-018** - a monitoring-only plant can hold a full hydration model and
   still has no actuation path. `expected_dry_at` on a plant with no pump is one
@@ -498,7 +498,7 @@ leave holes.
       and today's status code.
 - [ ] Shadow mode records proposals and issues no command; `no_commands_in_shadow`
       passes.
-- [ ] Restarting the edge mid-learning produces the same recommendation before
+- [ ] Restarting the Hub mid-learning produces the same recommendation before
       and after.
 - [ ] Rebuilding a model from its persisted observations reproduces the stored
       estimates exactly.

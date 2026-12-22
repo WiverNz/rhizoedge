@@ -1,23 +1,25 @@
 # Rhizo Edge - Documentation Index
 
-See the [device extensibility assessment](DEVICE_EXTENSIBILITY.md) for adapter boundaries, a worked soil probe example, cross-platform (Linux and Windows) module development and the future plugin path.
+Terms: [glossary](glossary.md).
+
+See the [Node extensibility assessment](DEVICE_EXTENSIBILITY.md) for adapter boundaries, a worked soil probe example, cross-platform (Linux and Windows) module development and the future plugin path.
 
 Everything needed to implement Rhizo Edge without rediscovering the
 architecture. **M0-M8 are complete; M9 remains incomplete; M10 is complete for the prototype; M11 is IN PROGRESS.**
 
 > **Four passes have amended the plan since M0 shipped.** In date order:
 >
-> - **2026-08-26, architecture.** Device offline autonomy
+> - **2026-08-26, architecture.** Node offline autonomy
 >   ([ADR-015](adr/015-device-offline-autonomy.md)), the per-plant binding and
 >   policy model ([ADR-016](adr/016-plant-binding-and-policy-model.md)), and the
 >   extensible measurement model
 >   ([ADR-017](adr/017-extensible-measurement-model.md)). MQTT v1 was revised in
 >   place before M1 froze it. Documents written before that date may describe
->   the device as having no irrigation intelligence - ADR-015 corrects that.
-> - **2026-08-28, battery and deep sleep.** A device that sleeps between samples
->   is not an offline device
+>   the Node as having no irrigation intelligence - ADR-015 corrects that.
+> - **2026-08-28, battery and deep sleep.** A Node that sleeps between samples
+>   is not an offline Node
 >   ([ADR-018](adr/018-battery-and-deep-sleep-device-mode.md)), and SAFETY-021
->   keeps the new state from becoming a place where dead devices hide.
+>   keeps the new state from becoming a place where dead Nodes hide.
 > - **2026-09-01, adaptive water model.** Planning only
 >   ([ADR-019](adr/019-per-plant-adaptive-water-model.md), M15): a per-plant
 >   learned model that may **narrow** a dose and never widen one (SAFETY-022).
@@ -77,8 +79,11 @@ normalised out of the project plan.
 | [time-model.md](architecture/time-model.md) | Clock authority, staleness, TTL, the rolling 24-hour window |
 | [configuration-model.md](architecture/configuration-model.md) | Five configuration layers and who may change what |
 | [dependency-graph.md](architecture/dependency-graph.md) | Milestone and issue execution order |
-| [connectivity-modes.md](architecture/connectivity-modes.md) | Cloud offline, site offline, device isolated - and what each degrades |
+| [connectivity-modes.md](architecture/connectivity-modes.md) | Cloud offline, site offline, Node isolated - and what each degrades |
 | [offline-autonomy.md](architecture/offline-autonomy.md) | The offline policy model, evaluation, buffering, reconciliation |
+| [hardware-manifest.md](architecture/hardware-manifest.md) | Proposed: catalog, manifest, capabilities, evidence, compatibility |
+| [node-ota.md](architecture/node-ota.md) | Proposed: signed firmware updates for each board, rollback, recovery, Hub update |
+| [threat-model.md](architecture/threat-model.md) | Trust boundaries, threats, what survives a compromised Hub, recovery |
 | [operational-history.md](architecture/operational-history.md) | Which operational facts are durably recorded, and which future metrics are derivable from them |
 
 ## Architecture Decision Records
@@ -87,39 +92,43 @@ normalised out of the project plan.
 |---|---|
 | [ADR-001](adr/001-rust-workspace-and-crate-boundaries.md) | Three workspaces, crate boundaries, Rust 1.100.1 |
 | [ADR-002](adr/002-mqtt-topic-versioning-and-qos.md) | Topic hierarchy, QoS 1, retention, clean sessions |
-| [ADR-003](adr/003-edge-first-ownership-model.md) | Edge owns truth; cloud is an append-only replica |
+| [ADR-003](adr/003-edge-first-ownership-model.md) | Hub owns truth; cloud is an append-only replica |
 | [ADR-004](adr/004-sqlite-edge-persistence-model.md) | SQLite via `sqlx`; the dedup-and-persist transaction |
 | [ADR-005](adr/005-cloud-event-model-and-idempotency.md) | Event ledger, `(edge_id, event_id)` idempotency, projections |
-| [ADR-006](adr/006-irrigation-state-machine-ownership.md) | Pure state machine; edge decides, device vetoes |
+| [ADR-006](adr/006-irrigation-state-machine-ownership.md) | Pure state machine; Hub decides, Node vetoes |
 | [ADR-007](adr/007-esp32-rust-framework-and-toolchain.md) | ESP32-C3 + `esp-idf-svc`; the embedded toolchain exception |
 | [ADR-008](adr/008-shared-code-simulator-and-firmware.md) | One shared crate, one shared validator, shared fixtures |
 | [ADR-009](adr/009-ui-architecture-and-rust-web-stack.md) | Tauri 2 + Leptos desktop app; no Node.js |
 | [ADR-010](adr/010-observability-strategy.md) | `tracing`, metric catalogue, health endpoints |
 | [ADR-011](adr/011-configuration-and-secrets-model.md) | Five config layers; secrets; hard limits unreachable |
-| [ADR-012](adr/012-device-identity-and-provisioning.md) | Device ID grammar, per-device credentials, ACLs |
-| [ADR-013](adr/013-clock-and-time-semantics.md) | Edge clock authority; unsynced device refuses commands |
+| [ADR-012](adr/012-device-identity-and-provisioning.md) | Node ID grammar, per-Node credentials, ACLs |
+| [ADR-013](adr/013-clock-and-time-semantics.md) | Hub clock authority; unsynced Node refuses commands |
 | [ADR-014](adr/014-failure-and-retry-policy.md) | Transient/Permanent/Fatal; full-jitter backoff |
-| [ADR-015](adr/015-device-offline-autonomy.md) | A provisioned device may water while isolated |
+| [ADR-015](adr/015-device-offline-autonomy.md) | A provisioned Node may water while isolated |
 | [ADR-016](adr/016-plant-binding-and-policy-model.md) | Per-plant bindings, roles, thresholds; optional actuator |
 | [ADR-017](adr/017-extensible-measurement-model.md) | Typed measurement kinds; batched telemetry; narrow table |
-| [ADR-018](adr/018-battery-and-deep-sleep-device-mode.md) | Battery devices sleep; announced bounded wake windows; commands held as Edge-side intents |
+| [ADR-018](adr/018-battery-and-deep-sleep-device-mode.md) | Battery Nodes sleep; announced bounded wake windows; commands held as Hub-side intents |
 | [ADR-019](adr/019-per-plant-adaptive-water-model.md) | A per-plant learned water model that may narrow a dose and never widen one |
 | [ADR-020](adr/020-verified-watering-and-delivery-evidence.md) | Measured delivery evidence, an explicit outcome taxonomy, and a reservoir scale rather than a flow meter |
 | [ADR-021](adr/021-independent-plant-lockouts.md) | Plant lockouts are independent records: latches cleared one by one by an operator, holds by time, derived conditions never stored |
 | [ADR-022](adr/022-rp2350-firmware-family.md) | **Proposed, not accepted.** An Embassy-based RP2350 firmware family for the Pico 2 W over the shared `node-app` logic |
-| [ADR-023](adr/023-lighting-environment-and-power.md) | Leased grow-light commands, light/air/power kinds and units, Edge-side schedules and derived VPD, DLI and energy; no new control authority |
+| [ADR-023](adr/023-lighting-environment-and-power.md) | Leased grow-light commands, light/air/power kinds and units, Hub-side schedules and derived VPD, DLI and energy; no new control authority |
+| [ADR-024](adr/024-hubs-nodes-and-names.md) | Product terms, the Hub as a role, several Hubs, custom names as labels |
+| [ADR-025](adr/025-hardware-manifest.md) | **Proposed.** Manifest inside `device.status`, one hardware catalog |
+| [ADR-026](adr/026-node-firmware-updates.md) | **Proposed.** Signed two-slot updates with rollback |
+| [ADR-027](adr/027-management-authority-and-security.md) | **Proposed.** Cloud requests, Hub authorizes, Node refuses |
 
 ## Product requirements
 
-One PRD per milestone.
+One PRD per milestone, and one more for device management.
 
 | PRD | Milestone | Subject |
 |---|---|---|
 | [000](prd/000-platform-foundation.md) | M0 | Platform foundation |
 | [010](prd/010-domain-and-mqtt-protocol.md) | M1 | Domain model and MQTT protocol |
 | [020](prd/020-device-simulator.md) | M2 | Device simulator |
-| [030](prd/030-edge-ingestion-and-storage.md) | M3 | Edge ingestion and storage |
-| [040](prd/040-device-registry-and-health.md) | M4 | Device registry and health |
+| [030](prd/030-edge-ingestion-and-storage.md) | M3 | Hub ingestion and storage |
+| [040](prd/040-device-registry-and-health.md) | M4 | Node registry and health |
 | [050](prd/050-plant-model-and-recommendations.md) | M5 | Plant model and recommendations |
 | [060](prd/060-irrigation-control-and-safety.md) | M6 | **Irrigation control and safety** |
 | [070](prd/070-cloud-sync-and-storage.md) | M7 | Cloud sync and storage |
@@ -129,6 +138,7 @@ One PRD per milestone.
 | [110](prd/110-real-pump-and-safety-hardware.md) | M11 | Real pump and safety hardware |
 | [120](prd/120-rust-ui.md) | M12 | Rust UI |
 | [130](prd/130-multi-plant-home.md) | M13 | Multi-plant home system |
+| [131](prd/131-device-management.md) | M13 | Device management: Hub page, manifest, remote actions, wireframes |
 | [140](prd/140-field-readiness.md) | M14 | Field readiness architecture |
 | [150](prd/150-per-plant-adaptive-water-model.md) | M15 | Per-plant adaptive water model |
 | [160](prd/160-verified-watering.md) | M16 | Verified watering |
@@ -138,7 +148,8 @@ One PRD per milestone.
 | Document | Contents |
 |---|---|
 | [mqtt-v1.md](protocol/mqtt-v1.md) | **Normative** wire specification - topics, envelope, payloads, dedup, the ordered command validation |
-| [http-api-boundaries.md](protocol/http-api-boundaries.md) | Edge and Cloud REST APIs, and what neither may do |
+| [http-api-boundaries.md](protocol/http-api-boundaries.md) | Hub and Cloud REST APIs, and what neither may do |
+| [device-management-proposals.md](protocol/device-management-proposals.md) | **Proposal, not normative.** Manifest fields, management command, lifecycle, REST routes |
 | [versioning-policy.md](protocol/versioning-policy.md) | What may change within v1 and what forces v2 |
 
 ## Testing
@@ -178,7 +189,7 @@ the board is a compile-time profile.
 
 ## Implementation issues
 
-286 issues across 17 milestones, each with context, scope, dependencies,
+306 issues across 17 milestones, each with context, scope, dependencies,
 acceptance criteria, and verification commands.
 
 | Milestone | Issues | Subject |
@@ -186,18 +197,18 @@ acceptance criteria, and verification commands.
 | [M0](issues/M0/) | 13 | Foundation and engineering baseline |
 | [M1](issues/M1/) | 19 | Domain model and MQTT protocol |
 | [M2](issues/M2/) | 19 | Device simulator |
-| [M3](issues/M3/) | 18 | Edge ingestion and SQLite |
-| [M4](issues/M4/) | 13 | Device registry and health |
+| [M3](issues/M3/) | 18 | Hub ingestion and SQLite |
+| [M4](issues/M4/) | 13 | Node registry and health |
 | [M5](issues/M5/) | 22 | Plant model and recommendations |
 | [M6](issues/M6/) | 24 | Irrigation control and safety |
 | [M7](issues/M7/) | 15 | Cloud API and PostgreSQL |
 | [M8](issues/M8/) | 18 | End-to-end test environment |
 | [M9](issues/M9/) | 22 | ESP32 Rust firmware |
 | [M10](issues/M10/) | 13 | Real soil sensor |
-| [M11](issues/M11/) | 14 | Real pump and safety hardware |
+| [M11](issues/M11/) | 15 | Real pump and safety hardware |
 | [M12](issues/M12/) | 19 | Rust UI |
-| [M13](issues/M13/) | 17 | Multi-plant home system |
-| [M14](issues/M14/) | 10 | Field readiness architecture |
+| [M13](issues/M13/) | 30 | Multi-plant home system |
+| [M14](issues/M14/) | 16 | Field readiness architecture |
 | [M15](issues/M15/) | 14 | Per-plant adaptive water model |
 | [M16](issues/M16/) | 16 | Verified watering |
 

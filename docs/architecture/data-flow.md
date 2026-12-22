@@ -255,8 +255,8 @@ operator (UI/API) ──► edge SQLite (plant bindings/policies, templates, dev
        edge compares desired vs applied → drift visible in API/UI
 ```
 
-Retained delivery means a device that boots hours later still receives the
-current configuration without the edge tracking who is awake.
+Retained delivery means a Node that boots hours later still receives the
+current configuration without the Hub tracking who is awake.
 
 **Hard safety limits are not in this flow.** They are compiled into firmware and
 cannot be changed by config, cloud, or UI (SAFETY-007). See
@@ -268,8 +268,8 @@ cannot be changed by config, cloud, or UI (SAFETY-007). See
 
 | Boundary | Carries | Never carries |
 |---|---|---|
-| device → edge via broker | telemetry, actuator state, status, offline events, command results | connected-mode plant decisions |
-| edge → device via broker | config, policy, live time, water/tare/calibrate commands, event ack, command-result ack | unbounded doses; retained time/commands/acks |
-| edge → cloud | historical events | requests for permission |
-| cloud → edge | acknowledgements only (V1) | commands, config |
-| UI → edge | user intent over HTTP | MQTT of any kind |
+| Node → Hub via broker | telemetry, actuator state, status, offline events, command results | connected-mode plant decisions |
+| Hub → Node via broker | config, policy, live time, water/tare/calibrate commands, event ack, command-result ack | unbounded doses; retained time/commands/acks |
+| Hub → cloud | historical events | requests for permission |
+| cloud → Hub | acknowledgements only (V1) | commands, config |
+| UI → Hub | user intent over HTTP | MQTT of any kind |

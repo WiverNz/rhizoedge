@@ -7,7 +7,7 @@
 
 ## Context
 
-Device events and cloud sync status are the operator's window into what the
+Node events and cloud sync status are the operator's window into what the
 system noticed and whether history is reaching the cloud.
 
 ## Goal
@@ -16,7 +16,7 @@ Expose diagnostics without a terminal.
 
 ## Scope
 
-- Device events with severity, filterable by device and kind
+- Node events with severity, filterable by Node and kind
 - Sync status: pending count, last success, quarantined events
 - Quarantined messages listing
 - **Critical events visually distinguished**
@@ -71,6 +71,6 @@ ui/rhizo-ui/src/views/sync.rs
 
 ## Progress, 2026-12-20
 
-The telemetry dashboard lists device events for one device and range, with manual
+The telemetry dashboard lists Node events for one Node and range, with manual
 annotations and reported pump runs, filtered by category. Severity styling, sync
 status and quarantined items are not part of it, so this issue stays open.

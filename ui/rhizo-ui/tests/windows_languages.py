@@ -18,7 +18,7 @@ def check(page, url, expected, restore=False):
                            T0 - 120000, note=NOTE))
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage|hub)|health/live).*"), edge.handle)
     open_page(page, url)
     language = page.locator("#language")
     expect(language).to_have_value(expected)
@@ -63,9 +63,9 @@ def check(page, url, expected, restore=False):
         expect(dialog.locator("[role=alert]")).to_have_text(strings["numeric"].format(strings["wind"]))
         dialog.get_by_role("button", name=strings["cancel"], exact=True).click()
         assert page.evaluate("localStorage.getItem('rhizo-ui-language')") == code
-        page.locator("summary").click()
-        expect(page.locator(".storage")).to_contain_text(strings["raw_samples"])
-        expect(page.locator(".storage")).to_contain_text("25" + strings["group"] + "920")
+        page.locator("#storage summary").click()
+        expect(page.locator("#storage")).to_contain_text(strings["raw_samples"])
+        expect(page.locator("#storage")).to_contain_text("25" + strings["group"] + "920")
         print("ok", code)
     open_page(page, url)
     expect(language).to_have_value("es")

@@ -39,7 +39,7 @@ Use actual observed behavior and report limitations. The first plant experiment 
 
 ## Acceptance criteria
 
-- [ ] Minimal interface runs on the development host using Edge REST only.
+- [ ] Minimal interface runs on the development host using Hub REST only.
 - [ ] Measurements, age, faults, bindings, thresholds and watering limits are usable for one plant.
 - [ ] Manual water/stop, refusal display and disconnected state work.
 - [ ] Automation shows limits; no bypass control exists.

@@ -12,12 +12,12 @@ independently and interoperate.
 > the four `telemetry/*` topics became one batched `telemetry` topic carrying
 > typed measurement samples plus a separate `actuator` state topic
 > ([ADR-017](../adr/017-extensible-measurement-model.md)); a retained `policy`
-> topic and a device→edge `events` topic were added for offline autonomy
+> topic and a Node→Hub `events` topic were added for offline autonomy
 > ([ADR-015](../adr/015-device-offline-autonomy.md)); and `device.status` now
-> declares device capabilities
+> declares Node capabilities
 > ([ADR-016](../adr/016-plant-binding-and-policy-model.md)); and a live
-> `time` topic carries **Edge time synchronisation over MQTT**, replacing the
-> briefly-considered Edge-hosted NTP service
+> `time` topic carries **Hub time synchronisation over MQTT**, replacing the
+> briefly-considered Hub-hosted NTP service
 > ([ADR-013](../adr/013-clock-and-time-semantics.md)). See
 > [versioning-policy.md](versioning-policy.md) §pre-implementation for why this
 > is not a v2.
@@ -36,20 +36,20 @@ Related: [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) (rationale),
 | Broker | Eclipse Mosquitto 2.x |
 | Default port | 1883 (plaintext; TLS deferred to M13) |
 | Clean session | `true` - MUST |
-| Keepalive | 60 s (device), 30 s (edge) |
+| Keepalive | 60 s (Node), 30 s (Hub) |
 | Authentication | username/password, anonymous access disabled |
 
-**Clean session MUST be `true`** on both devices and the edge. A persistent
-session would cause the broker to queue water commands for an offline device and
+**Clean session MUST be `true`** on both Nodes and the Hub. A persistent
+session would cause the broker to queue water commands for an offline Node and
 deliver the backlog on reconnect, which directly contradicts SAFETY-002.
 Retained messages are unaffected by session cleanliness.
 
-Client id MUST equal the `device_id` for devices. The edge uses
+Client id MUST equal the `device_id` for Nodes. The Hub uses
 `rhizo-edge-{edge_id}`.
 
 ---
 
-## 2. Device ID grammar
+## 2. Node ID grammar
 
 ```text
 device_id  =  ALPHANUM  1*30(ALPHANUM / "-")  ALPHANUM
@@ -72,20 +72,20 @@ Base namespace: `rhizo/v1/`
 
 | Topic | Publisher | Subscriber | QoS | Retained |
 |---|---|---|---|---|
-| `rhizo/v1/devices/{id}/telemetry` | device | edge | 1 | no |
-| `rhizo/v1/devices/{id}/actuator` | device | edge | 1 | no |
-| `rhizo/v1/devices/{id}/events` | device | edge | 1 | no |
-| `rhizo/v1/devices/{id}/status` | device | edge | 1 | **yes** |
-| `rhizo/v1/devices/{id}/config` | edge | device | 1 | **yes** |
-| `rhizo/v1/devices/{id}/policy` | edge | device | 1 | **yes** |
-| `rhizo/v1/devices/{id}/time` | edge | device | 1 | **no - never** |
-| `rhizo/v1/devices/{id}/commands/water` | edge | device | 1 | no |
-| `rhizo/v1/devices/{id}/commands/tare` | edge | device | 1 | no |
-| `rhizo/v1/devices/{id}/commands/calibrate` | edge | device | 1 | no |
-| `rhizo/v1/devices/{id}/commands/light` | edge | device | 1 | no |
-| `rhizo/v1/devices/{id}/commands/result` | device | edge | 1 | no |
-| `rhizo/v1/devices/{id}/commands/result/ack` | edge | device | 1 | **no - never** |
-| `rhizo/v1/devices/{id}/events/ack` | edge | device | 1 | **no - never** |
+| `rhizo/v1/devices/{id}/telemetry` | Node | Hub | 1 | no |
+| `rhizo/v1/devices/{id}/actuator` | Node | Hub | 1 | no |
+| `rhizo/v1/devices/{id}/events` | Node | Hub | 1 | no |
+| `rhizo/v1/devices/{id}/status` | Node | Hub | 1 | **yes** |
+| `rhizo/v1/devices/{id}/config` | Hub | Node | 1 | **yes** |
+| `rhizo/v1/devices/{id}/policy` | Hub | Node | 1 | **yes** |
+| `rhizo/v1/devices/{id}/time` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/devices/{id}/commands/water` | Hub | Node | 1 | no |
+| `rhizo/v1/devices/{id}/commands/tare` | Hub | Node | 1 | no |
+| `rhizo/v1/devices/{id}/commands/calibrate` | Hub | Node | 1 | no |
+| `rhizo/v1/devices/{id}/commands/light` | Hub | Node | 1 | no |
+| `rhizo/v1/devices/{id}/commands/result` | Node | Hub | 1 | no |
+| `rhizo/v1/devices/{id}/commands/result/ack` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/devices/{id}/events/ack` | Hub | Node | 1 | **no - never** |
 
 **`telemetry` carries a batch**, not one measurement kind. One message per
 sampling cycle, so the sample set shares one envelope and one deduplication key
@@ -93,36 +93,36 @@ and cannot be split by a redelivery. Adding a measurement kind costs an enum
 variant, not a topic.
 
 **`policy` is separate from `config`** deliberately. Both are retained and
-versioned, but `config` tunes a device while `policy` authorises it to act
+versioned, but `config` tunes a Node while `policy` authorises it to act
 alone; they have different validation, different rollback semantics, and very
 different safety weight ([ADR-015](../adr/015-device-offline-autonomy.md) §7).
 
-**`events` is device→edge replay** of history buffered while isolated. It is not
+**`events` is Node→Hub replay** of history buffered while isolated. It is not
 a second telemetry channel: it carries events that already happened, with
-device-generated ids, deduplicated identically to everything else.
+Node-generated ids, deduplicated identically to everything else.
 
-**`events/ack` closes the replay loop** (§5.13). Without it a device has no way
-to learn that its buffered history is safely on the edge, so it must either keep
+**`events/ack` closes the replay loop** (§5.13). Without it a Node has no way
+to learn that its buffered history is safely on the Hub, so it must either keep
 replaying it for ever or discard it on a guess. Both are wrong; an explicit
 acknowledgement is the only mechanism that lets a bounded buffer be emptied
 without losing history.
 
 **`commands/result/ack` closes the result loop** (§5.14), for exactly the same
 reason and by exactly the same mechanism. A `command.result` is ledger data: the
-edge's rolling 24-hour budget is derived from the rows results produce
-(SAFETY-006), so a result the edge never commits under-counts delivered volume -
+Hub's rolling 24-hour budget is derived from the rows results produce
+(SAFETY-006), so a result the Hub never commits under-counts delivered volume -
 the direction that waters again too soon. QoS 1 does not close this loop, because
-QoS 1 acknowledges **hop by hop**: the PUBACK a device receives for its result is
-written by the broker on receipt, and says nothing about whether any edge read
-it, committed it, or survived. An earlier revision of §5.10 stopped the device's
-retry on that PUBACK, which meant a result could be lost by an edge that crashed
+QoS 1 acknowledges **hop by hop**: the PUBACK a Node receives for its result is
+written by the broker on receipt, and says nothing about whether any Hub read
+it, committed it, or survived. An earlier revision of §5.10 stopped the Node's
+retry on that PUBACK, which meant a result could be lost by a Hub that crashed
 between receipt and commit and never be sent again.
 
-It is a separate exact topic from `commands/result`, so a device subscribing to
+It is a separate exact topic from `commands/result`, so a Node subscribing to
 its acknowledgements still never receives its own output.
 
 **`time` MUST NOT be retained.** A retained timestamp is stale the instant it is
-stored, and a device applying one after a reconnect would set its clock to
+stored, and a Node applying one after a reconnect would set its clock to
 whenever the message was published. This is the one topic where retention would
 be actively harmful in a way that is easy to introduce by accident, so it is
 stated twice: here, and in the retention rules below.
@@ -136,21 +136,21 @@ stated twice: here, and in the retention rules below.
   causing repeated watering. Publishing retained telemetry is also a violation:
   it would be served to new subscribers as though current.
 - **`time` in particular MUST NOT be retained.** A retained timestamp would be
-  delivered to a reconnecting device as though current, moving its clock
+  delivered to a reconnecting Node as though current, moving its clock
   backwards to the moment of publication and making expired commands appear
   valid - a direct route to violating SAFETY-002.
 - **`events/ack` and `commands/result/ack` MUST NOT be retained**, for the same
   shape of reason. An acknowledgement is a statement about one moment: "as of
   now, this is committed here." Retained, the broker would repeat that statement
-  to a device reconnecting hours later, and the device would delete buffered
+  to a Node reconnecting hours later, and the Node would delete buffered
   history - or a pending result - on the strength of a claim about a database
   that may since have been restored from an older backup. Acknowledgements are
   live messages or they are nothing.
 
 ### Subscriptions
 
-- Edge subscribes to `rhizo/v1/devices/+/#`.
-- A device MUST subscribe to exactly these **nine exact topics**, and to no
+- The Hub subscribes to `rhizo/v1/devices/+/#`.
+- A Node MUST subscribe to exactly these **nine exact topics**, and to no
   wildcard:
 
   | | |
@@ -161,7 +161,7 @@ stated twice: here, and in the retention rules below.
   | `rhizo/v1/devices/{own_id}/events/ack` | `rhizo/v1/devices/{own_id}/commands/result/ack` |
   | | `rhizo/v1/devices/{own_id}/commands/light` |
 
-- A device MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`, or
+- A Node MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`, or
   `commands/result`, all of which it publishes.
 
   `commands/result/ack` and `commands/result` are distinct exact topics, so
@@ -171,25 +171,25 @@ stated twice: here, and in the retention rules below.
 
 **Exact topics, not `commands/+`.** An earlier revision specified a
 `commands/+` filter. That filter also matches `commands/result`, which is the
-device's own output, and MQTT 3.1.1 offers no way to subtract a child from a
-wildcard and no "no local" subscription option. A device holding it was
+Node's own output, and MQTT 3.1.1 offers no way to subtract a child from a
+wildcard and no "no local" subscription option. A Node holding it was
 therefore delivered every result it published, and the rule had to be softened
 to "receive it but never act on it" - a property of the dispatch code rather
 than of the wire, one refactor away from being untrue, and paid for in
 round-trips in the meantime.
 
 Exact topics make it a property of the subscription set instead: the broker
-cannot deliver the device its own output, so no code has to remember not to act
+cannot deliver the Node its own output, so no code has to remember not to act
 on it. The cost is that adding a command kind adds a subscription; that is a
 one-line change to a list this specification already enumerates, made at the
 same time as the new topic itself, and it is checked by conformance (§11).
 
-**Adding a command kind is therefore a protocol change, by design.** A device
+**Adding a command kind is therefore a protocol change, by design.** A Node
 built against v1 will not receive a topic v1 does not define, which is the
-correct behaviour: an unreceived command produces no result and the edge marks
-it failed, whereas a wildcard would deliver a payload the device cannot parse
+correct behaviour: an unreceived command produces no result and the Hub marks
+it failed, whereas a wildcard would deliver a payload the Node cannot parse
 and must discard anyway. The wildcard bought nothing but the delivery of the
-device's own results.
+Node's own results.
 
 ### QoS
 
@@ -224,23 +224,23 @@ Every payload on every topic is a JSON object with this envelope:
 | `kind` | string | yes | see §5; MUST match the topic |
 | `message_id` | UUID string | yes | **UUIDv7**; globally unique transport identity |
 | `device_id` | string | yes | MUST equal the `device_id` in the topic |
-| `boot_id` | UUID string | yes for device→edge | regenerated at every device boot |
-| `sequence` | integer ≥ 0 | yes for device→edge | monotonically increasing within a `boot_id` |
+| `boot_id` | UUID string | yes for Node→Hub | regenerated at every Node boot |
+| `sequence` | integer ≥ 0 | yes for Node→Hub | monotonically increasing within a `boot_id` |
 | `device_time_ms` | integer | no | Unix epoch ms UTC; advisory only |
-| `clock_synced` | boolean | yes for device→edge | `false` means `device_time_ms` is meaningless |
+| `clock_synced` | boolean | yes for Node→Hub | `false` means `device_time_ms` is meaningless |
 | `data` | object | yes | kind-specific payload |
 
 Notes:
 
 - **`message_id` MUST be UUIDv7.** Time-ordered ids sort usefully as a primary
-  key and give a cheap consistency check on device clocks. A device without a
+  key and give a cheap consistency check on Node clocks. A Node without a
   synced clock MAY emit UUIDv4 and MUST set `clock_synced: false`.
 - **`device_id` is duplicated** in the payload deliberately. A receiver MUST
   reject a message where the payload `device_id` differs from the topic
   `device_id` - the mismatch indicates misrouting or spoofing, and guessing is
   worse than refusing.
 - **`sequence` is not the dedup key.** It is used only for gap and regression
-  detection. A device that reboots may legitimately reuse a sequence value.
+  detection. A Node that reboots may legitimately reuse a sequence value.
 - Unknown fields MUST be ignored by receivers (forward compatibility, §9).
 
 ### Numeric conventions
@@ -292,7 +292,7 @@ Rules:
 - A receiver MUST decode an unrecognised `unit` to `unknown` rather than
   rejecting the batch. A recognised kind with that unit fails sample
   validation, so only that sample is lost (added 2026-12-22; receivers built
-  before then reject the whole batch, so update the edge with the devices).
+  before then reject the whole batch, so update the Hub with the Nodes).
 - `ppfd`, `illuminance` and `light_output` are never a policy's control
   measurement. `load_voltage`, `load_current` and `load_power` are advisory
   power telemetry like `battery_voltage`. `tank_high` is reported only; the
@@ -309,7 +309,7 @@ Rules:
 - `battery_voltage` and `battery_percent` are **advisory telemetry and nothing
   more**. They are chartable and alertable like any other kind, and no watering
   or safety decision may read them
-  ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7). A device that
+  ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7). A Node that
   cannot measure them omits them entirely - **absent, never zero, never a
   guess** - and `battery_percent` is published only from a configured chemistry
   curve, for the same reason an uncalibrated probe publishes `null`.
@@ -366,7 +366,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 | `samples[].quality` | string | yes | `ok` \| `uncalibrated` \| `suspect` \| `fault` |
 | `samples[].sensor_id` | string | no | MUST match a declared capability when present |
 | `samples[].calibration_ref` | string | no | opaque reference to a calibration record |
-| `age_ms` | integer | no | milliseconds on the device's monotonic clock from taking the readings to publishing this message; `0` for a live cycle |
+| `age_ms` | integer | no | milliseconds on the Node's monotonic clock from taking the readings to publishing this message; `0` for a live cycle |
 
 Normative behaviour:
 
@@ -374,16 +374,16 @@ Normative behaviour:
   `"quality": "fault"`. It MUST NOT publish the last good value, and MUST NOT
   omit the sample silently - a repeated stale value would defeat both staleness
   and stuck-sensor detection.
-- An uncalibrated sensor MUST publish `"quality": "uncalibrated"`. The edge stores
+- An uncalibrated sensor MUST publish `"quality": "uncalibrated"`. The Hub stores
   it and MUST NOT use it for control (SAFETY-005, SAFETY-017).
 - One sample out of range does **not** invalidate the batch. The receiver stores
   that sample with a null value and raises `sensor_invalid`, keeping the rest
   (§10).
-- A device MUST publish all samples of one cycle in one batch. Splitting a cycle
+- A Node MUST publish all samples of one cycle in one batch. Splitting a cycle
   across messages breaks batch atomicity and is a conformance failure.
 - **A batch buffered while disconnected SHOULD carry `age_ms`.** It is exact
   within one boot whether or not the clock was ever synchronised, so a reading
-  taken offline before the first `edge.time` keeps its place. The edge stores
+  taken offline before the first `edge.time` keeps its place. The Hub stores
   the reading at `device_time_ms - age_ms` when the envelope says
   `clock_synced: true`, otherwise at its own arrival time minus `age_ms`, which
   is late by the transit time only. Never later than arrival. It records which
@@ -408,9 +408,9 @@ not a measurement, which is why it is not in the batch.
 }
 ```
 
-### 5.4 `device.events` → `events` (device → edge)
+### 5.4 `device.events` → `events` (Node → Hub)
 
-Replay of history buffered while the device was isolated
+Replay of history buffered while the Node was isolated
 ([ADR-015](../adr/015-device-offline-autonomy.md) §6, §8). Sent in batches after
 reconnection, oldest first.
 
@@ -442,43 +442,43 @@ reconnection, oldest first.
 | `replay` | boolean | `true` for buffered history, `false` for live events |
 | `complete` | boolean | `true` on the final batch of this replay attempt; sender framing only, not proof of a contiguous committed prefix or safe reconciliation |
 | `events[].event_id` | UUID | generated **once** at buffering time; MUST be stable across every replay |
-| `events[].device_seq` | integer | strictly increasing for the lifetime of the device, across reboots; used to detect gaps and to acknowledge (§5.13) |
-| `prefix` | object \| absent | where this batch starts in the device buffer (§5.13); optional, absent from devices built before it |
+| `events[].device_seq` | integer | strictly increasing for the lifetime of the Node, across reboots; used to detect gaps and to acknowledge (§5.13) |
+| `prefix` | object \| absent | where this batch starts in the Node buffer (§5.13); optional, absent from Nodes built before it |
 | `prefix.acked_through_device_seq` | integer \| null | every event at or below it was acknowledged and is no longer held; `null` if none was |
-| `prefix.after_device_seq` | integer \| null | every event at or below it is acknowledged or in an earlier batch of this replay; `null` if the batch starts the device's history |
+| `prefix.after_device_seq` | integer \| null | every event at or below it is acknowledged or in an earlier batch of this replay; `null` if the batch starts the Node's history |
 | `events[].tier` | string | `audit` \| `telemetry` |
 | `events[].monotonic_ms` | integer | elapsed since boot - always meaningful |
 | `events[].device_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
 
 Normative behaviour:
 
-- A device MUST NOT regenerate `event_id` on replay. A regenerated id defeats
+- A Node MUST NOT regenerate `event_id` on replay. A regenerated id defeats
   deduplication and would create duplicate history (SAFETY-016).
 - **A `watering.offline_autonomous` event SHOULD carry `detail.plant_id`**: the
-  `plant_id` of the `OfflinePolicy` the device evaluated when it delivered the
+  `plant_id` of the `OfflinePolicy` the Node evaluated when it delivered the
   dose. A replayed dose has to name its own subject.
 
-  The edge otherwise has to infer ownership from the actuator bindings that
+  The Hub otherwise has to infer ownership from the actuator bindings that
   exist *at replay time*, which is a different fact from the one that was true
   when the water went into the pot. Bindings are editable, and an isolated
-  device is exactly the situation in which an operator has time to edit them:
+  Node is exactly the situation in which an operator has time to edit them:
   move the pump from plant A to plant B while A is alone, and A's autonomous
   dose lands in B's budget. That is wrong in both directions at once - A, which
   really was watered, keeps a clean budget and may be watered again immediately,
   while B is charged for water it never received.
 
-  The field is optional so that a v1 device built before it existed remains
-  conformant. An edge receiving a dose with no `plant_id`, or one naming a plant
+  The field is optional so that a v1 Node built before it existed remains
+  conformant. A Hub receiving a dose with no `plant_id`, or one naming a plant
   it does not know, MUST fall back to binding-based attribution and SHOULD
   record that it did so. It MUST NOT fail the replay over an unrecognised name:
   a rejected replay wedges reconciliation, which is far worse than an
   approximate charge.
-- A device MUST retain replayed events until the edge acknowledges them with an
-  `event.ack` (§5.13), so an edge crash mid-reconciliation loses nothing.
+- A Node MUST retain replayed events until the Hub acknowledges them with an
+  `event.ack` (§5.13), so a Hub crash mid-reconciliation loses nothing.
   QoS 1 is not sufficient and MUST NOT be treated as sufficient: it gives the
-  device the *broker's* acknowledgement, not the edge's, and the broker acks a
-  message the edge may never have committed. An unacknowledged replay is
-  repeated on the next reconnection; the edge deduplicates on `event_id`, so
+  Node the *broker's* acknowledgement, not the Hub's, and the broker acks a
+  message the Hub may never have committed. An unacknowledged replay is
+  repeated on the next reconnection; the Hub deduplicates on `event_id`, so
   repeating costs bandwidth and nothing else, while discarding on a guess loses
   history permanently.
 - A `history.gap` event MUST be emitted whenever eviction loses events, carrying
@@ -490,24 +490,24 @@ Normative behaviour:
   opens a new marker with its own `event_id`.
 
   Both halves are load-bearing. A marker that could still change after being
-  sent would be dropped by the edge's own deduplication as a duplicate of the
+  sent would be dropped by the Hub's own deduplication as a duplicate of the
   smaller earlier version, permanently under-reporting the loss. And a marker
   that took its sequence at the moment of the first loss would sit *below*
   events buffered afterwards, so a cumulative acknowledgement covering those
-  events would also cover a marker the edge had never received - and, because
+  events would also cover a marker the Hub had never received - and, because
   acknowledgement only moves forward, no later acknowledgement could ever cover
   it again. Allocating the sequence at send time makes a marker's sequence
-  always higher than anything the edge could have acknowledged, because it did
-  not exist when the edge spoke. The position of the loss is carried by
+  always higher than anything the Hub could have acknowledged, because it did
+  not exist when the Hub spoke. The position of the loss is carried by
   `from_seq`/`to_seq`, which is where it belongs.
 - **An acknowledgement never applies to an unsent gap**, which follows from the
-  rule above rather than needing a special case: a device MUST NOT discard a
+  rule above rather than needing a special case: a Node MUST NOT discard a
   gap marker that has not yet appeared in a replay batch, however high the
   acknowledged sequence.
-- The edge MUST NOT issue a water command to a plant whose replay has not
+- The Hub MUST NOT issue a water command to a plant whose replay has not
   reported `"complete": true` (SAFETY-016). This is necessary but not
   sufficient: `complete` says only that the sender reached its final batch. A
-  non-empty suffix-only replay can report `complete: true` while the edge holds
+  non-empty suffix-only replay can report `complete: true` while the Hub holds
   no provable contiguous prefix; that state remains unacknowledgeable and MUST
   NOT be considered safely reconciled merely because `complete` is true.
 
@@ -572,15 +572,15 @@ Published retained on connect, on config change, and at least every
 `limits` reports the compile-time hard limits for observability. **Reporting is
 one-way.** No message can change them (SAFETY-007).
 
-`boot_generation` is a positive monotonic counter persisted by the device and
+`boot_generation` is a positive monotonic counter persisted by the Node and
 incremented before each boot is announced. It orders status effects across
 random `boot_id` values; it is not a replacement for `boot_id`, and it MUST NOT
-be derived from the device wall clock. Losing or rolling this counter back is a
+be derived from the Node wall clock. Losing or rolling this counter back is a
 persistent-state fault, not permission to make an old boot current again.
 
 Within one `boot_generation`, normal status publications are ordered by the
 envelope `sequence`. The fixed `sequence: 0` LWT is one terminal logical status
-identified by its `message_id`. The Edge stores only the current generation,
+identified by its `message_id`. The Hub stores only the current generation,
 normal-status high-water sequence, and current boot's LWT identity. Therefore
 an old retained status or LWT cannot refresh `last_seen_at`, even after its
 short-lived transport marker has been pruned.
@@ -589,42 +589,42 @@ short-lived transport marker has been pruned.
 
 #### Capabilities - normative
 
-`capabilities` is how a device **declares** what it can do. The edge MUST NOT
+`capabilities` is how a Node **declares** what it can do. The Hub MUST NOT
 assume any capability that was not declared: `device == pump controller` is not
 an assumption this protocol permits
 ([ADR-016](../adr/016-plant-binding-and-policy-model.md)).
 
 | Field | Rules |
 |---|---|
-| `sensors[].sensor_id` | device_id grammar; stable across reboots; unique per device |
+| `sensors[].sensor_id` | device_id grammar; stable across reboots; unique per Node |
 | `sensors[].kinds` | the measurement kinds this sensor can produce (§5.1) |
 | `sensors[].point` | default measurement point for its samples |
 | `sensors[].calibrated` | absent means "not applicable"; `false` means samples will carry `quality: "uncalibrated"` |
-| `actuators[].actuator_id` | stable, unique per device |
+| `actuators[].actuator_id` | stable, unique per Node |
 | `actuators[].kind` | `irrigation_pump` in V1. `valve`, `grow_light`, `fan`, `heater`, `humidifier`, `fertiliser_dosing_pump` are **reserved** - representable, with no implementation and no automation semantics |
 
-A device with **no actuators** is a normal, fully supported device. An edge MUST
-reject a binding or a policy naming a capability the device did not declare.
+A Node with **no actuators** is a normal, fully supported Node. A Hub MUST
+reject a binding or a policy naming a capability the Node did not declare.
 
 `applied_policy_versions` maps `plant_id` to the offline policy version currently
-active on this device, so the edge can detect policy drift the same way it
+active on this Node, so the Hub can detect policy drift the same way it
 detects config drift (§5.11).
 
-`connectivity.mode` is the device's own view: `connected`, or `isolated` with
-`isolated_ms` giving the elapsed duration. It is advisory - the edge determines
-liveness from message arrival - but it is what lets the UI say "this device ran
+`connectivity.mode` is the Node's own view: `connected`, or `isolated` with
+`isolated_ms` giving the elapsed duration. It is advisory - the Hub determines
+liveness from message arrival - but it is what lets the UI say "this Node ran
 alone for six hours" after a reconnection.
 
 #### Power - normative
 
-The `power` block is optional and reports the device's own view of its power
+The `power` block is optional and reports the Node's own view of its power
 mode, all of it **advisory** in the same sense as `connectivity`
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §2).
 
 | Field | Meaning |
 |---|---|
 | `mode` | `always_on` or `battery`, as actually applied |
-| `wake_interval_seconds` | the interval the device is actually using |
+| `wake_interval_seconds` | the interval the Node is actually using |
 | `expected_wake_ms` | **diagnostic only** - see below |
 | `wake_reason` | `timer`, `cold_boot`, `external`, `watchdog`, or an unrecognised value |
 | `battery_mv` | supply voltage, omitted where the hardware cannot measure it |
@@ -636,7 +636,7 @@ safety or watering. Times are milliseconds since the firmware started.
 
 | `cycle` field | Meaning |
 |---|---|
-| `wake_count` | timer wakes since the last cold boot; a gap is wakes the edge never heard from |
+| `wake_count` | timer wakes since the last cold boot; a gap is wakes the Hub never heard from |
 | `failed_wakes`, `failed_streak` | earlier wakes that delivered no telemetry: all, and directly before this one |
 | `last_failure` | `wifi`, `mqtt` or `publish`: how far the last failed wake got |
 | `slept_ms` | measured sleep before this wake, by the RTC counter, start-up included |
@@ -644,32 +644,32 @@ safety or watering. Times are milliseconds since the firmware started.
 | `sensor_errors` | failed soil reads in the last sample |
 | `telemetry_acked` | the broker acknowledged this wake's telemetry |
 
-The edge stores the whole `power` block in the detail of its `device_slept` and
+The Hub stores the whole `power` block in the detail of its `device_slept` and
 `device_woke` events. A new `boot_id` with `wake_reason: "timer"` is a wake and
 not a `device_restart`.
 
 **`expected_wake_ms` MUST NOT be applied to any clock, by anything.** It appears
 on a *retained* message, and a retained timestamp applied to a clock is precisely
 the failure the `time` topic's retention prohibition exists to prevent (§3). Only
-`edge.time`, which is never retained, sets a clock. The edge derives the
+`edge.time`, which is never retained, sets a clock. The Hub derives the
 authoritative wake window from its own `received_at` plus the interval it
-configured, so a device with a wrong clock cannot make itself look punctual -
+configured, so a Node with a wrong clock cannot make itself look punctual -
 the same reasoning that makes staleness use `received_at` (SAFETY-005).
 
-`wake_reason` is what lets the device distinguish a deep-sleep timer wake, where
+`wake_reason` is what lets the Node distinguish a deep-sleep timer wake, where
 its RTC counter measured the elapsed time, from a reset, where it did not
 (SAFETY-015).
 
 A `power` block that is absent declares nothing, and an unrecognised `mode`
 declares `always_on`. The two are **not** the same: absence is what a v1 status
 written before [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
-carries, and it leaves whatever the edge already knew about the device alone; an
+carries, and it leaves whatever the Hub already knew about the Node alone; an
 unrecognised mode is an explicit declaration and retires any battery state the
-device had. Both resolve towards *stays reachable*, which is the SAFETY-012
+Node had. Both resolve towards *stays reachable*, which is the SAFETY-012
 direction.
 
 Neither `wake_interval_seconds` nor any other field of this block is a safety
-input. `wake_interval_seconds` describes the device's *liveness* cadence and is
+input. `wake_interval_seconds` describes the Node's *liveness* cadence and is
 bounded where it is consumed; the freshness threshold that decides whether a
 measurement may be acted upon derives from the configured telemetry interval and
 never from a power field (SAFETY-005, [PRD 040](../prd/040-device-registry-and-health.md)
@@ -677,7 +677,7 @@ F-040-26).
 
 ### 5.6 Last Will and Testament
 
-Every device MUST configure an LWT at connect time:
+Every Node MUST configure an LWT at connect time:
 
 ```text
 topic  : rhizo/v1/devices/{device_id}/status
@@ -699,18 +699,18 @@ payload:
 
 The LWT payload is fixed at connect time, so its `message_id` is generated then.
 A receiver MUST tolerate an LWT arriving with a `message_id` it has already seen
-(if the device reconnected and disconnected on the same will) - the dedup path
+(if the Node reconnected and disconnected on the same will) - the dedup path
 handles it correctly by ignoring the duplicate.
 
-On a clean disconnect a device SHOULD publish `status: offline` with
+On a clean disconnect a Node SHOULD publish `status: offline` with
 `reason: "shutdown"` before disconnecting.
 
 #### Announced sleep - normative
 
-A device entering deep sleep MUST publish a retained `device.status` with
+A Node entering deep sleep MUST publish a retained `device.status` with
 `status: "offline"`, `reason: "sleeping"`, and its `power` block **before**
 disconnecting, and MUST observe the QoS 1 acknowledgement first. This replaces
-the retained online status, so a fresh subscriber sees a sleeping device rather
+the retained online status, so a fresh subscriber sees a sleeping Node rather
 than a stale online one.
 
 `reason` is therefore one of `connection_lost`, `shutdown`, or `sleeping`. A
@@ -725,16 +725,16 @@ window on a default. The three ways to fail are an out-of-range interval, a
 non-battery declaration, and a missing block, and each has a fixture under
 `test/fixtures/protocol/invalid/status_sleep_wake_interval/`; the accepted form
 is `test/fixtures/protocol/valid/status-sleeping.json`. A rejected announcement
-is an ordinary unexplained absence, so the device derives `isolated`.
+is an ordinary unexplained absence, so the Node derives `isolated`.
 
-**The Last Will stays armed regardless.** A device that drops its session without
+**The Last Will stays armed regardless.** A Node that drops its session without
 announcing still fires `connection_lost`, which is what keeps an announced sleep
 distinguishable from a crash, a flat battery, or an unplugged node. Only an
-announcement opens a wake window, and the window is bounded by the edge's own
-clock - so a sleeping device that stops waking surfaces as absent rather than
+announcement opens a wake window, and the window is bounded by the Hub's own
+clock - so a sleeping Node that stops waking surfaces as absent rather than
 hiding in the sleep state indefinitely.
 
-### 5.7 `device.config` → `config` (retained, edge → device)
+### 5.7 `device.config` → `config` (retained, Hub → Node)
 
 ```json
 {
@@ -759,7 +759,7 @@ hiding in the sleep state indefinitely.
 
 | Field | Type | Range |
 |---|---|---|
-| `config_version` | integer | monotonically increasing, edge-owned |
+| `config_version` | integer | monotonically increasing, Hub-owned |
 | `telemetry_interval_seconds` | integer | 10 - 3600 |
 | `pump.ml_per_second` | float | 0.1 - 100.0 |
 | `pump.enabled` | boolean | `false` stops a running dose on receipt |
@@ -774,45 +774,45 @@ hiding in the sleep state indefinitely.
 #### Power - normative
 
 The whole `power` block is **optional**, and its absence means `always_on` -
-today's behaviour, and the behaviour of every device built before the block
+today's behaviour, and the behaviour of every Node built before the block
 existed ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §5).
 
 An **unrecognised `mode` MUST decode to `always_on`**, not to an error and not to
-`battery`. Sleeping is the branch that makes a device unreachable, so uncertainty
+`battery`. Sleeping is the branch that makes a Node unreachable, so uncertainty
 must never choose it (SAFETY-012).
 
 `wake_interval_seconds` is validated against its range and **rejected, never
-clamped** - a silently clamped interval would put the Edge's computed wake window
-and the device's timer permanently out of agreement, which is exactly the
+clamped** - a silently clamped interval would put the Hub's computed wake window
+and the Node's timer permanently out of agreement, which is exactly the
 disagreement SAFETY-021 depends on not existing.
 
 `sensor_warmup_ms` carries **no compiled-in default for any specific sensor
 part**. The correct value is a measured property of the hardware (M10-011), and a
-guess baked into firmware is how a device reads a probe that has not settled.
+guess baked into firmware is how a Node reads a probe that has not settled.
 
-A device in `battery` mode changes nothing about the protocol: it subscribes to
+A Node in `battery` mode changes nothing about the protocol: it subscribes to
 the same nine exact topics (§3), publishes the same messages, and validates
 command TTL by the same rules. It is simply connected less often.
 
-Device behaviour:
+Node behaviour:
 
 1. On receipt, validate. An invalid config MUST be rejected and the previously
-   applied config retained; the device reports the old
+   applied config retained; the Node reports the old
    `applied_config_version` and publishes a `device.status` unchanged.
 2. A valid config is persisted to NVS and applied.
 3. `applied_config_version` in the next `device.status` MUST reflect it.
 4. A config with `config_version` less than or equal to the applied version MUST
    be ignored (protects against retained-message replay after a rollback).
 
-**There is no time-server field.** The device's wall clock comes from the Edge
+**There is no time-server field.** The Node's wall clock comes from the Hub
 over the MQTT connection it already has (§5.12), so there is nothing to
-configure: the Edge is reachable by definition or the device is isolated, in
+configure: the Hub is reachable by definition or the Node is isolated, in
 which case no configuration would help.
 
-**`config` MUST NOT contain safety limits.** The device ignores any field it
+**`config` MUST NOT contain safety limits.** The Node ignores any field it
 does not recognise, so an attempt to smuggle `max_ml_per_run` has no effect.
 
-### 5.8 `command.water` → `commands/water` (edge → device)
+### 5.8 `command.water` → `commands/water` (Hub → Node)
 
 ```json
 {
@@ -830,14 +830,14 @@ does not recognise, so an attempt to smuggle `max_ml_per_run` has no effect.
 
 | Field | Type | Rules |
 |---|---|---|
-| `command_id` | UUIDv7 | idempotency key; the device dedups on this |
+| `command_id` | UUIDv7 | idempotency key; the Node dedups on this |
 | `requested_ml` | float | > 0.0 |
-| `issued_at_ms` | integer | edge clock, Unix epoch ms UTC |
+| `issued_at_ms` | integer | Hub clock, Unix epoch ms UTC |
 | `expires_at_ms` | integer | MUST be > `issued_at_ms` |
 
-#### Device validation - normative order
+#### Node validation - normative order
 
-The device MUST evaluate these checks in this order and MUST publish a
+The Node MUST evaluate these checks in this order and MUST publish a
 `command.result` for every outcome:
 
 ```text
@@ -879,21 +879,21 @@ The device MUST evaluate these checks in this order and MUST publish a
 Steps 10 and 12 clamp; every other failure rejects. Step 13 **MUST** complete
 before step 14, so an interrupted dose is detectable on the next boot.
 
-**Step 13a is a device-local precondition on persistence, not a step of the
+**Step 13a is a Node-local precondition on persistence, not a step of the
 shared gate.** `validate_water_command` implements steps 1-12 and knows nothing
-about it; a device applies 13a *after* the gate has already accepted, so it can
+about it; a Node applies 13a *after* the gate has already accepted, so it can
 only ever turn an acceptance into a refusal and never the reverse. It is written
-here so the reason a device may emit is documented in one place, not because the
+here so the reason a Node may emit is documented in one place, not because the
 gate grew a step.
 
-A device retains every `command.result` until the edge acknowledges it (§5.14),
-so one that waters while the edge is down accumulates unacknowledged results in
-a bounded durable ledger. When that ledger is full the device cannot record what
-a further dose delivered, and an unrecorded dose under-counts the edge's rolling
+A Node retains every `command.result` until the Hub acknowledges it (§5.14),
+so one that waters while the Hub is down accumulates unacknowledged results in
+a bounded durable ledger. When that ledger is full the Node cannot record what
+a further dose delivered, and an unrecorded dose under-counts the Hub's rolling
 24-hour budget (SAFETY-006) - the direction that waters again too soon. Refusing
 is the fail-closed reading, and it clears itself: every acknowledgement frees a
 slot. See
-[ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result
+[ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result
 ledger for the capacity and the reasoning.
 
 **Non-finite guard inputs are `Unknown`, never permission.** §4 forbids emitting
@@ -905,11 +905,11 @@ failure. Steps 7, 9 and 11 therefore name their non-finite inputs explicitly and
 map each to the refusal its usable counterpart would produce: an unreadable tank
 level or an unusable tank minimum is `tank_unknown` (not `tank_low`, which is a
 *measured* condition), an unusable pump calibration is `pump_unavailable`, and an
-unreadable rolling total is `over_daily_max` because a device that cannot prove
+unreadable rolling total is `over_daily_max` because a Node that cannot prove
 it is under budget MUST assume it is not.
 
 Step 9 covers `pump.ml_per_second` for a second reason: step 12 divides by it. A
-device whose calibration is absent or non-positive cannot compute a bounded run
+Node whose calibration is absent or non-positive cannot compute a bounded run
 duration, so the pump is genuinely unavailable and MUST be refused before the
 division is reached.
 
@@ -945,7 +945,7 @@ overflow, it can run a pump dry, and it can be issued while a leak is detected.
 Nothing about the operator's intent changes what the water does, so **every step
 of §5.8 applies, in order, with no exemption**.
 
-A device MUST convert the request to the volume it implies and put that through
+A Node MUST convert the request to the volume it implies and put that through
 `validate_water_command` unchanged:
 
 ```text
@@ -953,7 +953,7 @@ synthetic_ml := run_seconds × config.pump.ml_per_second
 ```
 
 where `pump.ml_per_second` is the value from the currently applied
-`device.config` (§5.6) - the same figure the device uses to time an ordinary
+`device.config` (§5.6) - the same figure the Node uses to time an ordinary
 dose. The synthetic volume is what the gate sees as `requested_ml`; the
 `command_id`, `issued_at_ms`, and `expires_at_ms` are the calibration's own.
 
@@ -965,7 +965,7 @@ Consequences, which follow rather than being separate rules:
   number a calibration needs, and is why clamping is more useful here than
   refusing. One that would exceed the daily total is refused with
   `over_daily_max`.
-- A device with no leak sensor refuses a calibration for `leak_unknown`, like
+- A Node with no leak sensor refuses a calibration for `leak_unknown`, like
   any other actuation (step 6, SAFETY-012).
 - The delivered volume is recorded against the rolling 24-hour total. A
   calibration is not free water.
@@ -973,13 +973,13 @@ Consequences, which follow rather than being separate rules:
 An operator wanting a longer run reduces `run_seconds` until the implied volume
 is inside the limit, or performs several runs and sums the measurements.
 
-**A device MUST NOT implement a second validator for calibration**, nor a subset
+**A Node MUST NOT implement a second validator for calibration**, nor a subset
 copy of the §5.8 checks. The synthetic-volume mapping exists precisely so that
 one gate serves both paths: a subset would be a second implementation of the
 rules, which ADR-008 forbids because it makes every simulator-based safety test
 prove something about only one of them.
 
-### 5.10 `command.result` → `commands/result` (device → edge)
+### 5.10 `command.result` → `commands/result` (Node → Hub)
 
 ```json
 {
@@ -1006,7 +1006,7 @@ prove something about only one of them.
 |---|---|---|
 | `completed` | pump ran to completion | yes, `delivered_ml` |
 | `rejected` | refused by a validation step; pump never ran | no |
-| `interrupted` | device restarted mid-dose; volume unknown | **conservatively, the full `requested_ml`** |
+| `interrupted` | Node restarted mid-dose; volume unknown | **conservatively, the full `requested_ml`** |
 | `failed` | pump reported a hardware error mid-run | conservatively, `requested_ml` |
 
 `reason` is required when `status` is `rejected` and MUST be one of:
@@ -1018,27 +1018,27 @@ over_daily_max   result_ledger_full  cooldown_active
 ```
 
 `result_ledger_full` and `cooldown_active` were **added within v1** and are the
-only ones that are not steps of the shared gate - see §5.8 step 13a and §9's change log. An edge that
+only ones that are not steps of the shared gate - see §5.8 step 13a and §9's change log. A Hub that
 predates it decodes it to `unknown`, which is the conservative reading: a
 refusal is still a refusal.
 
 #### Durability - normative
 
-A result is **ledger data, not a sample.** The edge's rolling 24-hour budget is
+A result is **ledger data, not a sample.** The Hub's rolling 24-hour budget is
 derived from the rows results produce (SAFETY-006), so a result that is lost
 under-counts delivered volume - the direction that waters again too soon. It is
 therefore retried until it is *known* to be durable, and only an
-acknowledgement from the edge establishes that.
+acknowledgement from the Hub establishes that.
 
-- A device MUST retain a published result until it receives a
+- A Node MUST retain a published result until it receives a
   `command.result.ack` naming that `command_id` (§5.14), and MUST republish it
-  periodically until then. A device SHOULD wait at least 10 s between attempts
+  periodically until then. A Node SHOULD wait at least 10 s between attempts
   for one result.
-- **A device MUST NOT treat the QoS 1 PUBACK as delivery, and MUST NOT stop
+- **A Node MUST NOT treat the QoS 1 PUBACK as delivery, and MUST NOT stop
   retrying on it.** QoS 1 acknowledges hop by hop: that PUBACK is written by the
-  *broker*, on receipt. It says nothing about whether an edge read the message,
-  committed it, or was even running. An edge that crashes between receipt and
-  commit loses the result, and a device that stopped on the PUBACK would never
+  *broker*, on receipt. It says nothing about whether a Hub read the message,
+  committed it, or was even running. A Hub that crashes between receipt and
+  commit loses the result, and a Node that stopped on the PUBACK would never
   send it again.
 - A result that cannot be published MUST be persisted to NVS and published after
   the next boot. So must one that was published and not acknowledged: the
@@ -1047,34 +1047,34 @@ acknowledgement from the edge establishes that.
   evidence even after its ID ages out of a bounded command-history ring. Boot
   must not interpret a prior boot's monotonic retry timestamp in the new clock
   domain; pending results are due after reconnect.
-- A device MAY bound how many unacknowledged results it holds. It MUST NOT
+- A Node MAY bound how many unacknowledged results it holds. It MUST NOT
   bound how long it retries one.
-- **A device MUST NOT silently discard an unacknowledged result in a way that
+- **A Node MUST NOT silently discard an unacknowledged result in a way that
   can under-count delivered water.** An earlier revision of this bullet said a
-  device "MAY … evict oldest first", which was written before the ledger was
+  Node "MAY … evict oldest first", which was written before the ledger was
   analysed and is not safe as stated: an evicted result removes a quantity the
-  edge's rolling budget is derived from, and the edge learns nothing at all.
-  That is unlike a `history.gap`, which tells the edge it is *missing a record*
+  Hub's rolling budget is derived from, and the Hub learns nothing at all.
+  That is unlike a `history.gap`, which tells the Hub it is *missing a record*
   and can be reasoned about. The requirement is now stated in
-  [ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result
-  ledger, which is normative for firmware; a device whose ledger is full refuses
+  [ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result
+  ledger, which is normative for firmware; a Node whose ledger is full refuses
   further actuation with `result_ledger_full` (§5.8 step 13a) rather than
   forgetting what it has already delivered.
 
 > **This rule changed within v1.** It previously read "retried until the broker
-> acknowledges the QoS 1 publish, for up to 60 s", which made a device's retry
-> depend on a hop that does not reach the edge. Nothing on the wire was removed;
-> `command.result` is byte-identical, and a device implementing the old rule
-> still interoperates - it simply loses a result the edge fails to commit, which
+> acknowledges the QoS 1 publish, for up to 60 s", which made a Node's retry
+> depend on a hop that does not reach the Hub. Nothing on the wire was removed;
+> `command.result` is byte-identical, and a Node implementing the old rule
+> still interoperates - it simply loses a result the Hub fails to commit, which
 > is the defect. See §9 Change log.
 
 ---
 
-### 5.11 `device.policy` → `policy` (retained, edge → device)
+### 5.11 `device.policy` → `policy` (retained, Hub → Node)
 
-The offline policy a device may act on when isolated
+The offline policy a Node may act on when isolated
 ([ADR-015](../adr/015-device-offline-autonomy.md)). One message carries the
-policies for every plant this device serves.
+policies for every plant this Node serves.
 
 ```json
 {
@@ -1130,18 +1130,18 @@ policies for every plant this device serves.
 
 | Field | Rules |
 |---|---|
-| `policy_version` | `u32`, edge-owned, strictly monotonic per plant |
+| `policy_version` | `u32`, Hub-owned, strictly monotonic per plant |
 | `enabled` | **default `false`**; offline autonomy is opted into per plant |
-| `actuator.dose_ml` | a **value**, never a formula; the only dose the device may deliver |
+| `actuator.dose_ml` | a **value**, never a formula; the only dose the Node may deliver |
 | `control_measurement.kind` | MUST be a **recognised scalar** kind (§5.1). `trigger_below` / `resume_above` / `confirm_duration_ms` are numeric-threshold semantics with no meaning for a boolean kind such as `leak_state`, and an unrecognised kind is advisory and can never gate actuation (SAFETY-012). A boolean safety input is a **veto**, declared under `safety` or `required_measurements`, never the control measurement. |
 | `control_measurement.resume_above` | MUST be > `trigger_below` - hysteresis |
 | `required_measurements` | absent or stale ⇒ refuse to actuate (SAFETY-017) |
 | `advisory_measurements` | recorded; MUST NOT gate actuation |
-| all durations | milliseconds, measured on the device's **monotonic** clock |
+| all durations | milliseconds, measured on the Node's **monotonic** clock |
 
-#### Device behaviour - normative
+#### Node behaviour - normative
 
-A device MUST apply **validate → stage → verify → activate → acknowledge**, and
+A Node MUST apply **validate → stage → verify → activate → acknowledge**, and
 MUST NOT begin using a policy before activation completes (SAFETY-019):
 
 ```text
@@ -1165,7 +1165,7 @@ Further requirements:
 
 - A policy whose `policy_version` is **less than or equal to** the applied
   version MUST be ignored. This defends against a retained-message replay after a
-  rollback silently regressing the device.
+  rollback silently regressing the Node.
 - Power loss at any step MUST leave exactly one valid policy active - the
   previous one before step 5, the new one after (SAFETY-019).
 - A policy MUST NOT contain any field that could raise a firmware hard limit.
@@ -1176,10 +1176,10 @@ Further requirements:
   omitted plant retains its last policy, because a dropped MQTT message must not
   be able to silently disable - or silently enable - autonomy.
 
-### 5.12 `edge.time` → `time` (edge → device, **never retained**)
+### 5.12 `edge.time` → `time` (Hub → Node, **never retained**)
 
-The device's wall clock is synchronised from the Edge over the MQTT connection it
-already has. There is no NTP client on the device and no NTP daemon on the Edge
+The Node's wall clock is synchronised from the Hub over the MQTT connection it
+already has. There is no NTP client on the Node and no NTP daemon on the Hub
 ([ADR-013](../adr/013-clock-and-time-semantics.md)).
 
 ```json
@@ -1193,18 +1193,18 @@ already has. There is no NTP client on the device and no NTP daemon on the Edge
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `edge_time_ms` | integer | yes | the Edge's wall clock, Unix epoch ms UTC, sampled at publish time |
+| `edge_time_ms` | integer | yes | the Hub's wall clock, Unix epoch ms UTC, sampled at publish time |
 
 #### Triggering - normative
 
-No request topic exists. The device's retained `device.status` already announces
-it, and that is the Edge's trigger:
+No request topic exists. The Node's retained `device.status` already announces
+it, and that is the Hub's trigger:
 
-1. On receiving **any** `device.status` from a device, the Edge MUST publish
-   `edge.time` to that device.
-2. While a device is online, the Edge MUST publish `edge.time` to it at least
+1. On receiving **any** `device.status` from a Node, the Hub MUST publish
+   `edge.time` to that Node.
+2. While a Node is online, the Hub MUST publish `edge.time` to it at least
    every `TIME_SYNC_INTERVAL_SECONDS`.
-3. A device holding no valid synchronisation SHOULD republish its retained
+3. A Node holding no valid synchronisation SHOULD republish its retained
    `device.status` (carrying `clock_synced: false`) at most once every 60 s until
    it is synchronised. The existing status message is the request; adding a
    dedicated request topic would be a second way to say the same thing.
@@ -1228,23 +1228,23 @@ The rule is **strictly increasing**, not merely non-decreasing, and the
 difference matters. MQTT QoS 1 permits redelivery, so the same `edge_time_ms`
 can arrive any number of times. If an equal value refreshed
 `synced_at_monotonic`, a single captured or redelivered message replayed
-indefinitely would hold `clock_synced` true forever while the device learned
-nothing new about the Edge's clock - the validity window would measure *message
-arrival*, not *synchronisation freshness*. **Only a strictly newer Edge timestamp
+indefinitely would hold `clock_synced` true forever while the Node learned
+nothing new about the Hub's clock - the validity window would measure *message
+arrival*, not *synchronisation freshness*. **Only a strictly newer Hub timestamp
 may extend the validity window.**
 
 Refusing to go backwards fails in the safe direction for the other half of the
 rule: an older `edge.time` arriving after a newer one - MQTT gives no ordering
-guarantee across a reconnect - would move the device clock backwards and make
-expired commands look valid again. A device clock slightly *ahead* of the Edge
+guarantee across a reconnect - would move the Node clock backwards and make
+expired commands look valid again. A Node clock slightly *ahead* of the Hub
 expires commands sooner, which is conservative.
 
-Because the Edge samples its wall clock at publish time and publishes at most
+Because the Hub samples its wall clock at publish time and publishes at most
 every `TIME_SYNC_INTERVAL_SECONDS`, two genuinely distinct synchronisations
 practically never carry an equal millisecond value, so the strict rule costs
 nothing in normal operation.
 
-The device treats `edge_time_ms` as the time at **receipt**. The resulting error
+The Node treats `edge_time_ms` as the time at **receipt**. The resulting error
 is one-way broker latency - milliseconds on a LAN, three orders of magnitude
 inside `MAX_CLOCK_SKEW_SECONDS`. **No round-trip estimation, offset filtering, or
 NTP-style discipline is required or permitted**; this mechanism only has to be
@@ -1257,41 +1257,41 @@ unjustified complexity in firmware.
 clock_synced  ==  (monotonic_now − synced_at_monotonic) < TIME_SYNC_MAX_AGE_SECONDS
 ```
 
-`clock_synced` therefore means **"sufficiently synchronised to the Edge clock"**,
+`clock_synced` therefore means **"sufficiently synchronised to the Hub clock"**,
 not "an SNTP transaction succeeded".
 
 | Constant | Value | Reason |
 |---|---|---|
-| `TIME_SYNC_INTERVAL_SECONDS` | 300 | Edge push cadence while a device is online |
+| `TIME_SYNC_INTERVAL_SECONDS` | 300 | Hub push cadence while a Node is online |
 | `TIME_SYNC_MAX_AGE_SECONDS` | 1800 | tolerates five consecutive missed syncs before commands are refused |
 
 Both are compile-time constants in `rhizo-mqtt-contract`, **not configurable**.
 Drift over the full 1800 s is about 180 ms even for a poor ±100 ppm oscillator,
-so the max age is not bounded by drift - it bounds how long a device may keep
-accepting commands without confirming that the Edge is still there and still
+so the max age is not bounded by drift - it bounds how long a Node may keep
+accepting commands without confirming that the Hub is still there and still
 agrees about the time.
 
 #### Reconnection and rejection - normative
 
-- After connecting or reconnecting, a device MUST NOT accept a water command
+- After connecting or reconnecting, a Node MUST NOT accept a water command
   until synchronisation is established. Until then every water command is refused
   with `reason: "clock_unsynced"` (§5.8 step 2).
-- **Telemetry, sampling, and status publication continue regardless.** A device
+- **Telemetry, sampling, and status publication continue regardless.** A Node
   with no valid synchronisation is still a fully functioning sensor node; it is
-  only actuation on Edge authority that is withheld.
+  only actuation on Hub authority that is withheld.
 - Losing MQTT means losing synchronisation refresh. Offline autonomy is
   unaffected because it runs on the monotonic clock
-  ([ADR-015](../adr/015-device-offline-autonomy.md)) - but on reconnect, Edge
+  ([ADR-015](../adr/015-device-offline-autonomy.md)) - but on reconnect, Hub
   commands stay refused until a fresh `edge.time` is applied.
-- The Edge MUST NOT assume a reconnecting device is synchronised. It learns the
-  device's own view from `clock_synced` in `device.status`.
+- The Hub MUST NOT assume a reconnecting Node is synchronised. It learns the
+  Node's own view from `clock_synced` in `device.status`.
 
 ---
 
-### 5.13 `event.ack` → `events/ack` (edge → device, **never retained**)
+### 5.13 `event.ack` → `events/ack` (Hub → Node, **never retained**)
 
-The other half of §5.4. A device buffers history while isolated and replays it on
-reconnection; this is how it learns that the replay is safely on the edge and the
+The other half of §5.4. A Node buffers history while isolated and replays it on
+reconnection; this is how it learns that the replay is safely on the Hub and the
 buffer can be emptied.
 
 ```json
@@ -1305,8 +1305,8 @@ buffer can be emptied.
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `boot_id` | UUID | yes | the device boot this acknowledgement is addressed to |
-| `through_device_seq` | integer | yes | every event at or below this `device_seq` is durably committed on the edge |
+| `boot_id` | UUID | yes | the Node boot this acknowledgement is addressed to |
+| `through_device_seq` | integer | yes | every event at or below this `device_seq` is durably committed on the Hub |
 
 #### Cumulative, not a list - normative
 
@@ -1314,73 +1314,73 @@ buffer can be emptied.
 this sequence is committed", not "these particular events are committed". A list
 of `event_id`s would be the obvious alternative and is the wrong shape here.
 
-A device buffer is bounded and a replay is built as `device_seq`-ordered slices
-of the whole buffer, so every batch the edge can commit *is* a prefix - the
+A Node buffer is bounded and a replay is built as `device_seq`-ordered slices
+of the whole buffer, so every batch the Hub can commit *is* a prefix - the
 information a list would carry beyond a prefix does not exist. Against that, a
 list grows with the backlog, so the acknowledgement for the worst outage is the
 largest message, arriving exactly when the link is least able to carry it; and
-it forces the device to hold a set and compute a difference, on the part with
+it forces the Node to hold a set and compute a difference, on the part with
 the least RAM. A prefix is a single integer, is idempotent by construction, and
 degrades to a no-op rather than to partial deletion.
 
 #### Publishing - normative
 
-- The edge MUST NOT publish an `event.ack` before the transaction that persists
+- The Hub MUST NOT publish an `event.ack` before the transaction that persists
   those events has **committed**. Acknowledging on receipt, or from a buffer, or
-  optimistically before a commit that may still fail, tells the device to delete
-  history the edge does not have. The order is: receive → persist → commit →
+  optimistically before a commit that may still fail, tells the Node to delete
+  history the Hub does not have. The order is: receive → persist → commit →
   acknowledge.
 - `through_device_seq` MUST be the highest sequence such that every event at or
   below it has been committed. If a batch is committed out of order - which QoS
-  1 permits - the edge acknowledges only up to the last contiguous sequence, and
-  the device keeps replaying the rest. A prefix that skips a hole is a lie about
-  what the edge holds.
-- The edge MUST set `boot_id` to the `boot_id` of the replay being acknowledged.
+  1 permits - the Hub acknowledges only up to the last contiguous sequence, and
+  the Node keeps replaying the rest. A prefix that skips a hole is a lie about
+  what the Hub holds.
+- The Hub MUST set `boot_id` to the `boot_id` of the replay being acknowledged.
 - `event.ack` MUST NOT be retained (§3).
-- The edge MAY acknowledge once per replay or once per batch. Neither is more
+- The Hub MAY acknowledge once per replay or once per batch. Neither is more
   correct; batching costs a round-trip, per-batch costs a message.
 - **With a `prefix`, the prefix is counted from where the batch says it
-  starts.** The edge takes the higher of its own progress for this boot and
+  starts.** The Hub takes the higher of its own progress for this boot and
   `acked_through_device_seq`. If `after_device_seq` is at or below that, or
   `null`, every event of the batch extends the prefix through its highest
-  `device_seq`. Otherwise the batch adds nothing, and the device replays it
-  again. Sequences missing inside a buffer were evicted on the device and are
+  `device_seq`. Otherwise the batch adds nothing, and the Node replays it
+  again. Sequences missing inside a buffer were evicted on the Node and are
   reported by a `history.gap` marker, so they are no hole. A `prefix` that
-  contradicts its own events is ignored. An edge that never acknowledged up to
+  contradicts its own events is ignored. A Hub that never acknowledged up to
   `acked_through_device_seq` itself records `history_unavailable` once: an
-  earlier database acknowledged those events, and the device no longer has
+  earlier database acknowledged those events, and the Node no longer has
   them.
 
-  Without this a device whose buffer starts above 0, which is the normal case
+  Without this a Node whose buffer starts above 0, which is the normal case
   after its first acknowledgement, or holds events from an earlier boot, can
-  never be acknowledged by an edge that lost or never had the events below it.
+  never be acknowledged by a Hub that lost or never had the events below it.
   The M10 bench node replayed four events about three times a second for hours
   for exactly this reason. A batch without `prefix` keeps the rule below.
-- **When the edge holds no contiguous prefix, it publishes no `event.ack` at
+- **When the Hub holds no contiguous prefix, it publishes no `event.ack` at
   all.** `device_seq` is zero-based, so 0 is a real sequence and cannot double
-  as "nothing committed"; a device receiving `through_device_seq: 0` discards
-  sequence 0. This is reachable whenever a device's remaining buffer starts
-  above everything the edge holds - after the edge lost its replay progress, or
-  where the events below the buffer were acknowledged to an earlier edge. The
-  device simply replays again. Silence is the only truthful message here, and
+  as "nothing committed"; a Node receiving `through_device_seq: 0` discards
+  sequence 0. This is reachable whenever a Node's remaining buffer starts
+  above everything the Hub holds - after the Hub lost its replay progress, or
+  where the events below the buffer were acknowledged to an earlier Hub. The
+  Node simply replays again. Silence is the only truthful message here, and
   is a clarification of the prefix rule above rather than a change to it: no
   field is added, removed, or retyped.
 - An acknowledgement is advisory in one direction only: losing one costs a
-  repeated replay, so the edge is not required to retry it. It MUST NOT retry it
+  repeated replay, so the Hub is not required to retry it. It MUST NOT retry it
   by *raising* the sequence to cover events committed since - that is a new
   acknowledgement and is fine - but MUST NOT lower it.
 
 #### Applying - normative
 
-On receiving an `event.ack`, a device:
+On receiving an `event.ack`, a Node:
 
-1. **MUST ignore it if `boot_id` is not the device's current `boot_id`.** A
+1. **MUST ignore it if `boot_id` is not the Node's current `boot_id`.** A
    delayed acknowledgement from an earlier boot says nothing about the history
    this boot holds, and `device_seq` continues across reboots, so honouring one
    would delete events buffered since it was sent.
 2. **MUST ignore it if `through_device_seq` exceeds the highest `device_seq` the
-   device has ever allocated**, and MUST NOT clamp it to that highest value. A
-   sequence the device never issued cannot have been committed by anyone; the
+   Node has ever allocated**, and MUST NOT clamp it to that highest value. A
+   sequence the Node never issued cannot have been committed by anyone; the
    acknowledgement is corrupt or misaddressed, and clamping would turn that into
    "delete everything". Nothing is deleted and nothing is recorded.
 3. **MUST ignore it if `through_device_seq` is at or below one already applied.**
@@ -1389,40 +1389,40 @@ On receiving an `event.ack`, a device:
 4. Otherwise, discards every buffered event with `device_seq <= through_device_seq`
    and records `through_device_seq` as the highest applied.
 
-- The discard and the record MUST be one durable step. A device that recorded
+- The discard and the record MUST be one durable step. A Node that recorded
   the acknowledgement without discarding would replay events it has already
   been told about - harmless. One that discarded without recording, then
   restarted, would be unable to tell what it had already discarded. If only one
   can happen, it must be the first.
-- A device MUST NOT publish anything in response to an `event.ack`. There is no
+- A Node MUST NOT publish anything in response to an `event.ack`. There is no
   acknowledgement of the acknowledgement; the next replay carries the same
-  information, and a device that has nothing left to replay says so with the
+  information, and a Node that has nothing left to replay says so with the
   empty `"complete": true` batch of §8.
-- A device MUST NOT discard a `history.gap` marker that has not yet been sent,
+- A Node MUST NOT discard a `history.gap` marker that has not yet been sent,
   whatever the acknowledged sequence (§5.4).
 
-**Replaying - normative.** A device sends its buffer on connection and again only
+**Replaying - normative.** A Node sends its buffer on connection and again only
 when no acknowledgement has emptied it: after 10 seconds, doubling to 5 minutes,
 and without giving up. An acknowledgement that leaves events sends the rest at
 once. It never replays on every loop pass. Each batch carries `prefix`.
 
 #### What is not here
 
-This section defines the **wire mechanism** and the device's obligations. The
-edge-side reconciliation that decides *when* a plant leaves `Uncertain`, and
+This section defines the **wire mechanism** and the Node's obligations. The
+Hub-side reconciliation that decides *when* a plant leaves `Uncertain`, and
 what a gap marker means for a watering decision, is safety policy and belongs to
 M6 (SAFETY-016, SAFETY-020). M3 owns durable ingest and the acknowledgement
 itself: persist, commit, acknowledge. Neither milestone may implement the other's
-half - an edge that acknowledged without persisting would satisfy M3's shape and
+half - a Hub that acknowledged without persisting would satisfy M3's shape and
 destroy M6's guarantee.
 
 ---
 
-### 5.14 `command.result.ack` → `commands/result/ack` (edge → device, **never retained**)
+### 5.14 `command.result.ack` → `commands/result/ack` (Hub → Node, **never retained**)
 
 The durable acknowledgement of one `command.result` (§5.10). It is to results
 what §5.13 is to replayed events, and exists for the same reason: **QoS 1 gives
-a device the broker's acknowledgement, not the edge's.**
+a Node the broker's acknowledgement, not the Hub's.**
 
 ```json
 {
@@ -1435,7 +1435,7 @@ a device the broker's acknowledgement, not the edge's.**
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `command_id` | UUID | yes | the result the edge has durably committed |
+| `command_id` | UUID | yes | the result the Hub has durably committed |
 
 #### Per `command_id`, not cumulative - normative
 
@@ -1449,28 +1449,28 @@ as doses, whereas a replay is a backlog.
 
 #### Publishing - normative
 
-- The edge MUST NOT publish a `command.result.ack` before the transaction that
+- The Hub MUST NOT publish a `command.result.ack` before the transaction that
   persists the result has **committed**. The order is: receive → settle →
-  persist → commit → acknowledge. Acknowledging on receipt tells a device to
-  discard a result the edge does not have, which is exactly the failure this
+  persist → commit → acknowledge. Acknowledging on receipt tells a Node to
+  discard a result the Hub does not have, which is exactly the failure this
   topic exists to prevent.
-- The edge MUST publish an acknowledgement for a **duplicate** result as readily
-  as for a new one. A duplicate is a device retrying because the first
-  acknowledgement was lost; answering it with silence leaves that device
+- The Hub MUST publish an acknowledgement for a **duplicate** result as readily
+  as for a new one. A duplicate is a Node retrying because the first
+  acknowledgement was lost; answering it with silence leaves that Node
   retrying for ever. The result itself is deduplicated on `message_id` and the
-  effect on `command_id`, so re-acknowledging changes nothing but the device's
+  effect on `command_id`, so re-acknowledging changes nothing but the Node's
   state.
 - `command.result.ack` MUST NOT be retained (§3).
-- Losing an acknowledgement is not an error: the device retries the result and
-  the edge acknowledges again. The edge is not required to retry the
+- Losing an acknowledgement is not an error: the Node retries the result and
+  the Hub acknowledges again. The Hub is not required to retry the
   acknowledgement itself.
-- The edge MUST NOT make any watering decision conditional on having
-  acknowledged. The acknowledgement is an obligation to the device, not an input
+- The Hub MUST NOT make any watering decision conditional on having
+  acknowledged. The acknowledgement is an obligation to the Node, not an input
   to the gate.
 
 #### Applying - normative
 
-On receiving a `command.result.ack`, a device:
+On receiving a `command.result.ack`, a Node:
 
 1. Discards its retained copy of the result with that `command_id`, in one
    durable step.
@@ -1482,22 +1482,22 @@ On receiving a `command.result.ack`, a device:
 4. MUST NOT let an acknowledgement affect its command deduplication ring. The
    ring is what makes a repeated `command.water` re-publish a stored result
    instead of actuating (§6); an acknowledged result is still a command the
-   device has executed.
+   Node has executed.
 
-#### Why not `clean_session=false` on the edge
+#### Why not `clean_session=false` on the Hub
 
-A persistent edge session would make the *broker* redeliver a message the edge
+A persistent Hub session would make the *broker* redeliver a message the Hub
 accepted but did not acknowledge, which sounds like the same guarantee and is
 not. It moves durability into the broker - the one participant in this protocol
 that holds no application state and is explicitly replaceable - where a broker
 restarted without persistence, a queue limit, or a session expiry loses it
-again. It also says nothing about whether the edge *process* committed, which is
-the question. The edge's session is clean on purpose, and durability between a
-device and the edge is carried end to end by §5.13 and this section.
+again. It also says nothing about whether the Hub *process* committed, which is
+the question. The Hub's session is clean on purpose, and durability between a
+Node and the Hub is carried end to end by §5.13 and this section.
 
 ---
 
-### 5.15 `command.light` → `commands/light` (edge → device, **never retained**)
+### 5.15 `command.light` → `commands/light` (Hub → Node, **never retained**)
 
 Drives one declared `grow_light` actuator at a level for a bounded lease.
 Lights are **not** part of irrigation: a light command never reaches the water
@@ -1518,10 +1518,10 @@ gate, the pump, a policy or the dose budget, and grants no watering authority.
 |---|---|
 | `actuator_id` | A declared actuator of kind `grow_light`. Anything else is ignored. |
 | `output_percent` | 0 (off) to 100. A channel without dimming treats any value above 0 as 100. |
-| `lease_seconds` | 1 to 86400. The device turns the channel off when the lease ends unless a newer command renews it. |
-| `expires_at_ms` | After `issued_at_ms`. A device with an unsynchronised clock, or receiving it at or after expiry, ignores it. |
+| `lease_seconds` | 1 to 86400. The Node turns the channel off when the lease ends unless a newer command renews it. |
+| `expires_at_ms` | After `issued_at_ms`. A Node with an unsynchronised clock, or receiving it at or after expiry, ignores it. |
 
-Device behaviour:
+Node behaviour:
 
 - Every light channel is **off at boot** and after any reset.
 - The applied level is reported as `light_output` telemetry at the light's
@@ -1529,9 +1529,9 @@ Device behaviour:
 - A newer command replaces the level and lease; duplicates are harmless
   because a light command sets a state rather than performing an action.
 
-The edge renews a lit channel's lease well before it ends (Rhizo Edge sends a
-180 s lease every 60 s), so a lost edge, broker or network turns lights off
-within one lease. A device that does not subscribe to this topic never lights
+The Hub renews a lit channel's lease well before it ends (Rhizo Edge sends a
+180 s lease every 60 s), so a lost Hub, broker or network turns lights off
+within one lease. A Node that does not subscribe to this topic never lights
 anything, which is safe; the topic is therefore additive.
 
 ## 6. Deduplication - normative
@@ -1540,7 +1540,7 @@ Receivers MUST use `message_id` as the transport deduplication key. Because
 transport markers are retained for a bounded period, every durable effect MUST
 also have a stable logical identity or order key that survives marker pruning.
 
-The edge:
+The Hub:
 
 1. attempts `INSERT INTO processed_messages(message_id) … ON CONFLICT DO NOTHING`
 2. if 0 rows affected, the transport message is a duplicate: the transaction is rolled
@@ -1557,21 +1557,21 @@ NOT refresh `last_seen_at`. Its receipt still triggers the live `edge.time`
 response required by §5.10; response ownership is independent of projection
 acceptance.
 
-The device deduplicates water commands on `command_id`, keeping the last 16 in
+The Node deduplicates water commands on `command_id`, keeping the last 16 in
 NVS with their outcomes. A repeat MUST re-publish the stored result and MUST NOT
 actuate.
 
 `(device_id, boot_id, sequence)` MUST NOT be used as a dedup key. It is used
 only to detect gaps and regressions, which are recorded as diagnostic events.
 
-**Replayed offline events** (§5.4) deduplicate durably on their device-generated
-`event_id` inside the same transaction as the bounded transport marker. The device MUST
+**Replayed offline events** (§5.4) deduplicate durably on their Node-generated
+`event_id` inside the same transaction as the bounded transport marker. The Node MUST
 generate each `event_id` once, at buffering time, and MUST NOT regenerate it on
 replay - a regenerated id would defeat deduplication and create duplicate
 watering history (SAFETY-016).
 
 Deduplication is also why a `history.gap` marker is immutable once sent (§5.4):
-a marker republished with a widened range carries the `event_id` the edge has
+a marker republished with a widened range carries the `event_id` the Hub has
 already seen, so it is discarded as a duplicate and the extra loss it now
 describes is never recorded.
 
@@ -1584,27 +1584,27 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 - "Latest sample" means the greatest `received_at`, not the most recently
   processed message.
 - A `sequence` that decreases within one `boot_id` is recorded as a
-  `sequence_regression` device event but MUST NOT cause rejection.
-- A `boot_id` change means the device restarted; `sequence` restarting from a
+  `sequence_regression` Node event but MUST NOT cause rejection.
+- A `boot_id` change means the Node restarted; `sequence` restarting from a
   low value is expected and MUST NOT be treated as a regression.
 
 ---
 
 ## 8. Reconnection behaviour
 
-**Device:**
+**Node:**
 
 1. Configure LWT before connecting.
 2. Connect with `clean_session = true`.
 3. Subscribe to the nine exact topics of §3 - `config`, `policy`, `time`,
    `events/ack`, `commands/result/ack`, and the four `commands/*` topics. No
-   wildcard: a device MUST NOT subscribe to a filter that matches a topic it
+   wildcard: a Node MUST NOT subscribe to a filter that matches a topic it
    publishes, and `commands/result/ack` is a distinct exact topic from
    `commands/result`.
-4. Publish retained `status: online`. This is what triggers the Edge to publish
-   `edge.time` (§5.12); until one is applied, the device MUST refuse water
+4. Publish retained `status: online`. This is what triggers the Hub to publish
+   `edge.time` (§5.12); until one is applied, the Node MUST refuse water
    commands with `clock_unsynced`.
-5. Resume telemetry on schedule. A device MUST NOT flush a backlog of buffered
+5. Resume telemetry on schedule. A Node MUST NOT flush a backlog of buffered
    telemetry beyond its bounded ring.
 6. Republish every `command.result` still held in NVS - that is, every result
    no `command.result.ack` has retired (§5.14), not merely those that failed to
@@ -1616,22 +1616,22 @@ Receivers MUST NOT assume ordered delivery. Specifically:
    broker has acked the publish. The same rule governs results: **the broker's
    publish ack retires neither.**
 
-**Edge:**
+**Hub:**
 
 1. Re-establish **all** subscriptions on every reconnect. Subscriptions MUST NOT
    be assumed to survive a reconnect.
-2. Republish retained `config` for every known device if the broker may have
+2. Republish retained `config` for every known Node if the broker may have
    lost retained state (detected by an absent retained status on resubscribe).
 3. Do not re-issue in-flight commands; reconcile them per SAFETY-010.
-4. **Hold every plant on a reconnecting device in `Uncertain`** until its event
-   replay reports `"complete": true`, has been committed, and the edge has the
+4. **Hold every plant on a reconnecting Node in `Uncertain`** until its event
+   replay reports `"complete": true`, has been committed, and the Hub has the
    contiguous coverage required for safe reconciliation. `complete` alone is
    only the sender's final-batch marker. Issuing a dose on top of an autonomous
    dose delivered moments ago is exactly the failure SAFETY-016 prevents.
 5. **Publish `event.ack` (§5.13) only after the transaction persisting the
    replayed events has committed**, covering the highest contiguous
-   `device_seq`. Acknowledging earlier tells a device with a bounded buffer to
-   delete history the edge does not have.
+   `device_seq`. Acknowledging earlier tells a Node with a bounded buffer to
+   delete history the Hub does not have.
 6. Republish the retained `policy` if the broker may have lost retained state,
    detected the same way as for `config`.
 
@@ -1651,7 +1651,7 @@ Within `v1`:
   enum values as an explicit "unknown" variant and handle it conservatively -
   for safety-relevant enums, "unknown" means the safe branch (SAFETY-012).
 
-A `v2` uses the `rhizo/v2/` namespace, allowing v1 and v2 devices to coexist on
+A `v2` uses the `rhizo/v2/` namespace, allowing v1 and v2 Nodes to coexist on
 one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
@@ -1662,18 +1662,18 @@ noted; no version bump.
 
 *Added:* the kinds `ppfd`, `load_voltage`, `load_current`, `load_power`,
 `tank_high` and `light_output` and the units `umol_m2_s`, `ampere` and `watt`
-(§5.1); `command.light` on `commands/light` (§5.15), which makes the device
+(§5.1); `command.light` on `commands/light` (§5.15), which makes the Node
 subscription set nine exact topics; tolerant decoding of an unrecognised unit
 as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
-control measurement (it never was meaningful for watering). *Compatibility:* an
-edge built before this entry rejects a whole batch containing one of the new
-units, so the edge must be updated before or with devices that send them.
+control measurement (it never was meaningful for watering). *Compatibility:* a
+Hub built before this entry rejects a whole batch containing one of the new
+units, so the Hub must be updated before or with Nodes that send them.
 
 **2026-12-20 - pump operating limits (M11).** Additive; no version bump.
 
 *Added:* optional `pump.run_limit_seconds` and `pump.cooldown_seconds` (§5.7),
 and the `cooldown_active` refusal (§5.10, step 13b). They can only shorten or
-refuse a dose; the firmware maxima stay compile-time constants. A device acts on
+refuse a dose; the firmware maxima stay compile-time constants. A Node acts on
 `pump.enabled = false` as it arrives, ending a dose in progress, and requires a
 newer configuration with `enabled = true` after every boot before it will pump.
 A dose that ends early reports the volume for the time it actually ran.
@@ -1682,26 +1682,26 @@ A dose that ends early reports the volume for the time it actually ran.
 **no version bump, and none was needed.**
 
 *Added:* the `result_ledger_full` value of `command.result.reason` (§5.10), and
-§5.8's step 13a which describes when a device emits it. A device retains every
-result until the edge acknowledges it, so a bounded durable ledger is implied by
+§5.8's step 13a which describes when a Node emits it. A Node retains every
+result until the Hub acknowledges it, so a bounded durable ledger is implied by
 §5.14 and every bounded structure eventually saturates. Firmware must fail
 closed there
-([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result
+([ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result
 ledger), and refusing without being able to say *why* would have made a
-correctly-behaving device indistinguishable from a broken one.
+correctly-behaving Node indistinguishable from a broken one.
 
-*Changed:* §5.10's durability bullet that read "A device MAY bound how many
+*Changed:* §5.10's durability bullet that read "A Node MAY bound how many
 unacknowledged results it holds, **evicting oldest first**". That permission
 predates the ledger analysis and is not safe as written: an evicted result
-removes a quantity the edge's rolling 24-hour budget is derived from, and the
-edge learns nothing at all - unlike a `history.gap`, which reports a lost
-*record* the edge can see and reason about. The bound stays permitted; the
+removes a quantity the Hub's rolling 24-hour budget is derived from, and the
+Hub learns nothing at all - unlike a `history.gap`, which reports a lost
+*record* the Hub can see and reason about. The bound stays permitted; the
 eviction does not.
 
-Backward compatible in both directions. Step 13a is a **device-local
+Backward compatible in both directions. Step 13a is a **Node-local
 precondition**, not a step of the shared gate - `validate_water_command` is
 unchanged and still implements steps 1-12 - and both ends already decode an
-unrecognised `reason` to `unknown`, so an edge or a device that predates this
+unrecognised `reason` to `unknown`, so a Hub or a Node that predates this
 still interoperates. No field was removed, retyped, or given a new meaning, and
 no topic, retention, or QoS rule changed.
 
@@ -1716,24 +1716,24 @@ the optional `detail.plant_id` on a `watering.offline_autonomous` event (§5.4).
 
 *Changed:* §5.10's retry rule. It read "retried until the broker acknowledges
 the QoS 1 publish, for up to 60 s" - a hop-by-hop guarantee described as though
-it were end to end. The broker PUBACKs a device on receipt, so a result could be
-lost by an edge that crashed between receipt and its commit, and the device,
+it were end to end. The broker PUBACKs a Node on receipt, so a result could be
+lost by a Hub that crashed between receipt and its commit, and the Node,
 already acknowledged, would never send it again. A lost `completed` under-counts
 the SAFETY-006 budget, which is the direction that over-waters. §5.13 had always
 said this plainly for replayed events ("QoS 1 is not sufficient and MUST NOT be
 treated as sufficient"); §5.10 now says the same, with the same mechanism.
 
-*Also changed:* the device subscription set is now **eight** exact topics, not
+*Also changed:* the Node subscription set is now **eight** exact topics, not
 seven. `commands/result/ack` is a distinct exact topic from `commands/result`,
-so no device receives its own output.
+so no Node receives its own output.
 
-Both changes are backward compatible on the wire. A v1 device that never
+Both changes are backward compatible on the wire. A v1 Node that never
 subscribes to `commands/result/ack` still works and simply retries results it
 has no way to retire; one that omits `detail.plant_id` gets binding-based
-attribution, which is what every v1 device got before. No field was removed,
+attribution, which is what every v1 Node got before. No field was removed,
 retyped, or given a new meaning, and no retention or QoS rule changed.
 
-**2026-08-28 - battery and deep-sleep device mode
+**2026-08-28 - battery and deep-sleep Node mode
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).** Additive
 throughout; **no version bump, and none was needed.** Added: the
 `battery_voltage` and `battery_percent` measurement kinds (§5.1, the designed
@@ -1741,18 +1741,18 @@ extension point of [ADR-017](../adr/017-extensible-measurement-model.md)); the
 optional `power` block in `device.config` (§5.7) and in `device.status` (§5.5);
 and the `sleeping` offline reason (§5.6).
 
-No topic was added, no retention or QoS rule changed, and the device subscription
+No topic was added, no retention or QoS rule changed, and the Node subscription
 set was still exactly seven exact topics at that date (it became eight on
-2026-08-31, above). Holding commands for a sleeping device
-is entirely an edge-side mechanism - an intent persisted in SQLite and turned
-into an ordinary command once the device is awake - so nothing about command
+2026-08-31, above). Holding commands for a sleeping Node
+is entirely a Hub-side mechanism - an intent persisted in SQLite and turned
+into an ordinary command once the Node is awake - so nothing about command
 delivery, command TTL, or `edge.time` changed on the wire
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4).
 
 Both new enums resolve conservatively and in opposite directions, which is the
 point: an unrecognised `power.mode` means `always_on` (never start sleeping on a
 guess), and an unrecognised offline `reason` means `connection_lost` (never
-assume a silent device is merely asleep).
+assume a silent Node is merely asleep).
 
 ---
 
@@ -1780,7 +1780,7 @@ exactly what the safety logic needs. A message whose *identity* is inconsistent
 is untrustworthy in its entirety and MUST be rejected.
 
 Quarantine is bounded: at most 1000 stored messages, at most 10 quarantine
-writes per minute per device.
+writes per minute per Node.
 
 ---
 
@@ -1789,7 +1789,7 @@ writes per minute per device.
 An implementation is conformant when:
 
 - [ ] `clean_session = true`; LWT configured before connect
-- [ ] the nine device subscriptions are established on **every** connect
+- [ ] the nine Node subscriptions are established on **every** connect
 - [ ] messages arriving on `commands/result` are ignored, never acted on
 - [ ] retained on `status`, `config`, and `policy` only; never on `commands/*`, telemetry, events, actuator, or time
 - [ ] QoS 1 everywhere
@@ -1813,16 +1813,16 @@ An implementation is conformant when:
 - [ ] every sample carries `kind`, canonical `unit`, and `quality`
 - [ ] a read failure publishes `value: null` + `quality: "fault"`, never a stale value
 - [ ] an unrecognised `kind` is stored and treated as advisory only
-- [ ] `capabilities` is declared in status; the edge assumes nothing undeclared
+- [ ] `capabilities` is declared in status; the Hub assumes nothing undeclared
 - [ ] `policy` is validated, staged, verified, then activated atomically
 - [ ] a policy with `policy_version` ≤ applied is ignored
 - [ ] an invalid or interrupted policy update leaves the previous policy active
-- [ ] the device subscribes to nine **exact** topics and to no wildcard
-- [ ] no subscription matches a topic the device publishes, `commands/result`
+- [ ] the Node subscribes to nine **exact** topics and to no wildcard
+- [ ] no subscription matches a topic the Node publishes, `commands/result`
       included - checked as a subscription-set property, not as "ignored on
       receipt"
 - [ ] a `watering.offline_autonomous` event names the plant it dosed in
-      `detail.plant_id`, and the edge charges that plant rather than whichever
+      `detail.plant_id`, and the Hub charges that plant rather than whichever
       plant the actuator is bound to at replay time
 - [ ] buffered events keep a stable `event_id` across every replay
 - [ ] the final replay batch sets `"complete": true`
@@ -1838,10 +1838,10 @@ An implementation is conformant when:
 - [ ] an `event.ack` beyond the highest issued `device_seq` deletes nothing and
       is **not** clamped
 - [ ] a duplicate `event.ack` is idempotent; a lower one does not regress
-- [ ] an applied `event.ack` survives a device restart
+- [ ] an applied `event.ack` survives a Node restart
 - [ ] an unsent `history.gap` survives any acknowledgement
 - [ ] `time` is published **non-retained**, QoS 1
-- [ ] the Edge sends `edge.time` on every `device.status` and at least every 300 s
+- [ ] the Hub sends `edge.time` on every `device.status` and at least every 300 s
 - [ ] an `edge.time` older than **or equal to** the last applied one is ignored
 - [ ] an ignored `edge.time` does **not** refresh `synced_at_monotonic`, so a
       replayed message cannot keep `clock_synced` alive

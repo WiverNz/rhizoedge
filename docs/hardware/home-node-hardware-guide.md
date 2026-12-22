@@ -33,7 +33,7 @@ All concrete GPIO assignments, polarity, and peripheral construction stay in `bo
 | M9 development bench, including measuring instruments | **€152-316** |
 | M9 + M10 sensor bench | **€224-461** |
 | Complete M11 watering prototype | **€304-641** |
-| Eventual battery-powered home node, excluding shared instruments/Edge host | **€190-330** |
+| Eventual battery-powered home node, excluding shared instruments/Hub host | **€190-330** |
 | Optional solar variant | **€255-460** |
 
 Bench totals assume the DMM and current/energy profiler must be bought. Final-node totals exclude development instruments. None of these totals implies demonstrated battery autonomy.
@@ -100,7 +100,7 @@ Board facts that decide the plan:
 
 **Expansion is on the I2C bus, not on pins.** Addresses in use or reserved:
 
-| Address | Device | Role |
+| Address | Node | Role |
 |---|---|---|
 | 0x3C | SH1106 OLED | bench accessory only (below) |
 | 0x40 | INA260 with A1 = A0 = GND (0x40-0x4F selectable) | power telemetry, including battery voltage (0-36 V bus input), which replaces an ADC divider and its pin |
@@ -209,20 +209,20 @@ Calibrate several timed deliveries into the measuring vessel/scale; advertised f
 
 ## M12 - desktop UI
 
-M12 requires **no new plant-node hardware**. Reuse the M9-M11 prototype to demonstrate real state, measurements, configuration, sleeping/offline presentation, lockouts, calibration state, and watering through Tauri/Leptos. The UI remains an Edge REST client and never talks directly to MQTT or hardware. Incremental plant-node cost: **€0**.
+M12 requires **no new plant-node hardware**. Reuse the M9-M11 prototype to demonstrate real state, measurements, configuration, sleeping/offline presentation, lockouts, calibration state, and watering through Tauri/Leptos. The UI remains a Hub REST client and never talks directly to MQTT or hardware. Incremental plant-node cost: **€0**.
 
 ## M13 - multi-plant/home deployment
 
 | Purpose | Recommended item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
 |---|---|---:|---|---:|---|---|
 | Additional nodes | Verified ESP32-C3 board profile; official DEVKITM-1-N4X for development, verified XIAO/Super Mini/custom board for compact installation | 1 per plant/zone | board dependent | €5-18 each | Final | M14 |
-| Always-on Edge | Raspberry Pi 4/5-class or reliable small x86 host with supported storage | 1 | Pi about 90 × 60 mm | €70-180 | Home infrastructure | M14 |
-| Reliable Edge power | Reputable correctly sized PSU; UPS optional | 1 | external | €12-35 | Home infrastructure | M14 |
+| Always-on Hub | Raspberry Pi 4/5-class or reliable small x86 host with supported storage | 1 | Pi about 90 × 60 mm | €70-180 | Home infrastructure | M14 |
+| Reliable Hub power | Reputable correctly sized PSU; UPS optional | 1 | external | €12-35 | Home infrastructure | M14 |
 | Network | Existing router/AP; Ethernet, switch or extra AP where survey requires | as needed | site dependent | €0-100 | Home infrastructure | M14 |
 | Serviceable housing | Location-appropriate enclosure, mounting plate, terminals, strain relief, labels | 1/node | about 300 × 200 × 150 mm if battery housed | €25-55 each | Final | M14 |
 | Node power | Certified adapter or measured LiFePO4 system | 1/node | source dependent | €15-80 each | Final | M14 |
 
-Replace Dupont wires and breadboards with crimped/soldered assemblies, pluggable terminals, strain relief, keyed connectors, branch fuses, labels, mounting hardware, and accessible pump cutoffs. Route RS485 as twisted pair, separate wet tubing from electronics, add drip loops, secure reservoirs, document pinouts, survey Wi-Fi at every position, and back up the Edge host.
+Replace Dupont wires and breadboards with crimped/soldered assemblies, pluggable terminals, strain relief, keyed connectors, branch fuses, labels, mounting hardware, and accessible pump cutoffs. Route RS485 as twisted pair, separate wet tubing from electronics, add drip loops, secure reservoirs, document pinouts, survey Wi-Fi at every position, and back up the Hub host.
 
 ## M14 / future battery, solar, and field readiness
 
@@ -241,7 +241,7 @@ Battery and solar are future field-readiness work, not an M9 promise. Size them 
 | Power/service hardware | Main/branch fuses, cutoff, charge connector, terminals, strap, wire/ferrules | 1 set | site dependent | €20-40 | Final | Solar |
 | M10/M11 hardware | Probe/RS485, pump/driver, sensors, tubing and reservoir | 1 set | as above | €66-133 | Final | Solar |
 
-**Battery home node: €190-330**, excluding shared instruments and Edge host.
+**Battery home node: €190-330**, excluding shared instruments and Hub host.
 
 ```text
 LiFePO4 + ─ main fuse ─┬─ low-Iq regulator ─ controller
@@ -265,7 +265,7 @@ Battery autonomy is **target/TBD, never guaranteed**. Calculate it from measured
 
 This track runs beside the first watering prototype and never blocks it. The
 DevKitM-1 stays the M11 board. Architecture and per-board prerequisites are in
-the [device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+the [Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
 
 Planned boards: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6, Olimex
 ESP32-C6-DevKit-Lipo and Raspberry Pi Pico 2 W. The three ESP32-C6 boards are

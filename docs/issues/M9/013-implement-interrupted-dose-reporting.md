@@ -17,11 +17,11 @@ Detect and report a dose interrupted by a restart.
 - Publish `command.result` with `status: "interrupted"`, **`delivered_ml: null`**
 - Clear the record after the result is acknowledged
 - **Never resume an interrupted dose**
-- The edge credits `requested_ml` conservatively (M6-010)
+- The Hub credits `requested_ml` conservatively (M6-010)
 
 ## Non-goals
 
-- Edge-side handling, planned in prerequisite M6-010.
+- Hub-side handling, planned in prerequisite M6-010.
 
 ## Dependencies
 
@@ -31,11 +31,11 @@ Detect and report a dose interrupted by a restart.
 ## Implementation notes
 
 `delivered_ml: null` means genuinely unknown. Reporting 0.0 would let the
-edge grant the full budget again; reporting the requested volume from the device
-would be a guess. Null lets the edge apply its own conservative policy.
+Hub grant the full budget again; reporting the requested volume from the Node
+would be a guess. Null lets the Hub apply its own conservative policy.
 
 Never resume: the correct response to an unknown partial delivery is to report
-and let the edge re-evaluate with fresh soil data.
+and let the Hub re-evaluate with fresh soil data.
 
 ## Acceptance criteria
 

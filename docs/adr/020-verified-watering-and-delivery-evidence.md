@@ -10,8 +10,8 @@ Additive within MQTT v1 throughout
 ([versioning-policy.md](../protocol/versioning-policy.md) §1): two
 `MeasurementKind` variants, one optional `delivery` object on `command.result`,
 two optional fields on `actuator.state`, three `RejectReason` variants, and two
-device `EventKind` values. No topic is added, no field is removed or retyped, no
-retention or QoS rule changes, and the device subscription set stays at eight
+Node `EventKind` values. No topic is added, no field is removed or retyped, no
+retention or QoS rule changes, and the Node subscription set stays at eight
 exact topics.
 
 Amends one deferral and one open question, both in
@@ -26,8 +26,8 @@ Amends one deferral and one open question, both in
 
 Does **not** amend [ADR-006](006-irrigation-state-machine-ownership.md),
 [ADR-014](014-failure-and-retry-policy.md), or
-[ADR-015](015-device-offline-autonomy.md). The edge still decides, the device
-still vetoes, an isolated device still waters from its own policy, and no retry
+[ADR-015](015-device-offline-autonomy.md). The Hub still decides, the Node
+still vetoes, an isolated Node still waters from its own policy, and no retry
 rule is loosened.
 
 ## Context
@@ -79,7 +79,7 @@ The existing mitigations are real, and they are all *indirect and late*:
   already been pumped twice at whatever the tube is actually pointing at.
 - **`detect::detect_manual_watering`** infers water the system did not deliver,
   from soil and weight steps.
-- **The device gate** (protocol §5.8) refuses on tank, leak, and calibration, all
+- **The Node gate** (protocol §5.8) refuses on tank, leak, and calibration, all
   *before* actuation. Nothing checks anything *during* it.
 - **`credited_ml`** is conservative for `interrupted` and `failed` - it charges
   the full request - which correctly bounds the budget and says nothing about
@@ -128,9 +128,9 @@ things. Each is recorded, and each has a different author:
 | Value | Author | Meaning |
 |---|---|---|
 | `requested_ml` | policy (static `dose_ml`, or M15's clamped proposal) | what the plant is thought to need |
-| `authorized_ml` | edge safety gate and rolling cap | what the edge is willing to command |
+| `authorized_ml` | Hub safety gate and rolling cap | what the Hub is willing to command |
 | `commanded_ml` | the wire | what `command.water.requested_ml` carried |
-| `effective_ml` | device gate steps 10 and 12 | what survived the firmware clamps; `clamped` already marks this |
+| `effective_ml` | Node gate steps 10 and 12 | what survived the firmware clamps; `clamped` already marks this |
 | `estimated_ml` | `run_ms × ml_per_second` | what calibration says was pumped - today's `delivered_ml` |
 | `measured_ml` | the delivery witness | what a sensor observed leaving the reservoir |
 
@@ -152,7 +152,7 @@ L4 ResponseCorroborated  soil or pot weight later agreed       (today, late)
 `EvidenceLevel` is an ordered enum and every `DeliveryRecord` carries the highest
 level it actually reached. The rule that makes it worth having: **a lower level
 is never reported as a higher one, and a missing witness produces L1, never L3
-with a guessed number.** A device with no witness keeps working exactly as it
+with a guessed number.** A Node with no witness keeps working exactly as it
 does today and says so - `DeliveredUnverified`, not `DeliveredVerified`.
 
 L4 is deliberately *not* required for a delivery to be `Verified`. Hydraulic
@@ -226,7 +226,7 @@ faulted:    NoFlow  UnexpectedFlow  OverDelivery  FlowSensorInvalid
 unknown:    OutcomeUnknown { reason }
 ```
 
-`OutcomeUnknown` is what a device losing power mid-dose produces, what a network
+`OutcomeUnknown` is what a Node losing power mid-dose produces, what a network
 partition during actuation produces, and what an unreconcilable replay produces.
 It is never resolved to `NoFlow` by timeout and never to zero delivery by
 convenience. **This is SAFETY-023.**
@@ -255,17 +255,17 @@ limit, or any firmware ceiling changes.**
 ### 7. Immediate physical safety stays in firmware
 
 Latency decides ownership. A witness observation that must stop a pump within a
-second cannot make a round trip to the edge, so:
+second cannot make a round trip to the Hub, so:
 
-- **The device** owns the delivery execution state machine, the no-flow startup
+- **The Node** owns the delivery execution state machine, the no-flow startup
   timeout, the target-volume stop, the residual-flow check after shutdown, and
   the unexpected-flow detector. It already owns the independent run guard
   (M11-002), the hardware watchdog, and the latched pump fault (M11-003); this
   extends that layer rather than adding one beside it.
-- **The edge** owns durable attempt records, reconciliation, budget accounting,
+- **The Hub** owns durable attempt records, reconciliation, budget accounting,
   lockouts, maintenance state, the audit trail, and every explanation.
 
-A device with no witness runs today's path unchanged. A witness is an additional
+A Node with no witness runs today's path unchanged. A witness is an additional
 veto, never a new permission: no witness observation can start a pump, extend a
 run, raise a clamp, or satisfy a gate step.
 
@@ -273,16 +273,16 @@ run, raise a clamp, or satisfy a gate step.
 
 `command_id` is the dedup key on the wire (protocol §6), the primary key of
 `commands`, and the unique key of `command_results` and of `watering_events`.
-The device's dedup ring re-publishes the **stored** result for a repeat
+The Node's dedup ring re-publishes the **stored** result for a repeat
 `command_id` and MUST NOT actuate (§5.8 step 1). `command.result.ack` retires a
-result only after the edge commits.
+result only after the Hub commits.
 
 Verified Watering adds no new identity. A `DeliveryRecord` is keyed by
 `command_id`, one row per actuation attempt, so a replayed result updates the
 same row and cannot create a second attempt. **Querying an attempt and
 authorising an actuation are different operations on different topics**, and
 this ADR adds nothing that blurs them: there is no "re-run", no "verify again",
-and no edge→device message that could cause a pump to move.
+and no Hub→Node message that could cause a pump to move.
 
 ### 9. Failure does not retry
 
@@ -342,9 +342,9 @@ tolerate. It also still cannot fire until after water has been pumped.
 **Add a `CommandStatus` variant such as `unverified`.** Rejected in favour of an
 optional `delivery` object. A new status is additive only because receivers
 decode unknown values to `Unknown`, and `Unknown` currently charges the full
-request and creates no watering event - so an older edge would *silently stop
-creating watering events* for successful doses from a newer device. An optional
-sub-object reaches an older edge as an ignored field, which is the behaviour the
+request and creates no watering event - so an older Hub would *silently stop
+creating watering events* for successful doses from a newer Node. An optional
+sub-object reaches an older Hub as an ignored field, which is the behaviour the
 versioning policy actually promises.
 
 **Put verification in the cloud.** Rejected without argument on
@@ -370,7 +370,7 @@ operator most wants it during.
   driver instance. Both sit inside the layer M11 already established.
 - HIL gains a stage. Blocking a tube and disconnecting a tube become **required
   gates** rather than things that happen to a deployed system.
-- A device without a witness is fully supported, forever, and reports
+- A Node without a witness is fully supported, forever, and reports
   `DeliveredUnverified` rather than a silent claim.
 
 ## Risks

@@ -6,30 +6,30 @@
 > `--power-mode always_on|battery`, `--wake-interval-seconds`,
 > `--awake-budget-seconds`, and `--sensor-warmup-ms`, plus a battery model that
 > publishes `battery_voltage` and `battery_percent` and drains per wake cycle and
-> per pump-second. A battery device runs the wake cycle of
+> per pump-second. A battery Node runs the wake cycle of
 > [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §5: wake, warm up,
 > sample, connect, publish, receive, **announce the sleep, then disconnect**.
 >
 > The ordering and the *kind* of disconnect are the whole point. An announced
 > sleep leaves the broker **cleanly**, so no will fires and the retained
-> `offline` / `sleeping` status stays the last word on the device. Two faults
+> `offline` / `sleeping` status stays the last word on the Node. Two faults
 > produce the failures that matters: `miss-wake:<n>` skips whole wake cycles
 > without announcing anything, and `sleep-without-announcing` drops the socket so
 > the will fires and the absence reads as `connection_lost`. The awake window is
-> bounded by *work*, not by a clock - an active watering cycle holds the device
+> bounded by *work*, not by a clock - an active watering cycle holds the Node
 > up however long the dose takes, because a budget that could truncate a dose
 > would be a way to strand an energised pump.
 >
 > M2's boundary is unchanged: no evaluator, no decision type, and no dose
 > scheduler, and `tests/single_actuation_path.rs` still enforces it.
 
-> **Boundary clarified 2026-08-27.** M2 models every device-side mechanic needed
+> **Boundary clarified 2026-08-27.** M2 models every Node-side mechanic needed
 > for later offline autonomy: capabilities, atomic policy persistence,
 > monotonic runtime-state persistence, isolation/reconnect behaviour, and the
 > bounded replay buffer. It deliberately does **not** evaluate the policy or
 > schedule an autonomous dose. M6-019 implements the one shared
 > `rhizo_policy::evaluate_offline` function and integrates its sole simulator
-> call site. Issues M2-015…M2-018 remain device-mechanics work.
+> call site. Issues M2-015…M2-018 remain Node-mechanics work.
 >
 > The permissiveness rule remains structural: M2 calls
 > `validate_water_command`, but contains **no simulator-specific offline
@@ -58,11 +58,11 @@ discovered when real water meets a real floor.
 
 ## Goals
 
-1. A device indistinguishable from firmware at the protocol level.
+1. A Node indistinguishable from firmware at the protocol level.
 2. A physical model good enough to exercise control logic, including the
    behaviours that punish naive controllers (absorption lag, probe overshoot,
    drainage beyond field capacity).
-3. Fault injection covering every device-originated failure in
+3. Fault injection covering every Node-originated failure in
    [failure-model.md](../architecture/failure-model.md).
 4. Virtual time so a multi-hour cycle is a six-second test.
 5. **Refusal behaviour identical to firmware**, via the shared validator.
@@ -105,12 +105,12 @@ operator/CI  → cargo run -p device-simulator -- --device-id … --time-scale 6
 | F-020-07 | Applies retained config; ignores `config_version` ≤ applied; echoes `applied_config_version` |
 | F-020-08 | Publishes a `command.result` for **every** command, including rejections |
 | F-020-09 | Retains a published `command.result` until a `command.result.ack` names its `command_id` (protocol §5.14), republishing it periodically until then; **never** retires one on the broker's publish ack; persists unacknowledged results across restart. An acknowledgement for a `command_id` it is not holding is a no-op |
-| F-020-10 | Retains only `status`; device publications `telemetry`, `actuator`, `events`, and `commands/result` are never retained. Received `time`, all `commands/*`, `events/ack`, and `commands/result/ack` are also non-retained; edge-owned `config` and `policy` are retained |
+| F-020-10 | Retains only `status`; Node publications `telemetry`, `actuator`, `events`, and `commands/result` are never retained. Received `time`, all `commands/*`, `events/ack`, and `commands/result/ack` are also non-retained; Hub-owned `config` and `policy` are retained |
 | F-020-11 | Persists and atomically activates retained offline policies; reports applied versions |
 | F-020-12 | Models isolation/reconnect while sampling and buffering continue |
 | F-020-13 | Persists monotonic offline runtime state needed by the later shared evaluator |
 | F-020-14 | Contains no simulator-specific offline evaluator and performs no autonomous dose in M2 |
-| F-020-15 | A buffered `watering.offline_autonomous` event carries `detail.plant_id`: the `plant_id` of the `OfflinePolicy` that was evaluated for that dose, so the edge attributes it by name rather than by current bindings |
+| F-020-15 | A buffered `watering.offline_autonomous` event carries `detail.plant_id`: the `plant_id` of the `OfflinePolicy` that was evaluated for that dose, so the Hub attributes it by name rather than by current bindings |
 | F-020-15 | Buffers bounded audit/telemetry history and replays stable event ids in order |
 | F-020-16 | Applies `event.ack` (protocol §5.13) cumulatively: ignores another `boot_id`, ignores a sequence beyond any it issued without clamping, ignores one not newer, and never discards an unsent `history.gap` |
 
@@ -210,7 +210,7 @@ frozen serialization schema:
 The file carries a **checksum over its whole contents**, not only over the
 policy blob. ADR-015 §7's CRC on the policy is necessary but not sufficient:
 JSON with one flipped digit is still valid JSON, so `delivered_today_ml: 460.0`
-silently becoming `60.0` would decode cleanly and hand the device four hundred
+silently becoming `60.0` would decode cleanly and hand the Node four hundred
 millilitres of budget it had already spent. A checksum mismatch is corruption
 and fails closed exactly like an unparseable file. The checksum covers the
 *decoded* state rather than the raw bytes, so a field a future build adds is
@@ -252,12 +252,12 @@ The pump model never re-enters `Running` for a `command_id` already in the ring.
 ## Safety implications
 
 The simulator does not *enforce* invariants for the real system - it is a test
-device. But it is the vehicle by which three invariants are **tested** before
+Node. But it is the vehicle by which three invariants are **tested** before
 hardware exists:
 
 - **SAFETY-002** - refuses expired and clock-unsynced commands.
 - **SAFETY-007** - clamps or rejects oversized doses. SCEN-032 publishes
-  `requested_ml: 10000` directly to the broker, bypassing the edge, and asserts
+  `requested_ml: 10000` directly to the broker, bypassing the Hub, and asserts
   the hard limit holds.
 - **SAFETY-011** - restart mid-dose reports `interrupted`.
 - **SAFETY-001, SAFETY-012, SAFETY-015** - corrupt persistent state cannot
@@ -298,7 +298,7 @@ asserted directly by tests rather than sampled.
 
 - [x] `docker compose up mosquitto device-simulator` runs standalone; telemetry
       visible via `mosquitto_sub`.
-- [x] A retained-only subscriber sees exactly `status`, edge `config`, and edge
+- [x] A retained-only subscriber sees exactly `status`, Hub `config`, and Hub
       `policy`; telemetry, actuator state, events, time, commands/results, and
       `events/ack` are non-retained.
 - [x] Killing the simulator produces the LWT within the keepalive window.
@@ -336,7 +336,7 @@ testable against a bare broker.
 ## Future work
 
 - Multi-plant simulation within one process (M13 may prefer separate processes).
-- Replay of captured real-device telemetry as a scenario source (M10+).
+- Replay of captured real-Node telemetry as a scenario source (M10+).
 - LoRaWAN duty-cycle simulation (M14).
 - Battery power mode. Added in **M5-021**, after this milestone closed, so that
   the post-M4 sleep-aware liveness has a producer and SCEN-110…SCEN-112 run

@@ -1,4 +1,4 @@
-# Issue M13-016 - Support battery devices in a multi-device home deployment
+# Issue M13-016 - Support battery Nodes in a multi-Node home deployment
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-007, M13-012, M12-019
 
@@ -9,30 +9,30 @@ be on batteries - on a balcony, a bookshelf, a bathroom windowsill - and those
 nodes fail differently from mains ones: they do not stop reporting because
 something broke, they stop reporting because nobody replaced a cell.
 
-M12-018 shows one battery device's state. This issue is about a fleet of them,
+M12-018 shows one battery Node's state. This issue is about a fleet of them,
 where the operator needs to be told a battery is going flat **before** the plant
 stops being monitored, and needs the notification path and the deployment
-documentation to account for devices that are absent by design.
+documentation to account for Nodes that are absent by design.
 
 ## Goal
 
-Battery devices are supportable at household scale, and a flat battery is
+Battery Nodes are supportable at household scale, and a flat battery is
 predicted rather than discovered.
 
 ## Scope
 
-- Battery-voltage trending per device, reusing M5-005's least-squares trend
+- Battery-voltage trending per Node, reusing M5-005's least-squares trend
   rather than a second implementation, and returning `None` on sparse data for
   the same reason
 - A projected depletion date where the trend supports one, explicitly absent
   where it does not
 - `battery_low` and `battery_critical` notifications through M13-007's
-  dispatcher, coalesced per device so a slow decline does not notify daily
+  dispatcher, coalesced per Node so a slow decline does not notify daily
 - A `device_wake_missed` notification, distinct from the low-battery one - the
   two have different causes and different remedies
 - Fleet views filtered and grouped by power mode, so "which of my nodes need
   attention" is one screen
-- Sleeping devices excluded from any "devices offline" count that would otherwise
+- Sleeping Nodes excluded from any "Nodes offline" count that would otherwise
   make a healthy household look broken
 - Backup and restore (M13-008) verified to round-trip power mode, wake interval,
   and pending intents
@@ -73,13 +73,13 @@ threshold once and stays across it, so an uncoalesced alert becomes a daily
 message that gets muted, which defeats the alert. Notify on the crossing, then on
 a material worsening, and not otherwise.
 
-The "devices offline" count is worth getting right because it is the number an
+The "Nodes offline" count is worth getting right because it is the number an
 operator glances at. A household with six battery nodes has, at any instant,
-roughly six sleeping devices and that is the healthy state. Count sleeping
-devices separately or not at all; counting them as offline reproduces at fleet
-scale the exact mistake M12-018 avoids per device.
+roughly six sleeping Nodes and that is the healthy state. Count sleeping
+Nodes separately or not at all; counting them as offline reproduces at fleet
+scale the exact mistake M12-018 avoids per Node.
 
-A wake-interval change reaches a device only at its next wake, which makes it a
+A wake-interval change reaches a Node only at its next wake, which makes it a
 change with up to one interval of latency and no immediate confirmation. Document
 that, and make the UI show desired-versus-applied rather than assuming the change
 took - the existing config-drift mechanism (M4-006) already does this and needs
@@ -87,18 +87,18 @@ no new machinery.
 
 ## Acceptance criteria
 
-- [ ] Battery voltage trends per device, using the existing trend implementation.
+- [ ] Battery voltage trends per Node, using the existing trend implementation.
 - [ ] A projection appears only where the trend supports it and is absent
       otherwise.
 - [ ] `battery_low`, `battery_critical`, and `device_wake_missed` dispatch as
-      distinct notifications, coalesced per device.
+      distinct notifications, coalesced per Node.
 - [ ] A dead notification channel does not delay the control loop (M13-007's
       property, re-verified).
 - [ ] Fleet views filter and group by power mode.
-- [ ] Sleeping devices are not counted as offline anywhere in the UI or metrics.
+- [ ] Sleeping Nodes are not counted as offline anywhere in the UI or metrics.
 - [ ] Backup and restore round-trip power mode, wake interval, and pending
       intents.
-- [ ] A wake-interval change surfaces as config drift until the device applies it.
+- [ ] A wake-interval change surfaces as config drift until the Node applies it.
 - [ ] Twenty plants including six battery nodes still evaluate within one tick.
 - [ ] Battery state affects no watering decision, checked structurally.
 
@@ -115,7 +115,7 @@ cargo test --test integration backup_restore_roundtrip
 
 - Trend and projection, including the sparse and flat-curve cases.
 - Notification coalescing and channel independence.
-- Offline-count exclusion of sleeping devices.
+- Offline-count exclusion of sleeping Nodes.
 - Backup/restore round-trip of the new fields.
 - Scale test with a mixed mains and battery fleet.
 

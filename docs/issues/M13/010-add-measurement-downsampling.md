@@ -5,7 +5,7 @@
 ## Context
 
 ADR-004 retention: raw measurements kept 90 days, older data downsampled to
-hourly. At 20 devices that is roughly a gigabyte a year of raw data on an SD
+hourly. At 20 Nodes that is roughly a gigabyte a year of raw data on an SD
 card.
 
 ## Goal
@@ -33,7 +33,7 @@ Keeping min and max alongside the average matters: an hourly average hides
 the dry excursion that triggered a dose, which is exactly what someone reviewing
 a plant's history is looking for.
 
-Watering events, commands, and device events are never aggregated - they are the
+Watering events, commands, and Node events are never aggregated - they are the
 ledger (M3-015).
 
 ## Acceptance criteria
@@ -71,7 +71,7 @@ migrations/edge/0005_downsampling.sql
 
 ## Progress, 2026-12-20
 
-Implemented for the device series: 1 and 15 minute summaries instead of hourly ones,
+Implemented for the Node series: 1 and 15 minute summaries instead of hourly ones,
 pruning after summarizing, the dashboard charts and the CSV export. Ledger tables are
 untouched. Still open: `resolution` on `GET /plants/{id}/measurements`, which serves raw
 samples only and therefore nothing older than `raw_days`.

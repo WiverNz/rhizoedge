@@ -5,7 +5,7 @@
 ## Context
 
 SAFETY-015: a reboot must never replenish the water budget or shorten a cooldown.
-An isolated device has no trustworthy wall clock, so both are tracked against the
+An isolated Node has no trustworthy wall clock, so both are tracked against the
 monotonic timer and persisted conservatively.
 
 ## Goal
@@ -18,7 +18,7 @@ Make the offline budget and cooldown survive reboots in the safe direction.
 - Persist `cooldown_remaining_ms` as a **remaining duration**, never a deadline
 - On boot without a trustworthy wall clock, assume no time has passed
 - Replenish the budget only from observed monotonic elapsed time, or from a trusted wall clock
-- Accept an authoritative budget baseline from the edge after reconciliation
+- Accept an authoritative budget baseline from the Hub after reconciliation
 - Handle monotonic counter overflow safely
 
 ## Non-goals
@@ -32,14 +32,14 @@ Make the offline budget and cooldown survive reboots in the safe direction.
 ## Implementation notes
 
 Storing the cooldown as a remaining duration rather than a deadline is the whole
-trick. A deadline is meaningless to a device that cannot interpret absolute time
+trick. A deadline is meaningless to a Node that cannot interpret absolute time
 after a reboot; a remainder is always interpretable and always conservative.
 
-"Assume no time passed" is deliberately pessimistic. A device power-cycling every
+"Assume no time passed" is deliberately pessimistic. A Node power-cycling every
 few minutes therefore never earns budget, which is exactly right: a reboot loop is
 not evidence that a day went by.
 
-After reconciliation the edge pushes back its row-derived budget, which is
+After reconciliation the Hub pushes back its row-derived budget, which is
 authoritative. Accept it and reset the local accumulator to match.
 
 ## Acceptance criteria
@@ -47,8 +47,8 @@ authoritative. Accept it and reset the local accumulator to match.
 - [x] A reboot does not replenish `budget_used_ml`.
 - [x] A reboot does not shorten a cooldown.
 - [x] The budget replenishes as the window genuinely advances.
-- [ ] A trusted wall clock, once Edge synchronisation is re-established, allows correct window advancement.
-- [x] The edge's post-reconciliation baseline is accepted.
+- [ ] A trusted wall clock, once Hub synchronisation is re-established, allows correct window advancement.
+- [x] The Hub's post-reconciliation baseline is accepted.
 - [x] Monotonic overflow does not grant budget or clear a cooldown.
 - [x] Host tests cover repeated reboots at random points.
 

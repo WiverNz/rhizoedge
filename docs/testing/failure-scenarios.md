@@ -34,10 +34,10 @@ SCEN-nnn  name
 
 ### SCEN-001 normal telemetry ingestion
 - **Level** integration · **Milestone** M3 · **Proves** -
-- **Setup** broker up, edge up, simulator publishing every 300 s (accelerated)
+- **Setup** broker up, Hub up, simulator publishing every 300 s (accelerated)
 - **Actions** run for 10 simulated telemetry intervals
 - **Assertions** 10 `measurements` rows; `received_at` monotonically increasing;
-  `mqtt_messages_received_total` == 10; device `last_seen_at` current
+  `mqtt_messages_received_total` == 10; Node `last_seen_at` current
 
 ### SCEN-002 full watering cycle
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-006, SAFETY-012
@@ -78,7 +78,7 @@ SCEN-nnn  name
 ### SCEN-012 broker restart
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008 (partial)
 - **Actions** stop Mosquitto for 30 s mid-run, restart
-- **Assertions** edge reconnects and **re-establishes all subscriptions**;
+- **Assertions** Hub reconnects and **re-establishes all subscriptions**;
   telemetry resumes; retained status is redelivered; no data corruption; if the
   outage exceeded `max_sample_age`, the plant locked out and then recovered
 
@@ -100,7 +100,7 @@ SCEN-nnn  name
 - **Assertions** a new subscriber receives retained `status` and `config` and
   **nothing** on any `commands/*` topic
 
-### SCEN-016 device ACL isolation
+### SCEN-016 Node ACL isolation
 - **Level** integration · **Milestone** M2 · **Proves** ADR-012
 - **Actions** authenticate as `plant-node-01`, attempt to publish to
   `rhizo/v1/devices/plant-node-02/telemetry`
@@ -109,18 +109,18 @@ SCEN-nnn  name
 
 ---
 
-## C. Device failures
+## C. Node failures
 
-### SCEN-020 device offline via Last Will
+### SCEN-020 Node offline via Last Will
 - **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** kill the simulator without a clean disconnect
-- **Assertions** the retained LWT marks the device offline within the keepalive
+- **Assertions** the retained LWT marks the Node offline within the keepalive
   window; `devices_offline` == 1; a `device_event(kind='offline')` is recorded
 
-### SCEN-021 device reconnect
+### SCEN-021 Node reconnect
 - **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** restart the simulator with a new `boot_id`
-- **Assertions** device returns online; a `boot` event is recorded; the sequence
+- **Assertions** Node returns online; a `boot` event is recorded; the sequence
   restart is **not** flagged as a regression; history is preserved
 
 ### SCEN-022 stale sensor
@@ -150,11 +150,11 @@ SCEN-nnn  name
   `reason: "clock_unsynced"`; no actuation; the lockout names the specific
   remedy rather than a generic error
 
-### SCEN-026 device restart mid-dose
+### SCEN-026 Node restart mid-dose
 - **Level** e2e · **Milestone** M9 · **Proves** SAFETY-011
 - **Actions** `--fault restart-mid-dose`
 - **Assertions** on reboot the pump is off; a `command.result` with
-  `status: "interrupted"` and `delivered_ml: null` is published; the edge marks
+  `status: "interrupted"` and `delivered_ml: null` is published; the Hub marks
   the command terminal, **credits the full `requested_ml`** to the daily budget
   conservatively, and moves to `Recheck` rather than assuming success or failure
 
@@ -170,23 +170,23 @@ SCEN-nnn  name
 
 ### SCEN-031 queued command after a long disconnect
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002
-- **Actions** disconnect the device; issue a command; reconnect after the TTL
+- **Actions** disconnect the Node; issue a command; reconnect after the TTL
 - **Assertions** because `clean_session = true`, the broker queued nothing; even
   if delivered, the command is refused as expired; no actuation
 
 ### SCEN-032 oversized command
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-007
 - **Actions** publish `requested_ml: 10000` directly to the command topic,
-  bypassing the edge entirely
+  bypassing the Hub entirely
 - **Assertions** the simulator clamps to `FIRMWARE_MAX_ML_PER_RUN` and reports
   `clamped: true`, **or** rejects - never delivers more than the hard limit.
-  This is the test that proves a compromised edge cannot flood the room.
+  This is the test that proves a compromised Hub cannot flood the room.
 
-### SCEN-033 device daily cap
+### SCEN-033 Node daily cap
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-007
 - **Actions** issue commands totalling more than `FIRMWARE_MAX_DAILY_ML`
-- **Assertions** the device rejects with `over_daily_max` once the cap is
-  reached, independently of the edge's own accounting
+- **Assertions** the Node rejects with `over_daily_max` once the cap is
+  reached, independently of the Hub's own accounting
 
 ### SCEN-034 rolling 24-hour cap
 - **Level** property + e2e · **Milestone** M6 · **Proves** SAFETY-006
@@ -222,7 +222,7 @@ SCEN-nnn  name
 ### SCEN-042 tank empty
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-004
 - **Actions** `--fault tank-empty`
-- **Assertions** `Lock(TankLow)`; no command issued; the device would also refuse
+- **Assertions** `Lock(TankLow)`; no command issued; the Node would also refuse
   independently; refilling clears the lockout automatically
 
 ### SCEN-043 tank level unknown
@@ -259,22 +259,22 @@ SCEN-nnn  name
 
 ---
 
-## F. Edge failures
+## F. Hub failures
 
-### SCEN-050 edge restart preserves history
+### SCEN-050 Hub restart preserves history
 - **Level** integration · **Milestone** M3 · **Proves** -
-- **Actions** ingest 50 messages, restart the edge, ingest 50 more
-- **Assertions** 100 rows; device state restored from SQLite; no duplicate rows
+- **Actions** ingest 50 messages, restart the Hub, ingest 50 more
+- **Assertions** 100 rows; Node state restored from SQLite; no duplicate rows
 
-### SCEN-051 edge restart mid-command
+### SCEN-051 Hub restart mid-command
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-010
-- **Actions** kill the edge immediately after the command publish, before the
+- **Actions** kill the Hub immediately after the command publish, before the
   result arrives; restart
 - **Assertions** the command is **not** re-published; the late result is matched
   to the existing `command_id`; exactly one `watering_event`; the daily total
   counts it once
 
-### SCEN-052 edge restart mid-absorption
+### SCEN-052 Hub restart mid-absorption
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-010
 - **Actions** restart while a plant is in `WaitForAbsorption`
 - **Assertions** the state and its `wait_until` are restored from SQLite - not
@@ -334,27 +334,27 @@ SCEN-nnn  name
 - **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** cloud down; generate events past `outbox_max_rows`
 - **Assertions** low-tier (measurement) events are pruned oldest-first; **every
-  high-tier event - watering, command, lockout, device fault - survives**;
+  high-tier event - watering, command, lockout, Node fault - survives**;
   `cloud_events_dropped_total` increments; an alert-level log is emitted
 
 ---
 
 ## H. Time anomalies
 
-### SCEN-070 device clock skew
+### SCEN-070 Node clock skew
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-005
-- **Actions** `--fault clock-skew:-21600` (device six hours behind)
+- **Actions** `--fault clock-skew:-21600` (Node six hours behind)
 - **Assertions** staleness is computed from `received_at`, so samples are
   correctly seen as fresh; a `clock_skew` event is raised; **the skewed
   `device_time_ms` never makes stale data look current**
 
-### SCEN-071 edge clock forward step
+### SCEN-071 Hub clock forward step
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-006
-- **Actions** step the edge `TestClock` forward by 2 hours mid-scenario
+- **Actions** step the Hub `TestClock` forward by 2 hours mid-scenario
 - **Assertions** the step is detected; all plants enter `Uncertain` lockout for
   one cooldown; the rolling window cannot be exploited to grant an extra dose
 
-### SCEN-072 edge clock backward step
+### SCEN-072 Hub clock backward step
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-006
 - **Actions** step the clock back by 1 hour
 - **Assertions** the rolling window includes more history and becomes more
@@ -364,31 +364,31 @@ SCEN-nnn  name
 
 ### SCEN-073 time sync on connect enables commands
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
-- **Setup** device boots with an unset wall clock
-- **Actions** connect; let the edge observe the retained status; then issue a
+- **Setup** Node boots with an unset wall clock
+- **Actions** connect; let the Hub observe the retained status; then issue a
   water command
-- **Assertions** the edge publishes `edge.time` on the `time` topic with
-  `retain = false`; the device applies it and reports `clock_synced: true`; the
+- **Assertions** the Hub publishes `edge.time` on the `time` topic with
+  `retain = false`; the Node applies it and reports `clock_synced: true`; the
   subsequent command is **accepted**; no command was accepted before the sync
 
 ### SCEN-074 no time sync refuses commands
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
-- **Actions** suppress the edge's `edge.time` publication entirely; connect the
-  device; issue a water command
+- **Actions** suppress the Hub's `edge.time` publication entirely; connect the
+  Node; issue a water command
 - **Assertions** refused with `reason: "clock_unsynced"`; **telemetry and
-  monitoring continue normally**; the device republishes status at a bounded
-  rate while unsynchronised so the edge has a retry trigger
+  monitoring continue normally**; the Node republishes status at a bounded
+  rate while unsynchronised so the Hub has a retry trigger
 
 ### SCEN-075 aged-out time sync refuses commands
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
-- **Actions** sync the device, then stop `edge.time` refresh and advance the
+- **Actions** sync the Node, then stop `edge.time` refresh and advance the
   monotonic clock past `TIME_SYNC_MAX_AGE_SECONDS`
 - **Assertions** `clock_synced` flips to false at the boundary and not before;
-  a water command is refused with `clock_unsynced`; the edge surfaces this as a
+  a water command is refused with `clock_unsynced`; the Hub surfaces this as a
   named lockout reason, not a generic error; a single fresh `edge.time` restores
   acceptance
 
-### SCEN-076 stale edge.time is ignored
+### SCEN-076 stale Hub.time is ignored
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** apply `edge.time` at T; then deliver `edge.time` values at T−3600 s
   and out of order
@@ -396,7 +396,7 @@ SCEN-nnn  name
   greater than `last_applied_edge_time_ms` is applied; a command whose
   `expires_at` has passed cannot be made valid again by a replayed time message
 
-### SCEN-079 replayed edge.time cannot hold a device synchronised
+### SCEN-079 replayed Hub.time cannot hold a Node synchronised
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** apply one valid `edge.time` at T; redeliver **exactly that message**
   repeatedly - more often than `TIME_SYNC_INTERVAL_SECONDS` - while advancing the
@@ -412,30 +412,30 @@ SCEN-nnn  name
 
 ### SCEN-077 reconnect refuses until a fresh sync
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002, SAFETY-015
-- **Actions** isolate a device until its sync ages out; restore the link; issue a
+- **Actions** isolate a Node until its sync ages out; restore the link; issue a
   command in the same instant the connection comes back
 - **Assertions** the command is refused with `clock_unsynced` if it arrives
   before the sync is applied; the very next command, after `edge.time`, is
   accepted; offline autonomy was unaffected throughout because it uses monotonic
   time
 
-### SCEN-078 periodic refresh keeps a long-connected device synced
+### SCEN-078 periodic refresh keeps a long-connected Node synced
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
-- **Actions** hold a device connected for 24 h virtual with no reconnects
-- **Assertions** the edge publishes `edge.time` every
+- **Actions** hold a Node connected for 24 h virtual with no reconnects
+- **Assertions** the Hub publishes `edge.time` every
   `TIME_SYNC_INTERVAL_SECONDS`; `clock_synced` never becomes false; no `time`
-  message is ever published with `retain = true`; device/edge skew stays within
+  message is ever published with `retain = true`; Node/Hub skew stays within
   `MAX_CLOCK_SKEW` for the whole run
 
 ---
 
-## I. Multi-device and scale (M13)
+## I. Multi-Node and scale (M13)
 
 ### SCEN-080 cross-plant isolation
 - **Level** e2e · **Milestone** M13 · **Proves** - (guards every invariant at scale)
-- **Setup** 5 devices, 10 plants; a fixed seed; a recorded control run
+- **Setup** 5 Nodes, 10 plants; a fixed seed; a recorded control run
 - **Actions** re-run the identical scenario, but force every failure mode in turn
-  on plant A: leak, tank empty, stale sensor, invalid values, device offline,
+  on plant A: leak, tank empty, stale sensor, invalid values, Node offline,
   interrupted dose, pump fault
 - **Assertions** plant B's complete state history - irrigation states, lockouts,
   commands, watering events - is **byte-identical** to the control run. Any
@@ -443,11 +443,11 @@ SCEN-nnn  name
 
 ### SCEN-081 shared reservoir depletion
 - **Level** e2e · **Milestone** M13 · **Proves** SAFETY-004
-- **Setup** two devices assigned to one reservoir, plants on both
-- **Actions** drain the reservoir below `min_percent`; then make the two devices
+- **Setup** two Nodes assigned to one reservoir, plants on both
+- **Actions** drain the reservoir below `min_percent`; then make the two Nodes
   report **disagreeing** levels
 - **Assertions** every plant drawing on that reservoir locks out; the **lowest**
-  reported level governs; an `Unknown` reading from either device makes the
+  reported level governs; an `Unknown` reading from either Node makes the
   reservoir unknown and locks out. Refilling clears all of them.
 
 ### SCEN-082 notification does not block control
@@ -467,19 +467,19 @@ SCEN-nnn  name
 
 ---
 
-## J. Device isolation and offline autonomy (M6 sim, M8 e2e, M9 firmware)
+## J. Node isolation and offline autonomy (M6 sim, M8 e2e, M9 firmware)
 
 Mode C in [connectivity-modes.md](../architecture/connectivity-modes.md): the
-device cannot reach Wi-Fi, the broker, or the edge. These scenarios are the
+Node cannot reach Wi-Fi, the broker, or the Hub. These scenarios are the
 reason [ADR-015](../adr/015-device-offline-autonomy.md) exists, and every one of
 them must be runnable against the simulator with no hardware.
 
 ### SCEN-090 Wi-Fi loss while monitoring, no automation
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-013
-- **Setup** device with sensors, **no offline policy provisioned**
+- **Setup** Node with sensors, **no offline policy provisioned**
 - **Actions** drop Wi-Fi; let soil dry well past `trigger_below`; hold 6 h virtual
-- **Assertions** the device keeps sampling and buffering; **it never actuates**;
-  the edge marks it offline and locks its plants on stale data; on reconnect the
+- **Assertions** the Node keeps sampling and buffering; **it never actuates**;
+  the Hub marks it offline and locks its plants on stale data; on reconnect the
   buffered telemetry replays and history shows the dry period with no watering
 
 ### SCEN-091 Wi-Fi loss before soil becomes dry, automation enabled
@@ -492,18 +492,18 @@ them must be runnable against the simulator with no hardware.
   ends when moisture passes `resume_above`; total delivered ≤
   `max_volume_per_window_ml`
 
-### SCEN-092 Wi-Fi loss during an edge-commanded dose
+### SCEN-092 Wi-Fi loss during a Hub-commanded dose
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-016
-- **Actions** issue a command; drop the link after the device accepts but before
+- **Actions** issue a command; drop the link after the Node accepts but before
   the result is published
-- **Assertions** the device completes the dose and buffers the result; the edge
+- **Assertions** the Node completes the dose and buffers the result; the Hub
   sees an `issued` command with no result and does **not** re-issue; on reconnect
   the buffered result settles the original `command_id`; exactly one
   `watering_event` exists
 
 ### SCEN-093 No offline policy - refuse
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013
-- **Actions** isolate a device that has never received a policy; drive soil dry
+- **Actions** isolate a Node that has never received a policy; drive soil dry
 - **Assertions** decision is `Refuse(NoValidPolicy)` on every evaluation; no
   actuation; the refusal is buffered as an audit event and visible after
   reconnection
@@ -511,43 +511,43 @@ them must be runnable against the simulator with no hardware.
 ### SCEN-094 Corrupt offline policy - refuse and keep nothing
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013, SAFETY-019
 - **Actions** corrupt the persisted policy blob (bit flip, truncation, bad CRC),
-  restart the device, drive soil dry
+  restart the Node, drive soil dry
 - **Assertions** the corrupt policy is rejected at load; **no actuation**; a
-  `policy_invalid` audit event is buffered; the device does not fall back to any
+  `policy_invalid` audit event is buffered; the Node does not fall back to any
   default threshold
 
 ### SCEN-095 Policy update interrupted by power loss
 - **Level** integration · **Milestone** M9 · **Proves** SAFETY-019
-- **Actions** publish policy v8 to a device running v7; cut power at each step of
+- **Actions** publish policy v8 to a Node running v7; cut power at each step of
   validate → stage → verify → activate → acknowledge, one run per step
 - **Assertions** after every interruption **exactly one valid policy is active** -
-  v7 before activation, v8 after; never a mixture of fields from both; the device
+  v7 before activation, v8 after; never a mixture of fields from both; the Node
   reports the version it actually holds
 
 ### SCEN-096 Offline autonomous watering respects the rolling budget
 - **Level** property + e2e · **Milestone** M6 · **Proves** SAFETY-014
 - **Actions** isolate; drive repeated dry cycles across 72 h virtual, more than
   the budget allows
-- **Assertions** the device stops at `max_volume_per_window_ml` and refuses with
+- **Assertions** the Node stops at `max_volume_per_window_ml` and refuses with
   `BudgetExhausted`; the budget replenishes only as the rolling window actually
-  advances; after reconnection the edge's row-derived budget matches the device's
+  advances; after reconnection the Hub's row-derived budget matches the Node's
   reported spend
 
-### SCEN-097 Device restart while isolated
+### SCEN-097 Node restart while isolated
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-014, SAFETY-015
-- **Actions** isolate; deliver one autonomous dose; power-cycle the device
+- **Actions** isolate; deliver one autonomous dose; power-cycle the Node
   repeatedly during the cooldown
 - **Assertions** the cooldown resumes from its **persisted remaining duration**
   and is never shortened; `budget_used_ml` is not reset; no dose is delivered
   before the cooldown genuinely elapses; the buffered dose event survives
 
-### SCEN-098 Isolated device with no usable wall clock
+### SCEN-098 Isolated Node with no usable wall clock
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-015, SAFETY-002
-- **Setup** device has never applied an `edge.time`
+- **Setup** Node has never applied an `edge.time`
 - **Actions** isolate; drive a full dry cycle; then reconnect and send a command
 - **Assertions** **autonomous watering proceeds** on monotonic time (durations do
   not need a calendar); the buffered events carry `device_time_ms: null` and a
-  valid `monotonic_ms`; the **edge command is still refused** with
+  valid `monotonic_ms`; the **Hub command is still refused** with
   `clock_unsynced` until an `edge.time` is applied
 
 ### SCEN-099 Required measurement unavailable while isolated
@@ -561,10 +561,10 @@ them must be runnable against the simulator with no hardware.
 ### SCEN-100 Offline watering followed by reconnection
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-016
 - **Actions** isolate; deliver two autonomous doses; restore the link
-- **Assertions** the device replays events in `device_seq` order and sets
-  `"complete": true`; the edge creates `watering_event` rows with
+- **Assertions** the Node replays events in `device_seq` order and sets
+  `"complete": true`; the Hub creates `watering_event` rows with
   `origin = offline_autonomous`; the rolling budget absorbs them; the plant
-  leaves `Uncertain` **only after** replay completes; **the edge issues no dose
+  leaves `Uncertain` **only after** replay completes; **the Hub issues no dose
   during reconciliation**
 
 ### SCEN-101 Duplicate offline event replay
@@ -574,20 +574,20 @@ them must be runnable against the simulator with no hardware.
 - **Assertions** one `watering_event` per distinct `event_id`; the budget counts
   each dose once; `event_id` values are byte-identical across replays
 
-### SCEN-102 Edge restart during reconciliation
+### SCEN-102 Hub restart during reconciliation
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-016, SAFETY-010
-- **Actions** kill the edge midway through a replay; restart it
-- **Assertions** the device replays again because it never saw an
+- **Actions** kill the Hub midway through a replay; restart it
+- **Assertions** the Node replays again because it never saw an
   acknowledgement; no duplicate rows; the plant stays `Uncertain` across the
   restart and is released only when replay completes; no dose is issued in
   between
 
 ### SCEN-103 Stale policy version after reconnection
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-019
-- **Actions** while the device is isolated, edit the policy twice on the edge
+- **Actions** while the Node is isolated, edit the policy twice on the Hub
   (v8, v9); reconnect; then have the broker redeliver the retained v8
-- **Assertions** the device applies v9; the redelivered v8 is **ignored** because
-  its version is lower; `applied_policy_versions` reports 9; the edge shows no
+- **Assertions** the Node applies v9; the redelivered v8 is **ignored** because
+  its version is lower; `applied_policy_versions` reports 9; the Hub shows no
   drift
 
 ### SCEN-104 Event buffer overflow reports a gap
@@ -595,7 +595,7 @@ them must be runnable against the simulator with no hardware.
 - **Actions** isolate for long enough to overflow the ring, generating both
   telemetry and audit events
 - **Assertions** **audit events survive**; telemetry is evicted first; a
-  `history.gap` event carries the lost `device_seq` range and count; the edge
+  `history.gap` event carries the lost `device_seq` range and count; the Hub
   stores it in `history_gaps` and the plant's history shows the gap explicitly
 
 ### SCEN-105 Advisory measurement missing does not block
@@ -616,34 +616,34 @@ them must be runnable against the simulator with no hardware.
   the plant still receives telemetry, history, thresholds, warnings, and critical
   alerts
 
-### SCEN-107 Long isolation with the edge host down
+### SCEN-107 Long isolation with the Hub host down
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008, SAFETY-013, SAFETY-014
-- **Actions** stop the edge container entirely (not just the broker) for 48 h
+- **Actions** stop the Hub container entirely (not just the broker) for 48 h
   virtual, with two plants: one provisioned for offline autonomy, one not
 - **Assertions** the provisioned plant is watered autonomously within its budget;
-  the unprovisioned plant is not watered at all; both devices buffer history;
-  when the edge returns, both reconcile without duplicates and the operator can
+  the unprovisioned plant is not watered at all; both Nodes buffer history;
+  when the Hub returns, both reconcile without duplicates and the operator can
   see exactly what happened while nobody was watching
 
 ---
 
-## K. Battery and deep-sleep device mode (M5 edge, M6 delivery, M8 e2e, M9 firmware)
+## K. Battery and deep-sleep Node mode (M5 Hub, M6 delivery, M8 e2e, M9 firmware)
 
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md): a device in
+[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md): a Node in
 `PowerMode::Battery` is absent most of the time by design. These scenarios exist
 to keep the two kinds of absence apart - announced and bounded, versus overdue
-and unexplained - and to prove that holding a command for a sleeping device did
+and unexplained - and to prove that holding a command for a sleeping Node did
 not weaken the command pipeline. All of them run against the simulator's battery
 mode with no hardware.
 
-### SCEN-110 Battery device sleeps and wakes on schedule
+### SCEN-110 Battery Node sleeps and wakes on schedule
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021
 - **Setup** simulator in `PowerMode::Battery`, `wake_interval_seconds` 900,
   accelerated clock
 - **Actions** run for six wake cycles
 - **Assertions** connectivity is `sleeping` between wakes and `connected` during
-  them; `expected_wake_at` is `received_at(announcement) + 900 s` on the **edge**
-  clock; the device is never `isolated`; `sample_age_seconds` never crosses the
+  them; `expected_wake_at` is `received_at(announcement) + 900 s` on the **Hub**
+  clock; the Node is never `isolated`; `sample_age_seconds` never crosses the
   staleness threshold; `devices_sleeping` gauge tracks reality
 
 ### SCEN-111 A sleeper that misses its wake becomes isolated
@@ -653,43 +653,43 @@ mode with no hardware.
   `overdue_at` with **no inbound message at all**
 - **Assertions** the transition to `isolated` is made by the liveness timer, not
   by an arriving message (F-040-09); `missed_wake_count` increments per missed
-  window; a `device_wake_missed` event is raised; the device is not reported as
+  window; a `device_wake_missed` event is raised; the Node is not reported as
   `sleeping` at any point after `overdue_at`
 
 ### SCEN-112 Unannounced absence is never reported as sleep
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021, SAFETY-012
-- **Setup** battery-mode device, awake
+- **Setup** battery-mode Node, awake
 - **Actions** three variants - (a) kill the session so the LWT fires with
   `connection_lost`; (b) publish an offline status with an unrecognised `reason`;
   (c) publish a sleep announcement whose `expected_wake_ms` is a year ahead
 - **Assertions** (a) and (b) derive `isolated` immediately; (c) derives
-  `sleeping` bounded by the **edge-computed** window and becomes `isolated` at
-  `overdue_at`, proving the device's own wake time is advisory
+  `sleeping` bounded by the **Hub-computed** window and becomes `isolated` at
+  `overdue_at`, proving the Node's own wake time is advisory
 
-### SCEN-113 Manual water for a sleeping device is held and delivered at wake
+### SCEN-113 Manual water for a sleeping Node is held and delivered at wake
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-010
-- **Setup** battery device asleep, plant with an actuator binding, no lockout
-- **Actions** `POST /water`; observe; wake the device; let the cycle complete;
-  restart the edge between the request and the wake
+- **Setup** battery Node asleep, plant with an actuator binding, no lockout
+- **Actions** `POST /water`; observe; wake the Node; let the cycle complete;
+  restart the Hub between the request and the wake
 - **Assertions** the response is 202 with `status: "pending_for_device_wake"`,
   `expected_delivery_after`, and **no `command_id`**; no MQTT publish occurs on
-  any `commands/*` topic while the device sleeps, verified by a spy subscriber;
-  at wake exactly one `command.water` is published; the intent survives the edge
+  any `commands/*` topic while the Node sleeps, verified by a spy subscriber;
+  at wake exactly one `command.water` is published; the intent survives the Hub
   restart and still delivers exactly once; exactly one `watering_event` results
 
 ### SCEN-114 A leak that appears during sleep refuses the pending intent at wake
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-003, SAFETY-012
-- **Setup** battery device asleep with a pending water intent
-- **Actions** raise the leak state before the wake; wake the device
+- **Setup** battery Node asleep with a pending water intent
+- **Actions** raise the leak state before the wake; wake the Node
 - **Assertions** the safety gate is re-run at delivery and refuses; the intent
   moves to `refused` with reason `leak`; **nothing is published** on
   `commands/water`; the plant is in a leak lockout with no clear path from the
   API; the same holds for tank-below-minimum and for a rolling-cap exhaustion
-  that occurred while the device slept
+  that occurred while the Node slept
 
 ### SCEN-115 Budget and cooldown across deep sleep while isolated
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-014, SAFETY-015
-- **Setup** battery device, valid enabled offline policy, isolated, bone-dry soil
+- **Setup** battery Node, valid enabled offline policy, isolated, bone-dry soil
 - **Actions** run 48 h virtual across roughly 190 sleep/wake cycles; force a cold
   reset (not a timer wake) mid-cooldown; corrupt the RTC-retained checksum on one
   wake
@@ -701,24 +701,24 @@ mode with no hardware.
 
 ### SCEN-116 An undelivered intent expires, and a delivered one carries a fresh TTL
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002
-- **Setup** battery device with `wake_interval_seconds` 900
-- **Actions** (a) request a dose and never wake the device, past
-  `intent_expires_at`; (b) request a dose and wake the device normally
+- **Setup** battery Node with `wake_interval_seconds` 900
+- **Actions** (a) request a dose and never wake the Node, past
+  `intent_expires_at`; (b) request a dose and wake the Node normally
 - **Assertions** (a) the intent becomes `expired_before_wake`, nothing is
   published, and the plant is untouched; (b) the delivered `command.water` has
   `issued_at` within seconds of the wake - **not** of the operator's request -
-  and its `expires_at` is `issued_at + command_ttl`; the device accepts it with
+  and its `expires_at` is `issued_at + command_ttl`; the Node accepts it with
   `clock_synced: true`, having received a fresh `edge.time` first
 
-### SCEN-117 The device stays awake for a whole watering cycle
+### SCEN-117 The Node stays awake for a whole watering cycle
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-011
-- **Setup** battery device, dose delivered at wake, `awake_budget_seconds`
+- **Setup** battery Node, dose delivered at wake, `awake_budget_seconds`
   deliberately shorter than the dose duration
 - **Actions** run the dose to completion; then cut power mid-dose on a second run
-- **Assertions** the device does not sleep while the pump is energised - the
+- **Assertions** the Node does not sleep while the pump is energised - the
   awake budget does not truncate an active cycle; `command.result` is published
   and acknowledged **before** the sleep announcement; on the power-cut run the
-  device boots pump-off and reports `status: "interrupted"` with
+  Node boots pump-off and reports `status: "interrupted"` with
   `delivered_ml: null` at its next wake, and no second dose is issued for it
 
 ---
@@ -769,5 +769,5 @@ Every invariant through SAFETY-021 has at least two scenarios except SAFETY-009,
 SAFETY-018, and SAFETY-020, which have one each by nature - SAFETY-009 is a
 differential test that subsumes every other scenario. SAFETY-011 gained a second
 in SCEN-117, where converging to pump-off has to survive a power cut inside a
-battery device's awake window as well as an ordinary reset, and is still verified
+battery Node's awake window as well as an ordinary reset, and is still verified
 physically in M11.

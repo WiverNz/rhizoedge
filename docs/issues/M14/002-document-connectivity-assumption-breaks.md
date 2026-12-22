@@ -5,7 +5,7 @@
 ## Context
 
 PRD 140's central finding: five of the six high-severity breakages are one
-problem wearing five hats - **the V1 architecture assumes a device that is
+problem wearing five hats - **the V1 architecture assumes a Node that is
 awake**, and that assumption is load-bearing for Last Will, command TTL, and
 therefore SAFETY-002.
 
@@ -40,7 +40,7 @@ staleness model is adjustable or needs replacing.
 
 - [ ] Each assumption is traced to specific code.
 - [ ] Consequences are concrete, not general.
-- [ ] SAFETY-002's dependence on a synced, awake device is analysed in detail.
+- [ ] SAFETY-002's dependence on a synced, awake Node is analysed in detail.
 - [ ] Duty-cycle arithmetic is worked through with real numbers.
 - [ ] The analysis is specific enough to design against.
 

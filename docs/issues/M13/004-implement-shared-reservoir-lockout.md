@@ -14,7 +14,7 @@ Extend SAFETY-004 to shared reservoirs.
 
 ## Scope
 
-- Reservoir level as the minimum of its devices' readings
+- Reservoir level as the minimum of its Nodes' readings
 - **Unknown from any sensor makes the reservoir unknown** -> lockout
 - A low reservoir locks out all its plants
 - Refill clears all of them
@@ -34,7 +34,7 @@ Taking the minimum and treating any unknown as unknown are both the
 conservative direction, consistent with SAFETY-012. An averaging rule would let
 one optimistic sensor mask an empty tank.
 
-Note that per-device daily caps still apply independently, so the device-level
+Note that per-Node daily caps still apply independently, so the Node-level
 bound remains regardless of reservoir modelling.
 
 ## Acceptance criteria
@@ -43,7 +43,7 @@ bound remains regardless of reservoir modelling.
 - [ ] **An unknown reading from any sensor makes the reservoir unknown.**
 - [ ] A low reservoir locks out every plant on it.
 - [ ] A refill clears them all.
-- [ ] Devices without a reservoir are unaffected.
+- [ ] Nodes without a reservoir are unaffected.
 - [ ] The level is exported as a metric.
 
 ## Verification

@@ -25,10 +25,10 @@
 > `POST /water` on an actuator-less plant returns **422**, distinguishable from a
 > 409 safety refusal; no threshold crossing of any kind triggers actuation.
 
-> **Extended 2026-08-28 - battery devices.**
-> [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) adds a device that
+> **Extended 2026-08-28 - battery Nodes.**
+> [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) adds a Node that
 > sleeps between samples. M5 gains three issues, M5-019…M5-021, which are
-> *device* work in a *plant* milestone and are here for a specific reason: they
+> *Node* work in a *plant* milestone and are here for a specific reason: they
 > extend the M4-owned registry model, and **M4 is DONE and was not reopened**,
 > exactly as M0 was not reopened by the 2026-08-26 pass. M5 is the first
 > milestone still open, and every later milestone - M6's pending commands, M9's
@@ -39,20 +39,20 @@
 >   reason. Entirely additive within v1; no version bump
 >   ([versioning-policy.md](../protocol/versioning-policy.md) §1).
 > - The **post-M4 battery correction** teaches the registry to tell an announced, bounded sleep from a
->   device that stopped waking - the new **SAFETY-021**.
+>   Node that stopped waking - the new **SAFETY-021**.
 > - **M5-021** gives the simulator a battery mode, so SCEN-110…SCEN-112 run with
 >   no hardware and M9 has a specification to match rather than to invent.
 >
-> Nothing about the plant model changes. A sleeping device's samples are ordinary
+> Nothing about the plant model changes. A sleeping Node's samples are ordinary
 > samples, its thresholds are ordinary thresholds, and **a monitoring-only
 > battery plant is a first-class monitoring plant** - the same rule SAFETY-018
-> already states, applied to a device class that makes it more common rather than
+> already states, applied to a Node class that makes it more common rather than
 > less.
 >
-> **Additional acceptance criteria:** a battery device inside its window derives
-> `sleeping`, not `offline`; a device past `overdue_at` derives `isolated` **from
+> **Additional acceptance criteria:** a battery Node inside its window derives
+> `sleeping`, not `offline`; a Node past `overdue_at` derives `isolated` **from
 > the timer, with no inbound message**; an announced wake time far in the future
-> does not extend the edge's window; an always-on device's liveness behaviour is
+> does not extend the Hub's window; an always-on Node's liveness behaviour is
 > unchanged from M4's.
 
 ## Summary
@@ -119,7 +119,7 @@ operator waters by hand
 | F-050-01 | CRUD for plants; `auto_watering_enabled` defaults to **false** |
 | F-050-02 | CRUD for profiles; profiles are reusable across plants |
 | F-050-03 | Profile validation **rejects** rather than clamps: `target_min >= target_max`, `dose_ml × max_doses > max_daily_ml`, non-positive intervals, `dose_ml > FIRMWARE_MAX_ML_PER_RUN` |
-| F-050-04 | A plant consumes `SensorBinding[]` from one or more devices; one device may serve several plants; an `ActuatorBinding` is optional |
+| F-050-04 | A plant consumes `SensorBinding[]` from one or more Nodes; one Node may serve several plants; an `ActuatorBinding` is optional |
 | F-050-05 | Deleting a plant preserves its `watering_events` history |
 
 ### Analysis
@@ -320,10 +320,10 @@ water".
 |---|---|
 | Insufficient samples for a trend | trend `None`; confidence reduced; recommendation still possible from the latest reading alone |
 | All samples invalid | plant state `SensorFault`; recommendation `blocked` |
-| Profile references a deleted device | plant surfaced with an error state; no crash |
+| Profile references a deleted Node | plant surfaced with an error state; no crash |
 | Weight sensor absent | detection falls back to moisture only, with lower confidence |
 | Moisture jump caused by a command | attributed to the command, not double-counted as detected |
-| Shared or cross-device sensors | each plant resolves its own bindings and measurement policies independently |
+| Shared or cross-Node sensors | each plant resolves its own bindings and measurement policies independently |
 | Clock step | trend window shifts; handled by M6's clock-step lockout |
 
 ## Safety implications
@@ -409,7 +409,7 @@ that reaches the same conclusion as the previous tick is not news.
 
 ## Dependencies
 
-- M4 (devices, staleness, sensor health, API scaffolding).
+- M4 (Nodes, staleness, sensor health, API scaffolding).
 
 ## Open questions
 

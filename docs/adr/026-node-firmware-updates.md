@@ -1,0 +1,41 @@
+# ADR-026 - Signed firmware updates for Nodes
+
+## Status
+
+Proposed - 2026-12-22. No OTA code exists. Design and sources:
+[Node OTA](../architecture/node-ota.md).
+
+## Context
+
+Every change needs a USB cable today. Boards from two chip families have
+different boot mechanisms, and the pump must stay safe throughout. The Hub may be
+compromised, so it cannot be the one who vouches for firmware.
+
+## Decision
+
+1. Two application slots with automatic rollback on every platform.
+2. One signed manifest format, checked by shared `node-app` code. The Ed25519 key
+   stays offline. The Hub stores and forwards.
+3. One trait for slot access. ESP32 uses ESP-IDF OTA. RP2350 uses
+   `embassy-boot-rp` or the boot ROM, decided by a test on the board.
+4. The command travels over MQTT, the image over local read-only HTTP.
+5. The pump is disabled from acceptance to confirmation, and after each start as
+   today. The image is confirmed only after a self-test and before any sleep.
+6. Only newer releases are accepted. A downgrade needs a signed permit for one
+   Node or a USB cable.
+7. Stored state stays readable by the previous release.
+8. Hub updates are a separate mechanism.
+9. Secure Boot and eFuse anti-rollback are a later, separate decision.
+
+## Alternatives considered
+
+Images over MQTT, ESP-IDF signing alone, a recovery image with one slot, and
+differential updates. Reasons are in the design document.
+
+## Consequences
+
+- Each ESP32 needs one more USB flash with a new partition table.
+- A slot leaves about 12 to 14 % free above today's images. Image size becomes a
+  release criterion.
+- Losing the signing key ends updates over the air. USB remains.
+- Until Secure Boot is on, physical access defeats the signature.

@@ -17,8 +17,8 @@ Let the operator manage a plant's sensors and what its measurements mean.
 
 ## Scope
 
-- List a plant's sensor bindings with device, sensor, kind, point, and role
-- Add and remove bindings, choosing only from **declared** device capabilities
+- List a plant's sensor bindings with Node, sensor, kind, point, and role
+- Add and remove bindings, choosing only from **declared** Node capabilities
 - Show actuator binding, or clearly show that the plant has none
 - Edit per-kind target, warning, and critical bands and `stale_after`
 - Client-side validation mirroring the server's; 422 rendered inline
@@ -35,7 +35,7 @@ Let the operator manage a plant's sensors and what its measurements mean.
 
 ## Implementation notes
 
-Offer only capabilities the device actually declared. A free-text sensor field
+Offer only capabilities the Node actually declared. A free-text sensor field
 would let an operator create a binding that can never produce data and that the
 server will reject anyway - surfacing the real options is both friendlier and
 safer.

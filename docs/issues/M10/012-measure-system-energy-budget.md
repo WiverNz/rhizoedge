@@ -27,12 +27,12 @@ first, and it is the only one that predicts battery life.
 
 ## Goal
 
-Measure what the assembled device actually consumes, and build the energy budget
+Measure what the assembled Node actually consumes, and build the energy budget
 from measurements rather than from datasheets.
 
 ## Scope
 
-- Complete-system sleep current, measured on the assembled reference device with
+- Complete-system sleep current, measured on the assembled reference Node with
   the sensor and RS485 attached, at a stated supply voltage
 - Chip deep-sleep current measured or cited **separately**, and labelled as such,
   so the two are never conflated in any later document
@@ -86,7 +86,7 @@ range and a stated burden voltage, or a bench supply with integration; record
 which instrument was used and its resolution, because a reader's ability to trust
 the figure depends on it.
 
-Measure the assembled device including everything a deployed unit would have. A
+Measure the assembled Node including everything a deployed unit would have. A
 figure taken from a bare module with the sensor unplugged is the chip figure
 wearing a disguise, and producing one is the specific mistake this issue exists
 to prevent.
@@ -109,7 +109,7 @@ under SAFETY-005 - so none is a free win and none is chosen here.
 
 ## Acceptance criteria
 
-- [ ] Complete-system sleep current measured on the assembled device with sensor
+- [ ] Complete-system sleep current measured on the assembled Node with sensor
       and RS485 attached, at a stated supply voltage, with the instrument named.
 - [ ] Chip deep-sleep current reported separately and explicitly labelled as not
       being the system figure.

@@ -1,6 +1,6 @@
 # Operational History - what is durably recorded, and what is derivable from it
 
-A record of which operational facts the edge keeps, where each lives, and which
+A record of which operational facts the Hub keeps, where each lives, and which
 future questions can be answered from them without a schema redesign.
 
 **This document describes no product.** Fleet views, an attention queue, an ROI
@@ -23,7 +23,7 @@ decide it:
 
 1. **Is it a transition, or is it configuration?** A transition happens once, at
    an instant, and cannot be re-derived afterwards - a lockout being set, a
-   device going isolated, a dose settling. Configuration is a current state that
+   Node going isolated, a dose settling. Configuration is a current state that
    an operator can re-enter at any time - a plant's name, a species, a
    threshold, a site assignment.
 2. **Does something already record it?** A second record of the same fact is
@@ -40,8 +40,8 @@ not recorded is gone.
 
 | Fact | Where | Durable? |
 |---|---|---|
-| Device identity, firmware, protocol version | `devices` | ✅ current state |
-| Device capabilities as declared | `device_capabilities` | ✅ current state |
+| Node identity, firmware, protocol version | `devices` | ✅ current state |
+| Node capabilities as declared | `device_capabilities` | ✅ current state |
 | Plant identity, species, pot volume, soil | `plants`, **soft-deleted** (`deleted_at`) | ✅ - a deleted plant's history stays attributable |
 | Sensor bindings, roles, points | `sensor_bindings` | ⚠️ current state only |
 | Actuator binding | `actuator_bindings` | ⚠️ current state only |
@@ -51,7 +51,7 @@ not recorded is gone.
 The ⚠️ rows are deliberate. A binding change loses the *previous* binding, but
 every row that matters carries its own attribution at the time it was written:
 `watering_events.device_id`, `commands.device_id`, and `measurements.device_id`
-all record which hardware was actually involved. So "which device watered this
+all record which hardware was actually involved. So "which Node watered this
 plant in March" is answerable from the events themselves and does not depend on
 the binding table's history. See §3 for what this does not cover.
 
@@ -60,9 +60,9 @@ the binding table's history. See §3 for what this does not cover.
 | Fact | Where |
 |---|---|
 | Requested dose | `commands.requested_ml`, `watering_events.requested_ml` |
-| Safety-authorised dose | the same value - the edge gate refuses rather than reducing, so today authorised == commanded (Verified Watering, PRD 160, splits the ladder into six) |
+| Safety-authorised dose | the same value - the Hub gate refuses rather than reducing, so today authorised == commanded (Verified Watering, PRD 160, splits the ladder into six) |
 | Commanded dose, issue time, TTL | `commands` (`requested_ml`, `issued_at`, `expires_at`, `published_at`) |
-| Device-side clamp | `command_results.result_json` (`clamped`, `delivered_ml`) |
+| Node-side clamp | `command_results.result_json` (`clamped`, `delivered_ml`) |
 | Delivered volume | `watering_events.delivered_ml` |
 | Final command outcome and why | `commands.status` + `commands.reason`, `settled_at` |
 | Automatic vs recommended vs manual vs detected | `commands.mode`, `watering_events.mode` |
@@ -70,7 +70,7 @@ the binding table's history. See §3 for what this does not cover.
 | Manual watering nobody commanded | `watering_events.mode = 'detected'` (from `detect::detect_manual_watering`) |
 | Budget charged | derived from rows, never a counter (SAFETY-006) |
 | Water added by hand, and other events a user enters | `annotations`, every version in `annotation_revisions`. Not part of the watering ledger: they charge no budget and start no cooldown |
-| Suspected watering on a device timeline | `annotations` with `origin = 'detector'` and the measured evidence |
+| Suspected watering on a Node timeline | `annotations` with `origin = 'detector'` and the measured evidence |
 
 `watering_events` and `commands` are **ledger tables**: retention never deletes
 them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.
@@ -83,7 +83,7 @@ them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.
 | Every recorded block (latches, holds) | `plant_lockouts` - the authority the gate reads (ADR-021) |
 | Who cleared it and when | `plants.lockout_cleared_by`, `lockout_cleared_at` |
 | **Every block and unblock, with reason** | `plant_events` kinds `lockout_set` / `lockout_cleared` - written by the record for a latch or hold (set, operator clear), and by the summary for a derived block and for a hold that ended by expiring, so each block is counted once |
-| Device-side refusal reason | `command_results.result_json.reason`, `commands.reason` |
+| Node-side refusal reason | `command_results.result_json.reason`, `commands.reason` |
 | Threshold warnings and criticals | `plant_events`, severity `warning` / `critical` |
 | Irrigation state transitions | `plant_events` kind `irrigation_state_changed` |
 | Plant state transitions | `plant_events` kind `plant_state_changed` |
@@ -92,18 +92,18 @@ them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.
 The `lockout_set` / `lockout_cleared` rows are **new** (see §5). Everything above
 them already existed.
 
-### Device health, faults, and connectivity
+### Node health, faults, and connectivity
 
 | Fact | Where |
 |---|---|
-| Device faults and their category | `device_events` (`kind`, `severity`, `detail_json`) |
-| Leak, tank, pump faults reported by a device | `device_events`, plus the refusal reason on the command |
+| Node faults and their category | `device_events` (`kind`, `severity`, `detail_json`) |
+| Leak, tank, pump faults reported by a Node | `device_events`, plus the refusal reason on the command |
 | No-delivery detection | `LockoutReason::NoDeliveryDetected`, now in `plant_events` |
 | Sensor stuck / unhealthy | `sensor_stuck_state`, `device_events` |
 | Isolation periods, with duration | `device_isolation_periods` (`started_at`, `ended_at`, `duration_ms`) |
 | Isolated / reconciled transitions | `device_events` `device.isolated` / `device.reconciled` |
 | Connectivity and power mode, wake windows | `devices` (`connectivity_mode`, `power_mode`, `expected_wake_at`, `overdue_at`, `missed_wake_count`) |
-| Lost buffered device history | `history_gaps` (SAFETY-020) |
+| Lost buffered Node history | `history_gaps` (SAFETY-020) |
 | Battery voltage and charge | `measurements`, kinds `battery_voltage` / `battery_percent` |
 
 `device_events`, `device_isolation_periods`, and `history_gaps` are never pruned.
@@ -114,7 +114,7 @@ them already existed.
 | Fact | Where |
 |---|---|
 | Recommendation, dose, confidence, structured reasons, blocking lockout | `plant_recommendations` (`decision`, `recommended_ml`, `confidence`, `reasons_json`, `blocked_by`, `evaluated_at`) |
-| Held doses for a sleeping device | `command_intents`, including `refusal_reason` |
+| Held doses for a sleeping Node | `command_intents`, including `refusal_reason` |
 | Reconciliation progress | `replay_progress` |
 
 Recommendations are written **on change of answer**, not per tick, so the series
@@ -125,7 +125,7 @@ is a transition log rather than a sampling of a constant.
 ## 3. What is deliberately not recorded, and why that is safe
 
 **Site, location, zone, organisation, customer.** Not modelled, and not added
-here. This is *configuration*, not history: assigning a device to "Greenhouse 2,
+here. This is *configuration*, not history: assigning a Node to "Greenhouse 2,
 bench 4" a year from now loses nothing, because the assignment is a present-tense
 fact about where hardware is, and an operator can supply it retroactively. The
 identities a site would group - `device_id`, `plant_id`, `actuator_id` - are
@@ -136,7 +136,7 @@ touching anything below it. A zone entity is already reserved in
 **Binding history.** Superseded bindings are not retained. The events that matter
 carry their own `device_id` at the time of writing (§2), so historical
 attribution does not depend on it. The residual loss is narrow: "this plant was
-served by device A until March, then B" is not reconstructible from the binding
+served by Node A until March, then B" is not reconstructible from the binding
 table alone. If it becomes needed, [PRD 150](../prd/150-per-plant-adaptive-water-model.md)
 already introduces `plant_hydration_epochs`, whose whole purpose is to record
 exactly that transition - so the fix has a home and should not be duplicated here.
@@ -172,8 +172,8 @@ Derivable **now**, from the tables above, with no schema change:
 | Time a plant spent blocked | `lockout_set` → `lockout_cleared` pairs |
 | Interventions: how often a person cleared a block | `lockout_cleared` with `cleared_by != 'auto'` |
 | Maintenance incidents | `lockout_set` where the reason is `leak`, `pump_fault`, `no_delivery_detected`, `tank_low`; plus `device_events` at `warning`/`critical` |
-| Device downtime | `device_isolation_periods.duration_ms`; `devices.missed_wake_count` |
-| Lost device history | `history_gaps` |
+| Node downtime | `device_isolation_periods.duration_ms`; `devices.missed_wake_count` |
+| Lost Node history | `history_gaps` |
 | Sensor faults | `sensor_stuck_state`, `device_events` |
 | Why the system recommended what it did | `plant_recommendations.reasons_json` |
 
@@ -200,7 +200,7 @@ walked the site before, what an hour costs, what a plant is worth. The system's
 side of that calculation is already complete - it can say how many interventions
 occurred, how many blocks, how much water, and how much downtime. The other side
 must be supplied, and should be supplied *at report time*, not stored as a field.
-This is the boundary: **the edge records what happened; a baseline for what
+This is the boundary: **the Hub records what happened; a baseline for what
 otherwise would have happened is business data and lives elsewhere.**
 
 ---

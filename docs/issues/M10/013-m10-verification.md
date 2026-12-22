@@ -38,7 +38,7 @@ Use actual observed behavior and report limitations. The first plant experiment 
 
 ## Acceptance criteria
 
-- [x] SEN0601 → ESP32-C3 → MQTT → Edge → SQLite/API works with real readings.
+- [x] SEN0601 → ESP32-C3 → MQTT → Hub → SQLite/API works with real readings.
 - [x] Configured units/scaling/calibration provenance and basic settling are documented.
 - [x] Readings are plausible/repeatable in intended soil; missing/invalid/stale soil values block automatic watering.
 - [x] Relevant host tests and one local sensor smoke pass.
@@ -46,7 +46,7 @@ Use actual observed behavior and report limitations. The first plant experiment 
 
 ## Result so far, 2026-12-20
 
-One SEN0601 (address 1) on board #1, read every 10 s. Edge stored moisture,
+One SEN0601 (address 1) on board #1, read every 10 s. The Hub stored moisture,
 temperature and EC in SQLite and returned them with timestamps through
 `/api/v1/plants/test-plant-01`: 15.7 %, 19.8 °C, 131-134 µS/cm, all
 `uncalibrated`. The three kinds are bound through the existing API, moisture as
@@ -95,7 +95,7 @@ The bench node replayed its buffered events every 250 ms and was never
 acknowledged; cause and fix are in
 [M9-017](../M9/017-implement-firmware-event-buffer.md#field-finding-and-fix-2026-12-20).
 
-**Physical verification, board #1, 2026-12-20.** Edge and firmware `d239ed8`
+**Physical verification, board #1, 2026-12-20.** Hub and firmware `d239ed8`
 deployed; pump not offered (no tank or leak declared), `pump armed: false` on
 every boot and reconnect.
 
@@ -103,18 +103,18 @@ every boot and reconnect.
 |---|---|---|
 | `device.events` replays | 10,050 /h, none acknowledged | 0 /h; one per boot with buffered events, then acknowledged |
 | All inbound messages from the node | 10,533 /h | 431 /h (telemetry 359, status 72) |
-| Edge event rows | 5 /h | 0 /h |
+| Hub event rows | 5 /h | 0 /h |
 | Database growth | about 2.2 MB/h | 0.65 MB/h |
 
 - Reboot with Wi-Fi recovery (boot 485, 91 s of failed association at boot):
   events buffered offline were replayed once on connect and acknowledged,
   `event.ack: Applied { through_seq: 7, removed: 1 }`, about 1.5 s after MQTT
-  connect, with time sync. Edge logged "reconciliation complete; the plant is
+  connect, with time sync. The Hub logged "reconciliation complete; the plant is
   released". `history_unavailable` was recorded once for the sequence an
   earlier database had acknowledged.
 - Broker restart: the node reconnected in 5 s. Nothing was buffered, nothing was
   replayed.
-- Edge restart: healthy in 4 s; the node kept its session.
+- Hub restart: healthy in 4 s; the node kept its session.
 - No reading stored twice, no replayed event stored twice, no `reconciling`
   event and no plant hold since the flash. The only sample gaps were the reboots
   themselves.
@@ -128,10 +128,10 @@ published on reconnect and stored at the reconnect time, not when they were take
 **Offline readings were filed at the reconnect.** A batch kept in the
 firmware's ring while offline was published on reconnect and stored at its
 arrival: several readings within 40 ms, none where it was taken. Fixed with an
-optional `age_ms` per batch (protocol §5.2): the device's monotonic time from
-reading to publish, exact within a boot. Edge stores the reading at the
-device's synchronised clock minus `age_ms`, or at arrival minus `age_ms` when
-the device was not yet synchronised, never later than arrival, and records
+optional `age_ms` per batch (protocol §5.2): the Node's monotonic time from
+reading to publish, exact within a boot. The Hub stores the reading at the
+Node's synchronised clock minus `age_ms`, or at arrival minus `age_ms` when
+the Node was not yet synchronised, never later than arrival, and records
 which in `measurements.time_basis` (`device_clock`, `arrival_offset`, or
 `arrival` for old firmware and history). The CSV export carries the column.
 
@@ -157,10 +157,10 @@ Reason 201 still occurs on most boots; why the first scan misses the access
 point is not known.
 
 **Physical verification, board #1**, firmware built from the working tree on
-top of `d239ed8` (ELF `ffb2ebe56f39809d...`), Edge image `e05392105e5d`. Pump
+top of `d239ed8` (ELF `ffb2ebe56f39809d...`), Hub image `e05392105e5d`. Pump
 not offered; `pump armed: false` on every boot:
 
-- 30 s broker outage, Edge reconnected first: the three readings taken during
+- 30 s broker outage, the Hub reconnected first: the three readings taken during
   the outage arrived together 10 to 39 s late and were stored at their
   acquisition times (`device_clock`), 11 to 14 s apart, with no gap and no
   repeated time.
@@ -176,9 +176,9 @@ messages an hour from the node and 0.63 MB/h of database growth, as after the
 acknowledgement fix (431 and 0.65).
 
 **Limits.** A reading taken in an earlier boot cannot be placed: the ring is in
-RAM and is lost on reboot. Readings published while Edge itself is reconnecting
-to the broker are lost, because Edge keeps a clean session by design (§5, ADR-002); after a
-70 s broker outage Edge took up to 35 s longer than the node to return. While
+RAM and is lost on reboot. Readings published while the Hub itself is reconnecting
+to the broker are lost, because the Hub keeps a clean session by design (§5, ADR-002); after a
+70 s broker outage the Hub took up to 35 s longer than the node to return. While
 the broker refuses connections the node reads only in the about 2 s of each
 attempt, so readings are 11 to 14 s apart instead of 10. Losing Wi-Fi in the
 middle of a session was not tested; it needs the access point switched off.

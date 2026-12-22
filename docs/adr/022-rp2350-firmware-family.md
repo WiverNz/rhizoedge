@@ -38,13 +38,13 @@ firmware framework decision.
   keeps its association, and the keep-alive tolerates the pause.
 
 If accepted, it adds a second firmware family next to ADR-007's ESP-IDF image.
-It changes no wire format, no Edge behavior and no shared crate.
+It changes no wire format, no Hub behavior and no shared crate.
 
 ## Context
 
 The Raspberry Pi Pico 2 W (RP2350 with a CYW43439 radio) is planned as a
 breadboard trial board. See
-[the device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)
+[the Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)
 and the [hardware guide](../hardware/home-node-hardware-guide.md#board-expansion-and-prototype-assembly).
 It does not block the first watering prototype on the ESP32-C3.
 
@@ -135,7 +135,7 @@ exact combination:
 3. **Scope capture of the pump control line** through power-up, reset,
    brownout, watchdog reset and flashing (BOOTSEL/UF2 and SWD). The line must
    show no pulse that could energize the driver.
-4. **Unchanged device-side safety.** The final veto, the independent run guard,
+4. **Unchanged Node-side safety.** The final veto, the independent run guard,
    the hard limits from the contract crate, frequency and cumulative budgets,
    cooldown and conservative restart all come from `node-app` and are not
    reimplemented.
@@ -154,7 +154,7 @@ Until then, the board runs with the virtual actuator or with no pump connected.
 
 - A second firmware family, with its own crate, CI job, flashing procedure and
   bench checks.
-- No change to `node-app`'s behavior, MQTT v1, Edge or the UI.
+- No change to `node-app`'s behavior, MQTT v1, Hub or the UI.
 - The board seam proves itself across chip families, not only across ESP32
   boards.
 

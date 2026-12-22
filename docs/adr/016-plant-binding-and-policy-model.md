@@ -132,9 +132,9 @@ monitoring + offline autonomous watering
 
 ### Capability discovery, not assumption
 
-A device **declares** its sensors and actuators in its retained status. The Edge
+A Node **declares** its sensors and actuators in its retained status. The Hub
 never assumes `device == pump controller`. A binding that names a capability the
-device did not declare is rejected at write time with a specific error.
+Node did not declare is rejected at write time with a specific error.
 
 Future actuator kinds - `valve`, `grow_light`, `fan`, `heater`, `humidifier`,
 `fertiliser_dosing_pump` - are representable in the enum as reserved variants
@@ -149,11 +149,11 @@ point (`monstera_default`) that pre-populates `MeasurementPolicy[]` and
 values. Editing a profile does **not** retroactively rewrite plants, because
 silently changing the irrigation rules of twelve plants is not a feature.
 
-### Validation belongs to the Edge
+### Validation belongs to the Hub
 
 Every binding and policy is validated on write:
 
-- the named device exists and declared that capability
+- the named Node exists and declared that capability
 - exactly one `Control` binding for an automating plant
 - `target_min < target_max`, `warning` inside `critical`, hysteresis coherent
 - `dose_ml ≤ FIRMWARE_MAX_ML_PER_RUN`, `dose × max_doses ≤ max_volume_per_window`

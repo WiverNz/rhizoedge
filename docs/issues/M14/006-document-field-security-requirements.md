@@ -4,7 +4,7 @@
 
 ## Context
 
-PRD 140: a field gateway on a public network needs TLS, per-device
+PRD 140: a field gateway on a public network needs TLS, per-Node
 certificates, signed firmware, and authenticated APIs. **This is the largest
 single gap between V1 and any field deployment** and must not be treated as an
 increment.

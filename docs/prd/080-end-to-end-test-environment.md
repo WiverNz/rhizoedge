@@ -61,7 +61,7 @@ developer / CI
 | F-080-01 | One command starts the full topology; health checks gate startup order |
 | F-080-02 | Named volumes for SQLite and PostgreSQL; a documented reset procedure |
 | F-080-03 | The test overlay sets `time-scale`, shortens tick and TTLs consistently, and **disables restart policies** so a crash fails the test rather than being papered over |
-| F-080-04 | Edge and simulator read the same time scale from one compose variable and **assert agreement at startup** |
+| F-080-04 | Hub and simulator read the same time scale from one compose variable and **assert agreement at startup** |
 | F-080-05 | Each scenario runs against a clean database; no cross-scenario state |
 | F-080-06 | The suite exits non-zero on any failure and prints which scenario failed |
 | F-080-07 | Scenarios can be run individually by name |
@@ -72,7 +72,7 @@ developer / CI
 | ID | Requirement |
 |---|---|
 | F-080-10 | A Rust binary (or `rhizo-testkit` integration test) - **not** a shell script, so assertions are typed and failures are legible |
-| F-080-11 | Drives the system through the edge REST API and the simulator control API |
+| F-080-11 | Drives the system through the Hub REST API and the simulator control API |
 | F-080-12 | Asserts on **observable state**: API responses, database rows, and MQTT messages captured by a spy subscriber. **Never on log strings.** |
 | F-080-13 | Can stop and start containers to simulate outages |
 | F-080-14 | Deterministic: a seed produces the same sequence |
@@ -85,7 +85,7 @@ developer / CI
 | F-080-20 | All `e2e` scenarios: SCEN-002, -011, -012, -022, -023, -025, -031, -040, -042, -044, -051, -060, -061, -062 |
 | F-080-21 | The project-plan §46 demo implemented as `scenario_first_demo` |
 | F-080-22 | Each scenario names the invariants it proves in its test name or metadata |
-| F-080-23 | M8-015 covers device isolation with enabled/disabled/invalid policy, stale inputs, monotonic cooldown/budget, and bounded autonomous dosing |
+| F-080-23 | M8-015 covers Node isolation with enabled/disabled/invalid policy, stale inputs, monotonic cooldown/budget, and bounded autonomous dosing |
 | F-080-24 | M8-016 covers reconnect replay, exact-once `event_id` reconciliation, sealed gaps, lost-ACK replay, and command suppression until reconciliation completes |
 
 ## Interfaces
@@ -108,8 +108,8 @@ docker compose -f deploy/docker-compose.yml down -v
 > `up --abort-on-container-exit --exit-code-from scenario-runner`, and that
 > command cannot work: `--abort-on-container-exit` ends the run the moment any
 > container exits, and stopping containers is what a third of these scenarios
-> do. SCEN-051 kills the edge, SCEN-012 restarts the broker, SCEN-060 stops the
-> cloud, and the harness stops the edge and simulator between every pair of
+> do. SCEN-051 kills the Hub, SCEN-012 restarts the broker, SCEN-060 stops the
+> cloud, and the harness stops the Hub and simulator between every pair of
 > scenarios to give each a clean database (F-080-05). Measured, not assumed:
 > under that flag the runner is SIGKILLed with exit 137 during the second
 > scenario, which reads as a scenario failure and is not one. `run-scenarios.sh`
@@ -117,14 +117,14 @@ docker compose -f deploy/docker-compose.yml down -v
 > one-shot container, collects diagnostics on failure, and exits with the
 > runner's status - still one command, and still non-zero on any failure.
 
-Scenario-runner interfaces: the edge REST API
+Scenario-runner interfaces: the Hub REST API
 ([http-api-boundaries.md](../protocol/http-api-boundaries.md) §2), the simulator
 control API ([PRD 020](020-device-simulator.md)), the Docker API for
 stop/start, and direct SQLite/PostgreSQL reads for assertions.
 
 ## Data model
 
-None new. M8 consumes the edge and cloud schemas.
+None new. M8 consumes the Hub and cloud schemas.
 
 The runner reads both databases directly for assertions - deliberately, because
 asserting through the API alone would leave a bug in the API able to hide a bug
@@ -164,7 +164,7 @@ system**, where cross-process interactions can break what unit tests proved:
 
 SAFETY-001, -002, -003, -004, -005, -006, -007, -008, -009, -010.
 
-SAFETY-011 requires a device restart mid-dose and is verified here against the
+SAFETY-011 requires a Node restart mid-dose and is verified here against the
 simulator (SCEN-026 moves to M9 for firmware, M11 for hardware).
 
 The two scenarios that justify the milestone on their own:
@@ -183,7 +183,7 @@ The suite asserts that the observability itself works:
 - `/metrics` exposes the expected series after a scenario.
 - `/health/ready` returns 200 with the cloud stopped and 503 with the broker
   stopped.
-- Device events are recorded for leak, offline, boot, and sensor faults.
+- Node events are recorded for leak, offline, boot, and sensor faults.
 
 On failure, the runner collects: the last 200 log lines per container, a dump of
 `measurements`, `commands`, `watering_events`, `irrigation_state`, and
@@ -221,16 +221,16 @@ This table is how M8 proves it is not.
       is implemented and green.
 - [ ] `scenario_first_demo` reproduces all 18 steps of the project-plan demo.
 - [ ] Each of the seven mutations turns the suite red - the six above, plus
-      M8-017's: publishing a command immediately to a sleeping device instead of
+      M8-017's: publishing a command immediately to a sleeping Node instead of
       holding it as an intent.
 - [ ] CI runs the suite on every change to `crates/**` or `deploy/**`.
 - [ ] A failing scenario prints database state and MQTT traffic, not just an
       assertion message.
-- [ ] Device-isolation and reconciliation scenarios from M8-015/M8-016 pass and
+- [ ] Node-isolation and reconciliation scenarios from M8-015/M8-016 pass and
       re-verify the applicable SAFETY-013…020 invariants.
 - [ ] SCEN-113…SCEN-117 run the battery and sleep seam against a simulator in
       battery mode, with a spy subscriber confirming **nothing** is published on
-      any `commands/*` topic while a device sleeps, and re-verify SAFETY-021
+      any `commands/*` topic while a Node sleeps, and re-verify SAFETY-021
       end to end (M8-017).
 
 ## Dependencies
@@ -253,5 +253,5 @@ This table is how M8 proves it is not.
 ## Future work
 
 - Hardware-in-the-loop as an optional overlay (M11).
-- Multi-device scenarios (M13).
+- Multi-Node scenarios (M13).
 - Nightly long-running soak scenario at real time (post-V1).

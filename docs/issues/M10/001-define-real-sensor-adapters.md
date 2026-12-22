@@ -16,7 +16,7 @@ Establish the adapter selection mechanism.
 
 ## Scope
 
-- Sensor kind selected from device config
+- Sensor kind selected from Node config
 - A factory constructing the right adapter at boot
 - The `SoilSensor` trait **unchanged** from M9
 - Fake adapters retained for host tests
@@ -44,7 +44,7 @@ remain unverified; this does not close M10's physical acceptance criteria.
 
 ## Implementation notes
 
-Reuse the existing trait and Edge path. Inspect only the relevant adapter and
+Reuse the existing trait and Hub path. Inspect only the relevant adapter and
 configuration code; fix concrete integration defects without redesigning the
 architecture or treating zero Edge changes as an acceptance gate.
 

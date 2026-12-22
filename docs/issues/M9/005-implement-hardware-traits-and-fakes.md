@@ -5,7 +5,7 @@
 ## Context
 
 PRD 090 F-090-40 and F-090-44…F-090-46. The trait boundary is what lets M10 and
-M11 swap in real hardware without the edge learning about it - and what lets
+M11 swap in real hardware without the Hub learning about it - and what lets
 M9's safety logic be host-tested.
 
 It is also what makes the board replaceable. The traits are the seam the board

@@ -21,7 +21,7 @@ Read a real reservoir level sensor.
 - `RealTankSensor` implementing the existing trait
 - Float switch, ultrasonic, or resistive selectable by config
 - Level as a percentage; **absent or failed reads publish `null`**
-- The device refuses commands at or below `tank.min_percent`
+- The Node refuses commands at or below `tank.min_percent`
 - A float switch reports 0 or 100 only, documented as coarse
 
 ## Non-goals
@@ -47,7 +47,7 @@ Document that as a deployment recommendation.
 
 - [ ] Level is read and published as a percentage.
 - [ ] A failed read publishes **`null`**.
-- [ ] The device refuses commands at or below the minimum, independently of the edge.
+- [ ] The Node refuses commands at or below the minimum, independently of the Hub.
 - [ ] A disconnected sensor produces `null` and a refusal.
 - [ ] A float switch reports only 0 or 100.
 - [ ] **`null` is treated as Unknown, never as full.**
@@ -63,7 +63,7 @@ cargo test safety_004
 
 - Each sensor kind.
 - **Null on failure.**
-- Independent device refusal.
+- Independent Node refusal.
 
 ## Documentation impact
 

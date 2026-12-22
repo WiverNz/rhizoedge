@@ -6,7 +6,7 @@
 
 This issue owns **SAFETY-023**, and it exists because the tidiest possible state
 machine is also the most dangerous one. A dose with no result looks, from the
-edge, exactly like a dose that never happened - and resolving it to "nothing was
+Hub, exactly like a dose that never happened - and resolving it to "nothing was
 delivered" makes every diagram simpler and frees the budget of a plant that may
 have just received 40 ml.
 
@@ -19,10 +19,10 @@ what it can, and an `OutcomeUnknown` that nothing can convert to zero.
 
 - Writing `watering_deliveries` from every settled command, in the **same
   transaction** as the existing result processing.
-- The six-dose ladder assembled from the edge's own decision, the wire, and the
+- The six-dose ladder assembled from the Hub's own decision, the wire, and the
   result.
 - Reconciliation states: `pending` → `complete` | `unresolvable`.
-- `unresolvable` on TTL expiry with no result, or on a device replay whose
+- `unresolvable` on TTL expiry with no result, or on a Node replay whose
   buffer contains no result for the `command_id`.
 - Every `unresolvable` and every `interrupted` recorded as `OutcomeUnknown` with
   a typed reason.
@@ -43,7 +43,7 @@ what it can, and an `OutcomeUnknown` that nothing can convert to zero.
 
 **Never resolve unknown to zero, and never to `NoFlow`.** `NoFlow` is a
 *measured* condition requiring a working witness that saw nothing move; a silent
-device is not evidence that its pump did nothing. The typed `UnknownReason` is
+Node is not evidence that its pump did nothing. The typed `UnknownReason` is
 what keeps the two apart in the record, and `safety_023_*` is what keeps them
 apart in the build.
 
@@ -55,17 +55,17 @@ model exists to close.
 `INSERT … ON CONFLICT(command_id) DO UPDATE`, and the update must be
 monotonic in evidence: a replayed result may raise the evidence level and fill
 in a measured volume, and may never lower a recorded outcome from a fault to a
-success. A device retrying a result it already sent must be idempotent, and
+success. A Node retrying a result it already sent must be idempotent, and
 `command.result.ack` is published after the commit and also for a duplicate -
-otherwise the device retries for ever.
+otherwise the Node retries for ever.
 
 The reconciliation hold is **derived, not stored**, exactly as the existing one
 is: `persist_status` rewrites `connectivity_mode` on every heartbeat, and a
-device replays while it is heartbeating. A `pending` attempt older than its TTL
+Node replays while it is heartbeating. A `pending` attempt older than its TTL
 holds its plant; an attempt that resolves releases it.
 
 An offline autonomous dose arrives through the buffered event path with no
-`command_id` from the edge's perspective. It still produces an attempt row, keyed
+`command_id` from the Hub's perspective. It still produces an attempt row, keyed
 by the event's own identity, and the same `OutcomeUnknown` rules apply to a dose
 whose replay is incomplete.
 
@@ -77,7 +77,7 @@ whose replay is incomplete.
 - [ ] An update may raise evidence and may never downgrade a fault to a success.
 - [ ] TTL expiry with no result records `OutcomeUnknown`, never `NoFlow` and
       never zero.
-- [ ] A device replay with no matching result records `OutcomeUnknown`.
+- [ ] A Node replay with no matching result records `OutcomeUnknown`.
 - [ ] A `pending` attempt past its TTL holds the plant; resolution releases it.
 - [ ] An offline autonomous dose produces an attempt row with the same rules.
 - [ ] `command.result.ack` is still published after commit and for duplicates.
@@ -103,7 +103,7 @@ RHIZO_REQUIRE_BROKER=1 cargo test -p edge-controller --all-features
 
 ## Documentation impact
 
-- `docs/architecture/safety-invariants.md`: SAFETY-023's edge half.
+- `docs/architecture/safety-invariants.md`: SAFETY-023's Hub half.
 - `docs/architecture/data-flow.md`: the attempt row in the result pipeline.
 
 ## Files likely affected

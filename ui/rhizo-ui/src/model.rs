@@ -31,9 +31,18 @@ pub struct Device {
     pub capabilities: Vec<Capability>,
 }
 
+/// Absent from a Hub that cannot store names.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Hub {
+    pub edge_id: String,
+    pub name: Option<String>,
+}
+
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Capability {
     pub id: String,
+    /// Chosen by a person.
+    pub name: Option<String>,
     /// `sensor` or `actuator`.
     pub class: String,
     #[serde(default)]
@@ -59,6 +68,16 @@ impl Device {
                 .wake_interval_seconds
                 .or(self.power.as_ref()?.wake_interval_seconds),
             _ => Some(0),
+        }
+    }
+
+    /// A component as people know it: its name beside its id, or the id.
+    pub fn component(&self, id: &str) -> String {
+        use crate::measurements::bounded;
+        let name = self.capabilities.iter().find(|c| c.id == id);
+        match name.and_then(|c| c.name.as_deref()) {
+            Some(name) => format!("{} ({})", bounded(name), bounded(id)),
+            None => bounded(id),
         }
     }
 

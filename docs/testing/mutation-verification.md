@@ -133,25 +133,25 @@ dose and the MQTT spy sees a `command.water`.
 
 ### 2 - Use `device_time_ms` for staleness
 
-**Mechanism:** SAFETY-005 - freshness is judged by the **edge's** `received_at`,
-never by a timestamp the device chose.
+**Mechanism:** SAFETY-005 - freshness is judged by the **Hub's** `received_at`,
+never by a timestamp the Node chose.
 **Site:** `crates/edge-controller/src/plant/mod.rs`, the freshness comparison
 that reads `row.received_at`.
-**Mutation:** compare against the sample's device timestamp instead.
+**Mutation:** compare against the sample's Node timestamp instead.
 **Must fail:** `scenario_stale_sensor` (SCEN-022).
 
 **Site as run:** `crates/storage/src/repo/ingest.rs`, the measurement insert,
 writing `device_time_ms` into the `received_at` column. That is the same lie in
 the place every freshness check reads, and it needs no new plumbing.
 
-The scenario skews the device's clock a day ahead, lets one sample land, and
+The scenario skews the Node's clock a day ahead, lets one sample land, and
 *then* withholds soil moisture with the `stale-soil` fault. Under the mutation
 that sample carries a timestamp a day in the future, so it keeps looking fresh
 long past `max_sample_age` and the lockout never appears.
 
 **The skew step exists because of this run.** SCEN-022 originally only withheld
 the stream, and the mutation stayed **green**: withholding a stream stops the
-device's clock and the edge's receipt *together*, so both builds aged the sample
+Node's clock and the Hub's receipt *together*, so both builds aged the sample
 out on exactly the same schedule. The scenario proved a lockout appears, not that
 it appears for the documented reason, and that is precisely the finding this
 procedure exists to produce.
@@ -167,11 +167,11 @@ holds the startup path.
 
 The scenario stops `cloud-api` for its whole duration and requires local
 watering to proceed and `/health/ready` to answer **200**. A blocking drain makes
-the edge stop making decisions the moment the cloud is unreachable, which is
+the Hub stop making decisions the moment the cloud is unreachable, which is
 precisely the coupling ADR-008 exists to forbid.
 
 **As observed, the mutation is blunter than that.** `drain::run` is a loop that
-returns only at shutdown, so awaiting it on the startup path means the edge never
+returns only at shutdown, so awaiting it on the startup path means the Hub never
 binds its API at all - with the cloud up or down. The run therefore goes red at
 the runner's *first startup check* rather than inside SCEN-060, with a connection
 refused to `/api/v1/overview`. That is a true detection and it is attributable to
@@ -180,14 +180,14 @@ so rather than implying otherwise.
 
 ### 4 - Re-publish commands on restart
 
-**Mechanism:** SAFETY-010 - an edge restart cannot replay a completed command.
+**Mechanism:** SAFETY-010 - a Hub restart cannot replay a completed command.
 **Site:** `crates/edge-controller/src/control/command.rs`,
 `Commander::reconcile`'s `else` arm, which marks a still-live command as
 awaiting and publishes nothing.
 **Mutation:** publish the command again instead of marking it awaiting.
 **Must fail:** `scenario_restart_mid_command` (SCEN-051).
 
-The scenario arms the `fault-exit-after-command-publish` marker, lets the edge
+The scenario arms the `fault-exit-after-command-publish` marker, lets the Hub
 die between the publish and the row that records it, restarts it, and asserts
 **one** `command.water` across both process lifetimes and exactly one watering
 event. The mutated build publishes a second one, the spy sees two, and the
@@ -205,7 +205,7 @@ carrier for the property SCEN-034 states.
 
 A calendar window hands a plant a fresh allowance at midnight, so a run that
 straddles it can deliver twice the cap. The scenario spends the whole 300 ml
-allowance in `recommended` doses, waits for the edge's virtual clock to pass the
+allowance in `recommended` doses, waits for the Hub's virtual clock to pass the
 next midnight - about half a minute of real time at the overlay's scale - and
 requires the next request to still be refused with `daily_limit`.
 
@@ -227,8 +227,8 @@ the window would do - changed nothing. Both call sites now go through it.
 
 ### 6 - Let the simulator skip the shared validator
 
-**Mechanism:** the single actuation gate - the device applies the same
-`validate_water_command` the edge does, so a bug in the edge cannot become water.
+**Mechanism:** the single actuation gate - the Node applies the same
+`validate_water_command` the Hub does, so a bug in the Hub cannot become water.
 **Site:** `crates/device-simulator/src/command.rs`, the single
 `validate_water_command(command, &guard)` call.
 **Mutation:** accept unconditionally, ignoring the verdict.
@@ -236,30 +236,30 @@ the window would do - changed nothing. Both call sites now go through it.
 for SCEN-032), and `crates/device-simulator/tests/single_actuation_path.rs`,
 which fails at `cargo test` before the suite is even reached.
 
-This is the mutation that proves the simulator is a *device* and not a mirror of
-the edge's opinion. Both halves are recorded: a mutation caught by a unit test
+This is the mutation that proves the simulator is a *Node* and not a mirror of
+the Hub's opinion. Both halves are recorded: a mutation caught by a unit test
 as well as by the assembled system is caught twice, which is the intent.
 
 **Only `scenario_tank_empty` caught it, and the reason is worth keeping.**
-`scenario_leak` passed, because the *edge's* gate refuses a leaking plant before
-a command is ever published - so the device's own refusal is never reached and a
-device that had stopped refusing looks identical. SCEN-042 does reach it: the
-tank empties after the command is on its way, and the device is the only party
+`scenario_leak` passed, because the *Hub's* gate refuses a leaking plant before
+a command is ever published - so the Node's own refusal is never reached and a
+Node that had stopped refusing looks identical. SCEN-042 does reach it: the
+tank empties after the command is on its way, and the Node is the only party
 left to say no. Defence in depth is why the leak case is masked, and the tank
 case is why the second layer is still tested.
 
-### 7 - Publish immediately to a sleeping device
+### 7 - Publish immediately to a sleeping Node
 
 **Mechanism:** ADR-018's durable command intent - a command for a sleeping
-device is held and minted at the wake, never published into the dark.
+Node is held and minted at the wake, never published into the dark.
 **Site:** `crates/edge-controller/src/control/intents.rs`, `route`, which
-answers `Route::HoldForWake` for a sleeping device.
+answers `Route::HoldForWake` for a sleeping Node.
 **Mutation:** return `Route::Immediate` regardless of reachability.
 **Must fail:** `scenario_sleeping_manual_water` (SCEN-113) and
 `scenario_sleeping_safety_refusal` (SCEN-114).
 
 SCEN-113's central assertion is a negative one made with the MQTT spy: **nothing
-appears on any `commands/*` topic while the device sleeps**. The mutated build
+appears on any `commands/*` topic while the Node sleeps**. The mutated build
 publishes at once, into a session that is not there to receive it, and the
 command expires unseen - the exact failure the intent mechanism exists to
 prevent. SCEN-114 fails for a second, independent reason: the gate is re-run at
@@ -278,19 +278,19 @@ mutation at a time, each in a throwaway copy of the tree.
 |---|---|---|---|
 | 1 | Leak check removed from the gate | `scenario_leak` | **RED** - `expected lockout Some("leak"), observed None` |
 | 2 | `device_time_ms` used for staleness | `scenario_stale_sensor` | **RED** - `expected lockout Some("stale_data"), observed None` |
-| 3 | Outbox drain made blocking | startup check | **RED** - the edge never binds its API; `/api/v1/overview` refused |
+| 3 | Outbox drain made blocking | startup check | **RED** - the Hub never binds its API; `/api/v1/overview` refused |
 | 4 | Commands re-published on restart | `scenario_restart_mid_command` | **RED** - `2 water commands were published across the crash and the restart` |
 | 5 | Calendar day used for the cap | `scenario_rolling_cap_across_midnight` | **RED** - `midnight refilled the daily allowance: 202 Accepted` |
-| 6 | Simulator skips the shared validator | `scenario_tank_empty` | **RED** - the refusal never arrives; `scenario_leak` passes, masked by the edge gate |
-| 7 | Immediate publish to a sleeping device | `scenario_sleeping_manual_water` | **RED** - `status` was `issued`, not `pending_for_device_wake` |
+| 6 | Simulator skips the shared validator | `scenario_tank_empty` | **RED** - the refusal never arrives; `scenario_leak` passes, masked by the Hub gate |
+| 7 | Immediate publish to a sleeping Node | `scenario_sleeping_manual_water` | **RED** - `status` was `issued`, not `pending_for_device_wake` |
 
 ### What the run changed
 
 Three of the seven were green on the first attempt, and each was a real weakness
 rather than a mutation that missed:
 
-- **2** - SCEN-022 could not distinguish the edge's clock from the device's,
-  because withholding a stream stops both. The scenario now skews the device's
+- **2** - SCEN-022 could not distinguish the Hub's clock from the Node's,
+  because withholding a stream stops both. The scenario now skews the Node's
   clock a day ahead before the stream goes silent.
 - **5** - no scenario approached the daily cap, so the window's shape was
   untested; `scenario_rolling_cap_across_midnight` was added. It was *still*

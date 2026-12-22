@@ -4,7 +4,7 @@
 
 > **Revised 2026-08-26.** M6 now also delivers the **offline evaluator**
 > (`rhizo_policy::evaluate_offline`) and **reconciliation** of events buffered
-> while a device was isolated ([ADR-015](../adr/015-device-offline-autonomy.md)).
+> while a Node was isolated ([ADR-015](../adr/015-device-offline-autonomy.md)).
 > Issues M6-019…M6-021 were added. Everything about the connected state machine,
 > the safety gate, and the command lifecycle is unchanged.
 > M2 supplies policy persistence, isolation state, monotonic runtime state, and
@@ -13,8 +13,8 @@
 > place; no simulator-specific decision implementation is permitted.
 >
 > The reconnection seam is the new safety-critical surface. Two rules carry it:
-> replay applies exactly once on `event_id`, and **the edge issues no dose to a
-> plant whose reconciliation is incomplete** - a device that autonomously watered
+> replay applies exactly once on `event_id`, and **the Hub issues no dose to a
+> plant whose reconciliation is incomplete** - a Node that autonomously watered
 > ninety seconds ago has that dose in its buffer, not yet in the budget
 > (SAFETY-016).
 >
@@ -25,9 +25,9 @@
 > `PROPTEST_CASES=10000 cargo test safety_014` passes; an MQTT spy confirms no
 > command is published while a plant is reconciling.
 
-> **Extended 2026-08-28 - commands for sleeping devices.**
+> **Extended 2026-08-28 - commands for sleeping Nodes.**
 > [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 adds M6-022 and
-> M6-023: a durable **command intent**, held while a battery device sleeps and
+> M6-023: a durable **command intent**, held while a battery Node sleeps and
 > turned into an ordinary command at the next wake.
 >
 > The safety argument rests on one distinction. **An intent is not a command.** No
@@ -37,26 +37,26 @@
 > and `commands` gains no column. The full safety gate then **re-runs at
 > delivery** against current inputs, which makes this path stricter than the
 > immediate one: a leak, an empty tank, an exhausted rolling window, or a stale
-> required measurement that appeared while the device slept all refuse the dose
+> required measurement that appeared while the Node slept all refuse the dose
 > (SAFETY-003, -004, -005, -006, -012).
 >
 > Command TTL is **unchanged at 120 s** and needed no change, because the command
 > is minted at the wake rather than at the request. The latency lives in
-> `intent_expires_at`, an edge-side, operator-visible bound that never reaches a
-> device (SAFETY-002 intact). Nothing is retained on MQTT, no topic is added, and
+> `intent_expires_at`, a Hub-side, operator-visible bound that never reaches a
+> Node (SAFETY-002 intact). Nothing is retained on MQTT, no topic is added, and
 > there is no override, force, expedite, or wake parameter.
 >
 > **At most one open water intent per plant.** A second request returns 409. The
 > rolling cap would bound the total anyway, but arriving at the cap by accident is
 > not a design.
 >
-> **Additional acceptance criteria:** a `POST /water` to a sleeping device
+> **Additional acceptance criteria:** a `POST /water` to a sleeping Node
 > publishes nothing, verified by a spy subscriber, and returns 202 with
 > `pending_for_device_wake` and **no `command_id`**; the delivered command's
 > `issued_at` is the wake instant, not the request instant; `edge.time` precedes
-> the command on every wake delivery; an edge restart between request and wake
+> the command on every wake delivery; a Hub restart between request and wake
 > still delivers exactly once; an M8 mutation that publishes immediately to a
-> sleeping device turns the suite red.
+> sleeping Node turns the suite red.
 >
 > **Open question.** Cancelling a pending intent from the API is deliberately not
 > specified: a cancel that races a wake is a consensus problem for a feature
@@ -186,7 +186,7 @@ out:
   every pass and **never stored**, so "clears when the condition resolves" means
   the next evaluation no longer derives it. Two `Uncertain`/`ClockUnsynced`
   sources are not derived but **holds** - the forward clock step (F-060-51) and a
-  device's `clock_unsynced` refusal - stored with a deadline and ending only when
+  Node's `clock_unsynced` refusal - stored with a deadline and ending only when
   it passes, never by a request.
 - **F-060-41.** Each explicit-clear reason is a **latch**: one
   `plant_lockouts` row per `(plant, reason)`, written beside any other record and
@@ -290,7 +290,7 @@ Uses `commands`, `watering_events`, and `irrigation_state` from
 [ADR-004](../adr/004-sqlite-edge-persistence-model.md).
 
 **M6's schema change adds no column to `commands`.** What it adds is the durable
-intent a sleeping device's dose waits in, the pre-dose baselines recovery and
+intent a sleeping Node's dose waits in, the pre-dose baselines recovery and
 no-delivery detection compare against, and the lockout audit fields SAFETY-003
 needs:
 
@@ -379,10 +379,10 @@ asserted by `prop_state_machine_total`.
 | Crash during `WaitForAbsorption` | state and `wait_until` restored from SQLite; cycle continues |
 | Result arrives for an unknown `command_id` | logged, ignored - no watering event invented |
 | Duplicate result | dedup at M3's layer plus a terminal-status check |
-| **Crash between receiving a result and committing it** | **Currently loses the result: `rumqttc` PUBACKs before the pipeline commits, and protocol section 5.10 stops the device retrying at the PUBACK. Must be closed before M6 enables watering ([M6-010](../issues/M6/010-implement-command-result-handling.md)).** |
-| Device offline when a dose is due | no command issued; `device_online: false` is a gate input |
+| **Crash between receiving a result and committing it** | **Currently loses the result: `rumqttc` PUBACKs before the pipeline commits, and protocol section 5.10 stops the Node retrying at the PUBACK. Must be closed before M6 enables watering ([M6-010](../issues/M6/010-implement-command-result-handling.md)).** |
+| Node offline when a dose is due | no command issued; `device_online: false` is a gate input |
 | MQTT publish fails 3× | command `failed`, state `Recheck`, no event |
-| Leak asserted mid-dose | device stops; result reports partial delivery; edge locks out |
+| Leak asserted mid-dose | Node stops; result reports partial delivery; Hub locks out |
 | Clock steps forward mid-cycle | `Lock(Uncertain)` for one cooldown |
 | Profile edited mid-cycle | the next tick uses the new profile; an in-flight command keeps its own TTL |
 
@@ -392,8 +392,8 @@ M6 is where nine invariants become enforced. Each maps to a requirement and a te
 
 | Invariant | Mechanism | Test |
 |---|---|---|
-| SAFETY-001 | `command_id` PK + device dedup ring | `safety_001_duplicate_command_single_actuation` |
-| SAFETY-002 | device TTL check via shared validator | `safety_002_expired_command_rejected` |
+| SAFETY-001 | `command_id` PK + Node dedup ring | `safety_001_duplicate_command_single_actuation` |
+| SAFETY-002 | Node TTL check via shared validator | `safety_002_expired_command_rejected` |
 | SAFETY-003 | gate check 1, applies to manual too | `safety_003_leak_blocks_manual_api` |
 | SAFETY-004 | gate check 2, `None` → lockout | `safety_004_tank_unknown_or_low_blocks` |
 | SAFETY-005 | gate checks 3-4 using `received_at` | `safety_005_stale_or_invalid_blocks_auto` |
@@ -457,7 +457,7 @@ The heaviest test investment in the project.
 - [x] `POST /water` during a leak returns **409**, and no MQTT message is
       published.
 - [x] Clearing a leak lockout while the leak is active returns 409.
-- [x] Killing the edge after publish and restarting produces no second command
+- [x] Killing the Hub after publish and restarting produces no second command
       and exactly one `watering_event`.
 - [x] A plant with no tank sensor never receives an automatic dose.
 - [x] A plant with a stale sample never receives an automatic dose, but **can**
@@ -470,8 +470,8 @@ The heaviest test investment in the project.
 - [x] The shared offline evaluator, its sole simulator call site, reconciliation,
       and SAFETY-013…020 property coverage required by M6-019…M6-021 are green.
 - [x] No MQTT water command is published while reconciliation is incomplete.
-- [x] A `command.result` acknowledged to a device survives an edge crash between
-      receipt and commit - the device's retry stops on the edge's durable
+- [x] A `command.result` acknowledged to a Node survives a Hub crash between
+      receipt and commit - the Node's retry stops on the Hub's durable
       commit, not on the broker PUBACK. Carried forward from the M3 audit; a
       lost delivered dose under-counts the SAFETY-006 budget. Closed by manual
       acknowledgement on the ingress: the PUBACK is sent by the pipeline after
@@ -480,7 +480,7 @@ The heaviest test investment in the project.
 ## Dependencies
 
 - M5 (plants, profiles, recommendations, trends).
-- M2 (a device that refuses like hardware - without it, SAFETY-007 and
+- M2 (a Node that refuses like hardware - without it, SAFETY-007 and
   SAFETY-002 cannot be tested here at all).
 
 ## Open questions
@@ -494,7 +494,7 @@ The heaviest test investment in the project.
    next dose, under-counting could permit an extra one. The conservative
    direction is the safe one.
 3. **Default `command_ttl` of 120 s** - long enough for a healthy LAN, short
-   enough that a reconnecting device sees only stale commands. Tunable per
+   enough that a reconnecting Node sees only stale commands. Tunable per
    profile.
 
 ## Future work

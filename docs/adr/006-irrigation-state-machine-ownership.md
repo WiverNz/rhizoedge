@@ -5,9 +5,9 @@
 Accepted - 2026-08-25. Planned for M6.
 
 **Amended 2026-08-26 by [ADR-015](015-device-offline-autonomy.md).** The
-"device has no irrigation intelligence" claim below is corrected: a device
+"Node has no irrigation intelligence" claim below is corrected: a Node
 provisioned with a validated offline policy runs a deliberately restricted
-evaluator when it cannot reach the Edge. Everything this ADR says about the
+evaluator when it cannot reach the Hub. Everything this ADR says about the
 **connected** state machine, the safety gate, and their ownership is unchanged.
 The split is tabulated in
 [offline-autonomy.md](../architecture/offline-autonomy.md) §2.
@@ -20,7 +20,7 @@ step 0 actuator, step 1 `Detected → Leak`, step 3 recorded lockouts (best
 `display_rank` shown), step 2 `Unknown → Uncertain`, then the derived checks.
 `Locked(r)` no longer clears itself: a latch ends only by an operator clearing
 that one reason, a hold only by its deadline, and a derived reason only by not
-being derived on the next evaluation. Ownership is unchanged - the edge still
+being derived on the next evaluation. Ownership is unchanged - the Hub still
 decides, and the gate is still the first statement of `evaluate`.
 
 ## Context
@@ -43,7 +43,7 @@ survives a restart, and how a decision becomes explainable.
 
 ## Decision
 
-### The Edge owns decisions. The device owns the veto - and, when isolated, a bounded fallback.
+### The Hub owns decisions. The Node owns the veto - and, when isolated, a bounded fallback.
 
 
 
@@ -56,16 +56,16 @@ daily totals, cooldowns                  knows its own hard limits
 decides WHETHER and HOW MUCH        →    decides whether to OBEY
 ```
 
-In connected mode neither side can cause watering alone: the edge cannot
-actuate, and the device will not act without a command. This is defence in depth,
-and it is why SAFETY-007 can be trusted even if the edge is completely wrong.
+In connected mode neither side can cause watering alone: the Hub cannot
+actuate, and the Node will not act without a command. This is defence in depth,
+and it is why SAFETY-007 can be trusted even if the Hub is completely wrong.
 
-**When isolated**, the device may act - but only from a policy the Edge authored
+**When isolated**, the Node may act - but only from a policy the Hub authored
 and validated, and only through the same hard-limit veto. It never authors a
 rule, never computes a dose, and never relaxes a check. The restricted subset it
 may evaluate, and the much longer list of what it may not, are in
 [offline-autonomy.md](../architecture/offline-autonomy.md) §2. The connected
-state machine described in the rest of this ADR stays entirely on the Edge.
+state machine described in the rest of this ADR stays entirely on the Hub.
 
 ### The state machine is a pure function
 
@@ -204,7 +204,7 @@ Manual watering is permitted with a broken sensor because a human has looked at
 the plant and taken responsibility - that is exactly the situation where the
 automation should step aside. It is **not** permitted during a leak, an empty
 tank, or over the daily cap, because those are physical facts about the world
-that a human's intent does not change. Manual doses count toward the device's
+that a human's intent does not change. Manual doses count toward the Node's
 `FIRMWARE_MAX_DAILY_ML` (SAFETY-007) regardless.
 
 This asymmetry is deliberate, is surfaced in the UI, and is asserted by
@@ -252,9 +252,9 @@ poorly-characterised response to water; there is no meaningful actuator
 resolution (the pump is on or off); and a PID's integral term is precisely the
 mechanism by which a stuck-low sensor produces sustained pumping.
 
-**State machine on the device.** Rejected: the device has no history, no
+**State machine on the Node.** Rejected: the Node has no history, no
 profiles, and no daily totals, and putting them there would make every rule
-change a reflash. The device keeps the veto, which needs no history.
+change a reflash. The Node keeps the veto, which needs no history.
 
 **Actor with internal mutable state.** Rejected: it hides state transitions
 behind message handling and makes restart recovery a bespoke serialisation

@@ -59,13 +59,13 @@ strongly typed, single-unit, and range-checked by a `const fn` the firmware can
 use. Adding ambient humidity costs one enum variant and one `KindSpec` - no
 migration, no topic, no new payload type.
 
-To be precise about what that does **not** cover: a device that must physically
+To be precise about what that does **not** cover: a Node that must physically
 *measure* the new kind still needs a firmware update for the driver and for its
 capability declaration. The claim here is about the protocol and storage layers,
 which are the ones that would otherwise force a schema change and a redeploy
 across the whole system for every new sensor.
 
-`Unknown` is what makes it forward-compatible: an older edge receiving a kind it
+`Unknown` is what makes it forward-compatible: an older Hub receiving a kind it
 does not know **stores the sample** and treats it as advisory, rather than
 rejecting the whole message. It never gates actuation
 (SAFETY-012 - an unrecognised reading is not evidence).
@@ -73,13 +73,13 @@ rejecting the whole message. It never gates actuation
 ### One canonical unit per kind, no unit negotiation
 
 `SoilMoisture` is always `%VWC`. `AmbientTemperature` is always `°C`.
-`Illuminance` is always lux. A device that measures in something else converts
+`Illuminance` is always lux. A Node that measures in something else converts
 before publishing.
 
 Rejected alternative: a `unit` field the sender chooses. Unit mismatch is a
 classic and expensive bug class, and "the receiver converts" means every
 consumer needs a conversion table. One unit per kind makes a wrong unit a
-*calibration* bug in one device rather than a systemic ambiguity.
+*calibration* bug in one Node rather than a systemic ambiguity.
 
 The wire still carries `unit` - as a **check**, not a choice. A sample whose
 declared unit disagrees with the kind's canonical unit is rejected.
@@ -168,7 +168,7 @@ ORDER BY received_at DESC LIMIT 1;
 the same instant - which charts and the manual-watering detector both need.
 
 Cost, stated plainly: **six rows per cycle instead of one**. At a 300 s interval
-that is ~1 700 rows/device/day, ~630 k/device/year, tens of megabytes with
+that is ~1 700 rows/Node/day, ~630 k/Node/year, tens of megabytes with
 indexes. SQLite is entirely comfortable there, and M13's hourly downsampling
 bounds it further.
 
@@ -235,13 +235,13 @@ Positive:
 
 - New measurement kinds cost one enum variant and one `KindSpec` **at the
   protocol and storage layers** - no migration, no topic, no payload type. A
-  device that physically measures the new kind still needs a driver and a
+  Node that physically measures the new kind still needs a driver and a
   capability-declaration change, i.e. a firmware release.
 - The sampling batch is atomic - a redelivery cannot split it.
 - `quality` and `calibration_ref` make uncalibrated and suspect data
   representable instead of being forced into null-or-nothing.
-- The `const fn spec()` range table is usable by `no_std` firmware, so device and
-  edge validate against literally the same bounds.
+- The `const fn spec()` range table is usable by `no_std` firmware, so Node and
+  Hub validate against literally the same bounds.
 - The honest-nutrients constraint is enforced by the type system, not by
   documentation alone.
 
@@ -263,12 +263,12 @@ Negative, accepted:
   gate's exhaustive match has no catch-all; `Unknown` maps explicitly to
   advisory-only; SAFETY-012's property test generates unknown kinds.
 - **Kind proliferation** - thirty kinds nobody has hardware for. *Mitigation:* a
-  variant is added only when a device can actually produce it, or when a reserved
+  variant is added only when a Node can actually produce it, or when a reserved
   expansion point is justified in an ADR.
 - **`quality` ignored** in a query that then drives control. *Mitigation:* the
   repository's "latest control sample" method filters `quality = 'ok'` internally
   rather than leaving it to callers.
-- **Batch atomicity lost** if a device publishes kinds across several messages.
+- **Batch atomicity lost** if a Node publishes kinds across several messages.
   *Mitigation:* the protocol requires one batch per sampling cycle; the
   conformance test asserts it.
 

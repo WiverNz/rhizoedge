@@ -23,8 +23,8 @@ citation:
 
 Does **not** amend [ADR-006](006-irrigation-state-machine-ownership.md),
 [ADR-015](015-device-offline-autonomy.md), or
-[ADR-016](016-plant-binding-and-policy-model.md). The edge still owns the
-decision, the device still owns the veto, and per-plant configuration is still
+[ADR-016](016-plant-binding-and-policy-model.md). The Hub still owns the
+decision, the Node still owns the veto, and per-plant configuration is still
 authored by an operator.
 
 ## Context
@@ -66,7 +66,7 @@ what "as fast as it did last month" was.
 
 Meanwhile the data needed to fix all four already exists and is already durable:
 `measurements` holds 90 days of typed, timestamped, quality-tagged samples with
-**edge** receipt times; `watering_events` is an append-only ledger of requested
+**Hub** receipt times; `watering_events` is an append-only ledger of requested
 and delivered volumes that retention never touches; `commands` carries mode and
 settlement; `detect::detect_manual_watering` already separates water the system
 delivered from water a person delivered, with an attribution window so the two
@@ -80,7 +80,7 @@ inference is allowed to have.
 
 Introduce a **per-plant hydration model**: a deterministic, replayable,
 statistical estimate of how one physical plant/pot/substrate/sensor setup loses
-and absorbs water, owned by the Edge, stored in SQLite, and **subordinate to
+and absorbs water, owned by the Hub, stored in SQLite, and **subordinate to
 every existing safety mechanism**.
 
 ### 1. It is derived state, not configuration
@@ -169,7 +169,7 @@ observable behaviour change, and M15-012 tests it as such.
 
 Every observation belongs to a `ModelEpoch` - an integer, per plant,
 monotonically increasing. A repot, substrate change, pot change, sensor move or
-replacement, calibration change, plant replacement, device replacement, or a
+replacement, calibration change, plant replacement, Node replacement, or a
 long measurement outage **opens a new epoch**. Estimators read one epoch and
 never mix. Superseded observations are retained and marked, not deleted, so the
 history stays auditable and an epoch opened by mistake is diagnosable.
@@ -190,17 +190,17 @@ is how the estimators get validated on real plants before they touch actuation.
 The [ADR-005](005-cloud-event-model-and-idempotency.md) catalogue is closed and
 is not amended: no kind is added, renamed, or removed. The cloud already
 receives `measurement.sample`, `watering.completed`, and `watering.detected`,
-which is everything an offline analysis would need. Model state is edge-local,
+which is everything an offline analysis would need. Model state is Hub-local,
 an epoch change writes a `plant_events` row, and **the cloud remains incapable of
 influencing a dose** - the property that would be most tempting to erode here,
 since a learned model is exactly the kind of thing someone would want to compute
 centrally.
 
-### 10. The device learns nothing
+### 10. The Node learns nothing
 
 No protocol change, no new topic, no new payload field, no firmware work.
 `rhizo-mqtt-contract` and `rhizo-policy` are untouched, so both bare-metal
-targets are unaffected. An isolated device keeps evaluating
+targets are unaffected. An isolated Node keeps evaluating
 `rhizo_policy::evaluate_offline` against its statically provisioned
 `OfflinePolicy`, exactly as ADR-015 specifies. Pushing a learned dose into an
 offline policy is a possible later extension and is deliberately not V1: it
@@ -218,7 +218,7 @@ system is still ignoring it.
 every consumer benefits at once. Rejected - it destroys the operator's authored
 configuration, makes "why is this 47 ml?" unanswerable, gives a learned number
 the same authority as a human one, and would leak into `OfflinePolicy` and onto
-the device.
+the Node.
 
 **A single blended "smart dose" number.** Rejected: the two estimators answer
 different questions, fail independently, and carry different confidence. A plant

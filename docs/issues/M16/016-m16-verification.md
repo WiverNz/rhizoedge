@@ -24,8 +24,8 @@ Demonstrate every exit criterion, register the scenarios, and write the report.
   delivery; under-delivery within and beyond tolerance; over-delivery; no flow;
   delayed startup inside and outside the timeout; clean settle; continued flow;
   unauthorised flow; tank empty mid-dose; leak mid-dose; witness absent; witness
-  invalid; disconnect before actuation; disconnect during actuation; device
-  restart mid-dose; edge restart mid-dose; duplicate result; duplicate
+  invalid; disconnect before actuation; disconnect during actuation; Node
+  restart mid-dose; Hub restart mid-dose; duplicate result; duplicate
   `command_id`; TTL expiry with no result; and budget totals after each uncertain
   outcome.
 - **The invariance proof**: with no witness configured, the M6, M8, and M11

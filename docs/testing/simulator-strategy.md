@@ -16,14 +16,14 @@
 > and leaves cleanly so its will does not overwrite that announcement. Two new
 > faults produce the absences SCEN-111 and SCEN-112 are about:
 > `miss-wake:<n>` skips wake cycles silently, and `sleep-without-announcing`
-> drops the socket so the will fires instead. The device stays awake for the
+> drops the socket so the will fires instead. The Node stays awake for the
 > whole of an active watering cycle even when `--awake-budget-seconds` is shorter
 > than the dose.
 
 
 The Device Simulator is not a testing convenience. It is the component that
 makes M0-M8 possible without hardware, and it is the reference implementation of
-the device side of the protocol.
+the Node side of the protocol.
 
 Its correctness requirement is unusual: **it must never be more permissive than
 the firmware.** A lenient simulator produces a test suite that validates a
@@ -129,11 +129,11 @@ virtual_now = anchor_real + (real_now - anchor_real) * scale
 `--time-scale 600` runs 10 simulated minutes per real second: a full multi-dose
 cycle with two 15-minute absorption waits completes in about six seconds.
 
-The scaled quantity is the device's **monotonic** clock; its wall clock is the
+The scaled quantity is the Node's **monotonic** clock; its wall clock is the
 last applied `edge.time` plus that monotonic elapsed time, so published
-timestamps stay plausible UTC values anchored to a real Edge instant while
+timestamps stay plausible UTC values anchored to a real Hub instant while
 running fast. There is no separate wall-clock anchor, because after the
-2026-08-26 pass a device has no wall time of its own to anchor
+2026-08-26 pass a Node has no wall time of its own to anchor
 ([ADR-013](../adr/013-clock-and-time-semantics.md)).
 
 A tick's worth of virtual time is applied to the models in bounded steps of at
@@ -143,7 +143,7 @@ virtual time as a single step would make each of them resolve to one jump, and
 an accelerated test would then be exercising something other than the system it
 claims to.
 
-The edge and simulator MUST run at the same scale in a test topology, from one
+The Hub and simulator MUST run at the same scale in a test topology, from one
 compose variable ([ADR-013](../adr/013-clock-and-time-semantics.md)). M8-004
 asserts both report the same scale at startup.
 
@@ -181,7 +181,7 @@ between batches restores a cooldown at most one batch *longer* than reality.
 Batching exists because writing the countdown on every 60-second step was over a
 hundred `fsync`s per real second at `--time-scale 3600`. On a WSL2 disk
 (~16 ms each) that stalled the simulator's control API for hours. The run loop
-also takes the device lock per step and gives each 100 ms tick at most 50 ms of
+also takes the Node lock per step and gives each 100 ms tick at most 50 ms of
 work, carrying the rest forward. On a machine too slow for the chosen scale,
 virtual time runs slower instead of starving the control API.
 
@@ -190,7 +190,7 @@ virtual time runs slower instead of starving the control API.
 ## 6. Fault injection
 
 Every fault in [failure-model.md](../architecture/failure-model.md) that
-originates at the device must be reproducible on demand.
+originates at the Node must be reproducible on demand.
 
 | Flag / control command | Effect |
 |---|---|
@@ -224,7 +224,7 @@ its next sleep on the accelerated clock, which is what gives SCEN-110…SCEN-117
 producer four milestones before firmware exists.
 
 The two faults exist because the *distinction* is what needs testing, not the
-happy path: `miss-wake` produces a device that is overdue, and
+happy path: `miss-wake` produces a Node that is overdue, and
 `sleep-without-announcing` produces one that vanished. Both must reach `isolated`
 and neither may be reported as sleeping (SAFETY-021).
 
@@ -255,10 +255,10 @@ faults for reproducible test runs.
 
 ---
 
-## 8. Multi-device operation
+## 8. Multi-Node operation
 
-One process per device (`docker compose up --scale device-simulator=5` with a
-device id derived from the replica index). Separate processes rather than
+One process per Node (`docker compose up --scale device-simulator=5` with a
+Node id derived from the replica index). Separate processes rather than
 threads, because it reproduces independent connections, independent LWTs, and
 independent failure - which is what M13 needs to test.
 

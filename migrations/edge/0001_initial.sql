@@ -126,6 +126,10 @@ CREATE TABLE watering_events (watering_event_id TEXT PRIMARY KEY, plant_id TEXT 
 CREATE INDEX idx_watering_plant_time ON watering_events(plant_id, completed_at DESC);
 CREATE INDEX idx_watering_device_time ON watering_events(device_id, completed_at DESC);
 CREATE TABLE device_capabilities (device_id TEXT NOT NULL REFERENCES devices(device_id), capability_id TEXT NOT NULL, class TEXT NOT NULL, kinds_json TEXT NOT NULL, point TEXT, limits_json TEXT, declared_at INTEGER NOT NULL, PRIMARY KEY(device_id, capability_id));
+-- Names people give to the Hub and to components (api/names.rs). A Node's name is
+-- devices.name. Labels only: ids stay the keys, and no name reaches a device.
+CREATE TABLE hub_settings (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), name TEXT);
+CREATE TABLE component_names (device_id TEXT NOT NULL REFERENCES devices(device_id), component_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(device_id, component_id));
 -- Grow-light channels (lighting.rs). Edge decides the level and renews a short
 -- device-side lease; the device turns a channel off when the lease ends.
 -- Schedule minutes are local to a fixed utc_offset_minutes; DST is not followed.

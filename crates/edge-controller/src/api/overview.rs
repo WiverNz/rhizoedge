@@ -130,8 +130,13 @@ pub async fn get(State(state): State<ApiState>) -> Result<Json<Value>, StatusCod
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    let hub = super::names::hub(&state)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
     Ok(Json(json!({
         "edge_id": state.edge_id,
+        "hub_name": hub["name"],
         "time_scale": state.time_scale,
         // Whether this build carries M8's process-boundary crash hooks. The
         // scenario runner refuses to start against a `false` here rather than

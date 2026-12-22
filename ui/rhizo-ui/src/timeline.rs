@@ -660,10 +660,10 @@ mod tests {
                 "Not back yet in this range",
                 "Disconnected ×3",
                 "Connected ×3",
-                "Shut down by the device",
+                "Shut down by the Node",
             ]
         );
-        assert_eq!(all[6].title(), "Shut down by the device");
+        assert_eq!(all[6].title(), "Shut down by the Node");
         assert_eq!(all[6].detail, None, "a shutdown is not a lost connection");
     }
 
@@ -700,7 +700,7 @@ mod tests {
         let mut i = item("automatic_watering", "1970-01-01T00:00:00Z");
         assert_eq!(i.title(), "Automatic watering");
         i.category = "manual_watering".into();
-        assert_eq!(i.title(), "Manual device watering");
+        assert_eq!(i.title(), "Manual pump watering");
         i.category = "other".into();
         assert_eq!(i.title(), "Pump run, cause unknown");
         i.kind = "suspected_watering".into();

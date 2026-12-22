@@ -26,7 +26,7 @@ gates.
   procedure, and pass criteria.
 - **Required gates:** verified delivery against a measuring cup; blocked tube;
   disconnected tube; empty reservoir; restricted (partial) flow; network
-  disconnect mid-dose; ESP32 restart mid-dose; edge restart mid-dose; leak
+  disconnect mid-dose; ESP32 restart mid-dose; Hub restart mid-dose; leak
   asserted mid-dose.
 - **Best-effort, recorded either way:** a stuck pump or valve, if it can be
   simulated safely on the bench.
@@ -78,7 +78,7 @@ guide's TBDs for this subsystem get filled in from the bench.
       the fact that it is not is recorded explicitly.
 - [ ] An empty reservoir refuses before actuation, as today.
 - [ ] Restricted flow produces `partial_delivery` within the measured tolerance.
-- [ ] Disconnect, ESP32 restart, and edge restart mid-dose each produce their
+- [ ] Disconnect, ESP32 restart, and Hub restart mid-dose each produce their
       documented outcome and never a zero delivery.
 - [ ] A leak asserted mid-dose still stops the pump within one second.
 - [ ] Every starting-value constant is either measured and updated, or confirmed

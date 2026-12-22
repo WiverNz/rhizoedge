@@ -13,7 +13,7 @@ Alert the operator without adding a way for the control loop to block.
 
 ## Scope
 
-- Dispatch on: lockout set, device offline beyond threshold, pump fault, no-delivery, cloud sync broken beyond threshold
+- Dispatch on: lockout set, Node offline beyond threshold, pump fault, no-delivery, cloud sync broken beyond threshold
 - Channels: ntfy, generic webhook, SMTP
 - **Rate-limited and deduplicated** - one leak, one notification
 - Configurable per severity

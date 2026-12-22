@@ -7,16 +7,16 @@
 
 ## Context
 
-The UI consumes the Edge REST API exclusively. Sharing DTO types with the
-edge avoids the classic drift where the UI parses a field the API renamed.
+The UI consumes the Hub REST API exclusively. Sharing DTO types with the
+Hub avoids the classic drift where the UI parses a field the API renamed.
 
 ## Goal
 
-Provide a typed client for the edge API.
+Provide a typed client for the Hub API.
 
 ## Scope
 
-- A shared DTO crate used by both the edge API layer and the UI
+- A shared DTO crate used by both the Hub API layer and the UI
 - An async client wrapping `fetch`
 - The error envelope deserialised into a typed error
 - **409 mapped to a distinct `Refused` variant, not a generic error**
@@ -47,7 +47,7 @@ a silently empty field.
 - [ ] **409 produces `Refused` carrying the lockout reason.**
 - [ ] Other failures produce `Error`.
 - [ ] The base URL is configurable.
-- [ ] DTOs are shared with the edge, so a rename breaks the build.
+- [ ] DTOs are shared with the Hub, so a rename breaks the build.
 
 ## Verification
 

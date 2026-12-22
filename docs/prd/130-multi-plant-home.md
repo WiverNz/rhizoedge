@@ -24,9 +24,12 @@
 >   history does not** - it stays in SQLite/PostgreSQL and is read through a SQL
 >   datasource ([ADR-010](../adr/010-observability-strategy.md)).
 
+> **2026-12-22:** the Hub page, Node management and updates (M13-018 to M13-030) are
+> specified in [PRD 131](131-device-management.md).
+
 ## Summary
 
-Scale from one plant to a household: several ESP32 nodes, per-device
+Scale from one plant to a household: several ESP32 nodes, per-Node
 credentials issued by tooling, multiple plants and profiles, notifications, a
 supportable home deployment, and the operational tooling that a system running
 unattended for months actually needs.
@@ -34,9 +37,9 @@ unattended for months actually needs.
 ## Problem
 
 V1 proves the architecture with one plant. A household has ten, some sharing a
-device, some sharing a reservoir. Three things break at that scale:
+Node, some sharing a reservoir. Three things break at that scale:
 
-1. **Provisioning by hand.** Ten devices means ten credential generations, ten
+1. **Provisioning by hand.** Ten Nodes means ten credential generations, ten
    serial sessions, and ten opportunities to reuse a password.
 2. **Nobody watches a dashboard.** A lockout on plant seven at 3 a.m. is
    invisible until someone opens the app days later.
@@ -45,23 +48,23 @@ device, some sharing a reservoir. Three things break at that scale:
 
 ## Goals
 
-1. Multiple devices and plants operating independently.
+1. Multiple Nodes and plants operating independently.
 2. Provisioning tooling that generates credentials and configures the broker.
 3. Notifications for lockouts and faults.
 4. A supportable home deployment: systemd units, backup, log rotation.
 5. Shared-reservoir awareness.
-6. Multi-device failure testing.
+6. Multi-Node failure testing.
 
 ## Non-goals
 
 - Multi-tenancy or user accounts. One household, one operator.
 - Cloud-based notification services. Local delivery mechanisms only.
 - Zones, valves, or agricultural features ([PRD 140](140-field-readiness.md)).
-- Authentication on the Edge API - still deferred, and still a stated limitation.
+- Authentication on the Hub API - still deferred, and still a stated limitation.
 
 ## User/system flows
 
-**Adding a device:**
+**Adding a Node:**
 
 ```text
 rhizo-provision new --name "bedroom-node"
@@ -86,12 +89,12 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 
 | ID | Requirement |
 |---|---|
-| F-130-01 | ≥ 10 devices and ≥ 20 plants without architectural change |
-| F-130-02 | One device may serve several plants and one plant may bind sensor capabilities from several devices (ADR-016) |
+| F-130-01 | ≥ 10 Nodes and ≥ 20 plants without architectural change |
+| F-130-02 | One Node may serve several plants and one plant may bind sensor capabilities from several Nodes (ADR-016) |
 | F-130-03 | Per-plant irrigation state is fully independent |
 | F-130-04 | The control loop evaluates all plants within one tick period |
-| F-130-05 | One device's failure never affects another's plants |
-| F-130-06 | Commands to different devices may be in flight simultaneously |
+| F-130-05 | One Node's failure never affects another's plants |
+| F-130-06 | Commands to different Nodes may be in flight simultaneously |
 
 ### Provisioning
 
@@ -100,16 +103,16 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 | F-130-10 | `rhizo-provision` generates a `device_id` and a 32-byte random password |
 | F-130-11 | Updates the Mosquitto password file and triggers a reload |
 | F-130-12 | Emits ready-to-paste serial provisioning commands |
-| F-130-13 | **Never reuses a password**; refuses to overwrite an existing device without `--force` |
-| F-130-14 | `rhizo-provision revoke` removes credentials and marks the device retired |
+| F-130-13 | **Never reuses a password**; refuses to overwrite an existing Node without `--force` |
+| F-130-14 | `rhizo-provision revoke` removes credentials and marks the Node retired |
 | F-130-15 | Documented password rotation procedure |
 
 ### Shared reservoir
 
 | ID | Requirement |
 |---|---|
-| F-130-20 | A reservoir entity that several devices may reference |
-| F-130-21 | Tank level from any device on that reservoir applies to all of them |
+| F-130-20 | A reservoir entity that several Nodes may reference |
+| F-130-21 | Tank level from any Node on that reservoir applies to all of them |
 | F-130-22 | A low reservoir locks out **every** plant drawing from it |
 | F-130-23 | Conflicting readings from two sensors on one reservoir resolve to the **lowest** value |
 
@@ -120,15 +123,15 @@ belief is the one that prevents pumping.
 
 | ID | Requirement |
 |---|---|
-| F-130-30 | Dispatch on: lockout set, device offline > threshold, pump fault, no-delivery, cloud sync broken > threshold |
+| F-130-30 | Dispatch on: lockout set, Node offline > threshold, pump fault, no-delivery, cloud sync broken > threshold |
 | F-130-31 | Channels: ntfy, generic webhook, SMTP |
 | F-130-32 | Rate-limited and deduplicated - one leak produces one notification, not one per tick |
 | F-130-33 | Configurable per severity |
 | F-130-34 | **Notification failure never affects control.** Fire-and-forget from a separate task, exactly like the cloud outbox. |
 | F-130-35 | Optional daily digest |
-| F-130-70 | Battery voltage trended per device using M5-005's existing least-squares trend, returning `None` on sparse data for the same reason |
+| F-130-70 | Battery voltage trended per Node using M5-005's existing least-squares trend, returning `None` on sparse data for the same reason |
 | F-130-71 | A projected depletion date **only where the trend supports one**, absent otherwise - a LiFePO4 discharge curve is flat across most of its range, and a linear projection over the flat region confidently predicts a date that is wrong by weeks |
-| F-130-72 | `battery_low` and `battery_critical` dispatched through the existing dispatcher and **coalesced per device**; a threshold crossed once and stayed across becomes a daily message that gets muted, which defeats the alert |
+| F-130-72 | `battery_low` and `battery_critical` dispatched through the existing dispatcher and **coalesced per Node**; a threshold crossed once and stayed across becomes a daily message that gets muted, which defeats the alert |
 | F-130-73 | `device_wake_missed` dispatched as a **distinct** notification from the low-battery one - different causes, different remedies |
 | F-130-74 | Battery state affects **no** watering decision, checked structurally ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7) |
 
@@ -157,7 +160,7 @@ a notification channel must not add a way for the control loop to block.
 | F-130-52 | Bulk automation enable/disable with a confirmation listing affected plants |
 | F-130-53 | Notification configuration |
 | F-130-54 | Fleet views filter and group by power mode |
-| F-130-55 | **Sleeping devices are not counted as offline** in any UI count or metric - a household with six battery nodes has roughly six sleeping devices at any instant, and that is the healthy state |
+| F-130-55 | **Sleeping Nodes are not counted as offline** in any UI count or metric - a household with six battery nodes has roughly six sleeping Nodes at any instant, and that is the healthy state |
 
 ### Release and operations
 
@@ -228,11 +231,11 @@ measurement class; incompatible values remain absent rather than coerced.
 that was never generated - the first is a delivery problem, the second is a
 detection problem.
 
-Devices are **retired, never deleted**, so their history stays attributable.
+Nodes are **retired, never deleted**, so their history stays attributable.
 
 ## State model
 
-No new state machine. Each plant runs the M6 machine independently; each device
+No new state machine. Each plant runs the M6 machine independently; each Node
 runs the M4 lifecycle independently.
 
 One new cross-cutting rule: a reservoir's level is the **minimum** of its
@@ -243,8 +246,8 @@ unknown - which is a lockout.
 
 | Failure | Behaviour |
 |---|---|
-| One device offline | only its plants lock out |
-| Two devices on one reservoir disagree | lowest value wins |
+| One Node offline | only its plants lock out |
+| Two Nodes on one reservoir disagree | lowest value wins |
 | Reservoir sensor unknown | every plant on it locks out |
 | Control tick exceeds its period with many plants | logged; tick duration is a monitored metric; plants are evaluated in a stable order so none starves |
 | Notification channel down | logged in `notification_log`, retried with backoff, **never blocks control** |
@@ -255,23 +258,23 @@ unknown - which is a lockout.
 
 ## Safety implications
 
-No new invariants, but every existing one must hold **per plant and per device**
+No new invariants, but every existing one must hold **per plant and per Node**
 rather than globally. Three specific risks that scale introduces:
 
 - **Cross-plant interference.** A defect that lets one plant's state affect
   another's would be a new class of bug. Mitigated by per-plant rows and
   independent evaluation, and tested by SCEN-080 (below).
-- **Shared reservoir accounting.** Two devices drawing from one tank can each
+- **Shared reservoir accounting.** Two Nodes drawing from one tank can each
   believe they have budget. Mitigated by F-130-22: a low reservoir locks out all
-  its plants, and the device-side `FIRMWARE_MAX_DAILY_ML` bounds each device
+  its plants, and the Node-side `FIRMWARE_MAX_DAILY_ML` bounds each Node
   regardless.
 - **Notification as a new blocking dependency.** Explicitly prevented by
   F-130-34.
 
-`FIRMWARE_MAX_DAILY_ML` is per device. With several plants on one device, the
-device cap now bounds their *combined* delivery - which is correct and
+`FIRMWARE_MAX_DAILY_ML` is per Node. With several plants on one Node, the
+Node cap now bounds their *combined* delivery - which is correct and
 conservative, but must be documented so an operator does not configure per-plant
-caps summing above it and then wonder why the device refuses.
+caps summing above it and then wonder why the Node refuses.
 
 ## Observability
 
@@ -289,21 +292,21 @@ single-loop design needs revisiting.
 
 ## Testing strategy
 
-- Integration with 5+ simulators: independent operation; one device's failure
-  isolated; simultaneous commands to different devices.
+- Integration with 5+ simulators: independent operation; one Node's failure
+  isolated; simultaneous commands to different Nodes.
 - **SCEN-080** - cross-plant isolation: force every failure mode on plant A
   and assert plant B's state is byte-identical to a control run.
-- Shared reservoir: two devices, one tank; assert the lowest reading governs and
+- Shared reservoir: two Nodes, one tank; assert the lowest reading governs and
   that a low tank locks out both.
 - Notification: dedup and rate limiting; channel failure does not delay a tick.
 - Deployment: install on a real Pi, reboot, verify recovery; backup and restore
   verified by comparing row counts and a watering-history checksum.
-- Load: 20 plants, 10 devices; assert tick duration stays within the period.
+- Load: 20 plants, 10 Nodes; assert tick duration stays within the period.
 
 ## Acceptance criteria
 
-- [ ] 5 simulated devices and 10 plants operate independently.
-- [ ] Killing one device locks out only its plants; SCEN-080 shows byte-identical
+- [ ] 5 simulated Nodes and 10 plants operate independently.
+- [ ] Killing one Node locks out only its plants; SCEN-080 shows byte-identical
       state for unaffected plants.
 - [ ] `rhizo-provision new` produces working credentials in one command.
 - [ ] Provisioning refuses to reuse a `device_id` without `--force`.
@@ -312,7 +315,7 @@ single-loop design needs revisiting.
       (asserted by tick duration).
 - [ ] The system survives a Pi reboot and resumes automatically.
 - [ ] Backup and restore reproduce identical row counts and watering history.
-- [ ] Two devices on one reservoir: the lowest reading governs both.
+- [ ] Two Nodes on one reservoir: the lowest reading governs both.
 - [ ] 20 plants evaluate within one tick period.
 - [ ] The UI remains legible at 20 plants.
 - [ ] A `v*` tag produces checksummed downloadable archives with matching versions.
@@ -327,7 +330,7 @@ single-loop design needs revisiting.
 
 ## Open questions
 
-1. **Whether per-plant caps should be validated against the device cap** at
+1. **Whether per-plant caps should be validated against the Node cap** at
    configuration time. Leaning yes, consistent with
    [ADR-011](../adr/011-configuration-and-secrets-model.md)'s reject-don't-clamp
    principle. Decided in M13-006.
@@ -339,7 +342,7 @@ single-loop design needs revisiting.
 
 ## Future work
 
-- Authentication on the Edge API (needed before any non-trusted network).
-- TLS on MQTT with per-device certificates.
+- Authentication on the Hub API (needed before any non-trusted network).
+- TLS on MQTT with per-Node certificates.
 - Zones and valves ([PRD 140](140-field-readiness.md)).
 - Mobile access via the deferred web frontend.

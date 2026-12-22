@@ -23,8 +23,8 @@
 > on a pressurised supply has no natural duration bound and needs a hardware-level
 > fail-closed bound independent of firmware.
 >
-> Device offline autonomy ([ADR-015](../adr/015-device-offline-autonomy.md))
-> partially addresses this PRD's "assumes an always-connected device" finding for
+> Node offline autonomy ([ADR-015](../adr/015-device-offline-autonomy.md))
+> partially addresses this PRD's "assumes an always-connected Node" finding for
 > the **home** case. The **radio** case is unchanged and still requires a v2
 > protocol: a sleeping LoRaWAN node cannot evaluate an absolute TTL, and that
 > remains genuinely unresolved.
@@ -44,7 +44,7 @@ unvalidated, and probably wrong.
 
 The opposite risk is real too. Some V1 decisions are cheap now and very expensive
 later - a data model that assumes one measurement per plant, or an MQTT contract
-that assumes an always-connected device. This PRD identifies which those are,
+that assumes an always-connected Node. This PRD identifies which those are,
 confirms the ones already handled, and names the ones that will genuinely require
 new design.
 
@@ -89,9 +89,9 @@ short list of reserved seams.
 
 | Concern | Reservation | Where |
 |---|---|---|
-| Multiple measurement points per device | `measurements.point` column, defaulted to `'default'` | [ADR-004](../adr/004-sqlite-edge-persistence-model.md) |
-| Multiple plants per device, and multiple devices per plant | many-to-many `sensor_bindings`; optional `actuator_bindings` | [ADR-016](../adr/016-plant-binding-and-policy-model.md) |
-| Multiple edge instances | `edge_id` partitioning throughout the cloud schema | [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) |
+| Multiple measurement points per Node | `measurements.point` column, defaulted to `'default'` | [ADR-004](../adr/004-sqlite-edge-persistence-model.md) |
+| Multiple plants per Node, and multiple Nodes per plant | many-to-many `sensor_bindings`; optional `actuator_bindings` | [ADR-016](../adr/016-plant-binding-and-policy-model.md) |
+| Multiple Hub instances | `edge_id` partitioning throughout the cloud schema | [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) |
 | Transport independence | MQTT contract carries no transport concern | [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) |
 | Hardware independence | trait-based sensor and pump adapters | [PRD 090](090-esp32-rust-firmware.md) |
 | Protocol evolution | `rhizo/v2/` namespace, coexistence supported | [versioning-policy.md](../protocol/versioning-policy.md) |
@@ -103,14 +103,14 @@ version is an extension rather than a rewrite.
 
 | Assumption | Breaks because | Severity |
 |---|---|---|
-| ~~Devices are always connected~~ | ~~Last Will and online/offline become meaningless~~ | **resolved in v1** |
-| ~~Command TTL of 120 s~~ | ~~a sleeping device may not wake for an hour~~ | **resolved in v1** |
-| ~~Mains power~~ | ~~battery devices must sleep and cannot hold a TCP session~~ | **resolved in v1** |
-| ~~Edge time sync~~ | ~~a sleeping device receives `edge.time` rarely~~ | **resolved in v1** |
+| ~~Nodes are always connected~~ | ~~Last Will and online/offline become meaningless~~ | **resolved in v1** |
+| ~~Command TTL of 120 s~~ | ~~a sleeping Node may not wake for an hour~~ | **resolved in v1** |
+| ~~Mains power~~ | ~~battery Nodes must sleep and cannot hold a TCP session~~ | **resolved in v1** |
+| ~~Hub time sync~~ | ~~a sleeping Node receives `edge.time` rarely~~ | **resolved in v1** |
 | JSON payloads (~300 B) | LoRaWAN payloads are ~50 B and duty-cycled | **high** |
 | Telemetry every 300 s | duty-cycle limits allow a few messages per hour | **high** |
-| A device can be pushed to | a duty-cycled radio device cannot receive on demand at all | **high** |
-| One pump per device | zones use shared pumps and per-zone valves | medium |
+| A Node can be pushed to | a duty-cycled radio device cannot receive on demand at all | **high** |
+| One pump per Node | zones use shared pumps and per-zone valves | medium |
 | A plant is the unit of irrigation | a field irrigates zones, not individuals | medium |
 | Soil moisture is one number | a root-zone profile is a curve over depth | medium |
 | Weather is irrelevant | rain forecast dominates irrigation decisions | medium |
@@ -119,7 +119,7 @@ version is an extension rather than a rewrite.
 ### Correction, 2026-08-28 - the sleep problem was not the radio problem
 
 This document previously bundled five "high" rows into one finding: *the V1
-architecture assumes a device that is awake*, load-bearing for Last Will, for
+architecture assumes a Node that is awake*, load-bearing for Last Will, for
 command TTL, and therefore for SAFETY-002.
 
 **That bundling was wrong, and separating it resolved four of the five.**
@@ -128,11 +128,11 @@ battery-powered **Wi-Fi** node inside v1, with no protocol bump and no change to
 command TTL:
 
 - Last Will still means *unexpectedly absent*, because sleep is **announced** and
-  bounded by an Edge-computed window (SAFETY-021).
+  bounded by a Hub-computed window (SAFETY-021).
 - Command TTL is unchanged at 120 s, because the command is **minted at the
-  wake**, not at the request; the latency lives in an Edge-side intent that never
-  reaches a device.
-- A waking device receives a fresh, never-retained `edge.time` before any command
+  wake**, not at the request; the latency lives in a Hub-side intent that never
+  reaches a Node.
+- A waking Node receives a fresh, never-retained `edge.time` before any command
   is delivered - the mechanism F-040-17 already provided.
 - Mains power is no longer assumed.
 
@@ -142,7 +142,7 @@ JSON, and it can be pushed to *while awake*. It broke exactly one assumption of
 the five, and that one was solvable.
 
 **What genuinely remains is the radio**, and it is a real v2 problem: a
-duty-cycled device that cannot be pushed to at all needs the polling model in the
+duty-cycled Node that cannot be pushed to at all needs the polling model in the
 design directions below, binary payloads, and a staleness model that scales with
 the duty cycle. The general lesson is worth keeping: a group of symptoms with one
 plausible shared cause is a hypothesis, not a finding, and testing it here was
@@ -151,22 +151,22 @@ worth four rows.
 ### Design directions
 
 **Sleeping, radio-connected devices.** A v2 protocol would need to invert
-command delivery: rather than the edge pushing a short-lived command, the device
-polls for pending commands on wake, and the edge holds them with an expiry it
-knows the device will evaluate. TTL becomes a wake-count or an absolute time the
-device can verify with a slow-drift RTC. Last Will is replaced by an expected
-next-contact time - a device is "offline" when it misses its window, not when a
+command delivery: rather than the Hub pushing a short-lived command, the Node
+polls for pending commands on wake, and the Hub holds them with an expiry it
+knows the Node will evaluate. TTL becomes a wake-count or an absolute time the
+Node can verify with a slow-drift RTC. Last Will is replaced by an expected
+next-contact time - a Node is "offline" when it misses its window, not when a
 TCP session drops.
 
-Half of that already exists. **The edge-side holding is built** - the durable
+Half of that already exists. **The Hub-side holding is built** - the durable
 command intent of
 [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 - and the
 "expected next-contact time" is the wake window of SAFETY-021. What v2 still has
-to add is the *pull*: a device that cannot be pushed to must ask for its pending
-work, which needs a new topic pair and a round trip that a Wi-Fi device does not
+to add is the *pull*: a Node that cannot be pushed to must ask for its pending
+work, which needs a new topic pair and a round trip that a Wi-Fi Node does not
 need and therefore does not have. The unsolved part is narrower than this
 document originally recorded, and it is specifically **TTL without a
-synchronised clock** on a device the edge cannot reach on demand.
+synchronised clock** on a Node the Hub cannot reach on demand.
 
 ### Battery and solar power (M14-009)
 
@@ -183,7 +183,7 @@ Solar is a power source, **not a control architecture**. The battery is the
 buffer and the fallback; the panel only refills it. **No watering or safety
 decision may read solar availability, battery voltage, or state of charge as
 permission** ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7).
-The failure that prohibition prevents is specific: a device with a full battery
+The failure that prohibition prevents is specific: a Node with a full battery
 and bright sun "having margin to spare" and watering more freely than one on a
 cloudy day, which would make irrigation a function of weather through the least
 defensible possible route.
@@ -252,7 +252,7 @@ would drop `device_id` (implied by the LoRaWAN DevEUI) and `boot_id`, shorten
 This is a v2 protocol, delivered as a gateway translation so the Edge Controller
 never learns about radios.
 
-**Zones.** A `zone` entity between plant and device: a zone has a valve, a flow
+**Zones.** A `zone` entity between plant and Node: a zone has a valve, a flow
 target, and a set of measurement points. The V1 irrigation state machine ports
 directly - the state machine does not care whether its actuator is a pump or a
 valve, which is why `evaluate` returns `IssueDose { ml }` rather than
@@ -266,7 +266,7 @@ density. That is a domain function, not a schema change.
 Rain forecast may say "do not irrigate"; it may **never** say "irrigate despite
 a leak". The gate stays local and physical.
 
-**Security.** A field gateway on a public network needs TLS, per-device
+**Security.** A field gateway on a public network needs TLS, per-Node
 certificates, signed firmware, and authenticated APIs. This is the largest
 single gap between V1 and any field deployment, and it must not be treated as an
 increment.
@@ -322,11 +322,11 @@ Field-specific failures, documented for future design rather than handled:
 | Failure | Note |
 |---|---|
 | Radio link down for days | telemetry gaps are normal, not a fault; staleness thresholds must scale with the duty cycle |
-| Device battery depleted | predicted from the voltage trend **where the trend supports one** - a LiFePO4 curve is flat across most of its range, so a projection is reported where defensible and absent where not, never fabricated (M13-016). It grants and refuses nothing: a depleted device stops reporting and its plants lock out on staleness. |
+| Node battery depleted | predicted from the voltage trend **where the trend supports one** - a LiFePO4 curve is flat across most of its range, so a projection is reported where defensible and absent where not, never fabricated (M13-016). It grants and refuses nothing: a depleted Node stops reporting and its plants lock out on staleness. |
 | Solar production below consumption for a season | the battery covers it or it does not; this is why days-of-autonomy sizing exists and why energy-neutrality is stated with a period, a location, and a reserve margin |
 | Cold charging | LiFePO4 must not be charged below freezing without protection - a **charger requirement**, not an afterthought |
-| Gateway offline | many devices vanish at once; a distinct condition from many devices failing |
-| Duty-cycle exhaustion | the device cannot transmit even when it wants to |
+| Gateway offline | many Nodes vanish at once; a distinct condition from many Nodes failing |
+| Duty-cycle exhaustion | the Node cannot transmit even when it wants to |
 | Extreme temperature | affects both sensors and battery chemistry |
 | Physical damage or theft | a real field failure mode with no software mitigation |
 | Valve stuck open | far worse than a stuck pump - a valve can drain a supply |
@@ -339,10 +339,10 @@ hardware-level bound, independent of firmware.
 No invariant changes in M14 because nothing is implemented. Two invariants are
 identified as **needing rework** for radio-connected devices:
 
-- **SAFETY-002** (expired commands) depends on a device with a synced clock
-  evaluating an absolute expiry. A sleeping device with a drifting RTC and an
+- **SAFETY-002** (expired commands) depends on a Node with a synced clock
+  evaluating an absolute expiry. A sleeping Node with a drifting RTC and an
   hour-long wake interval cannot satisfy the V1 formulation. A v2 mechanism -
-  wake-count TTL, or a device-verified sequence horizon - must be designed
+  wake-count TTL, or a Node-verified sequence horizon - must be designed
   before any radio deployment.
 - **SAFETY-005** (stale data) uses a threshold derived from the telemetry
   interval. That formula still works, but the intervals differ by two orders of
@@ -355,7 +355,7 @@ rather than about connectivity.
 
 ## Observability
 
-No changes. Noted for the future: a field deployment needs per-device battery
+No changes. Noted for the future: a field deployment needs per-Node battery
 and link-quality metrics, and `devices_offline` becomes a normal nonzero number
 rather than an alert condition.
 
@@ -402,14 +402,14 @@ M14 delivers documentation, so its verification is review-based:
 
 These are genuinely unresolved and are the substance of a future field project:
 
-1. **Command delivery to a sleeping device.** Poll-on-wake versus a downlink
+1. **Command delivery to a sleeping Node.** Poll-on-wake versus a downlink
    window versus abandoning remote actuation for battery nodes entirely
-   (monitoring-only field devices are a legitimate product).
+   (monitoring-only field Nodes are a legitimate product).
 2. **TTL semantics without a reliable clock.** The V1 answer - refuse if unsynced
    \- would mean a battery node never waters. A different mechanism is required.
-3. **Whether field irrigation should be edge-controlled at all**, or whether the
+3. **Whether field irrigation should be Hub-controlled at all**, or whether the
    field controller should own a local schedule with the platform as an advisor.
-   The edge-first principle may resolve differently when the "edge" is a solar
+   The edge-first principle may resolve differently when the "Hub" is a solar
    box in a field with an LTE modem.
 4. **Regulatory constraints** on duty cycle and radio bands by region.
 5. **Whether the same codebase should serve both** the houseplant and field

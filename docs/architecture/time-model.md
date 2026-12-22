@@ -12,17 +12,17 @@ Decision record: [ADR-013](../adr/013-clock-and-time-semantics.md).
 
 | Clock | Source | Trustworthy? | Used for |
 |---|---|---|---|
-| **Edge clock** | host system time, NTP-synced | Yes - authoritative | staleness, daily cap, command issue/expiry, all storage |
-| **Device wall clock** | **synchronised from the Edge over MQTT**, may be unset or aged out | Only when `clock_synced == true` | evaluating command TTL on-device; advisory telemetry timestamp |
-| **Device monotonic** | uptime since boot | Yes, but relative | ordering within a boot session, pump run duration |
+| **Hub clock** | host system time, NTP-synced | Yes - authoritative | staleness, daily cap, command issue/expiry, all storage |
+| **Node wall clock** | **synchronised from the Hub over MQTT**, may be unset or aged out | Only when `clock_synced == true` | evaluating command TTL on-Node; advisory telemetry timestamp |
+| **Node monotonic** | uptime since boot | Yes, but relative | ordering within a boot session, pump run duration |
 
-**Rule: the edge stamps `received_at` on every message from its own clock, and
-every safety computation uses `received_at`.** A device timestamp is never used
-to decide whether data is fresh - a device with a wrong clock could otherwise
+**Rule: the Hub stamps `received_at` on every message from its own clock, and
+every safety computation uses `received_at`.** A Node timestamp is never used
+to decide whether data is fresh - a Node with a wrong clock could otherwise
 make stale data look current, defeating SAFETY-005.
 
-The device timestamp is still stored (as `device_time_ms`) because it is useful
-for diagnosing clock drift and for reconstructing device-side ordering.
+The Node timestamp is still stored (as `device_time_ms`) because it is useful
+for diagnosing clock drift and for reconstructing Node-side ordering.
 
 ---
 
@@ -74,10 +74,10 @@ daily cap computation nonsense.
 
 ---
 
-## 3b. Where the device's wall clock comes from
+## 3b. Where the Node's wall clock comes from
 
-Not from NTP. The Edge publishes `edge.time` on the live, **never retained**
-`time` topic - triggered by the device's own retained status and repeated every
+Not from NTP. The Hub publishes `edge.time` on the live, **never retained**
+`time` topic - triggered by the Node's own retained status and repeated every
 `TIME_SYNC_INTERVAL_SECONDS` while it is online
 ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.12,
 [ADR-013](../adr/013-clock-and-time-semantics.md)).
@@ -91,15 +91,15 @@ Edge repeats every 300 s while the device is online
 
 Three rules make it safe:
 
-- **Never retained.** A retained timestamp would set a reconnecting device's
+- **Never retained.** A retained timestamp would set a reconnecting Node's
   clock backwards to the publication instant, making expired commands look valid.
 - **Strictly increasing.** An `edge.time` whose `edge_time_ms` is less than **or
   equal to** the last applied one is ignored: the clock is not set and
   `synced_at_monotonic` is not refreshed. `<` stops a delayed message rolling the
-  clock back - a device clock slightly *ahead* of the Edge expires commands
+  clock back - a Node clock slightly *ahead* of the Hub expires commands
   sooner, the safe direction. `==` stops a QoS 1 duplicate, replayed
-  indefinitely, holding `clock_synced` true without the device ever learning
-  anything new about the Edge's clock. Only a strictly newer Edge timestamp
+  indefinitely, holding `clock_synced` true without the Node ever learning
+  anything new about the Hub's clock. Only a strictly newer Hub timestamp
   extends the validity window.
 - **Age-bounded.** `clock_synced` is false once the last applied synchronisation
   is older than `TIME_SYNC_MAX_AGE_SECONDS` (1800 s), measured on the monotonic
@@ -123,35 +123,35 @@ device checks: if !clock_synced         → reject(clock_unsynced)   ◄ SAFETY-
                else                     → accept
 ```
 
-### Why a device without a synced clock refuses
+### Why a Node without a synced clock refuses
 
 The alternative - accepting a TTL as a relative duration from receipt - is not
-safe, because the device cannot distinguish "the broker delivered this
+safe, because the Node cannot distinguish "the broker delivered this
 immediately" from "the broker held this for six hours while I was offline". MQTT
-gives no delivery timestamp. Since the device cannot tell, it must decline.
+gives no delivery timestamp. Since the Node cannot tell, it must decline.
 
 Consequences, accepted deliberately:
 
-- The device must be synchronised to the Edge before it will water. That normally
-  happens within a second of connecting - the Edge sends `edge.time` as soon as it
-  sees the device's retained status - and is reported as `clock_synced: true`.
-- A device whose synchronisation ages out past `TIME_SYNC_MAX_AGE_SECONDS` stops
-  accepting water commands, and the edge surfaces this as a lockout reason.
+- The Node must be synchronised to the Hub before it will water. That normally
+  happens within a second of connecting - the Hub sends `edge.time` as soon as it
+  sees the Node's retained status - and is reported as `clock_synced: true`.
+- A Node whose synchronisation ages out past `TIME_SYNC_MAX_AGE_SECONDS` stops
+  accepting water commands, and the Hub surfaces this as a lockout reason.
   Monitoring continues normally - telemetry does not require a synced clock,
-  because the edge stamps arrival itself.
+  because the Hub stamps arrival itself.
 - The default TTL of 120 s is short enough that a queued command is almost
-  always stale by the time a reconnecting device sees it, which is the intent.
+  always stale by the time a reconnecting Node sees it, which is the intent.
 
-### A sleeping device does not change any of this
+### A sleeping Node does not change any of this
 
-A battery device is reachable for a few seconds out of every wake interval
+A battery Node is reachable for a few seconds out of every wake interval
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)). The obvious worry
 is that a 15-minute interval makes a 120-second TTL useless.
 
-It does not, because **the command is minted when the device is awake, not when
-the operator asks.** The Edge holds the request as a durable *intent* and, at the
+It does not, because **the command is minted when the Node is awake, not when
+the operator asks.** The Hub holds the request as a durable *intent* and, at the
 next wake, re-runs the safety gate and issues a command whose `issued_at` is the
-wake instant. The device receives a command a few seconds old from an Edge it has
+wake instant. The Node receives a command a few seconds old from a Hub it has
 just synchronised with, and evaluates it under exactly the rules above.
 
 ```text
@@ -163,20 +163,20 @@ operator request ──── minutes ────► wake ──► edge.time �
 ```
 
 Two expiries, deliberately not merged into one field. `intent_expires_at`
-(default `2 × wake_interval_seconds`, floor 30 minutes) bounds how long the Edge
+(default `2 × wake_interval_seconds`, floor 30 minutes) bounds how long the Hub
 will keep trying; `expires_at` is the unchanged wire TTL that SAFETY-002 rests
-on. `intent_expires_at` never reaches a device.
+on. `intent_expires_at` never reaches a Node.
 
 Consequences worth stating:
 
 - **No change to TTL, to `edge.time`, or to SAFETY-002 was required.** The
-  latency lives in an Edge-side record, not on the wire.
+  latency lives in a Hub-side record, not on the wire.
 - The wake ordering is `edge.time` first, then the command. A `clock_unsynced`
   refusal inside one awake window is a retryable delivery failure, not a terminal
-  one - the device is awake and has now been synchronised.
+  one - the Node is awake and has now been synchronised.
 - With a wake interval below `TIME_SYNC_MAX_AGE_SECONDS` (1800 s) a battery
-  device stays continuously synchronised. Above it, `clock_synced` ages out
-  *between* wakes, which is harmless: nothing can reach the device then, and it
+  Node stays continuously synchronised. Above it, `clock_synced` ages out
+  *between* wakes, which is harmless: nothing can reach the Node then, and it
   re-synchronises on connect before any command is delivered.
 - The retained sleep announcement carries `expected_wake_ms` as a **diagnostic**.
   It is not a time source. No field of any retained message may set a clock -
@@ -184,13 +184,13 @@ Consequences worth stating:
 
 ### Clock skew tolerance
 
-Devices take their wall clock directly from the edge over MQTT, so skew is
+Nodes take their wall clock directly from the Hub over MQTT, so skew is
 one-way broker latency - milliseconds on a LAN - plus oscillator drift since the
 last refresh, about 180 ms over the full 1800 s max age even at a poor ±100 ppm.
-Both are three orders of magnitude inside the allowance. The device tolerates `expires_at` up to
+Both are three orders of magnitude inside the allowance. The Node tolerates `expires_at` up to
 `MAX_CLOCK_SKEW = 5 s` in the past before rejecting, to absorb jitter. Skew
 larger than 30 s between `device_time_ms` and `received_at` raises a
-`clock_skew` device event.
+`clock_skew` Node event.
 
 ---
 
@@ -203,7 +203,7 @@ max_sample_age = max(15 min, 3 × device.telemetry_interval)
 ```
 
 Three intervals allows two lost messages before lockout - tolerant of normal
-packet loss, intolerant of a dead sensor. The 15-minute floor prevents a device
+packet loss, intolerant of a dead sensor. The 15-minute floor prevents a Node
 configured with a 10-second interval from locking out on a single hiccup.
 
 `sample_age` is computed from `received_at`, never `device_time_ms`
@@ -225,19 +225,19 @@ Rolling rather than calendar-day: a midnight boundary would permit two full
 daily allowances a few hours apart. See SAFETY-006.
 
 Manual watering is recorded but excluded from the automatic cap, since a human
-explicitly chose it; it is still bounded by the device's own
+explicitly chose it; it is still bounded by the Node's own
 `FIRMWARE_MAX_DAILY_ML` (SAFETY-007), which counts everything.
 
 ---
 
-## 7. Behaviour when the edge clock jumps
+## 7. Behaviour when the Hub clock jumps
 
-An NTP step correction can move the edge clock backwards or forwards.
+An NTP step correction can move the Hub clock backwards or forwards.
 
 - **Backwards jump:** the rolling-window query naturally includes more history,
   so the cap becomes *more* conservative. Safe; log a `clock_step` event.
 - **Forwards jump:** older watering events fall out of the window early,
-  potentially permitting an extra dose. Mitigation: the edge records
+  potentially permitting an extra dose. Mitigation: the Hub records
   `clock_step` events and, on a detected forward step larger than
   `CLOCK_STEP_LOCKOUT_THRESHOLD` (default 10 minutes), places all plants in
   `Uncertain` lockout for one cooldown period. Uncertainty defaults to not

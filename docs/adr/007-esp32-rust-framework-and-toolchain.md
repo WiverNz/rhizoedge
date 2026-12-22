@@ -23,7 +23,7 @@ commitment above (ESP32-C3) stands unchanged.
 ## Context
 
 The firmware must do Wi-Fi, MQTT, NVS persistence, GPIO for a pump, ADC or
-UART/RS485 for sensors, and a hardware watchdog. (Wall time arrives from the Edge
+UART/RS485 for sensors, and a hardware watchdog. (Wall time arrives from the Hub
 over MQTT - [ADR-013](013-clock-and-time-semantics.md) - so no SNTP client is
 required, though ESP-IDF provides one.) It must be written in Rust
 (hard project constraint) and must not block M0-M8.
@@ -87,7 +87,7 @@ requires.
 None of those properties matter in a sealed battery enclosure, and some of them
 are actively wrong there: the development board's regulator and USB circuitry
 draw current
-that a device sleeping fourteen minutes out of every fifteen
+that a Node sleeping fourteen minutes out of every fifteen
 ([ADR-018](018-battery-and-deep-sleep-device-mode.md)) cannot afford. The
 **Seeed XIAO ESP32-C3** is the candidate replacement for that deployment, and a
 custom ESP32-C3 PCB is the plausible end state.
@@ -113,7 +113,7 @@ What a board change **may** alter:
 
 What a board change **must not** alter:
 
-- the MQTT contract, device identity semantics, or configuration semantics
+- the MQTT contract, Node identity semantics, or configuration semantics
 - the NVS data model
 - `validate_water_command`, `rhizo_policy::evaluate_offline`, or any watering
   safety rule
@@ -135,7 +135,7 @@ board-xiao-esp32c3     # Seeed XIAO ESP32-C3 - added with the battery hardware
 
 Zero features selected, or two, is a **compile error** with a message naming the
 available profiles - a `compile_error!` in `src/board/mod.rs`, not a runtime
-panic and not a silent default. A device that boots with the wrong pin map
+panic and not a silent default. A Node that boots with the wrong pin map
 drives the pump GPIO as something else, which is the one failure class this
 project refuses to discover on hardware.
 
@@ -166,7 +166,7 @@ embedded-svc = "0.28"    # transport-agnostic traits
 Reasons for `std` over `no_std`:
 
 1. **The C SDK's Wi-Fi and TLS stacks are the ones Espressif actually supports.**
-   Wi-Fi reconnection under adverse conditions - a device behind a flaky home
+   Wi-Fi reconnection under adverse conditions - a Node behind a flaky home
    router, all day, for months - is the single most important non-safety
    behaviour in this firmware, and it is where the mature implementation earns
    its keep.
@@ -178,11 +178,11 @@ Reasons for `std` over `no_std`:
 4. **NVS is first-class and load-bearing**: command dedup across reboot
    (SAFETY-001, SAFETY-011), the persisted offline policy and budget
    (SAFETY-013, SAFETY-015). ESP-IDF also provides SNTP, which this design does
-   not use - wall time comes from the Edge over MQTT - but its availability is
+   not use - wall time comes from the Hub over MQTT - but its availability is
    worth noting should a future requirement need a second time source.
 
 The cost is a C toolchain in the build and a larger binary. Both are acceptable
-for a mains-powered indoor device. A battery-powered field node with a
+for a mains-powered indoor Node. A battery-powered field node with a
 multi-year life is a different problem and may well want `no_std` - that is an
 M14 question, and the trait-based HAL abstraction keeps it open.
 
@@ -520,8 +520,8 @@ observe which board it is running on.
 Time synchronisation has no `time_sync.rs`: the `edge.time` rules live in
 `rhizo_mqtt_contract::payload::TimeSyncState`, which the simulator uses too, and
 `hal/clock.rs` holds one rather than reimplementing it. A second copy on the
-device is how a device comes to claim synchronisation it does not have, and
-there is no way to detect that from the edge.
+Node is how a Node comes to claim synchronisation it does not have, and
+there is no way to detect that from the Hub.
 
 `src/board/` is the board layer, and it is the **only** place a literal GPIO
 number, a pin polarity, or a board-specific peripheral construction may appear.
@@ -576,7 +576,7 @@ a multimeter would make HIL-1 - the one gate that genuinely matters in M9 -
 harder for no gain. Develop on the official DEVKITM-1-N4X, then deploy on the
 compact ESP32-C3 board that measures best.
 
-**A runtime pin table in NVS or in device config.** Rejected. It makes the
+**A runtime pin table in NVS or in Node config.** Rejected. It makes the
 mapping between a GPIO and the pump a remotely reachable value, which is
 precisely the category ADR-011 keeps out of messages. The board does not change
 after it is soldered, so the flexibility buys nothing and the risk is real.
@@ -704,7 +704,7 @@ changes the decision above until it is accepted.
 Three ESP32-C6 boards are planned as equal alternatives to the reference
 ESP32-C3-DevKitM-1: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6 and
 Olimex ESP32-C6-DevKit-Lipo. Whichever is available first is used. See
-[the device extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+[the Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
 None of them blocks the first watering prototype on the ESP32-C3.
 
 ### Proposal

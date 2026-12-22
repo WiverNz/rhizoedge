@@ -19,7 +19,7 @@ Status: **owned** (on hand), **ordered** (paid, not yet delivered), **planned**
 |---|---|
 | implemented | Code exists on the path named |
 | build verified | The firmware image or crate compiles for that target |
-| tests passed | Focused automated tests pass (host, simulator or Edge) |
+| tests passed | Focused automated tests pass (host, simulator or the Hub) |
 | simulator verified | The simulator exercises the path end to end |
 | physically verified | Recorded evidence on real hardware exists |
 | awaiting hardware | Software done as far as possible; needs the part |
@@ -44,11 +44,11 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
 |---|---:|---|---|---|---|---|---|
-| DFRobot SEN0601 soil moisture, temperature, EC | 3 | owned | `sen0601` SENSOR-01 | RS485 Modbus RTU via DFR0845, 9600 8N1, addr 1 factory; 5-30 V | Adapter table entry `sen0601`, up to 3 addresses, calibration, Edge, UI charts | tests passed | **physically verified** for one sensor (M10, 2026-12-20). Multi-sensor bus: not verified |
-| DFRobot SEN0641 PAR (PPFD 0-2500 µmol/m²/s) | 1 | ordered | `sen0641` ORDER-01 | RS485 Modbus RTU, **4800 baud addr 1 factory**; 5-30 V, <10 mA | Driver `env::sen0641`, shared RS485 bus, kind `ppfd`, Edge DLI, UI panel, simulator | tests passed, simulator verified | awaiting hardware. Must be set to 9600 baud and a free address first |
-| Adafruit 4162 VEML7700 lux | 1 | ordered | `veml7700` ORDER-03 | I2C 0x10 fixed; 3-5 V | Driver `env::veml7700`, kind `illuminance`, Edge, UI, simulator | tests passed, simulator verified | awaiting hardware. Resolution constant to confirm |
-| Adafruit 5665 SHT45 air temperature and humidity | 1 | ordered | `sht45` ORDER-02 | I2C 0x44 fixed; 3-5 V | Driver `env::sht45`, kinds `ambient_temperature`, `ambient_humidity`, Edge VPD, UI, simulator | tests passed, simulator verified | awaiting hardware |
-| Adafruit 4226 INA260 current, voltage, power | 3 (1 owned + 2 ordered) | owned + ordered | `ina260` MON-01, ORDER-04 | I2C 0x40-0x45 (A0/A1 jumpers); bus 0-36 V, ±15 A | Driver `env::ina260`, up to 4, kinds `load_*`, Edge energy, UI, simulator | tests passed, simulator verified | awaiting hardware (the owned unit is unwired) |
+| DFRobot SEN0601 soil moisture, temperature, EC | 3 | owned | `sen0601` SENSOR-01 | RS485 Modbus RTU via DFR0845, 9600 8N1, addr 1 factory; 5-30 V | Adapter table entry `sen0601`, up to 3 addresses, calibration, Hub, UI charts | tests passed | **physically verified** for one sensor (M10, 2026-12-20). Multi-sensor bus: not verified |
+| DFRobot SEN0641 PAR (PPFD 0-2500 µmol/m²/s) | 1 | ordered | `sen0641` ORDER-01 | RS485 Modbus RTU, **4800 baud addr 1 factory**; 5-30 V, <10 mA | Driver `env::sen0641`, shared RS485 bus, kind `ppfd`, Hub DLI, UI panel, simulator | tests passed, simulator verified | awaiting hardware. Must be set to 9600 baud and a free address first |
+| Adafruit 4162 VEML7700 lux | 1 | ordered | `veml7700` ORDER-03 | I2C 0x10 fixed; 3-5 V | Driver `env::veml7700`, kind `illuminance`, Hub, UI, simulator | tests passed, simulator verified | awaiting hardware. Resolution constant to confirm |
+| Adafruit 5665 SHT45 air temperature and humidity | 1 | ordered | `sht45` ORDER-02 | I2C 0x44 fixed; 3-5 V | Driver `env::sht45`, kinds `ambient_temperature`, `ambient_humidity`, Hub VPD, UI, simulator | tests passed, simulator verified | awaiting hardware |
+| Adafruit 4226 INA260 current, voltage, power | 3 (1 owned + 2 ordered) | owned + ordered | `ina260` MON-01, ORDER-04 | I2C 0x40-0x45 (A0/A1 jumpers); bus 0-36 V, ±15 A | Driver `env::ina260`, up to 4, kinds `load_*`, Hub energy, UI, simulator | tests passed, simulator verified | awaiting hardware (the owned unit is unwired) |
 | DFRobot SEN0454 water leak detector | 2 (1 owned + 1 ordered) | owned + ordered | `sen0454` LEAK-01, ORDER-06 | Relay COM/NO/NC; supply 7-18 V | Leak contact input, inversion option, `leak_state`, pump veto and in-run stop, simulator | tests passed, simulator verified | not verified. Wire colours differ between sources |
 | DFRobot SEN0368 non-contact level switch | 2 | ordered | `sen0368` ORDER-07 | Switch output, level not documented; supply 5-12 V | Reservoir minimum (tank contact) and high (`tank_high`) inputs, inversion option, simulator | tests passed, simulator verified | awaiting hardware. **Needs a level interface before a 3.3 V GPIO** |
 | Standex-Meder LS03-1A66-PA-500W float switch | 1 | owned | `float` LEVEL-01 | Reed contact | Tank contact input, `tank_level` 0/100 | tests passed | not verified |
@@ -58,9 +58,9 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
 |---|---:|---|---|---|---|---|---|
-| DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Edge manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
+| DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
 | DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot | build verified, tests passed | awaiting hardware |
-| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | planned | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm; 53 µmol/s | Leased `command.light`, Edge manual and schedule, UI, simulator | tests passed, simulator verified | not ordered. PWM dimming not documented by the maker |
+| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | planned | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm; 53 µmol/s | Leased `command.light`, Hub manual and schedule, UI, simulator | tests passed, simulator verified | not ordered. PWM dimming not documented by the maker |
 | Secret Jardin Cosmorrow COM20 24 V supply | 2 | planned | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max; not dimmable | One per lamp, switched on its 24 V side | - | not ordered |
 
 ## Communication, power and test equipment
@@ -88,7 +88,7 @@ No firmware involved. For the soldered carrier described in the
 | Adafruit 5583 socket headers for Raspberry Pi Pico (female, 2 x 1x20 per pack, as listed by Adafruit; confirm on delivery) | 4 packs | ordered | `socketStrip` ORDER-10 | Removable Pico 2 WH on the carrier. In Bench Wiring, set `socketStrip` to 20 ways per strip; two strips carry one Pico |
 | Sullins PRPC040SAAN-RC male pin headers, 40 pin | 10 | ordered | `pinHeader` ORDER-11 | XIAO headers, breakout pins |
 | Würth 691210910002 / 003 / 004 screw terminals, 2.54 mm, 2/3/4 pin | 6 / 4 / 6 | ordered | `terminal254` ORDER-12..14 | Sensor and logic wiring on the carrier. **2.54 mm terminals are not rated for the pump or lamp currents**; check the rating before carrying more than signal current |
-| Adafruit 1311 22 AWG solid hook-up wire, 6 x 25 ft | 1 | ordered | ORDER-15 (not a device) | Carrier wiring, signal level |
+| Adafruit 1311 22 AWG solid hook-up wire, 6 x 25 ft | 1 | ordered | ORDER-15 (not a Node) | Carrier wiring, signal level |
 | SparkFun 10969 resistor kit | 1 | owned | `resistor` PROTO-02 | 10 kΩ pull-downs on pump and light pins; pull-ups |
 | SparkFun 12794 / 12795 / 12796 jumper wires, 6 in: M/F, M/M, F/F | 20 each | owned | WIRE-01..03 | Breadboard and header wiring, signal current only |
 | Dupont female-to-female jumper set, 10-40 cm | 160 | owned | WIRE-04 | Header wiring; not for pump current |

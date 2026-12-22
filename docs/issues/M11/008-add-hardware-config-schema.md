@@ -8,11 +8,11 @@
 ## Context
 
 Pump calibration, tank sensor kind and thresholds, and leak sensor polarity
-are device config (ADR-011 layer L3) - configurable, but never safety limits.
+are Node config (ADR-011 layer L3) - configurable, but never safety limits.
 
 ## Goal
 
-Extend device config with pump and safety-hardware settings.
+Extend Node config with pump and safety-hardware settings.
 
 ## Scope
 

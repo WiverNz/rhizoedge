@@ -1,0 +1,118 @@
+# Hardware discovery, manifest and capabilities
+
+**Status:** proposed ([ADR-025](../adr/025-hardware-manifest.md)). Only the parts
+marked "exists" are in the code. Terms: [glossary](../glossary.md).
+
+## The model
+
+| Part | Question | Owner | Today |
+|---|---|---|---|
+| Hardware catalog | What is a SEN0601? | Repository file | Spread over three places |
+| Device registry | Which Nodes do I know? | Hub, table `devices` | Exists |
+| Device manifest | What does this Node have? | Node | Partly: `capabilities` in `device.status` |
+| Component identity | Which one is it? | Node: `sensor_id`, `actuator_id` | Exists |
+| Component capabilities | What can it measure or do? | Node, checked by the Hub | Exists for kinds and points |
+| Runtime state | Is it working now? | Node | Exists: `present`, `healthy`, `errors` |
+| Telemetry schema | Units and ranges | MQTT contract, `KindSpec` | Exists |
+| Configuration schema | What can be set, in which range? | MQTT contract | Fixed fields of `device.config` |
+| Supported commands | What may be offered? | Node | Missing |
+| Custom name | What does the user call it? | Hub | Exists since 2026-12-22 |
+
+```mermaid
+flowchart LR
+  C[Hardware catalog<br/>in the repository] -->|model key| F[Firmware adapter table]
+  C -->|model key| H[Hub]
+  C -->|bench_type| B[Bench Wiring drawings]
+  F --> N[Node]
+  N -->|manifest and state| H
+  H --> R[(Registry and names)]
+  H -->|API| U[UI]
+```
+
+## One source for each fact
+
+Three lists of hardware exist: the firmware table `ADAPTERS`
+(`firmware/node-app/src/sensors.rs`), [inventory.md](../hardware/inventory.md)
+and the Bench Wiring part catalog. They answer different questions, so they
+should be linked by one key rather than merged.
+
+| Fact | Source |
+|---|---|
+| Model key, class, bus, kinds, how presence can be checked | New file `docs/hardware/catalog.json` |
+| How to talk to it | Firmware adapter |
+| Owned, ordered, verified | `inventory.md` |
+| Pins and drawings | Bench Wiring. It is a drawing tool and never tells the Hub what is connected |
+| What is attached to this Node | The Node's manifest |
+
+A catalog entry (M13-020):
+
+```json
+{
+  "model": "sen0601",
+  "class": "sensor",
+  "name": "DFRobot SEN0601 soil probe",
+  "bus": "rs485_modbus",
+  "kinds": ["soil_moisture", "soil_temperature", "soil_ec"],
+  "presence": "responding",
+  "bench_type": "sen0601"
+}
+```
+
+A test compares the file with `ADAPTERS`. The Hub embeds the file when it is
+built. An unknown model key is shown as text and stays monitoring-only.
+
+## What a Node can really know
+
+| Evidence | Meaning | Examples |
+|---|---|---|
+| `detected` | The part returned an identity of its own | INA260 manufacturer and die ID |
+| `responding` | It answers as the configured model would | SEN0601 Modbus answer, SHT45, VEML7700 |
+| `configured` | Set up, but no answer now | A probe that was unplugged |
+| `not_verifiable` | No return signal exists | DFR0523 pump, DFR0457 lamp channel, simple level or leak contacts |
+
+Consequences:
+
+- Automatic discovery is possible only as a suggestion. A Node may scan I2C or
+  Modbus addresses on request, but an address is no proof of a model. A person
+  confirms before the Component is used.
+- A scan never drives an output and never runs while a pump is on.
+- `not_verifiable` is shown as such, never as healthy.
+- An INA260 on the pump supply shows that current flows. It does not prove that
+  water arrives. That stays with [ADR-020](../adr/020-verified-watering-and-delivery-evidence.md).
+
+## Manifest on the wire
+
+The manifest extends `device.status` instead of adding a second retained
+document. One message keeps one ordering rule and one retained copy. Proposed
+optional fields are in the [contracts](../protocol/device-management-proposals.md#manifest-fields).
+
+## Versions and compatibility
+
+| Case | Behaviour |
+|---|---|
+| Old firmware, new Hub | No manifest. The Hub uses the existing `capabilities`, shows "board not reported", offers only today's actions |
+| New firmware, old Hub | The old Hub ignores the unknown fields (MQTT v1 §9) |
+| Unknown model, kind or command | Shown as text, no control offered |
+| Unknown enum value | A conservative `unknown`, never "healthy" or "supported" |
+| Breaking change | A new `manifest_version`. The Hub reads the current and the previous one |
+
+Two rules keep the UI dynamic without giving control away:
+
+1. **Display is generic, control is not.** Any declared measurement can be
+   shown. A new action needs its own reviewed command, limits, failure behaviour
+   and tests ([extensibility](../DEVICE_EXTENSIBILITY.md)).
+2. **A manifest is a claim, not a permission.** A Node can lie about itself.
+   Bindings, roles and safety checks stay on the Hub, compiled limits on the Node.
+
+Examples: a new light or soil sensor of a known kind appears by itself. A second
+pump appears, but automatic watering needs a binding. A fan appears as
+"no control available", because the protocol only reserves its kind.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| A new retained `manifest` topic | A second retained document has to be ordered against status. Reconsider if status outgrows a safe message size |
+| JSON Schema sent by each Node | Large for a microcontroller, and an untrusted Node would describe its own controls |
+| Bench Wiring as the source | It shows intended wiring and is an external tool that a Hub must not need |
+| Full plug and play | Most Components have no identity to read |

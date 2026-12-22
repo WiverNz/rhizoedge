@@ -1,23 +1,23 @@
-# Issue M13-001 - Verify and harden multi-device operation
+# Issue M13-001 - Verify and harden multi-Node operation
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M12-019
 
 ## Context
 
-The schema already supports several devices and plants. M13 verifies the
+The schema already supports several Nodes and plants. M13 verifies the
 behaviour and hardens the paths that only matter at scale - especially
 cross-plant isolation.
 
 ## Goal
 
-Operate reliably with 10 devices and 20 plants.
+Operate reliably with 10 Nodes and 20 plants.
 
 ## Scope
 
 - Control loop evaluates all plants within one tick
 - Plants evaluated in a stable order so none starves
-- One device's failure affects only its plants
-- Simultaneous in-flight commands to different devices
+- One Node's failure affects only its plants
+- Simultaneous in-flight commands to different Nodes
 - `control_tick_duration_seconds` monitored
 
 ## Non-goals
@@ -39,10 +39,10 @@ starve different plants on different ticks.
 
 ## Acceptance criteria
 
-- [ ] 10 devices and 20 plants operate independently.
+- [ ] 10 Nodes and 20 plants operate independently.
 - [ ] **SCEN-080 passes: byte-identical state for unaffected plants.**
 - [ ] The tick completes within its period at 20 plants.
-- [ ] Simultaneous commands to different devices work.
+- [ ] Simultaneous commands to different Nodes work.
 - [ ] Plants are evaluated in a stable order.
 - [ ] Tick duration is monitored.
 

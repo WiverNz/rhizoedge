@@ -7,12 +7,12 @@
 
 ## Context
 
-Sensor kind, register map, calibration, and bus parameters are device config
+Sensor kind, register map, calibration, and bus parameters are Node config
 (ADR-011 layer L3), versioned and delivered retained.
 
 ## Goal
 
-Extend the device config with sensor settings.
+Extend the Node config with sensor settings.
 
 ## Scope
 

@@ -35,6 +35,7 @@ const PRESETS: [(i64, &str, &str); 9] = [
 #[derive(Deserialize)]
 struct Registry {
     edge_version: Option<String>,
+    hub: Option<Hub>,
     devices: Vec<Device>,
 }
 #[derive(Deserialize)]
@@ -109,6 +110,7 @@ pub struct Ctx {
     /// Read by assistive technology after keyboard movement.
     pub announce: RwSignal<String>,
     edge_version: RwSignal<Option<String>>,
+    hub: RwSignal<Option<Hub>>,
     devices: RwSignal<Vec<Device>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
@@ -261,8 +263,10 @@ impl Ctx {
         let Registry {
             mut devices,
             edge_version,
+            hub,
         } = registry.map_err(Failure::text)?;
         self.edge_version.set(edge_version);
+        self.hub.set(hub);
         devices.sort_by(|a, b| a.device_id.cmp(&b.device_id));
         if self.selected.with_untracked(String::is_empty) {
             let saved = setting("device");
@@ -622,6 +626,7 @@ pub fn Dashboard() -> impl IntoView {
         selection: RwSignal::new(None),
         announce: RwSignal::new(String::new()),
         edge_version: RwSignal::new(None),
+        hub: RwSignal::new(None),
         devices: RwSignal::new(Vec::new()),
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
@@ -707,6 +712,7 @@ pub fn Dashboard() -> impl IntoView {
                 <Measurements ctx/>
                 <EnvironmentPanel ctx/>
                 <LightsPanel ctx/>
+                <Names ctx/>
                 <Storage/>
                 {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
@@ -727,7 +733,8 @@ fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
             <h1>{t("title")}</h1>
             <small class="muted">
-                "UI v"{env!("RHIZO_BUILD_VERSION")}" · Edge "
+                {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}
+                "UI v"{env!("RHIZO_BUILD_VERSION")}" · Hub "
                 {move || ctx.edge_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
             </small>
             <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {
@@ -1044,7 +1051,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         });
         let bad = sensor.is_some_and(|s| !s.present || !s.healthy);
         Some(view! {
-            <span title=format!("{} / {}", key.sensor, key.point)>{known(label)}</span>
+            <span title=format!("{} / {}", key.sensor, key.point)>{device.component(&key.sensor)}" · "{known(label)}</span>
             <span class:alert=bad>{health}</span>
         })
     };
@@ -1297,7 +1304,7 @@ fn Storage() -> impl IntoView {
         }
     };
     view! {
-        <details class="panel storage" on:toggle=load>
+        <details id="storage" class="panel storage" on:toggle=load>
             <summary>{t("storage")}</summary>
             {move || report.get().map(|r| match r {
                 Ok(r) => table(r).into_any(),
@@ -1317,7 +1324,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
         let device = ctx.device()?;
         let elapsed = ctx.sample_elapsed();
         let list = ctx.latest.with(|latest| rows(&device, latest, elapsed));
-        Some((list, actuators(&device)))
+        Some((device.clone(), list, actuators(&device)))
     };
     let kind_label = |kind: &str| match kind {
         "soil_moisture" => t("moisture").to_owned(),
@@ -1325,7 +1332,8 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
         "soil_ec" => t("ec").to_owned(),
         other => bounded(other),
     };
-    let render = move |(list, acts): (
+    let render = move |(device, list, acts): (
+        Device,
         Vec<crate::measurements::Row>,
         Vec<crate::measurements::Actuator>,
     )| {
@@ -1366,7 +1374,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
                     .collect_view();
                 view! {
                     <tr class=format!("m-{class}")>
-                        <td>{bounded(&r.sensor)}</td>
+                        <td>{device.component(&r.sensor)}</td>
                         <td>{bounded(&r.point)}</td>
                         <td>{kind_label(&r.kind)}" "{marks}</td>
                         <td>{value}</td>
@@ -1385,7 +1393,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
                     .map(|k| bounded(k))
                     .collect::<Vec<_>>()
                     .join(", ");
-                view! { <li>{bounded(&a.id)}" · "{bounded(&a.point)}" · "{kinds}</li> }
+                view! { <li>{device.component(&a.id)}" · "{bounded(&a.point)}" · "{kinds}</li> }
             })
             .collect_view();
         view! {
@@ -1407,6 +1415,77 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
             <p class="muted">{t("m_note")}</p>
             {move || content().map(render)}
         </details>
+    }
+}
+
+/// Names for the Hub, the selected Node and its components. A name is stored on
+/// the Hub and never sent to a Node. Hidden for a Hub that cannot store names.
+#[component]
+fn Names(ctx: Ctx) -> impl IntoView {
+    use crate::measurements::bounded;
+    // Rows are rebuilt only when a name changes, so typing survives a refresh.
+    let rows = Memo::new(move |_| {
+        let hub = ctx.hub.get()?;
+        let mut rows = vec![("/hub".to_owned(), t("hub"), hub.edge_id, hub.name)];
+        if let Some(d) = ctx.device() {
+            let node = format!("/devices/{}", d.device_id);
+            rows.push((node.clone(), t("device"), d.device_id, d.name));
+            rows.extend(d.capabilities.into_iter().map(|c| {
+                let path = js_sys::encode_uri_component(&c.id);
+                (
+                    format!("{node}/components/{path}"),
+                    t("n_component"),
+                    c.id,
+                    c.name,
+                )
+            }));
+        }
+        Some(rows)
+    });
+    let row = move |(path, what, id, name): (String, &'static str, String, Option<String>)| {
+        let saved = name.unwrap_or_default();
+        let text = RwSignal::new(saved.clone());
+        let problem = RwSignal::new(None::<String>);
+        let busy = RwSignal::new(false);
+        let label = format!("{what} {}", bounded(&id));
+        let save = move |e: leptos::ev::SubmitEvent| {
+            e.prevent_default();
+            let path = path.clone();
+            busy.set(true);
+            spawn_local(async move {
+                let body = serde_json::json!({"name": text.get_untracked()});
+                let result = write_path(Method::PATCH, &path, Some(body)).await;
+                busy.set(false);
+                problem.set(result.err());
+                if problem.with_untracked(Option::is_none) {
+                    ctx.load();
+                }
+            });
+        };
+        view! {
+            <form class="controls" on:submit=save>
+                <label>{label.clone()}" "
+                    <input type="text" maxlength="60" placeholder=t("n_name") prop:value=text
+                        on:input=move |e| text.set(event_target_value(&e))/>
+                </label>
+                <button type="submit" aria-label=format!("{} {label}", t("save"))
+                    disabled=move || busy.get() || text.with(|t| t.trim() == saved)>{t("save")}</button>
+                {move || problem.get().map(|m| view! { <span class="alert" role="alert">{m}</span> })}
+            </form>
+        }
+    };
+    // Without the memo every name change would rebuild all rows and lose typing.
+    let known = Memo::new(move |_| rows.with(Option::is_some));
+    move || {
+        known.get().then(|| {
+            view! {
+                <details class="panel storage names">
+                    <summary>{t("n_title")}</summary>
+                    <p class="muted">{t("n_note")}</p>
+                    <For each=move || rows.get().unwrap_or_default() key=Clone::clone children=row/>
+                </details>
+            }
+        })
     }
 }
 
@@ -1462,7 +1541,7 @@ fn LightsPanel(ctx: Ctx) -> impl IntoView {
         view! {
             <div class="light">
                 <p>
-                    <b>{light_name(&light)}</b>" "<b class="badge">{mode}</b>" "
+                    <b>{ctx.device().map_or_else(|| light_name(&light), |d| d.component(&light.actuator_id))}</b>" "<b class="badge">{mode}</b>" "
                     {msg!("l_levels", light.desired_output_percent, measured(&light))}
                 </p>
                 <p class="controls">

@@ -55,7 +55,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 >
 > **Additional acceptance criteria:** an absent or unrecognised `power.mode`
 > yields `AlwaysOn`; `deep_sleep` has exactly one call site, checked
-> structurally; the device does not sleep while a dose is in progress or before
+> structurally; the Node does not sleep while a dose is in progress or before
 > the result is acknowledged; both power rails are off during sleep and driven
 > off in the boot-safe sequence; no stabilisation constant for any specific sensor
 > part appears in the firmware; battery fields are **absent** on hardware that
@@ -86,7 +86,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 ## Summary
 
 Replace the simulator's protocol endpoint with real Rust firmware on an
-ESP32-C3 - Wi-Fi, MQTT, Edge time sync, NVS, identity, commands, and safety - using fake
+ESP32-C3 - Wi-Fi, MQTT, Hub time sync, NVS, identity, commands, and safety - using fake
 sensor and pump adapters so no analogue hardware is required yet.
 
 ## Problem
@@ -100,7 +100,7 @@ sensors and a real pump deferred to M10 and M11.
 
 1. A firmware workspace that builds for `riscv32imc-esp-espidf`.
 2. Wi-Fi, MQTT with LWT, `edge.time` synchronisation, and NVS working on a real board.
-3. Device identity and serial provisioning.
+3. Node identity and serial provisioning.
 4. Command handling using the **shared** validator.
 5. Boot-safe pump state and interrupted-dose reporting.
 6. Fake sensor and pump adapters behind traits.
@@ -125,8 +125,8 @@ sensors and a real pump deferred to M10 and M11.
   not the same as portability.
 - Supporting a non-ESP32-C3 chip. The board layer is a board abstraction, not a
   chip abstraction; ESP32-S3 remains ADR-007's separate, documented fallback.
-- Any irrigation intelligence on the device beyond the shared offline evaluator -
-  that remains the edge's
+- Any irrigation intelligence on the Node beyond the shared offline evaluator -
+  that remains the Hub's
   ([ADR-006](../adr/006-irrigation-state-machine-ownership.md)).
 
 ## User/system flows
@@ -170,20 +170,20 @@ edge publishes command.water
 | F-090-10 | Wi-Fi with reconnect, full-jitter backoff base 2 s cap 300 s, unlimited |
 | F-090-11 | MQTT with `clean_session = true` and LWT configured **before** connect |
 | F-090-12 | Retained `status: online` on connect; heartbeat every `5 × telemetry_interval` |
-| F-090-13 | Wall clock synchronised from the Edge via `edge.time` over MQTT (no SNTP client); an `edge.time` **less than or equal to** the last applied one is ignored and does not refresh `synced_at_monotonic`; `clock_synced` reflects synchronisation **age** and is reported truthfully |
+| F-090-13 | Wall clock synchronised from the Hub via `edge.time` over MQTT (no SNTP client); an `edge.time` **less than or equal to** the last applied one is ignored and does not refresh `synced_at_monotonic`; `clock_synced` reflects synchronisation **age** and is reported truthfully |
 | F-090-14 | Subscribes to the eight exact topics of protocol §3 and to no wildcard; never to a topic it publishes |
 | F-090-15 | Telemetry buffered across a disconnect to at most 16 samples, then dropped |
-| F-090-16 | Command results retried until the **edge** acknowledges them with `command.result.ack` (protocol §5.14) - never retired on the broker's publish ack - and persisted to NVS so an unacknowledged result is republished after reboot |
-| F-090-17 | The pending-result ledger is **bounded and durable**, and its saturation behaviour is explicitly designed, documented, and tested rather than defaulted into. **If it is full the firmware fails closed and does not silently discard an unacknowledged watering result in a way that can under-count delivered water** ([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result ledger). M9 states whether new actuation is refused while saturated, and with which refusal reason |
-| F-090-18 | Saturation is **observable and accounted**: it emits a durable fault or event the edge and an operator can see - never an invisible steady state - and already-delivered water remains attributable and accounted for while it persists, including across reboot and NVS reload at the saturation boundary |
-| F-090-19 | Space freed by a `command.result.ack` returns the device to normal operation without losing or double-counting an entry. **No "evict oldest unacknowledged result" policy is adopted unless it is proven safety-equivalent to retaining the entry** - the event buffer's gap-marker precedent does not transfer, because a gap reports a lost *record* while an evicted result silently removes a *quantity the edge's budget is derived from* |
+| F-090-16 | Command results retried until the **Hub** acknowledges them with `command.result.ack` (protocol §5.14) - never retired on the broker's publish ack - and persisted to NVS so an unacknowledged result is republished after reboot |
+| F-090-17 | The pending-result ledger is **bounded and durable**, and its saturation behaviour is explicitly designed, documented, and tested rather than defaulted into. **If it is full the firmware fails closed and does not silently discard an unacknowledged watering result in a way that can under-count delivered water** ([ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result ledger). M9 states whether new actuation is refused while saturated, and with which refusal reason |
+| F-090-18 | Saturation is **observable and accounted**: it emits a durable fault or event the Hub and an operator can see - never an invisible steady state - and already-delivered water remains attributable and accounted for while it persists, including across reboot and NVS reload at the saturation boundary |
+| F-090-19 | Space freed by a `command.result.ack` returns the Node to normal operation without losing or double-counting an entry. **No "evict oldest unacknowledged result" policy is adopted unless it is proven safety-equivalent to retaining the entry** - the event buffer's gap-marker precedent does not transfer, because a gap reports a lost *record* while an evicted result silently removes a *quantity the Hub's budget is derived from* |
 
 ### Identity and configuration
 
 | ID | Requirement |
 |---|---|
 | F-090-20 | `device_id` read from NVS; derived as `plant-node-<3-byte MAC hex>` on first boot |
-| F-090-21 | Serial provisioning writes credentials to NVS - **one firmware image for all devices** |
+| F-090-21 | Serial provisioning writes credentials to NVS - **one firmware image for all Nodes** |
 | F-090-22 | `boot_id` fresh each boot; `sequence` monotonic within a boot |
 | F-090-23 | Retained config applied, persisted to NVS, `applied_config_version` echoed |
 | F-090-24 | Config with `config_version ≤` applied is ignored |
@@ -199,7 +199,7 @@ edge publishes command.water
 | F-090-33 | 16-entry `command_id` dedup ring persisted in NVS; a repeat re-publishes the stored result and does **not** actuate |
 | F-090-34 | `(command_id, started_at, requested_ml)` written to NVS **before** actuation |
 | F-090-35 | An unfinished NVS dose record on boot produces `status: "interrupted"`, `delivered_ml: null` |
-| F-090-36 | `delivered_today_ml` persisted in NVS so the device daily cap survives reboot |
+| F-090-36 | `delivered_today_ml` persisted in NVS so the Node daily cap survives reboot |
 | F-090-37 | A run-duration timer independent of the MQTT task de-energises at `FIRMWARE_MAX_RUN_SECONDS` |
 | F-090-38 | Hardware watchdog enabled; a watchdog reset leaves the pump off |
 | F-090-39 | Every water command is refused while `clock_synced == false` |
@@ -332,8 +332,8 @@ Pump: Idle ──► Running(command_id, deadline) ──► Idle
 `PumpOff` precedes `NvsLoad`, which precedes everything network-related. The
 ordering is the requirement.
 
-`TimeSynced` gates **commands only**, not `Running`. The device samples and
-publishes telemetry with no synchronised clock at all - the edge stamps
+`TimeSynced` gates **commands only**, not `Running`. The Node samples and
+publishes telemetry with no synchronised clock at all - the Hub stamps
 `received_at` itself - so an unsynchronised node is a degraded actuator, never a
 degraded sensor.
 
@@ -342,29 +342,29 @@ degraded sensor.
 | Failure | Behaviour |
 |---|---|
 | Wi-Fi unavailable | keep sampling and buffering; retry with backoff; a validated enabled persisted policy may drive only the restricted shared offline evaluator, otherwise no autonomous actuation |
-| `edge.time` never received | telemetry continues; **every** water command refused with `clock_unsynced`; status republished at a bounded rate so the edge retries |
+| `edge.time` never received | telemetry continues; **every** water command refused with `clock_unsynced`; status republished at a bounded rate so the Hub retries |
 | `edge.time` stops arriving | `clock_synced` ages out after `TIME_SYNC_MAX_AGE_SECONDS`; commands refused from that point; monitoring unaffected |
 | MQTT broker down | reconnect; telemetry ring caps at 16 samples |
 | Safety-critical NVS corrupt | fail closed and report the fault; do not activate defaults, clear dedup uncertainty, replenish budget, shorten cooldown, erase in-flight ambiguity, or grant actuation permission |
 | NVS write fails before actuation | **abort the dose**; report `failed`. Never actuate without a durable record. |
-| Pending-result ledger saturated | **fail closed** (F-090-17). An unacknowledged result is never silently discarded in a way that can under-count delivered water; saturation is emitted as a durable, visible fault and clears as acknowledgements free space. The exact behaviour - including whether actuation is refused while saturated - is an M9 decision, recorded in the M9 report ([ADR-014](../adr/014-failure-and-retry-policy.md) §Device-side pending-result ledger, Open question 6) |
+| Pending-result ledger saturated | **fail closed** (F-090-17). An unacknowledged result is never silently discarded in a way that can under-count delivered water; saturation is emitted as a durable, visible fault and clears as acknowledgements free space. The exact behaviour - including whether actuation is refused while saturated - is an M9 decision, recorded in the M9 report ([ADR-014](../adr/014-failure-and-retry-policy.md) §Node-side pending-result ledger, Open question 6) |
 | Power loss mid-dose | boot → pump off → report `interrupted` |
 | Watchdog reset | same |
 | Pump run exceeds the limit | independent timer de-energises; `pump_fault`; further commands refused |
 | Sensor read error | publish `null` for that field; increment the sensor error counter |
 | Heap exhaustion | watchdog reset; pump off on boot |
 
-The NVS-write-failure case is worth stating plainly: if the device cannot record
+The NVS-write-failure case is worth stating plainly: if the Node cannot record
 that it is about to pump, it must not pump.
 
-The saturated-ledger case is the same sentence one step later: **if the device
+The saturated-ledger case is the same sentence one step later: **if the Node
 cannot record what it has already pumped, it must not keep pumping on the
-assumption that someone else is counting.** The edge's rolling 24-hour cap is
+assumption that someone else is counting.** The Hub's rolling 24-hour cap is
 derived from the rows results produce, so a quietly dropped result under-counts
 delivered water - and under-counting is the direction that waters again too
 soon. This is why the event buffer's "evict oldest and record a gap" is not
-transferable here: a gap tells the edge it is missing a *record*, while a
-dropped result leaves the edge's *arithmetic* wrong with nothing to notice.
+transferable here: a gap tells the Hub it is missing a *record*, while a
+dropped result leaves the Hub's *arithmetic* wrong with nothing to notice.
 
 ## Safety implications
 
@@ -382,19 +382,19 @@ pump must be electrically off when the pin is un-driven, which is true during
 reset and during the bootloader window before any Rust runs. If the hardware is
 wired the other way, no amount of correct firmware helps.
 
-**SAFETY-001** gains its second enforcement point here (the device-side dedup
-ring), complementing the edge's `command_id` primary key.
+**SAFETY-001** gains its second enforcement point here (the Node-side dedup
+ring), complementing the Hub's `command_id` primary key.
 
 ## Observability
 
-Device-side: status messages carry uptime, free heap, RSSI, sensor health,
+Node-side: status messages carry uptime, free heap, RSSI, sensor health,
 error counters, and the compile-time limits. `esp-idf` logging goes to serial at
 a configurable level.
 
-Edge-side: the firmware is just another device; every M4 metric applies.
+Hub-side: the firmware is just another Node; every M4 metric applies.
 
-No Prometheus endpoint on the device - status telemetry is the channel, and an
-HTTP server on a constrained device would be surface area for no benefit.
+No Prometheus endpoint on the Node - status telemetry is the channel, and an
+HTTP server on a constrained Node would be surface area for no benefit.
 
 ## Testing strategy
 
@@ -453,7 +453,7 @@ With a board attached: HIL-1 and HIL-2 from
       silently discarded in a way that can under-count delivered water, and the
       decision on whether new actuation is refused while saturated is stated
       with its refusal reason.
-- [ ] Saturation emits a durable fault or event visible to the edge and to an
+- [ ] Saturation emits a durable fault or event visible to the Hub and to an
       operator, and already-delivered water stays attributable while it lasts.
 - [ ] The ledger's state at saturation survives a reboot, and a power cycle at
       the boundary neither drops nor duplicates a result.
@@ -463,7 +463,7 @@ With a board attached: HIL-1 and HIL-2 from
       **argues its safety equivalence explicitly**; absent that argument, the
       answer is that the firmware does not evict.
 - [ ] The conformance test shows identical behaviour to the simulator.
-- [ ] **With a board:** it connects, appears online in the edge API, publishes
+- [ ] **With a board:** it connects, appears online in the Hub API, publishes
       telemetry from fake sensors, applies retained config, and echoes
       `applied_config_version`.
 - [ ] **With a board:** a duplicate `command_id` across a power cycle is still
@@ -527,20 +527,20 @@ completed and reviewed before hardware arrives.
      variant added additively to the shared contract (protocol §5.8 step 13a,
      §5.10, §9). The check runs **after** `validate_water_command` has already
      accepted, so the shared gate stays the only gate and this can only stop a
-     dose. A device that cannot record what it delivered does not deliver more.
+     dose. A Node that cannot record what it delivered does not deliver more.
    - **Already-delivered water:** nothing is evicted, so every entry is still
      held; and `delivered_today_ml` rides on every result and in
-     `device.status`, giving the edge a running total to reconcile against.
+     `device.status`, giving the Hub a running total to reconcile against.
    - **The durable fault:** latched once on the crossing into saturation and
      cleared on the crossing back - a state, not one event per refused command
-     \- reported in status with the volume the edge has not yet counted.
+     \- reported in status with the volume the Hub has not yet counted.
    - **Recovery:** per `command_id`. An acknowledgement removes exactly the
      named entry, one for an entry not held is a no-op, and freeing a slot
      below the threshold clears the fault. Nothing is re-keyed, so nothing can
      be double-counted.
    - **Reboot at the boundary:** the ledger is persisted state, written before
      the publish, in the inactive of two CRC-protected NVS slots. A power cut
-     leaves the previous complete state; re-publishing is expected and the edge
+     leaves the previous complete state; re-publishing is expected and the Hub
      deduplicates on `command_id`.
    - **Eviction:** **not adopted**, and no safety-equivalence argument is
      offered, because there is not one to make.
@@ -548,7 +548,7 @@ completed and reviewed before hardware arrives.
    **Why 16, and why the reserve.** 16 matches `COMMAND_DEDUP_RING`: a deeper
    ledger could hold a result for a command the ring had forgotten. Actuation
    stops one slot early because a refusal is itself a `command.result` and needs
-   somewhere to live - without the reserve the device could reach a state where
+   somewhere to live - without the reserve the Node could reach a state where
    it cannot record the refusal it just issued.
 
    Tested in `firmware/node-app/src/ledger.rs` and
@@ -565,7 +565,7 @@ completed and reviewed before hardware arrives.
 - Real sensors (M10), real pump (M11).
 - A `board-xiao-esp32c3` profile, written when the board is purchased and
   measured, and a custom ESP32-C3 PCB after that.
-- OTA updates, signed firmware, TLS, per-device certificates (post-V1).
+- OTA updates, signed firmware, TLS, per-Node certificates (post-V1).
 - Light sleep and further power techniques, if M10-012's measurements show deep
   sleep alone does not reach the target.
 - `no_std` firmware for battery nodes, reconsiderable per

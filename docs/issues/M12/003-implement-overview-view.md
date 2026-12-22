@@ -17,7 +17,7 @@ Show system state at a glance.
 ## Scope
 
 - Plant summaries: name, state, moisture, lockout
-- Device online count, plants locked out
+- Node online count, plants locked out
 - Cloud sync status: pending count and last success
 - Control loop health
 - **Lockouts most prominent**
@@ -48,7 +48,7 @@ claim the deferred full scope passed.
 
 - [ ] All plants appear with their state and latest moisture.
 - [ ] **A lockout is the most visually prominent element.**
-- [ ] Device and lockout counts are accurate.
+- [ ] Node and lockout counts are accurate.
 - [ ] Cloud sync status is shown, including when the cloud is disabled.
 - [ ] The view refreshes every 5 seconds.
 - [ ] It remains legible with 20 plants.

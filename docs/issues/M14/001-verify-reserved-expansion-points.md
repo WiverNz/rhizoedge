@@ -15,7 +15,7 @@ Confirm the reservations are real.
 ## Scope
 
 - `measurements.point` exists and is populated
-- `sensor_bindings` genuinely supports many plants per device **and** many devices
+- `sensor_bindings` genuinely supports many plants per Node **and** many Nodes
   per plant, and `plants` carries no `device_id` column
 - `actuator_bindings` is genuinely optional - a plant without one is unremarkable
 - `edge_id` partitions every cloud table
@@ -38,7 +38,7 @@ absent or ineffective, say so plainly - an unverified reservation is worse than
 a known gap, because it will be relied on.
 
 The trait swappability claim is strongest evidence: M10 and M11 swapped real
-hardware in with no edge changes, which is the property being verified.
+hardware in with no Hub changes, which is the property being verified.
 
 ## Acceptance criteria
 

@@ -36,7 +36,7 @@ class OfflineEdge(Edge):
 def run(page, url):
     edge, errors = OfflineEdge(), []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage|hub)|health/live).*"), edge.handle)
     page.add_init_script("localStorage.setItem('rhizo-ui-language','en')")
     page.goto(url)
     settle(page)

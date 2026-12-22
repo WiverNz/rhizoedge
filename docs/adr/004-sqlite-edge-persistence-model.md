@@ -1,4 +1,4 @@
-# ADR-004 - SQLite edge persistence model
+# ADR-004 - SQLite Hub persistence model
 
 ## Status
 
@@ -9,7 +9,7 @@ to a **narrow typed-kind** table ([ADR-017](017-extensible-measurement-model.md)
 `plants.device_id` was **removed** and `plants.profile_id` made nullable, because
 a plant now reaches hardware through bindings and a profile is only a template;
 and tables were added for plant bindings, per-measurement policies, offline
-policies, device capabilities, and reported history gaps
+policies, Node capabilities, and reported history gaps
 ([ADR-016](016-plant-binding-and-policy-model.md),
 [ADR-015](015-device-offline-autonomy.md)). Everything this ADR says about WAL,
 the single writer, timestamp representation, and the deduplicate-and-persist
@@ -23,7 +23,7 @@ decision reads; the table is authoritative.
 
 ## Context
 
-The edge must survive crashes without re-watering (SAFETY-010), must deduplicate
+The Hub must survive crashes without re-watering (SAFETY-010), must deduplicate
 QoS 1 redeliveries across restarts (SAFETY-001), and must compute a rolling
 24-hour water total that cannot be reset by a restart (SAFETY-006). All three
 require durable state with real transactions.
@@ -35,7 +35,7 @@ tens of writes per minute.
 
 ### SQLite via `sqlx`, WAL mode
 
-- **SQLite**, not Postgres-at-the-edge: no separate process to supervise, no
+- **SQLite**, not Postgres-at-the-Hub: no separate process to supervise, no
   network, atomic file backup, and it comfortably handles three orders of
   magnitude more write volume than this workload.
 - **`sqlx`**, not `rusqlite` or `diesel`: async-native so it composes with Tokio
@@ -367,14 +367,14 @@ each effect also has stable uniqueness or ordering. Status is the mutable case:
 the single `devices` row retains its greatest persisted `boot_generation`, the
 greatest normal status `sequence` within it, and the fixed LWT identity for that
 boot. Replaying an older logical status after marker deletion is therefore a
-no-op and cannot refresh `last_seen_at`; storage remains one row per device.
+no-op and cannot refresh `last_seen_at`; storage remains one row per Node.
 
 ### Why a narrow measurement table rather than wide columns
 
 The wide table cost a migration per sensor kind and could not express `quality`,
 `unit`, or `calibration_ref` per reading. The narrow table costs **six rows per
-sampling cycle instead of one** - roughly 1 700 rows/device/day at a 300 s
-interval, about 630 k/device/year, tens of megabytes with indexes. SQLite is
+sampling cycle instead of one** - roughly 1 700 rows/Node/day at a 300 s
+interval, about 630 k/Node/year, tens of megabytes with indexes. SQLite is
 entirely comfortable there, and M13 downsampling bounds it further.
 
 `batch_id` preserves the one thing a wide row gave for free: which readings came
@@ -462,10 +462,10 @@ table and rejected as premature - the table lookup is a primary-key hit.
 **Storing timestamps as ISO-8601 TEXT.** Rejected: larger indexes, string
 comparison, and it invites accidental local-time storage.
 
-**Event-sourcing the whole edge.** Rejected as over-engineering for one plant,
+**Event-sourcing the whole Hub.** Rejected as over-engineering for one plant,
 though the outbox is an event log for the subset that matters.
 
-**Postgres at the edge.** Rejected: a second supervised process and a network
+**Postgres at the Hub.** Rejected: a second supervised process and a network
 socket, to serve one writer at tens of writes per minute.
 
 ## Consequences
@@ -494,7 +494,7 @@ Negative, accepted:
   *Mitigation:* documented recommendation to place the database on internal or
   USB storage ([deployment-model.md](../architecture/deployment-model.md) §2),
   and a documented backup procedure (issue M13-008).
-- **Migration failure on a device with real history.** *Mitigation:* migrations
+- **Migration failure on a Node with real history.** *Mitigation:* migrations
   are forward-only and additive; a pre-migration backup is taken automatically
   when the schema version changes (issue M3-003).
 - **`processed_messages` growth if the retention task dies.** *Mitigation:* the

@@ -48,7 +48,7 @@ own, with no event to trigger it.
 An unhealthy or stuck control sensor caps confidence at `Low` regardless of the
 observation history. The samples are already suppressed elsewhere, so the
 estimates go stale rather than wrong - but "stale and trusted" is the exact
-shape of the sleeping-device problem SAFETY-021 exists to prevent, and the same
+shape of the sleeping-Node problem SAFETY-021 exists to prevent, and the same
 answer applies.
 
 `proposes()` is a method rather than a comparison at each call site, for the

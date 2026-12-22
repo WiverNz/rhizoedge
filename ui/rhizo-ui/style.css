@@ -280,7 +280,7 @@ summary { cursor: pointer; font-weight: 600 }
 .measurements .m-ok td:last-child { color: var(--good) }
 .measurements .actuators { margin: 4px 0 8px; padding-left: 18px; font-size: 13px }
 .lights .light { margin: 10px 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px }
-.lights .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 }
+.lights .controls, .names .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 }
 .lights .controls input[type=number] { width: 5em }
 .environment td { overflow-wrap: anywhere }
 .events ul { max-height: 420px; margin: 8px 0 0; padding: 0; overflow: auto; list-style: none }

@@ -40,11 +40,11 @@ Host (not containerised):
 |---|---|---|---|
 | `mosquitto` | `eclipse-mosquitto:2` | - | config + passwd from `deploy/mosquitto/` |
 | `edge-controller` | built from workspace | mosquitto (healthy) | named volume for SQLite |
-| `device-simulator` | built from workspace | mosquitto (healthy) | scalable; one device id per instance |
+| `device-simulator` | built from workspace | mosquitto (healthy) | scalable; one Node id per instance |
 | `cloud-api` | built from workspace | postgres (healthy) | |
 | `postgres` | `postgres:16` | - | named volume |
 
-Health checks gate startup order so the edge does not race the broker. The edge
+Health checks gate startup order so the Hub does not race the broker. The Hub
 tolerates a missing broker anyway (failure-model §1.1) - the health check just
 makes logs readable.
 
@@ -71,7 +71,7 @@ host and talks to `localhost:8080`. It is a M12 deliverable and is deliberately
 `docker compose up` remains the complete, headless, CI-runnable definition of
 the system.
 
-The Edge REST API is kept transport-agnostic and CORS-capable so that a
+The Hub REST API is kept transport-agnostic and CORS-capable so that a
 browser-hosted frontend could be added later without touching the Edge
 Controller. Building that second frontend is out of scope for V1.
 
@@ -123,7 +123,7 @@ This is SAFETY-008 and it is the whole point.
 
 A household will not run mains cable to every pot. A node on a balcony, a
 bookshelf, or a bathroom windowsill runs from a battery, sleeps between samples,
-and joins the same LAN, the same broker, and the same Edge as every other node
+and joins the same LAN, the same broker, and the same Hub as every other node
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).
 
 ```text
@@ -139,16 +139,16 @@ Nothing else in the topology changes. There is no gateway, no second broker, no
 store-and-forward tier: a battery node is an ordinary MQTT client that is
 connected less often. What differs is operational rather than architectural:
 
-- **The Edge holds a manual dose until the next wake**, up to one wake interval,
+- **The Hub holds a manual dose until the next wake**, up to one wake interval,
   surfaced as `pending_for_device_wake`.
-- **Sleeping devices are not counted as offline.** A household with six battery
-  nodes has roughly six sleeping devices at any instant, and that is the healthy
+- **Sleeping Nodes are not counted as offline.** A household with six battery
+  nodes has roughly six sleeping Nodes at any instant, and that is the healthy
   state (M13-016).
 - **A flat battery is a maintenance event, predicted where the voltage trend
   supports it and discovered where it does not.** It affects no watering
-  decision - a depleted device simply stops reporting and its plants lock out on
-  staleness like any other absent device.
-- **Broker keepalive and ACLs are unchanged.** The device authenticates per wake
+  decision - a depleted Node simply stops reporting and its plants lock out on
+  staleness like any other absent Node.
+- **Broker keepalive and ACLs are unchanged.** The Node authenticates per wake
   with the same credentials and the same `%u` ACL.
 
 **Autonomy figures for this deployment are targets, not specifications**, until
@@ -158,7 +158,7 @@ and what settles them.
 
 ---
 
-## 3. Device-to-broker topology
+## 3. Node-to-broker topology
 
 ```text
 ESP32 ──Wi-Fi/TCP──► Mosquitto :1883
@@ -169,10 +169,10 @@ ESP32 ──Wi-Fi/TCP──► Mosquitto :1883
 ```
 
 **`clean_session = true` is deliberate.** A persistent session would have the
-broker queue water commands for an offline device - precisely the scenario
+broker queue water commands for an offline Node - precisely the scenario
 SAFETY-002 exists to defeat. Since commands are short-lived by design and
 telemetry is a stream of samples rather than a ledger, there is nothing worth
-queuing. The one exception, command *results*, is handled by device-side retry
+queuing. The one exception, command *results*, is handled by Node-side retry
 rather than by broker persistence.
 
 Retained messages (status, config, policy) are a broker-level feature independent of
@@ -182,7 +182,7 @@ session persistence, so they still work.
 
 ## 4. Storage sizing and retention
 
-The Edge keeps telemetry in three tiers. Summaries are written within about a minute
+The Hub keeps telemetry in three tiers. Summaries are written within about a minute
 of the sample, and a sample is deleted only after both summaries contain it.
 
 | Tier | Kept | Setting in `[retention]` |
@@ -223,9 +223,9 @@ for 10 minutes, so a wrong clock at boot cannot expire history.
 **Little disk space.** Below `low_disk_mb` (1000) of free space, or above
 `max_database_mb` (0, no limit), samples are kept for `low_disk_raw_days` (7) instead.
 Summaries and events stay. This is logged and shown as the status. Deleting makes room
-inside the file, which does not shrink. If the disk still fills up, the Edge stops with a
-storage error as before: it issues a dose only after recording it, and the device
-enforces its own limits without the Edge.
+inside the file, which does not shrink. If the disk still fills up, the Hub stops with a
+storage error as before: it issues a dose only after recording it, and the Node
+enforces its own limits without the Hub.
 
 `GET /api/v1/storage` and the Storage panel of the dashboard show sizes, retention,
 progress and expected growth. Free space is unknown on Windows hosts.
@@ -266,17 +266,17 @@ normal user learns whether a plant is safe
 
 ## 5c. Site time source
 
-Devices take their wall clock from the edge **over the MQTT connection they
+Nodes take their wall clock from the Hub **over the MQTT connection they
 already have** - there is no NTP daemon to install, supervise, or firewall, and
 no time-server field to configure
 ([ADR-013](../adr/013-clock-and-time-semantics.md),
 [mqtt-v1.md](../protocol/mqtt-v1.md) §5.12).
 
-The edge host itself should keep its own clock disciplined by the usual means
+The Hub host itself should keep its own clock disciplined by the usual means
 (systemd-timesyncd, chrony, or whatever the OS provides). That is ordinary host
 administration, not a Rhizo Edge component.
 
-Without this arrangement, losing the internet would leave every device with an
+Without this arrangement, losing the internet would leave every Node with an
 unsynchronised clock and SAFETY-002 would refuse every water command site-wide -
 an internet outage would become an irrigation outage
 ([connectivity-modes.md](connectivity-modes.md) §3).
@@ -291,7 +291,7 @@ solenoid valves per zone                  irrigation zones
 flow meter per zone                       ambient sensors
 ```
 
-The change is quantitative (more devices, zones as a first-class entity), not
+The change is quantitative (more Nodes, zones as a first-class entity), not
 architectural. The data model already avoids assuming one measurement point per
 plant ([ADR-004](../adr/004-sqlite-edge-persistence-model.md) §6).
 
@@ -323,13 +323,13 @@ a surprise: duty-cycle limits make 5-minute telemetry impossible on LoRaWAN, and
 payloads must become binary rather than JSON. These are M14 planning topics, not
 V1 problems. See [PRD 140](../prd/140-field-readiness.md).
 
-**Two items were removed from that list on 2026-08-28.** "Battery devices sleep,
+**Two items were removed from that list on 2026-08-28.** "Battery Nodes sleep,
 which breaks the assumption behind Last Will" and "command TTL semantics must
 widen" are no longer future problems: §2b's battery node solves both inside v1,
 with an announced sleep state and commands minted at wake, and neither required a
 protocol bump or a change to command TTL
 ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4). What
-remains genuinely unsolved is the *radio* - a duty-cycled device that cannot be
+remains genuinely unsolved is the *radio* - a duty-cycled Node that cannot be
 pushed to at all, which still needs v2 and the polling model in
 [PRD 140](../prd/140-field-readiness.md).
 

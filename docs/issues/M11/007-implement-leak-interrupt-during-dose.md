@@ -41,7 +41,7 @@ the same task structure as the run guard, checking both the deadline and the lea
 state.
 
 Report the partial delivery estimate rather than null: unlike an interrupted
-reboot, the device knows how long it ran, so a time-based estimate is real
+reboot, the Node knows how long it ran, so a time-based estimate is real
 information.
 
 ## Acceptance criteria

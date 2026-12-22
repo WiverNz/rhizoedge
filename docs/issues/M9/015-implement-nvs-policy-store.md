@@ -5,7 +5,7 @@
 ## Context
 
 SAFETY-019 on real flash. Power loss during a policy write is not exotic; it is
-the normal way an unmaintained device eventually fails, and a half-written policy
+the normal way an unmaintained Node eventually fails, and a half-written policy
 taking effect is the failure this store exists to prevent.
 
 ## Goal

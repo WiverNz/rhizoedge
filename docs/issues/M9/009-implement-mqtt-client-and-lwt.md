@@ -1,22 +1,22 @@
-# Issue M9-009 - Implement the MQTT client, Last Will and Edge time sync
+# Issue M9-009 - Implement the MQTT client, Last Will and Hub time sync
 
 **Milestone:** M9 · **PRD:** [PRD 090](../../prd/090-esp32-rust-firmware.md) · **Depends on:** M9-008
 
 ## Context
 
-Protocol section 8's device sequence: LWT before connect, `clean_session =
+Protocol section 8's Node sequence: LWT before connect, `clean_session =
 true`, retained online status, subscribe to own topics only.
 
 The wall clock is established here too, because it arrives over this connection.
-Section 5.12 defines `edge.time`: live, never retained, published by the Edge in
-response to the device's own retained status and refreshed periodically. SAFETY-002
-depends on it - a device that cannot evaluate TTL must refuse every water
+Section 5.12 defines `edge.time`: live, never retained, published by the Hub in
+response to the Node's own retained status and refreshed periodically. SAFETY-002
+depends on it - a Node that cannot evaluate TTL must refuse every water
 command.
 
 ## Goal
 
 Speak MQTT identically to the simulator, and hold a wall clock synchronised to
-the Edge.
+the Hub.
 
 ## Scope
 
@@ -27,15 +27,15 @@ the Edge.
 - Subscribe to the eight exact topics of protocol §3 - `config`, `policy`,
   `time`, `events/ack`, `commands/result/ack`, and the three `commands/*` - and
   to no wildcard. `commands/result/ack` is a distinct exact topic from
-  `commands/result`, which the device publishes and must never receive
+  `commands/result`, which the Node publishes and must never receive
 - Reconnect with backoff
 - Apply `edge.time` only when `edge_time_ms > last_applied_edge_time_ms`
   (**strictly** newer); an ignored message updates nothing at all
 - Record the monotonic instant of application; derive `clock_synced` from its age
   against `TIME_SYNC_MAX_AGE_SECONDS`
-- `clock_synced` reported truthfully in status, meaning *synchronised to the Edge
+- `clock_synced` reported truthfully in status, meaning *synchronised to the Hub
   and not aged out*
-- While `clock_synced` is false, republish status at most every 60 s so the edge
+- While `clock_synced` is false, republish status at most every 60 s so the Hub
   has a retry trigger
 
 ## Non-goals
@@ -50,14 +50,14 @@ the Edge.
 ## Implementation notes
 
 `clean_session = true` is normative: a persistent session would have the
-broker queue commands for an offline device, which SAFETY-002 exists to prevent.
+broker queue commands for an offline Node, which SAFETY-002 exists to prevent.
 
 Configuring the LWT after connect silently does nothing, and the omission is
-invisible until a device dies in the field. Assert the ordering in a host test.
+invisible until a Node dies in the field. Assert the ordering in a host test.
 
-Report `clock_synced` honestly. A device that claimed synchronisation it did not
+Report `clock_synced` honestly. A Node that claimed synchronisation it did not
 have would turn SAFETY-002 into a lie, and there is no way to detect that from
-the edge.
+the Hub.
 
 The strictly-increasing acceptance rule is the piece here that is easy to get
 subtly wrong. MQTT does not guarantee ordering across a reconnect, so an older
@@ -70,7 +70,7 @@ above all not `synced_at_monotonic`.
 
 ## Acceptance criteria
 
-- [x] The device connects with per-device credentials.
+- [x] The Node connects with per-Node credentials.
 - [x] The LWT is set **before** connect, asserted by a host test.
 - [x] `clean_session` is true.
 - [x] Retained online status is published on connect.
@@ -120,7 +120,7 @@ pre-network console and MQTT constructor have focused host regressions in
 by the production startup log, not by a measured watchdog-reset GPIO trial.
 No transient/HIL criterion is closed by this reconciliation.
 
-2026-11-01: startup with Edge stopped produced three unsynchronized telemetry
+2026-11-01: startup with Hub stopped produced three unsynchronized telemetry
 batches and a clock_unsynced refusal; fresh time restored synchronization while
 leak_unknown still refused actuation. Physical max-age expiry is separate and
 pending. See M9 report and local clock-wire.jsonl.
@@ -128,7 +128,7 @@ pending. See M9 report and local clock-wire.jsonl.
 Corrected-will physical retest (2026-11-01): unique will reached MQTT, SQLite
 and API offline/isolated after real USB power removal. Functional notification
 VERIFIED; whole timing checkbox stays open (42.29 s from host USB disappearance
-with the then-incorrect 30 s device keepalive). Protocol/simulator require 60 s;
+with the then-incorrect 30 s Node keepalive). Protocol/simulator require 60 s;
 regression-backed correction built but physical timing retest pending. See M9
 report for the MQTT 1.5× timeout/acceptance-wording distinction.
 

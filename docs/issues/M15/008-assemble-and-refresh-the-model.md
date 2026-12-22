@@ -8,7 +8,7 @@ Four pieces now exist independently: two extractors and two estimators, plus a
 confidence rule. This issue composes them into one `HydrationModel` per plant,
 gives it a refresh that runs on the control tick, and establishes the property
 everything downstream depends on - that the model is a **function of the
-observation ledger**, so restarting the edge cannot change a recommendation.
+observation ledger**, so restarting the Hub cannot change a recommendation.
 
 ## Goal
 

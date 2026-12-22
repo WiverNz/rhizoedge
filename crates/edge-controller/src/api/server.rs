@@ -2,8 +2,8 @@
 #![allow(missing_docs)]
 use super::{
     ApiState, annotations, bindings, device_config, devices, health, intents, lights,
-    measurement_policies, moisture_reference, offline_policy, overview, plants, presets, profiles,
-    recommendation, series, storage, sync, watering,
+    measurement_policies, moisture_reference, names, offline_policy, overview, plants, presets,
+    profiles, recommendation, series, storage, sync, watering,
 };
 use axum::{
     Router,
@@ -11,7 +11,7 @@ use axum::{
     http::{HeaderValue, header},
     middleware,
     response::{IntoResponse, Response},
-    routing::{delete, get, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use std::time::Duration;
 
@@ -43,6 +43,22 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/devices/{id}/power",
             put(device_config::put_power).options(annotations::preflight),
         )
+        .route(
+            "/api/v1/hub",
+            get(names::get_hub)
+                .patch(names::patch_hub)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/devices/{id}",
+            get(devices::get)
+                .patch(names::patch_node)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/devices/{id}/components/{component_id}",
+            patch(names::patch_component).options(annotations::preflight),
+        )
         .layer(middleware::from_fn_with_state(
             cors_origins.clone(),
             annotations::guard_origin,
@@ -61,10 +77,6 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         )
         .route("/api/v1/overview", get(overview::get))
         .route("/api/v1/devices", get(devices::list))
-        .route(
-            "/api/v1/devices/{id}",
-            get(devices::get).patch(devices::patch),
-        )
         .route("/api/v1/devices/{id}/events", get(devices::events))
         .route("/api/v1/devices/{id}/config", put(device_config::put))
         .route(
@@ -260,6 +272,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/"
     } else if path == "/api/v1/storage" {
         "/api/v1/storage"
+    } else if path == "/api/v1/hub" {
+        "/api/v1/hub"
     } else if path == "/api/v1/event-types" {
         "/api/v1/event-types"
     } else if path == "/api/v1/devices" {
@@ -288,6 +302,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/devices/{id}/commands/tare"
     } else if path.ends_with("/commands/calibrate") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/commands/calibrate"
+    } else if path.contains("/components/") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/components/{component_id}"
     } else if path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}"
     } else if path == "/api/v1/plants" {

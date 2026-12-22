@@ -12,7 +12,7 @@ The physical prototype streams real soil measurements to a local dashboard.
 
 The SEN0601 probe measures soil moisture, temperature and electrical conductivity
 (EC) every 10 seconds. An ESP32-C3 reads the probe over RS485 through a DFR0845
-adapter and publishes the samples over MQTT. Edge stores them in SQLite and
+adapter and publishes the samples over MQTT. The Hub stores them in SQLite and
 serves them to the Leptos/WASM dashboard through its REST API.
 
 <table>
@@ -33,10 +33,10 @@ serves them to the Leptos/WASM dashboard through its REST API.
 **All three readings are uncalibrated.** The moisture percentage is a relative
 index for this pot. It does not establish volumetric water content.
 
-![Soil moisture, temperature and EC history with device event markers and gaps in sampling](docs/assets/prototype/history.png)
+![Soil moisture, temperature and EC history with Node event markers and gaps in sampling](docs/assets/prototype/history.png)
 
-On 20 December 2026, Edge recorded **2,846 samples per channel** between 14:09
-and 22:57 (UTC+1). The lines show one-minute averages. Diamonds mark device
+On 20 December 2026, the Hub recorded **2,846 samples per channel** between 14:09
+and 22:57 (UTC+1). The lines show one-minute averages. Diamonds mark Node
 events, including disconnects and reconnects. Shading indicates missing samples.
 
 ### Project status
@@ -68,8 +68,8 @@ than a rewrite.
 
 ## Not one box per plant
 
-Rhizo is **not** a one-device-per-plant system. Sensing and actuation are
-independent capabilities, declared by the device and bound per plant, so one
+Rhizo is **not** a one-Node-per-plant system. Sensing and actuation are
+independent capabilities, declared by the Node and bound per plant, so one
 node can serve several plants and one plant can draw on several nodes.
 
 - A plant may have a **dedicated soil probe**, or share a multi-channel node
@@ -86,11 +86,11 @@ node can serve several plants and one plant can draw on several nodes.
 Bindings, not wiring, decide which measurement serves which plant, so adding a
 pump node or moving a probe is an API call rather than a rebuild.
 
-### Device profiles
+### Node profiles
 
 Three names for how the same components are deployed. They are **deployment
 profiles, not separate products**: one firmware, one Edge Controller, one wire
-protocol, and a device's behaviour follows the capabilities it declares.
+protocol, and a Node's behaviour follows the capabilities it declares.
 
 | Profile | What it is | Built from |
 |---|---|---|
@@ -98,7 +98,7 @@ protocol, and a device's behaviour follows the capabilities it declares.
 | **Rhizo Water** | Actuation node - a pump, plus the tank and leak sensing its own safety gate requires | `esp32-node` declaring an actuator |
 | **Rhizo Hub** | The Edge Controller - bindings, thresholds, the safety gate, SQLite, the local API | `edge-controller` beside Mosquitto |
 
-A Rhizo Water node is never *only* an actuator. The device-side gate reads leak
+A Rhizo Water node is never *only* an actuator. The Node-side gate reads leak
 and tank state from **its own** sensors and refuses the dose when either is
 unknown ([MQTT protocol v1](docs/protocol/mqtt-v1.md) §5.8 steps 6-8), so a pump
 and the sensing that can veto it stay on one board.
@@ -127,7 +127,7 @@ and the sensing that can veto it stay on one board.
 ```
 
 Every arrow is a **binding** held by the Hub, which decides every dose while
-connected. Devices are never wired to each other, and no device is tied to a
+connected. Nodes are never wired to each other, and no Node is tied to a
 plant by construction.
 
 Details: [ADR-016](docs/adr/016-plant-binding-and-policy-model.md) ·
@@ -137,7 +137,7 @@ Details: [ADR-016](docs/adr/016-plant-binding-and-policy-model.md) ·
 ## Three principles
 
 **Edge-first.** While connected, the Edge Controller owns high-level irrigation
-decisions and local authoritative state. When a device becomes isolated, it may
+decisions and local authoritative state. When a Node becomes isolated, it may
 execute only a previously validated, persisted offline policy with a
 deliberately restricted rule set. The cloud is an append-only history sink,
 optional by default (`cloud.enabled = false`), and can vanish for a week without
@@ -152,13 +152,13 @@ Twenty-four numbered invariants
 each with named automated tests and the milestone where it becomes enforced.
 From M6 onward, `cargo test safety_` is the executable safety-invariant gate.
 
-**Offline-capable at every layer.** A device that loses Wi-Fi is not a device
+**Offline-capable at every layer.** A Node that loses Wi-Fi is not a Node
 that stops caring for its plant. See the next section - this is the part most
 comparable projects get wrong.
 
-Defence in depth throughout. While connected, the edge decides *whether* and
-*how much*; the device independently decides whether it is **safe to obey**.
-When isolated, the device may evaluate only its provisioned offline policy,
+Defence in depth throughout. While connected, the Hub decides *whether* and
+*how much*; the Node independently decides whether it is **safe to obey**.
+When isolated, the Node may evaluate only its provisioned offline policy,
 while the same firmware hard limits remain authoritative. Those limits are
 compiled in and cannot be raised by any message, API call, or configuration - so
 even a completely wrong Edge Controller cannot flood the room.
@@ -169,15 +169,15 @@ than from a counter, so anything that loses or misfiles a row weakens it
 silently - and always in the over-watering direction. Two mechanisms exist for
 that reason alone:
 
-- **Every dose report is acknowledged end to end.** A device holds each
-  `command.result` until the Edge says it has *committed* it, and keeps
+- **Every dose report is acknowledged end to end.** A Node holds each
+  `command.result` until the Hub says it has *committed* it, and keeps
   retrying until then. MQTT's own QoS 1 acknowledgement is not enough and is
   never treated as enough: it is written by the broker on receipt, so it says
-  nothing about whether any Edge read the message, stored it, or was even
+  nothing about whether any Hub read the message, stored it, or was even
   running. The same rule already governed replayed offline history.
-- **A dose delivered while isolated names the plant it watered.** The Edge
-  charges the plant the device names, not whichever plant holds the pump binding
-  when the history finally arrives - because an isolated device is exactly when
+- **A dose delivered while isolated names the plant it watered.** The Hub
+  charges the plant the Node names, not whichever plant holds the pump binding
+  when the history finally arrives - because an isolated Node is exactly when
   someone has time to move a pump, and a dose filed against the wrong plant
   leaves the plant that *was* watered free to be watered again.
 
@@ -188,41 +188,41 @@ that reason alone:
 | | What broke | What still works |
 |---|---|---|
 | **Cloud offline** | the cloud endpoint | everything local; history queues and syncs later |
-| **Site offline** | the whole internet | everything local - devices take their clock from the Edge over the MQTT connection they already have, so watering continues with no internet at all |
-| **Device isolated** | that device's link to the edge | **the device keeps monitoring and, if provisioned, keeps watering on its own** |
+| **Site offline** | the whole internet | everything local - Nodes take their clock from the Hub over the MQTT connection they already have, so watering continues with no internet at all |
+| **Node isolated** | that Node's link to the Hub | **the Node keeps monitoring and, if provisioned, keeps watering on its own** |
 
 The third case is the one that matters when you are away for two weeks and the
-router reboots. A plant-side device that has been explicitly given a validated
+router reboots. A plant-side Node that has been explicitly given a validated
 **offline policy** continues to sample its sensors, evaluate the policy, and
 deliver bounded doses - then reports everything that happened once the link
 returns.
 
 Crucially, it does **not** improvise:
 
-- It acts only from a policy the Edge authored, validated, versioned, and that
-  the device persisted and activated atomically. No policy, an invalid policy, or
+- It acts only from a policy the Hub authored, validated, versioned, and that
+  the Node persisted and activated atomically. No policy, an invalid policy, or
   a missing required sensor all mean **no watering**.
 - It runs a deliberately restricted rule set - threshold, confirmation duration,
   hysteresis, cooldown, a fixed dose, bounded dose count, rolling volume cap -
-  never the Edge's full recommendation engine.
+  never the Hub's full recommendation engine.
 - Every safety veto still applies: leak, empty or unknown tank, faulted pump,
   firmware hard limits.
 - Offline doses count against the **same** daily budget as commanded doses, and
-  replay to the edge exactly once, so nothing is watered twice across the seam.
+  replay to the Hub exactly once, so nothing is watered twice across the seam.
 
 Details: [connectivity modes](docs/architecture/connectivity-modes.md) ·
 [offline autonomy](docs/architecture/offline-autonomy.md) ·
 [ADR-015](docs/adr/015-device-offline-autonomy.md)
 
-## A sleeping device is not an offline device
+## A sleeping Node is not an offline Node
 
 A node on a balcony has no socket, so it runs from a battery: it sleeps, wakes
 every ten to fifteen minutes, powers its sensors, samples, connects, exchanges
 data, and sleeps again. It is unreachable almost all the time **by design**.
 
 Reporting that as "offline" would be a lie a hundred times a day, and it would
-train its owner to ignore the one indicator that says a device has actually
-died. So sleep is **announced** by the device and **bounded** by the Edge:
+train its owner to ignore the one indicator that says a Node has actually
+died. So sleep is **announced** by the Node and **bounded** by the Hub:
 
 ```text
 Connected                        awake and reachable
@@ -231,13 +231,13 @@ Isolated                         absent without an announcement, or overdue
 Reconciling                      replaying buffered history after an absence
 ```
 
-The window is computed from the Edge's own clock, so a device cannot make itself
-look punctual, and a device that stops waking becomes `Isolated` - the new state
+The window is computed from the Hub's own clock, so a Node cannot make itself
+look punctual, and a Node that stops waking becomes `Isolated` - the new state
 can only ever *defer* the offline indication, never suppress it.
 
-Manual watering on such a device has honest latency. The Edge holds the request
-as a durable **intent**, re-runs the full safety gate when the device wakes, and
-only then issues the command - so a leak that appeared while the device slept
+Manual watering on such a Node has honest latency. The Hub holds the request
+as a durable **intent**, re-runs the full safety gate when the Node wakes, and
+only then issues the command - so a leak that appeared while the Node slept
 still refuses the dose. The UI shows `Pending until device wakes`, not a spinner.
 
 Nothing on the wire changed to make this work: no protocol bump, no retained
@@ -252,17 +252,17 @@ Details: [ADR-018](docs/adr/018-battery-and-deep-sleep-device-mode.md)
 
 ## Configuration flows down, versioned
 
-Devices are not configured by reflashing them. The Edge Controller owns their
-settings and publishes them as **retained, versioned MQTT messages**, so a device
+Nodes are not configured by reflashing them. The Edge Controller owns their
+settings and publishes them as **retained, versioned MQTT messages**, so a Node
 that boots three days later still receives current desired state:
 
 | Channel | Carries | Example |
 |---|---|---|
-| `config` | device runtime parameters | telemetry interval, pump calibration (`ml_per_second`), tank minimum, which sensors are enabled |
+| `config` | Node runtime parameters | telemetry interval, pump calibration (`ml_per_second`), tank minimum, which sensors are enabled |
 | `policy` | per-plant offline automation rules | thresholds, dose size, cooldown, required sensors, enable/disable |
 
-Both are validated before publication, re-validated by the device, applied
-atomically, and acknowledged - the device echoes the version it is actually
+Both are validated before publication, re-validated by the Node, applied
+atomically, and acknowledged - the Node echoes the version it is actually
 running, so configuration drift is visible rather than silent. A policy that
 fails validation never replaces the working one.
 
@@ -272,7 +272,7 @@ recalibrating a pump is an API call, not a firmware build.
 **What configuration can never do** is raise a firmware hard limit. Maximum run
 duration, maximum millilitres per dose, and maximum daily volume are compile-time
 constants with no representation in any message. Changing them requires
-reflashing the device, deliberately.
+reflashing the Node, deliberately.
 
 Details: [configuration model](docs/architecture/configuration-model.md) ·
 [ADR-011](docs/adr/011-configuration-and-secrets-model.md)
@@ -293,14 +293,14 @@ Each kind has exactly one canonical unit and a physical plausibility range,
 declared once as compile-time data the firmware itself can check against.
 
 Adding a measurement kind - PAR/PPFD, CO₂, whatever a future probe measures -
-does not require a new MQTT topic or a database-schema redesign. Devices that
+does not require a new MQTT topic or a database-schema redesign. Nodes that
 actually support a new physical sensor may still require a firmware update for
 the corresponding driver and capability declaration.
 
 Three consequences worth knowing:
 
-- **A device declares what it has.** The edge never assumes a node is a pump
-  controller; a plant can be bound to a soil probe on one device and a shared
+- **A Node declares what it has.** The Hub never assumes a node is a pump
+  controller; a plant can be bound to a soil probe on one Node and a shared
   room temperature and light sensor on another.
 - **Thresholds belong to the plant, not the sensor.** The same room sensor is
   "fine" for a succulent and "critical" for a fern, so warning and critical bands
@@ -355,7 +355,7 @@ Configuring a plant entirely by hand remains an equal path, not a fallback.
 into the binary; applying one writes ordinary per-plant threshold rows resolved
 against the bindings the plant already has. Tests assert over the whole
 catalogue that no entry contains an interval or a schedule, and that no field
-names a device, sensor, point, or capability - a preset describes a plant, not
+names a Node, sensor, point, or capability - a preset describes a plant, not
 an installation. The picker and the review step are M12.
 
 ## The pump is optional
@@ -425,16 +425,16 @@ Details: [system overview](docs/architecture/system-overview.md) ·
 | Component | Role |
 |---|---|
 | `rhizo-mqtt-contract` | `no_std` wire contract, measurement kinds, hard limits, the shared command validator |
-| `rhizo-policy` | `no_std` offline-policy state and decision contract, and the one offline evaluator (M6-019) shared by simulator, firmware, and any required edge use |
+| `rhizo-policy` | `no_std` offline-policy state and decision contract, and the one offline evaluator (M6-019) shared by simulator, firmware, and any required Hub use |
 | `rhizo-domain` | Pure plants, bindings, per-measurement policies, trends, detection, thresholds, the species preset catalogue, the recommendation engine, and - since M6 - the irrigation state machine and the safety gate |
 | `rhizo-storage` | SQLite schema, repositories, and the deduplicate-and-persist transaction |
 | `edge-controller` | Deployed as the **Rhizo Hub**. The control plane - the only component that decides while connected. Since M6 it owns the command lifecycle, reconciliation of replayed offline history, and the durable acknowledgement of every dose result |
-| `device-simulator` | Implemented reference device with protocol mechanics, persistence, isolation/replay, virtual time, battery mode with real deep-sleep cycles, and faults; since M6 it waters autonomously while isolated, through the shared evaluator |
-| `rhizo-cloud-client` | The edge's typed HTTP client for the cloud: bounded requests, exhaustive retry classification, and `Retry-After` handling. Nothing else in the edge knows the cloud exists |
+| `device-simulator` | Implemented reference Node with protocol mechanics, persistence, isolation/replay, virtual time, battery mode with real deep-sleep cycles, and faults; since M6 it waters autonomously while isolated, through the shared evaluator |
+| `rhizo-cloud-client` | The Hub's typed HTTP client for the cloud: bounded requests, exhaustive retry classification, and `Retry-After` handling. Nothing else in the Hub knows the cloud exists |
 | `cloud-api` | Implemented in M7. Idempotent event ingestion keyed by `(edge_id, event_id)` into an append-only PostgreSQL ledger, the projections rebuilt from it, and read-only history APIs. It can issue nothing |
 | `rhizo-node-app` | Added in M9. Every safety-relevant firmware decision - the actuation gate's caller, the pending-result ledger, the monotonic budget, the policy store, the event buffer, the wake machine - with **no ESP-IDF dependency**, so it builds and tests on any machine with a Rust toolchain |
 | `esp32-node` | ESP32-C3 firmware; the final hardware safety boundary and the offline fallback controller. The ESP-IDF adapters and the board pin map, over `rhizo-node-app`. One codebase, deployed as **Rhizo Sense**, **Rhizo Water**, or both, according to the capabilities it declares |
-| `rhizo-ui` | Leptos/WASM dashboard using the Edge REST API, with a [Tauri 3 desktop prototype](ui/rhizo-ui/TAURI-SPIKE.md) |
+| `rhizo-ui` | Leptos/WASM dashboard using the Hub REST API, with a [Tauri 3 desktop prototype](ui/rhizo-ui/TAURI-SPIKE.md) |
 
 ## Development strategy: simulator before hardware
 
@@ -477,12 +477,12 @@ looks like a failure and is not one. The script's own header explains it at
 length; it is still one command and still exits non-zero on any failure.
 
 The hard requirement that follows: replacing the simulator with a real ESP32
-changes the *device implementation* - never the MQTT protocol or the Edge
+changes the *Node implementation* - never the MQTT protocol or the Edge
 Controller architecture.
 
 ## Implementation constraints
 
-**Rust only.** Firmware, simulator, edge, cloud, and UI. There is no Go, no
+**Rust only.** Firmware, simulator, Hub, cloud, and UI. There is no Go, no
 Node.js, and no TypeScript anywhere in this project, and the UI's Tauri workflow
 is Cargo-based specifically to keep it that way.
 
@@ -504,7 +504,7 @@ project MSRV. Recorded with the evidence in
 |---|---|
 | Async runtime | Tokio |
 | Broker | Eclipse Mosquitto, MQTT 3.1.1, QoS 1, `clean_session = true` |
-| Edge storage | SQLite via `sqlx`, WAL |
+| Hub storage | SQLite via `sqlx`, WAL |
 | Cloud storage | PostgreSQL via `sqlx` |
 | HTTP | Axum |
 | Observability | `tracing` + Prometheus text format; Grafana optional |
@@ -520,7 +520,7 @@ for startup after reboot, service commands and the isolated demo.
 
 ### Local simulation
 
-No hardware is needed. One broker, one edge, one simulated plant node.
+No hardware is needed. One broker, one Hub, one simulated plant node.
 
 **First run only** - the broker needs accounts, and they are generated rather
 than committed:
@@ -547,7 +547,7 @@ anything, which is why accelerating time is honest rather than a shortcut
 ([time-model.md](docs/architecture/time-model.md) §8).
 
 Nothing above starts the cloud, and nothing above needs it. To watch history
-sync as well, bring up PostgreSQL and the cloud API and restart the edge with
+sync as well, bring up PostgreSQL and the cloud API and restart the Hub with
 the sink switched on:
 
 ```bash
@@ -556,11 +556,11 @@ RHIZO_EDGE__CLOUD__ENABLED=true RHIZO_EDGE__CLOUD__BASE_URL=http://localhost:808
   cargo run -p edge-controller
 ```
 
-Stopping `cloud-api` again is the interesting half: events queue in the edge's
+Stopping `cloud-api` again is the interesting half: events queue in the Hub's
 outbox, every watering decision carries on unchanged, `/health/ready` stays
 **200**, and the backlog drains when the cloud returns.
 
-With both running, the edge is on `http://localhost:8080`:
+With both running, the Hub is on `http://localhost:8080`:
 
 ```bash
 curl -s localhost:8080/api/v1/devices | jq              # the node, its sensors, its health
@@ -588,12 +588,12 @@ Since M6 that recommendation can become water. `POST /plants/{id}/water`
 answers **422** `no_actuator_bound` for a plant with no pump - distinguishable
 from a safety refusal, which is a **409** carrying `{ reason, since, clearable,
 message }` - and **202** with a `command_id` when the gate allows the dose. For
-a device that is asleep it answers **202** with an `intent_id` and no
+a Node that is asleep it answers **202** with an `intent_id` and no
 `command_id` at all: the command is minted at the next wake, with the whole gate
 re-run against inputs that are current then.
 
 There is no override, force, or bypass parameter on any of these paths, and
-there is no control to wake, expedite, or cancel for a sleeping device.
+there is no control to wake, expedite, or cancel for a sleeping Node.
 
 ### Debugging in VS Code
 
@@ -608,14 +608,14 @@ exists. It carries the configurations worth having rather than one per binary:
 | **Simulator: monitoring only** | No actuators at all: the common shape in a real home, and the one SAFETY-018 is about |
 | **Simulator: battery node** | Sleeps between samples and announces each sleep, so the `sleeping` connectivity state has a producer |
 | **Simulator: with a fault…** | Prompts for any fault in the catalogue - leak, tank-empty, clock-unsync, stuck-sensor, miss-wake, and the rest |
-| **Simulator: choose device and time scale…** | Prompts for both |
+| **Simulator: choose Node and time scale…** | Prompts for both |
 
 Three compounds start the usual pairings in one keystroke: *Edge + one plant
 node*, *Edge + two plant nodes*, and *Edge + battery node*.
 
 `.vscode/tasks.json` carries the broker (`Mosquitto: up`, `logs`, `down`), the
 gate commands, and two `mosquitto_sub` watchers - including one on the command
-topics alone, which is the fastest way to confirm the edge is still not acting.
+topics alone, which is the fastest way to confirm the Hub is still not acting.
 
 The launch configurations use the MSVC debugger, matching the
 `x86_64-pc-windows-msvc` host. On Linux and macOS use the two `(lldb)` entries
@@ -631,7 +631,7 @@ symptom usually means.
 The root Cargo workspace owns the release number. The release scripts keep the
 host, node application, ESP32 binary, Soil telemetry UI and Tauri shell in sync,
 including local packages in all five lockfiles. MQTT protocol, database schema
-and device configuration versions have separate lifecycles.
+and Node configuration versions have separate lifecycles.
 
 Use Git and Python 3.11+ from a checkout with the relevant tags. Preview a
 patch, minor, major or explicit higher X.Y.Z release with either command.
@@ -673,13 +673,13 @@ $env:RHIZO_BUILD_VERSION = .\scripts\version.ps1
 A value for another release fails the build. Firmware and local Cargo builds
 read Git directly; flashed nodes report `rhizo-node-<version>`.
 
-- Soil telemetry shows the UI build and the last Edge version returned by
+- Soil telemetry shows the UI build and the last Hub version returned by
   `GET /api/v1/devices` (`edge_version`). Older servers show as unknown.
-  The selected device reports its own firmware version in the status row.
-- Edge and Cloud expose `version` on `/health/live` and `/health/ready`.
+  The selected Node reports its own firmware version in the status row.
+- Hub and Cloud expose `version` on `/health/live` and `/health/ready`.
   Scrape `/metrics` for `rhizo_build_info{component="edge-controller",version="<build version>"} 1`
   or the corresponding `cloud-api` series.
-- Check startup logs for Edge, Cloud, simulator and firmware. Host binaries
+- Check startup logs for the Hub, Cloud, simulator and firmware. Host binaries
   also accept `--version`. The simulator exposes `firmware_version` on
   `GET /sim/state` and in MQTT status.
 
@@ -735,7 +735,7 @@ Start here: **[docs/README.md](docs/README.md)** - the documentation index.
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | Milestones, exit criteria, conventions |
 | [Safety invariants](docs/architecture/safety-invariants.md) | SAFETY-001…024 |
-| [Connectivity modes](docs/architecture/connectivity-modes.md) | Cloud offline vs site offline vs device isolated vs sleeping |
+| [Connectivity modes](docs/architecture/connectivity-modes.md) | Cloud offline vs site offline vs Node isolated vs sleeping |
 | [Offline autonomy](docs/architecture/offline-autonomy.md) | The offline policy model and reconciliation |
 | [MQTT protocol v1](docs/protocol/mqtt-v1.md) | Normative wire specification |
 | [Dependency graph](docs/architecture/dependency-graph.md) | What to implement next |
@@ -750,19 +750,19 @@ Start here: **[docs/README.md](docs/README.md)** - the documentation index.
 
 Stated plainly, because they are decisions rather than oversights:
 
-- **No authentication on the Edge REST API.** The network boundary is the
+- **No authentication on the Hub REST API.** The network boundary is the
   security boundary. Anyone on the LAN who reaches port 8080 can water a plant.
   This is the first thing to change for any non-trusted network.
-- **No TLS on MQTT**, no per-device certificates, no signed firmware.
+- **No TLS on MQTT**, no per-Node certificates, no signed firmware.
 - **No remote access.** The local dashboard binds to loopback by default.
 - **No machine learning**, and **no N/P/K inference from EC**.
 - **Cloud pushes no configuration.** Deliberate; it needs an authentication
   story V1 does not have.
-- **Offline autonomy is opt-in, per plant, and deliberately limited.** A device
-  runs a restricted rule set, not the Edge's engine, so the two can in principle
+- **Offline autonomy is opt-in, per plant, and deliberately limited.** A Node
+  runs a restricted rule set, not the Hub's engine, so the two can in principle
   reach different conclusions about the same plant. Bounded by sharing the
   offline rules in one crate; not eliminated.
-- **Device history is bounded.** An isolated device buffers what it can and
+- **Node history is bounded.** An isolated Node buffers what it can and
   reports an explicit gap for what it could not keep - audit events (doses,
   refusals, faults) outrank telemetry samples and are never dropped to make room
   for them. Unacknowledged dose reports are bounded the same way, and for the

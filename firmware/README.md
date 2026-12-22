@@ -79,7 +79,7 @@ shared `node-app` code.
 
 ## The status display
 
-An SH1106 128x64 I2C OLED shows the device id, MQTT and clock state, soil
+An SH1106 128x64 I2C OLED shows the Node id, MQTT and clock state, soil
 moisture and temperature, air temperature and humidity, tank and leak state,
 and the pump state with PPFD or lux. It is monitoring only: a missing display is
 retried every 30 s and never affects the loop. Enable it with
@@ -253,7 +253,7 @@ On Linux, `espflash` needs `libudev-dev`.
 
 ## Provisioning
 
-One firmware image serves every device: no binary contains a device name and no
+One firmware image serves every Node: no binary contains a Node name and no
 binary contains a secret ([ADR-012](../docs/adr/012-device-identity-and-provisioning.md)).
 
 Connect the serial console and, before the network comes up:
@@ -280,13 +280,13 @@ provision tank-high fitted|none        # reservoir high-level switch (C6 boards)
 provision invert tank|leak|tank-high on|off   # loses broken-wire detection
 ```
 
-Each light is declared as `light-<n>` and is off at boot. Edge drives it with a
+Each light is declared as `light-<n>` and is off at boot. The Hub drives it with a
 leased `command.light`; when the lease ends the light turns off.
 
 A successful commit persists to NVS and reboots automatically. Input is not
 echoed. A provisioned board opens this console for five seconds after reset;
-unprovisioned boards wait for provisioning. The device derives `plant-node-<3-byte MAC hex>` when no identity
-is set, connects, publishes its retained status, and the edge auto-registers it
+unprovisioned boards wait for provisioning. The Node derives `plant-node-<3-byte MAC hex>` when no identity
+is set, connects, publishes its retained status, and the Hub auto-registers it
 with no plant attached.
 
 The physical image has no runtime serial reader. Reboot to use the pre-network
@@ -296,7 +296,7 @@ window; `provision unlock` is a parser command, not a wired runtime entry point.
 
 Continuous operation is the default. In periodic deep sleep the node wakes on a
 timer, connects, reads its sensors, delivers the reading and sleeps again. The
-usual way to set it is the Edge, with no serial cable and no rebuild:
+usual way to set it is the Hub, with no serial cable and no rebuild:
 
 ```bash
 ./scripts/sleep_cycles.py --device <id> set 30          # seconds, 30 to 86400
@@ -313,14 +313,14 @@ provision power continuous
 provision commit
 ```
 
-A serial setting holds until the Edge sends a newer configuration, so the last
+A serial setting holds until the Hub sends a newer configuration, so the last
 writer wins. A timer wake skips the five-second console window; press EN to get
 it back.
 
-- A wake ends as soon as the broker has the reading, the Edge has answered with
+- A wake ends as soon as the broker has the reading, the Hub has answered with
   the time, no result or history is owed, and the line has been quiet for 1.5 s.
   Otherwise it ends at `awake_budget_seconds` (default 60, never under 30 for
-  reaching the Edge). A node that cannot reach Wi-Fi or the broker sleeps then
+  reaching the Hub). A node that cannot reach Wi-Fi or the broker sleeps then
   too, unannounced, and tries again at the next wake.
 - Readings from a wake that never connected are lost: the RAM ring does not
   survive deep sleep. The wake itself is counted and reported by the next good one.
@@ -338,7 +338,7 @@ To test it on a board, see [deep-sleep-bench.md](../docs/testing/deep-sleep-benc
 **Reconnection.** A Wi-Fi attempt ends as soon as the driver reports the
 disconnect (for example "no AP found"), then the jittered backoff applies.
 Readings taken while Wi-Fi or the broker is unreachable are kept in a 16-batch
-RAM ring and sent on reconnect with `age_ms`, so Edge stores them at the time
+RAM ring and sent on reconnect with `age_ms`, so the Hub stores them at the time
 they were taken. The ring does not survive a reboot.
 
 ---
@@ -360,7 +360,7 @@ cargo build --locked --release --no-default-features --features board-devkitm1
 | `board-olimex-esp32c6-devkit-lipo` | Olimex ESP32-C6-DevKit-Lipo | pin map from vendor documentation, **not physically verified**; builds in CI |
 
 Zero or two profiles is a `compile_error!` naming the available profiles - not a
-runtime default, because a device that boots with the wrong pin map drives the
+runtime default, because a Node that boots with the wrong pin map drives the
 pump GPIO as something else. A reserved profile fails the same way. The three
 ESP32-C6 boards are equal alternatives; each profile file documents its pin
 plan, and [bring-up.md](../docs/hardware/bring-up.md) the checks before use.
@@ -450,7 +450,7 @@ counts boundary calls within that boot; `VIRTUAL_HANDLED` identifies execution
 versus replay/refusal; `VIRTUAL_STATE` logs redacted loaded/committed ledger and
 accounting state. Pair the boot-local counter with generation, command IDs and
 continuous UART capture across the planned power-cycle segments. No credentials
-are logged. Broker capture and Edge database queries provide independent result
+are logged. Broker capture and Hub database queries provide independent result
 and accounting counts. Do not describe simulated delivered amounts as water.
 
 
@@ -493,7 +493,7 @@ are divided by ten; EC is µS/cm, per the
 [DFRobot SEN0601 register reference](https://wiki.dfrobot.com/sen0601/docs/21001).
 Transactions have a 300 ms response deadline and validate address, function,
 length and CRC. Errors publish null/fault for all three channels, never cached
-values. Existing telemetry cadence, MQTT topics, buffering and Edge ingestion
+values. Existing telemetry cadence, MQTT topics, buffering and Hub ingestion
 are reused. Status capabilities and sample sensor IDs/points are `soil-1`,
 `soil-2`, etc., following the configured address. Bind plants to those IDs/points.
 Values are `uncalibrated`: manufacturer-scaled moisture uses the existing
@@ -526,10 +526,10 @@ all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
 The 3V3 startup overshoot is a
 [known issue, accepted for the prototype](../docs/hardware/rigol-dho814.md#3v3-startup-overshoot-known-issue---risk-accepted-prototype).
 
-**Moisture reference.** The node sends raw moisture as `uncalibrated` and Edge keeps
-it unchanged. On the Edge page, with the probe in its final place in the pot, save the
+**Moisture reference.** The node sends raw moisture as `uncalibrated` and the Hub keeps
+it unchanged. On the Hub page, with the probe in its final place in the pot, save the
 reading once when the soil needs water and once after watering, when it has drained
-and settled. Edge then shows a relative index, 0 to 100, and may water automatically
+and settled. The Hub then shows a relative index, 0 to 100, and may water automatically
 below 10. It is not a water content, and it holds only for that pot and probe position.
 Without both readings automatic watering stays blocked.
 
@@ -541,12 +541,12 @@ needed for the prototype, and its readings are not used together with the index.
 configuration enables it. A run ends at the dose time, at `run_limit_seconds`, on a
 stop, on an open tank or leak contact, or at the 20 s firmware maximum; a timer on
 another task stops it if the main task hangs. `cooldown_seconds` is counted on the
-device and starts over after a reset.
+Node and starts over after a reset.
 
 Tank is GPIO1 and leak is GPIO0. Each contact must **close to GND when safe**.
 Declare them only once fitted, with `provision tank fitted`,
 `provision leak fitted` and `provision commit`; without both, no pump is offered
-and every dose is refused. The Edge page (`/` on the Edge API port, 8080 by default) shows readings
+and every dose is refused. The Hub page (`/` on the Hub API port, 8080 by default) shows readings
 and has the limits, a manual dose and the stop button.
 
 **Do not connect motor power yet.** GPIO5 stayed low through one cold start

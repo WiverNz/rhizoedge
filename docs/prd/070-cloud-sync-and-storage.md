@@ -4,13 +4,13 @@
 
 ## Summary
 
-Add an optional Rust cloud API backed by PostgreSQL, plus the edge-side outbox
+Add an optional Rust cloud API backed by PostgreSQL, plus the Hub-side outbox
 drain that ships history to it idempotently - without the cloud ever becoming a
 dependency of local plant safety.
 
 ## Problem
 
-Local SQLite is fine for one edge but cannot serve long-term history across
+Local SQLite is fine for one Hub but cannot serve long-term history across
 sites, survive the loss of the Pi, or be queried from elsewhere. The danger is
 that adding a cloud quietly makes it load-bearing: one `await` on an HTTP call
 inside a control path turns an Internet outage into a stalled watering decision.
@@ -19,7 +19,7 @@ inside a control path turns an Internet outage into a stalled watering decision.
 
 1. A cloud API accepting idempotent event batches.
 2. A PostgreSQL schema partitioned by `edge_id` from day one.
-3. An edge outbox drain that is fully decoupled from the control loop.
+3. A Hub outbox drain that is fully decoupled from the control loop.
 4. Retry with exponential backoff and full jitter; replay after an outage
    creating no duplicates.
 5. Demonstrated proof that a cloud outage changes nothing locally.
@@ -27,7 +27,7 @@ inside a control path turns an Internet outage into a stalled watering decision.
 ## Non-goals
 
 - Cloud-issued commands or configuration. The cloud has **no** write path toward
-  devices ([ADR-003](../adr/003-edge-first-ownership-model.md)). This is the
+  Nodes ([ADR-003](../adr/003-edge-first-ownership-model.md)). This is the
   architecture, not a missing feature.
 - Authentication. V1 runs the cloud locally in Docker; auth is M14.
 - Multi-region, sharding, or any horizontal scaling concern.
@@ -64,7 +64,7 @@ cloud returns → batches drain → every event lands exactly once
 |---|---|
 | F-070-01 | `POST /api/v1/edges/{edge_id}/events` accepts a batch of ≤ 500 events, ≤ 5 MiB |
 | F-070-02 | Returns **HTTP 200 with per-event results** even on partial failure |
-| F-070-03 | `duplicate` is a **success** result; the edge marks it synced |
+| F-070-03 | `duplicate` is a **success** result; the Hub marks it synced |
 | F-070-04 | A rejected event does not abort the batch or block the queue |
 | F-070-05 | 4xx only for a malformed request envelope; 5xx for genuine server faults |
 | F-070-06 | Idempotency enforced by a unique index on `(edge_id, event_id)` |
@@ -72,11 +72,11 @@ cloud returns → batches drain → every event lands exactly once
 | F-070-08 | An unknown event kind is **stored in the ledger** and reported `rejected` for projection only - history is never lost |
 | F-070-09 | Projections are order-insensitive; a late status cannot overwrite a newer one |
 | F-070-10 | Read APIs per [http-api-boundaries.md](../protocol/http-api-boundaries.md) §3.2 |
-| F-070-11 | **No command endpoints, no config write endpoints, no endpoint the edge polls for instructions** |
+| F-070-11 | **No command endpoints, no config write endpoints, no endpoint the Hub polls for instructions** |
 | F-070-12 | `/health/live`, `/health/ready`, `/metrics` |
 | F-070-13 | A `reproject` command rebuilds projections from `synced_events` |
 
-### Edge outbox
+### Hub outbox
 
 | ID | Requirement |
 |---|---|
@@ -123,7 +123,7 @@ pub enum CloudError {
 
 ## Data model
 
-**Edge:** `pending_cloud_events` (created in M3, drained here).
+**Hub:** `pending_cloud_events` (created in M3, drained here).
 
 **Cloud:** the two-layer schema from
 [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) - `synced_events` as
@@ -133,7 +133,7 @@ the append-only ledger and idempotency boundary, plus projections
 
 Storing measurement data twice (JSONB in the ledger, columns in the projection)
 is deliberate: it means a projection bug can be fixed and the tables rebuilt
-without asking the edge to resend anything.
+without asking the Hub to resend anything.
 
 Migrations from `migrations/cloud/` via `sqlx`.
 
@@ -168,10 +168,10 @@ Per [failure-model.md](../architecture/failure-model.md) §4:
 | Cloud 5xx | Transient; same |
 | Cloud 429 | Transient; honour `Retry-After` |
 | Cloud per-event 4xx | that event quarantined; batch proceeds |
-| Malformed batch envelope (4xx) | Permanent; logged loudly - this is an edge bug |
-| Duplicate replay | cloud returns `duplicate`; edge marks synced |
+| Malformed batch envelope (4xx) | Permanent; logged loudly - this is a Hub bug |
+| Duplicate replay | cloud returns `duplicate`; Hub marks synced |
 | Prolonged outage | outbox grows to the cap, then value-tiered pruning |
-| PostgreSQL down | cloud returns 5xx; edge treats as Transient |
+| PostgreSQL down | cloud returns 5xx; Hub treats as Transient |
 | Projection bug | ledger unaffected; `reproject` rebuilds |
 | Batch too large for a slow link | size halves on timeout, floor 10 |
 
@@ -183,7 +183,7 @@ M7 enforces the two invariants that define the project's thesis:
 outbox pattern: the control loop writes a row and moves on. There is no code
 path in which a control decision awaits a network call. Also enforced by
 F-070-30 (`cloud.enabled` defaults false) and by `/health/ready` excluding cloud
-reachability - an edge with the cloud down is *ready*, and saying otherwise
+reachability - a Hub with the cloud down is *ready*, and saying otherwise
 would invite a pointless restart loop.
 
 **SAFETY-009 - cloud outage does not bypass safety.** Enforced *structurally*:
@@ -257,7 +257,7 @@ the drained count.
 - [x] `pending_cloud_events` grows during the outage and returns to 0 after
       recovery.
 - [x] Every event reaches PostgreSQL exactly once, verified by
-      `SELECT COUNT(*) FROM synced_events` against the edge's emitted count.
+      `SELECT COUNT(*) FROM synced_events` against the Hub's emitted count.
 - [x] Re-POSTing an identical batch returns all `duplicate` and creates no rows.
 - [x] `safety_009_decisions_identical_with_cloud_down` passes.
 - [x] A deliberately rejected event is quarantined while the other 499 sync.
@@ -296,8 +296,8 @@ the drained count.
 
 ## Future work
 
-- Cloud authentication and per-edge tokens (M14).
+- Cloud authentication and per-Hub tokens (M14).
 - Cloud-pushed desired state (M14 - deliberately deferred, see
   [ADR-003](../adr/003-edge-first-ownership-model.md)).
-- Multi-edge dashboards (post-V1).
-- TLS between edge and cloud (M13).
+- Multi-Hub dashboards (post-V1).
+- TLS between Hub and cloud (M13).

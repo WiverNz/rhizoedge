@@ -57,8 +57,8 @@ already admits.
 
 Where `delivered_ml` is absent, use `requested_ml` and set `verified = false`.
 M15-006 weights it lower and the explanation says so; dropping it entirely would
-discard every observation from a device that cannot measure flow, which is every
-device before verified watering exists.
+discard every observation from a Node that cannot measure flow, which is every
+Node before verified watering exists.
 
 ## Acceptance criteria
 

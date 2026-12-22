@@ -5,12 +5,12 @@
 ## Context
 
 The firmware calls `rhizo_policy::evaluate_offline` - the same function the
-simulator calls and the edge validates with. One implementation, one call site
+simulator calls and the Hub validates with. One implementation, one call site
 ([ADR-008](../../adr/008-shared-code-simulator-and-firmware.md)).
 
 ## Goal
 
-Run the offline evaluator on the device and actuate through the existing gate.
+Run the offline evaluator on the Node and actuate through the existing gate.
 
 ## Scope
 
@@ -19,7 +19,7 @@ Run the offline evaluator on the device and actuate through the existing gate.
 - Pass **monotonic** elapsed time as the `elapsed` parameter
 - Actuate through the existing `validate_water_command` path - no second route
 - Buffer an audit event for every dose and every refusal
-- Return to edge control immediately on reconnection
+- Return to Hub control immediately on reconnection
 
 ## Non-goals
 
@@ -42,17 +42,17 @@ Use the monotonic timer, never the wall clock. `evaluate_offline` cannot read a
 clock, so the only way to get this wrong is at the call site - which is exactly
 where the test should look.
 
-On reconnection, hand control back to the edge promptly but do **not** discard
+On reconnection, hand control back to the Hub promptly but do **not** discard
 buffered events; M9-017 owns their lifecycle.
 
 ## Acceptance criteria
 
-- [x] An isolated device with a valid enabled policy waters within bounds.
-- [x] An isolated device with no policy never waters.
+- [x] An isolated Node with a valid enabled policy waters within bounds.
+- [x] An isolated Node with no policy never waters.
 - [x] Elapsed time comes from the monotonic timer, not the wall clock.
 - [x] `grep -c validate_water_command` shows exactly one call site.
 - [x] Every refusal is buffered as an audit event with its reason.
-- [x] Control returns to the edge on reconnection.
+- [x] Control returns to the Hub on reconnection.
 - [x] Host tests cover all of the above with fake adapters.
 
 ## Verification

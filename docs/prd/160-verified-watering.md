@@ -33,7 +33,7 @@ actually known about each actuation: what was requested, what was authorised,
 what was commanded, what the firmware clamped it to, what calibration estimates
 was pumped, and what a sensor measured leaving the reservoir.
 
-Add a physical witness that measures delivered volume, a device-side execution
+Add a physical witness that measures delivered volume, a Node-side execution
 state machine that can stop a dose that is not delivering, an outcome vocabulary
 in which **unknown is a first-class answer**, and an audit trail that lets an
 operator answer "did my plant actually get water?" with something more precise
@@ -79,7 +79,7 @@ The existing mitigations are real and all *indirect and late*.
 `no_delivery_detected` needs **two** unresponsive doses and a soil or weight
 signal that may legitimately not move; it is a claim about the plant, hours
 later, and it cannot fire until water has already been pumped twice at whatever
-the tube is pointing at. The device gate checks tank, leak, and calibration
+the tube is pointing at. The Node gate checks tank, leak, and calibration
 *before* actuation and nothing at all *during* it.
 
 And one failure has no representation whatever: **water moving when nothing
@@ -97,7 +97,7 @@ invisible until the reservoir is empty.
 3. An ordered `EvidenceLevel`, so weaker evidence is never reported as stronger.
 4. A `DeliveryWitness` abstraction, with a **reservoir load cell** as its V1
    implementation and an inline flow meter as a future one.
-5. A device-side execution state machine that detects no-flow at startup, stops
+5. A Node-side execution state machine that detects no-flow at startup, stops
    at target volume, and checks that flow stops after shutdown.
 6. Unexpected and continued flow treated as a high-severity fault
    (**SAFETY-024**).
@@ -105,7 +105,7 @@ invisible until the reservoir is empty.
 8. A durable per-attempt audit trail keyed by the existing `command_id`, adding
    no new identity and no new way to authorise an actuation.
 9. Explanations precise enough that "verified 38.7 ml", "actuation confirmed but
-   no witness fitted", and "unknown - the device restarted mid-dose" are
+   no witness fitted", and "unknown - the Node restarted mid-dose" are
    different answers in the domain model, not different sentences in a UI.
 
 ## Non-goals
@@ -115,7 +115,7 @@ invisible until the reservoir is empty.
 - **Pump-current sensing.** Documented as an optional L1 corroborator; not V1,
   because a dry peristaltic head draws normal current and it is the signal most
   likely to be mistaken for delivery evidence.
-- **Requiring verification to water.** A device with no witness keeps working
+- **Requiring verification to water.** A Node with no witness keeps working
   exactly as it does today and reports `DeliveredUnverified`. No gate step reads
   a witness.
 - **Any automatic retry of a failed delivery.** ADR-020 §9.
@@ -134,7 +134,7 @@ invisible until the reservoir is empty.
 
 ## User/system flows
 
-**A verified dose.** The edge issues 30 ml. The device gate passes, the record
+**A verified dose.** The Hub issues 30 ml. The Node gate passes, the record
 is persisted, the reservoir scale is read as the pre-dose baseline, and the pump
 starts. Within `FLOW_START_TIMEOUT_MS` the reservoir mass begins falling; at the
 target the pump stops; after `FLOW_SETTLE_MS` the mass is stable. The result
@@ -144,32 +144,32 @@ carries `status: "completed"` and a `delivery` object: `measured_ml: 28.4`,
 and records both.
 
 **A blocked tube.** The pump starts and the reservoir mass does not move. At
-`FLOW_START_TIMEOUT_MS` the device stops the pump itself, publishes
+`FLOW_START_TIMEOUT_MS` the Node stops the pump itself, publishes
 `status: "failed"` with `outcome: "no_flow"` and `measured_ml: 0.0`, and latches
-the actuator into a maintenance state. The edge charges the full `effective_ml`
+the actuator into a maintenance state. The Hub charges the full `effective_ml`
 conservatively, sets an explicit-clear `NoFlow` lockout, and **does not retry**.
 The operator sees "no water moved - check the tube" on the first dose rather
 than the third.
 
-**A device lost mid-dose.** The pump is running when the device loses power. The
-edge sees nothing. The command's TTL expires; the plant is held. On the next
-boot the device finds its in-flight record, reports `interrupted`, and - if the
+**A Node lost mid-dose.** The pump is running when the Node loses power. The
+Hub sees nothing. The command's TTL expires; the plant is held. On the next
+boot the Node finds its in-flight record, reports `interrupted`, and - if the
 witness survived the reboot with a usable baseline - attaches whatever partial
 `measured_ml` it can defend, or `outcome: "outcome_unknown"` if it cannot. The
-edge charges the full `effective_ml`, records `OutcomeUnknown`, and never
+Hub charges the full `effective_ml`, records `OutcomeUnknown`, and never
 converts it to zero.
 
 **Continued flow.** The pump is commanded off and the reservoir keeps losing
-mass. The device asserts the pump-off path, latches a fault, publishes a
-high-severity event, and refuses further commands until reboot. The edge locks
+mass. The Node asserts the pump-off path, latches a fault, publishes a
+high-severity event, and refuses further commands until reboot. The Hub locks
 the plant with an explicit-clear `UnexpectedFlow` lockout. **SAFETY-024.**
 
 **Unauthorised flow.** No command is in flight and the reservoir mass falls
-steadily - a siphon. The device publishes the same fault class; the edge locks
+steadily - a siphon. The Node publishes the same fault class; the Hub locks
 every plant bound to that actuator.
 
 **No witness fitted.** Everything above is skipped. The result carries no
-`delivery` object, the edge records `EvidenceLevel::Actuated` and
+`delivery` object, the Hub records `EvidenceLevel::Actuated` and
 `DeliveredUnverified`, and the operator is told the delivery is unverified
 rather than told it succeeded.
 
@@ -184,8 +184,8 @@ rather than told it succeeded.
 | F-160-05 | `DeliveryOutcome` has three families - delivered, faulted, and unknown - and no `success: bool` anywhere in the model |
 | F-160-06 | `OutcomeUnknown` carries a typed reason and is never resolved to zero delivery by timeout, restart, reconciliation failure, or convenience (**SAFETY-023**) |
 | F-160-07 | The `DeliveryWitness` trait exposes a monotonic cumulative delivered volume and a health state; `ReservoirScale` is its V1 implementation |
-| F-160-08 | A witness observation may only refuse, stop, or annotate an actuation; it may never start a pump, extend a run, raise a clamp, or satisfy a device gate step |
-| F-160-09 | The device records a pre-dose witness baseline **before** actuation and after the existing NVS in-flight write (step 13 stays first) |
+| F-160-08 | A witness observation may only refuse, stop, or annotate an actuation; it may never start a pump, extend a run, raise a clamp, or satisfy a Node gate step |
+| F-160-09 | The Node records a pre-dose witness baseline **before** actuation and after the existing NVS in-flight write (step 13 stays first) |
 | F-160-10 | No observed flow within `FLOW_START_TIMEOUT_MS` stops the pump and yields `NoFlow` |
 | F-160-11 | Reaching the target measured volume stops the pump, independently of, and never later than, the calibrated run duration |
 | F-160-12 | Continued flow beyond `FLOW_SETTLE_MS` after shutdown, or any flow with no authorised actuation, is a high-severity fault (**SAFETY-024**) |
@@ -194,15 +194,15 @@ rather than told it succeeded.
 | F-160-15 | A witness reading that is non-finite, negative-cumulative, or beyond `MAX_PLAUSIBLE_FLOW_ML_S` yields `FlowSensorInvalid`, degrades the record to `Actuated`, and never produces a volume |
 | F-160-16 | Witness calibration carries a version and a date; both are recorded on every `DeliveryRecord` |
 | F-160-17 | Stale calibration beyond `CALIBRATION_MAX_AGE_DAYS` degrades the evidence level rather than invalidating the delivery |
-| F-160-18 | Wire changes are additive within v1: two `MeasurementKind` variants, one optional `delivery` object on `command.result`, two optional `actuator.state` fields, three `RejectReason` variants, two device `EventKind` values. No new topic, no removed field, no retention or QoS change |
-| F-160-19 | An edge that receives no `delivery` object behaves exactly as it does today |
+| F-160-18 | Wire changes are additive within v1: two `MeasurementKind` variants, one optional `delivery` object on `command.result`, two optional `actuator.state` fields, three `RejectReason` variants, two Node `EventKind` values. No new topic, no removed field, no retention or QoS change |
+| F-160-19 | A Hub that receives no `delivery` object behaves exactly as it does today |
 | F-160-20 | A `DeliveryRecord` is keyed by `command_id`; a replayed result updates the same row and can never create a second attempt |
 | F-160-21 | No message added by this milestone can cause an actuator to move; querying an attempt and authorising an actuation stay distinct operations |
 | F-160-22 | `budget::credited_ml` keeps every existing rule, and charges `max(estimated_ml, measured_ml)` when both exist |
 | F-160-23 | `OutcomeUnknown` charges the full `effective_ml` and holds the plant under the existing reconciliation rules |
 | F-160-24 | `NoFlow`, `UnexpectedFlow`, `OverDelivery`, and a latched witness fault each set an explicit-clear lockout; none auto-clears |
 | F-160-25 | No failed delivery is retried automatically, in any mode, including offline autonomous |
-| F-160-26 | An actuator carries a health state - `Healthy`, `Degraded`, `NeedsInspection`, `Locked` - derived from its delivery history, reusing the existing device/plant state surfaces rather than a parallel status system |
+| F-160-26 | An actuator carries a health state - `Healthy`, `Degraded`, `NeedsInspection`, `Locked` - derived from its delivery history, reusing the existing Node/plant state surfaces rather than a parallel status system |
 | F-160-27 | Raw witness samples are retained for a bounded window; the derived `DeliveryRecord` is durable audit data and is never pruned by the retention worker |
 | F-160-28 | `GET /api/v1/plants/{id}/waterings/{command_id}` returns the full attempt: six doses, evidence level, outcome, timings, calibration version, and reconciliation status |
 | F-160-29 | Every outcome and fault is a typed value with a stable code; prose is produced only in the API layer |
@@ -338,7 +338,7 @@ executed before M15 it ends here instead, and the issue says so.
 
 ## State model
 
-**Delivery execution, owned by the device:**
+**Delivery execution, owned by the Node:**
 
 ```text
                    ┌──────────► SafetyRejected (gate step 1-12)
@@ -370,7 +370,7 @@ Any transition interrupted by power loss, reset, or an unusable baseline exits
 to `OutcomeUnknown` with a typed reason - never to `NoFlow`, which is a
 *measured* condition.
 
-**Reconciliation, owned by the edge:**
+**Reconciliation, owned by the Hub:**
 
 ```text
 pending ──► complete        a result arrived and committed
@@ -395,20 +395,20 @@ repeated partials or one `NoFlow`; `Locked` on `UnexpectedFlow`,
 
 | Failure | Immediate action | Outcome | Budget |
 |---|---|---|---|
-| No flow at startup | device stops the pump | `NoFlow` | full `effective_ml` |
+| No flow at startup | Node stops the pump | `NoFlow` | full `effective_ml` |
 | Partial delivery | dose completes | `PartialDelivery` | `max(estimated, measured)` |
-| Over-delivery | device stops at the ceiling and latches | `OverDelivery` | `max(estimated, measured)` |
+| Over-delivery | Node stops at the ceiling and latches | `OverDelivery` | `max(estimated, measured)` |
 | Flow continues after stop | assert pump-off, latch, high-severity event | `UnexpectedFlow` | full `effective_ml` |
 | Flow with no command | latch, high-severity event, lock every bound plant | `UnexpectedFlow` | n/a; no attempt exists |
 | Witness absent | none; normal operation | `DeliveredUnverified` at L1 | today's rule |
 | Witness invalid or implausible | degrade to L1, do not stop the dose | `FlowSensorInvalid` | today's rule |
 | Calibration stale | degrade the evidence level | unchanged | unchanged |
-| Tank empties mid-dose | existing device tank path | `TankEmpty` | full `effective_ml` |
+| Tank empties mid-dose | existing Node tank path | `TankEmpty` | full `effective_ml` |
 | Leak asserts mid-dose | existing 1 s stop (F-110-33) | `LeakDuringDelivery` | full `effective_ml` |
 | Run guard fires | existing independent guard | `PumpTimeout` | full `effective_ml` |
-| Device disconnects mid-dose | device continues under its own limits | `OutcomeUnknown` | full `effective_ml`, plant held |
-| Device restarts mid-dose | existing in-flight NVS record | `OutcomeUnknown` | full `effective_ml` |
-| Edge restarts mid-dose | none; the device is autonomous | resolved on reconnect | unchanged |
+| Node disconnects mid-dose | Node continues under its own limits | `OutcomeUnknown` | full `effective_ml`, plant held |
+| Node restarts mid-dose | existing in-flight NVS record | `OutcomeUnknown` | full `effective_ml` |
+| Hub restarts mid-dose | none; the Node is autonomous | resolved on reconnect | unchanged |
 | Result never arrives | TTL expiry, then reconciliation | `OutcomeUnknown` | full `effective_ml` |
 | Duplicate result replayed | update the same row | unchanged | charged once |
 
@@ -419,7 +419,7 @@ Two new invariants, and a strict ordering that does not move.
 **SAFETY-023 - an unknown delivery outcome is never credited as zero.** The
 tempting simplification is that a dose with no result delivered nothing, because
 it makes the state machine tidy. It is also the single most dangerous assumption
-available: a device that pumped 40 ml and then lost power would free 40 ml of
+available: a Node that pumped 40 ml and then lost power would free 40 ml of
 budget and water again immediately.
 
 **SAFETY-024 - water movement that no command authorised is a fault, not an
@@ -465,7 +465,7 @@ Specifically:
 - **SAFETY-001/-010** - identity is still `command_id`; no new identity, and no
   new message that can cause a pump to move.
 - **SAFETY-013/-014** - an offline autonomous dose gets the same execution state
-  machine and the same outcomes, and the device's own budget still bounds it.
+  machine and the same outcomes, and the Node's own budget still bounds it.
 
 There is **no override, force, or bypass parameter** anywhere in this milestone.
 The maintenance-clear endpoint clears a latched fault record after inspection and
@@ -488,14 +488,14 @@ rhizo_calibration_age_days             gauge
 rhizo_delivery_verify_latency          histogram, stop to classification
 ```
 
-No label carries a plant, device, sensor, or actuator identifier, following the
+No label carries a plant, Node, sensor, or actuator identifier, following the
 existing catalogue. `Metrics::new()` is a process-wide `OnceLock` singleton, so
 tests take `api::health::gauge_lock()` or assert on deltas.
 
 Logs: one structured `warn` per fault outcome carrying the six doses and the
 evidence level; one `error` per `UnexpectedFlow`; one `info` per reconciliation
-resolution. Device events `delivery.fault` and `flow.unexpected` carry the same
-detail through the buffered-event path so an isolated device's faults survive
+resolution. Node events `delivery.fault` and `flow.unexpected` carry the same
+detail through the buffered-event path so an isolated Node's faults survive
 and replay.
 
 These are also the raw material for the product-facing reliability figures - the
@@ -530,8 +530,8 @@ unauthorised flow, tank empty mid-dose, leak mid-dose, witness absent, witness
 invalid, disconnect before actuation, disconnect during actuation, restart
 during actuation, and baseline lost across a reboot.
 
-**Edge integration** - reconciliation after reconnect; a duplicate MQTT result;
-a duplicate `command_id`; an edge restart mid-dose; a TTL expiry with no result;
+**Hub integration** - reconciliation after reconnect; a duplicate MQTT result;
+a duplicate `command_id`; a Hub restart mid-dose; a TTL expiry with no result;
 budget totals after each uncertain outcome; actuator health transitions; and the
 maintenance clear.
 
@@ -548,14 +548,14 @@ maintenance clear.
 
 - [ ] A verified dose reports six distinct doses, an evidence level of
       `flow_measured`, and `delivered_verified`.
-- [ ] A device with no witness reports `delivered_unverified` at `actuated`, and
+- [ ] A Node with no witness reports `delivered_unverified` at `actuated`, and
       its behaviour is byte-identical to pre-M16 for every existing test.
 - [ ] A blocked tube produces `no_flow` on the **first** dose, stops the pump,
       and is not retried.
 - [ ] Continued flow after shutdown latches the actuator and locks the plant with
       an explicit-clear lockout.
 - [ ] Flow with no authorised actuation locks every plant bound to the actuator.
-- [ ] A device lost mid-actuation produces `outcome_unknown`, charges the full
+- [ ] A Node lost mid-actuation produces `outcome_unknown`, charges the full
       `effective_ml`, and is never resolved to zero.
 - [ ] A duplicate or replayed result updates one row and charges once.
 - [ ] No witness input produces `NaN`, an infinity, or a charge below today's.
@@ -563,7 +563,7 @@ maintenance clear.
 - [ ] An invalid witness degrades to `actuated` and never asserts a volume.
 - [ ] `cargo test safety_` passes, including every `safety_023_*` and
       `safety_024_*` test.
-- [ ] The wire changes are additive: pre-M16 fixtures still decode, and an edge
+- [ ] The wire changes are additive: pre-M16 fixtures still decode, and a Hub
       ignoring the `delivery` object behaves as it does today.
 - [ ] Both bare-metal targets still build.
 - [ ] The HIL stages for blocked tube, disconnected tube, empty reservoir,

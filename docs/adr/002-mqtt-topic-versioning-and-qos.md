@@ -6,10 +6,10 @@ Accepted - 2026-08-25. Specified in [docs/protocol/mqtt-v1.md](../protocol/mqtt-
 
 ## Context
 
-MQTT is the seam between devices and the control plane. It is also the seam that
+MQTT is the seam between Nodes and the control plane. It is also the seam that
 must survive the transition from simulator to ESP32 to (eventually) a LoRaWAN
 gateway. Getting the topic grammar and delivery semantics wrong is expensive to
-correct later because devices in the field cannot be re-flashed cheaply.
+correct later because Nodes in the field cannot be re-flashed cheaply.
 
 The decisions needed: namespace and version placement, per-topic QoS, which
 messages are retained, session persistence, envelope shape, and how duplicates
@@ -34,21 +34,21 @@ rhizo/v1/devices/{device_id}/commands/result
 > topics (`telemetry/{soil,weight,tank,pump}`) were replaced by one batched
 > `telemetry` topic plus a separate `actuator` state topic
 > ([ADR-017](017-extensible-measurement-model.md)), and two topics were added for
-> offline autonomy: retained `policy` and device→edge `events`
+> offline autonomy: retained `policy` and Node→Hub `events`
 > ([ADR-015](015-device-offline-autonomy.md)). Nothing was deployed at the time
 > of the change, so no compatibility was owed - see
 > [versioning-policy.md](../protocol/versioning-policy.md) §pre-implementation.
 
-- **Version in the topic, not only the payload.** `rhizo/v1/...` lets a v2 edge
+- **Version in the topic, not only the payload.** `rhizo/v1/...` lets a v2 Hub
   subscribe to both `rhizo/v1/#` and `rhizo/v2/#` during a migration, and lets a
-  v1-only device coexist with v2 devices on the same broker indefinitely. A
+  v1-only Node coexist with v2 Nodes on the same broker indefinitely. A
   payload-only version would force every consumer to parse before it can route.
 - **`device_id` before the message kind.** This orders the tree by the thing that
-  has an owner and a lifecycle. It makes per-device ACLs in Mosquitto a simple
+  has an owner and a lifecycle. It makes per-Node ACLs in Mosquitto a simple
   prefix rule (`topic readwrite rhizo/v1/devices/%u/#`), which is what makes
-  per-device credentials practical in [ADR-012](012-device-identity-and-provisioning.md).
+  per-Node credentials practical in [ADR-012](012-device-identity-and-provisioning.md).
 - **`commands/result` is a single topic**, not one per command type. Results are
-  correlated by `command_id`, not by topic, so the edge subscribes once.
+  correlated by `command_id`, not by topic, so the Hub subscribes once.
 - **One batched `telemetry` topic**, not one per measurement kind. A new kind
   costs an enum variant rather than a topic, an ACL entry, and a firmware topic
   table row; and the sample set from one sampling cycle shares one envelope, so
@@ -56,25 +56,25 @@ rhizo/v1/devices/{device_id}/commands/result
   [ADR-017](017-extensible-measurement-model.md).
 - **`policy` is separate from `config`.** Both are retained and versioned, but
   they have different owners, different validation, and very different safety
-  weight: `config` tunes a device, `policy` authorises it to act alone. Merging
+  weight: `config` tunes a Node, `policy` authorises it to act alone. Merging
   them would mean a telemetry-interval edit and an irrigation-rule edit shared a
   version number and a rollback.
-- **`events` is device→edge only**, and carries buffered history after
+- **`events` is Node→Hub only**, and carries buffered history after
   isolation. It is not a second telemetry channel: it replays what already
-  happened, with device-generated ids, and is deduplicated identically.
+  happened, with Node-generated ids, and is deduplicated identically.
 - **Version is also carried in the payload** (`"v": 1`) as a consistency check.
   A mismatch between topic version and payload version is a rejected message -
   it means something is misconfigured and guessing is worse than refusing.
 
-### Device ID grammar
+### Node ID grammar
 
 ```text
 ^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$        3-32 characters
 ```
 
 Lowercase alphanumerics and hyphens only. This excludes `+`, `#`, `/`, and
-whitespace, which is what prevents a device id from breaking out of its topic
-subtree - a device that could name itself `x/#` would be a topic-injection
+whitespace, which is what prevents a Node id from breaking out of its topic
+subtree - a Node that could name itself `x/#` would be a topic-injection
 vulnerability.
 
 ### QoS per topic
@@ -85,10 +85,10 @@ vulnerability.
 | `status` | 1 | must not be lost - it drives online/offline state |
 | `config` | 1 | must not be lost - it is desired state |
 | `commands/*` | 1 | must not be lost; duplicates handled by `command_id` |
-| `commands/result` | 1 | ledger data; the device retries until acked |
+| `commands/result` | 1 | ledger data; the Node retries until acked |
 
 **QoS 1 everywhere, never QoS 2.** QoS 2's exactly-once guarantee is per-hop and
-per-session; it does not survive a device reboot or an edge restart, which are
+per-session; it does not survive a Node reboot or a Hub restart, which are
 exactly the cases we care about. Real exactly-once has to be built at the
 application layer regardless, so we build it there (`message_id` + the
 persist-and-dedup transaction) and take QoS 1's lower overhead.
@@ -97,8 +97,8 @@ persist-and-dedup transaction) and take QoS 1's lower overhead.
 
 | Topic | Retained | Reasoning |
 |---|---|---|
-| `status` | **yes** | a subscriber must learn device state without waiting for the next heartbeat |
-| `config` | **yes** | a device booting days later must receive current desired state with no edge-side liveness tracking |
+| `status` | **yes** | a subscriber must learn Node state without waiting for the next heartbeat |
+| `config` | **yes** | a Node booting days later must receive current desired state with no Hub-side liveness tracking |
 | `telemetry/*` | **no** | a retained sample would be served as if current to every new subscriber - an actively dangerous stale reading |
 | `commands/*` | **no** | a retained command would be re-delivered on every reconnect forever; the exact opposite of SAFETY-002 |
 | `commands/result` | **no** | results are events, not state |
@@ -109,10 +109,10 @@ protocol, so it is called out explicitly here and asserted by a test (M2-010).
 ### Session persistence
 
 `clean_session = true` (MQTT 3.1.1) / `Clean Start = true` with
-`Session Expiry = 0` (MQTT 5) on **both** devices and the edge.
+`Session Expiry = 0` (MQTT 5) on **both** Nodes and the Hub.
 
 Rationale: a persistent session makes the broker queue commands for an offline
-device and deliver the backlog on reconnect. That is precisely the scenario
+Node and deliver the backlog on reconnect. That is precisely the scenario
 SAFETY-002 exists to prevent. Retained status and config are unaffected by
 session cleanliness, so nothing of value is lost.
 
@@ -159,19 +159,19 @@ The current exhaustive envelope and payload contract is maintained in
 [mqtt-v1.md](../protocol/mqtt-v1.md); this ADR keeps only one compact example.
 
 - **`message_id` is a UUIDv7** - time-ordered, so it sorts usefully as a
-  primary key and gives a cheap sanity check on device clocks, unlike UUIDv4.
-- **`boot_id`** is generated fresh at every device boot. Together with
+  primary key and gives a cheap sanity check on Node clocks, unlike UUIDv4.
+- **`boot_id`** is generated fresh at every Node boot. Together with
   `sequence` it distinguishes "sequence 5 from this boot" from "sequence 5 from
   the boot before the power cut", which a bare sequence number cannot do.
 - **`device_id` is duplicated** in the payload even though the topic carries it.
   A mismatch means misrouting or a spoofing attempt, and the message is rejected.
-- **`clock_synced`** tells the edge whether `device_time_ms` means anything and
+- **`clock_synced`** tells the Hub whether `device_time_ms` means anything and
   drives the SAFETY-002 refusal path in [ADR-013](013-clock-and-time-semantics.md).
 
 ### Deduplication contract
 
 The consumer deduplicates on `message_id` alone. `(device_id, boot_id, sequence)`
-is used only for gap and regression detection, never for dedup, because a device
+is used only for gap and regression detection, never for dedup, because a Node
 that reboots mid-second could legitimately reuse a sequence value while
 `message_id` remains globally unique.
 
@@ -196,14 +196,14 @@ extra safety.
 
 **Persistent sessions with per-message expiry (MQTT 5).** Rejected for V1:
 it makes broker configuration part of the safety argument. Application-level
-`expires_at` checked on the device is auditable, works on any broker, and is
+`expires_at` checked on the Node is auditable, works on any broker, and is
 identical in the simulator.
 
 **Version in the payload only** (`rhizo/devices/...` + `"v": 1`). Rejected:
 forces parse-before-route and makes mixed-version fleets harder.
 
 **Flat topics** (`rhizo/v1/telemetry/soil/{device_id}`). Rejected: breaks the
-one-prefix-per-device ACL rule that makes per-device credentials cheap.
+one-prefix-per-Node ACL rule that makes per-Node credentials cheap.
 
 **Protobuf or CBOR payloads.** Rejected for V1: JSON is debuggable with
 `mosquitto_sub`, which matters enormously while bringing up unfamiliar hardware.
@@ -215,8 +215,8 @@ behind the same types (M14).
 
 Positive:
 
-- One subscription pattern (`rhizo/v1/devices/+/#`) covers everything the edge
-  needs, and per-device ACLs are a one-line Mosquitto rule.
+- One subscription pattern (`rhizo/v1/devices/+/#`) covers everything the Hub
+  needs, and per-Node ACLs are a one-line Mosquitto rule.
 - The "no retained commands, no persistent sessions" pair makes the stale-command
   failure mode structurally impossible rather than merely handled.
 - JSON keeps hardware bring-up debuggable with standard CLI tools.
@@ -236,9 +236,9 @@ Negative, accepted:
 - **A future contributor retains a command topic** while debugging and forgets.
   *Mitigation:* an integration test asserts the broker holds no retained message
   on any `commands/*` topic after a scenario completes (issue M2-010).
-- **Device id spoofing on a shared broker.** A device authenticating as `A` could
+- **Node id spoofing on a shared broker.** A Node authenticating as `A` could
   publish as `B` if ACLs were misconfigured. *Mitigation:* Mosquitto ACL pattern
-  `%u` ties the topic prefix to the authenticated username, plus the edge's
+  `%u` ties the topic prefix to the authenticated username, plus the Hub's
   topic/payload `device_id` consistency check. Issue M0-008.
 
 ## Follow-up

@@ -10,7 +10,7 @@ audit events outrank telemetry and eviction is reported as an explicit gap
 
 ## Goal
 
-Buffer history on the device and replay it idempotently.
+Buffer history on the Node and replay it idempotently.
 
 ## Scope
 
@@ -24,7 +24,7 @@ Buffer history on the device and replay it idempotently.
 
 ## Non-goals
 
-- Edge-side ingestion (M3-016).
+- Hub-side ingestion (M3-016).
 
 ## Dependencies
 
@@ -43,14 +43,14 @@ Generate at buffering time and store it - never derive it at publish time.
 
 **This buffer's overflow policy is not reusable for the pending-result ledger.**
 Evicting the oldest audit event and recording a `history.gap` is correct here:
-the gap tells the edge it is missing a **record**, and the edge can see and
+the gap tells the Hub it is missing a **record**, and the Hub can see and
 reason about that (SAFETY-020). The `command.result` ledger of M9-011 looks
 structurally similar and is not: evicting an unacknowledged result silently
-removes a **quantity the edge's rolling 24-hour budget is derived from**, and the
-edge learns nothing - it simply never hears about water that reached the plant.
+removes a **quantity the Hub's rolling 24-hour budget is derived from**, and the
+Hub learns nothing - it simply never hears about water that reached the plant.
 Under-counting is the direction that waters again too soon. Do not factor the two
 rings into one policy without reading
-[ADR-014](../../adr/014-failure-and-retry-policy.md) §Device-side pending-result
+[ADR-014](../../adr/014-failure-and-retry-policy.md) §Node-side pending-result
 ledger first; sharing the *storage* mechanism is fine, sharing the *overflow
 decision* is not.
 
@@ -98,10 +98,10 @@ Frozen classification and exact remaining evidence: [M9 acceptance inventory](..
 On the M10 bench the node replayed its buffer on every 250 ms loop pass and was
 never acknowledged: about 10,000 `device.events` messages an hour for at least
 nine hours. Its buffer held sequences 1 to 4. Sequence 0 had been acknowledged
-to an Edge database that was later recreated, so Edge never held a prefix from
+to a Hub database that was later recreated, so the Hub never held a prefix from
 0, and events buffered before a reboot were stored under the earlier boot.
 
-Fixed in software: replay batches carry an optional `prefix`, Edge counts the
+Fixed in software: replay batches carry an optional `prefix`, the Hub counts the
 prefix from it, and the firmware paces replays with a 10 s to 5 min backoff
 (protocol §5.13). Host tests cover lost, duplicate, delayed and reordered
 acknowledgements, restored databases and reboots. The ESP32 image builds.

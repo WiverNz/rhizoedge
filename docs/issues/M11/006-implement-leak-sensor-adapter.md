@@ -21,7 +21,7 @@ Detect a leak and refuse everything.
 - `RealLeakSensor` implementing the existing trait
 - Conductive pad or optical, active level configurable
 - **A leak transition published immediately**, not at the next interval
-- The device refuses all water commands while asserted
+- The Node refuses all water commands while asserted
 - Sensor absent or failed produces `null` -> Unknown -> refusal
 
 ## Non-goals
@@ -46,10 +46,10 @@ and a missed leak is not.
 ## Acceptance criteria
 
 - [ ] A leak is detected and published immediately.
-- [ ] The device refuses all water commands while asserted.
+- [ ] The Node refuses all water commands while asserted.
 - [ ] A disconnected sensor produces `null` and a refusal.
 - [ ] Brief debouncing prevents splash false positives without missing a real leak.
-- [ ] The edge locks out within one control tick.
+- [ ] The Hub locks out within one control tick.
 
 ## Verification
 

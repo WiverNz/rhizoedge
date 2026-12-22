@@ -1,4 +1,4 @@
-# Issue M12-005 - Implement the device view
+# Issue M12-005 - Implement the Node view
 
 > **Execution scope, 2026-11-22:** **Status: DEFERRED.** Keep the criteria below open for later hardening/expansion; they do not gate the first supervised plant experiment. See [ROADMAP](../../../ROADMAP.md).
 
@@ -7,12 +7,12 @@
 
 ## Context
 
-Device health, sensor status, config drift, and the firmware hard limits -
+Node health, sensor status, config drift, and the firmware hard limits -
 the latter shown read-only, because they are reported one-way.
 
 ## Goal
 
-Show device state and health.
+Show Node state and health.
 
 ## Scope
 
@@ -20,7 +20,7 @@ Show device state and health.
 - Sample age, sensor presence and health
 - **Config drift shown when desired and applied differ**
 - Hard limits displayed read-only
-- Device events with severity
+- Node events with severity
 - Rename (display name only)
 
 ## Non-goals
@@ -41,7 +41,7 @@ M4-006 detects it.
 
 ## Acceptance criteria
 
-- [ ] Device state and versions render.
+- [ ] Node state and versions render.
 - [ ] Sensor presence and health are distinguishable.
 - [ ] **Config drift is shown when present.**
 - [ ] Hard limits render read-only with no edit control.

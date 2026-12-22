@@ -19,7 +19,7 @@ Support measured calibration of pump flow.
 - `command.calibrate` running the pump for a fixed duration
 - Subject to the same safety validation as a water command
 - Calibration volume counts toward `FIRMWARE_MAX_DAILY_ML`
-- `ml_per_second` stored in device config with a `calibrated_at` date
+- `ml_per_second` stored in Node config with a `calibrated_at` date
 - **Rejected if the standard deviation exceeds 5% of the mean**
 
 ## Non-goals
@@ -43,7 +43,7 @@ peristaltic tubing hardens and flow degrades predictably.
 
 - [ ] Calibration runs the pump for the requested duration.
 - [ ] It passes the same safety checks as a water command.
-- [ ] Its volume counts toward the device daily cap.
+- [ ] Its volume counts toward the Node daily cap.
 - [ ] `ml_per_second` and `calibrated_at` are stored.
 - [ ] **A five-run set with σ above 5% of the mean is rejected.**
 - [ ] A small measured cup dose checks the conservative calibration for the prototype; the fixed 40 ml accuracy campaign is deferred.

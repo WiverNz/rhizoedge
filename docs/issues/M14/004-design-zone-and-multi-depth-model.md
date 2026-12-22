@@ -14,7 +14,7 @@ Design the model without building it.
 
 ## Scope
 
-- A `zone` entity between plant and device: valve, flow target, measurement points
+- A `zone` entity between plant and Node: valve, flow target, measurement points
 - Root-zone aggregation over a depth profile, weighted by root density
 - How the M6 state machine ports to zones
 - The valve-stuck-open failure, which is worse than a stuck pump

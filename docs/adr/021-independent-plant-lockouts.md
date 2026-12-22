@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted - 2026-10-22. Implemented on the edge in five stages between
+Accepted - 2026-10-22. Implemented on the Hub in five stages between
 2026-10-21 and 2026-10-22 (commits `c7dfa76`, `2efa186`, `f1901ad`,
 `5fdbc23`, and the stage-6 change that records this ADR); the history is in
 [docs/reports/M9.md](../reports/M9.md) §14 and §15.
@@ -35,9 +35,9 @@ writer found six ways a latched alarm could disappear with no operator:
 | A | A forward clock step (F-060-51) wrote a held `uncertain` over every plant; when the hold expired the latch was gone |
 | B | A detected leak overwrote `pump_fault` / `no_delivery_detected` / `max_doses_reached`; the operator's leak reset then lifted a fault nobody reset |
 | C | A silent leak sensor (`LeakState::Unknown → Uncertain`) was answered before the sticky lockout and persisted over `leak` (the CI failure in End-to-end run 39663877363; fixed first, §14) |
-| D | A device's `clock_unsynced` refusal, settled in the result transaction, wrote over the latch |
+| D | A Node's `clock_unsynced` refusal, settled in the result transaction, wrote over the latch |
 | E | The automatic clear compared a stale read against a newer write and removed a reason raised in between |
-| F | A command issued or published while a lockout was being recorded reached the device |
+| F | A command issued or published while a lockout was being recorded reached the Node |
 
 C was a gate-order defect and was fixed in place. A, B, D and E are structural:
 any fix inside one column has to choose which fact to drop. F is a race between
@@ -53,12 +53,12 @@ the decision and the MQTT publish.
 | Class | Reasons | Ends | Stored |
 |---|---|---|---|
 | **Latch** | `leak`, `pump_fault`, `no_delivery_detected`, `max_doses_reached`, `unknown` | only by an operator clearing that one reason (F-060-41) | yes |
-| **Hold** | `uncertain` (forward clock step, F-060-51), `clock_unsynced` (a device refused a command for its clock) | only when `hold_until` passes on the edge clock; never by a request | yes |
+| **Hold** | `uncertain` (forward clock step, F-060-51), `clock_unsynced` (a Node refused a command for its clock) | only when `hold_until` passes on the Hub clock; never by a request | yes |
 | **Derived** | `stale_data`, `sensor_fault`, `tank_low`, `daily_limit`, `no_actuator`, and the `uncertain` of an unknown leak, tank, or reconciliation | when the next evaluation no longer derives it (F-060-40) | **never** |
 
 A derived condition is a function of the current inputs; storing it would only
 create a second copy that can disagree with them. `unknown` stands for any
-stored name this edge does not recognise and is a latch: an unexplainable row
+stored name this Hub does not recognise and is a latch: an unexplainable row
 blocks until a person clears it by its exact stored name (SAFETY-012).
 
 ### 2. One row per `(plant_id, reason)`
@@ -161,7 +161,7 @@ is counted once. The `lockouts_total{reason}` counter follows the summary;
 - an unrecognised or blank reason → latch (blank stored as `unknown`), cleared
   by its exact name;
 - a known hold or derived reason with a `lockout_until` → hold, expired or not
-  (the SQL cannot see the edge clock; the reader decides);
+  (the SQL cannot see the Hub clock; the reader decides);
 - a known derived reason with no deadline → dropped, because the next pass
   re-derives it from live inputs;
 - a missing `since` falls back to the plant's `created_at`.
@@ -197,7 +197,7 @@ can disagree with the tank, and then something has to decide which wins.
 databases and discarding the alarms they hold.
 
 **Recall a published command when a lockout appears.** Not possible: MQTT has
-no recall, and the device holds no notion of a plant lockout. See Risks.
+no recall, and the Node holds no notion of a plant lockout. See Risks.
 
 ## Consequences
 
@@ -218,25 +218,25 @@ no recall, and the device holds no notion of a plant lockout. See Risks.
 - **Path F is narrowed, not closed.** Between `authorize_publish` committing and
   the broker taking the message, a newly recorded lockout does not stop that
   message; an accepted QoS 1 message may also be retransmitted after a
-  reconnect. Bounded by the command TTL (the device refuses an expired command),
-  by the device's own leak and tank refusal (protocol §5.8), and by the next
+  reconnect. Bounded by the command TTL (the Node refuses an expired command),
+  by the Node's own leak and tank refusal (protocol §5.8), and by the next
   decision, which refuses at once. Pinned as a test,
   `a_latch_after_authorisation_is_the_window_that_remains`.
-- **The device does not know about plant latches.** `no_delivery_detected`,
-  `pump_fault`, and `max_doses_reached` are edge-side facts; a device whose own
+- **The Node does not know about plant latches.** `no_delivery_detected`,
+  `pump_fault`, and `max_doses_reached` are Hub-side facts; a Node whose own
   checks pass will execute a command that escaped through path F, and an
-  isolated device waters from its offline policy without them (ADR-015). A leak
-  is the exception that the device also refuses on its own.
-- **Device diagnostics are not plant-scoped.** `POST /devices/{id}/commands/calibrate`
-  runs the pump and passes the device's §5.8 gate (leak, tank, hard limits) but
+  isolated Node waters from its offline policy without them (ADR-015). A leak
+  is the exception that the Node also refuses on its own.
+- **Node diagnostics are not plant-scoped.** `POST /devices/{id}/commands/calibrate`
+  runs the pump and passes the Node's §5.8 gate (leak, tank, hard limits) but
   no plant lockout, so a recorded `no_delivery_detected` or `pump_fault` does not
   refuse it. Open question; behaviour unchanged.
 - **`clearable` means two things.** In `GET /plants/{id}`'s `lockout` it means
   "clears by itself"; in `POST /water`'s 409 body it means "needs an operator".
   `lockouts[]` avoids the word (`operator_clearable`). Pre-existing; unchanged.
-- **No edge writer raises `pump_fault` today.** It exists as a latch class, is
-  migrated, displayed, and clearable, but the device's pump refusal
-  (`pump_unavailable`) is not latched by the edge. Pre-existing; unchanged.
+- **No Hub writer raises `pump_fault` today.** It exists as a latch class, is
+  migrated, displayed, and clearable, but the Node's pump refusal
+  (`pump_unavailable`) is not latched by the Hub. Pre-existing; unchanged.
 
 ## Follow-up
 

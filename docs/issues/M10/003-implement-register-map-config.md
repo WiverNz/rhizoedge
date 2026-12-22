@@ -17,7 +17,7 @@ Make probe models configurable.
 ## Scope
 
 - `RegisterMap` with per-field address, count, scale, offset, and signedness
-- Named maps selectable from device config
+- Named maps selectable from Node config
 - A built-in map for a generic 3-in-1 probe
 - Validation of a map at load
 

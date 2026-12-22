@@ -1,12 +1,12 @@
-# Issue M16-007 - Implement the device-side delivery execution state machine
+# Issue M16-007 - Implement the Node-side delivery execution state machine
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-006
 
 ## Context
 
-This is where the feature becomes safety-relevant, and it belongs on the device
+This is where the feature becomes safety-relevant, and it belongs on the Node
 for one reason: latency. A no-flow condition that must stop a pump in under a
-second cannot make a round trip to the edge, so the observation, the decision,
+second cannot make a round trip to the Hub, so the observation, the decision,
 and the actuator all have to be on the same side of the network.
 
 The layer already exists - M11-002's independent run guard, M11-003's latched
@@ -36,7 +36,7 @@ detection, target stop, settle check, and classification.
 
 - Unexpected and continued flow outside a dose. M16-008, because it is a
   different trigger with a different severity.
-- Any edge-side accounting. M16-010 and M16-011.
+- Any Hub-side accounting. M16-010 and M16-011.
 - Retrying anything. ADR-020 §9.
 
 ## Dependencies
@@ -110,7 +110,7 @@ cargo test safety_011
 ## Documentation impact
 
 - `docs/protocol/mqtt-v1.md` §5.8: the baseline step, documented between steps
-  13 and 14 as a device-internal action with no wire representation.
+  13 and 14 as a Node-internal action with no wire representation.
 - PRD 160 §State model, if the machine deviates.
 
 ## Files likely affected

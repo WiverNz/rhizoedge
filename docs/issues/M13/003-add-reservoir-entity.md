@@ -4,7 +4,7 @@
 
 ## Context
 
-Several devices may draw from one tank. Modelling the reservoir explicitly is
+Several Nodes may draw from one tank. Modelling the reservoir explicitly is
 what lets a low level lock out every plant that depends on it.
 
 ## Goal
@@ -16,7 +16,7 @@ Model shared reservoirs.
 - `reservoirs` table with capacity and minimum
 - `devices.reservoir_id` foreign key
 - REST endpoints for reservoirs
-- Level derived from the devices reporting on that reservoir
+- Level derived from the Nodes reporting on that reservoir
 - Migration adding the table and column
 
 ## Non-goals
@@ -29,17 +29,17 @@ Model shared reservoirs.
 
 ## Implementation notes
 
-Additive migration: existing devices get a null `reservoir_id` and behave
-exactly as before, using their own tank reading. Only devices explicitly grouped
+Additive migration: existing Nodes get a null `reservoir_id` and behave
+exactly as before, using their own tank reading. Only Nodes explicitly grouped
 into a reservoir change behaviour.
 
 ## Acceptance criteria
 
-- [ ] Reservoirs can be created and devices assigned.
+- [ ] Reservoirs can be created and Nodes assigned.
 - [ ] The migration is additive and existing behaviour is unchanged.
-- [ ] The reservoir level derives from its devices' readings.
+- [ ] The reservoir level derives from its Nodes' readings.
 - [ ] REST endpoints work.
-- [ ] A device with no reservoir behaves as before.
+- [ ] A Node with no reservoir behaves as before.
 
 ## Verification
 

@@ -2,9 +2,9 @@
 
 This early M12 slice implements a Leptos CSR monitor with event annotations and a
 [desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This workspace
-is independent of the embedded Edge page at `/`, which includes controls.
+is independent of the embedded Hub page at `/`, which includes controls.
 There is no plant binding requirement, MQTT client, command or general
-configuration editor in this dashboard. The power mode is the one device setting.
+configuration editor in this dashboard. The power mode is the one Node setting.
 
 ## Language
 
@@ -16,8 +16,8 @@ origin and browser profile. Clearing the key restores detection on reload.
 
 Dates and decimal separators follow the selection. Times use a 24-hour clock
 in the selected time zone. Native date pickers follow the browser or OS.
-Measurement units, device names, notes, free-text details and CSV data stay
-unchanged. New labels from a newer Edge are shown as received.
+Measurement units, Node names, notes, free-text details and CSV data stay
+unchanged. New labels from a newer Hub are shown as received.
 
 To add a language, copy `src/locales/en.json` to a new language code, translate
 its values and register the code and native name in `LANGUAGES` in
@@ -33,12 +33,12 @@ Each entry shows its type, origin and verification separately.
 
 | Category | Origin | Verification | Comes from |
 |---|---|---|---|
-| Automatic watering | Edge automation, or the device while offline | Confirmed by the device, or interrupted | `watering_events`, `command_results` |
-| Manual device watering | User, through the water action | Confirmed by the device, or interrupted | `watering_events`, `command_results` |
+| Automatic watering | Hub automation, or the Node while offline | Confirmed by the Node, or interrupted | `watering_events`, `command_results` |
+| Manual Node watering | User, through the water action | Confirmed by the Node, or interrupted | `watering_events`, `command_results` |
 | Manual external watering | User, or a classified suspicion | Reported by you, or confirmed by you | `annotations` |
 | Suspected watering | Moisture detector | Suspected, or dismissed | `annotations`, or `watering_events` with mode `detected` |
 | Weather | User | Reported by you | `annotations` |
-| Other | User, or the device event log | Reported by you, or recorded | `annotations`, `device_events` |
+| Other | User, or the Node event log | Reported by you, or recorded | `annotations`, `device_events` |
 
 - **Add an event** with the button, by clicking a time on a chart, or with the A
   key on a focused chart. Choose the type, time, accuracy, duration, water amount,
@@ -47,30 +47,30 @@ Each entry shows its type, origin and verification separately.
   soil changed, maintenance, storm, snow, unusual weather and custom note. Some have
   optional details, such as wind speed, snow depth, or the old and new location.
 - **Edit and delete** your own events. Earlier versions stay in the database.
-  Device records have no edit action.
-- **Filter** by group (watering, weather, device, other) or by category within it
+  Node records have no edit action.
+- **Filter** by group (watering, weather, Node, other) or by category within it
   above the charts. A group shows mixed when only some of its categories show.
   The choice is stored in this browser, per category.
-- **Device events** have their own categories: lifecycle (start, restart,
+- **Node events** have their own categories: lifecycle (start, restart,
   shutdown, sleep, wake), connectivity and recovery. The events of one restart,
-  reconnection or sleep share one marker, with how long the device was away, the
-  restart reason when the device reported one, and what was reconciled; repeats
+  reconnection or sleep share one marker, with how long the Node was away, the
+  restart reason when the Node reported one, and what was reconciled; repeats
   are counted. Click the marker to list each event with its time. The event list
   keeps every record listed for the range. Sleeps that end as announced are left out
   of both, or a node that wakes every 30 s would hide everything else. A late or missed wake
   and a change of the power mode are shown. The export has every sleep and wake.
-- **Export events** saves the timeline and device events as CSV.
+- **Export events** saves the timeline and Node events as CSV.
 
-A pump run is listed only after the device reported it. A command that was
-refused, expired or never answered is not a run. The device reports no start
+A pump run is listed only after the Node reported it. A command that was
+refused, expired or never answered is not a run. The Node reports no start
 time, so the start is the report time minus the run time, kept inside the period
-in which the command was valid. The amount is the device's estimate.
+in which the command was valid. The amount is the Node's estimate.
 
 ### Adding an event type
 
 Types live in one place, the registry in
 [`event_types.rs`](../../crates/edge-controller/src/event_types.rs). Add an entry
-with an id, label, category, icon and details, and rebuild Edge. Neither the
+with an id, label, category, icon and details, and rebuild the Hub. Neither the
 database nor the dashboard needs a change: the dashboard reads
 `GET /api/v1/event-types` for names, form fields and icons. An icon or category it
 does not know appears as a plain marker under Other events.
@@ -81,7 +81,7 @@ dismissed, so a new type cannot present a guess as a fact.
 
 ### Suspected waterings
 
-Off by default. Set `RHIZO_EDGE__ANNOTATIONS__DETECT_WATERING=true` on Edge. It
+Off by default. Set `RHIZO_EDGE__ANNOTATIONS__DETECT_WATERING=true` on the Hub. It
 looks every five minutes for a sudden rise in soil moisture that lasts, and only
 writes a suspected event. It never waters, and nothing in the control path reads
 its events. It compares the 20 minutes before a rise with minutes 10 to 25 after
@@ -104,27 +104,28 @@ changed here.
 
 ### What may write
 
-The dashboard can create, change and delete annotations and set the power mode, and
-nothing else. Caddy passes `POST`, `PUT` and `DELETE` only for annotation paths and
-`PUT` for `/devices/{id}/power`, only for a loopback host name, and only when `Origin` is the dashboard itself. Bodies are limited to
-16 KB. Edge checks the origin again and answers a browser preflight only for
+The dashboard can create, change and delete annotations, set the power mode and set
+names, and nothing else. Caddy passes `POST`, `PUT` and `DELETE` only for annotation paths and
+`PUT` for `/devices/{id}/power`, and `PATCH` for the names of the Hub, a Node or a
+Component, only for a loopback host name, and only when `Origin` is the dashboard
+itself. Bodies are limited to 16 KB. The Hub checks the origin again and answers a browser preflight only for
 `[api].cors_allowed_origins`. There is no login: anyone who can reach the port on
-this computer can edit events and change the power mode.
+this computer can edit events and names and change the power mode.
 
 ## Using the dashboard
 
-- **Devices.** All registered nodes stay selectable. The dashboard remembers
+- **Nodes.** All registered nodes stay selectable. The dashboard remembers
   the selected ID in `rhizo-ui-device`. An explicit sleep announcement shows
   Sleeping and the expected wake time when available. Last contact refers to
-  the registry. Each measurement has its own timestamp and age. If Edge is
+  the registry. Each measurement has its own timestamp and age. If the Hub is
   unreachable, the open page retains the last response and shows Unknown.
-- **Power.** Always on, or sleep with a wake every 30 s to 60 min. The device changes
+- **Power.** Always on, or sleep with a wake every 30 s to 60 min. The Node changes
   over without a restart: at once when it is awake, at its next wake when it sleeps.
-  The list shows what the device reports, or your choice until then. The change
-  also disables the pump, because Edge does not store its calibration. The page
-  asks first if the device has one.
+  The list shows what the Node reports, or your choice until then. The change
+  also disables the pump, because the Hub does not store its calibration. The page
+  asks first if the Node has one.
 - **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
-  The range stays when you switch devices. This browser or desktop profile
+  The range stays when you switch Nodes. This browser or desktop profile
   saves the selection in `rhizo-ui-range`. Presets move with the current time.
   If the newest soil measurement has fallen outside the preset, the dashboard
   shows the same duration ending at that measurement and labels the change.
@@ -133,7 +134,7 @@ this computer can edit events and change the power mode.
   Custom ranges keep both UTC timestamps and the last live preset. Zoom is
   temporary. Reloading restores the selected range before zooming.
 - **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not
-  change how often a device measures. See the
+  change how often a Node measures. See the
   [list of intervals](../../docs/architecture/configuration-model.md#intervals-which-setting-does-what).
 - **Reading a chart.** Hover for the value and time. The crosshair moves in all
   charts together. Hatching means no valid sample, red means the sensor
@@ -148,11 +149,15 @@ this computer can edit events and change the power mode.
   in this browser only.
 - **Export CSV.** Every stored soil sample in the range shown, not the reduced
   points: UTC receipt time, value, unit, quality, calibration reference,
-  origin, device time, boot ID and sequence. Faults, suspect samples and replay
+  origin, Node time, boot ID and sequence. Faults, suspect samples and replay
   are included, with an empty value where there was none.
 
-Ranges over 24 hours, events and export need an Edge with the `series` and
-`export` routes. With an older Edge the dashboard says so, disables those
+The **Names** panel sets a custom name for the Hub, the selected Node and each of
+its Components. The technical ID stays visible, and an empty name removes the
+name. An older Hub without names hides the panel.
+
+Ranges over 24 hours, events and export need a Hub with the `series` and
+`export` routes. With an older Hub the dashboard says so, disables those
 controls and keeps working for the last 24 hours.
 
 ## Persistent local dashboard
@@ -179,36 +184,36 @@ bash scripts/telemetry.sh stop
 [Compose](../../deploy/docker-compose.telemetry.yml) manages only Caddy and
 its static assets in a dedicated project. It connects to the existing
 `rhizo-edge_rhizo` network and resolves `edge-controller:8080`. Keep the
-existing Edge and MQTT containers on this Docker daemon. Do not start the
+existing Hub and MQTT containers on this Docker daemon. Do not start the
 whole base Compose stack to run the dashboard. It includes a simulator.
-The dashboard starts none. Previously recorded simulator devices may still
+The dashboard starts none. Previously recorded simulator Nodes may still
 appear in the registry. Without a saved selection, the dashboard prefers a fresh online node, then the most recent contact.
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
-GETs for the device list, latest readings, history, series, timeline and exports,
-and writes for annotations and the power mode only. No Edge CORS change
+GETs for the Node list, latest readings, history, series, timeline and exports,
+and writes for annotations, the power mode and names only. No Hub CORS change
 or extra host API port is needed. Keep any existing host API mapping on
-loopback. Edge owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
+loopback. The Hub owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
 For a separate upstream check, run
 `curl -fsS http://127.0.0.1:18081/api/v1/devices`. An HTTP 502 indicates
-an unavailable upstream. A 404 for history on a registered device usually
-means the running Edge predates the device history route.
+an unavailable upstream. A 404 for history on a registered Node usually
+means the running Hub predates the Node history route.
 
-### Existing Edge database
+### Existing Hub database
 
-A dashboard rebuild never rebuilds Edge. Events, export and ranges over 24 hours
-need the current Edge. While this is a prototype, schema changes go straight into
-`migrations/edge/0001_initial.sql`, so Edge refuses an older database with
+A dashboard rebuild never rebuilds the Hub. Events, export and ranges over 24 hours
+need the current Hub. While this is a prototype, schema changes go straight into
+`migrations/edge/0001_initial.sql`, so the Hub refuses an older database with
 `migration 1 was previously applied but has been modified`. Add the missing
-tables and indexes to that database and record the new checksum, with Edge
+tables and indexes to that database and record the new checksum, with Hub
 stopped and the volume backed up. Never clear the volume to get past the message.
 
 ### After reboot
 
 All three services need `restart: unless-stopped` and the same running Docker
 daemon. A deliberate stop persists across restarts. Use `start` to re-enable
-the dashboard. Use the instructions for the daemon that already owns Edge.
+the dashboard. Use the instructions for the daemon that already owns Hub.
 
 - **Docker Engine inside WSL2**. With [systemd enabled](https://learn.microsoft.com/en-us/windows/wsl/systemd),
   check `systemctl is-enabled docker` and use `sudo systemctl enable --now docker`
@@ -241,21 +246,21 @@ bash ui/rhizo-ui/demo.sh
 
 Wait for Trunk to report that it is listening. Open <http://localhost:18081/>
 or <http://127.0.0.1:18081/> in Windows Chrome. The launcher uses curl to
-check Edge readiness, simulator registration and the first persisted sample
+check Hub readiness, simulator registration and the first persisted sample
 before starting Trunk. It times out after about 45 seconds if these fail.
 The demo uses a loopback Mosquitto container on 19883, a fresh
-temporary SQLite database, Edge on 18080 and a soil-only simulator with no
+temporary SQLite database, Hub on 18080 and a soil-only simulator with no
 actuators on control port 19090. Ctrl+C stops the processes and broker.
 The temporary directory printed at startup retains the demo data.
 
-## Development with Trunk against an existing Edge
+## Development with Trunk against an existing Hub
 
-Use the updated Edge binary for history. In the existing Edge configuration,
+Use the updated Hub binary for history. In the existing Hub configuration,
 include the exact Trunk origin you open (`http://127.0.0.1:18081` or
 `http://localhost:18081`) in `[api].cors_allowed_origins`.
-Preserve existing origins. The Edge API has no authentication and allowed
+Preserve existing origins. The Hub API has no authentication and allowed
 origins can access other endpoints too. Only allow trusted origins.
-Use the running Edge's URL without a trailing slash. For example, for the
+Use the running Hub's URL without a trailing slash. For example, for the
 local Compose API on port 8089, run from the repository root instead of the demo.
 
 ```bash
@@ -265,25 +270,25 @@ unset NO_COLOR
 RHIZO_UI_EDGE=http://127.0.0.1:8089 trunk serve --address 127.0.0.1 --port 18081
 ```
 
-Select the device at <http://127.0.0.1:18081/>. The URL is compiled into
-WASM, defaulting to the demo API. Rebuild when changing Edge instances.
-Do not start a second Edge on the same broker or reuse simulator identities
+Select the Node at <http://127.0.0.1:18081/>. The URL is compiled into
+WASM, defaulting to the demo API. Rebuild when changing Hub instances.
+Do not start a second Hub on the same broker or reuse simulator identities
 for hardware.
 
 ## Data and limits
 
 Every 10 seconds the client reads `GET /api/v1/devices` and the selected
-device's `measurements/latest`. It also reads `measurements/series` with either
+Node's `measurements/latest`. It also reads `measurements/series` with either
 `minutes=60` or RFC 3339 `start` and `end`, all under `/api/v1/devices/{id}/`.
 Long ranges refresh less often, at most every 5 minutes, and a finished fixed
 range is read once.
 
-The history is complete for every range. Edge reduces it to at most about 720 points per stream. Up to one hour at
+The history is complete for every range. The Hub reduces it to at most about 720 points per stream. Up to one hour at
 the 10 second interval shows every sample. Longer ranges show the mean of each
 period with its minimum to maximum band. Statistics always cover every plotted
 sample. A period is never averaged across a calibration change.
 
-A line runs on through sleep that the device announced, if it woke within a minute of
+A line runs on through sleep that the Node announced, if it woke within a minute of
 the announced time. A note under the chart says so. It breaks after any other silence
 of 1.5 telemetry intervals, at every fault,
 invalid, suspect or replayed sample, and when quality or calibration changes.
@@ -291,7 +296,7 @@ Breaks inside a reduced period, sleep included, are counted in its tooltip. Noth
 interpolated. The limit uses the current interval, so data recorded at a slower
 interval appears as separate dots.
 
-Events are the connection, sleep, restart and rejected reading rows that Edge
+Events are the connection, sleep, restart and rejected reading rows that Hub
 recorded. At most 200 are listed, from the newest 200,000 event rows. The
 event list says when older ones were not searched. A request that would read
 more than 3 million rows is refused with `range_too_dense`.
@@ -300,11 +305,11 @@ Samples are kept for 30 days, 1 minute summaries for a year and 15 minute summar
 for good, by default. Wide ranges read summaries. Zooming in asks for that interval
 again, with every sample if it is recent. Where only summaries are left the page says
 so. **Partial history** appears only when retention deleted a part of the range, or an
-older Edge cut its answer. See [storage](../../docs/architecture/deployment-model.md#4-storage-sizing-and-retention).
+older Hub cut its answer. See [storage](../../docs/architecture/deployment-model.md#4-storage-sizing-and-retention).
 
 `measurements/history` returns raw rows for 1 to 1440 minutes, with a flag when more
 than 30,000 exist. The dashboard uses it when `series` is missing.
-Times are when Edge received each sample.
+Times are when the Hub received each sample.
 
 Source labels use firmware version, declared capabilities and stream identity.
 M10 SEN0601 inference also checks for three concurrent channels when samples
@@ -316,7 +321,7 @@ firmware replaces it with VWC. The original register value cannot be recovered.
 The chart uses the reported values. Calibration references appear when the
 latest sample is also in the range shown.
 
-**Uncalibrated** marks values that the device reported without a calibration.
+**Uncalibrated** marks values that the Node reported without a calibration.
 For the SEN0601 these are raw register values, not verified measurements. The
 dashboard shows no thresholds and gives no watering advice.
 
@@ -336,13 +341,13 @@ trunk build
 ```
 
 In Chromium select each range, check the Simulator labels, then watch the
-receipt time advance. The Network panel should show only GETs to Edge.
+receipt time advance. The Network panel should show only GETs to the Hub.
 
 ## Windows Chrome regression
 
 Run from the repository root in Windows PowerShell with Python and Chrome
 installed. For the persistent service, check same-origin reads, the static
-bundle, proxy restrictions and charts for the selected device.
+bundle, proxy restrictions and charts for the selected Node.
 
 ```powershell
 python -m pip install --target ui/rhizo-ui/target/browser-test playwright
@@ -359,9 +364,9 @@ python -X utf8 ui/rhizo-ui/tests/windows_demo.py
 ```
 
 The interaction checks need only the served page. They answer every API call
-themselves, so they touch no Edge or device. They cover ranges, gaps, hover,
+themselves, so they touch no Hub or Node. They cover ranges, gaps, hover,
 zoom, keyboard, events, themes, time zones, late answers, reconnects, export and an
-older Edge. `--url` selects another address.
+older Hub. `--url` selects another address.
 
 ```powershell
 python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
@@ -394,14 +399,14 @@ uses this probe to read telemetry.
 - **No automatic weather.** Storms, snow and unusual weather are entered by hand. The
   database keeps the origin `external` and the verification `source_reported` free for a
   later import. Nothing writes them yet.
-- **One device per event.** Enter a storm once for each device it concerns.
+- **One Node per event.** Enter a storm once for each Node it concerns.
 - **Plant moved is a record only.** The old and new location are text. It does not change
   a binding, and the plant has no stored location.
 - An event can last at most 7 days. Enter a longer one in parts.
 - An entry from the plant loop's own detector cannot be dismissed here.
 - Real pump runs have not been seen yet. See
   [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).
-- The URL contains neither device nor range. Selections are local to the browser profile.
+- The URL contains neither Node nor range. Selections are local to the browser profile.
 - No table of samples in the page. Use the arrow keys or the CSV export.
 - The chart does not mark which of several sensors an isolated event concerned,
   except for rejected readings.

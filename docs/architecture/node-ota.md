@@ -1,0 +1,260 @@
+# Secure firmware updates for Nodes
+
+**Status:** proposed ([ADR-026](../adr/026-node-firmware-updates.md)). No OTA code
+exists. Moving a Node to two slots needs one USB flash and the owner's approval.
+Sources were read on 2026-12-22.
+
+## What our boards allow
+
+All five boards have 4 MB of flash ([DFRobot][df], [Olimex][olimex],
+[Seeed][seeed]; the C3-DevKitM-1 and Pico 2 WH from our inventory).
+
+| Board | Mechanism | Automatic rollback | Secure Boot | USB recovery |
+|---|---|---|---|---|
+| ESP32-C3-DevKitM-1 | ESP-IDF, two app slots | Yes, with bootloader rollback enabled | v2, RSA-3072, chip v0.3 or newer. Ours is v1.1 | Yes |
+| FireBeetle 2 ESP32-C6 | the same | Yes | v2, RSA-3072 or ECDSA | Yes |
+| XIAO ESP32-C6 | the same | Yes | the same | Yes |
+| Olimex ESP32-C6-DevKit-Lipo | the same | Yes | the same | Yes |
+| Raspberry Pi Pico 2 W | RP2350 boot ROM A/B partitions, or `embassy-boot-rp` | Yes, two variants below | Signed boot through OTP | Yes, BOOTSEL |
+
+Nothing in this table has been tried on our hardware.
+
+### ESP32 (ESP-IDF v5.5.1, `esp-idf-svc` 0.52.1)
+
+- The new image starts once as `PENDING_VERIFY`. If it is not confirmed, the
+  next start returns to the old image. A power loss during the first start also
+  rolls back ([OTA][idf-ota]).
+- Waking from deep sleep is a start as well. **The image must be confirmed
+  before the first sleep.**
+- `esp-idf-svc` has the calls we need: `initiate_update`, `write`, `activate`,
+  `mark_running_slot_valid`, `mark_running_slot_invalid_and_reboot`
+  ([source][svc-ota]).
+- OTA cannot replace the bootloader ([bootloader][idf-boot]). A bootloader option
+  such as rollback therefore has to be right at the USB flash.
+
+Today there is a single `factory` slot. Proposed layout, with NVS at its present
+place so that identity, daily total and calibration can survive:
+
+| Partition | Offset | Size |
+|---|---|---|
+| `otadata` | `0xd000` | `0x2000` |
+| `phy_init` | `0xf000` | `0x1000` |
+| `ota_0` | `0x10000` | `0x1e0000` (1,966,080 bytes) |
+| `ota_1` | `0x1f0000` | `0x1e0000` |
+| `nvs` | `0x3d0000` | `0x30000` |
+
+| Image today | Size | Free in a slot |
+|---|---|---|
+| ESP32-C3 | 1,694,704 bytes | 13.8 % |
+| ESP32-C6 | 1,727,328 bytes | 12.1 % |
+
+**This is the main hardware limit.** Signature code and an HTTP client must fit in
+about 240 KB. CI should fail when an image leaves less than 5 % free. Ways out:
+size optimisation, fewer ESP-IDF features, or a board with 8 MB.
+
+### Raspberry Pi Pico 2 W
+
+The image is about 700 KB, so two slots fit easily. The state region at the end
+of flash stays outside both slots.
+
+| Variant | For | Against |
+|---|---|---|
+| Boot ROM A/B with "try before you buy" | No extra bootloader. Same method as the [official example][pico-ota] | The new image must confirm within 16.7 s. Wi-Fi, MQTT and a Hub answer may take longer. The example also uses two partitions for the radio firmware |
+| [`embassy-boot-rp`][eboot] | Rust. Supports Ed25519 checks and `mark_booted` at a time we choose | An additional bootloader of our own |
+
+First choice to try: `embassy-boot-rp`, because the Node then confirms after the
+same checks as on ESP32. M13-028 tests both on the board before a decision. Open
+questions: behaviour on power loss during the slot change, and its use together
+with RP2350 signed boot.
+
+## Common design
+
+```mermaid
+flowchart LR
+  D[Developer or CI] -->|build| S[Offline signing]
+  S -->|image, manifest, signature| R[Artifact registry on the Hub]
+  R -->|HTTP, local network| N[Node]
+  N -->|state and progress over MQTT| H[Edge Controller]
+  H --> R
+```
+
+`node-app` gets one trait, `FirmwareSlot`, with `begin`, `write`, `finish`,
+`activate`, `confirm` and `reject`. All decisions are in the shared,
+host-tested code. Each firmware family implements only the slot access.
+
+### Signed manifest
+
+```json
+{
+  "schema": 1,
+  "product": "rhizo-node",
+  "version": "0.1.3",
+  "release": 17,
+  "security_epoch": 3,
+  "board": "firebeetle2-esp32c6",
+  "board_revisions": ["1.0"],
+  "chip": "esp32c6",
+  "min_chip_revision": "0.0",
+  "layout": 2,
+  "size": 1727328,
+  "sha256": "9f2c...",
+  "min_hub_protocol": 1,
+  "state_schema": 5,
+  "key_id": "release-2027a"
+}
+```
+
+The signature is Ed25519 over the exact manifest bytes. The manifest contains
+the image hash, so one small signature covers everything on both chip families.
+The firmware holds the current and the next public key. The private key is
+never on the Hub, a Node, or in the Cloud.
+
+### Registry on the Hub
+
+- Artifacts in a folder of the Hub's data volume, metadata in SQLite.
+- Import by file, no internet needed. The Hub checks the signature on import.
+  This is for early errors only. The Node's own check is the one that counts.
+- It keeps the installed, the previous and the newest version of each board.
+  An artifact in use cannot be deleted.
+- Nodes download from a separate read-only HTTP port. The management API stays
+  unreachable from the Node network. Images hold no secrets, because Wi-Fi and
+  MQTT credentials are in NVS.
+
+### Update of one Node
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant H as Hub
+  participant N as Node
+  U->>H: Update this Node
+  H->>H: role, board, version, no other update
+  H->>N: update command with signed manifest
+  N->>N: signature, board, epoch, size, pump off
+  N->>H: accepted
+  loop blocks
+    N->>H: HTTP GET
+    N->>N: write the inactive slot, hash
+    N->>H: progress
+  end
+  N->>N: compare SHA-256, select slot, restart
+  N->>N: self-test with the pump disabled
+  N->>H: status with the new version
+  H->>N: time and acknowledgement
+  N->>N: confirm the image
+  N->>H: update completed
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Downloading: signed manifest accepted
+  Downloading --> Idle: cancelled, failed, power lost
+  Downloading --> Verified: size and SHA-256 match
+  Verified --> Trial: restart into the new slot
+  Trial --> Confirmed: self-test passed
+  Trial --> RolledBack: failed, 5 min over, any restart
+  Confirmed --> Idle
+  RolledBack --> Idle: the Hub sees the old version
+```
+
+**Self-test.** Outputs are off, stored state is readable, watchdog runs, Wi-Fi
+and MQTT connect and the Hub acknowledges. A broken sensor does not fail the
+update, otherwise a loose cable would block every repair. If the Hub vanishes
+during the trial, the Node goes back after five minutes. That is harmless.
+
+### Safety during an update
+
+- The Node refuses an update while the pump runs or a dose is open.
+- From acceptance to confirmation the pump is disabled and watering commands are
+  refused with `updating`. Offline watering also pauses.
+- After every start the pump is off and stays disabled until the Hub enables it
+  with a newer configuration. This rule exists.
+- Lamps go off at the restart. Their lease ends anyway if the Hub is lost.
+- The daily total, open doses and command IDs survive the update. An image that
+  cannot read the stored state must fail its self-test, never start from zero.
+- **The old image must still read the state after a rollback.** A release may add
+  fields, but may not remove or reinterpret them until the next release.
+- A battery Node stays awake for the update, with its own limit of 10 minutes,
+  and only above a minimum voltage if it can measure one.
+
+### Failures
+
+| Failure | Result |
+|---|---|
+| Download interrupted | The running image is untouched. The next try starts from zero, which is acceptable for 2 MB on a local network |
+| Power lost while downloading | The same |
+| Power lost while selecting the slot | Old or new image. Must be tested on the board |
+| New image crashes, hangs or cannot connect | Rollback |
+| Wrong board, bad signature or hash | Refused before the slot is selected |
+| Both images unusable | USB recovery |
+| Hub lost during the trial | Rollback after five minutes |
+
+### Downgrade and recovery
+
+- A Node accepts only a higher `release`, and never a lower `security_epoch`.
+  The highest confirmed epoch is stored in NVS.
+- Automatic rollback to the previous image is always allowed.
+- An intended downgrade needs a **recovery permit**: a signature by the offline
+  key for one `device_id`, one image hash and one expiry date.
+- USB flashing with physical access always works in this phase. Someone who can
+  open the case is outside the protection until Secure Boot is on.
+- ESP32 anti-rollback in eFuse is irreversible and limited to a 16-bit counter. It is
+  not used in the prototype.
+
+### Staged rollout, later
+
+One Node, then 10 %, then the rest. At most two Nodes at a time and never two
+that serve the same plant. The first rollback or missing confirmation stops the
+rollout. Continuing needs a separate approval. Stop is always one click.
+
+## Secure Boot, later
+
+Secure Boot v2 stops a changed image that arrives over USB, too. It burns eFuses,
+losing the key is final, the bootloader grows and the partition offsets may move
+([C6][sb-c6], [C3][sb-c3]). On RP2350 a wrong OTP setting can make the board
+unusable ([picotool][picotool]). It is therefore M14-014: first on a spare
+board, never as a side effect of an OTA issue.
+
+## Updating the Hub
+
+Separate mechanism, separate artifacts, separate approval (M13-030).
+
+- Today: build the containers, replace them, keep the data volume.
+- Next: signed release images, a database backup before the change, start,
+  health check, and return to the previous images **and** the backup on failure.
+- Schema changes make an old program unable to read a new database, so a
+  program rollback without the backup is not a rollback.
+- Hub and Node versions may differ by one release. Update the Hub first.
+- Nodes keep their local safety while the Hub is down. Running doses end by
+  their own timer.
+
+## Alternatives considered
+
+| Option | Decision |
+|---|---|
+| Firmware in MQTT messages | No. It loads the broker, needs its own ordering and would share the path of commands |
+| ESP-IDF signed apps instead of our own manifest | Not alone. It does not cover the RP2350 or our board and release checks. Can be added with Secure Boot |
+| Small recovery image plus one large slot | Not now. More space, but no return to the previous version |
+| Differential updates | Not now. Saves traffic, not slot size |
+| Pushing over USB only | Stays as recovery |
+
+## Checks that need hardware
+
+1. NVS content survives the change to two slots.
+2. Rollback after a crash, a hang and a power cut in each phase.
+3. Confirmation before the first deep sleep.
+4. The pump output stays at stop during download, restart and rollback.
+5. RAM and time while downloading on C3, C6 and RP2350.
+
+[df]: https://wiki.dfrobot.com/SKU_DFR1075_FireBeetle_2_Board_ESP32_C6
+[olimex]: https://www.olimex.com/Products/IoT/ESP32-C6/ESP32-C6-DevKit-Lipo/open-source-hardware
+[seeed]: https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/
+[idf-ota]: https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32c6/api-reference/system/ota.html
+[idf-boot]: https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32c6/api-guides/bootloader.html
+[svc-ota]: https://docs.rs/crate/esp-idf-svc/latest/source/src/ota.rs
+[pico-ota]: https://github.com/raspberrypi/pico-examples/tree/master/pico_w/wifi/ota_update
+[eboot]: https://github.com/embassy-rs/embassy/tree/main/embassy-boot-rp
+[sb-c6]: https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32c6/security/secure-boot-v2.html
+[sb-c3]: https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32c3/security/secure-boot-v2.html
+[picotool]: https://github.com/raspberrypi/picotool

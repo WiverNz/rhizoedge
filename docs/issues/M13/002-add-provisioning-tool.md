@@ -4,19 +4,19 @@
 
 ## Context
 
-ADR-012: per-device credentials mean per-device provisioning. Ten devices by
+ADR-012: per-Node credentials mean per-Node provisioning. Ten Nodes by
 hand is ten opportunities to reuse a password.
 
 ## Goal
 
-Make adding a device a single command.
+Make adding a Node a single command.
 
 ## Scope
 
 - `rhizo-provision new` generating a `device_id` and 32-byte password
 - Updating the Mosquitto password file and triggering a reload
 - Emitting ready-to-paste serial provisioning commands
-- **Refusing to overwrite an existing device without `--force`**
+- **Refusing to overwrite an existing Node without `--force`**
 - `list`, `revoke`, `rotate`
 - **Never reusing a password**
 
@@ -31,21 +31,21 @@ Make adding a device a single command.
 ## Implementation notes
 
 The overwrite refusal prevents the most likely operator error: re-running
-`new` for an existing device and silently invalidating its credentials while it
+`new` for an existing Node and silently invalidating its credentials while it
 is deployed in a pot on a high shelf.
 
-`revoke` marks the device retired rather than deleting it, so history stays
+`revoke` marks the Node retired rather than deleting it, so history stays
 attributable.
 
 ## Acceptance criteria
 
 - [ ] `new` produces working credentials in one command.
 - [ ] The broker reloads without a restart.
-- [ ] **Re-running for an existing device is refused without `--force`.**
+- [ ] **Re-running for an existing Node is refused without `--force`.**
 - [ ] Passwords are never reused.
-- [ ] `revoke` removes credentials and marks the device retired.
-- [ ] `rotate` works on a deployed device.
-- [ ] `list` shows devices without exposing passwords.
+- [ ] `revoke` removes credentials and marks the Node retired.
+- [ ] `rotate` works on a deployed Node.
+- [ ] `list` shows Nodes without exposing passwords.
 
 ## Verification
 

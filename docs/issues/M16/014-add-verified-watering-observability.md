@@ -29,8 +29,8 @@ figures are derivable.
 - Structured logs: one `warn` per fault outcome carrying the six doses and the
   evidence level; one `error` per `UnexpectedFlow`; one `info` per
   reconciliation resolution.
-- The device events `delivery.fault` and `flow.unexpected` surfaced in the
-  device history.
+- The Node events `delivery.fault` and `flow.unexpected` surfaced in the
+  Node history.
 - A documented derivation for each product figure, as a query, in the PRD.
 
 ## Non-goals
@@ -49,7 +49,7 @@ figures are derivable.
 
 Cardinality is bounded by construction: `outcome` has the taxonomy's variants,
 `evidence_level` five, `unknown_reason` five, `health` four, `resolution` two. No
-label carries a plant, device, sensor, or actuator identifier - a home with forty
+label carries a plant, Node, sensor, or actuator identifier - a home with forty
 plants would otherwise multiply every series by forty, which is why the existing
 catalogue does not do it either.
 
@@ -64,7 +64,7 @@ record `effective_ml - measured_ml`, so positive is under-delivery. Document it,
 because a histogram whose sign nobody remembers gets read backwards during the
 one incident it was built for.
 
-The device events go through the buffered ring, so an isolated device's delivery
+The Node events go through the buffered ring, so an isolated Node's delivery
 faults survive the isolation and replay - a fault that only exists while the
 network is up misses the outages it matters most during.
 
@@ -72,10 +72,10 @@ network is up misses the outages it matters most during.
 
 - [ ] Every metric is registered, documented in the catalogue, and
       bounded-cardinality.
-- [ ] No metric label carries a plant, device, sensor, or actuator identifier.
+- [ ] No metric label carries a plant, Node, sensor, or actuator identifier.
 - [ ] `rhizo_delivery_error_ml`'s sign convention is documented.
 - [ ] Fault outcomes log once, with the six doses and the evidence level.
-- [ ] Device delivery faults appear in the device history and replay after
+- [ ] Node delivery faults appear in the Node history and replay after
       isolation.
 - [ ] Each product figure in PRD 160 has a documented derivation and needs no
       schema change.

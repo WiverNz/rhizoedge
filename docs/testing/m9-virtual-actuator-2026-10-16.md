@@ -4,9 +4,9 @@ Logical execution and real NVS only. No GPIO/HIL claim. See [M9 report](../repor
 
 ## Executed-dose power-cycle duplicate
 
-ID: `3b740075-5b65-4174-9350-418a3c6daaf7`. Two canonical deliveries, one virtual execution, two identical terminal results, two Edge ACKs. One 4 ml Edge accounting contribution. No retry for more than two 15-second intervals after ACK. User confirmed full USB removal, >=10-second wait and reconnect.
+ID: `3b740075-5b65-4174-9350-418a3c6daaf7`. Two canonical deliveries, one virtual execution, two identical terminal results, two Hub ACKs. One 4 ml Hub accounting contribution. No retry for more than two 15-second intervals after ACK. User confirmed full USB removal, >=10-second wait and reconnect.
 
-Pre/post Edge query results were identical:
+Pre/post Hub query results were identical:
 
 ```json
 {"commands": [{"command_id": "3b740075-5b65-4174-9350-418a3c6daaf7", "device_id": "plant-node-579814", "plant_id": "m9-virtual-bench-20261016", "kind": "water", "requested_ml": 4.0, "mode": "manual", "issued_at": 1792131324081, "expires_at": 1792131444081, "status": "completed", "published_at": 1792131324081, "settled_at": 1792131325330, "reason": null}]}
@@ -16,7 +16,7 @@ Pre/post Edge query results were identical:
 
 ## Saturation campaign C (corrected NVS layout)
 
-Baseline 21 simulated ml. Edge stopped, MQTT remained running. Each command was issued once only after the previous expected response and durable commit were verified.
+Baseline 21 simulated ml. Hub stopped, MQTT remained running. Each command was issued once only after the previous expected response and durable commit were verified.
 
 | # | Command ID | Outcome | Durable slot |
 |---:|---|---|---|
@@ -43,40 +43,40 @@ Exactly 15 virtual executions. Sixteenth refusal occupies reserved slot; sevente
 
 ## ACK recovery and final database reconciliation (October 17)
 
-Real Edge ACKs removed the 16 table entries in order, one matching ID per ACK:
+Real Hub ACKs removed the 16 table entries in order, one matching ID per ACK:
 16→15→14→13→12→11→10→9→8→7→6→5→4→3→2→1→0.
 At 15 entries the reserved threshold still refuses execution; at 14 there is
-normal capacity again. No entry disappeared before its own ACK. Device total
+normal capacity again. No entry disappeared before its own ACK. Node total
 remained 36 ml. Independent SQLite queries found exactly 16 terminal-result
 rows for these IDs and 15 completed watering rows, summing to 15 ml.
 Recovery command `d4aa6ad2-5ff2-44bd-a638-21a2ba56ef12` then executed once,
-reported 1 ml, received its real Edge ACK and raised device total to 37 ml.
+reported 1 ml, received its real Hub ACK and raised Node total to 37 ml.
 
 Fixed-image saturated cold boot retried the oldest pending ID at monotonic
 9469, 24589 and 40069 ms, with zero virtual executions. An oldest-ID replay
 returned its original completed result even after refusal traffic aged it out
 of the short dedup history. Pending results are authoritative until ACK.
 
-## Lost ACK after durable Edge commit
+## Lost ACK after durable Hub commit
 
 For `0cbcaa6e-0cdf-4539-8d31-9e2000527ba0`, a temporary Mosquitto per-user
 `topic deny rhizo/v1/devices/plant-node-579814/commands/result/ack` rule
-withheld delivery to the board only. Edge and the privileged MQTT spy remained
+withheld delivery to the board only. Hub and the privileged MQTT spy remained
 connected. The exact original ACL was restored and reloaded afterward; no ACL
 diff remains. No authentication or other permissions were weakened.
 
 One command delivery caused one virtual execution (per-boot counter 1→2,
-250 ms requested duration), one completed 1 ml terminal result, and one Edge
-watering row. Device accounting became 38 ml. Despite 71 result publications
+250 ms requested duration), one completed 1 ml terminal result, and one Hub
+watering row. Node accounting became 38 ml. Despite 71 result publications
 and 71 broker-observed ACK publications, there was no second execution or
 accounting contribution. All result **data/command identities** were equal;
 transport envelopes may change across retry/boot. SQLite rows before and after
 were exactly equal, including the first stored result envelope.
 
-Edge settlement timestamp: **1792187839642 ms**. First result observed at
+Hub settlement timestamp: **1792187839642 ms**. First result observed at
 **1792187839642177690 ns**, first ACK at **1792187839645063522 ns**. The durable
 SQLite row was independently queried while ACK delivery was still denied.
-The shared Edge handler commits settlement before publishing application ACK;
+The shared Hub handler commits settlement before publishing application ACK;
 MQTT timestamps alone do not establish transaction ordering.
 
 A reset while ACKs were denied loaded total 38 ml, that one pending ID, pending

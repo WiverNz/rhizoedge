@@ -4,11 +4,11 @@
 
 ## Context
 
-Every device this project will ever deploy is in a pot, on a shelf, and
+Every Node this project will ever deploy is in a pot, on a shelf, and
 re-flashing one is a hardware task with a ladder. The wire changes for Verified
 Watering must therefore be additive within v1 in the strict sense the versioning
-policy means: an edge that ignores every new field behaves exactly as it does
-today, and a device that never sends them keeps working forever.
+policy means: a Hub that ignores every new field behaves exactly as it does
+today, and a Node that never sends them keeps working forever.
 
 ## Goal
 
@@ -24,7 +24,7 @@ fixtures proving both directions.
   `settle_ok`, `calibration_version`.
 - Optional `witness_health` and `last_measured_ml` on `actuator.state.data`.
 - `RejectReason` gains `WitnessFaulted`, `UnexpectedFlow`, `ActuatorMaintenance`.
-- Device `EventKind` gains `delivery.fault` and `flow.unexpected`, with typed
+- Node `EventKind` gains `delivery.fault` and `flow.unexpected`, with typed
   `EventDetail` variants.
 - Protocol §5.1, §5.3, §5.10, §9 change log, and the versioning policy's
   worked-examples list updated in the same change.
@@ -32,12 +32,12 @@ fixtures proving both directions.
 
 ## Non-goals
 
-- **A new `CommandStatus` variant.** ADR-020 §Alternatives: an older edge decodes
+- **A new `CommandStatus` variant.** ADR-020 §Alternatives: an older Hub decodes
   an unknown status to `Unknown`, which charges the full request and creates *no
-  watering event* - so a newer device's successful doses would silently stop
+  watering event* - so a newer Node's successful doses would silently stop
   producing watering events. An optional sub-object is ignored instead, which is
   what the policy actually promises.
-- A new topic. The device subscription set stays at eight exact topics.
+- A new topic. The Node subscription set stays at eight exact topics.
 - Any change to QoS, retention, dedup key, or command TTL.
 
 ## Dependencies
@@ -51,7 +51,7 @@ pull in a `std`-only dependency, and both bare-metal targets are part of this
 issue's verification, not an afterthought.
 
 The `delivery` object is `Option<Delivery>` with
-`#[serde(default, skip_serializing_if = "Option::is_none")]`, so a device that
+`#[serde(default, skip_serializing_if = "Option::is_none")]`, so a Node that
 omits it produces a byte-identical `command.result` to today's. Assert that with
 a fixture: the pre-M16 `command.result` fixture must still decode **and** still
 re-encode without materialising a `delivery` key. That round-trip is what makes
@@ -80,7 +80,7 @@ protocol change.
 - [ ] Protocol §5.1, §5.3, §5.10, and §9 are updated in this change.
 - [ ] The versioning policy records this as an additive v1 change with its
       reasoning.
-- [ ] The device subscription set is unchanged at eight exact topics.
+- [ ] The Node subscription set is unchanged at eight exact topics.
 - [ ] Both bare-metal targets build.
 
 ## Verification

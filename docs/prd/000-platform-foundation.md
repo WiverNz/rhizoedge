@@ -58,12 +58,12 @@ clone → cargo test --workspace → green
 | F-000-04 | Workspace lints: `unwrap_used` and `expect_used` denied for library crates, allowed in tests |
 | F-000-05 | `rhizo-telemetry` builds a `tracing` subscriber selectable between JSON, compact, and pretty |
 | F-000-06 | `rhizo-telemetry` exposes a metrics registry and Prometheus text rendering |
-| F-000-07 | Edge configuration loads defaults → TOML → `RHIZO_EDGE__*` env → flags, and **exits non-zero** on invalid config |
+| F-000-07 | Hub configuration loads defaults → TOML → `RHIZO_EDGE__*` env → flags, and **exits non-zero** on invalid config |
 | F-000-08 | Config `Debug` impl redacts `password`, `token`, `secret` |
 | F-000-09 | Backoff utility: exponential with full jitter, configurable base/cap, reset on success |
 | F-000-10 | `rhizo-testkit` provides `TestClock` with `set`/`advance` |
 | F-000-11 | Docker Compose defines Mosquitto with anonymous access **disabled** and a generated password file |
-| F-000-12 | Mosquitto ACL restricts each device to `rhizo/v1/devices/%u/#` |
+| F-000-12 | Mosquitto ACL restricts each Node to `rhizo/v1/devices/%u/#` |
 | F-000-13 | `.env.example` documents every secret with placeholders; `.env` is gitignored |
 | F-000-14 | CI runs fmt, clippy `-D warnings`, test, `docker compose config`, and `rhizo-docscheck` |
 | F-000-15 | `rhizo-docscheck` (already written during planning) is adopted into the workspace and the CI gate |

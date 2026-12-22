@@ -5,7 +5,7 @@
 ## Context
 
 Repeated failures need somewhere to accumulate. A plant lockout says "do not
-water this plant"; a device status says "this node is reachable". Neither says
+water this plant"; a Node status says "this node is reachable". Neither says
 "this pump has failed to deliver three times and someone should look at the
 tube", which is the sentence an operator actually needs.
 
@@ -16,7 +16,7 @@ every screen ambiguous.
 
 ## Goal
 
-`actuator_health` as a derived, explicit state on the existing device and plant
+`actuator_health` as a derived, explicit state on the existing Node and plant
 surfaces, with an operator clear that cannot actuate.
 
 ## Scope
@@ -35,10 +35,10 @@ surfaces, with an operator clear that cannot actuate.
 ## Non-goals
 
 - A new top-level status vocabulary. This attaches to the actuator, which had
-  none, and reuses the device and plant surfaces for presentation.
+  none, and reuses the Node and plant surfaces for presentation.
 - Auto-recovery. Every state above `Healthy` needs a person.
-- Clearing a *latched device-side* fault. That still needs a reboot (M11-003);
-  this clears the edge's record after inspection, and the two are documented as
+- Clearing a *latched Node-side* fault. That still needs a reboot (M11-003);
+  this clears the Hub's record after inspection, and the two are documented as
   the two halves they are.
 
 ## Dependencies
@@ -50,7 +50,7 @@ surfaces, with an operator clear that cannot actuate.
 **Derive on read, like `connectivity`.** `devices.connectivity_mode` is stored so
 the liveness timer has somewhere to record its transition, and what is *reported*
 re-checks `overdue_at` on every read - because a stored state needs a writer, and
-a writer that dies leaves a device asleep for ever. The same trap applies here: a
+a writer that dies leaves a Node asleep for ever. The same trap applies here: a
 stored actuator health that stops being updated is a pump reported healthy
 because nothing wrote otherwise. Store the row for the transition, the event, and
 the counter; derive the answer.
@@ -60,8 +60,8 @@ comment must say so. "Clear" next to an actuator is exactly the shape of thing a
 future contributor would extend into "clear and water", and the API-boundaries
 document should record that it cannot cause an actuation.
 
-Clearing the edge record does not clear the device's latched fault, and the
-reverse is also true. Report both, separately, on the device view - an operator
+Clearing the Hub record does not clear the Node's latched fault, and the
+reverse is also true. Report both, separately, on the Node view - an operator
 who clears one and finds the pump still refusing needs to see why without
 reading source.
 
@@ -71,8 +71,8 @@ reading source.
 - [ ] The reported state is derived on read, not read back from the column.
 - [ ] Nothing above `Healthy` clears automatically.
 - [ ] The clear endpoint records actor and time and cannot actuate.
-- [ ] Device-side latched faults and edge-side health are reported separately.
-- [ ] Transitions appear in the plant and device event histories.
+- [ ] Node-side latched faults and Hub-side health are reported separately.
+- [ ] Transitions appear in the plant and Node event histories.
 - [ ] No new top-level status vocabulary is introduced.
 
 ## Verification
@@ -88,13 +88,13 @@ curl -s localhost:8080/api/v1/devices/plant-node-01 | jq .actuators
 - Each transition and each non-transition.
 - Derived-on-read: a stale column with a fresh history reports the history.
 - The clear endpoint's authorisation record, and its inability to actuate.
-- A device-side latched fault surviving an edge-side clear.
+- A Node-side latched fault surviving a Hub-side clear.
 
 ## Documentation impact
 
 - `docs/protocol/http-api-boundaries.md`: the actuator view and the clear
   endpoint, with its explicit no-actuation note.
-- PRD 040 state model: the actuator health states alongside device health.
+- PRD 040 state model: the actuator health states alongside Node health.
 
 ## Files likely affected
 

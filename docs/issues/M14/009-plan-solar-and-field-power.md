@@ -5,7 +5,7 @@
 ## Context
 
 [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) closed the
-sleeping-Wi-Fi-device problem inside v1 and treated solar as an optional power
+sleeping-Wi-Fi-Node problem inside v1 and treated solar as an optional power
 source rather than a separate architecture. What it deliberately did not do was
 design the outdoor deployment: the panel, the charger, the enclosure, the winter
 case, and the arithmetic that decides whether any of it works at a given
@@ -97,13 +97,13 @@ Battery days-of-autonomy is what covers that, and it is the term most often left
 out of a cheerful calculation.
 
 Be careful with the pump. A dose is seconds of hundreds of milliamps to amps, and
-a device that waters daily has a materially different budget from one that
+a Node that waters daily has a materially different budget from one that
 monitors only. Size both, and note that a monitoring-only outdoor node is a much
 easier problem - which is worth saying, because it is likely to be the first one
 actually deployed.
 
 Keep the prohibition in §7 concrete. The failure it prevents is specific: a
-device with a full battery and bright sun "having margin to spare" and watering
+Node with a full battery and bright sun "having margin to spare" and watering
 more freely than one on a cloudy day, which would make irrigation a function of
 weather through the least defensible possible route. Battery voltage is
 telemetry, it may raise a maintenance alert, and it grants nothing.
