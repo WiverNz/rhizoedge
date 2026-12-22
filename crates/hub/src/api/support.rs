@@ -72,6 +72,34 @@ where
     unreachable!("the bounded retry loop always returns")
 }
 
+/// Refuses unattended watering of a plant whose pump is not released. A plant
+/// without a pump passes: it has nothing to run.
+pub async fn require_pump(state: &super::ApiState, plant: &str) -> Result<(), Box<Response>> {
+    let node: Option<String> =
+        sqlx::query_scalar("SELECT node_id FROM actuator_bindings WHERE plant_id=?")
+            .bind(plant)
+            .fetch_optional(state.db.pool())
+            .await
+            .map_err(|_| Box::new(storage_error()))?;
+    match node {
+        Some(node) if !state.commander.pump_released(&node) => {
+            Err(Box::new(pump_not_released(&node)))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The answer while a pump is not released on this Hub (`control.pump_nodes`).
+pub fn pump_not_released(node: &str) -> Response {
+    error_with(
+        StatusCode::CONFLICT,
+        "pump_not_released",
+        "this pump is blocked on the Hub until a person has checked its driver and wiring and \
+         added the Node to control.pump_nodes",
+        serde_json::json!({ "node_id": node }),
+    )
+}
+
 /// A storage failure, reported without leaking the query.
 #[must_use]
 pub fn storage_error() -> Response {

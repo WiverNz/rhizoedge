@@ -12,12 +12,15 @@ pub enum HubError {
     Storage(#[from] rhizo_storage::StorageError),
     #[error("supervised task `{0}` failed")]
     Task(String),
+    /// The server-side pump interlock (`control.pump_nodes`).
+    #[error("the pump of `{0}` is not released on this Hub")]
+    PumpNotReleased(String),
 }
 impl Classify for HubError {
     fn classify(&self) -> FailureKind {
         match self {
             Self::Mqtt(_) => FailureKind::Transient,
-            Self::Decode(_) => FailureKind::Permanent,
+            Self::Decode(_) | Self::PumpNotReleased(_) => FailureKind::Permanent,
             Self::Storage(e) => e.classify(),
             Self::Task(_) => FailureKind::Fatal,
         }

@@ -43,7 +43,9 @@ impl SensorSpec {
             Evidence::Configured
         };
         match self.group {
-            SensorGroup::Soil => ComponentHardware::new("sen0601", "rs485_modbus", answering),
+            SensorGroup::Soil | SensorGroup::Soil2 => {
+                ComponentHardware::new("sen0601", "rs485_modbus", answering)
+            }
             SensorGroup::Par => ComponentHardware::new("sen0641", "rs485_modbus", answering),
             SensorGroup::Air => ComponentHardware::new("sht45", "i2c", answering),
             SensorGroup::Lux => ComponentHardware::new("veml7700", "i2c", answering),
@@ -178,6 +180,16 @@ impl Capabilities {
                     group: SensorGroup::Future,
                     kinds: vec![MeasurementKind::Unknown("co2".into())],
                     calibrated: None,
+                }),
+                SensorGroup::Soil2 => sensors.push(SensorSpec {
+                    sensor_id: local_id("soil-1"),
+                    point: point("pot-2"),
+                    group: SensorGroup::Soil2,
+                    kinds: vec![
+                        MeasurementKind::SoilMoisture,
+                        MeasurementKind::SoilTemperature,
+                    ],
+                    calibrated: Some(false),
                 }),
                 // One monitor per light, added after the actuators are known.
                 SensorGroup::Power => {}

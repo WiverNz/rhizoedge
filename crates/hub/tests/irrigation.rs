@@ -93,7 +93,8 @@ impl Hub {
             clock.clone(),
             transport.clone(),
             metrics.clone(),
-        );
+        )
+        .with_pump_nodes(vec!["*".to_owned()]);
         let pipeline = tokio::spawn(pipeline::run(
             rx,
             db.clone(),

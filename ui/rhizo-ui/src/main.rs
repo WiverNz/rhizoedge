@@ -20,6 +20,10 @@ mod measurements;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod model;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod plant;
+#[cfg(target_arch = "wasm32")]
+mod plants;
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod plot;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod timeline;

@@ -22,11 +22,12 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?)$
+		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets)$
 	}
 	# The only writes, each from this dashboard's own page on a loopback name.
-	# Anything else keeps the 405 below. The Hub checks every one again, and
-	# the raw configuration, which can enable a pump, is not among them.
+	# Anything else keeps the 405 below. The Hub checks every one again: it
+	# enables no pump that is not listed in control.pump_nodes, and sends no
+	# Node to sleep that does not limit its sleep itself.
 	@add {
 		method POST
 		host 127.0.0.1 localhost
@@ -39,13 +40,12 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/nodes/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
 	}
-	# The power mode and the reporting interval. The Hub never enables a pump
-	# through these routes.
+	# The pump settings, the power mode, the reporting interval and lights.
 	@power {
 		method PUT
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/nodes/[a-z0-9-]+/(power|telemetry-interval|lights/[A-Za-z0-9_.-]+)$
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/(config|power|telemetry-interval|lights/[A-Za-z0-9_.-]+)$
 	}
 	# Names of the Hub, a Node and its components.
 	@rename {
@@ -61,6 +61,31 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(plants/[A-Za-z0-9_.-]+/water|nodes/[a-z0-9-]+/(pump/stop|commands/tare))$
 	}
+	# Plants: what they are called, which Components serve them, and watering.
+	@plant_add {
+		method POST
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/plants(/[A-Za-z0-9_.-]+/(auto-watering/(enable|disable)|lockout/clear|moisture-reference|apply-preset))?$
+	}
+	@plant_edit {
+		method PATCH DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/plants/[A-Za-z0-9_.-]+$
+	}
+	@plant_bind {
+		method PUT
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/plants/[A-Za-z0-9_.-]+/bindings/(sensors|actuator)$
+	}
+	@plant_forget {
+		method DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/plants/[A-Za-z0-9_.-]+/(moisture-reference|bindings/(sensors/[A-Za-z0-9-]+|actuator))$
+	}
 	@write not method GET HEAD
 	route {
 		request_body {
@@ -71,6 +96,10 @@
 		import hub @power
 		import hub @rename
 		import hub @command
+		import hub @plant_add
+		import hub @plant_edit
+		import hub @plant_bind
+		import hub @plant_forget
 		respond @write 405
 		import hub @read
 		respond /api/* 404

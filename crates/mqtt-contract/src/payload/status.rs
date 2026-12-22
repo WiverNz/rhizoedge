@@ -273,6 +273,46 @@ pub struct HardwareInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Power modes this image can run in. Absent means nobody said. */
     pub power_modes: Option<Vec<PowerMode>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Size of the flash chip, as the chip answers. */
+    pub flash_bytes: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Memory the firmware can allocate from, used and free together. */
+    pub heap_bytes: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Limits on sleep that no message can change (M14-016). Absent means there
+    are none, and the Hub then does not offer battery operation. */
+    pub sleep_limits: Option<SleepLimits>,
+}
+/// What the Node keeps for itself when a message asks it to sleep.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SleepLimits {
+    /** Longest sleep a message can set. */
+    pub max_sleep_seconds: u32,
+    /** Awake time in every 24 observed hours. */
+    pub min_awake_seconds_per_day: u32,
+    /** Awake time after a power-on or a reset. */
+    pub awake_seconds_after_reset: u32,
+}
+/// The least memory that was ever free since the Node started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MemoryInfo {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Heap. */
+    pub min_free_heap_bytes: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Stack of the main task. */
+    pub min_free_stack_bytes: Option<u32>,
+}
+/// One firmware slot.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirmwareSlot {
+    /** Name, for example `ota_1`. */
+    pub slot: String,
+    /** Size of the slot. */
+    pub size_bytes: u32,
+    /** Whether a readable image is in it. */
+    pub has_image: bool,
 }
 /// The manifest version this contract writes.
 pub const MANIFEST_VERSION: u16 = 1;
@@ -296,6 +336,9 @@ pub struct FirmwareInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** The slot that is running, for example `ota_0`. */
     pub active_slot: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /** The slots, when the Node can name them. */
+    pub slots: Vec<FirmwareSlot>,
 }
 /// What the Node's own 24-hour water limit has left. Volumes are calculated from
 /// run time, not measured. A report, never an input to a watering decision.
@@ -375,6 +418,13 @@ pub struct NodeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** The Node's own daily limit, on a Node with a pump. */
     pub water_usage: Option<WaterUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Why the Node would refuse a dose now. Empty means it knows no reason;
+    absent means it did not say. A report, never an input to a decision. */
+    pub pump_blocks: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Memory headroom. */
+    pub memory: Option<MemoryInfo>,
 }
 /// Semantic status validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -679,6 +729,8 @@ mod tests {
             firmware: None,
             commands: None,
             water_usage: None,
+            pump_blocks: None,
+            memory: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
@@ -721,6 +773,8 @@ mod tests {
             firmware: None,
             commands: None,
             water_usage: None,
+            pump_blocks: None,
+            memory: None,
         };
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -766,6 +820,8 @@ mod tests {
             firmware: None,
             commands: None,
             water_usage: None,
+            pump_blocks: None,
+            memory: None,
         };
         assert!(status.announces_sleep());
         assert_eq!(status.announced_sleep_interval_seconds(), None);

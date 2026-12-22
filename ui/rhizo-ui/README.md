@@ -1,11 +1,11 @@
 # Soil telemetry for M10
 
 This early M12 slice implements a Leptos CSR monitor with event annotations and a
-[desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This workspace
-is independent of the embedded Hub page at `/`, which includes controls.
-There is no plant binding requirement, MQTT client or general configuration
-editor in this dashboard. Plants are managed on the Hub page. Hardware has its own
-pages here, see [Hardware pages](#hardware-pages).
+[desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This is
+the whole interface: dashboard, [plants](#plants), [hardware](#hardware-pages) and settings
+at one address, <http://127.0.0.1:18081/>. The desktop window opens the same address,
+so both always do the same. The page of the Hub itself (port 8089) only
+stops all pumps, in case this one is down.
 
 ## Language
 
@@ -158,6 +158,18 @@ accounts or roles.
   origin, Node time, boot ID and sequence. Faults, suspect samples and replay
   are included, with an empty value where there was none.
 
+### Plants
+
+**Plants** lists the plants. On the page of one:
+
+- **Components:** choose any sensor or pump that a Node reports and give a sensor its role.
+- **Watering:** one dose, stop, and automatic watering. The Hub refuses all of it except the stop
+  until the pump's Node is listed in `control.pump_nodes` (M11-001).
+- **Blocks:** each with its reason. After a dose without an answer look at the pot first, then
+  confirm. It stays blocked until then, also after a restart of the Hub.
+- **Moisture reference:** two saved readings, dry and watered, for this pot.
+- **Settings:** name, plant type and removal. History stays after a removal.
+
 ### Hardware pages
 
 **Hardware** has the Hub overview, the Nodes with search, filters and order, one page
@@ -166,8 +178,8 @@ Hub, so a new sensor needs no change here. A part that cannot report whether it 
 connected says so, and an unknown one has no controls.
 
 - An unavailable action is listed with its reason. Enabling and calibrating a pump
-  wait for the driver check (M11-001), restart and diagnostics for limits in the Node
-  (M14-016), and updates over the air do not exist.
+  wait for the driver check (M11-001), restart and diagnostics are not built (M13-023), sleep needs
+  a Node that limits it (M14-016), and updates over the air do not exist.
 - A custom name is set on the page of the Hub, Node or Component. The technical ID stays
   visible, and an empty name removes the name.
 - The command history shows the state the Hub knows. "No answer" means that the volume

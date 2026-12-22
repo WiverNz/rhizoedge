@@ -119,7 +119,9 @@ async fn start() -> Result<(), String> {
             client.clone(),
         )),
         metrics.clone(),
-    );
+    )
+    .with_pump_nodes(c.control.pump_nodes.clone());
+    tracing::info!(pump_nodes = ?c.control.pump_nodes, "pumps that may run");
     // SAFETY-010's recovery procedure, before anything can issue a new command:
     // expire what has timed out, await what has not, and re-publish **nothing**.
     let recovery = commander.reconcile().await.map_err(|e| e.to_string())?;

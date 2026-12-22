@@ -45,6 +45,9 @@ pub struct Provisioning {
     /// configuration, which clears it, so the last writer decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power: Option<rhizo_mqtt_contract::payload::PowerConfig>,
+    /// The owner switched off the guaranteed awake time (M14-016).
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub no_service_window: bool,
     /// Explicit identity override; absent means derive from the MAC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_id: Option<String>,
@@ -117,6 +120,9 @@ pub struct PersistedState {
     /// state without it proves nothing, so it reads as a used-up limit.
     #[serde(default = "DailyUsage::spent")]
     pub daily_usage: DailyUsage,
+    /// Limits on what the Hub can ask of this Node (M14-016).
+    #[serde(default)]
+    pub hub_limits: crate::hub_limits::HubLimits,
     /// The 16-entry command dedup ring, oldest first.
     #[serde(default)]
     pub dedup_ring: Vec<DedupEntry>,

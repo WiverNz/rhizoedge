@@ -106,6 +106,11 @@ pub fn lockout_message(reason: LockoutReason) -> String {
         }
         LockoutReason::ClockUnsynced => "the Node has no trustworthy clock".to_owned(),
         LockoutReason::PumpFault => "the pump reported a fault".to_owned(),
+        LockoutReason::UnconfirmedDose => {
+            "a dose was sent and the Node never said what became of it; look at the plant, then \
+             confirm"
+                .to_owned()
+        }
         LockoutReason::NoActuator => "this plant has no actuator".to_owned(),
         LockoutReason::Unknown => {
             "this plant is locked out for a reason this version does not recognise".to_owned()
@@ -158,6 +163,9 @@ pub async fn water(
     let node = actuator.node_id.to_string();
     if let Err(refusal) = super::hardware::require_command(&state.db, &node, "water").await {
         return *refusal;
+    }
+    if !state.commander.pump_released(&node) {
+        return super::support::pump_not_released(&node);
     }
     let route = match intents::route(&state.db, &id, &node, now).await {
         Ok(route) => route,
@@ -366,6 +374,9 @@ pub async fn disable_auto(State(state): State<ApiState>, Path(id): Path<String>)
 }
 
 async fn set_auto(state: &ApiState, plant_id: &str, enabled: bool) -> Response {
+    if enabled && let Err(refusal) = super::support::require_pump(state, plant_id).await {
+        return *refusal;
+    }
     match plant_repo::update(
         &state.db,
         plant_id,
@@ -639,6 +650,9 @@ async fn node_command(
     }
     if let Err(refusal) = super::hardware::require_command(&state.db, node_id, kind.name()).await {
         return *refusal;
+    }
+    if kind.name() == "calibrate" && !state.commander.pump_released(node_id) {
+        return super::support::pump_not_released(node_id);
     }
     // Diagnostics have no safety weight and no urgency, so they are never held
     // for a wake: a battery Node runs them at the next wake the operator is

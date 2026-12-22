@@ -4,23 +4,19 @@ This separate Cargo workspace tests Tauri 3 alpha with Wry and Windows
 WebView2. It opens the same Leptos app. No CEF, IPC commands, plugins,
 credentials, Node access or additional frontend are needed.
 
-With the demo Hub running, use Windows PowerShell from the repository root.
-For development, keep Trunk running at `http://127.0.0.1:18081` and allow that
-exact origin in the Hub's `[api].cors_allowed_origins`.
-
-```powershell
-cargo run --locked --manifest-path ui/rhizo-ui/src-tauri/Cargo.toml
-```
-
-For embedded assets, first run `trunk build` in `ui/rhizo-ui`. Use a separate
-demo Hub with `http://tauri.localhost` allowed for Windows. Configure only
-trusted origins. The Hub allowlist applies to the entire API.
+Since 2026-12-22 the window opens `http://127.0.0.1:18081`, the address of the browser
+version. Both therefore have the same pages, checks and permissions, and the desktop
+program needs no rebuild when the interface changes. The dashboard container must run
+([start it](README.md#persistent-local-dashboard)). Without it the window shows an error.
+The window uses no proxy: the search for one delayed the first page by 20 seconds.
 
 ```powershell
 cargo run --locked --manifest-path ui/rhizo-ui/src-tauri/Cargo.toml --features custom-protocol
 ```
 
 ## Results and decision
+
+The first version embedded its own copy of the page. What follows describes that one.
 
 Windows x64 MSVC Rust 1.100.1 built both modes. The Windows build required
 `icons/icon.ico`, packaged from the repository icon. With Trunk, Windows UI

@@ -40,6 +40,8 @@ pub enum LockoutReason {
     Uncertain,
     ClockUnsynced,
     PumpFault,
+    /// A dose was sent and nobody knows whether it ran.
+    UnconfirmedDose,
     NoActuator,
     #[serde(other)]
     Unknown,

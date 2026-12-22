@@ -342,6 +342,10 @@ provision power continuous
 provision commit
 ```
 
+Battery mode is experimental. The Hub can set at most one hour. A longer sleep needs the
+cable. The Node stays awake for 10 minutes after a reset and at least 10 minutes a day;
+`provision service-window off` removes that added time for a battery Node.
+
 A serial setting holds until the Hub sends a newer configuration, so the last
 writer wins. A timer wake skips the five-second console window; press EN to get
 it back.

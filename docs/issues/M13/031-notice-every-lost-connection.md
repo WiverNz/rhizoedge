@@ -1,6 +1,6 @@
 # Issue M13-031 - Notice every lost connection of one boot
 
-> **Execution scope, 2026-12-22:** **PLANNED.** Found while testing the management UI. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE 2026-12-22** in the Hub. No new firmware is needed. Found while testing the management UI. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M13-018
 
@@ -34,14 +34,18 @@ A Node that is gone is shown as gone, also the second time.
 
 ## Implementation notes
 
-The retained copy that a Hub reads after its own restart must not count as a new loss. A
-new `message_id` at each connect would help, but the ESP32 client fixes the Last Will when
-it is created. First check on the board whether its library can change it.
+The Hub compares the Last Will with the state it stored: the same `message_id` counts again
+only if a newer status of that boot made the Node online in between. So a retained copy
+read after a Hub restart changes nothing, and the Node needs no change. A Node that is
+"online" but has sent nothing for too long is shown as offline.
+
+Tests: `every_loss_of_one_boot_is_noticed` in `crates/storage/tests/restart_reason.rs`,
+`crates/storage/tests/m3_storage.rs`, and a killed simulator in the browser test.
 
 ## Acceptance criteria
 
-- [ ] Two unannounced losses in one boot give two "connection lost" events.
-- [ ] An old retained Last Will does not change the state of a connected Node.
+- [x] Two unannounced losses in one boot give two "connection lost" events.
+- [x] An old retained Last Will does not change the state of a connected Node.
 
 ## Verification
 

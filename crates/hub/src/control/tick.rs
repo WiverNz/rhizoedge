@@ -449,6 +449,10 @@ pub async fn run_control(
                 if let Err(error) = tick(commander.db(), clock.as_ref(), &metrics).await {
                     tracing::warn!(%error, "a plant evaluation pass failed");
                 }
+                // Before the pass, so that it already sees the block.
+                if let Err(error) = commander.expire_unanswered(now).await {
+                    tracing::error!(%error, "could not close unanswered commands");
+                }
                 if let Err(error) = irrigation_pass(&commander, &metrics, now).await {
                     tracing::warn!(%error, "an irrigation pass failed");
                 }

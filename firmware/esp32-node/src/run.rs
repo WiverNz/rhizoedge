@@ -128,6 +128,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         context.lights.tick(now_mono);
         refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
+        keep_awake(context, cycle, now_mono);
 
         for event in session.drain() {
             match event {
@@ -234,7 +235,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         // Battery mode: announce and sleep once the reading is delivered and
         // the Hub has had its say, or when the budget is spent without that.
         // The hold is what makes an active watering cycle immune to this.
-        if battery {
+        if battery && !cycle.must_stay_awake(now_mono) {
             let owes_hub =
                 !context.state.pending_results.is_empty() || !context.state.buffer.is_empty();
             let finished = context
@@ -444,7 +445,9 @@ fn dispatch<N: NvsStore, P: Pump>(
                     log::info!("power mode is now {:?}", cycle.mode());
                     context.wake.restart(now_mono);
                 }
-                let _ = context.nvs.store(context.state);
+                if outcome.must_store(context.state) {
+                    let _ = context.nvs.store(context.state);
+                }
                 publish_online_status(context, session, clock, cycle, now_mono);
             }
         }
@@ -452,7 +455,9 @@ fn dispatch<N: NvsStore, P: Pump>(
             if let Ok(envelope) = Envelope::<OfflinePolicySet>::from_json(payload) {
                 let outcome = policy::apply(context.state, &envelope.data, UpdateStep::Complete);
                 log::info!("policy: {outcome:?}");
-                let _ = context.nvs.store(context.state);
+                if outcome.must_store(context.state) {
+                    let _ = context.nvs.store(context.state);
+                }
                 publish_online_status(context, session, clock, cycle, now_mono);
             }
         }
@@ -605,6 +610,22 @@ fn run_water<N: NvsStore, P: Pump>(
     cycle.sync_holds();
 }
 
+/// Applies the guaranteed awake time (M14-016). No ESP32 board profile measures
+/// its battery yet, so a low one cannot end it early; the owner can, by cable.
+pub fn keep_awake<N: NvsStore, P: Pump>(
+    context: &Context<'_, N, P>,
+    cycle: &mut WakeCycle,
+    now_mono: u64,
+) {
+    let owed = rhizo_node_app::hub_limits::awake_owed_ms(
+        context.state,
+        cycle.wake_reason(),
+        now_mono,
+        None,
+    );
+    cycle.keep_awake(now_mono, owed);
+}
+
 /// The gate inputs, read once so every check in one pass sees the same instant.
 fn gate_inputs<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
@@ -718,6 +739,7 @@ fn envelope_for<T, N: NvsStore, P: Pump>(
 /// The retained `node.status`.
 fn status_for<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
+    clock: &HubClock,
     cycle: &WakeCycle,
     now_mono: u64,
     value: NodeStatusValue,
@@ -779,11 +801,22 @@ fn status_for<N: NvsStore, P: Pump>(
             crate::board::PROFILE,
             CHIP,
             chip_revision(),
-            true,
+            [flash_bytes(), Some(heap_bytes())],
+            Some(context.state),
         )),
         firmware: Some(Box::new(firmware_info())),
         commands: Some(rhizo_node_app::accepted_commands(&actuators)),
         water_usage: rhizo_node_app::water_usage(context.state, &actuators),
+        pump_blocks: rhizo_node_app::pump_blocks(
+            context.state,
+            &gate_inputs(context, clock, now_mono),
+            &actuators,
+        ),
+        memory: Some(rhizo_mqtt_contract::payload::MemoryInfo {
+            // SAFETY: reads an allocator counter; no preconditions.
+            min_free_heap_bytes: Some(unsafe { esp_idf_sys::esp_get_minimum_free_heap_size() }),
+            min_free_stack_bytes: Some(stack_never_used_bytes()),
+        }),
     }
 }
 
@@ -794,7 +827,14 @@ fn publish_online_status<N: NvsStore, P: Pump>(
     cycle: &WakeCycle,
     now_mono: u64,
 ) {
-    let status = status_for(context, cycle, now_mono, NodeStatusValue::Online, None);
+    let status = status_for(
+        context,
+        clock,
+        cycle,
+        now_mono,
+        NodeStatusValue::Online,
+        None,
+    );
     let envelope = envelope_for(context, clock, MessageKind::NodeStatus, now_mono, status);
     let topic = Topic::Status(context.node_id.clone());
     publish(session.client(), &topic, &envelope);
@@ -1041,6 +1081,7 @@ fn announce_sleep<N: NvsStore, P: Pump>(
 ) -> bool {
     let status = status_for(
         context,
+        clock,
         cycle,
         now_mono,
         NodeStatusValue::Offline,
@@ -1174,20 +1215,38 @@ fn chip_revision() -> Option<String> {
 
 /// Which slot runs, and whether a second one exists.
 fn firmware_info() -> rhizo_mqtt_contract::payload::FirmwareInfo {
-    use rhizo_mqtt_contract::payload::{FirmwareInfo, UpdateSupport};
+    use rhizo_mqtt_contract::payload::{FirmwareInfo, FirmwareSlot, UpdateSupport};
+    // SAFETY: `describe` only reads flash; the rest only reads the partition
+    // table. A returned partition points into a table that lives for the whole
+    // program, and its label is a terminated string.
+    let slot = |p: *const esp_idf_sys::esp_partition_t| unsafe {
+        let mut description = esp_idf_sys::esp_app_desc_t::default();
+        let read = esp_idf_sys::esp_ota_get_partition_description(p, &mut description);
+        p.as_ref().map(|p| FirmwareSlot {
+            slot: core::ffi::CStr::from_ptr(p.label.as_ptr())
+                .to_string_lossy()
+                .into_owned(),
+            size_bytes: p.size,
+            has_image: read == esp_idf_sys::ESP_OK,
+        })
+    };
     // SAFETY: both calls only read the partition table. A returned partition
     // points into a table that lives for the whole program, and its label is a
     // terminated string.
-    let (active_slot, spare) = unsafe {
-        let running = esp_idf_sys::esp_ota_get_running_partition();
-        let label = running.as_ref().map(|p| {
-            core::ffi::CStr::from_ptr(p.label.as_ptr())
-                .to_string_lossy()
-                .into_owned()
-        });
-        let next = esp_idf_sys::esp_ota_get_next_update_partition(core::ptr::null());
-        (label, !next.is_null() && !core::ptr::eq(next, running))
+    let (running, next) = unsafe {
+        (
+            esp_idf_sys::esp_ota_get_running_partition(),
+            esp_idf_sys::esp_ota_get_next_update_partition(core::ptr::null()),
+        )
     };
+    let spare = !next.is_null() && !core::ptr::eq(next, running);
+    let active = slot(running);
+    let active_slot = active.as_ref().map(|s| s.slot.clone());
+    let mut slots: Vec<FirmwareSlot> = active.into_iter().collect();
+    if spare {
+        slots.extend(slot(next));
+        slots.sort_by(|a, b| a.slot.cmp(&b.slot));
+    }
     FirmwareInfo {
         update: if spare {
             UpdateSupport::TwoSlot
@@ -1195,7 +1254,25 @@ fn firmware_info() -> rhizo_mqtt_contract::payload::FirmwareInfo {
             UpdateSupport::None
         },
         active_slot,
+        slots,
     }
+}
+
+/// The size the flash chip itself reports, not the one the image was built for.
+fn flash_bytes() -> Option<u32> {
+    let mut size = 0;
+    // SAFETY: a null chip means the main flash; the call writes one number.
+    let result =
+        unsafe { esp_idf_sys::esp_flash_get_physical_size(core::ptr::null_mut(), &mut size) };
+    (result == esp_idf_sys::ESP_OK).then_some(size)
+}
+
+/// Memory the allocator manages. Static data and the radio's share come on top,
+/// so this is less than the RAM of the chip.
+fn heap_bytes() -> u32 {
+    // SAFETY: reads an allocator counter; no preconditions.
+    let total = unsafe { esp_idf_sys::heap_caps_get_total_size(esp_idf_sys::MALLOC_CAP_8BIT) };
+    u32::try_from(total).unwrap_or(u32::MAX)
 }
 
 fn free_heap_bytes() -> u32 {

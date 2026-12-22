@@ -476,7 +476,7 @@ impl Node {
     /// The shared gate refuses `Unknown` (step 6), so such a Node cannot
     /// water at all - which is the intended fail-closed reading of "absence is
     /// not permission" (SAFETY-012), not an oversight.
-    fn leak_input(&self) -> LeakState {
+    pub(crate) fn leak_input(&self) -> LeakState {
         if self.samples_kind(&rhizo_mqtt_contract::payload::MeasurementKind::LeakState) {
             self.environment().tank.leak()
         } else {
@@ -489,7 +489,7 @@ impl Node {
     /// The *true* level rather than a noisy sample: measurement noise belongs to
     /// what the Node reports, not to what it uses to decide, and a threshold
     /// that flipped on noise would make a safety refusal a coin toss.
-    fn tank_input(&self) -> Option<f32> {
+    pub(crate) fn tank_input(&self) -> Option<f32> {
         self.samples_kind(&rhizo_mqtt_contract::payload::MeasurementKind::TankLevel)
             .then(|| self.environment().tank.true_percent() as f32)
     }

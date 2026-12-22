@@ -4,6 +4,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2
     restart: unless-stopped
+    # The one port that Nodes on the network need. Each has its own account.
     ports:
       - "1883:1883"
     volumes:
@@ -49,10 +50,14 @@ services:
       RHIZO_HUB__CLOUD__BASE_URL: http://cloud-api:8081
       RHIZO_HUB__API__BIND: 0.0.0.0:8080
       RHIZO_HUB__TIME_SCALE: ${RHIZO_TIME_SCALE:-1}
+      # Which pumps may run (`control.pump_nodes`). Empty by default. For a demo
+      # with the simulated Node: RHIZO_PUMP_NODES='["node-01"]'.
+      RHIZO_HUB__CONTROL__PUMP_NODES: ${RHIZO_PUMP_NODES:-[]}
     volumes:
       - hub-data:/var/lib/rhizo
+    # The API has no login and no encryption, so only this computer may reach it.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     networks: [rhizo]
     healthcheck:
       test: ["CMD", "busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/live"]
@@ -121,7 +126,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rhizo}
       POSTGRES_DB: ${POSTGRES_DB:-rhizo}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks: [rhizo]
@@ -146,7 +151,7 @@ services:
       RHIZO_CLOUD__DATABASE_URL: postgres://${POSTGRES_USER:-rhizo}:${POSTGRES_PASSWORD:-rhizo}@postgres:5432/${POSTGRES_DB:-rhizo}
       RHIZO_CLOUD__BIND: 0.0.0.0:8081
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     networks: [rhizo]
     healthcheck:
       test: ["CMD", "busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health/live"]

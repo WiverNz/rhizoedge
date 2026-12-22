@@ -451,6 +451,7 @@ pub const fn lockout_class(reason: LockoutReason) -> LockoutClass {
     match reason {
         LockoutReason::Leak
         | LockoutReason::PumpFault
+        | LockoutReason::UnconfirmedDose
         | LockoutReason::NoDeliveryDetected
         | LockoutReason::MaxDosesReached
         | LockoutReason::Unknown => LockoutClass::Latch,
@@ -472,16 +473,17 @@ pub const fn display_rank(reason: LockoutReason) -> u8 {
     match reason {
         LockoutReason::Leak => 0,
         LockoutReason::PumpFault => 1,
-        LockoutReason::NoDeliveryDetected => 2,
-        LockoutReason::MaxDosesReached => 3,
-        LockoutReason::Unknown => 4,
-        LockoutReason::ClockUnsynced => 5,
-        LockoutReason::Uncertain => 6,
-        LockoutReason::NoActuator => 7,
-        LockoutReason::TankLow => 8,
-        LockoutReason::SensorFault => 9,
-        LockoutReason::StaleData => 10,
-        LockoutReason::DailyLimit => 11,
+        LockoutReason::UnconfirmedDose => 2,
+        LockoutReason::NoDeliveryDetected => 3,
+        LockoutReason::MaxDosesReached => 4,
+        LockoutReason::Unknown => 5,
+        LockoutReason::ClockUnsynced => 6,
+        LockoutReason::Uncertain => 7,
+        LockoutReason::NoActuator => 8,
+        LockoutReason::TankLow => 9,
+        LockoutReason::SensorFault => 10,
+        LockoutReason::StaleData => 11,
+        LockoutReason::DailyLimit => 12,
     }
 }
 
@@ -502,6 +504,7 @@ pub const fn is_auto_clearable(reason: LockoutReason) -> bool {
         | LockoutReason::Uncertain => true,
         LockoutReason::Leak
         | LockoutReason::PumpFault
+        | LockoutReason::UnconfirmedDose
         | LockoutReason::NoDeliveryDetected
         | LockoutReason::MaxDosesReached
         | LockoutReason::Unknown => false,
@@ -672,6 +675,7 @@ mod types {
         for reason in [
             LockoutReason::Leak,
             LockoutReason::PumpFault,
+            LockoutReason::UnconfirmedDose,
             LockoutReason::NoDeliveryDetected,
             LockoutReason::MaxDosesReached,
             LockoutReason::Unknown,
@@ -696,6 +700,7 @@ mod types {
             LockoutReason::Uncertain,
             LockoutReason::ClockUnsynced,
             LockoutReason::PumpFault,
+            LockoutReason::UnconfirmedDose,
             LockoutReason::NoActuator,
             LockoutReason::Unknown,
         ];

@@ -748,7 +748,7 @@ fn address() -> Route {
     Route::parse(&window().location().hash().unwrap_or_default())
 }
 
-/// Plants and charts are one place, equipment another.
+/// Every page, so nobody has to know a second address.
 #[component]
 fn Tabs(route: RwSignal<Route>) -> impl IntoView {
     let tab = move |target: Route, name: &'static str| {
@@ -756,6 +756,7 @@ fn Tabs(route: RwSignal<Route>) -> impl IntoView {
         let current = move || {
             let now = match route.get() {
                 Route::Node(_) | Route::Component(..) => Route::Nodes,
+                Route::Plant(_) => Route::Plants,
                 other => other,
             };
             (now == target).then_some("page")
@@ -764,22 +765,29 @@ fn Tabs(route: RwSignal<Route>) -> impl IntoView {
     };
     view! {
         <nav class="tabs" aria-label=t("h_pages")>
-            {tab(Route::Telemetry, "title")}
+            {tab(Route::Telemetry, "s_dashboard")}
+            {tab(Route::Plants, "h_plants")}
             <span class="muted">{t("hardware")}</span>
             {tab(Route::Hub, "h_hub")}
             {tab(Route::Nodes, "h_nodes")}
             {tab(Route::Firmware, "firmware")}
+            <span class="divider"></span>
+            {tab(Route::Settings, "h_settings")}
         </nav>
     }
 }
 
 #[component]
 fn Header(ctx: Ctx, language: RwSignal<usize>, route: RwSignal<Route>) -> impl IntoView {
-    let theme = RwSignal::new(saved_theme());
     view! {
         <header class="top">
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
-            <h1>{move || if route.get() == Route::Telemetry { t("title") } else { t("hardware") }}</h1>
+            <h1>{move || match route.get() {
+                Route::Telemetry => t("title"),
+                Route::Plants | Route::Plant(_) => t("h_plants"),
+                Route::Settings => t("h_settings"),
+                _ => t("hardware"),
+            }}</h1>
             <small class="muted">
                 {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}
                 "UI v"{env!("RHIZO_BUILD_VERSION")}" · Hub "
@@ -799,39 +807,68 @@ fn Header(ctx: Ctx, language: RwSignal<usize>, route: RwSignal<Route>) -> impl I
                     <option lang=l.code value=l.code selected=language.get_untracked()==i>{l.name}</option>
                 }).collect_view()}
             </select>
-            <label>{t("zone")}" "
-                <select id="zone" on:change=move |e| {
-                    let id = event_target_value(&e);
-                    save_setting("zone", &id);
-                    ctx.zone.set(if id == "utc" { Zone::Utc } else { Zone::Local });
-                }>
-                    <option value="local" selected=ctx.zone.get_untracked() == Zone::Local>
-                        {msg!("local", zone_label(Zone::Local.offset(now())))}
-                    </option>
-                    <option value="utc" selected=ctx.zone.get_untracked() == Zone::Utc>"UTC"</option>
-                </select>
-            </label>
-            <label>{t("refresh")}" "
-                <select id="refresh" title=t("refresh_tip")
-                    on:change=move |e| {
-                        let seconds = event_target_value(&e).parse().unwrap_or(REFRESH_DEFAULT);
-                        save_setting("refresh", &seconds.to_string());
-                        ctx.refresh.set(seconds);
-                    }>
-                    {REFRESH.map(|s| view! { <option value=s.to_string() selected=ctx.refresh.get_untracked() == s>{msg!("secs",s)}</option> }).collect_view()}
-                </select>
-            </label>
-            <label>{t("theme")}" "
-                <select id="theme" on:change=move |e| {
-                    let id = event_target_value(&e);
-                    save_setting("theme", &id);
-                    apply_theme(&id);
-                    theme.set(id);
-                }>
-                    {THEMES.map(|(id, name)| view! { <option value=id selected=theme.get_untracked() == id>{t(name)}</option> }).collect_view()}
-                </select>
-            </label>
+            <Show when=move || route.get() != Route::Settings><Preferences ctx/></Show>
         </header>
+    }
+}
+
+/// Zone, refresh and theme. In the header, and on the settings page instead.
+#[component]
+fn Preferences(ctx: Ctx) -> impl IntoView {
+    let theme = RwSignal::new(saved_theme());
+    view! {
+        <label>{t("zone")}" "
+            <select id="zone" on:change=move |e| {
+                let id = event_target_value(&e);
+                save_setting("zone", &id);
+                ctx.zone.set(if id == "utc" { Zone::Utc } else { Zone::Local });
+            }>
+                <option value="local" selected=ctx.zone.get_untracked() == Zone::Local>
+                    {msg!("local", zone_label(Zone::Local.offset(now())))}
+                </option>
+                <option value="utc" selected=ctx.zone.get_untracked() == Zone::Utc>"UTC"</option>
+            </select>
+        </label>
+        <label>{t("refresh")}" "
+            <select id="refresh" title=t("refresh_tip")
+                on:change=move |e| {
+                    let seconds = event_target_value(&e).parse().unwrap_or(REFRESH_DEFAULT);
+                    save_setting("refresh", &seconds.to_string());
+                    ctx.refresh.set(seconds);
+                }>
+                {REFRESH.map(|s| view! { <option value=s.to_string() selected=ctx.refresh.get_untracked() == s>{msg!("secs",s)}</option> }).collect_view()}
+            </select>
+        </label>
+        <label>{t("theme")}" "
+            <select id="theme" on:change=move |e| {
+                let id = event_target_value(&e);
+                save_setting("theme", &id);
+                apply_theme(&id);
+                theme.set(id);
+            }>
+                {THEMES.map(|(id, name)| view! { <option value=id selected=theme.get_untracked() == id>{t(name)}</option> }).collect_view()}
+            </select>
+        </label>
+    }
+}
+
+/// What belongs to this browser, and where the rest is set.
+#[component]
+pub fn Settings(ctx: Ctx) -> impl IntoView {
+    view! {
+        <h2 class="page-title">{t("h_settings")}</h2>
+        <section class="panel block"><h2>{t("s_browser")}</h2>
+            <p class="controls"><Preferences ctx/></p>
+            <p class="muted">{t("s_browser_note")}</p>
+        </section>
+        <section class="panel block"><h2>{t("s_elsewhere")}</h2>
+            <ul>
+                <li><a href=Route::Hub.href()>{t("s_hub")}</a></li>
+                <li><a href=Route::Nodes.href()>{t("s_nodes")}</a></li>
+                <li><a href=Route::Plants.href()>{t("s_plants")}</a></li>
+            </ul>
+        </section>
+        <Storage/>
     }
 }
 

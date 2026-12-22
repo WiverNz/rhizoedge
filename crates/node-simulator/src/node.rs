@@ -9,6 +9,7 @@
 //! MQTT driver reduces to "hand it events, publish what comes back" - which is
 //! the part that would otherwise be untestable.
 
+use rhizo_mqtt_contract::hub_limits;
 use rhizo_mqtt_contract::payload::{
     ActuatorKind, ActuatorState, CommandOrigin, CommandResult, CommandStatus, ComponentHardware,
     Connectivity, FirmwareInfo, HardwareInfo, HubTime, MANIFEST_VERSION, MeasurementKind,
@@ -157,6 +158,10 @@ pub struct Node {
     /// the retained announcement survives; an unannounced one drops the socket
     /// so the will fires, which is the whole point of the fault.
     sleep_announced: bool,
+    /// The owner switched off the guaranteed awake time (M14-016).
+    no_service_window: bool,
+    /// Awake time since the last power-on or reset.
+    awake_since_start_ms: u64,
     /// The offline refusal most recently recorded, so a persistent condition
     /// buffers one audit event rather than one per tick (M6-019).
     last_offline_refusal: Option<rhizo_policy::RefuseReason>,
@@ -317,6 +322,8 @@ impl Node {
             },
             sleep_notice: false,
             sleep_announced: false,
+            no_service_window: cli.no_service_window,
+            awake_since_start_ms: 0,
         };
         // A boot always begins with the pump off, and a dose that was in flight
         // when the power went is reported before anything else happens
@@ -705,6 +712,7 @@ impl Node {
         self.monotonic.advance_ms(elapsed_ms);
         // Before the sleep check: a timer sleep is observed time (SAFETY-015).
         self.observe_daily(elapsed_ms);
+        self.observe_limits(elapsed_ms);
         self.flush_deferred_if_due(elapsed_ms);
         self.environment.step(elapsed_ms);
         // The plant does not sleep. Soil, reservoir, and pot keep evolving while
@@ -793,7 +801,7 @@ impl Node {
         // A battery Node goes back to sleep once its wake has done its work.
         // The announcement is published *before* the disconnect: the run loop
         // drops the socket only after this publication has gone out.
-        let busy = self.actuator_active || self.pump.is_running();
+        let busy = self.actuator_active || self.pump.is_running() || self.must_stay_awake();
         if self.power.should_sleep(busy) {
             if self.faults.is_enabled("sleep-without-announcing") {
                 // Leave without a word. The will fires, the Hub sees
@@ -914,6 +922,59 @@ impl Node {
     /// Records the offline refusal now in force.
     pub const fn set_last_offline_refusal(&mut self, reason: Option<rhizo_policy::RefuseReason>) {
         self.last_offline_refusal = reason;
+    }
+
+    /// Adds observed time to the limits of M14-016, in memory.
+    fn observe_limits(&mut self, elapsed_ms: u64) {
+        let awake = !self.power.is_sleeping();
+        if awake {
+            self.awake_since_start_ms = self.awake_since_start_ms.saturating_add(elapsed_ms);
+        }
+        self.store
+            .mutate_deferred(|state| state.hub_limits.observe(elapsed_ms, awake));
+    }
+
+    /// Why this Node would refuse a dose now, in the firmware's words.
+    fn pump_blocks(&self) -> Option<Vec<String>> {
+        self.capabilities.primary_actuator()?;
+        let (leak, tank) = (self.leak_input(), self.tank_input());
+        let minimum = self.config.tank.min_percent;
+        let reasons = [
+            (!self.clock_synced(), "clock_unsynced"),
+            (leak == LeakState::Detected, "leak_detected"),
+            (leak == LeakState::Unknown, "leak_unknown"),
+            (tank.is_none(), "tank_unknown"),
+            (tank.is_some_and(|t| t <= minimum), "tank_low"),
+            (self.actuator_faulted(), "pump_fault"),
+            (!self.config.pump.enabled, "pump_disabled"),
+            (
+                self.delivered_today_ml() >= FIRMWARE_MAX_DAILY_ML,
+                "node_daily_limit",
+            ),
+        ];
+        Some(
+            reasons
+                .into_iter()
+                .filter(|(blocks, _)| *blocks)
+                .map(|(_, code)| code.to_owned())
+                .collect(),
+        )
+    }
+
+    /// Whether the guaranteed awake time still holds the Node awake.
+    fn must_stay_awake(&self) -> bool {
+        !self.no_service_window
+            && self
+                .environment
+                .battery
+                .sample_millivolts()
+                .ge(&hub_limits::LOW_BATTERY_MV)
+            && self
+                .store
+                .state()
+                .hub_limits
+                .awake_owed_ms(self.power.woke_by_timer(), self.awake_since_start_ms)
+                > 0
     }
 
     /// Adds observed time to the daily limit, in memory. Losing it to a crash
@@ -1280,12 +1341,40 @@ impl Node {
         self.record_and_queue(result)
     }
 
+    /// The limits of M14-016, in the order of the firmware's `config::apply`.
+    fn over_the_limits(&mut self, config: &NodeConfig) -> Option<&'static str> {
+        let applied = self.config.applied_version;
+        if applied.is_some_and(|v| config.config_version <= v) || config.validate().is_err() {
+            return None; // decided by `consider`
+        }
+        if !hub_limits::version_step_ok(applied, config.config_version) {
+            return Some("version_jump");
+        }
+        let safe_side = !config.pump.enabled
+            && config
+                .power
+                .is_none_or(|p| p.effective_mode() == PowerMode::AlwaysOn);
+        let mut admitted = false;
+        self.store
+            .mutate_deferred(|state| admitted = state.hub_limits.admit(safe_side));
+        (!admitted).then_some("too_often")
+    }
+
     /// Applies a retained `node.config`.
     fn on_config(&mut self, payload: &[u8]) -> Vec<Publication> {
         let envelope = match self.decode::<NodeConfig>(payload, "node.config") {
             Some(e) => e,
             None => return Vec::new(),
         };
+        if let Some(why) = self.over_the_limits(&envelope.data) {
+            tracing::warn!(
+                offered = envelope.data.config_version,
+                applied = ?self.config.applied_version,
+                why,
+                "configuration refused; the previous one is retained"
+            );
+            return Vec::new();
+        }
         match self.config.consider(&envelope.data) {
             ConfigOutcome::Applied { version } => {
                 tracing::info!(config_version = version, "configuration applied");
@@ -1305,7 +1394,9 @@ impl Node {
                 if let Some(power) = envelope.data.power {
                     self.power.reconfigure(
                         power.mode,
-                        power.wake_interval_seconds,
+                        power
+                            .wake_interval_seconds
+                            .map(|s| s.min(hub_limits::MAX_HUB_SLEEP_SECONDS)),
                         power.sensor_warmup_ms,
                         power.awake_budget_seconds,
                     );
@@ -1882,6 +1973,11 @@ impl Node {
                     } else {
                         vec![PowerMode::AlwaysOn, PowerMode::Battery]
                     }),
+                    // Nothing real to measure here, so nothing is claimed.
+                    flash_bytes: None,
+                    heap_bytes: None,
+                    sleep_limits: (self.board != "pico2w" && !self.no_service_window)
+                        .then(hub_limits::sleep_limits),
                 })
             }),
             // What the firmware of the named board would say. The Pico and the
@@ -1895,6 +1991,7 @@ impl Node {
                         UpdateSupport::None
                     },
                     active_slot: two.then(|| "ota_0".to_owned()),
+                    slots: Vec::new(),
                 })
             }),
             commands: manifest.then_some(commands),
@@ -1904,6 +2001,8 @@ impl Node {
                 // It takes any rate the contract allows: 0.1 to 100 ml/s.
                 pump_rate_ml_per_min: Some([6, 6000]),
             }),
+            pump_blocks: if manifest { self.pump_blocks() } else { None },
+            memory: None,
         }
     }
 }

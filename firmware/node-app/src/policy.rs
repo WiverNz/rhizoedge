@@ -65,6 +65,8 @@ impl UpdateStep {
 pub enum PolicyRejection {
     /// The offered version is not newer than the active one.
     NotNewer,
+    /// The version is too far ahead, or settings come too often (M14-016).
+    Limited,
     /// A policy in the set failed the shared validator.
     Invalid(PolicyError),
     /// The staged copy did not read back intact.
@@ -81,6 +83,14 @@ pub enum PolicyOutcome {
     },
     /// Refused; the previous active policy is untouched.
     Refused(PolicyRejection),
+}
+
+impl PolicyOutcome {
+    /// Whether the caller should write the state, as for a configuration.
+    #[must_use]
+    pub const fn must_store(&self, state: &PersistedState) -> bool {
+        matches!(self, Self::Activated { .. }) && state.hub_limits.may_store()
+    }
 }
 
 /// The highest `policy_version` in a set.
@@ -117,6 +127,13 @@ pub fn apply(
         if let Err(error) = policy.validate() {
             return PolicyOutcome::Refused(PolicyRejection::Invalid(error));
         }
+    }
+    let applied = state.policy_active.as_ref().map(|p| p.policy_version);
+    let all_off = incoming.policies.iter().all(|policy| !policy.enabled);
+    if !crate::hub_limits::version_step_ok(applied, incoming_version)
+        || !state.hub_limits.admit(all_off)
+    {
+        return PolicyOutcome::Refused(PolicyRejection::Limited);
     }
     if stop_after < UpdateStep::AfterStage {
         return PolicyOutcome::Refused(PolicyRejection::NotNewer);

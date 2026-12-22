@@ -35,13 +35,13 @@ features remain supported directions, not prerequisites for this prototype.
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
 | M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 17 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
-| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 31 | DEFERRED |
+| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 32 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 16 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**309 issues**, no new milestones. On 2026-12-22 the owner asked for Node
-management, updates and security to be planned, which added 20 issues (see
+**310 issues**, no new milestones. On 2026-12-22 the owner asked for Node
+management, updates and security to be planned, which added 21 issues (see
 [Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
 is authorized. IN PROGRESS means unfinished work remains. DEFERRED means outside
@@ -183,11 +183,12 @@ accepted.
 | Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. The board needs a flash and `provision pump-rate` before the first pump test |
 | Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code and with simulated Nodes. The board shows readings now and its model after the next flash |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
-| Restart, diagnostics, scan | M13-023 | After the limits of M14-016 |
-| Every lost connection is noticed | M13-031 | Any time, small |
+| Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
+| Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |
+| Switch a Component off for a while | M13-032 | When it is missed. Until then remove it from the plant |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
 | Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |
-| Limits against a Node kept asleep | M14-016 | **Before power mode can be changed remotely**, so before that part of M13-023 |
+| Limits against a Node kept asleep | M14-016 | Done 2026-12-22 in code and with simulated Nodes. On the board after the next flash |
 | TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |
 | Staged rollout, Hub update, Secure Boot, several Hubs | M13-029, M13-030, M14-014, M14-015 | Later |
 

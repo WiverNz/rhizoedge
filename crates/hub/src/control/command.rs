@@ -128,6 +128,7 @@ pub struct Commander {
     clock: Arc<dyn Clock>,
     transport: Arc<dyn Transport>,
     metrics: Metrics,
+    pump_nodes: Arc<[String]>,
 }
 
 impl Commander {
@@ -144,7 +145,30 @@ impl Commander {
             clock,
             transport,
             metrics,
+            pump_nodes: Arc::new([]),
         }
+    }
+
+    /// Releases the pumps of these Nodes (`control.pump_nodes`). Without this
+    /// call every pump stays blocked.
+    #[must_use]
+    pub fn with_pump_nodes(mut self, nodes: Vec<String>) -> Self {
+        self.pump_nodes = nodes.into();
+        self
+    }
+
+    /// Whether a person has released this Node's pump in the Hub's own
+    /// configuration. Checked by every path that could make a pump run: a dose,
+    /// a calibration, a configuration that enables the pump, and an offline
+    /// policy. Stopping never asks.
+    #[must_use]
+    pub fn pump_released(&self, node: &str) -> bool {
+        self.pump_nodes
+            .iter()
+            .any(|entry| match entry.strip_suffix('*') {
+                Some(prefix) => node.starts_with(prefix),
+                None => entry == node,
+            })
     }
 
     /// The database this commander writes to.
@@ -179,6 +203,9 @@ impl Commander {
     /// documented outcome that leaves the command `failed` and the plant in
     /// `Recheck` with no watering event (F-060-24).
     pub async fn issue_water(&self, request: &DoseRequest) -> Result<Issued, HubError> {
+        if !self.pump_released(&request.node_id) {
+            return Err(HubError::PumpNotReleased(request.node_id.clone()));
+        }
         let now = self.clock.now();
         let issued_at = now.timestamp_millis();
         let expires_at = issued_at + request.ttl.num_milliseconds().max(1);
@@ -338,6 +365,9 @@ impl Commander {
         kind: NodeCommandKind,
         ttl: Duration,
     ) -> Result<Issued, HubError> {
+        if matches!(kind, NodeCommandKind::Calibrate { .. }) && !self.pump_released(node) {
+            return Err(HubError::PumpNotReleased(node.to_owned()));
+        }
         let now = self.clock.now();
         let issued_at = now.timestamp_millis();
         let expires_at = issued_at + ttl.num_milliseconds().max(1);
@@ -499,7 +529,8 @@ impl Commander {
             tracing::warn!(%command_id, "a result arrived for a command this Hub never issued");
             return Ok(Settled::UnknownCommand);
         };
-        if command_repo::is_terminal(&row.status) {
+        let late = command_repo::is_unanswered(&row.status, row.reason.as_deref());
+        if command_repo::is_terminal(&row.status) && !late {
             return Ok(Settled::AlreadyTerminal);
         }
 
@@ -529,7 +560,12 @@ impl Commander {
                 reason_json: None,
             });
 
-        let next = next_state_for(&self.db, row.plant_id.as_deref(), result, now_ms).await?;
+        let next = next_state_for(&self.db, row.plant_id.as_deref(), result, now_ms)
+            .await?
+            // A person confirmed the unanswered dose and a newer one is on its
+            // way: this result is recorded, and the newer one keeps the plant.
+            .filter(|(.., current)| !(late && *current));
+        let next = next.map(|(plant, previous, state, _)| (plant, previous, state));
         let reason = result
             .reason
             .and_then(|r| serde_json::to_value(r).ok())
@@ -634,8 +670,9 @@ impl Commander {
 
     /// Reconciles in-flight commands on boot (M6-012, SAFETY-010).
     ///
-    /// Expired commands become `expired` and their plant moves to `Recheck`;
-    /// live ones are awaited until `expires_at`. **Nothing is re-published.**
+    /// Expired commands become `expired`, their plant moves to `Recheck` and is
+    /// locked with `unconfirmed_dose`; live ones are awaited. **Nothing is
+    /// re-published.**
     /// The original may well have been delivered, and republishing under a new
     /// id would double-water.
     pub async fn reconcile(&self) -> Result<Recovery, HubError> {
@@ -643,33 +680,7 @@ impl Commander {
         let mut recovery = Recovery::default();
         for row in command_repo::open_commands(&self.db).await? {
             if row.expires_at < now_ms {
-                let next = match row.plant_id.as_deref() {
-                    None => None,
-                    Some(plant_id) => {
-                        let mut state = command_repo::irrigation_state(&self.db, plant_id)
-                            .await?
-                            .unwrap_or_default();
-                        state.state = "recheck".to_owned();
-                        state.state_since = now_ms;
-                        state.active_command_id = None;
-                        Some((plant_id.to_owned(), state))
-                    }
-                };
-                command_repo::settle(
-                    &self.db,
-                    &row.command_id,
-                    "expired",
-                    Some("expired_before_result"),
-                    None,
-                    next.as_ref().map(|(id, state)| (id.as_str(), state)),
-                    &command_repo::SettleExtras::default(),
-                    now_ms,
-                )
-                .await?;
-                self.metrics
-                    .watering_commands
-                    .with_label_values(&[&row.mode, "expired"])
-                    .inc();
+                self.expire(&row, now_ms).await?;
                 recovery.expired += 1;
             } else {
                 // Still live: mark it in flight and wait. The Node may already
@@ -687,6 +698,62 @@ impl Commander {
         );
         Ok(recovery)
     }
+
+    /// Closes commands that a running Hub waited for in vain, with the same
+    /// consequences as at boot, once [`answer_deadline`] has passed.
+    ///
+    /// # Errors
+    ///
+    /// A storage failure.
+    pub async fn expire_unanswered(&self, now: DateTime<Utc>) -> Result<usize, HubError> {
+        let now_ms = now.timestamp_millis();
+        let mut expired = 0;
+        for row in command_repo::open_commands(&self.db).await? {
+            if answer_deadline(row.issued_at, row.expires_at) < now_ms {
+                self.expire(&row, now_ms).await?;
+                expired += 1;
+            }
+        }
+        Ok(expired)
+    }
+
+    /// Closes one command without a result and locks its plant.
+    async fn expire(&self, row: &command_repo::CommandRow, now_ms: i64) -> Result<(), HubError> {
+        let next = match row.plant_id.as_deref() {
+            None => None,
+            Some(plant_id) => {
+                let mut state = command_repo::irrigation_state(&self.db, plant_id)
+                    .await?
+                    .unwrap_or_default();
+                state.state = "recheck".to_owned();
+                state.state_since = now_ms;
+                state.active_command_id = None;
+                Some(state)
+            }
+        };
+        if command_repo::expire(&self.db, row, next.as_ref(), now_ms).await? {
+            tracing::warn!(
+                command_id = %row.command_id,
+                plant_id = ?row.plant_id,
+                kind = %row.kind,
+                "no result came for a command; its outcome is unknown and it is not sent again"
+            );
+            self.metrics
+                .watering_commands
+                .with_label_values(&[&row.mode, "expired"])
+                .inc();
+        }
+        Ok(())
+    }
+}
+
+/// Until when a result is waited for. A dose may start just before the command
+/// expires, run for 20 s, and lose its connection before it can report, so the
+/// Hub waits as long again as the command was valid, and at least 30 s.
+#[must_use]
+pub const fn answer_deadline(issued_at: i64, expires_at: i64) -> i64 {
+    let ttl = expires_at.saturating_sub(issued_at);
+    expires_at.saturating_add(if ttl > 30_000 { ttl } else { 30_000 })
 }
 
 /// A `tare` or a `calibrate`.
@@ -741,13 +808,14 @@ pub struct Recovery {
     pub republished: usize,
 }
 
-/// The irrigation state a settled result leaves behind.
+/// The irrigation state a settled result leaves behind, and whether the plant
+/// waits for another command by now.
 async fn next_state_for(
     db: &HubDb,
     plant_id: Option<&str>,
     result: &CommandResult,
     now_ms: i64,
-) -> Result<Option<(String, String, command_repo::IrrigationStateRow)>, HubError> {
+) -> Result<Option<(String, String, command_repo::IrrigationStateRow, bool)>, HubError> {
     let Some(plant_id) = plant_id else {
         return Ok(None);
     };
@@ -756,7 +824,10 @@ async fn next_state_for(
         .unwrap_or_default();
     let previous = state.state.clone();
     state.state_since = now_ms;
-    state.active_command_id = None;
+    let newer = state
+        .active_command_id
+        .take()
+        .is_some_and(|active| active != result.command_id.to_string());
     match result.status {
         CommandStatus::Completed => {
             state.state = "wait_for_absorption".to_owned();
@@ -784,7 +855,7 @@ async fn next_state_for(
             state.state = "recheck".to_owned();
         }
     }
-    Ok(Some((plant_id.to_owned(), previous, state)))
+    Ok(Some((plant_id.to_owned(), previous, state, newer)))
 }
 
 /// The plant's configured absorption window, in milliseconds.
@@ -1170,7 +1241,8 @@ mod command {
                 api.clock.clone(),
                 Arc::new(transport.clone()),
                 crate::metrics::Metrics::new().unwrap(),
-            );
+            )
+            .with_pump_nodes(vec!["*".to_owned()]);
             (commander, transport)
         }
 
@@ -1970,25 +2042,149 @@ mod command {
                 );
             }
 
-            /// A late result for an expired command settles nothing: terminal is
-            /// terminal.
+            /// Nobody knows what became of a dose without a result. That blocks
+            /// the plant, also after another restart, in every mode.
             #[tokio::test]
-            async fn safety_010_terminal_commands_are_never_reissued() {
+            async fn safety_010_an_unanswered_dose_blocks_until_it_is_explained() {
                 let api = TestApi::start().await;
                 let command_id = issue(&api).await;
+                // Not before the Node could have finished and reported.
                 api.clock.advance(chrono::Duration::seconds(121));
-                api.commander.reconcile().await.unwrap();
                 assert_eq!(
                     api.commander
-                        .apply_result(&water_result(
-                            &command_id,
-                            CommandStatus::Completed,
-                            Some(40.0)
-                        ))
+                        .expire_unanswered(api.commander.now())
                         .await
                         .unwrap(),
+                    0
+                );
+                api.clock.advance(chrono::Duration::seconds(120));
+                assert_eq!(
+                    api.commander
+                        .expire_unanswered(api.commander.now())
+                        .await
+                        .unwrap(),
+                    1
+                );
+                api.transport.clear();
+                for _ in 0..2 {
+                    api.commander.reconcile().await.unwrap();
+                    let active =
+                        rhizo_storage::repo::lockout::active(&api.db, "monstera-01", i64::MAX)
+                            .await
+                            .unwrap();
+                    assert_eq!(active.len(), 1);
+                    assert_eq!(active[0].reason, "unconfirmed_dose");
+                    let (code, body) = api
+                        .json(
+                            "POST",
+                            "/api/v1/plants/monstera-01/water",
+                            serde_json::json!({ "ml": 40.0, "mode": "manual" }),
+                        )
+                        .await;
+                    assert_eq!(code, axum::http::StatusCode::CONFLICT);
+                    assert_eq!(body["error"]["details"]["reason"], "unconfirmed_dose");
+                }
+                assert!(api.transport.commands().is_empty(), "nothing is sent again");
+                // Its water counts as given.
+                sqlx::query("UPDATE commands SET mode='automatic'")
+                    .execute(api.db.pool())
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    command_repo::delivered_in_window(&api.db, "monstera-01", 0)
+                        .await
+                        .unwrap(),
+                    40.0
+                );
+
+                // The Node returns with the result it kept. Delivered twice, it
+                // counts once, and the block ends by itself.
+                let result = water_result(&command_id, CommandStatus::Completed, Some(35.0));
+                assert!(matches!(
+                    api.commander.apply_result(&result).await.unwrap(),
+                    Settled::Applied { .. }
+                ));
+                assert_eq!(
+                    api.commander.apply_result(&result).await.unwrap(),
                     Settled::AlreadyTerminal
                 );
+                assert_eq!(
+                    command_repo::delivered_in_window(&api.db, "monstera-01", 0)
+                        .await
+                        .unwrap(),
+                    35.0
+                );
+                assert!(
+                    rhizo_storage::repo::lockout::active(&api.db, "monstera-01", 0)
+                        .await
+                        .unwrap()
+                        .is_empty()
+                );
+                let state = command_repo::irrigation_state(&api.db, "monstera-01")
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(state.state, "wait_for_absorption");
+            }
+
+            /// A person confirms, a new dose goes out, and only then does the old
+            /// result arrive: it is recorded and does not touch the new dose.
+            #[tokio::test]
+            async fn a_late_result_does_not_disturb_a_newer_dose() {
+                let api = TestApi::start().await;
+                let old = issue(&api).await;
+                api.clock.advance(chrono::Duration::seconds(200));
+                api.commander.reconcile().await.unwrap();
+                let now = api.commander.now().timestamp_millis();
+                rhizo_storage::repo::lockout::clear_latch(
+                    &api.db,
+                    "monstera-01",
+                    "unconfirmed_dose",
+                    "operator",
+                    None,
+                    now,
+                )
+                .await
+                .unwrap();
+                let (code, body) = api
+                    .json(
+                        "POST",
+                        "/api/v1/plants/monstera-01/water",
+                        serde_json::json!({ "ml": 40.0, "mode": "manual" }),
+                    )
+                    .await;
+                assert_eq!(code, axum::http::StatusCode::ACCEPTED, "{body}");
+                let new = body["command_id"].as_str().unwrap().to_owned();
+                api.commander
+                    .apply_result(&water_result(&old, CommandStatus::Completed, Some(40.0)))
+                    .await
+                    .unwrap();
+                let state = command_repo::irrigation_state(&api.db, "monstera-01")
+                    .await
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(state.active_command_id.as_deref(), Some(new.as_str()));
+                let row = command_repo::get(&api.db, &old).await.unwrap().unwrap();
+                assert_eq!(row.status, "completed");
+            }
+
+            /// Terminal is terminal: a second, different result settles nothing.
+            #[tokio::test]
+            async fn safety_010_a_settled_command_stays_settled() {
+                let api = TestApi::start().await;
+                let command_id = issue(&api).await;
+                for (status, expected) in [
+                    (CommandStatus::Rejected, "rejected"),
+                    (CommandStatus::Completed, "rejected"),
+                ] {
+                    let result = water_result(&command_id, status, Some(40.0));
+                    api.commander.apply_result(&result).await.unwrap();
+                    let row = command_repo::get(&api.db, &command_id)
+                        .await
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(row.status, expected);
+                }
                 let events: i64 = sqlx::query_scalar("SELECT count(*) FROM watering_events")
                     .fetch_one(api.db.pool())
                     .await

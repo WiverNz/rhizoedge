@@ -174,7 +174,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 | ID | Requirement |
 |---|---|
 | F-060-40 | Auto-clearing lockouts: `StaleData`, `SensorFault`, `TankLow`, `DailyLimit`, `Uncertain` - when the condition demonstrably resolves |
-| F-060-41 | Explicit-clear lockouts: `Leak`, `PumpFault`, `NoDeliveryDetected`, `MaxDosesReached` |
+| F-060-41 | Explicit-clear lockouts: `Leak`, `PumpFault`, `NoDeliveryDetected`, `MaxDosesReached`, `UnconfirmedDose` |
 | F-060-42 | `POST /plants/{id}/lockout/clear` returns 409 if the condition is still active |
 | F-060-43 | Lockout reason, since-timestamp, and clearability exposed in the API |
 
@@ -188,6 +188,11 @@ out:
   sources are not derived but **holds** - the forward clock step (F-060-51) and a
   Node's `clock_unsynced` refusal - stored with a deadline and ending only when
   it passes, never by a request.
+- **F-060-41, unconfirmed dose (2026-12-22).** A dose without a result after its deadline
+  sets `unconfirmed_dose` in the database, so a
+  restart of the Hub does not remove it. A late result of the same command from the Node
+  settles it. Otherwise a person looks at the pot and clears it. The Hub never sends
+  the dose again, and an automatic one counts in full against the daily limit.
 - **F-060-41.** Each explicit-clear reason is a **latch**: one
   `plant_lockouts` row per `(plant, reason)`, written beside any other record and
   never replaced. Several can be active at once; each is cleared separately. An

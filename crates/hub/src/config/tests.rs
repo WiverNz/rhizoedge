@@ -71,6 +71,7 @@ fn defaults_load_with_no_file_and_no_environment() {
     assert_eq!(c.cloud.batch_size, 500);
     assert_eq!(c.control.tick_interval_seconds, 30);
     assert_eq!(c.control.command_ttl_seconds, 120);
+    assert!(c.control.pump_nodes.is_empty(), "no pump runs unless named");
     assert_eq!(c.log.level, "info");
     assert_eq!(c.log.format, "json");
 }
@@ -635,4 +636,43 @@ fn the_default_log_format_is_json() {
         defaults().log.parsed_format().unwrap(),
         rhizo_telemetry::LogFormat::Json
     );
+}
+
+/// The API has no login and no encryption (M14-011 to M14-013), so the Compose
+/// files publish only the broker beyond this computer.
+#[test]
+fn only_the_broker_is_published_to_the_network() {
+    let deploy = concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy");
+    let mut seen = 0;
+    for file in std::fs::read_dir(deploy).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|e| e != "yml") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let mut ports = None;
+        for line in text.lines() {
+            let indent = line.len() - line.trim_start().len();
+            let item = line.trim();
+            if item.starts_with("ports:") {
+                assert!(
+                    matches!(item, "ports:" | "ports: !reset []"),
+                    "{}: use one line for a port",
+                    path.display()
+                );
+                ports = Some(indent);
+            } else if let Some(port) = item.strip_prefix("- ").filter(|_| ports.is_some()) {
+                seen += 1;
+                let port = port.trim_matches('"');
+                assert!(
+                    port.starts_with("127.0.0.1:") || port == "1883:1883",
+                    "{} publishes {port} to the network",
+                    path.display()
+                );
+            } else if !item.is_empty() && !item.starts_with('#') {
+                ports = None;
+            }
+        }
+    }
+    assert!(seen >= 5, "found only {seen} ports");
 }

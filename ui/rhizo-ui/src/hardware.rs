@@ -12,9 +12,12 @@ use serde_json::{Value, json};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Route {
     Telemetry,
+    Plants,
+    Plant(String),
     Hub,
     Nodes,
     Firmware,
+    Settings,
     Node(String),
     Component(String, String),
 }
@@ -31,6 +34,9 @@ impl Route {
             .then(|| s.to_owned())
         };
         match parts[..] {
+            ["plants", plant] if id(plant).is_some() => Self::Plant(plant.into()),
+            ["plants", ..] => Self::Plants,
+            ["settings"] => Self::Settings,
             ["hardware"] => Self::Hub,
             ["hardware", "firmware"] => Self::Firmware,
             ["hardware", "nodes", node] if id(node).is_some() => Self::Node(node.into()),
@@ -47,6 +53,9 @@ impl Route {
     pub fn href(&self) -> String {
         match self {
             Self::Telemetry => "#/".into(),
+            Self::Plants => "#/plants".into(),
+            Self::Plant(plant) => format!("#/plants/{plant}"),
+            Self::Settings => "#/settings".into(),
             Self::Hub => "#/hardware".into(),
             Self::Nodes => "#/hardware/nodes".into(),
             Self::Firmware => "#/hardware/firmware".into(),
@@ -161,6 +170,8 @@ pub struct NodeInfo {
     pub config: Config,
     pub limits: Option<Limits>,
     pub water_usage: Option<WaterUsage>,
+    pub sleep_limits: Option<SleepLimits>,
+    pub memory: Option<Memory>,
     pub actions: Vec<Action>,
     pub components: Vec<Part>,
 }
@@ -171,6 +182,8 @@ pub struct Board {
     pub revision: Option<String>,
     pub chip: String,
     pub chip_revision: Option<String>,
+    pub flash_bytes: Option<f64>,
+    pub heap_bytes: Option<f64>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Firmware {
@@ -178,6 +191,25 @@ pub struct Firmware {
     pub protocol_version: Option<i64>,
     pub slots: Option<String>,
     pub active_slot: Option<String>,
+    /// Absent for a firmware that cannot name them.
+    #[serde(default)]
+    pub slot_list: Option<Vec<Slot>>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Slot {
+    pub slot: String,
+    pub size_bytes: f64,
+    pub has_image: bool,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Memory {
+    pub min_free_heap_bytes: Option<f64>,
+    pub min_free_stack_bytes: Option<f64>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct SleepLimits {
+    pub max_sleep_seconds: i64,
+    pub min_awake_seconds_per_day: i64,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Config {
@@ -304,6 +336,11 @@ impl Change {
             (_, "water") => "water",
             (_, "tare") => "tare",
             (_, "config") => "config",
+            (_, "clear") => "clear",
+            (_, "moisture-reference") => "reference",
+            (_, "enable" | "disable") => "auto",
+            _ if self.path.contains("/bindings/") => "bindings",
+            _ if self.path.starts_with("/api/v1/plants") => "plant",
             _ if self.path.contains("/lights/") => "light",
             _ => return format!("{} {}", self.method, bounded(&self.path)),
         };
@@ -494,6 +531,9 @@ mod tests {
     fn addresses_round_trip_and_nonsense_goes_nowhere() {
         for route in [
             Route::Telemetry,
+            Route::Plants,
+            Route::Plant("plant-1a2b".into()),
+            Route::Settings,
             Route::Hub,
             Route::Nodes,
             Route::Firmware,

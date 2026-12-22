@@ -42,6 +42,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use rhizo_mqtt_contract::hub_limits::HubLimits;
 use rhizo_mqtt_contract::payload::{BufferedEvent, CommandResult, EventTier, OfflinePolicySet};
 use rhizo_mqtt_contract::safety::{COMMAND_DEDUP_RING, DailyUsage, FIRMWARE_MAX_DAILY_ML};
 use rhizo_mqtt_contract::{CommandId, UtcMillis};
@@ -244,6 +245,8 @@ pub struct PersistentState {
     /// compile-time daily limits. A stored state without it reads as used up.
     #[serde(default = "DailyUsage::spent")]
     pub daily_usage: DailyUsage,
+    /// Limits on what the Hub can ask (M14-016), as in the firmware.
+    pub hub_limits: HubLimits,
     /// The last [`COMMAND_DEDUP_RING`] commands and their outcomes.
     pub command_ring: Vec<CommandRecord>,
     /// A dose begun but not completed.

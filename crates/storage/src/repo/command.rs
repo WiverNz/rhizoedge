@@ -17,6 +17,10 @@
 //! [`settle`] updates nothing for a command already in one of them, which is
 //! what makes a duplicate `command.result` a no-op rather than a second
 //! watering event.
+//!
+//! The one exception is a command that [`expire`] closed because no result came
+//! ([`is_unanswered`]). `expired` then means "unknown", and the first result that
+//! does arrive replaces it.
 #![allow(
     missing_docs,
     reason = "row structs mirror table columns one for one; the columns are \n              documented in the migration and the module header, and repeating \n              them per field would drown the rules that matter"
@@ -83,6 +87,15 @@ pub const TERMINAL_STATUSES: [&str; 5] =
 pub fn is_terminal(status: &str) -> bool {
     TERMINAL_STATUSES.contains(&status)
 }
+
+/// Whether a command was closed without an answer. A result may still come.
+#[must_use]
+pub fn is_unanswered(status: &str, reason: Option<&str>) -> bool {
+    status == "expired" && matches!(reason, Some(UNANSWERED | "unanswered_confirmed"))
+}
+
+/// The stored reason of a command whose result never came.
+const UNANSWERED: &str = "expired_before_result";
 
 fn row_to_command(row: &sqlx::sqlite::SqliteRow) -> CommandRow {
     CommandRow {
@@ -449,6 +462,52 @@ pub async fn open_commands(db: &HubDb) -> Result<Vec<CommandRow>, StorageError> 
     Ok(rows.iter().map(row_to_command).collect())
 }
 
+/// Closes a command whose result never came.
+///
+/// Nobody knows whether the water was given. The command, the plant's state and
+/// the block on further doses are therefore one transaction, and the block is
+/// a latch: it survives a restart and ends only with the late result or with a
+/// person's confirmation (SAFETY-010, F-060-29).
+///
+/// # Errors
+///
+/// A database failure.
+pub async fn expire(
+    db: &HubDb,
+    row: &CommandRow,
+    next_state: Option<&IrrigationStateRow>,
+    now: i64,
+) -> Result<bool, StorageError> {
+    let mut tx = db.begin().await?;
+    let plant = row.plant_id.as_deref();
+    let settled = settle_in_tx(
+        &mut tx,
+        &row.command_id,
+        "expired",
+        Some(UNANSWERED),
+        None,
+        plant.zip(next_state),
+        &SettleExtras::default(),
+        now,
+    )
+    .await?;
+    if !settled {
+        tx.rollback().await.map_err(StorageError::from_sqlx)?;
+        return Ok(false);
+    }
+    if let Some(plant) = plant.filter(|_| row.kind == "water") {
+        crate::repo::lockout::latch_in_tx(
+            &mut tx,
+            plant,
+            crate::repo::lockout::UNCONFIRMED_DOSE,
+            now,
+        )
+        .await?;
+    }
+    tx.commit().await.map_err(StorageError::from_sqlx)?;
+    Ok(true)
+}
+
 /// Settles a command and, when the outcome delivered water, records it.
 ///
 /// Every write shares one transaction: the status change, the optional
@@ -495,17 +554,21 @@ async fn settle_in_tx(
     extras: &SettleExtras<'_>,
     now: i64,
 ) -> Result<bool, StorageError> {
-    let current: Option<String> =
-        sqlx::query_scalar("SELECT status FROM commands WHERE command_id=?")
+    let current: Option<(String, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT status,reason,plant_id FROM commands WHERE command_id=?")
             .bind(command_id)
             .fetch_optional(&mut **tx)
             .await
             .map_err(StorageError::from_sqlx)?;
+    let late = matches!(&current, Some((s, r, _)) if is_unanswered(s, r.as_deref()));
+    let plant = current.as_ref().and_then(|(_, _, plant)| plant.clone());
     match current {
         // A result for a command the Hub never issued is logged and ignored by
         // the caller. The Hub does not invent a command row to match it.
         None => return Ok(false),
-        Some(existing) if is_terminal(&existing) => return Ok(false),
+        Some((existing, ..)) if is_terminal(&existing) && !(late && status != "expired") => {
+            return Ok(false);
+        }
         Some(_) => {}
     }
     sqlx::query("UPDATE commands SET status=?,reason=?,settled_at=? WHERE command_id=?")
@@ -516,6 +579,28 @@ async fn settle_in_tx(
         .execute(&mut **tx)
         .await
         .map_err(StorageError::from_sqlx)?;
+    if late && let Some(plant) = plant.as_deref() {
+        // The answer to this dose is known now. The block ends unless another
+        // dose of the plant is still unexplained.
+        let open: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM commands WHERE plant_id=? AND status='expired' AND reason=?",
+        )
+        .bind(plant)
+        .bind(UNANSWERED)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(StorageError::from_sqlx)?;
+        if open == 0 {
+            crate::repo::lockout::clear_latch_in_tx(
+                tx,
+                plant,
+                crate::repo::lockout::UNCONFIRMED_DOSE,
+                "command_result",
+                now,
+            )
+            .await?;
+        }
+    }
 
     if let Some(event) = watering {
         sqlx::query(
@@ -641,8 +726,8 @@ pub struct NewWateringEvent {
 ///
 /// Sums `watering_events` inside the window for the budgeted modes, and adds the
 /// conservative credit carried by commands that settled without delivering -
-/// `interrupted` and `failed` charge their full `requested_ml` and create no
-/// watering event, so the sum alone would under-count them (F-060-26).
+/// `interrupted`, `failed` and unanswered ones charge their full `requested_ml`
+/// and create no watering event, so the sum alone would under-count them (F-060-26).
 ///
 /// There is no counter anywhere. A restart cannot reset this, because there is
 /// nothing to reset (SAFETY-006).
@@ -664,7 +749,7 @@ pub async fn delivered_in_window(
     let credited: Option<f64> = sqlx::query_scalar(
         "SELECT sum(requested_ml) FROM commands \
          WHERE plant_id=? AND kind='water' AND mode IN ('automatic','recommended') \
-           AND status IN ('interrupted','failed') AND settled_at IS NOT NULL AND settled_at>=?",
+           AND status IN ('interrupted','failed','expired') AND settled_at IS NOT NULL AND settled_at>=?",
     )
     .bind(plant_id)
     .bind(since)

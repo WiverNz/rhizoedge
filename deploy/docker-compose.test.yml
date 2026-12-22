@@ -39,6 +39,8 @@ services:
       RHIZO_HUB__CONTROL__TICK_INTERVAL_SECONDS: "120"
       RHIZO_HUB__CONTROL__COMMAND_TTL_SECONDS: "600"
       RHIZO_HUB__CLOUD__REQUEST_TIMEOUT_SECONDS: "10"
+      # Every Node of this suite is simulated.
+      RHIZO_HUB__CONTROL__PUMP_NODES: '["*"]'
 
   node-simulator:
     restart: "no"
@@ -49,7 +51,7 @@ services:
     # - works from the host. The bind is routable only because
     # `--allow-remote-control-api` says so, and only on this isolated overlay.
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     # Identity and credentials stay exactly as the base topology defines them
     # (ADR-012); the overlay changes the clock and the control-API bind, and
     # nothing about who the Node is to the broker.

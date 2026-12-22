@@ -42,6 +42,10 @@ tick_interval_seconds = 30
 # least tick_interval_seconds, or a command expires before the loop that
 # issued it runs again.
 command_ttl_seconds   = 120
+# Nodes whose pump may run. Empty: the Hub sends no dose, no calibration and no
+# configuration that enables a pump. Add a Node only after its driver, wiring and
+# tank were checked on the bench (M11-001), for example ["node-a1b2c3"].
+pump_nodes            = []
 
 [cloud]
 # Opt-in. A Hub with the cloud disabled is fully functional (SAFETY-008).

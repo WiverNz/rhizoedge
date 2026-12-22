@@ -279,14 +279,22 @@ impl Node {
                 crate::board::PROFILE.trim_start_matches("board-"),
                 "rp2350",
                 None,
-                false,
+                [None, None],
+                None,
             )),
             firmware: Some(Box::new(rhizo_mqtt_contract::payload::FirmwareInfo {
                 update: rhizo_mqtt_contract::payload::UpdateSupport::None,
                 active_slot: None,
+                slots: Vec::new(),
             })),
             commands: Some(rhizo_node_app::accepted_commands(&actuators)),
             water_usage: rhizo_node_app::water_usage(&self.state, &actuators),
+            pump_blocks: rhizo_node_app::pump_blocks(
+                &self.state,
+                &self.gate_inputs(now_mono),
+                &actuators,
+            ),
+            memory: None,
         }
     }
 
@@ -629,7 +637,9 @@ async fn dispatch(
                     ARMING.applied(&envelope.data);
                 }
                 log::info!("config: {outcome:?}; pump armed: {}", ARMING.is_armed());
-                let _ = node.nvs.store(&node.state);
+                if outcome.must_store(&node.state) {
+                    let _ = node.nvs.store(&node.state);
+                }
                 publish_status(node, client, now_mono).await?;
             }
         }

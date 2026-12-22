@@ -52,11 +52,13 @@ pub enum SensorGroup {
     /// A sensor from a later firmware: its model and its kind are unknown to
     /// this Hub. For testing that unknown hardware is shown and not guessed at.
     Future,
+    /// A second soil probe of the same model, uncalibrated like a new one.
+    Soil2,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
@@ -68,6 +70,7 @@ impl SensorGroup {
         Self::TankHigh,
         Self::Power,
         Self::Future,
+        Self::Soil2,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -85,6 +88,7 @@ impl SensorGroup {
             Self::TankHigh => "tank-high",
             Self::Power => "power",
             Self::Future => "future",
+            Self::Soil2 => "soil2",
         }
     }
 }
@@ -752,6 +756,11 @@ pub struct Cli {
     /// time. A reading taken before it elapses is not taken at all.
     #[arg(long, value_name = "MS", default_value_t = 2_000)]
     pub sensor_warmup_ms: u32,
+
+    /// Switch off the guaranteed awake time, as `provision service-window off`
+    /// does on a real Node. The Hub then does not offer battery operation.
+    #[arg(long)]
+    pub no_service_window: bool,
 
     /// Log format: `json`, `compact`, or `pretty`.
     #[arg(long, value_name = "FORMAT", default_value = "compact")]

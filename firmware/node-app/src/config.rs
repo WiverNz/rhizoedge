@@ -17,6 +17,7 @@ use crate::prelude::*;
 
 use rhizo_mqtt_contract::payload::{ConfigError, NodeConfig, PowerConfig, PowerMode};
 
+use crate::hub_limits;
 use crate::persist::PersistedState;
 
 /// What an inbound configuration did.
@@ -29,6 +30,16 @@ pub enum ConfigOutcome {
     },
     /// Its version is not newer than the applied one.
     IgnoredNotNewer {
+        /// The version offered.
+        offered: u32,
+    },
+    /// Its version is too far ahead. Accepting it could lock out every later one.
+    VersionJump {
+        /// The version offered.
+        offered: u32,
+    },
+    /// Too many settings in a short time; the previous configuration stays.
+    TooOften {
         /// The version offered.
         offered: u32,
     },
@@ -57,7 +68,18 @@ pub mod defaults {
     pub const SENSOR_WARMUP_MS: u32 = 1_000;
 }
 
+impl ConfigOutcome {
+    /// Whether the caller should write the state. A repeated or refused message
+    /// must not cost a flash write, and neither must a stop past the limit.
+    #[must_use]
+    pub const fn must_store(&self, state: &PersistedState) -> bool {
+        matches!(self, Self::Applied { .. }) && state.hub_limits.may_store()
+    }
+}
+
 /// Applies a retained `node.config`.
+///
+/// The caller stores the state if [`ConfigOutcome::must_store`] says so.
 pub fn apply(state: &mut PersistedState, config: &NodeConfig) -> ConfigOutcome {
     if let Some(applied) = state.config_version
         && config.config_version <= applied
@@ -68,6 +90,21 @@ pub fn apply(state: &mut PersistedState, config: &NodeConfig) -> ConfigOutcome {
     }
     if let Err(error) = config.validate() {
         return ConfigOutcome::Rejected(error);
+    }
+    if !hub_limits::version_step_ok(state.config_version, config.config_version) {
+        return ConfigOutcome::VersionJump {
+            offered: config.config_version,
+        };
+    }
+    // Stopping the pump and staying awake are never refused.
+    let safe_side = !config.pump.enabled
+        && config
+            .power
+            .is_none_or(|power| power.effective_mode() == PowerMode::AlwaysOn);
+    if !state.hub_limits.admit(safe_side) {
+        return ConfigOutcome::TooOften {
+            offered: config.config_version,
+        };
     }
     state.config = Some(*config);
     state.config_version = Some(config.config_version);
@@ -142,9 +179,10 @@ pub fn power_mode(state: &PersistedState) -> PowerMode {
 /// The effective wake interval for a battery Node.
 #[must_use]
 pub fn wake_interval_seconds(state: &PersistedState) -> u32 {
-    power(state)
+    let asked = power(state)
         .and_then(|power| power.wake_interval_seconds)
-        .unwrap_or(defaults::WAKE_INTERVAL_SECONDS)
+        .unwrap_or(defaults::WAKE_INTERVAL_SECONDS);
+    hub_limits::bounded_sleep_seconds(state, asked)
 }
 
 /// The configured peripheral warm-up.

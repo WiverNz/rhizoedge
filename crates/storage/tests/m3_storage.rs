@@ -385,20 +385,28 @@ async fn status_effect_is_ordered_after_transport_marker_pruning() {
     );
     assert_eq!(
         ingest::persist_status(&db, &lwt, 100).await.unwrap(),
-        Dedup::Duplicate
+        Dedup::New,
+        "the same will after a reconnect is a second loss (M13-031)"
+    );
+    let mut back_again = new_boot.clone();
+    back_again.message_id = MessageId::from_uuid(uuid::Uuid::new_v4());
+    back_again.sequence = Some(3);
+    assert_eq!(
+        ingest::persist_status(&db, &back_again, 110).await.unwrap(),
+        Dedup::New
     );
 
     let pruned = retention::run_batch(&db, 8 * 86_400_000, 500)
         .await
         .unwrap();
-    assert_eq!(pruned.processed, 3);
+    assert_eq!(pruned.processed, 5);
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT last_seen_at FROM nodes WHERE node_id=?")
             .bind(original.node_id.to_string())
             .fetch_one(db.pool())
             .await
             .unwrap(),
-        90
+        110
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT status_boot_generation FROM nodes WHERE node_id=?")

@@ -57,7 +57,8 @@ impl TestApi {
             clock.clone(),
             Arc::new(transport.clone()),
             metrics.clone(),
-        );
+        )
+        .with_pump_nodes(vec!["*".to_owned()]);
         let state = ApiState {
             db: db.clone(),
             metrics,

@@ -72,9 +72,12 @@ async fn publish_for_plant(state: &ApiState, plant_id: &str, now: i64) -> Result
     let mut policies = Vec::with_capacity(rows.len());
     for row in rows {
         let document: String = row.get("policy_json");
-        policies.push(
-            serde_json::from_str::<OfflinePolicy>(&document).map_err(|_| PublishError::Storage)?,
-        );
+        let mut policy =
+            serde_json::from_str::<OfflinePolicy>(&document).map_err(|_| PublishError::Storage)?;
+        // Enabled earlier, or bound to another pump since: the Node must not
+        // water by itself through a pump that is not released.
+        policy.enabled &= state.commander.pump_released(&node_id);
+        policies.push(policy);
     }
     let node = NodeId::parse(&node_id).map_err(|_| PublishError::Storage)?;
     let payload = Envelope {
@@ -217,6 +220,9 @@ pub async fn put(State(state): State<ApiState>, Path(id): Path<String>) -> Respo
 }
 
 async fn set_enabled(state: &ApiState, plant_id: &str, enabled: bool) -> Response {
+    if enabled && let Err(refusal) = super::support::require_pump(state, plant_id).await {
+        return *refusal;
+    }
     let Ok(Some(row)) = binding_repo::offline_policy(&state.db, plant_id).await else {
         return error(
             StatusCode::NOT_FOUND,

@@ -193,7 +193,7 @@ pub async fn put_power(
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     }
-    if let Err(refusal) = super::hardware::require_power_mode(&state.db, &id, mode).await {
+    if let Err(refusal) = super::hardware::require_sleep(&state.db, &id, Some(&power)).await {
         return *refusal;
     }
     changed(
@@ -299,6 +299,10 @@ pub async fn put(
         return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node");
     }
 
+    if typed.pump.enabled && !state.commander.pump_released(&id) {
+        return super::support::pump_not_released(&id);
+    }
+
     let version = match config::next_version(&state.db, &id).await {
         Ok(version) => version,
         Err(_) => return storage_error(),
@@ -314,6 +318,11 @@ pub async fn put(
             );
         }
     };
+    if let Err(refusal) =
+        super::hardware::require_sleep(&state.db, &id, config.power.as_ref()).await
+    {
+        return *refusal;
+    }
     let now = state.clock.now();
     match config::publish(&state.commander, &id, &config, now).await {
         Ok(()) => (

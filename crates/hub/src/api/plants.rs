@@ -30,7 +30,7 @@ struct Derived {
     thresholds: serde_json::Value,
     budget: serde_json::Value,
     last_watering: serde_json::Value,
-    has_actuator: bool,
+    actuator: Option<serde_json::Value>,
     irrigation_state: Option<String>,
     pending_intent: Option<serde_json::Value>,
     lockouts: serde_json::Value,
@@ -46,7 +46,7 @@ fn plant_json(plant: &plant_repo::PlantRow, derived: &Derived) -> serde_json::Va
         thresholds,
         budget,
         last_watering,
-        has_actuator,
+        actuator,
         irrigation_state,
         pending_intent,
     } = derived;
@@ -67,7 +67,8 @@ fn plant_json(plant: &plant_repo::PlantRow, derived: &Derived) -> serde_json::Va
         // poll a separate endpoint to know one is pending (M6-023).
         "pending_intent": pending_intent,
         "auto_watering_enabled": plant.auto_watering_enabled,
-        "has_actuator": has_actuator,
+        "has_actuator": actuator.is_some(),
+        "actuator": actuator,
         // `clearable` is derived, not asserted. F-060-40 and F-060-41 draw the
         // line between a lockout that lifts itself once its condition resolves
         // and one that needs a person, and `POST /water`'s 409 body already
@@ -188,7 +189,12 @@ async fn one(
             thresholds,
             budget,
             last_watering,
-            has_actuator: loaded.actuator.is_some(),
+            actuator: loaded.actuator.as_ref().map(|a| {
+                serde_json::json!({
+                    "node_id": a.node_id.to_string(),
+                    "actuator_id": a.actuator_id.as_str(),
+                })
+            }),
             irrigation_state: rhizo_storage::repo::command::irrigation_state(&state.db, plant_id)
                 .await?
                 .map(|row| row.state),
@@ -359,6 +365,11 @@ pub async fn patch(
     Path(id): Path<String>,
     Json(body): Json<PatchPlant>,
 ) -> Response {
+    if body.auto_watering_enabled == Some(true)
+        && let Err(refusal) = super::support::require_pump(&state, &id).await
+    {
+        return *refusal;
+    }
     let patch = plant_repo::PlantPatch {
         name: body.name,
         species: body.species,

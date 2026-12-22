@@ -86,7 +86,7 @@ def empty(p):
 def registration(p):
     do("nodes")
     # The list is open while the Nodes appear.
-    for node in ("node-soil", "node-pump", "node-old", "node-pico", "node-sleepy", "node-gone"):
+    for node in ("node-soil", "node-pump", "node-old", "node-pico", "node-sleepy", "node-gone", "node-twins"):
         expect(p.row(node)).to_be_visible(timeout=SLOW)
     expect(p.row("node-soil")).to_contain_text("Espressif ESP32-C3-DevKitM-1")
     expect(p.row("node-pico")).to_contain_text("Pico 2 W")
@@ -198,9 +198,8 @@ def pump(p):
     pump_page = "hardware/nodes/node-pump/components/pump-0"
     p.go(pump_page)
     expect(page.locator(".pump")).to_contain_text("Do not connect a real pump yet")
-    expect(page.locator(".pump form")).to_have_count(0)
+    expect(page.locator(".pump form.water")).to_have_count(0)
     expect(page.locator(".unavailable")).to_contain_text("not assigned to a plant")
-    expect(page.locator(".unavailable")).to_contain_text("M11-001")
 
     plant = "/plants/test-plant"
     api("POST", "/profiles", {
@@ -219,7 +218,7 @@ def pump(p):
     api("PUT", f"{plant}/measurement-policies/tank_level", {"target_min": 20.0, "stale_after_ms": 900000})
     api("PUT", f"{plant}/measurement-policies/leak_state", {"stale_after_ms": 900000})
 
-    form = page.locator(".pump form")
+    form = page.locator(".pump form.water")
     expect(form).to_have_count(1, timeout=SLOW)
     history = page.locator(".history tbody tr")
 
@@ -278,8 +277,26 @@ def pump(p):
     wait("the command", lambda: api("GET", "/nodes/node-pump/commands")["commands"][0]["id"] != sent, 10)
     expect(history.first).to_contain_text("no result yet", timeout=SLOW)
     expect(history.first).to_contain_text("Expired", timeout=90_000)
-    do("thaw")
     step("a dose without an answer expires")
+
+    # The pot may have the water, so nothing more is sent: not after the Node
+    # is back, and not after a restart of the Hub, until a person has looked.
+    plant_page = "plants/test-plant"
+    reasons = lambda: [l["reason"] for l in api("GET", plant)["lockouts"]]
+    do("hub-stop")
+    do("hub-start")
+    wait("the Hub", lambda: "unconfirmed_dose" in reasons())
+    do("kill-pump")
+    p.go(plant_page)
+    expect(page.locator(".watering")).to_contain_text("the Node never said what happened", timeout=SLOW)
+    expect(page.locator(".watering form")).to_have_count(0)
+    p.shot("05b-unconfirmed")
+    page.get_by_role("button", name="I checked the pot").click()
+    wait("the confirmation", lambda: "unconfirmed_dose" not in reasons())
+    expect(page.locator(".watering")).not_to_contain_text("the Node never said what happened")
+    do("start-pump")
+    wait("the Node", lambda: api("GET", "/hardware/nodes/node-pump")["state"] == "online")
+    step("an unanswered dose blocks across a restart of the Hub until a person confirms")
 
     p.go("hardware/nodes/node-pump/components/light-1")
     light = page.locator(".light-control")
@@ -290,12 +307,88 @@ def pump(p):
     step("a grow light")
 
 
+def plants(p):
+    """Everything about a plant from the page: two plants on one Node, two equal
+    sensors, a replaced sensor."""
+    page = p.page
+    api("PATCH", "/nodes/node-twins", {"name": "Twins"})
+    for part, name in (("soil-0", "right"), ("soil-1", "left")):
+        api("PATCH", f"/nodes/node-twins/components/{part}", {"name": name})
+    p.go("hardware/nodes/node-soil")
+    page.locator(".tabs").get_by_role("link", name="Plants").click()
+    for name in ("Basil", "Mint"):
+        p.go("plants")
+        form = page.locator("form.new-plant")
+        form.locator("input").fill(name)
+        form.get_by_role("button").click()
+        expect(page.locator("h2.page-title")).to_have_text(name)
+        bind = page.locator("form.bind")
+        option = bind.locator("select").first.locator("option", has_text=re.compile("Twins.*(left|right).*Moisture"))
+        expect(option).to_have_count(2, timeout=SLOW)
+        bind.locator("select").first.select_option(option.nth(1 if name == "Basil" else 0).get_attribute("value"))
+        expect(bind.locator("select").nth(1)).to_have_value("control")
+        bind.get_by_role("button").click()
+        expect(page.locator(".bindings tbody tr")).to_have_count(1)
+        expect(page.locator(".bindings tbody")).to_contain_text("left" if name == "Basil" else "right")
+    # The other sensor takes over: same plant, one binding, the same role.
+    page.get_by_role("button", name="Replace").click()
+    expect(page.locator("form.bind")).to_contain_text("Replace right with")
+    choices = page.locator("form.bind select").first
+    choices.select_option(choices.locator("option", has_text="left").get_attribute("value"))
+    page.locator("form.bind").get_by_role("button", name="Save").click()
+    expect(page.locator(".bindings tbody")).to_contain_text("left")
+    expect(page.locator(".bindings tbody tr")).to_have_count(1)
+    expect(page.locator(".watering")).to_contain_text("This plant has no pump.")
+    page.get_by_role("button", name='Save as "needs water"').click()
+    expect(page.locator(".reference")).to_contain_text(re.compile(r"Needs water\s*\d"), timeout=SLOW)
+    page.locator(".settings form").nth(1).locator("select").select_option(index=1)
+    page.get_by_role("button", name="Apply").click()
+    wait("the plant type", lambda: any(x["applied_preset_id"] for x in api("GET", "/plants")["plants"]))
+    page.locator("form.rename input").fill("Peppermint")
+    page.locator("form.rename button").click()
+    expect(page.locator("h2.page-title")).to_have_text("Peppermint")
+    p.shot("05c-plant")
+    p.go("hardware/nodes/node-twins/components/soil-1")
+    expect(page.locator("main")).to_contain_text("Basil")
+    expect(page.locator("main")).to_contain_text("Peppermint")
+    page.get_by_role("link", name="Peppermint").click()
+    page.get_by_role("button", name="Remove the plant").click()
+    expect(page.locator(".list.plants tbody tr")).to_have_count(2)
+    p.shot("05d-plants")
+    step("plants: add, assign, replace, reference, type, rename, remove; one Node for two plants")
+
+    # A pump that nobody released: the page says why, and the Hub refuses too.
+    api("PUT", "/plants/test-plant/bindings/actuator", {"node_id": "node-twins", "actuator_id": "pump-0"})
+    p.go("plants/test-plant")
+    expect(page.locator(".watering")).to_contain_text("M11-001", timeout=SLOW)
+    expect(page.locator(".watering form")).to_have_count(0)
+    code = page.evaluate("""async () => (await fetch('/api/v1/nodes/node-twins/config', {method: 'PUT',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({telemetry_interval_seconds: 10,
+        pump: {ml_per_second: 1, enabled: true}, tank: {min_percent: 15}})})).status""")
+    assert code == 409, code
+    api("PUT", "/plants/test-plant/bindings/actuator", {"node_id": "node-pump", "actuator_id": "pump-0"})
+    step("a pump that is not released is refused by the Hub, not only by the page")
+
+    p.go("hardware/nodes/node-old")
+    expect(page.locator("#power option")).to_have_count(1)
+    expect(page.locator(".unavailable")).to_contain_text("no limit of its own on sleep")
+    p.go("hardware/nodes/node-soil")
+    expect(page.locator(".settings")).to_contain_text("Experimental")
+    expect(page.locator("#power option")).to_have_count(6)
+    p.go("settings")
+    expect(page.locator("#zone")).to_have_count(1)
+    expect(page.locator("#storage")).to_be_visible()
+    p.shot("05e-settings")
+    step("sleep is offered only by a Node that limits it, and the settings page")
+
+
 def proxy(p):
     """Only the listed changes pass, and only from this page."""
     ask = """async ([method, path, body]) => (await fetch('/api/v1' + path, {method,
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})).status"""
-    for method, path in (("PUT", "/nodes/node-soil/config"), ("POST", "/nodes/node-soil/commands/calibrate"),
-                         ("DELETE", "/nodes/node-soil"), ("POST", "/plants"), ("POST", "/plants/test-plant/auto/enable")):
+    for method, path in (("POST", "/nodes/node-soil/commands/calibrate"), ("DELETE", "/nodes/node-soil"),
+                         ("POST", "/profiles"), ("POST", "/plants/test-plant/offline-policy/enable"),
+                         ("PUT", "/plants/test-plant/measurement-policies/soil_moisture")):
         assert p.page.evaluate(ask, [method, path, {}]) == 405, path
     request = urllib.request.Request(f"{UI}/api/v1/nodes/node-pump/pump/stop", b"", {"Origin": "http://evil.example"})
     try:
@@ -333,14 +426,14 @@ def many(p):
     page = p.page
     p.go("hardware/nodes")
     do("ten")
-    expect(page.locator(".list tbody tr")).to_have_count(10, timeout=SLOW)
-    step("10 Nodes")
+    expect(page.locator(".list tbody tr")).to_have_count(11, timeout=SLOW)
+    step("11 Nodes")
     do("hundred")
     wait("100 Nodes", lambda: api("GET", "/hardware/nodes")["total"] == 100, 60)
     expect(page.locator(".pager")).to_contain_text("1 - 50 of 100", timeout=SLOW)
     page.get_by_role("button", name="Next").click()
     expect(page.locator(".pager")).to_contain_text("51 - 100 of 100")
-    page.get_by_role("searchbox").fill("many-094")
+    page.get_by_role("searchbox").fill("many-093")
     expect(page.locator(".list tbody tr")).to_have_count(1)
     page.get_by_role("searchbox").fill("")
     start = time.time()
@@ -367,15 +460,22 @@ def looks(p):
         expect(page.locator(".pump")).to_contain_text(words["h_pump_note"])
         p.go("hardware/nodes/node-pump")
         expect(page.locator(".components")).to_contain_text(words["h_k_irrigation_pump"])
-        text = page.locator("main").inner_text()
-        assert not re.search(r"\bh_[a-z]", text), "an untranslated key"
+        for path in ("plants", "plants/test-plant", "settings", "hardware/nodes/node-pump"):
+            p.go(path)
+            expect(page.locator(".block").first).to_be_visible()
+            page.wait_for_timeout(300)
+            text = page.locator("main").inner_text()
+            assert not re.search(r"\b(h|pl|s)_[a-z]", text), "an untranslated key"
+            if code == "ru" and path == "plants/test-plant":
+                p.shot("08b-plant-ru")
         if code == "ru":
             p.shot("08-node-ru")
     page.locator("#theme").select_option("dark")
     p.shot("09-node-dark")
     page.set_viewport_size({"width": 390, "height": 844})
     for path, name in (("hardware/nodes", "10-nodes-phone"), ("hardware/nodes/node-pump", "11-node-phone"),
-                       ("hardware/nodes/node-pump/components/pump-0", "12-pump-phone"), ("hardware", "13-hub-phone")):
+                       ("hardware/nodes/node-pump/components/pump-0", "12-pump-phone"), ("hardware", "13-hub-phone"),
+                       ("plants", "14-plants-phone"), ("plants/test-plant", "15-plant-phone"), ("settings", "16-settings-phone")):
         p.go(path)
         expect(page.locator(".block").first).to_be_visible()
         page.wait_for_timeout(500)
@@ -403,7 +503,7 @@ def main():
         page.reload()
         p = Pages(page, shots)
         try:
-            for check in (empty, registration, components, names_and_settings, pump, proxy, outages, many, looks):
+            for check in (empty, registration, components, names_and_settings, pump, plants, proxy, outages, many, looks):
                 check(p)
         except BaseException:
             p.shot("failed")

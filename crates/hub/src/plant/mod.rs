@@ -644,7 +644,7 @@ mod lockout_names {
 
     /// Every reason, by an exhaustive match: a new variant fails to compile
     /// here until someone decides which list it belongs to.
-    fn all() -> [LockoutReason; 12] {
+    fn all() -> [LockoutReason; 13] {
         let every = [
             LockoutReason::Leak,
             LockoutReason::TankLow,
@@ -656,6 +656,7 @@ mod lockout_names {
             LockoutReason::Uncertain,
             LockoutReason::ClockUnsynced,
             LockoutReason::PumpFault,
+            LockoutReason::UnconfirmedDose,
             LockoutReason::NoActuator,
             LockoutReason::Unknown,
         ];
@@ -671,6 +672,7 @@ mod lockout_names {
                 | LockoutReason::Uncertain
                 | LockoutReason::ClockUnsynced
                 | LockoutReason::PumpFault
+                | LockoutReason::UnconfirmedDose
                 | LockoutReason::NoActuator
                 | LockoutReason::Unknown => {}
             }

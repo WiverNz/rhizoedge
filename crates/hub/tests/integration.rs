@@ -57,7 +57,8 @@ impl HubHarness {
                 client.clone(),
             )),
             metrics.clone(),
-        );
+        )
+        .with_pump_nodes(vec!["*".to_owned()]);
         let pipeline = tokio::spawn(pipeline::run(
             rx,
             db.clone(),
@@ -1499,6 +1500,7 @@ async fn a_simulated_sleeping_node_is_sleeping_then_isolated() {
             // its first announced sleep.
             "--fault",
             "miss-wake:2",
+            "--no-service-window",
         ],
     )
     .await;

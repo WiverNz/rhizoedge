@@ -93,6 +93,7 @@ path = "/var/lib/rhizo/hub.sqlite"
 [control]
 tick_interval_seconds = 30
 command_ttl_seconds   = 120
+pump_nodes            = []   # Nodes whose pump may run, after M11-001
 
 [annotations]
 detect_watering = false      # note sudden moisture rises as suspected waterings
@@ -124,7 +125,7 @@ Secrets are never written to the TOML file. See §5.
 | What | Where it lives | Default | Range | Change it with |
 |---|---|---|---|---|
 | Measuring and publishing | Node config, L3, stored in the Node's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/nodes/{id}/config` |
-| Periodic sleep | Node config, L3 | always on | 30 to 86,400 s between wakes | **Power** in the dashboard, or `PUT /api/v1/nodes/{id}/power` |
+| Periodic sleep | Node config, L3 | always on | 30 to 3600 s between wakes, up to 86,400 s over USB | **Power** in the dashboard, or `PUT /api/v1/nodes/{id}/power` |
 | Simulator | `--telemetry-interval`, then the same Node config | 300 s | 10 to 3600 s | the option, or the same `PUT` |
 | Control loop | `[control].tick_interval_seconds` | 30 s | above 0 | Hub configuration |
 | Dashboard refresh | the browser | 10 s | 5, 10, 30 or 60 s | **Refresh** in the dashboard |
@@ -156,7 +157,9 @@ curl -X PUT http://127.0.0.1:8089/api/v1/nodes/<node>/config -H 'Content-Type: a
 
 The power mode has its own request, which keeps the measuring interval and needs no
 restart. A sleeping node applies it at its next wake. It always disables the pump,
-because the Hub has no calibration to send with it:
+because the Hub has no calibration to send with it. Battery mode is experimental. The
+Hub refuses it with `409` for a Node that does not limit its own sleep
+([why](threat-model.md#keeping-a-node-switched-off)):
 
 ```bash
 curl -X PUT http://127.0.0.1:8089/api/v1/nodes/<node>/power -H 'Content-Type: application/json' -d '{"mode":"always_on"}'

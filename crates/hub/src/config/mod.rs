@@ -127,6 +127,7 @@ path = "./data/hub.sqlite"
 [control]
 tick_interval_seconds = 30
 command_ttl_seconds   = 120
+pump_nodes            = []
 
 [cloud]
 enabled  = false
@@ -223,6 +224,13 @@ pub struct ControlConfig {
     pub tick_interval_seconds: u64,
     /// How long an issued watering command stays valid (SAFETY-002).
     pub command_ttl_seconds: u64,
+    /// Nodes whose pump may run. Empty by default, so no pump runs.
+    ///
+    /// Add a Node here only after a person has checked its pump driver, wiring
+    /// and tank on the bench (M11-001). An entry that ends in `*` covers every
+    /// id with that beginning; it is meant for simulated Nodes. No request can
+    /// change this list.
+    pub pump_nodes: Vec<String>,
 }
 
 /// Optional cloud replication.
@@ -638,6 +646,20 @@ fn validate(c: &HubConfig) -> Result<(), ConfigError> {
         return Err(ConfigError::invalid(
             "retention.quarter_hour_days",
             "must be 0 (for ever) or at least retention.minute_days",
+        ));
+    }
+    if let Some(entry) = c.control.pump_nodes.iter().find(|e| {
+        let id = e.strip_suffix('*').unwrap_or(e);
+        !(e.ends_with('*') && id.is_empty()) && {
+            id.is_empty()
+                || !id
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        }
+    }) {
+        return Err(ConfigError::invalid(
+            "control.pump_nodes",
+            format!("`{entry}` is not a Node ID, and not the beginning of one followed by `*`"),
         ));
     }
     if c.control.tick_interval_seconds == 0 {

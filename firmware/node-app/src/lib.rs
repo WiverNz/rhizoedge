@@ -41,6 +41,7 @@
 //! | the one offline evaluator call site | [`offline`] |
 //! | monotonic budget and cooldown (SAFETY-015) | [`budget`] |
 //! | event buffer and gaps (SAFETY-016, -020) | [`buffer`] |
+//! | limits on what the Hub can ask (M14-016) | [`hub_limits`] |
 //! | power mode and the wake cycle (ADR-018) | [`power`], [`awake_hold`], [`wake`] |
 //! | rails and warm-up | [`sampling`] |
 //! | telemetry and status | [`telemetry`] |
@@ -100,6 +101,7 @@ pub mod display;
 pub mod env;
 pub mod fakes;
 pub mod flash_store;
+pub mod hub_limits;
 pub mod identity;
 pub mod inputs;
 pub mod isolation;
@@ -123,12 +125,16 @@ pub mod will;
 pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));
 
 /// The board as this image knows it. Boards cannot report their own revision.
+///
+/// `memory` is the flash size and the heap size, as far as the platform can
+/// read them. `sleep` is `Some` for an image that can sleep.
 #[must_use]
 pub fn hardware_info(
     board: &str,
     chip: &str,
     chip_revision: Option<String>,
-    battery: bool,
+    [flash_bytes, heap_bytes]: [Option<u32>; 2],
+    sleep: Option<&persist::PersistedState>,
 ) -> alloc::boxed::Box<rhizo_mqtt_contract::payload::HardwareInfo> {
     alloc::boxed::Box::new(rhizo_mqtt_contract::payload::HardwareInfo {
         manifest_version: rhizo_mqtt_contract::payload::MANIFEST_VERSION,
@@ -139,12 +145,60 @@ pub fn hardware_info(
         power_modes: Some({
             use rhizo_mqtt_contract::payload::PowerMode;
             let mut modes = vec![PowerMode::AlwaysOn];
-            if battery {
+            if sleep.is_some() {
                 modes.push(PowerMode::Battery);
             }
             modes
         }),
+        flash_bytes,
+        heap_bytes,
+        sleep_limits: sleep.and_then(hub_limits::reported),
     })
+}
+
+/// Why this Node would refuse a dose now, for the status. `None` without a pump.
+///
+/// Only a report: [`command::authorise`] checks everything again for each dose.
+#[must_use]
+pub fn pump_blocks(
+    state: &persist::PersistedState,
+    gate: &command::GateInputs,
+    actuators: &[rhizo_mqtt_contract::payload::ActuatorCapability],
+) -> Option<Vec<String>> {
+    use rhizo_mqtt_contract::{payload::ActuatorKind, safety::LeakState};
+    if !actuators
+        .iter()
+        .any(|a| a.kind == ActuatorKind::IrrigationPump)
+    {
+        return None;
+    }
+    let tank = gate.tank_percent.filter(|t| t.is_finite());
+    let rate_ok = gate.pump_ml_per_second.is_finite() && gate.pump_ml_per_second > 0.0;
+    let left =
+        rhizo_mqtt_contract::safety::FIRMWARE_MAX_DAILY_ML - state.daily_usage.delivered_ml();
+    let reasons = [
+        (!gate.clock_synced, "clock_unsynced"),
+        (gate.leak == LeakState::Detected, "leak_detected"),
+        (gate.leak == LeakState::Unknown, "leak_unknown"),
+        (tank.is_none(), "tank_unknown"),
+        (tank.is_some_and(|t| t <= gate.tank_min_percent), "tank_low"),
+        (gate.pump_faulted, "pump_fault"),
+        (!gate.pump_enabled, "pump_disabled"),
+        (state.provisioning.pump_rate.is_none(), "pump_rate_unset"),
+        (
+            state.provisioning.pump_rate.is_some() && !rate_ok,
+            "pump_rate_outside",
+        ),
+        (left <= 0.0, "node_daily_limit"),
+        (config::pause_remaining_ms(state) > 0, "pump_pause"),
+    ];
+    Some(
+        reasons
+            .into_iter()
+            .filter(|(blocks, _)| *blocks)
+            .map(|(_, code)| code.to_owned())
+            .collect(),
+    )
 }
 
 /// The commands worth offering: only those with a Component behind them. A Node

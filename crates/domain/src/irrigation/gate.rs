@@ -451,6 +451,7 @@ mod safety_gate {
         for reason in [
             LockoutReason::Leak,
             LockoutReason::PumpFault,
+            LockoutReason::UnconfirmedDose,
             LockoutReason::NoDeliveryDetected,
             LockoutReason::MaxDosesReached,
             LockoutReason::Unknown,
@@ -726,9 +727,10 @@ mod safety_gate {
         }
 
         /// The explicit-clear reasons `is_auto_clearable` refuses to lift.
-        const STICKY: [LockoutReason; 5] = [
+        const STICKY: [LockoutReason; 6] = [
             LockoutReason::Leak,
             LockoutReason::PumpFault,
+            LockoutReason::UnconfirmedDose,
             LockoutReason::NoDeliveryDetected,
             LockoutReason::MaxDosesReached,
             LockoutReason::Unknown,
@@ -913,12 +915,14 @@ mod safety_gate {
                 LockoutReason::Unknown,
                 LockoutReason::MaxDosesReached,
                 LockoutReason::NoDeliveryDetected,
+                LockoutReason::UnconfirmedDose,
                 LockoutReason::PumpFault,
                 LockoutReason::Leak,
             ];
             for expected in [
                 LockoutReason::Leak,
                 LockoutReason::PumpFault,
+                LockoutReason::UnconfirmedDose,
                 LockoutReason::NoDeliveryDetected,
                 LockoutReason::MaxDosesReached,
                 LockoutReason::Unknown,
@@ -1072,6 +1076,7 @@ mod safety_gate {
                 Just(LockoutReason::Uncertain),
                 Just(LockoutReason::ClockUnsynced),
                 Just(LockoutReason::PumpFault),
+                Just(LockoutReason::UnconfirmedDose),
                 Just(LockoutReason::NoActuator),
                 Just(LockoutReason::Unknown),
             ]

@@ -43,7 +43,7 @@ Designs: [hardware manifest](../architecture/hardware-manifest.md),
 | Battery | `battery_mv` is in the protocol. No current board measures it |
 | Node list | No grouping by room, because rooms do not exist yet |
 | Audit | Changes are recorded with their source, but without a person (M14-012) |
-| Commands | Restart, diagnostics and scan (M13-023) wait for limits in the Node (M14-016) |
+| Commands | Restart, diagnostics and scan (M13-023) are not built. The limits in the Node that they waited for exist (M14-016) |
 | Provisioning | A script and serial commands. The tool is M13-002 |
 
 ### 3. Required for the current prototype
@@ -78,6 +78,7 @@ Nothing more. The first watering does not depend on this document.
 | F-131-09 | Names of the Hub, Nodes and Components never change a technical ID | done |
 | F-131-10 | One Node can be updated through the Hub without internet | M13-027 |
 | F-131-11 | The list request returns summaries in pages. Details load only for the opened Node | M13-019 |
+| F-131-12 | Plants, hardware and settings are one interface at one address, the same in the browser and on the desktop | done |
 
 ### Node states in the UI
 

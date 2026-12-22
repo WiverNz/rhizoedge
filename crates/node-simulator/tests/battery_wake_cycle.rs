@@ -71,6 +71,8 @@ fn battery_flags() -> Vec<&'static str> {
         SCALE,
         "--no-control-api",
         "--no-noise",
+        // The ten minutes after a reset would be ten real seconds here.
+        "--no-service-window",
     ]
 }
 

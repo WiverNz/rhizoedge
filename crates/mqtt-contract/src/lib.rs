@@ -21,6 +21,7 @@ extern crate alloc;
 extern crate std;
 
 pub mod envelope;
+pub mod hub_limits;
 pub mod ids;
 pub mod payload;
 pub mod safety;

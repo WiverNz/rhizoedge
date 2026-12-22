@@ -151,6 +151,21 @@ pub async fn apply(
     };
 
     match &decision {
+        // Not released on this Hub. The plant keeps its state and gets no dose.
+        IrrigationDecision::IssueDose { .. }
+            if gathered
+                .actuator_node
+                .as_deref()
+                .is_some_and(|node| !commander.pump_released(node)) =>
+        {
+            tracing::debug!(%plant_id, "a dose is due, but the pump is not released");
+            return Ok(Pass {
+                decision,
+                state: gathered.state,
+                command_id: None,
+                lockout: None,
+            });
+        }
         IrrigationDecision::IssueDose { ml, .. } => {
             let Some(node) = gathered.actuator_node.clone() else {
                 // Unreachable: the gate refuses a plant with no actuator. Kept

@@ -57,6 +57,9 @@ timing from conflicting specifications or add a generic MOSFET by default.
   Node power loss. Plan: [DFR0523 without a control signal](../../hardware/dfr0523-signal-loss-test.md),
   program: [M11-017](017-write-pump-fault-bench-program.md).
 
+After these checks add the Node ID to `control.pump_nodes` in the Hub configuration. Until then
+the Hub sends no dose, no calibration and no setting that enables a pump.
+
 ## Verification
 
 ```bash

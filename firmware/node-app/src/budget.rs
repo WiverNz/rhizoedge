@@ -228,6 +228,7 @@ pub fn restore_sleep_accounting(
         .cooldown_remaining_ms
         .saturating_sub(elapsed.0);
     state.daily_usage.observe(elapsed.0);
+    state.hub_limits.observe(elapsed.0, false);
     // Sleep is not evidence of continuously dry samples; confirmation and
     // dose count are untouched.
     elapsed
@@ -254,6 +255,7 @@ impl DailyClock {
     ) {
         let elapsed = now_mono.saturating_sub(self.last_ms.unwrap_or(now_mono));
         self.last_ms = Some(now_mono);
+        state.hub_limits.observe(elapsed, true);
         if state.daily_usage.observe(elapsed) {
             // A failed write loses observed time, which only waits longer.
             let _ = nvs.store(state);

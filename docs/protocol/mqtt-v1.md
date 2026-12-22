@@ -581,9 +581,10 @@ persistent-state fault, not permission to make an old boot current again.
 Within one `boot_generation`, normal status publications are ordered by the
 envelope `sequence`. The fixed `sequence: 0` LWT is one terminal logical status
 identified by its `message_id`. The Hub stores only the current generation,
-normal-status high-water sequence, and current boot's LWT identity. Therefore
-an old retained status or LWT cannot refresh `last_seen_at`, even after its
-short-lived transport marker has been pruned.
+normal-status high-water sequence, and current boot's LWT identity. An LWT of the
+current boot is a loss if the Hub holds the Node as online, or if it has not seen this
+LWT yet. Otherwise it is a repeat. Neither an old retained status nor an LWT
+refreshes `last_seen_at`.
 
 `status` MUST be one of `"online"` or `"offline"`.
 
@@ -613,15 +614,25 @@ alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 
 | Field | Meaning |
 |---|---|
-| `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision` and `power_modes` |
-| `firmware` | `update`: `two_slot` or `none`, and `active_slot`. Two slots do not mean that an update client exists |
+| `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision`, `power_modes`, `flash_bytes`, `heap_bytes` and `sleep_limits` |
+| `firmware` | `update`: `two_slot` or `none`, and `active_slot`. Two slots do not mean that an update client exists. `slots[]` lists each with `size_bytes` and `has_image` |
 | `commands` | Commands the Node accepts, by the last topic part. The Hub MUST refuse any other. Absent means only the commands that existed before this field |
 | `water_usage` | `delivered_24h_ml`, `remaining_ml` and the locally set `pump_rate_ml_per_min` range. Calculated from run time. The Hub MUST NOT use it to allow a dose |
+| `pump_blocks` | Why the Node would refuse a dose now, as codes. Empty means no reason; absent means not reported. Informative: the Hub MUST NOT read an empty list as a permission |
+| `memory` | `min_free_heap_bytes` and `min_free_stack_bytes`, the least since the start |
 | `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
 
 `evidence` is `detected` (the part gave its own identity), `responding`,
 `configured` (does not answer now) or `not_verifiable` (no return signal). A
 receiver MUST read an unknown value as "not known to be there".
+
+`sleep_limits` (`max_sleep_seconds`, `min_awake_seconds_per_day`,
+`awake_seconds_after_reset`) says how the Node bounds a sleep that the Hub asks for
+([threat model](../architecture/threat-model.md#keeping-a-node-switched-off)). The Hub
+MUST NOT set `battery` mode on a Node that does not report it. Codes of `pump_blocks`:
+`clock_unsynced`, `leak_detected`, `leak_unknown`, `tank_unknown`, `tank_low`, `pump_fault`,
+`pump_disabled`, `pump_rate_unset`, `pump_rate_outside`, `node_daily_limit`, `pump_pause`.
+Example with these fields: `test/fixtures/protocol/valid/status-with-limits.json`.
 
 A manifest is a claim. It MUST NOT grant a permission, a binding or a limit
 ([ADR-025](../adr/025-hardware-manifest.md)). A Last Will carries none of it, and
@@ -719,9 +730,10 @@ payload:
 ```
 
 The LWT payload is fixed at connect time, so its `message_id` is generated then.
-A receiver MUST tolerate an LWT arriving with a `message_id` it has already seen
-(if the Node reconnected and disconnected on the same will) - the dedup path
-handles it correctly by ignoring the duplicate.
+A Node that reconnects without a restart and is lost again therefore sends the same
+`message_id` twice. The Hub MUST count the second one as a new loss when a newer status
+of the same boot came between them. If a late copy of an old will is
+mistaken for a loss, the next status of the Node corrects it.
 
 On a clean disconnect a Node SHOULD publish `status: offline` with
 `reason: "shutdown"` before disconnecting.
@@ -822,6 +834,9 @@ Node behaviour:
    `applied_config_version` and publishes a `node.status` unchanged.
 2. A valid config is persisted to NVS and applied.
 3. `applied_config_version` in the next `node.status` MUST reflect it.
+   A Node MUST refuse a version more than 10,000 above the applied one, and settings that
+   come faster than a burst of 10 and then one in 15 minutes. It keeps what it has. A
+   configuration that switches the pump off and sleep off is applied whatever the rate.
 4. A config with `config_version` less than or equal to the applied version MUST
    be ignored (protects against retained-message replay after a rollback).
 
@@ -1580,6 +1595,8 @@ The Hub:
 The dedup marker and the message's effects MUST share one transaction, so a
 crash cannot make one durable without the other (SAFETY-001, SAFETY-010).
 
+An LWT is judged before this marker, by the rules in §5.6.
+
 For `node.status`, the independent logical order is
 `(boot_generation, sequence)` for normal publications plus the fixed LWT
 `message_id` for the current boot. A logically old status is a no-op and MUST
@@ -1686,6 +1703,13 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-22 - limits of the Node (M14-016, M13-031).** Additive; no version bump.
+
+*Added:* `flash_bytes`, `heap_bytes` and `sleep_limits` in `hardware`, `slots` in
+`firmware`, and `pump_blocks` and `memory` in `node.status` (§5.5).
+*Changed:* a Node refuses a `config_version` or `policy_version` that jumps too far or
+comes too often (§5.7), and a repeated LWT after a newer status is a new loss (§5.6).
 
 **2026-12-22 - hardware manifest (ADR-025).** Additive; no version bump.
 

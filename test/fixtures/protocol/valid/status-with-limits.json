@@ -1,0 +1,156 @@
+{
+  "v": 1,
+  "kind": "node.status",
+  "message_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a9f",
+  "node_id": "node-01",
+  "boot_id": "018fd6b0-1122-4000-8000-aabbccddeeff",
+  "sequence": 12,
+  "node_time_ms": 1756121400000,
+  "clock_synced": true,
+  "data": {
+    "boot_generation": 7,
+    "status": "online",
+    "firmware_version": "0.1.0",
+    "protocol_version": 1,
+    "applied_config_version": 7,
+    "uptime_ms": 60000,
+    "free_heap_bytes": 142336,
+    "rssi_dbm": -58,
+    "applied_policy_versions": {
+      "monstera-01": 7
+    },
+    "connectivity": {
+      "mode": "connected",
+      "isolated_ms": 0
+    },
+    "capabilities": {
+      "sensors": [
+        {
+          "sensor_id": "soil-0",
+          "point": "default",
+          "kinds": [
+            "soil_moisture",
+            "soil_temperature"
+          ],
+          "present": true,
+          "healthy": true,
+          "errors": 0,
+          "calibrated": true,
+          "model": "sen0601",
+          "bus": "rs485_modbus",
+          "evidence": "responding"
+        },
+        {
+          "sensor_id": "tank-0",
+          "point": "reservoir",
+          "kinds": [
+            "tank_level"
+          ],
+          "present": true,
+          "healthy": true,
+          "errors": 0,
+          "model": "float_switch",
+          "bus": "gpio",
+          "evidence": "not_verifiable"
+        },
+        {
+          "sensor_id": "leak-0",
+          "point": "tray",
+          "kinds": [
+            "leak_state"
+          ],
+          "present": true,
+          "healthy": true,
+          "errors": 2,
+          "calibrated": false,
+          "model": "leak_contact",
+          "bus": "gpio",
+          "evidence": "not_verifiable"
+        }
+      ],
+      "actuators": [
+        {
+          "actuator_id": "pump-0",
+          "kind": "irrigation_pump",
+          "present": true,
+          "healthy": true,
+          "model": "dfr0523",
+          "bus": "servo_pwm",
+          "evidence": "not_verifiable"
+        }
+      ],
+      "displays": [
+        {
+          "display_id": "display-0",
+          "present": true,
+          "healthy": true,
+          "model": "sh1106",
+          "bus": "i2c",
+          "evidence": "responding"
+        }
+      ]
+    },
+    "limits": {
+      "max_run_seconds": 20,
+      "max_ml_per_run": 80.0,
+      "max_daily_ml": 500.0
+    },
+    "hardware": {
+      "manifest_version": 1,
+      "board": "devkitm1",
+      "board_revision": "1.1",
+      "chip": "esp32c3",
+      "chip_revision": "0.4",
+      "power_modes": [
+        "always_on",
+        "battery"
+      ],
+      "flash_bytes": 4194304,
+      "heap_bytes": 320000,
+      "sleep_limits": {
+        "max_sleep_seconds": 3600,
+        "min_awake_seconds_per_day": 600,
+        "awake_seconds_after_reset": 600
+      }
+    },
+    "firmware": {
+      "update": "two_slot",
+      "active_slot": "ota_0",
+      "slots": [
+        {
+          "slot": "ota_0",
+          "size_bytes": 1966080,
+          "has_image": true
+        },
+        {
+          "slot": "ota_1",
+          "size_bytes": 1966080,
+          "has_image": false
+        }
+      ]
+    },
+    "commands": [
+      "water",
+      "tare",
+      "calibrate"
+    ],
+    "water_usage": {
+      "delivered_24h_ml": 120.0,
+      "remaining_ml": 380.0,
+      "pump_rate_ml_per_min": [
+        45,
+        85
+      ]
+    },
+    "pump_blocks": [
+      "leak_unknown",
+      "tank_unknown",
+      "pump_disabled",
+      "pump_rate_unset"
+    ],
+    "memory": {
+      "min_free_heap_bytes": 171000,
+      "min_free_stack_bytes": 5200
+    }
+  }
+}

@@ -86,6 +86,25 @@ The manifest extends `node.status` instead of adding a second retained
 document. One message keeps one ordering rule and one retained copy. The
 optional fields are in [mqtt-v1 §5.5](../protocol/mqtt-v1.md#55-nodestatus--status-retained).
 
+One table of names serves all layers: `model` is a key of `catalog.json`, `kind`
+comes from the MQTT contract, and `sensor_id` or `actuator_id` is the same string in
+the manifest, the Hub API and the UI. Tests compare the catalog with the firmware
+table, and the codes of the Hub with the texts of the UI.
+
+What cannot be known stays absent: the Pico 2 W reports no flash size, heap or stack, and the
+revision of a board is never guessed.
+
+## Everyday changes
+
+| Change | What a person does |
+|---|---|
+| New Node | Flash and provision it over USB with its own broker account. It then appears by itself |
+| New sensor | `provision` it over USB. It appears after the restart. On the plant page choose it and its role |
+| Another model | The same. "Replace" on the plant page keeps the role and offers only sensors of the same kind |
+| Several equal sensors | Each has its own ID, for example `soil-1`. Give each a name |
+| One Node, several plants | Assign its sensors to different plants. A pump has one plant |
+| Switch a Component off for a while | Not possible yet (M13-032). Remove it from the plant, and assign it again later |
+
 ## Versions and compatibility
 
 | Case | Behaviour |

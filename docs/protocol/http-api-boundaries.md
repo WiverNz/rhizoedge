@@ -325,7 +325,7 @@ entry of `GET /api/v1/plants` and `GET /api/v1/overview`:
 ```
 
 - **Order is display order**, never write order: latches by rank (`leak`,
-  `pump_fault`, `no_delivery_detected`, `max_doses_reached`, then any name the
+  `pump_fault`, `no_delivery_detected`, `unconfirmed_dose`, `max_doses_reached`, then any name the
   Hub does not recognise), then holds; ties by name.
 - A **latch** stays until an operator clears that one reason. A **hold** ends
   at `hold_until` and cannot be cleared; an expired hold is not listed.
@@ -439,11 +439,12 @@ clear a still-active leak returns 409. This is the explicit reset SAFETY-003
 requires.
 
 A plant may carry several recorded lockouts at once - independent latches
-(`leak`, `pump_fault`, `no_delivery_detected`, `max_doses_reached`, or an
+(`leak`, `pump_fault`, `no_delivery_detected`, `unconfirmed_dose`, `max_doses_reached`, or an
 unrecognised stored name) and time-bounded holds (`uncertain` after a forward
 clock step, `clock_unsynced`). One request clears **exactly one latch**, named by
 its stored reason; every other latch and hold is untouched and keeps refusing.
-For `leak`, the latest reading on the bound leak stream must be `ok`, dry, and
+For `unconfirmed_dose` the request means that a person looked at the pot: the command is
+closed. An automatic dose stays counted in full. For `leak`, the latest reading on the bound leak stream must be `ok`, dry, and
 fresh, checked inside the same write transaction that removes the latch. A hold
 is never an operator's to clear: naming one returns **409 `hold_not_clearable`**
 with its `hold_until`, and it ends at its deadline. Naming a reason the plant is

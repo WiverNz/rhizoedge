@@ -1,8 +1,8 @@
 # Issue M14-016 - Add Node limits against abuse
 
-> **Execution scope, 2026-12-22:** **PLANNED**, kept by the owner on 2026-12-22. **Required before power mode can be changed remotely** (M13-023, Cloud). Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE 2026-12-22 in code**, host tests and simulated Nodes. The real board has it after its next flash. **Required before power mode can be changed remotely**. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M13-023
+**Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** none
 
 ## Context
 
@@ -15,7 +15,6 @@ A Node stays usable even with a bad Hub.
 
 ## Scope
 
-- Minimum time between restarts and between updates
 - Largest accepted jump of `config_version`
 - Limit for configuration writes to flash
 - One hour as the longest sleep the Hub can set, longer only over USB
@@ -24,26 +23,35 @@ A Node stays usable even with a bad Hub.
 
 ## Non-goals
 
+- Minimum time between restarts and between updates: with those commands, in M13-023 and M13-027
 - Overriding the compiled water limits
 - The pause between runs, done in M11-016
 
 ## Dependencies
 
-- M13-023
+- None
 
 ## Implementation notes
 
-Values and alternatives: [threat model](../../architecture/threat-model.md#keeping-a-node-switched-off). Fail closed: a refused configuration keeps the previous one, and a stop is always accepted, whatever its rate.
+Values and alternatives: [threat model](../../architecture/threat-model.md#keeping-a-node-switched-off). The rules are in
+`crates/mqtt-contract/src/hub_limits.rs`, shared by the firmware and the simulator. The missing awake
+time is added once 23 hours were observed, so that it fits into the day. The Hub refuses sleep for a Node
+that does not report these limits.
+
+No ESP32 board measures its battery yet, so the low battery rule is proven only in host tests. On
+such a board use `provision service-window off` if the added time matters.
+
+Fail closed: a refused configuration keeps the previous one, and a stop is always accepted, whatever its rate.
 
 ## Acceptance criteria
 
-- [ ] A configuration with the highest version is refused.
-- [ ] A stop is applied while the limits are reached.
-- [ ] With the longest sleep requested again after every wake, the Node is still awake for 10 minutes in 24 hours.
-- [ ] A battery Node with the default 15 minute interval gets no added awake time.
-- [ ] With a low battery no awake time is added.
-- [ ] The change to continuous operation is always accepted.
-- [ ] Restarts and a wrong clock do not shorten the service window.
+- [x] A configuration with the highest version is refused.
+- [x] A stop is applied while the limits are reached.
+- [x] With the longest sleep requested again after every wake, the Node is still awake for 10 minutes in 24 hours.
+- [x] A battery Node with the default 15 minute interval gets no added awake time.
+- [x] With a low battery no awake time is added.
+- [x] The change to continuous operation is always accepted.
+- [x] Restarts and a wrong clock do not shorten the service window.
 
 ## Verification
 
@@ -57,7 +65,7 @@ cargo test --manifest-path firmware/node-app/Cargo.toml
 
 ## Documentation impact
 
-- Move the accepted part of the proposal into the normative document.
+- [Threat model](../../architecture/threat-model.md#keeping-a-node-switched-off), `docs/protocol/mqtt-v1.md` §5.5 and §5.7.
 
 ## Files likely affected
 

@@ -171,6 +171,9 @@ pub async fn publish(
 ) -> Result<(), HubError> {
     let node = rhizo_mqtt_contract::NodeId::parse(node_id)
         .map_err(|_| HubError::Decode(format!("`{node_id}` is not a valid Node id")))?;
+    if config.pump.enabled && !commander.pump_released(node_id) {
+        return Err(HubError::PumpNotReleased(node_id.to_owned()));
+    }
     let payload = Envelope {
         v: rhizo_mqtt_contract::PROTOCOL_VERSION,
         kind: MessageKind::NodeConfig,
@@ -742,13 +745,14 @@ mod publish {
     async fn power_mode_changes_alone_and_disables_the_pump() {
         let api = TestApi::start().await;
         api.with_node().await;
-        sqlx::query("UPDATE nodes SET applied_config_version=24,telemetry_interval_seconds=10")
+        // A Node that bounds its own sleep, or the Hub would refuse (M14-016).
+        sqlx::query("UPDATE nodes SET applied_config_version=24,telemetry_interval_seconds=10,status_json=?")
+            .bind(r#"{"boot_generation":1,"status":"online","hardware":{"manifest_version":1,"board":"devkitm1","chip":"esp32c3","power_modes":["always_on","battery"],"sleep_limits":{"max_sleep_seconds":3600,"min_awake_seconds_per_day":600,"awake_seconds_after_reset":600}}}"#)
             .execute(api.db.pool())
             .await
             .unwrap();
         let path = "/api/v1/nodes/node-01/power";
         for bad in [
-            serde_json::json!({"mode":"battery"}),
             serde_json::json!({"mode":"battery","wake_interval_seconds":1}),
             serde_json::json!({"mode":"nap"}),
             serde_json::json!({"mode":"always_on","pump":true}),

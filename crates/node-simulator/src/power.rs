@@ -107,6 +107,11 @@ impl PowerState {
     pub const fn is_battery(&self) -> bool {
         self.battery
     }
+    /// Whether this wake came from the sleep timer, not from a reset.
+    #[must_use]
+    pub const fn woke_by_timer(&self) -> bool {
+        matches!(self.wake_reason, WakeReason::Timer)
+    }
     /// The current phase.
     #[must_use]
     pub const fn phase(&self) -> Phase {

@@ -135,6 +135,7 @@ pub struct WakeCycle {
     announced: bool,
     woke_at_ms: u64,
     warmup_started_ms: Option<u64>,
+    awake_until_ms: u64,
 }
 
 impl WakeCycle {
@@ -160,7 +161,24 @@ impl WakeCycle {
             announced: false,
             woke_at_ms: monotonic_ms,
             warmup_started_ms: None,
+            awake_until_ms: 0,
         }
+    }
+
+    /// Keeps the Node awake for `owed_ms` more, whatever else asks it to sleep
+    /// (M14-016). Set again in every pass of the loop, from
+    /// [`crate::hub_limits::awake_owed_ms`].
+    pub fn keep_awake(&mut self, monotonic_ms: u64, owed_ms: u64) {
+        // Kept once it is over: `overstayed` measures from its end.
+        if owed_ms > 0 {
+            self.awake_until_ms = monotonic_ms.saturating_add(owed_ms);
+        }
+    }
+
+    /// Whether the guaranteed awake time is still running.
+    #[must_use]
+    pub const fn must_stay_awake(&self, monotonic_ms: u64) -> bool {
+        monotonic_ms < self.awake_until_ms
     }
 
     /// Applies a mode that arrived while awake. Returns whether it changed.
@@ -192,7 +210,8 @@ impl WakeCycle {
             return None;
         }
         let limit = u64::from(awake_budget_seconds.max(REACH_HUB_MIN_SECONDS)) * 1000;
-        Some(limit.saturating_sub(self.awake_ms(monotonic_ms)))
+        let budget = limit.saturating_sub(self.awake_ms(monotonic_ms));
+        Some(budget.max(self.awake_until_ms.saturating_sub(monotonic_ms)))
     }
 
     /// Whether a connected wake has failed to end itself in reasonable time.
@@ -380,6 +399,25 @@ mod tests {
         assert_eq!(cycle.step(0, 500), WakeAction::StayAwake);
         assert_eq!(cycle.request_sleep(), Err(SleepRefused::AlwaysOn));
         assert_eq!(cycle.step(10_000, 500), WakeAction::StayAwake);
+    }
+
+    /// M14-016: the guaranteed awake time outlasts the budget, then the wake
+    /// ends by itself like any other.
+    #[test]
+    fn the_guaranteed_time_holds_the_node_awake_and_then_lets_go() {
+        let mut cycle = WakeCycle::new(PowerMode::Battery, WakeReason::ColdBoot, 0);
+        cycle.keep_awake(0, 600_000);
+        assert!(cycle.must_stay_awake(599_999));
+        assert!(cycle.request_unannounced_sleep(599_999, 20).is_err());
+        assert!(!cycle.overstayed(600_000, 20));
+        cycle.keep_awake(600_000, 0);
+        assert!(!cycle.must_stay_awake(600_000));
+        assert!(
+            !cycle.overstayed(600_000, 20),
+            "it has only just been released"
+        );
+        assert!(cycle.overstayed(600_000 + OVERSTAY_GRACE_MS, 20));
+        assert!(cycle.request_unannounced_sleep(600_000, 20).is_ok());
     }
 
     #[test]

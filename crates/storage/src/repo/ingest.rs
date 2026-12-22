@@ -880,7 +880,16 @@ pub async fn persist_status_with_transitions(
     let mut transitions = Vec::new();
     let id = e.message_id.to_string();
     let dev = e.node_id.to_string();
-    if mark_processed(&mut tx, &id, &dev, "node.status", at).await? == Dedup::Duplicate {
+    let sequence = i64::try_from(e.sequence.unwrap_or(0))
+        .map_err(|_| StorageError::Constraint("status sequence exceeds SQLite INTEGER".into()))?;
+    let is_lwt = sequence == 0
+        && e.data.status == NodeStatusValue::Offline
+        && e.data.reason.as_deref() == Some("connection_lost");
+    let seen = mark_processed(&mut tx, &id, &dev, "node.status", at).await? == Dedup::Duplicate;
+    // A Last Will keeps one id for as long as the Node's MQTT client lives, so a
+    // second loss in one boot repeats it (protocol §5.6). It is judged below by
+    // what the Hub knows of the Node, not by its id.
+    if seen && !is_lwt {
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(StatusPersistResult {
             dedup: Dedup::Duplicate,
@@ -895,11 +904,6 @@ pub async fn persist_status_with_transitions(
             "status boot_generation must be positive".into(),
         ));
     }
-    let sequence = i64::try_from(e.sequence.unwrap_or(0))
-        .map_err(|_| StorageError::Constraint("status sequence exceeds SQLite INTEGER".into()))?;
-    let is_lwt = sequence == 0
-        && e.data.status == NodeStatusValue::Offline
-        && e.data.reason.as_deref() == Some("connection_lost");
     let previous = sqlx::query!(
         "SELECT status_boot_generation,status_sequence,status_lwt_message_id FROM nodes WHERE node_id=?",
         dev
@@ -914,13 +918,20 @@ pub async fn persist_status_with_transitions(
             row.status_lwt_message_id,
         )
     });
+    let stored_online = sqlx::query_scalar::<_, String>("SELECT status FROM nodes WHERE node_id=?")
+        .bind(&dev)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(StorageError::from_sqlx)?
+        .is_some_and(|status| status == "online");
     let apply = match previous.as_ref() {
         None | Some((None, _, _)) => true,
         Some((Some(old_generation), old_sequence, old_lwt)) => {
             generation > *old_generation
                 || (generation == *old_generation
                     && if is_lwt {
-                        old_lwt.as_deref() != Some(id.as_str())
+                        // Known already, but the Node came back since: lost again.
+                        stored_online || (!seen && old_lwt.as_deref() != Some(id.as_str()))
                     } else {
                         old_sequence.is_none_or(|old| sequence > old)
                     })

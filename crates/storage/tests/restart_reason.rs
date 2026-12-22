@@ -179,3 +179,64 @@ async fn a_last_will_during_sleep_keeps_the_applied_config_and_the_sleep() {
     assert_eq!(row.1, "sleeping");
     assert_eq!(row.2, Some(will.message_id.to_string()));
 }
+
+/// M13-031: the will keeps its id for the whole life of the MQTT client, so the
+/// second loss in one boot looks like a repeat of the first.
+#[tokio::test]
+async fn every_loss_of_one_boot_is_noticed() {
+    let db = HubDb::in_memory().await.unwrap();
+    db.migrate().await.unwrap();
+    let boot = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
+    let online = |generation: u64, sequence: u64| {
+        let mut e = status(boot, generation, None);
+        e.sequence = Some(sequence);
+        e
+    };
+    let will = |generation: u64| {
+        let mut v: Value = serde_json::from_slice(FIXTURE).unwrap();
+        v["message_id"] = json!(format!("018fd6b0-1122-4000-8000-00000000000{generation}"));
+        v["boot_id"] = json!(boot);
+        v["sequence"] = json!(0);
+        v["data"] = json!({"boot_generation": generation, "status": "offline", "reason": "connection_lost"});
+        Envelope::<NodeStatus>::from_json(&serde_json::to_vec(&v).unwrap()).unwrap()
+    };
+    let state = async || -> (String, String) {
+        sqlx::query_as("SELECT status,connectivity_mode FROM nodes")
+            .fetch_one(db.pool())
+            .await
+            .unwrap()
+    };
+    let is = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    for round in 1..=3 {
+        let at = round * 10_000;
+        ingest::persist_status(&db, &online(1, at as u64), at)
+            .await
+            .unwrap();
+        assert_eq!(state().await, is("online", "connected"));
+        assert_eq!(
+            ingest::persist_status(&db, &will(1), at + 1).await.unwrap(),
+            ingest::Dedup::New
+        );
+        assert_eq!(state().await, is("offline", "isolated"));
+        // The broker or a Hub restart delivers the retained copy again.
+        assert_eq!(
+            ingest::persist_status(&db, &will(1), at + 2).await.unwrap(),
+            ingest::Dedup::Duplicate
+        );
+    }
+    let losses: i64 = sqlx::query_scalar("SELECT count(*) FROM node_events WHERE kind='offline'")
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+    assert_eq!(losses, 3);
+
+    // The next boot is not touched by the will of the one before.
+    ingest::persist_status(&db, &online(2, 5), 50_000)
+        .await
+        .unwrap();
+    assert_eq!(
+        ingest::persist_status(&db, &will(1), 50_001).await.unwrap(),
+        ingest::Dedup::Duplicate
+    );
+    assert_eq!(state().await, is("online", "connected"));
+}

@@ -16,8 +16,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 /// An answer of the Hub that is asked for again while its page is open.
-struct Live<T: Send + Sync + 'static> {
-    data: RwSignal<Option<T>>,
+pub struct Live<T: Send + Sync + 'static> {
+    pub data: RwSignal<Option<T>>,
     error: RwSignal<Option<String>>,
     /// Browser time of the answer. Ages count on from here.
     at: RwSignal<i64>,
@@ -31,7 +31,7 @@ impl<T: Send + Sync + 'static> Clone for Live<T> {
 impl<T: Send + Sync + 'static> Copy for Live<T> {}
 
 impl<T: DeserializeOwned + Clone + PartialEq + Send + Sync + 'static> Live<T> {
-    fn new(ctx: Ctx, path: Signal<String>) -> Self {
+    pub fn new(ctx: Ctx, path: Signal<String>) -> Self {
         let live = Self {
             data: RwSignal::new(None),
             error: RwSignal::new(None),
@@ -74,12 +74,12 @@ impl<T: DeserializeOwned + Clone + PartialEq + Send + Sync + 'static> Live<T> {
         live
     }
 
-    fn reload(self) {
+    pub fn reload(self) {
         self.kick.update(|n| *n += 1);
     }
 
     /// The last error over whatever is still shown, or a loading note.
-    fn notice(self) -> impl IntoView {
+    pub fn notice(self) -> impl IntoView {
         move || {
             match (self.error.get(), self.data.with(Option::is_some)) {
             (Some(text), shown) => view! {
@@ -101,16 +101,16 @@ fn ago(ctx: Ctx, at: i64, as_of: &str, time: Option<&str>) -> String {
     age_label(((as_of - time + (ctx.now.get() - at).max(0)).max(0)) as f64 / 1000.)
 }
 
-fn stamp(ctx: Ctx, time: Option<&str>) -> String {
+pub fn stamp(ctx: Ctx, time: Option<&str>) -> String {
     time.and_then(millis)
         .map_or_else(|| "—".into(), |ms| ctx.zone.get().full(ms))
 }
 
-fn or_missing(value: Option<String>) -> String {
+pub fn or_missing(value: Option<String>) -> String {
     value.unwrap_or_else(|| t("h_not_reported").into())
 }
 
-fn encode(text: &str) -> String {
+pub fn encode(text: &str) -> String {
     js_sys::encode_uri_component(text).into()
 }
 
@@ -125,7 +125,7 @@ fn part_badge(part: &Part) -> impl IntoView + use<> {
     view! { <b class=format!("badge state {}", part_tone(&part.state))>{coded("h_part", &part.state)}</b> }
 }
 
-fn facts(rows: Vec<(&'static str, AnyView)>) -> impl IntoView {
+pub fn facts(rows: Vec<(&'static str, AnyView)>) -> impl IntoView {
     let rows = rows
         .into_iter()
         .map(|(name, value)| view! { <div><dt>{t(name)}</dt><dd>{value}</dd></div> })
@@ -193,7 +193,7 @@ fn unavailable(actions: &[Action]) -> impl IntoView + use<> {
 
 /// A name, stored on the Hub and never sent to a Node.
 #[component]
-fn Rename(
+pub fn Rename(
     #[prop(into)] path: String,
     #[prop(into)] id: String,
     saved: Signal<Option<String>>,
@@ -244,6 +244,9 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Firmware => view! { <FirmwareList ctx/> }.into_any(),
         Route::Node(id) => view! { <NodeView id ctx/> }.into_any(),
         Route::Component(node, id) => view! { <PartView node id ctx/> }.into_any(),
+        Route::Plants => view! { <crate::plants::Plants ctx/> }.into_any(),
+        Route::Plant(id) => view! { <crate::plants::PlantView id ctx/> }.into_any(),
+        Route::Settings => view! { <crate::dashboard::Settings ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }
@@ -602,7 +605,33 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
             ),
             (
                 "h_heap",
-                or_missing(n.free_heap_bytes.map(bytes)).into_any(),
+                or_missing(n.free_heap_bytes.map(|free| {
+                    let least = n.memory.as_ref().and_then(|m| m.min_free_heap_bytes);
+                    let total = board.and_then(|b| b.heap_bytes);
+                    let mut text = total.map_or_else(
+                        || bytes(free),
+                        |total| msg!("h_disk_of", bytes(free), bytes(total)),
+                    );
+                    if let Some(least) = least {
+                        text.push_str(&format!(" · {}", msg!("h_least", bytes(least))));
+                    }
+                    text
+                }))
+                .into_any(),
+            ),
+            (
+                "h_stack",
+                or_missing(
+                    n.memory
+                        .as_ref()
+                        .and_then(|m| m.min_free_stack_bytes)
+                        .map(bytes),
+                )
+                .into_any(),
+            ),
+            (
+                "h_flash",
+                or_missing(board.and_then(|b| b.flash_bytes).map(bytes)).into_any(),
             ),
             ("power_mode", power_label(&n).into_any()),
             (
@@ -676,25 +705,50 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
             </table>
         }.into_any())
     };
-    let firmware = move || {
-        let n = live.data.get()?;
-        Some(facts(vec![
-            (
-                "h_version",
-                or_missing(n.firmware.version.as_deref().map(bounded)).into_any(),
-            ),
-            (
-                "h_protocol",
-                or_missing(n.firmware.protocol_version.map(|v| v.to_string())).into_any(),
-            ),
-            ("h_slots", slots(&n).into_any()),
-            (
-                "h_active_slot",
-                or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
-            ),
-            ("h_a_update", t("h_why_no_update_client").into_any()),
-        ]))
-    };
+    let firmware =
+        move || {
+            let n = live.data.get()?;
+            Some(facts(vec![
+                (
+                    "h_version",
+                    or_missing(n.firmware.version.as_deref().map(bounded)).into_any(),
+                ),
+                (
+                    "h_protocol",
+                    or_missing(n.firmware.protocol_version.map(|v| v.to_string())).into_any(),
+                ),
+                ("h_slots", slots(&n).into_any()),
+                (
+                    "h_active_slot",
+                    or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
+                ),
+                (
+                    "h_slot_list",
+                    or_missing(n.firmware.slot_list.as_ref().filter(|s| !s.is_empty()).map(
+                        |slots| {
+                            slots
+                                .iter()
+                                .map(|s| {
+                                    let state = if s.has_image {
+                                        t("h_slot_used")
+                                    } else {
+                                        t("h_slot_empty")
+                                    };
+                                    format!(
+                                        "{}: {}, {state}",
+                                        bounded(&s.slot),
+                                        bytes(s.size_bytes)
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                                .join(" · ")
+                        },
+                    ))
+                    .into_any(),
+                ),
+                ("h_a_update", t("h_why_no_update_client").into_any()),
+            ]))
+        };
     let actions = Memo::new(move |_| live.data.with(|n| n.as_ref().map(|n| n.actions.clone())));
     let command = Memo::new(move |_| {
         live.data
@@ -847,7 +901,13 @@ fn NodeSettings(id: String, live: Live<NodeInfo>) -> impl IntoView {
             <p class="wake" role="status">{if asleep { t("power_at_wake") } else { t("power_sent") }}</p>
         })}
         {move || problem.get().map(|m| view! { <p class="alert" role="alert">{m}</p> })}
-        <Show when=move || sleeps.get()><p class="muted">{t("h_sleep_note")}</p></Show>
+        {move || live.data.with(|n| n.as_ref().map(|n| match &n.sleep_limits {
+            Some(l) if can(&n.actions, "battery_mode") => view! {
+                <p class="muted"><b class="badge state late">{t("h_experimental")}</b>" "
+                    {msg!("h_sleep_note", duration_label(l.max_sleep_seconds), duration_label(l.min_awake_seconds_per_day))}</p>
+            }.into_any(),
+            _ => ().into_any(),
+        }))}
         <Show when=move || pump.get()><p class="muted">{t("h_pump_off_note")}</p></Show>
     }
 }
@@ -906,8 +966,16 @@ fn PartView(node: String, id: String, ctx: Ctx) -> impl IntoView {
             rows.push(("h_errors", p.errors.into_any()));
         }
         if !p.plants.is_empty() {
-            let names: Vec<_> = p.plants.iter().map(|p| bounded(&p.name)).collect();
-            rows.push(("h_plants", names.join(", ").into_any()));
+            let names = p
+                .plants
+                .iter()
+                .map(|p| {
+                    view! {
+                        <a href=Route::Plant(p.plant_id.clone()).href()>{bounded(&p.name)}</a>" "
+                    }
+                })
+                .collect_view();
+            rows.push(("h_plants", names.into_any()));
         }
         let readings = p
             .latest
@@ -969,6 +1037,7 @@ fn PumpControl(
     live: Live<NodeInfo>,
     ctx: Ctx,
 ) -> impl IntoView {
+    let owner = node.clone();
     let problem = RwSignal::new(None::<String>);
     let done = RwSignal::new(None::<&'static str>);
     let stop = move |_| {
@@ -1046,6 +1115,9 @@ fn PumpControl(
             .unwrap_or(80.)
     });
     let _ = ctx;
+    let enable =
+        Memo::new(move |_| part.with(|p| p.as_ref().is_some_and(|p| p.can("enable_pump"))));
+    let owner = StoredValue::new(owner);
     view! {
         <section class="panel block pump">
             <h2>{t("h_control")}</h2>
@@ -1055,13 +1127,84 @@ fn PumpControl(
                 <span role="status">{done}</span></p>
             {move || problem.get().map(|m| view! { <p class="alert" role="alert">{m}</p> })}
             <For each=move || plants.get() key=Clone::clone children=move |(id, name)| view! { <Water id name most/> }/>
+            <Show when=move || enable.get()><PumpSettings node=owner.get_value() live/></Show>
         </section>
+    }
+}
+
+/// Rate and limits of the pump. Sending them is what enables it, and the Hub
+/// refuses that for a Node whose pump is not released (M11-001).
+#[component]
+fn PumpSettings(node: String, live: Live<NodeInfo>) -> impl IntoView {
+    let fields = [
+        (
+            "h_ml_s",
+            "0.05",
+            "1.5",
+            "0.01",
+            RwSignal::new("1".to_owned()),
+        ),
+        ("h_run_limit", "1", "20", "1", RwSignal::new("5".to_owned())),
+        ("h_pause", "0", "86400", "1", RwSignal::new("60".to_owned())),
+    ];
+    let values = fields.map(|f| f.4);
+    let answer = RwSignal::new(None::<Result<(), String>>);
+    let busy = RwSignal::new(false);
+    let save = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        let read = |i: usize| values[i].get_untracked().trim().parse::<f64>().ok();
+        let (Some(rate), Some(run), Some(pause)) = (read(0), read(1), read(2)) else {
+            return;
+        };
+        let Some(n) = live.data.get_untracked() else {
+            return;
+        };
+        if busy.get_untracked()
+            || !window()
+                .confirm_with_message(t("h_enable_confirm"))
+                .unwrap_or(false)
+        {
+            return;
+        }
+        // The whole configuration goes out at once, so what is set stays.
+        let body = json!({
+            "telemetry_interval_seconds": n.telemetry_interval_seconds,
+            "pump": {"ml_per_second": rate, "enabled": true,
+                "run_limit_seconds": run as u32, "cooldown_seconds": pause as u32},
+            "tank": {"min_percent": 15},
+            "power": power_body(n.sleep_seconds()),
+        });
+        let path = format!("/{node}/config");
+        busy.set(true);
+        spawn_local(async move {
+            let result = write(Method::PUT, &path, Some(body)).await;
+            let _ = busy.try_set(false);
+            if answer.try_set(Some(result)).is_none() {
+                live.reload();
+            }
+        });
+    };
+    view! {
+        <h3>{t("h_pump_settings")}</h3>
+        <form class="controls pump-settings" on:submit=save>
+            {fields.map(|(name, min, max, step, value)| view! {
+                <label>{t(name)}" "
+                    <input type="number" min=min max=max step=step required prop:value=value on:input=move |e| value.set(event_target_value(&e))/>
+                </label>
+            }).collect_view()}
+            <button type="submit" disabled=busy>{t("h_a_enable_pump")}</button>
+        </form>
+        <p class="muted">{t("h_pump_settings_note")}</p>
+        {move || answer.get().map(|a| match a {
+            Ok(()) => view! { <p role="status">{t("power_sent")}</p> }.into_any(),
+            Err(m) => view! { <p class="alert" role="alert">{m}</p> }.into_any(),
+        })}
     }
 }
 
 /// One dose for one plant. The Hub and then the Node decide.
 #[component]
-fn Water(id: String, name: String, most: Memo<f64>) -> impl IntoView {
+pub fn Water(id: String, name: String, most: Memo<f64>) -> impl IntoView {
     let text = RwSignal::new(String::new());
     let answer = RwSignal::new(None::<Result<(), String>>);
     let busy = RwSignal::new(false);

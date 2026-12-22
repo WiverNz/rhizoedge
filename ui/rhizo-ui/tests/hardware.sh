@@ -25,6 +25,8 @@ broker_url = "mqtt://127.0.0.1:19883"
 path = "$state/hub.sqlite"
 [api]
 bind = "127.0.0.1:18080"
+[control]
+pump_nodes = ["node-pump"]
 CONFIG
 sed 's/hub:8080/127.0.0.1:18080/; s/^:8080/:18082/' ui/rhizo-ui/Caddyfile > "$state/Caddyfile"
 chmod 755 "$state"
@@ -57,23 +59,26 @@ act() {
         nodes)
             node node-soil --board devkitm1 --sensors soil,future --actuators '' --telemetry-interval 10
             node node-pump --board xiao-esp32c6 --sensors soil,weight,tank,leak --actuators pump-0,light-1:grow_light --telemetry-interval 10
+            node node-twins --board devkitm1 --sensors soil,soil2,tank,leak --actuators pump-0 --telemetry-interval 10
             node node-old --no-manifest --sensors soil --actuators '' --telemetry-interval 10
             node node-pico --board pico2w --sensors soil --actuators '' --fault unplugged-soil --telemetry-interval 10
-            node node-sleepy --board devkitm1 --sensors soil,battery --actuators '' --power-mode battery --wake-interval-seconds 600 --awake-budget-seconds 5
+            node node-sleepy --board devkitm1 --sensors soil,battery --actuators '' --power-mode battery --wake-interval-seconds 600 --awake-budget-seconds 5 --no-service-window
             node node-gone --board devkitm1 --sensors soil --actuators '' --telemetry-interval 10 ;;
-        # A polite stop. A second unannounced loss in one boot is a known gap.
-        gone) stop "${nodes[node-gone]}" ;;
+        gone) kill -KILL "${nodes[node-gone]}" ;;
         change)
             stop "${nodes[node-soil]}"
             node node-soil --board devkitm1 --sensors soil,air --actuators '' --telemetry-interval 10 ;;
         freeze) kill -STOP "${nodes[node-pump]}" ;;
+        kill-pump) kill -KILL "${nodes[node-pump]}" ;;
+        start-pump)
+            node node-pump --board xiao-esp32c6 --sensors soil,weight,tank,leak --actuators pump-0,light-1:grow_light --telemetry-interval 10 ;;
         thaw) kill -CONT "${nodes[node-pump]}" ;;
         hub-stop) stop "$hub" ;;
         hub-start) hub_start ;;
         broker-stop) docker stop -t 1 "$broker" >/dev/null ;;
         broker-start) docker start "$broker" >/dev/null ;;
         ten) for i in $(seq 1 4); do node "many-00$i" --sensors soil --actuators '' --telemetry-interval 60; done ;;
-        hundred) for i in $(seq 5 94); do node "$(printf 'many-%03d' "$i")" --sensors soil --actuators '' --telemetry-interval 60; done ;;
+        hundred) for i in $(seq 5 93); do node "$(printf 'many-%03d' "$i")" --sensors soil --actuators '' --telemetry-interval 60; done ;;
         *) echo "unknown step $1" >&2; return 1 ;;
     esac
 }

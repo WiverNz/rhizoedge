@@ -34,11 +34,16 @@ use sqlx::{Sqlite, Transaction};
 
 use crate::{HubDb, StorageError};
 
+/// A dose was sent and no result came back (F-060-29). Set by
+/// [`super::command::expire`]; ends with the late result, or when a person confirms.
+pub const UNCONFIRMED_DOSE: &str = "unconfirmed_dose";
+
 /// Explicit-clear reasons (F-060-41). The Hub's `LockoutReason` names;
 /// `rhizo-hub` checks the three lists against the enum.
-pub const LATCH_REASONS: [&str; 5] = [
+pub const LATCH_REASONS: [&str; 6] = [
     "leak",
     "pump_fault",
+    UNCONFIRMED_DOSE,
     "no_delivery_detected",
     "max_doses_reached",
     "unknown",
@@ -124,20 +129,22 @@ pub async fn latch(
         )));
     }
     let mut tx = db.begin().await?;
-    let inserted = insert_latch_row(&mut tx, plant_id, reason, now).await?;
-    if inserted {
-        record_set(
-            &mut tx,
-            plant_id,
-            reason,
-            LockoutKind::Latch,
-            now,
-            None,
-            now,
-        )
-        .await?;
-    }
+    let inserted = latch_in_tx(&mut tx, plant_id, reason, now).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)?;
+    Ok(inserted)
+}
+
+/// The body of [`latch`], inside a caller's transaction.
+pub(crate) async fn latch_in_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    plant_id: &str,
+    reason: &str,
+    now: i64,
+) -> Result<bool, StorageError> {
+    let inserted = insert_latch_row(tx, plant_id, reason, now).await?;
+    if inserted {
+        record_set(tx, plant_id, reason, LockoutKind::Latch, now, None, now).await?;
+    }
     Ok(inserted)
 }
 
@@ -277,9 +284,36 @@ pub async fn clear_latch(
             return Ok(ClearOutcome::LeakNotClear);
         }
     }
-    let since = delete_latch_row(&mut tx, plant_id, reason).await?;
-    let Some(since) = since else {
+    let Some(since) = clear_latch_in_tx(&mut tx, plant_id, reason, cleared_by, now).await? else {
         return Ok(ClearOutcome::NotLatched);
+    };
+    if reason == UNCONFIRMED_DOSE {
+        // The outcome stays unknown and its water stays counted. Only the
+        // question is closed, so that a later dose raises its own.
+        sqlx::query(
+            "UPDATE commands SET reason='unanswered_confirmed' \
+             WHERE plant_id=? AND status='expired' AND reason='expired_before_result'",
+        )
+        .bind(plant_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(StorageError::from_sqlx)?;
+    }
+    tx.commit().await.map_err(StorageError::from_sqlx)?;
+    Ok(ClearOutcome::Cleared { since })
+}
+
+/// Deletes one latch and records that, inside a caller's transaction. Returns
+/// when it was latched.
+pub(crate) async fn clear_latch_in_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    plant_id: &str,
+    reason: &str,
+    cleared_by: &str,
+    now: i64,
+) -> Result<Option<i64>, StorageError> {
+    let Some(since) = delete_latch_row(tx, plant_id, reason).await? else {
+        return Ok(None);
     };
     let detail = serde_json::json!({
         "reason": null,
@@ -289,7 +323,7 @@ pub async fn clear_latch(
         "cleared_by": cleared_by,
     });
     record_event(
-        &mut tx,
+        tx,
         plant_id,
         &format!("plant_lockout:{plant_id}:{reason}:cleared:{now}"),
         "lockout_cleared",
@@ -298,9 +332,8 @@ pub async fn clear_latch(
         now,
     )
     .await?;
-    crate::repo::outbox::emit(&mut tx, crate::repo::outbox::EventKind::LOCKOUT_CLEARED, &serde_json::json!({"plant_id":plant_id,"reason":null,"cleared_reason":reason,"since":since,"cleared_by":cleared_by}), now).await?;
-    tx.commit().await.map_err(StorageError::from_sqlx)?;
-    Ok(ClearOutcome::Cleared { since })
+    crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::LOCKOUT_CLEARED, &serde_json::json!({"plant_id":plant_id,"reason":null,"cleared_reason":reason,"since":since,"cleared_by":cleared_by}), now).await?;
+    Ok(Some(since))
 }
 
 /// The stored names of every lockout blocking `plant_id` at `now` - each

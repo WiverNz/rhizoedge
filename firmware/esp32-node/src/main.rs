@@ -355,6 +355,7 @@ fn main() {
         // A battery Node stops trying when its time to reach the Hub is
         // spent; a backoff must not outlast that.
         let budget = rhizo_node_app::config::awake_budget_seconds(context.state);
+        run::keep_awake(&context, &mut cycle, hal::clock::monotonic_ms());
         let within_wake = |cycle: &rhizo_node_app::power::WakeCycle, delay: u64| {
             cycle
                 .reach_hub_left_ms(hal::clock::monotonic_ms(), budget)

@@ -17,7 +17,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rhizo_mqtt_contract::payload::{Evidence, NodeStatus, PowerMode, WakeReason};
+use rhizo_mqtt_contract::payload::{Evidence, NodeStatus, PowerConfig, PowerMode, WakeReason};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::Row as _;
@@ -29,9 +29,6 @@ use std::time::Instant;
 const WEAK_SIGNAL_DBM: i64 = -80;
 /// Commands a firmware from before the manifest accepts (ADR-025).
 const COMMANDS_BEFORE_MANIFEST: [&str; 4] = ["water", "tare", "calibrate", "light"];
-/// How long after its expiry a command may still be answered. Longer than the
-/// longest pump run, so a run that started in time is not called expired.
-const ANSWER_GRACE_MS: i64 = 30_000;
 /// Kinds that come from a contact or an output, where nothing answers.
 const SILENT_KINDS: [&str; 4] = ["tank_level", "tank_high", "leak_state", "light_output"];
 
@@ -305,30 +302,71 @@ pub(super) async fn require_command(
     }
 }
 
-/// Refuses the battery mode on a Node that says it cannot sleep.
-pub(super) async fn require_power_mode(
+/// Why this Node may not be put to sleep from here, if so.
+///
+/// A Node that keeps no limit of its own could be held asleep for good by
+/// whoever controls the Hub, so the Hub does not send it to sleep at all
+/// (M14-016). Its owner still can, over the cable.
+fn sleep_refusal(status: Option<&NodeStatus>) -> Option<&'static str> {
+    let hardware = status.and_then(|s| s.hardware.as_deref());
+    if hardware
+        .and_then(|h| h.power_modes.as_ref())
+        .is_some_and(|modes| !modes.contains(&PowerMode::Battery))
+    {
+        return Some("not_supported");
+    }
+    hardware
+        .and_then(|h| h.sleep_limits)
+        .is_none()
+        .then_some("no_sleep_limits")
+}
+
+/// Refuses a sleep that the Node does not bound itself. Staying awake is always
+/// allowed. Both routes that can change the power mode ask here.
+pub(super) async fn require_sleep(
     db: &rhizo_storage::HubDb,
     node: &str,
-    mode: PowerMode,
+    power: Option<&PowerConfig>,
 ) -> Result<(), Box<Response>> {
+    let Some(power) = power.filter(|p| p.effective_mode() == PowerMode::Battery) else {
+        return Ok(());
+    };
     let nodes = load(db, Some(node))
         .await
         .map_err(|_| Box::new(storage_error()))?;
-    let refused = nodes
-        .first()
-        .and_then(|n| n.status.as_ref()?.hardware.as_ref()?.power_modes.as_ref())
-        .is_some_and(|modes| mode == PowerMode::Battery && !modes.contains(&mode));
-    if refused {
-        return Err(Box::new(error(
-            StatusCode::CONFLICT,
-            "power_mode_unsupported",
-            "this Node has no battery mode",
-        )));
-    }
-    Ok(())
+    let status = nodes.first().and_then(|n| n.status.as_ref());
+    let (code, text) = match sleep_refusal(status) {
+        Some("not_supported") => ("power_mode_unsupported", "this Node has no battery mode"),
+        Some(_) => (
+            "sleep_limits_missing",
+            "this Node reports no limits of its own on sleep, so it can be put to sleep \
+             only over the cable",
+        ),
+        None => {
+            let longest = status
+                .and_then(|s| s.hardware.as_ref()?.sleep_limits)
+                .map_or(0, |l| l.max_sleep_seconds);
+            if power.wake_interval_seconds.is_none_or(|s| s <= longest) {
+                return Ok(());
+            }
+            (
+                "sleep_too_long",
+                "the Node allows a longer sleep only over the cable",
+            )
+        }
+    };
+    Err(Box::new(error(StatusCode::CONFLICT, code, text)))
 }
 
-fn component_actions(part: &Component, status: Option<&NodeStatus>, plant: bool) -> Vec<Value> {
+fn component_actions(
+    part: &Component,
+    status: Option<&NodeStatus>,
+    plant: bool,
+    released: bool,
+) -> Vec<Value> {
+    // The pump may not be powered before the driver check (M11-001). The same
+    // rule refuses the requests themselves.
+    let blocked = (!released).then_some("pump_check_pending");
     let has = |kind: &str| part.kinds.iter().any(|k| k == kind);
     let supported = |command| (!accepts(status, command)).then_some("not_supported");
     match part.class.as_str() {
@@ -347,11 +385,12 @@ fn component_actions(part: &Component, status: Option<&NodeStatus>, plant: bool)
             action("stop", None),
             action(
                 "water",
-                supported("water").or((!plant).then_some("no_plant")),
+                supported("water")
+                    .or(blocked)
+                    .or((!plant).then_some("no_plant")),
             ),
-            // The pump may not be powered before the driver check (M11-001).
-            action("enable_pump", Some("pump_check_pending")),
-            action("calibrate_pump", Some("pump_check_pending")),
+            action("enable_pump", blocked),
+            action("calibrate_pump", supported("calibrate").or(blocked)),
         ],
         "actuator" if has("grow_light") => vec![action("light", supported("light"))],
         "actuator" => vec![action("control", Some("no_control"))],
@@ -360,13 +399,10 @@ fn component_actions(part: &Component, status: Option<&NodeStatus>, plant: bool)
 }
 
 fn node_actions(status: Option<&NodeStatus>) -> Vec<Value> {
-    let sleeps = status
-        .and_then(|s| s.hardware.as_ref()?.power_modes.as_ref())
-        .is_none_or(|modes| modes.contains(&PowerMode::Battery));
     vec![
         action("rename", None),
         action("telemetry_interval", None),
-        action("battery_mode", (!sleeps).then_some("not_supported")),
+        action("battery_mode", sleep_refusal(status)),
         // These need limits on the Node itself first (M13-023, M14-016).
         action("restart", Some("needs_node_limits")),
         action("diagnostics", Some("needs_node_limits")),
@@ -376,7 +412,8 @@ fn node_actions(status: Option<&NodeStatus>) -> Vec<Value> {
 }
 
 /// A Node as the management pages and the list show it.
-fn describe(raw: &Raw, now: i64) -> Value {
+fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander) -> Value {
+    let released = commander.pump_released(raw.row.get("node_id"));
     let row = &raw.row;
     let status = raw.status.as_ref();
     let reported_at: Option<i64> = row.get("status_received_at");
@@ -397,11 +434,13 @@ fn describe(raw: &Raw, now: i64) -> Value {
         row.get("overdue_at"),
         now,
     );
-    // The same rule as the overview: disagreement is "offline".
+    // The same rule as the overview: disagreement is "offline". So is a Node
+    // that says it is online and has been silent for too long: its Last Will is
+    // lost when the broker itself went down. A sleeping Node has its own deadline.
     let state = match connection {
         Connectivity::SleepingExpected { .. } => "sleeping",
         Connectivity::Online | Connectivity::Reconciling
-            if row.get::<&str, _>("status") == "online" =>
+            if row.get::<&str, _>("status") == "online" && !stale =>
         {
             "online"
         }
@@ -454,16 +493,14 @@ fn describe(raw: &Raw, now: i64) -> Value {
                 "state": if state == "offline" { "unknown" } else { known },
                 "last_state": known, "evidence": evidence,
                 "calibrated": claim.calibrated, "errors": claim.errors,
-                "actions": component_actions(part, status, !plants.is_empty()),
+                "actions": component_actions(part, status, !plants.is_empty(), released),
                 "plants": plants,
             })
         })
         .collect();
     if state == "offline" {
-        report("offline", "error", None);
-    } else if stale {
-        faulted = true;
-        report("no_data", "error", None);
+        let silent = stale && row.get::<&str, _>("status") == "online";
+        report(if silent { "no_data" } else { "offline" }, "error", None);
     }
     let desired: i64 = row.get("desired_config_version");
     let applied: Option<i64> = row.get("applied_config_version");
@@ -503,11 +540,13 @@ fn describe(raw: &Raw, now: i64) -> Value {
         "board": hardware.map(|h| json!({
             "id": h.board, "name": board.map(|b| &b["name"]), "revision": h.board_revision,
             "chip": h.chip, "chip_revision": h.chip_revision,
+            "flash_bytes": h.flash_bytes, "heap_bytes": h.heap_bytes,
         })),
         "firmware": {
             "version": row.get::<Option<&str>, _>("firmware_version"),
             "protocol_version": row.get::<Option<i64>, _>("protocol_version"),
             "slots": firmware.map(|f| f.update), "active_slot": firmware.and_then(|f| f.active_slot.as_ref()),
+            "slot_list": firmware.map(|f| &f.slots),
         },
         // As of the last status. A Node that is still connected ran on since.
         "uptime_ms": row.get::<Option<i64>, _>("uptime_ms").map(|ms| match reported_at {
@@ -524,6 +563,10 @@ fn describe(raw: &Raw, now: i64) -> Value {
         "config": {"desired_version": desired, "applied_version": applied, "drift": drift},
         "limits": status.and_then(|s| s.limits),
         "water_usage": status.and_then(|s| s.water_usage),
+        "sleep_limits": hardware.and_then(|h| h.sleep_limits),
+        "memory": status.and_then(|s| s.memory),
+        // What the Node said it would refuse a dose for. `null`: it did not say.
+        "pump_blocks": status.and_then(|s| s.pump_blocks.as_ref()),
         "counts": {"sensors": count("sensor"), "actuators": count("actuator"), "displays": count("display")},
         "actions": node_actions(status),
         "components": components,
@@ -558,7 +601,10 @@ pub async fn nodes(State(state): State<ApiState>, Query(query): Query<ListQuery>
         return storage_error();
     };
     let now = state.clock.now().timestamp_millis();
-    let mut nodes: Vec<Value> = raw.iter().map(|r| describe(r, now)).collect();
+    let mut nodes: Vec<Value> = raw
+        .iter()
+        .map(|r| describe(r, now, &state.commander))
+        .collect();
     let counts = counts(&nodes);
     let mut boards: Vec<&Value> = nodes.iter().map(|n| &n["board"]).collect();
     boards.retain(|b| !b.is_null());
@@ -656,8 +702,9 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
         return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node");
     };
     let now = state.clock.now().timestamp_millis();
-    let mut node = describe(raw, now);
+    let mut node = describe(raw, now, &state.commander);
     node["as_of"] = json!(timestamp(now));
+    let released = state.commander.pump_released(&id);
     let mut usage = raw.status.as_ref().and_then(|s| s.water_usage);
     let Ok(readings) =
         rhizo_storage::repo::query::latest_measurements_for_node(&state.db, &id).await
@@ -691,6 +738,7 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
         }
     }
     node["water_usage"] = json!(usage);
+    let said = node["pump_blocks"].clone();
     for part in node["components"].as_array_mut().into_iter().flatten() {
         let latest: Vec<Value> = readings
             .iter()
@@ -718,7 +766,7 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
             run
         });
         if part["kinds"][0] == "irrigation_pump" {
-            let Ok(blocked) = pump_blocks(&state, usage, part, now).await else {
+            let Ok(blocked) = pump_blocks(&state, usage, &said, part, !released, now).await else {
                 return storage_error();
             };
             part["blocked"] = blocked;
@@ -732,10 +780,15 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
 async fn pump_blocks(
     state: &ApiState,
     usage: Option<rhizo_mqtt_contract::payload::WaterUsage>,
+    said: &Value,
     pump: &Value,
+    part_blocked: bool,
     now: i64,
 ) -> Result<Value, rhizo_storage::StorageError> {
     let mut blocked = Vec::new();
+    if part_blocked {
+        blocked.push(json!({"code": "pump_check_pending"}));
+    }
     if let Some(usage) = usage {
         if usage.pump_rate_ml_per_min.is_none() {
             blocked.push(json!({"code": "pump_rate_unset"}));
@@ -746,6 +799,12 @@ async fn pump_blocks(
     }
     if pump["run"]["faulted"] == true {
         blocked.push(json!({"code": "pump_fault"}));
+    }
+    // The Node's own list, for a firmware that sends one.
+    for code in said.as_array().into_iter().flatten() {
+        if !blocked.iter().any(|b| &b["code"] == code) {
+            blocked.push(json!({"code": code}));
+        }
     }
     for plant in pump["plants"].as_array().into_iter().flatten() {
         let id = plant["plant_id"].as_str().unwrap_or_default();
@@ -766,7 +825,10 @@ pub async fn hub_status(State(state): State<ApiState>) -> Response {
         return storage_error();
     };
     let now = state.clock.now().timestamp_millis();
-    let nodes: Vec<Value> = raw.iter().map(|r| describe(r, now)).collect();
+    let nodes: Vec<Value> = raw
+        .iter()
+        .map(|r| describe(r, now, &state.commander))
+        .collect();
     let disk = state.db.file().and_then(crate::retention::disk_bytes);
     let pressure = crate::retention::pressure(&state.retention, used, disk.map(|(free, _)| free));
     let disk_ok = pressure == crate::retention::Pressure::None;
@@ -877,9 +939,7 @@ pub async fn commands(
             // The control loop keeps such a command open on purpose: a late
             // result still counts its water, and no second dose is sent.
             let unanswered = matches!(status, "in_flight" | "sent")
-                && now
-                    > r.get::<i64, _>("expires_at")
-                        .saturating_add(ANSWER_GRACE_MS);
+                && now > crate::control::command::answer_deadline(r.get("at"), r.get("expires_at"));
             let common = match status {
                 _ if unanswered => "expired",
                 "pending_for_node_wake" => "queued",
@@ -924,6 +984,9 @@ mod tests {
         .unwrap();
         envelope["node_id"] = json!(node);
         envelope["message_id"] = json!(uuid::Uuid::now_v7().to_string());
+        // Each status is newer than the one before.
+        static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(100);
+        envelope["sequence"] = json!(SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         change(&mut envelope["data"]);
         let envelope: Envelope<NodeStatus> =
             Envelope::from_json(envelope.to_string().as_bytes()).unwrap();
@@ -995,14 +1058,110 @@ mod tests {
         assert_eq!(pump["state"], "not_verifiable");
         assert_eq!(offers(pump, "stop"), None);
         assert_eq!(offers(pump, "water").as_deref(), Some("no_plant"));
-        assert_eq!(
-            offers(pump, "enable_pump").as_deref(),
-            Some("pump_check_pending")
-        );
+        assert_eq!(offers(pump, "enable_pump"), None);
+        assert!(node["components"].to_string().contains(r#""blocked":[]"#));
         assert_eq!(
             offers(&node, "restart").as_deref(),
             Some("needs_node_limits")
         );
+    }
+
+    /// M11-001: a pump that is not released cannot be started by any request, by
+    /// the control loop, or by a policy on the Node. The page only repeats that.
+    #[tokio::test]
+    async fn a_pump_that_is_not_released_cannot_be_started_in_any_way() {
+        let mut api = TestApi::start().await;
+        api.waterable("monstera-01").await;
+        api.node_connected().await;
+        let plant = "/api/v1/plants/monstera-01";
+        api.json("PUT", &format!("{plant}/offline-policy"), json!({}))
+            .await;
+        // Everything was allowed once, and the release is gone after a restart.
+        let (code, body) = api
+            .json("POST", &format!("{plant}/auto-watering/enable"), json!({}))
+            .await;
+        assert_eq!(code, 200, "{body}");
+        let blocked = api
+            .commander
+            .clone()
+            .with_pump_nodes(vec!["node-02".into(), "sim-*".into()]);
+        api.commander = blocked.clone();
+        api.state.commander = blocked;
+        api.router = crate::api::server::router(api.state.clone(), vec![]);
+        api.transport.clear();
+
+        let config = json!({"telemetry_interval_seconds": 60, "pump": {"ml_per_second": 1.0, "enabled": true},
+            "tank": {"min_percent": 15.0}, "sensors": {"soil": true}});
+        for (method, path, body) in [
+            ("POST", format!("{plant}/water"), json!({"ml": 10.0})),
+            (
+                "POST",
+                format!("{plant}/water"),
+                json!({"mode": "recommended"}),
+            ),
+            ("POST", format!("{plant}/auto-watering/enable"), json!({})),
+            (
+                "PATCH",
+                plant.to_owned(),
+                json!({"auto_watering_enabled": true}),
+            ),
+            ("POST", format!("{plant}/offline-policy/enable"), json!({})),
+            (
+                "POST",
+                "/api/v1/nodes/node-01/commands/calibrate".into(),
+                json!({"run_seconds": 1.0}),
+            ),
+            ("PUT", "/api/v1/nodes/node-01/config".into(), config.clone()),
+        ] {
+            let (code, body) = api.json(method, &path, body).await;
+            assert_eq!(
+                (code.as_u16(), &body["error"]["code"]),
+                (409, &json!("pump_not_released")),
+                "{path}"
+            );
+        }
+        // The loop, with a plant that is dry and was set to automatic.
+        for _ in 0..5 {
+            api.clock.advance(chrono::Duration::minutes(10));
+            api.sample(api.clock.now(), 10.0).await;
+            crate::control::tick::irrigation_pass(
+                &api.commander,
+                &api.state.metrics,
+                api.clock.now(),
+            )
+            .await
+            .unwrap();
+        }
+        let commands: i64 = sqlx::query_scalar("SELECT count(*) FROM commands")
+            .fetch_one(api.db.pool())
+            .await
+            .unwrap();
+        assert_eq!(commands, 0);
+        assert!(
+            api.transport.published().is_empty(),
+            "nothing reached the broker"
+        );
+
+        // Stopping, and a configuration without the pump, need no release.
+        let mut off = config;
+        off["pump"]["enabled"] = json!(false);
+        assert_eq!(
+            api.json("PUT", "/api/v1/nodes/node-01/config", off).await.0,
+            202
+        );
+        assert_eq!(
+            api.json("POST", "/api/v1/nodes/node-01/pump/stop", json!({}))
+                .await
+                .0,
+            202
+        );
+        let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+        let pump = part(&node, "pump-0");
+        for name in ["water", "enable_pump", "calibrate_pump"] {
+            assert_eq!(offers(pump, name).as_deref(), Some("pump_check_pending"));
+        }
+        assert_eq!(offers(pump, "stop"), None);
+        assert_eq!(pump["blocked"][0]["code"], "pump_check_pending");
     }
 
     #[tokio::test]
@@ -1088,6 +1247,62 @@ mod tests {
             (code.as_u16(), &body["error"]["code"]),
             (409, &json!("power_mode_unsupported"))
         );
+        assert!(api.transport.commands().is_empty());
+    }
+
+    /// M14-016: only a Node that bounds its sleep itself is sent to sleep, by
+    /// either route. Staying awake is always allowed.
+    #[tokio::test]
+    async fn a_node_without_its_own_limits_is_not_sent_to_sleep() {
+        let api = TestApi::start().await;
+        let power = "/api/v1/nodes/node-01/power";
+        let raw = "/api/v1/nodes/node-01/config";
+        let config = |mode: Value| {
+            json!({"telemetry_interval_seconds": 60, "pump": {"ml_per_second": 1.0, "enabled": false},
+                "tank": {"min_percent": 15.0}, "sensors": {"soil": true}, "power": mode})
+        };
+        let sleep = |s: u32| json!({"mode": "battery", "wake_interval_seconds": s});
+        let hardware = json!({"manifest_version": 1, "board": "devkitm1", "chip": "esp32c3", "power_modes": ["always_on", "battery"]});
+        // A firmware from before the manifest, then one that has no limits.
+        for hardware in [Value::Null, hardware.clone()] {
+            status(&api, "node-01", |data| data["hardware"] = hardware).await;
+            let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+            assert_eq!(
+                offers(&node, "battery_mode").as_deref(),
+                Some("no_sleep_limits")
+            );
+            for (path, body) in [(power, sleep(600)), (raw, config(sleep(600)))] {
+                let (code, body) = api.json("PUT", path, body).await;
+                assert_eq!(
+                    (code.as_u16(), &body["error"]["code"]),
+                    (409, &json!("sleep_limits_missing")),
+                    "{path}"
+                );
+            }
+            let (code, body) = api.json("PUT", power, json!({"mode": "always_on"})).await;
+            assert_eq!(code, 202, "{body}");
+        }
+        status(&api, "node-01", |data| {
+            data["hardware"] = hardware;
+            data["hardware"]["sleep_limits"] = json!({"max_sleep_seconds": 3600,
+                "min_awake_seconds_per_day": 600, "awake_seconds_after_reset": 600});
+        })
+        .await;
+        let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+        assert_eq!(offers(&node, "battery_mode"), None);
+        assert_eq!(node["sleep_limits"]["max_sleep_seconds"], 3600);
+        for (path, body) in [(power, sleep(7200)), (raw, config(sleep(7200)))] {
+            let (code, body) = api.json("PUT", path, body).await;
+            assert_eq!(
+                (code.as_u16(), &body["error"]["code"]),
+                (409, &json!("sleep_too_long")),
+                "{path}"
+            );
+        }
+        for (path, body) in [(power, sleep(3600)), (raw, config(sleep(600)))] {
+            let (code, body) = api.json("PUT", path, body).await;
+            assert_eq!(code, 202, "{path}: {body}");
+        }
         assert!(api.transport.commands().is_empty());
     }
 

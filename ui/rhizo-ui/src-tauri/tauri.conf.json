@@ -3,11 +3,16 @@
   "identifier": "org.rhizoedge.telemetry",
   "build": {
     "devUrl": "http://127.0.0.1:18081",
-    "frontendDist": "../dist"
+    "frontendDist": "http://127.0.0.1:18081"
   },
   "app": {
     "windows": [
-      { "title": "Rhizo Edge", "width": 1080, "height": 900 }
+      {
+        "title": "Rhizo Edge",
+        "width": 1080,
+        "height": 900,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --no-proxy-server"
+      }
     ]
   },
   "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }

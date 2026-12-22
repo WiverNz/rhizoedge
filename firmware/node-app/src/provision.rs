@@ -217,6 +217,15 @@ impl Console {
                     Err(usage) => ConsoleResponse::Unknown(usage.into()),
                 }
             }
+            // provision service-window on|off
+            Some("service-window") => {
+                self.staged.no_service_window = match parts.next() {
+                    Some("on") => false,
+                    Some("off") => true,
+                    _ => return ConsoleResponse::Unknown("service-window on|off".into()),
+                };
+                ConsoleResponse::Staged("service-window".into())
+            }
             // provision sht45|veml7700 on|off
             // provision ina260 <hex address> <point>|clear
             // provision par <modbus address>|off
@@ -332,6 +341,9 @@ impl Console {
                 None => "\npower continuous".to_owned(),
             },
         });
+        if self.staged.no_service_window {
+            shown.push_str("\nservice-window off");
+        }
         shown
     }
 }

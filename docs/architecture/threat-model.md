@@ -65,7 +65,7 @@ tell a compromised Hub from a healthy one.
 | The pump is off after a start | **Yes, until the Hub enables it** | A new setting from the Hub arms it, and a compromised Hub can send one |
 | Pause between runs | **Yes, 60 s** | Compiled, stored, not shortened by a restart (M11-016). The whole daily allowance still fits into about 25 minutes |
 | Offline watering stays inside its limits | **Partly** | The Hub writes the policy. The compiled limits above still bound it |
-| Sleep is at most 24 h at a time | **Yes, but it can repeat** | See [below](#keeping-a-node-switched-off) |
+| Sleep is at most 1 h at a time, and the Node is awake 10 minutes a day | **Yes, with the firmware of M14-016** | See [below](#keeping-a-node-switched-off) |
 | Old commands never run | **No** | Expiry relies on the Hub clock. Command IDs still stop exact repeats while they are remembered |
 | Not all pumps run at the same time | **No** | Each Node stays inside its own limits, but no Node knows of the others |
 | Dose volume is true | **Within the USB range** | The Hub sets the pump rate, but only inside the range provisioned for the fitted pump (M11-016). Without a flow sensor it stays a calculation |
@@ -81,19 +81,20 @@ at once". Cryptography cannot give it while the Hub is the authority.
 
 ### Keeping a Node switched off
 
-The Hub may set a sleep of up to 24 hours. A wake ends about two seconds after the
-reading is delivered, so today a compromised Hub can keep a Node off for more than
-99.9 % of the time, again and again. Nobody gets wet, but the plant dries and
-nobody is told. These limits are planned in the Node (M14-016), and no message
-can change them:
+Without a limit of its own a Node could be held asleep for 24 hours at a time, again and
+again. Nobody gets wet, but the plant dries and nobody is told. Since 2026-12-22 the
+firmware and the simulator have these limits (M14-016), and no message can change them.
+**The real board gets them with its next flash.** Until then the Hub refuses to put it
+to sleep, but a compromised Hub would not:
 
 | Limit | Value | Why |
 |---|---|---|
 | Longest sleep the Hub can set | 1 hour | Longer needs `provision power deep-sleep` over USB, so a person at the board |
-| Service window | 10 minutes awake **in total** in every 24 observed hours. Normal wakes count, and only the missing part is added, once | A guaranteed time to reach, stop or reconfigure the Node. At most about 15 mAh a day at an assumed 90 mA, to be measured |
+| Service window | 10 minutes awake **in total** in every 24 observed hours. Normal wakes count, and only the missing part is added, once 23 hours were observed | A guaranteed time to reach, stop or reconfigure the Node. At most about 15 mAh a day at an assumed 90 mA, to be measured |
 | After power-on or reset | 10 minutes awake before the first sleep | Pressing reset is always a way in. A wake from sleep is not a reset |
 | Low battery | No added awake time | The Node measures this itself. A protection must not empty the battery |
 | Accepted settings | A burst of 10, then 4 an hour | Protects flash and stops flapping between modes |
+| Version of settings | At most 10,000 above the last one | One message cannot block all later settings |
 | Always accepted | Stop, and the change to continuous operation | Both lead to the safe side |
 
 **Battery Nodes** keep working as before: 15 minutes is the default interval and one hour
@@ -101,11 +102,11 @@ the longest without USB. A Node that wakes every 15 minutes for 7 seconds is awa
 11 minutes a day, so nothing is added. For longer intervals a person sets the time over
 USB, and can switch the added window off there.
 
-M14-016 comes before power mode can be changed remotely (M13-023 or Cloud). The existing
-switch in the local UI has the weakness described above and is for the trusted network only.
+The Hub API refuses `battery` mode for a Node that does not report these limits, on
+every route that can set it. In the UI the mode is marked experimental.
 
 The service window counts time like the daily water limit: only what the Node
-measured, kept over a restart. The version limit below still applies.
+measured, kept over a restart.
 
 Alternatives: a duty cycle in percent is harder to explain and to test. A minimum wake
 after every sleep costs much more energy at short intervals. Letting the Hub grant
@@ -159,7 +160,7 @@ are remembered. On the network, only TLS stops someone from recording and
 changing traffic. An attacker with the Hub's broker password is a compromised Hub.
 
 One more case: someone who can write to `config` could send the highest possible
-`config_version` and block all later settings. Nodes should refuse a jump of more
+`config_version` and block all later settings. Nodes refuse a jump of more
 than 10,000 (M14-016). USB provisioning remains the way out.
 
 ### Stolen signing key
@@ -173,7 +174,7 @@ a release signed by it can remove the first. Staged rollout limits the damage.
 | Must not | One user account | One Node | The Hub |
 |---|---|---|---|
 | Disable all Nodes | Planned: M14-012 | Prevented by the ACL | **Possible.** Nodes with an offline policy keep watering only while the Hub is absent |
-| Sleep all Nodes forever | Planned: M14-012. At most 24 h at a time today | Prevented | **Possible in effect** today, 24 h at a time. Planned: M14-016 |
+| Sleep all Nodes forever | Planned: M14-012. Bounded in the Node | Prevented | Bounded in the Node: 1 h at a time, awake 10 minutes a day (M14-016) |
 | Run all pumps at once | Planned: limit at the Hub | Prevented, except through bindings to its sensors | **Possible** within compiled limits |
 | Switch off local safety | Prevented | Only on itself | Prevented for compiled limits. The tank threshold and pump rate are exposed |
 | Install any firmware on all Nodes | Not possible today. With OTA: offline signature | Prevented | With OTA: only signed images, one release forward |

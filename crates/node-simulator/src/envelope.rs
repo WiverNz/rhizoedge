@@ -219,6 +219,8 @@ mod tests {
             firmware: None,
             commands: None,
             water_usage: None,
+            pump_blocks: None,
+            memory: None,
         }
     }
 

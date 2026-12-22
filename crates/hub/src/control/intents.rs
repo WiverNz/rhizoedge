@@ -244,6 +244,12 @@ async fn deliver_one(
         irrigation::preview(db, &loaded, analysis.inputs.dry_duration, mode, now).await?;
 
     match decision {
+        // Waits for its own deadline: the release may have been taken back.
+        IrrigationDecision::IssueDose { .. } if !commander.pump_released(&intent.node_id) => {
+            Ok(Delivery::Retryable {
+                intent_id: intent.intent_id.clone(),
+            })
+        }
         IrrigationDecision::IssueDose { ml, .. } => {
             let mut next = gathered.state_row(now_ms);
             next.state = "dose_issued".to_owned();

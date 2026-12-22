@@ -797,7 +797,13 @@ fn sleep_without_announcing_publishes_no_status() {
 fn a_dose_holds_the_node_awake_past_its_budget() {
     // A one-second idle budget against a twenty-second dose: the budget is
     // deliberately far shorter than the work.
-    let mut node = battery_node(&["--awake-budget-seconds", "1", "--ml-per-second", "1"]);
+    let mut node = battery_node(&[
+        "--awake-budget-seconds",
+        "1",
+        "--ml-per-second",
+        "1",
+        "--no-service-window",
+    ]);
     node.on_message(&Topic::CommandWater(id()), &water(1, 20.0));
     assert!(node.pump_running(), "the dose must actually be running");
     for second in 0..10 {
@@ -819,6 +825,28 @@ fn a_dose_holds_the_node_awake_past_its_budget() {
         }
     }
     panic!("the Node never slept after the dose completed");
+}
+
+/// M14-016: after a power-on the Node stays reachable for ten minutes, however
+/// short the wake the Hub asked for, and an ordinary wake is not made longer.
+#[test]
+fn a_battery_node_stays_awake_ten_minutes_after_a_reset() {
+    let mut node = battery_node(&["--awake-budget-seconds", "1"]);
+    for second in 1..600 {
+        node.tick(1_000);
+        assert!(!node.is_sleeping(), "asleep after {second} s");
+    }
+    until_asleep(&mut node);
+    while node.is_sleeping() {
+        node.tick(1_000);
+    }
+    let awake = (1..60)
+        .find(|_| {
+            node.tick(1_000);
+            node.is_sleeping()
+        })
+        .expect("a timer wake ends by itself");
+    assert!(awake < 10, "{awake} s");
 }
 
 /// Battery telemetry is published as ordinary measurements, and drains.
