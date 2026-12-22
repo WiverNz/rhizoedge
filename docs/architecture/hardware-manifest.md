@@ -1,7 +1,7 @@
 # Hardware discovery, manifest and capabilities
 
 **Status:** implemented 2026-12-22 ([ADR-025](../adr/025-hardware-manifest.md)),
-except a scan on request (M13-023). Boards send it after their next flash. Terms: [glossary](../glossary.md).
+except a scan on request (M13-023). The ESP32-C3 sends it since 2026-12-22. Terms: [glossary](../glossary.md).
 
 ## The model
 

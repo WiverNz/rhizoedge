@@ -180,15 +180,15 @@ accepted.
 |---|---|---|
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
-| Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. The board needs a flash and `provision pump-rate` before the first pump test |
-| Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code and with simulated Nodes. The board shows readings now and its model after the next flash |
+| Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. On the ESP32-C3 since 2026-12-22. It needs `provision pump-rate` before the first pump test |
+| Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code with simulated Nodes and on the ESP32-C3 |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
 | Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |
 | Switch a Component off for a while | M13-032 | When it is missed. Until then remove it from the plant |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
 | Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |
-| Limits against a Node kept asleep | M14-016 | Done 2026-12-22 in code and with simulated Nodes. On the board after the next flash |
+| Limits against a Node kept asleep | M14-016 | Done 2026-12-22 in code and with simulated Nodes. The ESP32-C3 runs it, sleep not tried there |
 | TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |
 | Staged rollout, Hub update, Secure Boot, several Hubs | M13-029, M13-030, M14-014, M14-015 | Later |
 

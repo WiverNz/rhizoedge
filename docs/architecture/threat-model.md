@@ -84,8 +84,8 @@ at once". Cryptography cannot give it while the Hub is the authority.
 Without a limit of its own a Node could be held asleep for 24 hours at a time, again and
 again. Nobody gets wet, but the plant dries and nobody is told. Since 2026-12-22 the
 firmware and the simulator have these limits (M14-016), and no message can change them.
-**The real board gets them with its next flash.** Until then the Hub refuses to put it
-to sleep, but a compromised Hub would not:
+The ESP32-C3 runs this firmware. The Hub refuses to put an older one to sleep, but a
+compromised Hub would not:
 
 | Limit | Value | Why |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Issue M14-016 - Add Node limits against abuse
 
-> **Execution scope, 2026-12-22:** **DONE 2026-12-22 in code**, host tests and simulated Nodes. The real board has it after its next flash. **Required before power mode can be changed remotely**. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE 2026-12-22 in code**, host tests and simulated Nodes. The ESP32-C3 runs it since 2026-12-22 and reports the limits. Sleep itself was not tried on the board. **Required before power mode can be changed remotely**. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** none
 

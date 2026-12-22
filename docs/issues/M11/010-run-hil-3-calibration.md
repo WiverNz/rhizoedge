@@ -38,8 +38,9 @@ Keep the pump disabled until essential electrical/control checks pass. Start wit
 - [ ] Duration/volume settings remain small for the first plant experiment.
 - [ ] **Stack after the first dose:** the board log line `main stack never used` is read after the first
   dose into the cup. The dose path has not run on the board yet, and the stack overflowed once before
-  ([M11-015](015-reset-node-daily-total.md)). Open the serial
-  monitor before the dose: opening it restarts the board and clears the value. Idle value on 2026-12-22: 4748 bytes. Below 2048 bytes: raise
+  ([M11-015](015-reset-node-daily-total.md)). Read it on the
+  Node page as "Unused stack, least", without the serial monitor, which restarts the board and clears
+  the value. Idle value on 2026-12-22: 3116 bytes, 4748 before M14-016. Below 2048 bytes: raise
   `CONFIG_ESP_MAIN_TASK_STACK_SIZE` before the plant is watered.
 
 ## Verification
