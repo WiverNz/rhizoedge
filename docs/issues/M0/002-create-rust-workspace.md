@@ -33,7 +33,7 @@ Create the root workspace with its member crates and a shared dependency table.
 
 Members: `crates/mqtt-contract`, `crates/domain`, `crates/storage`,
 `crates/telemetry`, `crates/cloud-client`, `crates/testkit`,
-`crates/edge-controller`, `crates/device-simulator`, `crates/cloud-api`.
+`crates/hub`, `crates/node-simulator`, `crates/cloud-api`.
 
 Package names are prefixed (`rhizo-domain`) while directory names are not, per
 ADR-001. Every member writes `tokio = { workspace = true }` rather than a
@@ -72,5 +72,5 @@ cargo tree -d
 Cargo.toml
 crates/*/Cargo.toml
 crates/*/src/lib.rs
-crates/{edge-controller,device-simulator,cloud-api}/src/main.rs
+crates/{rhizo-hub,node-simulator,cloud-api}/src/main.rs
 ```

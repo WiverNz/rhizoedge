@@ -12,7 +12,7 @@
 > capability model** (M14-008).
 >
 > Helm is a packaging option for `cloud-api` and the optional observability
-> stack. **The plant-side edge controller is explicitly out of scope**: the
+> stack. **The plant-side Hub is explicitly out of scope**: the
 > component whose entire purpose is working when things fail should not acquire a
 > scheduler's failure modes. Home deployment remains Compose or systemd, and
 > Kubernetes is never required for an indoor plant.
@@ -23,7 +23,7 @@
 > on a pressurised supply has no natural duration bound and needs a hardware-level
 > fail-closed bound independent of firmware.
 >
-> Node offline autonomy ([ADR-015](../adr/015-device-offline-autonomy.md))
+> Node offline autonomy ([ADR-015](../adr/015-node-offline-autonomy.md))
 > partially addresses this PRD's "assumes an always-connected Node" finding for
 > the **home** case. The **radio** case is unchanged and still requires a v2
 > protocol: a sleeping LoRaWAN node cannot evaluate an absolute TTL, and that
@@ -64,7 +64,7 @@ produces documentation and, at most, two or three small reserved seams.
 
 Battery operation itself is explicitly **not** deferred here any more: it landed
 in v1 across M5, M6, M9, M10, M12, and M13
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)). What remains in
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)). What remains in
 M14 is the outdoor power case - solar, charging, enclosure, and the seasonal
 arithmetic - planned in M14-009 and settled by M10-012's measurements.
 
@@ -77,7 +77,7 @@ ones being designed for.
 
 ```text
 multi-depth probe ──RS485──► field controller ──LoRaWAN──► gateway
-   ──MQTT──► edge platform ──► zone valve commands
+   ──MQTT──► hub platform ──► zone valve commands
 ```
 
 ## Functional requirements
@@ -89,9 +89,9 @@ short list of reserved seams.
 
 | Concern | Reservation | Where |
 |---|---|---|
-| Multiple measurement points per Node | `measurements.point` column, defaulted to `'default'` | [ADR-004](../adr/004-sqlite-edge-persistence-model.md) |
+| Multiple measurement points per Node | `measurements.point` column, defaulted to `'default'` | [ADR-004](../adr/004-sqlite-hub-persistence-model.md) |
 | Multiple plants per Node, and multiple Nodes per plant | many-to-many `sensor_bindings`; optional `actuator_bindings` | [ADR-016](../adr/016-plant-binding-and-policy-model.md) |
-| Multiple Hub instances | `edge_id` partitioning throughout the cloud schema | [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) |
+| Multiple Hub instances | `hub_id` partitioning throughout the cloud schema | [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) |
 | Transport independence | MQTT contract carries no transport concern | [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) |
 | Hardware independence | trait-based sensor and pump adapters | [PRD 090](090-esp32-rust-firmware.md) |
 | Protocol evolution | `rhizo/v2/` namespace, coexistence supported | [versioning-policy.md](../protocol/versioning-policy.md) |
@@ -106,7 +106,7 @@ version is an extension rather than a rewrite.
 | ~~Nodes are always connected~~ | ~~Last Will and online/offline become meaningless~~ | **resolved in v1** |
 | ~~Command TTL of 120 s~~ | ~~a sleeping Node may not wake for an hour~~ | **resolved in v1** |
 | ~~Mains power~~ | ~~battery Nodes must sleep and cannot hold a TCP session~~ | **resolved in v1** |
-| ~~Hub time sync~~ | ~~a sleeping Node receives `edge.time` rarely~~ | **resolved in v1** |
+| ~~Hub time sync~~ | ~~a sleeping Node receives `hub.time` rarely~~ | **resolved in v1** |
 | JSON payloads (~300 B) | LoRaWAN payloads are ~50 B and duty-cycled | **high** |
 | Telemetry every 300 s | duty-cycle limits allow a few messages per hour | **high** |
 | A Node can be pushed to | a duty-cycled radio device cannot receive on demand at all | **high** |
@@ -123,7 +123,7 @@ architecture assumes a Node that is awake*, load-bearing for Last Will, for
 command TTL, and therefore for SAFETY-002.
 
 **That bundling was wrong, and separating it resolved four of the five.**
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) added a
+[ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) added a
 battery-powered **Wi-Fi** node inside v1, with no protocol bump and no change to
 command TTL:
 
@@ -132,7 +132,7 @@ command TTL:
 - Command TTL is unchanged at 120 s, because the command is **minted at the
   wake**, not at the request; the latency lives in a Hub-side intent that never
   reaches a Node.
-- A waking Node receives a fresh, never-retained `edge.time` before any command
+- A waking Node receives a fresh, never-retained `hub.time` before any command
   is delivered - the mechanism F-040-17 already provided.
 - Mains power is no longer assumed.
 
@@ -150,7 +150,7 @@ worth four rows.
 
 ### Design directions
 
-**Sleeping, radio-connected devices.** A v2 protocol would need to invert
+**Sleeping, radio-connected Nodes.** A v2 protocol would need to invert
 command delivery: rather than the Hub pushing a short-lived command, the Node
 polls for pending commands on wake, and the Hub holds them with an expiry it
 knows the Node will evaluate. TTL becomes a wake-count or an absolute time the
@@ -160,7 +160,7 @@ TCP session drops.
 
 Half of that already exists. **The Hub-side holding is built** - the durable
 command intent of
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 - and the
+[ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3 - and the
 "expected next-contact time" is the wake window of SAFETY-021. What v2 still has
 to add is the *pull*: a Node that cannot be pushed to must ask for its pending
 work, which needs a new topic pair and a round trip that a Wi-Fi Node does not
@@ -182,7 +182,7 @@ solar panel → LiFePO4-compatible charger/controller → battery
 Solar is a power source, **not a control architecture**. The battery is the
 buffer and the fallback; the panel only refills it. **No watering or safety
 decision may read solar availability, battery voltage, or state of charge as
-permission** ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7).
+permission** ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §7).
 The failure that prohibition prevents is specific: a Node with a full battery
 and bright sun "having margin to spare" and watering more freely than one on a
 cloudy day, which would make irrigation a function of weather through the least
@@ -247,9 +247,9 @@ autonomy claim is made** (M10-012, F-100-45…F-100-49).
 
 **Payload size.** The envelope is already shaped so a binary encoding (CBOR or
 `postcard`) can be substituted behind the same Rust types. A LoRaWAN profile
-would drop `device_id` (implied by the LoRaWAN DevEUI) and `boot_id`, shorten
+would drop `node_id` (implied by the LoRaWAN DevEUI) and `boot_id`, shorten
 `message_id` to a 32-bit counter scoped by DevEUI, and use fixed-point integers.
-This is a v2 protocol, delivered as a gateway translation so the Edge Controller
+This is a v2 protocol, delivered as a gateway translation so the Hub
 never learns about radios.
 
 **Zones.** A `zone` entity between plant and Node: a zone has a valve, a flow
@@ -288,7 +288,7 @@ stated in [PRD 100](100-real-soil-sensor.md) as well.
 | Addition | Recommendation |
 |---|---|
 | `point` column | **already present** |
-| `edge_id` partitioning | **already present** |
+| `hub_id` partitioning | **already present** |
 | Trait-based adapters | **already present** |
 | A `zone` entity | **no** - no consumer; add with valves |
 | A weather client | **no** - add with the recommendation change that uses it |
@@ -337,7 +337,7 @@ hardware-level bound, independent of firmware.
 ## Safety implications
 
 No invariant changes in M14 because nothing is implemented. Two invariants are
-identified as **needing rework** for radio-connected devices:
+identified as **needing rework** for radio-connected Nodes:
 
 - **SAFETY-002** (expired commands) depends on a Node with a synced clock
   evaluating an absolute expiry. A sleeping Node with a drifting RTC and an
@@ -356,7 +356,7 @@ rather than about connectivity.
 ## Observability
 
 No changes. Noted for the future: a field deployment needs per-Node battery
-and link-quality metrics, and `devices_offline` becomes a normal nonzero number
+and link-quality metrics, and `nodes_offline` becomes a normal nonzero number
 rather than an alert condition.
 
 ## Testing strategy
@@ -409,7 +409,7 @@ These are genuinely unresolved and are the substance of a future field project:
    \- would mean a battery node never waters. A different mechanism is required.
 3. **Whether field irrigation should be Hub-controlled at all**, or whether the
    field controller should own a local schedule with the platform as an advisor.
-   The edge-first principle may resolve differently when the "Hub" is a solar
+   The Hub-first principle may resolve differently when the "Hub" is a solar
    box in a field with an LTE modem.
 4. **Regulatory constraints** on duty cycle and radio bands by region.
 5. **Whether the same codebase should serve both** the houseplant and field

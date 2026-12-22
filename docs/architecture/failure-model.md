@@ -60,8 +60,8 @@ Retry and backoff parameters: [ADR-014](../adr/014-failure-and-retry-policy.md).
 - **Data loss:** telemetry during the gap.
 - **Safety:** samples age out → lockout. No command is issued to an offline
   Node (it would expire unseen anyway).
-- **Observability:** `devices_online` / `devices_offline` gauges,
-  `device_event(kind='offline')`.
+- **Observability:** `nodes_online` / `nodes_offline` gauges,
+  `node_event(kind='offline')`.
 
 Status freshness is protected independently of transport markers. M3 persists a
 per-Node `boot_generation`/`status_sequence` high-water plus the current-boot
@@ -69,7 +69,7 @@ LWT identity. Replayed current-boot LWT, equivalent status with a new
 `message_id`, or a delayed older boot cannot regress state or refresh
 `last_seen_at`, including after marker pruning. A greater generation or greater
 same-boot sequence is eligible for M4 registry mutation. Every otherwise-valid
-status receipt still prompts M4's live, non-retained `edge.time` response.
+status receipt still prompts M4's live, non-retained `hub.time` response.
 
 A **battery** Node's clean disconnect is a different event and must not be
 confused with this one. It publishes a retained status with
@@ -81,7 +81,7 @@ absent*, for every Node, and an unrecognised `reason` resolves to
 
 ### 1.5 Malformed payload
 
-- **Detection:** `serde_json` error, or envelope/topic `device_id` mismatch.
+- **Detection:** `serde_json` error, or envelope/topic `node_id` mismatch.
 - **Expected state:** message rejected whole. Written to a bounded
   `quarantined_messages` table (topic, first 1 KiB of payload, error, timestamp)
   capped at 1000 rows, oldest evicted.
@@ -95,13 +95,13 @@ absent*, for every Node, and an unrecognised `reason` resolves to
 ### 1.6 Delayed and out-of-order messages
 
 - **Detection:** `sequence` lower than the last seen for the same `boot_id`, or
-  `device_time_ms` earlier than the previous message.
+  `node_time_ms` earlier than the previous message.
 - **Expected state:** stored normally. Queries are time-ordered, not
   arrival-ordered.
 - **Recovery:** none needed.
 - **Safety:** "latest sample" is `MAX(received_at)`, so a late-arriving old
   sample cannot make a plant look fresher or wetter than it is.
-- **Observability:** `device_event(kind='sequence_regression')`.
+- **Observability:** `node_event(kind='sequence_regression')`.
 
 ### 1.7 Broker rejects publish / send buffer full
 
@@ -129,8 +129,8 @@ absent*, for every Node, and an unrecognised `reason` resolves to
   and is treated as unknown, not as zero.
 - **Safety:** ✅ SAFETY-011. Because volume is unknown, the daily cap
   conservatively counts the full requested dose for that command.
-- **Observability:** `device_event(kind='boot')` with `boot_id`,
-  `device_restarts_total`.
+- **Observability:** `node_event(kind='boot')` with `boot_id`,
+  `node_restarts_total`.
 
 ### 2.2 Wi-Fi unavailable
 
@@ -138,11 +138,11 @@ absent*, for every Node, and an unrecognised `reason` resolves to
 - **Expected state:** Node keeps sampling locally, retries Wi-Fi with backoff,
   and buffers events. If - and only if - it holds a validated, enabled offline
   policy, it evaluates that policy on monotonic time and may deliver bounded
-  doses ([ADR-015](../adr/015-device-offline-autonomy.md)). With no policy, an
+  doses ([ADR-015](../adr/015-node-offline-autonomy.md)). With no policy, an
   invalid one, or `enabled: false`, it keeps the pump off and is a data logger.
 - **Recovery:** reconnect, republish retained status, resume telemetry, replay
   buffered events. Time-sync refresh resumes when the Hub sees the status;
-  **Hub commands stay refused until a fresh `edge.time` is applied**.
+  **Hub commands stay refused until a fresh `hub.time` is applied**.
 - **Safety:** ✅ SAFETY-013 (no policy ⇒ no actuation), SAFETY-014 (same caps),
   SAFETY-015 (monotonic time only), SAFETY-016 (reconciliation).
 
@@ -151,7 +151,7 @@ absent*, for every Node, and an unrecognised `reason` resolves to
 - **Detection:** read error, or value outside the physical range; a value that is
   bit-identical for `stuck_sample_count` (default 20) consecutive reads.
 - **Expected state:** field published as `null` with a `sensor_error` counter in
-  the status message. The Hub stores `NULL` and raises `device_event(sensor_invalid)`.
+  the status message. The Hub stores `NULL` and raises `node_event(sensor_invalid)`.
 - **Recovery:** manual - a hardware fault needs hands.
 - **Safety:** automatic watering locked out with `SensorFault`. ✅ SAFETY-005.
 - **Observability:** `sensor_errors_total{sensor,reason}`, plant lockout visible
@@ -159,12 +159,12 @@ absent*, for every Node, and an unrecognised `reason` resolves to
 
 ### 2.4 Node clock never syncs
 
-- **Detection:** `clock_synced: false` in status - no `edge.time` applied, or the last one is older than `TIME_SYNC_MAX_AGE_SECONDS`.
+- **Detection:** `clock_synced: false` in status - no `hub.time` applied, or the last one is older than `TIME_SYNC_MAX_AGE_SECONDS`.
 - **Expected state:** telemetry continues; **every water command is refused**
   with `clock_unsynced`.
-- **Recovery:** restore MQTT connectivity; the Hub pushes `edge.time` as soon as it sees the Node's status.
+- **Recovery:** restore MQTT connectivity; the Hub pushes `hub.time` as soon as it sees the Node's status.
 - **Safety:** ✅ SAFETY-002, SAFETY-012. See [time-model.md](time-model.md) §4.
-- **Observability:** `device_event(kind='clock_unsynced')`, lockout reason.
+- **Observability:** `node_event(kind='clock_unsynced')`, lockout reason.
 
 ### 2.5 Command interrupted mid-pump
 
@@ -177,14 +177,14 @@ active, so an interruption is always detectable on the next boot.
 - **Detection:** the liveness timer, with **no inbound message** - the Node
   passes `overdue_at` and nothing arrives (F-040-09).
 - **Expected state:** connectivity derives `isolated`, not `sleeping`;
-  `missed_wake_count` increments per missed window; `device_wake_missed` raised.
+  `missed_wake_count` increments per missed window; `node_wake_missed` raised.
 - **Recovery:** the Node wakes late and publishes status; the count resets.
 - **Data loss:** telemetry for the missed windows, replayed from the Node's
   buffer if it was awake and merely unable to reach the broker.
 - **Safety:** SAFETY-021 - an announced sleep can only defer the offline
   indication, never suppress it. Samples then age out and lock the plant out on
   staleness exactly as for any other absent Node (SAFETY-005).
-- **Observability:** `devices_sleeping` gauge, `device_wake_missed_total`.
+- **Observability:** `nodes_sleeping` gauge, `node_wake_missed_total`.
 
 The failure this handles is the one a naive sleep state creates: a flat battery,
 a failed wake timer, and a Node somebody unplugged all look identical to
@@ -199,7 +199,7 @@ ordinary sleep, and without a bound they would sit in `sleeping` indefinitely.
 - **Recovery:** a human replaces or charges a cell. There is no software
   recovery, and the design does not pretend otherwise.
 - **Safety:** **battery state grants nothing and refuses nothing.** It is not an
-  input to the safety gate ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
+  input to the safety gate ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)
   §7). A depleted Node stops reporting, its samples go stale, and the plant
   locks out through the ordinary staleness path.
 - **Observability:** battery measurement kinds; `battery_low` Node events.
@@ -257,7 +257,7 @@ rather than discovered.
 
 ---
 
-## 3. Edge Controller failures
+## 3. Hub failures
 
 ### 3.1 Process crash / restart
 
@@ -270,7 +270,7 @@ rather than discovered.
 - **Safety:** ✅ SAFETY-010. No command is re-published; no watering event is
   double-counted.
 - **Observability:** startup INFO log listing recovered command count and plant
-  states; `edge_restarts_total`.
+  states; `hub_restarts_total`.
 
 ### 3.2 SQLite locked / busy
 
@@ -367,7 +367,7 @@ rather than discovered.
 
 ### 3.8 A Node reconnects with buffered autonomous history
 
-- **Detection:** a `device.events` batch with `replay: true`.
+- **Detection:** a `node.events` batch with `replay: true`.
 - **Expected state:** the plant is held in `Uncertain` until the Hub has
   committed a contiguous prefix through the Node's final batch, and **no
   command is published** in the meantime. A Node that autonomously watered
@@ -375,10 +375,10 @@ rather than discovered.
   the budget; issuing on top of it is the failure this rule prevents.
 - **Recovery:** automatic. The hold is derived from `replay_progress` rather than
   stored in a flag, so it survives a restart and cannot be cleared by an
-  unrelated `device.status`.
+  unrelated `node.status`.
 - **Safety:** ✅ SAFETY-016, SAFETY-014.
 - **Observability:** a `reconciling` Node event on entry and a
-  `device.reconciled` summary on release.
+  `node.reconciled` summary on release.
 
 ### 3.9 The Hub wall clock steps
 
@@ -439,7 +439,7 @@ Same as 4.1 - treated as transient.
 
 ### 4.4 Duplicate replay after outage
 
-- **Detection:** cloud side, unique `(edge_id, event_id)`.
+- **Detection:** cloud side, unique `(hub_id, event_id)`.
 - **Expected state:** the cloud returns success for an already-stored event so
   the Hub can mark it synced and move on. Idempotent by construction.
 - **Data loss:** none; no duplicates created.
@@ -483,7 +483,7 @@ Same as 4.1 - treated as transient.
 - **Recovery:** hardware inspection.
 - **Safety:** ✅ SAFETY-007. This is why the run-duration limit is enforced by a
   timer independent of the MQTT task (M11).
-- **Observability:** `device_event(kind='pump_fault')`, plant lockout.
+- **Observability:** `node_event(kind='pump_fault')`, plant lockout.
 
 ### 5.3 Reservoir empty
 
@@ -499,7 +499,7 @@ Same as 4.1 - treated as transient.
   after the signal clears.
 - **Recovery:** operator dries, inspects, and clears.
 - **Safety:** ✅ SAFETY-003.
-- **Observability:** `device_event(kind='leak')` - the highest-severity event the
+- **Observability:** `node_event(kind='leak')` - the highest-severity event the
   system produces.
 
 ### 5.5 Calibration drift

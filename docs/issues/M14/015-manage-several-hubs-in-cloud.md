@@ -6,7 +6,7 @@
 
 ## Context
 
-Each Hub has its own interface. The Cloud stores history by `edge_id` and cannot send anything.
+Each Hub has its own interface. The Cloud stores history by `hub_id` and cannot send anything.
 
 ## Goal
 

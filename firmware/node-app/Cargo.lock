@@ -304,26 +304,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
-name = "device-simulator"
-version = "0.1.2"
-dependencies = [
- "axum",
- "clap",
- "rand",
- "rhizo-build-info",
- "rhizo-mqtt-contract",
- "rhizo-policy",
- "rhizo-telemetry",
- "rumqttc",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -716,6 +696,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "node-simulator"
+version = "0.1.2"
+dependencies = [
+ "axum",
+ "clap",
+ "rand",
+ "rhizo-build-info",
+ "rhizo-mqtt-contract",
+ "rhizo-policy",
+ "rhizo-telemetry",
+ "rumqttc",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -952,8 +952,8 @@ name = "rhizo-node-app"
 version = "0.1.2"
 dependencies = [
  "clap",
- "device-simulator",
  "embedded-graphics",
+ "node-simulator",
  "proptest",
  "rhizo-build-info",
  "rhizo-mqtt-contract",

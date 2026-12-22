@@ -1,11 +1,11 @@
 # Issue M2-013 - Implement the fault injection catalogue
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008, M2-009
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-008, M2-009
 
 ## Context
 
 Simulator-strategy section 6 lists every fault the simulator must reproduce.
-They are the mechanism by which failure-model.md's device-originated failures
+They are the mechanism by which failure-model.md's Node-originated failures
 become testable rather than merely documented.
 
 ## Goal
@@ -21,7 +21,7 @@ Implement every documented fault, settable at startup and at runtime.
 
 ## Non-goals
 
-- Edge-side faults such as SQLITE_BUSY (M3).
+- Hub-side faults such as SQLITE_BUSY (M3).
 
 ## Dependencies
 
@@ -54,9 +54,9 @@ different message and would not test deduplication at all.
 ## Verification
 
 ```bash
-cargo test -p device-simulator --test faults
-cargo test -p device-simulator --lib fault::
-cargo run -p device-simulator -- --device-id plant-node-01 --fault leak
+cargo test -p node-simulator --test faults
+cargo test -p node-simulator --lib fault::
+cargo run -p node-simulator -- --node-id node-01 --fault leak
 ```
 
 `tests/faults.rs` has one test per fault asserting its **observable effect**, a
@@ -81,5 +81,5 @@ with policy activation in M2-016.
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/fault.rs
+crates/node-simulator/src/fault.rs
 ```

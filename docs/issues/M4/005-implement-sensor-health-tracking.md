@@ -1,6 +1,6 @@
 # Issue M4-005 - Implement sensor health tracking
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-001
 
 ## Context
 
@@ -14,10 +14,10 @@ Track per-sensor presence and health from status messages.
 
 ## Scope
 
-- Store the sensors block as JSON on `devices`
+- Store the sensors block as JSON on `nodes`
 - Expose presence, health, and error count per sensor
 - Correlate with `sensor_invalid` events from ingestion
-- Expose in the device API
+- Expose in the Node API
 
 ## Non-goals
 
@@ -47,8 +47,8 @@ lockouts but the operator needs to tell them apart.
 ## Verification
 
 ```bash
-cargo test -p edge-controller device::sensors
-curl -s localhost:8080/api/v1/devices/plant-node-01 | jq .sensors
+cargo test -p rhizo-hub node::sensors
+curl -s localhost:8080/api/v1/nodes/node-01 | jq .sensors
 ```
 
 ## Tests required
@@ -63,5 +63,5 @@ curl -s localhost:8080/api/v1/devices/plant-node-01 | jq .sensors
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/device/sensors.rs
+crates/hub/src/node/sensors.rs
 ```

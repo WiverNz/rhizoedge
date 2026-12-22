@@ -21,7 +21,7 @@ every safety computation uses `received_at`.** A Node timestamp is never used
 to decide whether data is fresh - a Node with a wrong clock could otherwise
 make stale data look current, defeating SAFETY-005.
 
-The Node timestamp is still stored (as `device_time_ms`) because it is useful
+The Node timestamp is still stored (as `node_time_ms`) because it is useful
 for diagnosing clock drift and for reconstructing Node-side ordering.
 
 ---
@@ -35,7 +35,7 @@ for diagnosing clock drift and for reconstructing Node-side ordering.
 - **In `rhizo-mqtt-contract`:** `UtcMillis(i64)` - a plain integer, because the
   crate is `no_std` and must not pull in `chrono`.
 - **In `rhizo-domain` and host code:** `chrono::DateTime<Utc>`.
-- **On the wire (JSON):** integer milliseconds, e.g. `"device_time_ms": 1756121400000`.
+- **On the wire (JSON):** integer milliseconds, e.g. `"node_time_ms": 1756121400000`.
 - **In the REST API:** RFC 3339 strings with `Z`, e.g. `"2026-08-25T11:30:00Z`",
   because APIs are read by humans and by charting code.
 
@@ -76,24 +76,24 @@ daily cap computation nonsense.
 
 ## 3b. Where the Node's wall clock comes from
 
-Not from NTP. The Hub publishes `edge.time` on the live, **never retained**
+Not from NTP. The Hub publishes `hub.time` on the live, **never retained**
 `time` topic - triggered by the Node's own retained status and repeated every
 `TIME_SYNC_INTERVAL_SECONDS` while it is online
 ([mqtt-v1.md](../protocol/mqtt-v1.md) §5.12,
 [ADR-013](../adr/013-clock-and-time-semantics.md)).
 
 ```text
-device connects → publishes retained device.status
-Edge sees it    → publishes edge.time (retain=false, QoS 1)
-device applies  → records the monotonic instant → clock_synced = true
-Edge repeats every 300 s while the device is online
+node connects → publishes retained node.status
+Hub sees it    → publishes hub.time (retain=false, QoS 1)
+node applies  → records the monotonic instant → clock_synced = true
+Hub repeats every 300 s while the node is online
 ```
 
 Three rules make it safe:
 
 - **Never retained.** A retained timestamp would set a reconnecting Node's
   clock backwards to the publication instant, making expired commands look valid.
-- **Strictly increasing.** An `edge.time` whose `edge_time_ms` is less than **or
+- **Strictly increasing.** A `hub.time` whose `hub_time_ms` is less than **or
   equal to** the last applied one is ignored: the clock is not set and
   `synced_at_monotonic` is not refreshed. `<` stops a delayed message rolling the
   clock back - a Node clock slightly *ahead* of the Hub expires commands
@@ -114,12 +114,12 @@ in firmware would be complexity with no benefit.
 ## 4. Command TTL
 
 ```text
-edge issues:   issued_at = edge_now
+hub issues:   issued_at = hub_now
                expires_at = issued_at + profile.command_ttl (default 120 s)
 
-device checks: if !clock_synced         → reject(clock_unsynced)   ◄ SAFETY-012
-               (clock_synced == last edge.time applied < 1800 s ago)
-               if device_now > expires_at → reject(expired)        ◄ SAFETY-002
+node checks: if !clock_synced         → reject(clock_unsynced)   ◄ SAFETY-012
+               (clock_synced == last hub.time applied < 1800 s ago)
+               if node_now > expires_at → reject(expired)        ◄ SAFETY-002
                else                     → accept
 ```
 
@@ -133,7 +133,7 @@ gives no delivery timestamp. Since the Node cannot tell, it must decline.
 Consequences, accepted deliberately:
 
 - The Node must be synchronised to the Hub before it will water. That normally
-  happens within a second of connecting - the Hub sends `edge.time` as soon as it
+  happens within a second of connecting - the Hub sends `hub.time` as soon as it
   sees the Node's retained status - and is reported as `clock_synced: true`.
 - A Node whose synchronisation ages out past `TIME_SYNC_MAX_AGE_SECONDS` stops
   accepting water commands, and the Hub surfaces this as a lockout reason.
@@ -145,7 +145,7 @@ Consequences, accepted deliberately:
 ### A sleeping Node does not change any of this
 
 A battery Node is reachable for a few seconds out of every wake interval
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)). The obvious worry
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)). The obvious worry
 is that a 15-minute interval makes a 120-second TTL useless.
 
 It does not, because **the command is minted when the Node is awake, not when
@@ -155,10 +155,10 @@ wake instant. The Node receives a command a few seconds old from a Hub it has
 just synchronised with, and evaluates it under exactly the rules above.
 
 ```text
-operator request ──── minutes ────► wake ──► edge.time ──► command (fresh TTL)
+operator request ──── minutes ────► wake ──► hub.time ──► command (fresh TTL)
         │                                                       │
    intent_expires_at                                       expires_at
-   edge clock, operator-visible,                     wire TTL, device-validated,
+   hub clock, operator-visible,                     wire TTL, node-validated,
    never on the wire                                 unchanged at 120 s
 ```
 
@@ -169,9 +169,9 @@ on. `intent_expires_at` never reaches a Node.
 
 Consequences worth stating:
 
-- **No change to TTL, to `edge.time`, or to SAFETY-002 was required.** The
+- **No change to TTL, to `hub.time`, or to SAFETY-002 was required.** The
   latency lives in a Hub-side record, not on the wire.
-- The wake ordering is `edge.time` first, then the command. A `clock_unsynced`
+- The wake ordering is `hub.time` first, then the command. A `clock_unsynced`
   refusal inside one awake window is a retryable delivery failure, not a terminal
   one - the Node is awake and has now been synchronised.
 - With a wake interval below `TIME_SYNC_MAX_AGE_SECONDS` (1800 s) a battery
@@ -180,7 +180,7 @@ Consequences worth stating:
   re-synchronises on connect before any command is delivered.
 - The retained sleep announcement carries `expected_wake_ms` as a **diagnostic**.
   It is not a time source. No field of any retained message may set a clock -
-  only `edge.time`, which is never retained, does that (§3b).
+  only `hub.time`, which is never retained, does that (§3b).
 
 ### Clock skew tolerance
 
@@ -189,7 +189,7 @@ one-way broker latency - milliseconds on a LAN - plus oscillator drift since the
 last refresh, about 180 ms over the full 1800 s max age even at a poor ±100 ppm.
 Both are three orders of magnitude inside the allowance. The Node tolerates `expires_at` up to
 `MAX_CLOCK_SKEW = 5 s` in the past before rejecting, to absorb jitter. Skew
-larger than 30 s between `device_time_ms` and `received_at` raises a
+larger than 30 s between `node_time_ms` and `received_at` raises a
 `clock_skew` Node event.
 
 ---
@@ -197,16 +197,16 @@ larger than 30 s between `device_time_ms` and `received_at` raises a
 ## 5. Staleness
 
 ```text
-sample_age = edge_now - measurement.received_at
+sample_age = hub_now - measurement.received_at
 
-max_sample_age = max(15 min, 3 × device.telemetry_interval)
+max_sample_age = max(15 min, 3 × node.telemetry_interval)
 ```
 
 Three intervals allows two lost messages before lockout - tolerant of normal
 packet loss, intolerant of a dead sensor. The 15-minute floor prevents a Node
 configured with a 10-second interval from locking out on a single hiccup.
 
-`sample_age` is computed from `received_at`, never `device_time_ms`
+`sample_age` is computed from `received_at`, never `node_time_ms`
 (see §1).
 
 ---
@@ -217,7 +217,7 @@ configured with a 10-second interval from locking out on a single hiccup.
 SELECT COALESCE(SUM(delivered_ml), 0)
 FROM watering_events
 WHERE plant_id = ?
-  AND completed_at > ?   -- edge_now_ms - 86_400_000
+  AND completed_at > ?   -- hub_now_ms - 86_400_000
   AND mode IN ('automatic', 'recommended');
 ```
 

@@ -15,25 +15,29 @@ also need names they can change, while history hangs on permanent IDs.
 
 1. **Terms.** Rhizo Edge, Rhizo Hub, Rhizo Node, Component and Rhizo Cloud, as in
    the [glossary](../glossary.md).
-2. **Technical names stay.** MQTT topics, API fields, tables, environment
-   variables and code identifiers keep `device` and `edge`.
-3. **A Hub is a role, not a machine.** It is the Edge Controller, a broker, a
+2. **The same words everywhere.** Code, crates, MQTT topics and kinds, API, tables,
+   environment variables, images and files use `hub` and `node`. There are no
+   aliases for the old names. Changed on 2026-12-22: the first version of this
+   decision kept `edge` and `device` in technical names.
+3. **A Hub is a role, not a machine.** It is the Hub program, a broker, a
    database and the API, on any Linux host. Nodes know only a broker address and
    their credentials, so a move needs no new firmware. A Node should be given a
    host name rather than an IP address.
 4. **One Node belongs to one Hub.** Moving it is a new provisioning. Two Hubs
    never control the same Node.
-5. **Several Hubs.** Each has its own `edge_id`, broker, database and
-   storage. Hubs do not talk to each other. The Cloud addresses `(edge_id, device_id)`.
-6. **Custom names are labels on the Hub.** `hub_settings.name`, `devices.name` and
+5. **Several Hubs.** Each has its own `hub_id`, broker, database and
+   storage. Hubs do not talk to each other. The Cloud addresses `(hub_id, node_id)`.
+6. **Custom names are labels on the Hub.** `hub_settings.name`, `nodes.name` and
    `component_names`. At most 60 characters, may repeat, may be empty. They are
    never used in topics, bindings, commands or authorization, and are not sent
    to Nodes. A Component keeps its name while its technical ID stays the same.
 
 ## Alternatives considered
 
-- **Rename everything in code and on the wire.** Needs a protocol v2, a database
-  migration and new firmware for no new function.
+- **Keep the old technical names.** No migration and no flashing, but every
+  reader needs a translation table, and the cost of a rename only grows. With one
+  installation and no outside users it was cheapest now. The topic prefix stays
+  `rhizo/v1`, because no v1 peer with the old names is left to talk to.
 - **A global `hub_id` in topics.** Only useful with a shared broker, which would
   make one failure hit several homes.
 - **Store names on the Node.** They would be lost with the board and need a
@@ -41,7 +45,10 @@ also need names they can change, while history hangs on permanent IDs.
 
 ## Consequences
 
-- Code readers must know the mapping in the glossary.
-- `edge_id` must be unique per Hub. A Hub restored from a backup keeps it. A
+- A Hub and a Node from before the rename do not understand each other, and nothing
+  is migrated. The one installation starts again: new `.env` names, broker accounts
+  from `scripts/gen-mosquitto-passwd.sh`, an empty Hub database, an erased board
+  and new provisioning, as in the [firmware guide](../../firmware/README.md).
+- `hub_id` must be unique per Hub. A Hub restored from a backup keeps it. A
   second Hub copied from the first must get a new one.
 - A Component that gets a new technical ID starts without a name.

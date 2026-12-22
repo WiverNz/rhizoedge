@@ -15,9 +15,10 @@ path = "src/main.rs"
 [dependencies]
 anyhow = { workspace = true }
 chrono = { workspace = true }
-device-simulator = { path = "../device-simulator" }
 clap = { workspace = true }
+node-simulator = { path = "../node-simulator" }
 reqwest = { workspace = true }
+rhizo-mqtt-contract = { path = "../mqtt-contract" }
 rumqttc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

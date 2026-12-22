@@ -1,7 +1,7 @@
 //! Directory-driven MQTT v1 compatibility fixture checks.
 //!
 //! The corpus is the artefact that outlives every implementation detail: once a
-//! v1 device exists, a field that silently stops decoding is a fleet-wide
+//! v1 Node exists, a field that silently stops decoding is a fleet-wide
 //! outage. These tests therefore decode each fixture into the **concrete
 //! payload type** rather than a generic `Value`, so a rename or a dropped field
 //! turns the suite red instead of passing unnoticed.
@@ -12,7 +12,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use rhizo_mqtt_contract::{DecodeError, DeviceId, Envelope, MessageKind, payload::*};
+use rhizo_mqtt_contract::{DecodeError, Envelope, MessageKind, NodeId, payload::*};
 use serde_json::Value;
 use std::{fs, path::PathBuf};
 
@@ -113,23 +113,23 @@ fn check_valid(path: &PathBuf) -> MessageKind {
             }
         }),
         MessageKind::ActuatorState => typed!(ActuatorState, _d => {}),
-        MessageKind::DeviceEvents => typed!(DeviceEventBatch, events => {
+        MessageKind::NodeEvents => typed!(NodeEventBatch, events => {
             events.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
-        MessageKind::DeviceStatus => typed!(DeviceStatus, status => {
+        MessageKind::NodeStatus => typed!(NodeStatus, status => {
             status.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
-        MessageKind::DeviceConfig => typed!(DeviceConfig, config => {
+        MessageKind::NodeConfig => typed!(NodeConfig, config => {
             config.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
-        MessageKind::DevicePolicy => typed!(OfflinePolicySet, set => {
+        MessageKind::NodePolicy => typed!(OfflinePolicySet, set => {
             for policy in &set.policies {
                 policy.validate().unwrap_or_else(|e| {
                     panic!("{name}: policy {} invalid: {e:?}", policy.plant_id.as_str())
                 });
             }
         }),
-        MessageKind::EdgeTime => typed!(EdgeTime, _d => {}),
+        MessageKind::HubTime => typed!(HubTime, _d => {}),
         MessageKind::CommandWater => typed!(WaterCommand, cmd => {
             cmd.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
@@ -145,12 +145,12 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         MessageKind::CommandResult => typed!(CommandResult, _d => {}),
         // A result acknowledgement carries one `command_id` and no rule the
         // bytes can break: any UUID is a representable correlation key. Whether
-        // the device is still holding that result is device state, checked in
+        // the Node is still holding that result is Node state, checked in
         // the simulator (`command::on_command_result_ack`), not here.
         MessageKind::CommandResultAck => typed!(CommandResultAck, _d => {}),
         // `EventAck` carries no wire-level semantic rule: every `u64` is a
         // representable sequence. Whether a *particular* sequence may be
-        // acted on is device state - "beyond what I have buffered" is not a
+        // acted on is Node state - "beyond what I have buffered" is not a
         // property of the bytes - so that check lives in the simulator
         // (`buffer::acknowledge`), not here.
         MessageKind::EventAck => typed!(EventAck, _d => {}),
@@ -178,11 +178,11 @@ fn valid_fixtures_cover_every_message_kind() {
     for kind in [
         MessageKind::TelemetryBatch,
         MessageKind::ActuatorState,
-        MessageKind::DeviceEvents,
-        MessageKind::DeviceStatus,
-        MessageKind::DeviceConfig,
-        MessageKind::DevicePolicy,
-        MessageKind::EdgeTime,
+        MessageKind::NodeEvents,
+        MessageKind::NodeStatus,
+        MessageKind::NodeConfig,
+        MessageKind::NodePolicy,
+        MessageKind::HubTime,
         MessageKind::CommandWater,
         MessageKind::CommandTare,
         MessageKind::CommandCalibrate,
@@ -199,7 +199,7 @@ fn valid_fixtures_cover_every_message_kind() {
 enum Expected {
     EnvelopeMissingField,
     UnsupportedVersion,
-    DeviceIdInvalid,
+    NodeIdInvalid,
     BatchEmpty,
     SampleUnitMismatch,
     SampleOutOfRange,
@@ -216,7 +216,7 @@ impl Expected {
         match name {
             "envelope_missing_field" => Self::EnvelopeMissingField,
             "unsupported_version" => Self::UnsupportedVersion,
-            "device_id_invalid" => Self::DeviceIdInvalid,
+            "node_id_invalid" => Self::NodeIdInvalid,
             "batch_empty" => Self::BatchEmpty,
             "sample_unit_mismatch" => Self::SampleUnitMismatch,
             "sample_out_of_range" => Self::SampleOutOfRange,
@@ -272,16 +272,16 @@ impl Expected {
                     "{ctx}: got {e:?}"
                 );
             }
-            Self::DeviceIdInvalid => {
+            Self::NodeIdInvalid => {
                 // §2 grammar violations surface as a field decode failure; the
                 // literal must also be rejected by the grammar itself, which is
                 // what makes topic injection impossible.
                 let e = decode_err(bytes, ctx);
                 assert!(matches!(e, DecodeError::Json(_)), "{ctx}: got {e:?}");
                 let raw: Value = serde_json::from_slice(bytes).unwrap();
-                let id = raw["device_id"].as_str().expect("device_id string");
+                let id = raw["node_id"].as_str().expect("node_id string");
                 assert!(
-                    DeviceId::parse(id).is_err(),
+                    NodeId::parse(id).is_err(),
                     "{ctx}: {id:?} must violate the §2 grammar"
                 );
             }
@@ -320,7 +320,7 @@ impl Expected {
                 );
             }
             Self::EventDuplicateId => {
-                let batch = Envelope::<DeviceEventBatch>::from_json(bytes)
+                let batch = Envelope::<NodeEventBatch>::from_json(bytes)
                     .unwrap_or_else(|e| panic!("{ctx}: envelope must still decode: {e}"));
                 assert_eq!(
                     batch.data.validate(),
@@ -328,13 +328,13 @@ impl Expected {
                     "{ctx}"
                 );
             }
-            // A sleep announcement the edge must not honour. The envelope still
+            // A sleep announcement the Hub must not honour. The envelope still
             // decodes -- an unknown `mode` resolves to always-on rather than
             // failing, which is the forward-compatibility rule -- so what is
             // being proved is that the *semantic* check rejects it, and
             // therefore that it opens no wake window (SAFETY-021).
             Self::StatusSleepWakeInterval => {
-                let status = Envelope::<DeviceStatus>::from_json(bytes)
+                let status = Envelope::<NodeStatus>::from_json(bytes)
                     .unwrap_or_else(|e| panic!("{ctx}: envelope must still decode: {e}"))
                     .data;
                 assert!(status.announces_sleep(), "{ctx}: must claim a sleep");
@@ -349,12 +349,12 @@ impl Expected {
                     "{ctx}: a rejected announcement must yield no interval"
                 );
             }
-            // A wake interval the edge may not *configure*, bounded by the same
-            // constants the status side publishes: a device must not be told to
+            // A wake interval the Hub may not *configure*, bounded by the same
+            // constants the status side publishes: a Node must not be told to
             // sleep for a duration it could not legally announce. Rejected,
             // never clamped (ADR-011).
             Self::ConfigWakeIntervalOutOfRange => {
-                let config = Envelope::<DeviceConfig>::from_json(bytes)
+                let config = Envelope::<NodeConfig>::from_json(bytes)
                     .unwrap_or_else(|e| panic!("{ctx}: envelope must still decode: {e}"))
                     .data;
                 assert_eq!(
@@ -403,18 +403,18 @@ fn invalid_fixtures_fail_with_their_documented_variant() {
 /// all to the liveness derivation.
 ///
 /// This is the compatibility half of the battery change: `power` was added to a
-/// message that retained v1 devices are already publishing, and a v1 device that
+/// message that retained v1 Nodes are already publishing, and a v1 Node that
 /// suddenly failed to decode would take the whole fleet's registry with it.
 #[test]
 fn a_status_without_a_power_block_stays_valid_and_declares_nothing() {
     let mut checked = 0;
     for path in json_files(&root().join("valid")) {
         let bytes = fs::read(&path).unwrap();
-        if Envelope::<Value>::from_json(&bytes).unwrap().kind != MessageKind::DeviceStatus {
+        if Envelope::<Value>::from_json(&bytes).unwrap().kind != MessageKind::NodeStatus {
             continue;
         }
         let name = path.file_name().unwrap().to_string_lossy().to_string();
-        let status = Envelope::<DeviceStatus>::from_json(&bytes).unwrap().data;
+        let status = Envelope::<NodeStatus>::from_json(&bytes).unwrap().data;
         if status.power.is_some() {
             continue;
         }
@@ -438,7 +438,7 @@ fn a_status_without_a_power_block_stays_valid_and_declares_nothing() {
 #[test]
 fn the_sleep_announcement_fixture_yields_a_bounded_relative_interval() {
     let bytes = fs::read(root().join("valid/status-sleeping.json")).unwrap();
-    let status = Envelope::<DeviceStatus>::from_json(&bytes).unwrap().data;
+    let status = Envelope::<NodeStatus>::from_json(&bytes).unwrap().data;
     assert!(status.announces_sleep());
     assert_eq!(status.declared_power_mode(), Some(PowerMode::Battery));
     assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -488,12 +488,12 @@ fn the_battery_kinds_round_trip_and_can_never_be_a_control_measurement() {
     );
 }
 
-/// An absent `power` block in `device.config` means always-on, exactly as a
+/// An absent `power` block in `node.config` means always-on, exactly as a
 /// pre-ADR-018 configuration always did.
 #[test]
 fn a_configuration_without_a_power_block_stays_valid_and_means_always_on() {
     let bytes = fs::read(root().join("valid/config.json")).unwrap();
-    let config = Envelope::<DeviceConfig>::from_json(&bytes).unwrap().data;
+    let config = Envelope::<NodeConfig>::from_json(&bytes).unwrap().data;
     assert_eq!(config.power, None);
     assert_eq!(config.validate(), Ok(()));
     assert!(
@@ -504,7 +504,7 @@ fn a_configuration_without_a_power_block_stays_valid_and_means_always_on() {
     );
 
     let battery = fs::read(root().join("valid/config-battery-mode.json")).unwrap();
-    let config = Envelope::<DeviceConfig>::from_json(&battery).unwrap().data;
+    let config = Envelope::<NodeConfig>::from_json(&battery).unwrap().data;
     let power = config.power.unwrap();
     assert_eq!(power.effective_mode(), PowerMode::Battery);
     assert_eq!(power.wake_interval_seconds, Some(900));

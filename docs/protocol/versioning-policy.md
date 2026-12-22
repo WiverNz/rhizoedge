@@ -28,26 +28,26 @@ change follows the additive/breaking distinction.
 revised: the four `telemetry/*` topics became one batched `telemetry` topic plus
 an `actuator` topic ([ADR-017](../adr/017-extensible-measurement-model.md)), and
 retained `policy` plus Node→Hub `events` topics were added
-([ADR-015](../adr/015-device-offline-autonomy.md)). No v2 was created because
+([ADR-015](../adr/015-node-offline-autonomy.md)). No v2 was created because
 nothing had ever spoken v1.
 
 Invoking this clause after M1 completes would be a mistake, and the reviewer's
 question is simply: *has anything ever spoken this version?*
 
 **It was correctly not used on 2026-08-28.** Battery and deep-sleep Node mode
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)) landed after M1,
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)) landed after M1,
 M2, M3, and M4 had shipped, and every part of it fits §1's additive list: two new
-`MeasurementKind` variants, optional `power` blocks in `device.config` and
-`device.status`, and one new offline `reason` whose `Unknown` resolves
+`MeasurementKind` variants, optional `power` blocks in `node.config` and
+`node.status`, and one new offline `reason` whose `Unknown` resolves
 conservatively. Holding a command for a sleeping Node is a **Hub-side**
 mechanism with no wire representation at all, which is what kept the change
 additive - a retained command topic, or a widened TTL, would have been neither
 additive nor safe. Recorded in [mqtt-v1.md](mqtt-v1.md) §9.
 
-**Delivered in two dated halves.** The `device.status` half - `PowerMode`, the
+**Delivered in two dated halves.** The `node.status` half - `PowerMode`, the
 `power` block, and the `sleeping` reason - shipped with the 2026-08-28 post-M4
 correction. The rest shipped with **M5-019** on 2026-08-29: the two battery
-`MeasurementKind` variants, the optional `device.config.power` block, and a typed
+`MeasurementKind` variants, the optional `node.config.power` block, and a typed
 `wake_reason`. Both halves are append-only against the fixture corpus (§6), and
 the compatibility fixtures that assert a pre-ADR-018 status and a pre-ADR-018
 configuration still decode - and still materialise no `power` field on re-encode
@@ -82,7 +82,7 @@ These MAY be done at any time without a version bump:
   handling.
 - Adding a new **optional** field to any `data` object.
 - Adding a new **message kind** on a new topic (the Hub, subscribing to
-  `rhizo/v1/devices/+/#`, will receive it and must ignore unknown kinds).
+  `rhizo/v1/nodes/+/#`, will receive it and must ignore unknown kinds).
 
   For a **Hub→Node** topic this is additive in a different and stronger
   sense, because a Node subscribes to exact topics
@@ -145,12 +145,12 @@ permitted within v1.
 
 ```text
 1. Specify v2 in docs/protocol/mqtt-v2.md; keep mqtt-v1.md unchanged.
-2. Edge subscribes to BOTH rhizo/v1/# and rhizo/v2/#.
-3. Edge publishes commands/config on the version the device announced
-   (protocol_version in device.status).
-4. Devices are re-flashed to v2 individually, at any pace.
-5. v1 support is removed only when no device has reported v1 for 90 days,
-   verified against the device registry - not from memory.
+2. Hub subscribes to BOTH rhizo/v1/# and rhizo/v2/#.
+3. Hub publishes commands/config on the version the node announced
+   (protocol_version in node.status).
+4. Nodes are re-flashed to v2 individually, at any pace.
+5. v1 support is removed only when no node has reported v1 for 90 days,
+   verified against the node registry - not from memory.
 ```
 
 v1 and v2 Nodes coexist on one broker indefinitely. There is no flag day.
@@ -177,7 +177,7 @@ Clients MUST ignore unknown response fields.
 
 HTTP versioning is materially cheaper than MQTT versioning: the UI ships
 alongside the Hub and both are updated together. The Cloud API is the exception -
-edges in the field may lag - so the **cloud ingestion endpoint is treated with
+Hubs in the field may lag - so the **cloud ingestion endpoint is treated with
 MQTT-level caution** and must accept older event shapes indefinitely. An event
 shape that the cloud can no longer project is still stored in `synced_events`
 and reported as `rejected` for projection only, so history is never lost
@@ -197,7 +197,7 @@ Rules:
   rollback, where the broker might deliver an older retained config.
 - A Node MUST ignore config fields it does not recognise, which is what makes
   adding a config field non-breaking across mixed firmware versions.
-- The Node echoes `applied_config_version` in `device.status`; the Hub
+- The Node echoes `applied_config_version` in `node.status`; the Hub
   surfaces drift.
 
 `config_version` is not a protocol version. It orders configurations; it does
@@ -231,7 +231,7 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
 - Migrations must be **additive where possible**. Dropping a column requires a
   deliberate two-step: stop writing it in release N, drop it in release N+1.
 - The Hub takes an automatic backup when the schema version changes
-  ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
+  ([ADR-004](../adr/004-sqlite-hub-persistence-model.md)).
 - Migration failure at startup is Fatal: the process exits rather than serving
   with an unknown schema ([ADR-014](../adr/014-failure-and-retry-policy.md)).
 
@@ -239,7 +239,7 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
 
 ## 5. Firmware versioning
 
-Semantic versioning: `MAJOR.MINOR.PATCH`, reported in `device.status` as
+Semantic versioning: `MAJOR.MINOR.PATCH`, reported in `node.status` as
 `firmware_version`, alongside `protocol_version`.
 
 The two are independent: firmware 0.4.2 may speak protocol v1. The Hub routes

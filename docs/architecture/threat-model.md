@@ -6,7 +6,7 @@ code does. Everything else is planned.
 
 > **Cloud can request, Hub can authorize, Node can refuse.**
 
-This is the owner's principle "Cloud can request, Edge can authorize, Device can
+This is the owner's principle "Cloud can request, Hub can authorize, Node can
 refuse" in the approved terms.
 
 **Today's limit, plainly:** no TLS, no API login, no signed firmware. Run the Hub
@@ -29,7 +29,7 @@ flowchart TB
   subgraph Home[Home network]
     UI[UI]
     subgraph HUB[Rhizo Hub]
-      API[API] --> EC[Edge Controller]
+      API[API] --> EC[Hub]
       EC --> DB[(SQLite)]
       EC --> MQ[MQTT broker]
       FW[Artifact port, read only]
@@ -145,7 +145,7 @@ a release signed by it can remove the first. Staged rollout limits the damage.
 
 | Item | Today | Target |
 |---|---|---|
-| Node identity | `device_id` from the MAC or set at provisioning | The same, as certificate name. The ACL does not change |
+| Node identity | `node_id` from the MAC or set at provisioning | The same, as certificate name. The ACL does not change |
 | Node secret | Random password, in NVS and hashed at the broker | Private key per Node |
 | Provisioning | Over USB | Over USB with `rhizo-provision` (M13-002). No enrolment over the air |
 | Revocation | Remove the account and reload. Existing connections stay until they are cut | Disable the account **and** disconnect it, then mark it retired |

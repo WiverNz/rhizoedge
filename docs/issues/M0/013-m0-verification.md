@@ -51,7 +51,7 @@ tests added, commands run, results, known limitations, next milestone.
 
 - [x] Fresh clone; all five gate commands pass.
 - [x] `docker compose up mosquitto` works from the fresh clone after running the passwd script.
-- [x] Anonymous MQTT is refused; cross-device publish is refused.
+- [x] Anonymous MQTT is refused; cross-Node publish is refused.
 - [x] Invalid config exits non-zero naming the key.
 - [x] `Debug` on the config shows `[redacted]`.
 - [ ] CI is green. - *the five gate commands are green from a fresh checkout and

@@ -132,7 +132,7 @@ The investigated Linux ps2000/usbipd path could enumerate the 2205A and
 occasionally open it, but repeated opens reset/disconnected USB or hung with
 `device descriptor read/64, error -110`. Both the ctypes wrapper and a separate
 C program compiled against the vendor header reproduced failure. The C program
-blocked in `libusb_reset_device`, with its process in kernel `usb_submit_urb`
+blocked in `libusb_reset_node`, with its process in kernel `usb_submit_urb`
 D state. Reattaching during first initialization allowed one open to finish,
 but the next independent open still failed. This was not a reliable capture
 path, and retrying until one open succeeded was rejected.

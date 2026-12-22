@@ -55,7 +55,7 @@ pub fn icon(name: &str) -> AnyView {
             <path d="M6.6 8.4a1.5 1.5 0 1 1 2.1 1.3c-.5.2-.7.5-.7 1M8 12.4v.2" class="hollow"/>
         }
         .into_any(),
-        "device_lifecycle" | "power" => view! {
+        "node_lifecycle" | "power" => view! {
             <path d="M5 3.8a5.2 5.2 0 1 0 6 0M8 1.6v6" class="hollow"/>
         }.into_any(),
         "restart" => view! {
@@ -116,7 +116,7 @@ pub fn facts(item: &Item, zone: Zone) -> Vec<String> {
         out.push(size.join(" · "));
     }
     out.extend(item.away_ms.map(|ms| {
-        let key = if item.kind == "device_slept" {
+        let key = if item.kind == "node_slept" {
             "asleep_for"
         } else {
             "offline_for"

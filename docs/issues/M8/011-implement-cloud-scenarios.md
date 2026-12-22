@@ -5,7 +5,7 @@
 ## Context
 
 SCEN-060, -061, -062. SCEN-061 is the differential test - the strongest
-statement the project makes about edge-first correctness.
+statement the project makes about Hub-first correctness.
 
 ## Goal
 
@@ -31,7 +31,7 @@ SCEN-060 must explicitly assert `/health/ready` returns **200** with the cloud
 down. Reporting unready would contradict SAFETY-008 and could trigger a restart
 loop in a supervised deployment.
 
-SCEN-062 verifies exactly-once by counting rows in PostgreSQL against the edge's
+SCEN-062 verifies exactly-once by counting rows in PostgreSQL against the Hub's
 emitted count, and by re-POSTing a batch and confirming no rows are created.
 
 ## Acceptance criteria

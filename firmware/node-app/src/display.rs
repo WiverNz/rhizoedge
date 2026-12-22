@@ -162,11 +162,11 @@ pub enum PumpGlance {
 
 /// What the status screen is drawn from.
 pub struct Glance<'a> {
-    /// The device identity.
-    pub device_id: &'a str,
+    /// The Node identity.
+    pub node_id: &'a str,
     /// An MQTT session is up.
     pub online: bool,
-    /// The clock is synchronised from the edge.
+    /// The clock is synchronised from the Hub.
     pub clock_synced: bool,
     /// Pump state.
     pub pump: PumpGlance,
@@ -199,7 +199,7 @@ pub fn status_lines(glance: &Glance<'_>) -> Vec<String> {
     use MeasurementKind as K;
     let batch = glance.batch;
     let mut lines = Vec::with_capacity(LINES);
-    lines.push(glance.device_id.chars().take(COLUMNS).collect());
+    lines.push(glance.node_id.chars().take(COLUMNS).collect());
     lines.push(format!(
         "MQTT {} clock {}",
         if glance.online { "up" } else { "down" },
@@ -296,7 +296,7 @@ impl Sh1106 {
     }
 }
 
-/// The display as the device loop drives it: lazily initialised, refreshed at
+/// The display as the Node loop drives it: lazily initialised, refreshed at
 /// most every [`Self::REFRESH_MS`], and retried after a failure without ever
 /// returning an error to the loop.
 pub struct StatusDisplay {
@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn missing_values_show_dashes_and_present_ones_their_units() {
         let none = status_lines(&Glance {
-            device_id: "node-1",
+            node_id: "node-1",
             online: false,
             clock_synced: false,
             pump: PumpGlance::Disarmed,
@@ -497,7 +497,7 @@ mod tests {
             age_ms: None,
         };
         let lines = status_lines(&Glance {
-            device_id: "a-very-long-device-identifier-here",
+            node_id: "a-very-long-node-identifier-here",
             online: true,
             clock_synced: true,
             pump: PumpGlance::Faulted,
@@ -515,7 +515,7 @@ mod tests {
     #[test]
     fn a_failing_display_is_retried_later_and_never_blocks_the_loop() {
         let glance = Glance {
-            device_id: "n",
+            node_id: "n",
             online: true,
             clock_synced: true,
             pump: PumpGlance::Ready,

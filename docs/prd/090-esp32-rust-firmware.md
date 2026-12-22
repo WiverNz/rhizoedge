@@ -17,7 +17,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 **Milestone:** M9 · **Status:** IN PROGRESS · **Depends on:** M8
 
 > **Revised 2026-08-26.** The firmware now also implements **offline autonomy**
-> ([ADR-015](../adr/015-device-offline-autonomy.md)): an NVS policy store with
+> ([ADR-015](../adr/015-node-offline-autonomy.md)): an NVS policy store with
 > atomic activation, the shared evaluator, a bounded tiered event buffer, and a
 > monotonic budget that survives reboots conservatively. Issues M9-015…M9-018
 > were added.
@@ -38,7 +38,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 
 > **Revised 2026-08-28 - battery and deep sleep.** "Low power or deep sleep" was
 > a non-goal here, deferred to M14. It is now a deliverable:
-> [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) makes a
+> [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) makes a
 > battery-powered Wi-Fi node a supported deployment, and issues M9-019…M9-021 add
 > the power mode, the peripheral rails, and the awake hold. **One firmware image
 > serves both power modes**, for the same reason there is one
@@ -99,7 +99,7 @@ sensors and a real pump deferred to M10 and M11.
 ## Goals
 
 1. A firmware workspace that builds for `riscv32imc-esp-espidf`.
-2. Wi-Fi, MQTT with LWT, `edge.time` synchronisation, and NVS working on a real board.
+2. Wi-Fi, MQTT with LWT, `hub.time` synchronisation, and NVS working on a real board.
 3. Node identity and serial provisioning.
 4. Command handling using the **shared** validator.
 5. Boot-safe pump state and interrupted-dose reporting.
@@ -135,15 +135,15 @@ sensors and a real pump deferred to M10 and M11.
 
 ```text
 flash firmware → connect serial → provisioning command writes
-   { wifi_ssid, wifi_psk, mqtt_host, device_id?, mqtt_user, mqtt_pass } to NVS
-   → reboot → device derives device_id from MAC if not set
-   → connects → publishes retained status → edge auto-registers it (no plant)
+   { wifi_ssid, wifi_psk, mqtt_host, node_id?, mqtt_user, mqtt_pass } to NVS
+   → reboot → node derives node_id from MAC if not set
+   → connects → publishes retained status → hub auto-registers it (no plant)
 ```
 
 **Command:**
 
 ```text
-edge publishes command.water
+hub publishes command.water
    → firmware validates via validate_water_command
    → NVS write (command_id, started_at, requested_ml)
    → fake pump "runs"
@@ -170,7 +170,7 @@ edge publishes command.water
 | F-090-10 | Wi-Fi with reconnect, full-jitter backoff base 2 s cap 300 s, unlimited |
 | F-090-11 | MQTT with `clean_session = true` and LWT configured **before** connect |
 | F-090-12 | Retained `status: online` on connect; heartbeat every `5 × telemetry_interval` |
-| F-090-13 | Wall clock synchronised from the Hub via `edge.time` over MQTT (no SNTP client); an `edge.time` **less than or equal to** the last applied one is ignored and does not refresh `synced_at_monotonic`; `clock_synced` reflects synchronisation **age** and is reported truthfully |
+| F-090-13 | Wall clock synchronised from the Hub via `hub.time` over MQTT (no SNTP client); a `hub.time` **less than or equal to** the last applied one is ignored and does not refresh `synced_at_monotonic`; `clock_synced` reflects synchronisation **age** and is reported truthfully |
 | F-090-14 | Subscribes to the eight exact topics of protocol §3 and to no wildcard; never to a topic it publishes |
 | F-090-15 | Telemetry buffered across a disconnect to at most 16 samples, then dropped |
 | F-090-16 | Command results retried until the **Hub** acknowledges them with `command.result.ack` (protocol §5.14) - never retired on the broker's publish ack - and persisted to NVS so an unacknowledged result is republished after reboot |
@@ -182,7 +182,7 @@ edge publishes command.water
 
 | ID | Requirement |
 |---|---|
-| F-090-20 | `device_id` read from NVS; derived as `plant-node-<3-byte MAC hex>` on first boot |
+| F-090-20 | `node_id` read from NVS; derived as `node-<3-byte MAC hex>` on first boot |
 | F-090-21 | Serial provisioning writes credentials to NVS - **one firmware image for all Nodes** |
 | F-090-22 | `boot_id` fresh each boot; `sequence` monotonic within a boot |
 | F-090-23 | Retained config applied, persisted to NVS, `applied_config_version` echoed |
@@ -212,7 +212,7 @@ edge publishes command.water
 | F-090-51 | Deep sleep with a timer wake source at `wake_interval_seconds`; **exactly one `deep_sleep` call site**, reachable only from the top of the wake loop |
 | F-090-52 | The sleep announcement - retained status, `reason: "sleeping"`, `power` block - published and its PUBACK observed **before** sleep is entered |
 | F-090-53 | RTC-retained sleep-cycle state with a checksum; a timer wake with a valid checksum credits measured elapsed time, every other reset reason and any checksum failure credits zero (SAFETY-015) |
-| F-090-54 | `wake_reason` reported truthfully in `device.status` |
+| F-090-54 | `wake_reason` reported truthfully in `node.status` |
 | F-090-55 | Separate `PowerRail`-gated supplies for the RS485 transceiver and the sensor, off during sleep, driven off in the boot-safe sequence, and released by a guard on every error path |
 | F-090-56 | `sensor_warmup_ms` taken from configuration; **no compiled-in stabilisation constant for any specific sensor part** (M10-011 measures it) |
 | F-090-57 | An awake **hold**, acquired before actuation and released after the `command.result` PUBACK, which gates sleep; `awake_budget_seconds` bounds only an idle wake |
@@ -264,7 +264,7 @@ Serial provisioning:
 ```text
 > provision wifi <ssid> <psk>
 > provision mqtt <host> <user> <pass>
-> provision device-id <id>        # optional override
+> provision node-id <id>        # optional override
 > provision show                  # secrets redacted
 > provision commit
 ```
@@ -275,31 +275,31 @@ NVS layout:
 
 ```text
 namespace "rhizo"
-  device_id            str
+  node_id            str
   wifi_ssid, wifi_psk  str
   mqtt_host/user/pass  str
   config_version       u32
-  config_blob          blob (validated device config)
+  config_blob          blob (validated node config)
   delivered_today_ml   f32
   delivered_day_epoch  u32
   cmd_ring             blob (16 × { command_id, outcome })
   in_flight_dose       blob (command_id, started_at, requested_ml) | absent
-  pending_results      bounded durable ledger of results the edge has not
+  pending_results      bounded durable ledger of results the hub has not
                        acknowledged (protocol §5.14); capacity and saturation
                        behaviour are M9 decisions - see F-090-17 and Open
-                       question 6. NOT a single slot: a device that waters while
-                       the edge is down accumulates entries
+                       question 6. NOT a single slot: a node that waters while
+                       the hub is down accumulates entries
   boot_generation      u64 (monotonic across reboot for status ordering)
   policy_active        blob (versioned, validated, checksummed) | absent
   policy_staging       blob + checksum | absent
   offline_runtime      blob (budget/cooldown/last action, conservative across reboot)
   event_buffer         bounded tiered audit/telemetry records
   gap_state            mutable unsent gap or sealed replay marker
-  replay_ack           boot id + highest acknowledged device sequence
+  replay_ack           boot id + highest acknowledged node sequence
 ```
 
 Deliberately identical in content to the simulator's state file
-([PRD 020](020-device-simulator.md)), so restart behaviour is comparable
+([PRD 020](020-node-simulator.md)), so restart behaviour is comparable
 between them.
 
 **One deliberate exception: `pending_results` capacity and overflow.** The
@@ -321,7 +321,7 @@ Running:
    telemetry timer  → sample sensors → publish
    command received → validate → (actuate | reject) → publish result
    config received  → validate → apply → persist → status
-   edge.time        → if strictly newer → set clock, stamp monotonic, status
+   hub.time        → if strictly newer → set clock, stamp monotonic, status
 
 Pump: Idle ──► Running(command_id, deadline) ──► Idle
                     │
@@ -342,8 +342,8 @@ degraded sensor.
 | Failure | Behaviour |
 |---|---|
 | Wi-Fi unavailable | keep sampling and buffering; retry with backoff; a validated enabled persisted policy may drive only the restricted shared offline evaluator, otherwise no autonomous actuation |
-| `edge.time` never received | telemetry continues; **every** water command refused with `clock_unsynced`; status republished at a bounded rate so the Hub retries |
-| `edge.time` stops arriving | `clock_synced` ages out after `TIME_SYNC_MAX_AGE_SECONDS`; commands refused from that point; monitoring unaffected |
+| `hub.time` never received | telemetry continues; **every** water command refused with `clock_unsynced`; status republished at a bounded rate so the Hub retries |
+| `hub.time` stops arriving | `clock_synced` ages out after `TIME_SYNC_MAX_AGE_SECONDS`; commands refused from that point; monitoring unaffected |
 | MQTT broker down | reconnect; telemetry ring caps at 16 samples |
 | Safety-critical NVS corrupt | fail closed and report the fault; do not activate defaults, clear dedup uncertainty, replenish budget, shorten cooldown, erase in-flight ambiguity, or grant actuation permission |
 | NVS write fails before actuation | **abort the dose**; report `failed`. Never actuate without a durable record. |
@@ -471,7 +471,7 @@ With a board attached: HIL-1 and HIL-2 from
 - [ ] **With a board:** an oversized command is clamped or rejected.
 - [ ] **With a board:** HIL-1 passes - the pump line never asserts across 20
       resets, a watchdog reset, and 10 mid-boot power cuts.
-- [ ] **With a board:** withholding `edge.time` causes every water command to be
+- [ ] **With a board:** withholding `hub.time` causes every water command to be
       refused while telemetry continues.
 - [ ] Offline policy staging/activation is atomic and a corrupt update never
       replaces the last valid policy.
@@ -530,7 +530,7 @@ completed and reviewed before hardware arrives.
      dose. A Node that cannot record what it delivered does not deliver more.
    - **Already-delivered water:** nothing is evicted, so every entry is still
      held; and `delivered_today_ml` rides on every result and in
-     `device.status`, giving the Hub a running total to reconcile against.
+     `node.status`, giving the Hub a running total to reconcile against.
    - **The durable fault:** latched once on the crossing into saturation and
      cleared on the crossing back - a state, not one event per refused command
      \- reported in status with the volume the Hub has not yet counted.

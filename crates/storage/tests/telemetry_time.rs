@@ -1,31 +1,31 @@
 //! Where buffered readings land on the timeline (protocol §5.2, `age_ms`).
 //!
 //! On the M10 bench a node offline for 91 s at boot sent its buffered readings
-//! on reconnect, before its clock was synchronised, and the edge stored all of
+//! on reconnect, before its clock was synchronised, and the Hub stored all of
 //! them at the reconnect instant: several readings within 40 ms, none where it
 //! was taken.
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
 use rhizo_mqtt_contract::Envelope;
 use rhizo_mqtt_contract::payload::TelemetryBatch;
-use rhizo_storage::{EdgeDb, repo::ingest};
+use rhizo_storage::{HubDb, repo::ingest};
 use serde_json::{Value, json};
 
 const FIXTURE: &[u8] = include_bytes!("../../../test/fixtures/protocol/valid/telemetry-batch.json");
 const ARRIVED: i64 = 1_797_806_565_742;
 
-async fn fresh() -> EdgeDb {
-    let db = EdgeDb::in_memory().await.unwrap();
+async fn fresh() -> HubDb {
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     db
 }
 
-/// A batch sent with this age, by a device whose clock read `sent` or was unsynchronised.
+/// A batch sent with this age, by a Node whose clock read `sent` or was unsynchronised.
 fn batch(n: u128, age: Option<u64>, sent: Option<i64>) -> Envelope<TelemetryBatch> {
     let mut v: Value = serde_json::from_slice(FIXTURE).unwrap();
     v["message_id"] = json!(uuid::Uuid::new_v4());
     v["data"]["batch_id"] = json!(uuid::Uuid::from_u128(n));
-    v["device_time_ms"] = json!(sent);
+    v["node_time_ms"] = json!(sent);
     v["clock_synced"] = json!(sent.is_some());
     if let Some(age) = age {
         v["data"]["age_ms"] = json!(age);
@@ -33,7 +33,7 @@ fn batch(n: u128, age: Option<u64>, sent: Option<i64>) -> Envelope<TelemetryBatc
     Envelope::from_json(&serde_json::to_vec(&v).unwrap()).unwrap()
 }
 
-async fn times(db: &EdgeDb) -> Vec<(i64, String)> {
+async fn times(db: &HubDb) -> Vec<(i64, String)> {
     sqlx::query_as(
         "SELECT received_at, time_basis FROM measurements WHERE kind='soil_moisture' ORDER BY id",
     )
@@ -43,7 +43,7 @@ async fn times(db: &EdgeDb) -> Vec<(i64, String)> {
 }
 
 #[test]
-fn the_acquisition_time_is_reconstructed_only_from_what_the_device_reports() {
+fn the_acquisition_time_is_reconstructed_only_from_what_the_node_reports() {
     // Old firmware: nothing to reconstruct from, so arrival it is, and says so.
     assert_eq!(
         ingest::acquisition_time(&batch(1, None, None), ARRIVED),
@@ -54,16 +54,16 @@ fn the_acquisition_time_is_reconstructed_only_from_what_the_device_reports() {
         ingest::acquisition_time(&batch(1, Some(80_000), None), ARRIVED),
         (ARRIVED - 80_000, "arrival_offset")
     );
-    // Synchronised: the device clock at publish minus the age, so a delivery
+    // Synchronised: the Node clock at publish minus the age, so a delivery
     // the broker held back does not move the reading.
     assert_eq!(
         ingest::acquisition_time(&batch(1, Some(30_000), Some(ARRIVED - 600_000)), ARRIVED),
-        (ARRIVED - 630_000, "device_clock")
+        (ARRIVED - 630_000, "node_clock")
     );
-    // A device clock ahead of the edge never places a reading in the future.
+    // A Node clock ahead of the Hub never places a reading in the future.
     assert_eq!(
         ingest::acquisition_time(&batch(1, Some(0), Some(ARRIVED + 5_000)), ARRIVED),
-        (ARRIVED, "device_clock")
+        (ARRIVED, "node_clock")
     );
 }
 
@@ -113,7 +113,7 @@ async fn live_readings_and_old_firmware_are_unchanged() {
         times(&db).await,
         vec![
             (ARRIVED, "arrival".to_owned()),
-            (ARRIVED + 10_000 - 20, "device_clock".to_owned())
+            (ARRIVED + 10_000 - 20, "node_clock".to_owned())
         ]
     );
 }

@@ -1,10 +1,10 @@
 # Issue M3-012 - Add a metric cardinality guard test
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-011
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-011
 
 ## Context
 
-ADR-010 identifies cardinality creep as a real risk: someone adds `device_id`
+ADR-010 identifies cardinality creep as a real risk: someone adds `node_id`
 to a hot counter and the series count multiplies by the fleet size. A test makes
 it visible at review time.
 
@@ -29,7 +29,7 @@ Fail the build when exported series count grows unexpectedly.
 
 ## Implementation notes
 
-Use a fixed fixture (three devices, a handful of message kinds) so the count
+Use a fixed fixture (three Nodes, a handful of message kinds) so the count
 is deterministic. Set the threshold with headroom for legitimate growth, and
 update it deliberately when a metric is added.
 
@@ -39,14 +39,14 @@ added; check ADR-010's cardinality rules' rather than just showing two numbers.
 ## Acceptance criteria
 
 - [x] The test passes at current cardinality.
-- [x] Adding a `device_id` label to a hot counter fails it.
+- [x] Adding a `node_id` label to a hot counter fails it.
 - [x] The threshold and its reasoning are documented.
 - [x] The failure message explains what to check.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::cardinality
+cargo test -p rhizo-hub metrics::cardinality
 ```
 
 ## Tests required
@@ -61,5 +61,5 @@ cargo test -p edge-controller metrics::cardinality
 ## Files likely affected
 
 ```text
-crates/edge-controller/tests/metrics_cardinality.rs
+crates/hub/tests/metrics_cardinality.rs
 ```

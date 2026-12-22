@@ -71,7 +71,7 @@ pub const fn default_tank_min_percent() -> f64 {
 
 /// The documented default command TTL, in seconds (PRD 060 F-060-22).
 ///
-/// Long enough for a healthy LAN, short enough that a reconnecting device sees
+/// Long enough for a healthy LAN, short enough that a reconnecting Node sees
 /// only stale commands. Tunable per profile; never per request.
 #[must_use]
 pub const fn default_command_ttl_seconds() -> u32 {
@@ -115,7 +115,7 @@ pub enum ProfileError {
         /// Field name as the API spells it.
         field: &'static str,
     },
-    /// `dose_ml` exceeds the device hard limit. **Rejected, never clamped.**
+    /// `dose_ml` exceeds the Node hard limit. **Rejected, never clamped.**
     DoseAboveFirmwareLimit {
         /// Configured dose.
         dose_ml: f32,
@@ -127,7 +127,7 @@ pub enum ProfileError {
         /// Configured reservoir floor.
         tank_min_percent: f64,
     },
-    /// `max_daily_ml` exceeds the device rolling budget.
+    /// `max_daily_ml` exceeds the Node rolling budget.
     DailyAboveFirmwareLimit {
         /// Configured ceiling.
         max_daily_ml: f32,
@@ -185,14 +185,14 @@ impl core::fmt::Display for ProfileError {
             ),
             Self::DoseAboveFirmwareLimit { dose_ml, limit } => write!(
                 f,
-                "dose_ml ({dose_ml}) exceeds the device hard limit FIRMWARE_MAX_ML_PER_RUN ({limit})"
+                "dose_ml ({dose_ml}) exceeds the Node hard limit FIRMWARE_MAX_ML_PER_RUN ({limit})"
             ),
             Self::DailyAboveFirmwareLimit {
                 max_daily_ml,
                 limit,
             } => write!(
                 f,
-                "max_daily_ml ({max_daily_ml}) exceeds the device hard limit FIRMWARE_MAX_DAILY_ML ({limit})"
+                "max_daily_ml ({max_daily_ml}) exceeds the Node hard limit FIRMWARE_MAX_DAILY_ML ({limit})"
             ),
         }
     }
@@ -276,7 +276,7 @@ impl PlantProfile {
             });
         }
         // The hard limits come before the internal-consistency volume rule so a
-        // profile that breaks a device ceiling names the ceiling, which is the
+        // profile that breaks a Node ceiling names the ceiling, which is the
         // number the operator actually needs (ADR-011).
         if self.dose_ml > FIRMWARE_MAX_ML_PER_RUN {
             return Err(ProfileError::DoseAboveFirmwareLimit {
@@ -336,7 +336,7 @@ impl PlantProfile {
 pub struct SoilSample {
     /** Moisture percentage. */
     pub moisture_vwc: Option<f64>,
-    /** Edge authoritative receipt time. */
+    /** Hub authoritative receipt time. */
     pub received_at: DateTime<Utc>,
 }
 impl SoilSample {
@@ -345,7 +345,7 @@ impl SoilSample {
         self.moisture_vwc
             .is_some_and(|v| v.is_finite() && (0.0..=100.0).contains(&v))
     }
-    /** Uses edge receipt time and is stale at the exact boundary. */
+    /** Uses Hub receipt time and is stale at the exact boundary. */
     pub fn is_stale(&self, now: DateTime<Utc>, max_age: Duration) -> bool {
         now.signed_duration_since(self.received_at) >= max_age
     }

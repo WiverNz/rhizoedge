@@ -209,7 +209,7 @@ Calibrate several timed deliveries into the measuring vessel/scale; advertised f
 
 ## M12 - desktop UI
 
-M12 requires **no new plant-node hardware**. Reuse the M9-M11 prototype to demonstrate real state, measurements, configuration, sleeping/offline presentation, lockouts, calibration state, and watering through Tauri/Leptos. The UI remains a Hub REST client and never talks directly to MQTT or hardware. Incremental plant-node cost: **€0**.
+M12 requires **no new Node hardware**. Reuse the M9-M11 prototype to demonstrate real state, measurements, configuration, sleeping/offline presentation, lockouts, calibration state, and watering through Tauri/Leptos. The UI remains a Hub REST client and never talks directly to MQTT or hardware. Incremental Node cost: **€0**.
 
 ## M13 - multi-plant/home deployment
 
@@ -265,7 +265,7 @@ Battery autonomy is **target/TBD, never guaranteed**. Calculate it from measured
 
 This track runs beside the first watering prototype and never blocks it. The
 DevKitM-1 stays the M11 board. Architecture and per-board prerequisites are in
-the [Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+the [Node extensibility assessment](../NODE_EXTENSIBILITY.md#boards-and-microcontroller-families).
 
 Planned boards: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6, Olimex
 ESP32-C6-DevKit-Lipo and Raspberry Pi Pico 2 W. The three ESP32-C6 boards are

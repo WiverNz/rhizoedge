@@ -41,7 +41,7 @@ state reaches the Hub as ordinary telemetry.
 ## Non-goals
 
 - Any use of battery state in a watering decision. Explicitly forbidden by
-  [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §7: a low
+  [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §7: a low
   battery raises an alert and refuses nothing, and no power field is an input to
   the safety gate.
 - Low-battery prediction or a remaining-life estimate (M13-016, on the Hub,

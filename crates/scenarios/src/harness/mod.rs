@@ -23,8 +23,8 @@ pub struct CapturedMqtt {
 pub struct Harness {
     /// Deterministic scenario seed.
     pub seed: u64,
-    /// Edge API base URL.
-    pub edge_url: String,
+    /// Hub API base URL.
+    pub hub_url: String,
     /// Simulator control API base URL.
     pub simulator_url: String,
     /// Battery simulator control API base URL.
@@ -46,14 +46,14 @@ pub struct Harness {
 impl Harness {
     /// Loads endpoints, opens both databases, and starts the MQTT spy.
     pub async fn from_env(seed: u64) -> Result<Self> {
-        let edge_url = env("RHIZO_SCENARIO__EDGE_URL", "http://127.0.0.1:8080");
+        let hub_url = env("RHIZO_SCENARIO__HUB_URL", "http://127.0.0.1:8080");
         let simulator_url = env("RHIZO_SCENARIO__SIMULATOR_URL", "http://127.0.0.1:9090");
         let battery_url = env(
             "RHIZO_SCENARIO__BATTERY_URL",
             "http://battery-simulator:9090",
         );
         let cloud_url = env("RHIZO_SCENARIO__CLOUD_URL", "http://127.0.0.1:8081");
-        let edge_db = env("RHIZO_SCENARIO__EDGE_DB", "data/edge.sqlite");
+        let hub_db = env("RHIZO_SCENARIO__HUB_DB", "data/hub.sqlite");
         let postgres_url = env(
             "RHIZO_SCENARIO__POSTGRES_URL",
             "postgres://rhizo:rhizo@127.0.0.1:5432/rhizo",
@@ -61,9 +61,9 @@ impl Harness {
         let expected_time_scale = env("RHIZO_SCENARIO__TIME_SCALE", "600")
             .parse::<f64>()
             .context("RHIZO_SCENARIO__TIME_SCALE must be numeric")?;
-        let sqlite = SqlitePool::connect(&format!("sqlite://{edge_db}?mode=rw"))
+        let sqlite = SqlitePool::connect(&format!("sqlite://{hub_db}?mode=rw"))
             .await
-            .context("open edge SQLite for observable-state assertions")?;
+            .context("open Hub SQLite for observable-state assertions")?;
         let postgres = PgPool::connect(&postgres_url)
             .await
             .context("connect to PostgreSQL for observable-state assertions")?;
@@ -71,7 +71,7 @@ impl Harness {
         let mqtt_client = start_mqtt_spy(Arc::clone(&mqtt))?;
         Ok(Self {
             seed,
-            edge_url,
+            hub_url,
             simulator_url,
             battery_url,
             cloud_url,
@@ -94,31 +94,31 @@ impl Harness {
         self.expected_time_scale
     }
 
-    /// Proves Edge, simulator, and runner agree before any scenario executes.
+    /// Proves Hub, simulator, and runner agree before any scenario executes.
     ///
     /// M8-004: asserted *before* the first scenario, because a mismatch found
     /// halfway through a suite wastes the whole run and produces failures that
     /// read like logic bugs. The message names both values and the variable,
     /// since the fix is always a Compose change.
     pub async fn assert_time_scale_agreement(&self) -> Result<()> {
-        let edge = self
-            .get_json(&format!("{}/api/v1/overview", self.edge_url))
+        let hub = self
+            .get_json(&format!("{}/api/v1/overview", self.hub_url))
             .await?;
         let simulator = self
             .get_json(&format!("{}/sim/scale", self.simulator_url))
             .await?;
-        let edge_scale = number(&edge, "time_scale")?;
+        let hub_scale = number(&hub, "time_scale")?;
         let simulator_scale = number(&simulator, "time_scale")?;
-        if edge_scale != simulator_scale || edge_scale != self.expected_time_scale {
+        if hub_scale != simulator_scale || hub_scale != self.expected_time_scale {
             bail!(
-                "RHIZO_TIME_SCALE mismatch: edge={edge_scale}, simulator={simulator_scale}, runner={}; all services must use the one Compose variable",
+                "RHIZO_TIME_SCALE mismatch: hub={hub_scale}, simulator={simulator_scale}, runner={}; all services must use the one Compose variable",
                 self.expected_time_scale
             );
         }
         Ok(())
     }
 
-    /// Proves the edge under test can actually be crashed at an exact instant.
+    /// Proves the Hub under test can actually be crashed at an exact instant.
     ///
     /// SCEN-051 and SCEN-102 arm a marker and expect the process to die. The
     /// hooks are a compile-time feature the production image does not carry, so
@@ -127,25 +127,25 @@ impl Harness {
     /// honest answer: PRD 080's failure table says an environment that cannot
     /// exercise its subject must fail loudly rather than report a pass.
     pub async fn assert_fault_injection_available(&self) -> Result<()> {
-        let edge = self
-            .get_json(&format!("{}/api/v1/overview", self.edge_url))
+        let hub = self
+            .get_json(&format!("{}/api/v1/overview", self.hub_url))
             .await?;
         ensure!(
-            edge.get("fault_injection").and_then(Value::as_bool) == Some(true),
-            "the edge under test was not built with the `e2e-faults` feature, so SCEN-051 and \
+            hub.get("fault_injection").and_then(Value::as_bool) == Some(true),
+            "the Hub under test was not built with the `e2e-faults` feature, so SCEN-051 and \
              SCEN-102 could not crash it; rebuild the overlay image so its CARGO_FEATURES build \
              argument applies"
         );
         Ok(())
     }
 
-    /// Proves each device authenticates as itself, not as the edge principal.
+    /// Proves each Node authenticates as itself, not as the Hub principal.
     ///
-    /// ADR-012 makes the broker username the `device_id`, and the ACL's
-    /// `pattern readwrite rhizo/v1/devices/%u/#` is what turns that into a real
-    /// boundary. A topology that logged its devices in as `rhizo-edge` would
+    /// ADR-012 makes the broker username the `node_id`, and the ACL's
+    /// `pattern readwrite rhizo/v1/nodes/%u/#` is what turns that into a real
+    /// boundary. A topology that logged its Nodes in as `rhizo-hub` would
     /// hand each one `readwrite rhizo/v1/#`, and every scenario that believes
-    /// it is exercising a confined device would be exercising a client with
+    /// it is exercising a confined Node would be exercising a client with
     /// fleet-wide rights instead.
     ///
     /// # Why this is a delivery test and not a subscribe test
@@ -155,45 +155,42 @@ impl Harness {
     /// against this broker, not assumed. That is the same shape as the
     /// documented PUBLISH case, where a denied publication is acknowledged and
     /// discarded, so neither acknowledgement can serve as evidence. What *is*
-    /// observable is what arrives: subscribe as the device to a neighbour's
-    /// subtree and to its own, publish a marker to each as the edge principal,
+    /// observable is what arrives: subscribe as the Node to a neighbour's
+    /// subtree and to its own, publish a marker to each as the Hub principal,
     /// and require the second to arrive while the first never does. The
     /// ordering is the proof - the own-marker arriving is what makes the
     /// negative result a refusal rather than a race.
-    pub async fn assert_device_identity_is_enforced(&self) -> Result<()> {
-        let device_id = self
+    pub async fn assert_node_identity_is_enforced(&self) -> Result<()> {
+        let node_id = self
             .get_json(&format!("{}/sim/state", self.simulator_url))
             .await?
-            .get("device_id")
+            .get("node_id")
             .and_then(Value::as_str)
-            .context("simulator device_id")?
+            .context("simulator node_id")?
             .to_owned();
         ensure!(
-            device_id != env("RHIZO_SCENARIO__EDGE_PRINCIPAL", "rhizo-edge"),
-            "the simulator is authenticated as the edge principal, not as a device (ADR-012)"
+            node_id != env("RHIZO_SCENARIO__HUB_PRINCIPAL", "rhizo-hub"),
+            "the simulator is authenticated as the Hub principal, not as a Node (ADR-012)"
         );
-        let variable = format!(
-            "RHIZO_DEVICE_{}_PASSWORD",
-            device_id.to_uppercase().replace('-', "_")
-        );
+        let variable = rhizo_mqtt_contract::NodeId::parse(&node_id)?.password_env_var();
         let password = std::env::var(&variable)
             .with_context(|| format!("{variable} is required to prove the ACL boundary"))?;
 
         let neighbour = "acl-probe-neighbour";
-        let own_topic = format!("rhizo/v1/devices/{device_id}/acl-probe");
-        let neighbour_topic = format!("rhizo/v1/devices/{neighbour}/acl-probe");
+        let own_topic = format!("rhizo/v1/nodes/{node_id}/acl-probe");
+        let neighbour_topic = format!("rhizo/v1/nodes/{neighbour}/acl-probe");
         let received = Arc::new(Mutex::new(Vec::<String>::new()));
         let listener = listen_as(
-            &device_id,
+            &node_id,
             &password,
             &[
-                format!("rhizo/v1/devices/{device_id}/#"),
-                format!("rhizo/v1/devices/{neighbour}/#"),
+                format!("rhizo/v1/nodes/{node_id}/#"),
+                format!("rhizo/v1/nodes/{neighbour}/#"),
             ],
             Arc::clone(&received),
         )
         .await
-        .context("connect as the device to probe the ACL boundary")?;
+        .context("connect as the Node to probe the ACL boundary")?;
 
         self.publish(&neighbour_topic, b"probe".to_vec()).await?;
         self.publish(&own_topic, b"probe".to_vec()).await?;
@@ -209,13 +206,13 @@ impl Harness {
         let _ = listener.disconnect().await;
         ensure!(
             delivered_own,
-            "{device_id} received nothing on its own subtree, so this probe proves nothing about \
+            "{node_id} received nothing on its own subtree, so this probe proves nothing about \
              the boundary"
         );
         ensure!(
             !seen.iter().any(|t| t == &neighbour_topic),
-            "{device_id} received {neighbour_topic}; devices are authenticating with an account \
-             broader than ADR-012 allows, and every scenario relying on device confinement is \
+            "{node_id} received {neighbour_topic}; Nodes are authenticating with an account \
+             broader than ADR-012 allows, and every scenario relying on Node confinement is \
              vacuous"
         );
         Ok(())
@@ -293,7 +290,7 @@ impl Harness {
             std::fs::remove_file(state)?;
         }
         for suffix in ["status", "policy", "config"] {
-            self.clear_retained(&format!("rhizo/v1/devices/battery-node-01/{suffix}"))
+            self.clear_retained(&format!("rhizo/v1/nodes/battery-node-01/{suffix}"))
                 .await?;
         }
         self.start_service("battery-simulator")?;
@@ -311,7 +308,7 @@ impl Harness {
         wait_http(&self.http, url).await
     }
 
-    /// Waits until the device simulator's control API answers again.
+    /// Waits until the Node simulator's control API answers again.
     pub async fn wait_simulator_ready(&self) -> Result<()> {
         self.wait_ready(&format!("{}/sim/state", self.simulator_url))
             .await
@@ -327,7 +324,7 @@ impl Harness {
         self.mqtt.lock().await.clear();
     }
 
-    /// Publishes through the broker boundary as the edge test principal.
+    /// Publishes through the broker boundary as the Hub test principal.
     pub async fn publish(&self, topic: &str, payload: Vec<u8>) -> Result<()> {
         self.mqtt_client
             .publish(topic, QoS::AtLeastOnce, false, payload)
@@ -403,11 +400,11 @@ impl Harness {
             }
             let bytes = std::fs::read(&path)?;
             let value: Value = serde_json::from_slice(&bytes)?;
-            let mut state: device_simulator::state::PersistentState =
+            let mut state: node_simulator::state::PersistentState =
                 serde_json::from_value(value["state"].clone())?;
             if let Some(policy) = state.policy_active.as_mut() {
                 policy.checksum = "corrupt".to_owned();
-                std::fs::write(&path, device_simulator::state::encode_state(&state)?)?;
+                std::fs::write(&path, node_simulator::state::encode_state(&state)?)?;
                 return Ok(());
             }
         }
@@ -454,12 +451,12 @@ impl Harness {
         }
         for (section, statement) in [
             (
-                "devices",
-                "SELECT json_object('device_id',device_id,'boot_id',boot_id,'status',status,'connectivity_mode',connectivity_mode,'clock_synced',clock_synced,'last_seen_at',last_seen_at) FROM devices LIMIT 200",
+                "nodes",
+                "SELECT json_object('node_id',node_id,'boot_id',boot_id,'status',status,'connectivity_mode',connectivity_mode,'clock_synced',clock_synced,'last_seen_at',last_seen_at) FROM nodes LIMIT 200",
             ),
             (
                 "replay_progress",
-                "SELECT json_object('device_id',device_id,'boot_id',boot_id,'through_device_seq',through_device_seq,'complete',complete,'updated_at',updated_at) FROM replay_progress LIMIT 200",
+                "SELECT json_object('node_id',node_id,'boot_id',boot_id,'through_node_seq',through_node_seq,'complete',complete,'updated_at',updated_at) FROM replay_progress LIMIT 200",
             ),
             (
                 "plants",
@@ -471,7 +468,7 @@ impl Harness {
             ),
             (
                 "commands rows",
-                "SELECT json_object('command_id',command_id,'device_id',device_id,'plant_id',plant_id,'status',status,'requested_ml',requested_ml,'issued_at',issued_at,'settled_at',settled_at,'reason',reason) FROM commands LIMIT 200",
+                "SELECT json_object('command_id',command_id,'node_id',node_id,'plant_id',plant_id,'status',status,'requested_ml',requested_ml,'issued_at',issued_at,'settled_at',settled_at,'reason',reason) FROM commands LIMIT 200",
             ),
             (
                 "watering rows",
@@ -479,7 +476,7 @@ impl Harness {
             ),
             (
                 "measurement tail",
-                "SELECT json_object('id',id,'device_id',device_id,'sensor_id',sensor_id,'kind',kind,'value_num',value_num,'value_bool',value_bool,'quality',quality,'received_at',received_at,'batch_id',batch_id) FROM measurements ORDER BY id DESC LIMIT 50",
+                "SELECT json_object('id',id,'node_id',node_id,'sensor_id',sensor_id,'kind',kind,'value_num',value_num,'value_bool',value_bool,'quality',quality,'received_at',received_at,'batch_id',batch_id) FROM measurements ORDER BY id DESC LIMIT 50",
             ),
         ] {
             dump.push_str(&format!("\n===== SQLite {section} =====\n"));
@@ -515,8 +512,8 @@ impl Harness {
         }
         for service in [
             "mosquitto",
-            "device-simulator",
-            "edge-controller",
+            "node-simulator",
+            "hub",
             "cloud-api",
             "postgres",
         ] {
@@ -533,33 +530,33 @@ impl Harness {
     /// Restores the independently runnable clean boundary between scenarios.
     pub async fn reset_scenario(&self) -> Result<()> {
         self.start_service("cloud-api")?;
-        self.start_service("edge-controller")?;
-        self.start_service("device-simulator")?;
-        wait_http(&self.http, &format!("{}/health/ready", self.edge_url)).await?;
+        self.start_service("hub")?;
+        self.start_service("node-simulator")?;
+        wait_http(&self.http, &format!("{}/health/ready", self.hub_url)).await?;
         wait_http(&self.http, &format!("{}/sim/state", self.simulator_url)).await?;
-        let device_id = self
+        let node_id = self
             .get_json(&format!("{}/sim/state", self.simulator_url))
             .await?
-            .get("device_id")
+            .get("node_id")
             .and_then(Value::as_str)
-            .context("simulator reset device_id")?
+            .context("simulator reset node_id")?
             .to_owned();
         // The battery profile may be active while the aggregate suite is
-        // running.  Stop it before deleting device rows and durable simulator
+        // running.  Stop it before deleting Node rows and durable simulator
         // state; otherwise it can re-register between those operations and a
-        // subsequent clean restart legitimately looks stale to the edge.
+        // subsequent clean restart legitimately looks stale to the Hub.
         // Tolerated as absent: a `run --rm scenario-runner` against a partially
         // started topology should still be able to reset itself.
         self.stop_service_if_present("battery-simulator")?;
-        self.stop_service("device-simulator")?;
-        self.stop_service("edge-controller")?;
+        self.stop_service("node-simulator")?;
+        self.stop_service("hub")?;
         for statement in [
             "DELETE FROM plant_events",
             "DELETE FROM plant_recommendations",
             "DELETE FROM plant_threshold_state",
             "DELETE FROM plant_dry_state",
             "DELETE FROM sensor_stuck_state",
-            "DELETE FROM device_isolation_periods",
+            "DELETE FROM node_isolation_periods",
             "DELETE FROM pending_cloud_events",
             "DELETE FROM command_intents",
             "DELETE FROM irrigation_state",
@@ -567,14 +564,14 @@ impl Harness {
             "DELETE FROM measurement_policies",
             "DELETE FROM actuator_bindings",
             "DELETE FROM sensor_bindings",
-            "DELETE FROM device_capabilities",
+            "DELETE FROM node_capabilities",
             "DELETE FROM watering_events",
             "DELETE FROM command_results",
             "DELETE FROM commands",
             "DELETE FROM quarantined_messages",
             "DELETE FROM replay_progress",
             "DELETE FROM history_gaps",
-            "DELETE FROM device_events",
+            "DELETE FROM node_events",
             "DELETE FROM actuator_states",
             "DELETE FROM measurements",
             "DELETE FROM measurement_rollups",
@@ -585,7 +582,7 @@ impl Harness {
             "DELETE FROM plant_lockouts",
             "DELETE FROM plants",
             "DELETE FROM plant_profiles WHERE profile_id != 'default'",
-            "DELETE FROM devices",
+            "DELETE FROM nodes",
         ] {
             sqlx::query(statement)
                 .execute(&self.sqlite)
@@ -593,7 +590,7 @@ impl Harness {
                 .with_context(|| format!("run scenario reset statement {statement}"))?;
         }
         sqlx::query(
-            "TRUNCATE watering_events, measurements, device_events, devices, plants, synced_events, edge_instances RESTART IDENTITY CASCADE",
+            "TRUNCATE watering_events, measurements, node_events, nodes, plants, synced_events, hub_instances RESTART IDENTITY CASCADE",
         )
         .execute(&self.postgres)
         .await
@@ -608,23 +605,23 @@ impl Harness {
             }
         }
         for suffix in ["status", "policy", "config"] {
-            for reset_device in [&device_id, "battery-node-01"] {
+            for reset_node in [&node_id, "battery-node-01"] {
                 self.mqtt_client
                     .publish(
-                        format!("rhizo/v1/devices/{reset_device}/{suffix}"),
+                        format!("rhizo/v1/nodes/{reset_node}/{suffix}"),
                         QoS::AtLeastOnce,
                         true,
                         Vec::new(),
                     )
                     .await
-                    .with_context(|| format!("clear prior retained {reset_device} {suffix}"))?;
+                    .with_context(|| format!("clear prior retained {reset_node} {suffix}"))?;
             }
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
         self.mqtt.lock().await.clear();
-        self.start_service("edge-controller")?;
-        wait_http(&self.http, &format!("{}/health/ready", self.edge_url)).await?;
-        self.start_service("device-simulator")?;
+        self.start_service("hub")?;
+        wait_http(&self.http, &format!("{}/health/ready", self.hub_url)).await?;
+        self.start_service("node-simulator")?;
         wait_http(&self.http, &format!("{}/sim/state", self.simulator_url)).await?;
         self.mqtt.lock().await.clear();
         Ok(())
@@ -715,10 +712,10 @@ async fn listen_as(
 
 fn start_mqtt_spy(messages: Arc<Mutex<Vec<CapturedMqtt>>>) -> Result<AsyncClient> {
     let broker = env("RHIZO_SCENARIO__MQTT_HOST", "mosquitto");
-    let password = std::env::var("RHIZO_EDGE__MQTT__PASSWORD")
-        .context("RHIZO_EDGE__MQTT__PASSWORD is required by the MQTT spy")?;
+    let password = std::env::var("RHIZO_HUB__MQTT__PASSWORD")
+        .context("RHIZO_HUB__MQTT__PASSWORD is required by the MQTT spy")?;
     let mut options = MqttOptions::new("rhizo-scenario-spy", broker, 1883);
-    options.set_credentials("rhizo-edge", password);
+    options.set_credentials("rhizo-hub", password);
     options.set_clean_session(true);
     let (client, mut events) = AsyncClient::new(options, 256);
     let control = client.clone();

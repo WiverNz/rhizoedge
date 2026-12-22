@@ -21,7 +21,7 @@
 > than the dose.
 
 
-The Device Simulator is not a testing convenience. It is the component that
+The Node Simulator is not a testing convenience. It is the component that
 makes M0-M8 possible without hardware, and it is the reference implementation of
 the Node side of the protocol.
 
@@ -130,7 +130,7 @@ virtual_now = anchor_real + (real_now - anchor_real) * scale
 cycle with two 15-minute absorption waits completes in about six seconds.
 
 The scaled quantity is the Node's **monotonic** clock; its wall clock is the
-last applied `edge.time` plus that monotonic elapsed time, so published
+last applied `hub.time` plus that monotonic elapsed time, so published
 timestamps stay plausible UTC values anchored to a real Hub instant while
 running fast. There is no separate wall-clock anchor, because after the
 2026-08-26 pass a Node has no wall time of its own to anchor
@@ -200,7 +200,7 @@ originates at the Node must be reproducible on demand.
 | `--fault invalid-soil:<rate>` | emit out-of-range or `null` moisture |
 | `--fault stuck-sensor` | repeat one bit-identical reading forever |
 | `--fault clock-unsync` | report `clock_synced: false` |
-| `--fault clock-skew:<sec>` | offset `device_time_ms` |
+| `--fault clock-skew:<sec>` | offset `node_time_ms` |
 | `--fault leak` | assert the leak sensor |
 | `--fault tank-empty` | drive tank level to 0 |
 | `--fault pump-no-delivery` | run the pump but deliver no water |
@@ -218,7 +218,7 @@ override), which is also how `rhizo-devctl` and the VS Code simulation tasks
 discover it.
 
 The last two faults arrive with **battery power mode** in M5-021
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)). `--power-mode
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)). `--power-mode
 battery` makes the simulator sleep, wake, sample, connect, publish, and announce
 its next sleep on the accelerated clock, which is what gives SCEN-110…SCEN-117 a
 producer four milestones before firmware exists.
@@ -233,8 +233,8 @@ and neither may be reported as sleeping (SAFETY-021).
 ## 7. Configuration
 
 ```bash
-cargo run -p device-simulator -- \
-  --device-id plant-node-01 \
+cargo run -p node-simulator -- \
+  --node-id node-01 \
   --broker mqtt://localhost:1883 \
   --initial-moisture 42 \
   --drying-rate 0.06 \
@@ -257,7 +257,7 @@ faults for reproducible test runs.
 
 ## 8. Multi-Node operation
 
-One process per Node (`docker compose up --scale device-simulator=5` with a
+One process per Node (`docker compose up --scale node-simulator=5` with a
 Node id derived from the replica index). Separate processes rather than
 threads, because it reproduces independent connections, independent LWTs, and
 independent failure - which is what M13 needs to test.

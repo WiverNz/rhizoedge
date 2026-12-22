@@ -40,8 +40,8 @@ not recorded is gone.
 
 | Fact | Where | Durable? |
 |---|---|---|
-| Node identity, firmware, protocol version | `devices` | ✅ current state |
-| Node capabilities as declared | `device_capabilities` | ✅ current state |
+| Node identity, firmware, protocol version | `nodes` | ✅ current state |
+| Node capabilities as declared | `node_capabilities` | ✅ current state |
 | Plant identity, species, pot volume, soil | `plants`, **soft-deleted** (`deleted_at`) | ✅ - a deleted plant's history stays attributable |
 | Sensor bindings, roles, points | `sensor_bindings` | ⚠️ current state only |
 | Actuator binding | `actuator_bindings` | ⚠️ current state only |
@@ -50,7 +50,7 @@ not recorded is gone.
 
 The ⚠️ rows are deliberate. A binding change loses the *previous* binding, but
 every row that matters carries its own attribution at the time it was written:
-`watering_events.device_id`, `commands.device_id`, and `measurements.device_id`
+`watering_events.node_id`, `commands.node_id`, and `measurements.node_id`
 all record which hardware was actually involved. So "which Node watered this
 plant in March" is answerable from the events themselves and does not depend on
 the binding table's history. See §3 for what this does not cover.
@@ -96,17 +96,17 @@ them already existed.
 
 | Fact | Where |
 |---|---|
-| Node faults and their category | `device_events` (`kind`, `severity`, `detail_json`) |
-| Leak, tank, pump faults reported by a Node | `device_events`, plus the refusal reason on the command |
+| Node faults and their category | `node_events` (`kind`, `severity`, `detail_json`) |
+| Leak, tank, pump faults reported by a Node | `node_events`, plus the refusal reason on the command |
 | No-delivery detection | `LockoutReason::NoDeliveryDetected`, now in `plant_events` |
-| Sensor stuck / unhealthy | `sensor_stuck_state`, `device_events` |
-| Isolation periods, with duration | `device_isolation_periods` (`started_at`, `ended_at`, `duration_ms`) |
-| Isolated / reconciled transitions | `device_events` `device.isolated` / `device.reconciled` |
-| Connectivity and power mode, wake windows | `devices` (`connectivity_mode`, `power_mode`, `expected_wake_at`, `overdue_at`, `missed_wake_count`) |
+| Sensor stuck / unhealthy | `sensor_stuck_state`, `node_events` |
+| Isolation periods, with duration | `node_isolation_periods` (`started_at`, `ended_at`, `duration_ms`) |
+| Isolated / reconciled transitions | `node_events` `node.isolated` / `node.reconciled` |
+| Connectivity and power mode, wake windows | `nodes` (`connectivity_mode`, `power_mode`, `expected_wake_at`, `overdue_at`, `missed_wake_count`) |
 | Lost buffered Node history | `history_gaps` (SAFETY-020) |
 | Battery voltage and charge | `measurements`, kinds `battery_voltage` / `battery_percent` |
 
-`device_events`, `device_isolation_periods`, and `history_gaps` are never pruned.
+`node_events`, `node_isolation_periods`, and `history_gaps` are never pruned.
 `measurements` **are**, after 30 days by default, once summarized - see §3.
 
 ### Decisions and their reasons
@@ -128,13 +128,13 @@ is a transition log rather than a sampling of a constant.
 here. This is *configuration*, not history: assigning a Node to "Greenhouse 2,
 bench 4" a year from now loses nothing, because the assignment is a present-tense
 fact about where hardware is, and an operator can supply it retroactively. The
-identities a site would group - `device_id`, `plant_id`, `actuator_id` - are
+identities a site would group - `node_id`, `plant_id`, `actuator_id` - are
 already stable primary keys, so a later grouping layer attaches to them without
 touching anything below it. A zone entity is already reserved in
 [PRD 140](../prd/140-field-readiness.md) and M14-004.
 
 **Binding history.** Superseded bindings are not retained. The events that matter
-carry their own `device_id` at the time of writing (§2), so historical
+carry their own `node_id` at the time of writing (§2), so historical
 attribution does not depend on it. The residual loss is narrow: "this plant was
 served by Node A until March, then B" is not reconstructible from the binding
 table alone. If it becomes needed, [PRD 150](../prd/150-per-plant-adaptive-water-model.md)
@@ -171,10 +171,10 @@ Derivable **now**, from the tables above, with no schema change:
 | Number of safety blocks, by reason | `plant_events` `lockout_set`, `detail_json.reason` |
 | Time a plant spent blocked | `lockout_set` → `lockout_cleared` pairs |
 | Interventions: how often a person cleared a block | `lockout_cleared` with `cleared_by != 'auto'` |
-| Maintenance incidents | `lockout_set` where the reason is `leak`, `pump_fault`, `no_delivery_detected`, `tank_low`; plus `device_events` at `warning`/`critical` |
-| Node downtime | `device_isolation_periods.duration_ms`; `devices.missed_wake_count` |
+| Maintenance incidents | `lockout_set` where the reason is `leak`, `pump_fault`, `no_delivery_detected`, `tank_low`; plus `node_events` at `warning`/`critical` |
+| Node downtime | `node_isolation_periods.duration_ms`; `nodes.missed_wake_count` |
 | Lost Node history | `history_gaps` |
-| Sensor faults | `sensor_stuck_state`, `device_events` |
+| Sensor faults | `sensor_stuck_state`, `node_events` |
 | Why the system recommended what it did | `plant_recommendations.reasons_json` |
 
 Derivable **after Verified Watering** ([PRD 160](../prd/160-verified-watering.md)):

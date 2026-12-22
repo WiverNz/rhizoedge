@@ -1,7 +1,7 @@
 # Rhizo MQTT Protocol - v1
 
 **Status:** normative specification. This document is the contract. It is
-specific enough that the Device Simulator and the ESP32 firmware can be written
+specific enough that the Node Simulator and the ESP32 firmware can be written
 independently and interoperate.
 
 **Conformance language:** MUST / MUST NOT / SHOULD / MAY as in RFC 2119.
@@ -13,7 +13,7 @@ independently and interoperate.
 > typed measurement samples plus a separate `actuator` state topic
 > ([ADR-017](../adr/017-extensible-measurement-model.md)); a retained `policy`
 > topic and a Node→Hub `events` topic were added for offline autonomy
-> ([ADR-015](../adr/015-device-offline-autonomy.md)); and `device.status` now
+> ([ADR-015](../adr/015-node-offline-autonomy.md)); and `node.status` now
 > declares Node capabilities
 > ([ADR-016](../adr/016-plant-binding-and-policy-model.md)); and a live
 > `time` topic carries **Hub time synchronisation over MQTT**, replacing the
@@ -44,15 +44,15 @@ session would cause the broker to queue water commands for an offline Node and
 deliver the backlog on reconnect, which directly contradicts SAFETY-002.
 Retained messages are unaffected by session cleanliness.
 
-Client id MUST equal the `device_id` for Nodes. The Hub uses
-`rhizo-edge-{edge_id}`.
+Client id MUST equal the `node_id` for Nodes. The Hub uses
+`rhizo-hub-{hub_id}`.
 
 ---
 
 ## 2. Node ID grammar
 
 ```text
-device_id  =  ALPHANUM  1*30(ALPHANUM / "-")  ALPHANUM
+node_id  =  ALPHANUM  1*30(ALPHANUM / "-")  ALPHANUM
 ALPHANUM   =  %x61-7A / %x30-39            ; a-z 0-9
 ```
 
@@ -62,7 +62,7 @@ ALPHANUM   =  %x61-7A / %x30-39            ; a-z 0-9
 - MUST NOT contain `+`, `#`, `/`, or whitespace. This is a security requirement,
   not a style rule: such characters permit topic injection.
 
-A receiver MUST reject any message whose topic contains an invalid `device_id`.
+A receiver MUST reject any message whose topic contains an invalid `node_id`.
 
 ---
 
@@ -72,20 +72,20 @@ Base namespace: `rhizo/v1/`
 
 | Topic | Publisher | Subscriber | QoS | Retained |
 |---|---|---|---|---|
-| `rhizo/v1/devices/{id}/telemetry` | Node | Hub | 1 | no |
-| `rhizo/v1/devices/{id}/actuator` | Node | Hub | 1 | no |
-| `rhizo/v1/devices/{id}/events` | Node | Hub | 1 | no |
-| `rhizo/v1/devices/{id}/status` | Node | Hub | 1 | **yes** |
-| `rhizo/v1/devices/{id}/config` | Hub | Node | 1 | **yes** |
-| `rhizo/v1/devices/{id}/policy` | Hub | Node | 1 | **yes** |
-| `rhizo/v1/devices/{id}/time` | Hub | Node | 1 | **no - never** |
-| `rhizo/v1/devices/{id}/commands/water` | Hub | Node | 1 | no |
-| `rhizo/v1/devices/{id}/commands/tare` | Hub | Node | 1 | no |
-| `rhizo/v1/devices/{id}/commands/calibrate` | Hub | Node | 1 | no |
-| `rhizo/v1/devices/{id}/commands/light` | Hub | Node | 1 | no |
-| `rhizo/v1/devices/{id}/commands/result` | Node | Hub | 1 | no |
-| `rhizo/v1/devices/{id}/commands/result/ack` | Hub | Node | 1 | **no - never** |
-| `rhizo/v1/devices/{id}/events/ack` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/nodes/{id}/telemetry` | Node | Hub | 1 | no |
+| `rhizo/v1/nodes/{id}/actuator` | Node | Hub | 1 | no |
+| `rhizo/v1/nodes/{id}/events` | Node | Hub | 1 | no |
+| `rhizo/v1/nodes/{id}/status` | Node | Hub | 1 | **yes** |
+| `rhizo/v1/nodes/{id}/config` | Hub | Node | 1 | **yes** |
+| `rhizo/v1/nodes/{id}/policy` | Hub | Node | 1 | **yes** |
+| `rhizo/v1/nodes/{id}/time` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/nodes/{id}/commands/water` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/commands/tare` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/commands/calibrate` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/commands/light` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/commands/result` | Node | Hub | 1 | no |
+| `rhizo/v1/nodes/{id}/commands/result/ack` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/nodes/{id}/events/ack` | Hub | Node | 1 | **no - never** |
 
 **`telemetry` carries a batch**, not one measurement kind. One message per
 sampling cycle, so the sample set shares one envelope and one deduplication key
@@ -95,7 +95,7 @@ variant, not a topic.
 **`policy` is separate from `config`** deliberately. Both are retained and
 versioned, but `config` tunes a Node while `policy` authorises it to act
 alone; they have different validation, different rollback semantics, and very
-different safety weight ([ADR-015](../adr/015-device-offline-autonomy.md) §7).
+different safety weight ([ADR-015](../adr/015-node-offline-autonomy.md) §7).
 
 **`events` is Node→Hub replay** of history buffered while isolated. It is not
 a second telemetry channel: it carries events that already happened, with
@@ -149,17 +149,17 @@ stated twice: here, and in the retention rules below.
 
 ### Subscriptions
 
-- The Hub subscribes to `rhizo/v1/devices/+/#`.
+- The Hub subscribes to `rhizo/v1/nodes/+/#`.
 - A Node MUST subscribe to exactly these **nine exact topics**, and to no
   wildcard:
 
   | | |
   |---|---|
-  | `rhizo/v1/devices/{own_id}/config` | `rhizo/v1/devices/{own_id}/commands/water` |
-  | `rhizo/v1/devices/{own_id}/policy` | `rhizo/v1/devices/{own_id}/commands/tare` |
-  | `rhizo/v1/devices/{own_id}/time` | `rhizo/v1/devices/{own_id}/commands/calibrate` |
-  | `rhizo/v1/devices/{own_id}/events/ack` | `rhizo/v1/devices/{own_id}/commands/result/ack` |
-  | | `rhizo/v1/devices/{own_id}/commands/light` |
+  | `rhizo/v1/nodes/{own_id}/config` | `rhizo/v1/nodes/{own_id}/commands/water` |
+  | `rhizo/v1/nodes/{own_id}/policy` | `rhizo/v1/nodes/{own_id}/commands/tare` |
+  | `rhizo/v1/nodes/{own_id}/time` | `rhizo/v1/nodes/{own_id}/commands/calibrate` |
+  | `rhizo/v1/nodes/{own_id}/events/ack` | `rhizo/v1/nodes/{own_id}/commands/result/ack` |
+  | | `rhizo/v1/nodes/{own_id}/commands/light` |
 
 - A Node MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`, or
   `commands/result`, all of which it publishes.
@@ -207,10 +207,10 @@ Every payload on every topic is a JSON object with this envelope:
   "v": 1,
   "kind": "telemetry.batch",
   "message_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a20",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "boot_id": "018fd6b0-1122-4000-8000-aabbccddeeff",
   "sequence": 81273,
-  "device_time_ms": 1756121400000,
+  "node_time_ms": 1756121400000,
   "clock_synced": true,
   "data": { }
 }
@@ -223,11 +223,11 @@ Every payload on every topic is a JSON object with this envelope:
 | `v` | integer | yes | MUST be `1`. A receiver MUST reject any other value. |
 | `kind` | string | yes | see §5; MUST match the topic |
 | `message_id` | UUID string | yes | **UUIDv7**; globally unique transport identity |
-| `device_id` | string | yes | MUST equal the `device_id` in the topic |
+| `node_id` | string | yes | MUST equal the `node_id` in the topic |
 | `boot_id` | UUID string | yes for Node→Hub | regenerated at every Node boot |
 | `sequence` | integer ≥ 0 | yes for Node→Hub | monotonically increasing within a `boot_id` |
-| `device_time_ms` | integer | no | Unix epoch ms UTC; advisory only |
-| `clock_synced` | boolean | yes for Node→Hub | `false` means `device_time_ms` is meaningless |
+| `node_time_ms` | integer | no | Unix epoch ms UTC; advisory only |
+| `clock_synced` | boolean | yes for Node→Hub | `false` means `node_time_ms` is meaningless |
 | `data` | object | yes | kind-specific payload |
 
 Notes:
@@ -235,9 +235,9 @@ Notes:
 - **`message_id` MUST be UUIDv7.** Time-ordered ids sort usefully as a primary
   key and give a cheap consistency check on Node clocks. A Node without a
   synced clock MAY emit UUIDv4 and MUST set `clock_synced: false`.
-- **`device_id` is duplicated** in the payload deliberately. A receiver MUST
-  reject a message where the payload `device_id` differs from the topic
-  `device_id` - the mismatch indicates misrouting or spoofing, and guessing is
+- **`node_id` is duplicated** in the payload deliberately. A receiver MUST
+  reject a message where the payload `node_id` differs from the topic
+  `node_id` - the mismatch indicates misrouting or spoofing, and guessing is
   worse than refusing.
 - **`sequence` is not the dedup key.** It is used only for gap and regression
   detection. A Node that reboots may legitimately reuse a sequence value.
@@ -309,7 +309,7 @@ Rules:
 - `battery_voltage` and `battery_percent` are **advisory telemetry and nothing
   more**. They are chartable and alertable like any other kind, and no watering
   or safety decision may read them
-  ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7). A Node that
+  ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §7). A Node that
   cannot measure them omits them entirely - **absent, never zero, never a
   guess** - and `battery_percent` is published only from a configured chemistry
   curve, for the same reason an uncalibrated probe publishes `null`.
@@ -327,10 +327,10 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 {
   "v": 1, "kind": "telemetry.batch",
   "message_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a20",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "boot_id": "018fd6b0-1122-4000-8000-aabbccddeeff",
   "sequence": 81273,
-  "device_time_ms": 1756121400000,
+  "node_time_ms": 1756121400000,
   "clock_synced": true,
   "data": {
     "batch_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a21",
@@ -359,7 +359,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 |---|---|---|---|
 | `batch_id` | UUID | yes | groups the cycle; stored so charts can align samples |
 | `samples` | array | yes | 1-64 entries; an empty batch MUST NOT be published |
-| `samples[].point` | string | no, default `"default"` | device_id grammar; e.g. `depth_30cm`, `ambient` |
+| `samples[].point` | string | no, default `"default"` | node_id grammar; e.g. `depth_30cm`, `ambient` |
 | `samples[].kind` | string | yes | §5.1 |
 | `samples[].value` | number \| boolean \| null | yes | `null` means "read failed"; see below |
 | `samples[].unit` | string | yes | MUST match the kind's canonical unit |
@@ -383,11 +383,11 @@ Normative behaviour:
   across messages breaks batch atomicity and is a conformance failure.
 - **A batch buffered while disconnected SHOULD carry `age_ms`.** It is exact
   within one boot whether or not the clock was ever synchronised, so a reading
-  taken offline before the first `edge.time` keeps its place. The Hub stores
-  the reading at `device_time_ms - age_ms` when the envelope says
+  taken offline before the first `hub.time` keeps its place. The Hub stores
+  the reading at `node_time_ms - age_ms` when the envelope says
   `clock_synced: true`, otherwise at its own arrival time minus `age_ms`, which
   is late by the transit time only. Never later than arrival. It records which
-  in `time_basis` (`device_clock`, `arrival_offset`, or `arrival` for a batch
+  in `time_basis` (`node_clock`, `arrival_offset`, or `arrival` for a batch
   without `age_ms`), so a reconstructed time is never presented as measured.
   A batch from an earlier boot cannot be placed this way; the bench ring is in
   RAM and does not survive a reboot.
@@ -408,10 +408,10 @@ not a measurement, which is why it is not in the batch.
 }
 ```
 
-### 5.4 `device.events` → `events` (Node → Hub)
+### 5.4 `node.events` → `events` (Node → Hub)
 
 Replay of history buffered while the Node was isolated
-([ADR-015](../adr/015-device-offline-autonomy.md) §6, §8). Sent in batches after
+([ADR-015](../adr/015-node-offline-autonomy.md) §6, §8). Sent in batches after
 reconnection, oldest first.
 
 ```json
@@ -419,17 +419,17 @@ reconnection, oldest first.
   "replay": true,
   "complete": false,
   "events": [
-    { "event_id": "018fd7c0-…", "device_seq": 4411, "tier": "audit",
+    { "event_id": "018fd7c0-…", "node_seq": 4411, "tier": "audit",
       "kind": "watering.offline_autonomous",
-      "monotonic_ms": 8814000, "device_time_ms": null,
+      "monotonic_ms": 8814000, "node_time_ms": null,
       "detail": { "plant_id": "monstera-01", "policy_version": 7,
                   "delivered_ml": 35.0,
                   "trigger_value": 26.4, "duration_ms": 4270 } },
-    { "event_id": "018fd7c1-…", "device_seq": 4412, "tier": "audit",
+    { "event_id": "018fd7c1-…", "node_seq": 4412, "tier": "audit",
       "kind": "offline.refused",
       "monotonic_ms": 32400000,
       "detail": { "reason": "tank_unknown" } },
-    { "event_id": "018fd7c2-…", "device_seq": 4413, "tier": "audit",
+    { "event_id": "018fd7c2-…", "node_seq": 4413, "tier": "audit",
       "kind": "history.gap",
       "detail": { "from_seq": 4100, "to_seq": 4380,
                   "lost_count": 281, "lost_tier": "telemetry" } }
@@ -442,13 +442,13 @@ reconnection, oldest first.
 | `replay` | boolean | `true` for buffered history, `false` for live events |
 | `complete` | boolean | `true` on the final batch of this replay attempt; sender framing only, not proof of a contiguous committed prefix or safe reconciliation |
 | `events[].event_id` | UUID | generated **once** at buffering time; MUST be stable across every replay |
-| `events[].device_seq` | integer | strictly increasing for the lifetime of the Node, across reboots; used to detect gaps and to acknowledge (§5.13) |
+| `events[].node_seq` | integer | strictly increasing for the lifetime of the Node, across reboots; used to detect gaps and to acknowledge (§5.13) |
 | `prefix` | object \| absent | where this batch starts in the Node buffer (§5.13); optional, absent from Nodes built before it |
-| `prefix.acked_through_device_seq` | integer \| null | every event at or below it was acknowledged and is no longer held; `null` if none was |
-| `prefix.after_device_seq` | integer \| null | every event at or below it is acknowledged or in an earlier batch of this replay; `null` if the batch starts the Node's history |
+| `prefix.acked_through_node_seq` | integer \| null | every event at or below it was acknowledged and is no longer held; `null` if none was |
+| `prefix.after_node_seq` | integer \| null | every event at or below it is acknowledged or in an earlier batch of this replay; `null` if the batch starts the Node's history |
 | `events[].tier` | string | `audit` \| `telemetry` |
 | `events[].monotonic_ms` | integer | elapsed since boot - always meaningful |
-| `events[].device_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
+| `events[].node_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
 
 Normative behaviour:
 
@@ -482,8 +482,8 @@ Normative behaviour:
   repeating costs bandwidth and nothing else, while discarding on a guess loses
   history permanently.
 - A `history.gap` event MUST be emitted whenever eviction loses events, carrying
-  the lost `device_seq` range and count (SAFETY-020).
-- **A `history.gap` marker takes its `device_seq` when it is first sent, not
+  the lost `node_seq` range and count (SAFETY-020).
+- **A `history.gap` marker takes its `node_seq` when it is first sent, not
   when the loss occurs.** A run of losses is accumulated locally - range widened
   and count raised - for as long as it has not been transmitted; the moment it
   enters a replay batch it is fixed and never changes again, and any later loss
@@ -511,17 +511,17 @@ Normative behaviour:
   no provable contiguous prefix; that state remains unacknowledgeable and MUST
   NOT be considered safely reconciled merely because `complete` is true.
 
-### 5.5 `device.status` → `status` (retained)
+### 5.5 `node.status` → `status` (retained)
 
 Published retained on connect, on config change, and at least every
 `5 × telemetry_interval` as a heartbeat.
 
 ```json
 {
-  "v": 1, "kind": "device.status",
-  "message_id": "018fd6c4-…", "device_id": "plant-node-01",
+  "v": 1, "kind": "node.status",
+  "message_id": "018fd6c4-…", "node_id": "node-01",
   "boot_id": "018fd6b0-…", "sequence": 1,
-  "device_time_ms": 1756121400000, "clock_synced": true,
+  "node_time_ms": 1756121400000, "clock_synced": true,
   "data": {
     "boot_generation": 42,
     "status": "online",
@@ -590,13 +590,13 @@ short-lived transport marker has been pruned.
 #### Capabilities - normative
 
 `capabilities` is how a Node **declares** what it can do. The Hub MUST NOT
-assume any capability that was not declared: `device == pump controller` is not
+assume any capability that was not declared: `node == pump controller` is not
 an assumption this protocol permits
 ([ADR-016](../adr/016-plant-binding-and-policy-model.md)).
 
 | Field | Rules |
 |---|---|
-| `sensors[].sensor_id` | device_id grammar; stable across reboots; unique per Node |
+| `sensors[].sensor_id` | node_id grammar; stable across reboots; unique per Node |
 | `sensors[].kinds` | the measurement kinds this sensor can produce (§5.1) |
 | `sensors[].point` | default measurement point for its samples |
 | `sensors[].calibrated` | absent means "not applicable"; `false` means samples will carry `quality: "uncalibrated"` |
@@ -619,7 +619,7 @@ alone for six hours" after a reconnection.
 
 The `power` block is optional and reports the Node's own view of its power
 mode, all of it **advisory** in the same sense as `connectivity`
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §2).
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §2).
 
 | Field | Meaning |
 |---|---|
@@ -644,14 +644,14 @@ safety or watering. Times are milliseconds since the firmware started.
 | `sensor_errors` | failed soil reads in the last sample |
 | `telemetry_acked` | the broker acknowledged this wake's telemetry |
 
-The Hub stores the whole `power` block in the detail of its `device_slept` and
-`device_woke` events. A new `boot_id` with `wake_reason: "timer"` is a wake and
-not a `device_restart`.
+The Hub stores the whole `power` block in the detail of its `node_slept` and
+`node_woke` events. A new `boot_id` with `wake_reason: "timer"` is a wake and
+not a `node_restart`.
 
 **`expected_wake_ms` MUST NOT be applied to any clock, by anything.** It appears
 on a *retained* message, and a retained timestamp applied to a clock is precisely
 the failure the `time` topic's retention prohibition exists to prevent (§3). Only
-`edge.time`, which is never retained, sets a clock. The Hub derives the
+`hub.time`, which is never retained, sets a clock. The Hub derives the
 authoritative wake window from its own `received_at` plus the interval it
 configured, so a Node with a wrong clock cannot make itself look punctual -
 the same reasoning that makes staleness use `received_at` (SAFETY-005).
@@ -662,7 +662,7 @@ its RTC counter measured the elapsed time, from a reset, where it did not
 
 A `power` block that is absent declares nothing, and an unrecognised `mode`
 declares `always_on`. The two are **not** the same: absence is what a v1 status
-written before [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
+written before [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)
 carries, and it leaves whatever the Hub already knew about the Node alone; an
 unrecognised mode is an explicit declaration and retires any battery state the
 Node had. Both resolve towards *stays reachable*, which is the SAFETY-012
@@ -672,7 +672,7 @@ Neither `wake_interval_seconds` nor any other field of this block is a safety
 input. `wake_interval_seconds` describes the Node's *liveness* cadence and is
 bounded where it is consumed; the freshness threshold that decides whether a
 measurement may be acted upon derives from the configured telemetry interval and
-never from a power field (SAFETY-005, [PRD 040](../prd/040-device-registry-and-health.md)
+never from a power field (SAFETY-005, [PRD 040](../prd/040-node-registry-and-health.md)
 F-040-26).
 
 ### 5.6 Last Will and Testament
@@ -680,7 +680,7 @@ F-040-26).
 Every Node MUST configure an LWT at connect time:
 
 ```text
-topic  : rhizo/v1/devices/{device_id}/status
+topic  : rhizo/v1/nodes/{node_id}/status
 qos    : 1
 retain : true
 payload:
@@ -688,9 +688,9 @@ payload:
 
 ```json
 {
-  "v": 1, "kind": "device.status",
+  "v": 1, "kind": "node.status",
   "message_id": "<UUID generated at connect time>",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "boot_id": "018fd6b0-…", "sequence": 0,
   "clock_synced": false,
   "data": { "boot_generation": 42, "status": "offline", "reason": "connection_lost" }
@@ -707,7 +707,7 @@ On a clean disconnect a Node SHOULD publish `status: offline` with
 
 #### Announced sleep - normative
 
-A Node entering deep sleep MUST publish a retained `device.status` with
+A Node entering deep sleep MUST publish a retained `node.status` with
 `status: "offline"`, `reason: "sleeping"`, and its `power` block **before**
 disconnecting, and MUST observe the QoS 1 acknowledgement first. This replaces
 the retained online status, so a fresh subscriber sees a sleeping Node rather
@@ -734,13 +734,13 @@ announcement opens a wake window, and the window is bounded by the Hub's own
 clock - so a sleeping Node that stops waking surfaces as absent rather than
 hiding in the sleep state indefinitely.
 
-### 5.7 `device.config` → `config` (retained, Hub → Node)
+### 5.7 `node.config` → `config` (retained, Hub → Node)
 
 ```json
 {
-  "v": 1, "kind": "device.config",
+  "v": 1, "kind": "node.config",
   "message_id": "018fd7a0-…",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "data": {
     "config_version": 7,
     "telemetry_interval_seconds": 300,
@@ -775,7 +775,7 @@ hiding in the sleep state indefinitely.
 
 The whole `power` block is **optional**, and its absence means `always_on` -
 today's behaviour, and the behaviour of every Node built before the block
-existed ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §5).
+existed ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §5).
 
 An **unrecognised `mode` MUST decode to `always_on`**, not to an error and not to
 `battery`. Sleeping is the branch that makes a Node unreachable, so uncertainty
@@ -798,9 +798,9 @@ Node behaviour:
 
 1. On receipt, validate. An invalid config MUST be rejected and the previously
    applied config retained; the Node reports the old
-   `applied_config_version` and publishes a `device.status` unchanged.
+   `applied_config_version` and publishes a `node.status` unchanged.
 2. A valid config is persisted to NVS and applied.
-3. `applied_config_version` in the next `device.status` MUST reflect it.
+3. `applied_config_version` in the next `node.status` MUST reflect it.
 4. A config with `config_version` less than or equal to the applied version MUST
    be ignored (protects against retained-message replay after a rollback).
 
@@ -818,7 +818,7 @@ does not recognise, so an attempt to smuggle `max_ml_per_run` has no effect.
 {
   "v": 1, "kind": "command.water",
   "message_id": "018fd7b1-…",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "data": {
     "command_id": "018fd7b1-4c2e-7f10-a3b8-9d1e2f304050",
     "requested_ml": 40.0,
@@ -868,7 +868,7 @@ The Node MUST evaluate these checks in this order and MUST publish a
 12. run_ms = effective_ml / pump.ml_per_second * 1000
     if run_ms > FIRMWARE_MAX_RUN_SECONDS * 1000
         → CLAMP run_ms, recompute effective_ml, set clamped = true [SAFETY-007]
-13a. the device's durable pending-result ledger is saturated
+13a. the node's durable pending-result ledger is saturated
         → reject(result_ledger_full)     [SAFETY-006, ADR-014]
 13b. less than pump.cooldown_seconds since the last pump run
         → reject(cooldown_active)
@@ -953,7 +953,7 @@ synthetic_ml := run_seconds × config.pump.ml_per_second
 ```
 
 where `pump.ml_per_second` is the value from the currently applied
-`device.config` (§5.6) - the same figure the Node uses to time an ordinary
+`node.config` (§5.6) - the same figure the Node uses to time an ordinary
 dose. The synthetic volume is what the gate sees as `requested_ml`; the
 `command_id`, `issued_at_ms`, and `expires_at_ms` are the calibration's own.
 
@@ -985,9 +985,9 @@ prove something about only one of them.
 {
   "v": 1, "kind": "command.result",
   "message_id": "018fd7b5-…",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "boot_id": "018fd6b0-…", "sequence": 81275,
-  "device_time_ms": 1756121506120, "clock_synced": true,
+  "node_time_ms": 1756121506120, "clock_synced": true,
   "data": {
     "command_id": "018fd7b1-4c2e-7f10-a3b8-9d1e2f304050",
     "status": "completed",
@@ -997,7 +997,7 @@ prove something about only one of them.
     "clamped": false,
     "reason": null,
     "delivered_today_ml": 130.0,
-    "origin": "edge_command"
+    "origin": "hub_command"
   }
 }
 ```
@@ -1070,16 +1070,16 @@ acknowledgement from the Hub establishes that.
 
 ---
 
-### 5.11 `device.policy` → `policy` (retained, Hub → Node)
+### 5.11 `node.policy` → `policy` (retained, Hub → Node)
 
 The offline policy a Node may act on when isolated
-([ADR-015](../adr/015-device-offline-autonomy.md)). One message carries the
+([ADR-015](../adr/015-node-offline-autonomy.md)). One message carries the
 policies for every plant this Node serves.
 
 ```json
 {
-  "v": 1, "kind": "device.policy",
-  "message_id": "018fd7a1-…", "device_id": "plant-node-01",
+  "v": 1, "kind": "node.policy",
+  "message_id": "018fd7a1-…", "node_id": "node-01",
   "data": {
     "policies": [
       {
@@ -1158,7 +1158,7 @@ MUST NOT begin using a policy before activation completes (SAFETY-019):
 3. write to staging with CRC
 4. read back and verify CRC   failure ⇒ keep active policy, report, STOP
 5. atomically activate
-6. persist and report applied_policy_versions in device.status
+6. persist and report applied_policy_versions in node.status
 ```
 
 Further requirements:
@@ -1176,7 +1176,7 @@ Further requirements:
   omitted plant retains its last policy, because a dropped MQTT message must not
   be able to silently disable - or silently enable - autonomy.
 
-### 5.12 `edge.time` → `time` (Hub → Node, **never retained**)
+### 5.12 `hub.time` → `time` (Hub → Node, **never retained**)
 
 The Node's wall clock is synchronised from the Hub over the MQTT connection it
 already has. There is no NTP client on the Node and no NTP daemon on the Hub
@@ -1184,48 +1184,48 @@ already has. There is no NTP client on the Node and no NTP daemon on the Hub
 
 ```json
 {
-  "v": 1, "kind": "edge.time",
+  "v": 1, "kind": "hub.time",
   "message_id": "018fd8b2-…",
-  "device_id": "plant-node-01",
-  "data": { "edge_time_ms": 1756121400123 }
+  "node_id": "node-01",
+  "data": { "hub_time_ms": 1756121400123 }
 }
 ```
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
-| `edge_time_ms` | integer | yes | the Hub's wall clock, Unix epoch ms UTC, sampled at publish time |
+| `hub_time_ms` | integer | yes | the Hub's wall clock, Unix epoch ms UTC, sampled at publish time |
 
 #### Triggering - normative
 
-No request topic exists. The Node's retained `device.status` already announces
+No request topic exists. The Node's retained `node.status` already announces
 it, and that is the Hub's trigger:
 
-1. On receiving **any** `device.status` from a Node, the Hub MUST publish
-   `edge.time` to that Node.
-2. While a Node is online, the Hub MUST publish `edge.time` to it at least
+1. On receiving **any** `node.status` from a Node, the Hub MUST publish
+   `hub.time` to that Node.
+2. While a Node is online, the Hub MUST publish `hub.time` to it at least
    every `TIME_SYNC_INTERVAL_SECONDS`.
 3. A Node holding no valid synchronisation SHOULD republish its retained
-   `device.status` (carrying `clock_synced: false`) at most once every 60 s until
+   `node.status` (carrying `clock_synced: false`) at most once every 60 s until
    it is synchronised. The existing status message is the request; adding a
    dedicated request topic would be a second way to say the same thing.
 
 #### Applying a synchronisation - normative
 
 ```text
-on receipt of edge.time:
-  if edge_time_ms <= last_applied_edge_time_ms
+on receipt of hub.time:
+  if hub_time_ms <= last_applied_hub_time_ms
       → stale or duplicate
       → IGNORE: do not set the wall clock,
-                do not update last_applied_edge_time_ms,
+                do not update last_applied_hub_time_ms,
                 and MUST NOT update synced_at_monotonic
   else:                                       -- strictly newer
-      set wall clock from edge_time_ms
-      last_applied_edge_time_ms := edge_time_ms
+      set wall clock from hub_time_ms
+      last_applied_hub_time_ms := hub_time_ms
       synced_at_monotonic       := monotonic_now
 ```
 
 The rule is **strictly increasing**, not merely non-decreasing, and the
-difference matters. MQTT QoS 1 permits redelivery, so the same `edge_time_ms`
+difference matters. MQTT QoS 1 permits redelivery, so the same `hub_time_ms`
 can arrive any number of times. If an equal value refreshed
 `synced_at_monotonic`, a single captured or redelivered message replayed
 indefinitely would hold `clock_synced` true forever while the Node learned
@@ -1234,7 +1234,7 @@ arrival*, not *synchronisation freshness*. **Only a strictly newer Hub timestamp
 may extend the validity window.**
 
 Refusing to go backwards fails in the safe direction for the other half of the
-rule: an older `edge.time` arriving after a newer one - MQTT gives no ordering
+rule: an older `hub.time` arriving after a newer one - MQTT gives no ordering
 guarantee across a reconnect - would move the Node clock backwards and make
 expired commands look valid again. A Node clock slightly *ahead* of the Hub
 expires commands sooner, which is conservative.
@@ -1244,7 +1244,7 @@ every `TIME_SYNC_INTERVAL_SECONDS`, two genuinely distinct synchronisations
 practically never carry an equal millisecond value, so the strict rule costs
 nothing in normal operation.
 
-The Node treats `edge_time_ms` as the time at **receipt**. The resulting error
+The Node treats `hub_time_ms` as the time at **receipt**. The resulting error
 is one-way broker latency - milliseconds on a LAN, three orders of magnitude
 inside `MAX_CLOCK_SKEW_SECONDS`. **No round-trip estimation, offset filtering, or
 NTP-style discipline is required or permitted**; this mechanism only has to be
@@ -1281,10 +1281,10 @@ agrees about the time.
   only actuation on Hub authority that is withheld.
 - Losing MQTT means losing synchronisation refresh. Offline autonomy is
   unaffected because it runs on the monotonic clock
-  ([ADR-015](../adr/015-device-offline-autonomy.md)) - but on reconnect, Hub
-  commands stay refused until a fresh `edge.time` is applied.
+  ([ADR-015](../adr/015-node-offline-autonomy.md)) - but on reconnect, Hub
+  commands stay refused until a fresh `hub.time` is applied.
 - The Hub MUST NOT assume a reconnecting Node is synchronised. It learns the
-  Node's own view from `clock_synced` in `device.status`.
+  Node's own view from `clock_synced` in `node.status`.
 
 ---
 
@@ -1298,23 +1298,23 @@ buffer can be emptied.
 {
   "v": 1, "kind": "event.ack",
   "message_id": "018fd8c0-…",
-  "device_id": "plant-node-01",
-  "data": { "boot_id": "018fd6b0-…", "through_device_seq": 4413 }
+  "node_id": "node-01",
+  "data": { "boot_id": "018fd6b0-…", "through_node_seq": 4413 }
 }
 ```
 
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `boot_id` | UUID | yes | the Node boot this acknowledgement is addressed to |
-| `through_device_seq` | integer | yes | every event at or below this `device_seq` is durably committed on the Hub |
+| `through_node_seq` | integer | yes | every event at or below this `node_seq` is durably committed on the Hub |
 
 #### Cumulative, not a list - normative
 
-`through_device_seq` is a **prefix**: it says "everything up to and including
+`through_node_seq` is a **prefix**: it says "everything up to and including
 this sequence is committed", not "these particular events are committed". A list
 of `event_id`s would be the obvious alternative and is the wrong shape here.
 
-A Node buffer is bounded and a replay is built as `device_seq`-ordered slices
+A Node buffer is bounded and a replay is built as `node_seq`-ordered slices
 of the whole buffer, so every batch the Hub can commit *is* a prefix - the
 information a list would carry beyond a prefix does not exist. Against that, a
 list grows with the backlog, so the acknowledgement for the worst outage is the
@@ -1330,7 +1330,7 @@ degrades to a no-op rather than to partial deletion.
   optimistically before a commit that may still fail, tells the Node to delete
   history the Hub does not have. The order is: receive → persist → commit →
   acknowledge.
-- `through_device_seq` MUST be the highest sequence such that every event at or
+- `through_node_seq` MUST be the highest sequence such that every event at or
   below it has been committed. If a batch is committed out of order - which QoS
   1 permits - the Hub acknowledges only up to the last contiguous sequence, and
   the Node keeps replaying the rest. A prefix that skips a hole is a lie about
@@ -1341,13 +1341,13 @@ degrades to a no-op rather than to partial deletion.
   correct; batching costs a round-trip, per-batch costs a message.
 - **With a `prefix`, the prefix is counted from where the batch says it
   starts.** The Hub takes the higher of its own progress for this boot and
-  `acked_through_device_seq`. If `after_device_seq` is at or below that, or
+  `acked_through_node_seq`. If `after_node_seq` is at or below that, or
   `null`, every event of the batch extends the prefix through its highest
-  `device_seq`. Otherwise the batch adds nothing, and the Node replays it
+  `node_seq`. Otherwise the batch adds nothing, and the Node replays it
   again. Sequences missing inside a buffer were evicted on the Node and are
   reported by a `history.gap` marker, so they are no hole. A `prefix` that
   contradicts its own events is ignored. A Hub that never acknowledged up to
-  `acked_through_device_seq` itself records `history_unavailable` once: an
+  `acked_through_node_seq` itself records `history_unavailable` once: an
   earlier database acknowledged those events, and the Node no longer has
   them.
 
@@ -1357,8 +1357,8 @@ degrades to a no-op rather than to partial deletion.
   The M10 bench node replayed four events about three times a second for hours
   for exactly this reason. A batch without `prefix` keeps the rule below.
 - **When the Hub holds no contiguous prefix, it publishes no `event.ack` at
-  all.** `device_seq` is zero-based, so 0 is a real sequence and cannot double
-  as "nothing committed"; a Node receiving `through_device_seq: 0` discards
+  all.** `node_seq` is zero-based, so 0 is a real sequence and cannot double
+  as "nothing committed"; a Node receiving `through_node_seq: 0` discards
   sequence 0. This is reachable whenever a Node's remaining buffer starts
   above everything the Hub holds - after the Hub lost its replay progress, or
   where the events below the buffer were acknowledged to an earlier Hub. The
@@ -1376,18 +1376,18 @@ On receiving an `event.ack`, a Node:
 
 1. **MUST ignore it if `boot_id` is not the Node's current `boot_id`.** A
    delayed acknowledgement from an earlier boot says nothing about the history
-   this boot holds, and `device_seq` continues across reboots, so honouring one
+   this boot holds, and `node_seq` continues across reboots, so honouring one
    would delete events buffered since it was sent.
-2. **MUST ignore it if `through_device_seq` exceeds the highest `device_seq` the
+2. **MUST ignore it if `through_node_seq` exceeds the highest `node_seq` the
    Node has ever allocated**, and MUST NOT clamp it to that highest value. A
    sequence the Node never issued cannot have been committed by anyone; the
    acknowledgement is corrupt or misaddressed, and clamping would turn that into
    "delete everything". Nothing is deleted and nothing is recorded.
-3. **MUST ignore it if `through_device_seq` is at or below one already applied.**
+3. **MUST ignore it if `through_node_seq` is at or below one already applied.**
    Acknowledgement only moves forward. A duplicate is a no-op; a lower one is
    not a rewind.
-4. Otherwise, discards every buffered event with `device_seq <= through_device_seq`
-   and records `through_device_seq` as the highest applied.
+4. Otherwise, discards every buffered event with `node_seq <= through_node_seq`
+   and records `through_node_seq` as the highest applied.
 
 - The discard and the record MUST be one durable step. A Node that recorded
   the acknowledgement without discarding would replay events it has already
@@ -1428,7 +1428,7 @@ a Node the broker's acknowledgement, not the Hub's.**
 {
   "v": 1, "kind": "command.result.ack",
   "message_id": "018fd8c0-…",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "data": { "command_id": "018fd7b1-4c2e-7f10-a3b8-9d1e2f304050" }
 }
 ```
@@ -1440,7 +1440,7 @@ a Node the broker's acknowledgement, not the Hub's.**
 #### Per `command_id`, not cumulative - normative
 
 §5.13 can acknowledge a **prefix** because replayed events carry a total order,
-`device_seq`. Results have no such order: a `command_id` is a UUID minted by
+`node_seq`. Results have no such order: a `command_id` is a UUID minted by
 whoever issued the command, and two results may be committed in either order.
 The acknowledgement therefore names exactly the result it covers.
 
@@ -1550,10 +1550,10 @@ The Hub:
 The dedup marker and the message's effects MUST share one transaction, so a
 crash cannot make one durable without the other (SAFETY-001, SAFETY-010).
 
-For `device.status`, the independent logical order is
+For `node.status`, the independent logical order is
 `(boot_generation, sequence)` for normal publications plus the fixed LWT
 `message_id` for the current boot. A logically old status is a no-op and MUST
-NOT refresh `last_seen_at`. Its receipt still triggers the live `edge.time`
+NOT refresh `last_seen_at`. Its receipt still triggers the live `hub.time`
 response required by §5.10; response ownership is independent of projection
 acceptance.
 
@@ -1561,7 +1561,7 @@ The Node deduplicates water commands on `command_id`, keeping the last 16 in
 NVS with their outcomes. A repeat MUST re-publish the stored result and MUST NOT
 actuate.
 
-`(device_id, boot_id, sequence)` MUST NOT be used as a dedup key. It is used
+`(node_id, boot_id, sequence)` MUST NOT be used as a dedup key. It is used
 only to detect gaps and regressions, which are recorded as diagnostic events.
 
 **Replayed offline events** (§5.4) deduplicate durably on their Node-generated
@@ -1602,16 +1602,16 @@ Receivers MUST NOT assume ordered delivery. Specifically:
    publishes, and `commands/result/ack` is a distinct exact topic from
    `commands/result`.
 4. Publish retained `status: online`. This is what triggers the Hub to publish
-   `edge.time` (§5.12); until one is applied, the Node MUST refuse water
+   `hub.time` (§5.12); until one is applied, the Node MUST refuse water
    commands with `clock_unsynced`.
 5. Resume telemetry on schedule. A Node MUST NOT flush a backlog of buffered
    telemetry beyond its bounded ring.
 6. Republish every `command.result` still held in NVS - that is, every result
    no `command.result.ack` has retired (§5.14), not merely those that failed to
    publish.
-7. **Replay buffered offline events** (§5.4) in `device_seq` order, in batches,
+7. **Replay buffered offline events** (§5.4) in `node_seq` order, in batches,
    setting `"complete": true` on the final batch. Any accumulated `history.gap`
-   is sealed and takes its `device_seq` at this point (§5.4). Events MUST be
+   is sealed and takes its `node_seq` at this point (§5.4). Events MUST be
    retained until an `event.ack` (§5.13) covers them - not merely until the
    broker has acked the publish. The same rule governs results: **the broker's
    publish ack retires neither.**
@@ -1630,7 +1630,7 @@ Receivers MUST NOT assume ordered delivery. Specifically:
    dose delivered moments ago is exactly the failure SAFETY-016 prevents.
 5. **Publish `event.ack` (§5.13) only after the transaction persisting the
    replayed events has committed**, covering the highest contiguous
-   `device_seq`. Acknowledging earlier tells a Node with a bounded buffer to
+   `node_seq`. Acknowledging earlier tells a Node with a bounded buffer to
    delete history the Hub does not have.
 6. Republish the retained `policy` if the broker may have lost retained state,
    detected the same way as for `config`.
@@ -1711,7 +1711,7 @@ found by tracing existing guarantees rather than by a failing test, and both
 were places where v1 relied on a property MQTT does not have.
 
 *Added:* the `command.result.ack` message kind and the
-`rhizo/v1/devices/{id}/commands/result/ack` topic (§5.14), never retained; and
+`rhizo/v1/nodes/{id}/commands/result/ack` topic (§5.14), never retained; and
 the optional `detail.plant_id` on a `watering.offline_autonomous` event (§5.4).
 
 *Changed:* §5.10's retry rule. It read "retried until the broker acknowledges
@@ -1734,11 +1734,11 @@ attribution, which is what every v1 Node got before. No field was removed,
 retyped, or given a new meaning, and no retention or QoS rule changed.
 
 **2026-08-28 - battery and deep-sleep Node mode
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).** Additive
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)).** Additive
 throughout; **no version bump, and none was needed.** Added: the
 `battery_voltage` and `battery_percent` measurement kinds (§5.1, the designed
 extension point of [ADR-017](../adr/017-extensible-measurement-model.md)); the
-optional `power` block in `device.config` (§5.7) and in `device.status` (§5.5);
+optional `power` block in `node.config` (§5.7) and in `node.status` (§5.5);
 and the `sleeping` offline reason (§5.6).
 
 No topic was added, no retention or QoS rule changed, and the Node subscription
@@ -1746,8 +1746,8 @@ set was still exactly seven exact topics at that date (it became eight on
 2026-08-31, above). Holding commands for a sleeping Node
 is entirely a Hub-side mechanism - an intent persisted in SQLite and turned
 into an ordinary command once the Node is awake - so nothing about command
-delivery, command TTL, or `edge.time` changed on the wire
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4).
+delivery, command TTL, or `hub.time` changed on the wire
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3, §4).
 
 Both new enums resolve conservatively and in opposite directions, which is the
 point: an unrecognised `power.mode` means `always_on` (never start sleeping on a
@@ -1763,8 +1763,8 @@ assume a silent Node is merely asleep).
 | Not valid JSON | quarantine, `mqtt_decode_errors_total{reason="json"}` |
 | `v` != 1 | reject, `reason="version"` |
 | `kind` inconsistent with topic | reject, `reason="kind_mismatch"` |
-| payload `device_id` != topic `device_id` | reject, `reason="device_mismatch"` |
-| invalid `device_id` grammar | reject, `reason="device_id_grammar"` |
+| payload `node_id` != topic `node_id` | reject, `reason="node_mismatch"` |
+| invalid `node_id` grammar | reject, `reason="node_id_grammar"` |
 | missing required envelope field | reject, `reason="envelope"` |
 | field outside its valid range | **store the message; set that field to null**; raise `sensor_invalid` |
 | one sample in a batch out of range | store the batch; null **that sample only**; raise `sensor_invalid`; keep the rest |
@@ -1793,7 +1793,7 @@ An implementation is conformant when:
 - [ ] messages arriving on `commands/result` are ignored, never acted on
 - [ ] retained on `status`, `config`, and `policy` only; never on `commands/*`, telemetry, events, actuator, or time
 - [ ] QoS 1 everywhere
-- [ ] envelope complete and `device_id` consistent with the topic
+- [ ] envelope complete and `node_id` consistent with the topic
 - [ ] `message_id` is UUIDv7 when the clock is synced
 - [ ] `sequence` monotonic within a `boot_id`; `boot_id` fresh each boot
 - [ ] water command validation follows §5.8 in order
@@ -1827,7 +1827,7 @@ An implementation is conformant when:
 - [ ] buffered events keep a stable `event_id` across every replay
 - [ ] the final replay batch sets `"complete": true`
 - [ ] buffer overflow emits a `history.gap` event with range and count
-- [ ] a `history.gap` marker is immutable once sent, and takes its `device_seq`
+- [ ] a `history.gap` marker is immutable once sent, and takes its `node_seq`
       at send time
 - [ ] audit-tier events are never evicted to make room for telemetry
 - [ ] replayed events are discarded only on `event.ack`, never on the broker's
@@ -1835,15 +1835,15 @@ An implementation is conformant when:
 - [ ] `event.ack` is published **non-retained**, QoS 1, and only after the
       persisting transaction has committed
 - [ ] an `event.ack` for another `boot_id` is ignored
-- [ ] an `event.ack` beyond the highest issued `device_seq` deletes nothing and
+- [ ] an `event.ack` beyond the highest issued `node_seq` deletes nothing and
       is **not** clamped
 - [ ] a duplicate `event.ack` is idempotent; a lower one does not regress
 - [ ] an applied `event.ack` survives a Node restart
 - [ ] an unsent `history.gap` survives any acknowledgement
 - [ ] `time` is published **non-retained**, QoS 1
-- [ ] the Hub sends `edge.time` on every `device.status` and at least every 300 s
-- [ ] an `edge.time` older than **or equal to** the last applied one is ignored
-- [ ] an ignored `edge.time` does **not** refresh `synced_at_monotonic`, so a
+- [ ] the Hub sends `hub.time` on every `node.status` and at least every 300 s
+- [ ] a `hub.time` older than **or equal to** the last applied one is ignored
+- [ ] an ignored `hub.time` does **not** refresh `synced_at_monotonic`, so a
       replayed message cannot keep `clock_synced` alive
 - [ ] `clock_synced` reflects synchronisation **age**, not SNTP success
 - [ ] water commands are refused with `clock_unsynced` until sync is established

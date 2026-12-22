@@ -2,8 +2,8 @@
 //!
 //! # `event_id` is generated once
 //!
-//! At buffering time, stored, and never regenerated at publish time. A device
-//! that re-minted ids would defeat the edge's deduplication and turn "the plant
+//! At buffering time, stored, and never regenerated at publish time. A Node
+//! that re-minted ids would defeat the Hub's deduplication and turn "the plant
 //! was watered once" into "the plant was watered three times" in the record the
 //! operator trusts. That is SAFETY-016's central failure.
 //!
@@ -18,22 +18,22 @@
 //!
 //! Eviction records a marker that accumulates while unsent - range widened,
 //! count raised - and is **sealed** immediately before each replay, taking its
-//! `device_seq` at that moment. Both halves are load-bearing:
+//! `node_seq` at that moment. Both halves are load-bearing:
 //!
-//! * the edge deduplicates on `event_id`, so a marker that grew after
+//! * the Hub deduplicates on `event_id`, so a marker that grew after
 //!   publication would be discarded as a duplicate of the smaller first
 //!   version, silently under-reporting the loss;
 //! * acknowledgement is cumulative, so a sequence allocated at the first loss
 //!   would sit *below* events buffered afterwards, where an acknowledgement
-//!   covering those would bury a marker the edge had never seen.
+//!   covering those would bury a marker the Hub had never seen.
 //!
 //! # This buffer's overflow policy is not the ledger's
 //!
 //! Evicting the oldest audit event and recording a `history.gap` is correct
-//! *here*: the gap tells the edge it is missing a **record**, which the edge can
+//! *here*: the gap tells the Hub it is missing a **record**, which the Hub can
 //! see and reason about. [`crate::ledger`] looks structurally similar and is
 //! not - evicting an unacknowledged `command.result` removes a **quantity the
-//! edge's rolling budget is derived from**, and the edge learns nothing at all.
+//! Hub's rolling budget is derived from**, and the Hub learns nothing at all.
 //! The two share no overflow decision, deliberately.
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -43,7 +43,7 @@ use uuid::Uuid;
 
 use rhizo_mqtt_contract::{
     BootId, EventId, UtcMillis,
-    payload::{BufferedEvent, DeviceEventBatch, EventDetail, EventKind, EventTier, ReplayPrefix},
+    payload::{BufferedEvent, EventDetail, EventKind, EventTier, NodeEventBatch, ReplayPrefix},
 };
 
 /// Audit-tier capacity. Never reduced to make room for telemetry.
@@ -62,7 +62,7 @@ pub struct GapMetadata {
     pub monotonic_ms: u64,
     /// Wall time, if the clock was synchronised.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_time_ms: Option<UtcMillis>,
+    pub node_time_ms: Option<UtcMillis>,
     /// First lost sequence.
     pub from_seq: u64,
     /// Last lost sequence.
@@ -79,10 +79,10 @@ pub struct BufferState {
     /// Buffered events.
     #[serde(default)]
     pub events: Vec<BufferedEvent>,
-    /// The next `device_seq` to hand out.
+    /// The next `node_seq` to hand out.
     #[serde(default)]
     pub next_seq: u64,
-    /// Everything at or below this sequence has been acknowledged by the edge.
+    /// Everything at or below this sequence has been acknowledged by the Hub.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acked_through_seq: Option<u64>,
     /// Loss recorded since the last replay.
@@ -96,12 +96,12 @@ pub enum Buffered {
     /// Stored with room to spare.
     Stored {
         /// The sequence it was given.
-        device_seq: u64,
+        node_seq: u64,
     },
     /// Stored, and an older event of the same tier was lost to make room.
     Evicted {
         /// The sequence it was given.
-        device_seq: u64,
+        node_seq: u64,
         /// The sequence that was lost.
         lost_seq: u64,
         /// Which tier lost it.
@@ -112,9 +112,9 @@ pub enum Buffered {
 impl Buffered {
     /// The sequence the new event was given.
     #[must_use]
-    pub const fn device_seq(self) -> u64 {
+    pub const fn node_seq(self) -> u64 {
         match self {
-            Self::Stored { device_seq } | Self::Evicted { device_seq, .. } => device_seq,
+            Self::Stored { node_seq } | Self::Evicted { node_seq, .. } => node_seq,
         }
     }
 }
@@ -134,11 +134,11 @@ pub enum AckOutcome {
         /// The sequence offered.
         through_seq: u64,
     },
-    /// Beyond any sequence this device ever allocated; nothing was deleted.
+    /// Beyond any sequence this Node ever allocated; nothing was deleted.
     BeyondKnown {
         /// The sequence offered.
         through_seq: u64,
-        /// The highest sequence this device has allocated.
+        /// The highest sequence this Node has allocated.
         highest: u64,
     },
     /// Named a different boot; ignored entirely.
@@ -183,10 +183,10 @@ impl BufferState {
         tier: EventTier,
         kind: EventKind,
         monotonic_ms: u64,
-        device_time_ms: Option<UtcMillis>,
+        node_time_ms: Option<UtcMillis>,
         detail: EventDetail,
     ) -> Buffered {
-        let device_seq = self.next_seq;
+        let node_seq = self.next_seq;
         self.next_seq = self.next_seq.saturating_add(1);
 
         let evicted = if self.count(tier) >= Self::capacity(tier) {
@@ -197,30 +197,30 @@ impl BufferState {
 
         self.events.push(BufferedEvent {
             event_id,
-            device_seq,
+            node_seq,
             tier,
             kind,
             monotonic_ms,
-            device_time_ms,
+            node_time_ms,
             detail,
         });
 
         match evicted {
             Some(lost_seq) => {
-                self.record_gap(lost_seq, tier, monotonic_ms, device_time_ms);
+                self.record_gap(lost_seq, tier, monotonic_ms, node_time_ms);
                 Buffered::Evicted {
-                    device_seq,
+                    node_seq,
                     lost_seq,
                     lost_tier: tier,
                 }
             }
-            None => Buffered::Stored { device_seq },
+            None => Buffered::Stored { node_seq },
         }
     }
 
     fn evict_oldest(&mut self, tier: EventTier) -> Option<u64> {
         let index = self.events.iter().position(|e| e.tier == tier)?;
-        Some(self.events.remove(index).device_seq)
+        Some(self.events.remove(index).node_seq)
     }
 
     fn record_gap(
@@ -228,7 +228,7 @@ impl BufferState {
         lost_seq: u64,
         lost_tier: EventTier,
         monotonic_ms: u64,
-        device_time_ms: Option<UtcMillis>,
+        node_time_ms: Option<UtcMillis>,
     ) {
         match self.gap.as_mut() {
             Some(gap) => {
@@ -245,7 +245,7 @@ impl BufferState {
                 self.gap = Some(GapMetadata {
                     event_id: EventId::from_uuid(gap_id(lost_seq, monotonic_ms)),
                     monotonic_ms,
-                    device_time_ms,
+                    node_time_ms,
                     from_seq: lost_seq,
                     to_seq: lost_seq,
                     lost_count: 1,
@@ -265,15 +265,15 @@ impl BufferState {
         let Some(gap) = self.gap.take() else {
             return;
         };
-        let device_seq = self.next_seq;
+        let node_seq = self.next_seq;
         self.next_seq = self.next_seq.saturating_add(1);
         self.events.push(BufferedEvent {
             event_id: gap.event_id,
-            device_seq,
+            node_seq,
             tier: EventTier::Audit,
             kind: EventKind::HistoryGap,
             monotonic_ms: gap.monotonic_ms,
-            device_time_ms: gap.device_time_ms,
+            node_time_ms: gap.node_time_ms,
             detail: EventDetail::Gap {
                 from_seq: gap.from_seq,
                 to_seq: gap.to_seq,
@@ -281,7 +281,7 @@ impl BufferState {
                 lost_tier: gap.lost_tier,
             },
         });
-        self.events.sort_by_key(|e| e.device_seq);
+        self.events.sort_by_key(|e| e.node_seq);
     }
 
     /// Whether a gap is still accumulating and has never been sent.
@@ -296,11 +296,11 @@ impl BufferState {
     #[must_use]
     pub fn replay_events(&self) -> Vec<BufferedEvent> {
         let mut events = self.events.clone();
-        events.sort_by_key(|e| e.device_seq);
+        events.sort_by_key(|e| e.node_seq);
         events
     }
 
-    /// The highest sequence this device has ever allocated.
+    /// The highest sequence this Node has ever allocated.
     #[must_use]
     pub const fn highest_allocated_seq(&self) -> Option<u64> {
         self.next_seq.checked_sub(1)
@@ -310,22 +310,22 @@ impl BufferState {
     ///
     /// Always returns at least one batch and the last always sets
     /// `complete: true`. An empty buffer still produces one complete batch,
-    /// because the edge holds every plant on a reconnecting device until it
-    /// sees that flag - a device with nothing to say still has to say so, or
+    /// because the Hub holds every plant on a reconnecting Node until it
+    /// sees that flag - a Node with nothing to say still has to say so, or
     /// the plant waits for ever (protocol §5.4, SAFETY-016).
     #[must_use]
-    pub fn replay_batches(&self, batch_size: usize) -> Vec<DeviceEventBatch> {
+    pub fn replay_batches(&self, batch_size: usize) -> Vec<NodeEventBatch> {
         let events = self.replay_events();
         let size = batch_size.max(1);
         let acked = self.acked_through_seq;
         let prefix = |after| {
             Some(ReplayPrefix {
-                acked_through_device_seq: acked,
-                after_device_seq: after,
+                acked_through_node_seq: acked,
+                after_node_seq: after,
             })
         };
         if events.is_empty() {
-            return vec![DeviceEventBatch {
+            return vec![NodeEventBatch {
                 replay: true,
                 complete: true,
                 events: Vec::new(),
@@ -339,13 +339,13 @@ impl BufferState {
             .into_iter()
             .enumerate()
             .map(|(index, chunk)| {
-                let batch = DeviceEventBatch {
+                let batch = NodeEventBatch {
                     replay: true,
                     complete: index == last,
                     events: chunk.to_vec(),
                     prefix: prefix(after),
                 };
-                after = chunk.last().map(|e| e.device_seq).or(after);
+                after = chunk.last().map(|e| e.node_seq).or(after);
                 batch
             })
             .collect()
@@ -357,7 +357,7 @@ impl BufferState {
     ///
     /// * a **different boot** is ignored entirely - a delayed acknowledgement
     ///   from a previous run says nothing about the history this run holds;
-    /// * a sequence **beyond** anything this device allocated is refused
+    /// * a sequence **beyond** anything this Node allocated is refused
     ///   **whole, not clamped**, because clamping would turn one corrupt field
     ///   into "delete the entire buffer";
     /// * a sequence **not newer** than one already applied is a no-op.
@@ -392,7 +392,7 @@ impl BufferState {
             return AckOutcome::NotNewer { through_seq };
         }
         let before = self.events.len();
-        self.events.retain(|e| e.device_seq > through_seq);
+        self.events.retain(|e| e.node_seq > through_seq);
         self.acked_through_seq = Some(through_seq);
         AckOutcome::Applied {
             through_seq,
@@ -401,7 +401,7 @@ impl BufferState {
     }
 }
 
-/// Shortest time between two replays the edge has not answered.
+/// Shortest time between two replays the Hub has not answered.
 pub const REPLAY_RETRY_MIN_MS: u64 = 10_000;
 /// Longest time between them. A replay is retried for as long as it takes.
 pub const REPLAY_RETRY_MAX_MS: u64 = 300_000;
@@ -527,7 +527,7 @@ mod tests {
         assert_eq!(gap.lost_tier, EventTier::Telemetry);
     }
 
-    /// A marker that grew after publication would be discarded by the edge as a
+    /// A marker that grew after publication would be discarded by the Hub as a
     /// duplicate of the smaller first version, so a seal is final and later
     /// losses open a new marker.
     #[test]
@@ -564,7 +564,7 @@ mod tests {
         let highest_before = buffer
             .replay_events()
             .last()
-            .map(|e| e.device_seq)
+            .map(|e| e.node_seq)
             .expect("events buffered");
         buffer.seal_gap();
         let marker = buffer
@@ -572,7 +572,7 @@ mod tests {
             .into_iter()
             .find(|e| e.kind == EventKind::HistoryGap)
             .expect("sealed");
-        assert!(marker.device_seq > highest_before);
+        assert!(marker.node_seq > highest_before);
     }
 
     #[test]
@@ -727,11 +727,7 @@ mod tests {
             .iter()
             .map(|b| {
                 let p = b.prefix.unwrap();
-                (
-                    p.acked_through_device_seq,
-                    p.after_device_seq,
-                    b.events.len(),
-                )
+                (p.acked_through_node_seq, p.after_node_seq, b.events.len())
             })
             .collect();
         assert_eq!(seen, [(Some(1), Some(1), 2), (Some(1), Some(3), 1)]);

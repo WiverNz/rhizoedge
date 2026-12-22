@@ -3,12 +3,12 @@
 
 use rhizo_mqtt_contract::Envelope;
 use rhizo_mqtt_contract::payload::{
-    ActuatorState, DeviceEventBatch, DeviceStatus, DeviceStatusValue, EventDetail, EventKind,
-    EventTier, MeasurementSample, MeasurementValue,
+    ActuatorState, EventDetail, EventKind, EventTier, MeasurementSample, MeasurementValue,
+    NodeEventBatch, NodeStatus, NodeStatusValue,
 };
 use sqlx::{Sqlite, Transaction};
 
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// Durable message deduplication result.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -26,14 +26,14 @@ fn json_name<T: serde::Serialize>(value: &T) -> Result<String, StorageError> {
 pub async fn mark_processed(
     tx: &mut Transaction<'_, Sqlite>,
     message_id: &str,
-    device_id: &str,
+    node_id: &str,
     kind: &str,
     received_at: i64,
 ) -> Result<Dedup, StorageError> {
     let n = sqlx::query!(
-        "INSERT INTO processed_messages(message_id,device_id,kind,received_at) VALUES(?,?,?,?) ON CONFLICT(message_id) DO NOTHING",
+        "INSERT INTO processed_messages(message_id,node_id,kind,received_at) VALUES(?,?,?,?) ON CONFLICT(message_id) DO NOTHING",
         message_id,
-        device_id,
+        node_id,
         kind,
         received_at
     )
@@ -44,16 +44,16 @@ pub async fn mark_processed(
     Ok(if n == 0 { Dedup::Duplicate } else { Dedup::New })
 }
 
-async fn touch_device(
+async fn touch_node(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     boot: Option<String>,
     seq: Option<u64>,
     received: i64,
 ) -> Result<(), StorageError> {
     let previous = sqlx::query(
-        "SELECT boot_id,last_sequence,last_seen_at,telemetry_interval_seconds FROM devices WHERE device_id=?",
-    ).bind(device)
+        "SELECT boot_id,last_sequence,last_seen_at,telemetry_interval_seconds FROM nodes WHERE node_id=?",
+    ).bind(node)
     .fetch_optional(&mut **tx)
     .await
     .map_err(StorageError::from_sqlx)?;
@@ -62,11 +62,11 @@ async fn touch_device(
         let old_boot: Option<String> = row.get("boot_id");
         let old_sequence: Option<i64> = row.get("last_sequence");
         if boot != old_boot {
-            let event_id = format!("boot:{device}:{}", boot.as_deref().unwrap_or("unknown"));
+            let event_id = format!("boot:{node}:{}", boot.as_deref().unwrap_or("unknown"));
             sqlx::query!(
-                "INSERT INTO device_events(event_id,device_id,kind,severity,occurred_at,received_at) VALUES(?,?,'boot','info',?,?) ON CONFLICT(event_id) DO NOTHING",
+                "INSERT INTO node_events(event_id,node_id,kind,severity,occurred_at,received_at) VALUES(?,?,'boot','info',?,?) ON CONFLICT(event_id) DO NOTHING",
                 event_id,
-                device,
+                node,
                 received,
                 received
             )
@@ -83,22 +83,22 @@ async fn touch_device(
                                 .saturating_mul(2_000)
                     })
             {
-                let conflict_id = format!("boot-thrash:{device}:{received}");
-                sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,occurred_at,received_at,origin) VALUES(?,?,'boot_id_thrash','warning',?,?,'edge')")
-                .bind(conflict_id).bind(device).bind(received).bind(received)
+                let conflict_id = format!("boot-thrash:{node}:{received}");
+                sqlx::query("INSERT OR IGNORE INTO node_events(event_id,node_id,kind,severity,occurred_at,received_at,origin) VALUES(?,?,'boot_id_thrash','warning',?,?,'hub')")
+                .bind(conflict_id).bind(node).bind(received).bind(received)
                 .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
             }
         } else if let (Some(old), Some(new)) = (old_sequence, seq)
             && (new as i64) < old
         {
             let event_id = format!(
-                "sequence-regression:{device}:{}:{new}",
+                "sequence-regression:{node}:{}:{new}",
                 boot.as_deref().unwrap_or("unknown")
             );
             sqlx::query!(
-                "INSERT INTO device_events(event_id,device_id,kind,severity,occurred_at,received_at) VALUES(?,?,'sequence_regression','warning',?,?) ON CONFLICT(event_id) DO NOTHING",
+                "INSERT INTO node_events(event_id,node_id,kind,severity,occurred_at,received_at) VALUES(?,?,'sequence_regression','warning',?,?) ON CONFLICT(event_id) DO NOTHING",
                 event_id,
-                device,
+                node,
                 received,
                 received
             )
@@ -110,8 +110,8 @@ async fn touch_device(
     let is_new = previous.is_none();
     let sequence = seq.map(|v| v as i64);
     sqlx::query!(
-        "INSERT INTO devices(device_id,boot_id,last_sequence,last_seen_at,created_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET boot_id=excluded.boot_id,last_sequence=excluded.last_sequence,last_seen_at=excluded.last_seen_at",
-        device,
+        "INSERT INTO nodes(node_id,boot_id,last_sequence,last_seen_at,created_at) VALUES(?,?,?,?,?) ON CONFLICT(node_id) DO UPDATE SET boot_id=excluded.boot_id,last_sequence=excluded.last_sequence,last_seen_at=excluded.last_seen_at",
+        node,
         boot,
         sequence,
         received,
@@ -121,21 +121,21 @@ async fn touch_device(
     .await
     .map_err(StorageError::from_sqlx)?;
     if is_new {
-        insert_edge_event(tx, device, "device_registered", "info", None, received).await?;
+        insert_hub_event(tx, node, "node_registered", "info", None, received).await?;
     }
     Ok(())
 }
 
 /// Persists a live telemetry envelope atomically with its marker and outbox row.
 pub async fn persist_telemetry(
-    db: &EdgeDb,
+    db: &HubDb,
     envelope: &Envelope<rhizo_mqtt_contract::payload::TelemetryBatch>,
     received_at: i64,
 ) -> Result<(Dedup, usize), StorageError> {
     let mut tx = db.begin().await?;
-    let device = envelope.device_id.to_string();
+    let node = envelope.node_id.to_string();
     let message = envelope.message_id.to_string();
-    if mark_processed(&mut tx, &message, &device, "telemetry.batch", received_at).await?
+    if mark_processed(&mut tx, &message, &node, "telemetry.batch", received_at).await?
         == Dedup::Duplicate
     {
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
@@ -143,8 +143,8 @@ pub async fn persist_telemetry(
     }
     let batch_id = envelope.data.batch_id.to_string();
     if sqlx::query_scalar!(
-        r#"SELECT EXISTS(SELECT 1 FROM measurements WHERE device_id=? AND batch_id=?) AS "present!: i64""#,
-        device,
+        r#"SELECT EXISTS(SELECT 1 FROM measurements WHERE node_id=? AND batch_id=?) AS "present!: i64""#,
+        node,
         batch_id
     )
     .fetch_one(&mut *tx)
@@ -155,9 +155,9 @@ pub async fn persist_telemetry(
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok((Dedup::Duplicate, 0));
     }
-    touch_device(
+    touch_node(
         &mut tx,
-        &device,
+        &node,
         envelope.boot_id.as_ref().map(ToString::to_string),
         envelope.sequence,
         received_at,
@@ -169,12 +169,12 @@ pub async fn persist_telemetry(
         let valid = sample.validate().is_valid();
         insert_sample(
             &mut tx,
-            &device,
+            &node,
             &batch_id,
             sample,
             valid,
             (taken_at, basis),
-            envelope.device_time_ms.map(|v| v.0),
+            envelope.node_time_ms.map(|v| v.0),
             envelope.boot_id.as_ref().map(ToString::to_string),
             envelope.sequence,
             "live",
@@ -185,10 +185,7 @@ pub async fn persist_telemetry(
         let mut cloud_payload =
             serde_json::to_value(sample).map_err(|e| StorageError::Serialization(e.to_string()))?;
         if let Some(object) = cloud_payload.as_object_mut() {
-            object.insert(
-                "device_id".into(),
-                serde_json::Value::String(device.clone()),
-            );
+            object.insert("node_id".into(), serde_json::Value::String(node.clone()));
             object.insert(
                 "batch_id".into(),
                 serde_json::Value::String(batch_id.clone()),
@@ -205,16 +202,16 @@ pub async fn persist_telemetry(
         if valid {
             accepted += 1
         } else {
-            record_invalid(&mut tx, &device, &message, sample, received_at).await?;
+            record_invalid(&mut tx, &node, &message, sample, received_at).await?;
         }
     }
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok((Dedup::New, accepted))
 }
 
-/// When a batch's readings were taken, on the edge's timeline, and how that is
+/// When a batch's readings were taken, on the Hub's timeline, and how that is
 /// known. Never later than its arrival: a reading cannot come from the future,
-/// and a device clock ahead of the edge must not place it there.
+/// and a Node clock ahead of the Hub must not place it there.
 #[must_use]
 pub fn acquisition_time(
     envelope: &Envelope<rhizo_mqtt_contract::payload::TelemetryBatch>,
@@ -223,9 +220,9 @@ pub fn acquisition_time(
     let Some(age) = envelope.data.age_ms.and_then(|a| i64::try_from(a).ok()) else {
         return (received_at, "arrival");
     };
-    match envelope.device_time_ms {
+    match envelope.node_time_ms {
         Some(sent) if envelope.clock_synced == Some(true) => {
-            (sent.0.min(received_at).saturating_sub(age), "device_clock")
+            (sent.0.min(received_at).saturating_sub(age), "node_clock")
         }
         _ => (received_at.saturating_sub(age), "arrival_offset"),
     }
@@ -237,12 +234,12 @@ pub fn acquisition_time(
 )]
 async fn insert_sample(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     batch: &str,
     s: &MeasurementSample,
     valid: bool,
     (received, basis): (i64, &str),
-    device_time: Option<i64>,
+    node_time: Option<i64>,
     boot: Option<String>,
     sequence: Option<u64>,
     origin: &str,
@@ -266,9 +263,9 @@ async fn insert_sample(
     let calibration_ref = s.calibration_ref.as_ref().map(|v| v.as_str());
     let sequence = sequence.map(|v| v as i64);
     sqlx::query(
-        "INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,calibration_ref,received_at,device_time_ms,boot_id,sequence,batch_id,origin,source_message_id,sample_index,time_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO measurements(node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,calibration_ref,received_at,node_time_ms,boot_id,sequence,batch_id,origin,source_message_id,sample_index,time_basis) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )
-    .bind(device)
+    .bind(node)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -278,7 +275,7 @@ async fn insert_sample(
     .bind(quality)
     .bind(calibration_ref)
     .bind(received)
-    .bind(device_time)
+    .bind(node_time)
     .bind(boot)
     .bind(sequence)
     .bind(batch)
@@ -293,7 +290,7 @@ async fn insert_sample(
 }
 async fn record_invalid(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     message: &str,
     s: &MeasurementSample,
     at: i64,
@@ -306,9 +303,9 @@ async fn record_invalid(
     let detail =
         serde_json::to_string(s).map_err(|e| StorageError::Serialization(e.to_string()))?;
     sqlx::query!(
-        "INSERT INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at) VALUES(?,?,'sensor_invalid','warning',?,?,?)",
+        "INSERT INTO node_events(event_id,node_id,kind,severity,detail_json,occurred_at,received_at) VALUES(?,?,'sensor_invalid','warning',?,?,?)",
         id,
-        device,
+        node,
         detail,
         at,
         at
@@ -320,13 +317,13 @@ async fn record_invalid(
 }
 /// Persists current actuator state separately from measurements.
 pub async fn persist_actuator(
-    db: &EdgeDb,
+    db: &HubDb,
     e: &Envelope<ActuatorState>,
     at: i64,
 ) -> Result<Dedup, StorageError> {
     let mut tx = db.begin().await?;
     let id = e.message_id.to_string();
-    let dev = e.device_id.to_string();
+    let dev = e.node_id.to_string();
     if mark_processed(&mut tx, &id, &dev, "actuator.state", at).await? == Dedup::Duplicate {
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(Dedup::Duplicate);
@@ -343,7 +340,7 @@ pub async fn persist_actuator(
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(Dedup::Duplicate);
     }
-    touch_device(
+    touch_node(
         &mut tx,
         &dev,
         e.boot_id.as_ref().map(ToString::to_string),
@@ -355,18 +352,18 @@ pub async fn persist_actuator(
     let kind = json_name(&e.data.kind)?;
     let state_json =
         serde_json::to_string(&e.data).map_err(|x| StorageError::Serialization(x.to_string()))?;
-    let device_time_ms = e.device_time_ms.map(|v| v.0);
+    let node_time_ms = e.node_time_ms.map(|v| v.0);
     let boot_id = e.boot_id.as_ref().map(ToString::to_string);
     let sequence = e.sequence.map(|v| v as i64);
     sqlx::query!(
-        "INSERT INTO actuator_states(message_id,device_id,actuator_id,kind,state_json,received_at,device_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO actuator_states(message_id,node_id,actuator_id,kind,state_json,received_at,node_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?,?)",
         id,
         dev,
         actuator_id,
         kind,
         state_json,
         at,
-        device_time_ms,
+        node_time_ms,
         boot_id,
         sequence
     )
@@ -377,15 +374,15 @@ pub async fn persist_actuator(
     Ok(Dedup::New)
 }
 
-/// Persists a device command result as transport history without applying M6 semantics.
+/// Persists a Node command result as transport history without applying M6 semantics.
 pub async fn persist_command_result(
-    db: &EdgeDb,
+    db: &HubDb,
     e: &Envelope<rhizo_mqtt_contract::payload::CommandResult>,
     at: i64,
 ) -> Result<Dedup, StorageError> {
     let mut tx = db.begin().await?;
     let id = e.message_id.to_string();
-    let dev = e.device_id.to_string();
+    let dev = e.node_id.to_string();
     if mark_processed(&mut tx, &id, &dev, "command.result", at).await? == Dedup::Duplicate {
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(Dedup::Duplicate);
@@ -403,7 +400,7 @@ pub async fn persist_command_result(
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(Dedup::Duplicate);
     }
-    touch_device(
+    touch_node(
         &mut tx,
         &dev,
         e.boot_id.as_ref().map(ToString::to_string),
@@ -413,17 +410,17 @@ pub async fn persist_command_result(
     .await?;
     let result_json =
         serde_json::to_string(&e.data).map_err(|x| StorageError::Serialization(x.to_string()))?;
-    let device_time_ms = e.device_time_ms.map(|v| v.0);
+    let node_time_ms = e.node_time_ms.map(|v| v.0);
     let boot_id = e.boot_id.as_ref().map(ToString::to_string);
     let sequence = e.sequence.map(|v| v as i64);
     sqlx::query!(
-        "INSERT INTO command_results(message_id,command_id,device_id,result_json,received_at,device_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO command_results(message_id,command_id,node_id,result_json,received_at,node_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?)",
         id,
         command_id,
         dev,
         result_json,
         at,
-        device_time_ms,
+        node_time_ms,
         boot_id,
         sequence
     )
@@ -437,40 +434,40 @@ pub async fn persist_command_result(
 /// Replay commit result used to publish an acknowledgement only after commit.
 pub struct ReplayCommit {
     pub dedup: Dedup,
-    /// The highest contiguous committed `device_seq`, or `None` when no
+    /// The highest contiguous committed `node_seq`, or `None` when no
     /// contiguous prefix is committed at all.
     ///
-    /// `device_seq` is zero-based, so `Some(0)` and "nothing" are different
+    /// `node_seq` is zero-based, so `Some(0)` and "nothing" are different
     /// facts and cannot share a representation. Protocol section 5.13 makes
-    /// `through_device_seq` a prefix, and a device that receives one discards
+    /// `through_node_seq` a prefix, and a Node that receives one discards
     /// everything at or below it; acknowledging 0 to mean "nothing" would tell
-    /// the device to discard the single event the edge does not hold. `None`
-    /// means the edge publishes no acknowledgement and the device replays again.
-    pub through_device_seq: Option<u64>,
+    /// the Node to discard the single event the Hub does not hold. `None`
+    /// means the Hub publishes no acknowledgement and the Node replays again.
+    pub through_node_seq: Option<u64>,
     /// Whether the sender marked this as the final batch of its replay attempt.
     ///
     /// This is sender framing, not proof of a contiguous committed prefix and
     /// not a reconciliation decision. In particular, `true` together with
-    /// `through_device_seq: None` remains unacknowledgeable and must not release
+    /// `through_node_seq: None` remains unacknowledgeable and must not release
     /// a plant from uncertainty.
     pub sender_reports_complete: bool,
 }
 
 /// Persists replay events idempotently by stable event id.
 pub async fn persist_replay(
-    db: &EdgeDb,
-    e: &Envelope<DeviceEventBatch>,
+    db: &HubDb,
+    e: &Envelope<NodeEventBatch>,
     at: i64,
 ) -> Result<ReplayCommit, StorageError> {
     let mut tx = db.begin().await?;
     let msg = e.message_id.to_string();
-    let dev = e.device_id.to_string();
+    let dev = e.node_id.to_string();
     let boot = e
         .boot_id
         .as_ref()
         .map(ToString::to_string)
         .unwrap_or_default();
-    if mark_processed(&mut tx, &msg, &dev, "device.events", at).await? == Dedup::Duplicate {
+    if mark_processed(&mut tx, &msg, &dev, "node.events", at).await? == Dedup::Duplicate {
         // The event rows are the durable proof; replay_progress is a
         // reconstructable projection. A restored database may contain the
         // former without the latter, so rebuild the prefix even on a QoS
@@ -480,7 +477,7 @@ pub async fn persist_replay(
         tx.commit().await.map_err(StorageError::from_sqlx)?;
         return Ok(ReplayCommit {
             dedup: Dedup::Duplicate,
-            through_device_seq: through,
+            through_node_seq: through,
             sender_reports_complete: e.data.complete,
         });
     }
@@ -489,7 +486,7 @@ pub async fn persist_replay(
         for event in &e.data.events {
             let event_id = event.event_id.to_string();
             let exists = sqlx::query_scalar!(
-                r#"SELECT EXISTS(SELECT 1 FROM device_events WHERE event_id=?) AS "present!: i64""#,
+                r#"SELECT EXISTS(SELECT 1 FROM node_events WHERE event_id=?) AS "present!: i64""#,
                 event_id
             )
             .fetch_one(&mut *tx)
@@ -509,7 +506,7 @@ pub async fn persist_replay(
             tx.commit().await.map_err(StorageError::from_sqlx)?;
             return Ok(ReplayCommit {
                 dedup: Dedup::Duplicate,
-                through_device_seq: through,
+                through_node_seq: through,
                 sender_reports_complete: e.data.complete,
             });
         }
@@ -524,16 +521,16 @@ pub async fn persist_replay(
         } else {
             "info"
         };
-        let occurred_at = event.device_time_ms.map_or(at, |v| v.0);
-        let device_seq = event.device_seq as i64;
+        let occurred_at = event.node_time_ms.map_or(at, |v| v.0);
+        let node_seq = event.node_seq as i64;
         // Whether this replayed event is *new* history is the same question as
         // whether it owes the cloud an event. A reconnect resends the same
-        // `event_id`s, and the edge deduplicates on them; emitting for a row
+        // `event_id`s, and the Hub deduplicates on them; emitting for a row
         // that was already there would put the same fact in the outbox twice
         // under two different `event_id`s, which is precisely the duplication
         // ADR-005's idempotency key exists to prevent.
         let is_new_history = sqlx::query!(
-            "INSERT INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at,boot_id,device_seq,origin) VALUES(?,?,?,?,?,?,?,?,?,'offline_replay') ON CONFLICT(event_id) DO NOTHING",
+            "INSERT INTO node_events(event_id,node_id,kind,severity,detail_json,occurred_at,received_at,boot_id,node_seq,origin) VALUES(?,?,?,?,?,?,?,?,?,'offline_replay') ON CONFLICT(event_id) DO NOTHING",
             eid,
             dev,
             kind,
@@ -542,7 +539,7 @@ pub async fn persist_replay(
             occurred_at,
             at,
             boot,
-            device_seq
+            node_seq
         )
         .execute(&mut *tx)
         .await
@@ -561,7 +558,7 @@ pub async fn persist_replay(
                 (from_seq as i64, to_seq as i64, lost_count as i64);
             let tier = json_name(&lost_tier)?;
             sqlx::query!(
-                "INSERT INTO history_gaps(gap_id,device_id,boot_id,from_seq,to_seq,lost_count,tier,reported_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(gap_id) DO NOTHING",
+                "INSERT INTO history_gaps(gap_id,node_id,boot_id,from_seq,to_seq,lost_count,tier,reported_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(gap_id) DO NOTHING",
                 eid,
                 dev,
                 boot,
@@ -584,7 +581,7 @@ pub async fn persist_replay(
             },
         ) = (&event.kind, &event.detail)
         {
-            let happened_at = event.device_time_ms.map_or(at, |v| v.0);
+            let happened_at = event.node_time_ms.map_or(at, |v| v.0);
             let delivered = f64::from(*delivered_ml);
             // The dose names its own subject, and that name is written in the
             // same transaction as the event. Attribution is therefore fixed at
@@ -592,7 +589,7 @@ pub async fn persist_replay(
             // by whatever the actuator bindings happen to say later.
             //
             // The plant is looked up rather than trusted: `watering_events.
-            // plant_id` is a foreign key, so a device naming a plant this edge
+            // plant_id` is a foreign key, so a Node naming a plant this Hub
             // has never provisioned would abort the whole replay transaction
             // and wedge reconciliation for ever. An unknown name falls through
             // to `NULL`, which is exactly the pre-field behaviour and is picked
@@ -619,7 +616,7 @@ pub async fn persist_replay(
                 None => None,
             };
             sqlx::query!(
-                "INSERT INTO watering_events(watering_event_id,device_id,plant_id,mode,origin,started_at,completed_at,delivered_ml,status) VALUES(?,?,?,'automatic','offline_autonomous',?,?,?,'completed') ON CONFLICT(watering_event_id) DO NOTHING",
+                "INSERT INTO watering_events(watering_event_id,node_id,plant_id,mode,origin,started_at,completed_at,delivered_ml,status) VALUES(?,?,?,'automatic','offline_autonomous',?,?,?,'completed') ON CONFLICT(watering_event_id) DO NOTHING",
                 eid,
                 dev,
                 named,
@@ -644,28 +641,28 @@ pub async fn persist_replay(
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(ReplayCommit {
         dedup: Dedup::New,
-        through_device_seq: through,
+        through_node_seq: through,
         sender_reports_complete: e.data.complete,
     })
 }
 
-/// Forwards one newly committed replayed device event to the cloud outbox.
+/// Forwards one newly committed replayed Node event to the cloud outbox.
 ///
 /// Replayed offline history is exactly what ADR-005's idempotency key was
 /// designed to make safe to forward, and until this existed none of it left the
-/// edge: an isolated device's gap markers and autonomous doses were durable
+/// Hub: an isolated Node's gap markers and autonomous doses were durable
 /// locally and invisible in cloud history.
 ///
 /// The mapping is deliberately narrow. `history.gap`, `watering.offline_autonomous`
 /// and `policy.activated` have canonical catalogue kinds of their own; every
-/// other device event - including a device-side `lockout.set` - becomes
-/// `device.event`. A device lockout is not the plant lockout ADR-005's
-/// `lockout.set` describes, and giving it that kind would put a device-shaped
+/// other Node event - including a Node-side `lockout.set` - becomes
+/// `node.event`. A Node lockout is not the plant lockout ADR-005's
+/// `lockout.set` describes, and giving it that kind would put a Node-shaped
 /// payload where the cloud expects a plant-shaped one.
 #[allow(clippy::too_many_arguments)]
 async fn emit_replayed_event(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     boot: &str,
     event: &rhizo_mqtt_contract::payload::BufferedEvent,
     event_id: &str,
@@ -675,29 +672,29 @@ async fn emit_replayed_event(
     at: i64,
 ) -> Result<(), StorageError> {
     match (&event.kind, autonomous) {
-        // A dose the edge could not attribute is *not* emitted here. The cloud
+        // A dose the Hub could not attribute is *not* emitted here. The cloud
         // projects a watering event against a plant, and this dose has no plant
         // yet - `control::reconcile` is where the fallback attribution happens,
         // and that is where its event is emitted, from the transaction that
         // decides the answer.
         (EventKind::WateringOfflineAutonomous, Some((None, _, _))) => Ok(()),
         (EventKind::WateringOfflineAutonomous, Some((Some(plant), delivered, happened_at))) => {
-            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::WATERING_OFFLINE_AUTONOMOUS, &serde_json::json!({"watering_event_id":event_id,"device_id":device,"plant_id":plant,"mode":"automatic","origin":"offline_autonomous","delivered_ml":delivered,"status":"completed","occurred_at":happened_at,"boot_id":boot}), at)
+            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::WATERING_OFFLINE_AUTONOMOUS, &serde_json::json!({"watering_event_id":event_id,"node_id":node,"plant_id":plant,"mode":"automatic","origin":"offline_autonomous","delivered_ml":delivered,"status":"completed","occurred_at":happened_at,"boot_id":boot}), at)
                 .await
                 .map(|_| ())
         }
         (EventKind::HistoryGap, _) => {
-            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::HISTORY_GAP, &serde_json::json!({"device_id":device,"boot_id":boot,"event_id":event_id,"severity":severity,"detail":event.detail}), at)
+            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::HISTORY_GAP, &serde_json::json!({"node_id":node,"boot_id":boot,"event_id":event_id,"severity":severity,"detail":event.detail}), at)
                 .await
                 .map(|_| ())
         }
         (EventKind::PolicyActivated, _) => {
-            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::DEVICE_POLICY_APPLIED, &serde_json::json!({"device_id":device,"boot_id":boot,"event_id":event_id,"severity":severity,"detail":event.detail}), at)
+            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::NODE_POLICY_APPLIED, &serde_json::json!({"node_id":node,"boot_id":boot,"event_id":event_id,"severity":severity,"detail":event.detail}), at)
                 .await
                 .map(|_| ())
         }
         _ => {
-            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::DEVICE_EVENT, &serde_json::json!({"device_id":device,"boot_id":boot,"event_id":event_id,"kind":kind,"severity":severity,"origin":"offline_replay","detail":event.detail}), at)
+            crate::repo::outbox::emit(tx, crate::repo::outbox::EventKind::NODE_EVENT, &serde_json::json!({"node_id":node,"boot_id":boot,"event_id":event_id,"kind":kind,"severity":severity,"origin":"offline_replay","detail":event.detail}), at)
                 .await
                 .map(|_| ())
         }
@@ -717,7 +714,7 @@ async fn update_replay_progress(
     let progress = through.map(|value| value as i64);
     let complete = i64::from(complete);
     sqlx::query!(
-        "INSERT INTO replay_progress(device_id,boot_id,through_device_seq,complete,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id,boot_id) DO UPDATE SET through_device_seq=CASE WHEN excluded.through_device_seq IS NULL THEN through_device_seq WHEN through_device_seq IS NULL THEN excluded.through_device_seq ELSE max(through_device_seq,excluded.through_device_seq) END,complete=max(complete,excluded.complete),updated_at=excluded.updated_at",
+        "INSERT INTO replay_progress(node_id,boot_id,through_node_seq,complete,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(node_id,boot_id) DO UPDATE SET through_node_seq=CASE WHEN excluded.through_node_seq IS NULL THEN through_node_seq WHEN through_node_seq IS NULL THEN excluded.through_node_seq ELSE max(through_node_seq,excluded.through_node_seq) END,complete=max(complete,excluded.complete),updated_at=excluded.updated_at",
         dev,
         boot,
         progress,
@@ -729,40 +726,40 @@ async fn update_replay_progress(
     .map_err(StorageError::from_sqlx)?;
     Ok(())
 }
-/// What a replay batch lets the edge acknowledge, after its events are written
+/// What a replay batch lets the Hub acknowledge, after its events are written
 /// in this transaction.
 ///
-/// A batch with a [`ReplayPrefix`] says where it starts in the device's buffer,
-/// so the prefix is counted from there: from the device's acknowledged floor for
-/// the first batch, and from the edge's own progress after that. A batch that
-/// starts above what the edge can vouch for adds nothing, as before. A batch
+/// A batch with a [`ReplayPrefix`] says where it starts in the Node's buffer,
+/// so the prefix is counted from there: from the Node's acknowledged floor for
+/// the first batch, and from the Hub's own progress after that. A batch that
+/// starts above what the Hub can vouch for adds nothing, as before. A batch
 /// without a prefix, from older firmware, keeps the rule of counting from 0.
 async fn replay_through_in_tx(
     tx: &mut Transaction<'_, Sqlite>,
     dev: &str,
     boot: &str,
-    batch: &rhizo_mqtt_contract::payload::DeviceEventBatch,
+    batch: &rhizo_mqtt_contract::payload::NodeEventBatch,
     at: i64,
 ) -> Result<Option<u64>, StorageError> {
     let Some(prefix) = batch.prefix.filter(|p| p.consistent_with(&batch.events)) else {
         return contiguous_in_tx(tx, dev, boot).await;
     };
     let progress = progress_in_tx(tx, dev, boot).await?;
-    let base = progress.max(prefix.acked_through_device_seq);
-    let joins = match prefix.after_device_seq {
+    let base = progress.max(prefix.acked_through_node_seq);
+    let joins = match prefix.after_node_seq {
         None => true,
         Some(after) => base.is_some_and(|base| base >= after),
     };
-    if let Some(floor) = prefix.acked_through_device_seq {
+    if let Some(floor) = prefix.acked_through_node_seq {
         note_unseen_floor(tx, dev, floor, at).await?;
     }
     // A batch that does not join adds nothing, and the hold stays (SAFETY-016).
-    let last = batch.events.iter().map(|e| e.device_seq).max();
+    let last = batch.events.iter().map(|e| e.node_seq).max();
     Ok(if joins { base.max(last) } else { progress })
 }
 
-/// Records, once, that a device deleted history this edge never acknowledged:
-/// an edge whose database this one does not have acknowledged it.
+/// Records, once, that a Node deleted history this Hub never acknowledged:
+/// a Hub whose database this one does not have acknowledged it.
 async fn note_unseen_floor(
     tx: &mut Transaction<'_, Sqlite>,
     dev: &str,
@@ -770,7 +767,7 @@ async fn note_unseen_floor(
     at: i64,
 ) -> Result<(), StorageError> {
     let highest: Option<i64> =
-        sqlx::query_scalar("SELECT max(through_device_seq) FROM replay_progress WHERE device_id=?")
+        sqlx::query_scalar("SELECT max(through_node_seq) FROM replay_progress WHERE node_id=?")
             .bind(dev)
             .fetch_one(&mut **tx)
             .await
@@ -779,9 +776,9 @@ async fn note_unseen_floor(
         return Ok(());
     }
     let detail =
-        serde_json::json!({"acked_through_device_seq":floor,"highest_device_seq_held":highest});
-    sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,'history_unavailable','warning',?,?,?,'edge')")
-        .bind(format!("edge:{dev}:history_unavailable:{floor}"))
+        serde_json::json!({"acked_through_node_seq":floor,"highest_node_seq_held":highest});
+    sqlx::query("INSERT OR IGNORE INTO node_events(event_id,node_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,'history_unavailable','warning',?,?,?,'hub')")
+        .bind(format!("hub:{dev}:history_unavailable:{floor}"))
         .bind(dev)
         .bind(detail.to_string())
         .bind(at)
@@ -792,12 +789,12 @@ async fn note_unseen_floor(
     Ok(())
 }
 
-/// The highest `device_seq` such that every sequence at or below it is committed.
+/// The highest `node_seq` such that every sequence at or below it is committed.
 ///
 /// Returns `None` when the committed events form no prefix at all - a
-/// suffix-only replay, where the device's buffer starts above anything the edge
+/// suffix-only replay, where the Node's buffer starts above anything the Hub
 /// holds. Protocol section 5.13 is explicit that a prefix which skips a hole is
-/// a lie about what the edge holds, so the honest answer there is "nothing",
+/// a lie about what the Hub holds, so the honest answer there is "nothing",
 /// not zero.
 async fn contiguous_in_tx(
     tx: &mut Transaction<'_, Sqlite>,
@@ -805,7 +802,7 @@ async fn contiguous_in_tx(
     boot: &str,
 ) -> Result<Option<u64>, StorageError> {
     let seqs = sqlx::query_scalar!(
-        r#"SELECT device_seq AS "device_seq!: i64" FROM device_events WHERE device_id=? AND boot_id=? AND device_seq IS NOT NULL ORDER BY device_seq"#,
+        r#"SELECT node_seq AS "node_seq!: i64" FROM node_events WHERE node_id=? AND boot_id=? AND node_seq IS NOT NULL ORDER BY node_seq"#,
         dev,
         boot
     )
@@ -820,7 +817,7 @@ async fn contiguous_in_tx(
             through = Some(s);
             expected += 1;
         } else if s > expected {
-            // A hole. Everything past it stays unacknowledged and the device
+            // A hole. Everything past it stays unacknowledged and the Node
             // replays it, which is the whole point of a cumulative prefix.
             break;
         }
@@ -834,7 +831,7 @@ async fn progress_in_tx(
     boot: &str,
 ) -> Result<Option<u64>, StorageError> {
     Ok(sqlx::query_scalar!(
-        "SELECT through_device_seq FROM replay_progress WHERE device_id=? AND boot_id=?",
+        "SELECT through_node_seq FROM replay_progress WHERE node_id=? AND boot_id=?",
         dev,
         boot
     )
@@ -847,12 +844,12 @@ async fn progress_in_tx(
 /// Persists status as raw prerequisite state without M4 health behaviour.
 ///
 /// Transport ids are only a short-lived QoS optimisation. The durable effect
-/// is ordered by the device's persisted boot generation and per-boot sequence;
+/// is ordered by the Node's persisted boot generation and per-boot sequence;
 /// an LWT is a single terminal logical status within its boot and is remembered
-/// by its fixed id. This leaves one bounded high-water row per device.
+/// by its fixed id. This leaves one bounded high-water row per Node.
 pub async fn persist_status(
-    db: &EdgeDb,
-    e: &Envelope<DeviceStatus>,
+    db: &HubDb,
+    e: &Envelope<NodeStatus>,
     at: i64,
 ) -> Result<Dedup, StorageError> {
     Ok(persist_status_with_transitions(db, e, at).await?.dedup)
@@ -871,19 +868,19 @@ pub struct StatusPersistResult {
     pub transitions: Vec<StatusTransition>,
 }
 
-/// Persists status and returns exactly the edge transitions committed by this
+/// Persists status and returns exactly the Hub transitions committed by this
 /// transaction. Callers can therefore report effects without rediscovering
 /// unrelated events written concurrently.
 pub async fn persist_status_with_transitions(
-    db: &EdgeDb,
-    e: &Envelope<DeviceStatus>,
+    db: &HubDb,
+    e: &Envelope<NodeStatus>,
     at: i64,
 ) -> Result<StatusPersistResult, StorageError> {
     let mut tx = db.begin().await?;
     let mut transitions = Vec::new();
     let id = e.message_id.to_string();
-    let dev = e.device_id.to_string();
-    if mark_processed(&mut tx, &id, &dev, "device.status", at).await? == Dedup::Duplicate {
+    let dev = e.node_id.to_string();
+    if mark_processed(&mut tx, &id, &dev, "node.status", at).await? == Dedup::Duplicate {
         tx.rollback().await.map_err(StorageError::from_sqlx)?;
         return Ok(StatusPersistResult {
             dedup: Dedup::Duplicate,
@@ -901,10 +898,10 @@ pub async fn persist_status_with_transitions(
     let sequence = i64::try_from(e.sequence.unwrap_or(0))
         .map_err(|_| StorageError::Constraint("status sequence exceeds SQLite INTEGER".into()))?;
     let is_lwt = sequence == 0
-        && e.data.status == DeviceStatusValue::Offline
+        && e.data.status == NodeStatusValue::Offline
         && e.data.reason.as_deref() == Some("connection_lost");
     let previous = sqlx::query!(
-        "SELECT status_boot_generation,status_sequence,status_lwt_message_id FROM devices WHERE device_id=?",
+        "SELECT status_boot_generation,status_sequence,status_lwt_message_id FROM nodes WHERE node_id=?",
         dev
     )
     .fetch_optional(&mut *tx)
@@ -936,7 +933,7 @@ pub async fn persist_status_with_transitions(
             transitions,
         });
     }
-    let prior = sqlx::query("SELECT status,boot_id,connectivity_mode,expected_wake_at,power_mode FROM devices WHERE device_id=?")
+    let prior = sqlx::query("SELECT status,boot_id,connectivity_mode,expected_wake_at,power_mode FROM nodes WHERE node_id=?")
             .bind(&dev)
             .fetch_optional(&mut *tx)
             .await
@@ -953,7 +950,7 @@ pub async fn persist_status_with_transitions(
         .as_ref()
         .and_then(|r| r.get::<Option<i64>, _>("expected_wake_at"));
     if prior.is_none() {
-        sqlx::query("INSERT INTO devices(device_id,created_at) VALUES(?,?)")
+        sqlx::query("INSERT INTO nodes(node_id,created_at) VALUES(?,?)")
             .bind(&dev)
             .bind(at)
             .execute(&mut *tx)
@@ -961,8 +958,8 @@ pub async fn persist_status_with_transitions(
             .map_err(StorageError::from_sqlx)?;
         record_status_transition(
             &mut transitions,
-            insert_edge_event(&mut tx, &dev, "device_registered", "info", None, at).await?,
-            "device_registered",
+            insert_hub_event(&mut tx, &dev, "node_registered", "info", None, at).await?,
+            "node_registered",
             "info",
             None,
         );
@@ -991,9 +988,9 @@ pub async fn persist_status_with_transitions(
     let status = json_name(&e.data.status)?;
     // A Last Will is composed once, at connect, and delivered by the broker at
     // an arbitrary later moment. It is evidence that the session dropped and
-    // nothing else, so it may not restate the device's power configuration --
+    // nothing else, so it may not restate the Node's power configuration --
     // otherwise a will written before a mode change would silently reinstate the
-    // old mode long after the device stopped using it.
+    // old mode long after the Node stopped using it.
     let declared_mode = if is_lwt {
         None
     } else {
@@ -1007,7 +1004,7 @@ pub async fn persist_status_with_transitions(
         e.data.announced_sleep_interval_seconds()
     };
     let announced_sleep = wake_interval.is_some();
-    // An explicit always-on declaration retires any battery state the device
+    // An explicit always-on declaration retires any battery state the Node
     // used to have. Uncertainty resolves the same way: an unrecognised mode is
     // an explicit declaration and `declared_power_mode` has already resolved it
     // to always-on (SAFETY-012). Only an *absent* `power` block changes nothing,
@@ -1019,7 +1016,7 @@ pub async fn persist_status_with_transitions(
         && prior_expected_wake.is_some();
     let connectivity = if announced_sleep || preserve_expected_sleep {
         "sleeping"
-    } else if e.data.status == DeviceStatusValue::Offline {
+    } else if e.data.status == NodeStatusValue::Offline {
         match e.data.reason.as_deref() {
             Some("shutdown") => "reconciling",
             _ => "isolated",
@@ -1032,7 +1029,7 @@ pub async fn persist_status_with_transitions(
     };
     let boot = e.boot_id.as_ref().map(ToString::to_string);
     let seq = e.sequence.map(|v| v as i64);
-    let last_seen = (e.data.status == DeviceStatusValue::Online).then_some(at);
+    let last_seen = (e.data.status == NodeStatusValue::Online).then_some(at);
     let firmware = e.data.firmware_version.as_deref();
     let protocol = e.data.protocol_version.map(i64::from);
     let applied = e.data.applied_config_version.map(i64::from);
@@ -1056,15 +1053,15 @@ pub async fn persist_status_with_transitions(
     } else {
         "always_on"
     };
-    let waking = e.data.status == DeviceStatusValue::Online && prior_expected_wake.is_some();
-    // The wake window is cleared both by a genuine wake and by a device that has
-    // stopped being a battery device. A window left behind by a retired mode
-    // would keep answering "asleep" for a device that no longer sleeps.
+    let waking = e.data.status == NodeStatusValue::Online && prior_expected_wake.is_some();
+    // The wake window is cleared both by a genuine wake and by a Node that has
+    // stopped being a battery Node. A window left behind by a retired mode
+    // would keep answering "asleep" for a Node that no longer sleeps.
     let close_window = waking || retired_battery_state;
-    sqlx::query("UPDATE devices SET status_json=?,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=?,protocol_version=?,boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=CASE WHEN ? THEN applied_config_version ELSE ? END,uptime_ms=?,free_heap_bytes=?,rssi_dbm=?,sensors_json=?,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE device_id=?")
+    sqlx::query("UPDATE nodes SET status_json=?,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=?,protocol_version=?,boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=CASE WHEN ? THEN applied_config_version ELSE ? END,uptime_ms=?,free_heap_bytes=?,rssi_dbm=?,sensors_json=?,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE node_id=?")
     .bind(status_json).bind(generation).bind(stored_sequence).bind(lwt_id)
     .bind(&status).bind(firmware).bind(protocol).bind(&boot).bind(seq)
-    // A will says nothing about configuration: keep what the device last reported.
+    // A will says nothing about configuration: keep what the Node last reported.
     .bind(e.clock_synced.unwrap_or(false)).bind(last_seen).bind(is_lwt).bind(applied).bind(uptime)
     .bind(heap).bind(rssi).bind(sensors_json).bind(connectivity)
     .bind(declared_mode.is_some()).bind(power_mode)
@@ -1087,10 +1084,10 @@ pub async fn persist_status_with_transitions(
             "info"
         };
         let detail = e.data.reason.as_deref();
-        let inserted = insert_edge_event(&mut tx, &dev, &status, severity, detail, at).await?;
+        let inserted = insert_hub_event(&mut tx, &dev, &status, severity, detail, at).await?;
         record_status_transition(&mut transitions, inserted, &status, severity, detail);
     }
-    // Only the device's own word counts, not the configuration sent to it.
+    // Only the Node's own word counts, not the configuration sent to it.
     if let Some(prior) = &prior
         && declared_mode.is_some()
         && prior.get::<String, _>("power_mode") != power_mode
@@ -1100,16 +1097,16 @@ pub async fn persist_status_with_transitions(
         } else {
             "power_save_off"
         };
-        let inserted = insert_edge_event(&mut tx, &dev, kind, "info", None, at).await?;
+        let inserted = insert_hub_event(&mut tx, &dev, kind, "info", None, at).await?;
         record_status_transition(&mut transitions, inserted, kind, "info", None);
     }
     if announced_sleep && prior_connectivity.as_deref() != Some("sleeping") || waking {
         let kind = if announced_sleep {
-            "device_slept"
+            "node_slept"
         } else {
-            "device_woke"
+            "node_woke"
         };
-        // The device's own account of the cycle, kept with the event so that
+        // The Node's own account of the cycle, kept with the event so that
         // the event history is the wake-up reliability record.
         let detail = e.data.power.as_ref().map(|power| {
             serde_json::json!({
@@ -1129,12 +1126,12 @@ pub async fn persist_status_with_transitions(
             });
         }
     }
-    // A timer wake is a new boot by construction and `device_woke` records it.
+    // A timer wake is a new boot by construction and `node_woke` records it.
     // Every other cause, a power loss during sleep included, is a restart.
     let timer_wake = e.data.power.as_ref().and_then(|p| p.wake_reason)
         == Some(rhizo_mqtt_contract::payload::WakeReason::Timer);
     if prior_boot.is_some() && prior_boot != boot && !timer_wake {
-        // Why the new boot started, when the device says: its own wake reason,
+        // Why the new boot started, when the Node says: its own wake reason,
         // such as a cold boot (power-on or reset) or a watchdog reset.
         let reason = e
             .data
@@ -1145,9 +1142,8 @@ pub async fn persist_status_with_transitions(
             .and_then(|r| serde_json::to_value(r).ok())
             .and_then(|v| v.as_str().map(ToOwned::to_owned));
         let detail = reason.as_deref();
-        let inserted =
-            insert_edge_event(&mut tx, &dev, "device_restart", "info", detail, at).await?;
-        record_status_transition(&mut transitions, inserted, "device_restart", "info", detail);
+        let inserted = insert_hub_event(&mut tx, &dev, "node_restart", "info", detail, at).await?;
+        record_status_transition(&mut transitions, inserted, "node_restart", "info", detail);
     }
     if replace_capabilities(&mut tx, &dev, &e.data.capabilities, at, prior_boot != boot).await? {
         record_status_transition(
@@ -1171,12 +1167,12 @@ pub async fn persist_status_with_transitions(
             transitions.push(transition);
         }
     }
-    crate::repo::outbox::emit(&mut tx, crate::repo::outbox::EventKind::DEVICE_STATUS, &serde_json::json!({"device_id":dev,"status":status,"firmware_version":firmware,"protocol_version":protocol,"boot_id":boot,"sequence":seq,"last_seen_at":last_seen,"connectivity_mode":connectivity,"power_mode":power_mode}), at).await?;
+    crate::repo::outbox::emit(&mut tx, crate::repo::outbox::EventKind::NODE_STATUS, &serde_json::json!({"node_id":dev,"status":status,"firmware_version":firmware,"protocol_version":protocol,"boot_id":boot,"sequence":seq,"last_seen_at":last_seen,"connectivity_mode":connectivity,"power_mode":power_mode}), at).await?;
     if applied.is_some() {
         crate::repo::outbox::emit(
             &mut tx,
-            crate::repo::outbox::EventKind::DEVICE_CONFIG_APPLIED,
-            &serde_json::json!({"device_id":dev,"applied_config_version":applied}),
+            crate::repo::outbox::EventKind::NODE_CONFIG_APPLIED,
+            &serde_json::json!({"node_id":dev,"applied_config_version":applied}),
             at,
         )
         .await?;
@@ -1185,27 +1181,27 @@ pub async fn persist_status_with_transitions(
         .iter()
         .any(|transition| transition.kind == "capabilities_changed")
     {
-        // ADR-005 names this kind `device.capabilities`. The edge briefly
-        // emitted `device.capabilities_changed`, which the cloud does not
+        // ADR-005 names this kind `node.capabilities`. The Hub briefly
+        // emitted `node.capabilities_changed`, which the cloud does not
         // recognise: every capability change would have been preserved in the
-        // ledger and rejected for projection. The *edge* device-event kind is
+        // ledger and rejected for projection. The *Hub* Node-event kind is
         // still `capabilities_changed` - that is a different vocabulary, local
-        // to `device_events`, and it is deliberately unchanged.
+        // to `node_events`, and it is deliberately unchanged.
         crate::repo::outbox::emit(
             &mut tx,
-            crate::repo::outbox::EventKind::DEVICE_CAPABILITIES,
-            &serde_json::json!({"device_id":dev,"capabilities":e.data.capabilities}),
+            crate::repo::outbox::EventKind::NODE_CAPABILITIES,
+            &serde_json::json!({"node_id":dev,"capabilities":e.data.capabilities}),
             at,
         )
         .await?;
     }
     for transition in &transitions {
         let cloud_kind = match transition.kind.as_str() {
-            "device_isolated" => crate::repo::outbox::EventKind::DEVICE_ISOLATED,
-            "device_reconciled" => crate::repo::outbox::EventKind::DEVICE_RECONCILED,
-            _ => crate::repo::outbox::EventKind::DEVICE_EVENT,
+            "node_isolated" => crate::repo::outbox::EventKind::NODE_ISOLATED,
+            "node_reconciled" => crate::repo::outbox::EventKind::NODE_RECONCILED,
+            _ => crate::repo::outbox::EventKind::NODE_EVENT,
         };
-        crate::repo::outbox::emit(&mut tx, cloud_kind, &serde_json::json!({"device_id":dev,"kind":transition.kind,"severity":transition.severity,"detail":transition.detail}), at).await?;
+        crate::repo::outbox::emit(&mut tx, cloud_kind, &serde_json::json!({"node_id":dev,"kind":transition.kind,"severity":transition.severity,"detail":transition.detail}), at).await?;
     }
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(StatusPersistResult {
@@ -1230,71 +1226,71 @@ fn record_status_transition(
     }
 }
 
-async fn insert_edge_event(
+async fn insert_hub_event(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     kind: &str,
     severity: &str,
     detail: Option<&str>,
     at: i64,
 ) -> Result<bool, StorageError> {
     let detail_json = detail.map(|value| serde_json::json!({"reason": value}).to_string());
-    insert_event_detail(tx, device, kind, severity, detail_json.as_deref(), at).await
+    insert_event_detail(tx, node, kind, severity, detail_json.as_deref(), at).await
 }
 
 async fn insert_event_detail(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     kind: &str,
     severity: &str,
     detail_json: Option<&str>,
     at: i64,
 ) -> Result<bool, StorageError> {
-    let event_id = format!("edge:{device}:{kind}:{at}");
-    let result = sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,?,?,?,?,?,'edge')")
-        .bind(event_id).bind(device).bind(kind).bind(severity).bind(detail_json).bind(at).bind(at)
+    let event_id = format!("hub:{node}:{kind}:{at}");
+    let result = sqlx::query("INSERT OR IGNORE INTO node_events(event_id,node_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,?,?,?,?,?,'hub')")
+        .bind(event_id).bind(node).bind(kind).bind(severity).bind(detail_json).bind(at).bind(at)
         .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
     Ok(result.rows_affected() == 1)
 }
 
 async fn replace_capabilities(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
-    capabilities: &rhizo_mqtt_contract::payload::DeviceCapabilities,
+    node: &str,
+    capabilities: &rhizo_mqtt_contract::payload::NodeCapabilities,
     at: i64,
     reboot: bool,
 ) -> Result<bool, StorageError> {
-    let old: Vec<String> = sqlx::query_scalar("SELECT capability_id || ':' || class || ':' || kinds_json || ':' || COALESCE(point,'') FROM device_capabilities WHERE device_id=? ORDER BY capability_id,class")
-        .bind(device).fetch_all(&mut **tx).await.map_err(StorageError::from_sqlx)?;
-    sqlx::query("DELETE FROM device_capabilities WHERE device_id=?")
-        .bind(device)
+    let old: Vec<String> = sqlx::query_scalar("SELECT capability_id || ':' || class || ':' || kinds_json || ':' || COALESCE(point,'') FROM node_capabilities WHERE node_id=? ORDER BY capability_id,class")
+        .bind(node).fetch_all(&mut **tx).await.map_err(StorageError::from_sqlx)?;
+    sqlx::query("DELETE FROM node_capabilities WHERE node_id=?")
+        .bind(node)
         .execute(&mut **tx)
         .await
         .map_err(StorageError::from_sqlx)?;
     for sensor in &capabilities.sensors {
         let kinds = serde_json::to_string(&sensor.kinds)
             .map_err(|e| StorageError::Serialization(e.to_string()))?;
-        sqlx::query("INSERT INTO device_capabilities(device_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'sensor',?,?,NULL,?)")
-            .bind(device).bind(sensor.sensor_id.as_str()).bind(kinds).bind(sensor.point.as_str()).bind(at)
+        sqlx::query("INSERT INTO node_capabilities(node_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'sensor',?,?,NULL,?)")
+            .bind(node).bind(sensor.sensor_id.as_str()).bind(kinds).bind(sensor.point.as_str()).bind(at)
             .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
     }
     for actuator in &capabilities.actuators {
         let kind = json_name(&actuator.kind)?;
-        sqlx::query("INSERT INTO device_capabilities(device_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'actuator',?,NULL,NULL,?)")
-            .bind(device).bind(actuator.actuator_id.as_str()).bind(serde_json::json!([kind]).to_string()).bind(at)
+        sqlx::query("INSERT INTO node_capabilities(node_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'actuator',?,NULL,NULL,?)")
+            .bind(node).bind(actuator.actuator_id.as_str()).bind(serde_json::json!([kind]).to_string()).bind(at)
             .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
     }
-    let new: Vec<String> = sqlx::query_scalar("SELECT capability_id || ':' || class || ':' || kinds_json || ':' || COALESCE(point,'') FROM device_capabilities WHERE device_id=? ORDER BY capability_id,class")
-        .bind(device).fetch_all(&mut **tx).await.map_err(StorageError::from_sqlx)?;
+    let new: Vec<String> = sqlx::query_scalar("SELECT capability_id || ':' || class || ':' || kinds_json || ':' || COALESCE(point,'') FROM node_capabilities WHERE node_id=? ORDER BY capability_id,class")
+        .bind(node).fetch_all(&mut **tx).await.map_err(StorageError::from_sqlx)?;
     if reboot && !old.is_empty() && old != new {
-        return insert_edge_event(tx, device, "capabilities_changed", "warning", None, at).await;
+        return insert_hub_event(tx, node, "capabilities_changed", "warning", None, at).await;
     }
     Ok(false)
 }
 
 async fn apply_connectivity_transition(
     tx: &mut Transaction<'_, Sqlite>,
-    device: &str,
+    node: &str,
     mode: &str,
     at: i64,
     reported_isolated_ms: u64,
@@ -1302,36 +1298,35 @@ async fn apply_connectivity_transition(
     if mode == "isolated" {
         let reported = i64::try_from(reported_isolated_ms).unwrap_or(i64::MAX);
         let started_at = at.saturating_sub(reported);
-        sqlx::query("INSERT INTO device_isolation_periods(device_id,started_at) VALUES(?,?)")
-            .bind(device)
+        sqlx::query("INSERT INTO node_isolation_periods(node_id,started_at) VALUES(?,?)")
+            .bind(node)
             .bind(started_at)
             .execute(&mut **tx)
             .await
             .map_err(StorageError::from_sqlx)?;
-        sqlx::query("UPDATE devices SET isolation_started_at=? WHERE device_id=?")
+        sqlx::query("UPDATE nodes SET isolation_started_at=? WHERE node_id=?")
             .bind(started_at)
-            .bind(device)
+            .bind(node)
             .execute(&mut **tx)
             .await
             .map_err(StorageError::from_sqlx)?;
-        let inserted =
-            insert_edge_event(tx, device, "device.isolated", "warning", None, at).await?;
+        let inserted = insert_hub_event(tx, node, "node.isolated", "warning", None, at).await?;
         Ok(inserted.then(|| StatusTransition {
-            kind: "device.isolated".to_owned(),
+            kind: "node.isolated".to_owned(),
             severity: "warning".to_owned(),
             detail: None,
         }))
     } else {
-        sqlx::query("UPDATE device_isolation_periods SET ended_at=?,duration_ms=?-started_at WHERE device_id=? AND ended_at IS NULL")
-            .bind(at).bind(at).bind(device).execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
-        sqlx::query("UPDATE devices SET isolation_started_at=NULL WHERE device_id=?")
-            .bind(device)
+        sqlx::query("UPDATE node_isolation_periods SET ended_at=?,duration_ms=?-started_at WHERE node_id=? AND ended_at IS NULL")
+            .bind(at).bind(at).bind(node).execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
+        sqlx::query("UPDATE nodes SET isolation_started_at=NULL WHERE node_id=?")
+            .bind(node)
             .execute(&mut **tx)
             .await
             .map_err(StorageError::from_sqlx)?;
-        let inserted = insert_edge_event(tx, device, "device.reconciled", "info", None, at).await?;
+        let inserted = insert_hub_event(tx, node, "node.reconciled", "info", None, at).await?;
         Ok(inserted.then(|| StatusTransition {
-            kind: "device.reconciled".to_owned(),
+            kind: "node.reconciled".to_owned(),
             severity: "info".to_owned(),
             detail: None,
         }))
@@ -1342,7 +1337,7 @@ mod dedup {
     use super::*;
     #[tokio::test]
     async fn marker_is_durable_only_on_commit() {
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         let mut tx = db.begin().await.unwrap();
         assert_eq!(

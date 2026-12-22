@@ -5,7 +5,7 @@
 Accepted - 2026-08-25. Applied from M3; cloud parameters in M7.
 
 **Extended 2026-08-26** with the Node-side bounded event buffer and its tiered
-overflow policy ([ADR-015](015-device-offline-autonomy.md) §6) - the same
+overflow policy ([ADR-015](015-node-offline-autonomy.md) §6) - the same
 value-tier reasoning as the Hub outbox, applied under far tighter storage.
 
 **Extended 2026-08-31** with the Node-side pending-result ledger and its
@@ -47,7 +47,7 @@ pub enum FailureKind {
 | `SQLITE_BUSY` | Transient |
 | `SQLITE_FULL` / disk full | Fatal for the write; the controller stops issuing commands |
 | Malformed MQTT payload | Permanent (quarantine) |
-| Envelope/topic `device_id` mismatch | Permanent (quarantine) |
+| Envelope/topic `node_id` mismatch | Permanent (quarantine) |
 | Cloud 5xx, timeout, DNS failure | Transient |
 | Cloud 429 | Transient, honour `Retry-After` |
 | Cloud 4xx (other) | Permanent (quarantine the event) |
@@ -102,7 +102,7 @@ But "retry forever" needs two guards:
 
    History is nice to have. The ledger of what the machine did to a living thing
    is not optional, and that distinction is encoded as a column
-   ([ADR-004](004-sqlite-edge-persistence-model.md)).
+   ([ADR-004](004-sqlite-hub-persistence-model.md)).
 
 ### What must never be retried blindly
 
@@ -175,7 +175,7 @@ Audit events are never evicted to make room for telemetry. The record of what
 the machine did to a living plant outranks a missing point on a chart - the same
 judgement as `value_tier` at the Hub, made under tighter constraints.
 
-**A gap is data.** Eviction records the lost `device_seq` range and count, which
+**A gap is data.** Eviction records the lost `node_seq` range and count, which
 is replayed on reconnect, stored in `history_gaps`, and shown in the plant's
 history. It is never silently absorbed (SAFETY-020).
 
@@ -231,7 +231,7 @@ direction that waters again too soon. "Evict oldest and record a gap" is
 therefore sound for history and unsound here unless the gap is shown to preserve
 the accounting, not merely the narrative.
 
-**The device simulator's bound is not the firmware's answer.**
+**The Node simulator's bound is not the firmware's answer.**
 `PENDING_RESULT_LIMIT = 32` with oldest-evicted is acceptable in the simulator:
 it runs on a host with no flash-endurance constraint, its `watering.offline_autonomous`
 audit events carry the same volumes through a second path, and its purpose is to
@@ -288,7 +288,7 @@ Against the six points above, in order:
 
 2. **Already-delivered water stays attributable** two ways. Nothing is evicted,
    so every entry is still held. Independently, `delivered_today_ml` rides on
-   every `command.result` and in `device.status`, giving the Hub a running
+   every `command.result` and in `node.status`, giving the Hub a running
    total to reconcile against even while individual results are in flight -
    that is the aggregated form this point asks about, and it already existed.
 

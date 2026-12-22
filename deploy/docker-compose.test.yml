@@ -2,26 +2,26 @@ services:
   mosquitto:
     restart: "no"
 
-  edge-controller:
+  hub:
     restart: "no"
-    # The scenario suite needs an edge that can kill itself at an exact instant
+    # The scenario suite needs a Hub that can kill itself at an exact instant
     # (SCEN-051, SCEN-102). That is a compile-time feature, never an
     # environment variable, so the overlay builds its own image; the runner
-    # asserts at startup that the edge it drives reports `fault_injection: true`
+    # asserts at startup that the Hub it drives reports `fault_injection: true`
     # and refuses to run at all otherwise.
     #
     # A distinct tag, because this is a *different binary* from the one the base
     # topology builds. Compose derives an image name from the project and the
     # service, so without this the fault-injection build would overwrite the
     # production image under the same tag and `docker compose up` on the base
-    # file alone would silently start an edge that can kill itself.
-    image: rhizo-edge-edge-controller:e2e
+    # file alone would silently start a Hub that can kill itself.
+    image: rhizo-edge-hub:e2e
     build:
       args:
         CARGO_FEATURES: e2e-faults
     environment:
-      RHIZO_EDGE__CLOUD__BATCH_SIZE: "10"
-      RHIZO_EDGE__TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
+      RHIZO_HUB__CLOUD__BATCH_SIZE: "10"
+      RHIZO_HUB__TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
       # 120 *logical* seconds, which at 3600x is a pass every 33 ms of real
       # time. The production default of 30 becomes a pass every 8 ms, and at
       # that rate the control loop, the telemetry pipeline, and the REST API
@@ -30,11 +30,11 @@ services:
       # artefact of its own acceleration. Every threshold the loop watches is
       # far coarser than two virtual minutes: dry-confirm is 30, absorption 15,
       # and the cooldown six virtual hours.
-      RHIZO_EDGE__CONTROL__TICK_INTERVAL_SECONDS: "120"
-      RHIZO_EDGE__CONTROL__COMMAND_TTL_SECONDS: "600"
-      RHIZO_EDGE__CLOUD__REQUEST_TIMEOUT_SECONDS: "10"
+      RHIZO_HUB__CONTROL__TICK_INTERVAL_SECONDS: "120"
+      RHIZO_HUB__CONTROL__COMMAND_TTL_SECONDS: "600"
+      RHIZO_HUB__CLOUD__REQUEST_TIMEOUT_SECONDS: "10"
 
-  device-simulator:
+  node-simulator:
     restart: "no"
     environment:
       RHIZO_TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
@@ -46,7 +46,7 @@ services:
       - "9090:9090"
     # Identity and credentials stay exactly as the base topology defines them
     # (ADR-012); the overlay changes the clock and the control-API bind, and
-    # nothing about who the device is to the broker.
+    # nothing about who the Node is to the broker.
     command:
       - --broker
       - mqtt://mosquitto:1883
@@ -83,33 +83,33 @@ services:
       - path: ../.env
         required: false
     depends_on:
-      edge-controller:
+      hub:
         condition: service_healthy
-      device-simulator:
+      node-simulator:
         condition: service_healthy
       cloud-api:
         condition: service_healthy
     environment:
-      RHIZO_SCENARIO__EDGE_URL: http://edge-controller:8080
+      RHIZO_SCENARIO__HUB_URL: http://hub:8080
       RHIZO_SCENARIO__COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
       RHIZO_SCENARIO__CLOUD_URL: http://cloud-api:8081
-      RHIZO_SCENARIO__SIMULATOR_URL: http://device-simulator:9090
+      RHIZO_SCENARIO__SIMULATOR_URL: http://node-simulator:9090
       RHIZO_SCENARIO__BATTERY_URL: http://battery-simulator:9090
       RHIZO_SCENARIO__POSTGRES_URL: postgres://rhizo:rhizo@postgres:5432/rhizo
-      RHIZO_SCENARIO__EDGE_DB: /var/lib/rhizo-edge/edge.sqlite
+      RHIZO_SCENARIO__HUB_DB: /var/lib/rhizo-hub/hub.sqlite
       RHIZO_SCENARIO__TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
       RHIZO_SCENARIO__MQTT_HOST: mosquitto
       RHIZO_SCENARIO__SEED: ${RHIZO_SCENARIO_SEED:-159}
       RHIZO_SCENARIO__ARTIFACTS: /artifacts
     volumes:
-      - edge-data:/var/lib/rhizo-edge
-      - device-simulator-state:/var/lib/rhizo-simulator
+      - hub-data:/var/lib/rhizo-hub
+      - node-simulator-state:/var/lib/rhizo-simulator
       - ./artifacts:/artifacts
       - /var/run/docker.sock:/var/run/docker.sock
     networks: [rhizo]
 
   # Not behind a Compose profile, deliberately. Five scenarios (SCEN-113…117)
-  # need a sleeping device, and PRD 080's headline command is a single
+  # need a sleeping Node, and PRD 080's headline command is a single
   # `up --abort-on-container-exit --exit-code-from scenario-runner` that must
   # exit 0 - so a topology whose default form cannot run part of its own suite
   # would make that command false. The base topology still has no battery node:
@@ -117,12 +117,12 @@ services:
   battery-simulator:
     build:
       context: ..
-      dockerfile: deploy/device-simulator.Dockerfile
+      dockerfile: deploy/node-simulator.Dockerfile
     restart: "no"
     depends_on:
       mosquitto:
         condition: service_healthy
-      edge-controller:
+      hub:
         condition: service_healthy
     env_file:
       - path: ../.env
@@ -131,9 +131,9 @@ services:
       RHIZO_TIME_SCALE: ${RHIZO_TIME_SCALE:-3600}
       RHIZO_SIMULATOR__CONTROL_BIND: 0.0.0.0:9090
       # A fixed node rather than a replica, so the entrypoint is told its
-      # identity instead of deriving one. Its broker account is in `DEVICE_IDS`
-      # like any other device's (ADR-012).
-      RHIZO_SIM_DEVICE_ID: battery-node-01
+      # identity instead of deriving one. Its broker account is in `NODE_IDS`
+      # like any other Node's (ADR-012).
+      RHIZO_SIM_NODE_ID: battery-node-01
     command:
       - --broker
       - mqtt://mosquitto:1883
@@ -141,19 +141,19 @@ services:
       - battery
       # These are *logical* seconds, and the overlay runs at 3600x - so the
       # numbers have to be chosen for the real-time windows they produce, not
-      # for how they read. A 900/1 pair looks like a device that wakes every
+      # for how they read. A 900/1 pair looks like a Node that wakes every
       # fifteen minutes and is awake for a second; in real time it is awake for
-      # 0.3 ms, which is less than one control tick, and the Edge cannot mint,
+      # 0.3 ms, which is less than one control tick, and the Hub cannot mint,
       # publish, and have a held intent delivered inside it. SCEN-113 and
       # SCEN-117 failed roughly one run in three on exactly that.
       #
       # 1800/1200 is 167 ms asleep and 333 ms awake per cycle.
       #
       # The awake window has to cover the whole delivery path - the wake status
-      # reaching the Edge, a control tick noticing it, `edge.time` and then the
-      # command going out, and the device acting. At a 120-logical-second tick
+      # reaching the Hub, a control tick noticing it, `hub.time` and then the
+      # command going out, and the Node acting. At a 120-logical-second tick
       # that is ten ticks of margin. An earlier 900/1 pair gave *less than one*
-      # tick (0.3 ms of real time) and SCEN-113 lost the command to a device
+      # tick (0.3 ms of real time) and SCEN-113 lost the command to a Node
       # that slept between the tick and the publish, roughly one run in three.
       #
       # The cycle length is bounded from the other side by SCEN-115, which needs
@@ -161,7 +161,7 @@ services:
       # the suite's ten-minute budget, and a 3600-second interval doubled it.
       #
       # And the sleep window has to be observable: SCEN-113 asserts that
-      # *nothing* is published while the device sleeps, and that observation has
+      # *nothing* is published while the Node sleeps, and that observation has
       # to fit inside one sleep.
       - --wake-interval-seconds
       - "1800"
@@ -175,7 +175,7 @@ services:
       - --log-format
       - json
     volumes:
-      - device-simulator-state:/var/lib/rhizo
+      - node-simulator-state:/var/lib/rhizo
     networks: [rhizo]
     healthcheck:
       test: ["CMD", "busybox", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/sim/state"]

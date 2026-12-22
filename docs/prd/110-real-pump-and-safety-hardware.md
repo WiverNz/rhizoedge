@@ -64,7 +64,7 @@ a pump that runs dry, a float switch that sticks.
 
 ```text
 wire pump + driver + external supply → HIL-1 boot safety → HIL-3 calibration
-   → store ml_per_second in device config
+   → store ml_per_second in node config
    → HIL-4 command safety (measuring cup)
    → HIL-5 lockouts (leak, tank)
    → HIL-6 full dry cycle (measuring cup, then soil)

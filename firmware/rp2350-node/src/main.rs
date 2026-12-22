@@ -1,4 +1,4 @@
-//! Rhizo Edge plant-node image for the Raspberry Pi Pico 2 W (ADR-022).
+//! Rhizo Edge Node image for the Raspberry Pi Pico 2 W (ADR-022).
 //!
 //! # Boot order, the same as the ESP image's
 //!
@@ -208,12 +208,12 @@ async fn main(spawner: Spawner) {
         .set_power_management(cyw43::PowerManagementMode::PowerSave)
         .await;
     let mac = control.address().await;
-    let Some(device_id) = rhizo_node_app::identity::resolve(&state, mac) else {
-        log::error!("no usable device identity; provision one over USB serial");
+    let Some(node_id) = rhizo_node_app::identity::resolve(&state, mac) else {
+        log::error!("no usable Node identity; provision one over USB serial");
         halt().await
     };
     log::info!(
-        "identity {device_id}, boot_generation {}",
+        "identity {node_id}, boot_generation {}",
         identity.boot_generation
     );
 
@@ -300,14 +300,14 @@ async fn main(spawner: Spawner) {
         pump: board.pump,
         contacts: board.contacts,
         identity,
-        device_id,
+        node_id,
         rng,
         soil,
         env,
         lights,
         i2c,
         modbus,
-        clock: rhizo_node_app::clock::EdgeClock::new(),
+        clock: rhizo_node_app::clock::HubClock::new(),
         ring: rhizo_node_app::telemetry::TelemetryRing::new(),
         last_run_end_ms: None,
         display: rhizo_node_app::display::StatusDisplay::new(peripherals.oled),

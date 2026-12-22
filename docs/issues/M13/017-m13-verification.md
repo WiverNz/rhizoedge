@@ -69,8 +69,8 @@ be the first thing addressed for any non-trusted network.
 ## Verification
 
 ```bash
-docker compose up --scale device-simulator=5
-cargo test --test integration multi_device
+docker compose up --scale node-simulator=5
+cargo test --test integration multi_node
 # on a Pi: reboot and verify recovery
 ```
 

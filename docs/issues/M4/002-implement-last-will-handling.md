@@ -1,22 +1,22 @@
 # Issue M4-002 - Implement Last Will handling
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-001
 
 ## Context
 
 Protocol section 5.6. The LWT payload is fixed at connect time, so its
-`message_id` is generated then - and may be seen twice if a device reconnects
+`message_id` is generated then - and may be seen twice if a Node reconnects
 and disconnects on the same will.
 
 ## Goal
 
-Mark devices offline correctly when the broker publishes their will.
+Mark Nodes offline correctly when the broker publishes their will.
 
 ## Scope
 
 - Recognise `status: offline` with `reason: connection_lost`
-- Mark the device offline and freeze `last_seen_at`
-- Record an `offline` device event
+- Mark the Node offline and freeze `last_seen_at`
+- Record an `offline` Node event
 - Tolerate a repeated LWT through M3's transport fast path and durable
   current-boot LWT identity
 - Distinguish `connection_lost` from `shutdown`
@@ -42,8 +42,8 @@ worth a warning.
 
 ## Acceptance criteria
 
-- [x] Killing the simulator marks the device offline within the keepalive window.
-- [x] An `offline` device event is recorded.
+- [x] Killing the simulator marks the Node offline within the keepalive window.
+- [x] An `offline` Node event is recorded.
 - [x] `last_seen_at` stops advancing.
 - [x] A repeated LWT `message_id` is deduplicated with no second event.
 - [x] `shutdown` and `connection_lost` are distinguished in the event detail.
@@ -67,5 +67,5 @@ cargo test --test integration lwt_offline
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/pipeline/status.rs
+crates/hub/src/pipeline/status.rs
 ```

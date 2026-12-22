@@ -50,7 +50,7 @@ carries its provenance.
   (`min <= max`), every entry carrying licence and source fields
 - Read-only query: list, and search by name or synonym
 - **Measurement entries name a `MeasurementKind` and a policy intent, and
-  nothing physical**: no `device_id`, no `sensor_id`, no `point`, no capability
+  nothing physical**: no `node_id`, no `sensor_id`, no `point`, no capability
   identity anywhere in the catalogue
 
 ## Non-goals
@@ -99,7 +99,7 @@ licence check in the PRD's open questions rather than assuming it.
 
 **A preset describes a plant, not an installation.** Entries are keyed by
 `MeasurementKind` - "this species wants soil moisture in this band" - and carry
-no device, sensor, point, or capability identity. A catalogue cannot know which
+no Node, sensor, point, or capability identity. A catalogue cannot know which
 probe is in which pot, and the moment an entry names one it has started
 competing with `SensorBinding` for the same decision. Binding a kind to a real
 sensor is M5-013's job and remains so; the preset only says what the kind should
@@ -119,7 +119,7 @@ the provenance discipline visible while it is still cheap to establish.
 - [x] **No preset contains an interval, frequency, or schedule field** - asserted by a test over the whole catalogue.
 - [x] Search finds a species by display name and by synonym.
 - [x] A malformed entry (duplicate id, inverted range, missing licence) fails the catalogue validation test.
-- [x] **No catalogue field names a device, sensor, point, or capability** -
+- [x] **No catalogue field names a Node, sensor, point, or capability** -
       asserted by a test over the whole catalogue, alongside the no-schedule
       assertion.
 - [x] `rhizo-domain` stays pure: no I/O, no clock.

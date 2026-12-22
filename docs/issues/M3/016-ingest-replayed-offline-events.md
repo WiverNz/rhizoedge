@@ -1,12 +1,12 @@
 # Issue M3-016 - Ingest replayed offline events idempotently
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-008, M3-009
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-008, M3-009
 
 ## Context
 
-A reconnecting device replays what happened while it was isolated
+A reconnecting Node replays what happened while it was isolated
 ([mqtt-v1.md](../../protocol/mqtt-v1.md) §5.4). The ingestion path already
-deduplicates on `message_id`; replayed events additionally carry a device-generated
+deduplicates on `message_id`; replayed events additionally carry a Node-generated
 `event_id` that must be the deduplication key (SAFETY-016).
 
 ## Goal
@@ -15,14 +15,14 @@ Ingest replayed history exactly once, however many times it is replayed.
 
 ## Scope
 
-- Handle `device.events` batches through the existing dedup transaction
+- Handle `node.events` batches through the existing dedup transaction
 - Deduplicate on `event_id`, not on `message_id`, for replayed events
 - Persist measurement samples with `origin = 'offline_replay'`
 - Persist autonomous doses as `watering_events` with `origin = 'offline_autonomous'`
 - Track `complete` as the sender's final-batch marker; it is necessary but not
   sufficient evidence that reconciliation can finish
 - Publish `event.ack` (mqtt-v1.md §5.13) **after** the persisting transaction
-  commits, covering the highest contiguous `device_seq`, non-retained, QoS 1
+  commits, covering the highest contiguous `node_seq`, non-retained, QoS 1
 
 ## Non-goals
 
@@ -30,9 +30,9 @@ Ingest replayed history exactly once, however many times it is replayed.
 - Gap recording (M3-017).
 - Any watering-safety meaning of a gap or of an incomplete replay. M3 owns
   **durable ingest and the transport acknowledgement**; M6 owns what the
-  reconciled history permits. The split matters: an edge that acknowledged
+  reconciled history permits. The split matters: a Hub that acknowledged
   without persisting would satisfy this issue's shape and destroy M6's
-  guarantee, because the device would have deleted the history M6 reasons
+  guarantee, because the Node would have deleted the history M6 reasons
   about.
 
 ## Dependencies
@@ -48,42 +48,42 @@ messages with different `message_id`s while carrying the same `event_id`s, so
 deduplicating on `message_id` alone would let a re-replayed batch through.
 
 `origin` is what keeps history honest: an operator looking at a watering event
-must be able to tell whether the edge asked for it or the device decided alone.
+must be able to tell whether the Hub asked for it or the Node decided alone.
 
 **The acknowledgement is the last step, and its order is the whole point.**
-Receive → persist → commit → publish `event.ack`. A device's buffer is bounded
+Receive → persist → commit → publish `event.ack`. A Node's buffer is bounded
 and an acknowledgement authorises it to delete; acknowledging on receipt, from
 a write buffer, or optimistically before a commit that may still fail tells the
-device to discard history the edge does not have. QoS 1 is not a substitute -
-it reports the *broker's* acknowledgement, not the edge's.
+Node to discard history the Hub does not have. QoS 1 is not a substitute -
+it reports the *broker's* acknowledgement, not the Hub's.
 
-`through_device_seq` is cumulative: the highest sequence such that everything at
+`through_node_seq` is cumulative: the highest sequence such that everything at
 or below it is committed. If batches commit out of order, acknowledge only up to
-the last contiguous sequence and let the device replay the rest; a prefix that
-skips a hole is a lie about what the edge holds. Set `boot_id` from the replay
-being acknowledged - a device ignores an acknowledgement addressed to another
+the last contiguous sequence and let the Node replay the rest; a prefix that
+skips a hole is a lie about what the Hub holds. Set `boot_id` from the replay
+being acknowledged - a Node ignores an acknowledgement addressed to another
 boot, and correctly so.
 
 ### Correction, post-M3
 
-`device_seq` is zero-based, so the original `u64` acknowledgement could not tell
+`node_seq` is zero-based, so the original `u64` acknowledgement could not tell
 "sequence 0 is committed" from "nothing is committed" - both were 0. The commit
-result is now `Option<u64>`: `None` means the edge publishes **no** `event.ack`
+result is now `Option<u64>`: `None` means the Hub publishes **no** `event.ack`
 at all, and `Some(0)` is a real acknowledgement of sequence 0. A suffix-only
-replay, where the device's buffer starts above anything the edge holds,
-therefore commits its events and stays silent rather than telling the device to
+replay, where the Node's buffer starts above anything the Hub holds,
+therefore commits its events and stays silent rather than telling the Node to
 discard sequence 0. The canonical `0001_initial.sql` makes
-`replay_progress.through_device_seq` nullable to carry the same distinction.
+`replay_progress.through_node_seq` nullable to carry the same distinction.
 
 **Consequence, recorded honestly.** If durable event rows still prove a
 contiguous prefix, missing `replay_progress` is reconstructed from them. A
-genuine suffix-only buffer still cannot be acknowledged because the edge has no
+genuine suffix-only buffer still cannot be acknowledged because the Hub has no
 proof of the earlier prefix. Its final batch may set `complete = true`, but that
 flag is sender framing only and MUST NOT be treated as safe reconciliation.
 
 ## Acceptance criteria
 
-- [x] `through_device_seq` is `Option<u64>`; `None` publishes no acknowledgement and `Some(0)` acknowledges sequence 0.
+- [x] `through_node_seq` is `Option<u64>`; `None` publishes no acknowledgement and `Some(0)` acknowledges sequence 0.
 
 - [x] A replayed batch is ingested and its events stored.
 - [x] Replaying the same batch three times creates one row per `event_id`.
@@ -91,10 +91,10 @@ flag is sender framing only and MUST NOT be treated as safe reconciliation.
 - [x] Autonomous doses are stored with `origin = 'offline_autonomous'`.
 - [x] Replayed samples are stored with `origin = 'offline_replay'`.
 - [x] `complete` is recorded so M6-020 can act on it.
-- [x] An unacknowledged batch is safe to reprocess after an edge restart.
+- [x] An unacknowledged batch is safe to reprocess after a Hub restart.
 - [x] `event.ack` is published only after the transaction commits, and a
       simulated commit failure publishes none.
-- [x] `through_device_seq` never exceeds the highest contiguous committed
+- [x] `through_node_seq` never exceeds the highest contiguous committed
       sequence, including when batches commit out of order.
 - [x] `event.ack` is published non-retained; a retained one is a test failure.
 - [x] The acknowledged `boot_id` is the one the replay carried.
@@ -102,7 +102,7 @@ flag is sender framing only and MUST NOT be treated as safe reconciliation.
 ## Verification
 
 ```bash
-cargo test -p edge-controller replay::
+cargo test -p rhizo-hub replay::
 cargo test --test integration offline_replay
 cargo test safety_016
 ```
@@ -121,6 +121,6 @@ cargo test safety_016
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/pipeline/replay.rs
+crates/hub/src/pipeline/replay.rs
 crates/storage/src/repo/replay.rs
 ```

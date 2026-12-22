@@ -3,16 +3,16 @@
 //! # The rule
 //!
 //! A reboot must never replenish the water budget or shorten a cooldown. An
-//! isolated device has no trustworthy wall clock, so both are tracked against
+//! isolated Node has no trustworthy wall clock, so both are tracked against
 //! the monotonic timer and persisted conservatively:
 //!
 //! * the cooldown is stored as a **remaining duration**, never as a deadline. A
-//!   deadline is meaningless to a device that cannot interpret absolute time
+//!   deadline is meaningless to a Node that cannot interpret absolute time
 //!   after a reboot; a remainder is always interpretable and always
 //!   conservative. It is also what `rhizo_policy::evaluate_offline` expects,
 //!   because `elapsed` is a delta and there is no instant to subtract from.
-//! * the budget window advances only from elapsed time the device actually
-//!   **observed**. "Assume no time passed" is deliberately pessimistic: a device
+//! * the budget window advances only from elapsed time the Node actually
+//!   **observed**. "Assume no time passed" is deliberately pessimistic: a Node
 //!   power-cycling every few minutes never earns budget, which is exactly right,
 //!   because a reboot loop is not evidence that a day went by.
 //!
@@ -145,20 +145,20 @@ impl OfflineRuntime {
         self.window_elapsed_ms = window.elapsed_ms;
     }
 
-    /// Accepts the edge's authoritative post-reconciliation baseline.
+    /// Accepts the Hub's authoritative post-reconciliation baseline.
     ///
-    /// The edge's figure is derived from committed rows and is authoritative
+    /// The Hub's figure is derived from committed rows and is authoritative
     /// once replay has completed; the local accumulator is reset to match
     /// rather than being merged, because two independent estimates of the same
     /// quantity is how double-counting starts.
-    pub fn accept_edge_baseline(&mut self, budget_used_ml: f32) {
+    pub fn accept_hub_baseline(&mut self, budget_used_ml: f32) {
         if budget_used_ml.is_finite() && budget_used_ml >= 0.0 {
             self.budget_used_ml = budget_used_ml;
         }
     }
 }
 
-/// Elapsed monotonic time the device may credit for the interval it was away.
+/// Elapsed monotonic time the Node may credit for the interval it was away.
 ///
 /// The single narrow rule of ADR-018 §6, written once so nobody re-derives it:
 ///
@@ -327,19 +327,19 @@ mod tests {
     }
 
     #[test]
-    fn the_edge_baseline_replaces_rather_than_merges() {
+    fn the_hub_baseline_replaces_rather_than_merges() {
         let mut runtime = OfflineRuntime {
             budget_used_ml: 120.0,
             ..OfflineRuntime::default()
         };
-        runtime.accept_edge_baseline(40.0);
+        runtime.accept_hub_baseline(40.0);
         assert_eq!(runtime.budget_used_ml, 40.0);
-        runtime.accept_edge_baseline(f32::NAN);
+        runtime.accept_hub_baseline(f32::NAN);
         assert_eq!(
             runtime.budget_used_ml, 40.0,
             "a non-finite baseline is ignored"
         );
-        runtime.accept_edge_baseline(-1.0);
+        runtime.accept_hub_baseline(-1.0);
         assert_eq!(
             runtime.budget_used_ml, 40.0,
             "a negative baseline is ignored"

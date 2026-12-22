@@ -18,7 +18,7 @@ Persist and activate offline policies atomically on NVS.
 - Validate → stage → verify read-back → atomic activate → acknowledge
 - Ignore a policy whose `policy_version` is <= applied
 - Corrupt or missing store refuses to activate; no default is substituted
-- Report `applied_policy_versions` in `device.status`
+- Report `applied_policy_versions` in `node.status`
 - Host tests with the fake `NvsStore`, including interruption at every step
 
 ## Non-goals

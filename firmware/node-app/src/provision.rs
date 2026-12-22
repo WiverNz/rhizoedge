@@ -1,6 +1,6 @@
 //! Serial provisioning (M9-006, ADR-012).
 //!
-//! One firmware image serves every device, and no binary contains a secret.
+//! One firmware image serves every Node, and no binary contains a secret.
 //!
 //! Two properties are security properties rather than conveniences:
 //!
@@ -8,7 +8,7 @@
 //!   credentials never appear in a binary or a log, and a console that prints
 //!   them back undoes that.
 //! * **The console is closed once the network is up.** A serial console
-//!   reachable at runtime is a credential-disclosure path on a device somebody
+//!   reachable at runtime is a credential-disclosure path on a Node somebody
 //!   might place in a shared space, so provisioning is available only in the
 //!   pre-network window or behind an explicit unlock.
 #[allow(unused_imports)]
@@ -137,10 +137,10 @@ impl Console {
                 }
                 _ => ConsoleResponse::Unknown(trimmed.to_owned()),
             },
-            Some("device-id") => match parts.next() {
+            Some("node-id") => match parts.next() {
                 Some(id) => {
-                    self.staged.device_id = Some(id.to_owned());
-                    ConsoleResponse::Staged("device-id".into())
+                    self.staged.node_id = Some(id.to_owned());
+                    ConsoleResponse::Staged("node-id".into())
                 }
                 None => ConsoleResponse::Unknown(trimmed.to_owned()),
             },
@@ -199,9 +199,7 @@ impl Console {
                 match power(&args) {
                     Ok(power) => {
                         self.staged.power = Some(power);
-                        ConsoleResponse::Staged(
-                            "power (until the edge sends a newer config)".into(),
-                        )
+                        ConsoleResponse::Staged("power (until the Hub sends a newer config)".into())
                     }
                     Err(usage) => ConsoleResponse::Unknown(usage.into()),
                 }
@@ -278,8 +276,8 @@ impl Console {
             if value.is_some() { "<set>" } else { "<unset>" }
         }
         let mut shown = format!(
-            "device-id {}\nwifi_ssid {}\nwifi_psk {}\nmqtt_host {}\nmqtt_user {}\nmqtt_pass {}\nsoil {} {:?}{}\ntank {}\nleak {}",
-            shown(self.staged.device_id.as_ref()),
+            "node-id {}\nwifi_ssid {}\nwifi_psk {}\nmqtt_host {}\nmqtt_user {}\nmqtt_pass {}\nsoil {} {:?}{}\ntank {}\nleak {}",
+            shown(self.staged.node_id.as_ref()),
             shown(self.staged.wifi_ssid.as_ref()),
             hidden(self.staged.wifi_psk.as_ref()),
             shown(self.staged.mqtt_host.as_ref()),
@@ -306,7 +304,7 @@ impl Console {
         );
         shown.push_str(&self.peripherals_shown());
         shown.push_str(&match self.staged.power {
-            None => "\npower <set by edge>".to_owned(),
+            None => "\npower <set by Hub>".to_owned(),
             Some(power) => match power.wake_interval_seconds {
                 Some(seconds) => format!("\npower deep-sleep {seconds}s"),
                 None => "\npower continuous".to_owned(),
@@ -504,21 +502,18 @@ mod tests {
     fn a_failed_durable_commit_keeps_the_previous_credentials() {
         use crate::ports::NvsStore;
         let mut state = PersistedState::default();
-        state.provisioning.device_id = Some("original-node".into());
+        state.provisioning.node_id = Some("original-node".into());
         let mut store = crate::fakes::FakeNvs::default();
         store.store(&state).expect("initial write");
         let mut console = Console::open(&state);
-        console.handle("provision device-id replacement-node", &mut state);
+        console.handle("provision node-id replacement-node", &mut state);
         store.fail_writes(true);
         assert!(
             console
                 .handle_durable("provision commit", &mut state, &mut store)
                 .is_err()
         );
-        assert_eq!(
-            state.provisioning.device_id.as_deref(),
-            Some("original-node")
-        );
+        assert_eq!(state.provisioning.node_id.as_deref(), Some("original-node"));
         assert_eq!(
             store.load().expect("old state").provisioning,
             state.provisioning
@@ -531,7 +526,7 @@ mod tests {
         let mut console = Console::open(&state);
         console.handle("provision wifi homenet hunter2", &mut state);
         console.handle("provision mqtt broker.local node secret", &mut state);
-        console.handle("provision device-id balcony-basil", &mut state);
+        console.handle("provision node-id balcony-basil", &mut state);
         assert_eq!(
             state.provisioning.wifi_ssid, None,
             "nothing is persisted before commit"
@@ -542,10 +537,7 @@ mod tests {
         );
         assert_eq!(state.provisioning.wifi_ssid.as_deref(), Some("homenet"));
         assert_eq!(state.provisioning.mqtt_pass.as_deref(), Some("secret"));
-        assert_eq!(
-            state.provisioning.device_id.as_deref(),
-            Some("balcony-basil")
-        );
+        assert_eq!(state.provisioning.node_id.as_deref(), Some("balcony-basil"));
     }
 
     #[test]
@@ -620,19 +612,19 @@ mod tests {
     }
 
     #[test]
-    fn one_image_serves_several_devices() {
+    fn one_image_serves_several_nodes() {
         let mut first = PersistedState::default();
         let mut second = PersistedState::default();
         let mut console = Console::open(&first);
-        console.handle("provision device-id node-alpha", &mut first);
+        console.handle("provision node-id node-alpha", &mut first);
         console.handle("provision commit", &mut first);
 
         let mut other = Console::open(&second);
-        other.handle("provision device-id node-beta", &mut second);
+        other.handle("provision node-id node-beta", &mut second);
         other.handle("provision commit", &mut second);
 
-        assert_eq!(first.provisioning.device_id.as_deref(), Some("node-alpha"));
-        assert_eq!(second.provisioning.device_id.as_deref(), Some("node-beta"));
+        assert_eq!(first.provisioning.node_id.as_deref(), Some("node-alpha"));
+        assert_eq!(second.provisioning.node_id.as_deref(), Some("node-beta"));
     }
 
     #[test]

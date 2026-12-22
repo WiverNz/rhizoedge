@@ -10,6 +10,19 @@ M10/M11/M12 may proceed on available interfaces without full historical M9 closu
 
 - Never write an em dash (U+2014) or an en dash (U+2013). Use the short ASCII hyphen (-) instead, also in ranges such as `5-30 V` and `a-e`. This applies to code, comments, UI strings, documentation, examples and generated references in every language. Preserve mathematical symbols, identifiers and imported user data.
 
+## Terminology
+
+Use the words of the [glossary](docs/glossary.md) in code, MQTT, API, database,
+configuration, UI and documents: **Rhizo Edge** is the product, **Hub** the central
+device and its program, **Node** a connected microcontroller, **Component** a sensor,
+pump or other part attached to a Node, **Cloud** the cloud part.
+
+- Never call the Hub "Edge" or "Edge Controller", or a Node "device". "Device" is for
+  hardware in general, such as a USB device, "edge" for a signal edge or an edge case.
+- Do not repeat a term the context already gives: `RHIZO_NODE_01_PASSWORD`, not
+  `RHIZO_NODE_NODE_01_PASSWORD`.
+- Do not add aliases for old names.
+
 ## Focus and autonomy
 
 - Implement first; investigate only what the current feature needs. Prefer
@@ -124,7 +137,7 @@ so and continue with the docs; do not invent catalog types.
    and use a saved state only if its source and freshness are known. If the
    state is empty, incomplete, stale or unknown, ask for the missing wiring
    details before giving instructions that depend on them.
-2. Use that state as the starting layout. Preserve Nodes, connections and
+2. Use that state as the starting layout. Preserve devices, connections and
    physical placement except where the task explicitly requires changes.
    Create or update the separate walkthrough in `docs/wiring/<slug>.json`,
    publish it and provide a direct browser link. Consult the Bench Wiring

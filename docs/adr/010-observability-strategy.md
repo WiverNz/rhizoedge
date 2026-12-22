@@ -24,14 +24,14 @@ correlation, not about log volume.
 
 `tracing` + `tracing-subscriber`, JSON in production, compact single-line output
 in normal development, and pretty output when full span/source context is useful
-(`RHIZO_EDGE__LOG__FORMAT`). Compact output enables ANSI colours only on an
+(`RHIZO_HUB__LOG__FORMAT`). Compact output enables ANSI colours only on an
 interactive terminal; redirected output remains plain text.
 
 **Correlation fields.** Every span and event carries the identifiers relevant to
 its context, as structured fields - never interpolated into the message string:
 
 ```text
-device_id       plant_id        message_id      command_id
+node_id       plant_id        message_id      command_id
 event_id        boot_id         sequence        watering_event_id
 ```
 
@@ -46,8 +46,8 @@ info!(plant_id = %plant_id, requested_ml = ml, mode = %mode, "issuing dose");
 **Spans mark units of work**, so every log line inside inherits correlation:
 
 ```rust
-#[tracing::instrument(skip(self, payload), fields(device_id = %device_id, message_id))]
-async fn handle_message(&self, device_id: DeviceId, payload: &[u8]) -> Result<()>
+#[tracing::instrument(skip(self, payload), fields(node_id = %node_id, message_id))]
+async fn handle_message(&self, node_id: NodeId, payload: &[u8]) -> Result<()>
 ```
 
 **Levels, used consistently:**
@@ -88,10 +88,10 @@ mqtt_connection_state                       gauge 0|1
 measurements_processed_total{kind}
 sensor_errors_total{sensor,reason}
 
-# Devices
-devices_online                              gauge
-devices_offline                             gauge
-device_restarts_total{device_id}
+# Nodes
+nodes_online                              gauge
+nodes_offline                             gauge
+node_restarts_total{node_id}
 
 # Control
 watering_commands_total{mode,outcome}
@@ -119,8 +119,8 @@ cloud_sync_duration_seconds
 http_request_duration_seconds{route,status}
 ```
 
-**Cardinality discipline.** `device_id` appears as a label only on
-`device_restarts_total`, where the cardinality equals the (small) Node count
+**Cardinality discipline.** `node_id` appears as a label only on
+`node_restarts_total`, where the cardinality equals the (small) Node count
 and the per-Node breakdown is the whole point. It is deliberately absent from
 high-frequency counters - per-Node ingestion rates are visible in the logs and
 would otherwise multiply every series by the fleet size.
@@ -165,7 +165,7 @@ is self-diagnosing:
 ### Diagnostic events as first-class data
 
 Beyond logs and metrics, notable occurrences are persisted as rows in
-`device_events` and exposed through the API. This is the difference between
+`node_events` and exposed through the API. This is the difference between
 observability for the operator (who sees "Leak detected 3 days ago" in the UI)
 and observability for the developer (who greps the log).
 
@@ -293,7 +293,7 @@ Negative, accepted:
 
 ## Risks
 
-- **Metric cardinality creep** as someone adds `device_id` to a hot counter.
+- **Metric cardinality creep** as someone adds `node_id` to a hot counter.
   *Mitigation:* the catalogue above is normative; additions are reviewed, and
   M3-012 adds a test asserting the exported series count stays under a threshold
   for a fixed fixture.

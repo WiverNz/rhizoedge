@@ -1,6 +1,6 @@
 //! Cross-platform development controls for a local Rhizo Edge topology.
 //!
-//! This wraps only the Edge REST API and the simulator's test-only control API.
+//! This wraps only the Hub REST API and the simulator's test-only control API.
 //! It is not shipped with either production component and cannot actuate a pump.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
@@ -17,12 +17,12 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-const EDGE_BIND_KEY: &str = "RHIZO_EDGE__API__BIND";
+const HUB_BIND_KEY: &str = "RHIZO_HUB__API__BIND";
 const SIMULATOR_BIND_KEY: &str = "RHIZO_SIMULATOR__CONTROL_BIND";
-const EDGE_STORAGE_KEY: &str = "RHIZO_EDGE__STORAGE__PATH";
-const DEFAULT_EDGE_BIND: &str = "127.0.0.1:8080";
+const HUB_STORAGE_KEY: &str = "RHIZO_HUB__STORAGE__PATH";
+const DEFAULT_HUB_BIND: &str = "127.0.0.1:8080";
 const DEFAULT_SIMULATOR_BIND: &str = "127.0.0.1:9090";
-const DEFAULT_EDGE_STORAGE: &str = "./data/edge.sqlite";
+const DEFAULT_HUB_STORAGE: &str = "./data/hub.sqlite";
 
 #[derive(Debug, Parser)]
 #[command(name = "rhizo-devctl", version, about)]
@@ -41,10 +41,10 @@ enum Command {
         #[command(subcommand)]
         command: SimulatorCommand,
     },
-    /// Inspect the running Edge Controller.
-    Edge {
+    /// Inspect the running Hub.
+    Hub {
         #[command(subcommand)]
-        command: EdgeCommand,
+        command: HubCommand,
     },
     /// Apply a useful multi-step development scenario.
     Scenario {
@@ -53,7 +53,7 @@ enum Command {
     },
     /// Apply one common event; intended for editor pick lists.
     Event(EventArgs),
-    /// Delete disposable local Edge and simulator persistence.
+    /// Delete disposable local Hub and simulator persistence.
     ResetLocalState(ResetLocalStateArgs),
 }
 
@@ -95,11 +95,11 @@ enum SimulatorCommand {
     Leak(ToggleArgs),
     /// Empty or restore the simulated reservoir.
     Tank(TankArgs),
-    /// Reboot the simulated device without resetting its environment.
+    /// Reboot the simulated Node without resetting its environment.
     Restart,
     /// Skip the next N battery wake cycles.
     MissedWake(MissedWakeArgs),
-    /// Disconnect the simulated device for virtual seconds.
+    /// Disconnect the simulated Node for virtual seconds.
     Disconnect(DisconnectArgs),
     /// Clear an active disconnect fault so normal reconnection can resume.
     Reconnect,
@@ -153,21 +153,21 @@ struct DisconnectArgs {
 }
 
 #[derive(Debug, Subcommand)]
-enum EdgeCommand {
-    /// Check whether Edge has subscribed to MQTT and is ready.
+enum HubCommand {
+    /// Check whether Hub has subscribed to MQTT and is ready.
     Readiness,
-    /// Show one device from the Edge registry.
-    DeviceState(DeviceArgs),
+    /// Show one Node from the Hub registry.
+    NodeState(NodeArgs),
     /// Show the latest recommendation for one plant.
     PlantRecommendation(PlantArgs),
-    /// Show the latest persisted value for every measurement stream of a device.
-    LatestMeasurements(DeviceArgs),
+    /// Show the latest persisted value for every measurement stream of a Node.
+    LatestMeasurements(NodeArgs),
 }
 
 #[derive(Debug, Args)]
-struct DeviceArgs {
-    #[arg(default_value = "plant-node-01")]
-    device_id: String,
+struct NodeArgs {
+    #[arg(default_value = "node-01")]
+    node_id: String,
 }
 
 #[derive(Debug, Args)]
@@ -190,7 +190,7 @@ enum ScenarioCommand {
 
 #[derive(Debug)]
 struct Addresses {
-    edge: SocketAddr,
+    hub: SocketAddr,
     simulator: SocketAddr,
 }
 
@@ -215,7 +215,7 @@ impl LocalConfig {
 
     fn addresses(&self) -> Result<Addresses> {
         Ok(Addresses {
-            edge: resolve_address(EDGE_BIND_KEY, DEFAULT_EDGE_BIND, &self.values)?,
+            hub: resolve_address(HUB_BIND_KEY, DEFAULT_HUB_BIND, &self.values)?,
             simulator: resolve_address(SIMULATOR_BIND_KEY, DEFAULT_SIMULATOR_BIND, &self.values)?,
         })
     }
@@ -552,32 +552,29 @@ async fn simulator_command(addresses: &Addresses, command: SimulatorCommand) -> 
     }
 }
 
-async fn edge_command(addresses: &Addresses, command: EdgeCommand) -> Result<Output> {
+async fn hub_command(addresses: &Addresses, command: HubCommand) -> Result<Output> {
     match command {
-        EdgeCommand::Readiness => get(addresses.edge, "/health/ready").await.map(Output::Json),
-        EdgeCommand::DeviceState(args) => {
-            validate_path_id("device", &args.device_id)?;
-            get(
-                addresses.edge,
-                &format!("/api/v1/devices/{}", args.device_id),
-            )
-            .await
-            .map(Output::Json)
+        HubCommand::Readiness => get(addresses.hub, "/health/ready").await.map(Output::Json),
+        HubCommand::NodeState(args) => {
+            validate_path_id("node", &args.node_id)?;
+            get(addresses.hub, &format!("/api/v1/nodes/{}", args.node_id))
+                .await
+                .map(Output::Json)
         }
-        EdgeCommand::PlantRecommendation(args) => {
+        HubCommand::PlantRecommendation(args) => {
             validate_path_id("plant", &args.plant_id)?;
             get(
-                addresses.edge,
+                addresses.hub,
                 &format!("/api/v1/plants/{}/recommendation", args.plant_id),
             )
             .await
             .map(Output::Json)
         }
-        EdgeCommand::LatestMeasurements(args) => {
-            validate_path_id("device", &args.device_id)?;
+        HubCommand::LatestMeasurements(args) => {
+            validate_path_id("node", &args.node_id)?;
             let response = get(
-                addresses.edge,
-                &format!("/api/v1/devices/{}/measurements/latest", args.device_id),
+                addresses.hub,
+                &format!("/api/v1/nodes/{}/measurements/latest", args.node_id),
             )
             .await?;
             format_latest_measurements(&response).map(Output::Text)
@@ -586,14 +583,14 @@ async fn edge_command(addresses: &Addresses, command: EdgeCommand) -> Result<Out
 }
 
 fn format_latest_measurements(response: &Value) -> Result<String> {
-    let device_id = response
-        .get("device_id")
+    let node_id = response
+        .get("node_id")
         .and_then(Value::as_str)
-        .context("Edge response field `device_id` was not a string")?;
+        .context("Hub response field `node_id` was not a string")?;
     let mut measurements = response
         .get("measurements")
         .and_then(Value::as_array)
-        .context("Edge response field `measurements` was not an array")?
+        .context("Hub response field `measurements` was not an array")?
         .iter()
         .collect::<Vec<_>>();
     measurements.sort_by_key(|measurement| {
@@ -612,7 +609,7 @@ fn format_latest_measurements(response: &Value) -> Result<String> {
                 .unwrap_or(""),
         )
     });
-    let mut output = format!("Latest measurements for {device_id}\n");
+    let mut output = format!("Latest measurements for {node_id}\n");
     if measurements.is_empty() {
         output.push_str("\nNo persisted measurements found.");
         return Ok(output);
@@ -793,7 +790,7 @@ fn validate_reset_confirmation(confirmation: &str) -> Result<()> {
 async fn reset_local_state(config: &LocalConfig, confirmation: &str) -> Result<Value> {
     validate_reset_confirmation(confirmation)?;
     let addresses = config.addresses()?;
-    for (name, address) in [("Edge", addresses.edge), ("simulator", addresses.simulator)] {
+    for (name, address) in [("Hub", addresses.hub), ("simulator", addresses.simulator)] {
         if tokio::time::timeout(
             std::time::Duration::from_millis(250),
             TcpStream::connect(address),
@@ -808,7 +805,7 @@ async fn reset_local_state(config: &LocalConfig, confirmation: &str) -> Result<V
     }
 
     let root = env::current_dir().context("could not resolve the workspace directory")?;
-    let storage = PathBuf::from(config.value(EDGE_STORAGE_KEY, DEFAULT_EDGE_STORAGE));
+    let storage = PathBuf::from(config.value(HUB_STORAGE_KEY, DEFAULT_HUB_STORAGE));
     let storage = checked_local_path(&root, &storage)?;
     let mut targets = vec![
         storage.clone(),
@@ -817,22 +814,22 @@ async fn reset_local_state(config: &LocalConfig, confirmation: &str) -> Result<V
         PathBuf::from(format!("{}.pre-migration.bak", storage.display())),
     ];
 
-    let device_ids = config.value("DEVICE_IDS", "plant-node-01,plant-node-02");
-    for device_id in device_ids
+    let node_ids = config.value("NODE_IDS", "node-01,node-02");
+    for node_id in node_ids
         .split(',')
         .map(str::trim)
         .filter(|id| !id.is_empty())
     {
-        if !device_id
+        if !node_id
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
         {
-            bail!("DEVICE_IDS contains unsafe filename component {device_id:?}");
+            bail!("NODE_IDS contains unsafe filename component {node_id:?}");
         }
         for suffix in [".state.json", ".state.json.tmp", ".state.json.corrupt"] {
             targets.push(checked_local_path(
                 &root,
-                &PathBuf::from(format!("{device_id}{suffix}")),
+                &PathBuf::from(format!("{node_id}{suffix}")),
             )?);
         }
     }
@@ -851,7 +848,7 @@ async fn reset_local_state(config: &LocalConfig, confirmation: &str) -> Result<V
     Ok(json!({
         "status": "local development state reset",
         "removed": removed,
-        "next": "restart Edge and the simulator; migrations will recreate the database"
+        "next": "restart the Hub and the simulator; migrations will recreate the database"
     }))
 }
 
@@ -924,7 +921,7 @@ async fn main() -> Result<()> {
     let addresses = config.addresses()?;
     let output = match cli.command {
         Command::Simulator { command } => simulator_command(&addresses, command).await?,
-        Command::Edge { command } => edge_command(&addresses, command).await?,
+        Command::Hub { command } => hub_command(&addresses, command).await?,
         Command::Scenario { command } => scenario_command(&addresses, command).await?,
         Command::Event(args) => event_command(&addresses, args.event).await?,
         Command::ResetLocalState(args) => {
@@ -944,7 +941,7 @@ mod tests {
     use super::*;
 
     const READ_BACK_STATE: &str = r#"{
-        "device_id":"plant-node-01",
+        "node_id":"node-01",
         "moisture_vwc":19.5,
         "tank_percent":100.0,
         "leak":"clear",
@@ -1036,7 +1033,7 @@ mod tests {
     #[test]
     fn latest_measurements_format_numeric_boolean_and_sort_by_full_identity() {
         let response = json!({
-            "device_id":"plant-node-01",
+            "node_id":"node-01",
             "measurements":[
                 {"sensor_id":"z-leak","point":"reservoir","kind":"leak_state","value":true,"unit":"","quality":"good","age_seconds":1.24},
                 {"sensor_id":"a-soil","point":"pot","kind":"soil_moisture","value":20.0,"unit":"vwc_percent","quality":"good","age_seconds":1.16}
@@ -1051,7 +1048,7 @@ mod tests {
     #[test]
     fn latest_measurements_empty_result_is_successful_and_clear() {
         let text = format_latest_measurements(&json!({
-            "device_id":"plant-node-01",
+            "node_id":"node-01",
             "measurements":[]
         }))
         .unwrap();
@@ -1059,9 +1056,9 @@ mod tests {
     }
 
     #[test]
-    fn latest_measurements_reject_malformed_edge_responses() {
+    fn latest_measurements_reject_malformed_hub_responses() {
         let error = format_latest_measurements(&json!({
-            "device_id":"plant-node-01",
+            "node_id":"node-01",
             "measurements":[{"sensor_id":"sensor-1"}]
         }))
         .unwrap_err();
@@ -1076,27 +1073,27 @@ mod tests {
         )])
         .await;
         let addresses = Addresses {
-            edge: address,
+            hub: address,
             simulator: address,
         };
-        let error = edge_command(
+        let error = hub_command(
             &addresses,
-            EdgeCommand::LatestMeasurements(DeviceArgs {
-                device_id: "plant-node-01".to_owned(),
+            HubCommand::LatestMeasurements(NodeArgs {
+                node_id: "node-01".to_owned(),
             }),
         )
         .await
         .unwrap_err();
         assert!(error.to_string().contains("HTTP 500"));
         let requests = server.await.unwrap();
-        assert!(requests[0].starts_with("GET /api/v1/devices/plant-node-01/measurements/latest "));
+        assert!(requests[0].starts_with("GET /api/v1/nodes/node-01/measurements/latest "));
     }
 
     #[tokio::test]
     async fn dry_plant_confirmation_uses_a_fresh_state_read_back() {
         let (address, server) = mock_http_server(vec![(200, "{}"), (200, READ_BACK_STATE)]).await;
         let addresses = Addresses {
-            edge: address,
+            hub: address,
             simulator: address,
         };
 
@@ -1121,7 +1118,7 @@ mod tests {
         ])
         .await;
         let addresses = Addresses {
-            edge: address,
+            hub: address,
             simulator: address,
         };
 
@@ -1147,24 +1144,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn plant_recommendation_uses_the_existing_edge_endpoint() {
+    async fn plant_recommendation_uses_the_existing_hub_endpoint() {
         let (address, server) =
             mock_http_server(vec![(200, r#"{"recommendation":"water"}"#)]).await;
         let addresses = Addresses {
-            edge: address,
+            hub: address,
             simulator: address,
         };
 
-        let output = edge_command(
+        let output = hub_command(
             &addresses,
-            EdgeCommand::PlantRecommendation(PlantArgs {
+            HubCommand::PlantRecommendation(PlantArgs {
                 plant_id: "monstera-01".to_owned(),
             }),
         )
         .await
         .unwrap();
         let Output::Json(value) = output else {
-            panic!("an Edge query must retain its structured JSON response");
+            panic!("a Hub query must retain its structured JSON response");
         };
         assert_eq!(value["recommendation"], "water");
 
@@ -1187,7 +1184,7 @@ mod tests {
     #[test]
     fn reset_paths_cannot_escape_the_workspace() {
         let root = env::current_dir().unwrap();
-        assert!(checked_local_path(&root, Path::new("../edge.sqlite")).is_err());
-        assert!(checked_local_path(&root, Path::new("data/edge.sqlite")).is_ok());
+        assert!(checked_local_path(&root, Path::new("../hub.sqlite")).is_err());
+        assert!(checked_local_path(&root, Path::new("data/hub.sqlite")).is_ok());
     }
 }

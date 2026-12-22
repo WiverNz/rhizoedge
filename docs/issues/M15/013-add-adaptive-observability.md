@@ -88,8 +88,8 @@ that includes its own outcome.
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::
-cargo test -p edge-controller hydration::observability
+cargo test -p rhizo-hub metrics::
+cargo test -p rhizo-hub hydration::observability
 curl -s localhost:8080/metrics | grep rhizo_adaptive
 ```
 
@@ -109,8 +109,8 @@ curl -s localhost:8080/metrics | grep rhizo_adaptive
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/metrics.rs
+crates/hub/src/metrics.rs
 crates/telemetry/src/names.rs
-crates/edge-controller/src/plant/hydration/mod.rs
+crates/hub/src/plant/hydration/mod.rs
 docs/adr/010-observability-strategy.md
 ```

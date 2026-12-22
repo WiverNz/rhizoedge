@@ -4,7 +4,7 @@
 
 ## Context
 
-[ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) closed the
+[ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) closed the
 sleeping-Wi-Fi-Node problem inside v1 and treated solar as an optional power
 source rather than a separate architecture. What it deliberately did not do was
 design the outdoor deployment: the panel, the charger, the enclosure, the winter
@@ -153,7 +153,7 @@ grep -rniE 'month|autonomy' docs/prd/140-field-readiness.md
 - [PRD 140](../../prd/140-field-readiness.md) - solar and field power section.
 - [deployment-model.md](../../architecture/deployment-model.md) §6 field
   topology.
-- [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §7 and §8
+- [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §7 and §8
   cross-referenced.
 
 ## Files likely affected

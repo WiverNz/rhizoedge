@@ -1,4 +1,4 @@
-# A separate project. Its lifecycle cannot start a simulator or replace Edge.
+# A separate project. Its lifecycle cannot start a simulator or replace Hub.
 name: rhizo-telemetry
 services:
   dashboard:
@@ -12,7 +12,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:18081:8080"
-    networks: [edge]
+    networks: [hub]
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -32,6 +32,6 @@ services:
       start_period: 5s
       start_interval: 1s
 networks:
-  edge:
+  hub:
     external: true
     name: rhizo-edge_rhizo

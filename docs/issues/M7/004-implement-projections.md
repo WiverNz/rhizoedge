@@ -16,7 +16,7 @@ Maintain the projection tables from the ledger, safely under reordering.
 
 - Project each known event kind into its table
 - Projection in the **same transaction** as the ledger insert
-- `devices.status` guarded by `WHERE excluded.last_seen_at > devices.last_seen_at`
+- `nodes.status` guarded by `WHERE excluded.last_seen_at > nodes.last_seen_at`
 - `measurements` keyed by a natural composite PK so re-projection is an upsert
 - `watering_events` keyed by id; `completed_at` fills in whenever it arrives
 
@@ -31,7 +31,7 @@ Maintain the projection tables from the ledger, safely under reordering.
 ## Implementation notes
 
 The status guard is the concrete instance of order-insensitivity, and it is
-easy to omit: a plain upsert would let a delayed `offline` event mark a device
+easy to omit: a plain upsert would let a delayed `offline` event mark a Node
 that has since reconnected as dead.
 
 Same-transaction projection means the ledger and the tables cannot diverge

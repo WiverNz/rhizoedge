@@ -100,8 +100,8 @@ fn step(
     (decision, next)
 }
 
-/// The rolling accumulator the device keeps, and the window roll the shared
-/// state does **not** perform - that is device bookkeeping (offline-autonomy §5).
+/// The rolling accumulator the Node keeps, and the window roll the shared
+/// state does **not** perform - that is Node bookkeeping (offline-autonomy §5).
 #[derive(Clone, Copy, Debug, Default)]
 struct Window {
     elapsed_ms: u64,
@@ -110,7 +110,7 @@ struct Window {
 
 impl Window {
     /// Advances by observed monotonic time, rolling only when a whole window
-    /// has genuinely passed. A device that reboots repeatedly does not thereby
+    /// has genuinely passed. A Node that reboots repeatedly does not thereby
     /// earn more water (SAFETY-015).
     fn advance(&mut self, elapsed_ms: u64, window_ms: u64) {
         self.elapsed_ms = self.elapsed_ms.saturating_add(elapsed_ms);
@@ -131,10 +131,10 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    /// **SAFETY-013.** A device with no *enabled* policy never actuates,
+    /// **SAFETY-013.** A Node with no *enabled* policy never actuates,
     /// whatever the soil says and however long it has been dry.
     ///
-    /// A device with no policy at all never reaches the evaluator - the caller
+    /// A Node with no policy at all never reaches the evaluator - the caller
     /// has nothing to pass - so the strongest thing this level can assert is
     /// that a disabled one never doses.
     #[test]
@@ -222,7 +222,7 @@ proptest! {
                 // persisted counter. It is not a way to earn water.
                 Move::Reboot => {}
                 Move::CommandedDose(requested) => {
-                    // A commanded dose reaches the device only while connected,
+                    // A commanded dose reaches the Node only while connected,
                     // and is bounded by the same firmware ceilings.
                     if isolated {
                         continue;
@@ -232,8 +232,8 @@ proptest! {
                     else {
                         continue;
                     };
-                    // The Edge refuses a dose that would cross the plant's cap
-                    // (SAFETY-006); the device's own window is charged for it.
+                    // The Hub refuses a dose that would cross the plant's cap
+                    // (SAFETY-006); the Node's own window is charged for it.
                     if window.used_ml + effective_ml > cap {
                         continue;
                     }
@@ -262,7 +262,7 @@ proptest! {
         }
     }
 
-    /// **SAFETY-015.** However many times a device reboots, the budget is not
+    /// **SAFETY-015.** However many times a Node reboots, the budget is not
     /// replenished: a reboot credits zero observed time, and the accumulator is
     /// reduced only when a whole window has been *observed* to pass.
     #[test]

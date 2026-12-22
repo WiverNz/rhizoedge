@@ -1,5 +1,5 @@
 //! Generic JSON message envelope.
-use crate::{BootId, DeviceId, MessageId, PROTOCOL_VERSION, Topic, UtcMillis};
+use crate::{BootId, MessageId, NodeId, PROTOCOL_VERSION, Topic, UtcMillis};
 use alloc::string::String;
 use core::fmt;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -11,16 +11,16 @@ pub enum MessageKind {
     TelemetryBatch,
     #[serde(rename = "actuator.state")]
     ActuatorState,
-    #[serde(rename = "device.events")]
-    DeviceEvents,
-    #[serde(rename = "device.status")]
-    DeviceStatus,
-    #[serde(rename = "device.config")]
-    DeviceConfig,
-    #[serde(rename = "device.policy")]
-    DevicePolicy,
-    #[serde(rename = "edge.time")]
-    EdgeTime,
+    #[serde(rename = "node.events")]
+    NodeEvents,
+    #[serde(rename = "node.status")]
+    NodeStatus,
+    #[serde(rename = "node.config")]
+    NodeConfig,
+    #[serde(rename = "node.policy")]
+    NodePolicy,
+    #[serde(rename = "hub.time")]
+    HubTime,
     #[serde(rename = "command.water")]
     CommandWater,
     #[serde(rename = "command.tare")]
@@ -42,11 +42,11 @@ impl MessageKind {
         match topic {
             Topic::Telemetry(_) => Self::TelemetryBatch,
             Topic::Actuator(_) => Self::ActuatorState,
-            Topic::Events(_) => Self::DeviceEvents,
-            Topic::Status(_) => Self::DeviceStatus,
-            Topic::Config(_) => Self::DeviceConfig,
-            Topic::Policy(_) => Self::DevicePolicy,
-            Topic::Time(_) => Self::EdgeTime,
+            Topic::Events(_) => Self::NodeEvents,
+            Topic::Status(_) => Self::NodeStatus,
+            Topic::Config(_) => Self::NodeConfig,
+            Topic::Policy(_) => Self::NodePolicy,
+            Topic::Time(_) => Self::HubTime,
             Topic::CommandWater(_) => Self::CommandWater,
             Topic::CommandTare(_) => Self::CommandTare,
             Topic::CommandCalibrate(_) => Self::CommandCalibrate,
@@ -67,18 +67,18 @@ pub struct Envelope<T> {
     pub kind: MessageKind,
     /// Global deduplication key.
     pub message_id: MessageId,
-    /// Device identity duplicated from the topic.
-    pub device_id: DeviceId,
-    /// Device boot identity.
+    /// Node identity duplicated from the topic.
+    pub node_id: NodeId,
+    /// Node boot identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boot_id: Option<BootId>,
     /// Per-boot sequence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sequence: Option<u64>,
-    /// Advisory device wall time.
+    /// Advisory Node wall time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_time_ms: Option<UtcMillis>,
-    /// Device synchronization state.
+    pub node_time_ms: Option<UtcMillis>,
+    /// Node synchronization state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clock_synced: Option<bool>,
     /// Kind-specific payload.
@@ -96,7 +96,7 @@ pub enum DecodeError {
     /// Unsupported protocol version.
     UnsupportedVersion,
     /// Topic and payload identities differ.
-    DeviceMismatch,
+    NodeMismatch,
     /// Topic and payload kinds differ.
     KindMismatch,
     /// Required envelope field absent.
@@ -110,7 +110,7 @@ impl DecodeError {
         match self {
             Self::Json(_) => "json",
             Self::UnsupportedVersion => "version",
-            Self::DeviceMismatch => "device_mismatch",
+            Self::NodeMismatch => "node_mismatch",
             Self::KindMismatch => "kind_mismatch",
             Self::Envelope => "envelope",
             Self::Payload => "payload",
@@ -127,7 +127,7 @@ impl<T: DeserializeOwned> Envelope<T> {
     /// Decodes JSON and checks version.
     pub fn from_json(bytes: &[u8]) -> Result<Self, DecodeError> {
         let value: serde_json::Value = serde_json::from_slice(bytes).map_err(DecodeError::Json)?;
-        for required in ["v", "kind", "message_id", "device_id", "data"] {
+        for required in ["v", "kind", "message_id", "node_id", "data"] {
             if value.get(required).is_none() {
                 return Err(DecodeError::Envelope);
             }
@@ -142,20 +142,20 @@ impl<T: DeserializeOwned> Envelope<T> {
 impl<T> Envelope<T> {
     /// Checks identity and kind against a parsed topic.
     pub fn check_topic(&self, topic: &Topic) -> Result<(), DecodeError> {
-        if &self.device_id != topic.device_id() {
-            return Err(DecodeError::DeviceMismatch);
+        if &self.node_id != topic.node_id() {
+            return Err(DecodeError::NodeMismatch);
         }
         if self.kind != MessageKind::for_topic(topic) {
             return Err(DecodeError::KindMismatch);
         }
         Ok(())
     }
-    /// Checks only the duplicated device identity.
-    pub fn check_identity(&self, id: &DeviceId) -> Result<(), DecodeError> {
-        if &self.device_id == id {
+    /// Checks only the duplicated Node identity.
+    pub fn check_identity(&self, id: &NodeId) -> Result<(), DecodeError> {
+        if &self.node_id == id {
             Ok(())
         } else {
-            Err(DecodeError::DeviceMismatch)
+            Err(DecodeError::NodeMismatch)
         }
     }
 }
@@ -187,10 +187,10 @@ mod tests {
             v: 1,
             kind: MessageKind::TelemetryBatch,
             message_id: MessageId::from_uuid(Uuid::nil()),
-            device_id: DeviceId::parse("node-01").unwrap(),
+            node_id: NodeId::parse("node-01").unwrap(),
             boot_id: Some(BootId::from_uuid(Uuid::nil())),
             sequence: Some(1),
-            device_time_ms: None,
+            node_time_ms: None,
             clock_synced: Some(false),
             data: Data { value: 2 },
         }
@@ -215,11 +215,11 @@ mod tests {
             Err(DecodeError::UnsupportedVersion)
         ));
         assert!(matches!(
-            envelope().check_topic(&Topic::Telemetry(DeviceId::parse("other-01").unwrap())),
-            Err(DecodeError::DeviceMismatch)
+            envelope().check_topic(&Topic::Telemetry(NodeId::parse("other-01").unwrap())),
+            Err(DecodeError::NodeMismatch)
         ));
         assert!(matches!(
-            envelope().check_topic(&Topic::Status(DeviceId::parse("node-01").unwrap())),
+            envelope().check_topic(&Topic::Status(NodeId::parse("node-01").unwrap())),
             Err(DecodeError::KindMismatch)
         ));
         assert!(matches!(

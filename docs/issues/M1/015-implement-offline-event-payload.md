@@ -4,18 +4,18 @@
 
 ## Context
 
-A device isolated from the edge buffers what happened and replays it on
+A Node isolated from the Hub buffers what happened and replays it on
 reconnection ([mqtt-v1.md](../../protocol/mqtt-v1.md) §5.4). The stability of
 `event_id` across replays is what makes reconciliation idempotent (SAFETY-016).
 
 ## Goal
 
-Implement the `device.events` payload types for buffered history replay.
+Implement the `node.events` payload types for buffered history replay.
 
 ## Scope
 
-- `DeviceEventBatch` with `replay`, `complete`, and `events[]`
-- `BufferedEvent` with `event_id`, `device_seq`, `tier`, `kind`, `monotonic_ms`, optional `device_time_ms`, `detail`
+- `NodeEventBatch` with `replay`, `complete`, and `events[]`
+- `BufferedEvent` with `event_id`, `node_seq`, `tier`, `kind`, `monotonic_ms`, optional `node_time_ms`, `detail`
 - `EventTier`: `Audit` | `Telemetry`
 - Event kinds including `watering.offline_autonomous`, `offline.refused`, `history.gap`, `policy.activated`, `lockout.set`, `lockout.cleared`
 - `detail` as a typed enum per kind, not an opaque map
@@ -23,7 +23,7 @@ Implement the `device.events` payload types for buffered history replay.
 ## Non-goals
 
 - Buffering or replay logic (M2-018, M9-017).
-- Edge-side ingestion (M3-016).
+- Hub-side ingestion (M3-016).
 
 ## Dependencies
 
@@ -31,25 +31,25 @@ Implement the `device.events` payload types for buffered history replay.
 
 ## Implementation notes
 
-`monotonic_ms` is always present and always meaningful; `device_time_ms` is
+`monotonic_ms` is always present and always meaningful; `node_time_ms` is
 `Option` and is `None` whenever the clock was unsynced. Making the wall clock the
 optional one - the reverse of the telemetry envelope - reflects what an isolated
-device actually knows.
+Node actually knows.
 
 Keep `detail` typed. A `serde_json::Value` would be the easy choice and would
 push every consumer into runtime string matching, which is precisely what
 [ADR-017](../../adr/017-extensible-measurement-model.md) rejects for
 measurements; the same reasoning applies here.
 
-`complete` is what tells the edge it may release the plant from `Uncertain`
+`complete` is what tells the Hub it may release the plant from `Uncertain`
 (SAFETY-016). Getting it wrong in either direction is a safety bug: never set,
-and the plant never waters again; set too early, and the edge doses on top of an
+and the plant never waters again; set too early, and the Hub doses on top of an
 autonomous dose it has not yet read.
 
 ## Acceptance criteria
 
 - [x] All event kinds round-trip with their typed detail.
-- [x] `monotonic_ms` is required; `device_time_ms` is `Option` and `null` decodes to `None`.
+- [x] `monotonic_ms` is required; `node_time_ms` is `Option` and `null` decodes to `None`.
 - [x] `history.gap` detail carries `from_seq`, `to_seq`, `lost_count`, `lost_tier`.
 - [x] An unrecognised event kind decodes to a conservative `Unknown` variant rather than failing.
 - [x] `complete` defaults to `false` when absent.
@@ -64,7 +64,7 @@ cargo test -p rhizo-mqtt-contract events::
 ## Tests required
 
 - Round trip per event kind.
-- Optionality of `device_time_ms`.
+- Optionality of `node_time_ms`.
 - Unknown-kind tolerance.
 - Gap detail contents.
 

@@ -1,0 +1,88 @@
+# Issue M4-001 - Apply ingested Node status to the registry
+
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M3-018
+
+## Context
+
+Protocol section 5.5. Retained status is how a subscriber learns Node state
+without waiting for the next heartbeat.
+
+## Goal
+
+Apply already-ingested status messages to the Node registry and publish the
+Hub time response.
+
+## Scope
+
+- Extend the existing M3 `node.status` pipeline branch after validation and
+  durable raw-status persistence; do not add another MQTT consumer or decoder
+- Record status, firmware and protocol version, `boot_id`, `clock_synced`, `applied_config_version`, uptime, heap, RSSI
+- Update `last_seen_at`
+- Record `online`/`offline` transitions as Node events
+- **On every status received, publish `hub.time` to that Node** - live, `retain=false`, QoS 1 (F-040-17)
+
+## Non-goals
+
+- MQTT subscription, envelope decoding, identity validation, `received_at`
+  stamping, quarantine, and raw durable status persistence (M3).
+- LWT specifics (M4-002).
+- Auto-registration (M4-003).
+
+## Dependencies
+
+- M3-018
+
+## Implementation notes
+
+Status resolution uses the M3 durable logical order: greater persisted
+`boot_generation`, then greater normal envelope `sequence`; the current boot's
+fixed LWT is applied once by its logical identity. A delayed status from an
+older boot, or a replayed same logical status after transport-marker pruning,
+must not update the registry or `last_seen_at`.
+
+Registry projection changes apply only after the existing M3 persistence path
+accepts a new status effect. F-040-17 is intentionally per validated receipt
+and must execute independently of that outcome: an exact transport duplicate
+or logically old status still triggers a fresh, non-retained `hub.time`
+response without reapplying the registry effect or refreshing `last_seen_at`.
+
+Only log a transition at INFO; a heartbeat that confirms the existing state is
+not news.
+
+## Acceptance criteria
+
+- [x] A status message updates the registry.
+- [x] An `online` transition is recorded as an event.
+- [x] A retained status is applied on subscribe.
+- [x] An out-of-order older status does **not** overwrite a newer one.
+- [x] Only transitions are logged at INFO.
+- [x] Receiving a status triggers a `hub.time` publish to that Node.
+- [x] The `time` publish is **never** retained, asserted by a fresh-subscriber test.
+
+## Verification
+
+```bash
+cargo test -p rhizo-hub node::status
+cargo test --test integration retained_status
+```
+
+## Tests required
+
+- Status update.
+- Transition events.
+- Out-of-order resolution.
+- SCEN-073 time sync on connect enables commands.
+- SCEN-074 no time sync refuses commands while monitoring continues.
+- SCEN-076 stale `hub.time` is ignored.
+- SCEN-079 a replayed `hub.time` cannot hold a Node synchronised.
+
+## Documentation impact
+
+- None.
+
+## Files likely affected
+
+```text
+crates/hub/src/pipeline/status.rs
+crates/storage/src/repo/node.rs
+```

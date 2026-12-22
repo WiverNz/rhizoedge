@@ -18,7 +18,7 @@ COPY ui/rhizo-ui/src-tauri/icons/ src-tauri/icons/
 ARG RHIZO_BUILD_VERSION=""
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/ui/rhizo-ui/target \
-    RHIZO_UI_EDGE="" trunk build --release --locked
+    RHIZO_UI_HUB="" trunk build --release --locked
 
 FROM caddy:2-alpine
 COPY ui/rhizo-ui/Caddyfile /etc/caddy/Caddyfile

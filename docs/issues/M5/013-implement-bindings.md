@@ -15,7 +15,7 @@ Implement bindings with their roles and validation.
 
 ## Scope
 
-- `SensorBinding` CRUD: device, sensor, point, kind, role (`control`/`required`/`advisory`)
+- `SensorBinding` CRUD: Node, sensor, point, kind, role (`control`/`required`/`advisory`)
 - `ActuatorBinding` CRUD with cardinality **0..1** - zero is normal and fully supported
 - Validation against declared capabilities (M4-011): reject a binding naming an undeclared sensor or actuator
 - At most one `control` binding per plant; removing the last one is refused while automation is enabled
@@ -58,7 +58,7 @@ alertable, and must simply have no actuation route (SAFETY-018).
 
 ```bash
 cargo test -p rhizo-domain binding::
-cargo test -p edge-controller api::bindings
+cargo test -p rhizo-hub api::bindings
 cargo test safety_018
 ```
 
@@ -78,5 +78,5 @@ cargo test safety_018
 ```text
 crates/domain/src/binding.rs
 crates/storage/src/repo/binding.rs
-crates/edge-controller/src/api/bindings.rs
+crates/hub/src/api/bindings.rs
 ```

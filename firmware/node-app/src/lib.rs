@@ -1,4 +1,4 @@
-//! The ESP32 plant node's application logic, host-testable with fake adapters.
+//! The ESP32 Node's application logic, host-testable with fake adapters.
 //!
 //! # Why this is a crate and not a module
 //!
@@ -116,10 +116,10 @@ pub mod telemetry;
 pub mod wake;
 pub mod will;
 
-/// The firmware version reported in `device.status`.
+/// The firmware version reported in `node.status`.
 pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));
 
-/// The compile-time limits reported read-only in `device.status`.
+/// The compile-time limits reported read-only in `node.status`.
 ///
 /// Read from the shared contract crate, never from configuration: no message
 /// can change them (ADR-011, SAFETY-007).

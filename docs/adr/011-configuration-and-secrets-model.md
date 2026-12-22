@@ -7,7 +7,7 @@ Accepted - 2026-08-25. Baseline in M0, layers completed through M6.
 **Revised 2026-08-26.** Layer L4 splits: a `PlantProfile` is now a *template*,
 and the authoritative per-plant configuration is the binding/policy model of
 [ADR-016](016-plant-binding-and-policy-model.md). A new layer **L3b** carries the
-**offline policy** ([ADR-015](015-device-offline-autonomy.md)) - Hub-authored,
+**offline policy** ([ADR-015](015-node-offline-autonomy.md)) - Hub-authored,
 Node-applied, and the only configuration a Node may *act* on alone.
 
 ## Context
@@ -28,10 +28,10 @@ records *why* those choices were made and what was rejected.
 L5  plant instance        operator, UI/API
 L4  plant bindings +      operator, UI/API
     measurement policies  (PlantProfile is now only a template - ADR-016)
-L3b OFFLINE POLICY        edge-owned, device-applied, versioned, opt-in
-                          the only config a device may ACT on alone (ADR-015)
-L3  device runtime        edge-owned, retained MQTT, versioned
-L2  edge instance         deployer, TOML + env
+L3b OFFLINE POLICY        hub-owned, node-applied, versioned, opt-in
+                          the only config a node may ACT on alone (ADR-015)
+L3  node runtime        hub-owned, retained MQTT, versioned
+L2  hub instance         deployer, TOML + env
 L1  firmware hard limits  compile-time, unchangeable at runtime
 ```
 
@@ -74,8 +74,8 @@ strictly one-way.
 
 ### L2 is a TOML file plus environment overrides
 
-Layered: built-in defaults → `edge.toml` → `RHIZO_EDGE__*` env vars → a small
-set of CLI flags. Nested keys use `__` (`RHIZO_EDGE__MQTT__BROKER_URL`).
+Layered: built-in defaults → `hub.toml` → `RHIZO_HUB__*` env vars → a small
+set of CLI flags. Nested keys use `__` (`RHIZO_HUB__MQTT__BROKER_URL`).
 
 Implemented with the `figment` or `config` crate - the choice is made in M0-005
 based on which gives cleaner error messages for a malformed key, since a
@@ -89,7 +89,7 @@ starting with a default substituted for something the operator got wrong.
 ### L3 is Hub-owned desired state, delivered retained
 
 The Hub is the only writer of Node config. It publishes retained on
-`rhizo/v1/devices/{id}/config` with a monotonic `config_version`; the Node
+`rhizo/v1/nodes/{id}/config` with a monotonic `config_version`; the Node
 persists it in NVS and echoes `applied_config_version` in status.
 
 Retention is what makes this work without liveness tracking: a Node that boots
@@ -124,7 +124,7 @@ Stated as a decision rather than an omission. Cloud-pushed desired state
 introduces split-brain between local edits and remote state, and creates a
 network path that alters Node behaviour - which requires an authentication
 story V1 does not have. Deferred to M14 planning
-([ADR-003](003-edge-first-ownership-model.md)).
+([ADR-003](003-hub-first-ownership-model.md)).
 
 ### Secrets
 
@@ -148,7 +148,7 @@ Rules:
    ([ADR-010](010-observability-strategy.md)).
 4. Anonymous MQTT access is disabled from M0. Mosquitto ACLs restrict each
    Node to its own topic subtree via the `%u` pattern
-   ([ADR-012](012-device-identity-and-provisioning.md)).
+   ([ADR-012](012-node-identity-and-provisioning.md)).
 
 **What V1 does not have, stated plainly:** no TLS on MQTT, no authentication on
 the Hub REST API, no per-Node certificates, no signed firmware. Anyone on the
@@ -199,7 +199,7 @@ Negative, accepted:
 
 ## Risks
 
-- **An operator puts a password in `edge.toml`** because it is the obvious
+- **An operator puts a password in `hub.toml`** because it is the obvious
   place. *Mitigation:* the config type has no password field readable from the
   file layer - the field exists only in the env layer, so a file entry is
   ignored, and startup logs a warning if a password-shaped key appears in the

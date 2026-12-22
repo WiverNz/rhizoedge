@@ -21,7 +21,7 @@ struct Cli {
 enum Command {
     Reproject {
         #[arg(long)]
-        edge_id: String,
+        hub_id: String,
     },
 }
 
@@ -40,12 +40,12 @@ async fn run() -> anyhow::Result<()> {
     rhizo_telemetry::init_tracing(rhizo_telemetry::LogFormat::Json, "info")?;
     tracing::info!(version = env!("RHIZO_BUILD_VERSION"), "cloud API starting");
     let pool = cloud_api::connect(&cli.database_url).await?;
-    if let Some(Command::Reproject { edge_id }) = cli.command {
-        let count = cloud_api::reproject(&pool, &edge_id)
+    if let Some(Command::Reproject { hub_id }) = cli.command {
+        let count = cloud_api::reproject(&pool, &hub_id)
             .await
             .map_err(anyhow::Error::msg)?;
-        println!("reprojected {count} ledger events for {edge_id}");
-        let consistent = cloud_api::projections_consistent(&pool, &edge_id).await?;
+        println!("reprojected {count} ledger events for {hub_id}");
+        let consistent = cloud_api::projections_consistent(&pool, &hub_id).await?;
         println!(
             "projection consistency: {}",
             if consistent { "ok" } else { "drift detected" }

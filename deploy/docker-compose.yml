@@ -27,10 +27,10 @@ services:
       retries: 12
       start_period: 3s
 
-  edge-controller:
+  hub:
     build:
       context: ..
-      dockerfile: deploy/edge-controller.Dockerfile
+      dockerfile: deploy/hub.Dockerfile
       args:
         RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
@@ -43,14 +43,14 @@ services:
       - path: ../.env
         required: false
     environment:
-      RHIZO_EDGE__MQTT__BROKER_URL: mqtt://mosquitto:1883
-      RHIZO_EDGE__STORAGE__PATH: /var/lib/rhizo/edge.sqlite
-      RHIZO_EDGE__CLOUD__ENABLED: "true"
-      RHIZO_EDGE__CLOUD__BASE_URL: http://cloud-api:8081
-      RHIZO_EDGE__API__BIND: 0.0.0.0:8080
-      RHIZO_EDGE__TIME_SCALE: ${RHIZO_TIME_SCALE:-1}
+      RHIZO_HUB__MQTT__BROKER_URL: mqtt://mosquitto:1883
+      RHIZO_HUB__STORAGE__PATH: /var/lib/rhizo/hub.sqlite
+      RHIZO_HUB__CLOUD__ENABLED: "true"
+      RHIZO_HUB__CLOUD__BASE_URL: http://cloud-api:8081
+      RHIZO_HUB__API__BIND: 0.0.0.0:8080
+      RHIZO_HUB__TIME_SCALE: ${RHIZO_TIME_SCALE:-1}
     volumes:
-      - edge-data:/var/lib/rhizo
+      - hub-data:/var/lib/rhizo
     ports:
       - "8080:8080"
     networks: [rhizo]
@@ -62,34 +62,34 @@ services:
       start_period: 3s
     stop_grace_period: 15s
 
-  device-simulator:
+  node-simulator:
     build:
       context: ..
-      dockerfile: deploy/device-simulator.Dockerfile
+      dockerfile: deploy/node-simulator.Dockerfile
       args:
         RHIZO_BUILD_VERSION: ${RHIZO_BUILD_VERSION:-}
     restart: unless-stopped
     depends_on:
       mosquitto:
         condition: service_healthy
-      edge-controller:
+      hub:
         condition: service_healthy
     env_file:
       - path: ../.env
         required: false
     environment:
       RHIZO_TIME_SCALE: ${RHIZO_TIME_SCALE:-1}
-    # The username the broker authenticates IS the device id (ADR-012), so the
+    # The username the broker authenticates IS the Node id (ADR-012), so the
     # id and the account in `deploy/mosquitto/passwd` must be the same string,
     # and `--password` is never passed: the simulator reads
-    # `RHIZO_DEVICE_<ID>_PASSWORD` from the environment `env_file` supplies.
-    # Authenticating a device as `rhizo-edge` would hand it `readwrite
+    # `RHIZO_<NORMALIZED_NODE_ID>_PASSWORD` from the environment `env_file` supplies.
+    # Authenticating a Node as `rhizo-hub` would hand it `readwrite
     # rhizo/v1/#` and leave the ACL's `pattern .../%u/#` boundary untested.
     #
-    # `--device-id` and `--state-file` come from the image's entrypoint, which
-    # resolves this replica's identity so `--scale device-simulator=3` produces
-    # three distinct, separately authenticated devices rather than three clients
-    # fighting over one client id. See `deploy/device-simulator-entrypoint.sh`.
+    # `--node-id` and `--state-file` come from the image's entrypoint, which
+    # resolves this replica's identity so `--scale node-simulator=3` produces
+    # three distinct, separately authenticated Nodes rather than three clients
+    # fighting over one client id. See `deploy/node-simulator-entrypoint.sh`.
     command:
       - --broker
       - mqtt://mosquitto:1883
@@ -100,7 +100,7 @@ services:
       - --log-format
       - json
     volumes:
-      - device-simulator-state:/var/lib/rhizo
+      - node-simulator-state:/var/lib/rhizo
     networks: [rhizo]
     # The control API answers only what it is actually serving. `kill -0 1`
     # would report a wedged process as healthy, which is the failure a health
@@ -162,6 +162,6 @@ networks:
 
 volumes:
   mosquitto-data:
-  edge-data:
-  device-simulator-state:
+  hub-data:
+  node-simulator-state:
   postgres-data:

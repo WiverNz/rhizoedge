@@ -1,22 +1,22 @@
 # Issue M3-003 - Add the SQLite schema and migration runner
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-002
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-002
 
 ## Context
 
-ADR-004 defines the full edge schema. All tables are created in M3 even
+ADR-004 defines the full Hub schema. All tables are created in M3 even
 though later milestones populate some of them - schema churn during feature work
 is how migrations end up edited after being applied somewhere.
 
 ## Goal
 
-Create every edge table with its indexes, and run migrations at startup.
+Create every Hub table with its indexes, and run migrations at startup.
 
 ## Scope
 
-- Migrations in `migrations/edge/`, embedded via `sqlx::migrate!`
+- Migrations in `migrations/hub/`, embedded via `sqlx::migrate!`
 - Every table from ADR-004's schema section
-- Indexes: `idx_meas_device_time`, `idx_processed_received`, `idx_commands_open`, `idx_watering_plant_time`, `idx_devevents_device_time`
+- Indexes: `idx_meas_node_time`, `idx_processed_received`, `idx_commands_open`, `idx_watering_plant_time`, `idx_node_events_node_time`
 - Migrations run **before** any other subsystem; failure is Fatal
 - An automatic backup when the schema version changes
 
@@ -54,7 +54,7 @@ when the version actually changes.
 
 ```bash
 cargo test -p rhizo-storage migrate::
-sqlite3 ./data/edge.sqlite '.schema' | grep -c 'INTEGER NOT NULL'
+sqlite3 ./data/hub.sqlite '.schema' | grep -c 'INTEGER NOT NULL'
 ```
 
 ## Tests required
@@ -71,6 +71,6 @@ sqlite3 ./data/edge.sqlite '.schema' | grep -c 'INTEGER NOT NULL'
 ## Files likely affected
 
 ```text
-migrations/edge/0001_initial.sql
+migrations/hub/0001_initial.sql
 crates/storage/src/migrate.rs
 ```

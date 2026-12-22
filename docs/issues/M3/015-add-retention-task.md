@@ -1,13 +1,13 @@
 # Issue M3-015 - Implement the retention task
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-009
 
 ## Context
 
 ADR-004 sets retention: eligible `processed_messages` 7 days, synced outbox rows
 24 hours, quarantine 1000 rows, measurements 90 days. A marker is eligible only
 when its durable effect has independent stable uniqueness or ordering. Status
-uses a bounded per-device high-water projection. Watering events, commands, and device events are **never** pruned -
+uses a bounded per-Node high-water projection. Watering events, commands, and Node events are **never** pruned -
 they are the record of what the machine did to a living plant.
 
 ## Goal
@@ -18,7 +18,7 @@ Prune bounded tables on a schedule without touching the ledger.
 
 - A periodic task (hourly) applying the retention rules
 - Deletes in batches so a large backlog does not lock the database
-- `watering_events`, `commands`, and `device_events` explicitly excluded
+- `watering_events`, `commands`, and `node_events` explicitly excluded
 - A metric for rows pruned per table
 
 ## Non-goals
@@ -50,13 +50,13 @@ future 'tidy up old data' change is exactly how a ledger gets destroyed.
 - [x] Synced outbox rows older than 24 hours are pruned.
 - [x] Quarantine is capped at 1000 rows.
 - [x] Measurements older than 90 days are pruned.
-- [x] `watering_events`, `commands`, and `device_events` row counts are **unchanged** after a run over old data.
+- [x] `watering_events`, `commands`, and `node_events` row counts are **unchanged** after a run over old data.
 - [x] Deletes are batched and do not stall ingestion.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller retention::
+cargo test -p rhizo-hub retention::
 ```
 
 ## Tests required
@@ -72,5 +72,5 @@ cargo test -p edge-controller retention::
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/retention.rs
+crates/hub/src/retention.rs
 ```

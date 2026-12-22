@@ -1,9 +1,9 @@
 //! Wi-Fi, with the reconnection behaviour that matters more than anything else
 //! in this firmware except the safety gate (M9-008, F-090-10).
 //!
-//! A device spends its life on a domestic router that reboots, changes channel,
-//! and occasionally refuses DHCP for a minute. **Retry is unlimited.** A device
-//! that gives up after N attempts is a device that needs a human to
+//! A Node spends its life on a domestic router that reboots, changes channel,
+//! and occasionally refuses DHCP for a minute. **Retry is unlimited.** A Node
+//! that gives up after N attempts is a Node that needs a human to
 //! power-cycle it, which is the failure mode this project exists to avoid.
 //!
 //! # Full jitter, base 2 s, cap 300 s
@@ -14,7 +14,7 @@
 //!
 //! # Sampling continues while disconnected
 //!
-//! An isolated device is still a monitoring device. Whether it may *water*
+//! An isolated Node is still a monitoring Node. Whether it may *water*
 //! while isolated is decided by its persisted offline policy, never by this
 //! layer.
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO node_events(event_id,node_id,kind,severity,detail_json,occurred_at,received_at,boot_id,node_seq,origin) VALUES(?,?,?,?,?,?,?,?,?,'offline_replay') ON CONFLICT(event_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "518a6430060eb287c5767f75cac4cf20c6cc8b1a34d8b30955aec4e757ac3ed0"
+}

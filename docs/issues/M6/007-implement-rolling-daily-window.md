@@ -22,7 +22,7 @@ Compute and enforce the rolling daily cap from persisted rows.
 
 ## Non-goals
 
-- The device-side daily cap, which is separate and counts everything (M9-011).
+- The Node-side daily cap, which is separate and counts everything (M9-011).
 
 ## Dependencies
 

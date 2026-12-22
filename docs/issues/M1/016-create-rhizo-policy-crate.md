@@ -4,8 +4,8 @@
 
 ## Context
 
-[ADR-015](../../adr/015-device-offline-autonomy.md) puts the offline evaluator in
-its own `no_std` crate so the firmware, the simulator, and the edge all run one
+[ADR-015](../../adr/015-node-offline-autonomy.md) puts the offline evaluator in
+its own `no_std` crate so the firmware, the simulator, and the Hub all run one
 implementation of the offline rules. This issue creates the crate and its types;
 the evaluator logic lands in M6-019.
 

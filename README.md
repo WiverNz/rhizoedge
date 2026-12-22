@@ -89,14 +89,14 @@ pump node or moving a probe is an API call rather than a rebuild.
 ### Node profiles
 
 Three names for how the same components are deployed. They are **deployment
-profiles, not separate products**: one firmware, one Edge Controller, one wire
+profiles, not separate products**: one firmware, one Hub, one wire
 protocol, and a Node's behaviour follows the capabilities it declares.
 
 | Profile | What it is | Built from |
 |---|---|---|
 | **Rhizo Sense** | Sensor-oriented node - soil, ambient, light, weight; no actuator | `esp32-node` declaring sensors only |
 | **Rhizo Water** | Actuation node - a pump, plus the tank and leak sensing its own safety gate requires | `esp32-node` declaring an actuator |
-| **Rhizo Hub** | The Edge Controller - bindings, thresholds, the safety gate, SQLite, the local API | `edge-controller` beside Mosquitto |
+| **Rhizo Hub** | The Hub - bindings, thresholds, the safety gate, SQLite, the local API | `rhizo-hub` beside Mosquitto |
 
 A Rhizo Water node is never *only* an actuator. The Node-side gate reads leak
 and tank state from **its own** sensors and refuses the dose when either is
@@ -136,7 +136,7 @@ Details: [ADR-016](docs/adr/016-plant-binding-and-policy-model.md) ·
 
 ## Three principles
 
-**Edge-first.** While connected, the Edge Controller owns high-level irrigation
+**Hub-first.** While connected, the Hub owns high-level irrigation
 decisions and local authoritative state. When a Node becomes isolated, it may
 execute only a previously validated, persisted offline policy with a
 deliberately restricted rule set. The cloud is an append-only history sink,
@@ -161,7 +161,7 @@ Defence in depth throughout. While connected, the Hub decides *whether* and
 When isolated, the Node may evaluate only its provisioned offline policy,
 while the same firmware hard limits remain authoritative. Those limits are
 compiled in and cannot be raised by any message, API call, or configuration - so
-even a completely wrong Edge Controller cannot flood the room.
+even a completely wrong Hub cannot flood the room.
 
 **And the record of what happened is treated as safety-critical, not as
 telemetry.** The rolling 24-hour cap is derived from stored watering rows rather
@@ -212,7 +212,7 @@ Crucially, it does **not** improvise:
 
 Details: [connectivity modes](docs/architecture/connectivity-modes.md) ·
 [offline autonomy](docs/architecture/offline-autonomy.md) ·
-[ADR-015](docs/adr/015-device-offline-autonomy.md)
+[ADR-015](docs/adr/015-node-offline-autonomy.md)
 
 ## A sleeping Node is not an offline Node
 
@@ -238,7 +238,7 @@ can only ever *defer* the offline indication, never suppress it.
 Manual watering on such a Node has honest latency. The Hub holds the request
 as a durable **intent**, re-runs the full safety gate when the Node wakes, and
 only then issues the command - so a leak that appeared while the Node slept
-still refuses the dose. The UI shows `Pending until device wakes`, not a spinner.
+still refuses the dose. The UI shows `Pending until node wakes`, not a spinner.
 
 Nothing on the wire changed to make this work: no protocol bump, no retained
 commands, and the same 120-second command TTL, because the command is minted at
@@ -248,11 +248,11 @@ the wake rather than at the request.
 on assembled hardware - and the number that matters is complete-system sleep
 current, which is not the chip's datasheet figure.
 
-Details: [ADR-018](docs/adr/018-battery-and-deep-sleep-device-mode.md)
+Details: [ADR-018](docs/adr/018-battery-and-deep-sleep-node-mode.md)
 
 ## Configuration flows down, versioned
 
-Nodes are not configured by reflashing them. The Edge Controller owns their
+Nodes are not configured by reflashing them. The Hub owns their
 settings and publishes them as **retained, versioned MQTT messages**, so a Node
 that boots three days later still receives current desired state:
 
@@ -380,7 +380,7 @@ monitoring + offline autonomous watering
 ## Architecture
 
 ```text
-  ESP32 Device Node (Rust)             Device Simulator (Rust)
+  ESP32 Node (Rust)                    Node Simulator (Rust)
   ┌──────────────────────────┐         ┌──────────────────────────┐
   │ declares capabilities:   │         │ same MQTT protocol       │
   │  sensors[] · actuators[] │         │ shared evaluator (M6+)   │
@@ -394,9 +394,9 @@ monitoring + offline autonomous watering
                Mosquitto
                     │
       ┌─────────────▼──────────────────────────┐
-      │ Edge Controller (Rust)                 │
+      │ Hub (Rust)                             │
       │  ingest → validate → dedup             │
-      │  device registry · capabilities        │
+      │  node registry · capabilities          │
       │  plant bindings · thresholds · alerts  │
       │  recommendations                       │
       │  irrigation state machine              │
@@ -428,17 +428,17 @@ Details: [system overview](docs/architecture/system-overview.md) ·
 | `rhizo-policy` | `no_std` offline-policy state and decision contract, and the one offline evaluator (M6-019) shared by simulator, firmware, and any required Hub use |
 | `rhizo-domain` | Pure plants, bindings, per-measurement policies, trends, detection, thresholds, the species preset catalogue, the recommendation engine, and - since M6 - the irrigation state machine and the safety gate |
 | `rhizo-storage` | SQLite schema, repositories, and the deduplicate-and-persist transaction |
-| `edge-controller` | Deployed as the **Rhizo Hub**. The control plane - the only component that decides while connected. Since M6 it owns the command lifecycle, reconciliation of replayed offline history, and the durable acknowledgement of every dose result |
-| `device-simulator` | Implemented reference Node with protocol mechanics, persistence, isolation/replay, virtual time, battery mode with real deep-sleep cycles, and faults; since M6 it waters autonomously while isolated, through the shared evaluator |
+| `rhizo-hub` | Deployed as the **Rhizo Hub**. The control plane - the only component that decides while connected. Since M6 it owns the command lifecycle, reconciliation of replayed offline history, and the durable acknowledgement of every dose result |
+| `node-simulator` | Implemented reference Node with protocol mechanics, persistence, isolation/replay, virtual time, battery mode with real deep-sleep cycles, and faults; since M6 it waters autonomously while isolated, through the shared evaluator |
 | `rhizo-cloud-client` | The Hub's typed HTTP client for the cloud: bounded requests, exhaustive retry classification, and `Retry-After` handling. Nothing else in the Hub knows the cloud exists |
-| `cloud-api` | Implemented in M7. Idempotent event ingestion keyed by `(edge_id, event_id)` into an append-only PostgreSQL ledger, the projections rebuilt from it, and read-only history APIs. It can issue nothing |
+| `cloud-api` | Implemented in M7. Idempotent event ingestion keyed by `(hub_id, event_id)` into an append-only PostgreSQL ledger, the projections rebuilt from it, and read-only history APIs. It can issue nothing |
 | `rhizo-node-app` | Added in M9. Every safety-relevant firmware decision - the actuation gate's caller, the pending-result ledger, the monotonic budget, the policy store, the event buffer, the wake machine - with **no ESP-IDF dependency**, so it builds and tests on any machine with a Rust toolchain |
 | `esp32-node` | ESP32-C3 firmware; the final hardware safety boundary and the offline fallback controller. The ESP-IDF adapters and the board pin map, over `rhizo-node-app`. One codebase, deployed as **Rhizo Sense**, **Rhizo Water**, or both, according to the capabilities it declares |
 | `rhizo-ui` | Leptos/WASM dashboard using the Hub REST API, with a [Tauri 3 desktop prototype](ui/rhizo-ui/TAURI-SPIKE.md) |
 
 ## Development strategy: simulator before hardware
 
-The Device Simulator implements the *same* MQTT protocol as the firmware and
+The Node Simulator implements the *same* MQTT protocol as the firmware and
 calls the *same* command validator. M2 supplied connectivity, policy/runtime
 state persistence, isolation, buffering/replay, virtual time, and fault
 mechanics, with an enabled offline policy still inert. M6-019 added the single
@@ -477,7 +477,7 @@ looks like a failure and is not one. The script's own header explains it at
 length; it is still one command and still exits non-zero on any failure.
 
 The hard requirement that follows: replacing the simulator with a real ESP32
-changes the *Node implementation* - never the MQTT protocol or the Edge
+changes the *Node implementation* - never the MQTT protocol or the Hub
 Controller architecture.
 
 ## Implementation constraints
@@ -520,7 +520,7 @@ for startup after reboot, service commands and the isolated demo.
 
 ### Local simulation
 
-No hardware is needed. One broker, one Hub, one simulated plant node.
+No hardware is needed. One broker, one Hub, one simulated Node.
 
 **First run only** - the broker needs accounts, and they are generated rather
 than committed:
@@ -535,10 +535,10 @@ Then, in two terminals:
 
 ```bash
 # the control plane
-RHIZO_EDGE__MQTT__BROKER_URL=mqtt://localhost:1883 RHIZO_EDGE__LOG__FORMAT=compact cargo run -p edge-controller
+RHIZO_HUB__MQTT__BROKER_URL=mqtt://localhost:1883 RHIZO_HUB__LOG__FORMAT=compact cargo run -p rhizo-hub
 
-# a plant node, drying ten simulated minutes per real second
-cargo run -p device-simulator --   --device-id plant-node-01   --broker mqtt://localhost:1883   --initial-moisture 42   --time-scale 600
+# a Node, drying ten simulated minutes per real second
+cargo run -p node-simulator --   --node-id node-01   --broker mqtt://localhost:1883   --initial-moisture 42   --time-scale 600
 ```
 
 `--time-scale` is what makes any of this watchable: a six-hour drying curve
@@ -552,8 +552,8 @@ the sink switched on:
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --wait postgres cloud-api
-RHIZO_EDGE__CLOUD__ENABLED=true RHIZO_EDGE__CLOUD__BASE_URL=http://localhost:8081 \
-  cargo run -p edge-controller
+RHIZO_HUB__CLOUD__ENABLED=true RHIZO_HUB__CLOUD__BASE_URL=http://localhost:8081 \
+  cargo run -p rhizo-hub
 ```
 
 Stopping `cloud-api` again is the interesting half: events queue in the Hub's
@@ -563,7 +563,7 @@ outbox, every watering decision carries on unchanged, `/health/ready` stays
 With both running, the Hub is on `http://localhost:8080`:
 
 ```bash
-curl -s localhost:8080/api/v1/devices | jq              # the node, its sensors, its health
+curl -s localhost:8080/api/v1/nodes | jq              # the node, its sensors, its health
 curl -s localhost:8080/api/v1/presets | jq '.presets[].display_name'
 curl -s localhost:8080/api/v1/plants | jq
 ```
@@ -602,16 +602,16 @@ exists. It carries the configurations worth having rather than one per binary:
 
 | Configuration | What it is for |
 |---|---|
-| **Edge controller** | The control plane, loopback API, cloud off. A second entry raises the log level to `debug` |
-| **Simulator: plant-node-01** | The standard node - soil, weight, tank, leak, one pump - at 600× virtual time |
-| **Simulator: plant-node-02** | A second node, on its own control port, for shared-sensor and two-plant setups |
+| **Hub** | The control plane, loopback API, cloud off. A second entry raises the log level to `debug` |
+| **Simulator: node-01** | The standard node - soil, weight, tank, leak, one pump - at 600× virtual time |
+| **Simulator: node-02** | A second node, on its own control port, for shared-sensor and two-plant setups |
 | **Simulator: monitoring only** | No actuators at all: the common shape in a real home, and the one SAFETY-018 is about |
 | **Simulator: battery node** | Sleeps between samples and announces each sleep, so the `sleeping` connectivity state has a producer |
 | **Simulator: with a fault…** | Prompts for any fault in the catalogue - leak, tank-empty, clock-unsync, stuck-sensor, miss-wake, and the rest |
 | **Simulator: choose Node and time scale…** | Prompts for both |
 
-Three compounds start the usual pairings in one keystroke: *Edge + one plant
-node*, *Edge + two plant nodes*, and *Edge + battery node*.
+Three compounds start the usual pairings in one keystroke: *Hub + one plant
+node*, *Hub + two Nodes*, and *Hub + battery node*.
 
 `.vscode/tasks.json` carries the broker (`Mosquitto: up`, `logs`, `down`), the
 gate commands, and two `mosquitto_sub` watchers - including one on the command
@@ -662,7 +662,7 @@ changes do not count. Docker builds have no `.git`, so pass the version in;
 without it they report `X.Y.Z-dev.unknown`, never a release:
 
 ```bash
-RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.yml build edge-controller
+RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.yml build hub
 RHIZO_BUILD_VERSION=$(./scripts/version.sh) docker compose -f deploy/docker-compose.telemetry.yml build
 ```
 
@@ -674,10 +674,10 @@ A value for another release fails the build. Firmware and local Cargo builds
 read Git directly; flashed nodes report `rhizo-node-<version>`.
 
 - Soil telemetry shows the UI build and the last Hub version returned by
-  `GET /api/v1/devices` (`edge_version`). Older servers show as unknown.
+  `GET /api/v1/nodes` (`hub_version`). Older servers show as unknown.
   The selected Node reports its own firmware version in the status row.
 - Hub and Cloud expose `version` on `/health/live` and `/health/ready`.
-  Scrape `/metrics` for `rhizo_build_info{component="edge-controller",version="<build version>"} 1`
+  Scrape `/metrics` for `rhizo_build_info{component="rhizo-hub",version="<build version>"} 1`
   or the corresponding `cloud-api` series.
 - Check startup logs for the Hub, Cloud, simulator and firmware. Host binaries
   also accept `--version`. The simulator exposes `firmware_version` on

@@ -3,7 +3,7 @@
 Checks that a real node wakes, reads its soil sensor, delivers the reading and
 sleeps again, at each interval. No water, no pump power, no wiring change.
 Decisions behind the mode are in
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md); commands to set it
+[ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md); commands to set it
 over serial are in the [firmware README](../../firmware/README.md#periodic-deep-sleep).
 
 **Status, 2026-12-22:** 30 s and 2 min pass on the real node. The 10, 30 and
@@ -23,16 +23,16 @@ over serial are in the [firmware README](../../firmware/README.md#periodic-deep-
 ## Run
 
 ```bash
-./scripts/sleep_cycles.py --device <id> set 30
-./scripts/sleep_cycles.py --device <id> watch --cycles 5 --json local/evidence/sleep-30s.json
-./scripts/sleep_cycles.py --device <id> set continuous
+./scripts/sleep_cycles.py --node <id> set 30
+./scripts/sleep_cycles.py --node <id> watch --cycles 5 --json local/evidence/sleep-30s.json
+./scripts/sleep_cycles.py --node <id> set continuous
 ```
 
 `watch` prints each cycle as it ends and exits 0 only if every one passed. For
 the long intervals leave the node alone and ask afterwards:
 
 ```bash
-./scripts/sleep_cycles.py --device <id> report --minutes 720 --json local/evidence/sleep-60min.json
+./scripts/sleep_cycles.py --node <id> report --minutes 720 --json local/evidence/sleep-60min.json
 ```
 
 | Interval | `set` | Cycles | Takes about | Move on when |

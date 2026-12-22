@@ -39,8 +39,8 @@ pub fn window_start(now: DateTime<Utc>) -> DateTime<Utc> {
 /// The **second** of SAFETY-006's two checks: the gate refuses once the total
 /// has already reached the ceiling, and this refuses a dose that would cross it,
 /// so a crossing dose is never issued at all. Non-finite inputs answer `false`:
-/// an edge that cannot prove it is under budget assumes it is not, exactly as
-/// protocol §5.8 step 11 requires of the device.
+/// a Hub that cannot prove it is under budget assumes it is not, exactly as
+/// protocol §5.8 step 11 requires of the Node.
 #[must_use]
 pub fn dose_fits(delivered_last_24h_ml: f32, dose_ml: f32, max_daily_ml: f32) -> bool {
     if !delivered_last_24h_ml.is_finite() || !dose_ml.is_finite() || !max_daily_ml.is_finite() {
@@ -66,7 +66,7 @@ pub fn remaining_ml(delivered_last_24h_ml: f32, max_daily_ml: f32) -> f32 {
 /// Conservative by construction, and exhaustive over the wire status with no
 /// catch-all arm:
 ///
-/// - `completed` charges what was delivered - or, if the device could not say,
+/// - `completed` charges what was delivered - or, if the Node could not say,
 ///   what was requested.
 /// - `rejected` charges nothing and creates no watering event: the pump never
 ///   ran, and recording one would corrupt the budget in the permissive
@@ -165,7 +165,7 @@ mod daily_cap {
         assert!((credited_ml(CommandStatus::Completed, 40.0, Some(38.5)) - 38.5).abs() < 1e-6);
         assert!(
             (credited_ml(CommandStatus::Completed, 40.0, None) - 40.0).abs() < 1e-6,
-            "a device that cannot say how much it delivered is charged the request"
+            "a Node that cannot say how much it delivered is charged the request"
         );
         assert_eq!(credited_ml(CommandStatus::Rejected, 40.0, None), 0.0);
         assert!((credited_ml(CommandStatus::Interrupted, 40.0, None) - 40.0).abs() < 1e-6);

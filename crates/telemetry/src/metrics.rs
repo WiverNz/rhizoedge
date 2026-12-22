@@ -1,6 +1,6 @@
 //! Metrics registry and Prometheus text rendering.
 //!
-//! Pull-based: the edge exposes `/metrics` and a Prometheus scrape or a `curl`
+//! Pull-based: the Hub exposes `/metrics` and a Prometheus scrape or a `curl`
 //! in a terminal both work. No push gateway and no agent - a system whose
 //! entire premise is working when things are unavailable should not depend on
 //! a collector being available
@@ -17,8 +17,8 @@
 //! # Cardinality
 //!
 //! ADR-010's catalogue is normative about labels, and in particular about
-//! `device_id`: it appears only on `device_restarts_total`, where the
-//! cardinality equals the (small) device count and the per-device breakdown is
+//! `node_id`: it appears only on `node_restarts_total`, where the
+//! cardinality equals the (small) Node count and the per-Node breakdown is
 //! the point. Adding it to a high-frequency counter multiplies every series by
 //! the fleet size. Labelled metrics are registered directly against
 //! [`registry`] using the `prometheus` API; the helpers here cover the

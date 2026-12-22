@@ -16,9 +16,9 @@ Confirm the reservations are real.
 
 - `measurements.point` exists and is populated
 - `sensor_bindings` genuinely supports many plants per Node **and** many Nodes
-  per plant, and `plants` carries no `device_id` column
+  per plant, and `plants` carries no `node_id` column
 - `actuator_bindings` is genuinely optional - a plant without one is unremarkable
-- `edge_id` partitions every cloud table
+- `hub_id` partitions every cloud table
 - The MQTT contract carries no transport concern
 - Sensor and pump traits are genuinely swappable
 - The v2 namespace path is viable
@@ -50,8 +50,8 @@ hardware in with no Hub changes, which is the property being verified.
 ## Verification
 
 ```bash
-sqlite3 data/edge.sqlite '.schema measurements' | grep point
-grep -rn 'reservoir_id\|edge_id' migrations/
+sqlite3 data/hub.sqlite '.schema measurements' | grep point
+grep -rn 'reservoir_id\|hub_id' migrations/
 ```
 
 ## Tests required

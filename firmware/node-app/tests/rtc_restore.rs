@@ -117,7 +117,7 @@ fn reboot_makes_unacknowledged_results_due_without_changing_accounting() {
         "command_id":"018fd7b1-4c2e-7f10-a3b8-9d1e2f304050",
         "status":"completed", "requested_ml":4.0, "delivered_ml":4.0,
         "duration_ms":1000, "clamped":false, "delivered_today_ml":4.0,
-        "origin":"edge_command"
+        "origin":"hub_command"
     }))
     .expect("valid result");
     let mut state = rhizo_node_app::persist::PersistedState::default();

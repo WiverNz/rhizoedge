@@ -3,7 +3,7 @@
 //! # A guard, not a flag
 //!
 //! A flag that must be cleared on every path is a flag that will be left set on
-//! some path, and a stuck hold means a battery device that never sleeps again -
+//! some path, and a stuck hold means a battery Node that never sleeps again -
 //! a silent, expensive failure that looks like nothing at all until the battery
 //! is flat. A guard whose `Drop` releases the hold gets every error path for
 //! free, including the `?` that returns three frames up.
@@ -14,7 +14,7 @@
 //! `FIRMWARE_MAX_RUN_SECONDS` still de-energises the pump on its independent
 //! timer regardless of anything the wake cycle believes (F-090-37, F-090-58).
 //! The two mechanisms are unrelated and must stay that way - one bounds how
-//! long water can flow, the other bounds when the device may stop paying
+//! long water can flow, the other bounds when the Node may stop paying
 //! attention.
 #[allow(unused_imports)]
 use crate::prelude::*;

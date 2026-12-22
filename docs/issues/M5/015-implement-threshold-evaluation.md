@@ -73,5 +73,5 @@ cargo test --test integration threshold_alerts
 
 ```text
 crates/domain/src/threshold.rs
-crates/edge-controller/src/control/threshold.rs
+crates/hub/src/control/threshold.rs
 ```

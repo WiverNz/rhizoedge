@@ -52,7 +52,7 @@ change that needs a restart is acceptable if it is reported honestly.
 
 ```bash
 cd firmware/esp32-node && cargo test config::sensor
-curl -X PUT localhost:8080/api/v1/devices/plant-node-01/config -d @sensor-config.json
+curl -X PUT localhost:8080/api/v1/nodes/node-01/config -d @sensor-config.json
 ```
 
 ## Tests required

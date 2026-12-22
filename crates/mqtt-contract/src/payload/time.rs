@@ -1,32 +1,32 @@
-//! Edge-over-MQTT time synchronisation.
+//! Hub-over-MQTT time synchronisation.
 use crate::UtcMillis;
 use serde::{Deserialize, Serialize};
-/// Edge push interval while online.
+/// Hub push interval while online.
 pub const TIME_SYNC_INTERVAL_SECONDS: u64 = 300;
 /// Maximum monotonic age of an applied synchronization.
 pub const TIME_SYNC_MAX_AGE_SECONDS: u64 = 1800;
-/// The sole field of `edge.time`.
+/// The sole field of `hub.time`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub struct EdgeTime {
-    /** Edge wall time sampled at publish. */
-    pub edge_time_ms: UtcMillis,
+pub struct HubTime {
+    /** Hub wall time sampled at publish. */
+    pub hub_time_ms: UtcMillis,
 }
-/// Pure device synchronization freshness state.
+/// Pure Node synchronization freshness state.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TimeSyncState {
-    last_applied_edge_time_ms: Option<UtcMillis>,
+    last_applied_hub_time_ms: Option<UtcMillis>,
     synced_at_monotonic_ms: Option<u64>,
 }
 impl TimeSyncState {
     /** Applies only a strictly newer timestamp and refreshes freshness only then. */
     pub fn apply(&mut self, time: UtcMillis, monotonic_now_ms: u64) -> bool {
         if self
-            .last_applied_edge_time_ms
+            .last_applied_hub_time_ms
             .is_some_and(|last| time <= last)
         {
             return false;
         }
-        self.last_applied_edge_time_ms = Some(time);
+        self.last_applied_hub_time_ms = Some(time);
         self.synced_at_monotonic_ms = Some(monotonic_now_ms);
         true
     }
@@ -37,7 +37,7 @@ impl TimeSyncState {
     }
     /** Most recent accepted timestamp. */
     pub const fn last_applied(&self) -> Option<UtcMillis> {
-        self.last_applied_edge_time_ms
+        self.last_applied_hub_time_ms
     }
 }
 #[cfg(test)]

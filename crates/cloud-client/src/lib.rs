@@ -12,14 +12,14 @@ use std::time::Duration;
 use thiserror::Error;
 use uuid::Uuid;
 
-/// One immutable fact waiting in the Edge outbox.
+/// One immutable fact waiting in the Hub outbox.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct OutboxEvent {
     pub event_id: Uuid,
     pub kind: String,
     pub occurred_at: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub device_id: Option<String>,
+    pub node_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plant_id: Option<String>,
     pub payload: Value,
@@ -52,7 +52,7 @@ pub enum CloudError {
     Server { status: u16 },
     #[error("cloud rejected the batch envelope with {status}")]
     BadRequest { status: u16 },
-    #[error("cloud rate limited the edge")]
+    #[error("cloud rate limited the Hub")]
     RateLimited { retry_after: Option<Duration> },
     #[error("invalid cloud value: {0}")]
     Invalid(String),
@@ -74,14 +74,14 @@ impl Classify for CloudError {
 pub struct CloudClient {
     base: Url,
     http: Client,
-    edge_id: String,
+    hub_id: String,
 }
 
 impl CloudClient {
     /// Builds a client with the configured whole-request timeout.
     pub fn new(
         base: &str,
-        edge_id: impl Into<String>,
+        hub_id: impl Into<String>,
         timeout: Duration,
     ) -> Result<Self, CloudError> {
         let base = Url::parse(base).map_err(|e| CloudError::Invalid(e.to_string()))?;
@@ -89,7 +89,7 @@ impl CloudClient {
         Ok(Self {
             base,
             http,
-            edge_id: edge_id.into(),
+            hub_id: hub_id.into(),
         })
     }
 
@@ -97,7 +97,7 @@ impl CloudClient {
     pub async fn send_batch(&self, events: &[OutboxEvent]) -> Result<Vec<EventResult>, CloudError> {
         let url = self
             .base
-            .join(&format!("api/v1/edges/{}/events", self.edge_id))
+            .join(&format!("api/v1/hubs/{}/events", self.hub_id))
             .map_err(|e| CloudError::Invalid(e.to_string()))?;
         let response = self.http.post(url).json(&Batch { events }).send().await?;
         let status = response.status();
@@ -108,7 +108,7 @@ impl CloudClient {
                 .and_then(|v| v.to_str().ok())
                 .and_then(|value| {
                     // HTTP-date Retry-After values are relative to wall time;
-                    // this client is outside every Edge decision path.
+                    // this client is outside every Hub decision path.
                     #[allow(clippy::disallowed_methods)]
                     let now = std::time::SystemTime::now();
                     parse_retry_after(value, now)

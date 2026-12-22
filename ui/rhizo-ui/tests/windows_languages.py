@@ -6,19 +6,19 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
-from windows_interaction import Edge, T0, item, open_page
+from windows_interaction import Hub, T0, item, open_page
 
 LOCALES = Path(__file__).resolve().parents[1] / "src" / "locales"
 NOTE = "Rain 2.5 {} · Привет · Grüße · ¡Hola!"
 
 
 def check(page, url, expected, restore=False):
-    edge = Edge()
-    edge.items.append(item("test", "weather", "storm", "user", "user_reported",
+    hub = Hub()
+    hub.items.append(item("test", "weather", "storm", "user", "user_reported",
                            T0 - 120000, note=NOTE))
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage|hub)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(nodes|event-types|storage|hub)|health/live).*"), hub.handle)
     open_page(page, url)
     language = page.locator("#language")
     expect(language).to_have_value(expected)
@@ -69,7 +69,7 @@ def check(page, url, expected, restore=False):
         print("ok", code)
     open_page(page, url)
     expect(language).to_have_value("es")
-    assert not edge.writes and not edge.unsafe and not errors, errors
+    assert not hub.writes and not hub.unsafe and not errors, errors
     page.unroute_all(behavior="ignoreErrors")
 
 

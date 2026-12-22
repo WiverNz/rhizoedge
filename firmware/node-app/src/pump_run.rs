@@ -3,7 +3,7 @@
 use crate::prelude::*;
 
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use rhizo_mqtt_contract::payload::DeviceConfig;
+use rhizo_mqtt_contract::payload::NodeConfig;
 use rhizo_mqtt_contract::safety::FIRMWARE_MAX_RUN_SECONDS;
 
 use crate::ports::PumpError;
@@ -72,7 +72,7 @@ impl PumpArming {
     }
 
     /// Sees a configuration the moment it arrives. Can only disarm.
-    pub fn received(&self, config: &DeviceConfig) {
+    pub fn received(&self, config: &NodeConfig) {
         if !config.pump.enabled {
             self.last_disable
                 .fetch_max(config.config_version, Ordering::SeqCst);
@@ -82,7 +82,7 @@ impl PumpArming {
 
     /// Sees a configuration that was accepted as newer. Can arm, unless a later
     /// stop has already arrived.
-    pub fn applied(&self, config: &DeviceConfig) {
+    pub fn applied(&self, config: &NodeConfig) {
         let arm = |disabled_at: u32| config.pump.enabled && config.config_version > disabled_at;
         self.armed.store(
             arm(self.last_disable.load(Ordering::SeqCst)),
@@ -186,8 +186,8 @@ mod tests {
         assert_eq!(run(&mut output, 100, |_| true), Err(PumpError::DriveFailed));
     }
 
-    fn config(version: u32, enabled: bool) -> DeviceConfig {
-        DeviceConfig {
+    fn config(version: u32, enabled: bool) -> NodeConfig {
+        NodeConfig {
             config_version: version,
             telemetry_interval_seconds: 10,
             pump: PumpConfig {

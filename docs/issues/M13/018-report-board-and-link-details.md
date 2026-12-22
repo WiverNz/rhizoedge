@@ -2,7 +2,7 @@
 
 > **Execution scope, 2026-12-22:** **READY. Small and additive.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-device-management.md) · **Depends on:** M10-013
+**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M10-013
 
 ## Context
 
@@ -14,8 +14,8 @@ The API and the UI show what a Node is and how well it is connected.
 
 ## Scope
 
-- Return the received values in `GET /devices/{id}`
-- Optional `hardware` and `firmware` fields of `device.status`
+- Return the received values in `GET /nodes/{id}`
+- Optional `hardware` and `firmware` fields of `node.status`
 - Board revision as a provisioning value
 
 ## Non-goals
@@ -28,7 +28,7 @@ The API and the UI show what a Node is and how well it is connected.
 
 ## Implementation notes
 
-The API part needs no firmware change and can come first. Fields: [contracts](../../protocol/device-management-proposals.md#manifest-fields).
+The API part needs no firmware change and can come first. Fields: [contracts](../../protocol/node-management-proposals.md#manifest-fields).
 
 ## Acceptance criteria
 
@@ -38,7 +38,7 @@ The API part needs no firmware change and can come first. Fields: [contracts](..
 ## Verification
 
 ```bash
-cargo test -p edge-controller -p rhizo-mqtt-contract
+cargo test -p rhizo-hub -p rhizo-mqtt-contract
 ```
 
 ## Tests required
@@ -53,6 +53,6 @@ cargo test -p edge-controller -p rhizo-mqtt-contract
 
 ```text
 crates/mqtt-contract/src/payload/status.rs
-crates/edge-controller/src/api/devices.rs
+crates/hub/src/api/nodes.rs
 ui/rhizo-ui/src/
 ```

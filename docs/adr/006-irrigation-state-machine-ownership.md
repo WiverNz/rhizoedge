@@ -4,7 +4,7 @@
 
 Accepted - 2026-08-25. Planned for M6.
 
-**Amended 2026-08-26 by [ADR-015](015-device-offline-autonomy.md).** The
+**Amended 2026-08-26 by [ADR-015](015-node-offline-autonomy.md).** The
 "Node has no irrigation intelligence" claim below is corrected: a Node
 provisioned with a validated offline policy runs a deliberately restricted
 evaluator when it cannot reach the Hub. Everything this ADR says about the
@@ -48,7 +48,7 @@ survives a restart, and how a decision becomes explainable.
 
 
 ```text
-Edge Controller                          Device
+Hub                          Node
 ───────────────                          ──────
 knows history, trends, profiles,         knows nothing about plants
 daily totals, cooldowns                  knows its own hard limits
@@ -180,7 +180,7 @@ Properties that matter:
 ### Restart recovery
 
 `irrigation_state` is a table, not a field on an in-memory struct
-([ADR-004](004-sqlite-edge-persistence-model.md)). On boot:
+([ADR-004](004-sqlite-hub-persistence-model.md)). On boot:
 
 1. Load every plant's persisted state - never construct a default for an
    existing plant.

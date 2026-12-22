@@ -1,26 +1,26 @@
 //! Read models restored from SQLite.
 #![allow(missing_docs)]
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 use sqlx::FromRow;
 
 /// Latest persisted sample; SQLite remains authoritative.
 #[derive(Clone, Debug, FromRow)]
 pub struct LatestSample {
-    pub device_id: String,
+    pub node_id: String,
     pub point: String,
     pub kind: String,
     pub value_num: Option<f64>,
     pub value_bool: Option<i64>,
     pub received_at: i64,
 }
-/// Loads the latest row for every device/point/kind tuple.
-pub async fn latest_samples(db: &EdgeDb) -> Result<Vec<LatestSample>, StorageError> {
+/// Loads the latest row for every node/point/kind tuple.
+pub async fn latest_samples(db: &HubDb) -> Result<Vec<LatestSample>, StorageError> {
     sqlx::query_as!(
         LatestSample,
-        r#"SELECT m.device_id AS "device_id!", m.point AS "point!", m.kind AS "kind!", m.value_num, m.value_bool, m.received_at AS "received_at!"
+        r#"SELECT m.node_id AS "node_id!", m.point AS "point!", m.kind AS "kind!", m.value_num, m.value_bool, m.received_at AS "received_at!"
            FROM measurements m
            WHERE m.id = (SELECT m2.id FROM measurements m2
-                         WHERE m2.device_id = m.device_id AND m2.point = m.point AND m2.kind = m.kind
+                         WHERE m2.node_id = m.node_id AND m2.point = m.point AND m2.kind = m.kind
                          ORDER BY m2.received_at DESC, m2.id DESC LIMIT 1)"#
     )
     .fetch_all(db.pool())
@@ -28,44 +28,44 @@ pub async fn latest_samples(db: &EdgeDb) -> Result<Vec<LatestSample>, StorageErr
     .map_err(StorageError::from_sqlx)
 }
 
-/// Latest persisted row for every physical measurement stream of one device.
+/// Latest persisted row for every physical measurement stream of one Node.
 ///
 /// Unlike the in-memory cache projection, this preserves `sensor_id` because
 /// two sensors at the same point may report the same kind independently.
-pub async fn latest_measurements_for_device(
-    db: &EdgeDb,
-    device_id: &str,
+pub async fn latest_measurements_for_node(
+    db: &HubDb,
+    node_id: &str,
 ) -> Result<Vec<MeasurementRow>, StorageError> {
     let rows = sqlx::query(
         // Steps from one point, kind and sensor to the next in `idx_meas_stream`.
         // The cost depends on the number of streams, not on the stored history.
         "WITH RECURSIVE
            points(point) AS (
-             SELECT min(point) FROM measurements WHERE device_id=?1
+             SELECT min(point) FROM measurements WHERE node_id=?1
              UNION ALL
-             SELECT (SELECT min(m.point) FROM measurements m WHERE m.device_id=?1 AND m.point>p.point)
+             SELECT (SELECT min(m.point) FROM measurements m WHERE m.node_id=?1 AND m.point>p.point)
              FROM points p WHERE p.point IS NOT NULL),
            kinds(point,kind) AS (
-             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.device_id=?1 AND m.point=p.point)
+             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.node_id=?1 AND m.point=p.point)
              FROM points p WHERE p.point IS NOT NULL
              UNION ALL
-             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.device_id=?1 AND m.point=k.point AND m.kind>k.kind)
+             SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.node_id=?1 AND m.point=k.point AND m.kind>k.kind)
              FROM kinds k WHERE k.kind IS NOT NULL),
            sensors(point,kind,sensor_id) AS (
-             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.device_id=?1 AND m.point=k.point AND m.kind=k.kind)
+             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.node_id=?1 AND m.point=k.point AND m.kind=k.kind)
              FROM kinds k WHERE k.kind IS NOT NULL
              UNION ALL
-             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.device_id=?1 AND m.point=s.point AND m.kind=s.kind AND m.sensor_id>s.sensor_id)
+             SELECT point,kind,(SELECT min(m.sensor_id) FROM measurements m WHERE m.node_id=?1 AND m.point=s.point AND m.kind=s.kind AND m.sensor_id>s.sensor_id)
              FROM sensors s WHERE s.sensor_id IS NOT NULL)
-         SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at
+         SELECT node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at
          -- Each list of sensors ends in a NULL, which also stands for rows without one.
          FROM measurements WHERE id IN (
-           SELECT (SELECT m.id FROM measurements m WHERE m.device_id=?1 AND m.point=s.point AND m.kind=s.kind
+           SELECT (SELECT m.id FROM measurements m WHERE m.node_id=?1 AND m.point=s.point AND m.kind=s.kind
                      AND m.sensor_id IS s.sensor_id ORDER BY m.received_at DESC,m.id DESC LIMIT 1)
            FROM sensors s)
          ORDER BY COALESCE(sensor_id,''),point,kind",
     )
-    .bind(device_id)
+    .bind(node_id)
     .fetch_all(db.pool())
     .await
     .map_err(StorageError::from_sqlx)?;
@@ -73,7 +73,7 @@ pub async fn latest_measurements_for_device(
 }
 /// The database's actual footprint on disk, in bytes.
 ///
-/// This is the `storage_bytes` gauge [ADR-004](../../../../docs/adr/004-sqlite-edge-persistence-model.md)
+/// This is the `storage_bytes` gauge [ADR-004](../../../../docs/adr/004-sqlite-hub-persistence-model.md)
 /// and [failure-model.md](../../../../docs/architecture/failure-model.md) §3.6
 /// name as the signal for a filling disk, so it has to be what the filesystem
 /// would report, not what SQLite has logically allocated. In WAL mode those
@@ -84,7 +84,7 @@ pub async fn latest_measurements_for_device(
 /// Bounded by construction: three `stat` calls, no table scan, no page walk.
 /// An in-memory database has no files, and falls back to SQLite's own page
 /// accounting so tests and the metric agree on a non-zero value.
-pub async fn storage_bytes(db: &EdgeDb) -> Result<i64, StorageError> {
+pub async fn storage_bytes(db: &HubDb) -> Result<i64, StorageError> {
     if let Some(path) = db.path() {
         let mut total: i64 = 0;
         let mut found = false;
@@ -116,9 +116,9 @@ pub async fn storage_bytes(db: &EdgeDb) -> Result<i64, StorageError> {
     Ok(pages.saturating_mul(page_size))
 }
 
-/// Number of persisted device rows restored on startup.
-pub async fn device_count(db: &EdgeDb) -> Result<i64, StorageError> {
-    sqlx::query_scalar!("SELECT count(*) FROM devices")
+/// Number of persisted Node rows restored on startup.
+pub async fn node_count(db: &HubDb) -> Result<i64, StorageError> {
+    sqlx::query_scalar!("SELECT count(*) FROM nodes")
         .fetch_one(db.pool())
         .await
         .map_err(StorageError::from_sqlx)
@@ -133,7 +133,7 @@ pub async fn device_count(db: &EdgeDb) -> Result<i64, StorageError> {
 /// treat it that way (SAFETY-012).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasurementRow {
-    pub device_id: String,
+    pub node_id: String,
     pub sensor_id: Option<String>,
     pub point: String,
     pub kind: String,
@@ -147,7 +147,7 @@ pub struct MeasurementRow {
 fn to_measurement(row: &sqlx::sqlite::SqliteRow) -> MeasurementRow {
     use sqlx::Row as _;
     MeasurementRow {
-        device_id: row.get("device_id"),
+        node_id: row.get("node_id"),
         sensor_id: row.get("sensor_id"),
         point: row.get("point"),
         kind: row.get("kind"),
@@ -169,8 +169,8 @@ fn to_measurement(row: &sqlx::sqlite::SqliteRow) -> MeasurementRow {
     reason = "the full bound stream identity plus its time window must stay explicit"
 )]
 pub async fn measurements_for(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
     point: &str,
     kind: &str,
@@ -179,11 +179,11 @@ pub async fn measurements_for(
     limit: i64,
 ) -> Result<Vec<MeasurementRow>, StorageError> {
     let rows = sqlx::query(
-        "SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
-         FROM measurements WHERE device_id=? AND sensor_id=? AND point=? AND kind=? AND received_at>=? AND received_at<=? \
+        "SELECT node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
+         FROM measurements WHERE node_id=? AND sensor_id=? AND point=? AND kind=? AND received_at>=? AND received_at<=? \
          ORDER BY received_at, id LIMIT ?",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -198,8 +198,8 @@ pub async fn measurements_for(
 
 /// How many rows a window holds, so a caller can refuse rather than truncate.
 pub async fn count_measurements_for(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
     point: &str,
     kind: &str,
@@ -207,10 +207,10 @@ pub async fn count_measurements_for(
     to: i64,
 ) -> Result<i64, StorageError> {
     sqlx::query_scalar::<_, i64>(
-        "SELECT count(*) FROM measurements WHERE device_id=? AND sensor_id=? AND point=? AND kind=? \
+        "SELECT count(*) FROM measurements WHERE node_id=? AND sensor_id=? AND point=? AND kind=? \
          AND received_at>=? AND received_at<=?",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -223,17 +223,17 @@ pub async fn count_measurements_for(
 
 /// The most recent row for one bound stream, whatever its validity.
 pub async fn latest_measurement(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
     point: &str,
     kind: &str,
 ) -> Result<Option<MeasurementRow>, StorageError> {
     Ok(sqlx::query(
-        "SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
-         FROM measurements WHERE device_id=? AND sensor_id=? AND point=? AND kind=? ORDER BY received_at DESC, id DESC LIMIT 1",
+        "SELECT node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
+         FROM measurements WHERE node_id=? AND sensor_id=? AND point=? AND kind=? ORDER BY received_at DESC, id DESC LIMIT 1",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -246,17 +246,17 @@ pub async fn latest_measurement(
 
 /// The last `limit` rows for one bound stream, oldest first.
 pub async fn recent_measurements(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     point: &str,
     kind: &str,
     limit: i64,
 ) -> Result<Vec<MeasurementRow>, StorageError> {
     let mut rows = sqlx::query(
-        "SELECT device_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
-         FROM measurements WHERE device_id=? AND point=? AND kind=? ORDER BY received_at DESC, id DESC LIMIT ?",
+        "SELECT node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,received_at \
+         FROM measurements WHERE node_id=? AND point=? AND kind=? ORDER BY received_at DESC, id DESC LIMIT ?",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(point)
     .bind(kind)
     .bind(limit.max(1))
@@ -270,31 +270,31 @@ pub async fn recent_measurements(
     Ok(rows)
 }
 
-/// The telemetry cadence a device is configured for, which is the only input
+/// The telemetry cadence a Node is configured for, which is the only input
 /// SAFETY-005's control-freshness threshold may take.
 pub async fn telemetry_interval_seconds(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
 ) -> Result<Option<i64>, StorageError> {
-    sqlx::query_scalar::<_, i64>("SELECT telemetry_interval_seconds FROM devices WHERE device_id=?")
-        .bind(device_id)
+    sqlx::query_scalar::<_, i64>("SELECT telemetry_interval_seconds FROM nodes WHERE node_id=?")
+        .bind(node_id)
         .fetch_optional(db.pool())
         .await
         .map_err(StorageError::from_sqlx)
 }
 
-/// Whether a device declares the named sensor healthy and present.
+/// Whether a Node declares the named sensor healthy and present.
 ///
-/// `None` means the device has never said - which is not the same as healthy,
+/// `None` means the Node has never said - which is not the same as healthy,
 /// and every caller must treat it as an absence rather than as permission.
 pub async fn sensor_healthy(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
 ) -> Result<Option<bool>, StorageError> {
     let sensors: Option<String> =
-        sqlx::query_scalar("SELECT sensors_json FROM devices WHERE device_id=?")
-            .bind(device_id)
+        sqlx::query_scalar("SELECT sensors_json FROM nodes WHERE node_id=?")
+            .bind(node_id)
             .fetch_optional(db.pool())
             .await
             .map_err(StorageError::from_sqlx)?;

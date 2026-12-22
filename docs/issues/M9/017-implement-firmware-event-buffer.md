@@ -17,7 +17,7 @@ Buffer history on the Node and replay it idempotently.
 - Bounded NVS ring with `audit` and `telemetry` tiers
 - Audit events never evicted to make room for telemetry
 - `event_id` generated once at buffering time, never regenerated on replay
-- `device_seq` monotonic within `boot_id`
+- `node_seq` monotonic within `boot_id`
 - Eviction emits `history.gap` with range, count, and lost tier
 - Replay in order, in batches, `complete: true` on the last, retained until acknowledged
 - Buffer survives reboot
@@ -96,7 +96,7 @@ Frozen classification and exact remaining evidence: [M9 acceptance inventory](..
 ## Field finding and fix, 2026-12-20
 
 On the M10 bench the node replayed its buffer on every 250 ms loop pass and was
-never acknowledged: about 10,000 `device.events` messages an hour for at least
+never acknowledged: about 10,000 `node.events` messages an hour for at least
 nine hours. Its buffer held sequences 1 to 4. Sequence 0 had been acknowledged
 to a Hub database that was later recreated, so the Hub never held a prefix from
 0, and events buffered before a reboot were stored under the earlier boot.

@@ -17,20 +17,20 @@
 # It refuses to overwrite an existing `.env`, because the one thing worse than
 # typing seven passwords is losing the seven you already typed.
 #
-# # The two edge passwords have to match
+# # The two Hub passwords have to match
 #
 # `MQTT_PASSWORD` is the account `scripts/gen-mosquitto-passwd.sh` creates in
-# the broker; `RHIZO_EDGE__MQTT__PASSWORD` is the one the edge connects with.
+# the broker; `RHIZO_HUB__MQTT__PASSWORD` is the one the Hub connects with.
 # They are separate keys because they belong to separate layers - the broker's
-# account list and the edge's own configuration - and if they disagree the edge
+# account list and the Hub's own configuration - and if they disagree the Hub
 # is refused with `NotAuthorized` and nothing else explains why. Generating them
 # independently is the obvious mistake, so this generates one value and writes
 # it to both.
 #
-# # Why it reads DEVICE_IDS rather than naming devices
+# # Why it reads NODE_IDS rather than naming Nodes
 #
-# Both CI workflows used to spell the device password variables out. Adding a
-# third device to `DEVICE_IDS` then broke them: `gen-mosquitto-passwd.sh`
+# Both CI workflows used to spell the Node password variables out. Adding a
+# third Node to `NODE_IDS` then broke them: `gen-mosquitto-passwd.sh`
 # refuses a placeholder, correctly, and the jobs failed before anything was
 # built. One list, read at the point of use, cannot drift from itself.
 #
@@ -40,6 +40,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
+. scripts/node-accounts.sh
 
 target="${ENV_FILE:-.env}"
 
@@ -80,30 +81,28 @@ get() {
     printf '%s' "${line#*=}"
 }
 
-edge_password="$(get MQTT_PASSWORD)"
-[ -n "$edge_password" ] || {
+hub_password="$(get MQTT_PASSWORD)"
+[ -n "$hub_password" ] || {
     echo "error: MQTT_PASSWORD is missing from .env.example" >&2
     exit 1
 }
-sed -i "s|^RHIZO_EDGE__MQTT__PASSWORD=.*|RHIZO_EDGE__MQTT__PASSWORD=${edge_password}|" "$target"
+sed -i "s|^RHIZO_HUB__MQTT__PASSWORD=.*|RHIZO_HUB__MQTT__PASSWORD=${hub_password}|" "$target"
 
-# Every id in DEVICE_IDS needs the variable the simulator will look for. Saying
+# Every id in NODE_IDS needs the variable the simulator will look for. Saying
 # so here, where the file is written, beats finding out from a broker refusal.
-device_ids="$(get DEVICE_IDS)"
-if [ -n "$device_ids" ]; then
+node_ids="$(get NODE_IDS)"
+if [ -n "$node_ids" ]; then
     missing=""
-    IFS=',' read -r -a ids <<<"$device_ids"
-    for id in "${ids[@]}"; do
-        id="$(echo "$id" | tr -d '[:space:]')"
-        [ -n "$id" ] || continue
-        var="RHIZO_DEVICE_$(echo "$id" | tr '[:lower:]-' '[:upper:]_')_PASSWORD"
+    ids="$(node_ids_checked "$node_ids")" || exit 1
+    for id in $ids; do
+        var="$(node_password_var "$id")"
         [ -n "$(get "$var")" ] || missing="$missing $var"
     done
     if [ -n "$missing" ]; then
-        echo "error: DEVICE_IDS names devices with no password variable:$missing" >&2
+        echo "error: NODE_IDS names nodes with no password variable:$missing" >&2
         exit 1
     fi
-    echo "device accounts: $device_ids"
+    echo "node accounts: $node_ids"
 fi
 
 chmod 600 "$target" 2>/dev/null || true

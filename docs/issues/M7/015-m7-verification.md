@@ -43,7 +43,7 @@ Verify every PRD 070 acceptance criterion.
 The defining verification: stop the cloud container for an entire watering
 scenario and confirm that ingestion, storage, recommendations, automatic
 watering, the API, and metrics all work - and that `/health/ready` stays 200.
-An edge that reports itself unready because the cloud is down would contradict
+A Hub that reports itself unready because the cloud is down would contradict
 SAFETY-008 and could trigger a pointless restart loop.
 
 ## Acceptance criteria

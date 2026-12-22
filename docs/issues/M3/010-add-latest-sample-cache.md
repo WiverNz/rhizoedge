@@ -1,10 +1,10 @@
 # Issue M3-010 - Add the latest-sample read cache
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-009
 
 ## Context
 
-The read API and the control loop both need the latest sample per device. The
+The read API and the control loop both need the latest sample per Node. The
 API can use a cache; the control loop reads from SQLite regardless (ADR-006), so
 the cache is an optimisation and never a source of truth.
 
@@ -14,7 +14,7 @@ Serve latest-sample reads without a query per request.
 
 ## Scope
 
-- An in-memory map of device to latest sample, refreshed on ingest
+- An in-memory map of Node to latest sample, refreshed on ingest
 - Rebuilt from SQLite at startup
 - Explicitly documented as **not** authoritative
 - Cache updated inside the pipeline after a successful commit
@@ -47,7 +47,7 @@ future contributor reaching for it in the control loop because it is convenient.
 ## Verification
 
 ```bash
-cargo test -p edge-controller cache::
+cargo test -p rhizo-hub cache::
 ```
 
 ## Tests required
@@ -63,5 +63,5 @@ cargo test -p edge-controller cache::
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/state/cache.rs
+crates/hub/src/state/cache.rs
 ```

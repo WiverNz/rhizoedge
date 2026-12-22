@@ -1,6 +1,6 @@
 //! Peripheral power gating and sensor warm-up (M9-020).
 //!
-//! A device that sleeps for fourteen minutes out of every fifteen has achieved
+//! A Node that sleeps for fourteen minutes out of every fifteen has achieved
 //! nothing if its RS485 transceiver and soil probe stay powered the whole time.
 //! They are needed for a few hundred milliseconds per cycle.
 //!
@@ -28,7 +28,7 @@
 //! # Always-on leaves the rails on
 //!
 //! Gating is a battery-mode behaviour and must not become a new failure mode
-//! for a mains device (F-090-61).
+//! for a mains Node (F-090-61).
 #[allow(unused_imports)]
 use crate::prelude::*;
 
@@ -36,7 +36,7 @@ use rhizo_mqtt_contract::payload::PowerMode;
 
 use crate::ports::PowerRail;
 
-/// The device's switched supplies.
+/// The Node's switched supplies.
 ///
 /// Each is optional because a board that has no RS485 transceiver says so in
 /// its own profile, and the sampling code asks the board rather than assuming.
@@ -160,7 +160,7 @@ pub fn warmup_state(
     }
 }
 
-/// The device event raised when a read is attempted too early.
+/// The Node event raised when a read is attempted too early.
 ///
 /// A misconfiguration must be visible rather than silent: without this, a
 /// warm-up set too short looks like a sensor that reads slightly wrong.

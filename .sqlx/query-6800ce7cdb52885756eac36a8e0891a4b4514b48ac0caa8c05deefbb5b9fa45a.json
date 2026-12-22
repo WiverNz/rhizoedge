@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT status_boot_generation,status_sequence,status_lwt_message_id FROM nodes WHERE node_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "status_boot_generation",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "status_boot_generation"
+          }
+        }
+      },
+      {
+        "name": "status_sequence",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "status_sequence"
+          }
+        }
+      },
+      {
+        "name": "status_lwt_message_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "status_lwt_message_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6800ce7cdb52885756eac36a8e0891a4b4514b48ac0caa8c05deefbb5b9fa45a"
+}

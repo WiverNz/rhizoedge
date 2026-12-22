@@ -1,20 +1,20 @@
-# Issue M6-013 - Implement device config publication
+# Issue M6-013 - Implement Node config publication
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-009, M4-006
 
 ## Context
 
-ADR-011 layer L3: the edge owns device config and publishes it retained, so a
-device booting days later receives current desired state with no liveness
+ADR-011 layer L3: the Hub owns Node config and publishes it retained, so a
+Node booting days later receives current desired state with no liveness
 tracking.
 
 ## Goal
 
-Publish versioned device configuration.
+Publish versioned Node configuration.
 
 ## Scope
 
-- `PUT /devices/{id}/config` validating and bumping `config_version`
+- `PUT /nodes/{id}/config` validating and bumping `config_version`
 - Publish retained on the config topic, QoS 1
 - Persist `desired_config_version`
 - Republish all configs if the broker appears to have lost retained state
@@ -31,19 +31,19 @@ Publish versioned device configuration.
 
 ## Implementation notes
 
-Config is retained; commands are not. This is the one place the edge sets
+Config is retained; commands are not. This is the one place the Hub sets
 `retain = true`, alongside nothing else - worth a comment at the call site.
 
 Detect lost retained state by an absent retained status on resubscribe
 (protocol section 8) and republish, otherwise a broker that lost its persistence
-leaves every device on stale config indefinitely.
+leaves every Node on stale config indefinitely.
 
 The config payload must contain no safety limit field (M1-007).
 
 ## Acceptance criteria
 
 - [x] `PUT` validates, bumps the version, and publishes retained.
-- [x] A late-connecting device receives the current config.
+- [x] A late-connecting Node receives the current config.
 - [x] `config_version` increases monotonically.
 - [x] A config violating a firmware limit is rejected with 422.
 - [x] Lost retained state triggers republication.
@@ -52,8 +52,8 @@ The config payload must contain no safety limit field (M1-007).
 ## Verification
 
 ```bash
-cargo test -p edge-controller config::publish
-cargo test --test integration retained_config_late_device
+cargo test -p rhizo-hub config::publish
+cargo test --test integration retained_config_late_node
 ```
 
 ## Tests required
@@ -70,6 +70,6 @@ cargo test --test integration retained_config_late_device
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/config.rs
-crates/edge-controller/src/api/device_config.rs
+crates/hub/src/control/config.rs
+crates/hub/src/api/node_config.rs
 ```

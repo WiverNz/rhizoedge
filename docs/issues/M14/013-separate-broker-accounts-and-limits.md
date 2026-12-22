@@ -20,7 +20,7 @@ Smaller rights and a bounded effect of one bad client.
 
 ## Non-goals
 
-- Protection from a compromised Edge Controller
+- Protection from a compromised Hub
 
 ## Dependencies
 
@@ -53,5 +53,5 @@ Mosquitto has no rate limit for each client, so the Hub counts and then disables
 
 ```text
 deploy/mosquitto/aclfile
-crates/edge-controller/src/
+crates/hub/src/
 ```

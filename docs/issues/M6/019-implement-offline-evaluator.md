@@ -4,7 +4,7 @@
 
 ## Context
 
-The restricted decision function an isolated device runs
+The restricted decision function an isolated Node runs
 ([offline-autonomy.md](../../architecture/offline-autonomy.md) §4). It is pure,
 `no_std`, takes elapsed time as a parameter, and is the **only** implementation of
 the offline rules.
@@ -46,8 +46,8 @@ compile until it is classified here too.
 
 Resist scope creep hard. Every rule the offline evaluator gains is a rule that
 must be re-verified on constrained hardware and that widens the gap between the
-two evaluators. If a rule needs history the device does not have, it belongs to
-the Edge and is simply unavailable when isolated.
+two evaluators. If a rule needs history the Node does not have, it belongs to
+the Hub and is simply unavailable when isolated.
 
 `elapsed` is a parameter. The crate must not be able to read a clock, which is
 what makes SAFETY-015 structural.
@@ -76,8 +76,8 @@ there is never an interim simulator-specific implementation.
 cargo test -p rhizo-policy
 cargo test safety_013 safety_017
 PROPTEST_CASES=10000 cargo test -p rhizo-policy prop_
-cargo test -p device-simulator offline::
-grep -rn 'evaluate_offline' crates/device-simulator/src
+cargo test -p node-simulator offline::
+grep -rn 'evaluate_offline' crates/node-simulator/src
 ```
 
 ## Tests required
@@ -97,5 +97,5 @@ grep -rn 'evaluate_offline' crates/device-simulator/src
 ```text
 crates/policy/src/evaluate.rs
 crates/policy/src/gate.rs
-crates/device-simulator/src/offline.rs
+crates/node-simulator/src/offline.rs
 ```

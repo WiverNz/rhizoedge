@@ -8,8 +8,8 @@ This document defines the modes precisely, because each degrades a *different*
 capability and each has a different safe behaviour.
 
 Related: [offline-autonomy.md](offline-autonomy.md) ·
-[ADR-015](../adr/015-device-offline-autonomy.md) ·
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) ·
+[ADR-015](../adr/015-node-offline-autonomy.md) ·
+[ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) ·
 [failure-model.md](failure-model.md)
 
 ---
@@ -18,20 +18,20 @@ Related: [offline-autonomy.md](offline-autonomy.md) ·
 
 ```text
 MODE 0 - CONNECTED (normal)
-  internet ✅   LAN ✅   broker ✅   edge ✅   device link ✅
+  internet ✅   LAN ✅   broker ✅   hub ✅   node link ✅
   everything works; cloud history syncs
 
 MODE A - CLOUD OFFLINE
-  internet ✅/❌   LAN ✅   broker ✅   edge ✅   device link ✅
+  internet ✅/❌   LAN ✅   broker ✅   hub ✅   node link ✅
   the cloud endpoint is unreachable; nothing local is affected
 
 MODE B - SITE OFFLINE
-  internet ❌   LAN ✅   broker ✅   edge ✅   device link ✅
+  internet ❌   LAN ✅   broker ✅   hub ✅   node link ✅
   no route off-site at all: no cloud, and no route to any external service
 
-MODE C - DEVICE ISOLATED
-  device cannot reach Wi-Fi, the broker, or the edge
-  the device is alone with its sensors, its actuator, and its policy
+MODE C - NODE ISOLATED
+  node cannot reach Wi-Fi, the broker, or the hub
+  the node is alone with its sensors, its actuator, and its policy
 ```
 
 Mode A is a subset of mode B. They are separated because mode B removes every
@@ -43,7 +43,7 @@ time comes from the Hub over MQTT, so mode B does not touch it (§3).
 
 The four modes above describe what is *broken*. A battery Node introduces a
 condition that is not a breakage at all: it is asleep, on purpose, and will be
-back shortly ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).
+back shortly ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)).
 
 This is deliberately **not** a fifth mode. Sleeping is orthogonal to modes 0/A/B/C
 \- a sleeping Node can perfectly well be in mode B, and a Node that sleeps
@@ -92,11 +92,11 @@ it cannot make stale data look fresh (SAFETY-005).
 **Commands.** A sleeping Node cannot be commanded, so the Hub holds the
 operator's request as a durable *intent* and mints the command when the Node is
 actually awake, re-running the full safety gate at that moment
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3). Nothing is
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3). Nothing is
 retained, no TTL is widened, and the latency - up to one wake interval - is
-surfaced as `pending_for_device_wake` rather than hidden.
+surfaced as `pending_for_node_wake` rather than hidden.
 
-**Time.** A waking Node receives a fresh, never-retained `edge.time` before any
+**Time.** A waking Node receives a fresh, never-retained `hub.time` before any
 command is delivered to it, exactly as F-040-17 already requires. The retained
 sleep announcement carries `expected_wake_ms` as a **diagnostic only**; no field
 of any retained message may ever set a clock.
@@ -142,10 +142,10 @@ time-server configuration field
 [mqtt-v1.md](../protocol/mqtt-v1.md) §5.12).
 
 ```text
-device connects → publishes retained device.status
-Edge sees it    → publishes edge.time  (live, retain=false, QoS 1)
-device applies  → clock_synced = true
-Edge repeats every 300 s while the device is online
+node connects → publishes retained node.status
+Hub sees it    → publishes hub.time  (live, retain=false, QoS 1)
+node applies  → clock_synced = true
+Hub repeats every 300 s while the node is online
 ```
 
 Consequences:
@@ -198,18 +198,18 @@ of it. See SAFETY-015.
                  link lost                    link restored
   MODE 0/A/B ─────────────────► MODE C ──────────────────────► MODE 0/A/B
        │                          │                                 │
-       │                          │ device evaluates offline policy │
+       │                          │ node evaluates offline policy   │
        │                          │ buffers events                  │
        │                          │                                 ▼
        │                          │                        RECONCILIATION
-       │                          │                   device replays buffered
-       │                          │                   events; edge ingests
+       │                          │                   node replays buffered
+       │                          │                   events; hub ingests
        │                          │                   idempotently; no dose is
        │                          │                   double-counted, no dose
        │                          │                   is re-issued for water
        │                          │                   already delivered
        ▼                          ▼
-  edge commands             offline policy only
+  hub commands             offline policy only
   (TTL-validated)           (monotonic, bounded)
 ```
 
@@ -238,7 +238,7 @@ anything.
 Losing MQTT also stops time-sync refresh, so an isolated Node's `clock_synced`
 eventually ages out. That is correct and harmless: no Hub command can reach it
 anyway, and offline autonomy runs on the monotonic clock. **On reconnect, Hub
-commands stay refused until a fresh `edge.time` has been applied.**
+commands stay refused until a fresh `hub.time` has been applied.**
 
 **Leaving mode C** is the dangerous transition, because two parties now hold
 partial history. The rules are in
@@ -291,7 +291,7 @@ What still works, and how the parts agree afterwards. Rows marked "planned" have
 
 | Scenario | Still works | Afterwards |
 |---|---|---|
-| Cloud unavailable | Everything local | The Hub sends its queued history. Duplicates are ignored by `(edge_id, event_id)` |
+| Cloud unavailable | Everything local | The Hub sends its queued history. Duplicates are ignored by `(hub_id, event_id)` |
 | Hub off | Nodes measure and keep local limits. A running dose ends by its own timer. Watering continues only with a valid offline policy. Lamps go off within 3 min. No UI | Nodes reconnect, get the time, replay events and results. Retained configuration applies if it is newer |
 | Broker unavailable | The Hub's API and history. No commands. Nodes act as with the Hub off | The same. Expired commands stay expired |
 | Node lost Wi-Fi | The same for that Node. Others are not affected | Replay. A gap is shown if the buffer was too small (SAFETY-020) |
@@ -300,7 +300,7 @@ What still works, and how the parts agree afterwards. Rows marked "planned" have
 | Node restarted during watering | The pump is off at start. The open dose counts as delivered | The Node reports the interrupted dose. The Hub does not repeat it |
 | Hub restored from a backup | Nodes keep identity, limits, their own total and recent command IDs | See below |
 
-**Restoring a Hub.** The backup must contain the database, `edge_id`, the broker's
+**Restoring a Hub.** The backup must contain the database, `hub_id`, the broker's
 password file and the address or host name the Nodes use.
 
 - Configuration: the Hub continues from the higher of its own and the Node's
@@ -321,7 +321,7 @@ check prose, so this is a review responsibility.
 | **site offline** | mode B - no internet route; LAN intact |
 | **Node isolated** / **offline autonomous mode** | mode C |
 | **connected mode** | modes 0/A/B from a Node's point of view |
-| **time sync** | the Hub's `edge.time` message and the Node's applied synchronisation to it |
+| **time sync** | the Hub's `hub.time` message and the Node's applied synchronisation to it |
 | **offline policy** | the persisted, versioned, validated per-plant rule set a Node may act on in mode C |
 | **reconciliation** | the post-reconnect merge of buffered Node events into Hub history |
 | **sleeping** | a battery Node inside an announced, Hub-computed wake window - reachability, not a mode |

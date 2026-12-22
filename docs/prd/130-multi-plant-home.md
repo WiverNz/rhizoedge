@@ -25,7 +25,7 @@
 >   datasource ([ADR-010](../adr/010-observability-strategy.md)).
 
 > **2026-12-22:** the Hub page, Node management and updates (M13-018 to M13-030) are
-> specified in [PRD 131](131-device-management.md).
+> specified in [PRD 131](131-node-management.md).
 
 ## Summary
 
@@ -68,10 +68,10 @@ Node, some sharing a reservoir. Three things break at that scale:
 
 ```text
 rhizo-provision new --name "bedroom-node"
-   → generates device_id and a random password
+   → generates node_id and a random password
    → appends to the Mosquitto password file and reloads the broker
    → prints the serial provisioning commands to paste
-   → device boots, connects, auto-registers (no plant)
+   → node boots, connects, auto-registers (no plant)
    → operator attaches a plant in the UI
 ```
 
@@ -100,7 +100,7 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 
 | ID | Requirement |
 |---|---|
-| F-130-10 | `rhizo-provision` generates a `device_id` and a 32-byte random password |
+| F-130-10 | `rhizo-provision` generates a `node_id` and a 32-byte random password |
 | F-130-11 | Updates the Mosquitto password file and triggers a reload |
 | F-130-12 | Emits ready-to-paste serial provisioning commands |
 | F-130-13 | **Never reuses a password**; refuses to overwrite an existing Node without `--force` |
@@ -132,8 +132,8 @@ belief is the one that prevents pumping.
 | F-130-70 | Battery voltage trended per Node using M5-005's existing least-squares trend, returning `None` on sparse data for the same reason |
 | F-130-71 | A projected depletion date **only where the trend supports one**, absent otherwise - a LiFePO4 discharge curve is flat across most of its range, and a linear projection over the flat region confidently predicts a date that is wrong by weeks |
 | F-130-72 | `battery_low` and `battery_critical` dispatched through the existing dispatcher and **coalesced per Node**; a threshold crossed once and stayed across becomes a daily message that gets muted, which defeats the alert |
-| F-130-73 | `device_wake_missed` dispatched as a **distinct** notification from the low-battery one - different causes, different remedies |
-| F-130-74 | Battery state affects **no** watering decision, checked structurally ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §7) |
+| F-130-73 | `node_wake_missed` dispatched as a **distinct** notification from the low-battery one - different causes, different remedies |
+| F-130-74 | Battery state affects **no** watering decision, checked structurally ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §7) |
 
 F-130-34 restates the SAFETY-008 principle for a new outbound dependency: adding
 a notification channel must not add a way for the control loop to block.
@@ -142,7 +142,7 @@ a notification channel must not add a way for the control loop to block.
 
 | ID | Requirement |
 |---|---|
-| F-130-40 | systemd units for `mosquitto` and `edge-controller` with restart policies |
+| F-130-40 | systemd units for `mosquitto` and `rhizo-hub` with restart policies |
 | F-130-41 | Documented Raspberry Pi installation |
 | F-130-42 | Automated SQLite backup with a verified restore procedure |
 | F-130-43 | Log rotation via journald limits |
@@ -181,10 +181,10 @@ GET       /api/v1/plants?group=&state=&locked=      # filtering
 ```
 
 ```bash
-rhizo-provision new --name "bedroom-node" [--device-id …]
+rhizo-provision new --name "bedroom-node" [--node-id …]
 rhizo-provision list
-rhizo-provision revoke <device_id>
-rhizo-provision rotate <device_id>
+rhizo-provision revoke <node_id>
+rhizo-provision rotate <node_id>
 rhizo-backup create|restore|verify
 ```
 
@@ -201,8 +201,8 @@ CREATE TABLE reservoirs (
     created_at INTEGER NOT NULL
 );
 
-ALTER TABLE devices ADD COLUMN reservoir_id TEXT REFERENCES reservoirs(reservoir_id);
-ALTER TABLE devices ADD COLUMN retired_at INTEGER;
+ALTER TABLE nodes ADD COLUMN reservoir_id TEXT REFERENCES reservoirs(reservoir_id);
+ALTER TABLE nodes ADD COLUMN retired_at INTEGER;
 ALTER TABLE plants  ADD COLUMN group_name TEXT;
 
 CREATE TABLE notification_log (
@@ -213,13 +213,13 @@ CREATE TABLE notification_log (
 );
 
 CREATE TABLE measurements_hourly (
-    device_id TEXT NOT NULL, sensor_id TEXT, point TEXT NOT NULL,
+    node_id TEXT NOT NULL, sensor_id TEXT, point TEXT NOT NULL,
     kind TEXT NOT NULL, unit TEXT NOT NULL,
     hour_start INTEGER NOT NULL,
     value_avg REAL, value_min REAL, value_max REAL,
     true_count INTEGER, false_count INTEGER,
     sample_count INTEGER NOT NULL,
-    PRIMARY KEY (device_id, sensor_id, point, kind, hour_start)
+    PRIMARY KEY (node_id, sensor_id, point, kind, hour_start)
 );
 ```
 
@@ -279,7 +279,7 @@ caps summing above it and then wonder why the Node refuses.
 ## Observability
 
 ```text
-devices_total / plants_total                    gauge
+nodes_total / plants_total                    gauge
 plants_locked_out{reason}                       gauge
 control_tick_duration_seconds                   histogram - the scale canary
 notifications_sent_total{channel,status}
@@ -309,7 +309,7 @@ single-loop design needs revisiting.
 - [ ] Killing one Node locks out only its plants; SCEN-080 shows byte-identical
       state for unaffected plants.
 - [ ] `rhizo-provision new` produces working credentials in one command.
-- [ ] Provisioning refuses to reuse a `device_id` without `--force`.
+- [ ] Provisioning refuses to reuse a `node_id` without `--force`.
 - [ ] A leak on one plant produces exactly one notification.
 - [ ] A notification channel being down does not delay the control loop
       (asserted by tick duration).

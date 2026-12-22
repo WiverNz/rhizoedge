@@ -44,7 +44,7 @@ It changes no wire format, no Hub behavior and no shared crate.
 
 The Raspberry Pi Pico 2 W (RP2350 with a CYW43439 radio) is planned as a
 breadboard trial board. See
-[the Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)
+[the Node extensibility assessment](../NODE_EXTENSIBILITY.md#boards-and-microcontroller-families)
 and the [hardware guide](../hardware/home-node-hardware-guide.md#board-expansion-and-prototype-assembly).
 It does not block the first watering prototype on the ESP32-C3.
 

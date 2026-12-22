@@ -45,7 +45,7 @@ oscillate on a marginal link.
 ## Verification
 
 ```bash
-cargo test -p edge-controller outbox::batch_size
+cargo test -p rhizo-hub outbox::batch_size
 ```
 
 ## Tests required
@@ -62,5 +62,5 @@ cargo test -p edge-controller outbox::batch_size
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/cloud/drain.rs
+crates/hub/src/cloud/drain.rs
 ```

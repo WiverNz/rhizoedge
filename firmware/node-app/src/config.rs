@@ -1,4 +1,4 @@
-//! Device configuration handling (M9-012, protocol §5.7).
+//! Node configuration handling (M9-012, protocol §5.7).
 //!
 //! Three rules, each of which is invisible when it is missing:
 //!
@@ -15,7 +15,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-use rhizo_mqtt_contract::payload::{ConfigError, DeviceConfig, PowerConfig, PowerMode};
+use rhizo_mqtt_contract::payload::{ConfigError, NodeConfig, PowerConfig, PowerMode};
 
 use crate::persist::PersistedState;
 
@@ -43,7 +43,7 @@ pub enum ConfigOutcome {
 pub mod defaults {
     /// Sampling cadence when no configuration has arrived.
     pub const TELEMETRY_INTERVAL_SECONDS: u32 = 300;
-    /// Wake cadence for a battery device with no interval configured.
+    /// Wake cadence for a battery Node with no interval configured.
     pub const WAKE_INTERVAL_SECONDS: u32 = 900;
     /// Idle awake budget when none is configured.
     pub const AWAKE_BUDGET_SECONDS: u32 = 60;
@@ -52,13 +52,13 @@ pub mod defaults {
     /// **Not a value for any particular sensor part.** M10-011 measures the
     /// real figure for the probe that is actually fitted; until then a
     /// configuration carries a conservative value marked as unmeasured, and
-    /// this is only the fallback for a device that has never been configured at
+    /// this is only the fallback for a Node that has never been configured at
     /// all (M9-020 non-goals, F-090-56).
     pub const SENSOR_WARMUP_MS: u32 = 1_000;
 }
 
-/// Applies a retained `device.config`.
-pub fn apply(state: &mut PersistedState, config: &DeviceConfig) -> ConfigOutcome {
+/// Applies a retained `node.config`.
+pub fn apply(state: &mut PersistedState, config: &NodeConfig) -> ConfigOutcome {
     if let Some(applied) = state.config_version
         && config.config_version <= applied
     {
@@ -101,13 +101,13 @@ fn power(state: &PersistedState) -> Option<PowerConfig> {
 /// An absent `power` block and an unrecognised mode both yield
 /// [`PowerMode::AlwaysOn`] (F-090-50). The resolution itself lives in the
 /// shared contract's `PowerMode::effective`, so there is one copy of
-/// "uncertainty must not choose the branch that makes a device unreachable".
+/// "uncertainty must not choose the branch that makes a Node unreachable".
 #[must_use]
 pub fn power_mode(state: &PersistedState) -> PowerMode {
     power(state).map_or(PowerMode::AlwaysOn, |power| power.effective_mode())
 }
 
-/// The effective wake interval for a battery device.
+/// The effective wake interval for a battery Node.
 #[must_use]
 pub fn wake_interval_seconds(state: &PersistedState) -> u32 {
     power(state)
@@ -136,8 +136,8 @@ mod tests {
     use super::*;
     use rhizo_mqtt_contract::payload::{PumpConfig, SensorConfig, TankConfig};
 
-    fn config(version: u32) -> DeviceConfig {
-        DeviceConfig {
+    fn config(version: u32) -> NodeConfig {
+        NodeConfig {
             config_version: version,
             telemetry_interval_seconds: 300,
             pump: PumpConfig {
@@ -217,7 +217,7 @@ mod tests {
             "max_ml_per_run": 5000.0,
             "firmware_max_daily_ml": 99999.0
         });
-        let decoded: DeviceConfig = serde_json::from_value(raw).expect("unknown fields ignored");
+        let decoded: NodeConfig = serde_json::from_value(raw).expect("unknown fields ignored");
         assert_eq!(
             apply(&mut state, &decoded),
             ConfigOutcome::Applied { config_version: 9 }
@@ -231,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn a_serial_power_mode_wins_until_the_edge_sends_a_newer_config() {
+    fn a_serial_power_mode_wins_until_the_hub_sends_a_newer_config() {
         let mut state = PersistedState::default();
         apply(&mut state, &config(4));
         state.provisioning.power = Some(PowerConfig {

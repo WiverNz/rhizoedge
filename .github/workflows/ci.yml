@@ -48,6 +48,7 @@ jobs:
         run: |
           ./scripts/release.sh --check
           python3 scripts/test_release.py
+          ./scripts/test-node-accounts.sh
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
 
@@ -93,7 +94,7 @@ jobs:
           mkdir -p data
           export DATABASE_URL="sqlite://$PWD/data/sqlx-ci.sqlite"
           cargo sqlx database create
-          cargo sqlx migrate run --source migrations/edge
+          cargo sqlx migrate run --source migrations/hub
           cargo sqlx prepare --workspace --check
 
       - name: cargo clippy
@@ -149,10 +150,10 @@ jobs:
       # tells a developer to - which also keeps that path exercised.
       #
       # Through the script, not a list of keys spelled out here. This step used
-      # to name `RHIZO_DEVICE_PLANT_NODE_01_PASSWORD` and `…_02_…` literally,
-      # and adding a third device to `DEVICE_IDS` broke it: the generator
+      # to name `RHIZO_NODE_01_PASSWORD` and `…_02_…` literally,
+      # and adding a third Node to `NODE_IDS` broke it: the generator
       # refuses a placeholder, correctly, and the job failed before a single
-      # test ran. `gen-dev-env.sh` reads `DEVICE_IDS` and fills whatever it
+      # test ran. `gen-dev-env.sh` reads `NODE_IDS` and fills whatever it
       # finds, so the two cannot drift again.
       - name: Generate credentials and start Mosquitto
         run: |
@@ -167,9 +168,9 @@ jobs:
           RHIZO_TEST_BROKER: mqtt://127.0.0.1:1883
           RHIZO_TEST_BROKER_CONTAINER: rhizo-edge-mosquitto-1
         run: |
-          cargo test -p device-simulator --test integration
-          cargo test -p device-simulator --test safety_007
-          cargo test -p edge-controller --test integration -- --test-threads=1
+          cargo test -p node-simulator --test integration
+          cargo test -p node-simulator --test safety_007
+          cargo test -p rhizo-hub --test integration -- --test-threads=1
 
       - name: Broker logs on failure
         if: failure()
@@ -254,7 +255,7 @@ jobs:
         run: cargo test --all-features
 
       # The same logic must build without `std` for families with no ESP-IDF
-      # `std` environment (RP2350, docs/DEVICE_EXTENSIBILITY.md).
+      # `std` environment (RP2350, docs/NODE_EXTENSIBILITY.md).
       - name: no_std build (thumbv8m.main-none-eabihf)
         working-directory: firmware/node-app
         run: |
@@ -308,7 +309,7 @@ jobs:
           grep -q "no board profile selected" out.txt
 
   # The same host code on native Windows. Linux and Windows are both
-  # first-class development hosts (docs/DEVICE_EXTENSIBILITY.md). Formatting,
+  # first-class development hosts (docs/NODE_EXTENSIBILITY.md). Formatting,
   # clippy, SQLx metadata and the broker suite stay on Linux; this job proves
   # the workspace and the firmware app logic build and pass their tests here.
   # The ESP image is not built on Windows in CI.
@@ -537,7 +538,7 @@ jobs:
   #
   #   no_std contract build    M1-011  (in `rust`, above)
   #   firmware app             M9-002  (in `firmware-app`, above)
-  #   Windows host             device modularity (in `windows-host`, above)
+  #   Windows host             Node modularity (in `windows-host`, above)
   #   firmware image           M9-002  (in `firmware-image`, above)
   #   UI                       M12
   #   release                  M13

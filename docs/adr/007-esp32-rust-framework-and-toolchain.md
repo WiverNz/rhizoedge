@@ -88,7 +88,7 @@ None of those properties matter in a sealed battery enclosure, and some of them
 are actively wrong there: the development board's regulator and USB circuitry
 draw current
 that a Node sleeping fourteen minutes out of every fifteen
-([ADR-018](018-battery-and-deep-sleep-device-mode.md)) cannot afford. The
+([ADR-018](018-battery-and-deep-sleep-node-mode.md)) cannot afford. The
 **Seeed XIAO ESP32-C3** is the candidate replacement for that deployment, and a
 custom ESP32-C3 PCB is the plausible end state.
 
@@ -118,7 +118,7 @@ What a board change **must not** alter:
 - `validate_water_command`, `rhizo_policy::evaluate_offline`, or any watering
   safety rule
 - the sensor traits, the pump abstraction, or the application state machine
-- the Edge Controller, in any respect whatsoever
+- the Hub, in any respect whatsoever
 
 The physical board is a hardware adapter. It is not a domain architecture
 choice, and the moment a GPIO number appears in `src/app/` or `src/safety/` it
@@ -517,7 +517,7 @@ number, a pin polarity, or a board-specific peripheral construction may appear.
 Everything above it receives already-constructed trait objects and cannot
 observe which board it is running on.
 
-Time synchronisation has no `time_sync.rs`: the `edge.time` rules live in
+Time synchronisation has no `time_sync.rs`: the `hub.time` rules live in
 `rhizo_mqtt_contract::payload::TimeSyncState`, which the simulator uses too, and
 `hal/clock.rs` holds one rather than reimplementing it. A second copy on the
 Node is how a Node comes to claim synchronisation it does not have, and
@@ -583,7 +583,7 @@ after it is soldered, so the flexibility buys nothing and the risk is real.
 
 **Building a separate firmware image per board.** Rejected for the same reason
 there is one `validate_water_command` and one image across power modes
-([ADR-018](018-battery-and-deep-sleep-device-mode.md)): two images are two safety
+([ADR-018](018-battery-and-deep-sleep-node-mode.md)): two images are two safety
 paths, and M9-014's conformance test would cover only one of them. One image,
 one board profile chosen at compile time.
 
@@ -664,7 +664,7 @@ Negative, accepted:
   exactly-one-profile compile error, and the pin-leak check.
 - M9-005, M9-007, and M9-020 take their pins, polarities, and rail control from
   the board profile rather than defining them.
-- [ADR-018](018-battery-and-deep-sleep-device-mode.md) - the battery deployment
+- [ADR-018](018-battery-and-deep-sleep-node-mode.md) - the battery deployment
   this board seam exists to serve.
 
 ## References
@@ -704,7 +704,7 @@ changes the decision above until it is accepted.
 Three ESP32-C6 boards are planned as equal alternatives to the reference
 ESP32-C3-DevKitM-1: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6 and
 Olimex ESP32-C6-DevKit-Lipo. Whichever is available first is used. See
-[the Node extensibility assessment](../DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families).
+[the Node extensibility assessment](../NODE_EXTENSIBILITY.md#boards-and-microcontroller-families).
 None of them blocks the first watering prototype on the ESP32-C3.
 
 ### Proposal
@@ -756,7 +756,7 @@ a native-USB console, also untried.
 4. The pump output's state through power-up, reset, brownout, watchdog reset
    and flashing on that board, including its strapping pins. This needs a
    scope capture and a hardware pull-down, with no pump power until it passes.
-5. Whether the `device.status` board-profile diagnostic may carry a
+5. Whether the `node.status` board-profile diagnostic may carry a
    vendor-specific profile name.
 
 ### Consequences

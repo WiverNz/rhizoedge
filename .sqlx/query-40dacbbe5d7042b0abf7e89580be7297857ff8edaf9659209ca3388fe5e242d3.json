@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO quarantined_messages(node_id,topic,payload,error,received_at) VALUES(?,?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "40dacbbe5d7042b0abf7e89580be7297857ff8edaf9659209ca3388fe5e242d3"
+}

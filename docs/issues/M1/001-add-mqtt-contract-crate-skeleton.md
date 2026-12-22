@@ -33,7 +33,7 @@ Establish the crate with `no_std` + `alloc`, a `std` feature, and the module lay
 ## Implementation notes
 
 The `std` feature must not change behaviour, only add trait impls. A feature
-that alters semantics would mean the firmware and the edge disagree about the
+that alters semantics would mean the firmware and the Hub disagree about the
 protocol, which is exactly what ADR-008 exists to prevent.
 
 Watch the serde feature flags: the default features pull in `std` transitively

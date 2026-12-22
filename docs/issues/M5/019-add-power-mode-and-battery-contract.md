@@ -1,6 +1,6 @@
 # Issue M5-019 - Add power mode, sleep announcement, and battery measurement kinds to the contract
 
-**Status:** REDUCED before M5 started. The `device.status` half of this issue -
+**Status:** REDUCED before M5 started. The `node.status` half of this issue -
 `PowerMode`, `PowerStatus`, the `sleeping` reason, the bounded sleep-announcement
 rule, and their fixtures - was delivered by the 2026-08-28 post-M4 correction and
 its dated review, both recorded in `docs/reports/M4.md`. **The Scope section below
@@ -9,11 +9,11 @@ is what is left**, and it is genuinely unimplemented. M5 has not started.
 Delivered, and therefore *not* M5 work:
 
 - `PowerMode` with `#[serde(other)] Unknown` and `PowerMode::effective`
-- `device.status.data.power` (`mode`, `wake_interval_seconds`,
+- `node.status.data.power` (`mode`, `wake_interval_seconds`,
   `expected_wake_ms`, `wake_reason`, `battery_mv`, `awake_ms`)
 - `reason: "sleeping"`, with anything unrecognised resolving to
   `connection_lost`
-- `DeviceStatus::announces_sleep`, `announced_sleep_interval_seconds`,
+- `NodeStatus::announces_sleep`, `announced_sleep_interval_seconds`,
   `declared_power_mode`, and `validate` - the single place the sleep rule lives
 - fixtures `valid/status-sleeping.json` and the three under
   `invalid/status_sleep_wake_interval/`, with their `Expected` arm
@@ -26,8 +26,8 @@ the change is additive and costs one fixture.
 
 ## Context
 
-[ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) adds a battery
-device that sleeps between samples. Every later piece of that work - the edge's
+[ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) adds a battery
+Node that sleeps between samples. Every later piece of that work - the Hub's
 liveness model (M5-020), the simulator (M5-021), pending commands (M6-022), the
 firmware (M9-019…M9-021), the UI (M12-018) - needs the same handful of wire
 fields, so they land once, here, before anything consumes them.
@@ -48,7 +48,7 @@ that every consumer decodes the same thing.
 
 - `MeasurementKind::BatteryVoltage` and `MeasurementKind::BatteryPercent` with
   their `const fn spec()` entries (units `V` and `%`, valid ranges, advisory)
-- `device.config.data.power`: `mode` (`always_on` | `battery`),
+- `node.config.data.power`: `mode` (`always_on` | `battery`),
   `wake_interval_seconds`, `sensor_warmup_ms`, `awake_budget_seconds` - all
   optional, with an absent block meaning `always_on`
 - Config validation: `wake_interval_seconds` within the same
@@ -57,8 +57,8 @@ that every consumer decodes the same thing.
 - `wake_reason` promoted from `Option<String>` to a typed
   `timer | cold_boot | external | watchdog | Unknown`, `Unknown` being the
   forward-compatible variant
-- Once the edge publishes `device.config`, the registry's `power_mode` and
-  `wake_interval_seconds` take that as their source instead of the device's own
+- Once the Hub publishes `node.config`, the registry's `power_mode` and
+  `wake_interval_seconds` take that as their source instead of the Node's own
   declaration, and PRD 040 F-040-20 and
   [http-api-boundaries.md](../../protocol/http-api-boundaries.md) §2.3 are
   updated in the same change
@@ -67,11 +67,11 @@ that every consumer decodes the same thing.
 
 ## Non-goals
 
-- Any edge or device behaviour - this issue defines types and validation only.
-- A new topic or a change to retention, QoS, or the subscription set. The device
+- Any Hub or Node behaviour - this issue defines types and validation only.
+- A new topic or a change to retention, QoS, or the subscription set. The Node
   subscription list stays at seven exact topics.
 - `MeasurementKind` variants for solar production or charge state. Nothing
-  produces them, and [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)
+  produces them, and [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md)
   §7 forbids any decision from consuming them.
 
 ## Dependencies
@@ -94,7 +94,7 @@ SAFETY-012 direction for a field whose whole purpose is to explain silence.
 `expected_wake_ms` is a **diagnostic**, and the type-level comment must say so.
 It is carried on a retained message, and a retained timestamp is the exact shape
 of bug the `time` topic's retention prohibition exists to prevent. Nothing may
-apply it to a clock; only `edge.time` sets a clock
+apply it to a clock; only `hub.time` sets a clock
 ([time-model.md](../../architecture/time-model.md) §3b).
 
 Add the two battery kinds as ordinary advisory measurement kinds. They must not
@@ -110,9 +110,9 @@ failure and needs its match arm in `crates/mqtt-contract/tests/fixtures.rs`.
 
 - [x] The two battery `MeasurementKind` variants exist with correct specs and
       round-trip through the telemetry batch.
-- [x] An absent `power` block in `device.config` decodes to `AlwaysOn`.
-- [x] An unrecognised `mode` string in `device.config` decodes to `AlwaysOn`.
-- [x] `device.config`'s `wake_interval_seconds` outside its documented range is
+- [x] An absent `power` block in `node.config` decodes to `AlwaysOn`.
+- [x] An unrecognised `mode` string in `node.config` decodes to `AlwaysOn`.
+- [x] `node.config`'s `wake_interval_seconds` outside its documented range is
       **rejected** with a named typed error, not clamped, and shares its bounds
       with the status side rather than restating them.
 - [x] `wake_reason` is typed, and an unrecognised value decodes to `Unknown`
@@ -121,7 +121,7 @@ failure and needs its match arm in `crates/mqtt-contract/tests/fixtures.rs`.
       status fixtures stay green unchanged.
 - [x] `cargo build -p rhizo-mqtt-contract --no-default-features --target
       thumbv7em-none-eabi` still succeeds.
-- [x] The device subscription set is still exactly seven topics.
+- [x] The Node subscription set is still exactly seven topics.
 
 ## Verification
 
@@ -134,9 +134,9 @@ cargo run -p rhizo-docscheck
 
 ## Tests required
 
-- `Unknown` conservative resolution for `PowerMode` in `device.config` and for
+- `Unknown` conservative resolution for `PowerMode` in `node.config` and for
   the new `wake_reason` enum.
-- Range rejection for `device.config`'s `wake_interval_seconds`.
+- Range rejection for `node.config`'s `wake_interval_seconds`.
 - Round-trip of both battery measurement kinds inside a batch.
 - The full fixture corpus, including the new files.
 

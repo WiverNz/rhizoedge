@@ -13,7 +13,7 @@ Create the top-level directory structure and supporting files that the rest of M
 
 ## Scope
 
-- `crates/`, `deploy/`, `migrations/edge/`, `migrations/cloud/`, `scripts/`, `test/fixtures/`, `test/scenarios/`, `tools/`
+- `crates/`, `deploy/`, `migrations/hub/`, `migrations/cloud/`, `scripts/`, `test/fixtures/`, `test/scenarios/`, `tools/`
 - `.gitignore` covering Rust, SQLite, secrets, Tauri, and ESP build output
 - `.env.example` with placeholder values for every secret the system will use
 - `.gitattributes` - **already exists** from the planning phase; verify it still covers every file type M0 introduces (`.sh`, `.conf`, `.sql`, `.yml`, Dockerfile)
@@ -75,7 +75,7 @@ git ls-files --eol | awk '{print $1,$2}' | sort -u   # expect only: i/lf w/lf
 .env.example
 crates/.gitkeep
 deploy/.gitkeep
-migrations/edge/.gitkeep
+migrations/hub/.gitkeep
 migrations/cloud/.gitkeep
 scripts/.gitkeep
 test/fixtures/.gitkeep

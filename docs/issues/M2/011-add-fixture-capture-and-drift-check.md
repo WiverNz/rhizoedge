@@ -1,6 +1,6 @@
 # Issue M2-011 - Add fixture capture and drift detection
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-006, M1-010
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-006, M1-010
 
 ## Context
 
@@ -46,11 +46,11 @@ them.
 ## Verification
 
 ```bash
-cargo run -p device-simulator -- --device-id plant-node-01 --capture-fixtures /tmp/cap --duration 60
-cargo test -p device-simulator --test fixture_drift
+cargo run -p node-simulator -- --node-id node-01 --capture-fixtures /tmp/cap --duration 60
+cargo test -p node-simulator --test fixture_drift
 ```
 
-**Deviation, deliberate.** The drift check is `crates/device-simulator/tests/fixture_drift.rs`
+**Deviation, deliberate.** The drift check is `crates/node-simulator/tests/fixture_drift.rs`
 rather than `tools/check_fixture_drift.py`, for the same reason `rhizo-docscheck`
 is Rust: it runs inside `cargo test` with no second toolchain in CI, it cannot
 drift from the capture code it checks, and it needs no broker. `--capture-fixtures`
@@ -58,7 +58,7 @@ is unchanged and writes the same files - it is how a person inspects a drift onc
 the test reports one.
 
 Running it found a real corpus gap: `actuator.json` and `command-result.json`
-described device→edge messages without `boot_id`, `sequence`, `device_time_ms`,
+described Node→Hub messages without `boot_id`, `sequence`, `node_time_ms`,
 or `clock_synced`, which protocol §4 requires. Two fixtures were **added** -
 `actuator-running.json` and `command-result-interrupted.json` - rather than the
 existing ones edited, because the corpus is append-only.
@@ -74,8 +74,8 @@ existing ones edited, because the corpus is append-only.
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/capture.rs
-crates/device-simulator/tests/fixture_drift.rs
+crates/node-simulator/src/capture.rs
+crates/node-simulator/tests/fixture_drift.rs
 test/fixtures/protocol/valid/actuator-running.json
 test/fixtures/protocol/valid/command-result-interrupted.json
 .github/workflows/ci.yml

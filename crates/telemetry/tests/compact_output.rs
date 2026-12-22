@@ -49,10 +49,10 @@ fn compact_output_is_single_line_correlation_first_and_plain_when_redirected() {
     init_tracing_with_writer(LogFormat::Compact, "info", buffer.clone())
         .expect("this process installs exactly one subscriber");
 
-    let span = tracing::info_span!(target: "edge_controller::pipeline", "ingest", device_id = tracing::field::Empty);
-    span.record("device_id", "plant-node-01");
+    let span = tracing::info_span!(target: "rhizo_hub::pipeline", "ingest", node_id = tracing::field::Empty);
+    span.record("node_id", "node-01");
     let entered = span.enter();
-    tracing::info!(target: "edge_controller::pipeline", kind = "device.status", sequence = 7_u64, "device connected");
+    tracing::info!(target: "rhizo_hub::pipeline", kind = "node.status", sequence = 7_u64, "Node connected");
     drop(entered);
 
     let output = buffer.take();
@@ -62,11 +62,11 @@ fn compact_output_is_single_line_correlation_first_and_plain_when_redirected() {
         "one event must occupy one line: {output}"
     );
     assert!(
-        output.contains("INFO  EDGE  plant-node-01 device connected"),
+        output.contains("INFO  HUB   node-01 Node connected"),
         "component, correlation, and message must lead: {output}"
     );
     assert!(
-        output.contains("kind=device.status"),
+        output.contains("kind=node.status"),
         "structured fields remain named: {output}"
     );
     assert!(

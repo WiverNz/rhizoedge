@@ -78,9 +78,9 @@ this the first time.
 ## Verification
 
 ```bash
-cargo test -p rhizo-device-simulator delivery::
-cargo test -p rhizo-device-simulator single_actuation_path
-RHIZO_REQUIRE_BROKER=1 cargo test -p rhizo-device-simulator --all-features
+cargo test -p rhizo-node-simulator delivery::
+cargo test -p rhizo-node-simulator single_actuation_path
+RHIZO_REQUIRE_BROKER=1 cargo test -p rhizo-node-simulator --all-features
 ```
 
 ## Tests required
@@ -97,9 +97,9 @@ RHIZO_REQUIRE_BROKER=1 cargo test -p rhizo-device-simulator --all-features
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/environment.rs
-crates/device-simulator/src/witness.rs
-crates/device-simulator/src/fault.rs
-crates/device-simulator/src/cli.rs
+crates/node-simulator/src/environment.rs
+crates/node-simulator/src/witness.rs
+crates/node-simulator/src/fault.rs
+crates/node-simulator/src/cli.rs
 docs/testing/simulator-strategy.md
 ```

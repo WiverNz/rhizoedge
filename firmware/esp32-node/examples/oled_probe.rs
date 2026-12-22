@@ -74,7 +74,7 @@ fn run() -> Result<u8, String> {
     }
     let list: Vec<String> = found.iter().map(|a| format!("0x{a:02X}")).collect();
     log::info!(
-        "OLED_PROBE I2C_SCAN done: {} device(s) [{}], {nacks} nack",
+        "OLED_PROBE I2C_SCAN done: {} node(s) [{}], {nacks} nack",
         found.len(),
         list.join(", ")
     );
@@ -107,7 +107,7 @@ fn run() -> Result<u8, String> {
     let text = MonoTextStyle::new(&FONT_6X10, BinaryColor::On);
     let addr_line = format!("I2C 0x{addr:02X}");
     // The frame shows whether the 2-column SH1106 offset is right: all four
-    // edges visible and none wrapped means it is.
+    // Hubs visible and none wrapped means it is.
     let drawn = Rectangle::new(Point::zero(), Size::new(128, 64))
         .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
         .draw(&mut display)

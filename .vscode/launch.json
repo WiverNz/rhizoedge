@@ -1,5 +1,5 @@
 {
-  // Rhizo Edge - run and debug the edge controller and the device simulator.
+  // Rhizo Edge - run and debug the hub controller and the node simulator.
   //
   // These are the *interactive* configurations: start a node, watch it dry a
   // plant, break it with a fault, and step through what happens. Tests are not
@@ -29,64 +29,64 @@
       //
       // `preLaunchTask` starts the broker and waits for it to be healthy.
       //
-      // Every *edge* configuration carries it - there are four, and the
+      // Every *hub* configuration carries it - there are four, and the
       // compounds below use all four. The simulators deliberately do not: a
       // simulator launched on its own is then independent of Docker, and every
-      // compound pairs its simulators with an edge that has already waited.
+      // compound pairs its simulators with an hub that has already waited.
       //
-      // Without it the edge and the simulator both come up against a refused
+      // Without it the hub and the simulator both come up against a refused
       // socket and retry with backoff, which reads like a configuration problem
       // rather than "the broker is not running". Neither is wrong to do that -
-      // the edge starting without a broker is SAFETY-008's structural half, and
+      // the hub starting without a broker is SAFETY-008's structural half, and
       // the simulator buffering and recording `history.gap` markers is
       // SAFETY-020 - but it is a poor way to find out the container is down.
       //
       // `docker compose up -d --wait` is idempotent, so this costs a second or
       // two when the broker is already running.
-      "name": "Edge controller",
+      "name": "Hub controller",
       "type": "lldb",
       "request": "launch",
       "preLaunchTask": "Mosquitto: up",
       "cargo": {
-        "args": ["build", "--package", "edge-controller", "--bin", "edge-controller"],
-        "filter": { "name": "edge-controller", "kind": "bin" }
+        "args": ["build", "--package", "rhizo-hub", "--bin", "rhizo-hub"],
+        "filter": { "name": "rhizo-hub", "kind": "bin" }
       },
       "args": [],
       "cwd": "${workspaceFolder}",
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RHIZO_EDGE__MQTT__BROKER_URL": "mqtt://localhost:1883",
-        "RHIZO_EDGE__STORAGE__PATH": "./data/edge.sqlite",
-        "RHIZO_EDGE__CLOUD__ENABLED": "false",
-        "RHIZO_EDGE__LOG__FORMAT": "compact",
-        "RHIZO_EDGE__LOG__LEVEL": "debug",
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RHIZO_HUB__MQTT__BROKER_URL": "mqtt://localhost:1883",
+        "RHIZO_HUB__STORAGE__PATH": "./data/hub.sqlite",
+        "RHIZO_HUB__CLOUD__ENABLED": "false",
+        "RHIZO_HUB__LOG__FORMAT": "compact",
+        "RHIZO_HUB__LOG__LEVEL": "debug",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
       // Adds Rhizo storage and SQLx internals for persistence investigations.
-      "name": "Edge controller (storage debug)",
+      "name": "Hub controller (storage debug)",
       "type": "lldb",
       "request": "launch",
-      // The broker, as for every edge configuration.
+      // The broker, as for every hub configuration.
       "preLaunchTask": "Mosquitto: up",
       "cargo": {
-        "args": ["build", "--package", "edge-controller", "--bin", "edge-controller"],
-        "filter": { "name": "edge-controller", "kind": "bin" }
+        "args": ["build", "--package", "rhizo-hub", "--bin", "rhizo-hub"],
+        "filter": { "name": "rhizo-hub", "kind": "bin" }
       },
       "args": [],
       "cwd": "${workspaceFolder}",
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RHIZO_EDGE__MQTT__BROKER_URL": "mqtt://localhost:1883",
-        "RHIZO_EDGE__STORAGE__PATH": "./data/edge.sqlite",
-        "RHIZO_EDGE__CLOUD__ENABLED": "false",
-        "RHIZO_EDGE__LOG__FORMAT": "compact",
-        "RHIZO_EDGE__LOG__LEVEL": "debug",
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=debug,sqlx=debug",
+        "RHIZO_HUB__MQTT__BROKER_URL": "mqtt://localhost:1883",
+        "RHIZO_HUB__STORAGE__PATH": "./data/hub.sqlite",
+        "RHIZO_HUB__CLOUD__ENABLED": "false",
+        "RHIZO_HUB__LOG__FORMAT": "compact",
+        "RHIZO_HUB__LOG__LEVEL": "debug",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=debug,sqlx=debug",
         "RUST_BACKTRACE": "1"
       }
     },
@@ -96,15 +96,15 @@
       // `--time-scale 600` runs ten simulated minutes per real second, so a
       // six-hour drying curve takes about thirty-six seconds. Virtual time is
       // the reason a drying cycle is watchable at all (time-model.md §8).
-      "name": "Simulator: plant-node-01 (fast virtual time)",
+      "name": "Simulator: node-01 (fast virtual time)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-01",
+        "--node-id", "node-01",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "42",
         "--time-scale", "600",
@@ -115,22 +115,22 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      // A second node, for testing two plants, a shared sensor, or one device
+      // A second node, for testing two plants, a shared sensor, or one node
       // serving several plants. Its control API needs its own port.
-      "name": "Simulator: plant-node-02 (second node)",
+      "name": "Simulator: node-02 (second node)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-02",
+        "--node-id", "node-02",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "38",
         "--time-scale", "600",
@@ -142,12 +142,12 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      // A monitoring-only device: no actuators at all. This is the common
+      // A monitoring-only node: no actuators at all. This is the common
       // shape in a real home, not a degraded one - `POST /water` on its plant
       // answers 422 `no_actuator_bound` rather than a safety refusal
       // (SAFETY-018).
@@ -155,11 +155,11 @@
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-02",
+        "--node-id", "node-02",
         "--broker", "mqtt://localhost:1883",
         "--actuators", "",
         "--initial-moisture", "30",
@@ -172,7 +172,7 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
@@ -181,17 +181,17 @@
       // 60-second wake interval is one real second, so the cycle is visible:
       // wake, warm up, sample, publish, announce the sleep, disconnect.
       //
-      // Watch the edge report `connectivity: "sleeping"` between wakes, and
+      // Watch the hub report `connectivity: "sleeping"` between wakes, and
       // `isolated` if it stops waking.
       "name": "Simulator: battery node (sleeps between samples)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-01",
+        "--node-id", "node-01",
         "--broker", "mqtt://localhost:1883",
         "--power-mode", "battery",
         "--wake-interval-seconds", "60",
@@ -206,22 +206,22 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      // Pick a fault and watch the device behave worse. Every fault in the
+      // Pick a fault and watch the node behave worse. Every fault in the
       // catalogue is here; `simulator-strategy.md` §7 explains each one.
       "name": "Simulator: with a fault...",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-01",
+        "--node-id", "node-01",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "42",
         "--time-scale", "600",
@@ -233,22 +233,22 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      // Choose the device and how fast time runs. Everything else stays at the
+      // Choose the node and how fast time runs. Everything else stays at the
       // documented defaults.
-      "name": "Simulator: choose device and time scale...",
+      "name": "Simulator: choose node and time scale...",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "${input:deviceId}",
+        "--node-id", "${input:nodeId}",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "42",
         "--time-scale", "${input:timeScale}",
@@ -259,45 +259,45 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info",
         "RUST_BACKTRACE": "1"
       }
     },
     {
       // Packet-level MQTT detail, without enabling unrelated dependency DEBUG.
-      "name": "Edge controller (MQTT debug)",
+      "name": "Hub controller (MQTT debug)",
       "type": "lldb",
       "request": "launch",
-      // The broker, as for every edge configuration.
+      // The broker, as for every hub configuration.
       "preLaunchTask": "Mosquitto: up",
       "cargo": {
-        "args": ["build", "--package", "edge-controller", "--bin", "edge-controller"],
-        "filter": { "name": "edge-controller", "kind": "bin" }
+        "args": ["build", "--package", "rhizo-hub", "--bin", "rhizo-hub"],
+        "filter": { "name": "rhizo-hub", "kind": "bin" }
       },
       "args": [],
       "cwd": "${workspaceFolder}",
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RHIZO_EDGE__MQTT__BROKER_URL": "mqtt://localhost:1883",
-        "RHIZO_EDGE__STORAGE__PATH": "./data/edge.sqlite",
-        "RHIZO_EDGE__CLOUD__ENABLED": "false",
-        "RHIZO_EDGE__LOG__FORMAT": "compact",
-        "RHIZO_EDGE__LOG__LEVEL": "debug",
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rumqttc=debug",
+        "RHIZO_HUB__MQTT__BROKER_URL": "mqtt://localhost:1883",
+        "RHIZO_HUB__STORAGE__PATH": "./data/hub.sqlite",
+        "RHIZO_HUB__CLOUD__ENABLED": "false",
+        "RHIZO_HUB__LOG__FORMAT": "compact",
+        "RHIZO_HUB__LOG__LEVEL": "debug",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rumqttc=debug",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      "name": "Simulator: plant-node-01 (MQTT debug)",
+      "name": "Simulator: node-01 (MQTT debug)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-01",
+        "--node-id", "node-01",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "42",
         "--time-scale", "600",
@@ -308,45 +308,45 @@
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RUST_LOG": "warn,edge_controller=debug,device_simulator=debug,rumqttc=debug",
+        "RUST_LOG": "warn,rhizo_hub=debug,node_simulator=debug,rumqttc=debug",
         "RUST_BACKTRACE": "1"
       }
     },
     {
       // Broad dependency DEBUG, intentionally reserved for rare investigations.
-      "name": "Edge controller (full debug)",
+      "name": "Hub controller (full debug)",
       "type": "lldb",
       "request": "launch",
-      // The broker, as for every edge configuration.
+      // The broker, as for every hub configuration.
       "preLaunchTask": "Mosquitto: up",
       "cargo": {
-        "args": ["build", "--package", "edge-controller", "--bin", "edge-controller"],
-        "filter": { "name": "edge-controller", "kind": "bin" }
+        "args": ["build", "--package", "rhizo-hub", "--bin", "rhizo-hub"],
+        "filter": { "name": "rhizo-hub", "kind": "bin" }
       },
       "args": [],
       "cwd": "${workspaceFolder}",
       "terminal": "integrated",
       "envFile": "${workspaceFolder}/.env",
       "env": {
-        "RHIZO_EDGE__MQTT__BROKER_URL": "mqtt://localhost:1883",
-        "RHIZO_EDGE__STORAGE__PATH": "./data/edge.sqlite",
-        "RHIZO_EDGE__CLOUD__ENABLED": "false",
-        "RHIZO_EDGE__LOG__FORMAT": "compact",
-        "RHIZO_EDGE__LOG__LEVEL": "debug",
+        "RHIZO_HUB__MQTT__BROKER_URL": "mqtt://localhost:1883",
+        "RHIZO_HUB__STORAGE__PATH": "./data/hub.sqlite",
+        "RHIZO_HUB__CLOUD__ENABLED": "false",
+        "RHIZO_HUB__LOG__FORMAT": "compact",
+        "RHIZO_HUB__LOG__LEVEL": "debug",
         "RUST_LOG": "debug",
         "RUST_BACKTRACE": "1"
       }
     },
     {
-      "name": "Simulator: plant-node-01 (full debug)",
+      "name": "Simulator: node-01 (full debug)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--package", "device-simulator", "--bin", "device-simulator"],
-        "filter": { "name": "device-simulator", "kind": "bin" }
+        "args": ["build", "--package", "node-simulator", "--bin", "node-simulator"],
+        "filter": { "name": "node-simulator", "kind": "bin" }
       },
       "args": [
-        "--device-id", "plant-node-01",
+        "--node-id", "node-01",
         "--broker", "mqtt://localhost:1883",
         "--initial-moisture", "42",
         "--time-scale", "600",
@@ -364,57 +364,57 @@
   ],
   "compounds": [
     {
-      // The usual pair. The broker starts with the edge configuration.
-      "name": "Edge + one plant node",
+      // The usual pair. The broker starts with the hub configuration.
+      "name": "Hub + one Node",
       "configurations": [
-        "Edge controller",
-        "Simulator: plant-node-01 (fast virtual time)"
+        "Hub controller",
+        "Simulator: node-01 (fast virtual time)"
       ],
       "stopAll": true
     },
     {
-      // Two devices, so a plant can be bound to sensors on one and an actuator
+      // Two nodes, so a plant can be bound to sensors on one and an actuator
       // on the other, or two plants can share a sensor with different
       // thresholds (ADR-016).
-      "name": "Edge + two plant nodes",
+      "name": "Hub + two Nodes",
       "configurations": [
-        "Edge controller",
-        "Simulator: plant-node-01 (fast virtual time)",
-        "Simulator: plant-node-02 (second node)"
+        "Hub controller",
+        "Simulator: node-01 (fast virtual time)",
+        "Simulator: node-02 (second node)"
       ],
       "stopAll": true
     },
     {
       // The sleep-aware liveness model, end to end: the registry should show
       // `sleeping` between wakes rather than `offline` (SAFETY-021).
-      "name": "Edge + battery node",
+      "name": "Hub + battery node",
       "configurations": [
-        "Edge controller",
+        "Hub controller",
         "Simulator: battery node (sleeps between samples)"
       ],
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node - MQTT debug",
+      "name": "Hub + one Node - MQTT debug",
       "configurations": [
-        "Edge controller (MQTT debug)",
-        "Simulator: plant-node-01 (MQTT debug)"
+        "Hub controller (MQTT debug)",
+        "Simulator: node-01 (MQTT debug)"
       ],
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node - Storage debug",
+      "name": "Hub + one Node - Storage debug",
       "configurations": [
-        "Edge controller (storage debug)",
-        "Simulator: plant-node-01 (fast virtual time)"
+        "Hub controller (storage debug)",
+        "Simulator: node-01 (fast virtual time)"
       ],
       "stopAll": true
     },
     {
-      "name": "Edge + one plant node - Full debug",
+      "name": "Hub + one Node - Full debug",
       "configurations": [
-        "Edge controller (full debug)",
-        "Simulator: plant-node-01 (full debug)"
+        "Hub controller (full debug)",
+        "Simulator: node-01 (full debug)"
       ],
       "stopAll": true
     }
@@ -423,7 +423,7 @@
     {
       "id": "fault",
       "type": "pickString",
-      "description": "Which fault should the device run with?",
+      "description": "Which fault should the node run with?",
       "default": "leak",
       "options": [
         "leak",
@@ -445,11 +445,11 @@
       ]
     },
     {
-      "id": "deviceId",
+      "id": "nodeId",
       "type": "pickString",
-      "description": "Which device account? (the broker ACL confines each to its own subtree)",
-      "default": "plant-node-01",
-      "options": ["plant-node-01", "plant-node-02"]
+      "description": "Which node account? (the broker ACL confines each to its own subtree)",
+      "default": "node-01",
+      "options": ["node-01", "node-02"]
     },
     {
       "id": "timeScale",

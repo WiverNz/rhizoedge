@@ -22,7 +22,7 @@ citation:
   possible.
 
 Does **not** amend [ADR-006](006-irrigation-state-machine-ownership.md),
-[ADR-015](015-device-offline-autonomy.md), or
+[ADR-015](015-node-offline-autonomy.md), or
 [ADR-016](016-plant-binding-and-policy-model.md). The Hub still owns the
 decision, the Node still owns the veto, and per-plant configuration is still
 authored by an operator.
@@ -239,7 +239,7 @@ evapotranspiration the system does not have. A per-pot empirical slope needs
 none of it and is what an experienced grower actually reasons with.
 
 **Compute the model in the cloud.** Rejected on
-[ADR-003](003-edge-first-ownership-model.md) grounds without further argument. A
+[ADR-003](003-hub-first-ownership-model.md) grounds without further argument. A
 decision input that lives in the cloud is a decision the cloud can break by being
 absent.
 

@@ -16,7 +16,7 @@ Specify what Helm would package, and what it must never package.
 
 - Chart scope: `cloud-api`, optionally Prometheus and Grafana
 - PostgreSQL only when not operator-managed or external
-- **The plant-side edge controller is explicitly out of scope**
+- **The plant-side Hub is explicitly out of scope**
 - Container interface prerequisites: config via env, health endpoints, graceful SIGTERM, stateless replicas
 - Explicitly excluded: service mesh, operators, distributed databases, microservice decomposition
 - A statement that home deployment remains Compose or systemd
@@ -25,7 +25,7 @@ Specify what Helm would package, and what it must never package.
 
 - Writing a chart.
 - Any Kubernetes dependency in V1.
-- Running the edge controller in Kubernetes.
+- Running the Hub in Kubernetes.
 
 ## Dependencies
 
@@ -33,7 +33,7 @@ Specify what Helm would package, and what it must never package.
 
 ## Implementation notes
 
-State the boundary in a way that survives enthusiasm: the edge controller is
+State the boundary in a way that survives enthusiasm: the Hub is
 metres from a pump and must run when the network is down. Putting it behind a
 scheduler adds failure modes to the one component whose entire purpose is working
 when things fail.
@@ -48,7 +48,7 @@ architectural input.
 ## Acceptance criteria
 
 - [ ] Chart scope is specified with clear inclusions and exclusions.
-- [ ] The edge controller is explicitly excluded, with the reasoning.
+- [ ] The Hub is explicitly excluded, with the reasoning.
 - [ ] Container interface prerequisites are listed.
 - [ ] Anti-goals are named explicitly.
 - [ ] Home deployment is documented as Compose or systemd.

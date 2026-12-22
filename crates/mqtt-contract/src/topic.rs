@@ -1,5 +1,5 @@
 //! Central MQTT v1 topic grammar and delivery metadata.
-use crate::DeviceId;
+use crate::NodeId;
 use alloc::{string::String, vec::Vec};
 use core::{fmt, str::FromStr};
 
@@ -20,78 +20,78 @@ pub struct TopicMetadata {
 /// Every MQTT v1 topic (fourteen concrete topic forms).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Topic {
-    Telemetry(DeviceId),
-    Actuator(DeviceId),
-    Events(DeviceId),
-    Status(DeviceId),
-    Config(DeviceId),
-    Policy(DeviceId),
-    Time(DeviceId),
-    CommandWater(DeviceId),
-    CommandTare(DeviceId),
-    CommandCalibrate(DeviceId),
+    Telemetry(NodeId),
+    Actuator(NodeId),
+    Events(NodeId),
+    Status(NodeId),
+    Config(NodeId),
+    Policy(NodeId),
+    Time(NodeId),
+    CommandWater(NodeId),
+    CommandTare(NodeId),
+    CommandCalibrate(NodeId),
     /** Light channel level with a lease (§5.15). */
-    CommandLight(DeviceId),
-    CommandResult(DeviceId),
-    CommandResultAck(DeviceId),
-    EventsAck(DeviceId),
+    CommandLight(NodeId),
+    CommandResult(NodeId),
+    CommandResultAck(NodeId),
+    EventsAck(NodeId),
 }
 /// Topic parse failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TopicError {
     Malformed,
     UnsupportedVersion,
-    InvalidDeviceId,
+    InvalidNodeId,
     UnknownSuffix,
 }
 impl Topic {
-    /// Edge wildcard subscription.
-    pub const EDGE_SUBSCRIPTION: &'static str = "rhizo/v1/devices/+/#";
-    /// Narrow device-to-edge wildcard filters.
+    /// Hub wildcard subscription.
+    pub const HUB_SUBSCRIPTION: &'static str = "rhizo/v1/nodes/+/#";
+    /// Narrow Node-to-Hub wildcard filters.
     ///
     /// These are equivalent to the normative subtree subscription for all v1
-    /// device-originated forms, while excluding every edge-to-device topic.
-    pub const EDGE_SUBSCRIPTIONS: [&'static str; 5] = [
-        "rhizo/v1/devices/+/telemetry",
-        "rhizo/v1/devices/+/actuator",
-        "rhizo/v1/devices/+/events",
-        "rhizo/v1/devices/+/status",
-        "rhizo/v1/devices/+/commands/result",
+    /// Node-originated forms, while excluding every Hub-to-Node topic.
+    pub const HUB_SUBSCRIPTIONS: [&'static str; 5] = [
+        "rhizo/v1/nodes/+/telemetry",
+        "rhizo/v1/nodes/+/actuator",
+        "rhizo/v1/nodes/+/events",
+        "rhizo/v1/nodes/+/status",
+        "rhizo/v1/nodes/+/commands/result",
     ];
-    /// The nine subscriptions a device MUST establish, in protocol §3 order.
+    /// The nine subscriptions a Node MUST establish, in protocol §3 order.
     ///
     /// **Exact topics, never a wildcard.** `commands/+` would also match
-    /// `commands/result`, which the device itself publishes, and MQTT 3.1.1 has
-    /// no subscription-level "no local" option to suppress that. A device would
+    /// `commands/result`, which the Node itself publishes, and MQTT 3.1.1 has
+    /// no subscription-level "no local" option to suppress that. A Node would
     /// then be delivered every result it had just sent, and the rule "MUST NOT
     /// subscribe to `commands/result`" would be unenforceable rather than merely
     /// unenforced. Naming the three command topics costs two extra SUBSCRIBE
     /// entries and removes the seam entirely.
     ///
-    /// `commands/result/ack` is an edge-to-device topic and is subscribed to;
+    /// `commands/result/ack` is a Hub-to-Node topic and is subscribed to;
     /// `commands/result` is not, and the two are distinct exact topics, so the
-    /// device never receives its own output. `telemetry`, `actuator`, `events`,
-    /// `status`, and `commands/result` are absent deliberately: a device
+    /// Node never receives its own output. `telemetry`, `actuator`, `events`,
+    /// `status`, and `commands/result` are absent deliberately: a Node
     /// publishes those. Returning the complete set
     /// as one value is what lets a reconnect restore *exactly* these, rather
     /// than whichever subset a call site remembered.
     ///
     /// The cost of the exact form is that a command kind added in a later v1
-    /// revision is not received until the device names it. That is the safer
+    /// revision is not received until the Node names it. That is the safer
     /// failure: an unreceived command is a command not executed, whereas a
-    /// wildcard that silently delivered the device its own output is a live
+    /// wildcard that silently delivered the Node its own output is a live
     /// seam in the one topic tree that carries actuation.
-    pub fn device_subscriptions(device_id: &DeviceId) -> [String; 9] {
+    pub fn node_subscriptions(node_id: &NodeId) -> [String; 9] {
         [
-            Self::Config(device_id.clone()).as_string(),
-            Self::Policy(device_id.clone()).as_string(),
-            Self::Time(device_id.clone()).as_string(),
-            Self::CommandWater(device_id.clone()).as_string(),
-            Self::CommandTare(device_id.clone()).as_string(),
-            Self::CommandCalibrate(device_id.clone()).as_string(),
-            Self::CommandLight(device_id.clone()).as_string(),
-            Self::CommandResultAck(device_id.clone()).as_string(),
-            Self::EventsAck(device_id.clone()).as_string(),
+            Self::Config(node_id.clone()).as_string(),
+            Self::Policy(node_id.clone()).as_string(),
+            Self::Time(node_id.clone()).as_string(),
+            Self::CommandWater(node_id.clone()).as_string(),
+            Self::CommandTare(node_id.clone()).as_string(),
+            Self::CommandCalibrate(node_id.clone()).as_string(),
+            Self::CommandLight(node_id.clone()).as_string(),
+            Self::CommandResultAck(node_id.clone()).as_string(),
+            Self::EventsAck(node_id.clone()).as_string(),
         ]
     }
     /// Builds the exact wire topic.
@@ -112,18 +112,18 @@ impl Topic {
             Self::CommandResultAck(i) => (i, "commands/result/ack"),
             Self::EventsAck(i) => (i, "events/ack"),
         };
-        alloc::format!("rhizo/v1/devices/{id}/{suffix}")
+        alloc::format!("rhizo/v1/nodes/{id}/{suffix}")
     }
     /// Parses and validates a topic.
     pub fn parse(value: &str) -> Result<Self, TopicError> {
         let parts: Vec<_> = value.split('/').collect();
-        if parts.len() < 5 || parts[0] != "rhizo" || parts[2] != "devices" {
+        if parts.len() < 5 || parts[0] != "rhizo" || parts[2] != "nodes" {
             return Err(TopicError::Malformed);
         }
         if parts[1] != "v1" {
             return Err(TopicError::UnsupportedVersion);
         }
-        let id = DeviceId::parse(parts[3]).map_err(|_| TopicError::InvalidDeviceId)?;
+        let id = NodeId::parse(parts[3]).map_err(|_| TopicError::InvalidNodeId)?;
         match parts[4..] {
             ["telemetry"] => Ok(Self::Telemetry(id)),
             ["actuator"] => Ok(Self::Actuator(id)),
@@ -142,8 +142,8 @@ impl Topic {
             _ => Err(TopicError::UnknownSuffix),
         }
     }
-    /// Returns the device scoped by this topic.
-    pub fn device_id(&self) -> &DeviceId {
+    /// Returns the Node scoped by this topic.
+    pub fn node_id(&self) -> &NodeId {
         match self {
             Self::Telemetry(i)
             | Self::Actuator(i)
@@ -194,7 +194,7 @@ mod tests {
     use alloc::format;
     #[test]
     fn exact_round_trips_and_flags() {
-        let id = DeviceId::parse("node-01").unwrap();
+        let id = NodeId::parse("node-01").unwrap();
         let cases = [
             (Topic::Telemetry(id.clone()), "telemetry", false),
             (Topic::Actuator(id.clone()), "actuator", false),
@@ -221,7 +221,7 @@ mod tests {
         for (topic, suffix, retained) in cases {
             assert_eq!(
                 topic.as_string(),
-                format!("rhizo/v1/devices/node-01/{suffix}")
+                format!("rhizo/v1/nodes/node-01/{suffix}")
             );
             assert_eq!(Topic::parse(&topic.as_string()).unwrap(), topic);
             assert_eq!(
@@ -234,12 +234,12 @@ mod tests {
         }
     }
     /// An acknowledgement is a statement about one moment, and retaining it
-    /// would make the broker repeat that statement to a device that reconnects
-    /// much later - after which the device would delete history the edge may
+    /// would make the broker repeat that statement to a Node that reconnects
+    /// much later - after which the Node would delete history the Hub may
     /// since have lost. Protocol §5.13: `event.ack` is never retained.
     #[test]
     fn an_acknowledgement_is_never_retained() {
-        let id = DeviceId::parse("node-01").unwrap();
+        let id = NodeId::parse("node-01").unwrap();
         for ack in [Topic::EventsAck(id.clone()), Topic::CommandResultAck(id)] {
             assert!(
                 !ack.metadata().retained,
@@ -251,43 +251,43 @@ mod tests {
     /// `commands/result/ack` is subscribed to and `commands/result` is not, and
     /// the two must stay distinct exact topics.
     ///
-    /// This is the one place the new topic could go wrong: a device that ended
+    /// This is the one place the new topic could go wrong: a Node that ended
     /// up subscribed to its own results would be back in the seam the exact
     /// subscriptions were introduced to close.
     #[test]
     fn the_result_acknowledgement_is_not_the_result_topic() {
-        let id = DeviceId::parse("node-01").unwrap();
+        let id = NodeId::parse("node-01").unwrap();
         let result = Topic::CommandResult(id.clone()).as_string();
         let ack = Topic::CommandResultAck(id.clone()).as_string();
         assert_ne!(result, ack);
         assert_eq!(Topic::parse(&ack).unwrap(), Topic::CommandResultAck(id));
-        let subs = Topic::device_subscriptions(&DeviceId::parse("node-01").unwrap());
+        let subs = Topic::node_subscriptions(&NodeId::parse("node-01").unwrap());
         assert!(subs.contains(&ack));
         assert!(!subs.contains(&result));
     }
 
     /// Protocol §3 "Subscriptions": exactly nine **exact** topics, and no
-    /// wildcard that could reach the device's own output.
+    /// wildcard that could reach the Node's own output.
     #[test]
-    fn device_subscribes_to_exactly_the_normative_topics() {
-        let id = DeviceId::parse("node-01").unwrap();
-        let subs = Topic::device_subscriptions(&id);
+    fn node_subscribes_to_exactly_the_normative_topics() {
+        let id = NodeId::parse("node-01").unwrap();
+        let subs = Topic::node_subscriptions(&id);
         assert_eq!(
             subs,
             [
-                "rhizo/v1/devices/node-01/config",
-                "rhizo/v1/devices/node-01/policy",
-                "rhizo/v1/devices/node-01/time",
-                "rhizo/v1/devices/node-01/commands/water",
-                "rhizo/v1/devices/node-01/commands/tare",
-                "rhizo/v1/devices/node-01/commands/calibrate",
-                "rhizo/v1/devices/node-01/commands/light",
-                "rhizo/v1/devices/node-01/commands/result/ack",
-                "rhizo/v1/devices/node-01/events/ack",
+                "rhizo/v1/nodes/node-01/config",
+                "rhizo/v1/nodes/node-01/policy",
+                "rhizo/v1/nodes/node-01/time",
+                "rhizo/v1/nodes/node-01/commands/water",
+                "rhizo/v1/nodes/node-01/commands/tare",
+                "rhizo/v1/nodes/node-01/commands/calibrate",
+                "rhizo/v1/nodes/node-01/commands/light",
+                "rhizo/v1/nodes/node-01/commands/result/ack",
+                "rhizo/v1/nodes/node-01/events/ack",
             ]
             .map(String::from)
         );
-        for published_by_the_device in [
+        for published_by_the_node in [
             Topic::CommandResult(id.clone()),
             Topic::Telemetry(id.clone()),
             Topic::Actuator(id.clone()),
@@ -295,21 +295,21 @@ mod tests {
             Topic::Status(id),
         ] {
             assert!(
-                !subs.contains(&published_by_the_device.as_string()),
-                "a device must not subscribe to {published_by_the_device}"
+                !subs.contains(&published_by_the_node.as_string()),
+                "a Node must not subscribe to {published_by_the_node}"
             );
         }
     }
 
     /// The property the exact form exists to guarantee: no subscription can
-    /// match anything the device publishes.
+    /// match anything the Node publishes.
     ///
     /// Checked as "contains no wildcard" rather than only as string inequality,
     /// because the failure being removed was a *wildcard that matched* - which
     /// an equality check would not have caught.
     #[test]
-    fn no_device_subscription_can_match_a_topic_the_device_publishes() {
-        let id = DeviceId::parse("node-01").unwrap();
+    fn no_node_subscription_can_match_a_topic_the_node_publishes() {
+        let id = NodeId::parse("node-01").unwrap();
         let published = [
             Topic::Telemetry(id.clone()),
             Topic::Actuator(id.clone()),
@@ -317,7 +317,7 @@ mod tests {
             Topic::Status(id.clone()),
             Topic::CommandResult(id.clone()),
         ];
-        for filter in Topic::device_subscriptions(&id) {
+        for filter in Topic::node_subscriptions(&id) {
             assert!(
                 !filter.contains('+') && !filter.contains('#'),
                 "{filter} is a wildcard; only an exact topic cannot over-match"
@@ -326,7 +326,7 @@ mod tests {
                 assert_ne!(
                     filter,
                     topic.as_string(),
-                    "a device subscription reaches its own {topic}"
+                    "a Node subscription reaches its own {topic}"
                 );
             }
         }
@@ -336,10 +336,10 @@ mod tests {
     fn malformed_rejected() {
         for s in [
             "",
-            "rhizo/v2/devices/abc/status",
-            "rhizo/v1/devices/x%23/status",
-            "rhizo/v1/devices/abc/nope",
-            "rhizo/v1/devices",
+            "rhizo/v2/nodes/abc/status",
+            "rhizo/v1/nodes/x%23/status",
+            "rhizo/v1/nodes/abc/nope",
+            "rhizo/v1/nodes",
         ] {
             assert!(Topic::parse(s).is_err(), "{s}");
         }

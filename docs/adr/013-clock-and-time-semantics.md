@@ -6,7 +6,7 @@ Accepted - 2026-08-25. Implemented in M1 (representation) and M3 (stamping);
 remaining staleness, TTL, and rolling-window enforcement is planned for M6.
 
 **Extended 2026-08-26** with two additions required by Node offline autonomy
-([ADR-015](015-device-offline-autonomy.md)): Nodes obtain wall time **from the
+([ADR-015](015-node-offline-autonomy.md)): Nodes obtain wall time **from the
 Hub over the existing MQTT connection**, so a site-offline outage does not
 disable watering; and **offline autonomy runs on monotonic elapsed time** rather
 than a wall clock. Everything below about Hub-clock authority, staleness, and
@@ -40,12 +40,12 @@ ADR records the reasoning and the alternatives.
 The Hub stamps `received_at` on every ingested message from its own clock, and
 staleness, the daily window, and command issue/expiry all use Hub time.
 
-The Node timestamp (`device_time_ms`) is stored but **never** used to decide
+The Node timestamp (`node_time_ms`) is stored but **never** used to decide
 freshness. If it were, a Node whose clock was six hours behind would make
 six-hour-old data appear current, defeating SAFETY-005 precisely when a
 malfunctioning Node most needs the lockout.
 
-`device_time_ms` remains useful - for diagnosing drift, and for reconstructing
+`node_time_ms` remains useful - for diagnosing drift, and for reconstructing
 Node-side ordering - so it is retained as advisory data.
 
 ### Representation: `INTEGER` Unix epoch milliseconds, UTC
@@ -122,10 +122,10 @@ Raspberry Pi, plus an SNTP client and its failure modes in firmware.
 **Mechanism** (normative detail in [mqtt-v1.md](../protocol/mqtt-v1.md) §5.12):
 
 ```text
-device connects → publishes retained device.status
-Edge sees the status → publishes edge.time to that device   (live, retain=false)
-device applies it, records the monotonic instant
-Edge repeats every TIME_SYNC_INTERVAL_SECONDS while the device is online
+node connects → publishes retained node.status
+Hub sees the status → publishes hub.time to that node   (live, retain=false)
+node applies it, records the monotonic instant
+Hub repeats every TIME_SYNC_INTERVAL_SECONDS while the node is online
 ```
 
 Four properties do the safety work:
@@ -133,7 +133,7 @@ Four properties do the safety work:
 1. **Never retained.** A retained timestamp is stale the moment it is stored, and
    a reconnecting Node applying one would set its clock backwards to the
    publication time - making expired commands appear valid.
-2. **Strictly increasing.** An `edge.time` whose `edge_time_ms` is **less than
+2. **Strictly increasing.** A `hub.time` whose `hub_time_ms` is **less than
    or equal to** the last applied one is ignored entirely - the clock is not set
    *and* `synced_at_monotonic` is not refreshed. The strictness is the point.
    QoS 1 permits redelivery, so the same value can arrive repeatedly; if an equal
@@ -221,7 +221,7 @@ offline". Since it cannot tell, SAFETY-012 requires it to decline.
 Consequences, accepted deliberately:
 
 - A Node must be synchronised to the Hub before it will water. That normally
-  happens within a second of connecting, because the Hub sends `edge.time` as
+  happens within a second of connecting, because the Hub sends `hub.time` as
   soon as it sees the Node's status, and it is reported as `clock_synced: true`.
 - A Node whose synchronisation ages out past `TIME_SYNC_MAX_AGE_SECONDS` stops
   accepting water commands, and the Hub shows this as a lockout reason.
@@ -230,12 +230,12 @@ Consequences, accepted deliberately:
 - Losing MQTT stops the refresh, so an isolated Node eventually reports
   `clock_synced: false`. That is correct and harmless: no Hub command can reach
   it anyway, and offline autonomy runs on monotonic time. On reconnect, commands
-  stay refused until a fresh `edge.time` is applied.
+  stay refused until a fresh `hub.time` is applied.
 - The default TTL of 120 s is short enough that a command queued during a
   disconnect is almost always stale on arrival, which is the intent.
 
 `MAX_CLOCK_SKEW_SECONDS = 5` absorbs normal LAN jitter. Divergence between
-`device_time_ms` and `received_at` beyond 30 s raises a `clock_skew` event.
+`node_time_ms` and `received_at` beyond 30 s raises a `clock_skew` event.
 
 ### Staleness threshold
 
@@ -298,7 +298,7 @@ magnitude wider than the mechanism's worst case, and a clock algorithm in
 firmware is a maintenance liability with no benefit here.
 
 **A dedicated Node→Hub time-request topic.** Rejected: the retained
-`device.status` a Node already publishes on connect is a clean trigger, and a
+`node.status` a Node already publishes on connect is a clean trigger, and a
 second topic would be a second way to express the same intent.
 
 **A logical/Lamport clock instead of wall time.** Rejected: the safety rules are
@@ -335,10 +335,10 @@ Negative, accepted:
   rolling window. *Mitigation:* the scale factor comes from one compose variable
   consumed by both services; M8-004 asserts the Hub and simulator report the
   same scale at startup.
-- **A stale or replayed `edge.time`** moving a Node clock backwards, making an
+- **A stale or replayed `hub.time`** moving a Node clock backwards, making an
   expired command appear valid, **or a duplicate keeping `clock_synced` alive
   without a genuinely newer Hub timestamp.** *Mitigation:* the strictly-increasing
-  acceptance rule - an `edge_time_ms` less than *or equal to* the last applied one
+  acceptance rule - a `hub_time_ms` less than *or equal to* the last applied one
   is ignored and does not refresh `synced_at_monotonic` - plus two tests: one
   replaying an older timestamp, one replaying the *same* timestamp indefinitely and
   asserting `clock_synced` still ages out (SAFETY-002).

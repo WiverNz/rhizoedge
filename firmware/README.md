@@ -168,7 +168,7 @@ PowerShell helpers do that:
 ```
 
 - **Prerequisite:** `usbipd-win` installed on Windows.
-- **One-time bind, as Administrator.** A device usbipd has never shared shows
+- **One-time bind, as Administrator.** A Node usbipd has never shared shows
   as `Not shared`, and the attach helper stops and prints the command to run in
   an elevated PowerShell - `usbipd bind --busid <BUSID>`. It never elevates
   itself. After that, attach and detach need no Administrator rights.
@@ -190,7 +190,7 @@ While the board is attached to WSL, Windows serial tools cannot open it.
 
 > **After using the board from Windows, replug it before attaching it to WSL
 > again.** Once a Windows program has opened the COM port, `usbipd attach` can
-> refuse with `Device busy (exported)` / "appears to be used by Windows" even
+> refuse with `Node busy (exported)` / "appears to be used by Windows" even
 > though nothing visibly holds the port. Retrying the attach in that state was
 > followed by a Windows bugcheck (BSOD) on the development machine. Unplug and
 > replug the board instead. Do not reach for `usbipd bind --force`.
@@ -254,14 +254,14 @@ On Linux, `espflash` needs `libudev-dev`.
 ## Provisioning
 
 One firmware image serves every Node: no binary contains a Node name and no
-binary contains a secret ([ADR-012](../docs/adr/012-device-identity-and-provisioning.md)).
+binary contains a secret ([ADR-012](../docs/adr/012-node-identity-and-provisioning.md)).
 
 Connect the serial console and, before the network comes up:
 
 ```text
 provision wifi <ssid> <psk>
 provision mqtt <host> <user> <pass>
-provision device-id <id>        # optional; otherwise derived from the MAC
+provision node-id <id>        # optional; otherwise derived from the MAC
 provision show                  # secrets redacted, always
 provision commit
 ```
@@ -285,7 +285,7 @@ leased `command.light`; when the lease ends the light turns off.
 
 A successful commit persists to NVS and reboots automatically. Input is not
 echoed. A provisioned board opens this console for five seconds after reset;
-unprovisioned boards wait for provisioning. The Node derives `plant-node-<3-byte MAC hex>` when no identity
+unprovisioned boards wait for provisioning. The Node derives `node-<3-byte MAC hex>` when no identity
 is set, connects, publishes its retained status, and the Hub auto-registers it
 with no plant attached.
 
@@ -299,11 +299,11 @@ timer, connects, reads its sensors, delivers the reading and sleeps again. The
 usual way to set it is the Hub, with no serial cable and no rebuild:
 
 ```bash
-./scripts/sleep_cycles.py --device <id> set 30          # seconds, 30 to 86400
-./scripts/sleep_cycles.py --device <id> set continuous
+./scripts/sleep_cycles.py --node <id> set 30          # seconds, 30 to 86400
+./scripts/sleep_cycles.py --node <id> set continuous
 ```
 
-That is `PUT /api/v1/devices/{id}/config` with
+That is `PUT /api/v1/nodes/{id}/config` with
 `"power": {"mode": "battery", "wake_interval_seconds": 30}`. A sleeping node picks
 the change up at its next wake. Over serial:
 
@@ -464,7 +464,7 @@ see M9 report §13. Never erase NVS to make saturation pass.
 
 ## SEN0601 prototype configuration (M10-001)
 
-For another sensor model, see the [adapter change list](../docs/DEVICE_EXTENSIBILITY.md#adding-a-second-soil-probe).
+For another sensor model, see the [adapter change list](../docs/NODE_EXTENSIBILITY.md#adding-a-second-soil-probe).
 
 The same default `board-devkitm1` image selects soil adapters from local NVS
 provisioning. In the existing pre-network serial console, run:

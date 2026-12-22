@@ -4,30 +4,30 @@
 //!
 //! Since the post-M6 correction a result is retired only by
 //! `command.result.ack` (protocol §5.14), never by the broker's PUBACK - QoS 1
-//! is hop by hop and says nothing about whether the edge committed. A device
-//! that waters while the edge is down therefore accumulates *several*
+//! is hop by hop and says nothing about whether the Hub committed. A Node
+//! that waters while the Hub is down therefore accumulates *several*
 //! unacknowledged results, so this is a bounded durable ledger and not a single
 //! slot.
 //!
 //! # The decision this module records
 //!
-//! Every bounded structure saturates, and ADR-014 §Device-side pending-result
+//! Every bounded structure saturates, and ADR-014 §Node-side pending-result
 //! ledger requires M9 to decide what happens then rather than default into it.
 //! The decision, against ADR-014's six points:
 //!
 //! 1. **New actuation is refused while saturated**, with
-//!    [`RejectReason::ResultLedgerFull`]. The check is a device-local veto that
+//!    [`RejectReason::ResultLedgerFull`]. The check is a Node-local veto that
 //!    runs *after* `validate_water_command` has already accepted, so the shared
 //!    gate stays the only gate and this can only ever stop a dose, never permit
-//!    one. A device that cannot record what it delivered does not deliver more.
+//!    one. A Node that cannot record what it delivered does not deliver more.
 //! 2. **Already-delivered water stays attributable.** Nothing is evicted, so
 //!    every entry is still here. Independently, `delivered_today_ml` is carried
-//!    in every `command.result` and in `device.status`, giving the edge a
+//!    in every `command.result` and in `node.status`, giving the Hub a
 //!    running total to reconcile against even while individual results are
 //!    in flight - the aggregated form ADR-014 point 2 asks about.
 //! 3. **Saturation is visible.** [`LedgerState::Saturated`] raises a
-//!    `pump_fault`-tier audit event in the device event buffer (durable, never
-//!    evicted by telemetry) and is reported in `device.status`. It is never an
+//!    `pump_fault`-tier audit event in the Node event buffer (durable, never
+//!    evicted by telemetry) and is reported in `node.status`. It is never an
 //!    invisible steady state.
 //! 4. **Recovery** is per `command_id`: an acknowledgement removes exactly the
 //!    named entry, an acknowledgement for an entry that is not held is a no-op
@@ -35,15 +35,15 @@
 //!    entry is re-keyed or renumbered, so nothing is double-counted.
 //! 5. **Reboot** carries the whole ledger, because it is part of
 //!    [`crate::persist::PersistedState`] and is written before the publish.
-//!    Re-publishing after a reboot is expected and is deduplicated by the edge
+//!    Re-publishing after a reboot is expected and is deduplicated by the Hub
 //!    on `command_id`.
 //! 6. **No eviction of an unacknowledged result is adopted.** ADR-014 point 6
 //!    permits one only with an explicit safety-equivalence argument; no such
-//!    argument exists, because an evicted result removes a quantity the edge's
-//!    rolling 24-hour budget is derived from and the edge learns nothing at all.
+//!    argument exists, because an evicted result removes a quantity the Hub's
+//!    rolling 24-hour budget is derived from and the Hub learns nothing at all.
 //!    That is why the event buffer's "evict oldest, record a gap" does not
-//!    transfer: a gap reports a lost *record*, which the edge can see and reason
-//!    about; a dropped result leaves the edge's *arithmetic* wrong with nothing
+//!    transfer: a gap reports a lost *record*, which the Hub can see and reason
+//!    about; a dropped result leaves the Hub's *arithmetic* wrong with nothing
 //!    to notice, and under-counting is the direction that waters again too soon.
 //!
 //! # The reserved slot
@@ -51,14 +51,14 @@
 //! Capacity is [`PENDING_RESULT_CAPACITY`] and actuation stops at
 //! [`ACTUATION_THRESHOLD`], one below it. The reserve is not tidiness: a
 //! refusal is itself a `command.result` and needs somewhere to live, so without
-//! it the device could reach a state where it cannot even record the refusal it
+//! it the Node could reach a state where it cannot even record the refusal it
 //! just issued.
 //!
 //! If the ledger is nonetheless completely full - several commands arriving
 //! while saturated - a *rejection* result is published once, un-ledgered and
 //! unretried. That is sound for exactly one class of result and no other: a
 //! rejection reports zero delivered water, so losing it cannot under-count
-//! anything. The saturation audit event is what carries the fact to the edge
+//! anything. The saturation audit event is what carries the fact to the Hub
 //! durably.
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -67,10 +67,10 @@ use serde::{Deserialize, Serialize};
 
 use rhizo_mqtt_contract::{CommandId, payload::CommandResult};
 
-/// How many unacknowledged results the device keeps.
+/// How many unacknowledged results the Node keeps.
 ///
 /// Sixteen, matched to `rhizo_mqtt_contract::safety::COMMAND_DEDUP_RING`.
-/// The dedup ring already bounds how many distinct commands the device can
+/// The dedup ring already bounds how many distinct commands the Node can
 /// remember at all, so a deeper ledger could hold a result for a command the
 /// ring has forgotten - the two structures answer for the same commands and are
 /// sized together deliberately.
@@ -126,7 +126,7 @@ pub struct PendingLedger {
 /// How long an unacknowledged result waits before it is published again.
 ///
 /// Protocol §5.14: on a timer, not only on reconnect, because the failure this
-/// covers is an edge that crashes and restarts while the device's socket never
+/// covers is a Hub that crashes and restarts while the Node's socket never
 /// drops.
 pub const COMMAND_RESULT_RETRY_MS: u64 = 15_000;
 
@@ -171,10 +171,10 @@ impl PendingLedger {
         &self.entries
     }
 
-    /// The total volume this ledger still has to tell the edge about.
+    /// The total volume this ledger still has to tell the Hub about.
     ///
     /// Point 2 of the ADR-014 list in aggregate form: while the ledger is
-    /// saturated this is the water the edge has not yet been able to count, and
+    /// saturated this is the water the Hub has not yet been able to count, and
     /// it is reported alongside the fault so the outage is quantified rather
     /// than merely flagged.
     #[must_use]
@@ -304,7 +304,7 @@ mod tests {
             clamped: false,
             reason: None,
             delivered_today_ml: delivered,
-            origin: CommandOrigin::EdgeCommand,
+            origin: CommandOrigin::HubCommand,
             detail: None,
         }
     }
@@ -334,7 +334,7 @@ mod tests {
     }
 
     /// The reserve exists so the refusal a saturated ledger issues can itself
-    /// be recorded. Without it the device reaches a state where it cannot even
+    /// be recorded. Without it the Node reaches a state where it cannot even
     /// say why it refused.
     #[test]
     fn the_reserved_slot_holds_the_refusal_the_saturation_causes() {
@@ -386,7 +386,7 @@ mod tests {
         assert!(!ledger.clear_fault_if_crossed());
     }
 
-    /// Protocol §5.14 point 2: an acknowledgement the device is not holding is
+    /// Protocol §5.14 point 2: an acknowledgement the Node is not holding is
     /// the ordinary outcome of a duplicate delivery, and must clear nothing.
     #[test]
     fn an_unknown_acknowledgement_is_a_no_op() {

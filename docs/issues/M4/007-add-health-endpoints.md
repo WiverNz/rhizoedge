@@ -1,12 +1,12 @@
 # Issue M4-007 - Implement /health/live and /health/ready
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001, M3-005
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-001, M3-005
 
 ## Context
 
 ADR-010 distinguishes liveness ('should the supervisor restart me?') from
 readiness ('am I doing my job?'). Cloud reachability is deliberately excluded
-from readiness - an edge with the cloud down is fully functional (SAFETY-008),
+from readiness - a Hub with the cloud down is fully functional (SAFETY-008),
 and reporting otherwise could trigger a pointless restart loop.
 
 ## Goal
@@ -33,7 +33,7 @@ Report health accurately and self-diagnostically.
 ## Implementation notes
 
 Readiness depends on `Subscribed`, not `Connected` - a connected but
-unsubscribed edge receives nothing while looking healthy.
+unsubscribed Hub receives nothing while looking healthy.
 
 Until M6 exists there is no control loop; report that check as `not_applicable`
 rather than fabricating a pass.
@@ -71,5 +71,5 @@ docker compose stop cloud-api && curl -i localhost:8080/health/ready   # 200
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/health.rs
+crates/hub/src/api/health.rs
 ```

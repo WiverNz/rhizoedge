@@ -1,6 +1,6 @@
 # Issue M3-011 - Add ingestion metrics
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009, M0-006
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-009, M0-006
 
 ## Context
 
@@ -21,7 +21,7 @@ Export the ingestion metric set.
 
 ## Non-goals
 
-- Device or control metrics (M4-010, M6-014).
+- Node or control metrics (M4-010, M6-014).
 
 ## Dependencies
 
@@ -30,9 +30,9 @@ Export the ingestion metric set.
 
 ## Implementation notes
 
-**No `device_id` label on any of these.** ADR-010's cardinality discipline
-limits `device_id` to `device_restarts_total`, where the fleet-size cardinality
-is the point. Adding it here multiplies every series by the device count.
+**No `node_id` label on any of these.** ADR-010's cardinality discipline
+limits `node_id` to `node_restarts_total`, where the fleet-size cardinality
+is the point. Adding it here multiplies every series by the Node count.
 
 `storage_bytes` is sampled periodically rather than computed per request. It is
 the **on-disk footprint** - database, `-wal`, and `-shm` summed - not SQLite's
@@ -48,7 +48,7 @@ retention task, from three `stat` calls.
 
 - [x] Every listed metric is exported.
 - [x] Names come from constants, not string literals.
-- [x] No `device_id` label appears on any ingestion metric.
+- [x] No `node_id` label appears on any ingestion metric.
 - [x] `/metrics` output parses as valid exposition format.
 - [x] Counters increment in the expected scenarios.
 - [x] `storage_bytes` reports the real on-disk footprint, is non-zero, and grows
@@ -57,7 +57,7 @@ retention task, from three `stat` calls.
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::
+cargo test -p rhizo-hub metrics::
 curl -s localhost:8080/metrics | promtool check metrics
 ```
 
@@ -73,6 +73,6 @@ curl -s localhost:8080/metrics | promtool check metrics
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/metrics.rs
+crates/hub/src/metrics.rs
 crates/telemetry/src/names.rs
 ```

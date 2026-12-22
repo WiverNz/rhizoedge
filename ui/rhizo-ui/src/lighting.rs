@@ -1,6 +1,6 @@
-//! Grow lights and the derived environment, as Edge reports them.
+//! Grow lights and the derived environment, as Hub reports them.
 //!
-//! `GET /devices/{id}/lights` and `GET /devices/{id}/environment`. Kept apart
+//! `GET /nodes/{id}/lights` and `GET /nodes/{id}/environment`. Kept apart
 //! from the browser code so the parsing and formatting are tested on the host.
 use crate::measurements::{bounded, number};
 use serde::Deserialize;
@@ -133,7 +133,7 @@ pub fn light_name(light: &Light) -> String {
     bounded(&light.actuator_id)
 }
 
-/// The level Edge last measured, as applied by the device.
+/// The level Hub last measured, as applied by the Node.
 pub fn measured(light: &Light) -> String {
     light
         .measured_output_percent
@@ -145,9 +145,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn edge_light_and_environment_responses_parse() {
+    fn hub_light_and_environment_responses_parse() {
         let lights: Lights = serde_json::from_str(
-            r#"{"device_id":"plant-node-01","lights":[
+            r#"{"node_id":"node-01","lights":[
               {"actuator_id":"light-1","mode":"manual","manual_output_percent":60,"manual_until":null,"schedule":null,
                "desired_output_percent":60,"last_sent_output_percent":60,"last_sent_at":"2026-12-22T10:00:00.000Z",
                "measured_output_percent":60.0,"lease_seconds":180},
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(lights.lights[1].schedule.as_ref().unwrap().on, "06:00");
 
         let env: Environment = serde_json::from_str(
-            r#"{"device_id":"d","air":[{"sensor_id":"air-0","point":"air","temperature_c":25.0,"relative_humidity":60.0,"vpd_kpa":1.267,"at":"x"}],
+            r#"{"node_id":"d","air":[{"sensor_id":"air-0","point":"air","temperature_c":25.0,"relative_humidity":60.0,"vpd_kpa":1.267,"at":"x"}],
                "light":[{"sensor_id":"par-10","point":"canopy","ppfd_umol_m2_s":200.0,"dli_24h_mol_m2":0.12,"covered_hours_24h":0.17,"dli_today_mol_m2":0.12,"covered_hours_today":0.17}],
                "illuminance":[],"power":[{"sensor_id":"power-40","point":"light-1","voltage_v":24.0,"current_a":0.78,"power_w":18.7,"energy_24h_wh":3.0,"covered_hours_24h":0.17}],
                "assumptions":{}}"#,

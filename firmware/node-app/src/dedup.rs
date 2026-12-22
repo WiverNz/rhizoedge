@@ -3,11 +3,11 @@
 //! Sixteen entries in NVS, so a `command_id` executed before a reboot is still
 //! recognised after it. A repeat re-publishes the **stored** result and does
 //! not actuate - the stored one, not a freshly computed one, because the point
-//! is to tell the edge what actually happened rather than what would happen
+//! is to tell the Hub what actually happened rather than what would happen
 //! now.
 //!
 //! The ring is written on every dose. That is flash wear, and it is accepted:
-//! doses are infrequent, entries are small, and the alternative is a device
+//! doses are infrequent, entries are small, and the alternative is a Node
 //! that re-waters a plant after a power cut.
 #[allow(unused_imports)]
 use crate::prelude::*;
@@ -29,7 +29,7 @@ pub fn previous(ring: &[DedupEntry], command_id: CommandId) -> Option<&CommandRe
 /// This is bounded history, not the pending-result ledger. The command gate
 /// also consults unacknowledged results before this ring, so history eviction
 /// never forgets an unsettled delivery. Once acknowledged and aged out of this
-/// ring, an ID is no longer remembered; the edge never retries settled commands.
+/// ring, an ID is no longer remembered; the Hub never retries settled commands.
 /// Delivered-water accounting is retained independently of history eviction.
 pub fn record(ring: &mut Vec<DedupEntry>, command_id: CommandId, result: CommandResult) {
     if let Some(existing) = ring.iter_mut().find(|entry| entry.command_id == command_id) {
@@ -62,7 +62,7 @@ mod tests {
             clamped: false,
             reason: None,
             delivered_today_ml: 10.0 * n as f32,
-            origin: CommandOrigin::EdgeCommand,
+            origin: CommandOrigin::HubCommand,
             detail: None,
         }
     }
@@ -87,7 +87,7 @@ mod tests {
         assert!(previous(&ring, id(COMMAND_DEDUP_RING as u128 + 4)).is_some());
     }
 
-    /// A rejection is a command the device executed, so it is remembered: a
+    /// A rejection is a command the Node executed, so it is remembered: a
     /// repeat must republish the refusal rather than re-run the gate against
     /// different inputs and possibly water.
     #[test]

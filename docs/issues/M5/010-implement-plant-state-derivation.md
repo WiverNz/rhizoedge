@@ -64,5 +64,5 @@ cargo test -p rhizo-domain plant_state::
 
 ```text
 crates/domain/src/plant_state.rs
-crates/edge-controller/src/plant/state.rs
+crates/hub/src/plant/state.rs
 ```

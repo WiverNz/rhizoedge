@@ -1,7 +1,7 @@
 //! The MQTT session as a channel of decoded events.
 //!
 //! `EspMqttClient`'s callback runs on the ESP-IDF MQTT task, so it cannot hold
-//! the device state - everything it touches would need a lock, and a lock held
+//! the Node state - everything it touches would need a lock, and a lock held
 //! across a publish is a way to stall the broker task. Instead the callback
 //! does the least possible work: it copies the event into an owned value and
 //! sends it down a channel, and the main loop owns the state.
@@ -14,7 +14,7 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 use esp_idf_svc::mqtt::client::{EspMqttClient, EventPayload};
 
-use rhizo_mqtt_contract::{DeviceId, Topic};
+use rhizo_mqtt_contract::{NodeId, Topic};
 
 use crate::net::mqtt::{connect_cb, last_will_payload, subscribe, BrokerSettings};
 
@@ -25,7 +25,7 @@ pub struct Session {
     client: EspMqttClient<'static>,
     events: Receiver<Inbound>,
     pending: Vec<Inbound>,
-    device_id: DeviceId,
+    node_id: NodeId,
 }
 
 impl Session {
@@ -42,12 +42,12 @@ impl Session {
         identity: rhizo_node_app::persist::BootIdentity,
     ) -> Result<Self, esp_idf_sys::EspError> {
         super::wifi::trace(0, "mqtt_open_begin", None);
-        let will_topic = Topic::Status(settings.device_id.clone()).as_string();
+        let will_topic = Topic::Status(settings.node_id.clone()).as_string();
         let will_payload =
-            last_will_payload(settings.device_id, identity, &mut crate::hal::rng::EspRng);
+            last_will_payload(settings.node_id, identity, &mut crate::hal::rng::EspRng);
 
         let (tx, events) = channel();
-        let own = settings.device_id.clone();
+        let own = settings.node_id.clone();
         let client = connect_cb(
             settings,
             &will_topic,
@@ -71,7 +71,7 @@ impl Session {
                 if let EventPayload::Received { topic, data, .. } = event.payload() {
                     if matches!(parse_topic(topic, &own), Some(Topic::Config(_))) {
                         if let Ok(config) = rhizo_mqtt_contract::Envelope::<
-                            rhizo_mqtt_contract::payload::DeviceConfig,
+                            rhizo_mqtt_contract::payload::NodeConfig,
                         >::from_json(data)
                         {
                             crate::hal::pump::ARMING.received(&config.data);
@@ -87,7 +87,7 @@ impl Session {
             client,
             events,
             pending: Vec::new(),
-            device_id: settings.device_id.clone(),
+            node_id: settings.node_id.clone(),
         })
     }
 
@@ -96,7 +96,7 @@ impl Session {
     /// # Errors
     /// Returns the transport error if any subscription cannot be sent.
     pub fn subscribe(&mut self) -> Result<(), esp_idf_sys::EspError> {
-        let result = subscribe(&mut self.client, &self.device_id);
+        let result = subscribe(&mut self.client, &self.node_id);
         if result.is_ok() {
             super::wifi::trace(0, "mqtt_subscriptions_queued", None);
         }
@@ -130,17 +130,17 @@ impl Session {
 
 /// Parses a received topic, keeping the failure visible.
 ///
-/// A topic the device cannot parse is logged and ignored rather than guessed
+/// A topic the Node cannot parse is logged and ignored rather than guessed
 /// at: the eight subscriptions are exact, so anything else arriving is either a
 /// broker misconfiguration or a protocol version this build does not speak, and
 /// neither is a reason to act.
 #[must_use]
-pub fn parse_topic(raw: Option<&str>, own: &DeviceId) -> Option<Topic> {
+pub fn parse_topic(raw: Option<&str>, own: &NodeId) -> Option<Topic> {
     let raw = raw?;
     match Topic::parse(raw) {
-        Ok(topic) if topic.device_id() == own => Some(topic),
+        Ok(topic) if topic.node_id() == own => Some(topic),
         Ok(topic) => {
-            log::warn!("ignoring {raw}: addressed to {}", topic.device_id());
+            log::warn!("ignoring {raw}: addressed to {}", topic.node_id());
             None
         }
         Err(error) => {
@@ -154,7 +154,7 @@ pub fn parse_topic(raw: Option<&str>, own: &DeviceId) -> Option<Topic> {
 #[must_use]
 pub fn to_inbound(
     payload: &EventPayload<'_, esp_idf_sys::EspError>,
-    own: &DeviceId,
+    own: &NodeId,
 ) -> Option<Inbound> {
     match payload {
         EventPayload::Connected(_) => Some(Inbound::Connected),

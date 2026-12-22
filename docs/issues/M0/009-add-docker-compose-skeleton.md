@@ -15,7 +15,7 @@ Create a working Compose file with Mosquitto, and placeholders wired for the ser
 ## Scope
 
 - `deploy/docker-compose.yml` with the `mosquitto` service, healthcheck, and named volumes
-- Service definitions for edge-controller, device-simulator, cloud-api, and postgres, commented until their Dockerfiles exist
+- Service definitions for Hub, Node-simulator, cloud-api, and postgres, commented until their Dockerfiles exist
 - A `rhizo` network
 - Env var wiring from `.env`
 
@@ -34,7 +34,7 @@ Create a working Compose file with Mosquitto, and placeholders wired for the ser
 the CI gate. Commented-out services keep the file honest: it always reflects
 what actually runs.
 
-Mosquitto's healthcheck gates dependent services later. The edge tolerates a
+Mosquitto's healthcheck gates dependent services later. The Hub tolerates a
 missing broker anyway (failure-model 1.1); the healthcheck exists to keep
 startup logs readable.
 

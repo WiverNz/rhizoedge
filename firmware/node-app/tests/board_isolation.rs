@@ -467,10 +467,10 @@ fn mqtt_constructor_installs_will_before_connect() {
         .next()
         .unwrap();
     assert!(connect.contains("disable_clean_session: false"));
-    let keepalive = device_simulator::mqtt::DEVICE_KEEPALIVE.as_secs();
+    let keepalive = node_simulator::mqtt::NODE_KEEPALIVE.as_secs();
     assert!(
         connect.contains(&format!("Duration::from_secs({keepalive})")),
-        "firmware keepalive must match the protocol and simulator device interval"
+        "firmware keepalive must match the protocol and simulator Node interval"
     );
     assert!(connect.contains("lwt: Some(LwtConfiguration"));
     assert!(connect.contains("retain: true"));

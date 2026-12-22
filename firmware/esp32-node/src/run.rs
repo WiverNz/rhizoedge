@@ -1,4 +1,4 @@
-//! The device loop: connect, publish, dispatch, and - in battery mode - sleep.
+//! The Node loop: connect, publish, dispatch, and - in battery mode - sleep.
 //!
 //! # Where the decisions are not
 //!
@@ -23,13 +23,13 @@ use esp_idf_hal::delay::FreeRtos;
 use esp_idf_svc::mqtt::client::EspMqttClient;
 
 use rhizo_mqtt_contract::payload::{
-    CalibrateCommand, CommandResult, CommandResultAck, DeviceConfig, DeviceStatus,
-    DeviceStatusValue, EdgeTime, EventAck, LightCommand, OfflinePolicySet, PowerMode, PowerStatus,
-    TelemetryBatch, WaterCommand,
+    CalibrateCommand, CommandResult, CommandResultAck, EventAck, HubTime, LightCommand, NodeConfig,
+    NodeStatus, NodeStatusValue, OfflinePolicySet, PowerMode, PowerStatus, TelemetryBatch,
+    WaterCommand,
 };
 #[cfg(feature = "bench-virtual-actuator")]
 use rhizo_mqtt_contract::safety::LeakState;
-use rhizo_mqtt_contract::{CommandId, DeviceId, Envelope, EventId, MessageKind, Topic, UtcMillis};
+use rhizo_mqtt_contract::{CommandId, Envelope, EventId, MessageKind, NodeId, Topic, UtcMillis};
 
 use rhizo_node_app::command::{handle_water, GateInputs};
 use rhizo_node_app::isolation::{plant_to_evaluate, seam_inputs, IsolationDriver};
@@ -44,7 +44,7 @@ use rhizo_node_app::telemetry::{ChemistryCurve, Sensors};
 use rhizo_node_app::wake::WakeWork;
 use rhizo_node_app::{config, identity, policy, telemetry};
 
-use crate::hal::clock::{monotonic_ms, ClockAt, EdgeClock};
+use crate::hal::clock::{monotonic_ms, ClockAt, HubClock};
 use crate::hal::rng::EspRng;
 use crate::net::mqtt::{retain_for, BrokerSettings, QOS};
 use crate::net::session::{Inbound, Session};
@@ -69,8 +69,8 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub contacts: &'a dyn Fn() -> rhizo_node_app::inputs::Contacts,
     /// This boot's identity.
     pub identity: BootIdentity,
-    /// The device's own id.
-    pub device_id: DeviceId,
+    /// The Node's own id.
+    pub node_id: NodeId,
     /// Randomness for identifier generation.
     pub rng: EspRng,
     /// Provisioned environment and power sensors; empty when none are.
@@ -102,12 +102,12 @@ pub enum SessionEnd {
 /// Runs one connected session until it drops.
 ///
 /// Returns when the session ends, so the caller can back off and reconnect -
-/// **without limit**, because a device that gives up needs a human. In battery
+/// **without limit**, because a Node that gives up needs a human. In battery
 /// mode it also returns when the wake is over.
 pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &mut EdgeClock,
+    clock: &mut HubClock,
     cycle: &mut WakeCycle,
     ring: &mut TelemetryRing,
     driver: &mut IsolationDriver,
@@ -142,11 +142,11 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                         u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
                     next_telemetry_ms = ring.next_due(interval_ms);
                     replays.kick(now_mono);
-                    // Control returns to the edge. The driver forgets its
+                    // Control returns to the Hub. The driver forgets its
                     // evaluation instant, so the time this session lasts is
-                    // never credited to an offline cooldown the edge was
+                    // never credited to an offline cooldown the Hub was
                     // pacing from rows (M9-016).
-                    driver.on_edge_control();
+                    driver.on_hub_control();
                     publish_online_status(context, session, clock, cycle, now_mono);
                 }
                 Inbound::Disconnected => {
@@ -184,7 +184,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         let interval_ms = u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
         let budget = config::awake_budget_seconds(context.state);
         if !connected {
-            if cycle.reach_edge_left_ms(now_mono, budget) == Some(0) {
+            if cycle.reach_hub_left_ms(now_mono, budget) == Some(0) {
                 log::warn!("no broker session in this wake's time");
                 return SessionEnd::Dropped;
             }
@@ -214,7 +214,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         }
 
         // Protocol §5.12: while unsynchronised the retained status *is* the
-        // request for `edge.time`, at most once a minute.
+        // request for `hub.time`, at most once a minute.
         if !clock.is_synced(now_mono)
             && now_mono.saturating_sub(last_unsynced_status_ms)
                 >= telemetry::UNSYNCED_STATUS_REPUBLISH_MS
@@ -230,16 +230,16 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         }
 
         // Battery mode: announce and sleep once the reading is delivered and
-        // the edge has had its say, or when the budget is spent without that.
+        // the Hub has had its say, or when the budget is spent without that.
         // The hold is what makes an active watering cycle immune to this.
         if battery {
-            let owes_edge =
+            let owes_hub =
                 !context.state.pending_results.is_empty() || !context.state.buffer.is_empty();
             let finished = context
                 .wake
-                .finished(now_mono, clock.is_synced(now_mono), owes_edge);
+                .finished(now_mono, clock.is_synced(now_mono), owes_hub);
             let spent = cycle.idle_budget_spent(now_mono, budget)
-                && cycle.reach_edge_left_ms(now_mono, budget) == Some(0);
+                && cycle.reach_hub_left_ms(now_mono, budget) == Some(0);
             if (finished || spent) && announce_sleep(context, session, clock, cycle, now_mono) {
                 return SessionEnd::Sleep;
             }
@@ -255,24 +255,24 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     }
 }
 
-/// Runs autonomous operation for up to `for_ms` while the device is isolated
+/// Runs autonomous operation for up to `for_ms` while the Node is isolated
 /// (M9-016, ADR-015, SAFETY-013).
 ///
 /// # Why this exists at all
 ///
 /// Without it the loop's answer to a dead router is to sleep and retry, and a
-/// device provisioned with a validated policy does nothing for its plant -
+/// Node provisioned with a validated policy does nothing for its plant -
 /// which is the whole of what ADR-015 promises. The safety logic was written
 /// and host-tested from the start; this is the wiring that lets the image reach
 /// it.
 ///
 /// # It samples as well as evaluates
 ///
-/// An isolated device is still a fully functioning sensor node (protocol §5.12).
+/// An isolated Node is still a fully functioning sensor node (protocol §5.12).
 /// Readings go to the ring so a reconnection replays them, and the evaluation
 /// runs on the batch that was **just read** rather than on whatever the
 /// connected path last published - one reading, one decision, no window in
-/// which a decision rests on a reading the device no longer believes.
+/// which a decision rests on a reading the Node no longer believes.
 ///
 /// # It returns on a deadline rather than on a connection
 ///
@@ -281,7 +281,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
 /// here has to reason about how long a Wi-Fi association takes.
 pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
     context: &mut Context<'_, N, P>,
-    clock: &EdgeClock,
+    clock: &HubClock,
     cycle: &mut WakeCycle,
     ring: &mut TelemetryRing,
     driver: &mut IsolationDriver,
@@ -294,7 +294,7 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
     loop {
         watchdog.feed();
         let now_mono = monotonic_ms();
-        // A lease ends whether or not the edge is reachable.
+        // A lease ends whether or not the Hub is reachable.
         context.lights.tick(now_mono);
         refresh_display(context, false, clock.is_synced(now_mono), now_mono);
         if now_mono.saturating_sub(started) >= for_ms {
@@ -313,7 +313,7 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
 /// One isolated sample-and-decide cycle.
 fn isolated_cycle<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
-    clock: &EdgeClock,
+    clock: &HubClock,
     cycle: &mut WakeCycle,
     ring: &mut TelemetryRing,
     driver: &mut IsolationDriver,
@@ -329,9 +329,9 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
 
     let Some(plant_id) = plant_to_evaluate(context.state).map(ToOwned::to_owned) else {
         // SAFETY-013. No activated policy is not permission; it is the
-        // documented behaviour of an unprovisioned device, which is a data
+        // documented behaviour of an unprovisioned Node, which is a data
         // logger. Nothing is buffered here because there is no policy to name
-        // and the connected path already reports the absence in `device.status`.
+        // and the connected path already reports the absence in `node.status`.
         return;
     };
     let Some(policy) = rhizo_node_app::policy::active_for_plant(context.state, &plant_id).cloned()
@@ -352,9 +352,9 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
     );
 
     let at = ClockAt::capture(clock, now_mono);
-    let device_time_ms = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
+    let node_time_ms = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
 
-    // The hold keeps a battery device awake across its own dose, exactly as the
+    // The hold keeps a battery Node awake across its own dose, exactly as the
     // commanded path does, and releases on drop so no error path below can
     // leave it awake for ever - or let it sleep mid-dose.
     let hold = cycle.acquire_hold();
@@ -365,11 +365,11 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
         &plant_id,
         &inputs,
         now_mono,
-        device_time_ms,
+        node_time_ms,
         // `EspRng` is a zero-sized handle on the hardware generator, so each
         // closure takes its own rather than contending for one borrow.
-        || CommandId::from_uuid(identity::mint_message_id(device_time_ms, &mut EspRng).as_uuid()),
-        || EventId::from_uuid(identity::mint_message_id(device_time_ms, &mut EspRng).as_uuid()),
+        || CommandId::from_uuid(identity::mint_message_id(node_time_ms, &mut EspRng).as_uuid()),
+        || EventId::from_uuid(identity::mint_message_id(node_time_ms, &mut EspRng).as_uuid()),
     );
     drop(hold);
     cycle.sync_holds();
@@ -377,7 +377,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
 
     // Persisted when the evaluation produced something durable to remember - a
     // dose, a buffered refusal, a fault - and not for a plain `Waiting`, which
-    // only advances counters. A device sitting idle through a week-long outage
+    // only advances counters. A Node sitting idle through a week-long outage
     // would otherwise write NVS once per sampling interval for nothing, and
     // this part has a flash-endurance limit.
     //
@@ -401,7 +401,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
 fn dispatch<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &mut EdgeClock,
+    clock: &mut HubClock,
     cycle: &mut WakeCycle,
     topic: &Topic,
     payload: &[u8],
@@ -410,23 +410,23 @@ fn dispatch<N: NvsStore, P: Pump>(
 ) {
     match topic {
         Topic::Time(_) => {
-            if let Ok(envelope) = Envelope::<EdgeTime>::from_json(payload) {
+            if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
                 let was_synced = clock.is_synced(now_mono);
-                if clock.apply(envelope.data.edge_time_ms, now_mono) {
-                    log::info!("clock synchronised from the edge");
-                    // Edge responds to status with time; announce only the
+                if clock.apply(envelope.data.hub_time_ms, now_mono) {
+                    log::info!("clock synchronised from the Hub");
+                    // Hub responds to status with time; announce only the
                     // transition to synchronised to avoid a feedback loop.
                     if !was_synced {
                         publish_online_status(context, session, clock, cycle, now_mono);
                     }
                 }
-                // An ignored `edge.time` updates nothing at all - not the
+                // An ignored `hub.time` updates nothing at all - not the
                 // clock, not the last applied value, and not the validity
                 // window. The shared `TimeSyncState` is what guarantees that.
             }
         }
         Topic::Config(_) => {
-            if let Ok(envelope) = Envelope::<DeviceConfig>::from_json(payload) {
+            if let Ok(envelope) = Envelope::<NodeConfig>::from_json(payload) {
                 let outcome = config::apply(context.state, &envelope.data);
                 #[cfg(not(feature = "bench-virtual-actuator"))]
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
@@ -473,7 +473,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                 let outcome = context.state.buffer.acknowledge(
                     envelope.data.boot_id,
                     context.identity.boot_id,
-                    envelope.data.through_device_seq,
+                    envelope.data.through_node_seq,
                 );
                 log::info!("event.ack: {outcome:?}");
                 let _ = context.nvs.store(context.state);
@@ -501,7 +501,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                             envelope.data.command_id,
                             0.0,
                             context.state.daily.delivered_ml,
-                            rhizo_mqtt_contract::payload::CommandOrigin::EdgeCommand,
+                            rhizo_mqtt_contract::payload::CommandOrigin::HubCommand,
                             rhizo_node_app::command::ResultOutcome::Rejected(reason),
                         );
                         log::info!("calibrate: rejected {reason:?}");
@@ -532,7 +532,7 @@ fn dispatch<N: NvsStore, P: Pump>(
                 }
             }
         }
-        // Never subscribed to: the device publishes all of these. Since the
+        // Never subscribed to: the Node publishes all of these. Since the
         // subscriptions became exact topics the broker cannot deliver one here
         // at all, and refusing again costs nothing.
         Topic::Telemetry(_)
@@ -551,13 +551,13 @@ fn dispatch<N: NvsStore, P: Pump>(
 fn run_water<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &mut EdgeClock,
+    clock: &mut HubClock,
     cycle: &mut WakeCycle,
     command: &WaterCommand,
     now_mono: u64,
 ) {
     // The hold is acquired before actuation and released when the
-    // guard drops, so no error path can leave a battery device
+    // guard drops, so no error path can leave a battery Node
     // awake for ever - or asleep mid-dose.
     let hold = cycle.acquire_hold();
     let inputs = gate_inputs(context, clock, now_mono);
@@ -591,7 +591,7 @@ fn run_water<N: NvsStore, P: Pump>(
     );
     if handled.saturation_raised {
         log::error!(
-            "pending-result ledger saturated: actuation refused until the edge \
+            "pending-result ledger saturated: actuation refused until the Hub \
                      acknowledges results ({} ml unaccounted)",
             context.state.pending_results.unacknowledged_ml()
         );
@@ -604,7 +604,7 @@ fn run_water<N: NvsStore, P: Pump>(
 /// The gate inputs, read once so every check in one pass sees the same instant.
 fn gate_inputs<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
-    clock: &EdgeClock,
+    clock: &HubClock,
     now_mono: u64,
 ) -> GateInputs {
     let config = context.state.config;
@@ -616,7 +616,7 @@ fn gate_inputs<N: NvsStore, P: Pump>(
         clock_synced: now_ms.is_some(),
         now_ms: UtcMillis(now_ms.unwrap_or(0)),
         // Unfitted inputs stay unknown, and the shared gate refuses unknown: a
-        // device with no leak detector or tank switch cannot water.
+        // Node with no leak detector or tank switch cannot water.
         #[cfg(not(feature = "bench-virtual-actuator"))]
         leak: context.state.provisioning.water_inputs.leak(contacts),
         #[cfg(not(feature = "bench-virtual-actuator"))]
@@ -686,7 +686,7 @@ fn publish_with_id<T: serde::Serialize>(
 /// Wraps a payload in the envelope every message carries.
 fn envelope_for<T, N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
-    clock: &EdgeClock,
+    clock: &HubClock,
     kind: MessageKind,
     now_mono: u64,
     data: T,
@@ -694,30 +694,30 @@ fn envelope_for<T, N: NvsStore, P: Pump>(
     let now_ms = clock.now_ms_at(now_mono).map(UtcMillis);
     // v7 when synchronised, v4 when not: a v7 identifier embeds a timestamp,
     // and minting one from an unsynchronised clock would put a fabricated
-    // instant into an id the edge sorts by.
+    // instant into an id the Hub sorts by.
     let message_id = identity::mint_message_id(now_ms, &mut context.rng);
     Envelope {
         v: rhizo_mqtt_contract::PROTOCOL_VERSION,
         kind,
         message_id,
-        device_id: context.device_id.clone(),
+        node_id: context.node_id.clone(),
         boot_id: Some(context.identity.boot_id),
         sequence: Some(now_mono),
-        device_time_ms: now_ms,
+        node_time_ms: now_ms,
         clock_synced: Some(now_ms.is_some()),
         data,
     }
 }
 
-/// The retained `device.status`.
+/// The retained `node.status`.
 fn status_for<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
     cycle: &WakeCycle,
     now_mono: u64,
-    value: DeviceStatusValue,
+    value: NodeStatusValue,
     reason: Option<String>,
-) -> DeviceStatus {
-    DeviceStatus {
+) -> NodeStatus {
+    NodeStatus {
         boot_generation: context.identity.boot_generation,
         status: value,
         reason,
@@ -748,7 +748,7 @@ fn status_for<N: NvsStore, P: Pump>(
             awake_ms: Some(cycle.awake_ms(now_mono)),
             cycle: (cycle.mode() == PowerMode::Battery).then(|| context.wake.report()),
         })),
-        capabilities: rhizo_mqtt_contract::payload::DeviceCapabilities {
+        capabilities: rhizo_mqtt_contract::payload::NodeCapabilities {
             sensors: {
                 let mut sensors = context.soil.capabilities();
                 sensors.extend(context.state.provisioning.water_inputs.sensors());
@@ -776,13 +776,13 @@ fn status_for<N: NvsStore, P: Pump>(
 fn publish_online_status<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     cycle: &WakeCycle,
     now_mono: u64,
 ) {
-    let status = status_for(context, cycle, now_mono, DeviceStatusValue::Online, None);
-    let envelope = envelope_for(context, clock, MessageKind::DeviceStatus, now_mono, status);
-    let topic = Topic::Status(context.device_id.clone());
+    let status = status_for(context, cycle, now_mono, NodeStatusValue::Online, None);
+    let envelope = envelope_for(context, clock, MessageKind::NodeStatus, now_mono, status);
+    let topic = Topic::Status(context.node_id.clone());
     publish(session.client(), &topic, &envelope);
 }
 
@@ -886,9 +886,9 @@ fn refresh_display<N: NvsStore, P: Pump>(
     } else {
         PumpGlance::Disarmed
     };
-    let device_id = context.device_id.to_string();
+    let node_id = context.node_id.to_string();
     let glance = Glance {
-        device_id: &device_id,
+        node_id: &node_id,
         online,
         clock_synced,
         pump,
@@ -909,7 +909,7 @@ fn refresh_display<N: NvsStore, P: Pump>(
 fn publish_telemetry<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     ring: &mut TelemetryRing,
     retry_soil: bool,
     now_mono: u64,
@@ -932,7 +932,7 @@ fn publish_telemetry<N: NvsStore, P: Pump>(
     let mut packets = Vec::new();
     for batch in ring.drain(now_mono) {
         let envelope = envelope_for(context, clock, MessageKind::TelemetryBatch, now_mono, batch);
-        let topic = Topic::Telemetry(context.device_id.clone());
+        let topic = Topic::Telemetry(context.node_id.clone());
         packets.push(publish_with_id(session.client(), &topic, &envelope));
     }
     context.wake.published(&packets, monotonic_ms());
@@ -941,7 +941,7 @@ fn publish_telemetry<N: NvsStore, P: Pump>(
 fn publish_result<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     result: &CommandResult,
     now_mono: u64,
 ) {
@@ -957,7 +957,7 @@ fn publish_result<N: NvsStore, P: Pump>(
         "VIRTUAL_RESULT command_id={} monotonic_ms={now_mono}",
         result.command_id
     );
-    let topic = Topic::CommandResult(context.device_id.clone());
+    let topic = Topic::CommandResult(context.node_id.clone());
     publish(session.client(), &topic, &envelope);
     context
         .state
@@ -968,12 +968,12 @@ fn publish_result<N: NvsStore, P: Pump>(
 
 /// Republishes every unacknowledged result whose retry interval has elapsed.
 ///
-/// On a timer, not only on reconnect: the failure this covers is an edge that
-/// crashes and restarts while the device's socket never drops (protocol §5.14).
+/// On a timer, not only on reconnect: the failure this covers is a Hub that
+/// crashes and restarts while the Node's socket never drops (protocol §5.14).
 fn republish_due_results<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     now_mono: u64,
 ) {
     let due: Vec<CommandResult> = context
@@ -992,14 +992,14 @@ fn republish_due_results<N: NvsStore, P: Pump>(
 fn replay_history<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     now_mono: u64,
 ) {
     if context.state.buffer.is_empty() {
         return;
     }
     // Sealed immediately before the replay is built, which is what fixes its
-    // range and gives it a sequence above anything the edge can have
+    // range and gives it a sequence above anything the Hub can have
     // acknowledged.
     context.state.buffer.seal_gap();
     for batch in context
@@ -1007,8 +1007,8 @@ fn replay_history<N: NvsStore, P: Pump>(
         .buffer
         .replay_batches(rhizo_node_app::buffer::REPLAY_BATCH)
     {
-        let envelope = envelope_for(context, clock, MessageKind::DeviceEvents, now_mono, batch);
-        let topic = Topic::Events(context.device_id.clone());
+        let envelope = envelope_for(context, clock, MessageKind::NodeEvents, now_mono, batch);
+        let topic = Topic::Events(context.node_id.clone());
         publish(session.client(), &topic, &envelope);
     }
     let _ = context.nvs.store(context.state);
@@ -1016,12 +1016,12 @@ fn replay_history<N: NvsStore, P: Pump>(
 
 /// Announces sleep, waits for its acknowledgement, and authorises it.
 ///
-/// Returns whether the device may now sleep. The refusals are the whole of "the
-/// device does not sleep with a pump running or a result unreported".
+/// Returns whether the Node may now sleep. The refusals are the whole of "the
+/// Node does not sleep with a pump running or a result unreported".
 fn announce_sleep<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
-    clock: &EdgeClock,
+    clock: &HubClock,
     cycle: &mut WakeCycle,
     now_mono: u64,
 ) -> bool {
@@ -1029,18 +1029,18 @@ fn announce_sleep<N: NvsStore, P: Pump>(
         context,
         cycle,
         now_mono,
-        DeviceStatusValue::Offline,
+        NodeStatusValue::Offline,
         Some("sleeping".to_owned()),
     );
     // A sleep announcement that would not open a wake window is not an
-    // announcement - the edge would read it as an unexplained absence. Better
+    // announcement - the Hub would read it as an unexplained absence. Better
     // to stay awake than to disappear unannounced.
     if status.announced_sleep_interval_seconds().is_none() {
         log::warn!("sleep announcement would not open a wake window; staying awake");
         return false;
     }
-    let envelope = envelope_for(context, clock, MessageKind::DeviceStatus, now_mono, status);
-    let topic = Topic::Status(context.device_id.clone());
+    let envelope = envelope_for(context, clock, MessageKind::NodeStatus, now_mono, status);
+    let topic = Topic::Status(context.node_id.clone());
     let Some(packet_id) = publish_with_id(session.client(), &topic, &envelope) else {
         return false;
     };
@@ -1048,7 +1048,7 @@ fn announce_sleep<N: NvsStore, P: Pump>(
 
     // F-090-52: the PUBACK is observed before sleep is entered. The broker's
     // acknowledgement is enough *here* - unlike a `command.result`, a sleep
-    // announcement is a retained message the broker will serve to the edge
+    // announcement is a retained message the broker will serve to the Hub
     // whenever it asks, so the broker having it is the guarantee that matters.
     let deadline = monotonic_ms().saturating_add(5_000);
     let mut acknowledged = false;
@@ -1148,11 +1148,11 @@ pub fn broker_url(host: &str) -> String {
 pub fn settings<'a>(
     state: &'a PersistedState,
     url: &'a str,
-    device_id: &'a DeviceId,
+    node_id: &'a NodeId,
 ) -> BrokerSettings<'a> {
     BrokerSettings {
         url,
-        device_id,
+        node_id,
         username: state.provisioning.mqtt_user.as_deref(),
         password: state.provisioning.mqtt_pass.as_deref(),
     }

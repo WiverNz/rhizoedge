@@ -14,7 +14,7 @@ Make the home deployment supportable.
 
 ## Scope
 
-- systemd units for `mosquitto` and `edge-controller`
+- systemd units for `mosquitto` and `rhizo-hub`
 - Restart policies distinguishing clean exit from panic
 - `EnvironmentFile=` at mode 0600 for secrets
 - Journald log retention limits
@@ -51,7 +51,7 @@ installation documentation.
 ## Verification
 
 ```bash
-sudo systemctl status rhizo-edge
+sudo systemctl status rhizo-hub
 sudo reboot   # then verify recovery
 ```
 
@@ -66,7 +66,7 @@ sudo reboot   # then verify recovery
 ## Files likely affected
 
 ```text
-deploy/systemd/rhizo-edge.service
+deploy/systemd/rhizo-hub.service
 deploy/systemd/mosquitto.service
 docs/deployment/raspberry-pi.md
 ```

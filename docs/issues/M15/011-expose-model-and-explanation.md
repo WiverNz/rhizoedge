@@ -77,8 +77,8 @@ A `String` reason added here would be the first one in the project.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::hydration
-cargo test -p edge-controller hydration::explanation
+cargo test -p rhizo-hub api::hydration
+cargo test -p rhizo-hub hydration::explanation
 curl -s localhost:8080/api/v1/plants/monstera-01/hydration-model | jq
 curl -s localhost:8080/api/v1/plants/monstera-01/recommendation | jq .adaptive
 ```
@@ -99,9 +99,9 @@ curl -s localhost:8080/api/v1/plants/monstera-01/recommendation | jq .adaptive
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/hydration.rs
-crates/edge-controller/src/api/recommendation.rs
-crates/edge-controller/src/control/tick.rs
+crates/hub/src/api/hydration.rs
+crates/hub/src/api/recommendation.rs
+crates/hub/src/control/tick.rs
 crates/domain/src/recommend.rs
 docs/protocol/http-api-boundaries.md
 ```

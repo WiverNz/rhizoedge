@@ -1,22 +1,22 @@
-//! Device status, capabilities, LWT, and configuration.
+//! Node status, capabilities, LWT, and configuration.
 use super::{ActuatorKind, MeasurementKind, MeasurementPoint, SensorId};
 use alloc::{boxed::Box, collections::BTreeMap, string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 /// Online state. Unknown states fail decoding rather than imply health.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum DeviceStatusValue {
+pub enum NodeStatusValue {
     Online,
     Offline,
 }
-/// Device-declared power mode. Unknown values resolve conservatively to always-on.
+/// Node-declared power mode. Unknown values resolve conservatively to always-on.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PowerMode {
-    /// The device is expected to remain reachable.
+    /// The Node is expected to remain reachable.
     #[default]
     AlwaysOn,
-    /// The device intentionally sleeps between wake cycles.
+    /// The Node intentionally sleeps between wake cycles.
     Battery,
     /// A future mode, treated as [`PowerMode::AlwaysOn`].
     #[serde(other)]
@@ -31,7 +31,7 @@ impl PowerMode {
         }
     }
 }
-/// Why the device is awake.
+/// Why the Node is awake.
 ///
 /// Diagnostic only. Nothing decides anything from it - which is why an
 /// unrecognised value decodes to [`WakeReason::Unknown`] rather than failing:
@@ -58,10 +58,10 @@ pub enum WakeReason {
 pub struct PowerStatus {
     /// Actually applied mode.
     pub mode: PowerMode,
-    /// Relative interval until the next wake. Edge receipt time remains authoritative.
+    /// Relative interval until the next wake. Hub receipt time remains authoritative.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_interval_seconds: Option<u32>,
-    /// Device-clock diagnostic only; never a liveness or clock source.
+    /// Node-clock diagnostic only; never a liveness or clock source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_wake_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -99,7 +99,7 @@ pub enum WakeFailure {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct WakeReport {
     /// Timer wakes since the last cold boot. A gap between two reports is that
-    /// many wakes the edge never heard from.
+    /// many wakes the Hub never heard from.
     pub wake_count: u32,
     /// Earlier wakes since the cold boot that delivered no telemetry.
     #[serde(default)]
@@ -126,7 +126,7 @@ pub struct WakeReport {
     #[serde(default)]
     pub telemetry_acked: bool,
 }
-/// Connectivity as seen by the device.
+/// Connectivity as seen by the Node.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectivityMode {
@@ -172,9 +172,9 @@ pub struct ActuatorCapability {
     /** Health. */
     pub healthy: bool,
 }
-/// Device capability declaration. Empty actuators is valid.
+/// Node capability declaration. Empty actuators is valid.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct DeviceCapabilities {
+pub struct NodeCapabilities {
     #[serde(default)]
     /** Sensors. */
     pub sensors: Vec<SensorCapability>,
@@ -192,13 +192,13 @@ pub struct ReportedLimits {
     /** Daily ml. */
     pub max_daily_ml: f32,
 }
-/// Retained device status data.
+/// Retained Node status data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DeviceStatus {
-    /** Monotonic boot generation persisted by the device. */
+pub struct NodeStatus {
+    /** Monotonic boot generation persisted by the Node. */
     pub boot_generation: u64,
     /** Online/offline. */
-    pub status: DeviceStatusValue,
+    pub status: NodeStatusValue,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** LWT/shutdown reason. */
     pub reason: Option<String>,
@@ -224,14 +224,14 @@ pub struct DeviceStatus {
     /** Active policies per plant. */
     pub applied_policy_versions: BTreeMap<String, u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /** Device connectivity. */
+    /** Node connectivity. */
     pub connectivity: Option<Connectivity>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Advisory power declaration. Absence and unknown modes mean always-on. */
     pub power: Option<Box<PowerStatus>>,
     #[serde(default)]
     /** Declared capabilities. */
-    pub capabilities: DeviceCapabilities,
+    pub capabilities: NodeCapabilities,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Read-only hard limits. */
     pub limits: Option<ReportedLimits>,
@@ -246,14 +246,14 @@ pub enum StatusError {
 pub const SLEEP_WAKE_INTERVAL_MIN_SECONDS: u32 = 30;
 /// Longest relative wake interval a sleep announcement may declare.
 pub const SLEEP_WAKE_INTERVAL_MAX_SECONDS: u32 = 86_400;
-impl DeviceStatus {
+impl NodeStatus {
     /// Whether this status *claims* to be an intentional sleep.
     ///
     /// The claim alone opens nothing. Only
     /// [`Self::announced_sleep_interval_seconds`] decides whether a wake window
     /// may be opened, which is why the two are separate.
     pub fn announces_sleep(&self) -> bool {
-        self.status == DeviceStatusValue::Offline
+        self.status == NodeStatusValue::Offline
             && matches!(self.reason.as_deref(), Some("sleeping"))
     }
     /// The one place the sleep-announcement rule lives.
@@ -262,14 +262,14 @@ impl DeviceStatus {
     /// `sleeping`, carries a battery-mode `power` block, and declares a relative
     /// interval inside
     /// `SLEEP_WAKE_INTERVAL_MIN_SECONDS..=SLEEP_WAKE_INTERVAL_MAX_SECONDS`.
-    /// Every consumer -- the decoder, the edge registry, and later the firmware
+    /// Every consumer -- the decoder, the Hub registry, and later the firmware
     /// -- asks this function instead of re-deriving the rule, for the same
     /// reason there is one `validate_water_command`: a second copy that drifted
     /// would change which absences count as expected without anything turning
     /// red.
     ///
-    /// The interval is **relative**. No device timestamp is consulted here and
-    /// `expected_wake_ms` is never read, so a device with a wrong clock cannot
+    /// The interval is **relative**. No Node timestamp is consulted here and
+    /// `expected_wake_ms` is never read, so a Node with a wrong clock cannot
     /// widen its own window (SAFETY-021).
     pub fn announced_sleep_interval_seconds(&self) -> Option<u32> {
         if !self.announces_sleep() {
@@ -289,11 +289,11 @@ impl DeviceStatus {
     /// written before ADR-018, which declares nothing and must therefore change
     /// nothing. An unrecognised mode is *not* `None`: it is an explicit
     /// declaration that resolves to [`PowerMode::AlwaysOn`], because sleeping is
-    /// the branch that makes a device unreachable (SAFETY-012).
+    /// the branch that makes a Node unreachable (SAFETY-012).
     pub fn declared_power_mode(&self) -> Option<PowerMode> {
         self.power.as_deref().map(|power| power.mode.effective())
     }
-    /// Validates the bounded sleep announcement without consulting device time.
+    /// Validates the bounded sleep announcement without consulting Node time.
     pub fn validate(&self) -> Result<(), StatusError> {
         if self.announces_sleep() && self.announced_sleep_interval_seconds().is_none() {
             return Err(StatusError::SleepWakeInterval);
@@ -312,7 +312,7 @@ pub struct PumpConfig {
     /// run; the compile-time maximum applies with or without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_limit_seconds: Option<u32>,
-    /// Minimum pause between device runs, 0..=86400. Absent means none.
+    /// Minimum pause between Node runs, 0..=86400. Absent means none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown_seconds: Option<u32>,
 }
@@ -343,7 +343,7 @@ pub struct SensorConfig {
 /// Every field is optional and an **absent block means always-on**, so a v1
 /// configuration written before ADR-018 keeps its meaning exactly. An
 /// unrecognised `mode` resolves to always-on for the same reason the status side
-/// does: sleeping is the branch that makes a device unreachable, and uncertainty
+/// does: sleeping is the branch that makes a Node unreachable, and uncertainty
 /// must not take it (SAFETY-012).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PowerConfig {
@@ -351,7 +351,7 @@ pub struct PowerConfig {
     /** Desired mode. */
     pub mode: PowerMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    /** How long the device should sleep between wakes. */
+    /** How long the Node should sleep between wakes. */
     pub wake_interval_seconds: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** How long peripherals need after power-on before a reading is usable. */
@@ -368,10 +368,10 @@ impl PowerConfig {
         self.mode.effective()
     }
 }
-/// Retained desired device configuration.
+/// Retained desired Node configuration.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DeviceConfig {
-    /** Monotonic edge-owned version. */
+pub struct NodeConfig {
+    /** Monotonic Hub-owned version. */
     pub config_version: u32,
     /** Sampling interval. */
     pub telemetry_interval_seconds: u32,
@@ -402,7 +402,7 @@ pub enum ConfigError {
     /// `power.awake_budget_seconds` is outside 5..=300 (mqtt-v1.md §5.7).
     ///
     /// The floor matters: a budget short enough to end a wake before its
-    /// readings are published would be a device that samples nothing.
+    /// readings are published would be a Node that samples nothing.
     AwakeBudget,
 }
 /// Shortest peripheral warm-up a configuration may ask for.
@@ -413,7 +413,7 @@ pub const SENSOR_WARMUP_MAX_MS: u32 = 60_000;
 pub const AWAKE_BUDGET_MIN_SECONDS: u32 = 5;
 /// Longest idle awake budget a configuration may ask for.
 pub const AWAKE_BUDGET_MAX_SECONDS: u32 = 300;
-impl DeviceConfig {
+impl NodeConfig {
     /** Rejects, never clamps, invalid configuration. */
     pub fn validate(&self) -> Result<(), ConfigError> {
         if !(10..=3600).contains(&self.telemetry_interval_seconds) {
@@ -434,7 +434,7 @@ impl DeviceConfig {
         if !self.tank.min_percent.is_finite() || !(0.0..=100.0).contains(&self.tank.min_percent) {
             return Err(ConfigError::TankMinimum);
         }
-        // The bounds are the status side's, not a second copy: a device may not
+        // The bounds are the status side's, not a second copy: a Node may not
         // be *configured* to sleep for a duration it could not legally
         // *announce*, and one constant cannot drift from the other.
         if let Some(power) = self.power
@@ -480,7 +480,7 @@ mod tests {
     #[test]
     fn config_rejects_each_range_and_ignores_smuggling() {
         let json = r#"{"config_version":1,"telemetry_interval_seconds":300,"pump":{"ml_per_second":8.2,"enabled":true},"tank":{"min_percent":15},"sensors":{},"ntp_server":"bad","max_ml_per_run":9999}"#;
-        let c: DeviceConfig = serde_json::from_str(json).unwrap();
+        let c: NodeConfig = serde_json::from_str(json).unwrap();
         assert!(c.validate().is_ok());
         let mut x = c;
         x.telemetry_interval_seconds = 9;
@@ -500,9 +500,9 @@ mod tests {
     }
     #[test]
     fn status_without_actuators_is_normal() {
-        let s = DeviceStatus {
+        let s = NodeStatus {
             boot_generation: 1,
-            status: DeviceStatusValue::Online,
+            status: NodeStatusValue::Online,
             reason: None,
             firmware_version: None,
             protocol_version: Some(1),
@@ -513,12 +513,12 @@ mod tests {
             applied_policy_versions: BTreeMap::new(),
             connectivity: None,
             power: None,
-            capabilities: DeviceCapabilities::default(),
+            capabilities: NodeCapabilities::default(),
             limits: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
-            serde_json::from_str::<DeviceStatus>(&value)
+            serde_json::from_str::<NodeStatus>(&value)
                 .unwrap()
                 .capabilities
                 .actuators
@@ -538,9 +538,9 @@ mod tests {
             awake_ms: Some(4_120),
             cycle: None,
         };
-        let mut status = DeviceStatus {
+        let mut status = NodeStatus {
             boot_generation: 1,
-            status: DeviceStatusValue::Offline,
+            status: NodeStatusValue::Offline,
             reason: Some("sleeping".into()),
             firmware_version: None,
             protocol_version: Some(1),
@@ -551,7 +551,7 @@ mod tests {
             applied_policy_versions: BTreeMap::new(),
             connectivity: None,
             power: Some(Box::new(power)),
-            capabilities: DeviceCapabilities::default(),
+            capabilities: NodeCapabilities::default(),
             limits: None,
         };
         assert_eq!(status.validate(), Ok(()));
@@ -571,9 +571,9 @@ mod tests {
     /// resolves to an explicit always-on rather than to "declared nothing".
     #[test]
     fn a_sleep_claim_without_a_battery_declaration_opens_no_window() {
-        let mut status = DeviceStatus {
+        let mut status = NodeStatus {
             boot_generation: 1,
-            status: DeviceStatusValue::Offline,
+            status: NodeStatusValue::Offline,
             reason: Some("sleeping".into()),
             firmware_version: None,
             protocol_version: Some(1),
@@ -592,7 +592,7 @@ mod tests {
                 awake_ms: None,
                 cycle: None,
             })),
-            capabilities: DeviceCapabilities::default(),
+            capabilities: NodeCapabilities::default(),
             limits: None,
         };
         assert!(status.announces_sleep());
@@ -610,7 +610,7 @@ mod tests {
     #[test]
     fn a_pre_adr_018_status_declares_no_power_mode() {
         let json = r#"{"boot_generation":3,"status":"offline","reason":"connection_lost","protocol_version":1}"#;
-        let status: DeviceStatus = serde_json::from_str(json).unwrap();
+        let status: NodeStatus = serde_json::from_str(json).unwrap();
         assert_eq!(status.declared_power_mode(), None);
         assert_eq!(status.announced_sleep_interval_seconds(), None);
         assert!(!status.announces_sleep());
@@ -624,8 +624,8 @@ mod power_mode {
     use super::*;
     use alloc::format;
 
-    fn config() -> DeviceConfig {
-        DeviceConfig {
+    fn config() -> NodeConfig {
+        NodeConfig {
             config_version: 9,
             telemetry_interval_seconds: 900,
             pump: PumpConfig {
@@ -645,30 +645,30 @@ mod power_mode {
     #[test]
     fn an_absent_power_block_decodes_to_always_on() {
         let json = r#"{"config_version":9,"telemetry_interval_seconds":900,"pump":{"ml_per_second":8.2,"enabled":true},"tank":{"min_percent":15.0}}"#;
-        let decoded: DeviceConfig = serde_json::from_str(json).unwrap();
+        let decoded: NodeConfig = serde_json::from_str(json).unwrap();
         assert_eq!(decoded.power, None);
         assert_eq!(decoded.validate(), Ok(()));
         assert!(!serde_json::to_string(&decoded).unwrap().contains("power"));
     }
 
     /// An unrecognised mode resolves to always-on: sleeping is the branch that
-    /// makes a device unreachable, and uncertainty must not take it.
+    /// makes a Node unreachable, and uncertainty must not take it.
     #[test]
     fn an_unrecognised_mode_decodes_to_always_on() {
         let json = r#"{"config_version":9,"telemetry_interval_seconds":900,"pump":{"ml_per_second":8.2,"enabled":true},"tank":{"min_percent":15.0},"power":{"mode":"solar_only","wake_interval_seconds":5}}"#;
-        let decoded: DeviceConfig = serde_json::from_str(json).unwrap();
+        let decoded: NodeConfig = serde_json::from_str(json).unwrap();
         let power = decoded.power.unwrap();
         assert_eq!(power.mode, PowerMode::Unknown);
         assert_eq!(power.effective_mode(), PowerMode::AlwaysOn);
         assert_eq!(
             decoded.validate(),
             Ok(()),
-            "an always-on device has no wake interval to bound"
+            "an always-on Node has no wake interval to bound"
         );
     }
 
     /// Rejected, never clamped - and against the *same* bounds the status side
-    /// publishes, so a device cannot be configured to sleep for a duration it
+    /// publishes, so a Node cannot be configured to sleep for a duration it
     /// could not legally announce.
     #[test]
     fn a_wake_interval_outside_its_range_is_rejected_not_clamped() {

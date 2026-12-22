@@ -1,7 +1,7 @@
-"""Dashboard interaction checks with mocked Edge responses.
+"""Dashboard interaction checks with mocked Hub responses.
 
 Run in Windows Python. Only the static dashboard has to be served. Every API
-call is answered here, so no Edge, broker or device is involved.
+call is answered here, so no Hub, broker or Node is involved.
 
     python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
     python -X utf8 ui/rhizo-ui/tests/windows_interaction.py --cdp http://127.0.0.1:9333
@@ -38,8 +38,8 @@ def value(kind, t):
     return KINDS[kind][1] + (t // 10_000) % 7 / 2
 
 
-def device(name, **extra):
-    return {"device_id": name, "name": None, "status": "online", "connectivity": "connected", "stale": False,
+def node(name, **extra):
+    return {"node_id": name, "name": None, "status": "online", "connectivity": "connected", "stale": False,
             "last_seen_at": iso(int(time.time() * 1000)), "sample_age_seconds": 1,
             "firmware_version": "rhizo-node-0.1.0",
             "sensors": [{"sensor_id": "soil-1", "point": "soil-1", "kinds": list(KINDS), "healthy": True,
@@ -47,7 +47,7 @@ def device(name, **extra):
 
 
 def item(id, category, kind, origin, verification, start, **extra):
-    """A timeline entry as Edge sends it."""
+    """A timeline entry as Hub sends it."""
     end = extra.pop("end", None)
     return {"id": id, "source": "annotation", "category": category, "type": kind, "origin": origin,
             "verification": verification, "start": iso(start), "end": end and iso(end),
@@ -76,7 +76,7 @@ TYPES = [{"id": id, "label": label, "category": category, "icon": icon, "recorda
 
 
 def describe(row):
-    """Adds what Edge takes from its registry."""
+    """Adds what Hub takes from its registry."""
     kind = next((k for k in TYPES if k["id"] == row["type"]), None)
     if kind:
         row |= {"label": kind["label"], "icon": kind["icon"], "category": kind["category"],
@@ -86,7 +86,7 @@ def describe(row):
 
 def first_events():
     return [
-        item("pump:w-1", "automatic_watering", "pump_run", "edge_automation", "device_confirmed", AUTOMATIC,
+        item("pump:w-1", "automatic_watering", "pump_run", "hub_automation", "node_confirmed", AUTOMATIC,
              end=AUTOMATIC + 18_000, source="pump_ledger", time_basis="result_receipt", volume_ml=38.0,
              requested_ml=40.0, revision=None),
         item("0" * 8 + "-0000-7000-8000-" + "0" * 12, "suspected_watering", "suspected_watering", "detector",
@@ -95,17 +95,17 @@ def first_events():
                                        "temperature_change": 0.1, "scale": "uncalibrated"})]
 
 
-class Edge:
+class Hub:
     """A small stand-in for the REST API."""
 
     def __init__(self):
         self.queries, self.methods, self.writes, self.unsafe = [], set(), [], []
         self.items = first_events()
-        self.mode, self.slow_device = "ok", None
-        self.hub, self.renames = {"edge_id": "edge-1", "name": None}, []
+        self.mode, self.slow_node = "ok", None
+        self.hub, self.renames = {"hub_id": "hub-1", "name": None}, []
         self.complete_from, self.coarser = None, []
-        self.devices = [device("node-a"), device("node-b"), device("node-empty"),
-                        device("sim", firmware_version="0.1.0", status="offline", sensors=[
+        self.nodes = [node("node-a"), node("node-b"), node("node-empty"),
+                        node("sim", firmware_version="0.1.0", status="offline", sensors=[
                             {"sensor_id": "soil-0", "point": "default", "kinds": ["soil_moisture"], "healthy": True,
                              "present": True, "calibrated": True, "errors": 0}])]
 
@@ -129,10 +129,10 @@ class Edge:
                           "growth": {"total_bytes_after_1_year": 2.5e9, "per_day": [{"source": "raw_samples", "rows": 25920, "bytes": 13.7e6}]}})
         if url.path.endswith("/event-types"):
             return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply({"types": TYPES})
-        parts = url.path.split("/api/v1/devices")[-1].strip("/").split("/")
+        parts = url.path.split("/api/v1/nodes")[-1].strip("/").split("/")
         if parts == [""]:
-            return reply({"devices": self.devices} if self.mode == "old" else
-                         {"devices": self.devices, "edge_version": "9.8.7", "hub": self.hub})
+            return reply({"nodes": self.nodes} if self.mode == "old" else
+                         {"nodes": self.nodes, "hub_version": "9.8.7", "hub": self.hub})
         name, what = parts[0], parts[-1]
         now = int(time.time() * 1000)
         if what == "latest":
@@ -140,7 +140,7 @@ class Edge:
                 {"sensor_id": "soil-1", "point": "soil-1", "kind": k, "value": value(k, T0), "unit": unit,
                  "quality": "uncalibrated", "received_at": iso(T0), "age_seconds": (now - T0) / 1000}
                 for k, (unit, _) in KINDS.items()]
-            return reply({"device_id": name, "measurements": rows})
+            return reply({"node_id": name, "measurements": rows})
         if "annotations" in parts:
             return self.write(route, name, parts, query, reply)
         if what == "timeline":
@@ -167,7 +167,7 @@ class Edge:
                           "truncated": False, "measurements": rows})
         if self.mode == "old":
             return route.fulfill(status=404, body="", headers=CORS)
-        if name == self.slow_device:
+        if name == self.slow_node:
             time.sleep(1.5)
         reply(self.series(name, start, end, now))
 
@@ -181,17 +181,17 @@ class Edge:
         if parts == ["hub"]:
             self.hub["name"] = name
             return route.fulfill(status=200, headers=CORS, json=self.hub)
-        node = next(d for d in self.devices if d["device_id"] == parts[1])
+        node = next(d for d in self.nodes if d["node_id"] == parts[1])
         owner = node if len(parts) == 2 else next(c for c in node["capabilities"] if c["id"] == parts[3])
         owner["name"] = name
         route.fulfill(status=200, headers=CORS, json=node)
 
-    def write(self, route, device, parts, query, reply):
+    def write(self, route, node, parts, query, reply):
         method = route.request.method
         if method == "OPTIONS":
             return route.fulfill(status=204, headers=CORS)
         body = json.loads(route.request.post_data or "null")
-        self.writes.append((method, device, body or query))
+        self.writes.append((method, node, body or query))
         if self.mode == "conflict":
             return reply({"error": {"code": "revision_conflict", "message": "this event was changed in the meantime",
                                     "details": {}}}, 409)
@@ -250,15 +250,15 @@ class Edge:
         events = [{"t": SILENCE[0], "kind": "offline", "severity": "warning", "detail": {"reason": "connection_lost"},
                    "type": "offline", "category": "connectivity", "icon": "disconnected"},
                   {"t": SILENCE[1], "kind": "boot", "severity": "info", "detail": None,
-                   "type": "boot", "category": "device_lifecycle", "icon": "power"},
-                  {"t": SILENCE[1] + 200, "kind": "device_restart", "severity": "info", "detail": {"reason": "cold_boot"},
-                   "type": "device_restart", "category": "device_lifecycle", "icon": "restart"},
+                   "type": "boot", "category": "node_lifecycle", "icon": "power"},
+                  {"t": SILENCE[1] + 200, "kind": "node_restart", "severity": "info", "detail": {"reason": "cold_boot"},
+                   "type": "node_restart", "category": "node_lifecycle", "icon": "restart"},
                   {"t": SILENCE[1] + 400, "kind": "some_future_kind", "severity": "info", "detail": None,
                    "type": None, "category": "other", "icon": None},
                   {"t": SILENCE[1] + 600, "kind": "online", "severity": "info", "detail": None,
                    "type": "online", "category": "connectivity", "icon": "connected"},
-                  {"t": SILENCE[1] + 900, "kind": "device.reconciled", "severity": "info", "detail": {"events": 2},
-                   "type": "device.reconciled", "category": "recovery", "icon": "reconciled"}]
+                  {"t": SILENCE[1] + 900, "kind": "node.reconciled", "severity": "info", "detail": {"events": 2},
+                   "type": "node.reconciled", "category": "recovery", "icon": "reconciled"}]
         if self.mode == "old":
             events = [{k: v for k, v in e.items() if k not in ("type", "category", "icon")} for e in events]
         return {"as_of": iso(now), "start": iso(start), "end": iso(end), "bucket_seconds": step // 1000,
@@ -290,31 +290,31 @@ def background(page):
     return page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
 
 
-def check_ranges(page, edge):
+def check_ranges(page, hub):
     for minutes, name in ((15, "15 minutes"), (60, "1 hour"), (360, "6 hours"), (720, "12 hours"), (1440, "24 hours"),
                           (4320, "3 days"), (10080, "7 days"), (43200, "30 days"), (525600, "1 year")):
         click(page, name)
-        assert edge.queries[-1] == ("node-a", "series", {"minutes": str(minutes)}), edge.queries[-1]
+        assert hub.queries[-1] == ("node-a", "series", {"minutes": str(minutes)}), hub.queries[-1]
         expect(page.locator("path.line[d^=M]")).to_have_count(3)
         assert len(pressed(page)) == 1
     # Long ranges are averages of everything, so there is nothing to warn about.
     expect(page.locator(".banner")).to_have_count(0)
     expect(page.locator(".coverage")).to_be_empty()
     click(page, "30 days")
-    edge.coarser = [{"from": T0 - 30 * DAY, "to": T0 - 20 * DAY, "seconds": 900}]
-    edge.complete_from = iso(T0 - 25 * DAY)
+    hub.coarser = [{"from": T0 - 30 * DAY, "to": T0 - 20 * DAY, "seconds": 900}]
+    hub.complete_from = iso(T0 - 25 * DAY)
     click(page, "7 days")
     expect(page.locator(".banner")).to_contain_text("Partial history. Data before")
     expect(page.locator(".coverage")).to_contain_text("only 15 min averages with minimum and maximum are stored")
-    edge.coarser, edge.complete_from = [], None
+    hub.coarser, hub.complete_from = [], None
     click(page, "30 days")
     expect(page.locator(".banner")).to_have_count(0)
-    # Reduced points show their spread and the range survives a device change.
+    # Reduced points show their spread and the range survives a Node change.
     expect(page.locator("path.band[d^=M]")).to_have_count(3)
-    page.select_option("#device", "node-b")
+    page.select_option("#node", "node-b")
     settle(page)
-    assert edge.queries[-1] == ("node-b", "series", {"minutes": "43200"}) and pressed(page) == ["30d"]
-    page.select_option("#device", "node-a")
+    assert hub.queries[-1] == ("node-b", "series", {"minutes": "43200"}) and pressed(page) == ["30d"]
+    page.select_option("#node", "node-a")
     click(page, "1 hour")
 
 
@@ -325,8 +325,8 @@ def check_gaps(page):
     assert chart.locator(".gap").count() >= 2
     # One line section each before, between and after the two interruptions.
     assert chart.locator("path.line").get_attribute("d").count("M") == 3
-    # Four device events, a pump run and a suspicion. The boot row repeats the
-    # restart, and unknown kinds are not invented. On each chart the device
+    # Four Node events, a pump run and a suspicion. The boot row repeats the
+    # restart, and unknown kinds are not invented. On each chart the Node
     # events of the outage are one marker: three charts, three markers each.
     expect(page.locator("#events li")).to_have_count(6)
     expect(page.locator(".marker")).to_have_count(9)
@@ -336,11 +336,11 @@ def check_gaps(page):
     expect(chart).to_contain_text("Samples not plotted: 18 sensor faults")
 
 
-def check_device_events(page, url):
-    """Device events have their own categories, a group chip and one marker per outage."""
+def check_node_events(page, url):
+    """Node events have their own categories, a group chip and one marker per outage."""
     episode = page.locator(".chart").first.locator(".marker.episode")
     expect(episode).to_have_count(1)
-    expect(episode).to_have_class(re.compile(r"\bdevice_lifecycle\b"))
+    expect(episode).to_have_class(re.compile(r"\bnode_lifecycle\b"))
     episode.hover()
     tip = page.locator(".event-tip")
     expect(tip).to_contain_text("Restart")
@@ -359,32 +359,32 @@ def check_device_events(page, url):
     expect(pinned).to_be_visible()
     episode.click()
     expect(page.locator(".event-tip.pinned")).to_have_count(0)
-    # The list keeps every record and says why the device restarted.
+    # The list keeps every record and says why the Node restarted.
     expect(page.locator("#events")).to_contain_text("Restart reason: power-on or reset")
     expect(page.locator("#events")).to_contain_text("Offline for 6 min")
 
     # Groups toggle their categories; each category still has its own chip.
-    for group, name in (("watering", "Watering"), ("device", "Node")):
+    for group, name in (("watering", "Watering"), ("node", "Node")):
         expect(page.locator(f".chip-group.{group} .chip.group")).to_contain_text(name)
-    expect(page.locator(".chip-group.device .chip.sub")).to_have_count(3)
-    device = page.locator(".chip-group.device .chip.group")
-    device.click()
-    expect(device).to_have_attribute("aria-pressed", "false")
+    expect(page.locator(".chip-group.node .chip.sub")).to_have_count(3)
+    node = page.locator(".chip-group.node .chip.group")
+    node.click()
+    expect(node).to_have_attribute("aria-pressed", "false")
     expect(page.locator(".marker.episode")).to_have_count(0)
     expect(page.locator("#events li")).to_have_count(2)
     page.locator(".chip.sub.connectivity").click()
-    expect(device).to_have_attribute("aria-pressed", "mixed")
+    expect(node).to_have_attribute("aria-pressed", "mixed")
     # Remembered per category, as before.
     open_page(page, url)
-    expect(device).to_have_attribute("aria-pressed", "mixed")
-    device.click()
-    expect(device).to_have_attribute("aria-pressed", "true")
+    expect(node).to_have_attribute("aria-pressed", "mixed")
+    node.click()
+    expect(node).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".marker.episode")).to_have_count(3)
 
 
-def window_of(page, edge):
+def window_of(page, hub):
     """The exact window of the last response, from the shared time axis."""
-    query = edge.queries[-1][2]
+    query = hub.queries[-1][2]
     if "start" in query:
         return utc_ms(query["start"]), utc_ms(query["end"])
     end = int(time.time() * 1000)
@@ -397,8 +397,8 @@ def plot_box(page, n=0):
     return plot.bounding_box()
 
 
-def check_hover(page, edge):
-    start, end = window_of(page, edge)
+def check_hover(page, hub):
+    start, end = window_of(page, hub)
     box = plot_box(page)
     page.mouse.move(box["x"] + box["width"] * .9, box["y"] + 80)
     expect(page.locator(".tooltip")).to_have_count(3)
@@ -417,8 +417,8 @@ def check_hover(page, edge):
     expect(page.locator(".tooltip")).to_have_count(0)
 
 
-def check_zoom(page, edge):
-    start, end = window_of(page, edge)
+def check_zoom(page, hub):
+    start, end = window_of(page, hub)
     box = plot_box(page, 1)
     at = lambda share: box["x"] + box["width"] * share
     page.mouse.move(at(.8), box["y"] + 50)
@@ -428,27 +428,27 @@ def check_zoom(page, edge):
     page.mouse.move(at(.6), box["y"] + 50)
     page.mouse.up()
     settle(page)
-    a, b = window_of(page, edge)
+    a, b = window_of(page, hub)
     for got, share in ((a, .6), (b, .8)):
         assert abs(got - (start + (end - start) * share)) < 30_000, (got, share)
     click(page, "Reset zoom")
-    assert edge.queries[-1][2] == {"minutes": "60"}
+    assert hub.queries[-1][2] == {"minutes": "60"}
     # Measured again: the click may have scrolled the page in a short window.
     box = plot_box(page, 1)
     # A click is not a zoom, and a fixed range leads back to live data.
-    count = len(edge.queries)
+    count = len(hub.queries)
     page.mouse.click(at(.5), box["y"] + 50)
-    assert len(edge.queries) == count
+    assert len(hub.queries) == count
     page.mouse.move(at(.2), box["y"] + 50)
     page.mouse.down()
     page.mouse.move(at(.4), box["y"] + 50, steps=3)
     page.mouse.up()
     click(page, "Return to live")
-    assert edge.queries[-1][2] == {"minutes": "60"} and pressed(page) == ["1h"]
+    assert hub.queries[-1][2] == {"minutes": "60"} and pressed(page) == ["1h"]
     page.mouse.move(5, 5)
 
 
-def check_keyboard(page, edge):
+def check_keyboard(page, hub):
     plot = page.locator(".plot").first
     plot.focus()
     page.keyboard.press("End")
@@ -460,27 +460,27 @@ def check_keyboard(page, edge):
         page.keyboard.press("Shift+ArrowLeft")
     page.keyboard.press("Enter")
     settle(page)
-    a, b = window_of(page, edge)
+    a, b = window_of(page, hub)
     assert (a, b) == (T0 - 310_000, T0 - 10_000), (iso(a), iso(b))
     expect(plot).to_be_focused()
     page.keyboard.press("Escape")
     settle(page)
-    assert edge.queries[-1][2] == {"minutes": "60"}
+    assert hub.queries[-1][2] == {"minutes": "60"}
     page.keyboard.press("+")
     settle(page)
-    a, b = window_of(page, edge)
+    a, b = window_of(page, hub)
     assert abs((b - a) - 30 * MIN) < 1000
     page.keyboard.press("Escape")
     settle(page)
     plot.blur()
 
 
-def check_saved_range(page, edge):
+def check_saved_range(page, hub):
     def reload_with(query):
-        edge.queries.clear()
+        hub.queries.clear()
         page.reload()
         settle(page)
-        assert edge.queries[0] == ("node-a", "series", query), edge.queries
+        assert hub.queries[0] == ("node-a", "series", query), hub.queries
 
     for bad in ("not JSON", '{"minutes":45}', '{"minutes":60,"custom":[42,1]}',
                 '{"minutes":60,"custom":[0,9223372036854775807]}'):
@@ -490,7 +490,7 @@ def check_saved_range(page, edge):
     click(page, "7 days")
     page.locator(".plot").first.press("+")
     settle(page)
-    assert "start" in edge.queries[-1][2]
+    assert "start" in hub.queries[-1][2]
     reload_with({"minutes": "10080"})
     assert pressed(page) == ["7d"]
     page.select_option("#zone", "utc")
@@ -506,7 +506,7 @@ def check_saved_range(page, edge):
     click(page, "1 hour")
 
 
-def check_custom(page, edge):
+def check_custom(page, hub):
     page.select_option("#zone", "utc")
     page.get_by_role("button", name="Custom").click()
     page.get_by_label("From").fill("2026-03-02T10:00")
@@ -516,7 +516,7 @@ def check_custom(page, edge):
     page.get_by_label("To", exact=True).fill("2026-03-09T10:00")
     page.get_by_role("button", name="Apply").click()
     settle(page)
-    assert edge.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
+    assert hub.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
     expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 UTC to Mar 9, 10:00:00 UTC")
     assert page.locator(".x-axis").first.locator("span").first.inner_text() == "Mar 4"
     page.select_option("#zone", "local")
@@ -550,7 +550,7 @@ def row(page, text):
     return page.locator("#events li").filter(has_text=text)
 
 
-def check_events(page, edge, url):
+def check_events(page, hub, url):
     click(page, "1 hour")
     # The pump's own record: shown as an interval, and not editable.
     pump = row(page, "Automatic watering")
@@ -567,7 +567,7 @@ def check_events(page, edge, url):
     page.mouse.move(5, 5)
 
     # Click a time on a chart, then record what happened.
-    start, end = window_of(page, edge)
+    start, end = window_of(page, hub)
     box = plot_box(page)
     page.mouse.click(box["x"] + box["width"] * .4, box["y"] + 90)
     add = page.locator(".pin")
@@ -584,8 +584,8 @@ def check_events(page, edge, url):
     form.locator("[name=note]").fill("watering can")
     form.get_by_role("button", name="Save").click()
     expect(form).to_have_count(0)
-    method, device, body = edge.writes[-1]
-    assert (method, device, body["type"], body["volume_ml"]) == ("POST", "node-a", "external_watering", 250)
+    method, node, body = hub.writes[-1]
+    assert (method, node, body["type"], body["volume_ml"]) == ("POST", "node-a", "external_watering", 250)
     assert abs(utc_ms(body["start"]) - (start + (end - start) * .4)) < 20_000
     assert utc_ms(body["end"]) - utc_ms(body["start"]) == 90_000
     assert (body["uncertainty_seconds"], body["sensor_id"], body["note"]) == (1800, "soil-1", "watering can")
@@ -601,18 +601,18 @@ def check_events(page, edge, url):
     form.get_by_role("button", name="Save").click()
     expect(form.get_by_role("alert")).to_have_text("The amount must be a number above 0.")
     form.locator("[name=volume]").fill("300")
-    edge.mode = "conflict"
+    hub.mode = "conflict"
     form.get_by_role("button", name="Save").click()
     expect(form.get_by_role("alert")).to_contain_text("changed in the meantime")
-    edge.mode = "ok"
+    hub.mode = "ok"
     form.get_by_role("button", name="Save").click()
     expect(form).to_have_count(0)
-    edited = edge.writes[-1][2]
+    edited = hub.writes[-1][2]
     assert edited["start"] == body["start"], "an untouched time keeps its milliseconds"
     expect(own).to_contain_text("300 mL")
     own.get_by_role("button", name="Edit").click()
     form.get_by_role("button", name="Delete").click()
-    assert edge.writes[-1][0] == "PUT", "the first click only asks"
+    assert hub.writes[-1][0] == "PUT", "the first click only asks"
     form.get_by_role("button", name="Really delete?").click()
     expect(own).to_have_count(0)
 
@@ -628,11 +628,11 @@ def check_events(page, edge, url):
     form.locator("[name=start]").fill("2026-03-02T10:15:30")
     form.get_by_role("button", name="Save").click()
     expect(form).to_have_count(0)
-    assert edge.writes[-1][2]["start"] == "2026-03-02T10:15:30.000Z"
+    assert hub.writes[-1][2]["start"] == "2026-03-02T10:15:30.000Z"
     page.select_option("#zone", "local")
-    edge.items.pop()
+    hub.items.pop()
 
-    # Types, names and details come from Edge. Unknown categories still work.
+    # Types, names and details come from Hub. Unknown categories still work.
     page.get_by_role("button", name="Add event", exact=True).click()
     labels = form.locator("[name=type] option").all_inner_texts()
     assert labels == [k["label"] for k in TYPES if k["recordable"]], labels
@@ -644,7 +644,7 @@ def check_events(page, edge, url):
     form.locator("[name='details.hail']").select_option("yes")
     form.get_by_role("button", name="Save").click()
     expect(form).to_have_count(0)
-    assert edge.writes[-1][2]["details"] == {"wind_kmh": 85.5, "hail": "yes"}
+    assert hub.writes[-1][2]["details"] == {"wind_kmh": 85.5, "hail": "yes"}
     storm = row(page, "Storm")
     expect(storm).to_contain_text("hail: yes, wind_kmh: 85.5")
     expect(page.locator(".marker.weather")).to_have_count(3)
@@ -652,7 +652,7 @@ def check_events(page, edge, url):
     expect(form.locator("[name='details.wind_kmh']")).to_have_value("85.5")
     expect(form.locator("[name='details.hail']")).to_have_value("yes")
     page.keyboard.press("Escape")
-    edge.items.pop()
+    hub.items.pop()
     for kind, details in (("plant_moved", {"to_location": "balcony"}), ("meteor", None)):
         page.get_by_role("button", name="Add event", exact=True).click()
         form.locator("[name=type]").select_option(kind)
@@ -660,19 +660,19 @@ def check_events(page, edge, url):
             form.locator("[name='details.to_location']").fill("balcony")
         form.get_by_role("button", name="Save").click()
         expect(form).to_have_count(0)
-        assert edge.writes[-1][2]["type"] == kind and edge.writes[-1][2]["details"] == details
+        assert hub.writes[-1][2]["type"] == kind and hub.writes[-1][2]["details"] == details
         expect(row(page, "Plant moved" if details else "Meteor shower")).to_have_count(1)
-        edge.items.pop()
+        hub.items.pop()
 
     # Escape leaves the form without saving.
-    count = len(edge.writes)
+    count = len(hub.writes)
     page.locator(".plot").first.focus()
     page.keyboard.press("End")
     page.keyboard.press("a")
     expect(form).to_be_visible()
     page.keyboard.press("Escape")
     expect(form).to_have_count(0)
-    assert len(edge.writes) == count
+    assert len(hub.writes) == count
 
     # A suspicion stays one until it is classified, and that can be undone.
     guess = row(page, "Moisture went from 17.2 to 21.0")
@@ -701,40 +701,40 @@ def check_events(page, edge, url):
     chip.click()
     expect(page.locator(".marker.automatic_watering")).to_have_count(3)
 
-    # A long range merges what would overlap, and other devices have their own.
+    # A long range merges what would overlap, and other Nodes have their own.
     click(page, "30 days")
     expect(page.locator(".chart").first.locator(".marker")).to_have_count(1)
-    # The outage's four device events, the pump run and the suspicion, less the
+    # The outage's four Node events, the pump run and the suspicion, less the
     # boot row that repeats the restart.
     expect(page.locator(".marker small").first).to_have_text("5")
-    page.select_option("#device", "node-b")
+    page.select_option("#node", "node-b")
     expect(page.locator("#events")).not_to_contain_text("Automatic watering")
-    page.select_option("#device", "node-a")
+    page.select_option("#node", "node-a")
     click(page, "1 hour")
 
 
-def check_export(page, edge, saves_files):
+def check_export(page, hub, saves_files):
     if saves_files:
         with page.expect_download() as caught:
             page.get_by_role("button", name="Export CSV").click()
         assert re.fullmatch(r"rhizo-node-a-\d{8}T\d{6}Z-\d{8}T\d{6}Z\.csv", caught.value.suggested_filename)
-        name, what, query = edge.queries[-1]
+        name, what, query = hub.queries[-1]
         assert (name, what) == ("node-a", "export") and utc_ms(query["end"]) - utc_ms(query["start"]) == 60 * MIN
         with page.expect_download() as caught:
             page.get_by_role("button", name="Export events").click()
         assert caught.value.suggested_filename.startswith("rhizo-events-node-a-")
-        assert edge.queries[-1][1] == "events"
-    edge.mode = "no-export"
+        assert hub.queries[-1][1] == "events"
+    hub.mode = "no-export"
     page.locator(".export:enabled").click(timeout=70000)
     expect(page.get_by_role("alert")).to_have_text("Export failed · Hub: series query failed")
-    edge.mode = "ok"
+    hub.mode = "ok"
 
 
-def check_refresh(page, edge, url):
+def check_refresh(page, hub, url):
     expect(page.locator("#refresh")).to_have_value("10")
     page.select_option("#refresh", "5")
     # The first refresh may still follow the old schedule. Time the ones after it.
-    count = lambda: sum(q[1] == "series" for q in edge.queries)
+    count = lambda: sum(q[1] == "series" for q in hub.queries)
     seen, start = [count()], time.time()
     while len(seen) < 4:
         page.wait_for_timeout(100)
@@ -752,30 +752,30 @@ def check_refresh(page, edge, url):
     expect(page.locator("#storage")).to_contain_text("about 2.5 GB")
 
 
-def check_devices(page, edge):
-    page.select_option("#device", "node-empty")
+def check_nodes(page, hub):
+    page.select_option("#node", "node-empty")
     expect(page.locator(".empty")).to_have_count(3)
-    page.select_option("#device", "sim")
+    page.select_option("#node", "sim")
     settle(page)
     expect(page.locator(".status")).to_contain_text("Offline")
     expect(page.locator(".status")).to_contain_text("Simulated")
     expect(page.locator(".card")).to_have_count(3)
     expect(page.locator(".card").nth(2)).to_contain_text("no such sensor")
-    # A late answer for one device must not replace the next one's data.
-    edge.slow_device = "node-b"
-    page.select_option("#device", "node-b")
-    page.select_option("#device", "node-empty")
+    # A late answer for one Node must not replace the next one's data.
+    hub.slow_node = "node-b"
+    page.select_option("#node", "node-b")
+    page.select_option("#node", "node-empty")
     page.wait_for_timeout(2500)
     expect(page.locator(".empty")).to_have_count(3)
-    edge.slow_device = None
-    page.select_option("#device", "node-a")
+    hub.slow_node = None
+    page.select_option("#node", "node-a")
     expect(page.locator("path.line[d^=M]")).to_have_count(3)
     expect(page.locator(".status")).to_contain_text("Hardware")
 
 
-def check_names(page, edge):
+def check_names(page, hub):
     """Names are labels: the ids stay visible and every request uses them."""
-    edge.devices[0]["capabilities"] = [{"id": "soil-1", "name": None, "class": "sensor", "point": "soil-1",
+    hub.nodes[0]["capabilities"] = [{"id": "soil-1", "name": None, "class": "sensor", "point": "soil-1",
                                         "kinds": ["soil_moisture"]}]
     panel = page.locator(".names")
     panel.locator("summary").click()
@@ -792,10 +792,10 @@ def check_names(page, edge):
         form.locator("button").click()
         expect(panel.locator("form").nth(row).locator("input")).to_have_value(name)
         expect(panel.locator("form").nth(row).locator("button")).to_be_disabled(timeout=25000)
-    assert [r[0] for r in edge.renames] == ["/api/v1/hub", "/api/v1/devices/node-a",
-                                            "/api/v1/devices/node-a/components/soil-1"], edge.renames
+    assert [r[0] for r in hub.renames] == ["/api/v1/hub", "/api/v1/nodes/node-a",
+                                            "/api/v1/nodes/node-a/components/soil-1"], hub.renames
     expect(page.locator(".top small")).to_contain_text("Home")
-    expect(page.locator("#device option").first).to_contain_text("Kitchen (node-a)")
+    expect(page.locator("#node option").first).to_contain_text("Kitchen (node-a)")
     expect(page.locator(".card").first).to_contain_text("Basil (soil-1)")
     form = panel.locator("form").first
     form.locator("input").fill("bad")
@@ -809,51 +809,51 @@ def check_names(page, edge):
     expect(page.locator(".top small")).not_to_contain_text("Home", timeout=25000)
 
 
-def check_reconnect(page, edge):
-    edge.mode = "down"
+def check_reconnect(page, hub):
+    hub.mode = "down"
     banner = page.get_by_role("status").first
     expect(banner).to_contain_text("Showing the last data received", timeout=25000)
     expect(page.locator("path.line[d^=M]")).to_have_count(3)
-    edge.mode = "ok"
+    hub.mode = "ok"
     expect(page.get_by_role("status")).to_have_count(0, timeout=25000)
 
 
-def check_older_edge(page, edge, url):
-    edge.mode = "old"
+def check_older_hub(page, hub, url):
+    hub.mode = "old"
     open_page(page, url)
     expect(page.locator(".top small")).to_contain_text("Hub unknown")
-    assert [q[1] for q in edge.queries[-2:]] == ["series", "history"]
+    assert [q[1] for q in hub.queries[-2:]] == ["series", "history"]
     for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True),
                       ("Export events", True)):
         assert page.get_by_role("button", name=name).is_disabled() == off, name
     assert page.get_by_role("button", name="Add event", exact=True).is_disabled()
     click(page, "15 minutes")
-    assert edge.queries[-1][1:] == ("history", {"minutes": "15"})
+    assert hub.queries[-1][1:] == ("history", {"minutes": "15"})
     expect(page.locator("path.line[d^=M]")).to_have_count(3)
-    edge.mode = "ok"
+    hub.mode = "ok"
 
 
 def run(page, url, saves_files):
-    edge, errors = Edge(), []
+    hub, errors = Hub(), []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route(re.compile(r".*/(api/v1/(devices|event-types|storage|hub)|health/live).*"), edge.handle)
+    page.route(re.compile(r".*/(api/v1/(nodes|event-types|storage|hub)|health/live).*"), hub.handle)
     open_page(page, url)
     expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9a-z.]+)? · Hub v9\.8\.7"))
-    assert page.locator("#device").input_value() == "node-a"
+    assert page.locator("#node").input_value() == "node-a"
     for name, check in (
-            ("ranges", lambda: check_ranges(page, edge)), ("gaps and events", lambda: check_gaps(page)),
-            ("device events", lambda: check_device_events(page, url)),
-            ("hover", lambda: check_hover(page, edge)), ("zoom", lambda: check_zoom(page, edge)),
-            ("keyboard", lambda: check_keyboard(page, edge)), ("saved range", lambda: check_saved_range(page, edge)),
-            ("custom range", lambda: check_custom(page, edge)),
-            ("events", lambda: check_events(page, edge, url)), ("settings", lambda: check_settings(page, url)), ("refresh and storage", lambda: check_refresh(page, edge, url)), ("devices", lambda: check_devices(page, edge)),
-            ("names", lambda: check_names(page, edge)),
-            ("reconnect", lambda: check_reconnect(page, edge)),
-            ("export", lambda: check_export(page, edge, saves_files)),
-            ("older Edge", lambda: check_older_edge(page, edge, url))):
+            ("ranges", lambda: check_ranges(page, hub)), ("gaps and events", lambda: check_gaps(page)),
+            ("Node events", lambda: check_node_events(page, url)),
+            ("hover", lambda: check_hover(page, hub)), ("zoom", lambda: check_zoom(page, hub)),
+            ("keyboard", lambda: check_keyboard(page, hub)), ("saved range", lambda: check_saved_range(page, hub)),
+            ("custom range", lambda: check_custom(page, hub)),
+            ("events", lambda: check_events(page, hub, url)), ("settings", lambda: check_settings(page, url)), ("refresh and storage", lambda: check_refresh(page, hub, url)), ("nodes", lambda: check_nodes(page, hub)),
+            ("names", lambda: check_names(page, hub)),
+            ("reconnect", lambda: check_reconnect(page, hub)),
+            ("export", lambda: check_export(page, hub, saves_files)),
+            ("older Hub", lambda: check_older_hub(page, hub, url))):
         check()
         print("ok", name)
-    assert not edge.unsafe, f"writes outside annotations: {edge.unsafe}"
+    assert not hub.unsafe, f"writes outside annotations: {hub.unsafe}"
     assert not errors, errors
 
 

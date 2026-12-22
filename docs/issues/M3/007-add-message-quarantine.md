@@ -1,11 +1,11 @@
 # Issue M3-007 - Implement bounded, rate-limited message quarantine
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-006, M3-003
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-006, M3-003
 
 ## Context
 
 Protocol section 10 requires malformed messages to be quarantined for
-inspection. Failure-model 1.5 adds the constraint that a device flooding
+inspection. Failure-model 1.5 adds the constraint that a Node flooding
 malformed payloads must not fill the disk.
 
 ## Goal
@@ -16,7 +16,7 @@ Store malformed messages for inspection without unbounded growth.
 
 - Write to `quarantined_messages` with topic, first 1 KiB of payload, error, timestamp
 - Cap at 1000 rows, evicting oldest
-- Rate limit: 10 quarantine writes per minute per device
+- Rate limit: 10 quarantine writes per minute per Node
 - Rate-limited messages counted but not stored
 - Pipeline continues after a quarantine
 
@@ -44,14 +44,14 @@ message into an outage.
 - [x] Invalid JSON is quarantined with its topic and error.
 - [x] Payloads are truncated to 1 KiB.
 - [x] The table never exceeds 1000 rows.
-- [x] More than 10 malformed messages per minute from one device are counted but not stored.
+- [x] More than 10 malformed messages per minute from one Node are counted but not stored.
 - [x] A valid message following a quarantined one is processed normally.
 - [x] `mqtt_decode_errors_total` increments regardless of rate limiting.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller quarantine::
+cargo test -p rhizo-hub quarantine::
 cargo test --test integration malformed_payload
 ```
 
@@ -69,6 +69,6 @@ cargo test --test integration malformed_payload
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/pipeline/quarantine.rs
+crates/hub/src/pipeline/quarantine.rs
 crates/storage/src/repo/quarantine.rs
 ```

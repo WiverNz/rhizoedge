@@ -29,8 +29,8 @@ pub mod topic;
 pub mod validation;
 
 pub use envelope::{DecodeError, EncodeError, Envelope, MessageKind};
-pub use ids::{BootId, CommandId, DeviceId, EventId, MessageId};
-pub use safety::{CommandVerdict, DeviceGuardState, validate_water_command};
+pub use ids::{BootId, CommandId, EventId, MessageId, NodeId};
+pub use safety::{CommandVerdict, NodeGuardState, validate_water_command};
 pub use time::UtcMillis;
 pub use topic::{Qos, Topic, TopicMetadata};
 

@@ -8,7 +8,7 @@ pub enum Inbound {
     Connected,
     /// The session dropped.
     Disconnected,
-    /// A publish arrived on a topic the device subscribed to.
+    /// A publish arrived on a topic the Node subscribed to.
     Message {
         /// The parsed topic, or `None` when it is not a v1 topic at all.
         topic: Option<Topic>,
@@ -18,7 +18,7 @@ pub enum Inbound {
     /// The broker acknowledged one of our publishes.
     ///
     /// **Not delivery.** QoS 1 is hop by hop; this says the broker has the
-    /// message, not that the edge committed it. Only `command.result.ack`
+    /// message, not that the Hub committed it. Only `command.result.ack`
     /// retires a result, and only `event.ack` retires buffered history.
     PublishAcknowledged(u32),
 }

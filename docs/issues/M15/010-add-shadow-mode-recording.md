@@ -72,8 +72,8 @@ reasons)`, not on every tick, and let retention bound the rest.
 ## Verification
 
 ```bash
-cargo test -p edge-controller hydration::shadow
-cargo test -p edge-controller no_commands_in_shadow
+cargo test -p rhizo-hub hydration::shadow
+cargo test -p rhizo-hub no_commands_in_shadow
 curl -s localhost:8080/api/v1/plants/monstera-01/hydration-model/observations | jq
 ```
 
@@ -92,8 +92,8 @@ curl -s localhost:8080/api/v1/plants/monstera-01/hydration-model/observations | 
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/plant/hydration/shadow.rs
-crates/edge-controller/src/api/hydration.rs
-crates/edge-controller/src/control/tick.rs
+crates/hub/src/plant/hydration/shadow.rs
+crates/hub/src/api/hydration.rs
+crates/hub/src/control/tick.rs
 docs/protocol/http-api-boundaries.md
 ```

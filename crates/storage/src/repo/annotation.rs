@@ -1,10 +1,10 @@
 //! Timeline annotations, and read-only access to the pump history they sit next to.
 //!
-//! Nothing here writes to the watering ledger, the command tables or the device
+//! Nothing here writes to the watering ledger, the command tables or the Node
 //! event log. An annotation says what a person or the detector believes. Those
 //! tables say what the hardware reported.
 #![allow(missing_docs)]
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 use sqlx::{Row as _, Sqlite, Transaction, sqlite::SqliteRow};
 
 /// The longest span plus uncertainty a stored row can have, so a window query
@@ -31,7 +31,7 @@ pub struct Content {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Annotation {
     pub annotation_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub origin: String,
     pub evidence_json: Option<String>,
     pub content: Content,
@@ -60,7 +60,7 @@ pub struct Revision {
 fn from_row(row: &SqliteRow) -> Annotation {
     Annotation {
         annotation_id: row.get("annotation_id"),
-        device_id: row.get("device_id"),
+        node_id: row.get("node_id"),
         origin: row.get("origin"),
         evidence_json: row.get("evidence_json"),
         content: Content {
@@ -111,9 +111,9 @@ async fn record(
 /// Stores a new annotation. `false` when the id already exists, so a repeated
 /// request cannot create a second event.
 pub async fn create(
-    db: &EdgeDb,
+    db: &HubDb,
     id: &str,
-    device: &str,
+    node: &str,
     content: &Content,
     evidence_json: Option<&str>,
     now: i64,
@@ -121,11 +121,11 @@ pub async fn create(
     let mut tx = db.begin().await?;
     let (sensor, point) = content.sensor.clone().unzip();
     let row = sqlx::query(
-        "INSERT INTO annotations(annotation_id,device_id,plant_id,sensor_id,point,event_type,origin,verification,started_at,ended_at,uncertainty_ms,volume_ml,note,evidence_json,created_at,updated_at,details_json)
+        "INSERT INTO annotations(annotation_id,node_id,plant_id,sensor_id,point,event_type,origin,verification,started_at,ended_at,uncertainty_ms,volume_ml,note,evidence_json,created_at,updated_at,details_json)
          VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?15,?16) ON CONFLICT(annotation_id) DO NOTHING RETURNING *",
     )
     .bind(id)
-    .bind(device)
+    .bind(node)
     .bind(&content.plant_id)
     .bind(sensor)
     .bind(point)
@@ -152,8 +152,8 @@ pub async fn create(
 /// Replaces the content if `revision` is still current. `content` of `None`
 /// marks the row deleted and keeps what it said.
 pub async fn change(
-    db: &EdgeDb,
-    device: &str,
+    db: &HubDb,
+    node: &str,
     id: &str,
     revision: i64,
     content: Option<&Content>,
@@ -165,7 +165,7 @@ pub async fn change(
         let (sensor, point) = c.sensor.clone().unzip();
         sqlx::query(
             "UPDATE annotations SET event_type=?,verification=?,plant_id=?,sensor_id=?,point=?,started_at=?,ended_at=?,uncertainty_ms=?,volume_ml=?,note=?,details_json=?,updated_at=?,revision=revision+1
-             WHERE annotation_id=? AND device_id=? AND revision=? AND deleted_at IS NULL RETURNING *",
+             WHERE annotation_id=? AND node_id=? AND revision=? AND deleted_at IS NULL RETURNING *",
         )
         .bind(&c.event_type)
         .bind(&c.verification)
@@ -182,14 +182,14 @@ pub async fn change(
     } else {
         sqlx::query(
             "UPDATE annotations SET deleted_at=?,updated_at=?,revision=revision+1
-             WHERE annotation_id=? AND device_id=? AND revision=? AND deleted_at IS NULL RETURNING *",
+             WHERE annotation_id=? AND node_id=? AND revision=? AND deleted_at IS NULL RETURNING *",
         )
         .bind(now)
         .bind(now)
     };
     let row = query
         .bind(id)
-        .bind(device)
+        .bind(node)
         .bind(revision)
         .fetch_optional(&mut *tx)
         .await
@@ -201,26 +201,26 @@ pub async fn change(
         return Ok(Change::Saved(row));
     }
     tx.rollback().await.map_err(StorageError::from_sqlx)?;
-    Ok(match get(db, device, id).await? {
+    Ok(match get(db, node, id).await? {
         Some(row) => Change::Conflict(row),
         None => Change::NotFound,
     })
 }
 
 /// One annotation that has not been deleted.
-pub async fn get(db: &EdgeDb, device: &str, id: &str) -> Result<Option<Annotation>, StorageError> {
+pub async fn get(db: &HubDb, node: &str, id: &str) -> Result<Option<Annotation>, StorageError> {
     let row = sqlx::query(
-        "SELECT * FROM annotations WHERE annotation_id=? AND device_id=? AND deleted_at IS NULL",
+        "SELECT * FROM annotations WHERE annotation_id=? AND node_id=? AND deleted_at IS NULL",
     )
     .bind(id)
-    .bind(device)
+    .bind(node)
     .fetch_optional(db.pool())
     .await
     .map_err(StorageError::from_sqlx)?;
     Ok(row.as_ref().map(from_row))
 }
 
-pub async fn revisions(db: &EdgeDb, id: &str) -> Result<Vec<Revision>, StorageError> {
+pub async fn revisions(db: &HubDb, id: &str) -> Result<Vec<Revision>, StorageError> {
     let rows = sqlx::query(
         "SELECT revision,action,at,snapshot_json FROM annotation_revisions WHERE annotation_id=? ORDER BY revision DESC LIMIT 100",
     )
@@ -241,19 +241,19 @@ pub async fn revisions(db: &EdgeDb, id: &str) -> Result<Vec<Revision>, StorageEr
 
 /// Annotations that touch a window, newest first. Dismissed ones are included.
 pub async fn in_window(
-    db: &EdgeDb,
-    device: &str,
+    db: &HubDb,
+    node: &str,
     (start, end): (i64, i64),
     limit: i64,
 ) -> Result<Vec<Annotation>, StorageError> {
     let rows = sqlx::query(
-        "SELECT * FROM annotations WHERE device_id=?1 AND deleted_at IS NULL
+        "SELECT * FROM annotations WHERE node_id=?1 AND deleted_at IS NULL
          AND started_at BETWEEN ?2-?5 AND ?3+?5
          AND started_at-coalesce(uncertainty_ms,0)<=?3
          AND coalesce(ended_at,started_at)+coalesce(uncertainty_ms,0)>=?2
          ORDER BY started_at DESC,annotation_id LIMIT ?4",
     )
-    .bind(device)
+    .bind(node)
     .bind(start)
     .bind(end)
     .bind(limit)
@@ -264,18 +264,18 @@ pub async fn in_window(
     Ok(rows.iter().map(from_row).collect())
 }
 
-/// Whether a device has ever declared or used this sensor and point.
+/// Whether a Node has ever declared or used this sensor and point.
 pub async fn sensor_known(
-    db: &EdgeDb,
-    device: &str,
+    db: &HubDb,
+    node: &str,
     sensor: &str,
     point: &str,
 ) -> Result<bool, StorageError> {
     sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM device_capabilities WHERE device_id=?1 AND capability_id=?2 AND point=?3)
-             OR EXISTS(SELECT 1 FROM measurements WHERE device_id=?1 AND point=?3 AND sensor_id=?2)",
+        "SELECT EXISTS(SELECT 1 FROM node_capabilities WHERE node_id=?1 AND capability_id=?2 AND point=?3)
+             OR EXISTS(SELECT 1 FROM measurements WHERE node_id=?1 AND point=?3 AND sensor_id=?2)",
     )
-    .bind(device)
+    .bind(node)
     .bind(sensor)
     .bind(point)
     .fetch_one(db.pool())
@@ -283,18 +283,18 @@ pub async fn sensor_known(
     .map_err(StorageError::from_sqlx)
 }
 
-/// The one live plant bound to a device, or to one of its sensors. `None` when
+/// The one live plant bound to a Node, or to one of its sensors. `None` when
 /// there is no plant or more than one, because guessing would misattribute.
 pub async fn bound_plant(
-    db: &EdgeDb,
-    device: &str,
+    db: &HubDb,
+    node: &str,
     sensor: Option<&str>,
 ) -> Result<Option<String>, StorageError> {
     let mut plants: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT b.plant_id FROM sensor_bindings b JOIN plants p ON p.plant_id=b.plant_id
-         WHERE b.device_id=?1 AND p.deleted_at IS NULL AND (?2 IS NULL OR b.sensor_id=?2) LIMIT 2",
+         WHERE b.node_id=?1 AND p.deleted_at IS NULL AND (?2 IS NULL OR b.sensor_id=?2) LIMIT 2",
     )
-    .bind(device)
+    .bind(node)
     .bind(sensor)
     .fetch_all(db.pool())
     .await
@@ -310,7 +310,7 @@ pub async fn bound_plant(
 #[derive(Clone, Debug)]
 pub struct PumpRun {
     pub id: String,
-    /// `commands.kind`. `None` for a dose the device gave on its own.
+    /// `commands.kind`. `None` for a dose the Node gave on its own.
     pub command_kind: Option<String>,
     pub command_id: Option<String>,
     pub mode: String,
@@ -321,11 +321,11 @@ pub struct PumpRun {
     /// When the command went to the broker, and when it stopped being valid.
     pub sent_at: Option<i64>,
     pub expires_at: Option<i64>,
-    /// When Edge received the result, or the device's own time for an offline dose.
+    /// When Hub received the result, or the Node's own time for an offline dose.
     pub reported_at: i64,
-    /// For an offline dose, when Edge received it.
+    /// For an offline dose, when Hub received it.
     pub replayed_at: Option<i64>,
-    /// The device's `command.result`, or the detail of its offline event.
+    /// The Node's `command.result`, or the detail of its offline event.
     pub report_json: Option<String>,
 }
 
@@ -334,8 +334,8 @@ pub struct PumpRun {
 ///
 /// Refused and expired commands are left out. They moved no water.
 pub async fn pump_runs(
-    db: &EdgeDb,
-    device: &str,
+    db: &HubDb,
+    node: &str,
     (start, end): (i64, i64),
     limit: i64,
 ) -> Result<Vec<PumpRun>, StorageError> {
@@ -348,22 +348,22 @@ pub async fn pump_runs(
          FROM watering_events w
          LEFT JOIN commands c ON c.command_id=w.command_id
          LEFT JOIN command_results r ON r.command_id=w.command_id
-         LEFT JOIN device_events e ON e.event_id=w.watering_event_id
-         WHERE w.device_id=?1 AND w.completed_at BETWEEN ?2 AND ?3
+         LEFT JOIN node_events e ON e.event_id=w.watering_event_id
+         WHERE w.node_id=?1 AND w.completed_at BETWEEN ?2 AND ?3
            -- A replayed dose without a plant is copied once per bound plant.
            -- The original row is the one physical run.
-           AND NOT EXISTS(SELECT 1 FROM watering_events s WHERE s.device_id=w.device_id AND s.status='attributed'
+           AND NOT EXISTS(SELECT 1 FROM watering_events s WHERE s.node_id=w.node_id AND s.status='attributed'
              AND w.watering_event_id=s.watering_event_id||':'||w.plant_id)
          UNION ALL
          SELECT r.command_id,c.kind,r.command_id,c.mode,0,c.plant_id,c.requested_ml,NULL,
            c.published_at,c.expires_at,r.received_at,NULL,r.result_json
          FROM command_results r JOIN commands c ON c.command_id=r.command_id
-         WHERE r.device_id=?1 AND r.received_at BETWEEN ?2 AND ?3 AND c.kind!='tare'
+         WHERE r.node_id=?1 AND r.received_at BETWEEN ?2 AND ?3 AND c.kind!='tare'
            AND json_extract(r.result_json,'$.status') IN ('completed','interrupted','failed')
            AND NOT EXISTS(SELECT 1 FROM watering_events w WHERE w.command_id=r.command_id)
          ORDER BY reported_at DESC LIMIT ?4",
     )
-    .bind(device)
+    .bind(node)
     .bind(start)
     .bind(end)
     .bind(limit)
@@ -394,10 +394,10 @@ pub async fn pump_runs(
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
-        sqlx::query("INSERT INTO devices(device_id,created_at) VALUES('d',0),('other',0)")
+        sqlx::query("INSERT INTO nodes(node_id,created_at) VALUES('d',0),('other',0)")
             .execute(db.pool())
             .await
             .unwrap();
@@ -519,13 +519,13 @@ mod tests {
         long.ended_at = Some(5000);
         let mut vague = watering(9000);
         vague.uncertainty_ms = Some(3000);
-        for (id, device, content) in [
+        for (id, node, content) in [
             ("long", "d", &long),
             ("vague", "d", &vague),
             ("far", "d", &watering(50_000)),
             ("theirs", "other", &watering(4000)),
         ] {
-            create(&db, id, device, content, None, 1).await.unwrap();
+            create(&db, id, node, content, None, 1).await.unwrap();
         }
         let found = in_window(&db, "d", (4500, 6500), 10).await.unwrap();
         let ids: Vec<_> = found.iter().map(|a| a.annotation_id.as_str()).collect();

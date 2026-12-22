@@ -19,4 +19,4 @@ mod pool;
 pub mod repo;
 
 pub use error::StorageError;
-pub use pool::EdgeDb;
+pub use pool::HubDb;

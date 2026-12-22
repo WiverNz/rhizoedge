@@ -167,7 +167,7 @@ system could never answer.
 | F-150-25 | Observations from a superseded epoch are retained, marked, and never read by an estimator |
 | F-150-26 | The model is rebuildable from the observation ledger alone; rebuilding a plant's model from its persisted observations reproduces the stored estimates exactly |
 | F-150-27 | Restart never changes a recommendation: the model is loaded from storage, not recomputed from a different window |
-| F-150-28 | The observation ledger is bounded per `(plant, epoch)` by row count, and pruning drops the oldest and lowest-weighted observations first; ledger tables in the retention sense (`watering_events`, `commands`, `device_events`) are untouched |
+| F-150-28 | The observation ledger is bounded per `(plant, epoch)` by row count, and pruning drops the oldest and lowest-weighted observations first; ledger tables in the retention sense (`watering_events`, `commands`, `node_events`) are untouched |
 | F-150-29 | `GET /api/v1/plants/{id}/hydration-model` returns the model, its epoch, its confidence, its inputs' counts and ages, and its learning state |
 | F-150-30 | The recommendation response carries an `adaptive` block when a model exists, including the proposal before and after the clamp and the reason for any difference |
 | F-150-31 | Every adaptive contribution to a decision is expressible as typed `Reason` values; prose is produced only in the API layer |
@@ -187,7 +187,7 @@ hydration::DoseResponse           { vwc_per_ml, spread, n, unverified_n }
 hydration::HydrationModel         { epoch, drying, response, confidence, updated_at }
 hydration::ModelConfidence        ColdStart | Low | Medium | High
 hydration::EpochReason            Repotted | SubstrateChanged | PotChanged
-                                  | PlantReplaced | SensorChanged | DeviceChanged
+                                  | PlantReplaced | SensorChanged | NodeChanged
                                   | CalibrationChanged | MeasurementGap | OperatorReset
 hydration::estimate_drying_rate(&[DryingSegment], &EstimatorConfig) -> Option<DryingRate>
 hydration::estimate_dose_response(&[DoseResponseObservation], &EstimatorConfig) -> Option<DoseResponse>
@@ -268,7 +268,7 @@ has those bindings, and are **not** used by the V1 estimators. Recording them no
 costs two columns; reconstructing them later is impossible once raw measurements
 are pruned.
 
-**Migration.** `migrations/edge/0002_adaptive_model.sql`. This is the first
+**Migration.** `migrations/hub/0002_adaptive_model.sql`. This is the first
 migration after the canonical baseline, and it is the trigger
 `canonical_baseline_contains_the_final_schema` was written to produce (see
 ADR-019 §Consequences and M15-002).
@@ -392,7 +392,7 @@ observations → estimators → confidence gate → proposal
    → safety_gate (SAFETY-003/004/005/012/016/017/018)
    → machine::evaluate (cooldown, cycle dose limit, SAFETY-006 rolling cap)
    → command issue (persist before publish, TTL, SAFETY-001/002/010)
-   → device-side validate_water_command (SAFETY-007/014 firmware ceilings)
+   → node-side validate_water_command (SAFETY-007/014 firmware ceilings)
    → pump
 ```
 
@@ -464,7 +464,7 @@ above the ceiling, and a ceiling below the floor).
 - An adaptive decision never issues a volume a static decision with the same
   inputs would not have been permitted to issue.
 
-**Integration, in `edge-controller`** - restart mid-learning changes no
+**Integration, in `rhizo-hub`** - restart mid-learning changes no
 recommendation; a binding change opens an epoch; an epoch change makes prior
 observations unreadable to the estimators; shadow mode issues nothing; a
 detected manual watering discards the segment containing it; a stale reading

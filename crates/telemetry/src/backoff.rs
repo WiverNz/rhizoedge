@@ -1,7 +1,7 @@
 //! Exponential backoff with full jitter.
 //!
 //! The single retry-timing implementation in the project. All five retry sites
-//! \- MQTT connect, MQTT publish, SQLite `BUSY`, cloud sync, and device Wi-Fi
+//! \- MQTT connect, MQTT publish, SQLite `BUSY`, cloud sync, and Node Wi-Fi
 //! association - use this type
 //! ([ADR-014](../../../../docs/adr/014-failure-and-retry-policy.md)).
 //!
@@ -11,8 +11,8 @@
 //! delay(attempt) = random_uniform(0, min(cap, base * 2^attempt))
 //! ```
 //!
-//! Not "exponential plus a small random addition". With a fleet of devices and
-//! an edge all reconnecting after a broker restart, the naive form *preserves*
+//! Not "exponential plus a small random addition". With a fleet of Nodes and
+//! a Hub all reconnecting after a broker restart, the naive form *preserves*
 //! the synchronised retry pattern that caused the outage - every client waits
 //! roughly the same time and hits the recovering broker together. Full jitter
 //! spreads attempts uniformly across the whole window.
@@ -32,12 +32,12 @@
 //!
 //! | Site | base | cap | max attempts |
 //! |---|---|---|---|
-//! | MQTT connection (edge) | 1 s | 60 s | unlimited |
-//! | MQTT connection (device) | 2 s | 300 s | unlimited |
+//! | MQTT connection (Hub) | 1 s | 60 s | unlimited |
+//! | MQTT connection (Node) | 2 s | 300 s | unlimited |
 //! | MQTT publish (command) | 200 ms | 2 s | 3, then fail the command |
 //! | SQLite transaction on `BUSY` | 50 ms | 500 ms | 3 |
 //! | Cloud sync batch | 1 s | 300 s | unlimited |
-//! | Device Wi-Fi association | 2 s | 300 s | unlimited |
+//! | Node Wi-Fi association | 2 s | 300 s | unlimited |
 //!
 //! This type does **not** enforce a maximum attempt count. Giving up is a
 //! decision about the operation, not about its timing - and for command

@@ -34,7 +34,7 @@
 //!
 //! # A preset describes a plant, not an installation
 //!
-//! Entries are keyed by [`MeasurementKind`] and carry **no** device, sensor,
+//! Entries are keyed by [`MeasurementKind`] and carry **no** Node, sensor,
 //! point, or capability identity. A catalogue cannot know which probe is in
 //! which pot, and the moment an entry named one it would be competing with
 //! `SensorBinding` for the same decision.

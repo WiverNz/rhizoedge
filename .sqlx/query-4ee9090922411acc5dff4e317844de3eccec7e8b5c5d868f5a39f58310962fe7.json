@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT m.node_id AS \"node_id!\", m.point AS \"point!\", m.kind AS \"kind!\", m.value_num, m.value_bool, m.received_at AS \"received_at!\"\n           FROM measurements m\n           WHERE m.id = (SELECT m2.id FROM measurements m2\n                         WHERE m2.node_id = m.node_id AND m2.point = m.point AND m2.kind = m.kind\n                         ORDER BY m2.received_at DESC, m2.id DESC LIMIT 1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "node_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "name": "point!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "point"
+          }
+        }
+      },
+      {
+        "name": "kind!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "value_num",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "value_num"
+          }
+        }
+      },
+      {
+        "name": "value_bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "value_bool"
+          }
+        }
+      },
+      {
+        "name": "received_at!",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "measurements",
+            "name": "received_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "4ee9090922411acc5dff4e317844de3eccec7e8b5c5d868f5a39f58310962fe7"
+}

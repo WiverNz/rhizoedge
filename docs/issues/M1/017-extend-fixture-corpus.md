@@ -39,7 +39,7 @@ Putting it in `invalid/` would encode the opposite behaviour and quietly make
 forward compatibility a lie.
 
 A status fixture with an empty `actuators` array is required, because
-monitoring-only devices are a first-class case (SAFETY-018) and the parser must
+monitoring-only Nodes are a first-class case (SAFETY-018) and the parser must
 not treat the absence as an error.
 
 ## Acceptance criteria

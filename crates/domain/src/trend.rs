@@ -40,7 +40,7 @@ pub fn default_window() -> Duration {
 pub struct TrendSample {
     /// The reading in its own units.
     pub value: f64,
-    /// **Edge** receipt time. Never a device timestamp (SAFETY-005).
+    /// **Hub** receipt time. Never a Node timestamp (SAFETY-005).
     pub at: DateTime<Utc>,
     /// Whether the reading passed validation. Invalid readings are excluded
     /// before fitting rather than fitted and hoped about.
@@ -242,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn the_moisture_wrapper_reads_the_edge_receipt_time() {
+    fn the_moisture_wrapper_reads_the_hub_receipt_time() {
         let samples: Vec<SoilSample> = (0..13)
             .map(|i| SoilSample {
                 moisture_vwc: Some(40.0 - f64::from(i) * 0.5),

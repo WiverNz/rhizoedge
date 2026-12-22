@@ -15,7 +15,7 @@ Provide a deterministic, accelerated test topology.
 ## Scope
 
 - `deploy/docker-compose.test.yml` overlaying the base file
-- `RHIZO_SIM__TIME_SCALE` and the matching edge tick and TTL settings
+- `RHIZO_SIM__TIME_SCALE` and the matching Hub tick and TTL settings
 - **`restart: "no"` on every service**
 - A `scenario-runner` service
 - Ephemeral volumes so each run starts clean
@@ -30,7 +30,7 @@ Provide a deterministic, accelerated test topology.
 
 ## Implementation notes
 
-Disabling restart is essential. With a restart policy, a crashing edge
+Disabling restart is essential. With a restart policy, a crashing Hub
 silently recovers and the suite passes while hiding a real defect - which is the
 opposite of what a test environment should do.
 
@@ -40,11 +40,11 @@ tick means the control loop runs once per five simulated hours.
 ## Acceptance criteria
 
 - [x] The overlay produces an accelerated topology.
-- [x] Time scale is consistent across the edge and simulator.
+- [x] Time scale is consistent across the Hub and simulator.
 - [x] **No service restarts on failure.**
 - [x] Each run starts with clean volumes.
 - [x] `--abort-on-container-exit --exit-code-from scenario-runner` works.
-- [x] A deliberately crashed edge **fails** the run.
+- [x] A deliberately crashed Hub **fails** the run.
 
 ## Verification
 

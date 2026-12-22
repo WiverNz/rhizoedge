@@ -1,6 +1,6 @@
 # Issue M3-014 - Implement graceful shutdown and startup state restoration
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-009
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-009
 
 ## Context
 
@@ -15,7 +15,7 @@ Shut down cleanly and restore state from SQLite at startup.
 
 - SIGTERM/Ctrl-C stops intake, finishes the in-flight transaction, closes the pool, exits 0
 - A shutdown timeout after which the process exits anyway
-- At startup: migrate, then restore the device registry from SQLite
+- At startup: migrate, then restore the Node registry from SQLite
 - A startup INFO log summarising what was restored
 - Never construct defaults for a row that exists
 
@@ -53,7 +53,7 @@ with no exit code - without which `sigterm_exits_zero` could pass vacuously.
       signal and has no exit code at all, so that pair is a direct test of the
       handler. Unix only; run under WSL2 on a Windows host.
 - [x] A hung task does not prevent exit past the timeout.
-- [x] Startup restores the device registry from SQLite.
+- [x] Startup restores the Node registry from SQLite.
 - [x] The startup log reports what was restored.
 - [x] Ingest 50, restart, ingest 50 yields 100 rows with no duplicates.
 
@@ -61,7 +61,7 @@ with no exit code - without which `sigterm_exits_zero` could pass vacuously.
 
 ```bash
 cargo test --test integration restart_preserves_history
-cargo run -p edge-controller & kill -TERM $!
+cargo run -p rhizo-hub & kill -TERM $!
 ```
 
 ## Tests required
@@ -77,6 +77,6 @@ cargo run -p edge-controller & kill -TERM $!
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/shutdown.rs
-crates/edge-controller/src/startup.rs
+crates/hub/src/shutdown.rs
+crates/hub/src/startup.rs
 ```

@@ -40,7 +40,7 @@ Stop must work for every operator at any time. Rules: [threat model](../../archi
 ## Verification
 
 ```bash
-cargo test -p edge-controller
+cargo test -p rhizo-hub
 ```
 
 ## Tests required
@@ -54,5 +54,5 @@ cargo test -p edge-controller
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/
+crates/hub/src/api/
 ```

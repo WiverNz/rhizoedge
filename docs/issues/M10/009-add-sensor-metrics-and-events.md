@@ -50,7 +50,7 @@ after latency does.
 
 ```bash
 curl -s localhost:8080/metrics | grep sensor_
-curl -s localhost:8080/api/v1/devices/plant-node-01/events | jq
+curl -s localhost:8080/api/v1/nodes/node-01/events | jq
 ```
 
 ## Tests required
@@ -66,5 +66,5 @@ curl -s localhost:8080/api/v1/devices/plant-node-01/events | jq
 
 ```text
 firmware/esp32-node/src/sensors/health.rs
-crates/edge-controller/src/metrics.rs
+crates/hub/src/metrics.rs
 ```

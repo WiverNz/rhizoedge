@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manage only the static dashboard. Edge and MQTT belong to the existing stack.
+# Manage only the static dashboard. Hub and MQTT belong to the existing stack.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 compose=(docker compose -f deploy/docker-compose.telemetry.yml)

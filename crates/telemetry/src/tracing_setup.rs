@@ -1,12 +1,12 @@
 //! Structured logging setup.
 //!
 //! `tracing` with JSON in production and a human-readable format in
-//! development, selected by `RHIZO_EDGE__LOG__FORMAT`
+//! development, selected by `RHIZO_HUB__LOG__FORMAT`
 //! ([ADR-010](../../../../docs/adr/010-observability-strategy.md)).
 //!
 //! # Structured fields, not interpolated strings
 //!
-//! Correlation identifiers are recorded as *fields*. A `device_id` formatted
+//! Correlation identifiers are recorded as *fields*. A `node_id` formatted
 //! into the message text is not searchable, which defeats the entire reason
 //! this crate exists: the operational question is always "what did the system
 //! think was happening, and when?", and answering it means filtering by
@@ -116,7 +116,7 @@ fn resolve_directive<'a>(configured: &'a str, env_override: Option<&'a str>) -> 
 /// Builds an [`EnvFilter`] from a directive, naming the directive on failure.
 /// Checks that a directive is a valid filter without installing anything.
 ///
-/// Configuration validation needs this: an edge whose `log.level` is a typo
+/// Configuration validation needs this: a Hub whose `log.level` is a typo
 /// should refuse to start naming that key, rather than discovering the problem
 /// at the moment it first tries to log something. Having it here rather than
 /// in the config crate keeps one definition of the directive grammar.
@@ -229,8 +229,8 @@ where
 
 const FIELD_SEPARATOR: char = '\u{1f}';
 const CORRELATION_FIELDS: [&str; 9] = [
-    "device_id",
-    "device",
+    "node_id",
+    "node",
     "plant_id",
     "command_id",
     "event_id",
@@ -464,9 +464,9 @@ fn sanitize(value: &str) -> String {
 }
 
 fn component(target: &str) -> &'static str {
-    if target.starts_with("edge_controller") {
-        "EDGE"
-    } else if target.starts_with("device_simulator") {
+    if target.starts_with("rhizo_hub") {
+        "HUB"
+    } else if target.starts_with("node_simulator") {
         "SIM"
     } else if target.starts_with("rhizo_storage") {
         "STORE"

@@ -14,7 +14,7 @@ Model shared reservoirs.
 ## Scope
 
 - `reservoirs` table with capacity and minimum
-- `devices.reservoir_id` foreign key
+- `nodes.reservoir_id` foreign key
 - REST endpoints for reservoirs
 - Level derived from the Nodes reporting on that reservoir
 - Migration adding the table and column
@@ -61,6 +61,6 @@ curl -s localhost:8080/api/v1/reservoirs | jq
 ## Files likely affected
 
 ```text
-migrations/edge/0002_reservoirs.sql
-crates/edge-controller/src/api/reservoirs.rs
+migrations/hub/0002_reservoirs.sql
+crates/hub/src/api/reservoirs.rs
 ```

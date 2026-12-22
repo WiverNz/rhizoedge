@@ -16,13 +16,13 @@ that a replay can never create a second attempt.
 
 ## Scope
 
-- `migrations/edge/0003_verified_watering.sql`.
+- `migrations/hub/0003_verified_watering.sql`.
 - `watering_deliveries` keyed by `command_id`, carrying the six doses, evidence
   level, outcome, unknown reason, timings, `settle_ok`, witness health,
   calibration version and date, firmware version, reconciliation status, and
   `credited_ml`.
 - `delivery_observations` - bounded raw witness samples per attempt.
-- `actuator_health` - one row per `(device_id, actuator_id)`.
+- `actuator_health` - one row per `(node_id, actuator_id)`.
 - `crates/storage/src/repo/delivery.rs`, every statement compile-time checked.
 - Retention: bound `delivery_observations` by per-attempt and total row count;
   **`watering_deliveries` is audit data and is never pruned**.
@@ -66,7 +66,7 @@ prompt to ask whether the first release has happened. By M16 it has.
 - [ ] `watering_deliveries` is keyed by `command_id`; ten replays produce one row.
 - [ ] `credited_ml` is stored, not recomputed.
 - [ ] `delivery_observations` is bounded per attempt and in total.
-- [ ] `watering_deliveries`, `watering_events`, `commands`, and `device_events`
+- [ ] `watering_deliveries`, `watering_events`, `commands`, and `node_events`
       appear in no `DELETE FROM` in the retention source.
 - [ ] Every statement in `repo::delivery` is compile-time checked.
 
@@ -75,7 +75,7 @@ prompt to ask whether the first release has happened. By M16 it has.
 ```bash
 cargo test -p rhizo-storage migrate::
 cargo test -p rhizo-storage delivery::
-cargo test -p edge-controller retention::
+cargo test -p rhizo-hub retention::
 ```
 
 ## Tests required
@@ -88,14 +88,14 @@ cargo test -p edge-controller retention::
 
 ## Documentation impact
 
-- `docs/adr/004-sqlite-edge-persistence-model.md`: the new tables and their
+- `docs/adr/004-sqlite-hub-persistence-model.md`: the new tables and their
   retention class.
 - `docs/testing/local-development.md` §9, if the migration regime changes here.
 
 ## Files likely affected
 
 ```text
-migrations/edge/0003_verified_watering.sql
+migrations/hub/0003_verified_watering.sql
 crates/storage/src/migrate.rs
 crates/storage/src/repo/mod.rs
 crates/storage/src/repo/delivery.rs

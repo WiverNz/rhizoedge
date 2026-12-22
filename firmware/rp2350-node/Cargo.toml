@@ -13,7 +13,7 @@ members = ["."]
 
 [package]
 name = "rp2350-node"
-description = "Rhizo Edge plant-node image for the Raspberry Pi Pico 2 W"
+description = "Rhizo Edge Node image for the Raspberry Pi Pico 2 W"
 version = "0.1.2"
 edition = "2024"
 license = "LicenseRef-Rhizo-Edge-Proprietary"

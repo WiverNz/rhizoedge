@@ -15,11 +15,11 @@ Implement the `Topic` enum with lossless round-tripping.
 ## Scope
 
 - `Topic` enum with all twelve variants
-- `to_string()` building `rhizo/v1/devices/{id}/...`
+- `to_string()` building `rhizo/v1/nodes/{id}/...`
 - `parse()` rejecting unknown, malformed, and wrong-version topics
-- `device_id()` accessor
+- `node_id()` accessor
 - `TopicError` distinguishing the failure kinds
-- Constants for the edge subscription patterns
+- Constants for the Hub subscription patterns
 
 ## Non-goals
 
@@ -35,7 +35,7 @@ Implement the `Topic` enum with lossless round-tripping.
 it - a v2 message reaching a v1 parser is a real condition once
 versioning-policy's migration path is used.
 
-The device id inside a topic must go through `DeviceId::parse`, so a topic
+The Node id inside a topic must go through `NodeId::parse`, so a topic
 containing an injected wildcard fails at parse time rather than propagating.
 
 Round-trip is the core property: `Topic::parse(t.to_string()) == t` for every
@@ -45,8 +45,8 @@ variant.
 
 - [x] All twelve variants build the exact strings in protocol section 3.
 - [x] Round-trip holds for every variant.
-- [x] `rhizo/v2/devices/x/status` is rejected.
-- [x] `rhizo/v1/devices/x%23/status` and other invalid ids are rejected.
+- [x] `rhizo/v2/nodes/x/status` is rejected.
+- [x] `rhizo/v1/nodes/x%23/status` and other invalid ids are rejected.
 - [x] An unknown suffix is rejected.
 - [x] A truncated topic is rejected rather than panicking.
 
@@ -59,7 +59,7 @@ cargo test -p rhizo-mqtt-contract topic::
 ## Tests required
 
 - Exact-string test per variant.
-- Property: round trip for random valid device ids.
+- Property: round trip for random valid Node ids.
 - Rejection cases including truncated and over-long topics.
 
 ## Documentation impact

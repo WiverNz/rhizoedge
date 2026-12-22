@@ -43,14 +43,14 @@ CI job.
 | Crate | Kind | Depends on | Purpose |
 |---|---|---|---|
 | `rhizo-mqtt-contract` | lib, `no_std`+`alloc` | - | wire format, topic grammar, measurement kinds, shared validators |
-| `rhizo-policy` | lib, `no_std`+`alloc`, pure | mqtt-contract | offline policy types and `evaluate_offline` ([ADR-015](015-device-offline-autonomy.md)) |
+| `rhizo-policy` | lib, `no_std`+`alloc`, pure | mqtt-contract | offline policy types and `evaluate_offline` ([ADR-015](015-node-offline-autonomy.md)) |
 | `rhizo-domain` | lib, std, pure | mqtt-contract, policy | plant/irrigation logic, safety gate |
 | `rhizo-storage` | lib | domain, mqtt-contract | SQLite schema, repos, transactions |
 | `rhizo-telemetry` | lib | - | tracing + metrics wiring |
 | `rhizo-cloud-client` | lib | domain | HTTP client for the cloud |
 | `rhizo-testkit` | lib | domain, mqtt-contract, storage | fixtures, TestClock, assertions |
-| `edge-controller` | bin | all of the above | the control plane |
-| `device-simulator` | bin | mqtt-contract, telemetry, testkit | the reference Node |
+| `rhizo-hub` | bin | all of the above | the control plane |
+| `node-simulator` | bin | mqtt-contract, telemetry, testkit | the reference Node |
 | `cloud-api` | bin | mqtt-contract, telemetry | ingest + read APIs |
 
 ### The five boundary rules
@@ -67,7 +67,7 @@ CI job.
    isolated Node will do.
 4. `rhizo-storage` holds transactions but **no decisions**.
 5. Binaries depend on libraries. Libraries never depend on binaries. Integration
-   tests are the only thing allowed to depend on `edge-controller`.
+   tests are the only thing allowed to depend on `rhizo-hub`.
 
 ### Shared dependency versions
 
@@ -141,7 +141,7 @@ push `std`-only logic into the firmware or force the whole domain to be
 `no_std`, which would make the recommendation engine painful to write for no
 benefit.
 
-**Putting the safety gate in `edge-controller` directly.** Rejected: it would
+**Putting the safety gate in `rhizo-hub` directly.** Rejected: it would
 make the safety property tests depend on a Tokio runtime and a database. The
 purity of `rhizo-domain` is what makes the SAFETY-nnn tests cheap enough that
 they actually get written.

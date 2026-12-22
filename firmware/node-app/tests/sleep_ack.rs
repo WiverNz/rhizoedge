@@ -34,9 +34,9 @@ fn matching_ack_preserves_pending_commands_and_disconnect_in_order() {
     assert!(matches!(result.pending[2], Inbound::Disconnected));
 }
 #[test]
-fn the_edge_time_answer_to_the_announcement_does_not_postpone_sleep() {
-    use rhizo_mqtt_contract::{DeviceId, Topic};
-    let device = DeviceId::parse("plant-node-01").unwrap();
+fn the_hub_time_answer_to_the_announcement_does_not_postpone_sleep() {
+    use rhizo_mqtt_contract::{NodeId, Topic};
+    let node = NodeId::parse("node-01").unwrap();
     let message = |topic| Inbound::Message {
         topic: Some(topic),
         payload: vec![],
@@ -44,9 +44,9 @@ fn the_edge_time_answer_to_the_announcement_does_not_postpone_sleep() {
     let result = sleep_ack::classify(
         42,
         vec![
-            message(Topic::Time(device.clone())),
+            message(Topic::Time(node.clone())),
             Inbound::PublishAcknowledged(42),
-            message(Topic::CommandWater(device)),
+            message(Topic::CommandWater(node)),
         ],
     );
     assert!(result.acknowledged);

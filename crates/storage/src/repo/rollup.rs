@@ -16,7 +16,7 @@
 //! suspect reading therefore stays its own row with its own count, and no mean is
 //! ever taken across a calibration change.
 #![allow(missing_docs)]
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 use sqlx::Row as _;
 
 pub const MINUTE: i64 = 60;
@@ -65,7 +65,7 @@ pub struct Cell {
     pub breaks: i64,
 }
 
-pub async fn state(db: &EdgeDb) -> Result<State, StorageError> {
+pub async fn state(db: &HubDb) -> Result<State, StorageError> {
     let row = sqlx::query("SELECT * FROM telemetry_storage WHERE singleton=1")
         .fetch_one(db.pool())
         .await
@@ -79,7 +79,7 @@ pub async fn state(db: &EdgeDb) -> Result<State, StorageError> {
 }
 
 /// When the oldest raw row that is not summarized yet was received.
-pub async fn pending_from(db: &EdgeDb, state: &State) -> Result<Option<i64>, StorageError> {
+pub async fn pending_from(db: &HubDb, state: &State) -> Result<Option<i64>, StorageError> {
     // By row id. The time index would be read to its end when nothing is pending.
     sqlx::query_scalar("SELECT min(received_at) FROM measurements NOT INDEXED WHERE id>?")
         .bind(state.rolled_up_id)
@@ -89,7 +89,7 @@ pub async fn pending_from(db: &EdgeDb, state: &State) -> Result<Option<i64>, Sto
 }
 
 /// Summarizes the next raw rows. Returns how many, 0 when there are none left.
-pub async fn roll_up(db: &EdgeDb) -> Result<i64, StorageError> {
+pub async fn roll_up(db: &HubDb) -> Result<i64, StorageError> {
     let mut tx = db.begin().await?;
     // Taking the write lock first makes the range below final.
     sqlx::query("UPDATE telemetry_storage SET rolled_up_id=rolled_up_id WHERE singleton=1")
@@ -106,8 +106,8 @@ pub async fn roll_up(db: &EdgeDb) -> Result<i64, StorageError> {
     .map_err(StorageError::from_sqlx)?;
     let Some(to) = to else { return Ok(0) };
     sqlx::query(
-        "INSERT OR IGNORE INTO measurement_streams(device_id,point,kind,sensor_id,unit,quality,calibration_ref,origin)
-         SELECT DISTINCT device_id,point,kind,coalesce(sensor_id,''),unit,quality,coalesce(calibration_ref,''),origin
+        "INSERT OR IGNORE INTO measurement_streams(node_id,point,kind,sensor_id,unit,quality,calibration_ref,origin)
+         SELECT DISTINCT node_id,point,kind,coalesce(sensor_id,''),unit,quality,coalesce(calibration_ref,''),origin
          FROM measurements WHERE id>? AND id<=?",
     )
     .bind(from)
@@ -126,16 +126,16 @@ pub async fn roll_up(db: &EdgeDb) -> Result<i64, StorageError> {
                  coalesce(d.telemetry_interval_seconds,300)*1500 AS silence,
                  lag(m.received_at) OVER (PARTITION BY s.stream_id ORDER BY m.received_at,m.id) AS before
                FROM measurements m
-               JOIN measurement_streams s ON s.device_id=m.device_id AND s.point=m.point AND s.kind=m.kind
+               JOIN measurement_streams s ON s.node_id=m.node_id AND s.point=m.point AND s.kind=m.kind
                  AND s.sensor_id=coalesce(m.sensor_id,'') AND s.unit=m.unit AND s.quality=m.quality
                  AND s.calibration_ref=coalesce(m.calibration_ref,'') AND s.origin=m.origin
-               LEFT JOIN devices d ON d.device_id=m.device_id
+               LEFT JOIN nodes d ON d.node_id=m.node_id
                WHERE m.id>?2 AND m.id<=?3)
              GROUP BY stream_id,bucket
              ON CONFLICT(resolution_s,stream_id,bucket_at) DO UPDATE SET
                -- The silence between two passes counts like one inside a pass.
                breaks=breaks+excluded.breaks+(excluded.first_at-last_at>coalesce((
-                 SELECT d.telemetry_interval_seconds FROM devices d JOIN measurement_streams s ON s.device_id=d.device_id
+                 SELECT d.telemetry_interval_seconds FROM nodes d JOIN measurement_streams s ON s.node_id=d.node_id
                  WHERE s.stream_id=excluded.stream_id),300)*1500),
                n=n+excluded.n,valid=valid+excluded.valid,sum=sum+excluded.sum,
                min=coalesce(min(min,excluded.min),min,excluded.min),max=coalesce(max(max,excluded.max),max,excluded.max),
@@ -159,7 +159,7 @@ pub async fn roll_up(db: &EdgeDb) -> Result<i64, StorageError> {
 
 /// Deletes up to one batch per tier that is past its time. Returns the rows
 /// removed as (raw, summaries). Call again while either is above 0.
-pub async fn prune(db: &EdgeDb, keep: Keep, now: i64) -> Result<(u64, u64), StorageError> {
+pub async fn prune(db: &HubDb, keep: Keep, now: i64) -> Result<(u64, u64), StorageError> {
     // On a quarter hour, so no summary bucket straddles the edge of a tier.
     let before = |days: u32| {
         if days == 0 {
@@ -225,19 +225,19 @@ pub async fn prune(db: &EdgeDb, keep: Keep, now: i64) -> Result<(u64, u64), Stor
 
 /// Summaries with a bucket in `from..to`, in time order, of one point and kind.
 pub async fn cells(
-    db: &EdgeDb,
+    db: &HubDb,
     seconds: i64,
-    (device, point, kind): (&str, &str, &str),
+    (node, point, kind): (&str, &str, &str),
     (from, to): (i64, i64),
 ) -> Result<Vec<Cell>, StorageError> {
     let rows = sqlx::query(
         "SELECT s.sensor_id,s.unit,s.quality,s.calibration_ref,s.origin,r.n,r.valid,r.sum,r.min,r.max,r.first_at,r.last_at,r.breaks
          FROM measurement_streams s CROSS JOIN measurement_rollups r
-         WHERE s.device_id=? AND s.point=? AND s.kind=?
+         WHERE s.node_id=? AND s.point=? AND s.kind=?
            AND r.resolution_s=? AND r.stream_id=s.stream_id AND r.bucket_at>=? AND r.bucket_at<?
          ORDER BY r.first_at,s.stream_id",
     )
-    .bind(device)
+    .bind(node)
     .bind(point)
     .bind(kind)
     .bind(seconds)
@@ -268,18 +268,18 @@ pub async fn cells(
 }
 
 /// Points with stored telemetry, summarized or not yet.
-pub async fn points(db: &EdgeDb, device: &str) -> Result<Vec<String>, StorageError> {
+pub async fn points(db: &HubDb, node: &str) -> Result<Vec<String>, StorageError> {
     sqlx::query_scalar(
         // Steps from one point to the next in the index, without reading rows.
         "WITH RECURSIVE p(point) AS (
-           SELECT min(point) FROM measurements WHERE device_id=?1
+           SELECT min(point) FROM measurements WHERE node_id=?1
            UNION ALL
-           SELECT (SELECT min(m.point) FROM measurements m WHERE m.device_id=?1 AND m.point>p.point)
+           SELECT (SELECT min(m.point) FROM measurements m WHERE m.node_id=?1 AND m.point>p.point)
            FROM p WHERE p.point IS NOT NULL)
          SELECT point FROM p WHERE point IS NOT NULL
-         UNION SELECT point FROM measurement_streams WHERE device_id=?1 ORDER BY 1",
+         UNION SELECT point FROM measurement_streams WHERE node_id=?1 ORDER BY 1",
     )
-    .bind(device)
+    .bind(node)
     .fetch_all(db.pool())
     .await
     .map_err(StorageError::from_sqlx)
@@ -287,18 +287,18 @@ pub async fn points(db: &EdgeDb, device: &str) -> Result<Vec<String>, StorageErr
 
 /// When the oldest stored sample of a point and kind was received.
 pub async fn first_sample(
-    db: &EdgeDb,
-    (device, point, kind): (&str, &str, &str),
+    db: &HubDb,
+    (node, point, kind): (&str, &str, &str),
 ) -> Result<Option<i64>, StorageError> {
     sqlx::query_scalar(
         "SELECT min(at) FROM (
-           SELECT min(received_at) AS at FROM measurements WHERE device_id=?1 AND point=?2 AND kind=?3
+           SELECT min(received_at) AS at FROM measurements WHERE node_id=?1 AND point=?2 AND kind=?3
            UNION ALL
            SELECT (SELECT r.first_at FROM measurement_rollups r
                    WHERE r.resolution_s=900 AND r.stream_id=s.stream_id ORDER BY r.bucket_at LIMIT 1)
-           FROM measurement_streams s WHERE s.device_id=?1 AND s.point=?2 AND s.kind=?3)",
+           FROM measurement_streams s WHERE s.node_id=?1 AND s.point=?2 AND s.kind=?3)",
     )
-    .bind(device)
+    .bind(node)
     .bind(point)
     .bind(kind)
     .fetch_one(db.pool())
@@ -310,11 +310,11 @@ pub async fn first_sample(
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         sqlx::query(
-            "INSERT INTO devices(device_id,created_at,telemetry_interval_seconds) VALUES('d',0,10)",
+            "INSERT INTO nodes(node_id,created_at,telemetry_interval_seconds) VALUES('d',0,10)",
         )
         .execute(db.pool())
         .await
@@ -322,8 +322,8 @@ mod tests {
         db
     }
 
-    async fn insert(db: &EdgeDb, at: i64, value: Option<f64>, quality: &str) {
-        sqlx::query("INSERT INTO measurements(device_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id) VALUES('d','s','p','soil_ec',?,'us_cm',?,?,'b')")
+    async fn insert(db: &HubDb, at: i64, value: Option<f64>, quality: &str) {
+        sqlx::query("INSERT INTO measurements(node_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id) VALUES('d','s','p','soil_ec',?,'us_cm',?,?,'b')")
             .bind(value)
             .bind(quality)
             .bind(at)
@@ -332,7 +332,7 @@ mod tests {
             .unwrap();
     }
 
-    async fn all(db: &EdgeDb, seconds: i64) -> Vec<Cell> {
+    async fn all(db: &HubDb, seconds: i64) -> Vec<Cell> {
         cells(db, seconds, ("d", "p", "soil_ec"), (0, i64::MAX))
             .await
             .unwrap()

@@ -3,7 +3,7 @@
 //! Measurements are not pruned here but in `rollup`, which knows what has been
 //! summarized.
 #![allow(missing_docs)]
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 /// Per-table prune counts.
 #[derive(Default, Debug, PartialEq, Eq)]
 pub struct Pruned {
@@ -16,7 +16,7 @@ pub struct Pruned {
 /// Every statement is compile-time checked against the migrated schema
 /// (M3-004), and every one is `LIMIT`ed so a single pass cannot stall the
 /// writer behind an unbounded delete.
-pub async fn run_batch(db: &EdgeDb, now: i64, batch: u32) -> Result<Pruned, StorageError> {
+pub async fn run_batch(db: &HubDb, now: i64, batch: u32) -> Result<Pruned, StorageError> {
     // Every durable effect, including the status high-water projection, has an
     // independent stable identity. Transport markers can therefore stay
     // uniformly bounded without making a late replay a new logical effect.

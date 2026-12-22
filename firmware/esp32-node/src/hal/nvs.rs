@@ -20,7 +20,7 @@
 //! every result. Doses are infrequent, so this is acceptable, and it is noted
 //! rather than hidden. What is **not** acceptable is writing the per-wake
 //! accounting here: at roughly 96 wakes a day the NVS write budget becomes the
-//! limiting component of the device, which is why that lives in RTC memory
+//! limiting component of the Node, which is why that lives in RTC memory
 //! (ADR-018 §6, F-090-60).
 
 use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};

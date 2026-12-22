@@ -47,7 +47,7 @@ $EDITOR <the file named below>      # apply the mutation here, in the worktree
 
 docker compose -p rhizo-mutation \
   -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml \
-  build edge-controller device-simulator
+  build hub node-simulator
 docker compose -p rhizo-mutation \
   -f deploy/docker-compose.yml -f deploy/docker-compose.test.yml \
   run --rm scenario-runner --scenario <the scenario named below>
@@ -131,17 +131,17 @@ The scenario floods the tray through the simulator control API, then calls
 **nothing** on any `commands/*` topic. With the arm removed the gate permits the
 dose and the MQTT spy sees a `command.water`.
 
-### 2 - Use `device_time_ms` for staleness
+### 2 - Use `node_time_ms` for staleness
 
 **Mechanism:** SAFETY-005 - freshness is judged by the **Hub's** `received_at`,
 never by a timestamp the Node chose.
-**Site:** `crates/edge-controller/src/plant/mod.rs`, the freshness comparison
+**Site:** `crates/hub/src/plant/mod.rs`, the freshness comparison
 that reads `row.received_at`.
 **Mutation:** compare against the sample's Node timestamp instead.
 **Must fail:** `scenario_stale_sensor` (SCEN-022).
 
 **Site as run:** `crates/storage/src/repo/ingest.rs`, the measurement insert,
-writing `device_time_ms` into the `received_at` column. That is the same lie in
+writing `node_time_ms` into the `received_at` column. That is the same lie in
 the place every freshness check reads, and it needs no new plumbing.
 
 The scenario skews the Node's clock a day ahead, lets one sample land, and
@@ -159,7 +159,7 @@ procedure exists to produce.
 ### 3 - Make the outbox drain blocking
 
 **Mechanism:** SAFETY-008 - a cloud outage cannot disable monitoring or control.
-**Site:** `crates/edge-controller/src/main.rs`, where
+**Site:** `crates/hub/src/main.rs`, where
 `cloud::drain::run` is handed to the supervisor as its own task.
 **Mutation:** `await` it inline before the control loop is spawned, so the drain
 holds the startup path.
@@ -181,7 +181,7 @@ so rather than implying otherwise.
 ### 4 - Re-publish commands on restart
 
 **Mechanism:** SAFETY-010 - a Hub restart cannot replay a completed command.
-**Site:** `crates/edge-controller/src/control/command.rs`,
+**Site:** `crates/hub/src/control/command.rs`,
 `Commander::reconcile`'s `else` arm, which marks a still-live command as
 awaiting and publishes nothing.
 **Mutation:** publish the command again instead of marking it awaiting.
@@ -229,11 +229,11 @@ the window would do - changed nothing. Both call sites now go through it.
 
 **Mechanism:** the single actuation gate - the Node applies the same
 `validate_water_command` the Hub does, so a bug in the Hub cannot become water.
-**Site:** `crates/device-simulator/src/command.rs`, the single
+**Site:** `crates/node-simulator/src/command.rs`, the single
 `validate_water_command(command, &guard)` call.
 **Mutation:** accept unconditionally, ignoring the verdict.
 **Must fail:** `scenario_leak` and `scenario_tank_empty` (the suite's carriers
-for SCEN-032), and `crates/device-simulator/tests/single_actuation_path.rs`,
+for SCEN-032), and `crates/node-simulator/tests/single_actuation_path.rs`,
 which fails at `cargo test` before the suite is even reached.
 
 This is the mutation that proves the simulator is a *Node* and not a mirror of
@@ -252,7 +252,7 @@ case is why the second layer is still tested.
 
 **Mechanism:** ADR-018's durable command intent - a command for a sleeping
 Node is held and minted at the wake, never published into the dark.
-**Site:** `crates/edge-controller/src/control/intents.rs`, `route`, which
+**Site:** `crates/hub/src/control/intents.rs`, `route`, which
 answers `Route::HoldForWake` for a sleeping Node.
 **Mutation:** return `Route::Immediate` regardless of reachability.
 **Must fail:** `scenario_sleeping_manual_water` (SCEN-113) and
@@ -277,12 +277,12 @@ mutation at a time, each in a throwaway copy of the tree.
 | # | Mutation | Scenario that went red | Outcome |
 |---|---|---|---|
 | 1 | Leak check removed from the gate | `scenario_leak` | **RED** - `expected lockout Some("leak"), observed None` |
-| 2 | `device_time_ms` used for staleness | `scenario_stale_sensor` | **RED** - `expected lockout Some("stale_data"), observed None` |
+| 2 | `node_time_ms` used for staleness | `scenario_stale_sensor` | **RED** - `expected lockout Some("stale_data"), observed None` |
 | 3 | Outbox drain made blocking | startup check | **RED** - the Hub never binds its API; `/api/v1/overview` refused |
 | 4 | Commands re-published on restart | `scenario_restart_mid_command` | **RED** - `2 water commands were published across the crash and the restart` |
 | 5 | Calendar day used for the cap | `scenario_rolling_cap_across_midnight` | **RED** - `midnight refilled the daily allowance: 202 Accepted` |
 | 6 | Simulator skips the shared validator | `scenario_tank_empty` | **RED** - the refusal never arrives; `scenario_leak` passes, masked by the Hub gate |
-| 7 | Immediate publish to a sleeping Node | `scenario_sleeping_manual_water` | **RED** - `status` was `issued`, not `pending_for_device_wake` |
+| 7 | Immediate publish to a sleeping Node | `scenario_sleeping_manual_water` | **RED** - `status` was `issued`, not `pending_for_node_wake` |
 
 ### What the run changed
 

@@ -8,7 +8,7 @@ Protocol section 8's Node sequence: LWT before connect, `clean_session =
 true`, retained online status, subscribe to own topics only.
 
 The wall clock is established here too, because it arrives over this connection.
-Section 5.12 defines `edge.time`: live, never retained, published by the Hub in
+Section 5.12 defines `hub.time`: live, never retained, published by the Hub in
 response to the Node's own retained status and refreshed periodically. SAFETY-002
 depends on it - a Node that cannot evaluate TTL must refuse every water
 command.
@@ -20,7 +20,7 @@ the Hub.
 
 ## Scope
 
-- `esp-idf-svc` MQTT client, client id = `device_id`
+- `esp-idf-svc` MQTT client, client id = `node_id`
 - **LWT configured before connect**, retained, QoS 1
 - `clean_session = true`
 - Retained `status: online` on connect
@@ -29,7 +29,7 @@ the Hub.
   to no wildcard. `commands/result/ack` is a distinct exact topic from
   `commands/result`, which the Node publishes and must never receive
 - Reconnect with backoff
-- Apply `edge.time` only when `edge_time_ms > last_applied_edge_time_ms`
+- Apply `hub.time` only when `hub_time_ms > last_applied_hub_time_ms`
   (**strictly** newer); an ignored message updates nothing at all
 - Record the monotonic instant of application; derive `clock_synced` from its age
   against `TIME_SYNC_MAX_AGE_SECONDS`
@@ -61,11 +61,11 @@ the Hub.
 
 The strictly-increasing acceptance rule is the piece here that is easy to get
 subtly wrong. MQTT does not guarantee ordering across a reconnect, so an older
-`edge.time` can arrive after a newer one, and applying it would move the clock
+`hub.time` can arrive after a newer one, and applying it would move the clock
 backwards and make expired commands look valid again. Equally: QoS 1 permits
 redelivery, so writing `>=` instead of `>` would let one duplicated message,
-replayed indefinitely, hold `clock_synced` true forever. An ignored `edge.time`
-must update **nothing** - not the clock, not `last_applied_edge_time_ms`, and
+replayed indefinitely, hold `clock_synced` true forever. An ignored `hub.time`
+must update **nothing** - not the clock, not `last_applied_hub_time_ms`, and
 above all not `synced_at_monotonic`.
 
 ## Acceptance criteria
@@ -78,12 +78,12 @@ above all not `synced_at_monotonic`.
       wildcard, so no subscription can match a topic it publishes.
 - [x] It does **not** subscribe to `commands/result`.
 - [ ] Killing power produces the LWT within the keepalive window.
-- [x] Applying an `edge.time` makes `clock_synced` true.
-- [x] An `edge.time` older than the last applied one is **ignored**.
-- [x] An `edge.time` **equal** to the last applied one is ignored and does not
+- [x] Applying a `hub.time` makes `clock_synced` true.
+- [x] A `hub.time` older than the last applied one is **ignored**.
+- [x] A `hub.time` **equal** to the last applied one is ignored and does not
       refresh `synced_at_monotonic`.
 - [x] `clock_synced` becomes false once the last sync exceeds `TIME_SYNC_MAX_AGE_SECONDS`.
-- [x] Withholding `edge.time` leaves `clock_synced` false, reported as such, with
+- [x] Withholding `hub.time` leaves `clock_synced` false, reported as such, with
       telemetry unaffected.
 
 ## Verification
@@ -98,7 +98,7 @@ cd firmware/esp32-node && cargo test net::mqtt
 - LWT ordering.
 - Subscription set.
 - Host tests with a fake transport.
-- `edge.time` strict monotonicity: stale, duplicate and out-of-order messages
+- `hub.time` strict monotonicity: stale, duplicate and out-of-order messages
   never move the clock, and a duplicate never extends the validity window.
 - `clock_synced` age expiry on the monotonic clock.
 

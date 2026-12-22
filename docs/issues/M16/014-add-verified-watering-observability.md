@@ -84,8 +84,8 @@ network is up misses the outages it matters most during.
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::
-cargo test -p edge-controller delivery::observability
+cargo test -p rhizo-hub metrics::
+cargo test -p rhizo-hub delivery::observability
 curl -s localhost:8080/metrics | grep -E 'rhizo_(watering|delivery|witness|actuator)'
 ```
 
@@ -105,9 +105,9 @@ curl -s localhost:8080/metrics | grep -E 'rhizo_(watering|delivery|witness|actua
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/metrics.rs
+crates/hub/src/metrics.rs
 crates/telemetry/src/names.rs
-crates/edge-controller/src/delivery/mod.rs
+crates/hub/src/delivery/mod.rs
 docs/adr/010-observability-strategy.md
 docs/prd/160-verified-watering.md
 ```

@@ -10,7 +10,7 @@ pub const CATEGORIES: [(&str, &str); 9] = [
     ("external_watering", "external"),
     ("suspected_watering", "suspected"),
     ("weather", "weather"),
-    ("device_lifecycle", "lifecycle"),
+    ("node_lifecycle", "lifecycle"),
     ("recovery", "recovery"),
     ("connectivity", "connectivity"),
     ("other", "other_events"),
@@ -33,23 +33,23 @@ pub const GROUPS: [(&str, &str, &str, &[&str]); 4] = [
     ),
     ("weather", "weather", "weather", &["weather"]),
     (
-        "device",
-        "group_device",
-        "device_lifecycle",
-        &["device_lifecycle", "connectivity", "recovery"],
+        "node",
+        "group_node",
+        "node_lifecycle",
+        &["node_lifecycle", "connectivity", "recovery"],
     ),
     ("other", "other_events", "other", &["other"]),
 ];
 
-/// What the device and the edge record about the device itself.
-pub const RECORDED: [&str; 3] = ["device_lifecycle", "connectivity", "recovery"];
-/// Device events further apart than this start a new episode, unless the
-/// device is still away.
+/// What the Node and the Hub record about the Node itself.
+pub const RECORDED: [&str; 3] = ["node_lifecycle", "connectivity", "recovery"];
+/// Node events further apart than this start a new episode, unless the
+/// Node is still away.
 pub const EPISODE_GAP_MS: i64 = 120_000;
-/// No episode is longer, so a device that never comes back is not one marker.
+/// No episode is longer, so a Node that never comes back is not one marker.
 pub const EPISODE_MAX_MS: i64 = 86_400_000;
 
-/// The event types Edge knows, from `GET /event-types`. Names, icons and
+/// The event types Hub knows, from `GET /event-types`. Names, icons and
 /// details live there, so a new type needs no change in this app.
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Registry {
@@ -108,7 +108,7 @@ pub struct Timeline {
     pub items: Vec<Item>,
 }
 
-/// Type, origin and verification are separate facts, as Edge sends them.
+/// Type, origin and verification are separate facts, as Hub sends them.
 #[derive(Clone, Default, PartialEq, Deserialize)]
 pub struct Item {
     pub id: String,
@@ -147,17 +147,17 @@ pub struct Item {
     /// Set when the event concerns a single quantity.
     #[serde(skip)]
     pub quantity: Option<String>,
-    /// The start of the restart, reconnection or sleep this device event
+    /// The start of the restart, reconnection or sleep this Node event
     /// belongs to. Its events share one marker.
     #[serde(skip)]
     pub episode: Option<i64>,
-    /// For an event that took the device away, how long until it was back.
+    /// For an event that took the Node away, how long until it was back.
     #[serde(skip)]
     pub away_ms: Option<i64>,
 }
 
 impl Item {
-    fn device(e: &Event) -> Self {
+    fn node(e: &Event) -> Self {
         let kind = e.typed.clone().unwrap_or_else(|| e.kind.clone());
         let category = e
             .category
@@ -165,25 +165,25 @@ impl Item {
             .filter(|c| CATEGORIES.iter().any(|(id, _)| id == c))
             .unwrap_or("other");
         let detail = match kind.as_str() {
-            // Its own reason, as the device reported it: never a guess.
-            "device_restart" => e
+            // Its own reason, as the Node reported it: never a guess.
+            "node_restart" => e
                 .detail
                 .as_ref()
                 .and_then(|d| d["reason"].as_str())
                 .map(|r| crate::i18n::message("restart_reason", &[&wake_reason(r)])),
-            "device_shutdown" => None,
+            "node_shutdown" => None,
             _ => Some(e.reason()).filter(|r| !r.is_empty()),
         };
         Self {
-            id: format!("device:{}:{}", e.t, e.kind),
-            source: "device_events".into(),
+            id: format!("node:{}:{}", e.t, e.kind),
+            source: "node_events".into(),
             category: category.into(),
             kind,
             icon: e.icon.clone(),
             details: e.detail.clone(),
-            origin: "device_event".into(),
+            origin: "node_event".into(),
             verification: "recorded".into(),
-            time_basis: "edge_clock".into(),
+            time_basis: "hub_clock".into(),
             detail,
             t: e.t,
             quantity: (e.kind == "sensor_invalid")
@@ -215,19 +215,19 @@ impl Item {
 
     pub fn origin_text(&self) -> &'static str {
         match self.origin.as_str() {
-            "edge_automation" => tr("edge_auto"),
+            "hub_automation" => tr("hub_auto"),
             "offline_automation" => tr("offline_auto"),
             "user" => tr("user"),
             "detector" => tr("detector"),
             "external" => tr("external_source"),
-            "device_event" => tr("log"),
+            "node_event" => tr("log"),
             _ => tr("origin"),
         }
     }
 
     pub fn verification_text(&self) -> &'static str {
         match self.verification.as_str() {
-            "device_confirmed" => tr("device_confirmed"),
+            "node_confirmed" => tr("node_confirmed"),
             "interrupted" => tr("interrupted"),
             "user_reported" => tr("reported"),
             "suspected" => tr("unconfirmed"),
@@ -290,9 +290,9 @@ pub fn span_label(ms: i64) -> String {
     }
 }
 
-/// One list in time order from the timeline and the device event log.
+/// One list in time order from the timeline and the Node event log.
 /// A reported wake reason in words. A cold boot is a power-on or a reset; the
-/// device cannot tell which, so neither is claimed.
+/// Node cannot tell which, so neither is claimed.
 pub fn wake_reason(reason: &str) -> String {
     match reason {
         "cold_boot" => tr("wake_cold_boot").into(),
@@ -306,24 +306,24 @@ pub fn wake_reason(reason: &str) -> String {
 fn leaves(kind: &str) -> bool {
     matches!(
         kind,
-        "offline" | "stale" | "device.isolated" | "device_shutdown" | "device_slept"
+        "offline" | "stale" | "node.isolated" | "node_shutdown" | "node_slept"
     )
 }
 
 fn returns(kind: &str) -> bool {
-    matches!(kind, "online" | "device_woke")
+    matches!(kind, "online" | "node_woke")
 }
 
-/// Groups device events into episodes: what happened around one restart,
+/// Groups Node events into episodes: what happened around one restart,
 /// reconnection or sleep. Events closer than [`EPISODE_GAP_MS`] belong
-/// together, and so does everything while the device is away, up to
+/// together, and so does everything while the Node is away, up to
 /// [`EPISODE_MAX_MS`]. The first event that took it away gets the time until
 /// it was back. Other events are left alone. `items` must be in time order.
 pub fn episodes(items: &mut [Item]) {
     // (start, last, away, index of the event that took it away)
     let mut open: Option<(i64, i64, bool, Option<usize>)> = None;
     for i in 0..items.len() {
-        if items[i].source != "device_events" || !RECORDED.contains(&items[i].category.as_str()) {
+        if items[i].source != "node_events" || !RECORDED.contains(&items[i].category.as_str()) {
             continue;
         }
         let t = items[i].t;
@@ -351,14 +351,14 @@ pub fn episodes(items: &mut [Item]) {
     }
 }
 
-/// The lines that sum up one episode: how long the device was away, why it
+/// The lines that sum up one episode: how long the Node was away, why it
 /// restarted when it said so, what was reconciled, then its events with
 /// repeats counted instead of listed.
 pub fn summary(items: &[Item]) -> (String, Vec<String>) {
     let has = |kind: &str| items.iter().any(|i| i.kind == kind);
-    let title = if has("device_restart") || has("boot") || has("device_shutdown") {
+    let title = if has("node_restart") || has("boot") || has("node_shutdown") {
         tr("episode_restart")
-    } else if has("device_slept") || has("device_woke") {
+    } else if has("node_slept") || has("node_woke") {
         tr("episode_sleep")
     } else {
         tr("episode_connection")
@@ -366,7 +366,7 @@ pub fn summary(items: &[Item]) -> (String, Vec<String>) {
     let mut lines = Vec::new();
     for item in items.iter().filter(|i| leaves(&i.kind)) {
         match item.away_ms {
-            Some(ms) if item.kind == "device_slept" => {
+            Some(ms) if item.kind == "node_slept" => {
                 lines.push(crate::i18n::message("asleep_for", &[&span_label(ms)]));
             }
             Some(ms) => lines.push(crate::i18n::message("offline_for", &[&span_label(ms)])),
@@ -379,12 +379,12 @@ pub fn summary(items: &[Item]) -> (String, Vec<String>) {
     lines.extend(
         items
             .iter()
-            .filter(|i| i.kind == "device_restart")
+            .filter(|i| i.kind == "node_restart")
             .filter_map(|i| i.detail.clone()),
     );
     let reconciled: i64 = items
         .iter()
-        .filter(|i| i.kind == "device.reconciled")
+        .filter(|i| i.kind == "node.reconciled")
         .filter_map(|i| i.details.as_ref()?["events"].as_i64())
         .sum();
     if reconciled > 0 {
@@ -406,7 +406,7 @@ pub fn summary(items: &[Item]) -> (String, Vec<String>) {
     (title.into(), lines)
 }
 
-pub fn merge(timeline: Option<&Timeline>, device: &[Event]) -> Vec<Item> {
+pub fn merge(timeline: Option<&Timeline>, node: &[Event]) -> Vec<Item> {
     let mut out: Vec<Item> = timeline
         .into_iter()
         .flat_map(|t| &t.items)
@@ -418,7 +418,7 @@ pub fn merge(timeline: Option<&Timeline>, device: &[Event]) -> Vec<Item> {
             })
         })
         .collect();
-    out.extend(device.iter().map(Item::device));
+    out.extend(node.iter().map(Item::node));
     out.sort_by_key(|i| i.t);
     episodes(&mut out);
     out
@@ -478,7 +478,7 @@ mod tests {
     fn item(category: &str, start: &str) -> Item {
         serde_json::from_value(serde_json::json!({
             "id":start, "source":"x", "category":category, "type":"pump_run", "origin":"user",
-            "verification":"device_confirmed", "start":start, "time_basis":"result_receipt",
+            "verification":"node_confirmed", "start":start, "time_basis":"result_receipt",
             "editable":false, "reviewable":false,
         }))
         .unwrap()
@@ -495,12 +495,12 @@ mod tests {
                 item("other", "not a time"),
             ],
         };
-        let device = [Event {
+        let node = [Event {
             t: 10_000,
-            kind: "device_restart".into(),
+            kind: "node_restart".into(),
             ..Event::default()
         }];
-        let all = merge(Some(&timeline), &device);
+        let all = merge(Some(&timeline), &node);
         assert_eq!(all.len(), 3);
         let c = cluster(&all, (0, 100_000), 2.);
         assert_eq!(c.len(), 2);
@@ -530,7 +530,7 @@ mod tests {
     fn a_restart_and_its_reconnection_are_one_episode_with_its_facts() {
         use serde_json::json;
         const MIN: i64 = 60_000;
-        let device = [
+        let node = [
             recorded(
                 0,
                 "offline",
@@ -540,17 +540,17 @@ mod tests {
             ),
             recorded(
                 MIN,
-                "device.isolated",
-                "device.isolated",
+                "node.isolated",
+                "node.isolated",
                 "connectivity",
                 json!(null),
             ),
             // A lost connection is not lost power: the restart says why it began.
             recorded(
                 9 * MIN,
-                "device_restart",
-                "device_restart",
-                "device_lifecycle",
+                "node_restart",
+                "node_restart",
+                "node_lifecycle",
                 json!({"reason":"cold_boot"}),
             ),
             recorded(
@@ -562,8 +562,8 @@ mod tests {
             ),
             recorded(
                 9 * MIN + 2000,
-                "device.reconciled",
-                "device.reconciled",
+                "node.reconciled",
+                "node.reconciled",
                 "recovery",
                 json!({"events":3}),
             ),
@@ -590,11 +590,11 @@ mod tests {
                 json!({"kind":"soil_ec"}),
             ),
         ];
-        let all = merge(None, &device);
+        let all = merge(None, &node);
         let episode: Vec<_> = all.iter().map(|i| i.episode).collect();
         assert_eq!(&episode[..5], &[Some(0); 5]);
         assert_eq!(&episode[5..7], &[Some(25 * MIN); 2]);
-        assert_eq!(episode[7], None, "not a device lifecycle event");
+        assert_eq!(episode[7], None, "not a Node lifecycle event");
         assert_eq!(
             (all[0].away_ms, all[0].until),
             (Some(9 * MIN + 500), Some(9 * MIN + 500))
@@ -609,7 +609,7 @@ mod tests {
             markers.iter().map(|c| c.items.len()).collect::<Vec<_>>(),
             [5, 2, 1]
         );
-        assert_eq!(markers[0].category, "device_lifecycle");
+        assert_eq!(markers[0].category, "node_lifecycle");
         let (title, lines) = summary(&markers[0].items);
         assert_eq!(title, "Restart");
         assert_eq!(
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn repeats_are_counted_and_a_device_still_away_is_said_to_be() {
+    fn repeats_are_counted_and_a_node_still_away_is_said_to_be() {
         use serde_json::json;
         let flap: Vec<_> = (0..6)
             .map(|n| {
@@ -642,8 +642,8 @@ mod tests {
             .chain([recorded(
                 70_000,
                 "offline",
-                "device_shutdown",
-                "device_lifecycle",
+                "node_shutdown",
+                "node_lifecycle",
                 json!({"reason":"shutdown"}),
             )])
             .collect();
@@ -680,16 +680,16 @@ mod tests {
     }
 
     #[test]
-    fn an_older_edge_without_types_shows_other_events_as_before() {
+    fn an_older_hub_without_types_shows_other_events_as_before() {
         let old = Event {
             t: 0,
-            kind: "device_restart".into(),
+            kind: "node_restart".into(),
             ..Event::default()
         };
         let item = &merge(None, &[old])[0];
         assert_eq!(
             (item.category.as_str(), item.kind.as_str()),
-            ("other", "device_restart")
+            ("other", "node_restart")
         );
         assert_eq!(item.episode, None);
         assert_eq!(item.detail, None, "no reason is invented");

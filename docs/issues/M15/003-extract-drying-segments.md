@@ -19,7 +19,7 @@ than salvaged.
 
 ## Scope
 
-- `plant::hydration::segments` in `edge-controller`: read validated
+- `plant::hydration::segments` in `rhizo-hub`: read validated
   `soil_moisture` samples for the plant's `control`-role binding since the last
   extracted watermark, cut them into candidate spans, and accept or discard each.
 - Cut a span at: any `watering_events` row (any mode) inside it, any lockout
@@ -77,8 +77,8 @@ loop runs.
 ## Verification
 
 ```bash
-cargo test -p edge-controller hydration::segments
-cargo test -p edge-controller hydration::segments::replay
+cargo test -p rhizo-hub hydration::segments
+cargo test -p rhizo-hub hydration::segments::replay
 ```
 
 ## Tests required
@@ -95,7 +95,7 @@ cargo test -p edge-controller hydration::segments::replay
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/plant/hydration/mod.rs
-crates/edge-controller/src/plant/hydration/segments.rs
+crates/hub/src/plant/hydration/mod.rs
+crates/hub/src/plant/hydration/segments.rs
 crates/storage/src/repo/hydration.rs
 ```

@@ -5,7 +5,7 @@
 ## Context
 
 PRD 140's design direction: a v2 protocol delivered as a gateway translation,
-so the Edge Controller never learns about radios.
+so the Hub never learns about radios.
 
 ## Goal
 
@@ -14,7 +14,7 @@ Specify what v2 must provide, without implementing it.
 ## Scope
 
 - Binary encoding requirements (CBOR or postcard) and expected payload sizes
-- Envelope reduction: DevEUI implies `device_id`, shortened `message_id`
+- Envelope reduction: DevEUI implies `node_id`, shortened `message_id`
 - **Command delivery to a sleeping Node**: poll-on-wake versus downlink window
 - **TTL semantics without a reliable clock** - the hardest problem
 - Last Will replaced by an expected next-contact time

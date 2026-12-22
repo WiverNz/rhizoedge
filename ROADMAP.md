@@ -7,7 +7,7 @@
 Deliver a working end-to-end prototype quickly, connect the actual hardware,
 and improve it through supervised use with real plants. Build the simplest
 functional vertical slice first, retain essential electrical and watering
-protections, and defer deeper validation. Reuse the Rust Edge Controller,
+protections, and defer deeper validation. Reuse the Rust Hub,
 MQTT, SQLite, thresholds, command lifecycle, and existing firmware foundation.
 No architecture redesign or new milestone is needed.
 
@@ -24,7 +24,7 @@ features remain supported directions, not prerequisites for this prototype.
 |---|---|---|---|---|---|
 | M0 | Foundation and Engineering Baseline | A clean Rust repository whose tooling, lint, test, container, and observability baseline every later milestone inherits | - | 13 | **DONE** |
 | M1 | Domain Model and MQTT Protocol | The shared wire contract, typed measurement kinds, capability and offline-policy payloads, and the pure domain and policy crates | M0 | 19 | **DONE** |
-| M2 | Device Simulator | A host Node indistinguishable from firmware at the protocol/mechanics level, including offline-policy persistence, isolation/replay mechanics, fault injection, and virtual time; policy evaluation activates in M6 | M1 | 19 | **DONE** |
+| M2 | Node Simulator | A host Node indistinguishable from firmware at the protocol/mechanics level, including offline-policy persistence, isolation/replay mechanics, fault injection, and virtual time; policy evaluation activates in M6 | M1 | 19 | **DONE** |
 | M3 | Hub Ingestion and SQLite | Reliable MQTT consumption with durable deduplication and crash-safe persistence | M1, M2 | 18 | **DONE** |
 | M4 | Node Registry and Health | Node lifecycle, staleness, sensor health, config drift, and the first REST surface | M3 | 13 | **DONE** |
 | M5 | Plant Model and Recommendations | Plants, **bindings, per-measurement thresholds**, offline-policy authoring, species presets, trends, and an explainable recommendation engine - **issuing no commands** | M4 | 22 | **DONE** |
@@ -40,9 +40,9 @@ features remain supported directions, not prerequisites for this prototype.
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**306 issues**, no new milestones. On 2026-12-22 the owner asked for device
+**306 issues**, no new milestones. On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 20 issues (see
-[Device management](#device-management-updates-and-security-2026-12-22)).
+[Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
 is authorized. IN PROGRESS means unfinished work remains. DEFERRED means outside
 the current prototype path, not passed. DONE requires the current scoped exit
@@ -64,7 +64,7 @@ implementation may proceed independently once their own interfaces are available
    readings in the intended soil, and demonstrate real telemetry in SQLite/API.
    Missing, invalid or stale soil readings must block automatic watering. Reuse existing Hub
    bindings and thresholds; fix an actual integration defect if found instead
-   of enforcing an artificial zero-Edge-diff rule.
+   of enforcing an artificial zero-Hub-diff rule.
 3. **Bounded pump path:** M11-001…M11-008. Implement the DFR0523 adapter, an
    independent run guard, faults, calibration, and the existing required tank/leak
    inputs. Reuse shared validators, caps, cooldown and durable accounting.
@@ -142,8 +142,8 @@ Reuse these issues; do not generate a new validation project:
 | Extended HIL-1…HIL-7 campaigns | Repeated reset/power-cut matrices, endurance and exhaustive fault injection later; essential driver behavior remains a pre-actuation gate |
 | M12-005, M12-007, M12-009, M12-011, M12-012, M12-015…M12-018 | Rich Node/history/cloud views, charts, packaging and multi-platform CI after usable controls |
 | M13…M16 | Fleet/scalability, field/Helm, adaptive models and new delivery witnesses after real usage establishes need |
-| Additional boards: FireBeetle 2 ESP32-C6, XIAO ESP32-C6, Olimex ESP32-C6-DevKit-Lipo, Raspberry Pi Pico 2 W ([assessment](docs/DEVICE_EXTENSIBILITY.md#boards-and-microcontroller-families)) | Parallel track below; never gates the first watering prototype on the DevKitM-1 |
-| Cross-platform Node modules and plugins ([assessment](docs/DEVICE_EXTENSIBILITY.md#cross-platform-modules)) | Stages below; no runtime now |
+| Additional boards: FireBeetle 2 ESP32-C6, XIAO ESP32-C6, Olimex ESP32-C6-DevKit-Lipo, Raspberry Pi Pico 2 W ([assessment](docs/NODE_EXTENSIBILITY.md#boards-and-microcontroller-families)) | Parallel track below; never gates the first watering prototype on the DevKitM-1 |
+| Cross-platform Node modules and plugins ([assessment](docs/NODE_EXTENSIBILITY.md#cross-platform-modules)) | Stages below; no runtime now |
 | Additional cloud and production reliability work | Existing optional cloud stays available but disabled for the prototype; no new cloud dependency |
 
 ### Node modules and plugins
@@ -166,9 +166,9 @@ tracked here until they are scheduled:
    preferred direction, to be confirmed with the first real plugin. Plugins are
    permanently monitoring-only and never reach the pump path. ESP32 firmware has no runtime plugins.
 
-### Device management, updates and security (2026-12-22)
+### Node management, updates and security (2026-12-22)
 
-Requirements and wireframes: [PRD 131](docs/prd/131-device-management.md).
+Requirements and wireframes: [PRD 131](docs/prd/131-node-management.md).
 Words: [glossary](docs/glossary.md). **None of this gates the first supervised
 watering, and M11 keeps its order.** Designs are proposals until their ADR is
 accepted.
@@ -276,12 +276,12 @@ shared contract crate) and SAFETY-012 (fail-fast posture, deny-unwrap).
 exist in pots.
 
 **Deliverables.** `rhizo-mqtt-contract` (`no_std` + `alloc`) implementing
-[mqtt-v1.md](docs/protocol/mqtt-v1.md) · `DeviceId` grammar · `UtcMillis` ·
+[mqtt-v1.md](docs/protocol/mqtt-v1.md) · `NodeId` grammar · `UtcMillis` ·
 envelope with identity checking · topic grammar · **all MQTT v1 message and
 payload types defined by the normative protocol** (§5.2-§5.12: batched typed
 telemetry, actuator state, Node events, status with declared capabilities, LWT,
 config, the three command kinds, command results, the offline policy, and
-`edge.time`) · the `MeasurementKind` enum with its `const fn spec()` · the
+`hub.time`) · the `MeasurementKind` enum with its `const fn spec()` · the
 `TimeSyncState` strict-acceptance helper · **`validate_water_command`, the single
 shared actuation gate** · protocol fixture corpus · `rhizo-domain` skeleton with
 the `Clock` trait · `no_std` CI verification · clippy ban on direct clock access
@@ -290,7 +290,7 @@ in the domain.
 **Exit criteria.** Every clause of mqtt-v1.md §2-§10 implemented or explicitly
 noted, checked against the §11 conformance checklist. `validate_water_command`'s
 ordering matches §5.8 exactly. `TimeSyncState` accepts only a **strictly** newer
-`edge_time_ms` (§5.12). The contract crate builds for a bare-metal target with
+`hub_time_ms` (§5.12). The contract crate builds for a bare-metal target with
 default features off. `Utc::now()` in `rhizo-domain` fails clippy. Every fixture
 behaves as documented: each valid file decodes into its **concrete payload type**
 and survives a re-encode without losing a stated field, and each invalid file
@@ -303,7 +303,7 @@ enforcement tested in M6.
 
 ---
 
-### M2 - Device Simulator · DONE
+### M2 - Node Simulator · DONE
 
 **Objective.** A reference Node that makes M3-M8 achievable without hardware -
 and that is **never more permissive than firmware**.
@@ -314,7 +314,7 @@ batched typed measurements across the kinds the simulated hardware exposes · so
 model with absorption lag, probe overshoot, and drainage · weight rising
 immediately while VWC lags · tank, leak, EC models · **actuation exclusively
 through `validate_water_command`** · **wall clock maintained solely from
-`edge.time`**, with strict duplicate rejection · NVS-equivalent persistent state ·
+`hub.time`**, with strict duplicate rejection · NVS-equivalent persistent state ·
 **a persisted, versioned offline policy applied atomically** · isolation and
 reconnect state plus persisted monotonic evaluator inputs, but **no offline
 decision or autonomous dosing until M6-019 installs the single shared
@@ -324,7 +324,7 @@ faults · accelerated virtual time.
 
 **Exit criteria - met, with evidence in
 [docs/reports/M2.md](docs/reports/M2.md).** Runs standalone against a bare broker
-(`docker compose --profile devices up mosquitto device-simulator`; telemetry read
+(`docker compose --profile nodes up mosquitto node-simulator`; telemetry read
 back with `mosquitto_sub`). Exactly one call site of `validate_water_command` and
 **no offline evaluator or autonomous-dose call site yet**, both checked
 structurally rather than asserted.
@@ -332,7 +332,7 @@ structurally rather than asserted.
 compile-time limit - and the reservoir confirms it. No retained messages on
 command, telemetry, event, or `time` topics, verified after a full command cycle
 by a fresh subscriber, with both negative controls run and reverted.
-A replayed `edge.time` never extends `clock_synced`. An isolated simulator keeps
+A replayed `hub.time` never extends `clock_synced`. An isolated simulator keeps
 sampling and buffering through two simulated days on a bone-dry plant with an
 enabled policy and never actuates. ACL isolation holds, and an over-permissive
 ACL pattern fails the test. A full commanded cycle completes in **1.4 s** at
@@ -340,10 +340,10 @@ scale 600.
 
 **Invariants.** Makes SAFETY-002, SAFETY-007, SAFETY-011, policy activation, and
 buffer/replay mechanics testable before hardware exists - each now with a green
-test in `crates/device-simulator`. M6-019/M6-021 provide the first executable
+test in `crates/node-simulator`. M6-019/M6-021 provide the first executable
 autonomous-Node evaluation for SAFETY-013…017.
 
-**PRD.** [020](docs/prd/020-device-simulator.md)
+**PRD.** [020](docs/prd/020-node-simulator.md)
 
 ---
 
@@ -366,7 +366,7 @@ telemetry resuming. A message with one bad field stores the rest. SIGTERM exits
 **Invariants.** Delivers the mechanism for SAFETY-001 and SAFETY-010; establishes
 `received_at` authority that SAFETY-005 depends on.
 
-**PRD.** [030](docs/prd/030-edge-ingestion-and-storage.md)
+**PRD.** [030](docs/prd/030-hub-ingestion-and-storage.md)
 
 ---
 
@@ -385,7 +385,7 @@ by default.
 `boot_id` without a spurious regression flag. Stopping telemetry while connected
 produces a stale indication **from the timer**. An unknown Node registers with
 no plant. `/health/ready` is 200 with the cloud stopped, 503 with the broker
-stopped. No endpoint changes `device_id`.
+stopped. No endpoint changes `node_id`.
 
 **Exit criteria added by the dated post-M4 battery correction.** A Node inside
 its announced window reports `sleeping`, not `offline`; one past `overdue_at`
@@ -399,7 +399,7 @@ nor the missed-wake count. An always-on Node's liveness behaviour is unchanged.
 threshold; applies SAFETY-012 to onboarding; enforces **SAFETY-021** (expected
 sleep is bounded and never masks an unexpected absence).
 
-**PRD.** [040](docs/prd/040-device-registry-and-health.md)
+**PRD.** [040](docs/prd/040-node-registry-and-health.md)
 
 **Evidence.** [M4 milestone report](docs/reports/M4.md).
 
@@ -496,7 +496,7 @@ published. Restart after publish produces no second command and one watering
 event. Replaying a buffered offline batch three times out of order produces one
 `watering_event` per `event_id` and one budget charge. No `_ =>` arm on any
 safety match. A `POST /water` to a sleeping Node **publishes nothing**, returns
-`pending_for_device_wake` with no `command_id`, survives a Hub restart, and
+`pending_for_node_wake` with no `command_id`, survives a Hub restart, and
 delivers exactly one command whose `issued_at` is the wake instant; a leak raised
 while the Node slept refuses it at delivery.
 **A `command.result` acknowledged to a Node survives a Hub
@@ -520,7 +520,7 @@ firmware-owned and land in M9.
 
 **Deliverables.** Cloud API with idempotent batch ingestion returning **per-event
 results where `duplicate` is a success** · two-layer schema with
-`UNIQUE (edge_id, event_id)` · order-insensitive projections · cloud client with
+`UNIQUE (hub_id, event_id)` · order-insensitive projections · cloud client with
 exhaustive classification · outbox drain fully decoupled from control · adaptive
 batch sizing · **value-tiered cap that never prunes high-tier events** · sync
 metrics · the differential independence test · time round-trip test ·

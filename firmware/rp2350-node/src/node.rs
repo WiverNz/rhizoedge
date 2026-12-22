@@ -1,4 +1,4 @@
-//! The connected device loop: MQTT v1 over Wi-Fi, with every decision made in
+//! The connected Node loop: MQTT v1 over Wi-Fi, with every decision made in
 //! `rhizo-node-app`.
 //!
 //! This is the always-on path of the ESP image's `run.rs`, written for one
@@ -26,12 +26,12 @@ use embassy_net::dns::DnsQueryType;
 use embassy_net::tcp::TcpSocket;
 use embassy_time::{Duration, Timer};
 use rhizo_mqtt_contract::payload::{
-    CalibrateCommand, CommandOrigin, CommandResult, CommandResultAck, DeviceCapabilities,
-    DeviceConfig, DeviceStatus, DeviceStatusValue, EdgeTime, EventAck, LightCommand, PowerMode,
+    CalibrateCommand, CommandOrigin, CommandResult, CommandResultAck, EventAck, HubTime,
+    LightCommand, NodeCapabilities, NodeConfig, NodeStatus, NodeStatusValue, PowerMode,
     PowerStatus, TelemetryBatch, WaterCommand,
 };
-use rhizo_mqtt_contract::{DeviceId, Envelope, MessageKind, Topic, UtcMillis};
-use rhizo_node_app::clock::{ClockAt, EdgeClock};
+use rhizo_mqtt_contract::{Envelope, MessageKind, NodeId, Topic, UtcMillis};
+use rhizo_node_app::clock::{ClockAt, HubClock};
 use rhizo_node_app::command::{GateInputs, ResultOutcome, handle_water};
 use rhizo_node_app::display::{Glance, PumpGlance, StatusDisplay};
 use rhizo_node_app::env::EnvSensors;
@@ -74,8 +74,8 @@ pub struct Node {
     pub contacts: alloc::rc::Rc<dyn Fn() -> Contacts>,
     /// This boot's identity.
     pub identity: BootIdentity,
-    /// The device's own id.
-    pub device_id: DeviceId,
+    /// The Node's own id.
+    pub node_id: NodeId,
     /// Randomness for identifiers.
     pub rng: HwRng,
     /// Soil adapters.
@@ -88,8 +88,8 @@ pub struct Node {
     pub i2c: Option<Box<dyn I2cBus>>,
     /// The RS485 bus, shared with the soil adapters.
     pub modbus: Option<SharedBus>,
-    /// The edge clock.
-    pub clock: EdgeClock,
+    /// The Hub clock.
+    pub clock: HubClock,
     /// Readings not yet published.
     pub ring: TelemetryRing,
     /// When the last pump run ended.
@@ -152,9 +152,9 @@ impl Node {
         } else {
             PumpGlance::Disarmed
         };
-        let device_id = self.device_id.to_string();
+        let node_id = self.node_id.to_string();
         let glance = Glance {
-            device_id: &device_id,
+            node_id: &node_id,
             online,
             clock_synced: self.clock.is_synced(now_mono),
             pump,
@@ -222,19 +222,19 @@ impl Node {
             v: rhizo_mqtt_contract::PROTOCOL_VERSION,
             kind,
             message_id: identity::mint_message_id(now_ms, &mut self.rng),
-            device_id: self.device_id.clone(),
+            node_id: self.node_id.clone(),
             boot_id: Some(self.identity.boot_id),
             sequence: Some(now_mono),
-            device_time_ms: now_ms,
+            node_time_ms: now_ms,
             clock_synced: Some(now_ms.is_some()),
             data,
         }
     }
 
-    fn status(&self, now_mono: u64) -> DeviceStatus {
-        DeviceStatus {
+    fn status(&self, now_mono: u64) -> NodeStatus {
+        NodeStatus {
             boot_generation: self.identity.boot_generation,
-            status: DeviceStatusValue::Online,
+            status: NodeStatusValue::Online,
             reason: None,
             firmware_version: Some(format!("{}-rp2350", rhizo_node_app::FIRMWARE_VERSION)),
             protocol_version: Some(rhizo_mqtt_contract::PROTOCOL_VERSION),
@@ -254,7 +254,7 @@ impl Node {
                 awake_ms: Some(now_mono),
                 cycle: None,
             })),
-            capabilities: DeviceCapabilities {
+            capabilities: NodeCapabilities {
                 sensors: {
                     let mut sensors = self.soil.capabilities();
                     sensors.extend(self.state.provisioning.water_inputs.sensors());
@@ -389,9 +389,9 @@ pub async fn session(
         SessionError::Connect
     })?;
 
-    let will_topic = Topic::Status(node.device_id.clone()).as_string();
+    let will_topic = Topic::Status(node.node_id.clone()).as_string();
     let will_payload =
-        rhizo_node_app::will::last_will_payload(&node.device_id, node.identity, &mut node.rng);
+        rhizo_node_app::will::last_will_payload(&node.node_id, node.identity, &mut node.rng);
     let mut buffer = AllocBuffer;
     let mut client: Mqtt<'_, '_> = Client::new(&mut buffer);
     let mut options = ConnectOptions::new()
@@ -413,7 +413,7 @@ pub async fn session(
     if let Some(pass) = pass {
         options = options.password(MqttBinary::try_from(pass).map_err(|_| SessionError::Mqtt)?);
     }
-    let client_id = node.device_id.to_string();
+    let client_id = node.node_id.to_string();
     client
         .connect(
             socket,
@@ -428,7 +428,7 @@ pub async fn session(
     log::info!("mqtt session up");
 
     let mut inbox: Vec<Inbound> = Vec::new();
-    for topic in Topic::device_subscriptions(&node.device_id) {
+    for topic in Topic::node_subscriptions(&node.node_id) {
         let filter = MqttString::try_from(topic.as_str()).map_err(|_| SessionError::Mqtt)?;
         let filter = TopicFilter::new(filter).ok_or(SessionError::Mqtt)?;
         client
@@ -447,13 +447,8 @@ pub async fn session(
 
     let now = monotonic_ms();
     let status = node.status(now);
-    let envelope = node.envelope(MessageKind::DeviceStatus, now, status);
-    send(
-        &mut client,
-        &Topic::Status(node.device_id.clone()),
-        &envelope,
-    )
-    .await?;
+    let envelope = node.envelope(MessageKind::NodeStatus, now, status);
+    send(&mut client, &Topic::Status(node.node_id.clone()), &envelope).await?;
 
     let interval_ms = || u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
     let mut next_telemetry_ms = node.ring.next_due(interval_ms());
@@ -494,7 +489,7 @@ pub async fn session(
                 let envelope = node.envelope(MessageKind::TelemetryBatch, now_mono, batch);
                 send(
                     &mut client,
-                    &Topic::Telemetry(node.device_id.clone()),
+                    &Topic::Telemetry(node.node_id.clone()),
                     &envelope,
                 )
                 .await?;
@@ -506,7 +501,7 @@ pub async fn session(
         }
 
         // Protocol §5.12: while unsynchronised the retained status is the
-        // request for `edge.time`, at most once a minute.
+        // request for `hub.time`, at most once a minute.
         if !node.clock.is_synced(now_mono)
             && now_mono.saturating_sub(last_unsynced_status_ms)
                 >= telemetry::UNSYNCED_STATUS_REPUBLISH_MS
@@ -539,8 +534,8 @@ async fn publish_status(
     now_mono: u64,
 ) -> Result<(), SessionError> {
     let status = node.status(now_mono);
-    let envelope = node.envelope(MessageKind::DeviceStatus, now_mono, status);
-    send(client, &Topic::Status(node.device_id.clone()), &envelope).await
+    let envelope = node.envelope(MessageKind::NodeStatus, now_mono, status);
+    send(client, &Topic::Status(node.node_id.clone()), &envelope).await
 }
 
 async fn publish_result(
@@ -552,7 +547,7 @@ async fn publish_result(
     let envelope = node.envelope(MessageKind::CommandResult, now_mono, result.clone());
     send(
         client,
-        &Topic::CommandResult(node.device_id.clone()),
+        &Topic::CommandResult(node.node_id.clone()),
         &envelope,
     )
     .await?;
@@ -604,7 +599,7 @@ async fn dispatch(
     now_mono: u64,
 ) -> Result<(), SessionError> {
     let topic = match Topic::parse(&message.topic) {
-        Ok(topic) if topic.device_id() == &node.device_id => topic,
+        Ok(topic) if topic.node_id() == &node.node_id => topic,
         _ => {
             log::warn!("ignoring {}", message.topic);
             return Ok(());
@@ -613,10 +608,10 @@ async fn dispatch(
     let payload = message.payload.as_slice();
     match topic {
         Topic::Time(_) => {
-            if let Ok(envelope) = Envelope::<EdgeTime>::from_json(payload) {
+            if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
                 let was_synced = node.clock.is_synced(now_mono);
-                if node.clock.apply(envelope.data.edge_time_ms, now_mono) {
-                    log::info!("clock synchronised from the edge");
+                if node.clock.apply(envelope.data.hub_time_ms, now_mono) {
+                    log::info!("clock synchronised from the Hub");
                     if !was_synced {
                         publish_status(node, client, now_mono).await?;
                     }
@@ -624,7 +619,7 @@ async fn dispatch(
             }
         }
         Topic::Config(_) => {
-            if let Ok(envelope) = Envelope::<DeviceConfig>::from_json(payload) {
+            if let Ok(envelope) = Envelope::<NodeConfig>::from_json(payload) {
                 let outcome = config::apply(&mut node.state, &envelope.data);
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     ARMING.applied(&envelope.data);
@@ -652,7 +647,7 @@ async fn dispatch(
                             envelope.data.command_id,
                             0.0,
                             node.state.daily.delivered_ml,
-                            CommandOrigin::EdgeCommand,
+                            CommandOrigin::HubCommand,
                             ResultOutcome::Rejected(reason),
                         );
                         publish_result(node, client, &result, now_mono).await?;
@@ -676,7 +671,7 @@ async fn dispatch(
                 let outcome = node.state.buffer.acknowledge(
                     envelope.data.boot_id,
                     node.identity.boot_id,
-                    envelope.data.through_device_seq,
+                    envelope.data.through_node_seq,
                 );
                 log::info!("event.ack: {outcome:?}");
                 let _ = node.nvs.store(&node.state);

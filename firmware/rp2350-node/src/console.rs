@@ -55,8 +55,8 @@ pub fn init_log() {
 
 /// Runs the USB device.
 #[embassy_executor::task]
-pub async fn usb_task(mut device: UsbDevice<'static, Driver<'static, USB>>) -> ! {
-    device.run().await
+pub async fn usb_task(mut node: UsbDevice<'static, Driver<'static, USB>>) -> ! {
+    node.run().await
 }
 
 /// Moves log bytes out and console lines in.

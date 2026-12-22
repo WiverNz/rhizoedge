@@ -3,7 +3,7 @@
 use crate::prelude::*;
 
 use crate::{identity::mint_message_id, persist::BootIdentity, ports::Rng};
-use rhizo_mqtt_contract::DeviceId;
+use rhizo_mqtt_contract::NodeId;
 
 /// Builds the Last Will payload.
 ///
@@ -13,19 +13,15 @@ use rhizo_mqtt_contract::DeviceId;
 /// "connection_lost"` is what makes an unannounced disappearance `isolated`
 /// rather than `sleeping` (SAFETY-021).
 #[must_use]
-pub fn last_will_payload(
-    device_id: &DeviceId,
-    identity: BootIdentity,
-    rng: &mut impl Rng,
-) -> String {
+pub fn last_will_payload(node_id: &NodeId, identity: BootIdentity, rng: &mut impl Rng) -> String {
     let status = serde_json::json!({
         "v": 1,
-        "kind": "device.status",
+        "kind": "node.status",
         "message_id": mint_message_id(None, rng),
         "boot_id": identity.boot_id,
         "sequence": 0,
         "clock_synced": false,
-        "device_id": device_id.as_ref(),
+        "node_id": node_id.as_ref(),
         "data": {
             "boot_generation": identity.boot_generation,
             "status": "offline",

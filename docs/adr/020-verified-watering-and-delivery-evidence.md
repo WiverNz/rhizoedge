@@ -26,7 +26,7 @@ Amends one deferral and one open question, both in
 
 Does **not** amend [ADR-006](006-irrigation-state-machine-ownership.md),
 [ADR-014](014-failure-and-retry-policy.md), or
-[ADR-015](015-device-offline-autonomy.md). The Hub still decides, the Node
+[ADR-015](015-node-offline-autonomy.md). The Hub still decides, the Node
 still vetoes, an isolated Node still waters from its own policy, and no retry
 rule is loosened.
 
@@ -143,7 +143,7 @@ remember they could.
 
 ```text
 L0 Commanded          a command was issued and accepted        (today)
-L1 Actuated           the device confirms the actuator ran     (today, implicitly)
+L1 Actuated           the node confirms the actuator ran     (today, implicitly)
 L2 FlowObserved       a witness saw water move
 L3 FlowMeasured       a witness measured how much              ← V1 target
 L4 ResponseCorroborated  soil or pot weight later agreed       (today, late)
@@ -348,7 +348,7 @@ sub-object reaches an older Hub as an ignored field, which is the behaviour the
 versioning policy actually promises.
 
 **Put verification in the cloud.** Rejected without argument on
-[ADR-003](003-edge-first-ownership-model.md) grounds. A verification that needs
+[ADR-003](003-hub-first-ownership-model.md) grounds. A verification that needs
 the internet is a verification that stops working during exactly the outage an
 operator most wants it during.
 

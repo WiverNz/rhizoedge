@@ -1,6 +1,6 @@
 # Issue M4-013 - M4 verification and exit criteria
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001, M4-002, M4-003, M4-004, M4-005, M4-006, M4-007, M4-008, M4-009, M4-010, M4-011, M4-012
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-001, M4-002, M4-003, M4-004, M4-005, M4-006, M4-007, M4-008, M4-009, M4-010, M4-011, M4-012
 
 ## Context
 
@@ -45,12 +45,12 @@ are properties that a later convenience change could quietly break.
 ## Acceptance criteria
 
 - [x] All gate commands pass.
-- [x] Killing the simulator moves the device offline and records an event.
+- [x] Killing the simulator moves the Node offline and records an event.
 - [x] Restarting yields a new `boot_id` with the sequence restart **not** flagged.
 - [x] Stopping telemetry while connected produces a stale indication from the timer.
-- [x] An unknown device registers with **no plant attached**.
+- [x] An unknown Node registers with **no plant attached**.
 - [x] `/health/ready` is 200 with the cloud stopped and 503 with the broker stopped.
-- [x] PATCH changes the name; nothing changes `device_id`.
+- [x] PATCH changes the name; nothing changes `node_id`.
 - [x] ROADMAP.md updated and the report recorded.
 
 ## Verification
@@ -58,7 +58,7 @@ are properties that a later convenience change could quietly break.
 ```bash
 cargo test --workspace --all-features
 cargo test --test integration
-curl -s localhost:8080/api/v1/devices | jq
+curl -s localhost:8080/api/v1/nodes | jq
 cargo run --manifest-path tools/docscheck/Cargo.toml
 ```
 

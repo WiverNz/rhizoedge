@@ -55,7 +55,7 @@ Three verifications carry the weight:
 
 1. `POST /water` during a leak returns 409 **and publishes no MQTT message** -
    confirmed by a spy subscriber, not by reading code.
-2. Killing the edge after publish and restarting produces **no second command**
+2. Killing the Hub after publish and restarting produces **no second command**
    and exactly one watering event.
 3. `PROPTEST_CASES=10000 cargo test safety_006` passes.
 

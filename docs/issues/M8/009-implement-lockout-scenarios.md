@@ -14,7 +14,7 @@ Prove the hardware-safety lockouts end to end.
 ## Scope
 
 - SCEN-040 leak: automatic stops, **manual API returns 409**, clear refused while wet, explicit reset works
-- SCEN-042 tank empty: lockout, device refuses independently, refill auto-clears
+- SCEN-042 tank empty: lockout, Node refuses independently, refill auto-clears
 - SCEN-044 no delivery: lockout after two unresponsive doses, escalation stops
 
 ## Non-goals
@@ -39,7 +39,7 @@ sensor cannot see.
 
 - [x] SCEN-040: automatic watering stops; `POST /water` returns **409**; nothing published.
 - [x] SCEN-040: clearing while wet returns 409; clearing when dry succeeds.
-- [x] SCEN-042: lockout; the device also refuses; refill auto-clears.
+- [x] SCEN-042: lockout; the Node also refuses; refill auto-clears.
 - [x] SCEN-044: lockout after two unresponsive doses; **no third dose**.
 - [x] SCEN-044's lockout requires an explicit clear.
 

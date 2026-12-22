@@ -1,10 +1,10 @@
 # Issue M2-017 - Prepare offline runtime state and isolation mechanics
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-016, M2-007, M2-013, M2-014
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-016, M2-007, M2-013, M2-014
 
 ## Context
 
-The simulator must faithfully model what an isolated device can persist and
+The simulator must faithfully model what an isolated Node can persist and
 observe before autonomous decisions are activated. The one shared evaluator is
 implemented later by M6-019; implementing rules here would create the forbidden
 simulator-specific evaluator described by ADR-008.
@@ -67,12 +67,12 @@ when the shared evaluator and its integration arrive together.
 ## Verification
 
 ```bash
-cargo test -p device-simulator --test isolation
-cargo test -p device-simulator --lib isolation::
-cargo test -p device-simulator --lib offline_state::
-cargo test -p device-simulator --test single_actuation_path
-grep -rn 'evaluate_offline(' crates/device-simulator/src | grep -v '^\s*//'
-grep -rn 'validate_water_command(' crates/device-simulator/src | grep -v '^\s*//'
+cargo test -p node-simulator --test isolation
+cargo test -p node-simulator --lib isolation::
+cargo test -p node-simulator --lib offline_state::
+cargo test -p node-simulator --test single_actuation_path
+grep -rn 'evaluate_offline(' crates/node-simulator/src | grep -v '^\s*//'
+grep -rn 'validate_water_command(' crates/node-simulator/src | grep -v '^\s*//'
 ```
 
 The bare `grep -rn 'evaluate_offline'` matches **documentation**: six doc
@@ -86,7 +86,7 @@ checks the same property as a test, along with the absence of `OfflineDecision`,
 `RefuseReason`, and any dose scheduler, and the *presence* of the `offline_seam`
 M6-019 connects.
 
-The seam is `Device::offline_seam(plant_id)`, whose return value is exactly the
+The seam is `Node::offline_seam(plant_id)`, whose return value is exactly the
 four arguments `rhizo_policy::evaluate_offline` takes - policy, persisted state,
 gathered inputs, monotonic elapsed. M6-019's change here is one call added at one
 call site.
@@ -108,7 +108,7 @@ call site.
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/isolation.rs
-crates/device-simulator/src/offline_state.rs
-crates/device-simulator/src/state.rs
+crates/node-simulator/src/isolation.rs
+crates/node-simulator/src/offline_state.rs
+crates/node-simulator/src/state.rs
 ```

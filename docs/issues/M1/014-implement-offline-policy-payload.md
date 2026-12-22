@@ -4,20 +4,20 @@
 
 ## Context
 
-[ADR-015](../../adr/015-device-offline-autonomy.md) makes the offline policy the
-only configuration a device may *act* on alone. It is delivered retained on
-`rhizo/v1/devices/{id}/policy` and is specified in
+[ADR-015](../../adr/015-node-offline-autonomy.md) makes the offline policy the
+only configuration a Node may *act* on alone. It is delivered retained on
+`rhizo/v1/nodes/{id}/policy` and is specified in
 [mqtt-v1.md](../../protocol/mqtt-v1.md) §5.11.
 
 ## Goal
 
-Implement the `device.policy` payload types with their validation rules.
+Implement the `node.policy` payload types with their validation rules.
 
 ## Scope
 
-- `OfflinePolicySet` carrying one policy per plant served by the device
+- `OfflinePolicySet` carrying one policy per plant served by the Node
 - `OfflinePolicy` with `policy_version`, `enabled`, actuator, control measurement, required/advisory measurements, limits, safety block
-- All durations as `u32` milliseconds - device-side monotonic, never wall clock
+- All durations as `u32` milliseconds - Node-side monotonic, never wall clock
 - Validation: control kind is a recognised **scalar** kind;
   `resume_above > trigger_below`; every duration > 0;
   `dose_ml <= FIRMWARE_MAX_ML_PER_RUN`;
@@ -40,12 +40,12 @@ Implement the `device.policy` payload types with their validation rules.
 grant autonomy. Use `#[serde(default)]` on a `bool`, and assert it in a test -
 this is SAFETY-012 applied to deserialisation.
 
-Validation lives here rather than only on the edge because the **device**
+Validation lives here rather than only on the Hub because the **Node**
 re-validates on receipt against its own compile-time limits. The same function
 serves both, which is why it belongs in the contract crate.
 
 Durations are milliseconds and monotonic. Do not introduce a `DateTime` anywhere
-in this payload: an isolated device has no trustworthy wall clock, and a policy
+in this payload: an isolated Node has no trustworthy wall clock, and a policy
 that needed one would be unusable in exactly the mode it exists for
 ([ADR-013](../../adr/013-clock-and-time-semantics.md)).
 

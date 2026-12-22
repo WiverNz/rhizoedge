@@ -8,7 +8,7 @@
 //! If samples stop for two hours and resume dry, those two hours **must not**
 //! count as confirmed dryness: nobody knows what happened in them, and
 //! uncertainty is not evidence (SAFETY-012). Duration therefore accumulates
-//! only across intervals the edge actually observed, and a gap longer than the
+//! only across intervals the Hub actually observed, and a gap longer than the
 //! staleness threshold resets the accumulator rather than filling it in.
 //!
 //! An invalid sample neither accumulates nor resets. It is not evidence that the
@@ -23,7 +23,7 @@ use chrono::{DateTime, Duration, Utc};
 pub struct DryDuration {
     /// Observed continuous milliseconds below the target.
     pub dry_ms: i64,
-    /// Edge receipt time of the last **valid** sample folded in.
+    /// Hub receipt time of the last **valid** sample folded in.
     pub last_sample_at: Option<DateTime<Utc>>,
 }
 

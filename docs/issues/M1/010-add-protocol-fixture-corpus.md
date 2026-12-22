@@ -16,7 +16,7 @@ Create the canonical valid and invalid message fixtures and the tests that run t
 ## Scope
 
 - `test/fixtures/protocol/valid/` - one per message kind plus partial/forward-compatible cases
-- `test/fixtures/protocol/invalid/` - unknown version, device mismatch, out-of-range, missing field, topic injection
+- `test/fixtures/protocol/invalid/` - unknown version, Node mismatch, out-of-range, missing field, topic injection
 - A fixture test in the contract crate that decodes and re-encodes every valid file
 - A test asserting every invalid file fails with its documented variant
 - A README stating the append-only rule

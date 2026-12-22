@@ -43,7 +43,7 @@ unclassified fixture proves nothing, so the suite refuses to ignore it.
 
 `event-ack.json` and `event-ack-first.json` were added by the post-M2 protocol
 seam cleanup, which defined `event.ack` (§5.13). The second is not redundant:
-`through_device_seq: 0` is a legitimate acknowledgement of the very first event,
+`through_node_seq: 0` is a legitimate acknowledgement of the very first event,
 and a decoder that treats zero as "absent" - an easy mistake behind a
 `#[serde(default)]` or a truthiness check - passes the first fixture and fails
 this one.
@@ -53,5 +53,5 @@ fixtures only as `Envelope<serde_json::Value>`, so it verified the envelope and
 never the payload, and it enumerated invalid fixtures by hard-coded filename. A
 few early fixtures were empty stubs (`"policies": []`, `"events": []`) that
 exercised no payload structure; those were filled in during the same pass. That
-is the one deliberate exception to the append-only rule, taken while no v1 device
+is the one deliberate exception to the append-only rule, taken while no v1 Node
 existed. It does not apply again.

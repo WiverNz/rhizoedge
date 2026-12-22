@@ -1,6 +1,6 @@
 # Issue M2-005 - Implement pot weight, tank, leak, and EC models
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-004
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-004
 
 ## Context
 
@@ -53,7 +53,7 @@ as water leaves, which is the real relationship.
 ## Verification
 
 ```bash
-cargo test -p device-simulator model::
+cargo test -p node-simulator model::
 ```
 
 ## Tests required
@@ -70,7 +70,7 @@ cargo test -p device-simulator model::
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/model/weight.rs
-crates/device-simulator/src/model/tank.rs
-crates/device-simulator/src/model/ec.rs
+crates/node-simulator/src/model/weight.rs
+crates/node-simulator/src/model/tank.rs
+crates/node-simulator/src/model/ec.rs
 ```

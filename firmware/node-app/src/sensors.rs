@@ -113,7 +113,7 @@ fn find(table: &'static [AdapterSpec], key: &str) -> Result<&'static AdapterSpec
 pub struct SoilConfig {
     /// `none`, `fake`, or `sen0601`. Unknown values fail boot validation.
     pub kind: String,
-    /// One to three unique device addresses (SEN0601 supports 1..=254).
+    /// One to three unique Node addresses (SEN0601 supports 1..=254).
     pub addresses: Vec<u8>,
     /// Two-point moisture calibrations, at most one per address.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -1,6 +1,6 @@
 //! Shared observability and failure-handling primitives for Rhizo Edge.
 //!
-//! Every host binary - `edge-controller`, `device-simulator`, `cloud-api` -
+//! Every host binary - `rhizo-hub`, `node-simulator`, `cloud-api` -
 //! wires its logging, metrics, error classification, and retry timing through
 //! this crate. It exists in M0 precisely so that no later milestone invents its
 //! own ([ADR-010](../../../docs/adr/010-observability-strategy.md)).

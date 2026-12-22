@@ -4,12 +4,12 @@
 
 ## Context
 
-The post-M4 battery correction teaches the edge to tell an announced sleep from a device that stopped
+The post-M4 battery correction teaches the Hub to tell an announced sleep from a Node that stopped
 waking. Nothing can currently produce either, so none of it is testable - and
 the firmware that would produce it is four milestones away.
 
-The simulator exists for exactly this ([PRD 020](../../prd/020-device-simulator.md)):
-it is the reference device, and it must never be *more permissive* than firmware.
+The simulator exists for exactly this ([PRD 020](../../prd/020-node-simulator.md)):
+it is the reference Node, and it must never be *more permissive* than firmware.
 Giving it a battery mode now means SCEN-110…SCEN-117 run with no hardware, and
 M9-019 has a behavioural specification to match rather than to invent.
 
@@ -20,13 +20,13 @@ A simulator that sleeps, wakes, and announces both, at accelerated virtual time.
 ## Scope
 
 - `--power-mode always_on|battery` and `--wake-interval-seconds`, also settable
-  through the retained config the edge publishes
-- The wake cycle of [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)
+  through the retained config the Hub publishes
+- The wake cycle of [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md)
   §5: wake, simulated peripheral power-on, simulated warm-up delay, sample,
   connect, publish, receive, sleep
 - Simulated sleep: disconnect from the broker and stop all publication, honouring
   the accelerated clock so a 900-second interval is sub-second at scale 600
-- The sleep announcement - retained `device.status` with `status: "offline"`,
+- The sleep announcement - retained `node.status` with `status: "offline"`,
   `reason: "sleeping"`, and the `power` block - published **before** disconnect
 - Battery model publishing `battery_voltage` and `battery_percent`, draining per
   wake cycle and per pump-second, with a control-API hook to set the level
@@ -41,7 +41,7 @@ A simulator that sleeps, wakes, and announces both, at accelerated virtual time.
 
 - Any offline evaluation or autonomous dose. M2's boundary is unchanged and
   `tests/single_actuation_path.rs` must stay green: no evaluator, no decision
-  type, and no dose scheduler appears in `crates/device-simulator/src` before
+  type, and no dose scheduler appears in `crates/node-simulator/src` before
   M6-019.
 - Modelling real current draw or battery chemistry. The battery model exists to
   produce a plausible telemetry series and to be steered by tests, not to predict
@@ -63,7 +63,7 @@ possible, and disconnecting without announcing is what the
 `sleep-without-announcing` fault does on purpose.
 
 The retained sleep announcement replaces the retained online status, so a fresh
-subscriber sees a sleeping device rather than a stale online one. It does **not**
+subscriber sees a sleeping Node rather than a stale online one. It does **not**
 replace the Last Will, which stays armed for the abnormal case. This is why an
 unclean drop still produces `connection_lost` and therefore `isolated`.
 
@@ -81,26 +81,26 @@ interval is the anti-goal named in
 
 - [x] `--power-mode battery` produces alternating sleep and wake cycles at the
       configured interval on the accelerated clock.
-- [x] Each wake publishes status and telemetry, and applies `edge.time`, config,
+- [x] Each wake publishes status and telemetry, and applies `hub.time`, config,
       and policy before sleeping again.
 - [x] The sleep announcement is retained, carries `reason: "sleeping"`, and is
       published before the disconnect.
 - [x] A fresh subscriber after a sleep sees the sleeping status and **nothing**
       on any `commands/*`, `telemetry`, `events`, or `time` topic.
-- [~] `miss-wake:2` produces an edge-side `isolated` state and
+- [~] `miss-wake:2` produces a Hub-side `isolated` state and
       `missed_wake_count == 2`. Note that `missed_wake_count` is *consecutive*
       misses and is reset by any successful wake, so the two misses must not be
       separated by one.
       **Half demonstrated, and the other half is unreachable.** `isolated` is
       asserted end to end against a real broker
-      (`a_simulated_sleeping_device_is_sleeping_then_isolated`). The count
+      (`a_simulated_sleeping_node_is_sleeping_then_isolated`). The count
       reaches **1**, not 2: a missed wake announces nothing, so it opens no new
       window, and M4's liveness timer counts at most one miss per window - the
       rule its own `each_sleep_cycle_can_miss_at_most_once` asserts. Recorded in
       [docs/reports/M5.md](../../reports/M5.md) §Deviations, and the ROADMAP exit
       criterion was corrected in the same change.
 - [x] `sleep-without-announcing` fires the Last Will and yields `isolated`.
-- [x] A dose delivered at wake completes without the device sleeping, even with
+- [x] A dose delivered at wake completes without the Node sleeping, even with
       `awake_budget_seconds` set below the dose duration.
 - [x] `--power-mode always_on` behaviour is unchanged; the whole M2 suite is
       green.
@@ -109,9 +109,9 @@ interval is the anti-goal named in
 ## Verification
 
 ```bash
-cargo test -p device-simulator power::
-cargo test -p device-simulator --test single_actuation_path
-RHIZO_REQUIRE_BROKER=1 cargo test -p device-simulator --test battery_wake_cycle
+cargo test -p node-simulator power::
+cargo test -p node-simulator --test single_actuation_path
+RHIZO_REQUIRE_BROKER=1 cargo test -p node-simulator --test battery_wake_cycle
 cargo test safety_021
 ```
 
@@ -119,23 +119,23 @@ cargo test safety_021
 
 - Wake-cycle timing at an accelerated scale.
 - Announcement ordering, retention, and content.
-- Both faults, each producing the edge state its scenario expects.
+- Both faults, each producing the Hub state its scenario expects.
 - Awake extension across a watering cycle.
 - Always-on regression across the existing M2 suite.
 - SCEN-110, SCEN-111, SCEN-112.
 
 ## Documentation impact
 
-- [PRD 020](../../prd/020-device-simulator.md) - battery mode and the two faults
+- [PRD 020](../../prd/020-node-simulator.md) - battery mode and the two faults
   recorded as an M5 addition.
 - [simulator-strategy.md](../../testing/simulator-strategy.md).
 
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/power.rs
-crates/device-simulator/src/battery.rs
-crates/device-simulator/src/mqtt.rs
-crates/device-simulator/src/faults.rs
-crates/device-simulator/src/control.rs
+crates/node-simulator/src/power.rs
+crates/node-simulator/src/battery.rs
+crates/node-simulator/src/mqtt.rs
+crates/node-simulator/src/faults.rs
+crates/node-simulator/src/control.rs
 ```

@@ -13,7 +13,7 @@ Make adding a Node a single command.
 
 ## Scope
 
-- `rhizo-provision new` generating a `device_id` and 32-byte password
+- `rhizo-provision new` generating a `node_id` and 32-byte password
 - Updating the Mosquitto password file and triggering a reload
 - Emitting ready-to-paste serial provisioning commands
 - **Refusing to overwrite an existing Node without `--force`**

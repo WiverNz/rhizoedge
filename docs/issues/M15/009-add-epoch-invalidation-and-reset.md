@@ -22,7 +22,7 @@ system can see it, and through one explicit endpoint where it cannot.
 ## Scope
 
 - **Automatic triggers:** a `control`-role sensor binding created, changed, or
-  removed; an actuator rebinding; a bound sensor's `device_id` changing; a
+  removed; an actuator rebinding; a bound sensor's `node_id` changing; a
   `calibration_ref` change on the control sensor; and no control-sensor sample
   for longer than `EPOCH_STALE_DAYS`, detected on the next sample.
 - **Explicit trigger:** `POST /api/v1/plants/{id}/hydration-model/reset` taking
@@ -85,8 +85,8 @@ should not.
 ## Verification
 
 ```bash
-cargo test -p edge-controller hydration::epoch
-cargo test -p edge-controller api::hydration
+cargo test -p rhizo-hub hydration::epoch
+cargo test -p rhizo-hub api::hydration
 curl -s -XPOST localhost:8080/api/v1/plants/monstera-01/hydration-model/reset \
   -H 'content-type: application/json' -d '{"reason":"repotted"}' | jq
 ```
@@ -106,9 +106,9 @@ curl -s -XPOST localhost:8080/api/v1/plants/monstera-01/hydration-model/reset \
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/plant/hydration/epoch.rs
-crates/edge-controller/src/api/hydration.rs
-crates/edge-controller/src/api/bindings.rs
+crates/hub/src/plant/hydration/epoch.rs
+crates/hub/src/api/hydration.rs
+crates/hub/src/api/bindings.rs
 crates/storage/src/repo/hydration.rs
 docs/protocol/http-api-boundaries.md
 ```

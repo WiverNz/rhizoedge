@@ -44,15 +44,15 @@ shortcut that fills every placeholder with random bytes:
 ```
 
 There are **seven** placeholders, not one: the Hub's broker password, the same
-value again under `RHIZO_EDGE__MQTT__PASSWORD`, and one per entry in
-`DEVICE_IDS`. The two Hub values have to match - one is the account the broker
+value again under `RHIZO_HUB__MQTT__PASSWORD`, and one per entry in
+`NODE_IDS`. The two Hub values have to match - one is the account the broker
 knows, the other is what the Hub connects with, and when they disagree the
 broker answers `NotAuthorized` and nothing else explains why. The script
 generates one value and writes it to both, and checks that every id in
-`DEVICE_IDS` has the variable the simulator will look for. CI runs the same
+`NODE_IDS` has the variable the simulator will look for. CI runs the same
 script, so the two paths cannot drift.
 
-`gen-mosquitto-passwd.sh` creates one broker account per entry in `DEVICE_IDS`
+`gen-mosquitto-passwd.sh` creates one broker account per entry in `NODE_IDS`
 plus the Hub's own, and refuses to run while any password is still a
 placeholder. It runs `mosquitto_passwd` inside the same `eclipse-mosquitto:2`
 image the broker uses, so nothing needs to be installed locally. Re-running it
@@ -66,14 +66,14 @@ docker compose -f deploy/docker-compose.yml ps        # expect (healthy)
 ```
 
 `verify-mosquitto-acls.sh` asserts what
-[ADR-012](../adr/012-device-identity-and-provisioning.md) promises: anonymous
+[ADR-012](../adr/012-node-identity-and-provisioning.md) promises: anonymous
 and wrong-password connections are refused, a Node can use its own
-`rhizo/v1/devices/{device_id}/#` subtree, and it is denied every other
+`rhizo/v1/nodes/{node_id}/#` subtree, and it is denied every other
 Node's. Configuring an ACL and enforcing one are different things, and a
 typo in the pattern leaves a broker that starts cleanly and protects nothing.
 
 The base Compose file starts the complete software topology: Mosquitto, the
-device simulator, Edge Controller, cloud API, and PostgreSQL. Startup is health
+Node simulator, Hub, cloud API, and PostgreSQL. Startup is health
 gated, and SQLite, simulator state, broker state, and PostgreSQL use named
 volumes. A normal `down` preserves them; the explicit reset is:
 
@@ -87,9 +87,9 @@ This removes all Rhizo Compose volumes and is destructive. The next `up
 To run the Hub on the host against the broker instead:
 
 ```bash
-RHIZO_EDGE__MQTT__BROKER_URL=mqtt://localhost:1883 \
-RHIZO_EDGE__LOG__FORMAT=compact \
-cargo run -p edge-controller
+RHIZO_HUB__MQTT__BROKER_URL=mqtt://localhost:1883 \
+RHIZO_HUB__LOG__FORMAT=compact \
+cargo run -p rhizo-hub
 ```
 
 The complete topology exposes the Hub on 8080, cloud API on 8081, and the
@@ -97,8 +97,8 @@ development broker on 1883:
 
 ```bash
 curl -s localhost:8080/api/v1/overview | jq
-curl -s localhost:8080/api/v1/devices  | jq
-curl -s localhost:8080/metrics | grep -E 'devices_online|pending_cloud_events'
+curl -s localhost:8080/api/v1/nodes  | jq
+curl -s localhost:8080/metrics | grep -E 'nodes_online|pending_cloud_events'
 ```
 
 ---
@@ -108,7 +108,7 @@ curl -s localhost:8080/metrics | grep -E 'devices_online|pending_cloud_events'
 The normal interactive workflow needs no platform-specific HTTP commands:
 
 1. Run `Mosquitto: up` from **Tasks: Run Task**.
-2. Select `Edge + one plant node` (or a battery/two-node compound) in **Run and
+2. Select `Hub + one Node` (or a battery/two-node compound) in **Run and
    Debug**, then press F5.
 3. Run any `Rhizo:` task from **Tasks: Run Task**.
 
@@ -117,8 +117,8 @@ are Cargo process tasks in `.vscode/tasks.json`, so VS Code starts the same Rust
 binary with the same argument boundaries on Windows, Linux, and WSL2. The most
 useful tasks are:
 
-- `Rhizo: Edge readiness`
-- `Rhizo: show Edge device state...`
+- `Rhizo: Hub readiness`
+- `Rhizo: show Hub node state...`
 - `Rhizo: show plant recommendation...` - after the next simulator sample and
   Hub control tick, inspect the latest decision for a configured plant
 - `Rhizo: show latest measurements...` - inspect the latest value the Hub actually
@@ -134,7 +134,7 @@ useful tasks are:
 - `⚠ Rhizo maintenance: RESET local dev state` - a deliberately separate,
   destructive maintenance task. After stopping the debug session, type `RESET`
   exactly when prompted to remove the configured local SQLite database and the
-  simulator state files named by `DEVICE_IDS`. `rhizo-devctl` validates the
+  simulator state files named by `NODE_IDS`. `rhizo-devctl` validates the
   typed value; the VS Code prompt is not the safety boundary.
 
 VS Code launches use `compact` logging: one event per line, with the component
@@ -149,7 +149,7 @@ never prompt during a normal F5 launch.
 
 These tasks call `rhizo-devctl`, a development-only Rust binary. It reads
 `.env`, with the process environment taking precedence. The Hub remains governed
-by `RHIZO_EDGE__API__BIND`; the simulator and the tool share
+by `RHIZO_HUB__API__BIND`; the simulator and the tool share
 `RHIZO_SIMULATOR__CONTROL_BIND`. Neither address is embedded in a task. An
 unspecified Hub bind such as `0.0.0.0:8080` is converted to the corresponding
 loopback address only for the client's connection.
@@ -161,7 +161,7 @@ non-zero, so a green task terminal means the displayed state was actually read
 from the running simulator.
 
 Mutation and scenario tasks run without revealing or focusing the shared task
-panel, so the visible Edge Controller or simulator debug terminal stays in
+panel, so the visible Hub or simulator debug terminal stays in
 place. Inspection tasks reveal their terminal because their read-back output is
 the purpose of running them.
 
@@ -186,10 +186,10 @@ cargo run -p rhizo-devctl -- simulator tank empty
 cargo run -p rhizo-devctl -- simulator missed-wake 1
 cargo run -p rhizo-devctl -- simulator disconnect 900
 cargo run -p rhizo-devctl -- simulator reconnect
-cargo run -p rhizo-devctl -- edge readiness
-cargo run -p rhizo-devctl -- edge device-state plant-node-01
-cargo run -p rhizo-devctl -- edge latest-measurements plant-node-01
-cargo run -p rhizo-devctl -- edge plant-recommendation monstera-01
+cargo run -p rhizo-devctl -- hub readiness
+cargo run -p rhizo-devctl -- hub node-state node-01
+cargo run -p rhizo-devctl -- hub latest-measurements node-01
+cargo run -p rhizo-devctl -- hub plant-recommendation monstera-01
 cargo run -p rhizo-devctl -- reset-local-state --confirmation RESET
 ```
 
@@ -201,24 +201,24 @@ Often faster than rebuilding a container:
 # broker only
 docker compose -f deploy/docker-compose.yml up mosquitto
 
-# edge on the host, against the containerised broker
-RHIZO_EDGE__MQTT__BROKER_URL=mqtt://localhost:1883 \
-RHIZO_EDGE__STORAGE__PATH=./data/edge.sqlite \
-RHIZO_EDGE__LOG__FORMAT=compact \
-RHIZO_EDGE__CLOUD__ENABLED=false \
-cargo run -p edge-controller
+# hub on the host, against the containerised broker
+RHIZO_HUB__MQTT__BROKER_URL=mqtt://localhost:1883 \
+RHIZO_HUB__STORAGE__PATH=./data/hub.sqlite \
+RHIZO_HUB__LOG__FORMAT=compact \
+RHIZO_HUB__CLOUD__ENABLED=false \
+cargo run -p rhizo-hub
 
 # simulator on the host, fast virtual time
-cargo run -p device-simulator -- \
-  --device-id plant-node-01 \
+cargo run -p node-simulator -- \
+  --node-id node-01 \
   --broker mqtt://localhost:1883 \
   --initial-moisture 42 \
   --time-scale 600
 ```
 
-`RHIZO_EDGE__CLOUD__ENABLED=false` is the default and is the normal way to work
+`RHIZO_HUB__CLOUD__ENABLED=false` is the default and is the normal way to work
 on M0-M6: the cloud is genuinely optional
-([ADR-003](../adr/003-edge-first-ownership-model.md)).
+([ADR-003](../adr/003-hub-first-ownership-model.md)).
 
 ---
 
@@ -228,14 +228,14 @@ The fastest way to understand what is happening:
 
 ```bash
 # everything
-mosquitto_sub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" -t 'rhizo/v1/#' -v
+mosquitto_sub -h localhost -u rhizo-hub -P "$MQTT_PASSWORD" -t 'rhizo/v1/#' -v
 
 # commands only - the interesting ones
-mosquitto_sub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" \
-  -t 'rhizo/v1/devices/+/commands/#' -v
+mosquitto_sub -h localhost -u rhizo-hub -P "$MQTT_PASSWORD" \
+  -t 'rhizo/v1/nodes/+/commands/#' -v
 
 # check retained state (should show status and config, and NOTHING on commands)
-mosquitto_sub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" \
+mosquitto_sub -h localhost -u rhizo-hub -P "$MQTT_PASSWORD" \
   -t 'rhizo/v1/#' -v --retained-only
 ```
 
@@ -246,10 +246,10 @@ repeated watering ([ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md)).
 Injecting a command by hand, to test the Node's independent veto:
 
 ```bash
-mosquitto_pub -h localhost -u rhizo-edge -P "$MQTT_PASSWORD" \
-  -t 'rhizo/v1/devices/plant-node-01/commands/water' -q 1 -m '{
+mosquitto_pub -h localhost -u rhizo-hub -P "$MQTT_PASSWORD" \
+  -t 'rhizo/v1/nodes/node-01/commands/water' -q 1 -m '{
     "v":1,"kind":"command.water","message_id":"018fd7b1-4c2e-7f10-a3b8-9d1e2f304050",
-    "device_id":"plant-node-01",
+    "node_id":"node-01",
     "data":{"command_id":"018fd7b1-4c2e-7f10-a3b8-9d1e2f304051",
             "requested_ml":10000,"issued_at_ms":1756121500000,
             "expires_at_ms":1756121620000}}'
@@ -263,13 +263,13 @@ that is the most serious class of bug this project has.
 ## 6. Inspecting the database
 
 ```bash
-sqlite3 ./data/edge.sqlite
+sqlite3 ./data/hub.sqlite
 
 .headers on
 .mode column
 
 -- latest readings
-SELECT device_id, datetime(received_at/1000,'unixepoch') AS t,
+SELECT node_id, datetime(received_at/1000,'unixepoch') AS t,
        moisture_vwc, tank_level_percent, leak_detected
 FROM measurements ORDER BY received_at DESC LIMIT 10;
 
@@ -318,7 +318,7 @@ waits finishes in about a second, and the whole catalogue in a few minutes.
 **Pass `--build`, or run `build` first.** The overlay's Hub is a *different
 binary* from the base topology's: it carries the `e2e-faults` feature, which
 compiles in the process-boundary crash hooks SCEN-051 and SCEN-102 arm, and it
-is tagged `rhizo-edge-edge-controller:e2e` so it can never be mistaken for an
+is tagged `rhizo-edge-hub:e2e` so it can never be mistaken for an
 image anyone might deploy. The runner refuses to start against a build without
 them rather than skipping those two scenarios quietly - one of three startup
 checks, alongside time-scale agreement across the services and proof that each
@@ -340,7 +340,7 @@ itself.
 
 ```bash
 # at startup
-cargo run -p device-simulator -- --device-id plant-node-01 --fault leak
+cargo run -p node-simulator -- --node-id node-01 --fault leak
 
 # at runtime
 curl -X POST localhost:9090/sim/fault -d '{"fault":"leak","enabled":true}'
@@ -370,7 +370,7 @@ Hub, which would store everything they publish. This starts a throwaway broker
 with the repository's accounts and ACLs, runs the command and removes it:
 
 ```bash
-./scripts/test-broker.sh cargo test -p edge-controller --test integration -- --test-threads=1
+./scripts/test-broker.sh cargo test -p rhizo-hub --test integration -- --test-threads=1
 ```
 
 `cargo test safety_` is the command that answers "are the invariants still
@@ -387,9 +387,9 @@ database, so an offline cache is committed.
 After changing a query or a migration:
 
 ```bash
-export DATABASE_URL="sqlite://$PWD/data/edge.sqlite"
+export DATABASE_URL="sqlite://$PWD/data/hub.sqlite"
 sqlx database create
-sqlx migrate run --source migrations/edge
+sqlx migrate run --source migrations/hub
 cargo sqlx prepare --workspace
 cargo sqlx prepare --workspace --check   # CI/staleness check
 git add .sqlx
@@ -397,11 +397,11 @@ git add .sqlx
 
 A stale `.sqlx/` cache produces confusing compile errors. If a query "should
 compile" and does not, regenerate the cache first
-([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
+([ADR-004](../adr/004-sqlite-hub-persistence-model.md)).
 
-**On Windows, use a relative URL.** `sqlite://$PWD/data/edge.sqlite` expands to
+**On Windows, use a relative URL.** `sqlite://$PWD/data/hub.sqlite` expands to
 `sqlite://D:/...`, which `sqlx-cli` rejects with `(code: 14) unable to open
-database file` - it reads the drive letter as an authority. `DATABASE_URL="sqlite://data/edge.sqlite"`
+database file` - it reads the drive letter as an authority. `DATABASE_URL="sqlite://data/hub.sqlite"`
 works, and so does running the whole procedure from WSL2.
 
 The cache is committed on purpose and is **not** gitignored: a build with
@@ -419,7 +419,7 @@ error: migration 2 was previously applied but is missing in the resolved migrati
 error: migration 1 was previously applied but has been modified
 ```
 
-Your `data/edge.sqlite` is older than the current baseline. A pre-release squash
+Your `data/hub.sqlite` is older than the current baseline. A pre-release squash
 folds development-only migrations into `0001_initial.sql`
 ([versioning-policy.md](../protocol/versioning-policy.md) §4), which both removes
 the files it absorbed and changes the baseline's own checksum - so depending on
@@ -430,10 +430,10 @@ Nothing is corrupted: `sqlx` refused and changed nothing. **Recreate the
 database:**
 
 ```bash
-rm -f data/edge.sqlite data/edge.sqlite-wal data/edge.sqlite-shm
-export DATABASE_URL="sqlite://data/edge.sqlite"
+rm -f data/hub.sqlite data/hub.sqlite-wal data/hub.sqlite-shm
+export DATABASE_URL="sqlite://data/hub.sqlite"
 sqlx database create
-sqlx migrate run --source migrations/edge      # expect: Applied 1/migrate initial
+sqlx migrate run --source migrations/hub      # expect: Applied 1/migrate initial
 ```
 
 **Pre-release migration compatibility is intentionally not preserved.** There is
@@ -450,9 +450,9 @@ The VS Code profiles correspond to these `RUST_LOG` filters:
 
 | Profile | Filter |
 |---|---|
-| Dev (normal F5) | `warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info` |
-| MQTT debug | `warn,edge_controller=debug,device_simulator=debug,rumqttc=debug` |
-| Storage debug | `warn,edge_controller=debug,device_simulator=debug,rhizo_storage=debug,sqlx=debug` |
+| Dev (normal F5) | `warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info` |
+| MQTT debug | `warn,rhizo_hub=debug,node_simulator=debug,rumqttc=debug` |
+| Storage debug | `warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=debug,sqlx=debug` |
 | Full debug | `debug` |
 
 The Dev profile is intentionally dependency-quiet: application lifecycle and
@@ -472,7 +472,7 @@ follows:
 | `dry plant` | devctl confirms the read-back moisture | `recommendation changed` and `plant state changed` at INFO, only if the configured plant's decision/state actually changes |
 | `leak while dry` | Simulator warns about fault injection; devctl confirms moisture and leak | the same dry-plant transitions if dryness changes the M5 result; **no leak lockout log before M6**, because M5 does not interpret a detected leak as an irrigation lockout |
 | `recover normal` | devctl confirms moisture, leak, tank, connectivity, and remaining faults | recommendation/state recovery at INFO, only if those M5 values change |
-| `battery missed wake` | devctl confirms the active missed-wake fault | `device missed its expected wake` at WARN when the Hub health timer crosses the announced wake deadline |
+| `battery missed wake` | devctl confirms the active missed-wake fault | `node missed its expected wake` at WARN when the Hub health timer crosses the announced wake deadline |
 
 Hub also logs Node connectivity/reconciliation events from their persisted
 M4 transitions, configuration drift detection/recovery, measurement-threshold
@@ -482,16 +482,16 @@ steady evaluation ticks do not create INFO events. Use
 from “this simulator is not bound to that plant.”
 
 ```bash
-RHIZO_EDGE__LOG__FORMAT=compact \
-RUST_LOG=warn,edge_controller=debug,device_simulator=debug,rhizo_storage=info \
-cargo run -p edge-controller
+RHIZO_HUB__LOG__FORMAT=compact \
+RUST_LOG=warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info \
+cargo run -p rhizo-hub
 
 # JSON output, filtered
-docker compose logs -f edge-controller | jq 'select(.fields.plant_id == "monstera-01")'
-docker compose logs -f edge-controller | jq 'select(.level == "ERROR")'
+docker compose logs -f hub | jq 'select(.fields.plant_id == "monstera-01")'
+docker compose logs -f hub | jq 'select(.level == "ERROR")'
 
 # per-module verbosity beyond a profile
-RUST_LOG=warn,edge_controller=debug,edge_controller::pipeline=trace cargo run -p edge-controller
+RUST_LOG=warn,rhizo_hub=debug,rhizo_hub::pipeline=trace cargo run -p rhizo-hub
 ```
 
 INFO should be quiet - a few lines per hour. If INFO is noisy, something is
@@ -505,13 +505,13 @@ logging a per-message event at the wrong level
 | Symptom | Cause | Fix |
 |---|---|---|
 | Hub starts, no telemetry | broker auth failure | check `.env`; `docker compose logs mosquitto` |
-| `SQLITE_BUSY` under load | two writers | all writes go through the pipeline task ([ADR-004](../adr/004-sqlite-edge-persistence-model.md)) |
+| `SQLITE_BUSY` under load | two writers | all writes go through the pipeline task ([ADR-004](../adr/004-sqlite-hub-persistence-model.md)) |
 | `sqlx` compile errors after a schema change | stale offline cache | `cargo sqlx prepare` (§9) |
 | Plant never leaves `Lock(StaleData)` | simulator not publishing, or scale mismatch | check `--sensors`; confirm Hub and simulator use the same `--time-scale` |
 | Plant never waters despite dry soil | `auto_watering_enabled` is `false` | it defaults to false by design ([ADR-011](../adr/011-configuration-and-secrets-model.md)) |
 | Watering cycle never completes in a test | real time, not virtual | set `--time-scale` |
 | `pending_cloud_events` grows forever | `cloud.enabled=true` with no cloud running | set it to `false`, or start the cloud |
-| Node rejects every command | `clock_synced: false` | confirm the Hub is publishing `edge.time` on the Node's `time` topic; in the simulator, clear the `clock-unsync` fault |
+| Node rejects every command | `clock_synced: false` | confirm the Hub is publishing `hub.time` on the Node's `time` topic; in the simulator, clear the `clock-unsync` fault |
 
 ---
 
@@ -599,8 +599,8 @@ services:
   mosquitto:         { cpuset: "0,1" }
   postgres:          { cpuset: "0,1" }
   cloud-api:         { cpuset: "0,1" }
-  edge-controller:   { cpuset: "0,1" }
-  device-simulator:  { cpuset: "0,1" }
+  rhizo-hub:   { cpuset: "0,1" }
+  node-simulator:  { cpuset: "0,1" }
   battery-simulator: { cpuset: "0,1" }
   scenario-runner:   { cpuset: "0,1" }
 ```
@@ -611,7 +611,7 @@ C=(docker compose -f deploy/docker-compose.yml \
                   -f /tmp/cpu2.yml)
 "${C[@]}" --profile runner build
 "${C[@]}" up -d --wait
-docker exec rhizo-edge-edge-controller-1 nproc     # must print 2
+docker exec rhizo-edge-hub-1 nproc     # must print 2
 "${C[@]}" run --rm --no-deps scenario-runner
 "${C[@]}" down --volumes --remove-orphans
 ```

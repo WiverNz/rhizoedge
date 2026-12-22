@@ -31,7 +31,7 @@ Bound outbox growth while preserving high-value events.
 ## Implementation notes
 
 Tiering: measurements are `low`; watering events, commands, lockouts, and
-device faults are `high`. Defaulting to `high` means a new event kind is
+Node faults are `high`. Defaulting to `high` means a new event kind is
 preserved unless someone deliberately marks it disposable - the safe default is
 to keep.
 
@@ -74,8 +74,8 @@ looked at `pending_cloud_events`. It now has five, including the boundary.
 ## Verification
 
 ```bash
-cargo test -p edge-controller outbox::prune
-cargo test -p edge-controller --lib cloud::drain
+cargo test -p rhizo-hub outbox::prune
+cargo test -p rhizo-hub --lib cloud::drain
 cargo test -p rhizo-storage --lib outbox
 cargo test --test integration outbox_cap
 ```
@@ -94,6 +94,6 @@ cargo test --test integration outbox_cap
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/cloud/prune.rs
+crates/hub/src/cloud/prune.rs
 crates/storage/src/repo/outbox.rs
 ```

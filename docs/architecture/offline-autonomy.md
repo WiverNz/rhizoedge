@@ -1,16 +1,16 @@
 # Offline Autonomy
 
-How a plant-side Node keeps a plant alive when it cannot reach the Edge
+How a plant-side Node keeps a plant alive when it cannot reach the Hub
 Controller - without improvising, and without weakening any safety rule.
 
-Decision record: [ADR-015](../adr/015-device-offline-autonomy.md).
+Decision record: [ADR-015](../adr/015-node-offline-autonomy.md).
 Connectivity definitions: [connectivity-modes.md](connectivity-modes.md).
 
 ---
 
 ## 1. The rule that makes this safe
 
-> **A Node may act autonomously only from a policy the Edge Controller
+> **A Node may act autonomously only from a policy the Hub
 > previously validated, versioned, and the Node persisted and activated
 > atomically.**
 
@@ -37,7 +37,7 @@ intelligence. That is now too strong. The accurate statement is:
 | **Offline bounded watering from a persisted policy** | **Node** |
 | Final hardware safety veto | **Node, always** |
 
-The Node gained a deliberately restricted evaluator. It did not gain the Edge
+The Node gained a deliberately restricted evaluator. It did not gain the Hub
 Controller.
 
 ### What the offline evaluator may do
@@ -68,13 +68,13 @@ actuator. A Node serving several plants holds several policies.
 
 ```text
 OfflinePolicy
-├── policy_version        u32, edge-owned, monotonic
+├── policy_version        u32, hub-owned, monotonic
 ├── plant_id
 ├── enabled               bool - offline automation opt-in, default false
 │
 ├── actuator
-│   ├── actuator_id       must match a declared device capability
-│   ├── dose_ml           the ONLY dose the device may deliver
+│   ├── actuator_id       must match a declared node capability
+│   ├── dose_ml           the ONLY dose the node may deliver
 │   ├── max_doses_per_cycle
 │   └── absorption_wait   duration
 │
@@ -247,7 +247,7 @@ repeatedly does not thereby earn more water (SAFETY-014, SAFETY-015).
 
 ### 5b. The same state across deep sleep
 
-A battery Node ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
+A battery Node ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md))
 sleeps around a hundred times a day, and deep sleep destroys RAM. Applied
 naively, §5's "a reboot cannot shorten a cooldown" would make every wake look
 like a reboot and freeze the evaluator permanently - a cooldown that never
@@ -298,9 +298,9 @@ design that fails quietly in the field.
 | **audit** | autonomous dose, refuse-with-reason, lockout set/cleared, policy activation, pump fault, leak | 64 events, never evicted by telemetry | oldest audit event evicted, `gap` recorded |
 | **telemetry** | measurement samples | remaining space, target ~256 samples | oldest evicted silently |
 
-Every event carries a Node-generated `event_id` (UUID) and a `device_seq` that
+Every event carries a Node-generated `event_id` (UUID) and a `node_seq` that
 increases strictly for the lifetime of the Node, across reboots. When eviction
-occurs the Node records a **gap marker**: the `device_seq` range lost and how
+occurs the Node records a **gap marker**: the `node_seq` range lost and how
 many events. On reconnect the gap is reported explicitly.
 
 > A gap is data. It is reported, stored, and visible in the plant's history -
@@ -308,7 +308,7 @@ many events. On reconnect the gap is reported explicitly.
 
 A marker accumulates locally while the run of losses continues and is **sealed**
 when it first enters a replay batch: at that moment its range and count are
-fixed for ever, and it takes its `device_seq`. Later losses open a new marker.
+fixed for ever, and it takes its `node_seq`. Later losses open a new marker.
 Both halves matter. The Hub deduplicates on `event_id`, so a marker
 republished with a wider range would be discarded as a duplicate of the smaller
 first version - the extra loss would never be recorded. And taking the sequence
@@ -328,9 +328,9 @@ therefore **validate → stage → activate → acknowledge**, never
 *receive → use → discover it was wrong*:
 
 ```text
-edge authors policy, validates it with rhizo-policy, bumps policy_version
-        ↓  retained publish on rhizo/v1/devices/{id}/policy
-device receives
+hub authors policy, validates it with rhizo-policy, bumps policy_version
+        ↓  retained publish on rhizo/v1/nodes/{id}/policy
+node receives
         ↓
 1. parse; on failure → keep active policy, report rejection, STOP
 2. validate against declared capabilities and firmware hard limits
@@ -362,16 +362,16 @@ The transition out of mode C is where duplicate watering would be created if the
 design were careless.
 
 ```text
-device reconnects
-   ↓ publishes retained status incl. applied_policy_version, boot_id, device_seq
-   ↓ replays buffered events in device_seq order, QoS 1, in batches
-edge ingests each event
+node reconnects
+   ↓ publishes retained status incl. applied_policy_version, boot_id, node_seq
+   ↓ replays buffered events in node_seq order, QoS 1, in batches
+hub ingests each event
    ↓ transport dedup on message_id; durable logical dedup on stable event_id
    ↓ autonomous doses become watering_events with origin=offline_autonomous
    ↓ the rolling budget is recomputed from rows - offline doses now count
    ↓ gap markers stored as first-class history_gaps rows
    ↓ plant leaves Uncertain only after the replay is acknowledged complete
-edge resumes normal control
+hub resumes normal control
 ```
 
 Three properties, each with an invariant:
@@ -430,7 +430,7 @@ was away - is worse. But this is a considered trade, not a free feature.
   autonomous dose.
 - **M6-019:** implements the single `rhizo-policy::evaluate_offline` function and
   extends the M2 simulator with exactly one call site and autonomous scheduling.
-  **Delivered 2026-08-31.** The simulator's `Device::autonomous_dose` reaches the
+  **Delivered 2026-08-31.** The simulator's `Node::autonomous_dose` reaches the
   pump through the same `begin_dose` a command does, bounding the volume with
   `rhizo_mqtt_contract::safety::bound_dose` - protocol §5.8 steps 10-12 extracted
   so both actuation paths share one implementation of the firmware ceilings.
@@ -452,7 +452,7 @@ on M2 alone.
 | **`rhizo-policy`** *(new)* | `OfflinePolicy`, `evaluate_offline`, offline state machine, budget accounting | ✅ |
 | `rhizo-domain` | recommendations, connected irrigation machine, plant model; **links `rhizo-policy`** to validate and predict | ❌ std |
 | `esp32-node` | adapters, NVS, event ring; calls `evaluate_offline` from exactly one place | - |
-| `device-simulator` | same call site, same crate, installed by M6-019 after M2 prepares mechanics | - |
+| `node-simulator` | same call site, same crate, installed by M6-019 after M2 prepares mechanics | - |
 
 `rhizo-policy` sits between the contract and the domain:
 `mqtt-contract ← policy ← domain`. See

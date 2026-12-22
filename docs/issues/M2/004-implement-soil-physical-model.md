@@ -1,6 +1,6 @@
 # Issue M2-004 - Implement the soil moisture and temperature model
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-001
 
 ## Context
 
@@ -56,7 +56,7 @@ Noise defaults on. A controller that only works on clean signals does not work.
 ## Verification
 
 ```bash
-cargo test -p device-simulator model::soil
+cargo test -p node-simulator model::soil
 ```
 
 ## Tests required
@@ -76,5 +76,5 @@ cargo test -p device-simulator model::soil
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/model/soil.rs
+crates/node-simulator/src/model/soil.rs
 ```

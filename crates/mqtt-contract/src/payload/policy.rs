@@ -3,7 +3,7 @@ use super::{ActuatorKind, MeasurementKind, MeasurementPoint, SensorId};
 use crate::safety::{FIRMWARE_MAX_DAILY_ML, FIRMWARE_MAX_ML_PER_RUN};
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
-/// A retained set of policies served by one device.
+/// A retained set of policies served by one Node.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OfflinePolicySet {
     /** Per-plant policies. */

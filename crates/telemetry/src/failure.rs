@@ -11,7 +11,7 @@ use core::fmt;
 /// How a failure must be handled.
 ///
 /// The classification determines behaviour, not severity: a `Permanent`
-/// failure may be entirely routine (a malformed payload from one device) while
+/// failure may be entirely routine (a malformed payload from one Node) while
 /// a `Transient` one may be alarming (the broker has been unreachable for a
 /// day). What the variant decides is whether the operation is retried,
 /// quarantined, or the process exits.
@@ -29,7 +29,7 @@ pub enum FailureKind {
     ///
     /// Retrying will fail identically forever, and a permanently-failing item
     /// at the head of a queue blocks everything behind it. Examples: a
-    /// malformed MQTT payload, an envelope/topic `device_id` mismatch, a cloud
+    /// malformed MQTT payload, an envelope/topic `node_id` mismatch, a cloud
     /// 4xx that is not 429.
     Permanent,
 

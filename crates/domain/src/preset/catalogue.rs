@@ -351,7 +351,7 @@ mod tests {
         assert!(found.contains(&"cooldown_class".to_owned()));
     }
 
-    /// **No catalogue field names a device, sensor, point, or capability.** A
+    /// **No catalogue field names a Node, sensor, point, or capability.** A
     /// preset describes a plant; a binding describes an installation.
     #[test]
     fn no_catalogue_field_names_physical_hardware() {
@@ -361,7 +361,7 @@ mod tests {
         for key in &found {
             let lower = key.to_lowercase();
             for forbidden in [
-                "device",
+                "node",
                 "sensor",
                 "point",
                 "capability",
@@ -381,7 +381,7 @@ mod tests {
         let mut literals = Vec::new();
         strings(&value, &mut literals);
         for literal in &literals {
-            for forbidden in ["device_id", "sensor_id", "actuator_id", "capability_id"] {
+            for forbidden in ["node_id", "sensor_id", "actuator_id", "capability_id"] {
                 assert!(
                     !literal.contains(forbidden),
                     "catalogue value {literal:?} names {forbidden}"

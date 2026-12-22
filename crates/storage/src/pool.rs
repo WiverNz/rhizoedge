@@ -8,14 +8,14 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 
 use crate::StorageError;
 
-/// Edge SQLite database handle.
+/// Hub SQLite database handle.
 #[derive(Clone)]
-pub struct EdgeDb {
+pub struct HubDb {
     pool: SqlitePool,
     path: Option<std::path::PathBuf>,
 }
 
-impl EdgeDb {
+impl HubDb {
     /// Opens or creates a file database with ADR-004's pragmas.
     pub async fn connect(path: &Path) -> Result<Self, StorageError> {
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -91,7 +91,7 @@ mod tests {
     use sqlx::Row;
     #[tokio::test]
     async fn pragmas_apply_to_pooled_connections_and_transactions_work() {
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         for _ in 0..2 {
             let mut c = db.pool.acquire().await.unwrap();
             assert_eq!(

@@ -14,7 +14,7 @@ members = ["."]
 
 [package]
 name = "esp32-node"
-description = "Rhizo Edge ESP32-C3 plant node firmware"
+description = "Rhizo Edge ESP32 Node firmware"
 version = "0.1.2"
 edition = "2021"
 license = "LicenseRef-Rhizo-Edge-Proprietary"
@@ -38,7 +38,7 @@ bench-corrupt-rtc = ["bench-accounting"]
 # seam and not an unverifiable pin map. Selecting this feature today fails the
 # build with a message saying exactly that.
 board-xiao-esp32c3 = []
-# Reserved ESP32-C6 boards, equal alternatives (docs/DEVICE_EXTENSIBILITY.md).
+# Reserved ESP32-C6 boards, equal alternatives (docs/NODE_EXTENSIBILITY.md).
 # None has been inspected, so none has a pin map; selecting one fails the build
 # with that explanation. Build for `riscv32imac-esp-espidf` with MCU=esp32c6.
 board-firebeetle2-esp32c6 = []
@@ -79,7 +79,7 @@ debug = true
 opt-level = "z"
 
 # The same discipline `node-app` and the host workspace hold, on the crate where
-# the consequence of breaking it is a device in a reset loop on a windowsill.
+# the consequence of breaking it is a Node in a reset loop on a windowsill.
 #
 # `unsafe_code` is **not** denied here, and that is the one deliberate
 # difference: this crate is the ESP-IDF boundary and calls into C for the MAC,

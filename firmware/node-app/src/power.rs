@@ -4,7 +4,7 @@
 //!
 //! F-090-51 requires **exactly one `deep_sleep` call site**, reachable only
 //! from the top of the wake loop. A `deep_sleep()` reachable from a command
-//! handler or an error path is how a device sleeps with the pump energised, and
+//! handler or an error path is how a Node sleeps with the pump energised, and
 //! the structure has to make that unrepresentable rather than merely unlikely.
 //!
 //! [`WakePhase`] is that structure: the only phase that yields
@@ -14,7 +14,7 @@
 //!
 //! # RTC memory is a cache that may vanish
 //!
-//! [`RtcSleepState`] lives in `.rtc.data` on the device: it survives deep sleep
+//! [`RtcSleepState`] lives in `.rtc.data` on the Node: it survives deep sleep
 //! and **not** a power cut, brownout, or most other resets. Its checksum is
 //! therefore not defensive, it is the discriminator between "we know how long
 //! we slept" and "we do not" - see [`crate::budget::credit_elapsed`].
@@ -31,7 +31,7 @@ pub use rhizo_mqtt_contract::payload::{PowerMode, WakeReason};
 /// The sleep-cycle accounting kept in RTC-retained memory.
 ///
 /// Deliberately small and fixed-shape: it is copied into a linker-placed static
-/// on the device, and a growing struct there is a silent corruption waiting for
+/// on the Node, and a growing struct there is a silent corruption waiting for
 /// a firmware upgrade.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RtcSleepState {
@@ -74,7 +74,7 @@ impl RtcSleepState {
     }
 }
 
-/// Where the device is in one wake cycle (ADR-018 §5).
+/// Where the Node is in one wake cycle (ADR-018 §5).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum WakePhase {
     /// Just woken; peripherals still unpowered.
@@ -110,7 +110,7 @@ pub enum WakeAction {
 /// Why a sleep request was refused.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SleepRefused {
-    /// The device is always-on and never sleeps.
+    /// The Node is always-on and never sleeps.
     AlwaysOn,
     /// An awake hold is outstanding: a dose is running or unreported.
     HoldOutstanding,
@@ -118,9 +118,9 @@ pub enum SleepRefused {
     AnnouncementUnacknowledged,
 }
 
-/// The shortest time a wake may try to reach the edge. A configured budget
+/// The shortest time a wake may try to reach the Hub. A configured budget
 /// below it bounds an idle connected wake, not the connection attempt.
-pub const REACH_EDGE_MIN_SECONDS: u32 = 30;
+pub const REACH_HUB_MIN_SECONDS: u32 = 30;
 /// How long a connected wake may outlast that limit, while its announcement
 /// goes unacknowledged, before it sleeps unannounced.
 pub const OVERSTAY_GRACE_MS: u64 = 15_000;
@@ -143,7 +143,7 @@ impl WakeCycle {
     /// An absent or unrecognised mode has already resolved to
     /// [`PowerMode::AlwaysOn`] by the time it reaches here - the resolution
     /// lives in the shared contract's `PowerMode::effective`, so there is one
-    /// copy of "uncertainty must not choose the branch that makes a device
+    /// copy of "uncertainty must not choose the branch that makes a Node
     /// unreachable" (SAFETY-012).
     #[must_use]
     pub fn new(mode: PowerMode, wake_reason: WakeReason, monotonic_ms: u64) -> Self {
@@ -165,7 +165,7 @@ impl WakeCycle {
 
     /// Applies a mode that arrived while awake. Returns whether it changed.
     ///
-    /// Switching to battery starts a wake now: the hours a continuous device
+    /// Switching to battery starts a wake now: the hours a continuous Node
     /// has been up are not a spent budget.
     pub fn set_mode(&mut self, mode: PowerMode, monotonic_ms: u64) -> bool {
         let mode = mode.effective();
@@ -183,15 +183,15 @@ impl WakeCycle {
         true
     }
 
-    /// Time left to reach the edge in this wake; `None` for a continuous
-    /// device, which tries for ever. Zero while nothing holds the device means
+    /// Time left to reach the Hub in this wake; `None` for a continuous
+    /// Node, which tries for ever. Zero while nothing holds the Node means
     /// it must sleep and try again at the next wake.
     #[must_use]
-    pub fn reach_edge_left_ms(&self, monotonic_ms: u64, awake_budget_seconds: u32) -> Option<u64> {
+    pub fn reach_hub_left_ms(&self, monotonic_ms: u64, awake_budget_seconds: u32) -> Option<u64> {
         if self.mode != PowerMode::Battery {
             return None;
         }
-        let limit = u64::from(awake_budget_seconds.max(REACH_EDGE_MIN_SECONDS)) * 1000;
+        let limit = u64::from(awake_budget_seconds.max(REACH_HUB_MIN_SECONDS)) * 1000;
         Some(limit.saturating_sub(self.awake_ms(monotonic_ms)))
     }
 
@@ -199,14 +199,14 @@ impl WakeCycle {
     #[must_use]
     pub fn overstayed(&self, monotonic_ms: u64, awake_budget_seconds: u32) -> bool {
         !self.is_held()
-            && self.reach_edge_left_ms(
+            && self.reach_hub_left_ms(
                 monotonic_ms.saturating_sub(OVERSTAY_GRACE_MS),
                 awake_budget_seconds,
             ) == Some(0)
     }
 
-    /// Requests sleep without an announcement, because the edge could not be
-    /// reached in the time allowed. The edge sees a late device, and an
+    /// Requests sleep without an announcement, because the Hub could not be
+    /// reached in the time allowed. The Hub sees a late Node, and an
     /// `isolated` one once its own window closes.
     ///
     /// # Errors
@@ -220,7 +220,7 @@ impl WakeCycle {
         if self.is_held() {
             return Err(SleepRefused::HoldOutstanding);
         }
-        match self.reach_edge_left_ms(monotonic_ms, awake_budget_seconds) {
+        match self.reach_hub_left_ms(monotonic_ms, awake_budget_seconds) {
             None => Err(SleepRefused::AlwaysOn),
             Some(0) => {
                 self.phase = WakePhase::ReadyToSleep;
@@ -242,7 +242,7 @@ impl WakeCycle {
         self.phase
     }
 
-    /// Why the device is awake, reported truthfully in status (F-090-54).
+    /// Why the Node is awake, reported truthfully in status (F-090-54).
     #[must_use]
     pub const fn wake_reason(&self) -> WakeReason {
         self.wake_reason
@@ -342,9 +342,9 @@ impl WakeCycle {
     ///
     /// # Errors
     ///
-    /// Refuses while the device is always-on, while a hold is outstanding, or
+    /// Refuses while the Node is always-on, while a hold is outstanding, or
     /// before the sleep announcement has been acknowledged. Those three
-    /// refusals are the whole of "the device does not sleep with a pump
+    /// refusals are the whole of "the Node does not sleep with a pump
     /// running or a result unreported".
     pub fn request_sleep(&mut self) -> Result<(), SleepRefused> {
         if self.mode != PowerMode::Battery {
@@ -425,7 +425,7 @@ mod tests {
     }
 
     /// F-090-52: the announcement's PUBACK is observed *before* sleep is
-    /// entered, so a device cannot vanish having told nobody.
+    /// entered, so a Node cannot vanish having told nobody.
     #[test]
     fn sleep_is_refused_until_the_announcement_is_acknowledged() {
         let mut cycle = WakeCycle::new(PowerMode::Battery, WakeReason::Timer, 0);
@@ -446,15 +446,15 @@ mod tests {
     }
 
     #[test]
-    fn an_unreachable_edge_ends_the_wake_but_never_a_held_one() {
+    fn an_unreachable_hub_ends_the_wake_but_never_a_held_one() {
         let mut cycle = WakeCycle::new(PowerMode::Battery, WakeReason::Timer, 0);
-        assert_eq!(cycle.reach_edge_left_ms(20_000, 60), Some(40_000));
+        assert_eq!(cycle.reach_hub_left_ms(20_000, 60), Some(40_000));
         assert_eq!(
             cycle.request_unannounced_sleep(59_999, 60),
             Err(SleepRefused::AnnouncementUnacknowledged)
         );
         // A short idle budget still leaves time to connect.
-        assert_eq!(cycle.reach_edge_left_ms(5_000, 5), Some(25_000));
+        assert_eq!(cycle.reach_hub_left_ms(5_000, 5), Some(25_000));
         let hold = cycle.acquire_hold();
         assert_eq!(
             cycle.request_unannounced_sleep(900_000, 60),
@@ -470,9 +470,9 @@ mod tests {
     }
 
     #[test]
-    fn a_continuous_device_never_sleeps_for_want_of_an_edge() {
+    fn a_continuous_node_never_sleeps_for_want_of_a_hub() {
         let mut cycle = WakeCycle::new(PowerMode::AlwaysOn, WakeReason::ColdBoot, 0);
-        assert_eq!(cycle.reach_edge_left_ms(u64::MAX, 60), None);
+        assert_eq!(cycle.reach_hub_left_ms(u64::MAX, 60), None);
         assert!(!cycle.overstayed(u64::MAX, 60));
         assert_eq!(
             cycle.request_unannounced_sleep(u64::MAX, 60),

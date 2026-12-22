@@ -22,11 +22,11 @@
 use crate::plant::{ActuatorBinding, BindingRole, SensorBinding};
 use rhizo_mqtt_contract::payload::{ActuatorKind, MeasurementKind};
 
-/// One sensor capability a device declared (M4-011).
+/// One sensor capability a Node declared (M4-011).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredSensor {
-    /// Owning device.
-    pub device_id: String,
+    /// Owning Node.
+    pub node_id: String,
     /// Capability id.
     pub sensor_id: String,
     /// Measurement point.
@@ -35,11 +35,11 @@ pub struct DeclaredSensor {
     pub kinds: Vec<MeasurementKind>,
 }
 
-/// One actuator capability a device declared.
+/// One actuator capability a Node declared.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredActuator {
-    /// Owning device.
-    pub device_id: String,
+    /// Owning Node.
+    pub node_id: String,
     /// Capability id.
     pub actuator_id: String,
     /// Actuator kind.
@@ -58,10 +58,10 @@ pub struct DeclaredCapabilities {
 /// A refused binding, one variant per rule.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BindingError {
-    /// No such sensor capability on that device.
+    /// No such sensor capability on that Node.
     UndeclaredSensor {
-        /// Device named by the binding.
-        device_id: String,
+        /// Node named by the binding.
+        node_id: String,
         /// Sensor named by the binding.
         sensor_id: String,
     },
@@ -72,10 +72,10 @@ pub enum BindingError {
         /// Kind named by the binding.
         kind: String,
     },
-    /// No such actuator capability on that device.
+    /// No such actuator capability on that Node.
     UndeclaredActuator {
-        /// Device named by the binding.
-        device_id: String,
+        /// Node named by the binding.
+        node_id: String,
         /// Actuator named by the binding.
         actuator_id: String,
     },
@@ -122,10 +122,9 @@ impl BindingError {
 impl core::fmt::Display for BindingError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::UndeclaredSensor {
-                device_id,
-                sensor_id,
-            } => write!(f, "device {device_id} never declared a sensor {sensor_id}"),
+            Self::UndeclaredSensor { node_id, sensor_id } => {
+                write!(f, "Node {node_id} never declared a sensor {sensor_id}")
+            }
             Self::SensorDoesNotProduceKind { sensor_id, kind } => {
                 write!(
                     f,
@@ -133,12 +132,9 @@ impl core::fmt::Display for BindingError {
                 )
             }
             Self::UndeclaredActuator {
-                device_id,
+                node_id,
                 actuator_id,
-            } => write!(
-                f,
-                "device {device_id} never declared an actuator {actuator_id}"
-            ),
+            } => write!(f, "Node {node_id} never declared an actuator {actuator_id}"),
             Self::UnsupportedActuatorKind { kind } => {
                 write!(
                     f,
@@ -192,14 +188,14 @@ pub fn validate_sensor_binding(
     existing: &[SensorBinding],
     plant_has_actuator: bool,
 ) -> Result<(), BindingError> {
-    let device = binding.device_id.to_string();
+    let node = binding.node_id.to_string();
     let sensor = binding.sensor_id.as_str();
     let matched = declared
         .sensors
         .iter()
-        .find(|s| s.device_id == device && s.sensor_id == sensor)
+        .find(|s| s.node_id == node && s.sensor_id == sensor)
         .ok_or_else(|| BindingError::UndeclaredSensor {
-            device_id: device.clone(),
+            node_id: node.clone(),
             sensor_id: sensor.to_owned(),
         })?;
     if !matched.kinds.contains(&binding.kind) || matched.point != binding.point.as_str() {
@@ -236,14 +232,14 @@ pub fn validate_actuator_binding(
     binding: &ActuatorBinding,
     declared: &DeclaredCapabilities,
 ) -> Result<(), BindingError> {
-    let device = binding.device_id.to_string();
+    let node = binding.node_id.to_string();
     let actuator = binding.actuator_id.as_str();
     let matched = declared
         .actuators
         .iter()
-        .find(|a| a.device_id == device && a.actuator_id == actuator)
+        .find(|a| a.node_id == node && a.actuator_id == actuator)
         .ok_or_else(|| BindingError::UndeclaredActuator {
-            device_id: device.clone(),
+            node_id: node.clone(),
             actuator_id: actuator.to_owned(),
         })?;
     if matched.kind != binding.kind || binding.kind != ActuatorKind::IrrigationPump {
@@ -294,14 +290,14 @@ pub fn required_kinds(bindings: &[SensorBinding]) -> Vec<MeasurementKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rhizo_mqtt_contract::DeviceId;
+    use rhizo_mqtt_contract::NodeId;
     use rhizo_mqtt_contract::payload::{MeasurementPoint, SensorId};
 
     fn declared() -> DeclaredCapabilities {
         DeclaredCapabilities {
             sensors: vec![
                 DeclaredSensor {
-                    device_id: "plant-node-01".into(),
+                    node_id: "node-01".into(),
                     sensor_id: "soil-0".into(),
                     point: "default".into(),
                     kinds: vec![
@@ -311,26 +307,26 @@ mod tests {
                     ],
                 },
                 DeclaredSensor {
-                    device_id: "plant-node-01".into(),
+                    node_id: "node-01".into(),
                     sensor_id: "leak-0".into(),
                     point: "tray".into(),
                     kinds: vec![MeasurementKind::LeakState],
                 },
                 DeclaredSensor {
-                    device_id: "plant-node-01".into(),
+                    node_id: "node-01".into(),
                     sensor_id: "tank-0".into(),
                     point: "reservoir".into(),
                     kinds: vec![MeasurementKind::TankLevel],
                 },
                 DeclaredSensor {
-                    device_id: "plant-node-02".into(),
+                    node_id: "node-02".into(),
                     sensor_id: "soil-0".into(),
                     point: "default".into(),
                     kinds: vec![MeasurementKind::SoilMoisture],
                 },
             ],
             actuators: vec![DeclaredActuator {
-                device_id: "plant-node-01".into(),
+                node_id: "node-01".into(),
                 actuator_id: "pump-0".into(),
                 kind: ActuatorKind::IrrigationPump,
             }],
@@ -344,7 +340,7 @@ mod tests {
         role: BindingRole,
     ) -> SensorBinding {
         SensorBinding {
-            device_id: DeviceId::parse("plant-node-01").unwrap(),
+            node_id: NodeId::parse("node-01").unwrap(),
             sensor_id: SensorId::parse(sensor).unwrap(),
             point: MeasurementPoint::parse(point).unwrap(),
             kind,
@@ -363,7 +359,7 @@ mod tests {
         assert_eq!(
             validate_sensor_binding(&missing, &declared(), &[], true),
             Err(BindingError::UndeclaredSensor {
-                device_id: "plant-node-01".into(),
+                node_id: "node-01".into(),
                 sensor_id: "soil-9".into()
             })
         );
@@ -455,7 +451,7 @@ mod tests {
     #[test]
     fn the_optional_actuator_binding_must_name_a_declared_pump() {
         let good = ActuatorBinding {
-            device_id: DeviceId::parse("plant-node-01").unwrap(),
+            node_id: NodeId::parse("node-01").unwrap(),
             actuator_id: SensorId::parse("pump-0").unwrap(),
             kind: ActuatorKind::IrrigationPump,
         };
@@ -467,7 +463,7 @@ mod tests {
         assert_eq!(
             validate_actuator_binding(&missing, &declared()),
             Err(BindingError::UndeclaredActuator {
-                device_id: "plant-node-01".into(),
+                node_id: "node-01".into(),
                 actuator_id: "pump-9".into()
             })
         );
@@ -548,7 +544,7 @@ mod tests {
             BindingRole::Control,
         );
         let after = SensorBinding {
-            device_id: DeviceId::parse("plant-node-02").unwrap(),
+            node_id: NodeId::parse("node-02").unwrap(),
             ..before.clone()
         };
         assert_eq!(

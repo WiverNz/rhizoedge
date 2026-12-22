@@ -10,7 +10,7 @@ water this plant"; a Node status says "this node is reachable". Neither says
 tube", which is the sentence an operator actually needs.
 
 The constraint is not to build a parallel status system. The project already has
-`devices.status`, `PlantState`, `LockoutReason`, `sensor_stuck_state`, and a
+`nodes.status`, `PlantState`, `LockoutReason`, `sensor_stuck_state`, and a
 latched pump fault; a fourth vocabulary that overlaps all of them would make
 every screen ambiguous.
 
@@ -27,10 +27,10 @@ surfaces, with an operator clear that cannot actuate.
   `UnexpectedFlow`, `OverDelivery`, or a latched witness or pump fault.
 - Derived from `watering_deliveries` history, with the derived answer
   authoritative on read.
-- `POST /api/v1/devices/{id}/actuators/{aid}/clear` - an explicit operator clear
+- `POST /api/v1/nodes/{id}/actuators/{aid}/clear` - an explicit operator clear
   recording who and when.
-- `plant_events` and `device_events` rows on every transition.
-- Surfaced on `GET /devices/{id}` and on the plant view, not on a new one.
+- `plant_events` and `node_events` rows on every transition.
+- Surfaced on `GET /nodes/{id}` and on the plant view, not on a new one.
 
 ## Non-goals
 
@@ -47,7 +47,7 @@ surfaces, with an operator clear that cannot actuate.
 
 ## Implementation notes
 
-**Derive on read, like `connectivity`.** `devices.connectivity_mode` is stored so
+**Derive on read, like `connectivity`.** `nodes.connectivity_mode` is stored so
 the liveness timer has somewhere to record its transition, and what is *reported*
 re-checks `overdue_at` on every read - because a stored state needs a writer, and
 a writer that dies leaves a Node asleep for ever. The same trap applies here: a
@@ -78,9 +78,9 @@ reading source.
 ## Verification
 
 ```bash
-cargo test -p edge-controller delivery::health
-cargo test -p edge-controller api::actuators
-curl -s localhost:8080/api/v1/devices/plant-node-01 | jq .actuators
+cargo test -p rhizo-hub delivery::health
+cargo test -p rhizo-hub api::actuators
+curl -s localhost:8080/api/v1/nodes/node-01 | jq .actuators
 ```
 
 ## Tests required
@@ -99,9 +99,9 @@ curl -s localhost:8080/api/v1/devices/plant-node-01 | jq .actuators
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/delivery/health.rs
-crates/edge-controller/src/api/devices.rs
-crates/edge-controller/src/api/actuators.rs
+crates/hub/src/delivery/health.rs
+crates/hub/src/api/nodes.rs
+crates/hub/src/api/actuators.rs
 crates/storage/src/repo/delivery.rs
 docs/protocol/http-api-boundaries.md
 ```

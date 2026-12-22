@@ -4,7 +4,7 @@
 //! # One evaluator, one actuation path
 //!
 //! `rhizo_policy::evaluate_offline` is the same function the simulator calls
-//! and the Edge validates policies with. A firmware-specific evaluator, even a
+//! and the Hub validates policies with. A firmware-specific evaluator, even a
 //! small one, even a temporary one, would make every offline safety test in M6
 //! and every isolation scenario in M8 exercise rules the hardware does not
 //! follow. `tests/single_actuation_path.rs` counts both call sites and fails at
@@ -19,10 +19,10 @@
 //!
 //! `validate_water_command` steps 2 and 3 - `clock_unsynced` and `expired` -
 //! are about a **command**: a decision another machine made at a wall-clock
-//! instant this device must be able to compare against. An autonomous dose has
+//! instant this Node must be able to compare against. An autonomous dose has
 //! no issuer, no TTL, and by construction no synchronised clock. SAFETY-015
 //! governs the autonomous path and SAFETY-002 the commanded one. Applying the
-//! TTL check here would mean an isolated device could never water at all, which
+//! TTL check here would mean an isolated Node could never water at all, which
 //! is the entire feature.
 //!
 //! # Elapsed time comes from the monotonic timer, never the wall clock
@@ -72,8 +72,8 @@ pub struct OfflineSeamInputs {
 ///
 /// A struct rather than five positional parameters, because two of them are
 /// times with different meanings - `elapsed` is a monotonic **delta** the
-/// device observed, `monotonic_ms` is the instant an event is stamped with, and
-/// `device_time_ms` is a wall clock that may not exist. Passing them
+/// Node observed, `monotonic_ms` is the instant an event is stamped with, and
+/// `node_time_ms` is a wall clock that may not exist. Passing them
 /// positionally is how the delta and the instant get swapped, and swapping them
 /// would hand the evaluator a since-boot number where it expects a credit.
 #[derive(Clone, Copy, Debug)]
@@ -87,7 +87,7 @@ pub struct OfflineTick<'a> {
     /// The monotonic instant, for stamping buffered events.
     pub monotonic_ms: u64,
     /// Wall time, where the clock is synchronised.
-    pub device_time_ms: Option<UtcMillis>,
+    pub node_time_ms: Option<UtcMillis>,
     /// The refusal this caller last buffered, if any.
     ///
     /// One buffered event per *change* of reason. A leak that lasts a week
@@ -114,7 +114,7 @@ pub enum AutonomousOutcome {
     Refused(RefuseReason),
     /// The evaluator authorised a dose the hard limits then refused.
     BoundRefused(rhizo_mqtt_contract::payload::RejectReason),
-    /// The device could not carry the dose out.
+    /// The Node could not carry the dose out.
     Failed(ExecutionFault),
     /// No valid policy, so nothing to evaluate. **Absence is not permission.**
     NoValidPolicy,
@@ -122,7 +122,7 @@ pub enum AutonomousOutcome {
 
 /// Evaluates offline autonomy for one plant and acts on the answer.
 ///
-/// `elapsed` is the monotonic time the device actually **observed** - a reboot
+/// `elapsed` is the monotonic time the Node actually **observed** - a reboot
 /// credits zero, which is what stops a reboot loop earning water.
 ///
 /// `mint_command_id` supplies the identity an autonomous dose is recorded
@@ -141,18 +141,18 @@ pub fn evaluate_and_act(
         inputs,
         elapsed,
         monotonic_ms,
-        device_time_ms,
+        node_time_ms,
         last_refusal,
     } = tick;
     let Some(policy) = crate::policy::active_for_plant(state, plant_id).cloned() else {
         // SAFETY-013. Not a fault, not a default: the documented behaviour of an
-        // unprovisioned device is a data logger.
+        // unprovisioned Node is a data logger.
         buffer_refusal(
             state,
             RefuseReason::NoValidPolicy,
             last_refusal,
             monotonic_ms,
-            device_time_ms,
+            node_time_ms,
             &mint_event_id,
         );
         return AutonomousOutcome::NoValidPolicy;
@@ -177,7 +177,7 @@ pub fn evaluate_and_act(
 
     match decision {
         OfflineDecision::Dose { ml } => {
-            // The volume ceilings apply to every drop this device moves,
+            // The volume ceilings apply to every drop this Node moves,
             // whoever decided to move it, and they come from the same shared
             // function the commanded path uses.
             match bound_dose(ml, inputs.pump_ml_per_second, state.daily.delivered_ml) {
@@ -197,7 +197,7 @@ pub fn evaluate_and_act(
                             requested_ml: ml,
                             effective_ml,
                             run_ms,
-                            started_at_ms: device_time_ms,
+                            started_at_ms: node_time_ms,
                             autonomous: true,
                         },
                     ) {
@@ -213,12 +213,12 @@ pub fn evaluate_and_act(
                                 EventTier::Audit,
                                 EventKind::WateringOfflineAutonomous,
                                 monotonic_ms,
-                                device_time_ms,
+                                node_time_ms,
                                 EventDetail::Watering {
-                                    // The dose names its own subject. The edge
+                                    // The dose names its own subject. The Hub
                                     // would otherwise infer ownership from
                                     // bindings that may have been edited while
-                                    // this device was alone, and charge the
+                                    // this Node was alone, and charge the
                                     // wrong budget in both directions at once.
                                     plant_id: Some(policy.plant_id.clone()),
                                     policy_version: policy.policy_version,
@@ -228,7 +228,7 @@ pub fn evaluate_and_act(
                                 },
                             );
                             // An autonomous dose still produces a result, so the
-                            // edge's ledger learns the volume through the same
+                            // Hub's ledger learns the volume through the same
                             // channel a commanded dose uses.
                             let result = result_for(
                                 command_id,
@@ -260,7 +260,7 @@ pub fn evaluate_and_act(
                 reason,
                 last_refusal,
                 monotonic_ms,
-                device_time_ms,
+                node_time_ms,
                 &mint_event_id,
             );
             AutonomousOutcome::Refused(reason)
@@ -287,7 +287,7 @@ fn buffer_refusal(
     reason: RefuseReason,
     last_refusal: Option<RefuseReason>,
     monotonic_ms: u64,
-    device_time_ms: Option<UtcMillis>,
+    node_time_ms: Option<UtcMillis>,
     mint_event_id: &impl Fn() -> rhizo_mqtt_contract::EventId,
 ) {
     if last_refusal == Some(reason) {
@@ -298,7 +298,7 @@ fn buffer_refusal(
         EventTier::Audit,
         EventKind::OfflineRefused,
         monotonic_ms,
-        device_time_ms,
+        node_time_ms,
         EventDetail::Refused {
             reason: refuse_reason_name(reason).to_owned(),
         },
@@ -321,7 +321,7 @@ fn scalar_of(sample: &OfflineSample) -> Option<f64> {
 /// Exhaustive with no catch-all, so a refusal reason added to the shared crate
 /// has to be named here before it can be recorded. The names are compared
 /// against the simulator's by the conformance test - a divergence here is a
-/// divergence in what the edge sees, which is the whole point of M9-014.
+/// divergence in what the Hub sees, which is the whole point of M9-014.
 #[must_use]
 pub const fn refuse_reason_name(reason: RefuseReason) -> &'static str {
     match reason {
@@ -361,7 +361,7 @@ pub fn scalar_sample(kind: MeasurementKind, value: f64, age: MonotonicMillis) ->
 
 /// Whether the persisted safety state can be trusted enough to act on.
 ///
-/// A device that cannot trust its stored safety history must not water,
+/// A Node that cannot trust its stored safety history must not water,
 /// whatever any evaluator would say: the budget, the cooldown, and the dedup
 /// ring are exactly the state that is in doubt.
 #[must_use]
@@ -467,7 +467,7 @@ mod tests {
                 inputs,
                 elapsed,
                 monotonic_ms: elapsed.0,
-                device_time_ms: None,
+                node_time_ms: None,
                 // These tests drive one refusal at a time and assert on the
                 // event each produced, so none of them is a repeat.
                 last_refusal: None,
@@ -483,10 +483,10 @@ mod tests {
         (state, FakeNvs::new(), FakePump::new(call_log()))
     }
 
-    /// SAFETY-013: an isolated device with no policy never waters, and the
-    /// refusal is recorded so the edge learns of it on reconnect.
+    /// SAFETY-013: an isolated Node with no policy never waters, and the
+    /// refusal is recorded so the Hub learns of it on reconnect.
     #[test]
-    fn safety_013_an_isolated_device_with_no_policy_never_waters() {
+    fn safety_013_an_isolated_node_with_no_policy_never_waters() {
         let mut state = PersistedState::default();
         let mut nvs = FakeNvs::new();
         let mut pump = FakePump::new(call_log());
@@ -524,7 +524,7 @@ mod tests {
     }
 
     #[test]
-    fn safety_017_an_isolated_device_waters_within_bounds_after_confirmation() {
+    fn safety_017_an_isolated_node_waters_within_bounds_after_confirmation() {
         let (mut state, mut nvs, mut pump) = rig(true);
         let ids = Ids::new();
         // Enter confirmation, then accumulate the confirm duration.
@@ -557,7 +557,7 @@ mod tests {
         assert_eq!(state.daily.delivered_ml, 40.0);
         assert_eq!(pump.total_run_ms, 5_000);
         assert!(state.in_flight_dose.is_none());
-        // The audit record and the result both exist: the edge learns what
+        // The audit record and the result both exist: the Hub learns what
         // happened through history *and* through the ledger.
         assert!(!state.buffer.is_empty());
         assert_eq!(state.pending_results.len(), 1);
@@ -586,7 +586,7 @@ mod tests {
         assert_eq!(pump.total_run_ms, 0);
     }
 
-    /// SAFETY-015: a reboot credits zero elapsed time, so a device that reboots
+    /// SAFETY-015: a reboot credits zero elapsed time, so a Node that reboots
     /// through a confirmation never completes one.
     #[test]
     fn safety_015_a_reboot_loop_never_completes_a_confirmation() {

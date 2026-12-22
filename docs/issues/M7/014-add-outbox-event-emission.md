@@ -10,7 +10,7 @@ every retry.
 
 ## Goal
 
-Emit the full event catalogue from the edge.
+Emit the full event catalogue from the Hub.
 
 ## Scope
 
@@ -53,23 +53,23 @@ These criteria were ticked before they were all true. The audit recorded in
 [docs/reports/M7.md](../../reports/M7.md) §Post-M7 correction found three gaps
 against "every documented event kind is emitted":
 
-- the edge emitted `device.capabilities_changed` for ADR-005's
-  `device.capabilities`, which the cloud does not recognise;
+- the Hub emitted `node.capabilities_changed` for ADR-005's
+  `node.capabilities`, which the cloud does not recognise;
 - `delete_sensor_binding`, `delete_actuator_binding`,
   `delete_measurement_policy`, `delete_offline_policy`, `plant::delete`, and
   `materialize_preset` changed durable state and emitted nothing;
-- `history.gap`, `watering.offline_autonomous`, and `device.policy_applied` had
+- `history.gap`, `watering.offline_autonomous`, and `node.policy_applied` had
   no reachable emitter at all, because `persist_replay` never touched the outbox.
 
 All are fixed. `emit` now takes a typed `EventKind` whose only constructors are
-the 25 catalogue constants, and both the edge's and the cloud's catalogues are
+the 25 catalogue constants, and both the Hub's and the cloud's catalogues are
 checked against ADR-005's own fenced block. The criteria below are true as
 written; what changed is the evidence behind them.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller outbox::emit
+cargo test -p rhizo-hub outbox::emit
 cargo test -p rhizo-storage --lib outbox
 cargo test -p cloud-api --lib known_kinds_match_adr_005
 ```
@@ -88,5 +88,5 @@ cargo test -p cloud-api --lib known_kinds_match_adr_005
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/cloud/emit.rs
+crates/hub/src/cloud/emit.rs
 ```

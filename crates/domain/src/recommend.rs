@@ -163,7 +163,7 @@ pub struct RecommendationInputs {
     pub moisture_vwc: Option<f64>,
     /// Whether a reading exists at all but failed validation.
     pub latest_sample_invalid: bool,
-    /// Age of the latest reading against the **edge** clock. `None` means there
+    /// Age of the latest reading against the **Hub** clock. `None` means there
     /// has never been one.
     pub sample_age: Option<Duration>,
     /// SAFETY-005's control-freshness threshold for this plant's cadence.
@@ -263,7 +263,7 @@ pub fn recommend(inputs: &RecommendationInputs) -> Recommendation {
             passes = false;
         }
         (Some(_), None) => {
-            // A reading with no age is a reading the edge cannot date. Unknown
+            // A reading with no age is a reading the Hub cannot date. Unknown
             // freshness is not freshness (SAFETY-005, SAFETY-012).
             reasons.push(Reason::SampleMissing);
             lockout = lockout.or(Some(LockoutReason::StaleData));

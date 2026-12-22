@@ -119,7 +119,7 @@ fn json_output_is_parseable_and_carries_level_target_and_fields() {
 fn a_span_supplies_correlation_fields_to_events_inside_it() {
     let (_guard, buf) = session();
 
-    let span = tracing::info_span!("handle_message", device_id = "plant-node-01");
+    let span = tracing::info_span!("handle_message", node_id = "node-01");
     let entered = span.enter();
     tracing::info!(kind = "telemetry.soil", "message decoded");
     drop(entered);
@@ -128,7 +128,7 @@ fn a_span_supplies_correlation_fields_to_events_inside_it() {
     let line = out.lines().next().expect("an event was emitted");
     let v: serde_json::Value = serde_json::from_str(line).unwrap();
 
-    assert_eq!(v["span"]["device_id"], "plant-node-01");
+    assert_eq!(v["span"]["node_id"], "node-01");
     assert_eq!(v["span"]["name"], "handle_message");
     assert_eq!(v["kind"], "telemetry.soil");
 }

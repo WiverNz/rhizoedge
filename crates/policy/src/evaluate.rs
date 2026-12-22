@@ -1,8 +1,8 @@
 //! The single shared offline evaluator (M6-019, ADR-015, ADR-008).
 //!
 //! **One implementation, called from exactly one place per consumer.** The
-//! simulator calls it, the firmware will call it in M9-016, and the Edge links
-//! it so it can *predict* what an isolated device will do and refuse to publish
+//! simulator calls it, the firmware will call it in M9-016, and the Hub links
+//! it so it can *predict* what an isolated Node will do and refuse to publish
 //! a policy it cannot evaluate. A second copy of these rules would make every
 //! offline safety test in M6 and every isolation scenario in M8 exercise rules
 //! the hardware does not follow.
@@ -23,10 +23,10 @@
 //!
 //! It has to be a delta rather than a since-boot instant, because §5 stores the
 //! cooldown as a **remaining duration** and never as an absolute deadline - a
-//! device that may have no absolute time cannot interpret one after a boot. With
+//! Node that may have no absolute time cannot interpret one after a boot. With
 //! remaining durations on one side and an instant on the other there is nothing
 //! to subtract. Crediting zero is the conservative direction and is the one a
-//! reboot takes: a device in a reboot loop never advances a cooldown, never
+//! reboot takes: a Node in a reboot loop never advances a cooldown, never
 //! replenishes a budget, and never shortens a confirmation.
 //!
 //! # The restricted subset, and why it stays restricted
@@ -38,7 +38,7 @@
 //! ```
 //!
 //! No trends, no recommendations, no confidence, no dose sizing. `dose_ml` is a
-//! **value the Edge authored**, not a formula: computing a dose on the device
+//! **value the Hub authored**, not a formula: computing a dose on the Node
 //! would be the beginning of reimplementing the recommendation engine, on the
 //! hardware where it is hardest to debug.
 
@@ -49,7 +49,7 @@ use crate::types::{
     MonotonicMillis, OfflineCycle, OfflineDecision, OfflineInputs, OfflineState, RefuseReason,
 };
 
-/// Decides what an isolated device should do next.
+/// Decides what an isolated Node should do next.
 ///
 /// Pure and total: every (state, input) pair yields a defined decision,
 /// including inputs that are absent - which resolve to a refusal through the
@@ -147,9 +147,9 @@ pub fn evaluate_offline(
 
 /// The persisted state a decision leaves behind.
 ///
-/// The companion of [`evaluate_offline`], split the same way the Edge's machine
+/// The companion of [`evaluate_offline`], split the same way the Hub's machine
 /// is: one function answers *what to do*, the other answers *where that leaves
-/// the device*, and the caller persists the second atomically with the first.
+/// the Node*, and the caller persists the second atomically with the first.
 #[must_use]
 pub fn next_offline_state(
     policy: &OfflinePolicy,
@@ -181,7 +181,7 @@ pub fn next_offline_state(
             next.cycle = OfflineCycle::WaitAbsorption;
             next.confirm_elapsed = MonotonicMillis(0);
             next.dose_count = state.dose_count.saturating_add(1);
-            // The budget is charged **before** the pump runs, so a device that
+            // The budget is charged **before** the pump runs, so a Node that
             // dies mid-dose has already paid for it. Over-counting reduces the
             // next dose; under-counting would permit an extra one.
             next.budget_used_ml = if ml.is_finite() {
@@ -359,7 +359,7 @@ mod evaluate {
         let mut policy = super::fixture::policy();
         policy.actuator = None;
         // A policy with no actuator fails validation first, which is the same
-        // refusal an operator would get from the Edge's authoring endpoint.
+        // refusal an operator would get from the Hub's authoring endpoint.
         assert!(matches!(
             evaluate_offline(&policy, &idle(), &inputs(10.0), MonotonicMillis(0)),
             OfflineDecision::Refuse(RefuseReason::PolicyInvalid | RefuseReason::NoActuator)
@@ -534,7 +534,7 @@ mod evaluate {
         assert_eq!(
             evaluate_offline(&policy, &unreadable, &inputs(10.0), MonotonicMillis(0)),
             OfflineDecision::Refuse(RefuseReason::BudgetExhausted),
-            "a device that cannot prove it is under budget assumes it is not"
+            "a Node that cannot prove it is under budget assumes it is not"
         );
     }
 

@@ -1,8 +1,8 @@
 //! The one place an offline policy is judged fit to publish.
 //!
-//! [ADR-015](../../../docs/adr/015-device-offline-autonomy.md): a policy the
-//! edge cannot evaluate is a policy it must not publish. If the edge validated
-//! with its own rules it could publish a policy the device then rejects, leaving
+//! [ADR-015](../../../docs/adr/015-node-offline-autonomy.md): a policy the
+//! Hub cannot evaluate is a policy it must not publish. If the Hub validated
+//! with its own rules it could publish a policy the Node then rejects, leaving
 //! a plant with autonomy that silently never activates - the worst of both
 //! states, because nothing reports it.
 //!
@@ -20,12 +20,12 @@
 //! moment they authorise unsupervised watering.
 use rhizo_mqtt_contract::payload::{OfflinePolicy, PolicyError};
 
-/// Validates a policy the edge is about to persist or publish.
+/// Validates a policy the Hub is about to persist or publish.
 ///
 /// # Errors
 ///
-/// Returns the contract's own [`PolicyError`], so an edge-side rejection and a
-/// device-side rejection are the same value with the same name.
+/// Returns the contract's own [`PolicyError`], so a Hub-side rejection and a
+/// Node-side rejection are the same value with the same name.
 pub fn validate_authored(policy: &OfflinePolicy) -> Result<(), PolicyError> {
     // A plant with no actuator cannot have an offline policy at all
     // (SAFETY-018). The contract reaches the same conclusion, but only for an

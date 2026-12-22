@@ -1,24 +1,24 @@
-# Issue M2-012 - Test broker ACL isolation between devices
+# Issue M2-012 - Test broker ACL isolation between Nodes
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-002, M0-008
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-002, M0-008
 
 ## Context
 
-ADR-012 makes the Mosquitto `%u` ACL pattern the mechanism that turns device
+ADR-012 makes the Mosquitto `%u` ACL pattern the mechanism that turns Node
 identity into a real boundary. ADR-002 lists ACL misconfiguration silently
 granting broad access as a risk. An untested ACL is an assumption.
 
 ## Goal
 
-Prove a device cannot publish into another device's topic subtree.
+Prove a Node cannot publish into another Node's topic subtree.
 
 ## Scope
 
-- An integration test with two authenticated device accounts
+- An integration test with two authenticated Node accounts
 - Assert each can publish to its own subtree
 - Assert each is **denied** publishing to the other's
 - Assert anonymous connection is refused
-- Assert the edge account can subscribe broadly
+- Assert the Hub account can subscribe broadly
 
 ## Non-goals
 
@@ -40,28 +40,28 @@ This is SCEN-016.
 
 ## Acceptance criteria
 
-- [x] `plant-node-01` publishes successfully to its own topic.
-- [x] A message published by `plant-node-01` to `plant-node-02`'s topic is **never received** by a subscriber.
+- [x] `node-01` publishes successfully to its own topic.
+- [x] A message published by `node-01` to `node-02`'s topic is **never received** by a subscriber.
 - [x] Anonymous connection is refused.
-- [x] The `rhizo-edge` account subscribes to `rhizo/v1/devices/+/#` successfully.
+- [x] The `rhizo-hub` account subscribes to `rhizo/v1/nodes/+/#` successfully.
 - [x] The test fails if the ACL file is emptied.
 
 ## Verification
 
 ```bash
-cargo test -p device-simulator --test integration -- acl_isolation_between_devices a_device_cannot_subscribe
+cargo test -p node-simulator --test integration -- acl_isolation_between_nodes a_node_cannot_subscribe
 ```
 
 Two negative controls were run and reverted:
 
 - **ACL file emptied** - both tests fail. Mosquitto with no rules denies
-  everything, so they fail on the *positive* assertions ("a device must be able
+  everything, so they fail on the *positive* assertions ("a Node must be able
   to publish into its own subtree").
 - **ACL pattern widened to `rhizo/v1/#`** - the sharper control, and the
   misconfiguration ADR-002 actually warns about. Here the positives pass and the
-  isolation assertions fail precisely: *"a device published into another
-  device's subtree and it was delivered"* and *"plant-node-01 received
-  plant-node-02's traffic"*.
+  isolation assertions fail precisely: *"a Node published into another
+  Node's subtree and it was delivered"* and *"node-01 received
+  node-02's traffic"*.
 
 `.github/workflows/ci.yml` gains a `broker` job that generates throwaway
 credentials, starts Mosquitto, and runs the broker-backed suites with
@@ -81,6 +81,6 @@ failure, so CI cannot pass by skipping its own subject.
 ## Files likely affected
 
 ```text
-crates/device-simulator/tests/integration.rs
+crates/node-simulator/tests/integration.rs
 deploy/mosquitto/aclfile
 ```

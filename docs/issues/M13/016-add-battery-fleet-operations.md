@@ -28,7 +28,7 @@ predicted rather than discovered.
   where it does not
 - `battery_low` and `battery_critical` notifications through M13-007's
   dispatcher, coalesced per Node so a slow decline does not notify daily
-- A `device_wake_missed` notification, distinct from the low-battery one - the
+- A `node_wake_missed` notification, distinct from the low-battery one - the
   two have different causes and different remedies
 - Fleet views filtered and grouped by power mode, so "which of my nodes need
   attention" is one screen
@@ -45,7 +45,7 @@ predicted rather than discovered.
 - Solar. M14-009 owns outdoor power planning, and a balcony node on a battery is
   supportable without it.
 - Any watering behaviour that depends on battery state. Unchanged and forbidden
-  ([ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §7): a low
+  ([ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §7): a low
   battery notifies and refuses nothing.
 - Remote firmware or power-mode reconfiguration beyond the existing retained
   config path.
@@ -90,7 +90,7 @@ no new machinery.
 - [ ] Battery voltage trends per Node, using the existing trend implementation.
 - [ ] A projection appears only where the trend supports it and is absent
       otherwise.
-- [ ] `battery_low`, `battery_critical`, and `device_wake_missed` dispatch as
+- [ ] `battery_low`, `battery_critical`, and `node_wake_missed` dispatch as
       distinct notifications, coalesced per Node.
 - [ ] A dead notification channel does not delay the control loop (M13-007's
       property, re-verified).
@@ -105,8 +105,8 @@ no new machinery.
 ## Verification
 
 ```bash
-cargo test -p edge-controller battery_trend::
-cargo test -p edge-controller notifications::battery
+cargo test -p rhizo-hub battery_trend::
+cargo test -p rhizo-hub notifications::battery
 cargo test --test integration battery_fleet_at_scale
 cargo test --test integration backup_restore_roundtrip
 ```
@@ -128,8 +128,8 @@ cargo test --test integration backup_restore_roundtrip
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/device/battery_trend.rs
-crates/edge-controller/src/notify/battery.rs
-crates/edge-controller/src/api/devices.rs
+crates/hub/src/node/battery_trend.rs
+crates/hub/src/notify/battery.rs
+crates/hub/src/api/nodes.rs
 docs/architecture/deployment-model.md
 ```

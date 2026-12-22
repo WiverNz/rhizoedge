@@ -140,7 +140,7 @@ starts. Within `FLOW_START_TIMEOUT_MS` the reservoir mass begins falling; at the
 target the pump stops; after `FLOW_SETTLE_MS` the mass is stable. The result
 carries `status: "completed"` and a `delivery` object: `measured_ml: 28.4`,
 `estimated_ml: 30.0`, `evidence: "flow_measured"`, `outcome:
-"delivered_verified"`. The edge charges `max(30.0, 28.4) = 30.0` to the budget
+"delivered_verified"`. The Hub charges `max(30.0, 28.4) = 30.0` to the budget
 and records both.
 
 **A blocked tube.** The pump starts and the reservoir mass does not move. At
@@ -224,7 +224,7 @@ delivery::DeliveryOutcome    DeliveredVerified | DeliveredUnverified
                              | LeakDuringDelivery | PumpTimeout
                              | OutcomeUnknown { reason: UnknownReason }
                              | SafetyRejected { reason: RejectReason }
-delivery::UnknownReason      DeviceLostDuringActuation | DeviceRestarted
+delivery::UnknownReason      NodeLostDuringActuation | NodeRestarted
                              | WitnessBaselineLost | ResultNeverReceived
                              | ReconciliationIncomplete
 delivery::HydraulicEvidence  { level, estimated_ml, measured_ml,
@@ -270,8 +270,8 @@ EventKind     += delivery.fault | flow.unexpected
 ```text
 GET /api/v1/plants/{id}/waterings                 (gains outcome + evidence)
 GET /api/v1/plants/{id}/waterings/{command_id}    (the full attempt)
-GET /api/v1/devices/{id}/actuators                (health + witness state)
-POST /api/v1/devices/{id}/actuators/{aid}/clear   (explicit maintenance clear)
+GET /api/v1/nodes/{id}/actuators                (health + witness state)
+POST /api/v1/nodes/{id}/actuators/{aid}/clear   (explicit maintenance clear)
 ```
 
 The clear endpoint carries no override, force, or bypass semantics: it clears a
@@ -291,7 +291,7 @@ Three layers, deliberately separate.
 ```sql
 watering_deliveries(
   command_id TEXT PRIMARY KEY REFERENCES commands(command_id),
-  plant_id, device_id, actuator_id,
+  plant_id, node_id, actuator_id,
   requested_ml, authorized_ml, commanded_ml, effective_ml,
   estimated_ml, measured_ml,
   evidence_level TEXT NOT NULL,
@@ -326,13 +326,13 @@ a bounded total; the `DeliveryRecord` above is what survives.
 
 ```sql
 actuator_health(
-  device_id, actuator_id, state TEXT NOT NULL,   -- healthy | degraded
+  node_id, actuator_id, state TEXT NOT NULL,   -- healthy | degraded
                                                  -- | needs_inspection | locked
   since, consecutive_no_flow, last_outcome, last_fault_at,
-  cleared_by, cleared_at, PRIMARY KEY(device_id, actuator_id))
+  cleared_by, cleared_at, PRIMARY KEY(node_id, actuator_id))
 ```
 
-**Migration** `migrations/edge/0003_verified_watering.sql`, forward from
+**Migration** `migrations/hub/0003_verified_watering.sql`, forward from
 `0002`. The single-baseline regime already ended with M15-002; if M16 is
 executed before M15 it ends here instead, and the issue says so.
 
@@ -374,7 +374,7 @@ to `OutcomeUnknown` with a typed reason - never to `NoFlow`, which is a
 
 ```text
 pending ──► complete        a result arrived and committed
-        └─► unresolvable    TTL expired, device replayed, and no result exists
+        └─► unresolvable    TTL expired, node replayed, and no result exists
                             for this command_id - records OutcomeUnknown and
                             keeps the conservative charge
 ```
@@ -432,10 +432,10 @@ Ordering, unchanged from today except where marked:
 
 ```text
 policy dose (static, or M15's clamped proposal)
-  → edge safety_gate  (SAFETY-003/004/005/012/016/017/018)
+  → hub safety_gate  (SAFETY-003/004/005/012/016/017/018)
   → machine::evaluate (cooldown, cycle limit, SAFETY-006 rolling cap)
   → persist before publish (SAFETY-001/010)
-  → device gate steps 1-12 (SAFETY-002/007/012)
+  → node gate steps 1-12 (SAFETY-002/007/012)
   → NVS in-flight write, step 13 (SAFETY-011)
   → witness baseline                                    ← new, after step 13
   → actuate, step 14
@@ -591,7 +591,7 @@ maintenance clear.
 The existing layering is already correct and V1 does not change it:
 
 ```text
-edge decision → device gate → firmware execution → independent run guard
+hub decision → node gate → firmware execution → independent run guard
               → hardware watchdog → gate pull-down → independent pump cutoff → pump
 ```
 

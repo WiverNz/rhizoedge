@@ -1,10 +1,10 @@
-//! Command handling: the device's one and only actuation path (M9-011).
+//! Command handling: the Node's one and only actuation path (M9-011).
 //!
 //! # One gate
 //!
 //! [`rhizo_mqtt_contract::validate_water_command`] is called from exactly one
 //! place in this crate, and that call is inside [`authorise`]. Every dose the
-//! device delivers - commanded or autonomous - passes through
+//! Node delivers - commanded or autonomous - passes through
 //! [`execute_authorised`], which is the only function that touches the pump.
 //! A second implementation of the rules would make every simulator-based safety
 //! test worthless (ADR-008, SAFETY-007).
@@ -16,7 +16,7 @@
 //! ```
 //!
 //! The NVS write is **before** actuation, and **if it fails the dose is
-//! aborted** and reported `failed`. Stated plainly: if the device cannot record
+//! aborted** and reported `failed`. Stated plainly: if the Node cannot record
 //! that it is about to pump, it must not pump. Otherwise an interrupted dose
 //! becomes undetectable and SAFETY-011 has nothing to detect.
 //!
@@ -32,21 +32,19 @@ use crate::prelude::*;
 use rhizo_mqtt_contract::{
     CommandId, UtcMillis,
     payload::{CommandOrigin, CommandResult, CommandStatus, RejectReason, WaterCommand},
-    safety::{
-        CommandVerdict, DeviceGuardState, LeakState, PreviousCommand, validate_water_command,
-    },
+    safety::{CommandVerdict, LeakState, NodeGuardState, PreviousCommand, validate_water_command},
 };
 
 use crate::dedup;
 use crate::persist::{InFlightDose, PersistedState};
 use crate::ports::{NvsStore, Pump};
 
-/// The device-side inputs the gate needs, gathered from sensors and config.
+/// The Node-side inputs the gate needs, gathered from sensors and config.
 #[derive(Clone, Copy, Debug)]
 pub struct GateInputs {
     /// Whether the wall clock is synchronised and not aged out.
     pub clock_synced: bool,
-    /// Device wall time.
+    /// Node wall time.
     pub now_ms: UtcMillis,
     /// Leak state; `Unknown` for an unreadable sensor and for no sensor at all.
     pub leak: LeakState,
@@ -64,10 +62,10 @@ pub struct GateInputs {
     pub cooldown_remaining_ms: u64,
 }
 
-/// What the gate decided, plus the device-local veto.
+/// What the gate decided, plus the Node-local veto.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Authorisation {
-    /// A bounded dose the device may deliver.
+    /// A bounded dose the Node may deliver.
     Dose {
         /// Volume after clamping.
         effective_ml: f32,
@@ -76,13 +74,13 @@ pub enum Authorisation {
         /// Whether a hard limit changed the request.
         clamped: bool,
     },
-    /// A refusal, with the reason the edge will see.
+    /// A refusal, with the reason the Hub will see.
     Refused(RejectReason),
     /// This `command_id` has already been executed; republish the stored result.
     AlreadyExecuted(CommandResult),
 }
 
-/// Runs the shared gate and the device-local ledger veto.
+/// Runs the shared gate and the Node-local ledger veto.
 ///
 /// **The one call site of `validate_water_command` in this crate.**
 #[must_use]
@@ -107,7 +105,7 @@ pub fn authorise(
         }))
         .collect();
 
-    let guard = DeviceGuardState {
+    let guard = NodeGuardState {
         previous: &previous,
         clock_synced: inputs.clock_synced,
         now_ms: inputs.now_ms,
@@ -172,9 +170,9 @@ pub struct AuthorisedDose {
     pub effective_ml: f32,
     /// The bounded run duration.
     pub run_ms: u32,
-    /// Device wall time at start, where known.
+    /// Node wall time at start, where known.
     pub started_at_ms: Option<UtcMillis>,
-    /// Whether the device authorised it itself while isolated.
+    /// Whether the Node authorised it itself while isolated.
     pub autonomous: bool,
 }
 
@@ -247,12 +245,12 @@ pub fn execute_authorised(
             })
         }
         Err(_) => {
-            // A pump that refused delivered nothing, but the device cannot
+            // A pump that refused delivered nothing, but the Node cannot
             // prove that, so the in-flight record is cleared only because the
             // failure is being reported in the same breath. The volume is not
             // credited: crediting water that may not have moved is the
             // direction that under-waters, which is the safe one here because
-            // the edge is told the dose failed.
+            // the Hub is told the dose failed.
             state.in_flight_dose = None;
             Err(ExecutionFault::PumpFailed)
         }
@@ -290,8 +288,8 @@ pub fn result_for(
             (CommandStatus::Rejected, None, None, false, Some(reason))
         }
         // `delivered_ml: None` means genuinely unknown. Reporting 0.0 would let
-        // the edge grant the full budget again; reporting the requested volume
-        // would be a guess. Null lets the edge apply its own conservative
+        // the Hub grant the full budget again; reporting the requested volume
+        // would be a guess. Null lets the Hub apply its own conservative
         // policy (M9-013, M6-010).
         ResultOutcome::Interrupted => (CommandStatus::Interrupted, None, None, false, None),
         ResultOutcome::Failed => (CommandStatus::Failed, None, None, false, None),
@@ -326,7 +324,7 @@ pub enum ResultOutcome {
     Rejected(RejectReason),
     /// A reset happened while the dose was in flight.
     Interrupted,
-    /// The device could not carry out an authorised dose.
+    /// The Node could not carry out an authorised dose.
     Failed,
 }
 
@@ -384,7 +382,7 @@ pub fn handle_water(
     match authorise(state, command, inputs) {
         Authorisation::AlreadyExecuted(previous) => {
             // Re-publish the stored result and do **not** actuate. The stored
-            // one, not a freshly computed one: the edge asked what happened,
+            // one, not a freshly computed one: the Hub asked what happened,
             // not what would happen now.
             Handled {
                 result: previous,
@@ -398,7 +396,7 @@ pub fn handle_water(
                 command.command_id,
                 command.requested_ml,
                 state.daily.delivered_ml,
-                CommandOrigin::EdgeCommand,
+                CommandOrigin::HubCommand,
                 ResultOutcome::Rejected(reason),
             );
             settle(state, nvs, result, false)
@@ -438,7 +436,7 @@ pub fn handle_water(
                 command.command_id,
                 command.requested_ml,
                 state.daily.delivered_ml,
-                CommandOrigin::EdgeCommand,
+                CommandOrigin::HubCommand,
                 result_outcome,
             );
             settle(state, nvs, result, actuated)
@@ -456,8 +454,8 @@ fn settle(
     dedup::record(&mut state.dedup_ring, result.command_id, result.clone());
     let unledgered = state.pending_results.insert(result.clone()).is_err();
     let saturation_raised = state.pending_results.raise_fault_if_crossed();
-    // A commit failure here does not undo the dose; it means the device will
-    // republish from an older ledger after a reset, which the edge deduplicates
+    // A commit failure here does not undo the dose; it means the Node will
+    // republish from an older ledger after a reset, which the Hub deduplicates
     // on `command_id`. Losing the write is the safe direction: the result is
     // sent again rather than forgotten.
     let _ = nvs.store(state);
@@ -473,7 +471,7 @@ fn settle(
 ///
 /// Returns whether the saturation fault cleared as a result. An acknowledgement
 /// **must not** affect the dedup ring: an acknowledged result is still a
-/// command the device has executed, and forgetting that would let a repeat
+/// command the Node has executed, and forgetting that would let a repeat
 /// actuate.
 pub fn acknowledge_result(state: &mut PersistedState, command_id: CommandId) -> bool {
     let ring_before = state.dedup_ring.len();
@@ -558,7 +556,7 @@ mod tests {
     #[test]
     fn the_operating_run_limit_shortens_a_dose_and_its_accounting() {
         let (mut state, mut nvs, mut pump) = rig();
-        state.config = Some(rhizo_mqtt_contract::payload::DeviceConfig {
+        state.config = Some(rhizo_mqtt_contract::payload::NodeConfig {
             config_version: 1,
             telemetry_interval_seconds: 10,
             pump: rhizo_mqtt_contract::payload::PumpConfig {
@@ -672,7 +670,7 @@ mod tests {
         assert_eq!(state.daily.delivered_ml, 40.0, "the total did not double");
     }
 
-    /// If the device cannot record that it is about to pump, it must not pump.
+    /// If the Node cannot record that it is about to pump, it must not pump.
     #[test]
     fn safety_011_a_failed_nvs_write_aborts_the_dose() {
         let (mut state, mut nvs, mut pump) = rig();
@@ -726,7 +724,7 @@ mod tests {
     }
 
     #[test]
-    fn safety_007_the_device_daily_cap_is_enforced_independently_of_the_edge() {
+    fn safety_007_the_node_daily_cap_is_enforced_independently_of_the_hub() {
         let (mut state, mut nvs, mut pump) = rig();
         state.daily.delivered_ml = 480.0;
         let handled = handle_water(
@@ -750,7 +748,7 @@ mod tests {
                 CommandId::from_uuid(Uuid::from_u128(n)),
                 10.0,
                 0.0,
-                CommandOrigin::EdgeCommand,
+                CommandOrigin::HubCommand,
                 ResultOutcome::Completed {
                     delivered_ml: 10.0,
                     duration_ms: 1_000,
@@ -794,7 +792,7 @@ mod tests {
         assert_eq!(
             state.dedup_ring.len(),
             1,
-            "an acknowledged result is still a command the device executed"
+            "an acknowledged result is still a command the Node executed"
         );
 
         // And the repeat still does not actuate.

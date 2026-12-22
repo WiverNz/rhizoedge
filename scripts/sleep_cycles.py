@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Set a node's power mode through the Edge API and judge its real sleep cycles.
+"""Set a node's power mode through the Hub API and judge its real sleep cycles.
 
     sleep_cycles.py set 30            # periodic deep sleep, 30 s
     sleep_cycles.py set continuous    # back to always on
     sleep_cycles.py watch --cycles 5  # follow 5 cycles live, then report
     sleep_cycles.py report --minutes 60
 
-`set` always sends the pump disabled: the Edge does not store the pump's
+`set` always sends the pump disabled: the Hub does not store the pump's
 calibration, so enabling it again takes a complete configuration from a person.
-Reads the Edge API only; it never touches the serial port, which would reset the
+Reads the Hub API only; it never touches the serial port, which would reset the
 board and end the run.
 
-A cycle passes when a timer wake reached the Edge, the soil sensor read without
-error, the broker acknowledged the telemetry, the Edge stored a soil reading from
+A cycle passes when a timer wake reached the Hub, the soil sensor read without
+error, the broker acknowledged the telemetry, the Hub stored a soil reading from
 that wake, and the node announced its next sleep. Exit code 0 means every cycle
 passed and none was missed.
 """
@@ -38,9 +38,9 @@ def iso(when):
 
 
 def judge(events, readings, now):
-    """Turns device events and stored soil reading times into judged cycles.
+    """Turns Node events and stored soil reading times into judged cycles.
 
-    `events` are oldest first; `readings` are Edge receipt times.
+    `events` are oldest first; `readings` are Hub receipt times.
     """
     cycles, resets, notes = [], [], []
     woke = slept = None
@@ -48,15 +48,15 @@ def judge(events, readings, now):
         at = parse_time(event['occurred_at'])
         detail = event.get('detail') or {}
         kind = event['kind']
-        if kind == 'device_woke':
+        if kind == 'node_woke':
             woke = at
-        elif kind == 'device_restart':
+        elif kind == 'node_restart':
             resets.append({'at': iso(at), 'reason': detail.get('reason', 'unknown')})
-        elif kind == 'device_wake_missed':
-            notes.append(f'{iso(at)} the Edge declared a wake missed')
+        elif kind == 'node_wake_missed':
+            notes.append(f'{iso(at)} the Hub declared a wake missed')
         elif kind == 'offline' and detail.get('reason') == 'connection_lost':
             notes.append(f'{iso(at)} connection lost while awake')
-        if kind != 'device_slept' or 'power' not in detail:
+        if kind != 'node_slept' or 'power' not in detail:
             continue
         power, report = detail['power'], detail['power'].get('cycle') or {}
         cycle = {
@@ -77,11 +77,11 @@ def judge(events, readings, now):
             started = woke or at
             if slept and slept['wake_count'] is not None and report.get('wake_count') is not None:
                 # The node counts its own wakes, so a gap is wakes that happened
-                # without reaching the Edge. No gap and a late return would be a
+                # without reaching the Hub. No gap and a late return would be a
                 # timer fault instead.
                 cycle['missed_before'] = max(0, report['wake_count'] - slept['wake_count'] - 1)
             if slept and woke:
-                cycle['wake_to_edge_ms'] = round(
+                cycle['wake_to_hub_ms'] = round(
                     ((woke - parse_time(slept['slept_at'])).total_seconds()
                      - (slept['interval_s'] or 0)) * 1000)
             if cycle['missed_before']:
@@ -92,7 +92,7 @@ def judge(events, readings, now):
                 cycle['problems'].append('soil sensor read failed')
             if not any(started - timedelta(seconds=1) <= r <= at + timedelta(seconds=2)
                        for r in readings):
-                cycle['problems'].append('no soil reading stored by the Edge')
+                cycle['problems'].append('no soil reading stored by the Hub')
         cycles.append(cycle)
         slept, woke = cycle, None
     timer = [c for c in cycles if c['wake_reason'] == 'timer']
@@ -123,7 +123,7 @@ def describe(cycle):
         return f"{cycle['slept_at']}  first sleep after {cycle['wake_reason']}"
     verdict = 'ok' if not cycle['problems'] else 'FAIL: ' + '; '.join(cycle['problems'])
     if cycle['missed_before']:
-        verdict += (f" (after {cycle['missed_before']} wakes the Edge never heard; "
+        verdict += (f" (after {cycle['missed_before']} wakes the Hub never heard; "
                     f"last failure: {cycle['last_failure']})")
     return (f"{cycle['slept_at']}  wake #{cycle['wake_count']}  slept {cycle['slept_ms']} ms  "
             f"wifi {cycle['wifi_ms']}  mqtt {cycle['mqtt_ms']}  awake {cycle['awake_ms']} ms  "
@@ -133,7 +133,7 @@ def describe(cycle):
 def print_summary(result):
     timer = result['timer_cycles']
     print(f"\n{result['passed']} passed, {result['failed']} failed, {result['missed']} missed")
-    for label, key in (('wake to first Edge message, ms', 'wake_to_edge_ms'),
+    for label, key in (('wake to first Hub message, ms', 'wake_to_hub_ms'),
                        ('Wi-Fi ready, ms from start', 'wifi_ms'),
                        ('MQTT ready, ms from start', 'mqtt_ms'),
                        ('awake, ms', 'awake_ms'), ('measured sleep, ms', 'slept_ms')):
@@ -148,10 +148,10 @@ def print_summary(result):
               'cold_boot it lost power; if its wake number jumped it woke without a network.')
 
 
-class Edge:
-    def __init__(self, url, device):
-        self.url = url.rstrip('/') + '/api/v1/devices'
-        self.device = device
+class Hub:
+    def __init__(self, url, node):
+        self.url = url.rstrip('/') + '/api/v1/nodes'
+        self.node = node
 
     def call(self, path, body=None):
         request = urllib.request.Request(
@@ -162,38 +162,38 @@ class Edge:
             with urllib.request.urlopen(request, timeout=10) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
-            raise SystemExit(f'Edge refused {path}: {error.code} {error.read().decode()}')
+            raise SystemExit(f'Hub refused {path}: {error.code} {error.read().decode()}')
         except urllib.error.URLError as error:
-            raise SystemExit(f'Edge is not reachable at {self.url}: {error.reason}')
+            raise SystemExit(f'Hub is not reachable at {self.url}: {error.reason}')
 
     def pick(self):
-        if not self.device:
-            devices = [d['device_id'] for d in self.call('')['devices']]
-            if len(devices) != 1:
-                raise SystemExit(f'Choose a node with --device: {", ".join(devices) or "none"}')
-            self.device = devices[0]
-        return self.call(f'/{self.device}')
+        if not self.node:
+            nodes = [d['node_id'] for d in self.call('')['nodes']]
+            if len(nodes) != 1:
+                raise SystemExit(f'Choose a node with --node: {", ".join(nodes) or "none"}')
+            self.node = nodes[0]
+        return self.call(f'/{self.node}')
 
     def judged(self, since):
         now = datetime.now(timezone.utc)
-        events = self.call(f'/{self.device}/events?limit={EVENT_LIMIT}')['events'][::-1]
+        events = self.call(f'/{self.node}/events?limit={EVENT_LIMIT}')['events'][::-1]
         if len(events) == EVENT_LIMIT and parse_time(events[0]['occurred_at']) > since:
             print(f'warning: only the last {EVENT_LIMIT} events are covered', file=sys.stderr)
         events = [e for e in events if parse_time(e['occurred_at']) >= since]
         minutes = min(1440, int((now - since).total_seconds() // 60) + 2)
-        rows = self.call(f'/{self.device}/measurements/history?minutes={minutes}')
+        rows = self.call(f'/{self.node}/measurements/history?minutes={minutes}')
         readings = [parse_time(r['received_at']) for r in rows['measurements']
                     if r['kind'] == 'soil_moisture' and r.get('value') is not None]
         return judge(events, readings, now)
 
 
-def set_mode(edge, mode):
-    device = edge.pick()
+def set_mode(hub, mode):
+    node = hub.pick()
     power = {'mode': 'always_on'}
     if mode != 'continuous':
         power = {'mode': 'battery', 'wake_interval_seconds': int(mode)}
-    answer = edge.call(f'/{edge.device}/config', {
-        'telemetry_interval_seconds': device['telemetry_interval_seconds'],
+    answer = hub.call(f'/{hub.node}/config', {
+        'telemetry_interval_seconds': node['telemetry_interval_seconds'],
         'pump': {'ml_per_second': 1.0, 'enabled': False},
         'tank': {'min_percent': 15.0},
         'power': power,
@@ -202,15 +202,15 @@ def set_mode(edge, mode):
     print('Sent, pump disabled. A sleeping node applies it at its next wake.')
 
 
-def watch(edge, wanted, timeout_minutes):
-    device = edge.pick()
+def watch(hub, wanted, timeout_minutes):
+    node = hub.pick()
     since = datetime.now(timezone.utc)
     deadline = time.monotonic() + timeout_minutes * 60
-    print(f"{edge.device}: {device['connectivity']}, {device['power_mode']}, "
-          f"interval {device['wake_interval_seconds']}. Waiting for {wanted} timer cycles.")
+    print(f"{hub.node}: {node['connectivity']}, {node['power_mode']}, "
+          f"interval {node['wake_interval_seconds']}. Waiting for {wanted} timer cycles.")
     shown = 0
     while True:
-        result = edge.judged(since)
+        result = hub.judged(since)
         timer = result['timer_cycles']
         for cycle in timer[shown:]:
             print(describe(cycle), flush=True)
@@ -227,7 +227,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--url', default='http://127.0.0.1:8089')
-    parser.add_argument('--device', help='needed only when the Edge knows several nodes')
+    parser.add_argument('--node', help='needed only when the Hub knows several nodes')
     commands = parser.add_subparsers(dest='command', required=True)
     mode = commands.add_parser('set')
     mode.add_argument('mode', help='continuous, or the sleep in seconds (30 to 86400)')
@@ -239,23 +239,23 @@ def main():
     for command in (follow, past):
         command.add_argument('--json', type=Path, help='also write the evidence here')
     args = parser.parse_args()
-    edge = Edge(args.url, args.device)
+    hub = Hub(args.url, args.node)
     if args.command == 'set':
         if args.mode != 'continuous' and not args.mode.isdigit():
             parser.error('mode is `continuous` or a number of seconds')
-        set_mode(edge, args.mode)
+        set_mode(hub, args.mode)
         return 0
     if args.command == 'watch':
-        result, complete = watch(edge, args.cycles, args.timeout)
+        result, complete = watch(hub, args.cycles, args.timeout)
     else:
-        edge.pick()
-        result = edge.judged(datetime.now(timezone.utc) - timedelta(minutes=args.minutes))
+        hub.pick()
+        result = hub.judged(datetime.now(timezone.utc) - timedelta(minutes=args.minutes))
         complete = bool(result['timer_cycles'])
         for cycle in result['timer_cycles']:
             print(describe(cycle))
     print_summary(result)
     if args.json:
-        args.json.write_text(json.dumps({'device': edge.device, **result}, indent=2) + '\n',
+        args.json.write_text(json.dumps({'node': hub.node, **result}, indent=2) + '\n',
                              newline='\n')
     clean = not (result['failed'] or result['missed'] or result['resets'])
     return 0 if complete and clean else 1

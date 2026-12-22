@@ -10,7 +10,7 @@
 //!
 //! That is the difference between "unlikely" and "unrepresentable". A
 //! `deep_sleep()` reachable from a command handler or an error path is how a
-//! device sleeps with the pump energised.
+//! Node sleeps with the pump energised.
 //!
 //! `../node-app/tests/board_isolation.rs` asserts that this file is the only
 //! one in `src/` that names `esp_deep_sleep`.

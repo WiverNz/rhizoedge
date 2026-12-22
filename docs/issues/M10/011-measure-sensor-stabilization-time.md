@@ -119,7 +119,7 @@ cargo run -p rhizo-docscheck
 
 - `docs/testing/hil-runs/sensor-warmup.md` - new.
 - [PRD 100](../../prd/100-real-soil-sensor.md) - the measured figure.
-- [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8 - an input to
+- [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §8 - an input to
   the budget.
 
 ## Files likely affected

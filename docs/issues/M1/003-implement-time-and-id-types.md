@@ -30,11 +30,11 @@ Provide the time and identifier primitives the envelope needs.
 ## Implementation notes
 
 `UtcMillis` serialises as a bare JSON integer, not an object - the protocol
-spec shows `"device_time_ms": 1756121400000`.
+spec shows `"node_time_ms": 1756121400000`.
 
 UUIDv7 needs a timestamp, which the contract crate cannot obtain. Take the
 millis as a parameter: `MessageId::new_v7(now: UtcMillis, rng: &mut impl RngCore)`.
-A device without a synced clock uses v4 and sets `clock_synced: false`.
+A Node without a synced clock uses v4 and sets `clock_synced: false`.
 
 Distinct newtypes for the four id kinds are worth the boilerplate: passing a
 `command_id` where a `message_id` belongs is otherwise a silent bug in a

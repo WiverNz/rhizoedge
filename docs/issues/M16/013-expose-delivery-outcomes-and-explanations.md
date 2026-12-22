@@ -12,7 +12,7 @@ not three sentences a UI happens to choose between:
 ```text
 verified 38.7 ml, measured by the reservoir scale
 actuation confirmed, but no witness is fitted on this node
-unknown - the device restarted during actuation
+unknown - the node restarted during actuation
 ```
 
 The recommendation engine established the discipline: typed reasons, prose in
@@ -31,7 +31,7 @@ records.
   six doses, evidence level, outcome and typed reason, actuator start and stop,
   duration, settle result, witness health, calibration version and date, firmware
   version, reconciliation status, and `credited_ml`.
-- `GET /api/v1/devices/{id}/actuators` returns health, witness state, and
+- `GET /api/v1/nodes/{id}/actuators` returns health, witness state, and
   calibration age.
 - Typed reason rendering in the one existing prose site.
 - The six doses presented as a **ladder**, in order, with the step that changed
@@ -86,8 +86,8 @@ telemetry contract already applies to an uncalibrated probe.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::waterings
-cargo test -p edge-controller delivery::explanation
+cargo test -p rhizo-hub api::waterings
+cargo test -p rhizo-hub delivery::explanation
 curl -s localhost:8080/api/v1/plants/monstera-01/waterings | jq '.[0]'
 curl -s localhost:8080/api/v1/plants/monstera-01/waterings/018fd7b1-… | jq
 ```
@@ -108,8 +108,8 @@ curl -s localhost:8080/api/v1/plants/monstera-01/waterings/018fd7b1-… | jq
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/waterings.rs
-crates/edge-controller/src/api/actuators.rs
-crates/edge-controller/src/delivery/explain.rs
+crates/hub/src/api/waterings.rs
+crates/hub/src/api/actuators.rs
+crates/hub/src/delivery/explain.rs
 docs/protocol/http-api-boundaries.md
 ```

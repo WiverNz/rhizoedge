@@ -15,14 +15,14 @@
 use sqlx::Row as _;
 
 use crate::repo::outbox::EventKind;
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// A sensor binding as stored.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensorBindingRow {
     pub binding_id: String,
     pub plant_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub sensor_id: String,
     pub point: String,
     pub kind: String,
@@ -34,7 +34,7 @@ pub struct SensorBindingRow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActuatorBindingRow {
     pub plant_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub actuator_id: String,
     pub kind: String,
     pub created_at: i64,
@@ -56,10 +56,10 @@ pub struct MeasurementPolicyRow {
     pub confirm_duration_ms: Option<i64>,
 }
 
-/// One declared device capability, as the registry recorded it (M4-011).
+/// One declared Node capability, as the registry recorded it (M4-011).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredCapabilityRow {
-    pub device_id: String,
+    pub node_id: String,
     pub capability_id: String,
     pub class: String,
     pub kinds_json: String,
@@ -81,12 +81,10 @@ pub struct OfflinePolicyRow {
 // --------------------------------------------------------------- capabilities
 
 /// Everything the fleet has declared, for binding validation.
-pub async fn declared_capabilities(
-    db: &EdgeDb,
-) -> Result<Vec<DeclaredCapabilityRow>, StorageError> {
+pub async fn declared_capabilities(db: &HubDb) -> Result<Vec<DeclaredCapabilityRow>, StorageError> {
     let rows = sqlx::query(
-        "SELECT device_id,capability_id,class,kinds_json,point FROM device_capabilities \
-         ORDER BY device_id,class,capability_id",
+        "SELECT node_id,capability_id,class,kinds_json,point FROM node_capabilities \
+         ORDER BY node_id,class,capability_id",
     )
     .fetch_all(db.pool())
     .await
@@ -94,7 +92,7 @@ pub async fn declared_capabilities(
     Ok(rows
         .into_iter()
         .map(|r| DeclaredCapabilityRow {
-            device_id: r.get("device_id"),
+            node_id: r.get("node_id"),
             capability_id: r.get("capability_id"),
             class: r.get("class"),
             kinds_json: r.get("kinds_json"),
@@ -106,7 +104,7 @@ pub async fn declared_capabilities(
 // ------------------------------------------------------------ sensor bindings
 
 pub async fn sensor_bindings(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Vec<SensorBindingRow>, StorageError> {
     let rows =
@@ -119,7 +117,7 @@ pub async fn sensor_bindings(
 }
 
 pub async fn sensor_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     binding_id: &str,
 ) -> Result<Option<SensorBindingRow>, StorageError> {
     Ok(
@@ -137,7 +135,7 @@ fn to_sensor_binding(row: &sqlx::sqlite::SqliteRow) -> SensorBindingRow {
     SensorBindingRow {
         binding_id: row.get("binding_id"),
         plant_id: row.get("plant_id"),
-        device_id: row.get("device_id"),
+        node_id: row.get("node_id"),
         sensor_id: row.get("sensor_id"),
         point: row.get("point"),
         kind: row.get("kind"),
@@ -147,18 +145,18 @@ fn to_sensor_binding(row: &sqlx::sqlite::SqliteRow) -> SensorBindingRow {
 }
 
 pub async fn upsert_sensor_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     binding: &SensorBindingRow,
 ) -> Result<(), StorageError> {
     let mut tx = db.begin().await?;
     sqlx::query(
-        "INSERT INTO sensor_bindings(binding_id,plant_id,device_id,sensor_id,point,kind,role,created_at) \
+        "INSERT INTO sensor_bindings(binding_id,plant_id,node_id,sensor_id,point,kind,role,created_at) \
          VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(binding_id) DO UPDATE SET \
-         device_id=excluded.device_id,sensor_id=excluded.sensor_id,point=excluded.point,kind=excluded.kind,role=excluded.role",
+         node_id=excluded.node_id,sensor_id=excluded.sensor_id,point=excluded.point,kind=excluded.kind,role=excluded.role",
     )
     .bind(&binding.binding_id)
     .bind(&binding.plant_id)
-    .bind(&binding.device_id)
+    .bind(&binding.node_id)
     .bind(&binding.sensor_id)
     .bind(&binding.point)
     .bind(&binding.kind)
@@ -167,7 +165,7 @@ pub async fn upsert_sensor_binding(
     .execute(&mut *tx)
     .await
     .map_err(StorageError::from_sqlx)?;
-    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"upsert","binding_class":"sensor","plant_id":binding.plant_id,"binding_id":binding.binding_id,"device_id":binding.device_id,"sensor_id":binding.sensor_id,"point":binding.point,"kind":binding.kind,"role":binding.role}), binding.created_at).await?;
+    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"upsert","binding_class":"sensor","plant_id":binding.plant_id,"binding_id":binding.binding_id,"node_id":binding.node_id,"sensor_id":binding.sensor_id,"point":binding.point,"kind":binding.kind,"role":binding.role}), binding.created_at).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)
 }
 
@@ -184,7 +182,7 @@ pub async fn upsert_sensor_binding(
 ///
 /// Deleting a binding that is not there changes nothing and emits nothing.
 pub async fn delete_sensor_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     binding_id: &str,
     now: i64,
 ) -> Result<bool, StorageError> {
@@ -207,7 +205,7 @@ pub async fn delete_sensor_binding(
     if done.rows_affected() != 1 {
         return Ok(false);
     }
-    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"delete","binding_class":"sensor","plant_id":previous.plant_id,"binding_id":previous.binding_id,"device_id":previous.device_id,"sensor_id":previous.sensor_id,"point":previous.point,"kind":previous.kind,"role":previous.role,"bound_at":previous.created_at}), now).await?;
+    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"delete","binding_class":"sensor","plant_id":previous.plant_id,"binding_id":previous.binding_id,"node_id":previous.node_id,"sensor_id":previous.sensor_id,"point":previous.point,"kind":previous.kind,"role":previous.role,"bound_at":previous.created_at}), now).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(true)
 }
@@ -215,7 +213,7 @@ pub async fn delete_sensor_binding(
 // ---------------------------------------------------------- actuator binding
 
 pub async fn actuator_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<ActuatorBindingRow>, StorageError> {
     Ok(
@@ -226,7 +224,7 @@ pub async fn actuator_binding(
             .map_err(StorageError::from_sqlx)?
             .map(|r| ActuatorBindingRow {
                 plant_id: r.get("plant_id"),
-                device_id: r.get("device_id"),
+                node_id: r.get("node_id"),
                 actuator_id: r.get("actuator_id"),
                 kind: r.get("kind"),
                 created_at: r.get("created_at"),
@@ -235,23 +233,23 @@ pub async fn actuator_binding(
 }
 
 pub async fn upsert_actuator_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     binding: &ActuatorBindingRow,
 ) -> Result<(), StorageError> {
     let mut tx = db.begin().await?;
     sqlx::query(
-        "INSERT INTO actuator_bindings(plant_id,device_id,actuator_id,kind,created_at) VALUES(?,?,?,?,?) \
-         ON CONFLICT(plant_id) DO UPDATE SET device_id=excluded.device_id,actuator_id=excluded.actuator_id,kind=excluded.kind",
+        "INSERT INTO actuator_bindings(plant_id,node_id,actuator_id,kind,created_at) VALUES(?,?,?,?,?) \
+         ON CONFLICT(plant_id) DO UPDATE SET node_id=excluded.node_id,actuator_id=excluded.actuator_id,kind=excluded.kind",
     )
     .bind(&binding.plant_id)
-    .bind(&binding.device_id)
+    .bind(&binding.node_id)
     .bind(&binding.actuator_id)
     .bind(&binding.kind)
     .bind(binding.created_at)
     .execute(&mut *tx)
     .await
     .map_err(StorageError::from_sqlx)?;
-    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"upsert","binding_class":"actuator","plant_id":binding.plant_id,"device_id":binding.device_id,"actuator_id":binding.actuator_id,"kind":binding.kind}), binding.created_at).await?;
+    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"upsert","binding_class":"actuator","plant_id":binding.plant_id,"node_id":binding.node_id,"actuator_id":binding.actuator_id,"kind":binding.kind}), binding.created_at).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)
 }
 
@@ -259,11 +257,11 @@ pub async fn upsert_actuator_binding(
 ///
 /// Removing the actuator turns a watering plant into a monitoring plant
 /// (SAFETY-018), which is exactly the kind of change history has to record: the
-/// payload names the device and actuator that stopped being this plant's pump,
+/// payload names the Node and actuator that stopped being this plant's pump,
 /// so a later reader can tell which hardware the plant's earlier doses came
 /// from. Nothing is emitted for a plant that had no actuator to begin with.
 pub async fn delete_actuator_binding(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     now: i64,
 ) -> Result<bool, StorageError> {
@@ -275,7 +273,7 @@ pub async fn delete_actuator_binding(
         .map_err(StorageError::from_sqlx)?
         .map(|r| ActuatorBindingRow {
             plant_id: r.get("plant_id"),
-            device_id: r.get("device_id"),
+            node_id: r.get("node_id"),
             actuator_id: r.get("actuator_id"),
             kind: r.get("kind"),
             created_at: r.get("created_at"),
@@ -291,7 +289,7 @@ pub async fn delete_actuator_binding(
     if done.rows_affected() != 1 {
         return Ok(false);
     }
-    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"delete","binding_class":"actuator","plant_id":previous.plant_id,"device_id":previous.device_id,"actuator_id":previous.actuator_id,"kind":previous.kind,"bound_at":previous.created_at}), now).await?;
+    crate::repo::outbox::emit(&mut tx, EventKind::PLANT_BINDING_CHANGED, &serde_json::json!({"operation":"delete","binding_class":"actuator","plant_id":previous.plant_id,"node_id":previous.node_id,"actuator_id":previous.actuator_id,"kind":previous.kind,"bound_at":previous.created_at}), now).await?;
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(true)
 }
@@ -315,7 +313,7 @@ fn to_measurement_policy(row: &sqlx::sqlite::SqliteRow) -> MeasurementPolicyRow 
 }
 
 pub async fn measurement_policies(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Vec<MeasurementPolicyRow>, StorageError> {
     let rows = sqlx::query("SELECT * FROM measurement_policies WHERE plant_id=? ORDER BY kind")
@@ -327,7 +325,7 @@ pub async fn measurement_policies(
 }
 
 pub async fn measurement_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     kind: &str,
 ) -> Result<Option<MeasurementPolicyRow>, StorageError> {
@@ -344,7 +342,7 @@ pub async fn measurement_policy(
 }
 
 pub async fn upsert_measurement_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     policy: &MeasurementPolicyRow,
     now: i64,
 ) -> Result<(), StorageError> {
@@ -384,7 +382,7 @@ pub async fn upsert_measurement_policy(
 ///
 /// Deleting a policy that is not there changes nothing and emits nothing.
 pub async fn delete_measurement_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     kind: &str,
     now: i64,
@@ -423,7 +421,7 @@ pub async fn delete_measurement_policy(
 /// half configured.
 #[allow(clippy::too_many_arguments)]
 pub async fn materialize_preset(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     policies: &[MeasurementPolicyRow],
     current_profile_id: Option<&str>,
@@ -517,7 +515,7 @@ pub async fn materialize_preset(
 // ------------------------------------------------------------ offline policy
 
 pub async fn offline_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<OfflinePolicyRow>, StorageError> {
     Ok(
@@ -540,12 +538,12 @@ pub async fn offline_policy(
 
 /// Writes an authored policy at a strictly higher version.
 ///
-/// `policy_version` is monotonic per plant: it is what a device uses to refuse a
+/// `policy_version` is monotonic per plant: it is what a Node uses to refuse a
 /// retained replay of a policy it has already superseded (§5.11), so it may
 /// never move backwards. Publication clears on every rewrite, because a
 /// republished policy has not been published yet.
 pub async fn upsert_offline_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     policy_version: i64,
     enabled: bool,
@@ -578,7 +576,7 @@ pub async fn upsert_offline_policy(
 }
 
 /// The next version to allocate for a plant.
-pub async fn next_policy_version(db: &EdgeDb, plant_id: &str) -> Result<i64, StorageError> {
+pub async fn next_policy_version(db: &HubDb, plant_id: &str) -> Result<i64, StorageError> {
     let current = sqlx::query_scalar::<_, Option<i64>>(
         "SELECT policy_version FROM offline_policies WHERE plant_id=?",
     )
@@ -593,12 +591,12 @@ pub async fn next_policy_version(db: &EdgeDb, plant_id: &str) -> Result<i64, Sto
 
 /// Withdraws a plant's offline policy, and says so in the same transaction.
 ///
-/// Deleting the policy is what takes offline autonomy away from a device
+/// Deleting the policy is what takes offline autonomy away from a Node
 /// (ADR-015), so the version and enabled flag that were in force are carried in
 /// the payload: without them the cloud cannot tell a withdrawal of a live
 /// policy from the tidy-up of a disabled one.
 pub async fn delete_offline_policy(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     now: i64,
 ) -> Result<bool, StorageError> {
@@ -629,8 +627,8 @@ pub async fn delete_offline_policy(
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         crate::repo::outbox::configure(&db, true, 500_000)
             .await
@@ -653,14 +651,14 @@ mod tests {
         db
     }
 
-    async fn clear_outbox(db: &EdgeDb) {
+    async fn clear_outbox(db: &HubDb) {
         sqlx::query("DELETE FROM pending_cloud_events")
             .execute(db.pool())
             .await
             .unwrap();
     }
 
-    async fn events(db: &EdgeDb) -> Vec<(String, serde_json::Value)> {
+    async fn events(db: &HubDb) -> Vec<(String, serde_json::Value)> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT kind,payload_json FROM pending_cloud_events ORDER BY created_at,event_id",
         )
@@ -676,7 +674,7 @@ mod tests {
         SensorBindingRow {
             binding_id: binding_id.to_owned(),
             plant_id: "monstera-01".to_owned(),
-            device_id: "node-01".to_owned(),
+            node_id: "node-01".to_owned(),
             sensor_id: "soil-a".to_owned(),
             point: "default".to_owned(),
             kind: "soil_moisture".to_owned(),
@@ -718,7 +716,7 @@ mod tests {
         assert_eq!(payload["binding_class"], "sensor");
         assert_eq!(payload["plant_id"], "monstera-01");
         assert_eq!(payload["binding_id"], "b-1");
-        assert_eq!(payload["device_id"], "node-01");
+        assert_eq!(payload["node_id"], "node-01");
         assert_eq!(payload["sensor_id"], "soil-a");
         assert_eq!(payload["point"], "default");
         assert_eq!(payload["kind"], "soil_moisture");
@@ -734,7 +732,7 @@ mod tests {
             &db,
             &ActuatorBindingRow {
                 plant_id: "monstera-01".to_owned(),
-                device_id: "node-01".to_owned(),
+                node_id: "node-01".to_owned(),
                 actuator_id: "pump-a".to_owned(),
                 kind: "pump".to_owned(),
                 created_at: 2_000,
@@ -756,7 +754,7 @@ mod tests {
         assert_eq!(payload["operation"], "delete");
         assert_eq!(payload["binding_class"], "actuator");
         assert_eq!(payload["plant_id"], "monstera-01");
-        assert_eq!(payload["device_id"], "node-01");
+        assert_eq!(payload["node_id"], "node-01");
         assert_eq!(payload["actuator_id"], "pump-a");
         assert_eq!(payload["kind"], "pump");
         assert!(
@@ -931,7 +929,7 @@ mod tests {
 
     /// A stale offline policy writes no row, so it announces no change. The
     /// version guard and the emission have to agree, or the cloud learns about
-    /// a policy the edge refused to store.
+    /// a policy the Hub refused to store.
     #[tokio::test]
     async fn a_refused_offline_policy_version_emits_nothing() {
         let db = db().await;

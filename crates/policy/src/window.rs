@@ -1,7 +1,7 @@
-//! The rolling budget window - **the one implementation** of the device-side
+//! The rolling budget window - **the one implementation** of the Node-side
 //! volume accounting both consumers share (ADR-008, ADR-015, SAFETY-014).
 //!
-//! # Why this is here and not in each device
+//! # Why this is here and not in each Node
 //!
 //! [`evaluate_offline`](crate::evaluate_offline) reads `budget_used_ml` and
 //! refuses a dose that would cross `limits.max_volume_per_window_ml`, but it is
@@ -22,7 +22,7 @@
 //! ADR-008 exists to prevent, arriving through the one piece of offline
 //! arithmetic that had been left outside the shared crate. The correct answer
 //! is the tumbling window the `%` produces: a window that ended six hours ago
-//! ended six hours ago, and restarting the clock at the moment the device
+//! ended six hours ago, and restarting the clock at the moment the Node
 //! happened to look would make the replenishment rate depend on how often it
 //! looked.
 //!
@@ -32,15 +32,15 @@
 //! cooldown down by the same `elapsed`. A caller that also decremented it would
 //! halve every cooldown - which is exactly what one of them did. The rule is
 //! one owner per quantity: **the evaluator owns the cooldown and the
-//! confirmation, this owns the window**, and a device owns neither.
+//! confirmation, this owns the window**, and a Node owns neither.
 
 use crate::types::MonotonicMillis;
 
 /// The rolling volume budget and the time accumulated inside it.
 ///
-/// Both fields are *durations and totals*, never instants: a device that may
+/// Both fields are *durations and totals*, never instants: a Node that may
 /// reboot at any moment cannot interpret a monotonic instant recorded before
-/// the reboot, and an isolated device may have no wall clock to record one in.
+/// the reboot, and an isolated Node may have no wall clock to record one in.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BudgetWindow {
     /// Volume spent inside the current window.
@@ -53,10 +53,10 @@ impl BudgetWindow {
     /// Credits observed monotonic time, releasing the spent volume once a full
     /// window has passed.
     ///
-    /// `elapsed` is a **delta the device actually observed** - what
+    /// `elapsed` is a **delta the Node actually observed** - what
     /// `credit_elapsed` produces from a timer wake with a valid RTC checksum,
     /// and zero for every other reset reason. Crediting zero advances nothing,
-    /// so a device in a reboot loop never earns water (SAFETY-015).
+    /// so a Node in a reboot loop never earns water (SAFETY-015).
     ///
     /// The remainder is taken with `%` rather than by subtracting in a loop. A
     /// loop is the obvious way to write it and is a real hazard: a corrupted
@@ -113,7 +113,7 @@ mod tests {
             window.elapsed_ms,
             6 * 3_600_000,
             "the overshoot is carried, not dropped: restarting the clock here \
-             would make replenishment depend on how often the device looked"
+             would make replenishment depend on how often the Node looked"
         );
     }
 

@@ -4,7 +4,7 @@
 
 ## Context
 
-M6-022 holds a dose for a sleeping device. A caller that cannot tell "held" from
+M6-022 holds a dose for a sleeping Node. A caller that cannot tell "held" from
 "sent" will read the 202 as "the pump is about to run", and when nothing happens
 for fifteen minutes will press the button again - which is the behaviour the
 single-open-intent rule exists to survive, but not the behaviour the API should
@@ -15,30 +15,30 @@ claims into properties rather than examples.
 
 ## Goal
 
-`pending_for_device_wake` is a first-class, observable state, and the delivery
+`pending_for_node_wake` is a first-class, observable state, and the delivery
 path's safety claims hold under property testing.
 
 ## Scope
 
-- `POST /plants/{id}/water` returns 202 with `status: "pending_for_device_wake"`,
+- `POST /plants/{id}/water` returns 202 with `status: "pending_for_node_wake"`,
   `intent_id`, `expected_delivery_after`, `intent_expires_at`, and **no**
-  `command_id`, when the device is sleeping
+  `command_id`, when the Node is sleeping
 - `GET /api/v1/commands/{command_id}` unchanged; `GET /api/v1/intents/{intent_id}`
   added for the pre-delivery window, and the intent response carries the
   `command_id` once one exists so a caller can follow the handover
-- Plant and device responses expose the pending intent, so the UI does not have
+- Plant and Node responses expose the pending intent, so the UI does not have
   to poll a separate endpoint to know a dose is waiting
 - 409 on a second request names the pending `intent_id` and its
   `expected_delivery_after`
 - Property tests over the intent lifecycle
 - The M8 mutation set extended: an implementation that publishes immediately to a
-  sleeping device must turn the suite red
+  sleeping Node must turn the suite red
 
 ## Non-goals
 
 - UI rendering (M12-018).
-- Any override, force, or expedite parameter. There is no way to ask the edge to
-  wake a device, because there is no mechanism by which it could.
+- Any override, force, or expedite parameter. There is no way to ask the Hub to
+  wake a Node, because there is no mechanism by which it could.
 - Cancelling an intent from the API. Deliberately deferred: a cancel that races
   a wake is a distributed-consensus problem for a feature nobody has asked for,
   and `intent_expires_at` already bounds the exposure. Recorded as an open
@@ -58,7 +58,7 @@ difference is the whole point:
 { "command_id": "018fd7b1-…", "status": "issued",
   "expires_at": "2026-08-28T11:32:00Z" }
 
-{ "intent_id": "018fd7c9-…", "status": "pending_for_device_wake",
+{ "intent_id": "018fd7c9-…", "status": "pending_for_node_wake",
   "expected_delivery_after": "2026-08-28T11:45:00Z",
   "intent_expires_at": "2026-08-28T12:15:00Z" }
 ```
@@ -80,8 +80,8 @@ restarts, refusals, and expiries:
 ```
 
 The last two are the safety-relevant ones. The fifth says a dose is never
-delivered on the strength of a gate result computed before the device slept; the
-sixth says the TTL the device evaluates was minted while it was awake, which is
+delivered on the strength of a gate result computed before the Node slept; the
+sixth says the TTL the Node evaluates was minted while it was awake, which is
 what keeps SAFETY-002 intact without changing SAFETY-002.
 
 Reuse M6-018's `proptest` harness and `TestClock` rather than building a second
@@ -89,25 +89,25 @@ one; the interleaving generator is the only new part.
 
 ## Acceptance criteria
 
-- [x] A sleeping device's 202 carries `pending_for_device_wake` and **no**
+- [x] A sleeping Node's 202 carries `pending_for_node_wake` and **no**
       `command_id`.
-- [x] A connected device's 202 is unchanged from M6-016.
+- [x] A connected Node's 202 is unchanged from M6-016.
 - [x] `GET /intents/{id}` reports every lifecycle state, and carries the
       `command_id` once delivery has happened.
 - [x] The 409 body names the pending intent.
 - [x] No endpoint accepts an override, force, expedite, or wake parameter.
 - [x] All six properties pass at `PROPTEST_CASES=10000`.
-- [x] A mutation that publishes immediately to a sleeping device turns the suite
+- [x] A mutation that publishes immediately to a sleeping Node turns the suite
       red.
 - [x] `cargo test safety_` is fully green.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::intents
+cargo test -p rhizo-hub api::intents
 PROPTEST_CASES=10000 cargo test intent_lifecycle_properties
 cargo test safety_
-grep -rn 'override\|force\|expedite' crates/edge-controller/src/api/ | grep -v '//'
+grep -rn 'override\|force\|expedite' crates/hub/src/api/ | grep -v '//'
 ```
 
 ## Tests required
@@ -127,7 +127,7 @@ grep -rn 'override\|force\|expedite' crates/edge-controller/src/api/ | grep -v '
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/intents.rs
-crates/edge-controller/src/api/watering.rs
-crates/edge-controller/tests/intent_lifecycle_properties.rs
+crates/hub/src/api/intents.rs
+crates/hub/src/api/watering.rs
+crates/hub/tests/intent_lifecycle_properties.rs
 ```

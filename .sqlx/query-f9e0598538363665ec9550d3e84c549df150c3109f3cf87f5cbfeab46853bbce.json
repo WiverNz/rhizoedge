@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO actuator_states(message_id,node_id,actuator_id,kind,state_json,received_at,node_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "f9e0598538363665ec9550d3e84c549df150c3109f3cf87f5cbfeab46853bbce"
+}

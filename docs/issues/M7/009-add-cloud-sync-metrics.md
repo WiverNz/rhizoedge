@@ -46,7 +46,7 @@ attention and nothing drains them automatically.
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::cloud
+cargo test -p rhizo-hub metrics::cloud
 curl -s localhost:8080/api/v1/sync/status | jq
 ```
 
@@ -62,6 +62,6 @@ curl -s localhost:8080/api/v1/sync/status | jq
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/metrics.rs
-crates/edge-controller/src/api/sync.rs
+crates/hub/src/metrics.rs
+crates/hub/src/api/sync.rs
 ```

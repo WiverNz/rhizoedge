@@ -53,7 +53,7 @@ real plant for a week before anything can pump.
 ## Verification
 
 ```bash
-cargo test -p edge-controller recommend::
+cargo test -p rhizo-hub recommend::
 cargo test --test integration no_commands_in_m5
 curl -s localhost:8080/api/v1/plants/monstera-01/recommendation | jq
 ```
@@ -72,6 +72,6 @@ curl -s localhost:8080/api/v1/plants/monstera-01/recommendation | jq
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/tick.rs
-crates/edge-controller/src/api/recommendation.rs
+crates/hub/src/control/tick.rs
+crates/hub/src/api/recommendation.rs
 ```

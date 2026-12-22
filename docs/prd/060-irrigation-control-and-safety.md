@@ -4,7 +4,7 @@
 
 > **Revised 2026-08-26.** M6 now also delivers the **offline evaluator**
 > (`rhizo_policy::evaluate_offline`) and **reconciliation** of events buffered
-> while a Node was isolated ([ADR-015](../adr/015-device-offline-autonomy.md)).
+> while a Node was isolated ([ADR-015](../adr/015-node-offline-autonomy.md)).
 > Issues M6-019…M6-021 were added. Everything about the connected state machine,
 > the safety gate, and the command lifecycle is unchanged.
 > M2 supplies policy persistence, isolation state, monotonic runtime state, and
@@ -26,7 +26,7 @@
 > command is published while a plant is reconciling.
 
 > **Extended 2026-08-28 - commands for sleeping Nodes.**
-> [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3 adds M6-022 and
+> [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3 adds M6-022 and
 > M6-023: a durable **command intent**, held while a battery Node sleeps and
 > turned into an ordinary command at the next wake.
 >
@@ -52,8 +52,8 @@
 >
 > **Additional acceptance criteria:** a `POST /water` to a sleeping Node
 > publishes nothing, verified by a spy subscriber, and returns 202 with
-> `pending_for_device_wake` and **no `command_id`**; the delivered command's
-> `issued_at` is the wake instant, not the request instant; `edge.time` precedes
+> `pending_for_node_wake` and **no `command_id`**; the delivered command's
+> `issued_at` is the wake instant, not the request instant; `hub.time` precedes
 > the command on every wake delivery; a Hub restart between request and wake
 > still delivers exactly once; an M8 mutation that publishes immediately to a
 > sleeping Node turns the suite red.
@@ -105,7 +105,7 @@ tick → load irrigation_state from SQLite → gather inputs
      → evaluate() → IssueDose(40 ml)
      → [TX: insert command 'issued', state→DoseIssued, outbox] → COMMIT
      → publish MQTT (QoS 1)
-     → device validates → pump → command.result(completed, 40 ml)
+     → node validates → pump → command.result(completed, 40 ml)
      → [TX: command→completed, watering_event, state→WaitForAbsorption] → COMMIT
      → 15 min later → Recheck
         recovered → Normal   |   still dry & doses<max → DryConfirmed
@@ -256,7 +256,7 @@ pub struct IrrigationInputs<'a> {
     pub last_cycle_completed_at: Option<DateTime<Utc>>,
     pub wait_until: Option<DateTime<Utc>>,
     pub auto_watering_enabled: bool,
-    pub device_online: bool,
+    pub node_online: bool,
 }
 
 pub enum IrrigationDecision {
@@ -279,15 +279,15 @@ POST /api/v1/plants/{id}/auto-watering/enable
 POST /api/v1/plants/{id}/auto-watering/disable
 POST /api/v1/plants/{id}/lockout/clear         { "reason": "leak" }
 GET  /api/v1/commands/{command_id}
-PUT  /api/v1/devices/{id}/config
-POST /api/v1/devices/{id}/commands/tare
-POST /api/v1/devices/{id}/commands/calibrate
+PUT  /api/v1/nodes/{id}/config
+POST /api/v1/nodes/{id}/commands/tare
+POST /api/v1/nodes/{id}/commands/calibrate
 ```
 
 ## Data model
 
 Uses `commands`, `watering_events`, and `irrigation_state` from
-[ADR-004](../adr/004-sqlite-edge-persistence-model.md).
+[ADR-004](../adr/004-sqlite-hub-persistence-model.md).
 
 **M6's schema change adds no column to `commands`.** What it adds is the durable
 intent a sleeping Node's dose waits in, the pre-dose baselines recovery and
@@ -295,11 +295,11 @@ no-delivery detection compare against, and the lockout audit fields SAFETY-003
 needs:
 
 ```text
-command_intents   intent_id, plant_id, device_id, kind, requested_ml, mode,
+command_intents   intent_id, plant_id, node_id, kind, requested_ml, mode,
                   created_at, intent_expires_at, expected_delivery_after,
                   state, command_id (NULL until delivery), refusal_reason,
                   settled_at, updated_at
-                  UNIQUE(plant_id) WHERE state='pending_for_device_wake'
+                  UNIQUE(plant_id) WHERE state='pending_for_node_wake'
                                      AND kind='water'
 
 plants            + lockout_cleared_by, lockout_cleared_at, lockout_until
@@ -319,14 +319,14 @@ delivery retry still reuses the id allocated at that moment.
 ### Intent lifecycle
 
 ```text
-pending_for_device_wake ──delivery──▶ sent            (command_id assigned)
+pending_for_node_wake ──delivery──▶ sent            (command_id assigned)
                         ──gate──────▶ refused         (refusal_reason recorded)
                         ──sweep─────▶ expired_before_wake
 ```
 
 Terminal states are terminal. The full safety gate re-runs **at delivery**
 against current inputs, which makes this path stricter than the immediate one;
-`edge.time` is published before the command on every wake delivery, and a
+`hub.time` is published before the command on every wake delivery, and a
 `clock_unsynced` refusal inside one awake window is retryable rather than
 terminal.
 
@@ -380,7 +380,7 @@ asserted by `prop_state_machine_total`.
 | Result arrives for an unknown `command_id` | logged, ignored - no watering event invented |
 | Duplicate result | dedup at M3's layer plus a terminal-status check |
 | **Crash between receiving a result and committing it** | **Currently loses the result: `rumqttc` PUBACKs before the pipeline commits, and protocol section 5.10 stops the Node retrying at the PUBACK. Must be closed before M6 enables watering ([M6-010](../issues/M6/010-implement-command-result-handling.md)).** |
-| Node offline when a dose is due | no command issued; `device_online: false` is a gate input |
+| Node offline when a dose is due | no command issued; `node_online: false` is a gate input |
 | MQTT publish fails 3× | command `failed`, state `Recheck`, no event |
 | Leak asserted mid-dose | Node stops; result reports partial delivery; Hub locks out |
 | Clock steps forward mid-cycle | `Lock(Uncertain)` for one cooldown |

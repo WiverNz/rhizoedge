@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO command_results(message_id,command_id,node_id,result_json,received_at,node_time_ms,boot_id,sequence) VALUES(?,?,?,?,?,?,?,?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "a278a390e76457bb0369953e2500a70446888c516e7c0b2e9a658f4587b0a529"
+}

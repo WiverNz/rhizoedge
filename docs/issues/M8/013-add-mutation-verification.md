@@ -15,7 +15,7 @@ Demonstrate that each safety mechanism's removal turns the suite red.
 
 - Six documented mutations, each applied and reverted:
 - remove the leak check -> SCEN-040 must fail
-- use `device_time_ms` for staleness -> SCEN-022/070 must fail
+- use `node_time_ms` for staleness -> SCEN-022/070 must fail
 - make the outbox drain blocking -> SCEN-060 must fail
 - re-publish commands on restart -> SCEN-051 must fail
 - use a calendar day for the cap -> SCEN-034 must fail

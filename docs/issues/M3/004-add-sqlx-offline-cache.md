@@ -1,6 +1,6 @@
 # Issue M3-004 - Add the sqlx offline query cache and its CI check
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-003
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-003
 
 ## Context
 
@@ -51,7 +51,7 @@ failure mode `sqlx` produces.
 ### Correction, post-M3
 
 The first implementation satisfied the four original criteria with a single
-checked query (`SELECT count(*) FROM devices`) against 81 runtime-checked
+checked query (`SELECT count(*) FROM nodes`) against 81 runtime-checked
 `sqlx::query(...)` calls - the exact substitution this issue's Non-goals
 forbid. `cargo sqlx prepare --check` passed, and proved almost nothing: a
 column renamed in a later migration would have compiled and failed at runtime.
@@ -62,8 +62,8 @@ The repository layer was converted afterwards, taking the cache from 1 query to
 ## Verification
 
 ```bash
-export DATABASE_URL="sqlite://$PWD/data/edge.sqlite"
-sqlx database create && sqlx migrate run --source migrations/edge
+export DATABASE_URL="sqlite://$PWD/data/hub.sqlite"
+sqlx database create && sqlx migrate run --source migrations/hub
 cargo sqlx prepare --workspace --check
 ```
 

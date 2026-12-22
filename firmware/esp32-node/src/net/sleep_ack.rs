@@ -18,9 +18,9 @@ pub fn classify(expected: u32, events: Vec<Inbound>) -> AckBatch {
     for event in events {
         match event {
             Inbound::PublishAcknowledged(id) => result.acknowledged |= id == expected,
-            // The edge answers every status with the time, the announcement
+            // The Hub answers every status with the time, the announcement
             // included. It is no work, and counting it would postpone sleep
-            // each time the edge is quick.
+            // each time the Hub is quick.
             Inbound::Message {
                 topic: Some(Topic::Time(_)),
                 ..

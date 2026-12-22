@@ -3,14 +3,14 @@
 ## Status
 
 Proposed - 2026-12-22. Analysis: [threat model](../architecture/threat-model.md).
-Contracts: [proposal](../protocol/device-management-proposals.md).
+Contracts: [proposal](../protocol/node-management-proposals.md).
 
 ## Context
 
 Remote management adds restart, configuration and updates. Today the API has no
 login and the broker no TLS, which is acceptable only on a trusted network
 ([ADR-011](011-configuration-and-secrets-model.md),
-[ADR-012](012-device-identity-and-provisioning.md)). One stolen account or Node
+[ADR-012](012-node-identity-and-provisioning.md)). One stolen account or Node
 must not disable a home.
 
 ## Decision
@@ -20,7 +20,7 @@ must not disable a home.
 2. Management commands use one topic, `commands/manage`, with the existing ID,
    expiry, deduplication and stored result. None can start an actuator.
 3. No queue for offline Nodes. Sleeping Nodes use intents
-   ([ADR-018](018-battery-and-deep-sleep-device-mode.md)).
+   ([ADR-018](018-battery-and-deep-sleep-node-mode.md)).
 4. No fleet-wide action except a staged firmware rollout and "stop all pumps".
    Stop is never delayed by limits or approvals.
 5. Nodes keep compiled limits for dose, day, run time and sleep. New limits for
@@ -36,7 +36,7 @@ must not disable a home.
   compromised Hub, but automatic watering needs the Hub to decide alone. Useful
   only for rare acts, so it is limited to firmware and recovery permits.
 - **Nodes agree among themselves.** Complex, and it fails with the network.
-- **Trust the home network for good.** Phones, guests and cheap devices share it.
+- **Trust the home network for good.** Phones, guests and cheap Nodes share it.
 
 ## Consequences
 

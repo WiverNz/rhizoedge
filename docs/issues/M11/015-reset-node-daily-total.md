@@ -54,5 +54,5 @@ cargo test --manifest-path firmware/node-app/Cargo.toml
 
 ```text
 firmware/node-app/src/{command,budget,persist}.rs
-crates/device-simulator/src/state.rs
+crates/node-simulator/src/state.rs
 ```

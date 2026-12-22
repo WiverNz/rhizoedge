@@ -24,7 +24,7 @@
 //! - counters end in `_total`
 //! - durations end in `_seconds`, byte counts in `_bytes`
 //! - gauges are named for the quantity, not the act of measuring it
-//!   (`devices_online`, not `devices_online_count`)
+//!   (`nodes_online`, not `nodes_online_count`)
 /// MQTT messages received.
 pub const MQTT_MESSAGES_RECEIVED_TOTAL: &str = "mqtt_messages_received_total";
 /// MQTT decoding failures.
@@ -49,20 +49,20 @@ pub const TASK_PANICS_TOTAL: &str = "task_panics_total";
 pub const MQTT_PROCESSING_DURATION_SECONDS: &str = "mqtt_processing_duration_seconds";
 /// Retention rows pruned.
 pub const ROWS_PRUNED_TOTAL: &str = "rows_pruned_total";
-/// Durable device-reported gaps.
+/// Durable Node-reported gaps.
 pub const HISTORY_GAPS_TOTAL: &str = "history_gaps_total";
-/// Currently online devices.
-pub const DEVICES_ONLINE: &str = "devices_online";
-/// Currently offline devices.
-pub const DEVICES_OFFLINE: &str = "devices_offline";
-/// Currently isolated devices.
-pub const DEVICES_ISOLATED: &str = "devices_isolated";
-/// Devices inside an edge-bounded announced sleep window.
-pub const DEVICES_SLEEPING: &str = "devices_sleeping";
+/// Currently online Nodes.
+pub const NODES_ONLINE: &str = "nodes_online";
+/// Currently offline Nodes.
+pub const NODES_OFFLINE: &str = "nodes_offline";
+/// Currently isolated Nodes.
+pub const NODES_ISOLATED: &str = "nodes_isolated";
+/// Nodes inside a Hub-bounded announced sleep window.
+pub const NODES_SLEEPING: &str = "nodes_sleeping";
 /// Expected wake windows that elapsed without a wake.
-pub const DEVICE_WAKE_MISSED_TOTAL: &str = "device_wake_missed_total";
-/// Device restarts, deliberately fleet-cardinality labelled.
-pub const DEVICE_RESTARTS_TOTAL: &str = "device_restarts_total";
+pub const NODE_WAKE_MISSED_TOTAL: &str = "node_wake_missed_total";
+/// Node restarts, deliberately fleet-cardinality labelled.
+pub const NODE_RESTARTS_TOTAL: &str = "node_restarts_total";
 /// HTTP request latency.
 pub const HTTP_REQUEST_DURATION_SECONDS: &str = "http_request_duration_seconds";
 /// Plants currently configured.
@@ -92,9 +92,9 @@ pub const LOCKOUTS_TOTAL: &str = "lockouts_total";
 /// How long one control pass takes. The signal that the single-loop design
 /// needs revisiting at scale (M13).
 pub const CONTROL_TICK_DURATION_SECONDS: &str = "control_tick_duration_seconds";
-/// Doses held for a sleeping device to wake (ADR-018 §3).
+/// Doses held for a sleeping Node to wake (ADR-018 §3).
 pub const COMMAND_INTENTS_PENDING: &str = "command_intents_pending";
 /// Intents that reached `intent_expires_at` without a wake.
 pub const COMMAND_INTENTS_EXPIRED_TOTAL: &str = "command_intents_expired_total";
-/// Edge wall-clock steps detected against the monotonic reference.
+/// Hub wall-clock steps detected against the monotonic reference.
 pub const CLOCK_STEPS_TOTAL: &str = "clock_steps_total";

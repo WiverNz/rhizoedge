@@ -39,10 +39,10 @@
 // `lib.rs` (workspace lint policy, root Cargo.toml).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use device_simulator::{Cli, Device, Fault};
+use node_simulator::{Cli, Fault, Node};
 use rhizo_mqtt_contract::payload::{CommandResult, CommandStatus, RejectReason, WaterCommand};
 use rhizo_mqtt_contract::safety::LeakState;
-use rhizo_mqtt_contract::{CommandId, DeviceId, Envelope, MessageId, Topic, UtcMillis};
+use rhizo_mqtt_contract::{CommandId, Envelope, MessageId, NodeId, Topic, UtcMillis};
 use rhizo_node_app::command::{GateInputs, handle_water};
 use rhizo_node_app::fakes::{FakeNvs, FakePump, call_log};
 use rhizo_node_app::persist::PersistedState;
@@ -54,8 +54,8 @@ use uuid::Uuid;
 const ML_PER_SECOND: f32 = 8.0;
 /// The reservoir minimum both implementations run with (the shared default).
 const TANK_MIN_PERCENT: f32 = 15.0;
-/// The wall time the edge hands out.
-const EDGE_TIME_MS: i64 = 1_756_121_400_000;
+/// The wall time the Hub hands out.
+const HUB_TIME_MS: i64 = 1_756_121_400_000;
 
 /// The comparable content of one `command.result`.
 ///
@@ -84,8 +84,8 @@ impl From<&CommandResult> for Decision {
     }
 }
 
-fn device_id() -> DeviceId {
-    DeviceId::parse("plant-node-01").expect("valid device id")
+fn node_id() -> NodeId {
+    NodeId::parse("node-01").expect("valid Node id")
 }
 
 fn scratch_state_file(name: &str) -> std::path::PathBuf {
@@ -98,12 +98,12 @@ fn scratch_state_file(name: &str) -> std::path::PathBuf {
 }
 
 /// A simulator configured to match the firmware's calibration.
-fn simulator(name: &str) -> Device {
+fn simulator(name: &str) -> Node {
     let state_file = scratch_state_file(name);
     let cli = Cli::try_parse_from([
-        "device-simulator",
-        "--device-id",
-        "plant-node-01",
+        "node-simulator",
+        "--node-id",
+        "node-01",
         "--ml-per-second",
         "8.0",
         "--sensors",
@@ -117,15 +117,14 @@ fn simulator(name: &str) -> Device {
     ])
     .expect("conformance arguments parse");
     cli.validate().expect("conformance arguments validate");
-    let mut device = Device::new(&cli);
+    let mut node = Node::new(&cli);
     // The simulator queues results while it believes it is offline and
     // publishes them on connect, so a conformance run has to connect first -
-    // otherwise it is comparing the firmware against a device that is buffering
+    // otherwise it is comparing the firmware against a Node that is buffering
     // rather than answering.
-    device
-        .on_connected()
+    node.on_connected()
         .expect("the simulator publishes its retained status on connect");
-    device
+    node
 }
 
 /// A distinct `message_id` per envelope.
@@ -145,10 +144,10 @@ fn envelope<T: serde::Serialize>(kind: rhizo_mqtt_contract::MessageKind, data: T
         v: 1,
         kind,
         message_id: next_message_id(),
-        device_id: device_id(),
+        node_id: node_id(),
         boot_id: None,
         sequence: None,
-        device_time_ms: None,
+        node_time_ms: None,
         clock_synced: None,
         data,
     }
@@ -156,16 +155,16 @@ fn envelope<T: serde::Serialize>(kind: rhizo_mqtt_contract::MessageKind, data: T
     .expect("envelope encodes")
 }
 
-/// Synchronises the simulator's clock, as the edge does on receiving a status.
-fn sync_clock(device: &mut Device) {
+/// Synchronises the simulator's clock, as the Hub does on receiving a status.
+fn sync_clock(node: &mut Node) {
     let payload = envelope(
-        rhizo_mqtt_contract::MessageKind::EdgeTime,
-        rhizo_mqtt_contract::payload::EdgeTime {
-            edge_time_ms: UtcMillis(EDGE_TIME_MS),
+        rhizo_mqtt_contract::MessageKind::HubTime,
+        rhizo_mqtt_contract::payload::HubTime {
+            hub_time_ms: UtcMillis(HUB_TIME_MS),
         },
     );
-    device.on_message(&Topic::Time(device_id()), payload.as_bytes());
-    assert!(device.clock_synced(), "the simulator accepted edge.time");
+    node.on_message(&Topic::Time(node_id()), payload.as_bytes());
+    assert!(node.clock_synced(), "the simulator accepted hub.time");
 }
 
 /// Delivers one `command.water` to the simulator and returns its result.
@@ -173,23 +172,20 @@ fn sync_clock(device: &mut Device) {
 /// The pump runs on virtual time, so the tick after the command is what turns
 /// an accepted dose into a delivered one. A rejection publishes its result
 /// immediately and the tick simply finds nothing to do.
-/// The device time carried by the envelope, which an **unsynchronised** device
+/// The Node time carried by the envelope, which an **unsynchronised** Node
 /// omits entirely - so the caller gets an `Option` and cannot mistake "the
-/// device does not know what time it is" for a timestamp.
-fn simulator_result(
-    device: &mut Device,
-    command: &WaterCommand,
-) -> (CommandResult, Option<UtcMillis>) {
+/// Node does not know what time it is" for a timestamp.
+fn simulator_result(node: &mut Node, command: &WaterCommand) -> (CommandResult, Option<UtcMillis>) {
     let payload = envelope(rhizo_mqtt_contract::MessageKind::CommandWater, command);
-    let mut publications = device.on_message(&Topic::CommandWater(device_id()), payload.as_bytes());
-    publications.extend(device.tick(30_000));
+    let mut publications = node.on_message(&Topic::CommandWater(node_id()), payload.as_bytes());
+    publications.extend(node.tick(30_000));
     publications
         .iter()
         .filter(|p| matches!(p.topic, Topic::CommandResult(_)))
         .map(|p| {
             let envelope = Envelope::<CommandResult>::from_json(p.payload.as_bytes())
                 .expect("the simulator publishes a decodable result");
-            (envelope.data, envelope.device_time_ms)
+            (envelope.data, envelope.node_time_ms)
         })
         .find(|(result, _)| result.command_id == command.command_id)
         .unwrap_or_else(|| panic!("no result for {}", command.command_id))
@@ -199,15 +195,15 @@ fn simulator_result(
 ///
 /// Read from the simulator rather than assumed, so the comparison is about the
 /// *decision* and not about whether two soil models agree.
-fn inputs_from(device: &Device, now_ms: UtcMillis) -> GateInputs {
+fn inputs_from(node: &Node, now_ms: UtcMillis) -> GateInputs {
     GateInputs {
-        clock_synced: device.clock_synced(),
+        clock_synced: node.clock_synced(),
         now_ms,
-        leak: device.leak_reading().unwrap_or(LeakState::Unknown),
-        tank_percent: device.tank_reading(),
+        leak: node.leak_reading().unwrap_or(LeakState::Unknown),
+        tank_percent: node.tank_reading(),
         tank_min_percent: TANK_MIN_PERCENT,
         pump_enabled: true,
-        pump_faulted: !device.pump_health().unwrap_or(false),
+        pump_faulted: !node.pump_health().unwrap_or(false),
         pump_ml_per_second: ML_PER_SECOND,
         cooldown_remaining_ms: 0,
     }
@@ -244,22 +240,22 @@ fn command(n: u128, requested_ml: f32) -> WaterCommand {
     WaterCommand {
         command_id: CommandId::from_uuid(Uuid::from_u128(n)),
         requested_ml,
-        issued_at_ms: UtcMillis(EDGE_TIME_MS),
-        expires_at_ms: UtcMillis(EDGE_TIME_MS + 120_000),
+        issued_at_ms: UtcMillis(HUB_TIME_MS),
+        expires_at_ms: UtcMillis(HUB_TIME_MS + 120_000),
     }
 }
 
 /// Runs one command against both implementations and compares the decision.
 fn compare(name: &str, faults: &[Fault], command: &WaterCommand, synced: bool) -> Decision {
-    let mut device = simulator(name);
+    let mut node = simulator(name);
     for fault in faults {
-        device.enable_fault(*fault);
+        node.enable_fault(*fault);
     }
     if synced {
-        sync_clock(&mut device);
+        sync_clock(&mut node);
     }
-    let inputs = inputs_from(&device, UtcMillis(EDGE_TIME_MS));
-    let (simulated, _) = simulator_result(&mut device, command);
+    let inputs = inputs_from(&node, UtcMillis(HUB_TIME_MS));
+    let (simulated, _) = simulator_result(&mut node, command);
 
     let mut firmware = Firmware::new();
     let actual = firmware.result(command, &inputs);
@@ -291,7 +287,7 @@ fn conformance_oversized_command_is_clamped_identically() {
     );
 }
 
-/// SAFETY-002. The refusal an unsynchronised device gives is the one the edge
+/// SAFETY-002. The refusal an unsynchronised Node gives is the one the Hub
 /// keys its retry off, so the two must agree on it exactly.
 #[test]
 fn conformance_clock_unsynced_refusal() {
@@ -303,8 +299,8 @@ fn conformance_clock_unsynced_refusal() {
 #[test]
 fn conformance_expired_command_refusal() {
     let mut expired = command(4, 40.0);
-    expired.issued_at_ms = UtcMillis(EDGE_TIME_MS - 600_000);
-    expired.expires_at_ms = UtcMillis(EDGE_TIME_MS - 480_000);
+    expired.issued_at_ms = UtcMillis(HUB_TIME_MS - 600_000);
+    expired.expires_at_ms = UtcMillis(HUB_TIME_MS - 480_000);
     let decision = compare("expired", &[], &expired, true);
     assert_eq!(decision.reason, Some(RejectReason::Expired));
 }
@@ -334,13 +330,13 @@ fn conformance_tank_low_refusal() {
 /// decision the first one produced.
 #[test]
 fn conformance_duplicate_command_republishes_the_stored_result() {
-    let mut device = simulator("duplicate");
-    sync_clock(&mut device);
-    let inputs = inputs_from(&device, UtcMillis(EDGE_TIME_MS));
+    let mut node = simulator("duplicate");
+    sync_clock(&mut node);
+    let inputs = inputs_from(&node, UtcMillis(HUB_TIME_MS));
     let command = command(8, 40.0);
 
-    let (sim_first, _) = simulator_result(&mut device, &command);
-    let (sim_second, _) = simulator_result(&mut device, &command);
+    let (sim_first, _) = simulator_result(&mut node, &command);
+    let (sim_second, _) = simulator_result(&mut node, &command);
 
     let mut firmware = Firmware::new();
     let fw_first = firmware.result(&command, &inputs);
@@ -368,8 +364,8 @@ fn conformance_duplicate_command_republishes_the_stored_result() {
 /// SAFETY-007's daily cap, reached the same way in both.
 #[test]
 fn conformance_over_daily_max_refusal() {
-    let mut device = simulator("daily");
-    sync_clock(&mut device);
+    let mut node = simulator("daily");
+    sync_clock(&mut node);
     let mut firmware = Firmware::new();
 
     // Seven 80 ml doses is 560 ml against a 500 ml cap, so the seventh is the
@@ -377,18 +373,18 @@ fn conformance_over_daily_max_refusal() {
     // six acceptances.
     //
     // The simulator runs on virtual time and each dose advances it, so the
-    // wall clock is carried forward from the *simulator's own* `device_time_ms`
+    // wall clock is carried forward from the *simulator's own* `node_time_ms`
     // rather than held fixed. Holding it fixed made the sixth command expire on
     // the simulator's clock and not on the firmware's, which reads as a
     // divergence and is really the harness comparing two different instants.
     let mut refused_at = None;
-    let mut now = UtcMillis(EDGE_TIME_MS);
+    let mut now = UtcMillis(HUB_TIME_MS);
     for n in 0..7u128 {
         let mut command = command(100 + n, 80.0);
         command.issued_at_ms = now;
         command.expires_at_ms = UtcMillis(now.0 + 120_000);
-        let inputs = inputs_from(&device, now);
-        let (simulated, at) = simulator_result(&mut device, &command);
+        let inputs = inputs_from(&node, now);
+        let (simulated, at) = simulator_result(&mut node, &command);
         now = at.unwrap_or(now);
         let actual = firmware.result(&command, &inputs);
         assert_eq!(
@@ -407,26 +403,26 @@ fn conformance_over_daily_max_refusal() {
     );
 }
 
-/// The device subscribes to exactly the eight exact topics, and both take the
+/// The Node subscribes to exactly the eight exact topics, and both take the
 /// set from the same shared constructor rather than listing it twice.
 #[test]
 fn conformance_subscription_set_is_identical() {
-    let device = simulator("subs");
+    let node = simulator("subs");
     assert_eq!(
-        device.subscriptions().to_vec(),
-        Topic::device_subscriptions(&device_id()).to_vec()
+        node.subscriptions().to_vec(),
+        Topic::node_subscriptions(&node_id()).to_vec()
     );
     assert!(
-        !device
+        !node
             .subscriptions()
             .iter()
             .any(|t| t.ends_with("/commands/result")),
-        "a device never subscribes to its own output"
+        "a Node never subscribes to its own output"
     );
 }
 
-/// The refusal vocabulary an isolated device buffers must be identical, because
-/// the edge stores these strings and an operator reads them.
+/// The refusal vocabulary an isolated Node buffers must be identical, because
+/// the Hub stores these strings and an operator reads them.
 ///
 /// Two independent `match` statements over the same shared enum, compared
 /// exhaustively. A reason added to `rhizo-policy` fails to compile in both
@@ -458,7 +454,7 @@ fn conformance_offline_refusal_names_are_identical() {
     ];
     for reason in all {
         assert_eq!(
-            device_simulator::offline::refuse_reason_name(reason),
+            node_simulator::offline::refuse_reason_name(reason),
             rhizo_node_app::offline::refuse_reason_name(reason),
             "{reason:?}"
         );
@@ -472,10 +468,10 @@ fn conformance_offline_refusal_names_are_identical() {
 /// vacuous this would still pass.
 #[test]
 fn conformance_detects_an_injected_divergence() {
-    let mut device = simulator("divergence");
-    device.enable_fault(Fault::Leak);
-    sync_clock(&mut device);
-    let mut diverged = inputs_from(&device, UtcMillis(EDGE_TIME_MS));
+    let mut node = simulator("divergence");
+    node.enable_fault(Fault::Leak);
+    sync_clock(&mut node);
+    let mut diverged = inputs_from(&node, UtcMillis(HUB_TIME_MS));
     assert_eq!(
         diverged.leak,
         LeakState::Detected,
@@ -484,7 +480,7 @@ fn conformance_detects_an_injected_divergence() {
     diverged.leak = LeakState::Clear;
 
     let command = command(200, 40.0);
-    let (simulated, _) = simulator_result(&mut device, &command);
+    let (simulated, _) = simulator_result(&mut node, &command);
     let mut firmware = Firmware::new();
     let actual = firmware.result(&command, &diverged);
 
@@ -520,12 +516,12 @@ fn conformance_budget_window_credits_identically() {
         budget_used_ml: 290.0,
         ..FirmwareRuntime::default()
     };
-    let mut simulator = device_simulator::state::OfflineRuntime {
-        budget_window: device_simulator::state::BudgetWindow {
+    let mut simulator = node_simulator::state::OfflineRuntime {
+        budget_window: node_simulator::state::BudgetWindow {
             elapsed_ms: 0,
             delivered_ml: 290.0,
         },
-        ..device_simulator::state::OfflineRuntime::default()
+        ..node_simulator::state::OfflineRuntime::default()
     };
 
     for (step, credit) in [
@@ -572,12 +568,12 @@ fn conformance_rtc_restore_credits_the_same_window_as_simulator() {
         .data;
     set.policies[0].limits.window_ms = 90_000;
     state.policy_active = Some(VersionedPolicy::seal(8, set));
-    let mut simulator = device_simulator::state::OfflineRuntime {
-        budget_window: device_simulator::state::BudgetWindow {
+    let mut simulator = node_simulator::state::OfflineRuntime {
+        budget_window: node_simulator::state::BudgetWindow {
             elapsed_ms: 0,
             delivered_ml: 40.0,
         },
-        ..device_simulator::state::OfflineRuntime::default()
+        ..node_simulator::state::OfflineRuntime::default()
     };
     for (reason, elapsed, expected) in [
         (WakeReason::ColdBoot, 1_000_000, 0),
@@ -609,21 +605,21 @@ fn conformance_rtc_restore_credits_the_same_window_as_simulator() {
 /// refusals age its command out of the bounded history ring.
 #[test]
 fn conformance_unacknowledged_result_outlives_dedup_ring() {
-    let mut device = simulator("pending-outlives-ring");
-    sync_clock(&mut device);
-    let inputs = inputs_from(&device, UtcMillis(EDGE_TIME_MS));
+    let mut node = simulator("pending-outlives-ring");
+    sync_clock(&mut node);
+    let inputs = inputs_from(&node, UtcMillis(HUB_TIME_MS));
     let first = command(900, 1.0);
-    let (sim_first, _) = simulator_result(&mut device, &first);
+    let (sim_first, _) = simulator_result(&mut node, &first);
     let mut firmware = Firmware::new();
     let fw_first = firmware.result(&first, &inputs);
     let ran = firmware.pump.total_run_ms;
     for n in 901..918 {
         let mut expired = command(n, 1.0);
         expired.expires_at_ms = UtcMillis(0);
-        let _ = simulator_result(&mut device, &expired);
+        let _ = simulator_result(&mut node, &expired);
         let _ = firmware.result(&expired, &inputs);
     }
-    let (sim_replay, _) = simulator_result(&mut device, &first);
+    let (sim_replay, _) = simulator_result(&mut node, &first);
     let fw_replay = firmware.result(&first, &inputs);
     assert_eq!(Decision::from(&sim_first), Decision::from(&sim_replay));
     assert_eq!(Decision::from(&fw_first), Decision::from(&fw_replay));

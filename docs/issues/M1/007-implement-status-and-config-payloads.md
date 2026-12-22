@@ -1,11 +1,11 @@
-# Issue M1-007 - Implement device status, LWT, and config payloads
+# Issue M1-007 - Implement Node status, LWT, and config payloads
 
 **Milestone:** M1 · **PRD:** [PRD 010](../../prd/010-domain-and-mqtt-protocol.md) · **Depends on:** M1-004
 
 ## Context
 
 Protocol sections 5.5-5.7 define the retained status message, the Last Will
-payload, and the device config. The status message reports the firmware's hard
+payload, and the Node config. The status message reports the firmware's hard
 limits for observability - one-way reporting, never a channel to change them.
 
 ## Goal
@@ -14,13 +14,13 @@ Implement the status, LWT, and config payload types with their validation.
 
 ## Scope
 
-- `DeviceStatus` with sensors map, limits, uptime, heap, RSSI, `applied_config_version`
+- `NodeStatus` with sensors map, limits, uptime, heap, RSSI, `applied_config_version`
 - The LWT payload shape
-- `DeviceConfig` with `config_version` and range validation - **no time-server field**; the device's clock comes from the Edge over MQTT
-- `EdgeTime` payload: a single `edge_time_ms` integer, published on the live `time` topic ([mqtt-v1.md](../../protocol/mqtt-v1.md) §5.12)
+- `NodeConfig` with `config_version` and range validation - **no time-server field**; the Node's clock comes from the Hub over MQTT
+- `HubTime` payload: a single `hub_time_ms` integer, published on the live `time` topic ([mqtt-v1.md](../../protocol/mqtt-v1.md) §5.12)
 - `TIME_SYNC_INTERVAL_SECONDS = 300` and `TIME_SYNC_MAX_AGE_SECONDS = 1800` as compile-time constants, **not configurable**
-- `TimeSyncState` - a pure, `no_std` holder of `last_applied_edge_time_ms` and
-  `synced_at_monotonic`, with `apply(edge_time_ms, monotonic_now) -> bool` and
+- `TimeSyncState` - a pure, `no_std` holder of `last_applied_hub_time_ms` and
+  `synced_at_monotonic`, with `apply(hub_time_ms, monotonic_now) -> bool` and
   `is_synced(monotonic_now) -> bool`. **Strictly** increasing acceptance
 - Config validation rejecting out-of-range values
 - Unknown config fields ignored
@@ -36,7 +36,7 @@ Implement the status, LWT, and config payload types with their validation.
 
 ## Implementation notes
 
-`DeviceConfig` must **not** contain any safety limit field. Ignoring unknown
+`NodeConfig` must **not** contain any safety limit field. Ignoring unknown
 fields means an attempt to smuggle `max_ml_per_run` through the config topic has
 no effect - which is the desired outcome, but assert it with a test so the
 property is checked rather than assumed.
@@ -49,17 +49,17 @@ corresponding config field.
 
 `TimeSyncState` lives here for the same reason `validate_water_command` does: the
 simulator and the firmware must not each write the rule. The rule is
-`edge_time_ms > last_applied_edge_time_ms` - **strictly** greater. Writing `>=`
+`hub_time_ms > last_applied_hub_time_ms` - **strictly** greater. Writing `>=`
 would let a QoS 1 duplicate, redelivered indefinitely, refresh
-`synced_at_monotonic` and hold `clock_synced` true forever without the device ever
-receiving a newer Edge timestamp. A rejected value must update nothing at all.
+`synced_at_monotonic` and hold `clock_synced` true forever without the Node ever
+receiving a newer Hub timestamp. A rejected value must update nothing at all.
 `apply` takes monotonic time as a parameter and reads no clock.
 
 ## Acceptance criteria
 
-- [x] Status, LWT, config, and `edge.time` payloads round-trip.
-- [x] `EdgeTime` carries exactly one field; there is no round-trip or offset field to misuse.
-- [x] `TimeSyncState::apply` accepts a **strictly** newer `edge_time_ms` and returns true.
+- [x] Status, LWT, config, and `hub.time` payloads round-trip.
+- [x] `HubTime` carries exactly one field; there is no round-trip or offset field to misuse.
+- [x] `TimeSyncState::apply` accepts a **strictly** newer `hub_time_ms` and returns true.
 - [x] It rejects an older value **and an equal value**, returning false and leaving
       `synced_at_monotonic` untouched.
 - [x] `is_synced` is false once `TIME_SYNC_MAX_AGE_SECONDS` has elapsed on the

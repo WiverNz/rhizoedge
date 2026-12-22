@@ -9,21 +9,21 @@ and its failure behaviour.
 ## 1. Telemetry ingestion pipeline
 
 ```text
-device publishes (QoS 1)
+node publishes (QoS 1)
         │
         ▼
   Mosquitto
         │
         ▼
 ┌───────────────────────────────────────────────────────────┐
-│ edge-controller: mqtt_ingress task                        │
+│ rhizo-hub: mqtt_ingress task                              │
 │                                                           │
 │  1. receive Publish                                       │
 │  2. parse topic  ──────────────► unknown topic → drop+metric│
 │  3. deserialize envelope ──────► malformed → quarantine    │
 │  4. envelope.v == 1? ──────────► else → reject+metric      │
-│  5. topic device_id == envelope.device_id? ──► else reject │
-│  6. stamp received_at (edge clock, authoritative)          │
+│  5. topic node_id == envelope.node_id? ──► else reject     │
+│  6. stamp received_at (hub clock, authoritative)           │
 └───────────────────────┬───────────────────────────────────┘
                         ▼
 ┌───────────────────────────────────────────────────────────┐
@@ -62,7 +62,7 @@ the broker will redeliver it. This is the mechanism behind **SAFETY-001** and
 
 A `telemetry.batch` with a valid moisture sample and a wildly out-of-range EC sample is
 **not** discarded. The moisture is stored, the EC is stored as `NULL`, and a
-`device_event` of kind `sensor_invalid` is recorded. Discarding the whole
+`node_event` of kind `sensor_invalid` is recorded. Discarding the whole
 message would throw away the reading the safety logic actually needs.
 
 The exception: if the message cannot be parsed or its identity fields are
@@ -79,13 +79,13 @@ pipeline therefore assumes nothing about order:
 - "Latest reading" means `ORDER BY received_at DESC LIMIT 1`, not "the last one
   the process saw".
 - A `sequence` that moves backwards within the same `boot_id` is recorded as a
-  `device_event` (`sequence_regression`) but does not reject the message.
+  `node_event` (`sequence_regression`) but does not reject the message.
 - Status is different current-state data: M3 accepts only a greater sequence in
   the same `boot_generation`, a greater generation, or the first current-boot
   LWT. Exact or logically equivalent replay and delayed older boots are no-ops,
   even after transport-marker pruning. Only a newly accepted logical status may
   later refresh registry freshness; every otherwise-valid status receipt still
-  receives the non-retained `edge.time` response in M4.
+  receives the non-retained `hub.time` response in M4.
 
 ---
 
@@ -105,7 +105,7 @@ control_loop tick (default every 30 s, virtual-time aware)
   load IrrigationState from SQLite (never from memory alone)
         │
         ▼
-  resolve SensorBinding[] across devices, optional ActuatorBinding,
+  resolve SensorBinding[] across nodes, optional ActuatorBinding,
   MeasurementPolicy[] and current profile-derived automation settings;
   gather required typed samples, veto inputs, durable budget and cycle state
         │
@@ -133,7 +133,7 @@ control_loop tick (default every 30 s, virtual-time aware)
       │                 │                  │             │
       │                 ▼                  ▼             ▼
       │        persist recommendation  ┌────────┐   persist lockout
-      │        + reasons               │ dose   │   + device_event
+      │        + reasons               │ dose   │   + node_event
       │                                └───┬────┘   + metric
       │                                    │
       │        ┌───────────────────────────┘
@@ -149,13 +149,13 @@ control_loop tick (default every 30 s, virtual-time aware)
       │  publish MQTT water command (QoS 1)
       │        │
       │        ▼
-      │  device validates: TTL, dedup, hard limits, local lockouts
+      │  node validates: TTL, dedup, hard limits, local lockouts
       │        │
       │        ├── refuse → command result(status=rejected, reason)
       │        └── accept → run pump → command result(status=completed, ml)
       │        │
       │        ▼
-      │  edge ingests result (same dedup path as telemetry)
+      │  hub ingests result (same dedup path as telemetry)
       │        │
       │        ▼
       │  TRANSACTION: update command status, INSERT watering_event,
@@ -206,7 +206,7 @@ INSERT INTO pending_cloud_events(event_id, kind, payload_json,
 │    ORDER BY created_at LIMIT batch_size (100)        │
 │        │                                             │
 │        ▼                                             │
-│  POST /api/v1/edges/{edge_id}/events   (batch)       │
+│  POST /api/v1/hubs/{hub_id}/events   (batch)         │
 │        │                                             │
 │   2xx ─┼─► mark 'synced', record synced_at           │
 │        │                                             │
@@ -225,7 +225,7 @@ Properties this gives us:
 - **The control loop never waits on the network.** Cloud latency cannot delay a
   watering decision (SAFETY-008, SAFETY-009).
 - **At-least-once delivery, exactly-once effect.** The cloud deduplicates on
-  `(edge_id, event_id)`; replay after an outage is safe by construction.
+  `(hub_id, event_id)`; replay after an outage is safe by construction.
 - **Bounded blast radius for bad data.** A 4xx quarantines one event rather than
   wedging the queue behind it forever.
 
@@ -237,22 +237,22 @@ Backoff parameters are specified in
 ## 4. Configuration flow
 
 ```text
-operator (UI/API) ──► edge SQLite (plant bindings/policies, templates, device config)
+operator (UI/API) ──► hub SQLite (plant bindings/policies, templates, node config)
                             │
                             ▼
                   config_version += 1
                             │
                             ▼
-       publish retained on rhizo/v1/devices/{id}/config (QoS 1)
+       publish retained on rhizo/v1/nodes/{id}/config (QoS 1)
                             │
                             ▼
-                     device applies, stores in NVS
+                     node applies, stores in NVS
                             │
                             ▼
-       device echoes applied config_version in its status message
+       node echoes applied config_version in its status message
                             │
                             ▼
-       edge compares desired vs applied → drift visible in API/UI
+       hub compares desired vs applied → drift visible in API/UI
 ```
 
 Retained delivery means a Node that boots hours later still receives the

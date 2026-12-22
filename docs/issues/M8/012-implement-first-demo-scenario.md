@@ -28,10 +28,10 @@ Reproduce all eighteen demo steps as an asserted scenario.
 
 ## Implementation notes
 
-The eighteen steps: simulator connects, device online, telemetry appears,
+The eighteen steps: simulator connects, Node online, telemetry appears,
 moisture decreases, dry soil detected, recommendation generated, automatic dose
 issued, simulator applies water, absorption wait, recheck still dry, second dose,
-moisture recovers, healthy state, cloud stopped, edge continues, events queue,
+moisture recovers, healthy state, cloud stopped, Hub continues, events queue,
 cloud restarts, events synchronise.
 
 The progress output matters: this scenario is what gets shown to someone asking

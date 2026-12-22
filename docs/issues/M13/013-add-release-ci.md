@@ -14,7 +14,7 @@ Publish release binaries automatically from a tag.
 ## Scope
 
 - Workflow triggered by a `v*` tag
-- Build `edge-controller`, `device-simulator`, `cloud-api`, `rhizo-provision`, `rhizo-backup` for `linux-x86_64` and `linux-aarch64`
+- Build `rhizo-hub`, `node-simulator`, `cloud-api`, `rhizo-provision`, `rhizo-backup` for `linux-x86_64` and `linux-aarch64`
 - Windows `x86_64` where the component supports it
 - Version embedded in each binary and reported by `--version`
 - Archives named `<component>-<version>-<target>.tar.gz` (`.zip` on Windows)

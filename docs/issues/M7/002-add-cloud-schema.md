@@ -15,9 +15,9 @@ Create the cloud schema with its idempotency constraint.
 ## Scope
 
 - Migrations in `migrations/cloud/`
-- `edge_instances`, `synced_events`, and the projection tables
-- **`UNIQUE (edge_id, event_id)` on `synced_events`**
-- Every projection table carries `edge_id` in its primary key
+- `hub_instances`, `synced_events`, and the projection tables
+- **`UNIQUE (hub_id, event_id)` on `synced_events`**
+- Every projection table carries `hub_id` in its primary key
 - `TIMESTAMPTZ` for time, `JSONB` for payloads
 - Migrations run at startup; failure is Fatal
 
@@ -31,11 +31,11 @@ Create the cloud schema with its idempotency constraint.
 
 ## Implementation notes
 
-`edge_id` in the unique key rather than trusting `event_id` alone: a
-misconfigured edge cloning another's database must not corrupt a neighbour's
+`hub_id` in the unique key rather than trusting `event_id` alone: a
+misconfigured Hub cloning another's database must not corrupt a neighbour's
 history.
 
-Partitioning by `edge_id` from day one even though V1 has one edge. Retrofitting
+Partitioning by `hub_id` from day one even though V1 has one Hub. Retrofitting
 a tenant key into a schema that already has history is far more expensive than
 carrying a column now.
 
@@ -45,8 +45,8 @@ deliberate - it buys rebuildability, which is worth more than the disk.
 ## Acceptance criteria
 
 - [x] All tables exist with the documented columns.
-- [x] `UNIQUE (edge_id, event_id)` is present on `synced_events`.
-- [x] Every projection table includes `edge_id` in its primary key.
+- [x] `UNIQUE (hub_id, event_id)` is present on `synced_events`.
+- [x] Every projection table includes `hub_id` in its primary key.
 - [x] Migrations are idempotent.
 - [x] A failing migration exits non-zero.
 - [x] Time columns are `TIMESTAMPTZ`, payloads `JSONB`.

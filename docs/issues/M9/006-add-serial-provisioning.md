@@ -13,7 +13,7 @@ Provision credentials over serial into NVS.
 
 ## Scope
 
-- A serial command interface: `provision wifi|mqtt|device-id|show|commit`
+- A serial command interface: `provision wifi|mqtt|node-id|show|commit`
 - Writes to NVS; takes effect after reboot
 - `show` redacts secrets
 - Available only before network initialisation, or behind an explicit unlock

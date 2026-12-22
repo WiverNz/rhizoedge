@@ -4,7 +4,7 @@
 //!   external pull-downs, so reset, watchdog and boot leave lights off.
 //! - A command applies only with a synchronised clock, before its expiry, and
 //!   to a provisioned channel. Its level holds for its lease and the channel
-//!   turns off when the lease ends unless the edge renews it.
+//!   turns off when the lease ends unless the Hub renews it.
 //! - A channel without dimming treats any level above 0 as fully on: on/off is
 //!   what the lamp datasheet supports, PWM dimming must be checked first.
 //! - Nothing here touches the pump, the water gate or a policy.

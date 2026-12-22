@@ -4,14 +4,14 @@
 //!
 //! `plants.lockout_reason` holds **one** reason and every writer replaces it, so
 //! a temporary condition could overwrite a latched one and then clear itself,
-//! taking the latch with it: a forward clock step over a leak, a device's
+//! taking the latch with it: a forward clock step over a leak, a Node's
 //! `clock_unsynced` refusal over a leak, a detected leak over a latched
 //! `no_delivery_detected`. Here no writer can displace another's row:
 //!
 //! - a **latch** (F-060-41) is inserted once, keeps the instant it was first
 //!   latched, and is removed only by an operator clearing *that* reason;
 //! - a **hold** (F-060-51's clock step, `clock_unsynced`) only ever lengthens,
-//!   expires by the edge clock, and is never cleared by an operator.
+//!   expires by the Hub clock, and is never cleared by an operator.
 //!
 //! Derived conditions (stale data, tank low, ...) are re-evaluated on every
 //! pass and are never recorded.
@@ -32,10 +32,10 @@
 use sqlx::Row as _;
 use sqlx::{Sqlite, Transaction};
 
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
-/// Explicit-clear reasons (F-060-41). The edge's `LockoutReason` names;
-/// `edge-controller` checks the three lists against the enum.
+/// Explicit-clear reasons (F-060-41). The Hub's `LockoutReason` names;
+/// `rhizo-hub` checks the three lists against the enum.
 pub const LATCH_REASONS: [&str; 5] = [
     "leak",
     "pump_fault",
@@ -61,7 +61,7 @@ pub const DERIVED_REASONS: [&str; 5] = [
 pub enum LockoutKind {
     /// Explicit-clear; removed only by an operator.
     Latch,
-    /// Time-bounded; expires by the edge clock.
+    /// Time-bounded; expires by the Hub clock.
     Hold,
 }
 
@@ -113,7 +113,7 @@ pub fn classify_legacy(reason: &str, hold_until: Option<i64>) -> Option<LockoutK
 /// would turn a self-clearing condition into a permanent block, which is a
 /// caller bug rather than something to record.
 pub async fn latch(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     reason: &str,
     now: i64,
@@ -152,7 +152,7 @@ pub async fn latch(
 /// [`StorageError::Constraint`] for a reason outside [`HOLD_REASONS`]: a latch
 /// recorded as a hold would expire on its own.
 pub async fn hold(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     reason: &str,
     until: i64,
@@ -198,13 +198,13 @@ pub(crate) async fn hold_in_tx(
 /// stream, and the receipt time a reading must be newer than to be fresh.
 #[derive(Clone, Copy, Debug)]
 pub struct LeakEvidence<'a> {
-    /// The bound leak sensor's device.
-    pub device_id: &'a str,
+    /// The bound leak sensor's Node.
+    pub node_id: &'a str,
     /// Its sensor id.
     pub sensor_id: &'a str,
     /// Its point.
     pub point: &'a str,
-    /// A reading received at or before this edge instant is stale.
+    /// A reading received at or before this Hub instant is stale.
     pub fresh_after: i64,
 }
 
@@ -240,7 +240,7 @@ pub enum ClearOutcome {
 ///
 /// A database failure, including `Busy` when another writer holds the lock.
 pub async fn clear_latch(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     reason: &str,
     cleared_by: &str,
@@ -259,10 +259,10 @@ pub async fn clear_latch(
         // The same row the gate reads: latest by receipt, then by id.
         let latest: Option<(Option<i64>, String, i64)> = sqlx::query_as(
             "SELECT value_bool,quality,received_at FROM measurements \
-             WHERE device_id=? AND sensor_id=? AND point=? AND kind='leak_state' \
+             WHERE node_id=? AND sensor_id=? AND point=? AND kind='leak_state' \
              ORDER BY received_at DESC, id DESC LIMIT 1",
         )
-        .bind(evidence.device_id)
+        .bind(evidence.node_id)
         .bind(evidence.sensor_id)
         .bind(evidence.point)
         .fetch_optional(&mut *tx)
@@ -364,7 +364,7 @@ pub(crate) async fn hold_is_active_in_tx(
 ///
 /// A database failure.
 pub async fn active(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     now: i64,
 ) -> Result<Vec<LockoutRecord>, StorageError> {
@@ -403,7 +403,7 @@ pub async fn active(
 ///
 /// A database failure.
 pub async fn active_all(
-    db: &EdgeDb,
+    db: &HubDb,
     now: i64,
 ) -> Result<Vec<(String, LockoutRecord)>, StorageError> {
     let rows = sqlx::query(
@@ -578,7 +578,7 @@ mod tests {
 
     const PLANT: &str = "monstera-01";
 
-    async fn seed(db: &EdgeDb) {
+    async fn seed(db: &HubDb) {
         crate::repo::outbox::configure(db, true, 500_000)
             .await
             .unwrap();
@@ -589,15 +589,15 @@ mod tests {
             .unwrap();
     }
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         seed(&db).await;
         db
     }
 
     /// `(reason, kind)` of every row, expired holds included, sorted.
-    async fn rows(db: &EdgeDb) -> Vec<(String, String)> {
+    async fn rows(db: &HubDb) -> Vec<(String, String)> {
         sqlx::query_as("SELECT reason,kind FROM plant_lockouts WHERE plant_id=? ORDER BY reason")
             .bind(PLANT)
             .fetch_all(db.pool())
@@ -605,7 +605,7 @@ mod tests {
             .unwrap()
     }
 
-    async fn active_reasons(db: &EdgeDb, now: i64) -> Vec<String> {
+    async fn active_reasons(db: &HubDb, now: i64) -> Vec<String> {
         let mut reasons: Vec<String> = active(db, PLANT, now)
             .await
             .unwrap()
@@ -617,7 +617,7 @@ mod tests {
     }
 
     /// `(kind, detail)` of every plant lockout event, oldest first.
-    async fn events(db: &EdgeDb) -> Vec<(String, serde_json::Value)> {
+    async fn events(db: &HubDb) -> Vec<(String, serde_json::Value)> {
         sqlx::query_as::<_, (String, String)>(
             "SELECT kind,detail_json FROM plant_events \
              WHERE plant_id=? AND kind IN('lockout_set','lockout_cleared') ORDER BY occurred_at,rowid",
@@ -631,7 +631,7 @@ mod tests {
         .collect()
     }
 
-    async fn outbox(db: &EdgeDb) -> Vec<(String, serde_json::Value)> {
+    async fn outbox(db: &HubDb) -> Vec<(String, serde_json::Value)> {
         sqlx::query_as::<_, (String, String)>(
             "SELECT kind,payload_json FROM pending_cloud_events ORDER BY created_at,rowid",
         )
@@ -644,15 +644,15 @@ mod tests {
     }
 
     /// One leak reading on the bound stream, received at `at`.
-    async fn reading(db: &EdgeDb, wet: bool, at: i64) {
+    async fn reading(db: &HubDb, wet: bool, at: i64) {
         sqlx::query(
-            "INSERT INTO devices(device_id,created_at) VALUES('node',0) ON CONFLICT DO NOTHING",
+            "INSERT INTO nodes(node_id,created_at) VALUES('node',0) ON CONFLICT DO NOTHING",
         )
         .execute(db.pool())
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO measurements(device_id,sensor_id,point,kind,value_bool,unit,quality,received_at,batch_id,origin) \
+            "INSERT INTO measurements(node_id,sensor_id,point,kind,value_bool,unit,quality,received_at,batch_id,origin) \
              VALUES('node','leak-0','tray','leak_state',?,'boolean','ok',?,?,'live')",
         )
         .bind(i64::from(wet))
@@ -665,7 +665,7 @@ mod tests {
 
     fn evidence(fresh_after: i64) -> LeakEvidence<'static> {
         LeakEvidence {
-            device_id: "node",
+            node_id: "node",
             sensor_id: "leak-0",
             point: "tray",
             fresh_after,
@@ -897,9 +897,9 @@ mod tests {
     #[tokio::test]
     async fn every_lockout_survives_a_restart() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("edge.sqlite");
+        let path = dir.path().join("hub.sqlite");
         {
-            let db = EdgeDb::connect(&path).await.unwrap();
+            let db = HubDb::connect(&path).await.unwrap();
             db.migrate().await.unwrap();
             seed(&db).await;
             latch(&db, PLANT, "leak", 10).await.unwrap();
@@ -907,7 +907,7 @@ mod tests {
             hold(&db, PLANT, "uncertain", 50_000, 30).await.unwrap();
             db.pool().close().await;
         }
-        let db = EdgeDb::connect(&path).await.unwrap();
+        let db = HubDb::connect(&path).await.unwrap();
         db.migrate().await.unwrap();
         assert_eq!(
             active(&db, PLANT, 40).await.unwrap(),

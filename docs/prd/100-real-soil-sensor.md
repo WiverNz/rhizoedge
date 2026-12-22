@@ -16,7 +16,7 @@ For this prototype, F-100-05, generic model expansion, optional compensation,
 F-100-30…32 and the full F-100-40…49 campaigns are deferred. Basic settling still
 must be observed before using a reading; use always-on power initially. M10-005
 and M10-010…012 stay open in the hardening backlog. No cloud delivery, four-week
-wait or zero-Edge-diff rule gates completion. The original detailed design below
+wait or zero-Hub-diff rule gates completion. The original detailed design below
 is retained for later scope; this section and current acceptance take precedence.
 
 See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
@@ -63,9 +63,9 @@ their untrustworthiness visible.
 ## User/system flows
 
 ```text
-operator wires probe → configures sensor type and calibration → device reboots
+operator wires probe → configures sensor type and calibration → node reboots
    → real readings replace fake ones
-   → edge sees no difference: same MQTT, same validation, same lockouts
+   → hub sees no difference: same MQTT, same validation, same lockouts
 ```
 
 Calibration:
@@ -74,7 +74,7 @@ Calibration:
 probe in air        → record raw_dry
 probe in water      → record raw_wet
 probe in known soil → optional two-point check
-   → store calibration in device config → linear mapping to VWC
+   → store calibration in node config → linear mapping to VWC
 ```
 
 ## Functional requirements
@@ -137,7 +137,7 @@ probe in known soil → optional two-point check
 F-100-40 is here rather than in M9 because it directly sets the battery energy
 budget: at a 15-minute wake interval, every extra second of warm-up is roughly 96
 extra seconds of powered sensor per day, against a daily budget measured in
-single-digit milliamp-hours ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)
+single-digit milliamp-hours ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)
 §8). Reading too early is the worse failure of the two - a probe that has not
 settled returns a *plausible* wrong value, not an obviously bad one - so the
 answer is measured, and if it turns out to be uncomfortably long that is a
@@ -183,7 +183,7 @@ Node config gains:
 No measurement-table shape change. M3 already stores narrow typed rows using
 `MeasurementKind`, `point`, numeric/boolean value, canonical `unit`, `quality`,
 sensor identity, and `calibration_ref`; `point` supports multi-probe use
-([ADR-004](../adr/004-sqlite-edge-persistence-model.md)).
+([ADR-004](../adr/004-sqlite-hub-persistence-model.md)).
 
 Calibration lives in Node config, not in the database, because it is a
 property of the physical installation and must survive a Hub rebuild.
@@ -197,7 +197,7 @@ Sensor: Uninitialised ──► Calibrating ──► Healthy ◄──┐
                                             ▼        │
                                         Unhealthy ───┘
 
-Unhealthy publishes null → edge raises SensorFault → automatic watering locked
+Unhealthy publishes null → hub raises SensorFault → automatic watering locked
 ```
 
 The Node does not decide what an unhealthy sensor *means* - it reports, and

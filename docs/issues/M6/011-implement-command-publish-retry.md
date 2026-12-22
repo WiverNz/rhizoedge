@@ -5,8 +5,8 @@
 ## Context
 
 **ADR-014 calls this the single most important paragraph in that document.**
-The edge cannot distinguish 'the publish failed' from 'it succeeded and the ack
-was lost'. Issuing a *fresh* command after a failure would make the device see
+The Hub cannot distinguish 'the publish failed' from 'it succeeded and the ack
+was lost'. Issuing a *fresh* command after a failure would make the Node see
 two distinct ids and water twice.
 
 ## Goal
@@ -22,7 +22,7 @@ Retry publication safely.
 
 ## Non-goals
 
-- Retrying the pump itself - the device never does that.
+- Retrying the pump itself - the Node never does that.
 
 ## Dependencies
 
@@ -31,11 +31,11 @@ Retry publication safely.
 
 ## Implementation notes
 
-MQTT QoS 1 redelivery of the identical payload is safe because the device
+MQTT QoS 1 redelivery of the identical payload is safe because the Node
 deduplicates on `command_id` (SAFETY-001). A new id defeats that entirely.
 
 Write the test that proves it: fail the publish twice, succeed on the third, and
-assert the device saw one `command_id` and actuated once.
+assert the Node saw one `command_id` and actuated once.
 
 A failed publish is a missed dose, which is recoverable. A double dose is not.
 
@@ -51,7 +51,7 @@ A failed publish is a missed dose, which is recoverable. A double dose is not.
 ## Verification
 
 ```bash
-cargo test -p edge-controller command::retry
+cargo test -p rhizo-hub command::retry
 cargo test safety_001
 ```
 
@@ -69,5 +69,5 @@ cargo test safety_001
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/publish.rs
+crates/hub/src/control/publish.rs
 ```

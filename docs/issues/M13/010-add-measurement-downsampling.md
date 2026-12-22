@@ -48,7 +48,7 @@ ledger (M3-015).
 ## Verification
 
 ```bash
-cargo test -p edge-controller downsample::
+cargo test -p rhizo-hub downsample::
 curl -s 'localhost:8080/api/v1/plants/monstera-01/measurements?resolution=hour' | jq
 ```
 
@@ -65,8 +65,8 @@ curl -s 'localhost:8080/api/v1/plants/monstera-01/measurements?resolution=hour' 
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/retention.rs
-migrations/edge/0005_downsampling.sql
+crates/hub/src/retention.rs
+migrations/hub/0005_downsampling.sql
 ```
 
 ## Progress, 2026-12-20

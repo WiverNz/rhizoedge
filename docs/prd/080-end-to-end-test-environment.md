@@ -43,7 +43,7 @@ time. Without accelerated time, an end-to-end suite is not something anyone runs
 developer / CI
      │
      ├─ docker compose -f deploy/docker-compose.yml up --build
-     │     → mosquitto, device-simulator, edge-controller, cloud-api, postgres
+     │     → mosquitto, node-simulator, rhizo-hub, cloud-api, postgres
      │     → curl localhost:8080/api/v1/overview
      │
      └─ ./scripts/run-scenarios.sh
@@ -119,7 +119,7 @@ docker compose -f deploy/docker-compose.yml down -v
 
 Scenario-runner interfaces: the Hub REST API
 ([http-api-boundaries.md](../protocol/http-api-boundaries.md) §2), the simulator
-control API ([PRD 020](020-device-simulator.md)), the Docker API for
+control API ([PRD 020](020-node-simulator.md)), the Docker API for
 stop/start, and direct SQLite/PostgreSQL reads for assertions.
 
 ## Data model
@@ -171,7 +171,7 @@ The two scenarios that justify the milestone on their own:
 
 - **SCEN-061** (`safety_009_decisions_identical_with_cloud_down`) - the same
   seeded run with the cloud up and down produces identical command sequences.
-  This is the strongest single statement the project can make about edge-first
+  This is the strongest single statement the project can make about Hub-first
   correctness.
 - **SCEN-051** (restart mid-command) - proves SAFETY-010 across real process
   boundaries rather than in a simulated restart.
@@ -201,7 +201,7 @@ once during M8 acceptance:
 | Mutation | Expected failing scenario |
 |---|---|
 | remove the leak check from the gate | SCEN-040 |
-| use `device_time_ms` for staleness | SCEN-022 / SCEN-070 |
+| use `node_time_ms` for staleness | SCEN-022 / SCEN-070 |
 | make the outbox drain blocking | SCEN-060 |
 | re-publish commands on restart | SCEN-051 |
 | use a calendar day for the cap | SCEN-034 |

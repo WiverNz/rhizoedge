@@ -23,7 +23,7 @@ Validate profiles against internal coherence and firmware hard limits.
 
 ## Non-goals
 
-- Runtime clamping - that is the device's job (M1-009).
+- Runtime clamping - that is the Node's job (M1-009).
 
 ## Dependencies
 

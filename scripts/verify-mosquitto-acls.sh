@@ -10,10 +10,10 @@
 #
 #   1. an anonymous client is refused
 #   2. a wrong password is refused
-#   3. a device can use its own rhizo/v1/devices/{device_id}/# subtree
-#   4. a device is DENIED another device's subtree
+#   3. a Node can use its own rhizo/v1/nodes/{node_id}/# subtree
+#   4. a Node is DENIED another Node's subtree
 #
-#   plus: the edge account can subscribe across the whole fleet
+#   plus: the Hub account can subscribe across the whole fleet
 #
 # Usage:
 #
@@ -28,7 +28,7 @@ set -uo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="${ENV_FILE:-$repo_root/.env}"
 host="${MQTT_HOST:-localhost}"
-# No default: this publishes test messages, and 1883 may serve a real Edge.
+# No default: this publishes test messages, and 1883 may serve a real Hub.
 port="${MQTT_PORT:?run it through scripts/test-broker.sh}"
 image="${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}"
 
@@ -48,18 +48,18 @@ get() {
     printf '%s' "$value"
 }
 
-EDGE_USER="$(get MQTT_USERNAME)"
-EDGE_PASS="$(get MQTT_PASSWORD)"
-P1="$(get RHIZO_DEVICE_PLANT_NODE_01_PASSWORD)"
+HUB_USER="$(get MQTT_USERNAME)"
+HUB_PASS="$(get MQTT_PASSWORD)"
+P1="$(get RHIZO_NODE_01_PASSWORD)"
 
-D1=plant-node-01
-D2=plant-node-02
+D1=node-01
+D2=node-02
 
 passed=0
 failed=0
 
 # `--network host` so the client reaches the published broker port the same way
-# a device on the LAN would. `-W`/timeouts keep a refused connection from
+# a Node on the LAN would. `-W`/timeouts keep a refused connection from
 # hanging the script.
 mq() {
     docker run --rm --network host "$image" "$@" 2>&1
@@ -111,14 +111,14 @@ expect_denied() {
 #
 # MQTT v5 carries reason code 0x87 (Not authorized) in the PUBACK. That is the
 # broker's actual answer, so `-V 5` is used and the output is what is asserted.
-publish_as_device() {
+publish_as_node() {
     mq mosquitto_pub -V 5 -h "$host" -p "$port" -u "$D1" -P "$P1" \
         -t "$1" -m '{"v":1}' -q 1
 }
 
 expect_publish_denied() {
     local what="$1" topic="$2" out
-    out="$(publish_as_device "$topic")"
+    out="$(publish_as_node "$topic")"
     if echo "$out" | grep -qiE "not authoris|not authorized"; then
         echo "  PASS  $what"
         passed=$((passed + 1))
@@ -140,19 +140,19 @@ expect_denied "anonymous subscribe is refused" \
 expect_denied "a wrong password is refused" \
     "not authoris|not authorized|Connection Refused|refused" \
     mq mosquitto_pub -h "$host" -p "$port" -u "$D1" -P "definitely-not-the-password" \
-        -t "rhizo/v1/devices/$D1/telemetry" -m '{}' -q 1
+        -t "rhizo/v1/nodes/$D1/telemetry" -m '{}' -q 1
 
-expect_ok "the edge account connects" \
-    mq mosquitto_sub -h "$host" -p "$port" -u "$EDGE_USER" -P "$EDGE_PASS" \
-        -t 'rhizo/v1/devices/+/#' -C 1 -W 2 -E
+expect_ok "the hub account connects" \
+    mq mosquitto_sub -h "$host" -p "$port" -u "$HUB_USER" -P "$HUB_PASS" \
+        -t 'rhizo/v1/nodes/+/#' -C 1 -W 2 -E
 
 echo
-echo "2. per-device topic isolation (the %u pattern)"
+echo "2. per-node topic isolation (the %u pattern)"
 # The mirror image of the denial check, run the same way: without it, a broker
 # that refused *everything* would score a clean pass on the denial tests.
 expect_publish_allowed() {
     local what="$1" topic="$2" out
-    out="$(publish_as_device "$topic")"
+    out="$(publish_as_node "$topic")"
     if echo "$out" | grep -qiE "not authoris|not authorized|Error"; then
         echo "  FAIL  $what"
         echo "        expected acceptance, got: $out"
@@ -164,19 +164,19 @@ expect_publish_allowed() {
 }
 
 expect_publish_allowed "$D1 publishes to its OWN telemetry topic" \
-    "rhizo/v1/devices/$D1/telemetry"
+    "rhizo/v1/nodes/$D1/telemetry"
 
 expect_ok "$D1 subscribes to its OWN command topic" \
     mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
-        -t "rhizo/v1/devices/$D1/commands/water" -C 1 -W 2 -E
+        -t "rhizo/v1/nodes/$D1/commands/water" -C 1 -W 2 -E
 
 expect_publish_denied "$D1 is DENIED publishing into ${D2}'s subtree" \
-    "rhizo/v1/devices/$D2/telemetry"
+    "rhizo/v1/nodes/$D2/telemetry"
 
 expect_denied "$D1 is DENIED subscribing to ${D2}'s subtree" \
     "not authoris|not authorized|denied|Timed out|Error" \
     mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
-        -t "rhizo/v1/devices/$D2/telemetry" -C 1 -W 3
+        -t "rhizo/v1/nodes/$D2/telemetry" -C 1 -W 3
 
 expect_denied "$D1 is DENIED the fleet-wide wildcard" \
     "not authoris|not authorized|denied|Timed out|Error" \

@@ -1,7 +1,7 @@
 //! Derived environment figures: VPD, DLI and energy.
 //!
-//! Pure functions over readings Edge already stores. Nothing here is sent to a
-//! device or used by the irrigation gate.
+//! Pure functions over readings Hub already stores. Nothing here is sent to a
+//! Node or used by the irrigation gate.
 //!
 //! # Assumptions
 //!

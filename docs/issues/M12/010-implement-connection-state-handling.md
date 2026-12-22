@@ -52,7 +52,7 @@ broker is unreachable', which is actionable.
 ## Verification
 
 ```bash
-cd ui/rhizo-ui && cargo tauri dev   # then stop the edge
+cd ui/rhizo-ui && cargo tauri dev   # then stop the hub
 ```
 
 ## Tests required

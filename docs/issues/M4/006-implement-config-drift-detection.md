@@ -1,6 +1,6 @@
 # Issue M4-006 - Implement configuration drift detection
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-001
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-001
 
 ## Context
 
@@ -9,13 +9,13 @@ design exists to prevent. Desired versus applied must be visible.
 
 ## Goal
 
-Detect and surface a device not running its intended configuration.
+Detect and surface a Node not running its intended configuration.
 
 ## Scope
 
 - Compare `desired_config_version` with `applied_config_version`
 - Raise `config_drift` after two telemetry intervals of disagreement
-- Expose `drift` in the device API
+- Expose `drift` in the Node API
 - Clear the condition when the versions match
 
 ## Non-goals
@@ -29,9 +29,9 @@ Detect and surface a device not running its intended configuration.
 ## Implementation notes
 
 The two-interval grace period avoids flagging the normal window between
-publishing a config and the device applying it.
+publishing a config and the Node applying it.
 
-Drift is a warning, not a lockout - a device on an older telemetry interval is
+Drift is a warning, not a lockout - a Node on an older telemetry interval is
 still reporting truthfully. The value is in the operator knowing.
 
 ## Acceptance criteria
@@ -40,12 +40,12 @@ still reporting truthfully. The value is in the operator knowing.
 - [x] A mismatch persisting beyond two intervals raises `config_drift`.
 - [x] A brief mismatch during application does not raise it.
 - [x] The condition clears when versions match.
-- [x] `drift` is exposed in the device API.
+- [x] `drift` is exposed in the Node API.
 
 ## Verification
 
 ```bash
-cargo test -p edge-controller device::drift
+cargo test -p rhizo-hub node::drift
 ```
 
 ## Tests required
@@ -61,5 +61,5 @@ cargo test -p edge-controller device::drift
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/device/config_drift.rs
+crates/hub/src/node/config_drift.rs
 ```

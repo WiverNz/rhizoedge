@@ -5,75 +5,89 @@ use core::{fmt, str::FromStr};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use uuid::Uuid;
 
-/// A device-scoped identifier with the MQTT-safe grammar from ADR-012.
+/// A Node-scoped identifier with the MQTT-safe grammar from ADR-012.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct DeviceId(String);
+pub struct NodeId(String);
 
-/// Why a [`DeviceId`] was rejected.
+/// Why a [`NodeId`] was rejected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DeviceIdError {
+pub enum NodeIdError {
     TooShort,
     TooLong,
     InvalidCharacter,
     InvalidBoundary,
 }
 
-impl DeviceId {
+impl NodeId {
     /// Validates and constructs an identifier. This is the only constructor.
-    pub fn parse(value: &str) -> Result<Self, DeviceIdError> {
+    pub fn parse(value: &str) -> Result<Self, NodeIdError> {
         let len = value.len();
         if len < 3 {
-            return Err(DeviceIdError::TooShort);
+            return Err(NodeIdError::TooShort);
         }
         if len > 32 {
-            return Err(DeviceIdError::TooLong);
+            return Err(NodeIdError::TooLong);
         }
         if !value
             .bytes()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         {
-            return Err(DeviceIdError::InvalidCharacter);
+            return Err(NodeIdError::InvalidCharacter);
         }
         if value.starts_with('-') || value.ends_with('-') {
-            return Err(DeviceIdError::InvalidBoundary);
+            return Err(NodeIdError::InvalidBoundary);
         }
         Ok(Self(value.to_string()))
     }
+
+    /// The environment variable that holds this Node's broker password:
+    /// `RHIZO_<NORMALIZED_NODE_ID>_PASSWORD`, the full id in upper case with
+    /// `-` replaced by `_`.
+    ///
+    /// Two ids never share a variable, because the grammar has neither `_` nor
+    /// upper case. `scripts/node-accounts.sh` holds the same rule for the shell.
+    #[must_use]
+    pub fn password_env_var(&self) -> String {
+        alloc::format!(
+            "RHIZO_{}_PASSWORD",
+            self.0.to_ascii_uppercase().replace('-', "_")
+        )
+    }
 }
-impl AsRef<str> for DeviceId {
+impl AsRef<str> for NodeId {
     fn as_ref(&self) -> &str {
         &self.0
     }
 }
-impl fmt::Display for DeviceId {
+impl fmt::Display for NodeId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
-impl FromStr for DeviceId {
-    type Err = DeviceIdError;
+impl FromStr for NodeId {
+    type Err = NodeIdError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::parse(s)
     }
 }
-impl Serialize for DeviceId {
+impl Serialize for NodeId {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         s.serialize_str(&self.0)
     }
 }
-impl<'de> Deserialize<'de> for DeviceId {
+impl<'de> Deserialize<'de> for NodeId {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
-        Self::parse(&s).map_err(|_| de::Error::custom("invalid device id"))
+        Self::parse(&s).map_err(|_| de::Error::custom("invalid Node id"))
     }
 }
-impl fmt::Display for DeviceIdError {
+impl fmt::Display for NodeIdError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid device id: {self:?}")
+        write!(f, "invalid Node id: {self:?}")
     }
 }
 #[cfg(feature = "std")]
-impl std::error::Error for DeviceIdError {}
+impl std::error::Error for NodeIdError {}
 
 /// Minimal randomness source accepted by UUID generators without tying the
 /// contract to an operating-system RNG.
@@ -129,8 +143,8 @@ mod tests {
     use proptest::prelude::*;
     #[test]
     fn boundaries_and_adversarial_values() {
-        for valid in ["abc", "plant-node-01", "a123456789012345678901234567890b"] {
-            assert!(DeviceId::parse(valid).is_ok());
+        for valid in ["abc", "node-01", "a123456789012345678901234567890b"] {
+            assert!(NodeId::parse(valid).is_ok());
         }
         for invalid in [
             "x/#",
@@ -141,18 +155,39 @@ mod tests {
             "a123456789012345678901234567890bc",
             "-abc",
             "abc-",
-            "plant node",
+            "Node",
             "a/b",
         ] {
-            assert!(DeviceId::parse(invalid).is_err(), "{invalid}");
+            assert!(NodeId::parse(invalid).is_err(), "{invalid}");
+        }
+    }
+    #[test]
+    fn the_password_variable_is_the_whole_normalized_id() {
+        for (id, variable) in [
+            ("node-01", "RHIZO_NODE_01_PASSWORD"),
+            ("battery-node-01", "RHIZO_BATTERY_NODE_01_PASSWORD"),
+            ("plant-node-579814", "RHIZO_PLANT_NODE_579814_PASSWORD"),
+        ] {
+            assert_eq!(NodeId::parse(id).unwrap().password_env_var(), variable);
+        }
+    }
+    proptest! {
+        /// The variable leads back to exactly one Node ID, and none can produce
+        /// the `__<KEY>` ending of a program's own setting.
+        #[test]
+        fn password_variables_never_collide(id in "[a-z0-9][a-z0-9-]{1,30}[a-z0-9]") {
+            let variable = NodeId::parse(&id).unwrap().password_env_var();
+            prop_assert!(!variable.ends_with("__PASSWORD"));
+            let middle = &variable["RHIZO_".len()..variable.len() - "_PASSWORD".len()];
+            prop_assert_eq!(middle.to_ascii_lowercase().replace('_', "-"), id);
         }
     }
     #[test]
     fn serde_validates() {
-        assert!(serde_json::from_str::<DeviceId>("\"x/#\"").is_err());
-        let id = DeviceId::parse("node-01").unwrap();
+        assert!(serde_json::from_str::<NodeId>("\"x/#\"").is_err());
+        let id = NodeId::parse("node-01").unwrap();
         assert_eq!(
-            serde_json::from_str::<DeviceId>(&serde_json::to_string(&id).unwrap()).unwrap(),
+            serde_json::from_str::<NodeId>(&serde_json::to_string(&id).unwrap()).unwrap(),
             id
         );
     }
@@ -171,5 +206,5 @@ mod tests {
         assert!(early < late);
         assert_eq!(early.as_uuid().get_version_num(), 7);
     }
-    proptest! { #[test] fn forbidden_characters_fail(s in "[a-z0-9-]{0,20}", bad in prop_oneof![Just('/'),Just('+'),Just('#'),Just('A')]) { let candidate=format!("a{s}{bad}z"); prop_assert!(DeviceId::parse(&candidate).is_err()); } }
+    proptest! { #[test] fn forbidden_characters_fail(s in "[a-z0-9-]{0,20}", bad in prop_oneof![Just('/'),Just('+'),Just('#'),Just('A')]) { let candidate=format!("a{s}{bad}z"); prop_assert!(NodeId::parse(&candidate).is_err()); } }
 }

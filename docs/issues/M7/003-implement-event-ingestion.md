@@ -14,7 +14,7 @@ Accept event batches idempotently with per-event results.
 
 ## Scope
 
-- `POST /api/v1/edges/{edge_id}/events`, batch <= 500 and <= 5 MiB
+- `POST /api/v1/hubs/{hub_id}/events`, batch <= 500 and <= 5 MiB
 - **HTTP 200 with per-event results even on partial failure**
 - `accepted | duplicate | rejected` per event
 - One transaction per batch with `ON CONFLICT DO NOTHING`
@@ -34,7 +34,7 @@ Accept event batches idempotently with per-event results.
 
 Storing unknown kinds in the ledger while reporting them as rejected is the
 behaviour that guarantees history is never lost to a cloud that is behind the
-edge's version. The projection can be added later and the data reprojected.
+Hub's version. The projection can be added later and the data reprojected.
 
 Rejecting the batch on one bad event would block the queue behind it forever -
 the exact failure the per-event design prevents.
@@ -53,7 +53,7 @@ the exact failure the per-event design prevents.
 
 ```bash
 cargo test -p cloud-api ingest::
-curl -s -X POST localhost:8081/api/v1/edges/home-01/events -d @batch.json | jq
+curl -s -X POST localhost:8081/api/v1/hubs/home-01/events -d @batch.json | jq
 ```
 
 ## Tests required

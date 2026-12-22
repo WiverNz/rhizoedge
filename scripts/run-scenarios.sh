@@ -12,9 +12,9 @@
 # Because that command cannot work here, and the reason is structural rather
 # than incidental. `--abort-on-container-exit` tears the project down the moment
 # **any** container exits - and stopping containers is what a third of these
-# scenarios *do*. SCEN-051 kills the edge between a publish and the row that
+# scenarios *do*. SCEN-051 kills the Hub between a publish and the row that
 # records it; SCEN-012 restarts the broker; SCEN-060 stops the cloud for a whole
-# scenario; and the harness stops the edge and the simulator between every pair
+# scenario; and the harness stops the Hub and the simulator between every pair
 # of scenarios to give each one a clean database. Under that flag the first such
 # stop ends the run, and the runner is SIGKILLed mid-scenario with exit 137 -
 # which looks like a scenario failure and is not one.

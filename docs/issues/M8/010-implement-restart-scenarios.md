@@ -1,4 +1,4 @@
-# Issue M8-010 - Implement the edge restart scenarios
+# Issue M8-010 - Implement the Hub restart scenarios
 
 **Milestone:** M8 · **PRD:** [PRD 080](../../prd/080-end-to-end-test-environment.md) · **Depends on:** M8-006
 
@@ -13,13 +13,13 @@ Prove restart safety end to end.
 
 ## Scope
 
-- SCEN-051 kill the edge immediately after a command publish, restart, verify no replay
+- SCEN-051 kill the Hub immediately after a command publish, restart, verify no replay
 - Verify the late result is matched to the existing `command_id`
 - Verify exactly one watering event and one daily-total contribution
 
 ## Non-goals
 
-- Device restart (M9).
+- Node restart (M9).
 
 ## Dependencies
 
@@ -27,7 +27,7 @@ Prove restart safety end to end.
 
 ## Implementation notes
 
-Timing the kill precisely is the hard part. Use a fault hook in the edge that
+Timing the kill precisely is the hard part. Use a fault hook in the Hub that
 exits immediately after the publish returns, rather than trying to race it
 externally - an unreliable kill produces an unreliable test.
 
@@ -36,7 +36,7 @@ process lifetimes.
 
 ## Acceptance criteria
 
-- [x] The edge is killed reliably after publish, before the result.
+- [x] The Hub is killed reliably after publish, before the result.
 - [x] **No second command is published after restart.**
 - [x] The late result matches the existing `command_id`.
 - [x] Exactly one watering event exists.

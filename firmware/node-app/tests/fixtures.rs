@@ -6,7 +6,7 @@
 //! firmware depends on the contract crate with `default-features = false`, so
 //! this asserts that the corpus decodes without the `std` feature's
 //! conveniences and against exactly the dependency set that is compiled into a
-//! device.
+//! Node.
 //!
 //! Every payload is decoded as its **concrete type**, never as
 //! `serde_json::Value`. That is the whole point: renaming a field turns this
@@ -26,8 +26,8 @@ use std::path::{Path, PathBuf};
 
 use rhizo_mqtt_contract::Envelope;
 use rhizo_mqtt_contract::payload::{
-    ActuatorState, CommandResult, CommandResultAck, DeviceConfig, DeviceEventBatch, DeviceStatus,
-    EdgeTime, EventAck, OfflinePolicySet, TelemetryBatch, WaterCommand,
+    ActuatorState, CommandResult, CommandResultAck, EventAck, HubTime, NodeConfig, NodeEventBatch,
+    NodeStatus, OfflinePolicySet, TelemetryBatch, WaterCommand,
 };
 
 fn corpus() -> PathBuf {
@@ -73,19 +73,19 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<CommandResult>("command-result.json");
     decodes::<rhizo_mqtt_contract::payload::TareCommand>("command-tare.json");
     decodes::<WaterCommand>("command-water.json");
-    decodes::<DeviceConfig>("config-battery-mode.json");
-    decodes::<DeviceConfig>("config.json");
-    decodes::<EdgeTime>("edge-time.json");
+    decodes::<NodeConfig>("config-battery-mode.json");
+    decodes::<NodeConfig>("config.json");
+    decodes::<HubTime>("hub-time.json");
     decodes::<EventAck>("event-ack-first.json");
     decodes::<EventAck>("event-ack.json");
-    decodes::<DeviceEventBatch>("events-replay-gap.json");
-    decodes::<DeviceEventBatch>("events-replay-prefix.json");
-    decodes::<DeviceEventBatch>("events.json");
+    decodes::<NodeEventBatch>("events-replay-gap.json");
+    decodes::<NodeEventBatch>("events-replay-prefix.json");
+    decodes::<NodeEventBatch>("events.json");
     decodes::<OfflinePolicySet>("policy-disabled.json");
     decodes::<OfflinePolicySet>("policy-enabled.json");
-    decodes::<DeviceStatus>("status-monitoring-only.json");
-    decodes::<DeviceStatus>("status-sleeping.json");
-    decodes::<DeviceStatus>("status-with-capabilities.json");
+    decodes::<NodeStatus>("status-monitoring-only.json");
+    decodes::<NodeStatus>("status-sleeping.json");
+    decodes::<NodeStatus>("status-with-capabilities.json");
     decodes::<TelemetryBatch>("telemetry-batch.json");
     decodes::<TelemetryBatch>("telemetry-buffered.json");
     decodes::<TelemetryBatch>("telemetry-battery-kinds.json");

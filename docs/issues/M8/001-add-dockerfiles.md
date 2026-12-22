@@ -9,7 +9,7 @@ reproducibly and small enough to rebuild often during development.
 
 ## Goal
 
-Containerise the edge controller, simulator, and cloud API.
+Containerise the Hub, simulator, and cloud API.
 
 ## Scope
 
@@ -49,8 +49,8 @@ rebuilt on every change during M8 development.
 
 ```bash
 docker compose build
-docker compose up -d edge-controller && docker compose stop edge-controller
-docker compose logs edge-controller | grep 'graceful shutdown'
+docker compose up -d hub && docker compose stop hub
+docker compose logs hub | grep 'graceful shutdown'
 ```
 
 ## Tests required
@@ -65,7 +65,7 @@ docker compose logs edge-controller | grep 'graceful shutdown'
 ## Files likely affected
 
 ```text
-deploy/edge/Dockerfile
+deploy/hub/Dockerfile
 deploy/cloud/Dockerfile
 deploy/simulator/Dockerfile
 .dockerignore

@@ -4,8 +4,8 @@
 
 ## Context
 
-The edge authors the policy a device may act on alone
-([ADR-015](../../adr/015-device-offline-autonomy.md)). A policy the edge cannot
+The Hub authors the policy a Node may act on alone
+([ADR-015](../../adr/015-node-offline-autonomy.md)). A policy the Hub cannot
 evaluate is a policy it must not publish, which is why `rhizo-domain` links
 `rhizo-policy`.
 
@@ -17,15 +17,15 @@ Let an operator define an offline policy, and validate it before it can be publi
 
 - Derive a candidate `OfflinePolicy` from the plant's bindings and measurement policies
 - Validate with `rhizo-policy` plus the contract's hard limits
-- Reject: no actuator binding; no control binding; dose above the hard limit; incoherent hysteresis; window exceeding the device daily cap
+- Reject: no actuator binding; no control binding; dose above the hard limit; incoherent hysteresis; window exceeding the Node daily cap
 - Persist to `offline_policies` with a monotonic `policy_version`
 - `enabled` defaults to **false**
 - REST endpoints to read, update, enable, and disable
 
 ## Non-goals
 
-- Publishing to the device (M6-013 family).
-- Device-side handling (M2-016, M9-015).
+- Publishing to the Node (M6-013 family).
+- Node-side handling (M2-016, M9-015).
 
 ## Dependencies
 
@@ -34,8 +34,8 @@ Let an operator define an offline policy, and validate it before it can be publi
 
 ## Implementation notes
 
-Validating with the **same crate the device will use** is the point. If the edge
-validated with its own rules, it could publish a policy the device then rejects,
+Validating with the **same crate the Node will use** is the point. If the Hub
+validated with its own rules, it could publish a policy the Node then rejects,
 leaving a plant with autonomy that silently never activates.
 
 A plant with no `ActuatorBinding` cannot have an offline policy at all - reject
@@ -43,7 +43,7 @@ at authoring time with a specific message rather than letting an operator
 configure autonomy that can never run (SAFETY-018).
 
 `enabled` defaults false. Creating a policy is not the same act as authorising a
-device to water unsupervised, and the two should require separate decisions.
+Node to water unsupervised, and the two should require separate decisions.
 
 ## Acceptance criteria
 
@@ -59,7 +59,7 @@ device to water unsupervised, and the two should require separate decisions.
 
 ```bash
 cargo test -p rhizo-domain offline_policy::
-cargo test -p edge-controller api::offline_policy
+cargo test -p rhizo-hub api::offline_policy
 ```
 
 ## Tests required
@@ -77,5 +77,5 @@ cargo test -p edge-controller api::offline_policy
 
 ```text
 crates/domain/src/offline_policy.rs
-crates/edge-controller/src/api/offline_policy.rs
+crates/hub/src/api/offline_policy.rs
 ```

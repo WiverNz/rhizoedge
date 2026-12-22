@@ -32,7 +32,7 @@ Provide the shared observability wiring every binary uses.
 ## Implementation notes
 
 JSON in production, pretty in development, selected by
-`RHIZO_EDGE__LOG__FORMAT`. The subscriber must be structured so an OTel layer
+`RHIZO_HUB__LOG__FORMAT`. The subscriber must be structured so an OTel layer
 could be added later without touching call sites.
 
 Metric names live as constants in one module so a typo is a compile error rather
@@ -51,7 +51,7 @@ explicit that metrics are added when a real question needs them.
 
 ```bash
 cargo test -p rhizo-telemetry
-RHIZO_EDGE__LOG__FORMAT=json cargo run -p edge-controller | head -3 | jq .
+RHIZO_HUB__LOG__FORMAT=json cargo run -p rhizo-hub | head -3 | jq .
 ```
 
 ## Tests required

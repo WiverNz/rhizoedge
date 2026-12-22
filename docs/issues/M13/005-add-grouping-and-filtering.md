@@ -57,6 +57,6 @@ curl -s 'localhost:8080/api/v1/plants?group=bedroom&locked=true' | jq
 ## Files likely affected
 
 ```text
-migrations/edge/0003_plant_groups.sql
-crates/edge-controller/src/api/plants.rs
+migrations/hub/0003_plant_groups.sql
+crates/hub/src/api/plants.rs
 ```

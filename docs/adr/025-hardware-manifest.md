@@ -13,7 +13,7 @@ commands they support. Hardware facts live in three unlinked lists.
 
 ## Decision
 
-1. Extend `device.status` with optional manifest fields. No new retained topic.
+1. Extend `node.status` with optional manifest fields. No new retained topic.
 2. Add one machine-readable catalog in the repository, keyed by the firmware's
    adapter key. The inventory and Bench Wiring refer to that key.
 3. Report evidence as `detected`, `responding`, `configured` or `not_verifiable`.
@@ -30,6 +30,6 @@ and full plug and play. Reasons are in the design document.
 ## Consequences
 
 - Additive within MQTT v1. Old firmware keeps working with less detail.
-- `device.status` grows. Its size must be measured against the MQTT buffer of
+- `node.status` grows. Its size must be measured against the MQTT buffer of
   each firmware before release.
 - Discovery finds candidates. A person still confirms the hardware.

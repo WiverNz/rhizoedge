@@ -36,14 +36,14 @@ pub struct BootOutcome {
     pub identity: BootIdentity,
     /// Whether the persisted state was absent or unreadable.
     ///
-    /// A fresh start is logged and reported as an `nvs_reset` device event. It
-    /// does **not** block boot - a device that refuses to start because its
-    /// flash is damaged is a device that needs a visit - but nothing in it is
-    /// trusted either: an empty dedup ring means the device has no evidence
+    /// A fresh start is logged and reported as an `nvs_reset` Node event. It
+    /// does **not** block boot - a Node that refuses to start because its
+    /// flash is damaged is a Node that needs a visit - but nothing in it is
+    /// trusted either: an empty dedup ring means the Node has no evidence
     /// about past commands, and the caller treats that as a reason to refuse
     /// autonomous actuation, not as a clean slate.
     pub nvs_reset: bool,
-    /// A dose that was in flight when the device reset.
+    /// A dose that was in flight when the Node reset.
     pub interrupted: Option<CommandResult>,
 }
 

@@ -1,5 +1,5 @@
 //! REST reads and the few browser services the dashboard needs.
-use crate::i18n::{edge_error, t};
+use crate::i18n::{hub_error, t};
 use crate::plot::{formatted, zone_label};
 pub use gloo_net::http::Method;
 use gloo_net::http::Request;
@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{RequestCache, RequestCredentials, RequestMode};
 
-pub const EDGE: &str = match option_env!("RHIZO_UI_EDGE") {
+pub const HUB: &str = match option_env!("RHIZO_UI_HUB") {
     Some(url) => url,
     None => "http://127.0.0.1:18080",
 };
@@ -18,7 +18,7 @@ pub const EDGE: &str = match option_env!("RHIZO_UI_EDGE") {
 pub enum Failure {
     /// No response could be read.
     Connection(String),
-    /// The route does not exist, as on an older Edge.
+    /// The route does not exist, as on an older Hub.
     NoRoute,
     Message(String),
 }
@@ -36,10 +36,10 @@ impl Failure {
 // distinguishes a reachable host from an outright connection failure.
 // Never read telemetry with this mode.
 async fn connection_error() -> String {
-    if EDGE.is_empty() {
+    if HUB.is_empty() {
         return t("connection").into();
     }
-    let probe = Request::get(&format!("{EDGE}/health/live"))
+    let probe = Request::get(&format!("{HUB}/health/live"))
         .mode(RequestMode::NoCors)
         .credentials(RequestCredentials::Omit)
         .cache(RequestCache::NoStore)
@@ -49,12 +49,12 @@ async fn connection_error() -> String {
         let origin = window().location().origin().unwrap_or_default();
         msg!("cors", origin)
     } else {
-        msg!("network", EDGE)
+        msg!("network", HUB)
     }
 }
 
 async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
-    let url = format!("{EDGE}/api/v1{path}");
+    let url = format!("{HUB}/api/v1{path}");
     let Ok(response) = Request::get(&url).cache(RequestCache::NoStore).send().await else {
         return Err(Failure::Connection(connection_error().await));
     };
@@ -64,16 +64,16 @@ async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
 async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Response, Failure> {
     match response.status() {
         200 | 201 | 202 | 204 => Ok(response),
-        502..=504 if EDGE.is_empty() => Err(Failure::Connection(t("proxy").into())),
+        502..=504 if HUB.is_empty() => Err(Failure::Connection(t("proxy").into())),
         408 => Err(Failure::Message(t("slow").into())),
         status => {
-            // Edge explains its own errors. A missing route has no such body.
+            // Hub explains its own errors. A missing route has no such body.
             let body = response.json::<serde_json::Value>().await.ok();
             let message = body.as_ref().and_then(|b| b["error"]["message"].as_str());
             Err(match (status, message) {
                 (404, None) => Failure::NoRoute,
                 (_, Some(message)) => {
-                    Failure::Message(format!("{}: {}", t("hub"), edge_error(message)))
+                    Failure::Message(format!("{}: {}", t("hub"), hub_error(message)))
                 }
                 _ => Failure::Message(msg!("http", status)),
             })
@@ -81,13 +81,13 @@ async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Re
     }
 }
 
-/// Changes something under `/devices`: an annotation or a light setting.
+/// Changes something under `/nodes`: an annotation or a light setting.
 pub async fn write(
     method: Method,
     path: &str,
     body: Option<serde_json::Value>,
 ) -> Result<(), String> {
-    write_path(method, &format!("/devices{path}"), body).await
+    write_path(method, &format!("/nodes{path}"), body).await
 }
 
 /// The only requests here that are not reads.
@@ -97,7 +97,7 @@ pub async fn write_path(
     body: Option<serde_json::Value>,
 ) -> Result<(), String> {
     use futures::future::{Either, select};
-    let url = format!("{EDGE}/api/v1{path}");
+    let url = format!("{HUB}/api/v1{path}");
     let request = async {
         let request = gloo_net::http::RequestBuilder::new(&url).method(method);
         let request = match &body {
@@ -116,7 +116,7 @@ pub async fn write_path(
     }
 }
 
-/// Empty where the browser offers none. Edge then chooses the id.
+/// Empty where the browser offers none. Hub then chooses the id.
 pub fn random_id() -> String {
     window()
         .crypto()
@@ -124,9 +124,9 @@ pub fn random_id() -> String {
         .unwrap_or_default()
 }
 
-/// Reads a path under `/devices`.
+/// Reads a path under `/nodes`.
 pub async fn get<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Failure> {
-    get_path(&format!("/devices{path}"), limit_ms).await
+    get_path(&format!("/nodes{path}"), limit_ms).await
 }
 
 pub async fn get_path<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<T, Failure> {
@@ -147,7 +147,7 @@ pub async fn get_path<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<
 /// Fetches a file before saving it, so an error appears in the page instead of
 /// replacing it. This also works for the cross-origin desktop build.
 pub async fn download(path: &str, name: &str) -> Result<(), String> {
-    let response = send(&format!("/devices{path}"))
+    let response = send(&format!("/nodes{path}"))
         .await
         .map_err(Failure::text)?;
     let failed = |_: JsValue| t("download").to_owned();

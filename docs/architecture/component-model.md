@@ -17,8 +17,8 @@ firmware interchangeable.
 | `rhizo-telemetry` | `crates/telemetry` | lib (tracing/metrics) | M0 |
 | `rhizo-cloud-client` | `crates/cloud-client` | lib (HTTP) | M7 |
 | `rhizo-testkit` | `crates/testkit` | lib (test support) | M0 |
-| `edge-controller` | `crates/edge-controller` | bin | M3 |
-| `device-simulator` | `crates/device-simulator` | bin | M2 |
+| `rhizo-hub` | `crates/hub` | bin | M3 |
+| `node-simulator` | `crates/node-simulator` | bin | M2 |
 | `cloud-api` | `crates/cloud-api` | bin | M7 |
 | `esp32-node` | `firmware/esp32-node` | bin (separate workspace) | M9 |
 | `rhizo-ui` | `ui/rhizo-ui` | Tauri app (separate workspace) | M12 |
@@ -30,7 +30,7 @@ Rationale for these boundaries is in [ADR-001](../adr/001-rust-workspace-and-cra
 ## 2. `rhizo-mqtt-contract` - the shared wire contract
 
 One of two firmware-facing shared crates. `rhizo-mqtt-contract` is shared by the
-Edge Controller, Device Simulator, and ESP32 firmware; `rhizo-policy` is the
+Hub, Node Simulator, and ESP32 firmware; `rhizo-policy` is the
 second shared crate and owns the restricted offline evaluator.
 
 Owns:
@@ -40,7 +40,7 @@ Owns:
   policy, time, commands/results, offline events, and both acknowledgements
   (`event.ack` and `command.result.ack`)
 - topic grammar: building and parsing `rhizo/v1/...` topics
-- `DeviceId` newtype and its validation grammar
+- `NodeId` newtype and its validation grammar
 - protocol version constant and compatibility rules
 - hard limits, measurement metadata, and the shared commanded-actuation validator
 
@@ -67,7 +67,7 @@ contract and its normative specification rather than being copied here. See
 ## 2b. `rhizo-policy` - the offline decision subset
 
 The **second** crate shared with the firmware
-([ADR-015](../adr/015-device-offline-autonomy.md)). It holds the deliberately
+([ADR-015](../adr/015-node-offline-autonomy.md)). It holds the deliberately
 restricted rules an isolated Node may evaluate, and nothing else.
 
 Owns:
@@ -166,7 +166,7 @@ Must never:
 Owns:
 
 - SQLite schema and embedded migrations for the Hub
-- repository types (`MeasurementRepo`, `DeviceRepo`, `PlantRepo`,
+- repository types (`MeasurementRepo`, `NodeRepo`, `PlantRepo`,
   `CommandRepo`, `OutboxRepo`, `IrrigationStateRepo`)
 - the **deduplicate-and-persist transaction**, the mechanism behind SAFETY-001
   and SAFETY-010
@@ -195,9 +195,9 @@ Deliberately small. See [ADR-010](../adr/010-observability-strategy.md).
 
 ---
 
-## 6. `device-simulator` - the reference Node
+## 6. `node-simulator` - the reference Node
 
-A host binary that behaves like an ESP32 plant node and speaks the identical
+A host binary that behaves like an ESP32 Node and speaks the identical
 protocol.
 
 Owns:
@@ -225,7 +225,7 @@ function. This is the mechanism that makes SAFETY-007 testable before hardware.
 
 ---
 
-## 7. `edge-controller` - the control plane
+## 7. `rhizo-hub` - the control plane
 
 Owns connected-mode and rich plant decisions. An isolated Node may execute
 only the persisted restricted offline policy; every actuation still ends at the
@@ -251,7 +251,7 @@ Owns:
 - irrigation execution and command lifecycle
 - **Node reachability**: the announced-sleep wake window, the overdue
   transition, and the durable command intents held for sleeping Nodes
-  ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
+  ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md))
 - local REST API and metrics endpoint
 - the cloud outbox
 
@@ -274,7 +274,7 @@ Interfaces exposed: see [docs/protocol/http-api-boundaries.md](../protocol/http-
 
 Owns:
 
-- idempotent event ingestion keyed by `(edge_id, event_id)`
+- idempotent event ingestion keyed by `(hub_id, event_id)`
 - historical storage of measurements, watering events, Node events
 - read APIs for multi-site history
 - a data model that supports many Hub instances from day one
@@ -290,7 +290,7 @@ Must never:
 
 ## 9. `rhizo-ui` - thin desktop client
 
-Tauri 2 shell + Leptos CSR frontend. Talks HTTP to the Edge Controller.
+Tauri 2 shell + Leptos CSR frontend. Talks HTTP to the Hub.
 
 Owns: presentation, charts, and user intent capture.
 
@@ -322,7 +322,7 @@ Owns:
 - boot-safe state: pump off before anything else initialises
 - power mode (`AlwaysOn` | `Battery`), the deep-sleep wake cycle, peripheral
   power rails behind a `PowerRail` trait, and checksummed RTC-retained
-  sleep-cycle accounting ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md))
+  sleep-cycle accounting ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md))
 - **the board layer** (`src/board/`): every GPIO number, pin polarity, and
   board-specific peripheral construction, behind a compile-time board profile.
   the official Espressif ESP32-C3-DEVKITM-1-N4X is the reference board; a
@@ -355,10 +355,10 @@ Must never:
 ## 11. Dependency direction
 
 ```text
-mqtt-contract ◄── policy ◄── domain ◄── storage ◄── edge-controller
+mqtt-contract ◄── policy ◄── domain ◄── storage ◄── rhizo-hub
       ▲                          ▲              │
       │                          └──────────────┤
-      ├── device-simulator                      ├── telemetry
+      ├── node-simulator                      ├── telemetry
       ├── esp32-node (no_std)                   ├── cloud-client ──► cloud-api
       └── testkit ─────────────────────────────►┘
 ```
@@ -370,4 +370,4 @@ Rules enforced by review and by `rhizo-docscheck` where mechanical:
 3. `domain` depends on `mqtt-contract` and `policy`.
 3. `storage` depends on `domain` and `mqtt-contract`.
 4. Binaries depend on libraries; libraries never depend on binaries.
-5. Nothing depends on `edge-controller` except integration tests.
+5. Nothing depends on `rhizo-hub` except integration tests.

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT through_node_seq FROM replay_progress WHERE node_id=? AND boot_id=?",
+  "describe": {
+    "columns": [
+      {
+        "name": "through_node_seq",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "replay_progress",
+            "name": "through_node_seq"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "361a9aa2162db66830b3b4ea5645b0b1e2b2d145df85bdc91e8c1b513cfdb5d3"
+}

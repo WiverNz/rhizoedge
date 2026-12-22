@@ -4,7 +4,7 @@
 
 ## Context
 
-The HTTP client the edge uses. Its error classification feeds ADR-014's
+The HTTP client the Hub uses. Its error classification feeds ADR-014's
 retry policy, so the variants must map cleanly onto Transient, Permanent, and
 rate-limited.
 

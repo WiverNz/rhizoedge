@@ -2,7 +2,7 @@
 
 > **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-device-management.md) · **Depends on:** M13-018, M12-005
+**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-018, M12-005
 
 ## Context
 
@@ -41,7 +41,7 @@ Counts and filters run in SQL, not in the browser. Use one connection state per 
 ## Verification
 
 ```bash
-cargo test -p edge-controller
+cargo test -p rhizo-hub
 ```
 
 ## Tests required
@@ -55,6 +55,6 @@ cargo test -p edge-controller
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/
+crates/hub/src/api/
 ui/rhizo-ui/src/
 ```

@@ -7,7 +7,7 @@
 **The single most important function in the project.** ADR-008 requires the
 simulator and the firmware to share one actuation gate so the simulator cannot be
 more permissive than hardware. Without it, every safety test in M6 validates a
-device that does not exist.
+Node that does not exist.
 
 ## Goal
 
@@ -16,7 +16,7 @@ Implement the ordered validation from protocol section 5.8, allocation-free and 
 ## Scope
 
 - Hard-limit constants: `FIRMWARE_MAX_RUN_SECONDS`, `FIRMWARE_MAX_ML_PER_RUN`, `FIRMWARE_MAX_DAILY_ML`, `MAX_CLOCK_SKEW_SECONDS`, `COMMAND_DEDUP_RING`
-- `DeviceGuardState` carrying every input the checks need
+- `NodeGuardState` carrying every input the checks need
 - `CommandVerdict`: `Accept { effective_ml, run_ms, clamped }`, `Reject(reason)`, `AlreadyExecuted { previous }`
 - The twelve checks in **exactly** the documented order
 - Steps 10 and 12 clamp; every other failure rejects
@@ -34,12 +34,12 @@ Implement the ordered validation from protocol section 5.8, allocation-free and 
 
 Order is normative, not incidental. An expired *and* oversized command must
 reject as `expired`, not clamp - the test for this exists because getting the
-order wrong produces a subtly wrong device.
+order wrong produces a subtly wrong Node.
 
-Allocation-free: no `Vec`, no `String`. It runs on a device with 400 KB of SRAM
+Allocation-free: no `Vec`, no `String`. It runs on a Node with 400 KB of SRAM
 and may be called from a constrained context.
 
-`DeviceGuardState.tank_percent` is `Option<f32>`; `None` rejects with
+`NodeGuardState.tank_percent` is `Option<f32>`; `None` rejects with
 `TankUnknown` (SAFETY-012). Same for the leak tri-state.
 
 Steps: dedup, clock_synced, expired, malformed, leak, leak-unknown, tank-unknown,

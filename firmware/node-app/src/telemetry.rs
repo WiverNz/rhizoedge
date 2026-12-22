@@ -3,12 +3,12 @@
 //! # A read error publishes `null`, not the last good value
 //!
 //! That is what makes staleness and stuck-value detection work upstream. A
-//! device that repeated its last reading would be indistinguishable from a
+//! Node that repeated its last reading would be indistinguishable from a
 //! plant that had stopped drying.
 //!
 //! # Sixteen samples, and then they are dropped
 //!
-//! A device is not a ledger for samples, and unbounded buffering exhausts a
+//! A Node is not a ledger for samples, and unbounded buffering exhausts a
 //! 400 KB heap. Losing a sample is fail-safe: it makes data look older, and
 //! stale data blocks watering. `command.result` is the exception and is handled
 //! by [`crate::ledger`]; **do not generalise the result-durability machinery to
@@ -88,7 +88,7 @@ impl TelemetryRing {
 
     /// Empties the ring, oldest first, each batch carrying its age at `now_mono_ms`.
     /// The monotonic clock only runs within one boot and so does the ring, so
-    /// the age is exact whether or not the edge clock was ever synchronised.
+    /// the age is exact whether or not the Hub clock was ever synchronised.
     pub fn drain(&mut self, now_mono_ms: u64) -> Vec<TelemetryBatch> {
         core::mem::take(&mut self.batches)
             .into_iter()
@@ -309,7 +309,7 @@ fn failed(point: &MeasurementPoint, kind: MeasurementKind, unit: Unit) -> Measur
     }
 }
 
-/// Per-cycle sensor error counters, reported in `device.status`.
+/// Per-cycle sensor error counters, reported in `node.status`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SensorErrors {
     /// Reads that failed outright.
@@ -338,8 +338,8 @@ impl SensorErrors {
 
 /// How often status is republished while the clock is unsynchronised.
 ///
-/// Protocol §5.12: the retained status is the request for `edge.time`, and this
-/// bounds how often the device asks.
+/// Protocol §5.12: the retained status is the request for `hub.time`, and this
+/// bounds how often the Node asks.
 pub const UNSYNCED_STATUS_REPUBLISH_MS: u64 = 60_000;
 
 /// How often the heartbeat status is published, in telemetry intervals.
@@ -347,7 +347,7 @@ pub const STATUS_HEARTBEAT_INTERVALS: u32 = 5;
 
 /// Explicit M9 bench adapters, never physical measurements. Configured channels
 /// use the normal sampler; their separate point and non-OK quality keep them
-/// advisory to both Edge and the offline evaluator. Leak stays unknown.
+/// advisory to the Hub and the offline evaluator. Leak stays unknown.
 pub fn bench_sample(
     batch_id: Uuid,
     configured: rhizo_mqtt_contract::payload::SensorConfig,

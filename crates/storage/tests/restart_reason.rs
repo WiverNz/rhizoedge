@@ -1,15 +1,15 @@
-//! A restart records why the new boot started, when the device says so.
+//! A restart records why the new boot started, when the Node says so.
 #![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
 
 use rhizo_mqtt_contract::Envelope;
-use rhizo_mqtt_contract::payload::DeviceStatus;
-use rhizo_storage::{EdgeDb, repo::ingest};
+use rhizo_mqtt_contract::payload::NodeStatus;
+use rhizo_storage::{HubDb, repo::ingest};
 use serde_json::{Value, json};
 
 const FIXTURE: &[u8] =
     include_bytes!("../../../test/fixtures/protocol/valid/status-with-capabilities.json");
 
-fn status(boot: &str, generation: u64, power: Option<Value>) -> Envelope<DeviceStatus> {
+fn status(boot: &str, generation: u64, power: Option<Value>) -> Envelope<NodeStatus> {
     let mut v: Value = serde_json::from_slice(FIXTURE).unwrap();
     v["message_id"] = json!(uuid::Uuid::new_v4());
     v["boot_id"] = json!(boot);
@@ -20,9 +20,9 @@ fn status(boot: &str, generation: u64, power: Option<Value>) -> Envelope<DeviceS
     Envelope::from_json(&serde_json::to_vec(&v).unwrap()).unwrap()
 }
 
-async fn restarts(db: &EdgeDb) -> Vec<Option<String>> {
+async fn restarts(db: &HubDb) -> Vec<Option<String>> {
     sqlx::query_scalar(
-        "SELECT detail_json FROM device_events WHERE kind='device_restart' ORDER BY occurred_at",
+        "SELECT detail_json FROM node_events WHERE kind='node_restart' ORDER BY occurred_at",
     )
     .fetch_all(db.pool())
     .await
@@ -30,8 +30,8 @@ async fn restarts(db: &EdgeDb) -> Vec<Option<String>> {
 }
 
 #[tokio::test]
-async fn a_restart_keeps_the_wake_reason_the_device_reported() {
-    let db = EdgeDb::in_memory().await.unwrap();
+async fn a_restart_keeps_the_wake_reason_the_node_reported() {
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let a = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
     let b = "018fd6b0-1122-4000-8000-bbbbbbbbbbbb";
@@ -44,7 +44,7 @@ async fn a_restart_keeps_the_wake_reason_the_device_reported() {
     ingest::persist_status(&db, &status(b, 2, Some(watchdog)), 2_000)
         .await
         .unwrap();
-    // A device that does not say why: no reason is invented.
+    // A Node that does not say why: no reason is invented.
     ingest::persist_status(&db, &status(c, 3, None), 3_000)
         .await
         .unwrap();
@@ -60,11 +60,11 @@ async fn a_restart_keeps_the_wake_reason_the_device_reported() {
 }
 
 /// An expected sleep and its timer wake are not a failure and not a restart, and
-/// the event history keeps the device's own report of the cycle. A power loss
+/// the event history keeps the Node's own report of the cycle. A power loss
 /// during that sleep still shows as a restart.
 #[tokio::test]
 async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
-    let db = EdgeDb::in_memory().await.unwrap();
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let boots = [
         "018fd6b0-1122-4000-8000-aaaaaaaaaaaa",
@@ -83,14 +83,14 @@ async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
         let mut asleep = online.clone();
         asleep.message_id = rhizo_mqtt_contract::MessageId::from_uuid(uuid::Uuid::new_v4());
         asleep.sequence = Some(online.sequence.unwrap() + 1);
-        asleep.data.status = rhizo_mqtt_contract::payload::DeviceStatusValue::Offline;
+        asleep.data.status = rhizo_mqtt_contract::payload::NodeStatusValue::Offline;
         asleep.data.reason = Some("sleeping".into());
         at += 1_000;
         ingest::persist_status(&db, &asleep, at).await.unwrap();
     }
     let events: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT kind,detail_json FROM device_events
-         WHERE kind NOT IN ('device_registered','capabilities_changed') ORDER BY occurred_at,rowid",
+        "SELECT kind,detail_json FROM node_events
+         WHERE kind NOT IN ('node_registered','capabilities_changed') ORDER BY occurred_at,rowid",
     )
     .fetch_all(db.pool())
     .await
@@ -100,12 +100,12 @@ async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
         kinds,
         [
             "online",
-            "device_slept",
-            "device_woke",
-            "device_slept",
-            "device_woke",
-            "device_restart",
-            "device_slept",
+            "node_slept",
+            "node_woke",
+            "node_slept",
+            "node_woke",
+            "node_restart",
+            "node_slept",
         ]
     );
     let slept: Value = serde_json::from_str(events[3].1.as_deref().unwrap()).unwrap();
@@ -115,10 +115,10 @@ async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
     assert_eq!(slept["power"]["cycle"]["telemetry_acked"], true);
 }
 
-/// A mode change is recorded once, when the device reports it.
+/// A mode change is recorded once, when the Node reports it.
 #[tokio::test]
-async fn a_power_mode_change_is_recorded_when_the_device_reports_it() {
-    let db = EdgeDb::in_memory().await.unwrap();
+async fn a_power_mode_change_is_recorded_when_the_node_reports_it() {
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let boot = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
     let modes = ["always_on", "battery", "battery", "always_on"];
@@ -131,7 +131,7 @@ async fn a_power_mode_change_is_recorded_when_the_device_reports_it() {
             .unwrap();
     }
     let events: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT kind,occurred_at FROM device_events WHERE kind LIKE 'power_save%' ORDER BY occurred_at",
+        "SELECT kind,occurred_at FROM node_events WHERE kind LIKE 'power_save%' ORDER BY occurred_at",
     )
     .fetch_all(db.pool())
     .await
@@ -149,12 +149,12 @@ async fn a_power_mode_change_is_recorded_when_the_device_reports_it() {
 /// That will carries no configuration, so it must not read as drift.
 #[tokio::test]
 async fn a_last_will_during_sleep_keeps_the_applied_config_and_the_sleep() {
-    let db = EdgeDb::in_memory().await.unwrap();
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     let boot = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
     let power = json!({"mode":"battery","wake_interval_seconds":30,"wake_reason":"timer"});
     let mut asleep = status(boot, 1, Some(power));
-    asleep.data.status = rhizo_mqtt_contract::payload::DeviceStatusValue::Offline;
+    asleep.data.status = rhizo_mqtt_contract::payload::NodeStatusValue::Offline;
     asleep.data.reason = Some("sleeping".into());
     asleep.data.applied_config_version = Some(23);
     ingest::persist_status(&db, &asleep, 1_000).await.unwrap();
@@ -165,13 +165,12 @@ async fn a_last_will_during_sleep_keeps_the_applied_config_and_the_sleep() {
     v["sequence"] = json!(0);
     v["data"] = json!({"boot_generation":1,"status":"offline","reason":"connection_lost",
         "protocol_version":1});
-    let will: Envelope<DeviceStatus> =
-        Envelope::from_json(&serde_json::to_vec(&v).unwrap()).unwrap();
+    let will: Envelope<NodeStatus> = Envelope::from_json(&serde_json::to_vec(&v).unwrap()).unwrap();
     ingest::persist_status(&db, &will, 20_000).await.unwrap();
 
     // `status_lwt_message_id` proves the will was applied, not dropped.
     let row: (Option<i64>, String, Option<String>) = sqlx::query_as(
-        "SELECT applied_config_version,connectivity_mode,status_lwt_message_id FROM devices",
+        "SELECT applied_config_version,connectivity_mode,status_lwt_message_id FROM nodes",
     )
     .fetch_one(db.pool())
     .await

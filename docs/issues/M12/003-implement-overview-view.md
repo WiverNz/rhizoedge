@@ -56,7 +56,7 @@ claim the deferred full scope passed.
 ## Verification
 
 ```bash
-cd ui/rhizo-ui && cargo tauri dev   # manual inspection against a running edge
+cd ui/rhizo-ui && cargo tauri dev   # manual inspection against a running hub
 ```
 
 ## Tests required

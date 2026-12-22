@@ -1,4 +1,4 @@
-//! Rhizo Edge ESP32-C3 plant node.
+//! Rhizo Edge ESP32-C3 Node.
 //!
 //! # The first statement is `pump.off()`
 //!
@@ -50,7 +50,7 @@ fn main() {
     let mut board = match board::take() {
         Ok(board) => board,
         Err(error) => {
-            // A device that cannot construct its pump cannot safely do
+            // A Node that cannot construct its pump cannot safely do
             // anything else, so it stops rather than continuing into a state
             // where nothing knows which pin drives what.
             log::error!("board init failed: {error}; halting with the pump undriven");
@@ -146,18 +146,18 @@ fn main() {
     }
 
     let mac = read_mac();
-    let Some(device_id) = rhizo_node_app::identity::resolve(&state, mac) else {
-        log::error!("no usable device identity; provision one over serial");
+    let Some(node_id) = rhizo_node_app::identity::resolve(&state, mac) else {
+        log::error!("no usable Node identity; provision one over serial");
         halt();
     };
     log::info!(
-        "identity {device_id}, boot_generation {}",
+        "identity {node_id}, boot_generation {}",
         identity.boot_generation
     );
 
     // A timer wake skips the provisioning window: nobody is typing, and five
     // seconds would double the time awake. Any reset or power-on opens it, so a
-    // sleeping device is always one press of EN away from its console.
+    // sleeping Node is always one press of EN away from its console.
     let provisioned =
         state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
     if wake_reason != rhizo_node_app::power::WakeReason::Timer || !provisioned {
@@ -173,7 +173,7 @@ fn main() {
         }
     };
     // Optional peripherals. An invalid set disables them all and keeps the
-    // watering path as it was; it never halts the device.
+    // watering path as it was; it never halts the Node.
     let peripherals = {
         let wanted = state.provisioning.peripherals.clone();
         let soil_addresses: &[u8] = if soil_config.kind == "sen0601" {
@@ -251,7 +251,7 @@ fn main() {
         state.provisioning.mqtt_host.clone(),
     ) else {
         // Unprovisioned. Not a fault and not a reason to retry for ever: the
-        // device needs a human with a serial cable, and saying so once is more
+        // Node needs a human with a serial cable, and saying so once is more
         // use than a connection attempt every two seconds.
         log::warn!(
             "unprovisioned: run `provision wifi <ssid> <psk>`, \
@@ -281,7 +281,7 @@ fn main() {
     }
 
     let url = run::broker_url(&host);
-    let mut clock = hal::clock::EdgeClock::new();
+    let mut clock = hal::clock::HubClock::new();
     let mut cycle = run::wake_cycle(&state, wake_reason);
     let slept_ms = (wake_reason == rhizo_node_app::power::WakeReason::Timer
         && rtc.checksum_valid())
@@ -299,13 +299,13 @@ fn main() {
 
     // ---------------------------------------------------------------- STEP 7
     // Connect, serve, reconnect. **Unlimited**, with full-jitter backoff capped
-    // at 300 s (a battery device instead sleeps when its wake runs out of time,
-    // and tries again at the next one): a device that gives up after N attempts is a device that needs
+    // at 300 s (a battery Node instead sleeps when its wake runs out of time,
+    // and tries again at the next one): a Node that gives up after N attempts is a Node that needs
     // a human to power-cycle it, which is the failure mode this project exists
     // to avoid.
     //
-    // Every backoff is spent in `serve_isolated` rather than asleep. A device
-    // that cannot reach its edge is *isolated*, not idle: it keeps sampling,
+    // Every backoff is spent in `serve_isolated` rather than asleep. A Node
+    // that cannot reach its Hub is *isolated*, not idle: it keeps sampling,
     // and if it was provisioned with a validated policy it keeps its plant
     // alive on its own (ADR-015, M9-016). Waiting quietly for the router to
     // come back is what this loop used to do, and it made the whole of the
@@ -343,7 +343,7 @@ fn main() {
             nvs: &mut nvs,
             pump: &mut pump,
             identity,
-            device_id: device_id.clone(),
+            node_id: node_id.clone(),
             rng,
             env: &mut env,
             lights: &mut lights,
@@ -353,17 +353,17 @@ fn main() {
             display: &mut display,
             last_batch: &mut last_batch,
         };
-        // A battery device stops trying when its time to reach the edge is
+        // A battery Node stops trying when its time to reach the Hub is
         // spent; a backoff must not outlast that.
         let budget = rhizo_node_app::config::awake_budget_seconds(context.state);
         let within_wake = |cycle: &rhizo_node_app::power::WakeCycle, delay: u64| {
             cycle
-                .reach_edge_left_ms(hal::clock::monotonic_ms(), budget)
+                .reach_hub_left_ms(hal::clock::monotonic_ms(), budget)
                 .map_or(delay, |left| delay.min(left))
         };
 
         // No radio is the deepest isolation there is, and the one the plant
-        // most needs the device to handle by itself.
+        // most needs the Node to handle by itself.
         let end = if let Some(delay) = wifi_failure {
             let delay = within_wake(&cycle, delay);
             run::serve_isolated(
@@ -378,7 +378,7 @@ fn main() {
             run::SessionEnd::Dropped
         } else {
             let opened = {
-                let settings = run::settings(context.state, &url, &device_id);
+                let settings = run::settings(context.state, &url, &node_id);
                 net::session::Session::open(&settings, identity)
             };
             match opened {
@@ -398,7 +398,7 @@ fn main() {
                     end
                 }
                 Err(error) => {
-                    // Wi-Fi is up but the broker is not answering. The device is
+                    // Wi-Fi is up but the broker is not answering. The Node is
                     // isolated in exactly the sense ADR-015 means, so the backoff
                     // is spent evaluating rather than waiting.
                     let delay = crate::net::wifi::backoff_delay_ms(attempt, &mut rng);
@@ -420,7 +420,7 @@ fn main() {
         };
 
         // The only way into deep sleep: announced by `serve`, or refused for as
-        // long as time is left when the edge could not be reached.
+        // long as time is left when the Hub could not be reached.
         if end == run::SessionEnd::Sleep
             || cycle
                 .request_unannounced_sleep(hal::clock::monotonic_ms(), budget)
@@ -434,7 +434,7 @@ fn main() {
 /// Stops, leaving the pump undriven and the watchdog to reset if it must.
 ///
 /// Deliberately not a panic: a panic unwinds or aborts through paths that have
-/// nothing to do with this device's safety story, whereas a hang is a state the
+/// nothing to do with this Node's safety story, whereas a hang is a state the
 /// watchdog already handles and whose result - a reset into step 1 - is the
 /// safest thing that can happen.
 fn halt() -> ! {

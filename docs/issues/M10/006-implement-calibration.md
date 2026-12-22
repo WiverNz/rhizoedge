@@ -32,6 +32,7 @@ sensor stays `uncalibrated`.
 | Wet soil (watered, per owner) | 2026-12-20 17:01:02-17:10:56 | 60 | **19.1 %** (19.1-19.2) | **22.8 °C** (22.8-22.8) | **184 µS/cm** (183-184) |
 | Original watered area, approximately 1.5 days later | 2026-12-22 08:41:37-08:50:17 | 6 | **18.4 %** (18.4-18.4) | **21.6 °C** (21.5-21.6) | **164 µS/cm** (164-165) |
 | Previously unwatered area - before watering | 2026-12-22 09:11:06-09:20:59 | 57 | **14.6 %** (14.6-14.7) | **21.9 °C** (21.8-22.0) | **105 µS/cm** (105-106) |
+| Previously unwatered area - after watering | 2026-12-22 10:20:48-10:30:41 | 60 | **17.4 %** (17.3-17.5) | **21.9 °C** (21.9-22.0) | **167 µS/cm** (166-168) |
 
 Median (min-max) of one reading about every 10 s. Node `plant-node-579814`, sensor and
 point `soil-1`, plant `test-plant-01`, quality `uncalibrated`, no failed reads. Over the
@@ -49,6 +50,23 @@ container that was not watered; same depth. First reading 14.4 %, settled at 14.
 from about 09:01. Against row 2: moisture -3.8 points (-20.7 %), temperature +0.3 °C,
 EC -59 µS/cm (-36 %). This is a difference between two locations, not drying over time:
 the drying over time is rows 1-2 (-0.7 points in about 1.5 days).
+
+Row 4 (2026-12-22): the owner poured 38 ml of water directly over the probe at about
+09:38:50 UTC; probe not moved. The response started within 20 s (14.7 to 15.3 %) and
+rose without reversal. 10-minute medians of moisture: 15.6, 16.7, 17.1, 17.3, 17.4 %;
+EC: 137, 155, 162, 165, 167 µS/cm. About 80 % of the rise came in the first 20 minutes;
+at the end it was still creeping by about 0.1 point per 10 minutes, so row 4 is close to
+settled, not final. Against row 3: moisture +2.8 points (+19 %), temperature 0 °C, EC
++62 µS/cm (+59 %). It stays 1.7 points below row 1, from a different spot.
+
+Result, prototype level: SEN0601 responds clearly, quickly and in one direction to
+watering, and separates a watered from an unwatered spot by several points, against
+0.1-0.2 point noise. These are raw readings from one container without a plant; they
+are not a validated calibration and give no absolute moisture. No reference was stored
+in Edge, the sensor stays `uncalibrated` and automatic watering stays off. The
+plant-specific "needs water" and "watered" references will be taken later with a real
+plant. The soil experiment is complete for the prototype; no further calibration
+experiments are planned unless the readings show a problem.
 
 ## Context
 

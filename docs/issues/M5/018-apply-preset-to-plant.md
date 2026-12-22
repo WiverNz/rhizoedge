@@ -4,7 +4,7 @@
 
 ## Context
 
-M5-017 gives the edge a catalogue. This issue is the one operation that uses it:
+M5-017 gives the Hub a catalogue. This issue is the one operation that uses it:
 turning a chosen species into the per-plant configuration the rest of the system
 already understands.
 
@@ -129,8 +129,8 @@ reading, it is this rule being broken.
 ## Verification
 
 ```bash
-cargo test -p edge-controller preset::
-cargo test -p edge-controller plants::
+cargo test -p rhizo-hub preset::
+cargo test -p rhizo-hub plants::
 ```
 
 ## Tests required
@@ -154,7 +154,7 @@ cargo test -p edge-controller plants::
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/plants.rs
-crates/edge-controller/src/plants/preset.rs
-migrations/edge/
+crates/hub/src/api/plants.rs
+crates/hub/src/plants/preset.rs
+migrations/hub/
 ```

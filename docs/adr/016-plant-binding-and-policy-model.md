@@ -21,7 +21,7 @@ Real deployments diverge immediately:
 Plant A   moisture 28-45 %, confirm 30 min, dose 35 ml, has a pump
 Plant B   moisture 18-30 %, confirm 4 h,    dose 15 ml, has a pump
 Plant C   monitoring only - alerts, no actuator, must never be "waiting for a pump"
-Plant D   two probes at different depths on one device
+Plant D   two probes at different depths on one node
 Plant E   ambient temperature and light from a shared room sensor,
           soil moisture from its own probe
 ```
@@ -31,7 +31,7 @@ sensor type forever, or one global rule applied to plants it does not fit. Worse
 binding business rules directly to a physical sensor id makes replacing a broken
 probe a data-migration exercise.
 
-The pressure to fix this now is [ADR-015](015-device-offline-autonomy.md): an
+The pressure to fix this now is [ADR-015](015-node-offline-autonomy.md): an
 offline policy must say *which* measurements a *specific* plant requires. That is
 impossible in a model where sensors are global.
 
@@ -40,7 +40,7 @@ impossible in a model where sensors are global.
 ### Five separate concepts, never merged
 
 ```text
-physical sensor   a channel on a device that produces readings
+physical sensor   a channel on a node that produces readings
 measurement       a typed value with a kind, unit, quality, point, time
 plant             the thing being cared for
 threshold policy  per-plant interpretation of a measurement kind
@@ -55,11 +55,11 @@ temperature sensor is "fine" for one plant and "critical" for another.
 ### The model
 
 ```text
-Device
+Node
 ├── capabilities
 │   ├── sensors[]    { sensor_id, kinds[], point }
 │   └── actuators[]  { actuator_id, kind, limits }
-└── (declared by the device, never assumed - see §Capability discovery)
+└── (declared by the node, never assumed - see §Capability discovery)
 
 Plant
 ├── plant_id, name, species, pot_volume_ml, soil_type
@@ -67,12 +67,12 @@ Plant
 ├── auto_watering_enabled           connected-mode opt-in, default false
 │
 ├── SensorBinding[]
-│   ├── device_id, sensor_id, point
+│   ├── node_id, sensor_id, point
 │   ├── kind                        which measurement this binding supplies
 │   └── role                        Control | Required | Advisory
 │
 ├── ActuatorBinding[0..1]           OPTIONAL - see §Optional actuator
-│   ├── device_id, actuator_id
+│   ├── node_id, actuator_id
 │   └── kind                        IrrigationPump today; extensible
 │
 ├── MeasurementPolicy[]             one per bound kind - see ADR-017 §thresholds
@@ -86,7 +86,7 @@ Plant
 │
 ├── AlertPolicy                     which crossings raise events, and at what severity
 └── AutomationPolicy
-    ├── connected                   full Edge rules (dose, cooldown, caps, …)
+    ├── connected                   full Hub rules (dose, cooldown, caps, …)
     └── offline                     the restricted OfflinePolicy (ADR-015)
 ```
 
@@ -133,7 +133,7 @@ monitoring + offline autonomous watering
 ### Capability discovery, not assumption
 
 A Node **declares** its sensors and actuators in its retained status. The Hub
-never assumes `device == pump controller`. A binding that names a capability the
+never assumes `node == pump controller`. A binding that names a capability the
 Node did not declare is rejected at write time with a specific error.
 
 Future actuator kinds - `valve`, `grow_light`, `fan`, `heater`, `humidifier`,
@@ -228,7 +228,7 @@ Negative, accepted:
 
 - [ADR-017](017-extensible-measurement-model.md) - the measurement kinds these
   bindings and policies refer to.
-- [ADR-015](015-device-offline-autonomy.md) - the offline half of `AutomationPolicy`.
+- [ADR-015](015-node-offline-autonomy.md) - the offline half of `AutomationPolicy`.
 - [configuration-model.md](../architecture/configuration-model.md) - updated layers.
 - M1 carries capabilities and policy on the wire; M5 builds the entities and
   validation; M6 consumes them in the gate; M12 exposes them in the UI.

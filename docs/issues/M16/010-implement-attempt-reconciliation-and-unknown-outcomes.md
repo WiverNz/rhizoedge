@@ -85,10 +85,10 @@ whose replay is incomplete.
 ## Verification
 
 ```bash
-cargo test -p edge-controller delivery::reconcile
+cargo test -p rhizo-hub delivery::reconcile
 cargo test safety_023
 cargo test safety_016
-RHIZO_REQUIRE_BROKER=1 cargo test -p edge-controller --all-features
+RHIZO_REQUIRE_BROKER=1 cargo test -p rhizo-hub --all-features
 ```
 
 ## Tests required
@@ -109,9 +109,9 @@ RHIZO_REQUIRE_BROKER=1 cargo test -p edge-controller --all-features
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/reconcile.rs
-crates/edge-controller/src/control/command.rs
-crates/edge-controller/src/delivery/mod.rs
+crates/hub/src/control/reconcile.rs
+crates/hub/src/control/command.rs
+crates/hub/src/delivery/mod.rs
 crates/storage/src/repo/delivery.rs
 docs/architecture/safety-invariants.md
 ```

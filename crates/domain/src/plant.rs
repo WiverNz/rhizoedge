@@ -1,10 +1,10 @@
 //! Separate per-plant bindings and policy primitives from ADR-016.
 use crate::{PlantId, ProfileId};
 use rhizo_mqtt_contract::{
-    DeviceId,
+    NodeId,
     payload::{ActuatorKind, MeasurementKind, MeasurementPoint, SensorId},
 };
-/// A cared-for plant, independently configured from physical devices.
+/// A cared-for plant, independently configured from physical Nodes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plant {
     /** Identity. */
@@ -26,8 +26,8 @@ pub enum BindingRole {
 /// Maps one physical sensor output to a plant role.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensorBinding {
-    /** Device. */
-    pub device_id: DeviceId,
+    /** Node. */
+    pub node_id: NodeId,
     /** Sensor capability. */
     pub sensor_id: SensorId,
     /** Point. */
@@ -40,8 +40,8 @@ pub struct SensorBinding {
 /// Optional actuation route.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActuatorBinding {
-    /** Device. */
-    pub device_id: DeviceId,
+    /** Node. */
+    pub node_id: NodeId,
     /** Actuator capability. */
     pub actuator_id: SensorId,
     /** Kind. */

@@ -1,6 +1,6 @@
 # Issue M2-008 - Implement command handling through the shared validator
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-006, M2-007
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-006, M2-007
 
 ## Context
 
@@ -60,9 +60,9 @@ daily total.
 ## Verification
 
 ```bash
-cargo test -p device-simulator command::
+cargo test -p node-simulator command::
 cargo test safety_007_simulator_refuses_like_hardware
-cargo test -p device-simulator --test single_actuation_path
+cargo test -p node-simulator --test single_actuation_path
 ```
 
 The bare `grep … | wc -l` counts the `use` statement and every doc comment that
@@ -74,7 +74,7 @@ asserts that no `force_water`/`debug_water`/`raw_pump`/`test_bypass` shortcut
 exists. To inspect by hand:
 
 ```bash
-grep -rn 'validate_water_command(' crates/device-simulator/src | grep -v '^\s*//'
+grep -rn 'validate_water_command(' crates/node-simulator/src | grep -v '^\s*//'
 ```
 
 ## Tests required
@@ -95,6 +95,6 @@ grep -rn 'validate_water_command(' crates/device-simulator/src | grep -v '^\s*//
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/command.rs
-crates/device-simulator/src/pump.rs
+crates/node-simulator/src/command.rs
+crates/node-simulator/src/pump.rs
 ```

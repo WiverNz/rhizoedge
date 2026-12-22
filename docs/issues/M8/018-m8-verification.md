@@ -60,7 +60,7 @@ that the safety suite detects the removal of each safety mechanism.
 - [x] Every `e2e` scenario in failure-scenarios.md is implemented and green.
 - [x] `scenario_first_demo` reproduces all eighteen steps.
 - [x] **Each of the seven mutations turns the suite red** - the six from M8-013
-      and M8-017's immediate-publish-to-a-sleeping-device mutation.
+      and M8-017's immediate-publish-to-a-sleeping-Node mutation.
 - [x] CI runs the suite.
 - [x] A failing scenario prints database state and MQTT traffic.
 - [x] safety-invariants.md, ROADMAP.md, and README updated; report recorded.

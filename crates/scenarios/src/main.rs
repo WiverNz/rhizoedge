@@ -48,7 +48,7 @@ async fn main() -> ExitCode {
     for check in [
         harness.assert_time_scale_agreement().await,
         harness.assert_fault_injection_available().await,
-        harness.assert_device_identity_is_enforced().await,
+        harness.assert_node_identity_is_enforced().await,
     ] {
         if let Err(error) = check {
             eprintln!("startup check failed: {error:#}");

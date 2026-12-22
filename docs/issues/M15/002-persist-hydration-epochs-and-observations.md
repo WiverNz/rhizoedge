@@ -18,7 +18,7 @@ absorbing changes here.
 
 ## Goal
 
-Add `migrations/edge/0002_adaptive_model.sql`, the repository module, and the
+Add `migrations/hub/0002_adaptive_model.sql`, the repository module, and the
 migration-regime change, with no estimator and no behaviour change.
 
 ## Scope
@@ -38,7 +38,7 @@ migration-regime change, with no estimator and no behaviour change.
 
 - Writing any observation. M15-003 and M15-005.
 - Reading any observation into an estimate. M15-004 onward.
-- Touching `watering_events`, `commands`, or `device_events` - they are the
+- Touching `watering_events`, `commands`, or `node_events` - they are the
   ledger and retention never sees them.
 
 ## Dependencies
@@ -81,7 +81,7 @@ Index for the access pattern the estimators actually have:
 ```bash
 cargo test -p rhizo-storage migrate::
 cargo test -p rhizo-storage hydration::
-cargo test -p edge-controller retention::
+cargo test -p rhizo-hub retention::
 ```
 
 ## Tests required
@@ -94,7 +94,7 @@ cargo test -p edge-controller retention::
 
 ## Documentation impact
 
-- `docs/adr/004-sqlite-edge-persistence-model.md`: the baseline is closed and
+- `docs/adr/004-sqlite-hub-persistence-model.md`: the baseline is closed and
   forward migrations begin.
 - `docs/testing/local-development.md` §9: the "delete and re-create your
   database" advice needs the post-baseline wording.
@@ -103,7 +103,7 @@ cargo test -p edge-controller retention::
 ## Files likely affected
 
 ```text
-migrations/edge/0002_adaptive_model.sql
+migrations/hub/0002_adaptive_model.sql
 crates/storage/src/migrate.rs
 crates/storage/src/repo/mod.rs
 crates/storage/src/repo/hydration.rs

@@ -1,6 +1,6 @@
 # Issue M3-005 - Implement the MQTT ingress task with reconnection and re-subscription
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-001
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-001
 
 ## Context
 
@@ -15,8 +15,8 @@ Consume MQTT reliably across broker restarts.
 
 ## Scope
 
-- `rumqttc` event loop with the edge client id and credentials
-- Subscribe through `Topic::EDGE_SUBSCRIPTIONS` to the five device→Edge forms:
+- `rumqttc` event loop with the Hub client id and credentials
+- Subscribe through `Topic::HUB_SUBSCRIPTIONS` to the five Node→Hub forms:
   `telemetry`, `actuator`, `events`, `status`, and `commands/result`
 - **Re-subscribe on every reconnect**, never assumed to survive
 - Reconnect with M0-007 backoff, base 1 s cap 60 s, unlimited
@@ -42,15 +42,15 @@ The channel to the pipeline is bounded. If the pipeline falls behind, applying
 backpressure to the event loop is correct - the broker will redeliver QoS 1
 messages. An unbounded channel would grow until the process dies.
 
-The edge must start successfully with the broker down (failure-model 1.1).
+The Hub must start successfully with the broker down (failure-model 1.1).
 
-The narrow filters are equivalent to the normative Edge subtree for current
-v1 device-originated traffic while excluding every Edge→device form. They
+The narrow filters are equivalent to the normative Hub subtree for current
+v1 Node-originated traffic while excluding every Hub→Node form. They
 resolve wording that predated the final M1/M2 direction table.
 
 ## Acceptance criteria
 
-- [x] The edge starts and stays up with the broker unavailable.
+- [x] The Hub starts and stays up with the broker unavailable.
 - [x] It connects when the broker appears.
 - [x] Restarting the broker reconnects **and re-subscribes** - asserted by receiving messages afterwards.
 - [x] Backoff delays increase and stay within bounds.
@@ -77,5 +77,5 @@ docker compose restart mosquitto  # then confirm telemetry resumes
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/mqtt/ingress.rs
+crates/hub/src/mqtt/ingress.rs
 ```

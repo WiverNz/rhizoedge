@@ -1,12 +1,12 @@
 # Issue M2-009 - Add the simulator control API
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-001
 
 ## Context
 
 Scenario tests need to inject faults and set state mid-run without
 restarting. The control API is simulator-only and must be visibly separate from
-protocol code so nobody mistakes it for a device capability.
+protocol code so nobody mistakes it for a Node capability.
 
 ## Goal
 
@@ -30,10 +30,10 @@ Expose a small HTTP control surface for tests.
 ## Implementation notes
 
 Keep it in `src/control/` with a module doc stating it is a test affordance
-with no firmware counterpart. The risk is a future reader inferring that devices
+with no firmware counterpart. The risk is a future reader inferring that Nodes
 have an HTTP control surface.
 
-`GET /sim/scale` exists so M8-004 can assert the edge and simulator agree on the
+`GET /sim/scale` exists so M8-004 can assert the Hub and simulator agree on the
 time scale.
 
 Consider feature-gating it out of release builds - the simulator is never
@@ -41,7 +41,7 @@ deployed, so this is tidiness rather than security. Decide and note the choice.
 
 **Decided: not feature-gated.** `--no-control-api` disables it at runtime
 instead. A feature gate would produce two builds of the component whose whole
-job is to be the reference device, and a scenario suite run against the
+job is to be the reference Node, and a scenario suite run against the
 gated-out build would lose fault injection silently - a green suite testing less
 than it claims. Loopback-only binding is the containment that matters, and it is
 unconditional. Recorded in the module documentation.
@@ -75,5 +75,5 @@ curl localhost:9090/sim/scale
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/control/mod.rs
+crates/node-simulator/src/control/mod.rs
 ```

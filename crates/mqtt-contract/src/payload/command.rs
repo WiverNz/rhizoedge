@@ -9,7 +9,7 @@ pub struct WaterCommand {
     pub command_id: CommandId,
     /** Requested volume. */
     pub requested_ml: f32,
-    /** Edge issue time. */
+    /** Hub issue time. */
     pub issued_at_ms: UtcMillis,
     /** Expiry. */
     pub expires_at_ms: UtcMillis,
@@ -19,7 +19,7 @@ pub struct WaterCommand {
 pub struct TareCommand {
     /** Idempotency key. */
     pub command_id: CommandId,
-    /** Edge issue time. */
+    /** Hub issue time. */
     pub issued_at_ms: UtcMillis,
     /** Expiry. */
     pub expires_at_ms: UtcMillis,
@@ -31,15 +31,15 @@ pub struct CalibrateCommand {
     pub command_id: CommandId,
     /** Fixed duration. */
     pub run_seconds: f32,
-    /** Edge issue time. */
+    /** Hub issue time. */
     pub issued_at_ms: UtcMillis,
     /** Expiry. */
     pub expires_at_ms: UtcMillis,
 }
 /// Light command: drive one light channel at a level for a bounded lease.
 ///
-/// The device turns the channel off when the lease ends unless a newer command
-/// renews it, so a light never stays on because the edge went away. Off is
+/// The Node turns the channel off when the lease ends unless a newer command
+/// renews it, so a light never stays on because the Hub went away. Off is
 /// `output_percent: 0`. Lights are not part of the irrigation gate and grant
 /// no watering authority.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -53,13 +53,13 @@ pub struct LightCommand {
     pub output_percent: u8,
     /** How long the level holds without renewal, 1 s to 24 h. */
     pub lease_seconds: u32,
-    /** Edge issue time. */
+    /** Hub issue time. */
     pub issued_at_ms: UtcMillis,
     /** Expiry. */
     pub expires_at_ms: UtcMillis,
 }
 impl LightCommand {
-    /// The longest lease a device accepts.
+    /// The longest lease a Node accepts.
     pub const MAX_LEASE_SECONDS: u32 = 86_400;
     /** Validates level, lease and expiry. */
     pub fn validate(&self) -> Result<(), CommandError> {
@@ -136,27 +136,27 @@ pub enum RejectReason {
     TankLow,
     PumpUnavailable,
     OverDailyMax,
-    /// The device's durable pending-result ledger is saturated.
+    /// The Node's durable pending-result ledger is saturated.
     ///
     /// Not a step of the shared gate. `validate_water_command` implements
-    /// protocol §5.8 steps 1-12 and this is step 13a: a **device-local
+    /// protocol §5.8 steps 1-12 and this is step 13a: a **Node-local
     /// precondition on persistence**, checked after the gate has already
     /// accepted, which can only ever turn an acceptance into a refusal.
     ///
-    /// A device retains every `command.result` until the edge acknowledges it
-    /// with `command.result.ack` (§5.14), so a device watering while the edge
+    /// A Node retains every `command.result` until the Hub acknowledges it
+    /// with `command.result.ack` (§5.14), so a Node watering while the Hub
     /// is down accumulates unacknowledged results in a bounded durable ledger.
-    /// When that ledger is full the device cannot record what a further dose
-    /// delivered - and an unrecorded dose under-counts the edge's rolling
+    /// When that ledger is full the Node cannot record what a further dose
+    /// delivered - and an unrecorded dose under-counts the Hub's rolling
     /// 24-hour budget (SAFETY-006), which is the direction that waters again
     /// too soon. So it refuses instead, and says why
     /// ([ADR-014](../../../../docs/adr/014-failure-and-retry-policy.md)
-    /// §Device-side pending-result ledger; PRD 090 F-090-17).
+    /// §Node-side pending-result ledger; PRD 090 F-090-17).
     ///
     /// The refusal clears itself: every acknowledgement frees a slot.
     ResultLedgerFull,
-    /// The configured pause since the device's last pump run has not passed.
-    /// Device-local step 13b: like 13a, it can only refuse.
+    /// The configured pause since the Node's last pump run has not passed.
+    /// Node-local step 13b: like 13a, it can only refuse.
     CooldownActive,
     #[serde(other)]
     Unknown,
@@ -165,12 +165,12 @@ pub enum RejectReason {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CommandOrigin {
-    EdgeCommand,
+    HubCommand,
     OfflineAutonomous,
     #[serde(other)]
     Unknown,
 }
-/// Device command result.
+/// Node command result.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CommandResult {
     /** Correlation. */
@@ -187,7 +187,7 @@ pub struct CommandResult {
     pub clamped: bool,
     /** Rejection reason. */
     pub reason: Option<RejectReason>,
-    /** Rolling device volume. */
+    /** Rolling Node volume. */
     pub delivered_today_ml: f32,
     /** Authority. */
     pub origin: CommandOrigin,
@@ -196,40 +196,40 @@ pub struct CommandResult {
     pub detail: Option<String>,
 }
 
-/// Durable acknowledgement of one `command.result` (edge → device).
+/// Durable acknowledgement of one `command.result` (Hub → Node).
 ///
 /// # Why QoS 1 is not this
 ///
-/// MQTT QoS 1 is **hop by hop**. The PUBACK a device receives for its
+/// MQTT QoS 1 is **hop by hop**. The PUBACK a Node receives for its
 /// `command.result` is written by the *broker*, on receipt, and says nothing
-/// about the edge - which may not have read the message yet, may crash before
+/// about the Hub - which may not have read the message yet, may crash before
 /// it commits, and (with a clean session) will never be offered it again. A
-/// device that stopped retrying on that PUBACK would therefore drop a result
-/// the edge never recorded.
+/// Node that stopped retrying on that PUBACK would therefore drop a result
+/// the Hub never recorded.
 ///
-/// A lost result is not a lost sample. It is ledger data: the edge's rolling
+/// A lost result is not a lost sample. It is ledger data: the Hub's rolling
 /// 24-hour budget (SAFETY-006) is derived from the rows results produce, so a
 /// silently dropped `completed` under-counts delivered volume, and under-counting
 /// is the direction that waters again too soon.
 ///
 /// This is the same argument protocol §5.4 already makes for `event.ack`, and
 /// the same shape of answer: an application-level acknowledgement published
-/// **after** the edge's transaction commits.
+/// **after** the Hub's transaction commits.
 ///
 /// # Per `command_id`, not cumulative
 ///
 /// `event.ack` can be cumulative because replayed events carry a total order -
-/// `device_seq`. Results have no such order: a `command_id` is a UUID minted by
+/// `node_seq`. Results have no such order: a `command_id` is a UUID minted by
 /// whoever issued the command. So the acknowledgement names exactly the result
-/// it covers, and a device clears that one entry.
+/// it covers, and a Node clears that one entry.
 ///
-/// Idempotent in both directions: acknowledging a `command_id` the device is no
-/// longer holding is a no-op, and an edge that has already committed a result
-/// re-acknowledges it on every redelivery - which is what lets a device whose
+/// Idempotent in both directions: acknowledging a `command_id` the Node is no
+/// longer holding is a no-op, and a Hub that has already committed a result
+/// re-acknowledges it on every redelivery - which is what lets a Node whose
 /// acknowledgement was lost make progress on its next retry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CommandResultAck {
-    /// The result the edge has durably committed.
+    /// The result the Hub has durably committed.
     pub command_id: CommandId,
 }
 #[cfg(test)]
@@ -268,7 +268,7 @@ mod tests {
             clamped: false,
             reason: None,
             delivered_today_ml: 1.,
-            origin: CommandOrigin::EdgeCommand,
+            origin: CommandOrigin::HubCommand,
             detail: None,
         })
         .unwrap();

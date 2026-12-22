@@ -15,7 +15,7 @@ Implement persistent Node state and identity.
 
 - `NvsStore` trait with an ESP-IDF impl and a host fake
 - The NVS layout from PRD 090
-- `device_id` from NVS, or derived as `plant-node-<3-byte MAC hex>`
+- `node_id` from NVS, or derived as `node-<3-byte MAC hex>`
 - `boot_id` fresh each boot
 - Corrupt NVS: start with defaults, log, publish `nvs_reset`
 - The 16-entry command dedup ring persisted
@@ -41,7 +41,7 @@ doses are infrequent, so it is acceptable - note it.
 
 ## Acceptance criteria
 
-- [ ] `device_id` is derived from MAC on first boot and persisted.
+- [ ] `node_id` is derived from MAC on first boot and persisted.
 - [x] An NVS override wins over the derived value.
 - [x] `boot_id` changes each boot.
 - [ ] Corrupt NVS starts fresh with a log and an event.

@@ -5,7 +5,7 @@
 ## Context
 
 **SAFETY-009's test, and the strongest single statement the project can make
-about edge-first correctness**: the same seeded scenario, run with the cloud up
+about Hub-first correctness**: the same seeded scenario, run with the cloud up
 and with it down, must produce identical command sequences.
 
 ## Goal
@@ -67,5 +67,5 @@ cargo test --test integration cloud_independence
 ## Files likely affected
 
 ```text
-crates/edge-controller/tests/cloud_independence.rs
+crates/hub/tests/cloud_independence.rs
 ```

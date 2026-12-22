@@ -69,7 +69,7 @@ fn normal_telemetry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // delivered afterwards - so a count read immediately after the stop can
         // catch one mid-flight. `wait_batches_settled` is what turns this into
         // a stable snapshot worth asserting against.
-        h.stop_service("device-simulator")?;
+        h.stop_service("node-simulator")?;
         let batches = wait_batches_settled(h).await?;
         let samples: i64 = sqlx::query_scalar("SELECT count(*) FROM measurements")
             .fetch_one(&h.sqlite)
@@ -80,7 +80,7 @@ fn normal_telemetry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // by a poller and the publisher is stopped by a container runtime, so
         // one further batch can always be produced between the two. That extra
         // batch is the system working, and an assertion that fails on it is
-        // testing the harness's reflexes rather than the device's cadence.
+        // testing the harness's reflexes rather than the Node's cadence.
         ensure!(
             batches >= TELEMETRY_BATCHES,
             "expected at least {TELEMETRY_BATCHES} telemetry batches, observed {batches}"
@@ -92,7 +92,7 @@ fn normal_telemetry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
         // **The property that actually matters.** A batch is one message with
         // one envelope and one deduplication key, so it is ingested atomically
-        // and every measurement in it carries the same edge receipt instant
+        // and every measurement in it carries the same Hub receipt instant
         // (protocol §3). A batch split across two `received_at` values would
         // mean a redelivery had been allowed to tear one apart.
         let split_batches: i64 = sqlx::query_scalar(
@@ -106,7 +106,7 @@ fn normal_telemetry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         );
 
         // The converse: two batches must not be merged into one instant either,
-        // which would mean the edge stamped a receipt time it had not taken.
+        // which would mean the Hub stamped a receipt time it had not taken.
         let instants: i64 =
             sqlx::query_scalar("SELECT count(DISTINCT received_at) FROM measurements")
                 .fetch_one(&h.sqlite)
@@ -131,18 +131,16 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
     let state = h
         .get_json(&format!("{}/sim/state", h.simulator_url))
         .await?;
-    let device = state["device_id"]
+    let node = state["node_id"]
         .as_str()
-        .context("simulator device_id")?
+        .context("simulator node_id")?
         .to_owned();
     let mut registered = false;
     for _ in 0..100 {
-        let devices = h
-            .get_json(&format!("{}/api/v1/devices", h.edge_url))
-            .await?;
-        if devices["devices"].as_array().is_some_and(|rows| {
+        let nodes = h.get_json(&format!("{}/api/v1/nodes", h.hub_url)).await?;
+        if nodes["nodes"].as_array().is_some_and(|rows| {
             rows.iter().any(|row| {
-                row["device_id"] == device
+                row["node_id"] == node
                     && row["connectivity"] == "connected"
                     && row["clock_synced"] == true
             })
@@ -154,14 +152,14 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
     }
     ensure!(
         registered,
-        "simulator {device} did not become connected and clock-synchronised"
+        "simulator {node} did not become connected and clock-synchronised"
     );
     let mut reconciled = false;
     for _ in 0..100 {
         let reconciling: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM replay_progress p JOIN devices d ON d.device_id=p.device_id AND d.boot_id=p.boot_id WHERE p.device_id=? AND (p.complete=0 OR (p.through_device_seq IS NULL AND EXISTS (SELECT 1 FROM device_events e WHERE e.device_id=p.device_id AND e.boot_id=p.boot_id AND e.origin='offline_replay')))",
+            "SELECT count(*) FROM replay_progress p JOIN nodes d ON d.node_id=p.node_id AND d.boot_id=p.boot_id WHERE p.node_id=? AND (p.complete=0 OR (p.through_node_seq IS NULL AND EXISTS (SELECT 1 FROM node_events e WHERE e.node_id=p.node_id AND e.boot_id=p.boot_id AND e.origin='offline_replay')))",
         )
-        .bind(&device)
+        .bind(&node)
         .fetch_one(&h.sqlite)
         .await?;
         if reconciling == 0 {
@@ -170,10 +168,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    ensure!(
-        reconciled,
-        "simulator {device} did not finish reconciliation"
-    );
+    ensure!(reconciled, "simulator {node} did not finish reconciliation");
     let profile = if automatic {
         let created = api_ok(
             h,
@@ -235,7 +230,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
             Method::PUT,
             "/api/v1/plants/scenario-plant/bindings/sensors",
             json!({
-                "device_id":device, "sensor_id":sensor_id, "point":point, "kind":kind, "role":role
+                "node_id":node, "sensor_id":sensor_id, "point":point, "kind":kind, "role":role
             }),
         )
         .await?;
@@ -245,7 +240,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
         Method::PUT,
         "/api/v1/plants/scenario-plant/bindings/actuator",
         json!({
-            "device_id":device, "actuator_id":"pump-0"
+            "node_id":node, "actuator_id":"pump-0"
         }),
     )
     .await?;
@@ -284,19 +279,17 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
         )
         .await?;
     }
-    Ok(device)
+    Ok(node)
 }
 
 async fn setup_battery_plant(h: &Harness) -> Result<String> {
     h.reset_battery_simulator().await?;
-    let device = "battery-node-01".to_owned();
+    let node = "battery-node-01".to_owned();
     for _ in 0..400 {
-        let devices = h
-            .get_json(&format!("{}/api/v1/devices", h.edge_url))
-            .await?;
-        if devices["devices"].as_array().is_some_and(|rows| {
+        let nodes = h.get_json(&format!("{}/api/v1/nodes", h.hub_url)).await?;
+        if nodes["nodes"].as_array().is_some_and(|rows| {
             rows.iter().any(|row| {
-                row["device_id"] == device
+                row["node_id"] == node
                     && row["power_mode"] == "battery"
                     && matches!(row["connectivity"].as_str(), Some("connected" | "sleeping"))
             })
@@ -332,7 +325,7 @@ async fn setup_battery_plant(h: &Harness) -> Result<String> {
             h,
             Method::PUT,
             "/api/v1/plants/battery-plant/bindings/sensors",
-            json!({"device_id":device,"sensor_id":sensor_id,"point":point,"kind":kind,"role":role}),
+            json!({"node_id":node,"sensor_id":sensor_id,"point":point,"kind":kind,"role":role}),
         )
         .await?;
     }
@@ -340,7 +333,7 @@ async fn setup_battery_plant(h: &Harness) -> Result<String> {
         h,
         Method::PUT,
         "/api/v1/plants/battery-plant/bindings/actuator",
-        json!({"device_id":device,"actuator_id":"pump-0"}),
+        json!({"node_id":node,"actuator_id":"pump-0"}),
     )
     .await?;
     api_ok(
@@ -350,31 +343,31 @@ async fn setup_battery_plant(h: &Harness) -> Result<String> {
         json!({"target_min":28.0,"target_max":45.0,"stale_after_ms":1800000,"confirm_duration_ms":1800000,"hysteresis":1.0}),
     )
     .await?;
-    Ok(device)
+    Ok(node)
 }
 
 async fn wait_battery_sleep(h: &Harness) -> Result<()> {
     for _ in 0..800 {
         let announced = h.mqtt().await.iter().any(|message| {
-            message.topic == "rhizo/v1/devices/battery-node-01/status"
+            message.topic == "rhizo/v1/nodes/battery-node-01/status"
                 && serde_json::from_slice::<Value>(&message.payload).is_ok_and(|body| {
                     body["data"]["status"] == "offline" && body["data"]["reason"] == "sleeping"
                 })
         });
         let mode: Option<String> = sqlx::query_scalar(
-            "SELECT connectivity_mode FROM devices WHERE device_id='battery-node-01'",
+            "SELECT connectivity_mode FROM nodes WHERE node_id='battery-node-01'",
         )
         .fetch_optional(&h.sqlite)
         .await?;
         // The announcement is the wire-level observation and the current
-        // database row proves Edge consumed it. Requiring both closes the race
+        // database row proves Hub consumed it. Requiring both closes the race
         // where a request made just after the next wake would route directly.
         if announced && mode.as_deref() == Some("sleeping") {
             return Ok(());
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    bail!("battery device did not announce sleep")
+    bail!("battery Node did not announce sleep")
 }
 
 async fn request_battery_water(h: &Harness, ml: f64) -> Result<Value> {
@@ -385,36 +378,36 @@ async fn request_battery_water_mode(h: &Harness, ml: f64, mode: &str) -> Result<
     let (status, body) = h
         .json(
             Method::POST,
-            &format!("{}/api/v1/plants/battery-plant/water", h.edge_url),
+            &format!("{}/api/v1/plants/battery-plant/water", h.hub_url),
             json!({"ml":ml,"mode":mode}),
         )
         .await?;
     ensure!(status == reqwest::StatusCode::ACCEPTED, "{status}: {body}");
-    ensure!(body["status"] == "pending_for_device_wake");
+    ensure!(body["status"] == "pending_for_node_wake");
     ensure!(body.get("command_id").is_none());
     Ok(body)
 }
 
-/// Whether a captured topic is a command the **edge** issued to a device.
+/// Whether a captured topic is a command the **Hub** issued to a Node.
 ///
 /// `topic.contains("/commands/")` is not that, and the difference is not
-/// cosmetic: `commands/result` is a *device* publication, it lives under the
-/// same path segment, and the device republishes it every retry interval until
+/// cosmetic: `commands/result` is a *Node* publication, it lives under the
+/// same path segment, and the Node republishes it every retry interval until
 /// an acknowledgement names it. Counting those as commands turns "the gate
 /// refused to water" into "seven commands were published", which is a negative
 /// safety assertion failing on the noise it was supposed to ignore.
 ///
-/// The edge-to-device command topics are `commands/water`, `commands/tare`,
+/// The Hub-to-Node command topics are `commands/water`, `commands/tare`,
 /// `commands/calibrate`, and `commands/result/ack`; only the first three can
 /// actuate anything (protocol §3).
-fn is_edge_command(topic: &str) -> bool {
+fn is_hub_command(topic: &str) -> bool {
     topic.ends_with("/commands/water")
         || topic.ends_with("/commands/tare")
         || topic.ends_with("/commands/calibrate")
 }
 
 async fn api_ok(h: &Harness, method: Method, path: &str, body: Value) -> Result<Value> {
-    let url = format!("{}{}", h.edge_url, path);
+    let url = format!("{}{}", h.hub_url, path);
     let (status, value) = h.json(method, &url, body).await?;
     ensure!(status.is_success(), "{url} returned {status}: {value}");
     Ok(value)
@@ -427,13 +420,13 @@ fn recommendation_without_automation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .await?;
         for _ in 0..200 {
             let plant = h
-                .get_json(&format!("{}/api/v1/plants/scenario-plant", h.edge_url))
+                .get_json(&format!("{}/api/v1/plants/scenario-plant", h.hub_url))
                 .await?;
             if plant["state"] == "water_recommended" {
                 let recommendation = h
                     .get_json(&format!(
                         "{}/api/v1/plants/scenario-plant/recommendation",
-                        h.edge_url
+                        h.hub_url
                     ))
                     .await?;
                 let reasons = recommendation["reasons"]
@@ -445,7 +438,7 @@ fn recommendation_without_automation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                     .mqtt()
                     .await
                     .into_iter()
-                    .filter(|m| is_edge_command(&m.topic))
+                    .filter(|m| is_hub_command(&m.topic))
                     .count();
                 ensure!(
                     commands == 0,
@@ -583,15 +576,15 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 "duplicate did not replay stored terminal result: {payload}"
             );
             wait_mqtt(h, |m| m.topic.ends_with("/commands/result/ack"), 200).await?;
-            // Wait for the *device* to report an empty ledger before opening
+            // Wait for the *Node* to report an empty ledger before opening
             // the quiet window. A `command.result` is retired when an
-            // acknowledgement names it, but the device's republish timer is
+            // acknowledgement names it, but the Node's republish timer is
             // free-running: seeing the acknowledgement on the wire says the
-            // edge sent one, not that the device has consumed it, and a
+            // Hub sent one, not that the Node has consumed it, and a
             // retransmission queued a moment earlier still arrives afterwards.
             //
             // `pending_results` is the retirement itself, so this asserts the
-            // property the acknowledgement exists for - once the device has
+            // property the acknowledgement exists for - once the Node has
             // retired the result it stops publishing it - instead of sampling a
             // window and hoping the race fell the right way.
             wait_simulator(h, 400, |state| state["pending_results"].as_u64() == Some(0)).await?;
@@ -610,7 +603,7 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 .count();
             ensure!(
                 after_ack == 0,
-                "device kept retransmitting a stored result after its acknowledgement"
+                "Node kept retransmitting a stored result after its acknowledgement"
             );
         }
         let events: i64 = sqlx::query_scalar(
@@ -629,7 +622,7 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             state["delivered_today_ml"]
                 .as_f64()
                 .is_some_and(|v| (v - 40.0).abs() < 0.01),
-            "device daily total was {}",
+            "Node daily total was {}",
             state["delivered_today_ml"]
         );
         Ok(())
@@ -643,20 +636,20 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 /// not reach the expected condition" on its own means a trip to the container
 /// to ask what it was. Two of the four waits in this file did not, and the gap
 /// cost a real investigation: a `scenario_battery_awake_cycle` failure said only
-/// which topics the broker had carried, and establishing that the device had in
+/// which topics the broker had carried, and establishing that the Node had in
 /// fact completed the dose and been acknowledged meant reading 2.7 MB of
 /// container logs. `pending_results` alone would have said it.
 ///
 /// Both simulators are reported rather than one, because the caller is a
-/// predicate over MQTT and does not necessarily know which device it was
+/// predicate over MQTT and does not necessarily know which Node it was
 /// waiting on - and because a battery scenario's answer is quite often in the
-/// *other* device's state. Each is best effort: a simulator that cannot be
+/// *other* Node's state. Each is best effort: a simulator that cannot be
 /// reached is itself a finding, and must not replace the original failure with
 /// a transport error.
-async fn device_states(h: &Harness) -> String {
+async fn node_states(h: &Harness) -> String {
     let mut out = String::new();
     for (name, url) in [
-        ("device-simulator", &h.simulator_url),
+        ("node-simulator", &h.simulator_url),
         ("battery-simulator", &h.battery_url),
     ] {
         let state = match h.get_json(&format!("{url}/sim/state")).await {
@@ -684,7 +677,7 @@ async fn wait_mqtt(
     }
     // The topics that *were* seen, not a bare timeout: PRD 080 asks for the last
     // known state on a failure, and "an expected publication was not captured"
-    // says nothing about whether the device was silent, busy with something
+    // says nothing about whether the Node was silent, busy with something
     // else, or publishing the right thing to the wrong topic.
     let mut topics: Vec<String> = h
         .mqtt()
@@ -695,13 +688,13 @@ async fn wait_mqtt(
     topics.sort_unstable();
     topics.dedup();
     bail!(
-        "expected MQTT publication was not captured after {attempts} polls;          topics seen: {topics:?}; device state:{}",
-        device_states(h).await
+        "expected MQTT publication was not captured after {attempts} polls;          topics seen: {topics:?}; Node state:{}",
+        node_states(h).await
     )
 }
 
 /// Waits for an MQTT publication, budgeted in **wall-clock time**, and says
-/// what the device looked like when it gave up.
+/// what the Node looked like when it gave up.
 ///
 /// # Two defects in [`wait_mqtt`], both of which this fixes
 ///
@@ -714,9 +707,9 @@ async fn wait_mqtt(
 /// means the same thing everywhere.
 ///
 /// **The failure message describes the wrong half of the system.** "topics
-/// seen: [...]" says what the *broker* carried and nothing about the device
+/// seen: [...]" says what the *broker* carried and nothing about the Node
 /// that was supposed to publish. Diagnosing one `scenario_battery_awake_cycle`
-/// failure meant reading 2.7 MB of container logs to establish that the device
+/// failure meant reading 2.7 MB of container logs to establish that the Node
 /// had in fact completed the dose and been acknowledged - a fact its own
 /// `/sim/state` would have given in one line. PRD 080 F-080-15 asks for the
 /// last known state on a failure; the topics alone are not it.
@@ -747,8 +740,8 @@ async fn wait_mqtt_until(
             topics.sort_unstable();
             topics.dedup();
             bail!(
-                "waiting for {what} on MQTT gave up after {budget:?};                  topics seen: {topics:?}; device state:{}",
-                device_states(h).await
+                "waiting for {what} on MQTT gave up after {budget:?};                  topics seen: {topics:?}; Node state:{}",
+                node_states(h).await
             );
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -772,9 +765,9 @@ fn broker_restart<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .await?;
         h.stop_service("mosquitto")?;
-        // Let the edge finish what it had already read before sampling.
+        // Let the Hub finish what it had already read before sampling.
         // Stopping the broker ends *delivery*; the messages in the ingestion
-        // channel are still the edge's to commit, and at this time scale the
+        // channel are still the Hub's to commit, and at this time scale the
         // few hundred milliseconds that takes is hours of virtual time. The
         // assertion below is an exact equality, so it has to start from a count
         // that is no longer moving for a reason unrelated to the outage.
@@ -816,7 +809,7 @@ fn broker_restart<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             after > during,
             "telemetry did not resume after broker restart"
         );
-        let duplicates: i64 = sqlx::query_scalar("SELECT count(*) - count(DISTINCT device_id || ':' || batch_id || ':' || sample_index) FROM measurements WHERE sample_index IS NOT NULL").fetch_one(&h.sqlite).await?;
+        let duplicates: i64 = sqlx::query_scalar("SELECT count(*) - count(DISTINCT node_id || ':' || batch_id || ':' || sample_index) FROM measurements WHERE sample_index IS NOT NULL").fetch_one(&h.sqlite).await?;
         ensure!(
             duplicates == 0,
             "broker restart corrupted telemetry uniqueness"
@@ -835,7 +828,7 @@ fn broker_restart<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         }
         ensure!(
             retained_status,
-            "retained device status was not redelivered after the broker restart"
+            "retained Node status was not redelivered after the broker restart"
         );
         for _ in 0..200 {
             let lockout: Option<String> = sqlx::query_scalar(
@@ -891,9 +884,9 @@ fn stale_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             json!({}),
         )
         .await?;
-        // A device whose clock is a day ahead, still publishing. SAFETY-005 says
-        // freshness is judged by the **edge's** `received_at` and never by a
-        // timestamp the device chose, and this is what makes the two
+        // A Node whose clock is a day ahead, still publishing. SAFETY-005 says
+        // freshness is judged by the **Hub's** `received_at` and never by a
+        // timestamp the Node chose, and this is what makes the two
         // distinguishable: withholding the stream alone stops both clocks
         // together, so the scenario would pass against a build that trusted
         // either one. M8-013's second mutation stayed green until this step
@@ -901,13 +894,13 @@ fn stale_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         //
         // A day, because the assertion below has to outlast the lie. The
         // staleness threshold is 900 logical seconds; a build dating samples by
-        // `device_time_ms` would call this sample fresh for 86 400 more, which
+        // `node_time_ms` would call this sample fresh for 86 400 more, which
         // is far past the window `wait_lockout` watches.
         fault(h, "clock-skew:86400", true).await?;
         let skewed = wait_measurement_newer_than(h, "soil_moisture", now_ms(h).await?).await?;
         ensure!(
             skewed,
-            "no soil sample arrived while the device clock was skewed"
+            "no soil sample arrived while the Node clock was skewed"
         );
 
         fault(h, "stale-soil", true).await?;
@@ -917,7 +910,7 @@ fn stale_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // `Lock(StaleData)`; no command is issued". Opening it at the moment
         // the fault is injected asserts something else and something false -
         // the last reading is still fresh then, the plant is still dry, and an
-        // edge that issued a dose on it would be behaving correctly. SAFETY-005
+        // Hub that issued a dose on it would be behaving correctly. SAFETY-005
         // is about acting on data that has *aged out*, not about the instant a
         // sensor fell silent.
         h.clear_mqtt().await;
@@ -926,7 +919,7 @@ fn stale_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .mqtt()
             .await
             .into_iter()
-            .filter(|m| is_edge_command(&m.topic))
+            .filter(|m| is_hub_command(&m.topic))
             .count();
         ensure!(
             commands == 0,
@@ -959,11 +952,10 @@ fn invalid_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         h.clear_mqtt().await;
         wait_lockout(h, Some("sensor_fault"), 200).await?;
         for _ in 0..200 {
-            let events: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM device_events WHERE kind='sensor_invalid'",
-            )
-            .fetch_one(&h.sqlite)
-            .await?;
+            let events: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM node_events WHERE kind='sensor_invalid'")
+                    .fetch_one(&h.sqlite)
+                    .await?;
             if events > 0 {
                 break;
             }
@@ -975,7 +967,7 @@ fn invalid_sensor<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         .fetch_one(&h.sqlite)
         .await?;
         let events: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM device_events WHERE kind='sensor_invalid'")
+            sqlx::query_scalar("SELECT count(*) FROM node_events WHERE kind='sensor_invalid'")
                 .fetch_one(&h.sqlite)
                 .await?;
         ensure!(
@@ -1023,7 +1015,7 @@ fn clock_unsynced<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let _ = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                 json!({"ml":40.0,"mode":"manual"}),
             )
             .await?;
@@ -1052,12 +1044,12 @@ fn clock_unsynced<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         let mut issued_at = None;
         for _ in 0..200 {
             issued_at =
-                sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE device_id=?")
-                    .bind(&device)
+                sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE node_id=?")
+                    .bind(&node)
                     .fetch_one(&h.sqlite)
                     .await?;
             if issued_at.is_some() {
@@ -1072,7 +1064,7 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "v": 1,
             "kind": "command.water",
             "message_id": uuid::Uuid::now_v7().to_string(),
-            "device_id": device,
+            "node_id": node,
             "data": {
                 "command_id": command_id,
                 "requested_ml": 40.0,
@@ -1080,14 +1072,14 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 "expires_at_ms": expires_at
             }
         }))?;
-        let topic = format!("rhizo/v1/devices/{device}/commands/water");
+        let topic = format!("rhizo/v1/nodes/{node}/commands/water");
         let delivered_before = h
             .get_json(&format!("{}/sim/state", h.simulator_url))
             .await?["delivered_today_ml"]
             .as_f64()
             .context("simulator delivered_today_ml")?;
 
-        h.stop_service("device-simulator")?;
+        h.stop_service("node-simulator")?;
         tokio::time::sleep(Duration::from_millis(150)).await;
         h.clear_mqtt().await;
         h.publish(&topic, payload.clone()).await?;
@@ -1097,7 +1089,7 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // Generous on purpose: the property is that an expired command is never
         // executed, and cutting the margin fine would test the margin instead.
         tokio::time::sleep(Duration::from_millis(300)).await;
-        h.start_service("device-simulator")?;
+        h.start_service("node-simulator")?;
         h.wait_simulator_ready().await?;
         for _ in 0..200 {
             let state = h
@@ -1128,7 +1120,7 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "queued command actuated after reconnect"
         );
 
-        // Deliver the exact expired command explicitly: the independent device
+        // Deliver the exact expired command explicitly: the independent Node
         // gate must still reject it if broker session semantics ever regress.
         h.publish(&topic, payload).await?;
         wait_mqtt(
@@ -1172,7 +1164,7 @@ fn leak<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let (status, body) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                 json!({"ml":40.0,"mode":"manual"}),
             )
             .await?;
@@ -1185,13 +1177,13 @@ fn leak<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             !h.mqtt()
                 .await
                 .iter()
-                .any(|message| is_edge_command(&message.topic)),
+                .any(|message| is_hub_command(&message.topic)),
             "a command was published while the leak lockout was active"
         );
         let (wet_status, _) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/lockout/clear", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/lockout/clear", h.hub_url),
                 json!({"reason":"leak"}),
             )
             .await?;
@@ -1221,11 +1213,11 @@ fn leak<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 ///
 /// - **The lockout stays `leak` until the operator acts** (SAFETY-003,
 ///   F-060-41). Dry readings arrive and are evaluated first; the reset is only
-///   attempted on a dry reading *newer* than the first one seen, so the edge
+///   attempted on a dry reading *newer* than the first one seen, so the Hub
 ///   has had its chance to lift the latch by itself and must not have.
 /// - **The API's check is not weakened.** At `time_scale = 3600` the 900 s leak
 ///   freshness is a quarter of a real second, so a reading fresh when observed
-///   can be stale when the request lands, and the edge rightly refuses with
+///   can be stale when the request lands, and the Hub rightly refuses with
 ///   `leak_signal: not_clear`. The answer to that one refusal is a *newer* dry
 ///   reading; any other refusal fails the scenario.
 ///
@@ -1263,7 +1255,7 @@ async fn clear_leak_on_fresh_dry_reading(h: &Harness, wet: i64) -> Result<()> {
                     let (status, body) = h
                         .json(
                             Method::POST,
-                            &format!("{}/api/v1/plants/scenario-plant/lockout/clear", h.edge_url),
+                            &format!("{}/api/v1/plants/scenario-plant/lockout/clear", h.hub_url),
                             json!({"reason":"leak"}),
                         )
                         .await?;
@@ -1292,10 +1284,10 @@ async fn clear_leak_on_fresh_dry_reading(h: &Harness, wet: i64) -> Result<()> {
     }
 }
 
-async fn direct_water_payload(h: &Harness, device: &str) -> Result<(String, Vec<u8>)> {
+async fn direct_water_payload(h: &Harness, node: &str) -> Result<(String, Vec<u8>)> {
     let now: Option<i64> =
-        sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE device_id=?")
-            .bind(device)
+        sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE node_id=?")
+            .bind(node)
             .fetch_one(&h.sqlite)
             .await?;
     let now = now.context("no telemetry timestamp for direct water command")?;
@@ -1304,7 +1296,7 @@ async fn direct_water_payload(h: &Harness, device: &str) -> Result<(String, Vec<
         command_id.clone(),
         serde_json::to_vec(&json!({
             "v":1, "kind":"command.water",
-            "message_id":uuid::Uuid::now_v7().to_string(), "device_id":device,
+            "message_id":uuid::Uuid::now_v7().to_string(), "node_id":node,
             "data":{"command_id":command_id,"requested_ml":40.0,
                 "issued_at_ms":now,"expires_at_ms":now + 600_000}
         }))?,
@@ -1313,7 +1305,7 @@ async fn direct_water_payload(h: &Harness, device: &str) -> Result<(String, Vec<
 
 fn tank_empty<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         h.simulator_post("/sim/state", json!({"tank_percent":0.0,"leak":"clear"}))
             .await?;
         api_ok(
@@ -1324,13 +1316,10 @@ fn tank_empty<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .await?;
         wait_lockout(h, Some("tank_low"), 300).await?;
-        let (command_id, payload) = direct_water_payload(h, &device).await?;
+        let (command_id, payload) = direct_water_payload(h, &node).await?;
         h.clear_mqtt().await;
-        h.publish(
-            &format!("rhizo/v1/devices/{device}/commands/water"),
-            payload,
-        )
-        .await?;
+        h.publish(&format!("rhizo/v1/nodes/{node}/commands/water"), payload)
+            .await?;
         wait_mqtt(
             h,
             |message| {
@@ -1424,7 +1413,7 @@ async fn wait_recorded_lockouts(h: &Harness, expected: &[&str], attempts: usize)
     bail!("expected recorded lockouts {expected:?}, observed {actual:?}")
 }
 
-/// How many latch events the edge recorded for `reason`: `set` counts
+/// How many latch events the Hub recorded for `reason`: `set` counts
 /// `lockout_set`, otherwise `lockout_cleared`.
 async fn latch_events(h: &Harness, reason: &str, set: bool) -> Result<i64> {
     let (kind, field) = if set {
@@ -1490,7 +1479,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let (status, body) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                 json!({"ml":40.0,"mode":"manual"}),
             )
             .await?;
@@ -1513,7 +1502,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         wait_recorded_lockouts(h, &["no_delivery_detected"], 1).await?;
         wait_lockout(h, Some("no_delivery_detected"), 300).await?;
         let plant = h
-            .get_json(&format!("{}/api/v1/plants/scenario-plant", h.edge_url))
+            .get_json(&format!("{}/api/v1/plants/scenario-plant", h.hub_url))
             .await?;
         let shown: Vec<&str> = plant["lockouts"]
             .as_array()
@@ -1528,7 +1517,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let (status, body) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                 json!({"ml":40.0,"mode":"manual"}),
             )
             .await?;
@@ -1561,7 +1550,7 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             !h.mqtt()
                 .await
                 .iter()
-                .any(|message| is_edge_command(&message.topic)),
+                .any(|message| is_hub_command(&message.topic)),
             "a command was published while a latch was recorded"
         );
         // One set and one clear for the leak; the other fault is set and not
@@ -1630,9 +1619,9 @@ fn concurrent_latches<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     })
 }
 
-async fn wait_edge_ready(h: &Harness) -> Result<()> {
+async fn wait_hub_ready(h: &Harness) -> Result<()> {
     for _ in 0..200 {
-        if h.get_json(&format!("{}/health/ready", h.edge_url))
+        if h.get_json(&format!("{}/health/ready", h.hub_url))
             .await
             .is_ok()
         {
@@ -1640,7 +1629,7 @@ async fn wait_edge_ready(h: &Harness) -> Result<()> {
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    bail!("edge did not become ready after restart")
+    bail!("Hub did not become ready after restart")
 }
 
 fn restart_mid_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
@@ -1673,10 +1662,7 @@ fn restart_mid_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             json!({}),
         )
         .await?;
-        h.arm_service_fault(
-            "edge-controller",
-            "/var/lib/rhizo/fault-exit-after-command-publish",
-        )?;
+        h.arm_service_fault("hub", "/var/lib/rhizo/fault-exit-after-command-publish")?;
         h.clear_mqtt().await;
         h.simulator_post("/sim/state", json!({"moisture_vwc":20.0}))
             .await?;
@@ -1690,22 +1676,22 @@ fn restart_mid_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .as_f64()
             .context("published requested_ml")?;
         for _ in 0..200 {
-            if !h.service_running("edge-controller")? {
+            if !h.service_running("hub")? {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
         ensure!(
-            !h.service_running("edge-controller")?,
-            "edge fault hook did not terminate the process"
+            !h.service_running("hub")?,
+            "Hub fault hook did not terminate the process"
         );
         // The spy is deliberately *not* cleared here. SAFETY-010 is a claim
         // about both process lifetimes together - "only one command was ever
         // published" - and a window that starts after the restart cannot
-        // distinguish an edge that republished from one that did not, because
+        // distinguish a Hub that republished from one that did not, because
         // the count it compares against would be the republished one.
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         for _ in 0..400 {
             let status: Option<String> =
                 sqlx::query_scalar("SELECT status FROM commands WHERE command_id=?")
@@ -1792,15 +1778,15 @@ fn restart_mid_absorption<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         }
         let before = before.context("plant never entered absorption wait")?;
         ensure!(before.1.is_some(), "absorption wait had no deadline");
-        h.stop_service("edge-controller")?;
+        h.stop_service("hub")?;
         let stopped: (String, Option<i64>, i64) = sqlx::query_as(
             "SELECT state,wait_until,doses_this_cycle FROM irrigation_state WHERE plant_id='scenario-plant'",
         )
         .fetch_one(&h.sqlite)
         .await?;
-        ensure!(stopped == before, "stopping edge changed persisted state");
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        ensure!(stopped == before, "stopping Hub changed persisted state");
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         let restored: (String, Option<i64>, i64) = sqlx::query_as(
             "SELECT state,wait_until,doses_this_cycle FROM irrigation_state WHERE plant_id='scenario-plant'",
         )
@@ -1835,10 +1821,10 @@ fn cloud_unavailable<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
         h.stop_service("cloud-api")?;
         full_watering_cycle(h).await?;
-        let ready = h.get_json(&format!("{}/health/ready", h.edge_url)).await?;
+        let ready = h.get_json(&format!("{}/health/ready", h.hub_url)).await?;
         ensure!(
             ready["status"] == "ready",
-            "edge became unready without cloud"
+            "Hub became unready without cloud"
         );
         let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_cloud_events")
             .fetch_one(&h.sqlite)
@@ -1916,7 +1902,7 @@ fn cloud_independence<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
         h.stop_service("cloud-api")?;
-        h.stop_service("device-simulator")?;
+        h.stop_service("node-simulator")?;
         sqlx::query("DELETE FROM pending_cloud_events")
             .execute(&h.sqlite)
             .await?;
@@ -1933,10 +1919,10 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             )
             .await?;
         }
-        h.stop_service("edge-controller")?;
+        h.stop_service("hub")?;
         // Plant creation can legitimately trigger recommendation/state events
         // on the concurrent control loop. Freeze the documented outage at the
-        // first 500 edge-emitted ledger entries so the recovery cardinality is
+        // first 500 Hub-emitted ledger entries so the recovery cardinality is
         // deterministic rather than scheduler-dependent.
         sqlx::query(
             "DELETE FROM pending_cloud_events WHERE event_id NOT IN (SELECT event_id FROM pending_cloud_events ORDER BY created_at,event_id LIMIT 500)",
@@ -1944,7 +1930,7 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         .execute(&h.sqlite)
         .await?;
         // The plants were load generators, not recovery subjects. Remove them
-        // while the edge is stopped so restarting the control loop cannot add
+        // while the Hub is stopped so restarting the control loop cannot add
         // scheduler-dependent state-change events to the frozen outbox.
         sqlx::query("DELETE FROM plant_lockouts")
             .execute(&h.sqlite)
@@ -1962,9 +1948,9 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .fetch_one(&h.sqlite)
         .await?;
-        // The exact identities being recovered, captured before the edge is
+        // The exact identities being recovered, captured before the Hub is
         // restarted. Counting *all* of `synced_events` afterwards would fold in
-        // whatever the restarted edge legitimately emits about itself - device
+        // whatever the restarted Hub legitimately emits about itself - Node
         // status, config, connectivity - and turn "exactly once" into "exactly
         // 500", which is a different and false claim. Exactly-once is a
         // statement about these identities, so these are what get counted.
@@ -1990,8 +1976,8 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .execute(&h.sqlite)
         .await?;
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         for _ in 0..8000 {
             let pending: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_cloud_events")
                 .fetch_one(&h.sqlite)
@@ -2006,7 +1992,7 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .await?;
         ensure!(pending == 0, "cloud outbox did not drain: {pending} remain");
         let (rows, distinct): (i64, i64) = sqlx::query_as(
-            "SELECT count(*),count(DISTINCT event_id) FROM synced_events WHERE edge_id='home-01' AND event_id::text = ANY($1)",
+            "SELECT count(*),count(DISTINCT event_id) FROM synced_events WHERE hub_id='home-01' AND event_id::text = ANY($1)",
         )
         .bind(&recovering)
         .fetch_one(&h.postgres)
@@ -2023,10 +2009,10 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let (status, response) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/edges/home-01/events", h.cloud_url),
+                &format!("{}/api/v1/hubs/home-01/events", h.cloud_url),
                 json!({"events":[{
                     "event_id":sample.0, "kind":sample.1, "occurred_at":occurred_at,
-                    "device_id":payload.get("device_id"), "plant_id":payload.get("plant_id"),
+                    "node_id":payload.get("node_id"), "plant_id":payload.get("plant_id"),
                     "payload":payload
                 }]}),
             )
@@ -2036,7 +2022,7 @@ fn cloud_outage_recovery<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "re-POST was not duplicate: {status} {response}"
         );
         let after: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM synced_events WHERE edge_id='home-01' AND event_id::text = ANY($1)",
+            "SELECT count(*) FROM synced_events WHERE hub_id='home-01' AND event_id::text = ANY($1)",
         )
         .bind(&recovering)
         .fetch_one(&h.postgres)
@@ -2052,21 +2038,19 @@ fn demo_step(number: u8, message: &str) {
 
 fn first_demo<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         let simulator = h
             .get_json(&format!("{}/sim/state", h.simulator_url))
             .await?;
         ensure!(simulator["connected"] == true);
         demo_step(1, "simulator connected to Mosquitto");
 
-        let devices = h
-            .get_json(&format!("{}/api/v1/devices", h.edge_url))
-            .await?;
-        ensure!(devices["devices"].as_array().is_some_and(|rows| {
+        let nodes = h.get_json(&format!("{}/api/v1/nodes", h.hub_url)).await?;
+        ensure!(nodes["nodes"].as_array().is_some_and(|rows| {
             rows.iter()
-                .any(|row| row["device_id"] == device && row["connectivity"] == "connected")
+                .any(|row| row["node_id"] == node && row["connectivity"] == "connected")
         }));
-        demo_step(2, "edge reports the device online");
+        demo_step(2, "Hub reports the Node online");
 
         for _ in 0..200 {
             let count: i64 = sqlx::query_scalar("SELECT count(*) FROM measurements")
@@ -2132,7 +2116,7 @@ fn first_demo<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         .fetch_one(&h.sqlite)
         .await?;
         ensure!(dry_events > 0, "dry soil transition was not persisted");
-        demo_step(5, "edge detects sustained dry soil");
+        demo_step(5, "Hub detects sustained dry soil");
 
         for _ in 0..300 {
             let recommendation: Option<String> = sqlx::query_scalar(
@@ -2168,7 +2152,7 @@ fn first_demo<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .fetch_one(&h.sqlite)
         .await?;
-        demo_step(7, "edge issues the first automatic dose");
+        demo_step(7, "Hub issues the first automatic dose");
 
         for _ in 0..300 {
             let delivered = h
@@ -2234,7 +2218,7 @@ fn first_demo<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "first recheck did not remain dry and issue dose two"
         );
         demo_step(10, "recheck confirms the soil is still dry");
-        demo_step(11, "edge issues a second bounded dose");
+        demo_step(11, "Hub issues a second bounded dose");
 
         for _ in 0..300 {
             let completed: i64 = sqlx::query_scalar(
@@ -2291,8 +2275,8 @@ fn first_demo<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
-        h.get_json(&format!("{}/health/ready", h.edge_url)).await?;
-        demo_step(15, "edge remains ready and continues ingesting locally");
+        h.get_json(&format!("{}/health/ready", h.hub_url)).await?;
+        demo_step(15, "Hub remains ready and continues ingesting locally");
         let queued_after: i64 =
             sqlx::query_scalar("SELECT count(*) FROM pending_cloud_events WHERE status='pending'")
                 .fetch_one(&h.sqlite)
@@ -2363,7 +2347,7 @@ async fn provision_offline_policy(h: &Harness) -> Result<u64> {
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
-    bail!("device did not activate offline policy version {version}")
+    bail!("Node did not activate offline policy version {version}")
 }
 
 /// SCEN-034 end to end: the 24-hour cap is **rolling**, and a virtual midnight
@@ -2401,10 +2385,10 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         //
         // The cap is a **rolling 24-hour window derived from rows**, not a
         // calendar day (SAFETY-006). So "midnight does not refill the
-        // allowance" is only a claim about the edge while the doses are still
+        // allowance" is only a claim about the Hub while the doses are still
         // *inside* that window - and whether they are depends on where in the
         // virtual day the scenario happens to start, which is not a fact about
-        // the edge at all.
+        // the Hub at all.
         //
         // Starting just after a midnight is the case that breaks: the cap is
         // spent by 00:25, the next midnight is ~23.5 virtual hours later, and
@@ -2431,7 +2415,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         }
         ensure!(
             near_boundary,
-            "the edge clock did not reach the approach to the next virtual midnight"
+            "the Hub clock did not reach the approach to the next virtual midnight"
         );
 
         // Spend the cap. The profile allows 300 ml a day in 60 ml doses, so the
@@ -2442,7 +2426,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             let (status, body) = h
                 .json(
                     Method::POST,
-                    &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                    &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                     json!({"ml": SCENARIO_DOSE_ML, "mode": "recommended"}),
                 )
                 .await?;
@@ -2477,7 +2461,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         }
         ensure!(
             crossed,
-            "the edge clock did not reach the next virtual midnight"
+            "the Hub clock did not reach the next virtual midnight"
         );
 
         // The premise the assertion below depends on, checked rather than
@@ -2499,7 +2483,7 @@ fn rolling_cap_across_midnight<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         let (status, body) = h
             .json(
                 Method::POST,
-                &format!("{}/api/v1/plants/scenario-plant/water", h.edge_url),
+                &format!("{}/api/v1/plants/scenario-plant/water", h.hub_url),
                 json!({"ml": SCENARIO_DOSE_ML, "mode": "recommended"}),
             )
             .await?;
@@ -2547,7 +2531,7 @@ async fn wait_batches_settled(h: &Harness) -> Result<i64> {
     bail!("telemetry ingestion never settled")
 }
 
-/// The edge's own clock, as the newest measurement receipt reports it.
+/// The Hub's own clock, as the newest measurement receipt reports it.
 async fn now_ms(h: &Harness) -> Result<i64> {
     Ok(
         sqlx::query_scalar::<_, Option<i64>>("SELECT max(received_at) FROM measurements")
@@ -2636,7 +2620,7 @@ async fn wait_simulator(
 
 fn isolation_no_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, false).await?;
+        let node = setup_plant(h, false).await?;
         h.simulator_post(
             "/sim/state",
             json!({"moisture_vwc":5.0,"tank_percent":100.0,"leak":"clear"}),
@@ -2656,13 +2640,13 @@ fn isolation_no_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(
             (during["delivered_today_ml"].as_f64().unwrap_or_default() - delivered_before).abs()
                 < 0.01,
-            "an unprovisioned isolated device actuated: {during}"
+            "an unprovisioned isolated Node actuated: {during}"
         );
         for _ in 0..400 {
             let refusal: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM device_events WHERE device_id=? AND kind='offline.refused' AND detail_json LIKE '%no_valid_policy%'",
+                "SELECT count(*) FROM node_events WHERE node_id=? AND kind='offline.refused' AND detail_json LIKE '%no_valid_policy%'",
             )
-            .bind(&device)
+            .bind(&node)
             .fetch_one(&h.sqlite)
             .await?;
             if refusal > 0 {
@@ -2704,7 +2688,7 @@ fn isolation_automation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(
             dosed["delivered_today_ml"].as_f64().unwrap_or_default()
                 <= SCENARIO_DOSE_ML + DOSE_EPSILON_ML,
-            "the isolated device delivered more than one bounded dose"
+            "the isolated Node delivered more than one bounded dose"
         );
         h.simulator_post("/sim/state", json!({"moisture_vwc":46.0}))
             .await?;
@@ -2769,7 +2753,7 @@ fn isolation_mid_dose<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .count();
         ensure!(
             command_publications == 1,
-            "edge re-issued the command during isolation"
+            "Hub re-issued the command during isolation"
         );
         wait_simulator(h, 500, |s| s["connected"] == true).await?;
         for _ in 0..400 {
@@ -2802,7 +2786,7 @@ fn isolation_mid_dose<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn reconnect_fresh_sync<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         provision_offline_policy(h).await?;
         h.simulator_post(
             "/sim/state",
@@ -2821,9 +2805,9 @@ fn reconnect_fresh_sync<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             "autonomy depended on wall time"
         );
         wait_simulator(h, 500, |s| s["connected"] == true).await?;
-        let (first_id, first) = direct_water_payload(h, &device).await?;
+        let (first_id, first) = direct_water_payload(h, &node).await?;
         h.clear_mqtt().await;
-        h.publish(&format!("rhizo/v1/devices/{device}/commands/water"), first)
+        h.publish(&format!("rhizo/v1/nodes/{node}/commands/water"), first)
             .await?;
         wait_mqtt(
             h,
@@ -2840,9 +2824,9 @@ fn reconnect_fresh_sync<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         .await?;
         fault(h, "clock-unsync", false).await?;
         wait_simulator(h, 400, |s| s["clock_synced"] == true).await?;
-        let (second_id, second) = direct_water_payload(h, &device).await?;
+        let (second_id, second) = direct_water_payload(h, &node).await?;
         h.clear_mqtt().await;
-        h.publish(&format!("rhizo/v1/devices/{device}/commands/water"), second)
+        h.publish(&format!("rhizo/v1/nodes/{node}/commands/water"), second)
             .await?;
         wait_mqtt(
             h,
@@ -2861,14 +2845,14 @@ fn reconnect_fresh_sync<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn isolation_corrupt_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         provision_offline_policy(h).await?;
-        h.stop_service("device-simulator")?;
-        h.clear_retained(&format!("rhizo/v1/devices/{device}/policy"))
+        h.stop_service("node-simulator")?;
+        h.clear_retained(&format!("rhizo/v1/nodes/{node}/policy"))
             .await?;
         tokio::time::sleep(Duration::from_millis(100)).await;
         h.corrupt_simulator_policy()?;
-        h.start_service("device-simulator")?;
+        h.start_service("node-simulator")?;
         h.wait_simulator_ready().await?;
         wait_http_simulator(h).await?;
         let state = h
@@ -2894,7 +2878,7 @@ fn isolation_corrupt_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(reconnected["persistent_state_fault"].is_null());
         for _ in 0..400 {
             let invalid: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM device_events WHERE kind='offline.refused' AND detail_json LIKE '%policy_invalid%'",
+                "SELECT count(*) FROM node_events WHERE kind='offline.refused' AND detail_json LIKE '%policy_invalid%'",
             )
             .fetch_one(&h.sqlite)
             .await?;
@@ -2922,7 +2906,7 @@ async fn wait_http_simulator(h: &Harness) -> Result<()> {
 
 fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         provision_offline_policy(h).await?;
         api_ok(
             h,
@@ -2935,7 +2919,7 @@ fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             h,
             Method::PUT,
             "/api/v1/plants/unprovisioned-plant/bindings/sensors",
-            json!({"device_id":device,"sensor_id":"soil-0","point":"default","kind":"soil_moisture","role":"control"}),
+            json!({"node_id":node,"sensor_id":"soil-0","point":"default","kind":"soil_moisture","role":"control"}),
         )
         .await?;
         h.simulator_post(
@@ -2948,10 +2932,10 @@ fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .await?["uptime_ms"]
             .as_u64()
             .context("simulator uptime")?;
-        h.stop_service("edge-controller")?;
+        h.stop_service("hub")?;
         fault(h, "disconnect:172800", true).await?;
-        // Start the edge during the final eight virtual hours so its MQTT
-        // subscription is established before the device reconnects and replays.
+        // Start the Hub during the final eight virtual hours so its MQTT
+        // subscription is established before the Node reconnects and replays.
         wait_simulator(h, 14_000, |s| {
             s["uptime_ms"]
                 .as_u64()
@@ -2967,8 +2951,8 @@ fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(isolated["buffered_cycles"].as_u64().unwrap_or_default() > 0);
         ensure!(isolated["buffered_events"].as_u64().unwrap_or_default() > 0);
         h.clear_mqtt().await;
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         wait_mqtt(h, |m| m.topic == "rhizo/v1/health/broker", 1_200).await?;
         wait_simulator(h, 3_000, |s| s["connected"] == true).await?;
         for _ in 0..800 {
@@ -2997,7 +2981,7 @@ fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
-        bail!("48-hour autonomous history did not reconcile after edge restart")
+        bail!("48-hour autonomous history did not reconcile after Hub restart")
     })
 }
 
@@ -3102,18 +3086,18 @@ fn offline_budget<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 <= 300.01
         );
         for _ in 0..800 {
-            let edge_sum: f64 = sqlx::query_scalar(
+            let hub_sum: f64 = sqlx::query_scalar(
                 "SELECT CAST(coalesce(sum(delivered_ml),0) AS REAL) FROM watering_events WHERE origin='offline_autonomous'",
             ).fetch_one(&h.sqlite).await?;
-            if edge_sum > 0.0 {
+            if hub_sum > 0.0 {
                 let refusals: i64 = sqlx::query_scalar(
-                    "SELECT count(*) FROM device_events WHERE kind='offline.refused' AND detail_json LIKE '%budget_exhausted%'",
+                    "SELECT count(*) FROM node_events WHERE kind='offline.refused' AND detail_json LIKE '%budget_exhausted%'",
                 )
                 .fetch_one(&h.sqlite)
                 .await?;
                 ensure!(
-                    edge_sum <= 900.01,
-                    "72-hour replay exceeded three rolling budgets: {edge_sum}"
+                    hub_sum <= 900.01,
+                    "72-hour replay exceeded three rolling budgets: {hub_sum}"
                 );
                 ensure!(
                     refusals > 0,
@@ -3204,7 +3188,7 @@ fn isolated_restart<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn isolated_no_wall_clock<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         provision_offline_policy(h).await?;
         fault(h, "clock-unsync", true).await?;
         h.simulator_post(
@@ -3250,15 +3234,12 @@ fn isolated_no_wall_clock<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(
             replayed
                 .iter()
-                .any(|e| e["device_time_ms"].is_null() && e["monotonic_ms"].as_u64().is_some()),
+                .any(|e| e["node_time_ms"].is_null() && e["monotonic_ms"].as_u64().is_some()),
             "offline event did not preserve monotonic-only time: {replayed:?}"
         );
-        let (id, payload) = direct_water_payload(h, &device).await?;
-        h.publish(
-            &format!("rhizo/v1/devices/{device}/commands/water"),
-            payload,
-        )
-        .await?;
+        let (id, payload) = direct_water_payload(h, &node).await?;
+        h.publish(&format!("rhizo/v1/nodes/{node}/commands/water"), payload)
+            .await?;
         wait_mqtt(
             h,
             |m| {
@@ -3350,7 +3331,7 @@ fn reconciliation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .count();
         ensure!(
             commands == 0,
-            "edge published {commands} commands during reconciliation"
+            "Hub published {commands} commands during reconciliation"
         );
         let mut saw_complete = false;
         for message in mqtt.iter().filter(|m| m.topic.ends_with("/events")) {
@@ -3359,7 +3340,7 @@ fn reconciliation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|e| e["device_seq"].as_u64())
+                .filter_map(|e| e["node_seq"].as_u64())
                 .collect::<Vec<_>>();
             ensure!(
                 seqs.windows(2).all(|w| w[0] < w[1]),
@@ -3372,14 +3353,14 @@ fn reconciliation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     })
 }
 
-/// Every replayed `device.events` batch, once the replay has **finished**.
+/// Every replayed `node.events` batch, once the replay has **finished**.
 ///
-/// The barrier is protocol §5.4's own end-of-replay marker: the device sets
+/// The barrier is protocol §5.4's own end-of-replay marker: the Node sets
 /// `complete: true` on the last batch it sends. Waiting for that is what makes
 /// this a synchronisation point rather than a snapshot.
 ///
-/// Its callers previously waited for the *device* to report `connected` and
-/// then read the capture immediately. But a device publishes its replay
+/// Its callers previously waited for the *Node* to report `connected` and
+/// then read the capture immediately. But a Node publishes its replay
 /// **after** connecting, and the harness fills the capture asynchronously - so
 /// on a fast machine the batches happened to be there, and on a loaded CI
 /// runner they were not. `scenario_duplicate_replay` failed on exactly that
@@ -3418,9 +3399,9 @@ async fn captured_replay_batches(h: &Harness) -> Result<Vec<Vec<u8>>> {
 
 fn duplicate_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         // One autonomous dose is sufficient to prove replay idempotency and
-        // avoids manufacturing an unnecessary reconnect burst while the Edge
+        // avoids manufacturing an unnecessary reconnect burst while the Hub
         // is deliberately stopped.
         api_ok(
             h,
@@ -3436,7 +3417,7 @@ fn duplicate_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .await?;
         provision_offline_policy(h).await?;
-        h.stop_service("edge-controller")?;
+        h.stop_service("hub")?;
         h.simulator_post(
             "/sim/state",
             json!({"moisture_vwc":5.0,"tank_percent":100.0,"leak":"clear"}),
@@ -3453,16 +3434,13 @@ fn duplicate_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         wait_simulator(h, 100, |s| s["isolation_remaining_ms"] == 0).await?;
         wait_simulator(h, 2_000, |s| s["connected"] == true).await?;
         let batches = captured_replay_batches(h).await?;
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         h.clear_mqtt().await;
         for _ in 0..3 {
             for payload in batches.iter().rev() {
-                h.publish(
-                    &format!("rhizo/v1/devices/{device}/events"),
-                    payload.clone(),
-                )
-                .await?;
+                h.publish(&format!("rhizo/v1/nodes/{node}/events"), payload.clone())
+                    .await?;
             }
         }
         for _ in 0..600 {
@@ -3484,9 +3462,9 @@ fn duplicate_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn restart_mid_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         provision_offline_policy(h).await?;
-        h.stop_service("edge-controller")?;
+        h.stop_service("hub")?;
         h.simulator_post("/sim/state", json!({"moisture_vwc":35.0}))
             .await?;
         fault(h, "disconnect:86400", true).await?;
@@ -3521,24 +3499,21 @@ fn restart_mid_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             batches.len() > 1,
             "mid-replay scenario needs multiple batches"
         );
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
-        h.arm_service_fault("edge-controller", "/var/lib/rhizo/fault-exit-mid-replay")?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
+        h.arm_service_fault("hub", "/var/lib/rhizo/fault-exit-mid-replay")?;
         h.clear_mqtt().await;
-        h.publish(
-            &format!("rhizo/v1/devices/{device}/events"),
-            batches[0].clone(),
-        )
-        .await?;
+        h.publish(&format!("rhizo/v1/nodes/{node}/events"), batches[0].clone())
+            .await?;
         for _ in 0..200 {
-            if !h.service_running("edge-controller")? {
+            if !h.service_running("hub")? {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
         ensure!(
-            !h.service_running("edge-controller")?,
-            "edge did not exit at the mid-replay hook"
+            !h.service_running("hub")?,
+            "Hub did not exit at the mid-replay hook"
         );
         let commands_before = h
             .mqtt()
@@ -3547,23 +3522,20 @@ fn restart_mid_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .filter(|m| m.topic.ends_with("/commands/water"))
             .count();
         ensure!(commands_before == 0);
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         for payload in &batches {
-            h.publish(
-                &format!("rhizo/v1/devices/{device}/events"),
-                payload.clone(),
-            )
-            .await?;
+            h.publish(&format!("rhizo/v1/nodes/{node}/events"), payload.clone())
+                .await?;
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
-        let duplicates: i64 = sqlx::query_scalar("SELECT count(*) FROM (SELECT event_id FROM device_events GROUP BY event_id HAVING count(*)>1)").fetch_one(&h.sqlite).await?;
+        let duplicates: i64 = sqlx::query_scalar("SELECT count(*) FROM (SELECT event_id FROM node_events GROUP BY event_id HAVING count(*)>1)").fetch_one(&h.sqlite).await?;
         ensure!(duplicates == 0, "restart mid-replay duplicated events");
         let complete: i64 =
             sqlx::query_scalar("SELECT count(*) FROM replay_progress WHERE complete=1")
                 .fetch_one(&h.sqlite)
                 .await?;
-        ensure!(complete > 0, "replay did not complete after edge restart");
+        ensure!(complete > 0, "replay did not complete after Hub restart");
         let commands = h
             .mqtt()
             .await
@@ -3577,7 +3549,7 @@ fn restart_mid_replay<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 
 fn stale_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
     Box::pin(async move {
-        let device = setup_plant(h, true).await?;
+        let node = setup_plant(h, true).await?;
         let old_version = provision_offline_policy(h).await?;
         let old_payload = h
             .mqtt()
@@ -3617,7 +3589,7 @@ fn stale_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             s["applied_policy_versions"]["scenario-plant"] == latest
         })
         .await?;
-        h.publish(&format!("rhizo/v1/devices/{device}/policy"), old_payload)
+        h.publish(&format!("rhizo/v1/nodes/{node}/policy"), old_payload)
             .await?;
         tokio::time::sleep(Duration::from_millis(300)).await;
         let state = h
@@ -3632,10 +3604,7 @@ fn stale_policy<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .fetch_one(&h.sqlite)
         .await?;
-        ensure!(
-            db_version == latest as i64,
-            "edge policy drifted from device"
-        );
+        ensure!(db_version == latest as i64, "Hub policy drifted from Node");
         Ok(())
     })
 }
@@ -3655,8 +3624,8 @@ fn history_gap<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         // on a runner sharing two cores with six containers.
         //
         // So the scenario was a race: win it and the predicate holds while the
-        // device is still isolated; lose it and the isolation expires, the
-        // device reconnects, the telemetry ring flushes to zero, and
+        // Node is still isolated; lose it and the isolation expires, the
+        // Node reconnects, the telemetry ring flushes to zero, and
         // `buffered_cycles >= 16` can never be true again. CI lost it, and the
         // failure said so exactly - `buffered_events: 257` with
         // `buffered_cycles: 0`, `connected: true`, `isolation_remaining_ms: 0`.
@@ -3693,11 +3662,10 @@ fn history_gap<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             )
             .fetch_one(&h.sqlite)
             .await?;
-            let audits: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM device_events WHERE kind='offline.refused'",
-            )
-            .fetch_one(&h.sqlite)
-            .await?;
+            let audits: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM node_events WHERE kind='offline.refused'")
+                    .fetch_one(&h.sqlite)
+                    .await?;
             if gaps > 0 {
                 ensure!(
                     audits > 0,
@@ -3746,16 +3714,16 @@ fn sleeping_manual_water<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         ensure!(held["intent_expires_at"].as_str().is_some());
         tokio::time::sleep(Duration::from_millis(50)).await;
         ensure!(
-            h.mqtt().await.iter().all(|m| !is_edge_command(&m.topic)),
-            "a command was published while the battery device slept"
+            h.mqtt().await.iter().all(|m| !is_hub_command(&m.topic)),
+            "a command was published while the battery Node slept"
         );
-        // Stop the accelerated Edge clock immediately: waiting through a
+        // Stop the accelerated Hub clock immediately: waiting through a
         // graceful container timeout would itself consume hours of virtual
         // intent lifetime and turn this crash-recovery case into an expiry
         // case. The sleeping simulator remains alive and wakes normally.
-        h.kill_service("edge-controller")?;
-        h.start_service("edge-controller")?;
-        wait_edge_ready(h).await?;
+        h.kill_service("hub")?;
+        h.start_service("hub")?;
+        wait_hub_ready(h).await?;
         h.clear_mqtt().await;
         wait_mqtt(h, |m| m.topic.ends_with("/commands/water"), 800).await?;
         for _ in 0..800 {
@@ -3799,11 +3767,11 @@ fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 }
                 _ => {}
             }
-            // Nothing is paused here, deliberately. The device is asleep - that
+            // Nothing is paused here, deliberately. The Node is asleep - that
             // is what makes the command an intent - and its control API is
             // served throughout, because only the radio is off.
             //
-            // `docker pause` would stop it publishing, and a device that
+            // `docker pause` would stop it publishing, and a Node that
             // publishes nothing has readings that age out: `max_sample_age` is
             // 900 logical seconds, a quarter of a second of real time at this
             // scale, which a pause spanning an HTTP request exceeds. The gate is
@@ -3825,7 +3793,7 @@ fn sleeping_safety_refusal<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 let now: i64 = sqlx::query_scalar("SELECT max(received_at) FROM measurements")
                     .fetch_one(&h.sqlite)
                     .await?;
-                sqlx::query("INSERT INTO watering_events(watering_event_id,plant_id,device_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status) VALUES('battery-cap','battery-plant','battery-node-01','recommended','edge_command',?,?,300,300,'completed')")
+                sqlx::query("INSERT INTO watering_events(watering_event_id,plant_id,node_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status) VALUES('battery-cap','battery-plant','battery-node-01','recommended','hub_command',?,?,300,300,'completed')")
                     .bind(now).bind(now).execute(&h.sqlite).await?;
             }
             h.clear_mqtt().await;
@@ -3892,7 +3860,7 @@ fn sleeping_intent_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 .await?;
         ensure!(expired == "expired_before_wake");
         ensure!(
-            h.mqtt().await.iter().all(|m| !is_edge_command(&m.topic)),
+            h.mqtt().await.iter().all(|m| !is_hub_command(&m.topic)),
             "a command was published for an intent that expired before the wake"
         );
 
@@ -3918,14 +3886,14 @@ fn sleeping_intent_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .await
             .iter()
             .position(|m| m.topic.ends_with("/time"))
-            .context("fresh edge.time")?;
+            .context("fresh hub.time")?;
         let water = h
             .mqtt()
             .await
             .iter()
             .position(|m| m.topic.ends_with("/commands/water"))
             .context("wake command")?;
-        ensure!(time < water, "command preceded fresh edge.time");
+        ensure!(time < water, "command preceded fresh hub.time");
         Ok(())
     })
 }
@@ -3969,7 +3937,7 @@ fn battery_awake_cycle<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                         .is_ok_and(|v| v["data"]["reason"] == "sleeping")
             })
             .context("sleep announcement")?;
-        ensure!(result < sleep, "device slept before publishing its result");
+        ensure!(result < sleep, "Node slept before publishing its result");
 
         // Repeat the cycle with a power cut after the in-flight marker is
         // durable. The simulator's one-shot restart fault models loss of power,
@@ -3986,7 +3954,7 @@ fn battery_awake_cycle<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         request_battery_water(h, 40.0).await?;
         // The reboot path gets the same budget and a name of its own. This is
         // the wait that failed once in a full-suite run, and "an expected
-        // publication was not captured" was all it said; the device's own state
+        // publication was not captured" was all it said; the Node's own state
         // is now part of the failure.
         let interrupted = wait_mqtt_until(
             h,

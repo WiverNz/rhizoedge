@@ -2,7 +2,7 @@
 
 > **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-device-management.md) · **Depends on:** M13-021
+**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-021
 
 ## Context
 
@@ -29,7 +29,7 @@ Restart and diagnose one Node safely.
 
 ## Implementation notes
 
-Lifecycle and refusal rules: [contracts](../../protocol/device-management-proposals.md#management-command). The result is stored before the restart.
+Lifecycle and refusal rules: [contracts](../../protocol/node-management-proposals.md#management-command). The result is stored before the restart.
 
 ## Acceptance criteria
 
@@ -40,7 +40,7 @@ Lifecycle and refusal rules: [contracts](../../protocol/device-management-propos
 ## Verification
 
 ```bash
-cargo test -p device-simulator -p edge-controller
+cargo test -p node-simulator -p rhizo-hub
 ```
 
 ## Tests required
@@ -56,5 +56,5 @@ cargo test -p device-simulator -p edge-controller
 ```text
 docs/protocol/mqtt-v1.md
 firmware/node-app/src/
-crates/edge-controller/src/control/
+crates/hub/src/control/
 ```

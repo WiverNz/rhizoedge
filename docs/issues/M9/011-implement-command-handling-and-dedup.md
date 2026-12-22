@@ -63,7 +63,7 @@ saturates.
 > and MUST NOT silently discard an unacknowledged watering result in a way that
 > can under-count delivered water.
 
-**Do not copy the simulator.** `device-simulator` sets
+**Do not copy the simulator.** `node-simulator` sets
 `PENDING_RESULT_LIMIT = 32` and evicts the oldest entry. That is fine there - a
 host has no flash-endurance limit, its autonomous doses carry the same volumes
 through a second path as `watering.offline_autonomous` audit events, and its job

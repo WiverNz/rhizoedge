@@ -24,7 +24,7 @@ Section 1.3, **Legal information** (printed page 6), states the SDK copying/
 distribution condition: retain Pico Technology copyright statements. The full
 conditions, including use with Pico products/data, remain in the unmodified PDF.
 This vendor material retains its own notices; it is not relicensed as Rhizo
-Edge source. Read the document's legal section when redistributing it.
+Hub source. Read the document's legal section when redistributing it.
 
 Repository `.gitattributes` explicitly marks `*.pdf` as binary. No conflicting
 policy against this vendor reference was found, so the requested original is
@@ -53,5 +53,5 @@ version, byte size and SHA-256 synchronized with any deliberate replacement.
 
 The relevant API sections include `ps2000_get_timebase`, `ps2000_set_channel`,
 `ps2000_set_trigger2`, `ps2000_run_block`, `ps2000_get_values`, and
-`ps2000_set_sig_gen_built_in`. Device-specific limits and the measured probe/
+`ps2000_set_sig_gen_built_in`. Node-specific limits and the measured probe/
 bench response still govern what a capture can prove.

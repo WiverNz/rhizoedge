@@ -51,7 +51,7 @@ cleared. These are world-changing events.
 ## Verification
 
 ```bash
-cargo test -p edge-controller metrics::control
+cargo test -p rhizo-hub metrics::control
 curl -s localhost:8080/metrics | grep -E 'watering_|lockouts_|plants_locked'
 ```
 
@@ -68,5 +68,5 @@ curl -s localhost:8080/metrics | grep -E 'watering_|lockouts_|plants_locked'
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/metrics.rs
+crates/hub/src/metrics.rs
 ```

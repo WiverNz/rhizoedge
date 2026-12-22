@@ -74,9 +74,9 @@ Console commands are typed in the pre-network serial window
 - Flash: hold BOOTSEL, plug USB in, `picotool load -u -v -x -t elf <elf>`
   (install `picotool` first), or `probe-rs` with a debug probe.
 - Console: the USB serial port; `provision wifi`, `provision mqtt`, `provision
-  device-id`, `provision commit`. Expect `boot: pump at the stop pulse first`,
+  node-id`, `provision commit`. Expect `boot: pump at the stop pulse first`,
   `identity ...`, `wifi up`, `mqtt session up`, then nine `subscribed` lines.
-- Check: retained `device.status` online with `firmware_version` ending
+- Check: retained `node.status` online with `firmware_version` ending
   `-rp2350`; the last will after pulling USB; provisioning survives a reflash.
 - Pins: pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, UART0
   GP0/GP1 (datasheet-derived; check against the board silkscreen).
@@ -183,9 +183,9 @@ Console commands are typed in the pre-network serial window
   `pump.enabled = true` from the Hub arms it for this boot.
 - First with the motor disconnected: scope D at boot, reset, watchdog, power
   cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only.
-- Then into a cup: `POST /devices/{id}/commands/calibrate` for a few seconds,
+- Then into a cup: `POST /nodes/{id}/commands/calibrate` for a few seconds,
   measure the volume, set `pump.ml_per_second`.
-- Verify: stop (`POST /devices/{id}/pump/stop`), maximum run, cooldown, leak
+- Verify: stop (`POST /nodes/{id}/pump/stop`), maximum run, cooldown, leak
   and tank vetoes, stale and expired commands, MQTT loss mid-dose.
 
 ### DFR0457 and COP20FS with COM20 (`dfr0457`, `cop20fs`, `com20`)
@@ -195,7 +195,7 @@ Console commands are typed in the pre-network serial window
 - DFR0457 control (Gravity) to the light pin with a 10 kΩ pull-down; control
   GND to controller GND (the load side is opto-isolated on the module).
 - `provision light 1 on` (and `2`), no `dim`.
-- From the UI light panel or `PUT /devices/{id}/lights/light-1
+- From the UI light panel or `PUT /nodes/{id}/lights/light-1
   {"mode":"manual","output_percent":100}`: lamp on, `light_output` 100,
   INA260 ≈ 0.78 A. Off: lamp off. Stop Hub: lamp off within 3 minutes.
 - Dimming: only after scoping lamp current at 500 Hz and a few duty cycles

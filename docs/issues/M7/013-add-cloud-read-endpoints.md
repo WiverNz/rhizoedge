@@ -6,23 +6,23 @@
 
 http-api-boundaries section 3.2. What matters as much as what these endpoints
 do is what the cloud API **must not** have: no command endpoints, no config
-writes, and no endpoint the edge polls for instructions.
+writes, and no endpoint the Hub polls for instructions.
 
 ## Goal
 
-Expose historical reads, and nothing that could influence a device.
+Expose historical reads, and nothing that could influence a Node.
 
 ## Scope
 
-- `GET /edges`, `/edges/{id}/devices`, `/edges/{id}/plants`
-- `/edges/{id}/plants/{id}/measurements` with time range and resolution
-- `/edges/{id}/plants/{id}/watering-events`
+- `GET /hubs`, `/hubs/{id}/nodes`, `/hubs/{id}/plants`
+- `/hubs/{id}/plants/{id}/measurements` with time range and resolution
+- `/hubs/{id}/plants/{id}/watering-events`
 - Cursor pagination and range caps
 - **No command endpoints, no config writes, no polling endpoint**
 
 ## Non-goals
 
-- Any write path toward devices - architecturally forbidden.
+- Any write path toward Nodes - architecturally forbidden.
 
 ## Dependencies
 
@@ -39,14 +39,14 @@ an absence is not something review reliably catches.
 - [x] All read endpoints return the documented shapes.
 - [x] Time ranges and pagination work.
 - [x] **A route-enumeration test asserts no command or config-write endpoint exists.**
-- [x] 404 for unknown edges or plants.
+- [x] 404 for unknown Hubs or plants.
 - [x] Range caps prevent unbounded responses.
 
 ## Verification
 
 ```bash
 cargo test -p cloud-api api::
-curl -s localhost:8081/api/v1/edges | jq
+curl -s localhost:8081/api/v1/hubs | jq
 ```
 
 ## Tests required

@@ -1,11 +1,11 @@
 # Issue M4-009 - Add the Axum API server with CORS configuration
 
-**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-device-registry-and-health.md) · **Depends on:** M4-008
+**Milestone:** M4 · **PRD:** [PRD 040](../../prd/040-node-registry-and-health.md) · **Depends on:** M4-008
 
 ## Context
 
-ADR-009 keeps the Edge API transport-agnostic and CORS-capable so a
-browser-hosted frontend could be added later without Edge Controller changes.
+ADR-009 keeps the Hub API transport-agnostic and CORS-capable so a
+browser-hosted frontend could be added later without Hub changes.
 V1 ships with CORS off.
 
 ## Goal
@@ -15,7 +15,7 @@ Serve the API with correct binding and optional CORS.
 ## Scope
 
 - Axum server bound per `api.bind`, default `127.0.0.1:8080`
-- CORS disabled by default; `RHIZO_EDGE__API__CORS_ALLOWED_ORIGINS` enables specific origins
+- CORS disabled by default; `RHIZO_HUB__API__CORS_ALLOWED_ORIGINS` enables specific origins
 - Request logging with `http_request_duration_seconds{route,status}`
 - A request timeout and a body size limit
 - The consistent error envelope on every route
@@ -49,8 +49,8 @@ CORS is wildcard-free: only named origins, never `*`.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::server
-curl -s -H 'Origin: http://evil' -i localhost:8080/api/v1/devices | grep -i access-control  # absent
+cargo test -p rhizo-hub api::server
+curl -s -H 'Origin: http://evil' -i localhost:8080/api/v1/nodes | grep -i access-control  # absent
 ```
 
 ## Tests required
@@ -67,6 +67,6 @@ curl -s -H 'Origin: http://evil' -i localhost:8080/api/v1/devices | grep -i acce
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/mod.rs
-crates/edge-controller/src/api/server.rs
+crates/hub/src/api/mod.rs
+crates/hub/src/api/server.rs
 ```

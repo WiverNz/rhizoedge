@@ -26,7 +26,7 @@
 > 409 safety refusal; no threshold crossing of any kind triggers actuation.
 
 > **Extended 2026-08-28 - battery Nodes.**
-> [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) adds a Node that
+> [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) adds a Node that
 > sleeps between samples. M5 gains three issues, M5-019…M5-021, which are
 > *Node* work in a *plant* milestone and are here for a specific reason: they
 > extend the M4-owned registry model, and **M4 is DONE and was not reopened**,
@@ -91,7 +91,7 @@ enable automation they do not understand.
 ## User/system flows
 
 ```text
-operator creates a profile → creates a plant → attaches it to a device
+operator creates a profile → creates a plant → attaches it to a node
         ↓
 telemetry accumulates → trend computed → recommendation evaluated each tick
         ↓
@@ -213,7 +213,7 @@ manual path is not a fallback, it is the same first-class path it always was.
 ## Data model
 
 Uses `plants`, `plant_profiles`, and `watering_events` from
-[ADR-004](../adr/004-sqlite-edge-persistence-model.md), plus `applied_preset_id`
+[ADR-004](../adr/004-sqlite-hub-persistence-model.md), plus `applied_preset_id`
 and `applied_catalogue_version` on `plants` (M5-018), which are **provenance
 columns only** - nothing reads them to decide anything.
 
@@ -257,7 +257,7 @@ Two further properties are invariants rather than conveniences:
   bindings, and measurements. Anything else gives the plant two owners, and the
   operator's edit is the one that loses.
 - **A preset names a `MeasurementKind`, never a sensor.** The catalogue holds no
-  `device_id`, `sensor_id`, `point`, or capability identity. Which probe supplies
+  `node_id`, `sensor_id`, `point`, or capability identity. Which probe supplies
   a kind for a given plant is a `SensorBinding` and stays one, so applying a
   preset resolves against the bindings the plant already has and creates,
   selects, or edits none. A catalogue cannot know which probe is in which pot.

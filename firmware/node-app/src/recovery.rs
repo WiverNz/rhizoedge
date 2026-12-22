@@ -3,12 +3,12 @@
 //! An interrupted dose delivered an **unknown** volume, and treating unknown as
 //! either zero or full success would be wrong in a dangerous direction.
 //! `delivered_ml: null` means genuinely unknown: reporting `0.0` would let the
-//! edge grant the full budget again, and reporting the requested volume from
-//! the device would be a guess. Null lets the edge apply its own conservative
+//! Hub grant the full budget again, and reporting the requested volume from
+//! the Node would be a guess. Null lets the Hub apply its own conservative
 //! policy (M6-010).
 //!
 //! **Never resume.** The correct response to an unknown partial delivery is to
-//! report it and let the edge re-evaluate with fresh soil data.
+//! report it and let the Hub re-evaluate with fresh soil data.
 #[allow(unused_imports)]
 use crate::prelude::*;
 
@@ -32,7 +32,7 @@ pub fn report_interrupted(
     let origin = if dose.autonomous {
         CommandOrigin::OfflineAutonomous
     } else {
-        CommandOrigin::EdgeCommand
+        CommandOrigin::HubCommand
     };
     let result = result_for(
         dose.command_id,
@@ -84,7 +84,7 @@ mod tests {
         assert!(state.in_flight_dose.is_none());
     }
 
-    /// Null, not zero. Zero would let the edge grant the full budget again.
+    /// Null, not zero. Zero would let the Hub grant the full budget again.
     #[test]
     fn safety_011_delivered_volume_is_null_and_never_zero() {
         let mut state = interrupted_state();

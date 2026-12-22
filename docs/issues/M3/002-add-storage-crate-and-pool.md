@@ -1,6 +1,6 @@
 # Issue M3-002 - Create rhizo-storage with the SQLite pool
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-001
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-001
 
 ## Context
 
@@ -14,7 +14,7 @@ Provide the connection pool with the correct pragmas and a transaction API.
 
 ## Scope
 
-- `EdgeDb::connect(path)` creating the database if absent
+- `HubDb::connect(path)` creating the database if absent
 - Pragmas: `journal_mode=WAL`, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`
 - `begin()` returning a transaction
 - Repository API shape: writes take `&mut Transaction`, reads take `&pool`

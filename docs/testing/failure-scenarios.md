@@ -66,7 +66,7 @@ SCEN-nnn  name
 - **Actions** simulator publishes each message twice with the same `message_id`
 - **Assertions** one `measurements` row per logical message;
   `mqtt_duplicate_messages_total` equals the duplicate count; no duplicate
-  `device_events`
+  `node_events`
 
 ### SCEN-011 duplicate water command
 - **Level** e2e · **Milestone** M6 · **Proves** SAFETY-001
@@ -90,7 +90,7 @@ SCEN-nnn  name
 
 ### SCEN-014 malformed payload
 - **Level** integration · **Milestone** M3 · **Proves** SAFETY-012
-- **Actions** publish invalid JSON, then `v: 99`, then a `device_id` mismatch
+- **Actions** publish invalid JSON, then `v: 99`, then a `node_id` mismatch
 - **Assertions** each is quarantined with the documented reason; no
   `measurements` row; the pipeline continues processing valid messages after each
 
@@ -102,10 +102,10 @@ SCEN-nnn  name
 
 ### SCEN-016 Node ACL isolation
 - **Level** integration · **Milestone** M2 · **Proves** ADR-012
-- **Actions** authenticate as `plant-node-01`, attempt to publish to
-  `rhizo/v1/devices/plant-node-02/telemetry`
+- **Actions** authenticate as `node-01`, attempt to publish to
+  `rhizo/v1/nodes/node-02/telemetry`
 - **Assertions** the publish is denied by the broker; no row is created for
-  `plant-node-02`
+  `node-02`
 
 ---
 
@@ -115,7 +115,7 @@ SCEN-nnn  name
 - **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** kill the simulator without a clean disconnect
 - **Assertions** the retained LWT marks the Node offline within the keepalive
-  window; `devices_offline` == 1; a `device_event(kind='offline')` is recorded
+  window; `nodes_offline` == 1; a `node_event(kind='offline')` is recorded
 
 ### SCEN-021 Node reconnect
 - **Level** integration · **Milestone** M4 · **Proves** -
@@ -144,7 +144,7 @@ SCEN-nnn  name
 
 ### SCEN-025 clock unsynced
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002, SAFETY-012
-- **Actions** `--fault clock-unsync` (no `edge.time` ever applied), then trigger
+- **Actions** `--fault clock-unsync` (no `hub.time` ever applied), then trigger
   a watering condition
 - **Assertions** telemetry continues normally; the water command is refused with
   `reason: "clock_unsynced"`; no actuation; the lockout names the specific
@@ -315,7 +315,7 @@ SCEN-nnn  name
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008
 - **Actions** cloud down for 500 events, then restarted
 - **Assertions** the outbox drains; every event reaches PostgreSQL exactly once
-  by `(edge_id, event_id)`; re-POSTing the same batch returns `duplicate` and
+  by `(hub_id, event_id)`; re-POSTing the same batch returns `duplicate` and
   creates no rows; `pending_cloud_events` returns to 0
 
 ### SCEN-063 cloud rejects one event
@@ -346,7 +346,7 @@ SCEN-nnn  name
 - **Actions** `--fault clock-skew:-21600` (Node six hours behind)
 - **Assertions** staleness is computed from `received_at`, so samples are
   correctly seen as fresh; a `clock_skew` event is raised; **the skewed
-  `device_time_ms` never makes stale data look current**
+  `node_time_ms` never makes stale data look current**
 
 ### SCEN-071 Hub clock forward step
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-006
@@ -367,13 +367,13 @@ SCEN-nnn  name
 - **Setup** Node boots with an unset wall clock
 - **Actions** connect; let the Hub observe the retained status; then issue a
   water command
-- **Assertions** the Hub publishes `edge.time` on the `time` topic with
+- **Assertions** the Hub publishes `hub.time` on the `time` topic with
   `retain = false`; the Node applies it and reports `clock_synced: true`; the
   subsequent command is **accepted**; no command was accepted before the sync
 
 ### SCEN-074 no time sync refuses commands
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
-- **Actions** suppress the Hub's `edge.time` publication entirely; connect the
+- **Actions** suppress the Hub's `hub.time` publication entirely; connect the
   Node; issue a water command
 - **Assertions** refused with `reason: "clock_unsynced"`; **telemetry and
   monitoring continue normally**; the Node republishes status at a bounded
@@ -381,29 +381,29 @@ SCEN-nnn  name
 
 ### SCEN-075 aged-out time sync refuses commands
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
-- **Actions** sync the Node, then stop `edge.time` refresh and advance the
+- **Actions** sync the Node, then stop `hub.time` refresh and advance the
   monotonic clock past `TIME_SYNC_MAX_AGE_SECONDS`
 - **Assertions** `clock_synced` flips to false at the boundary and not before;
   a water command is refused with `clock_unsynced`; the Hub surfaces this as a
-  named lockout reason, not a generic error; a single fresh `edge.time` restores
+  named lockout reason, not a generic error; a single fresh `hub.time` restores
   acceptance
 
 ### SCEN-076 stale Hub.time is ignored
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
-- **Actions** apply `edge.time` at T; then deliver `edge.time` values at T−3600 s
+- **Actions** apply `hub.time` at T; then deliver `hub.time` values at T−3600 s
   and out of order
 - **Assertions** the wall clock **never moves backwards**; only a value strictly
-  greater than `last_applied_edge_time_ms` is applied; a command whose
+  greater than `last_applied_hub_time_ms` is applied; a command whose
   `expires_at` has passed cannot be made valid again by a replayed time message
 
 ### SCEN-079 replayed Hub.time cannot hold a Node synchronised
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
-- **Actions** apply one valid `edge.time` at T; redeliver **exactly that message**
+- **Actions** apply one valid `hub.time` at T; redeliver **exactly that message**
   repeatedly - more often than `TIME_SYNC_INTERVAL_SECONDS` - while advancing the
   monotonic clock past `TIME_SYNC_MAX_AGE_SECONDS`; then issue a water command
 - **Assertions** `clock_synced == false` at the end, despite continuous traffic on
   the `time` topic; **no duplicate ever refreshed `synced_at_monotonic`**; the
-  command is refused with `clock_unsynced`; a single strictly newer `edge.time`
+  command is refused with `clock_unsynced`; a single strictly newer `hub.time`
   then restores acceptance immediately
 
   This is the QoS 1 case: the broker may redeliver the same message any number of
@@ -415,14 +415,14 @@ SCEN-nnn  name
 - **Actions** isolate a Node until its sync ages out; restore the link; issue a
   command in the same instant the connection comes back
 - **Assertions** the command is refused with `clock_unsynced` if it arrives
-  before the sync is applied; the very next command, after `edge.time`, is
+  before the sync is applied; the very next command, after `hub.time`, is
   accepted; offline autonomy was unaffected throughout because it uses monotonic
   time
 
 ### SCEN-078 periodic refresh keeps a long-connected Node synced
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** hold a Node connected for 24 h virtual with no reconnects
-- **Assertions** the Hub publishes `edge.time` every
+- **Assertions** the Hub publishes `hub.time` every
   `TIME_SYNC_INTERVAL_SECONDS`; `clock_synced` never becomes false; no `time`
   message is ever published with `retain = true`; Node/Hub skew stays within
   `MAX_CLOCK_SKEW` for the whole run
@@ -471,7 +471,7 @@ SCEN-nnn  name
 
 Mode C in [connectivity-modes.md](../architecture/connectivity-modes.md): the
 Node cannot reach Wi-Fi, the broker, or the Hub. These scenarios are the
-reason [ADR-015](../adr/015-device-offline-autonomy.md) exists, and every one of
+reason [ADR-015](../adr/015-node-offline-autonomy.md) exists, and every one of
 them must be runnable against the simulator with no hardware.
 
 ### SCEN-090 Wi-Fi loss while monitoring, no automation
@@ -543,12 +543,12 @@ them must be runnable against the simulator with no hardware.
 
 ### SCEN-098 Isolated Node with no usable wall clock
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-015, SAFETY-002
-- **Setup** Node has never applied an `edge.time`
+- **Setup** Node has never applied a `hub.time`
 - **Actions** isolate; drive a full dry cycle; then reconnect and send a command
 - **Assertions** **autonomous watering proceeds** on monotonic time (durations do
-  not need a calendar); the buffered events carry `device_time_ms: null` and a
+  not need a calendar); the buffered events carry `node_time_ms: null` and a
   valid `monotonic_ms`; the **Hub command is still refused** with
-  `clock_unsynced` until an `edge.time` is applied
+  `clock_unsynced` until a `hub.time` is applied
 
 ### SCEN-099 Required measurement unavailable while isolated
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-017
@@ -561,7 +561,7 @@ them must be runnable against the simulator with no hardware.
 ### SCEN-100 Offline watering followed by reconnection
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-016
 - **Actions** isolate; deliver two autonomous doses; restore the link
-- **Assertions** the Node replays events in `device_seq` order and sets
+- **Assertions** the Node replays events in `node_seq` order and sets
   `"complete": true`; the Hub creates `watering_event` rows with
   `origin = offline_autonomous`; the rolling budget absorbs them; the plant
   leaves `Uncertain` **only after** replay completes; **the Hub issues no dose
@@ -595,7 +595,7 @@ them must be runnable against the simulator with no hardware.
 - **Actions** isolate for long enough to overflow the ring, generating both
   telemetry and audit events
 - **Assertions** **audit events survive**; telemetry is evicted first; a
-  `history.gap` event carries the lost `device_seq` range and count; the Hub
+  `history.gap` event carries the lost `node_seq` range and count; the Hub
   stores it in `history_gaps` and the plant's history shows the gap explicitly
 
 ### SCEN-105 Advisory measurement missing does not block
@@ -629,7 +629,7 @@ them must be runnable against the simulator with no hardware.
 
 ## K. Battery and deep-sleep Node mode (M5 Hub, M6 delivery, M8 e2e, M9 firmware)
 
-[ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md): a Node in
+[ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md): a Node in
 `PowerMode::Battery` is absent most of the time by design. These scenarios exist
 to keep the two kinds of absence apart - announced and bounded, versus overdue
 and unexplained - and to prove that holding a command for a sleeping Node did
@@ -644,7 +644,7 @@ mode with no hardware.
 - **Assertions** connectivity is `sleeping` between wakes and `connected` during
   them; `expected_wake_at` is `received_at(announcement) + 900 s` on the **Hub**
   clock; the Node is never `isolated`; `sample_age_seconds` never crosses the
-  staleness threshold; `devices_sleeping` gauge tracks reality
+  staleness threshold; `nodes_sleeping` gauge tracks reality
 
 ### SCEN-111 A sleeper that misses its wake becomes isolated
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021
@@ -653,7 +653,7 @@ mode with no hardware.
   `overdue_at` with **no inbound message at all**
 - **Assertions** the transition to `isolated` is made by the liveness timer, not
   by an arriving message (F-040-09); `missed_wake_count` increments per missed
-  window; a `device_wake_missed` event is raised; the Node is not reported as
+  window; a `node_wake_missed` event is raised; the Node is not reported as
   `sleeping` at any point after `overdue_at`
 
 ### SCEN-112 Unannounced absence is never reported as sleep
@@ -671,7 +671,7 @@ mode with no hardware.
 - **Setup** battery Node asleep, plant with an actuator binding, no lockout
 - **Actions** `POST /water`; observe; wake the Node; let the cycle complete;
   restart the Hub between the request and the wake
-- **Assertions** the response is 202 with `status: "pending_for_device_wake"`,
+- **Assertions** the response is 202 with `status: "pending_for_node_wake"`,
   `expected_delivery_after`, and **no `command_id`**; no MQTT publish occurs on
   any `commands/*` topic while the Node sleeps, verified by a spy subscriber;
   at wake exactly one `command.water` is published; the intent survives the Hub
@@ -708,7 +708,7 @@ mode with no hardware.
   published, and the plant is untouched; (b) the delivered `command.water` has
   `issued_at` within seconds of the wake - **not** of the operator's request -
   and its `expires_at` is `issued_at + command_ttl`; the Node accepts it with
-  `clock_synced: true`, having received a fresh `edge.time` first
+  `clock_synced: true`, having received a fresh `hub.time` first
 
 ### SCEN-117 The Node stays awake for a whole watering cycle
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-011

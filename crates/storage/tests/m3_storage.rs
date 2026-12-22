@@ -3,25 +3,24 @@
 use rhizo_mqtt_contract::{
     BootId, Envelope, MessageId,
     payload::{
-        ActuatorState, CommandResult, DeviceEventBatch, DeviceStatus, DeviceStatusValue,
-        TelemetryBatch,
+        ActuatorState, CommandResult, NodeEventBatch, NodeStatus, NodeStatusValue, TelemetryBatch,
     },
 };
 use rhizo_storage::{
-    EdgeDb,
+    HubDb,
     repo::{
         ingest::{self, Dedup},
         quarantine, retention, rollup,
     },
 };
 
-async fn db() -> EdgeDb {
-    let db = EdgeDb::in_memory().await.unwrap();
+async fn db() -> HubDb {
+    let db = HubDb::in_memory().await.unwrap();
     db.migrate().await.unwrap();
     db
 }
 
-async fn remove_marker(db: &EdgeDb, message_id: impl ToString) {
+async fn remove_marker(db: &HubDb, message_id: impl ToString) {
     sqlx::query("DELETE FROM processed_messages WHERE message_id=?")
         .bind(message_id.to_string())
         .execute(db.pool())
@@ -39,7 +38,7 @@ async fn dedup_marker_and_effects_commit_or_rollback_together() {
             .unwrap(),
         Dedup::New
     );
-    sqlx::query("INSERT INTO devices(device_id,created_at) VALUES('node-01',1)")
+    sqlx::query("INSERT INTO nodes(node_id,created_at) VALUES('node-01',1)")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -95,7 +94,7 @@ async fn mixed_batch_keeps_rows_and_nulls_only_invalid_sample() {
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM device_events WHERE kind='sensor_invalid'"
+            "SELECT count(*) FROM node_events WHERE kind='sensor_invalid'"
         )
         .fetch_one(db.pool())
         .await
@@ -118,7 +117,7 @@ async fn mixed_batch_keeps_rows_and_nulls_only_invalid_sample() {
 #[tokio::test]
 async fn kind_value_class_mismatches_never_reach_typed_value_columns() {
     let db = db().await;
-    let raw = br#"{"v":1,"kind":"telemetry.batch","message_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b01","device_id":"plant-node-01","data":{"batch_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b02","samples":[{"point":"leak","kind":"leak_state","value":1.0,"unit":"boolean","quality":"ok","sensor_id":"leak-0"},{"point":"soil","kind":"soil_moisture","value":true,"unit":"vwc_percent","quality":"ok","sensor_id":"soil-0"}]}}"#;
+    let raw = br#"{"v":1,"kind":"telemetry.batch","message_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b01","node_id":"node-01","data":{"batch_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b02","samples":[{"point":"leak","kind":"leak_state","value":1.0,"unit":"boolean","quality":"ok","sensor_id":"leak-0"},{"point":"soil","kind":"soil_moisture","value":true,"unit":"vwc_percent","quality":"ok","sensor_id":"soil-0"}]}}"#;
     let envelope = Envelope::<TelemetryBatch>::from_json(raw).unwrap();
 
     let (dedup, accepted) = ingest::persist_telemetry(&db, &envelope, 9_000)
@@ -141,7 +140,7 @@ async fn kind_value_class_mismatches_never_reach_typed_value_columns() {
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM device_events WHERE kind='sensor_invalid'"
+            "SELECT count(*) FROM node_events WHERE kind='sensor_invalid'"
         )
         .fetch_one(db.pool())
         .await
@@ -153,7 +152,7 @@ async fn kind_value_class_mismatches_never_reach_typed_value_columns() {
 #[tokio::test]
 async fn replay_and_gap_are_idempotent_by_event_id() {
     let db = db().await;
-    let e = Envelope::<DeviceEventBatch>::from_json(include_bytes!(
+    let e = Envelope::<NodeEventBatch>::from_json(include_bytes!(
         "../../../test/fixtures/protocol/valid/events-replay-gap.json"
     ))
     .unwrap();
@@ -163,7 +162,7 @@ async fn replay_and_gap_are_idempotent_by_event_id() {
     ingest::persist_replay(&db, &second, 11).await.unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM device_events WHERE origin='offline_replay'"
+            "SELECT count(*) FROM node_events WHERE origin='offline_replay'"
         )
         .fetch_one(db.pool())
         .await
@@ -209,8 +208,8 @@ async fn telemetry_effect_identity_survives_transport_marker_pruning() {
         e.data.samples.len() as i64
     );
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT last_seen_at FROM devices WHERE device_id=?")
-            .bind(e.device_id.to_string())
+        sqlx::query_scalar::<_, i64>("SELECT last_seen_at FROM nodes WHERE node_id=?")
+            .bind(e.node_id.to_string())
             .fetch_one(db.pool())
             .await
             .unwrap(),
@@ -275,7 +274,7 @@ async fn command_result_effect_identity_survives_transport_marker_pruning() {
 #[tokio::test]
 async fn replay_effect_identities_survive_transport_marker_pruning() {
     let db = db().await;
-    let e = Envelope::<DeviceEventBatch>::from_json(include_bytes!(
+    let e = Envelope::<NodeEventBatch>::from_json(include_bytes!(
         "../../../test/fixtures/protocol/valid/events-replay-gap.json"
     ))
     .unwrap();
@@ -289,7 +288,7 @@ async fn replay_effect_identities_survive_transport_marker_pruning() {
         Dedup::Duplicate
     );
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM device_events")
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM node_events")
             .fetch_one(db.pool())
             .await
             .unwrap(),
@@ -314,7 +313,7 @@ async fn replay_effect_identities_survive_transport_marker_pruning() {
 #[tokio::test]
 async fn status_effect_is_ordered_after_transport_marker_pruning() {
     let db = db().await;
-    let original = Envelope::<DeviceStatus>::from_json(include_bytes!(
+    let original = Envelope::<NodeStatus>::from_json(include_bytes!(
         "../../../test/fixtures/protocol/valid/status-with-capabilities.json"
     ))
     .unwrap();
@@ -358,7 +357,7 @@ async fn status_effect_is_ordered_after_transport_marker_pruning() {
     let mut lwt = new_boot.clone();
     lwt.message_id = MessageId::from_uuid(uuid::Uuid::new_v4());
     lwt.sequence = Some(0);
-    lwt.data.status = DeviceStatusValue::Offline;
+    lwt.data.status = NodeStatusValue::Offline;
     lwt.data.reason = Some("connection_lost".into());
     assert_eq!(
         ingest::persist_status(&db, &lwt, 60).await.unwrap(),
@@ -394,21 +393,19 @@ async fn status_effect_is_ordered_after_transport_marker_pruning() {
         .unwrap();
     assert_eq!(pruned.processed, 3);
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT last_seen_at FROM devices WHERE device_id=?")
-            .bind(original.device_id.to_string())
+        sqlx::query_scalar::<_, i64>("SELECT last_seen_at FROM nodes WHERE node_id=?")
+            .bind(original.node_id.to_string())
             .fetch_one(db.pool())
             .await
             .unwrap(),
         90
     );
     assert_eq!(
-        sqlx::query_scalar::<_, i64>(
-            "SELECT status_boot_generation FROM devices WHERE device_id=?"
-        )
-        .bind(original.device_id.to_string())
-        .fetch_one(db.pool())
-        .await
-        .unwrap(),
+        sqlx::query_scalar::<_, i64>("SELECT status_boot_generation FROM nodes WHERE node_id=?")
+            .bind(original.node_id.to_string())
+            .fetch_one(db.pool())
+            .await
+            .unwrap(),
         new_boot.data.boot_generation as i64
     );
 }
@@ -445,12 +442,12 @@ async fn retention_prunes_bounded_data_and_never_ledgers() {
         .execute(db.pool())
         .await
         .unwrap();
-    sqlx::query("INSERT INTO devices(device_id,created_at) VALUES('node-01',0)")
+    sqlx::query("INSERT INTO nodes(node_id,created_at) VALUES('node-01',0)")
         .execute(db.pool())
         .await
         .unwrap();
-    sqlx::query("INSERT INTO measurements(device_id,point,kind,unit,quality,received_at,batch_id) VALUES('node-01','default','x','unknown','ok',0,'b')").execute(db.pool()).await.unwrap();
-    sqlx::query("INSERT INTO device_events(event_id,device_id,kind,severity,occurred_at) VALUES('ledger','node-01','boot','info',0)").execute(db.pool()).await.unwrap();
+    sqlx::query("INSERT INTO measurements(node_id,point,kind,unit,quality,received_at,batch_id) VALUES('node-01','default','x','unknown','ok',0,'b')").execute(db.pool()).await.unwrap();
+    sqlx::query("INSERT INTO node_events(event_id,node_id,kind,severity,occurred_at) VALUES('ledger','node-01','boot','info',0)").execute(db.pool()).await.unwrap();
     let p = retention::run_batch(&db, now, 500).await.unwrap();
     assert_eq!(p.processed, 1);
     let keep = rollup::Keep {
@@ -462,7 +459,7 @@ async fn retention_prunes_bounded_data_and_never_ledgers() {
     rollup::roll_up(&db).await.unwrap();
     assert_eq!(rollup::prune(&db, keep, now).await.unwrap(), (1, 1));
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM device_events")
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM node_events")
             .fetch_one(db.pool())
             .await
             .unwrap(),
@@ -473,16 +470,16 @@ async fn retention_prunes_bounded_data_and_never_ledgers() {
 #[tokio::test]
 async fn restart_reopen_preserves_history_and_registry() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("edge.sqlite");
-    let db = EdgeDb::connect(&path).await.unwrap();
+    let path = dir.path().join("hub.sqlite");
+    let db = HubDb::connect(&path).await.unwrap();
     db.migrate().await.unwrap();
-    sqlx::query("INSERT INTO devices(device_id,created_at) VALUES('node-01',1)")
+    sqlx::query("INSERT INTO nodes(node_id,created_at) VALUES('node-01',1)")
         .execute(db.pool())
         .await
         .unwrap();
-    sqlx::query("INSERT INTO measurements(device_id,point,kind,unit,quality,received_at,batch_id) VALUES('node-01','default','soil_moisture','vwc_percent','ok',1,'batch')").execute(db.pool()).await.unwrap();
+    sqlx::query("INSERT INTO measurements(node_id,point,kind,unit,quality,received_at,batch_id) VALUES('node-01','default','soil_moisture','vwc_percent','ok',1,'batch')").execute(db.pool()).await.unwrap();
     db.close().await;
-    let reopened = EdgeDb::connect(&path).await.unwrap();
+    let reopened = HubDb::connect(&path).await.unwrap();
     reopened.migrate().await.unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM measurements")
@@ -492,7 +489,7 @@ async fn restart_reopen_preserves_history_and_registry() {
         1
     );
     assert_eq!(
-        rhizo_storage::repo::query::device_count(&reopened)
+        rhizo_storage::repo::query::node_count(&reopened)
             .await
             .unwrap(),
         1
@@ -505,8 +502,8 @@ async fn restart_reopen_preserves_history_and_registry() {
 #[tokio::test]
 async fn storage_bytes_reports_the_real_on_disk_footprint_and_grows() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("edge.sqlite");
-    let db = EdgeDb::connect(&path).await.unwrap();
+    let path = dir.path().join("hub.sqlite");
+    let db = HubDb::connect(&path).await.unwrap();
     db.migrate().await.unwrap();
 
     let empty = rhizo_storage::repo::query::storage_bytes(&db)
@@ -565,21 +562,21 @@ async fn storage_bytes_falls_back_to_page_accounting_in_memory() {
 // ---------------------------------------------------------------------------
 // Replay acknowledgement prefix semantics (protocol section 5.13).
 //
-// `device_seq` is zero-based, so "nothing is committed" and "sequence 0 is
-// committed" are different facts. `ReplayCommit::through_device_seq` is
-// `Option<u64>` for that reason, and `None` means the edge publishes no
+// `node_seq` is zero-based, so "nothing is committed" and "sequence 0 is
+// committed" are different facts. `ReplayCommit::through_node_seq` is
+// `Option<u64>` for that reason, and `None` means the Hub publishes no
 // acknowledgement at all.
 // ---------------------------------------------------------------------------
 
 /// Builds a replay batch carrying exactly `seqs`, with an `event_id` derived
 /// from the sequence so a repartitioned replay is recognisably the same events.
-fn replay_batch(seqs: &[u64], complete: bool) -> Envelope<DeviceEventBatch> {
+fn replay_batch(seqs: &[u64], complete: bool) -> Envelope<NodeEventBatch> {
     let events: Vec<serde_json::Value> = seqs
         .iter()
         .map(|seq| {
             serde_json::json!({
                 "event_id": format!("018fd7c0-0000-7000-8000-{seq:012}"),
-                "device_seq": seq,
+                "node_seq": seq,
                 "tier": "audit",
                 "kind": "policy.activated",
                 "monotonic_ms": 1_000 + seq,
@@ -589,12 +586,12 @@ fn replay_batch(seqs: &[u64], complete: bool) -> Envelope<DeviceEventBatch> {
         .collect();
     let value = serde_json::json!({
         "v": 1,
-        "kind": "device.events",
+        "kind": "node.events",
         "message_id": uuid::Uuid::new_v4(),
-        "device_id": "plant-node-01",
+        "node_id": "node-01",
         "boot_id": "018fd6b0-1122-4000-8000-aabbccddeeff",
         "sequence": 41,
-        "device_time_ms": 1_756_121_400_000i64,
+        "node_time_ms": 1_756_121_400_000i64,
         "clock_synced": true,
         "data": {"replay": true, "complete": complete, "events": events},
     });
@@ -610,12 +607,12 @@ async fn a_replay_of_sequence_zero_is_acknowledged_with_zero() {
         .await
         .unwrap();
     assert_eq!(commit.dedup, Dedup::New);
-    assert_eq!(commit.through_device_seq, Some(0));
+    assert_eq!(commit.through_node_seq, Some(0));
 }
 
-/// A suffix-only replay - the device's buffer starts above anything the edge
+/// A suffix-only replay - the Node's buffer starts above anything the Hub
 /// holds - is committed but acknowledges nothing. Acknowledging 0 here would
-/// tell the device to discard sequence 0, which the edge does not have.
+/// tell the Node to discard sequence 0, which the Hub does not have.
 #[tokio::test]
 async fn a_complete_suffix_only_replay_is_not_safe_reconciliation() {
     let db = db().await;
@@ -623,9 +620,9 @@ async fn a_complete_suffix_only_replay_is_not_safe_reconciliation() {
         .await
         .unwrap();
     assert_eq!(commit.dedup, Dedup::New);
-    assert_eq!(commit.through_device_seq, None);
+    assert_eq!(commit.through_node_seq, None);
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM device_events WHERE device_seq >= 118")
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM node_events WHERE node_seq >= 118")
             .fetch_one(db.pool())
             .await
             .unwrap(),
@@ -633,7 +630,7 @@ async fn a_complete_suffix_only_replay_is_not_safe_reconciliation() {
         "the events are still durably committed; only the acknowledgement is withheld"
     );
     assert!(
-        sqlx::query_scalar::<_, Option<i64>>("SELECT through_device_seq FROM replay_progress")
+        sqlx::query_scalar::<_, Option<i64>>("SELECT through_node_seq FROM replay_progress")
             .fetch_one(db.pool())
             .await
             .unwrap()
@@ -642,7 +639,7 @@ async fn a_complete_suffix_only_replay_is_not_safe_reconciliation() {
     );
     assert_eq!(
         sqlx::query_as::<_, (Option<i64>, i64)>(
-            "SELECT through_device_seq,complete FROM replay_progress"
+            "SELECT through_node_seq,complete FROM replay_progress"
         )
         .fetch_one(db.pool())
         .await
@@ -658,7 +655,7 @@ async fn a_contiguous_replay_from_zero_is_acknowledged_through_its_last_sequence
     let commit = ingest::persist_replay(&db, &replay_batch(&[0, 1, 2, 3], true), 10)
         .await
         .unwrap();
-    assert_eq!(commit.through_device_seq, Some(3));
+    assert_eq!(commit.through_node_seq, Some(3));
 }
 
 /// The hole case: a suffix arrives first and is withheld, then the missing
@@ -669,13 +666,13 @@ async fn a_late_prefix_completes_a_withheld_suffix() {
     let suffix = ingest::persist_replay(&db, &replay_batch(&[3, 4], false), 10)
         .await
         .unwrap();
-    assert_eq!(suffix.through_device_seq, None, "3 and 4 skip a hole");
+    assert_eq!(suffix.through_node_seq, None, "3 and 4 skip a hole");
 
     let prefix = ingest::persist_replay(&db, &replay_batch(&[0, 1, 2], true), 20)
         .await
         .unwrap();
     assert_eq!(
-        prefix.through_device_seq,
+        prefix.through_node_seq,
         Some(4),
         "the prefix closes the hole, so the whole run becomes acknowledgeable"
     );
@@ -688,7 +685,7 @@ async fn a_prefix_with_a_hole_is_acknowledged_only_up_to_the_hole() {
     let commit = ingest::persist_replay(&db, &replay_batch(&[0, 1, 3, 4], true), 10)
         .await
         .unwrap();
-    assert_eq!(commit.through_device_seq, Some(1));
+    assert_eq!(commit.through_node_seq, Some(1));
 }
 
 /// The same events resent in different batch shapes are one logical replay:
@@ -700,7 +697,7 @@ async fn a_repartitioned_replay_is_idempotent_and_never_lowers_the_prefix() {
         ingest::persist_replay(&db, &replay_batch(&[0, 1, 2], false), 10)
             .await
             .unwrap()
-            .through_device_seq,
+            .through_node_seq,
         Some(2)
     );
     // Same events, different partitioning, fresh transport ids.
@@ -709,17 +706,17 @@ async fn a_repartitioned_replay_is_idempotent_and_never_lowers_the_prefix() {
         .unwrap();
     assert_eq!(repartitioned.dedup, Dedup::Duplicate);
     assert_eq!(
-        repartitioned.through_device_seq,
+        repartitioned.through_node_seq,
         Some(2),
         "a re-sent earlier slice must not lower the acknowledged prefix"
     );
     let extended = ingest::persist_replay(&db, &replay_batch(&[2, 3, 4], true), 30)
         .await
         .unwrap();
-    assert_eq!(extended.through_device_seq, Some(4));
+    assert_eq!(extended.through_node_seq, Some(4));
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM device_events WHERE origin='offline_replay'"
+            "SELECT count(*) FROM node_events WHERE origin='offline_replay'"
         )
         .fetch_one(db.pool())
         .await
@@ -731,7 +728,7 @@ async fn a_repartitioned_replay_is_idempotent_and_never_lowers_the_prefix() {
 
 /// Durable event rows are sufficient to reconstruct a missing progress
 /// projection. This is the local-development recovery case: the simulator
-/// retains stable event ids while an Edge database restore may omit or lose
+/// retains stable event ids while a Hub database restore may omit or lose
 /// `replay_progress`. Refusing to reconstruct here causes an infinite replay
 /// loop even though the contiguous prefix is fully proven.
 #[tokio::test]
@@ -742,7 +739,7 @@ async fn duplicate_replay_reconstructs_missing_progress_from_durable_events() {
         ingest::persist_replay(&db, &first, 10)
             .await
             .unwrap()
-            .through_device_seq,
+            .through_node_seq,
         Some(3)
     );
 
@@ -755,7 +752,7 @@ async fn duplicate_replay_reconstructs_missing_progress_from_durable_events() {
         .await
         .unwrap();
     assert_eq!(reconstructed.dedup, Dedup::Duplicate);
-    assert_eq!(reconstructed.through_device_seq, Some(3));
+    assert_eq!(reconstructed.through_node_seq, Some(3));
 
     sqlx::query("DELETE FROM replay_progress")
         .execute(db.pool())
@@ -765,9 +762,9 @@ async fn duplicate_replay_reconstructs_missing_progress_from_durable_events() {
         .await
         .unwrap();
     assert_eq!(qos_duplicate.dedup, Dedup::Duplicate);
-    assert_eq!(qos_duplicate.through_device_seq, Some(3));
+    assert_eq!(qos_duplicate.through_node_seq, Some(3));
     assert_eq!(
-        sqlx::query_scalar::<_, Option<i64>>("SELECT through_device_seq FROM replay_progress")
+        sqlx::query_scalar::<_, Option<i64>>("SELECT through_node_seq FROM replay_progress")
             .fetch_one(db.pool())
             .await
             .unwrap(),
@@ -775,7 +772,7 @@ async fn duplicate_replay_reconstructs_missing_progress_from_durable_events() {
     );
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM device_events WHERE origin='offline_replay'"
+            "SELECT count(*) FROM node_events WHERE origin='offline_replay'"
         )
         .fetch_one(db.pool())
         .await
@@ -795,12 +792,12 @@ async fn an_exact_duplicate_replay_reports_the_committed_prefix() {
         ingest::persist_replay(&db, &batch, 10)
             .await
             .unwrap()
-            .through_device_seq,
+            .through_node_seq,
         Some(1)
     );
     let duplicate = ingest::persist_replay(&db, &batch, 20).await.unwrap();
     assert_eq!(duplicate.dedup, Dedup::Duplicate);
-    assert_eq!(duplicate.through_device_seq, Some(1));
+    assert_eq!(duplicate.through_node_seq, Some(1));
 }
 
 /// A duplicate arriving for a boot that never produced a committed prefix must
@@ -813,10 +810,10 @@ async fn a_duplicate_of_a_suffix_only_replay_still_reports_nothing() {
         ingest::persist_replay(&db, &batch, 10)
             .await
             .unwrap()
-            .through_device_seq,
+            .through_node_seq,
         None
     );
     let duplicate = ingest::persist_replay(&db, &batch, 20).await.unwrap();
     assert_eq!(duplicate.dedup, Dedup::Duplicate);
-    assert_eq!(duplicate.through_device_seq, None);
+    assert_eq!(duplicate.through_node_seq, None);
 }

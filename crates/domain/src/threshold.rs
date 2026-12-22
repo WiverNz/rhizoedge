@@ -52,7 +52,7 @@ pub struct ThresholdState {
     pub current: Severity,
     /// A severity waiting out its confirmation window.
     pub candidate: Option<Severity>,
-    /// When the candidate first appeared, on the **edge** clock.
+    /// When the candidate first appeared, on the **Hub** clock.
     pub candidate_since: Option<DateTime<Utc>>,
 }
 
@@ -65,7 +65,7 @@ pub struct Crossing {
     pub to: Severity,
     /// The reading that confirmed it.
     pub value: f64,
-    /// Edge receipt time of that reading.
+    /// Hub receipt time of that reading.
     pub at: DateTime<Utc>,
 }
 

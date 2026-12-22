@@ -17,7 +17,7 @@ Create the cloud service skeleton with PostgreSQL.
 - PostgreSQL added to Compose with a healthcheck and a named volume
 - `sqlx` PostgreSQL pool
 - `/health/live`, `/health/ready`, `/metrics`
-- Task supervision matching the edge's
+- Task supervision matching the Hub's
 
 ## Non-goals
 
@@ -31,11 +31,11 @@ Create the cloud service skeleton with PostgreSQL.
 ## Implementation notes
 
 Reuse `rhizo-telemetry` so log field names and metric conventions match the
-edge. Two services with different logging conventions make correlation
+Hub. Two services with different logging conventions make correlation
 needlessly hard.
 
 The cloud's readiness legitimately includes database reachability, unlike the
-edge's exclusion of cloud reachability - the cloud genuinely cannot function
+Hub's exclusion of cloud reachability - the cloud genuinely cannot function
 without its database.
 
 ## Acceptance criteria

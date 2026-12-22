@@ -5,7 +5,7 @@
 ## Context
 
 ADR-005 risk: projection drift after a bug. The two-layer design exists so
-projections can be rebuilt from the ledger without asking the edge to resend
+projections can be rebuilt from the ledger without asking the Hub to resend
 anything - but only if the tooling exists.
 
 ## Goal
@@ -14,7 +14,7 @@ Rebuild projections from the ledger and detect drift.
 
 ## Scope
 
-- `cloud-api reproject --edge-id <id>` replaying `synced_events` in order
+- `cloud-api reproject --hub-id <id>` replaying `synced_events` in order
 - A consistency check comparing ledger counts to projection counts
 - Idempotent: reprojecting twice yields identical tables
 - Progress reporting for large ledgers
@@ -47,7 +47,7 @@ The consistency check is the more valuable half - it turns 'we could rebuild' in
 ## Verification
 
 ```bash
-cargo run -p cloud-api -- reproject --edge-id home-01
+cargo run -p cloud-api -- reproject --hub-id home-01
 cargo test -p cloud-api reproject::
 ```
 

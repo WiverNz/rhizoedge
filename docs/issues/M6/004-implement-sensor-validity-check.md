@@ -33,7 +33,7 @@ Keep validity and staleness as **separate** reasons. 'The sensor is broken'
 and 'the sensor has not reported recently' need different operator responses,
 and collapsing them into one lockout reason makes the UI unhelpful.
 
-A missing sensor and a broken sensor both lock out, but the device API
+A missing sensor and a broken sensor both lock out, but the Node API
 distinguishes them (M4-005) so the operator can tell.
 
 ## Acceptance criteria

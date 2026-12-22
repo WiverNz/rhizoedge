@@ -13,7 +13,7 @@ lockouts, and to trigger manual watering and toggle automatic mode.
 Constraints:
 
 - Rust-first. No Node.js or TypeScript is permitted in this project.
-- The UI must never bypass the Edge Controller's safety logic.
+- The UI must never bypass the Hub's safety logic.
 - The primary development machine is Windows.
 - The V1 deployment is one operator on a home LAN with no authentication.
 
@@ -29,22 +29,22 @@ is preferred for V1. This ADR records that decision and its consequences.
 ┌──────────────────────────────────────────────┐
 │ Tauri 2 shell  (Rust, thin)                  │
 │  • window management                          │
-│  • edge base URL from local settings          │
+│  • hub base URL from local settings           │
 │  • WebView2 on Windows / WebKitGTK / WKWebView│
 │  ┌────────────────────────────────────────┐  │
 │  │ Leptos CSR app (Rust → wasm32)         │  │
 │  │  built by Trunk                        │  │
-│  │  fetch → http://<edge>:8080/api/v1/…   │  │
+│  │  fetch → http://<hub>:8080/api/v1/…    │  │
 │  └────────────────────────────────────────┘  │
 └──────────────────────────────────────────────┘
                     │ HTTP/JSON
                     ▼
-          Edge Controller REST API
+          Hub REST API
                     │
           domain / state machine / safety
                     │ MQTT
                     ▼
-                 device
+                 node
 ```
 
 - **Tauri 2**, using the Cargo-based workflow (`cargo tauri dev`,
@@ -80,10 +80,10 @@ operator clicks "Water 30 ml"
         ↓
 POST /api/v1/plants/{id}/water  { "ml": 30, "mode": "manual" }
         ↓
-Edge: load state → rhizo_domain safety gate → 409 Conflict + lockout reason
+Hub: load state → rhizo_domain safety gate → 409 Conflict + lockout reason
                                             or command persisted + published
         ↓
-MQTT → device → validate_water_command → pump or refuse
+MQTT → node → validate_water_command → pump or refuse
 ```
 
 The UI receives a `409 Conflict` with a structured lockout reason when safety
@@ -130,7 +130,7 @@ Consequences of that split, all intended:
 
 The Hub REST API is nonetheless kept **transport-agnostic and CORS-capable**
 (configurable allowed origins, default none) so a browser-hosted Leptos frontend
-could be added later against the same API with no Edge Controller changes.
+could be added later against the same API with no Hub changes.
 Building that second frontend is explicitly out of V1 scope.
 
 ### Security posture for V1
@@ -153,7 +153,7 @@ home for a monitoring app that should sit in the tray.
 
 **Axum + Askama + HTMX.** A legitimate, simpler option - server-rendered HTML
 from the Hub itself, no wasm. Rejected because it would put presentation
-concerns inside the Edge Controller binary, blurring the boundary that keeps the
+concerns inside the Hub binary, blurring the boundary that keeps the
 control plane auditable, and because chart interactivity would be awkward.
 
 **egui / iced native GUI.** Rejected: charting and text layout are more work,

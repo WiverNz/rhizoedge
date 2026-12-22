@@ -95,7 +95,7 @@ cargo test -p rhizo-domain irrigation::budget
 cargo test -p rhizo-domain delivery::
 cargo test safety_006
 cargo test safety_
-cargo test -p edge-controller delivery::budget
+cargo test -p rhizo-hub delivery::budget
 ```
 
 ## Tests required
@@ -121,7 +121,7 @@ cargo test -p edge-controller delivery::budget
 crates/domain/src/irrigation/budget.rs
 crates/domain/src/state.rs
 crates/domain/src/delivery/mod.rs
-crates/edge-controller/src/control/irrigation.rs
+crates/hub/src/control/irrigation.rs
 docs/architecture/safety-invariants.md
 docs/prd/060-irrigation-control-and-safety.md
 ```

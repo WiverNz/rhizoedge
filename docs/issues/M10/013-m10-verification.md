@@ -53,7 +53,7 @@ temperature and EC in SQLite and returned them with timestamps through
 `control`, the others as `advisory`. No pump is bound and no command was issued;
 the recommendation is blocked by `no_actuator` and `sample_invalid`.
 
-Only `mosquitto` and `edge-controller` from `deploy/docker-compose.yml` were run,
+Only `mosquitto` and `rhizo-hub` from `deploy/docker-compose.yml` were run,
 with the cloud disabled and the API on loopback.
 
 **Closed for the prototype, 2026-12-20.** Moisture is used as a
@@ -101,7 +101,7 @@ every boot and reconnect.
 
 | Measure | Before (hour to 22:34Z) | After (30 min, 22:50-23:20Z) |
 |---|---|---|
-| `device.events` replays | 10,050 /h, none acknowledged | 0 /h; one per boot with buffered events, then acknowledged |
+| `node.events` replays | 10,050 /h, none acknowledged | 0 /h; one per boot with buffered events, then acknowledged |
 | All inbound messages from the node | 10,533 /h | 431 /h (telemetry 359, status 72) |
 | Hub event rows | 5 /h | 0 /h |
 | Database growth | about 2.2 MB/h | 0.65 MB/h |
@@ -132,7 +132,7 @@ optional `age_ms` per batch (protocol §5.2): the Node's monotonic time from
 reading to publish, exact within a boot. The Hub stores the reading at the
 Node's synchronised clock minus `age_ms`, or at arrival minus `age_ms` when
 the Node was not yet synchronised, never later than arrival, and records
-which in `measurements.time_basis` (`device_clock`, `arrival_offset`, or
+which in `measurements.time_basis` (`node_clock`, `arrival_offset`, or
 `arrival` for old firmware and history). The CSV export carries the column.
 
 **Readings during a broker outage were not taken at all.** While the broker
@@ -162,7 +162,7 @@ not offered; `pump armed: false` on every boot:
 
 - 30 s broker outage, the Hub reconnected first: the three readings taken during
   the outage arrived together 10 to 39 s late and were stored at their
-  acquisition times (`device_clock`), 11 to 14 s apart, with no gap and no
+  acquisition times (`node_clock`), 11 to 14 s apart, with no gap and no
   repeated time.
 - A reading taken before the first connection at boot, stored 10.4 s before it
   arrived.
@@ -170,7 +170,7 @@ not offered; `pump armed: false` on every boot:
   acknowledged on connect.
 
 30 minutes of normal running afterwards (00:49-01:19Z): 179 of about 180
-readings stored, the largest spacing 14.3 s, every one `device_clock`, no time
+readings stored, the largest spacing 14.3 s, every one `node_clock`, no time
 repeated and no batch stored twice, no `reconciling` event, plant healthy. 434
 messages an hour from the node and 0.63 MB/h of database growth, as after the
 acknowledgement fix (431 and 0.65).

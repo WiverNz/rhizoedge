@@ -70,5 +70,5 @@ cargo test --test integration manual_watering_detection
 
 ```text
 crates/domain/src/detect.rs
-crates/edge-controller/src/plant/detect.rs
+crates/hub/src/plant/detect.rs
 ```

@@ -1,0 +1,345 @@
+-- Canonical pre-release baseline for the Rhizo Edge SQLite schema.
+-- This is the complete schema. Once the first release or deployment
+-- exists, this file is immutable; all later schema changes require a new
+-- forward-only numbered migration.
+--
+-- Column order here is asserted by
+-- `storage::migrate::tests::canonical_baseline_contains_the_final_schema`.
+-- Nothing reads a row positionally, so a change is not a correctness bug - but
+-- it is schema churn, and the test is where that conversation happens.
+
+CREATE TABLE nodes (
+    node_id TEXT PRIMARY KEY, name TEXT, firmware_version TEXT, boot_id TEXT,
+    last_sequence INTEGER, status TEXT NOT NULL DEFAULT 'unknown',
+    clock_synced INTEGER NOT NULL DEFAULT 0, last_seen_at INTEGER,
+    desired_config_version INTEGER NOT NULL DEFAULT 0, applied_config_version INTEGER,
+    created_at INTEGER NOT NULL, status_json TEXT, status_boot_generation INTEGER,
+    status_sequence INTEGER, status_lwt_message_id TEXT, protocol_version INTEGER,
+    uptime_ms INTEGER, free_heap_bytes INTEGER, rssi_dbm INTEGER,
+    sensors_json TEXT NOT NULL DEFAULT '[]',
+    telemetry_interval_seconds INTEGER NOT NULL DEFAULT 300, drift_since INTEGER,
+    connectivity_mode TEXT NOT NULL DEFAULT 'connected', isolation_started_at INTEGER,
+    last_time_sync_at INTEGER, power_mode TEXT NOT NULL DEFAULT 'always_on',
+    wake_interval_seconds INTEGER, sleep_received_at INTEGER, expected_wake_at INTEGER,
+    overdue_at INTEGER, missed_wake_count INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE plant_profiles (profile_id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE plants (
+    plant_id TEXT PRIMARY KEY, profile_id TEXT REFERENCES plant_profiles(profile_id),
+    name TEXT NOT NULL, species TEXT, pot_volume_ml REAL, soil_type TEXT,
+    auto_watering_enabled INTEGER NOT NULL DEFAULT 0, lockout_reason TEXT,
+    lockout_since INTEGER, created_at INTEGER NOT NULL, deleted_at INTEGER,
+    applied_preset_id TEXT, applied_catalogue_version INTEGER,
+    -- Who cleared a lockout, and when. An explicit reset is an operator action
+    -- and the record of it is what makes SAFETY-003's "explicit" half auditable.
+    lockout_cleared_by TEXT, lockout_cleared_at INTEGER,
+    -- A lockout held for a fixed period regardless of whether its condition
+    -- still holds. F-060-51's forward clock step is the only writer:
+    -- `Uncertain` is otherwise auto-clearing, and a clock step must hold the
+    -- plant for one cooldown even though the inputs look fine the instant
+    -- afterwards.
+    lockout_until INTEGER
+);
+CREATE TABLE processed_messages (message_id TEXT PRIMARY KEY, node_id TEXT NOT NULL, kind TEXT NOT NULL, received_at INTEGER NOT NULL);
+CREATE INDEX idx_processed_received ON processed_messages(received_at);
+CREATE TABLE measurements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, node_id TEXT NOT NULL REFERENCES nodes(node_id),
+    sensor_id TEXT, point TEXT NOT NULL DEFAULT 'default', kind TEXT NOT NULL,
+    value_num REAL, value_bool INTEGER, unit TEXT NOT NULL, quality TEXT NOT NULL,
+    calibration_ref TEXT, received_at INTEGER NOT NULL, node_time_ms INTEGER,
+    boot_id TEXT, sequence INTEGER, batch_id TEXT NOT NULL,
+    origin TEXT NOT NULL DEFAULT 'live', source_message_id TEXT, sample_index INTEGER,
+    -- How received_at, the reading's place on the timeline, was obtained:
+    -- 'arrival' (when the Hub received it; late for readings buffered offline
+    -- by firmware that does not report age_ms), 'node_clock' (the Node's
+    -- synchronised clock at publish minus age_ms) or 'arrival_offset' (arrival
+    -- minus age_ms; late by the transit time only). Arrival itself stays in
+    -- processed_messages.received_at.
+    time_basis TEXT NOT NULL DEFAULT 'arrival'
+);
+CREATE INDEX idx_meas_lookup ON measurements(node_id, point, kind, received_at DESC);
+-- Finds the newest row of each exact stream without reading its history.
+CREATE INDEX idx_meas_stream ON measurements(node_id, point, kind, sensor_id, received_at);
+CREATE INDEX idx_meas_time ON measurements(received_at);
+CREATE INDEX idx_meas_batch ON measurements(batch_id);
+CREATE UNIQUE INDEX uq_measurement_batch_sample ON measurements(node_id, batch_id, sample_index) WHERE sample_index IS NOT NULL;
+CREATE TABLE actuator_states (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL UNIQUE, node_id TEXT NOT NULL, actuator_id TEXT NOT NULL, kind TEXT NOT NULL, state_json TEXT NOT NULL, received_at INTEGER NOT NULL, node_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
+CREATE TABLE command_results (message_id TEXT PRIMARY KEY, command_id TEXT NOT NULL, node_id TEXT NOT NULL, result_json TEXT NOT NULL, received_at INTEGER NOT NULL, node_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
+CREATE UNIQUE INDEX uq_command_result_command ON command_results(command_id);
+CREATE INDEX idx_results_node_time ON command_results(node_id, received_at DESC);
+CREATE TABLE node_events (event_id TEXT PRIMARY KEY, node_id TEXT NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL, detail_json TEXT, occurred_at INTEGER NOT NULL, received_at INTEGER, boot_id TEXT, node_seq INTEGER, origin TEXT NOT NULL DEFAULT 'hub');
+CREATE INDEX idx_node_events_node_time ON node_events(node_id, occurred_at DESC);
+CREATE INDEX idx_node_events_replay ON node_events(node_id, boot_id, node_seq);
+-- Finds one Node's events of some kinds, as the chart and the view below do.
+CREATE INDEX idx_node_events_kind ON node_events(node_id, kind, occurred_at);
+-- The event registry in `event_types.rs`, copied here so SQL can search and
+-- filter by category and group. Hub rewrites it at every start: never edit it.
+-- `recordable` 0 is a type only a Node, the Hub or a detector records.
+CREATE TABLE event_types (
+    type_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    category TEXT NOT NULL,
+    category_group TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    recordable INTEGER NOT NULL CHECK (recordable IN (0, 1))
+) WITHOUT ROWID;
+-- Every event with its type, category and group: Node events, annotations
+-- that are not deleted, and pump runs, as the timeline API classifies them.
+-- A Node kind that is not a timeline event, such as the hourly
+-- `reconciling`, has no category. An offline status the Node sent with
+-- reason "shutdown" is a shutdown, never a lost connection.
+CREATE VIEW events_by_category AS
+SELECT 'node_event' AS source, e.event_id AS id, e.node_id, NULL AS plant_id,
+       e.occurred_at AS started_at, NULL AS ended_at, t.type_id AS type, e.kind AS stored_kind,
+       t.category, t.category_group, e.severity, e.detail_json, e.origin
+FROM node_events e
+LEFT JOIN event_types t ON t.recordable = 0 AND t.type_id = CASE
+    WHEN e.kind = 'offline' AND (CASE WHEN json_valid(e.detail_json)
+        THEN json_extract(e.detail_json, '$.reason') END) = 'shutdown' THEN 'node_shutdown'
+    ELSE e.kind END
+UNION ALL
+SELECT 'annotation', a.annotation_id, a.node_id, a.plant_id, a.started_at, a.ended_at,
+       a.event_type, a.event_type, coalesce(t.category, 'other'), coalesce(t.category_group, 'other'),
+       NULL, a.details_json, a.origin
+FROM annotations a LEFT JOIN event_types t ON t.type_id = a.event_type
+WHERE a.deleted_at IS NULL
+UNION ALL
+SELECT 'pump_run', w.watering_event_id, w.node_id, w.plant_id, w.started_at, w.completed_at,
+       CASE WHEN w.mode = 'detected' THEN 'suspected_watering' ELSE 'pump_run' END, w.mode,
+       CASE WHEN w.mode = 'detected' THEN 'suspected_watering'
+            WHEN w.origin = 'offline_autonomous' OR w.mode = 'automatic' THEN 'automatic_watering'
+            WHEN w.mode IN ('manual', 'recommended') THEN 'manual_watering'
+            ELSE 'other' END,
+       CASE WHEN w.mode IN ('detected', 'automatic', 'manual', 'recommended')
+                 OR w.origin = 'offline_autonomous' THEN 'watering'
+            ELSE 'other' END,
+       w.status, w.reason_json, w.origin
+FROM watering_events w;
+CREATE TABLE history_gaps (gap_id TEXT PRIMARY KEY, node_id TEXT NOT NULL, boot_id TEXT NOT NULL, from_seq INTEGER NOT NULL, to_seq INTEGER NOT NULL, lost_count INTEGER NOT NULL, tier TEXT NOT NULL, reported_at INTEGER NOT NULL);
+-- `complete` records only the sender's final-batch marker. It is not proof of
+-- a contiguous committed prefix and must never be used alone as reconciliation.
+CREATE TABLE replay_progress (node_id TEXT NOT NULL, boot_id TEXT NOT NULL, through_node_seq INTEGER, complete INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY(node_id, boot_id));
+CREATE TABLE quarantined_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, node_id TEXT, topic TEXT NOT NULL, payload BLOB, error TEXT NOT NULL, received_at INTEGER NOT NULL);
+CREATE TABLE commands (command_id TEXT PRIMARY KEY, node_id TEXT NOT NULL, plant_id TEXT REFERENCES plants(plant_id), kind TEXT NOT NULL, requested_ml REAL, mode TEXT NOT NULL, issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, status TEXT NOT NULL, published_at INTEGER, settled_at INTEGER, reason TEXT);
+CREATE INDEX idx_commands_open ON commands(status, expires_at);
+CREATE TABLE watering_events (watering_event_id TEXT PRIMARY KEY, plant_id TEXT REFERENCES plants(plant_id), node_id TEXT, command_id TEXT UNIQUE REFERENCES commands(command_id), mode TEXT NOT NULL, origin TEXT NOT NULL DEFAULT 'hub_command', started_at INTEGER NOT NULL, completed_at INTEGER, requested_ml REAL, delivered_ml REAL, status TEXT NOT NULL, reason_json TEXT);
+CREATE INDEX idx_watering_plant_time ON watering_events(plant_id, completed_at DESC);
+CREATE INDEX idx_watering_node_time ON watering_events(node_id, completed_at DESC);
+CREATE TABLE node_capabilities (node_id TEXT NOT NULL REFERENCES nodes(node_id), capability_id TEXT NOT NULL, class TEXT NOT NULL, kinds_json TEXT NOT NULL, point TEXT, limits_json TEXT, declared_at INTEGER NOT NULL, PRIMARY KEY(node_id, capability_id));
+-- Names people give to the Hub and to components (api/names.rs). A Node's name is
+-- nodes.name. Labels only: ids stay the keys, and no name reaches a Node.
+CREATE TABLE hub_settings (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), name TEXT);
+CREATE TABLE component_names (node_id TEXT NOT NULL REFERENCES nodes(node_id), component_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(node_id, component_id));
+-- Grow-light channels (lighting.rs). Hub decides the level and renews a short
+-- Node-side lease; the Node turns a channel off when the lease ends.
+-- Schedule minutes are local to a fixed utc_offset_minutes; DST is not followed.
+CREATE TABLE light_channels (
+    node_id TEXT NOT NULL REFERENCES nodes(node_id),
+    actuator_id TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'off' CHECK(mode IN ('off','manual','schedule')),
+    manual_output INTEGER NOT NULL DEFAULT 0 CHECK(manual_output BETWEEN 0 AND 100),
+    manual_until INTEGER,
+    schedule_on_minute INTEGER CHECK(schedule_on_minute BETWEEN 0 AND 1439),
+    schedule_off_minute INTEGER CHECK(schedule_off_minute BETWEEN 0 AND 1439),
+    schedule_output INTEGER NOT NULL DEFAULT 100 CHECK(schedule_output BETWEEN 0 AND 100),
+    utc_offset_minutes INTEGER NOT NULL DEFAULT 0,
+    last_sent_output INTEGER,
+    last_sent_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(node_id, actuator_id)
+);
+CREATE TABLE sensor_bindings (binding_id TEXT PRIMARY KEY, plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, node_id TEXT NOT NULL, sensor_id TEXT NOT NULL, point TEXT NOT NULL DEFAULT 'default', kind TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX idx_binding_plant ON sensor_bindings(plant_id, role);
+CREATE UNIQUE INDEX uq_binding_control ON sensor_bindings(plant_id) WHERE role='control';
+CREATE TABLE actuator_bindings (plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE, node_id TEXT NOT NULL, actuator_id TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE measurement_policies (plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, kind TEXT NOT NULL, target_min REAL, target_max REAL, warning_low REAL, warning_high REAL, critical_low REAL, critical_high REAL, stale_after_ms INTEGER NOT NULL, hysteresis REAL, confirm_duration_ms INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(plant_id,kind));
+CREATE TABLE offline_policies (plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE, policy_version INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, policy_json TEXT NOT NULL, published_at INTEGER, applied_version INTEGER, applied_at INTEGER, updated_at INTEGER NOT NULL);
+-- `pre_dose_vwc` and `pre_dose_grams` are the readings taken immediately before
+-- the current cycle's first dose: recovery is judged against these (F-060-32),
+-- and so is no-delivery detection (F-060-33), which needs a weight baseline as
+-- well as a moisture one.
+CREATE TABLE irrigation_state (plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id), state TEXT NOT NULL, state_since INTEGER NOT NULL, doses_this_cycle INTEGER NOT NULL DEFAULT 0, cycle_started_at INTEGER, last_cycle_completed_at INTEGER, wait_until INTEGER, active_command_id TEXT REFERENCES commands(command_id), updated_at INTEGER NOT NULL, pre_dose_vwc REAL, pre_dose_grams REAL);
+
+-- A dose an operator asked for while the Node was asleep.
+--
+-- `commands` deliberately has **no** matching column. An intent is not a command: no
+-- `command_id` exists until delivery, so there is still exactly one
+-- persist-before-publish moment per command and a delivery retry still reuses
+-- the id allocated at that moment (SAFETY-001, SAFETY-010).
+--
+-- `command_id` is nullable and stays NULL until the wake that mints the real
+-- command, which is the shape a reviewer checks this was implemented correctly.
+-- `intent_expires_at` is the **Hub's** clock and never reaches a Node; the
+-- wire TTL is unchanged at 120 s and is what the Node validates (SAFETY-002).
+CREATE TABLE command_intents (
+    intent_id TEXT PRIMARY KEY,
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
+    node_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    requested_ml REAL NOT NULL,
+    mode TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    intent_expires_at INTEGER NOT NULL,
+    expected_delivery_after INTEGER,
+    state TEXT NOT NULL,
+    command_id TEXT REFERENCES commands(command_id),
+    refusal_reason TEXT,
+    settled_at INTEGER,
+    updated_at INTEGER NOT NULL
+);
+
+-- At most one open water intent per plant. The rolling cap would bound the total
+-- anyway, but arriving at the cap by accident is not a design (ADR-018 §3).
+CREATE UNIQUE INDEX uq_open_water_intent
+    ON command_intents(plant_id)
+    WHERE state = 'pending_for_node_wake' AND kind = 'water';
+CREATE INDEX idx_intents_open ON command_intents(state, intent_expires_at);
+CREATE TABLE pending_cloud_events (event_id TEXT PRIMARY KEY, kind TEXT NOT NULL, value_tier TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_attempt_at INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, synced_at INTEGER);
+CREATE INDEX idx_outbox_ready ON pending_cloud_events(status,next_attempt_at);
+CREATE TABLE cloud_sync_settings (singleton INTEGER PRIMARY KEY CHECK(singleton=1), enabled INTEGER NOT NULL DEFAULT 0, outbox_max_rows INTEGER NOT NULL DEFAULT 500000);
+INSERT INTO cloud_sync_settings(singleton,enabled,outbox_max_rows) VALUES(1,0,500000);
+
+CREATE TABLE node_isolation_periods (id INTEGER PRIMARY KEY AUTOINCREMENT, node_id TEXT NOT NULL REFERENCES nodes(node_id), started_at INTEGER NOT NULL, ended_at INTEGER, duration_ms INTEGER);
+CREATE INDEX idx_node_isolation_periods ON node_isolation_periods(node_id, started_at DESC);
+CREATE INDEX idx_nodes_sleep_deadline ON nodes(overdue_at) WHERE connectivity_mode = 'sleeping';
+CREATE INDEX idx_plants_live ON plants(deleted_at);
+
+CREATE TABLE plant_dry_state (plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE, dry_ms INTEGER NOT NULL DEFAULT 0, last_sample_at INTEGER, updated_at INTEGER NOT NULL);
+CREATE TABLE sensor_stuck_state (node_id TEXT NOT NULL, sensor_id TEXT NOT NULL, point TEXT NOT NULL, kind TEXT NOT NULL, last_bits INTEGER, last_bool INTEGER, last_received_at INTEGER, repeats INTEGER NOT NULL DEFAULT 0, reported INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY(node_id,sensor_id,point,kind));
+CREATE TABLE plant_state_current (plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE, state TEXT NOT NULL, since INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE plant_events (event_id TEXT PRIMARY KEY, plant_id TEXT, kind TEXT NOT NULL, severity TEXT NOT NULL, detail_json TEXT, occurred_at INTEGER NOT NULL);
+CREATE INDEX idx_plant_events_time ON plant_events(plant_id, occurred_at DESC);
+CREATE TABLE plant_recommendations (id INTEGER PRIMARY KEY AUTOINCREMENT, plant_id TEXT NOT NULL, decision TEXT NOT NULL, recommended_ml REAL, confidence REAL NOT NULL, reasons_json TEXT NOT NULL, blocked_by TEXT, evaluated_at INTEGER NOT NULL);
+CREATE INDEX idx_reco_plant_time ON plant_recommendations(plant_id, evaluated_at DESC);
+CREATE TABLE plant_threshold_state (plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, kind TEXT NOT NULL, severity TEXT NOT NULL, candidate TEXT, candidate_since INTEGER, updated_at INTEGER NOT NULL, PRIMARY KEY(plant_id,kind));
+
+-- One row per independent lockout reason, so no writer can displace another's
+-- (ADR-021). `latch` is removed only by an operator clearing that one reason;
+-- `hold` expires by time only. Derived conditions (stale data, tank low, ...)
+-- are re-evaluated on every pass and are never recorded here.
+CREATE TABLE plant_lockouts (
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
+    reason TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('latch', 'hold')),
+    since INTEGER NOT NULL,
+    hold_until INTEGER,
+    CHECK ((kind = 'hold') = (hold_until IS NOT NULL)),
+    PRIMARY KEY (plant_id, reason)
+);
+
+-- Raw readings that define a plant's relative moisture index (M10-006). They
+-- belong to one probe in one pot, so the row names the bound stream: another
+-- control binding does not match it and the index is off. Either reading may be
+-- missing until it has been recorded.
+CREATE TABLE plant_moisture_reference (
+    plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id),
+    node_id TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    point TEXT NOT NULL,
+    dry_raw REAL,
+    dry_at INTEGER,
+    wet_raw REAL,
+    wet_at INTEGER
+);
+
+-- User and detector annotations on a Node timeline (M12-009).
+--
+-- Pump runs and Node events are not copied here. `watering_events`,
+-- `command_results` and `node_events` stay their only record, and the API
+-- merges them when it reads a timeline.
+CREATE TABLE annotations (
+    annotation_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL REFERENCES nodes(node_id),
+    plant_id TEXT REFERENCES plants(plant_id),
+    sensor_id TEXT,
+    point TEXT,
+    -- Any id from the registry in `event_types.rs`. A new type needs no change
+    -- here. The prefix `suspected_` marks an inference, see below.
+    event_type TEXT NOT NULL CHECK (length(event_type) BETWEEN 1 AND 64),
+    -- `external` is kept free for a later import, such as a weather service.
+    origin TEXT NOT NULL CHECK (origin IN ('user', 'detector', 'external')),
+    verification TEXT NOT NULL CHECK (verification IN ('user_reported', 'suspected', 'user_confirmed', 'dismissed', 'source_reported')),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    -- How far off `started_at` may be. NULL means the time is exact.
+    uncertainty_ms INTEGER CHECK (uncertainty_ms > 0),
+    volume_ml REAL CHECK (volume_ml > 0),
+    note TEXT,
+    -- Optional structured details, such as wind speed or a new location.
+    details_json TEXT CHECK (json_type(details_json) = 'object'),
+    -- What the detector or source reported. NULL for a user's own event.
+    evidence_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    deleted_at INTEGER,
+    CHECK (ended_at IS NULL OR ended_at > started_at),
+    CHECK ((sensor_id IS NULL) = (point IS NULL)),
+    CHECK ((origin = 'user') = (evidence_json IS NULL)),
+    CHECK ((origin = 'user') = (verification = 'user_reported')),
+    CHECK ((origin = 'external') = (verification = 'source_reported')),
+    -- An inference is never stored as a confirmed event, or the reverse.
+    CHECK ((substr(event_type, 1, 10) = 'suspected_') = (verification IN ('suspected', 'dismissed'))),
+    CHECK (origin = 'user' OR deleted_at IS NULL)
+);
+CREATE INDEX idx_annotations_node_time ON annotations(node_id, started_at DESC);
+
+-- Who wrote a row and what a detector saw are facts about the past.
+CREATE TRIGGER annotations_provenance BEFORE UPDATE OF annotation_id, node_id, origin, evidence_json, created_at ON annotations
+BEGIN SELECT RAISE(ABORT, 'annotation provenance is immutable'); END;
+CREATE TRIGGER annotations_no_delete BEFORE DELETE ON annotations
+BEGIN SELECT RAISE(ABORT, 'annotations are deleted by deleted_at'); END;
+
+-- One row per change, written in the same transaction as the change.
+CREATE TABLE annotation_revisions (
+    annotation_id TEXT NOT NULL REFERENCES annotations(annotation_id),
+    revision INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('created', 'updated', 'confirmed', 'dismissed', 'reopened', 'deleted')),
+    at INTEGER NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    PRIMARY KEY (annotation_id, revision)
+);
+CREATE TRIGGER annotation_revisions_no_update BEFORE UPDATE ON annotation_revisions
+BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;
+CREATE TRIGGER annotation_revisions_no_delete BEFORE DELETE ON annotation_revisions
+BEGIN SELECT RAISE(ABORT, 'annotation history is immutable'); END;
+
+-- Summaries of `measurements` for long-term history (M13-010). A stream is one
+-- exact source, so faults, suspect values, replay and each calibration are
+-- counted apart. Empty text stands for an absent sensor or calibration.
+CREATE TABLE measurement_streams (
+    stream_id INTEGER PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    point TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    quality TEXT NOT NULL,
+    calibration_ref TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    UNIQUE (node_id, point, kind, sensor_id, unit, quality, calibration_ref, origin)
+);
+CREATE TABLE measurement_rollups (
+    resolution_s INTEGER NOT NULL,
+    stream_id INTEGER NOT NULL REFERENCES measurement_streams(stream_id),
+    bucket_at INTEGER NOT NULL,
+    -- Stored rows, and those of them with a value.
+    n INTEGER NOT NULL,
+    valid INTEGER NOT NULL,
+    sum REAL NOT NULL,
+    min REAL,
+    max REAL,
+    first_at INTEGER NOT NULL,
+    last_at INTEGER NOT NULL,
+    breaks INTEGER NOT NULL,
+    PRIMARY KEY (resolution_s, stream_id, bucket_at)
+) WITHOUT ROWID;
+-- How far the summaries reach, by raw row id, and from when each tier is whole.
+CREATE TABLE telemetry_storage (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    rolled_up_id INTEGER NOT NULL DEFAULT 0,
+    raw_from INTEGER NOT NULL DEFAULT 0,
+    minute_from INTEGER NOT NULL DEFAULT 0,
+    quarter_from INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO telemetry_storage(singleton) VALUES(1);

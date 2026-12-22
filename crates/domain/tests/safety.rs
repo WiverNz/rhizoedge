@@ -35,7 +35,7 @@ use rhizo_domain::irrigation::{evaluate, safety_gate};
 use rhizo_domain::plant::{ActuatorBinding, AutomationPolicy, SensorBinding};
 use rhizo_domain::profile::{PlantProfile, SoilSample};
 use rhizo_domain::state::{IrrigationState, LockoutReason};
-use rhizo_mqtt_contract::DeviceId;
+use rhizo_mqtt_contract::NodeId;
 use rhizo_mqtt_contract::payload::{ActuatorKind, CommandStatus, MeasurementKind, SensorId};
 
 fn base() -> DateTime<Utc> {
@@ -92,7 +92,7 @@ impl Scene {
             weight: None,
             pre_dose_weight: None,
             actuator: Some(ActuatorBinding {
-                device_id: DeviceId::parse("plant-node-01").unwrap(),
+                node_id: NodeId::parse("node-01").unwrap(),
                 actuator_id: SensorId::parse("pump-0").unwrap(),
                 kind: ActuatorKind::IrrigationPump,
             }),
@@ -140,7 +140,7 @@ impl Scene {
             last_cycle_completed_at: self.last_cycle,
             wait_until: self.wait_until,
             auto_watering_enabled: self.auto,
-            device_online: self.online,
+            node_online: self.online,
             dry_duration: self.dry,
             reconciling: self.reconciling,
             required_inputs: &self.required,
@@ -391,7 +391,7 @@ proptest! {
 /// One step of an adversarial command history.
 #[derive(Clone, Copy, Debug)]
 enum Event {
-    /// The edge restarted. Reconciliation runs; nothing is re-published.
+    /// The Hub restarted. Reconciliation runs; nothing is re-published.
     Restart,
     /// A `command.result` arrived.
     Result(CommandStatus),
@@ -442,16 +442,16 @@ enum Step {
         /// How far.
         minutes: i64,
     },
-    /// The edge tries to issue a dose.
+    /// The Hub tries to issue a dose.
     Dose,
     /// A dose settles.
     Settle {
         /// How it ended.
         status: CommandStatus,
-        /// What the device says it delivered.
+        /// What the Node says it delivered.
         delivered_ml: f32,
     },
-    /// The edge restarts between publish and result.
+    /// The Hub restarts between publish and result.
     Restart,
     /// The wall clock jumps.
     Jump {
@@ -512,10 +512,10 @@ proptest! {
     ///
     /// The window is asserted **against the ledger's own timestamps**, not
     /// against whatever the wall clock currently says. That is deliberate and it
-    /// is the stronger claim: an edge whose clock is stepped backwards would
+    /// is the stronger claim: a Hub whose clock is stepped backwards would
     /// otherwise recompute a window that reaches further into the past and
     /// report a sum it never actually issued against. What SAFETY-006
-    /// constrains is what the edge *issues*, so the property is "for every
+    /// constrains is what the Hub *issues*, so the property is "for every
     /// charge in the ledger, the 24 hours ending at that charge sum to no more
     /// than the cap" - which no clock step can make false after the fact.
     ///
@@ -573,7 +573,7 @@ proptest! {
                         (status == CommandStatus::Completed).then_some(delivered_ml),
                     );
                     if credited > 0.0 {
-                        // A device may not deliver more than it was asked for:
+                        // A Node may not deliver more than it was asked for:
                         // the shared validator clamps to the request, so the
                         // ledger charges at most the request.
                         charges.push(Charge {
@@ -594,7 +594,7 @@ proptest! {
             }
         }
 
-        // The durable claim, over the ledger the edge actually wrote: for every
+        // The durable claim, over the ledger the Hub actually wrote: for every
         // charge, the twenty-four hours **ending at it** are within the cap.
         for charge in &charges {
             let window = window_ending_at(&charges, charge.at);

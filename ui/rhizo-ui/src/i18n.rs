@@ -85,7 +85,7 @@ macro_rules! msg {
     };
 }
 
-// Edge supplies English registry labels and diagnostics. Leave unfamiliar
+// Hub supplies English registry labels and diagnostics. Leave unfamiliar
 // labels intact so future event types remain usable on older dashboards.
 static ENGLISH: LazyLock<BTreeMap<&str, &str>> = LazyLock::new(|| {
     CATALOGS[0]
@@ -96,14 +96,14 @@ static ENGLISH: LazyLock<BTreeMap<&str, &str>> = LazyLock::new(|| {
 });
 /// Texts the Hub sends that this page words differently. The API keeps them.
 const WIRE: [(&str, &str); 5] = [
-    ("Device", "group_device"),
-    ("unknown device", "no_device"),
-    ("this device has no such sensor", "no_sensor_api"),
+    ("Node", "group_node"),
+    ("unknown Node", "no_node"),
+    ("this Node has no such sensor", "no_sensor_api"),
     (
-        "this event type cannot be recorded by hand. Pump runs come from the device",
+        "this event type cannot be recorded by hand. Pump runs come from the Node",
         "bad_type",
     ),
-    ("Shut down by the device", "shutdown_event"),
+    ("Shut down by the Node", "shutdown_event"),
 ];
 pub fn known(value: &str) -> &str {
     ENGLISH.get(value).map_or(value, |key| t(key))
@@ -136,7 +136,7 @@ pub fn detail(line: &str) -> String {
     format!("{}: {value}", known(field))
 }
 
-pub fn edge_error(text: &str) -> String {
+pub fn hub_error(text: &str) -> String {
     if let Some((field, range)) = text.split_once(" must be between ")
         && let Some((lo, rest)) = range.split_once(" and ")
         && let Some((hi, unit)) = rest.split_once(' ')
@@ -210,7 +210,7 @@ mod tests {
             assert_eq!(count(25920), rows);
             assert_eq!(detail("Hail: yes"), format!("{}: {}", t("hail"), t("yes")));
             assert_eq!(
-                edge_error("Wind must be between 0 and 500 km/h"),
+                hub_error("Wind must be between 0 and 500 km/h"),
                 msg!("bounds", t("wind"), 0, 500, "km/h")
             );
         }
@@ -235,7 +235,7 @@ mod tests {
             );
             assert!(detail("From: Rain 2.5 {}").ends_with(": Rain 2.5 {}"));
             assert_eq!(known("Future event"), "Future event");
-            assert_eq!(edge_error("unknown device"), t("no_device"));
+            assert_eq!(hub_error("unknown Node"), t("no_node"));
             assert!(WIRE.iter().all(|(text, key)| known(text) == t(key)));
         }
         CURRENT.set(0);

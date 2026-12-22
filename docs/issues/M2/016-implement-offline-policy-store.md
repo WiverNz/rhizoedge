@@ -1,10 +1,10 @@
 # Issue M2-016 - Implement offline policy persistence and atomic activation
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008, M2-015
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-008, M2-015
 
 ## Context
 
-[ADR-015](../../adr/015-device-offline-autonomy.md) §7 requires
+[ADR-015](../../adr/015-node-offline-autonomy.md) §7 requires
 validate → stage → verify → activate → acknowledge. The simulator models NVS so
 that SAFETY-019 can be tested long before firmware exists.
 
@@ -56,9 +56,9 @@ interruptible.
 ## Verification
 
 ```bash
-cargo test -p device-simulator --test policy
-cargo test -p device-simulator --test policy safety_019
-cargo test -p device-simulator --test integration retained_policy
+cargo test -p node-simulator --test policy
+cargo test -p node-simulator --test policy safety_019
+cargo test -p node-simulator --test integration retained_policy
 ```
 
 Two implementation decisions worth recording:
@@ -86,6 +86,6 @@ Two implementation decisions worth recording:
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/policy.rs
-crates/device-simulator/src/state.rs
+crates/node-simulator/src/policy.rs
+crates/node-simulator/src/state.rs
 ```

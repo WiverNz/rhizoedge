@@ -4,29 +4,29 @@
 //! # The Last Will is configured before connect, and that is not a style point
 //!
 //! Configuring it afterwards silently does nothing, and the omission is
-//! invisible until a device dies in the field. Here it is a field of the
+//! invisible until a Node dies in the field. Here it is a field of the
 //! configuration struct passed to the constructor, so it cannot be set late.
 //!
 //! # `clean_session = true` is normative
 //!
 //! A persistent session would have the broker queue commands for an offline
-//! device and deliver them on reconnect, carrying a TTL minted before the
-//! device went away - which is exactly what SAFETY-002 exists to prevent.
+//! Node and deliver them on reconnect, carrying a TTL minted before the
+//! Node went away - which is exactly what SAFETY-002 exists to prevent.
 //! `disable_clean_session: false` is what the ESP-IDF client calls this.
 //!
 //! # Eight exact topics, never a wildcard
 //!
-//! The set comes from `Topic::device_subscriptions`, which returns all eight as
+//! The set comes from `Topic::node_subscriptions`, which returns all eight as
 //! one value so a reconnect restores exactly these rather than whichever subset
 //! a call site remembered. `commands/+` would also match `commands/result` -
-//! the device's own output - and MQTT 3.1.1 has no "no local" option, so the
+//! the Node's own output - and MQTT 3.1.1 has no "no local" option, so the
 //! rule would have to be "receive it but never act on it", a property of the
 //! dispatch code rather than of the wire.
 
 use esp_idf_svc::mqtt::client::{
     EspMqttClient, EspMqttEvent, LwtConfiguration, MqttClientConfiguration, QoS,
 };
-use rhizo_mqtt_contract::{DeviceId, Topic};
+use rhizo_mqtt_contract::{NodeId, Topic};
 
 /// The QoS every v1 topic uses. There is no other.
 pub const QOS: QoS = QoS::AtLeastOnce;
@@ -35,8 +35,8 @@ pub const QOS: QoS = QoS::AtLeastOnce;
 pub struct BrokerSettings<'a> {
     /// `mqtt://host:1883`.
     pub url: &'a str,
-    /// Client id, which is the device id.
-    pub device_id: &'a DeviceId,
+    /// Client id, which is the Node id.
+    pub node_id: &'a NodeId,
     /// Broker username.
     pub username: Option<&'a str>,
     /// Broker password.
@@ -67,7 +67,7 @@ where
     F: for<'b> FnMut(EspMqttEvent<'b>) + Send + 'static,
 {
     let config = MqttClientConfiguration {
-        client_id: Some(settings.device_id.as_ref()),
+        client_id: Some(settings.node_id.as_ref()),
         username: settings.username,
         password: settings.password,
         // Set here, in the constructor's configuration, so there is no moment
@@ -90,14 +90,14 @@ where
 ///
 /// # Errors
 ///
-/// If any subscription is refused. All eight or none: a device holding a
+/// If any subscription is refused. All eight or none: a Node holding a
 /// partial set would silently stop receiving commands, config, or time, and
 /// nothing about its behaviour would say so.
 pub fn subscribe(
     client: &mut EspMqttClient<'static>,
-    device_id: &DeviceId,
+    node_id: &NodeId,
 ) -> Result<(), esp_idf_sys::EspError> {
-    for topic in Topic::device_subscriptions(device_id) {
+    for topic in Topic::node_subscriptions(node_id) {
         let packet_id = client.subscribe(&topic, QOS)?;
         log::info!(
             "NET_SUBSCRIBE at_ms={} packet_id={packet_id}",
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn only_status_config_and_policy_are_retained() {
-        let id = DeviceId::parse("plant-node-01").expect("valid");
+        let id = NodeId::parse("node-01").expect("valid");
         assert!(retain_for(&Topic::Status(id.clone())));
         assert!(!retain_for(&Topic::Telemetry(id.clone())));
         assert!(!retain_for(&Topic::CommandResult(id.clone())));

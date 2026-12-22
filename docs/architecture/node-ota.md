@@ -74,7 +74,7 @@ flowchart LR
   D[Developer or CI] -->|build| S[Offline signing]
   S -->|image, manifest, signature| R[Artifact registry on the Hub]
   R -->|HTTP, local network| N[Node]
-  N -->|state and progress over MQTT| H[Edge Controller]
+  N -->|state and progress over MQTT| H[Hub program]
   H --> R
 ```
 
@@ -196,7 +196,7 @@ during the trial, the Node goes back after five minutes. That is harmless.
   The highest confirmed epoch is stored in NVS.
 - Automatic rollback to the previous image is always allowed.
 - An intended downgrade needs a **recovery permit**: a signature by the offline
-  key for one `device_id`, one image hash and one expiry date.
+  key for one `node_id`, one image hash and one expiry date.
 - USB flashing with physical access always works in this phase. Someone who can
   open the case is outside the protection until Secure Boot is on.
 - ESP32 anti-rollback in eFuse is irreversible and limited to a 16-bit counter. It is

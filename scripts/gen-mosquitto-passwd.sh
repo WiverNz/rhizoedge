@@ -12,9 +12,9 @@
 #
 # Accounts created:
 #
-#   - $MQTT_USERNAME          the edge control plane, `readwrite rhizo/v1/#`
-#   - one per id in $DEVICE_IDS, each confined by the ACL's `%u` pattern to
-#     `rhizo/v1/devices/<id>/#` (ADR-012)
+#   - $MQTT_USERNAME          the Hub control plane, `readwrite rhizo/v1/#`
+#   - one per id in $NODE_IDS, each confined by the ACL's `%u` pattern to
+#     `rhizo/v1/nodes/<id>/#` (ADR-012)
 #
 # `mosquitto_passwd` runs inside the same `eclipse-mosquitto:2` image the
 # broker uses, so no local install is needed and the hash format cannot drift
@@ -31,6 +31,8 @@ env_file="${ENV_FILE:-$repo_root/.env}"
 config_dir="$repo_root/deploy/mosquitto"
 out_file="$config_dir/passwd"
 image="${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}"
+
+. "$repo_root/scripts/node-accounts.sh"
 
 # Git Bash rewrites `/config` in a docker argument into a Windows path unless
 # this is set. Harmless everywhere else.
@@ -84,28 +86,25 @@ add_account() {
 tab="$(printf '\t')"
 newline="$(printf '\nx')"; newline="${newline%x}"
 
-edge_user="$(get MQTT_USERNAME || true)"
-edge_pass="$(get MQTT_PASSWORD || true)"
-device_ids="$(get DEVICE_IDS || true)"
+hub_user="$(get MQTT_USERNAME || true)"
+hub_pass="$(get MQTT_PASSWORD || true)"
+node_ids="$(get NODE_IDS || true)"
 
-[ -n "$edge_user" ] || die "MQTT_USERNAME is not set in $env_file"
-reject_placeholder MQTT_PASSWORD "$edge_pass"
+[ -n "$hub_user" ] || die "MQTT_USERNAME is not set in $env_file"
+reject_placeholder MQTT_PASSWORD "$hub_pass"
 
 mkdir -p "$config_dir"
 echo "generating $out_file from $(basename "$env_file")"
 
-add_account "$edge_user" "$edge_pass"
+add_account "$hub_user" "$hub_pass"
 
-if [ -n "$device_ids" ]; then
-    IFS=',' read -r -a ids <<<"$device_ids"
-    for id in "${ids[@]}"; do
-        id="$(echo "$id" | tr -d '[:space:]')"
-        [ -n "$id" ] || continue
-
-        # `plant-node-01` -> RHIZO_DEVICE_PLANT_NODE_01_PASSWORD
-        var="RHIZO_DEVICE_$(echo "$id" | tr '[:lower:]-' '[:upper:]_')_PASSWORD"
+if [ -n "$node_ids" ]; then
+    ids="$(node_ids_checked "$node_ids")" || exit 1
+    for id in $ids; do
+        [ "$id" != "$hub_user" ] || die "Node ID \`$id\` is the Hub's own account name"
+        var="$(node_password_var "$id")"
         pass="$(get "$var" || true)"
-        [ -n "$pass" ] || die "$var is not set in $env_file (needed for device $id)"
+        [ -n "$pass" ] || die "$var is not set in $env_file (needed for node $id)"
         reject_placeholder "$var" "$pass"
 
         add_account "$id" "$pass"

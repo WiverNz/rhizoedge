@@ -1,6 +1,6 @@
 # Issue M3-013 - Implement failure classification across error types
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-007, M0-004
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-007, M0-004
 
 ## Context
 
@@ -10,7 +10,7 @@ retryable.
 
 ## Goal
 
-Implement `Classify` for every error type the edge handles.
+Implement `Classify` for every error type the Hub handles.
 
 ## Scope
 
@@ -49,7 +49,7 @@ is Transient.
 ## Verification
 
 ```bash
-cargo test -p edge-controller classify::
+cargo test -p rhizo-hub classify::
 cargo test -p rhizo-storage classify::
 ```
 
@@ -65,6 +65,6 @@ cargo test -p rhizo-storage classify::
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/error.rs
+crates/hub/src/error.rs
 crates/storage/src/error.rs
 ```

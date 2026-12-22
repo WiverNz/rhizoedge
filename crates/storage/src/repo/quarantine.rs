@@ -1,10 +1,10 @@
 //! Bounded quarantine persistence.
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// Stores at most the first KiB and evicts rows beyond the fixed 1000 cap.
 pub async fn insert(
-    db: &EdgeDb,
-    device: Option<&str>,
+    db: &HubDb,
+    node: Option<&str>,
     topic: &str,
     payload: &[u8],
     error: &str,
@@ -13,8 +13,8 @@ pub async fn insert(
     let mut tx = db.begin().await?;
     let data = &payload[..payload.len().min(1024)];
     sqlx::query!(
-        "INSERT INTO quarantined_messages(device_id,topic,payload,error,received_at) VALUES(?,?,?,?,?)",
-        device,
+        "INSERT INTO quarantined_messages(node_id,topic,payload,error,received_at) VALUES(?,?,?,?,?)",
+        node,
         topic,
         data,
         error,

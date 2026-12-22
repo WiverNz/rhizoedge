@@ -1,7 +1,7 @@
 //! The NVS offline-policy store and its atomic activation (M9-015, SAFETY-019).
 //!
 //! Power loss during a policy write is not exotic; it is the normal way an
-//! unmaintained device eventually fails, and a half-written policy taking
+//! unmaintained Node eventually fails, and a half-written policy taking
 //! effect is the failure this store exists to prevent.
 //!
 //! # The sequence, and why every step before the last is non-destructive
@@ -96,7 +96,7 @@ pub fn set_version(set: &OfflinePolicySet) -> u32 {
         .unwrap_or(0)
 }
 
-/// Applies a retained `device.policy`, interrupted at `stop_after`.
+/// Applies a retained `node.policy`, interrupted at `stop_after`.
 ///
 /// `stop_after` exists for the interruption tests SAFETY-019 requires and is
 /// [`UpdateStep::Complete`] in production. Simulating power loss by *not doing
@@ -179,7 +179,7 @@ pub fn active_for_plant<'a>(
         .find(|policy| policy.plant_id.as_str() == plant_id)
 }
 
-/// The `applied_policy_versions` map for `device.status`.
+/// The `applied_policy_versions` map for `node.status`.
 #[must_use]
 pub fn applied_versions(state: &PersistedState) -> alloc::collections::BTreeMap<String, u32> {
     active(state)
@@ -325,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn a_device_with_no_policy_has_none_and_that_is_not_permission() {
+    fn a_node_with_no_policy_has_none_and_that_is_not_permission() {
         let state = PersistedState::default();
         assert!(active(&state).is_none());
         assert!(active_for_plant(&state, "basil").is_none());

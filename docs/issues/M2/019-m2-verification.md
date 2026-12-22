@@ -1,6 +1,6 @@
 # Issue M2-019 - M2 verification and exit criteria
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001, M2-002, M2-003, M2-004, M2-005, M2-006, M2-007, M2-008, M2-009, M2-010, M2-011, M2-012, M2-013, M2-014, M2-015, M2-016, M2-017, M2-018
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-001, M2-002, M2-003, M2-004, M2-005, M2-006, M2-007, M2-008, M2-009, M2-010, M2-011, M2-012, M2-013, M2-014, M2-015, M2-016, M2-017, M2-018
 
 ## Context
 
@@ -50,7 +50,7 @@ Verify every PRD 020 acceptance criterion, especially the permissiveness parity 
 ## Implementation notes
 
 The verification that matters most: publish `requested_ml: 10000` directly to
-the broker, bypassing any edge, and confirm the simulator does not deliver it.
+the broker, bypassing any Hub, and confirm the simulator does not deliver it.
 Everything M6 claims about SAFETY-007 rests on this being true.
 
 Also confirm by inspection that there is exactly one call site of
@@ -61,7 +61,7 @@ autonomous scheduling activate together in M6-019 through the shared crate.
 ## Acceptance criteria
 
 - [x] All gate commands pass.
-- [x] `docker compose up mosquitto device-simulator` runs standalone and telemetry is visible.
+- [x] `docker compose up mosquitto node-simulator` runs standalone and telemetry is visible.
 - [x] `safety_007_simulator_refuses_like_hardware` passes.
 - [x] Exactly one call site of `validate_water_command`.
 - [x] No `evaluate_offline` implementation/call site and no autonomous-dose scheduler exists in M2.
@@ -85,17 +85,17 @@ cargo build -p rhizo-policy      --no-default-features --target thumbv7em-none-e
 docker compose -f deploy/docker-compose.yml config
 cargo run -p rhizo-docscheck
 
-cargo test -p device-simulator --test safety_007
-cargo test -p device-simulator --test integration retained_topics
-cargo test -p device-simulator --test single_actuation_path
-docker compose -f deploy/docker-compose.yml --profile devices up -d mosquitto device-simulator
+cargo test -p node-simulator --test safety_007
+cargo test -p node-simulator --test integration retained_topics
+cargo test -p node-simulator --test single_actuation_path
+docker compose -f deploy/docker-compose.yml --profile nodes up -d mosquitto node-simulator
 ```
 
 All green. Evidence is recorded in [docs/reports/M2.md](../../reports/M2.md);
 `RHIZO_REQUIRE_BROKER=1` turns the local-development skip into a failure, so the
 broker-backed suites cannot pass by skipping.
 
-The `docker compose` line gained `--profile devices`: the simulator is started
+The `docker compose` line gained `--profile nodes`: the simulator is started
 for a scenario and stopped after it, while the broker is what a developer leaves
 running. The manual check confirmed a full `telemetry.batch` with six typed
 samples on the broker, and a retained-only view containing exactly `status`,

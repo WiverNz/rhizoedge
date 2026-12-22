@@ -51,7 +51,7 @@ peristaltic tubing hardens and flow degrades predictably.
 ## Verification
 
 ```bash
-curl -X POST localhost:8080/api/v1/devices/plant-node-01/commands/calibrate -d '{"run_seconds":10}'
+curl -X POST localhost:8080/api/v1/nodes/node-01/commands/calibrate -d '{"run_seconds":10}'
 ```
 
 ## Tests required

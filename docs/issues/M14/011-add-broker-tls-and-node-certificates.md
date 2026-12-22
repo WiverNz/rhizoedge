@@ -15,7 +15,7 @@ Only known Nodes connect, and nobody can read or change the traffic.
 ## Scope
 
 - TLS listener and a local CA
-- Certificate name equals `device_id`, so the ACL stays
+- Certificate name equals `node_id`, so the ACL stays
 - Provisioning, rotation and revocation with disconnect
 - Cost in flash and RAM on each board
 

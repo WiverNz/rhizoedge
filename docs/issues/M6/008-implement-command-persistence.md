@@ -50,7 +50,7 @@ asserts the row exists with no result - that is the state M6-012 reconciles.
 ## Verification
 
 ```bash
-cargo test -p edge-controller command::persist
+cargo test -p rhizo-hub command::persist
 cargo test safety_010
 ```
 
@@ -68,6 +68,6 @@ cargo test safety_010
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/command.rs
+crates/hub/src/control/command.rs
 crates/storage/src/repo/command.rs
 ```

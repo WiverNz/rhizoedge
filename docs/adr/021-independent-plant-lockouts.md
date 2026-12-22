@@ -7,7 +7,7 @@ Accepted - 2026-10-22. Implemented on the Hub in five stages between
 `5fdbc23`, and the stage-6 change that records this ADR); the history is in
 [docs/reports/M9.md](../reports/M9.md) §14 and §15.
 
-**Amends [ADR-004](004-sqlite-edge-persistence-model.md)**: `plant_lockouts` is
+**Amends [ADR-004](004-sqlite-hub-persistence-model.md)**: `plant_lockouts` is
 the authoritative lockout state, and `plants.lockout_reason` /
 `plants.lockout_since` became a display summary that no decision reads.
 
@@ -153,7 +153,7 @@ is counted once. The `lockouts_total{reason}` counter follows the summary;
 > and its backfill described here were folded into the pre-release baseline once no
 > database still needed them. The text below is the original decision.
 
-`migrations/edge/0002_plant_lockouts.sql` is the first forward migration;
+`migrations/hub/0002_plant_lockouts.sql` is the first forward migration;
 `0001` is unchanged. The backfill is fail-closed and idempotent
 (`ON CONFLICT DO NOTHING`):
 
@@ -227,7 +227,7 @@ no recall, and the Node holds no notion of a plant lockout. See Risks.
   checks pass will execute a command that escaped through path F, and an
   isolated Node waters from its offline policy without them (ADR-015). A leak
   is the exception that the Node also refuses on its own.
-- **Node diagnostics are not plant-scoped.** `POST /devices/{id}/commands/calibrate`
+- **Node diagnostics are not plant-scoped.** `POST /nodes/{id}/commands/calibrate`
   runs the pump and passes the Node's §5.8 gate (leak, tank, hard limits) but
   no plant lockout, so a recorded `no_delivery_detected` or `pump_fault` does not
   refuse it. Open question; behaviour unchanged.

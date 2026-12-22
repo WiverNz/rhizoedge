@@ -14,7 +14,7 @@
 #![allow(missing_docs)]
 use sqlx::Row as _;
 
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// A profile as stored.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,7 +51,7 @@ fn to_row(row: &sqlx::sqlite::SqliteRow) -> ProfileRow {
 
 /// Inserts or replaces a profile document.
 pub async fn upsert(
-    db: &EdgeDb,
+    db: &HubDb,
     profile_id: &str,
     name: &str,
     profile_json: &str,
@@ -77,7 +77,7 @@ pub async fn upsert(
 ///
 /// Returns `false` when one already exists, so `POST` and `PUT` can differ.
 pub async fn insert_new(
-    db: &EdgeDb,
+    db: &HubDb,
     profile_id: &str,
     name: &str,
     profile_json: &str,
@@ -97,7 +97,7 @@ pub async fn insert_new(
     Ok(done.rows_affected() == 1)
 }
 
-pub async fn get(db: &EdgeDb, profile_id: &str) -> Result<Option<ProfileRow>, StorageError> {
+pub async fn get(db: &HubDb, profile_id: &str) -> Result<Option<ProfileRow>, StorageError> {
     Ok(
         sqlx::query("SELECT * FROM plant_profiles WHERE profile_id=?")
             .bind(profile_id)
@@ -111,7 +111,7 @@ pub async fn get(db: &EdgeDb, profile_id: &str) -> Result<Option<ProfileRow>, St
 
 /// Lists profiles after `cursor`, in id order.
 pub async fn list(
-    db: &EdgeDb,
+    db: &HubDb,
     cursor: Option<&str>,
     limit: i64,
 ) -> Result<Vec<ProfileRow>, StorageError> {
@@ -127,7 +127,7 @@ pub async fn list(
 }
 
 /// Deletes a profile, refusing while any live plant still uses it.
-pub async fn delete(db: &EdgeDb, profile_id: &str) -> Result<DeleteOutcome, StorageError> {
+pub async fn delete(db: &HubDb, profile_id: &str) -> Result<DeleteOutcome, StorageError> {
     if get(db, profile_id).await?.is_none() {
         return Ok(DeleteOutcome::NotFound);
     }
@@ -144,7 +144,7 @@ pub async fn delete(db: &EdgeDb, profile_id: &str) -> Result<DeleteOutcome, Stor
 }
 
 /// How many profiles exist.
-pub async fn count(db: &EdgeDb) -> Result<i64, StorageError> {
+pub async fn count(db: &HubDb) -> Result<i64, StorageError> {
     sqlx::query_scalar::<_, i64>("SELECT count(*) FROM plant_profiles")
         .fetch_one(db.pool())
         .await
@@ -155,8 +155,8 @@ pub async fn count(db: &EdgeDb) -> Result<i64, StorageError> {
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         db
     }

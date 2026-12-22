@@ -2,21 +2,21 @@
 //!
 //! Two types rather than one, because they answer different questions and
 //! confusing them is how SAFETY-015 gets broken. The wall clock comes from the
-//! Edge over MQTT and may be absent; the monotonic timer is
+//! Hub over MQTT and may be absent; the monotonic timer is
 //! `esp_timer_get_time` and is always available, cannot jump, and is what every
 //! offline duration is measured against.
 //!
-//! The `edge.time` rules themselves are **not** reimplemented here. The
+//! The `hub.time` rules themselves are **not** reimplemented here. The
 //! strictly-increasing acceptance rule and the age-based validity live in
 //! `rhizo_mqtt_contract::payload::TimeSyncState`, which the simulator uses too.
-//! A second copy on the device is exactly how a device comes to claim
+//! A second copy on the Node is exactly how a Node comes to claim
 //! synchronisation it does not have - and there is no way to detect that from
-//! the edge.
+//! the Hub.
 
 use rhizo_node_app::ports::Monotonic;
 
 /// The wall clock, shared with every firmware image.
-pub use rhizo_node_app::clock::{ClockAt, EdgeClock};
+pub use rhizo_node_app::clock::{ClockAt, HubClock};
 
 /// Milliseconds since boot, from the ESP-IDF high-resolution timer.
 ///

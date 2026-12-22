@@ -5,7 +5,7 @@
 ## Context
 
 Protocol section 4 defines the envelope every message carries. The duplicated
-`device_id` is deliberate: a mismatch between topic and payload means misrouting
+`node_id` is deliberate: a mismatch between topic and payload means misrouting
 or spoofing, and guessing is worse than refusing.
 
 ## Goal
@@ -16,7 +16,7 @@ Implement `Envelope<T>` with encoding, decoding, and identity validation.
 
 - `Envelope<T>` with all fields from protocol section 4
 - `to_json` and `from_json`
-- `check_identity(topic_device)` rejecting a mismatch
+- `check_identity(topic_node)` rejecting a mismatch
 - Version check rejecting `v != 1`
 - `#[serde(default)]` on optional fields; unknown fields ignored
 - A typed `DecodeError` naming the specific failure
@@ -41,7 +41,7 @@ would make every additive protocol change breaking.
 reason labels, so the metric is derived from the type rather than from strings
 written twice.
 
-`kind` must be checked against the topic as well as `device_id`; a
+`kind` must be checked against the topic as well as `node_id`; a
 `telemetry.soil` payload on the status topic is malformed.
 
 ## Acceptance criteria
@@ -49,7 +49,7 @@ written twice.
 - [x] A full envelope round-trips.
 - [x] An envelope with an unknown extra field decodes successfully.
 - [x] `v: 2` fails with `UnsupportedVersion`.
-- [x] A payload `device_id` differing from the topic fails with `DeviceMismatch`.
+- [x] A payload `node_id` differing from the topic fails with `NodeMismatch`.
 - [x] A `kind` inconsistent with the topic fails with `KindMismatch`.
 - [x] A missing required field fails with `Envelope`.
 - [x] Every `DecodeError` variant has a distinct metric reason label.

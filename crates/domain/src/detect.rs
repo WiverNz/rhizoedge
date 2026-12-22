@@ -52,7 +52,7 @@ pub struct DetectSample {
     pub moisture_vwc: Option<f64>,
     /// Validated pot weight in grams, or `None` when there is no scale.
     pub weight_g: Option<f64>,
-    /// **Edge** receipt time.
+    /// **Hub** receipt time.
     pub at: DateTime<Utc>,
 }
 
@@ -80,7 +80,7 @@ pub struct DetectedWatering {
     pub moisture_rise_pp: Option<f64>,
     /// The weight rise, when there was one.
     pub weight_rise_g: Option<f64>,
-    /// Edge receipt time of the sample that revealed it.
+    /// Hub receipt time of the sample that revealed it.
     pub at: DateTime<Utc>,
 }
 
@@ -216,10 +216,10 @@ mod tests {
             None
         );
         // At the far edge of the window it is still the command's rise.
-        let edge = b.at - Duration::minutes(30);
-        assert_eq!(detect_manual_watering(&a, &b, &config(), Some(edge)), None);
+        let hub = b.at - Duration::minutes(30);
+        assert_eq!(detect_manual_watering(&a, &b, &config(), Some(hub)), None);
         // One millisecond earlier and the window has closed.
-        let outside = edge - Duration::milliseconds(1);
+        let outside = hub - Duration::milliseconds(1);
         assert!(detect_manual_watering(&a, &b, &config(), Some(outside)).is_some());
         // A command that completes *after* the rise cannot have caused it.
         let later = b.at + Duration::minutes(1);

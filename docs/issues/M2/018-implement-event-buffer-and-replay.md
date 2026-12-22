@@ -1,12 +1,12 @@
 # Issue M2-018 - Implement the offline event buffer and replay
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-017
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-017
 
 ## Context
 
 [ADR-014](../../adr/014-failure-and-retry-policy.md) specifies a bounded ring with
 tiered retention and explicit gap reporting. The simulator models the
-device-side mechanics before autonomous event production is activated by
+Node-side mechanics before autonomous event production is activated by
 M6-019. Tests may inject typed events into the ring; M6 later supplies real
 autonomous outcomes through the same buffer API.
 
@@ -19,14 +19,14 @@ Buffer history while isolated and replay it idempotently on reconnection.
 - Bounded ring in the state file with `audit` and `telemetry` tiers
 - Audit events never evicted to make room for telemetry
 - `event_id` generated once at buffering time; **never** regenerated on replay
-- `device_seq` monotonic within `boot_id`
+- `node_seq` monotonic within `boot_id`
 - Eviction emits a `history.gap` event with range, count, and lost tier
-- Replay in `device_seq` order, in batches, `complete: true` on the last
-- Events retained until the edge acknowledges them
+- Replay in `node_seq` order, in batches, `complete: true` on the last
+- Events retained until the Hub acknowledges them
 
 ## Non-goals
 
-- Edge-side reconciliation (M3-016, M6-020).
+- Hub-side reconciliation (M3-016, M6-020).
 - Offline evaluation or autonomous event decisions (M6-019).
 
 ## Dependencies
@@ -36,7 +36,7 @@ Buffer history while isolated and replay it idempotently on reconnection.
 ## Implementation notes
 
 Generating `event_id` at buffering time rather than at publish time is the whole
-mechanism. A device that regenerates on replay defeats deduplication and creates
+mechanism. A Node that regenerates on replay defeats deduplication and creates
 duplicate watering history - SAFETY-016's central failure.
 
 Size the ring so a realistic isolation (hours) overflows telemetry but not audit.
@@ -56,26 +56,26 @@ virtual time.
 ## Verification
 
 ```bash
-cargo test -p device-simulator --lib buffer::
-cargo test -p device-simulator --test replay
+cargo test -p node-simulator --lib buffer::
+cargo test -p node-simulator --test replay
 ```
 
 Capacities: 64 audit, 256 telemetry, 32 events per replay batch. A realistic
 isolation overflows telemetry without touching audit, which is what
 `a_long_isolation_overflows_telemetry_but_not_audit` asserts directly.
 
-**Acknowledgement.** `Device::acknowledge_events(through_seq)` discards what the
-edge has confirmed; until it arrives, events are retained and replayed again, so
-an edge that crashes mid-reconciliation loses nothing.
+**Acknowledgement.** `Node::acknowledge_events(through_seq)` discards what the
+Hub has confirmed; until it arrives, events are retained and replayed again, so
+a Hub that crashes mid-reconciliation loses nothing.
 
 *Amended after M2 by the protocol seam cleanup.* At the time this issue was
 written v1 defined no acknowledgement topic, and the gap was recorded and left
 for the milestone that would need it. That deferral was wrong in kind: a wire
 format is cheapest to define before there are two implementations of the thing
-it connects, and leaving it open meant the device's retain-until-acknowledged
+it connects, and leaving it open meant the Node's retain-until-acknowledged
 rule had no mechanism to be conformant to. `event.ack` on
-`rhizo/v1/devices/{id}/events/ack` is now normative in mqtt-v1.md §5.13, and
-`Device::on_event_ack` applies it. M3-016 publishes it after its ingest
+`rhizo/v1/nodes/{id}/events/ack` is now normative in mqtt-v1.md §5.13, and
+`Node::on_event_ack` applies it. M3-016 publishes it after its ingest
 transaction commits; M6 still owns what the reconciled history *means* for a
 watering decision.
 
@@ -96,11 +96,11 @@ watering decision.
 
 - `docs/protocol/mqtt-v1.md` §5.4 and §5.13: the acknowledgement mechanism,
   added by the post-M2 protocol seam cleanup. Also §5.4's rule that a
-  `history.gap` marker is immutable once sent and takes its `device_seq` at
+  `history.gap` marker is immutable once sent and takes its `node_seq` at
   that moment.
 
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/buffer.rs
+crates/node-simulator/src/buffer.rs
 ```

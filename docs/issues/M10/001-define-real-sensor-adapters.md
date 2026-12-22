@@ -46,7 +46,7 @@ remain unverified; this does not close M10's physical acceptance criteria.
 
 Reuse the existing trait and Hub path. Inspect only the relevant adapter and
 configuration code; fix concrete integration defects without redesigning the
-architecture or treating zero Edge changes as an acceptance gate.
+architecture or treating zero Hub changes as an acceptance gate.
 
 ## Acceptance criteria
 

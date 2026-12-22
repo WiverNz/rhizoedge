@@ -19,22 +19,22 @@ Decision record: [ADR-011](../adr/011-configuration-and-secrets-model.md).
 │     SensorBinding[], optional ActuatorBinding,               │
 │     MeasurementPolicy[], automation configuration            │
 ├──────────────────────────────────────────────────────────────┤
-│ L3b Offline policy                owner: edge, device-applied │
+│ L3b Offline policy                owner: hub, node-applied    │
 │     validated restricted policy (retained, versioned, atomic)│
 ├──────────────────────────────────────────────────────────────┤
-│ L3  Device runtime config        owner: edge, device-applied │
+│ L3  Node runtime config        owner: hub, node-applied      │
 │     telemetry interval, pump calibration, tank minimum,      │
 │     sensor enable flags       (retained MQTT, versioned)     │
 ├──────────────────────────────────────────────────────────────┤
-│ L2  Edge instance config         owner: deployer             │
+│ L2  Hub instance config         owner: deployer              │
 │     broker URL, DB path, cloud URL, log level, tick period,  │
-│     edge_id                    (TOML file + env overrides)   │
+│     id                        (TOML file + env overrides)    │
 ├──────────────────────────────────────────────────────────────┤
 │ L1  Firmware HARD SAFETY LIMITS  owner: nobody at runtime    │
 │     FIRMWARE_MAX_RUN_SECONDS, FIRMWARE_MAX_ML_PER_RUN,       │
 │     FIRMWARE_MAX_DAILY_ML, MAX_CLOCK_SKEW                    │
 │     compile-time constants - changing them requires          │
-│     reflashing the device                                    │
+│     reflashing the node                                      │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -71,24 +71,24 @@ Source order, later wins:
 
 ```text
 1. built-in defaults (in code)
-2. /etc/rhizo/edge.toml  (or ./edge.toml in dev)
-3. RHIZO_EDGE__* environment variables
+2. /etc/rhizo/hub.toml  (or ./hub.toml in dev)
+3. RHIZO_HUB__* environment variables
 4. command-line flags (a small set: --config, --log-level)
 ```
 
-Nested keys use a double underscore: `RHIZO_EDGE__MQTT__BROKER_URL`.
+Nested keys use a double underscore: `RHIZO_HUB__MQTT__BROKER_URL`.
 
 ```toml
-edge_id = "home-01"          # stable identity, used as the cloud partition key
+id = "home-01"          # stable identity, used as the cloud partition key
 
 [mqtt]
 broker_url = "mqtt://localhost:1883"
-client_id  = "rhizo-edge-home-01"
-username   = "rhizo-edge"
-# password comes from RHIZO_EDGE__MQTT__PASSWORD, never the file
+client_id  = "rhizo-hub-home-01"
+username   = "rhizo-hub"
+# password comes from RHIZO_HUB__MQTT__PASSWORD, never the file
 
 [storage]
-path = "/var/lib/rhizo/edge.sqlite"
+path = "/var/lib/rhizo/hub.sqlite"
 
 [control]
 tick_interval_seconds = 30
@@ -97,7 +97,7 @@ command_ttl_seconds   = 120
 [annotations]
 detect_watering = false      # note sudden moisture rises as suspected waterings
 
-[retention]                  # Edge storage only, never sent to a device
+[retention]                  # Hub storage only, never sent to a node
 raw_days = 30                # every sample
 minute_days = 365            # 1 minute summaries, 0 for ever
 quarter_hour_days = 0        # 15 minute summaries, 0 for ever
@@ -123,8 +123,8 @@ Secrets are never written to the TOML file. See §5.
 
 | What | Where it lives | Default | Range | Change it with |
 |---|---|---|---|---|
-| Measuring and publishing | Node config, L3, stored in the Node's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/devices/{id}/config` |
-| Periodic sleep | Node config, L3 | always on | 30 to 86,400 s between wakes | **Power** in the dashboard, or `PUT /api/v1/devices/{id}/power` |
+| Measuring and publishing | Node config, L3, stored in the Node's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/nodes/{id}/config` |
+| Periodic sleep | Node config, L3 | always on | 30 to 86,400 s between wakes | **Power** in the dashboard, or `PUT /api/v1/nodes/{id}/power` |
 | Simulator | `--telemetry-interval`, then the same Node config | 300 s | 10 to 3600 s | the option, or the same `PUT` |
 | Control loop | `[control].tick_interval_seconds` | 30 s | above 0 | Hub configuration |
 | Dashboard refresh | the browser | 10 s | 5, 10, 30 or 60 s | **Refresh** in the dashboard |
@@ -138,7 +138,7 @@ Hub settings never change how often a Node measures.
 An interval outside its range is refused by the Hub with `422`, and by the Node, which
 keeps the configuration it has. The Node stores an accepted configuration and uses it
 after a reboot. Without one it measures every 300 seconds. The Hub records the interval
-and judges gaps and stale data by it. `GET /api/v1/devices/{id}` shows it as
+and judges gaps and stale data by it. `GET /api/v1/nodes/{id}` shows it as
 `telemetry_interval_seconds`.
 
 `PUT` replaces the whole Node configuration, including the pump settings, so send all of
@@ -146,7 +146,7 @@ it. The Hub does not store the pump calibration and cannot fill it in. For a nod
 a pump, such as the M10 bench:
 
 ```bash
-curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/config -H 'Content-Type: application/json' -d '{
+curl -X PUT http://127.0.0.1:8089/api/v1/nodes/<node>/config -H 'Content-Type: application/json' -d '{
   "telemetry_interval_seconds": 10,
   "pump": {"ml_per_second": 1.0, "enabled": false},
   "tank": {"min_percent": 15},
@@ -159,14 +159,14 @@ restart. A sleeping node applies it at its next wake. It always disables the pum
 because the Hub has no calibration to send with it:
 
 ```bash
-curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/power -H 'Content-Type: application/json' -d '{"mode":"always_on"}'
-curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/power -H 'Content-Type: application/json' -d '{"mode":"battery","wake_interval_seconds":120}'
+curl -X PUT http://127.0.0.1:8089/api/v1/nodes/<node>/power -H 'Content-Type: application/json' -d '{"mode":"always_on"}'
+curl -X PUT http://127.0.0.1:8089/api/v1/nodes/<node>/power -H 'Content-Type: application/json' -d '{"mode":"battery","wake_interval_seconds":120}'
 ```
 
 ### L3 - Node runtime config
 
 Hub-owned desired state, delivered as a **retained** MQTT message on
-`rhizo/v1/devices/{device_id}/config` with QoS 1.
+`rhizo/v1/nodes/{node_id}/config` with QoS 1.
 
 ```json
 {
@@ -196,7 +196,7 @@ also clamps on *duration*.
 
 The Hub derives and validates a deliberately restricted per-plant policy from
 the L4 automation configuration, then publishes it retained on
-`rhizo/v1/devices/{device_id}/policy`. The Node stages, validates, and
+`rhizo/v1/nodes/{node_id}/policy`. The Node stages, validates, and
 atomically activates it. `enabled` defaults false; an absent, invalid, or
 unapplied policy grants no autonomous actuation permission. Desired/applied
 versions expose drift. See [offline-autonomy.md](offline-autonomy.md).
@@ -285,7 +285,7 @@ in to automation is an explicit act (SAFETY-012).
 
 The last row is a deliberate V1 scope decision, not an oversight. Cloud-pushed
 desired state is a real feature with real failure modes (split brain between two
-edges, stale desired state overriding local reality) and it is not needed for
+Hubs, stale desired state overriding local reality) and it is not needed for
 the V1 goal. It is deferred to M14 planning.
 
 ---

@@ -47,7 +47,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 A native desktop application - Tauri 2 shell, Leptos CSR frontend, no Node.js -
 that shows plant state, history, recommendations, and safety lockouts, and lets
 the operator water manually and toggle automation. It is a thin HTTP client of
-the Edge Controller.
+the Hub.
 
 ## Problem
 
@@ -207,8 +207,8 @@ Consumes the Hub REST API
 Tauri commands (deliberately minimal):
 
 ```rust
-#[tauri::command] fn get_edge_url() -> String;
-#[tauri::command] fn set_edge_url(url: String) -> Result<(), String>;
+#[tauri::command] fn get_hub_url() -> String;
+#[tauri::command] fn set_hub_url(url: String) -> Result<(), String>;
 ```
 
 That is the whole Tauri surface. Anything more would be logic in the wrong place.
@@ -314,7 +314,7 @@ Charts, installers, additional platforms and rich history/fleet/cloud views rema
 1. **Chart interaction depth.** V1 is static SVG with a selectable range. Zoom
    and hover tooltips are nice; the target-band-plus-events rendering carries
    most of the value. Scope decided in M12-007.
-2. **Whether to bundle the edge controller inside the Tauri app** for a
+2. **Whether to bundle the Hub inside the Tauri app** for a
    single-binary home deployment. Appealing, but it would blur the boundary that
    keeps the control plane auditable and would make the Hub's lifetime the
    app's lifetime - a closed laptop must not stop watering. Rejected for V1,

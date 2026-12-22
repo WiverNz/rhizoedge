@@ -203,11 +203,11 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .external_watering { --tone: var(--e-external); --rule: dashed; --weight: 2px }
 .suspected_watering { --tone: var(--e-suspected); --rule: dotted; --weight: 2px }
 .weather { --tone: var(--e-weather); --rule: dotted; --weight: 3px }
-.device_lifecycle { --tone: var(--e-lifecycle); --rule: solid; --weight: 1px }
+.node_lifecycle { --tone: var(--e-lifecycle); --rule: solid; --weight: 1px }
 .connectivity { --tone: var(--e-connectivity); --rule: dashed; --weight: 1px }
 .recovery { --tone: var(--e-recovery); --rule: dotted; --weight: 2px }
-/* How long a device was away: a faint band, so it never hides the readings. */
-.span.connectivity, .span.device_lifecycle { opacity: .1 }
+/* How long a node was away: a faint band, so it never hides the readings. */
+.span.connectivity, .span.node_lifecycle { opacity: .1 }
 .other { --tone: var(--muted); --rule: dashed; --weight: 1px }
 .icon { width: 16px; height: 16px; flex: none; fill: var(--tone, currentColor); stroke: none; overflow: visible }
 .icon .hollow { fill: none; stroke: var(--tone, currentColor); stroke-width: 1.5; stroke-linecap: round }

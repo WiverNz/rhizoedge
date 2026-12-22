@@ -18,7 +18,7 @@ Expose watering actions that cannot bypass the gate.
 - `POST /plants/{id}/auto-watering/enable` and `/disable`
 - `POST /plants/{id}/lockout/clear` returning 409 if the condition is still active
 - `GET /commands/{command_id}`
-- `POST /devices/{id}/commands/tare` and `/calibrate`
+- `POST /nodes/{id}/commands/tare` and `/calibrate`
 - **No override, force, or bypass parameter on any endpoint**
 
 ## Non-goals
@@ -56,9 +56,9 @@ SAFETY-003 requires, and it must verify the signal is gone.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::water
+cargo test -p rhizo-hub api::water
 cargo test safety_003_leak_blocks_manual_api
-grep -rn 'force\|override' crates/edge-controller/src/api/   # expect none
+grep -rn 'force\|override' crates/hub/src/api/   # expect none
 ```
 
 ## Tests required
@@ -76,6 +76,6 @@ grep -rn 'force\|override' crates/edge-controller/src/api/   # expect none
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/watering.rs
-crates/edge-controller/src/api/lockout.rs
+crates/hub/src/api/watering.rs
+crates/hub/src/api/lockout.rs
 ```

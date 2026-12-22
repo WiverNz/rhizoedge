@@ -1,11 +1,11 @@
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
-static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/edge");
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/hub");
 
 /// Applies the embedded migrations, backing the database up first.
 ///
 /// The backup fires whenever `applied < target` and the database file is
-/// present and non-empty. **That includes a fresh create**: `EdgeDb::connect`
+/// present and non-empty. **That includes a fresh create**: `HubDb::connect`
 /// sets `journal_mode = WAL`, which writes the 4 KiB header before this
 /// function runs, so a brand-new database is non-empty and gets a 4 KiB backup
 /// of nothing. Harmless - it is overwritten by the next real one - but it is
@@ -21,7 +21,7 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/edge
 /// table, so no schema change can invalidate them, and
 /// [`tests::fresh_and_idempotent`] plus every integration test that opens a
 /// database exercises this path on each run.
-pub(crate) async fn run(db: &EdgeDb) -> Result<(), StorageError> {
+pub(crate) async fn run(db: &HubDb) -> Result<(), StorageError> {
     let migration_table_exists: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='_sqlx_migrations'",
     )
@@ -62,7 +62,7 @@ mod tests {
     use super::*;
     #[tokio::test]
     async fn fresh_and_idempotent() {
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         db.migrate().await.unwrap();
         let tables: i64 = sqlx::query_scalar(
@@ -79,7 +79,7 @@ mod tests {
     /// Written because the obvious assumption - "a fresh database is absent or
     /// empty, so the backup is skipped" - is wrong, and was stated as fact in
     /// this file and in ADR-004 until this test was written.
-    /// `EdgeDb::connect` applies `journal_mode = WAL`, and switching journal
+    /// `HubDb::connect` applies `journal_mode = WAL`, and switching journal
     /// mode writes the SQLite header, so by the time [`run`] looks the file
     /// exists and is 4 KiB.
     ///
@@ -91,9 +91,9 @@ mod tests {
     #[tokio::test]
     async fn a_fresh_file_database_is_backed_up_before_its_first_migration() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("edge.sqlite");
+        let path = dir.path().join("hub.sqlite");
 
-        let db = EdgeDb::connect(&path).await.unwrap();
+        let db = HubDb::connect(&path).await.unwrap();
         assert!(path.exists(), "connect creates the file");
         assert!(
             std::fs::metadata(&path).unwrap().len() > 0,
@@ -131,7 +131,7 @@ mod tests {
         assert_eq!(MIGRATOR.iter().count(), 1);
         let versions: Vec<i64> = MIGRATOR.iter().map(|m| m.version).collect();
         assert_eq!(versions, [1]);
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
 
         let tables = sqlx::query_scalar::<_, String>(
@@ -152,10 +152,6 @@ mod tests {
                 "command_results",
                 "commands",
                 "component_names",
-                "device_capabilities",
-                "device_events",
-                "device_isolation_periods",
-                "devices",
                 "event_types",
                 "history_gaps",
                 "hub_settings",
@@ -165,6 +161,10 @@ mod tests {
                 "measurement_rollups",
                 "measurement_streams",
                 "measurements",
+                "node_capabilities",
+                "node_events",
+                "node_isolation_periods",
+                "nodes",
                 "offline_policies",
                 "pending_cloud_events",
                 "plant_dry_state",
@@ -195,26 +195,26 @@ mod tests {
         assert_eq!(
             indexes,
             [
-                "idx_annotations_device_time",
+                "idx_annotations_node_time",
                 "idx_binding_plant",
                 "idx_commands_open",
-                "idx_devevents_device_time",
-                "idx_devevents_kind",
-                "idx_devevents_replay",
-                "idx_device_isolation_periods",
-                "idx_devices_sleep_deadline",
                 "idx_intents_open",
                 "idx_meas_batch",
                 "idx_meas_lookup",
                 "idx_meas_stream",
                 "idx_meas_time",
+                "idx_node_events_kind",
+                "idx_node_events_node_time",
+                "idx_node_events_replay",
+                "idx_node_isolation_periods",
+                "idx_nodes_sleep_deadline",
                 "idx_outbox_ready",
                 "idx_plant_events_time",
                 "idx_plants_live",
                 "idx_processed_received",
                 "idx_reco_plant_time",
-                "idx_results_device_time",
-                "idx_watering_device_time",
+                "idx_results_node_time",
+                "idx_watering_node_time",
                 "idx_watering_plant_time",
                 "uq_binding_control",
                 "uq_command_result_command",
@@ -223,7 +223,7 @@ mod tests {
             ]
         );
 
-        async fn columns(db: &EdgeDb, table: &str) -> Vec<String> {
+        async fn columns(db: &HubDb, table: &str) -> Vec<String> {
             sqlx::query_scalar("SELECT name FROM pragma_table_info(?) ORDER BY cid")
                 .bind(table)
                 .fetch_all(db.pool())
@@ -231,9 +231,9 @@ mod tests {
                 .unwrap()
         }
         assert_eq!(
-            columns(&db, "devices").await,
+            columns(&db, "nodes").await,
             [
-                "device_id",
+                "node_id",
                 "name",
                 "firmware_version",
                 "boot_id",
@@ -291,7 +291,7 @@ mod tests {
             columns(&db, "measurements").await,
             [
                 "id",
-                "device_id",
+                "node_id",
                 "sensor_id",
                 "point",
                 "kind",
@@ -301,7 +301,7 @@ mod tests {
                 "quality",
                 "calibration_ref",
                 "received_at",
-                "device_time_ms",
+                "node_time_ms",
                 "boot_id",
                 "sequence",
                 "batch_id",
@@ -313,7 +313,7 @@ mod tests {
         );
 
         let replay = sqlx::query(
-            "SELECT \"notnull\" AS is_not_null,dflt_value,pk FROM pragma_table_info('replay_progress') WHERE name='through_device_seq'",
+            "SELECT \"notnull\" AS is_not_null,dflt_value,pk FROM pragma_table_info('replay_progress') WHERE name='through_node_seq'",
         )
         .fetch_one(db.pool())
         .await
@@ -327,7 +327,7 @@ mod tests {
             [
                 "intent_id",
                 "plant_id",
-                "device_id",
+                "node_id",
                 "kind",
                 "requested_ml",
                 "mode",
@@ -354,7 +354,7 @@ mod tests {
             columns(&db, "commands").await,
             [
                 "command_id",
-                "device_id",
+                "node_id",
                 "plant_id",
                 "kind",
                 "requested_ml",
@@ -392,12 +392,12 @@ mod tests {
                 "WHERE sample_index IS NOT NULL",
             ),
             (
-                "idx_devices_sleep_deadline",
+                "idx_nodes_sleep_deadline",
                 "WHERE connectivity_mode = 'sleeping'",
             ),
             (
                 "uq_open_water_intent",
-                "WHERE state = 'pending_for_device_wake' AND kind = 'water'",
+                "WHERE state = 'pending_for_node_wake' AND kind = 'water'",
             ),
         ] {
             let sql: String = sqlx::query_scalar("SELECT sql FROM sqlite_schema WHERE name=?")

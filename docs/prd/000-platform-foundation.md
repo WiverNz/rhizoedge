@@ -58,12 +58,12 @@ clone → cargo test --workspace → green
 | F-000-04 | Workspace lints: `unwrap_used` and `expect_used` denied for library crates, allowed in tests |
 | F-000-05 | `rhizo-telemetry` builds a `tracing` subscriber selectable between JSON, compact, and pretty |
 | F-000-06 | `rhizo-telemetry` exposes a metrics registry and Prometheus text rendering |
-| F-000-07 | Hub configuration loads defaults → TOML → `RHIZO_EDGE__*` env → flags, and **exits non-zero** on invalid config |
+| F-000-07 | Hub configuration loads defaults → TOML → `RHIZO_HUB__*` env → flags, and **exits non-zero** on invalid config |
 | F-000-08 | Config `Debug` impl redacts `password`, `token`, `secret` |
 | F-000-09 | Backoff utility: exponential with full jitter, configurable base/cap, reset on success |
 | F-000-10 | `rhizo-testkit` provides `TestClock` with `set`/`advance` |
 | F-000-11 | Docker Compose defines Mosquitto with anonymous access **disabled** and a generated password file |
-| F-000-12 | Mosquitto ACL restricts each Node to `rhizo/v1/devices/%u/#` |
+| F-000-12 | Mosquitto ACL restricts each Node to `rhizo/v1/nodes/%u/#` |
 | F-000-13 | `.env.example` documents every secret with placeholders; `.env` is gitignored |
 | F-000-14 | CI runs fmt, clippy `-D warnings`, test, `docker compose config`, and `rhizo-docscheck` |
 | F-000-15 | `rhizo-docscheck` (already written during planning) is adopted into the workspace and the CI gate |
@@ -121,7 +121,7 @@ No invariant is *enforced* in M0, but three are enabled:
 - **SAFETY-012** - the `unwrap_used`/`expect_used` deny and the fail-fast config
   posture set the "refuse rather than guess" default from the first commit.
 - Mosquitto authentication and ACLs (F-000-11, F-000-12) are the identity
-  boundary [ADR-012](../adr/012-device-identity-and-provisioning.md) relies on.
+  boundary [ADR-012](../adr/012-node-identity-and-provisioning.md) relies on.
 
 ## Observability
 
@@ -148,7 +148,7 @@ cargo run --manifest-path tools/docscheck/Cargo.toml                            
 ```
 
 - [x] Mosquitto starts and **rejects** an anonymous connection.
-- [x] `cargo run -p edge-controller -- --config missing.toml` exits non-zero with
+- [x] `cargo run -p rhizo-hub -- --config missing.toml` exits non-zero with
       a specific message.
 - [x] A config containing `password` in the TOML logs a warning and is ignored.
 - [ ] CI is green on a clean checkout with no local state. - *all five commands
@@ -168,7 +168,7 @@ None. M0 is the root of the dependency graph.
    scraping prose; and layer attribution, so the message says which of the four
    layers supplied the bad value - for environment variables as well as files.
    The full comparison is recorded in the module documentation of
-   `crates/edge-controller/src/config/mod.rs`.
+   `crates/hub/src/config/mod.rs`.
 2. **Exact pinned Rust version.** Originally resolved as **1.98.0**; raised to **1.99.0** on 2026-10-13 and to the **1.99.1** patch release on 2026-10-21 (MSRV stays 1.99.0), recorded in
    `rust-toolchain.toml`. The pin moved to **1.100.0** on 2026-11-14 with the
    MSRV explicitly raised to 1.100.0 too, and to the **1.100.1** patch release

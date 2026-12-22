@@ -1,6 +1,6 @@
 # Issue M2-006 - Implement telemetry publication
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-003, M2-005
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-003, M2-005
 
 ## Context
 
@@ -15,10 +15,10 @@ state changes with correct envelopes.
 
 ## Scope
 
-- One `telemetry.batch` on `rhizo/v1/devices/{id}/telemetry` per sampling cycle,
+- One `telemetry.batch` on `rhizo/v1/nodes/{id}/telemetry` per sampling cycle,
   containing every `MeasurementSample` taken in that cycle
 - A separate `actuator.state` publication on
-  `rhizo/v1/devices/{id}/actuator` when actuator state changes
+  `rhizo/v1/nodes/{id}/actuator` when actuator state changes
 - `--sensors` controls which typed measurement samples are present in the batch
 - Envelope with UUIDv7 `message_id`, fresh `boot_id`, monotonic `sequence`
 - QoS 1, **retain false**
@@ -42,7 +42,7 @@ state changes with correct envelopes.
 missing-sensor lockout paths (SAFETY-004, SAFETY-005) can be exercised by
 omission rather than by an injected fault. This is how SCEN-043 works.
 
-The telemetry ring is capped at 16 deliberately: a device is not a ledger for
+The telemetry ring is capped at 16 deliberately: a Node is not a ledger for
 samples, and unbounded buffering would exhaust RAM on real hardware.
 
 Leak changes bypass the schedule - an hour-late leak notification is useless.
@@ -64,8 +64,8 @@ Leak changes bypass the schedule - an hour-late leak notification is useless.
 ## Verification
 
 ```bash
-mosquitto_sub -h localhost -u rhizo-edge -P "$P" -t 'rhizo/v1/#' -v --retained-only  # no telemetry
-cargo test -p device-simulator telemetry::
+mosquitto_sub -h localhost -u rhizo-hub -P "$P" -t 'rhizo/v1/#' -v --retained-only  # no telemetry
+cargo test -p node-simulator telemetry::
 ```
 
 ## Tests required
@@ -83,5 +83,5 @@ cargo test -p device-simulator telemetry::
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/telemetry.rs
+crates/node-simulator/src/telemetry.rs
 ```

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use rhizo_mqtt_contract::{
     BootId, CommandId, UtcMillis,
-    payload::{CommandResult, DeviceConfig, OfflinePolicySet},
+    payload::{CommandResult, NodeConfig, OfflinePolicySet},
 };
 
 use crate::budget::OfflineRuntime;
@@ -37,13 +37,13 @@ pub struct Provisioning {
     /// none, so an existing installation behaves exactly as before.
     #[serde(default)]
     pub peripherals: crate::env::Peripherals,
-    /// Power mode set over serial. It wins until the edge sends a newer
+    /// Power mode set over serial. It wins until the Hub sends a newer
     /// configuration, which clears it, so the last writer decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power: Option<rhizo_mqtt_contract::payload::PowerConfig>,
     /// Explicit identity override; absent means derive from the MAC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device_id: Option<String>,
+    pub node_id: Option<String>,
     /// Wi-Fi SSID.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wifi_ssid: Option<String>,
@@ -70,12 +70,12 @@ pub struct Provisioning {
 pub struct InFlightDose {
     /// The command that authorised it, or the autonomous dose's own id.
     pub command_id: CommandId,
-    /// Device wall time at start, where known.
+    /// Node wall time at start, where known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at_ms: Option<UtcMillis>,
-    /// Volume the device set out to deliver.
+    /// Volume the Node set out to deliver.
     pub requested_ml: f32,
-    /// Whether the device authorised it itself while isolated.
+    /// Whether the Node authorised it itself while isolated.
     pub autonomous: bool,
 }
 
@@ -88,7 +88,7 @@ pub struct DedupEntry {
     pub result: CommandResult,
 }
 
-/// The rolling device daily total (F-090-36).
+/// The rolling Node daily total (F-090-36).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DailyTotal {
     /// Volume delivered in the current day window.
@@ -97,13 +97,13 @@ pub struct DailyTotal {
     pub day_epoch: u32,
 }
 
-/// Everything the device keeps across a power cycle.
+/// Everything the Node keeps across a power cycle.
 ///
 /// Deliberately identical in content to the simulator's state file so restart
 /// behaviour is comparable between them (PRD 020, PRD 090 §Data model) - with
 /// the one documented exception of [`PendingLedger`]'s capacity and overflow
 /// behaviour, which the simulator answers in a way that does not transfer to an
-/// ESP32 (ADR-014 §Device-side pending-result ledger).
+/// ESP32 (ADR-014 §Node-side pending-result ledger).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PersistedState {
     /// Serial-provisioned credentials and identity.
@@ -117,8 +117,8 @@ pub struct PersistedState {
     pub config_version: Option<u32>,
     /// Last applied configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub config: Option<DeviceConfig>,
-    /// Rolling device daily total.
+    pub config: Option<NodeConfig>,
+    /// Rolling Node daily total.
     #[serde(default)]
     pub daily: DailyTotal,
     /// The 16-entry command dedup ring, oldest first.
@@ -127,7 +127,7 @@ pub struct PersistedState {
     /// A dose written before actuation and not yet completed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_flight_dose: Option<InFlightDose>,
-    /// Results the edge has not acknowledged (F-090-16 to F-090-19).
+    /// Results the Hub has not acknowledged (F-090-16 to F-090-19).
     #[serde(default)]
     pub pending_results: PendingLedger,
     /// The active offline policy set.
@@ -147,7 +147,7 @@ pub struct PersistedState {
 /// A policy set with the version and checksum that make activation atomic.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct VersionedPolicy {
-    /// Edge-owned monotone version.
+    /// Hub-owned monotone version.
     pub policy_version: u32,
     /// The policy set itself.
     pub policies: OfflinePolicySet,
@@ -192,7 +192,7 @@ pub fn policy_crc(policies: &OfflinePolicySet) -> u32 {
 
 /// CRC-32/IEEE, table-free.
 ///
-/// Dependency-free on purpose: this links into flash on a device where every
+/// Dependency-free on purpose: this links into flash on a Node where every
 /// crate costs space, and the checksum is the one thing that must not itself be
 /// a supply-chain risk.
 #[must_use]

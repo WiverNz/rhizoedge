@@ -57,9 +57,9 @@ so a week-long outage does not produce a week of ERROR lines.
 ## Verification
 
 ```bash
-cargo test -p edge-controller outbox::
+cargo test -p rhizo-hub outbox::
 cargo test --test integration cloud_outage
-grep -rn 'cloud_client' crates/edge-controller/src/control/  # expect none
+grep -rn 'cloud_client' crates/hub/src/control/  # expect none
 ```
 
 ## Tests required
@@ -77,5 +77,5 @@ grep -rn 'cloud_client' crates/edge-controller/src/control/  # expect none
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/cloud/drain.rs
+crates/hub/src/cloud/drain.rs
 ```

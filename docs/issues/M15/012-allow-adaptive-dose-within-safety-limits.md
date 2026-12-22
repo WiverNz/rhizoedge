@@ -53,7 +53,7 @@ This is **SAFETY-022**.
 Ordering is the whole safety argument:
 
 ```text
-proposal → clamp → safety_gate → machine::evaluate → command → device gate → pump
+proposal → clamp → safety_gate → machine::evaluate → command → node gate → pump
 ```
 
 The clamp runs **before** `evaluate`, so every existing check sees an ordinary
@@ -98,7 +98,7 @@ the reason there is no "the model asked for more, so allow more" path anywhere.
 ```bash
 cargo test safety_
 cargo test -p rhizo-domain hydration::clamp
-cargo test -p edge-controller hydration::adaptive
+cargo test -p rhizo-hub hydration::adaptive
 cargo test -p rhizo-domain irrigation::
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 ```
@@ -129,7 +129,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 crates/domain/src/hydration/clamp.rs
 crates/domain/src/plant.rs
 crates/domain/src/irrigation/types.rs
-crates/edge-controller/src/control/irrigation.rs
+crates/hub/src/control/irrigation.rs
 docs/architecture/safety-invariants.md
 docs/prd/050-plant-model-and-recommendations.md
 docs/prd/060-irrigation-control-and-safety.md

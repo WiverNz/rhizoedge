@@ -1,8 +1,8 @@
-//! The offline gate: the ordered veto an isolated device runs before any
+//! The offline gate: the ordered veto an isolated Node runs before any
 //! irrigation logic (M6-019,
 //! [offline-autonomy.md](../../../docs/architecture/offline-autonomy.md) §4).
 //!
-//! The same discipline as the Edge's gate, in a third of the code and with no
+//! The same discipline as the Hub's gate, in a third of the code and with no
 //! allocation: `Option` and tri-state for every absent-able input, exhaustive
 //! matches, **no catch-all arm**. Adding a `LeakState` variant fails to compile
 //! here too, which is the point of writing it twice rather than sharing a
@@ -22,10 +22,10 @@
 //!
 //! # SAFETY-013: absence of a policy is not permission
 //!
-//! A device with no policy never reaches this function at all - the caller has
-//! nothing to pass - and a device whose policy is disabled or invalid is refused
-//! at steps 1 and 2. A device that invents a threshold because it has none is
-//! more dangerous than a device that does nothing, because nobody authorised
+//! A Node with no policy never reaches this function at all - the caller has
+//! nothing to pass - and a Node whose policy is disabled or invalid is refused
+//! at steps 1 and 2. A Node that invents a threshold because it has none is
+//! more dangerous than a Node that does nothing, because nobody authorised
 //! what it does and nobody can predict it.
 //!
 //! # SAFETY-017: requirements are declared, not inferred
@@ -45,7 +45,7 @@ use crate::types::{MonotonicMillis, OfflineInputs, OfflineSample, RefuseReason};
 ///
 /// Takes the persisted state as well as the inputs, because the last two steps
 /// \- the rolling budget and the per-cycle dose count - are facts about what this
-/// device has already done, not about what it can currently see.
+/// Node has already done, not about what it can currently see.
 #[must_use]
 pub fn offline_gate(
     policy: &OfflinePolicy,
@@ -57,7 +57,7 @@ pub fn offline_gate(
     if !policy.enabled {
         return Some(RefuseReason::PolicyDisabled);
     }
-    // 2. The Edge validated it, and the device re-validates it. A policy that
+    // 2. The Hub validated it, and the Node re-validates it. A policy that
     //    fails here is not repaired, guessed at, or partially applied.
     if policy.validate().is_err() {
         return Some(RefuseReason::PolicyInvalid);
@@ -130,7 +130,7 @@ pub fn budget_exhausted(policy: &OfflinePolicy, used_ml: f32) -> bool {
     let Some(actuator) = policy.actuator.as_ref() else {
         return true;
     };
-    // A device that cannot prove it is under budget assumes it is not, exactly
+    // A Node that cannot prove it is under budget assumes it is not, exactly
     // as protocol §5.8 step 11 requires.
     if !used_ml.is_finite() || !actuator.dose_ml.is_finite() {
         return true;
@@ -148,7 +148,7 @@ pub fn doses_exhausted(policy: &OfflinePolicy, dose_count: u16) -> bool {
 }
 
 fn check_required(required: &RequiredMeasurement, inputs: &OfflineInputs) -> Option<RefuseReason> {
-    // A required kind the device has never sampled is absent from `inputs`
+    // A required kind the Node has never sampled is absent from `inputs`
     // entirely, and absence is the case that must refuse (SAFETY-017).
     let Some(sample) = inputs
         .required

@@ -1,10 +1,10 @@
-//! Authoring the policy a device may act on alone (M5-016, ADR-015).
+//! Authoring the policy a Node may act on alone (M5-016, ADR-015).
 //!
-//! The edge derives a candidate policy from what the plant already has - its
+//! The Hub derives a candidate policy from what the plant already has - its
 //! bindings and its per-measurement policies - and then validates it with
-//! [`rhizo_policy::validate_authored`], which is the **same rule set the device
-//! will apply**. Validating with a second set of rules is how an edge publishes
-//! a policy the device rejects, leaving a plant with autonomy that silently
+//! [`rhizo_policy::validate_authored`], which is the **same rule set the Node
+//! will apply**. Validating with a second set of rules is how a Hub publishes
+//! a policy the Node rejects, leaving a plant with autonomy that silently
 //! never activates.
 //!
 //! Two defaults are load-bearing:
@@ -13,7 +13,7 @@
 //!   It is refused at authoring time with a specific message, rather than
 //!   letting an operator configure autonomy that can never run (SAFETY-018).
 //! - **`enabled` defaults to `false`.** Creating a policy is not the same act as
-//!   authorising a device to water unsupervised, and the two should require
+//!   authorising a Node to water unsupervised, and the two should require
 //!   separate decisions.
 use rhizo_mqtt_contract::payload::{
     ActuatorKind, AdvisoryMeasurement, ControlMeasurement, MeasurementKind, OfflineActuator,
@@ -245,7 +245,7 @@ mod tests {
     use super::*;
     use crate::ProfileId;
     use crate::measurement_policy::MeasurementPolicyRules as _;
-    use rhizo_mqtt_contract::DeviceId;
+    use rhizo_mqtt_contract::NodeId;
     use rhizo_mqtt_contract::payload::MeasurementPoint;
     use rhizo_mqtt_contract::safety::FIRMWARE_MAX_ML_PER_RUN;
 
@@ -255,7 +255,7 @@ mod tests {
 
     fn binding(kind: MeasurementKind, role: BindingRole) -> SensorBinding {
         SensorBinding {
-            device_id: DeviceId::parse("plant-node-01").unwrap(),
+            node_id: NodeId::parse("node-01").unwrap(),
             sensor_id: SensorId::parse("soil-0").unwrap(),
             point: MeasurementPoint::parse("default").unwrap(),
             kind,
@@ -282,7 +282,7 @@ mod tests {
 
     fn actuator() -> ActuatorBinding {
         ActuatorBinding {
-            device_id: DeviceId::parse("plant-node-01").unwrap(),
+            node_id: NodeId::parse("node-01").unwrap(),
             actuator_id: SensorId::parse("pump-0").unwrap(),
             kind: ActuatorKind::IrrigationPump,
         }
@@ -418,8 +418,8 @@ mod tests {
     }
 
     /// The shared-validator assertion. Authoring holds no numeric rule of its
-    /// own: everything the device would check is checked here by calling the
-    /// device's function.
+    /// own: everything the Node would check is checked here by calling the
+    /// Node's function.
     #[test]
     fn validation_uses_the_shared_validator_and_not_a_second_rule_set() {
         let source = include_str!("offline_policy.rs");

@@ -1,4 +1,4 @@
-//! Edge responses and the rules that do not need a browser.
+//! Hub responses and the rules that do not need a browser.
 use crate::i18n::{decimal, t};
 use chrono::DateTime;
 use serde::Deserialize;
@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 pub const SOIL: [&str; 3] = ["soil_moisture", "soil_temperature", "soil_ec"];
 
 #[derive(Clone, PartialEq, Deserialize)]
-pub struct Device {
-    pub device_id: String,
+pub struct Node {
+    pub node_id: String,
     pub name: Option<String>,
     pub status: String,
     pub connectivity: String,
@@ -16,17 +16,17 @@ pub struct Device {
     pub expected_wake_at: Option<String>,
     pub last_seen_at: Option<String>,
     pub sample_age_seconds: Option<f64>,
-    /// How often the device samples and publishes.
+    /// How often the Node samples and publishes.
     pub telemetry_interval_seconds: Option<i64>,
     pub firmware_version: Option<String>,
-    /// As the device last reported it: `always_on` or `battery`.
+    /// As the Node last reported it: `always_on` or `battery`.
     pub power_mode: Option<String>,
-    /// Set once the device has announced a sleep.
+    /// Set once the Node has announced a sleep.
     pub wake_interval_seconds: Option<u32>,
     /// Its own power report, which has the interval before that.
     pub power: Option<PowerReport>,
     pub sensors: Vec<Sensor>,
-    /// Normalized declarations. Absent from older Edge servers.
+    /// Normalized declarations. Absent from older Hub servers.
     #[serde(default)]
     pub capabilities: Vec<Capability>,
 }
@@ -34,7 +34,7 @@ pub struct Device {
 /// Absent from a Hub that cannot store names.
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Hub {
-    pub edge_id: String,
+    pub hub_id: String,
     pub name: Option<String>,
 }
 
@@ -55,12 +55,12 @@ pub struct PowerReport {
     pub wake_interval_seconds: Option<u32>,
 }
 
-impl Device {
+impl Node {
     pub fn sleeping(&self) -> bool {
         self.connectivity == "sleeping" || self.status == "sleeping"
     }
 
-    /// Seconds between wakes, 0 when always on. `None` from an Edge that does
+    /// Seconds between wakes, 0 when always on. `None` from a Hub that does
     /// not say.
     pub fn sleep_seconds(&self) -> Option<u32> {
         match self.power_mode.as_deref()? {
@@ -133,7 +133,7 @@ pub struct Sample {
     pub origin: Option<String>,
 }
 
-/// Raw rows from an Edge without the `series` route.
+/// Raw rows from a Hub without the `series` route.
 #[derive(Clone, Deserialize)]
 pub struct History {
     pub as_of: String,
@@ -187,7 +187,7 @@ pub struct Event {
     /// As stored. `typed` refines it, for example a shutdown among offlines.
     pub kind: String,
     pub detail: Option<serde_json::Value>,
-    /// From Edge's registry; absent from older servers, which show "other".
+    /// From Hub's registry; absent from older servers, which show "other".
     #[serde(rename = "type", default)]
     pub typed: Option<String>,
     #[serde(default)]
@@ -255,7 +255,7 @@ pub struct Point {
 
 impl Point {
     /// Whether the line runs on from the previous point. Announced sleep between
-    /// two readings is the device's normal cadence, not missing data.
+    /// two readings is the Node's normal cadence, not missing data.
     pub fn joined(&self) -> bool {
         self.gap.is_none() || self.after_sleep()
     }
@@ -316,12 +316,12 @@ impl Series {
             .then_some(window)
     }
 
-    /// Silence longer than this is a gap. Edge applies the same limit.
+    /// Silence longer than this is a gap. Hub applies the same limit.
     pub fn join_ms(&self) -> i64 {
         self.interval_seconds * 1500
     }
 
-    /// Converts the raw 24 hour response of an older Edge, with the same rules
+    /// Converts the raw 24 hour response of an older Hub, with the same rules
     /// as the `series` route: leave out and break, never fill.
     pub fn from_history(history: History, start: i64, end: i64) -> Option<Self> {
         let mut out = Self {
@@ -334,7 +334,7 @@ impl Series {
             streams: Vec::new(),
             events: Events::default(),
             legacy: true,
-            // An Edge that does not say where it cut returned the newest rows.
+            // A Hub that does not say where it cut returned the newest rows.
             complete_from: history.complete_from.or_else(|| {
                 let oldest = history.measurements.first();
                 oldest
@@ -444,7 +444,7 @@ impl Series {
     }
 }
 
-/// One plotted stream. An empty sensor marks a quantity the device lacks.
+/// One plotted stream. An empty sensor marks a quantity the Node lacks.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Key {
     /// Index into `SOIL`.
@@ -471,7 +471,7 @@ impl Key {
     }
 }
 
-pub fn keys(device: &Device, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
+pub fn keys(node: &Node, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
     let mut out = std::collections::BTreeSet::new();
     for (kind, name) in SOIL.into_iter().enumerate() {
         let mut add = |point: &str, sensor: &str| {
@@ -481,7 +481,7 @@ pub fn keys(device: &Device, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
                 sensor: sensor.into(),
             })
         };
-        for s in &device.sensors {
+        for s in &node.sensors {
             if s.kinds.iter().any(|k| k == name) {
                 add(&s.point, &s.sensor_id);
             }
@@ -504,7 +504,7 @@ pub fn keys(device: &Device, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
 }
 
 // Current status identifies the adapter, not the provenance of every past row.
-// Never use the device ID (which users can reuse) or MQTT origin as evidence.
+// Never use the Node ID (which users can reuse) or MQTT origin as evidence.
 pub fn source(
     version: Option<&str>,
     point: &str,
@@ -545,13 +545,13 @@ pub fn source(
 /// `source`, with a check against the samples. The fake and real adapters can
 /// reuse a moisture stream, but a real register read, even a failed one, always
 /// emits all three channels together.
-pub fn stream_source(device: &Device, latest: &[Sample], key: &Key) -> &'static str {
-    let sensor = device
+pub fn stream_source(node: &Node, latest: &[Sample], key: &Key) -> &'static str {
+    let sensor = node
         .sensors
         .iter()
         .find(|s| s.sensor_id == key.sensor && s.point == key.point);
     let label = source(
-        device.firmware_version.as_deref(),
+        node.firmware_version.as_deref(),
         &key.point,
         &key.sensor,
         sensor,
@@ -592,18 +592,18 @@ pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
     Some(match kind {
         "offline" => (t("disconnect"), "bad"),
         "stale" => (t("stale_event"), "bad"),
-        "device.isolated" => (t("isolation"), "bad"),
-        "device_wake_missed" => (t("missed"), "bad"),
+        "node.isolated" => (t("isolation"), "bad"),
+        "node_wake_missed" => (t("missed"), "bad"),
         "sensor_invalid" => (t("rejected"), "bad"),
         "online" => (t("connect"), "good"),
-        "device.reconciled" => (t("reconciled"), "good"),
-        "device_restart" => (t("restart"), "note"),
+        "node.reconciled" => (t("reconciled"), "good"),
+        "node_restart" => (t("restart"), "note"),
         "boot" => (t("boot"), "note"),
-        "device_slept" => (t("sleep"), "note"),
-        "device_woke" => (t("wake"), "note"),
+        "node_slept" => (t("sleep"), "note"),
+        "node_woke" => (t("wake"), "note"),
         "power_save_on" => (t("save_on"), "note"),
         "power_save_off" => (t("save_off"), "note"),
-        "device_shutdown" => (t("shutdown_event"), "note"),
+        "node_shutdown" => (t("shutdown_event"), "note"),
         "history_unavailable" => (t("history_gap"), "bad"),
         _ => return None,
     })
@@ -615,7 +615,7 @@ impl Event {
         self.kind == "boot"
             && others
                 .iter()
-                .any(|e| e.kind == "device_restart" && (e.t - self.t).abs() < 2000)
+                .any(|e| e.kind == "node_restart" && (e.t - self.t).abs() < 2000)
     }
     pub fn reason(&self) -> String {
         self.detail
@@ -626,7 +626,7 @@ impl Event {
     }
 }
 
-/// Devices report 32-bit values. Print what was reported, without the digits
+/// Nodes report 32-bit values. Print what was reported, without the digits
 /// that widening to 64 bits adds.
 pub fn exact(v: f64) -> String {
     decimal((v as f32).to_string())
@@ -710,7 +710,7 @@ pub mod tests {
     }
 
     #[test]
-    fn older_edge_rows_keep_gaps_faults_and_replay_apart() {
+    fn older_hub_rows_keep_gaps_faults_and_replay_apart() {
         let series = converted(
             vec![
                 row(0, Some(0.), "ok", "live"),
@@ -766,7 +766,7 @@ pub mod tests {
             kind: kind.into(),
             ..Event::default()
         };
-        let all = [event("boot", 1000), event("device_restart", 1200)];
+        let all = [event("boot", 1000), event("node_restart", 1200)];
         assert!(all[0].repeats(&all));
         assert!(!event("boot", 90_000).repeats(&all));
         assert!(event_label("reconciling").is_none());

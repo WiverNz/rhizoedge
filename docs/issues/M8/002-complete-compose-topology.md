@@ -15,10 +15,10 @@ Make `docker compose up --build` start the complete software system.
 
 - All five services enabled with healthchecks and `depends_on: condition: service_healthy`
 - Named volumes for SQLite and PostgreSQL
-- Ports exposed: edge 8080, cloud 8081, mosquitto 1883
+- Ports exposed: Hub 8080, cloud 8081, mosquitto 1883
 - Environment from `.env`
 - A documented reset procedure
-- `device-simulator` scalable via replicas
+- `node-simulator` scalable via replicas
 
 ## Non-goals
 
@@ -31,10 +31,10 @@ Make `docker compose up --build` start the complete software system.
 ## Implementation notes
 
 Health gating makes logs readable rather than being strictly required - the
-edge tolerates a missing broker (failure-model 1.1) and that behaviour must not
+Hub tolerates a missing broker (failure-model 1.1) and that behaviour must not
 regress just because Compose now waits.
 
-Scaling the simulator needs a device id derived from the replica index; a
+Scaling the simulator needs a Node id derived from the replica index; a
 fixed id would make replicas collide on the broker.
 
 ## Acceptance criteria
@@ -44,8 +44,8 @@ fixed id would make replicas collide on the broker.
 - [x] `curl localhost:8080/api/v1/overview` works after startup.
 - [x] Volumes persist across `down`/`up`.
 - [x] `down -v` resets cleanly.
-- [x] `--scale device-simulator=3` produces three distinct devices.
-- [x] The edge still starts when the broker is deliberately unavailable.
+- [x] `--scale node-simulator=3` produces three distinct Nodes.
+- [x] The Hub still starts when the broker is deliberately unavailable.
 
 ## Verification
 
@@ -60,7 +60,7 @@ docker compose down -v
 - Full startup.
 - Scaling.
 - Reset.
-- Edge tolerates a missing broker.
+- Hub tolerates a missing broker.
 
 ## Documentation impact
 

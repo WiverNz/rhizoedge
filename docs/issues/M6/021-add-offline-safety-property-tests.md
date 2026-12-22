@@ -38,7 +38,7 @@ Prove the offline invariants with property tests.
 
 `safety_014_combined_budget_never_exceeded` is the flagship here, the offline
 counterpart of `safety_006`. Generate adversarial histories: reboots mid-dose,
-reconnections mid-replay, clock steps on the edge, autonomous and commanded doses
+reconnections mid-replay, clock steps on the Hub, autonomous and commanded doses
 interleaved. Assert that at every instant the rolling 24 h sum across **both**
 control paths is within the cap.
 

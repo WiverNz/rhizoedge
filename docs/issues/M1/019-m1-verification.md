@@ -5,7 +5,7 @@
 ## Context
 
 Final gate for M1. The protocol is the artefact that cannot be changed cheaply
-once devices exist, so this verification is worth doing carefully.
+once Nodes exist, so this verification is worth doing carefully.
 
 ## Goal
 

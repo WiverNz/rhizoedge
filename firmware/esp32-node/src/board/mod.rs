@@ -5,7 +5,7 @@
 //!
 //! Exactly one board profile is selected per build, by a Cargo feature. Zero or
 //! two is a `compile_error!` naming the available profiles - not a runtime
-//! panic and not a silent default. A device that boots with the wrong pin map
+//! panic and not a silent default. A Node that boots with the wrong pin map
 //! drives the pump GPIO as something else, which is the one failure class this
 //! project refuses to discover on hardware.
 //!
@@ -163,8 +163,8 @@ use rhizo_node_app::ports::{PowerRail, Pump};
 
 /// The name of the board profile this image was built for.
 ///
-/// Reported in `device.status` as a diagnostic. It is not configuration and
-/// nothing decides anything from it; it exists so that a device on a bench can
+/// Reported in `node.status` as a diagnostic. It is not configuration and
+/// nothing decides anything from it; it exists so that a Node on a bench can
 /// be asked which pin map it is running.
 pub const PROFILE: &str = ActiveBoard::PROFILE;
 
@@ -187,7 +187,7 @@ pub trait BoardProfile: Sized {
     ///
     /// # Errors
     ///
-    /// If a peripheral cannot be claimed. There is no recovery: a device that
+    /// If a peripheral cannot be claimed. There is no recovery: a Node that
     /// cannot construct its pump cannot safely do anything else.
     fn take(peripherals: Peripherals) -> Result<Board<Self>, esp_idf_sys::EspError>;
 }
@@ -218,7 +218,7 @@ pub struct Board<P: BoardProfile> {
     /// The RS485 transceiver supply, where this board has one.
     ///
     /// `None` on a board with no RS485 capability. The sampling code asks the
-    /// board rather than assuming, so a device with an analogue probe never
+    /// board rather than assuming, so a Node with an analogue probe never
     /// enables a transceiver it has no use for (M9-020).
     pub rs485_rail: Option<P::Rail>,
     /// The radio.

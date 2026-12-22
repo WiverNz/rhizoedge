@@ -1,6 +1,6 @@
-//! The Edge-synchronised wall clock (ADR-013).
+//! The Hub-synchronised wall clock (ADR-013).
 //!
-//! The `edge.time` rules themselves are **not** reimplemented here. The
+//! The `hub.time` rules themselves are **not** reimplemented here. The
 //! strictly-increasing acceptance rule and the age-based validity live in
 //! `rhizo_mqtt_contract::payload::TimeSyncState`, which the simulator uses too.
 //! Shared by every firmware image, so no board family carries its own copy.
@@ -10,27 +10,27 @@ use rhizo_mqtt_contract::payload::TimeSyncState;
 
 use crate::ports::Clock;
 
-/// The Edge-synchronised wall clock.
+/// The Hub-synchronised wall clock.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct EdgeClock {
+pub struct HubClock {
     sync: TimeSyncState,
     applied_at_monotonic_ms: u64,
 }
 
-impl EdgeClock {
+impl HubClock {
     /// A clock that has never been synchronised.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Applies an `edge.time`, returning whether it was accepted.
+    /// Applies a `hub.time`, returning whether it was accepted.
     ///
     /// An ignored message updates **nothing** - not the clock, not the last
     /// applied value, and above all not the monotonic instant the validity
     /// window is measured from.
-    pub fn apply(&mut self, edge_time_ms: UtcMillis, now_monotonic_ms: u64) -> bool {
-        if self.sync.apply(edge_time_ms, now_monotonic_ms) {
+    pub fn apply(&mut self, hub_time_ms: UtcMillis, now_monotonic_ms: u64) -> bool {
+        if self.sync.apply(hub_time_ms, now_monotonic_ms) {
             self.applied_at_monotonic_ms = now_monotonic_ms;
             true
         } else {
@@ -56,7 +56,7 @@ impl EdgeClock {
     }
 }
 
-/// A [`Clock`] view of an [`EdgeClock`] at one instant.
+/// A [`Clock`] view of an [`HubClock`] at one instant.
 ///
 /// The instant is captured rather than read inside `now_ms`, so every consumer
 /// in one pass sees the same time. A gate that read the clock twice could
@@ -69,7 +69,7 @@ pub struct ClockAt {
 impl ClockAt {
     /// Captures the wall time at a monotonic instant.
     #[must_use]
-    pub fn capture(clock: &EdgeClock, now_monotonic_ms: u64) -> Self {
+    pub fn capture(clock: &HubClock, now_monotonic_ms: u64) -> Self {
         Self {
             now_ms: clock.now_ms_at(now_monotonic_ms),
         }

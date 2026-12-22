@@ -18,7 +18,7 @@ inside a control path turns an Internet outage into a stalled watering decision.
 ## Goals
 
 1. A cloud API accepting idempotent event batches.
-2. A PostgreSQL schema partitioned by `edge_id` from day one.
+2. A PostgreSQL schema partitioned by `hub_id` from day one.
 3. A Hub outbox drain that is fully decoupled from the control loop.
 4. Retry with exponential backoff and full jitter; replay after an outage
    creating no duplicates.
@@ -27,7 +27,7 @@ inside a control path turns an Internet outage into a stalled watering decision.
 ## Non-goals
 
 - Cloud-issued commands or configuration. The cloud has **no** write path toward
-  Nodes ([ADR-003](../adr/003-edge-first-ownership-model.md)). This is the
+  Nodes ([ADR-003](../adr/003-hub-first-ownership-model.md)). This is the
   architecture, not a missing feature.
 - Authentication. V1 runs the cloud locally in Docker; auth is M14.
 - Multi-region, sharding, or any horizontal scaling concern.
@@ -40,11 +40,11 @@ any state change → outbox row written in the SAME transaction
         ↓
 outbox_drain (independent task)
         ↓
-POST /api/v1/edges/{edge_id}/events  (batch ≤ 500)
+POST /api/v1/hubs/{hub_id}/events  (batch ≤ 500)
         ↓
 cloud: one transaction, ON CONFLICT DO NOTHING per event
         ↓
-per-event results → edge marks synced / quarantined / retries
+per-event results → hub marks synced / quarantined / retries
 ```
 
 Outage and recovery:
@@ -62,12 +62,12 @@ cloud returns → batches drain → every event lands exactly once
 
 | ID | Requirement |
 |---|---|
-| F-070-01 | `POST /api/v1/edges/{edge_id}/events` accepts a batch of ≤ 500 events, ≤ 5 MiB |
+| F-070-01 | `POST /api/v1/hubs/{hub_id}/events` accepts a batch of ≤ 500 events, ≤ 5 MiB |
 | F-070-02 | Returns **HTTP 200 with per-event results** even on partial failure |
 | F-070-03 | `duplicate` is a **success** result; the Hub marks it synced |
 | F-070-04 | A rejected event does not abort the batch or block the queue |
 | F-070-05 | 4xx only for a malformed request envelope; 5xx for genuine server faults |
-| F-070-06 | Idempotency enforced by a unique index on `(edge_id, event_id)` |
+| F-070-06 | Idempotency enforced by a unique index on `(hub_id, event_id)` |
 | F-070-07 | Each batch processed in one transaction with `ON CONFLICT DO NOTHING` |
 | F-070-08 | An unknown event kind is **stored in the ledger** and reported `rejected` for projection only - history is never lost |
 | F-070-09 | Projections are order-insensitive; a late status cannot overwrite a newer one |
@@ -101,7 +101,7 @@ regenerated on retry would defeat the unique index entirely.
 
 ```rust
 // rhizo-cloud-client
-pub struct CloudClient { base: Url, http: reqwest::Client, edge_id: String }
+pub struct CloudClient { base: Url, http: reqwest::Client, hub_id: String }
 
 impl CloudClient {
     pub async fn send_batch(&self, events: &[OutboxEvent])
@@ -128,8 +128,8 @@ pub enum CloudError {
 **Cloud:** the two-layer schema from
 [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) - `synced_events` as
 the append-only ledger and idempotency boundary, plus projections
-(`edge_instances`, `devices`, `plants`, `measurements`, `watering_events`,
-`device_events`), every one carrying `edge_id`.
+(`hub_instances`, `nodes`, `plants`, `measurements`, `watering_events`,
+`node_events`), every one carrying `hub_id`.
 
 Storing measurement data twice (JSONB in the ledger, columns in the projection)
 is deliberate: it means a projection bug can be fixed and the tables rebuilt
@@ -273,7 +273,7 @@ the drained count.
 - [x] The drain retires and caps **before** it selects, so a row counted in
       `cloud_events_dropped_total` is never transmitted, and
       `pending_cloud_events` reports the backlog the sweep left behind.
-- [x] `cloud-api reproject --edge-id home-01` reproduces byte-identical
+- [x] `cloud-api reproject --hub-id home-01` reproduces byte-identical
       projection tables.
 - [x] `rhizo-domain`'s `Cargo.toml` contains no dependency on
       `rhizo-cloud-client`.
@@ -298,6 +298,6 @@ the drained count.
 
 - Cloud authentication and per-Hub tokens (M14).
 - Cloud-pushed desired state (M14 - deliberately deferred, see
-  [ADR-003](../adr/003-edge-first-ownership-model.md)).
+  [ADR-003](../adr/003-hub-first-ownership-model.md)).
 - Multi-Hub dashboards (post-V1).
 - TLS between Hub and cloud (M13).

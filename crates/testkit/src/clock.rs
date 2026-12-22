@@ -69,7 +69,7 @@ impl TestClock {
     /// Sets the clock to `at`.
     ///
     /// Accepts instants in the past as readily as the future: a clock that
-    /// steps *backwards* is a real device condition (an NTP correction after a
+    /// steps *backwards* is a real Node condition (an NTP correction after a
     /// boot with an unsynchronised RTC), and it is one of the conditions the
     /// system has to behave sanely under, so the fixture has to be able to
     /// produce it.

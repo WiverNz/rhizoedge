@@ -4,8 +4,8 @@
 	auto_https off
 }
 
-(edge) {
-	reverse_proxy {args[0]} edge-controller:8080 {
+(hub) {
+	reverse_proxy {args[0]} hub:8080 {
 		header_up -Origin
 		header_up -Cookie
 		header_up -Authorization
@@ -20,7 +20,7 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|storage|devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
+		path_regexp ^/api/v1/(event-types|storage|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
 	}
 	# The only writes: annotations, the power mode and names, only from this dashboard's own page on a
 	# loopback name. Anything else keeps the 405 below.
@@ -28,39 +28,39 @@
 		method POST
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/devices/[a-z0-9-]+/annotations$
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/annotations$
 	}
 	@edit {
 		method PUT DELETE
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/devices/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
 	}
-	# The power mode. Edge never enables a pump through this route.
+	# The power mode. Hub never enables a pump through this route.
 	@power {
 		method PUT
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/devices/[a-z0-9-]+/power$
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/power$
 	}
 	# Names of the Hub, a Node and its components.
 	@rename {
 		method PATCH
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/(hub|devices/[a-z0-9-]+(/components/[A-Za-z0-9_.-]+)?)$
+		path_regexp ^/api/v1/(hub|nodes/[a-z0-9-]+(/components/[A-Za-z0-9_.-]+)?)$
 	}
 	@write not method GET HEAD
 	route {
 		request_body {
 			max_size 16KB
 		}
-		import edge @add
-		import edge @edit
-		import edge @power
-		import edge @rename
+		import hub @add
+		import hub @edit
+		import hub @power
+		import hub @rename
 		respond @write 405
-		import edge @read
+		import hub @read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.

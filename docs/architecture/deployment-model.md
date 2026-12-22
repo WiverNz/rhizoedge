@@ -14,18 +14,18 @@ $ docker compose up --build
 
 ┌──────────────────────────── Docker network: rhizo ───────────────────────────┐
 │                                                                              │
-│  device-simulator ──MQTT 1883──► mosquitto ──MQTT 1883──► edge-controller    │
+│  node-simulator ──MQTT 1883──► mosquitto ──MQTT 1883──► rhizo-hub            │
 │  (1..N instances)                                              │             │
 │                                                                │ volume      │
 │                                                                ▼             │
-│                                                        edge-data (SQLite)    │
+│                                                        hub-data (SQLite)     │
 │                                                                              │
-│  edge-controller ──HTTP 8081──► cloud-api ──5432──► postgres                 │
+│  rhizo-hub ──HTTP 8081──► cloud-api ──5432──► postgres                       │
 │                                                       │                      │
 │                                                       ▼                      │
 │                                                  cloud-data (volume)         │
 │                                                                              │
-│  exposed to host:  edge-controller 8080 (REST + /metrics)                    │
+│  exposed to host:  rhizo-hub 8080 (REST + /metrics)                          │
 │                    cloud-api       8081                                      │
 │                    mosquitto       1883 (dev only)                           │
 └──────────────────────────────────────────────────────────────────────────────┘
@@ -39,8 +39,8 @@ Host (not containerised):
 | Service | Image / build | Depends on | Notes |
 |---|---|---|---|
 | `mosquitto` | `eclipse-mosquitto:2` | - | config + passwd from `deploy/mosquitto/` |
-| `edge-controller` | built from workspace | mosquitto (healthy) | named volume for SQLite |
-| `device-simulator` | built from workspace | mosquitto (healthy) | scalable; one Node id per instance |
+| `rhizo-hub` | built from workspace | mosquitto (healthy) | named volume for SQLite |
+| `node-simulator` | built from workspace | mosquitto (healthy) | scalable; one Node id per instance |
 | `cloud-api` | built from workspace | postgres (healthy) | |
 | `postgres` | `postgres:16` | - | named volume |
 
@@ -72,7 +72,7 @@ host and talks to `localhost:8080`. It is a M12 deliverable and is deliberately
 the system.
 
 The Hub REST API is kept transport-agnostic and CORS-capable so that a
-browser-hosted frontend could be added later without touching the Edge
+browser-hosted frontend could be added later without touching the Hub
 Controller. Building that second frontend is out of scope for V1.
 
 ---
@@ -82,11 +82,11 @@ Controller. Building that second frontend is out of scope for V1.
 ```text
 ┌─────────────────────────── Home LAN (192.168.x.x) ───────────────────────────┐
 │                                                                              │
-│   ESP32 plant node #1 ─┐                                                     │
-│   ESP32 plant node #2 ─┼── Wi-Fi ──► Raspberry Pi 4 / mini-PC                │
-│   ESP32 plant node #N ─┘             ┌──────────────────────────────┐        │
+│   ESP32 Node #1       ─┐                                                     │
+│   ESP32 Node #2       ─┼── Wi-Fi ──► Raspberry Pi 4 / mini-PC                │
+│   ESP32 Node #N       ─┘             ┌──────────────────────────────┐        │
 │                                      │ mosquitto      (systemd)     │        │
-│                                      │ edge-controller(systemd)     │        │
+│                                      │ rhizo-hub      (systemd)     │        │
 │                                      │ SQLite on internal storage   │        │
 │                                      └──────────────┬───────────────┘        │
 │                                                     │                        │
@@ -124,11 +124,11 @@ This is SAFETY-008 and it is the whole point.
 A household will not run mains cable to every pot. A node on a balcony, a
 bookshelf, or a bathroom windowsill runs from a battery, sleeps between samples,
 and joins the same LAN, the same broker, and the same Hub as every other node
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md)).
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)).
 
 ```text
    ESP32 mains node   ──── Wi-Fi, session held ────────┐
-                                                       ├──► mosquitto ──► edge
+                                                       ├──► mosquitto ──► hub
    ESP32 battery node ──── Wi-Fi, ~seconds per wake ───┘
         │
         └── deep sleep ─► wake ─► rails on ─► warm-up ─► sample ─► connect
@@ -140,7 +140,7 @@ store-and-forward tier: a battery node is an ordinary MQTT client that is
 connected less often. What differs is operational rather than architectural:
 
 - **The Hub holds a manual dose until the next wake**, up to one wake interval,
-  surfaced as `pending_for_device_wake`.
+  surfaced as `pending_for_node_wake`.
 - **Sleeping Nodes are not counted as offline.** A household with six battery
   nodes has roughly six sleeping Nodes at any instant, and that is the healthy
   state (M13-016).
@@ -162,9 +162,9 @@ and what settles them.
 
 ```text
 ESP32 ──Wi-Fi/TCP──► Mosquitto :1883
-        client_id = device_id
-        username  = device_id            (per-device credentials)
-        LWT       = rhizo/v1/devices/{id}/status, retained, QoS 1
+        client_id = node_id
+        username  = node_id            (per-node credentials)
+        LWT       = rhizo/v1/nodes/{id}/status, retained, QoS 1
         clean_session = true             (see below)
 ```
 
@@ -213,7 +213,7 @@ Other tables:
   because durable effects have independent stable uniqueness or order protection.
 - `pending_cloud_events` with `status='synced'`: 24 hours.
 - `quarantined_messages`: the newest 1000.
-- `watering_events`, `device_events`, `commands`, `plant_events`, lockouts, history gaps
+- `watering_events`, `node_events`, `commands`, `plant_events`, lockouts, history gaps
   and annotations: **never deleted automatically**, whatever the disk does.
 
 **Maintenance** runs every minute in small transactions with pauses. After an upgrade it
@@ -238,8 +238,8 @@ The cloud has no retention limit in V1.
 
 | Component | RAM | Notes |
 |---|---|---|
-| `edge-controller` | < 64 MB | dominated by the SQLite page cache |
-| `device-simulator` | < 16 MB each | |
+| `rhizo-hub` | < 64 MB | dominated by the SQLite page cache |
+| `node-simulator` | < 16 MB each | |
 | `mosquitto` | < 32 MB | |
 | `cloud-api` + postgres | < 512 MB | dev only; not on the Pi |
 | `esp32-node` | ~120 KB free heap target | ESP32-C3 has 400 KB SRAM |
@@ -286,14 +286,14 @@ an internet outage would become an irrigation outage
 ### Greenhouse
 
 ```text
-several ESP32 zone controllers ──Wi-Fi──► edge hub (mini-PC)
+several ESP32 zone controllers ──Wi-Fi──► Hub (mini-PC)    
 solenoid valves per zone                  irrigation zones
 flow meter per zone                       ambient sensors
 ```
 
 The change is quantitative (more Nodes, zones as a first-class entity), not
 architectural. The data model already avoids assuming one measurement point per
-plant ([ADR-004](../adr/004-sqlite-edge-persistence-model.md) §6).
+plant ([ADR-004](../adr/004-sqlite-hub-persistence-model.md) §6).
 
 ### Server-side Kubernetes (optional, M14 planning only)
 
@@ -301,7 +301,7 @@ Helm packaging is a **possible later option for server-side components only**:
 `cloud-api`, and optionally Prometheus and Grafana. PostgreSQL only when it is
 not operator-managed or external.
 
-**The plant-side edge controller is explicitly excluded.** It sits metres from a
+**The plant-side Hub is explicitly excluded.** It sits metres from a
 pump and must work when the network is down; putting it behind a scheduler adds
 failure modes to the one component whose purpose is surviving failure. Home
 deployment stays Compose or systemd, and **Kubernetes is never required for an
@@ -311,11 +311,11 @@ indoor plant deployment** (M14-007).
 
 ```text
 multi-depth probe ──RS485──► field controller ──LoRaWAN/LTE-M/NB-IoT──►
-   gateway ──MQTT──► edge platform
+   gateway ──MQTT──► hub platform
 ```
 
 The MQTT contract is the seam: a LoRaWAN gateway translates into the same
-`rhizo/v1/...` topics, so the Edge Controller does not learn about radios. This
+`rhizo/v1/...` topics, so the Hub does not learn about radios. This
 is the payoff of keeping transport concerns out of `rhizo-mqtt-contract`.
 
 Constraints that will force real design work later, recorded now so they are not
@@ -328,7 +328,7 @@ which breaks the assumption behind Last Will" and "command TTL semantics must
 widen" are no longer future problems: §2b's battery node solves both inside v1,
 with an announced sleep state and commands minted at wake, and neither required a
 protocol bump or a change to command TTL
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3, §4). What
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3, §4). What
 remains genuinely unsolved is the *radio* - a duty-cycled Node that cannot be
 pushed to at all, which still needs v2 and the polling model in
 [PRD 140](../prd/140-field-readiness.md).

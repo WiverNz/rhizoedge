@@ -7,13 +7,13 @@ integration in M6, firmware integration exercised in M9.
 
 **Extended 2026-08-26.** A **second** crate is now shared with the firmware:
 `rhizo-policy`, holding the offline evaluator
-([ADR-015](015-device-offline-autonomy.md)). The reasoning is identical to the
+([ADR-015](015-node-offline-autonomy.md)). The reasoning is identical to the
 reasoning for the shared command validator, and so is the rule: one
 implementation, one call site per consumer, no second copy of the decision.
 
 ## Context
 
-The project's central bet is that the Device Simulator can stand in for the
+The project's central bet is that the Node Simulator can stand in for the
 ESP32 for milestones M0-M8. That bet only pays off if the two are genuinely
 interchangeable. If they diverge, then every test run against the simulator is
 testing a system that does not exist, and the divergence is discovered at the
@@ -66,7 +66,7 @@ point may the simulator or firmware contain its own copy of the rules.
 |---|---|
 | Envelope and payload types | MQTT client (rumqttc vs esp-idf-svc) |
 | Topic grammar (build + parse) | Sensor drivers |
-| `DeviceId` validation | Pump drivers |
+| `NodeId` validation | Pump drivers |
 | Protocol version and compatibility rules | Storage |
 | Physical range constants | Irrigation logic (Hub only) |
 | **`validate_water_command`** | Networking, Wi-Fi, NVS |
@@ -83,7 +83,7 @@ pub const FIRMWARE_MAX_ML_PER_RUN: f32 = 80.0;
 pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
 pub const MAX_CLOCK_SKEW_SECONDS: i64 = 5;
 
-pub struct DeviceGuardState {
+pub struct NodeGuardState {
     pub clock_synced: bool,
     pub now_ms: i64,
     pub delivered_today_ml: f32,
@@ -114,7 +114,7 @@ pub enum RejectReason {
 
 pub fn validate_water_command(
     cmd: &WaterCommand,
-    state: &DeviceGuardState,
+    state: &NodeGuardState,
 ) -> CommandVerdict;
 ```
 
@@ -124,7 +124,7 @@ cannot be more permissive than the firmware because there is no second
 implementation to be permissive in.
 
 It is `no_std` and allocation-free so the firmware can call it in a constrained
-context, and it takes an explicit `DeviceGuardState` rather than reading
+context, and it takes an explicit `NodeGuardState` rather than reading
 hardware, so it is trivially unit-testable on the host.
 
 ### Shared protocol fixtures
@@ -144,10 +144,10 @@ test/fixtures/protocol/
 │   └── command_result_completed.json
 └── invalid/
     ├── unknown_version.json
-    ├── device_id_mismatch.json
+    ├── node_id_mismatch.json
     ├── moisture_out_of_range.json
     ├── missing_message_id.json
-    └── topic_injection_device_id.json
+    └── topic_injection_node_id.json
 ```
 
 Both workspaces run the same fixture tests:

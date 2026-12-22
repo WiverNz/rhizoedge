@@ -48,8 +48,8 @@ jobs:
       - name: Enable Docker layer cache
         uses: docker/setup-buildx-action@v3
 
-      # Every `change-me-*` placeholder, not just the edge's. `.env.example`
-      # carries one per device in `DEVICE_IDS`, and `gen-mosquitto-passwd.sh`
+      # Every `change-me-*` placeholder, not just the Hub's. `.env.example`
+      # carries one per Node in `NODE_IDS`, and `gen-mosquitto-passwd.sh`
       # refuses a placeholder by design - so filling only `MQTT_PASSWORD` here
       # failed the job before a single image was built. The script is the same
       # one a developer runs on a fresh clone, so the two cannot drift.

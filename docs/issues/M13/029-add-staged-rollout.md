@@ -2,7 +2,7 @@
 
 > **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-device-management.md) · **Depends on:** M13-027, M14-012
+**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-027, M14-012
 
 ## Context
 
@@ -39,7 +39,7 @@ Never update two Nodes of the same plant together. The state of a rollout surviv
 ## Verification
 
 ```bash
-cargo test -p edge-controller
+cargo test -p rhizo-hub
 ```
 
 ## Tests required
@@ -53,5 +53,5 @@ cargo test -p edge-controller
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/
+crates/hub/src/
 ```

@@ -7,7 +7,7 @@ use crate::{
 pub const FIRMWARE_MAX_RUN_SECONDS: u32 = 20;
 /// Compile-time maximum per dose.
 pub const FIRMWARE_MAX_ML_PER_RUN: f32 = 80.0;
-/// Compile-time rolling device budget.
+/// Compile-time rolling Node budget.
 pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
 /// TTL skew allowance.
 pub const MAX_CLOCK_SKEW_SECONDS: i64 = 5;
@@ -28,14 +28,14 @@ pub struct PreviousCommand<'a> {
     /** Stored result. */
     pub result: &'a CommandResult,
 }
-/// Every device-side input required by ordered validation.
+/// Every Node-side input required by ordered validation.
 #[derive(Clone, Copy, Debug)]
-pub struct DeviceGuardState<'a> {
+pub struct NodeGuardState<'a> {
     /** Stored dedup outcomes. */
     pub previous: &'a [PreviousCommand<'a>],
-    /** Valid edge synchronization. */
+    /** Valid Hub synchronization. */
     pub clock_synced: bool,
-    /** Current device wall time. */
+    /** Current Node wall time. */
     pub now_ms: UtcMillis,
     /** Leak sensor. */
     pub leak: LeakState,
@@ -75,7 +75,7 @@ pub enum CommandVerdict<'a> {
 /// Executes protocol §5.8 checks 1-12 in exact order, without allocation or side effects.
 pub fn validate_water_command<'a>(
     cmd: &WaterCommand,
-    state: &DeviceGuardState<'a>,
+    state: &NodeGuardState<'a>,
 ) -> CommandVerdict<'a> {
     if let Some(previous) = state
         .previous
@@ -164,10 +164,10 @@ pub enum DoseBound {
 ///
 /// **The one implementation of the clamping rules**, extracted so the
 /// *autonomous* actuation path can apply them without also applying the steps
-/// that make no sense for it. An isolated device has no synchronised wall clock
+/// that make no sense for it. An isolated Node has no synchronised wall clock
 /// and no command TTL to evaluate - SAFETY-015 says so explicitly, and
-/// SAFETY-002 governs only edge commands - but the volume and duration ceilings
-/// apply to every drop of water this device moves, whoever decided to move it
+/// SAFETY-002 governs only Hub commands - but the volume and duration ceilings
+/// apply to every drop of water this Node moves, whoever decided to move it
 /// (SAFETY-007, SAFETY-014).
 ///
 /// A second copy of these three steps for the offline path is exactly the
@@ -188,7 +188,7 @@ pub fn bound_dose(
     }
     let mut effective = requested_ml.min(FIRMWARE_MAX_ML_PER_RUN);
     let mut clamped = effective < requested_ml;
-    // §5.8 step 11: a device that cannot prove it is under budget assumes it is
+    // §5.8 step 11: a Node that cannot prove it is under budget assumes it is
     // not. `NaN + x > max` is false, so the guard must precede the comparison.
     if !delivered_today_ml.is_finite() || delivered_today_ml + effective > FIRMWARE_MAX_DAILY_ML {
         return DoseBound::Reject(RejectReason::OverDailyMax);
@@ -224,8 +224,8 @@ mod tests {
             expires_at_ms: UtcMillis(10000),
         }
     }
-    fn state<'a>(p: &'a [PreviousCommand<'a>]) -> DeviceGuardState<'a> {
-        DeviceGuardState {
+    fn state<'a>(p: &'a [PreviousCommand<'a>]) -> NodeGuardState<'a> {
+        NodeGuardState {
             previous: p,
             clock_synced: true,
             now_ms: UtcMillis(0),
@@ -248,7 +248,7 @@ mod tests {
             clamped: false,
             reason: None,
             delivered_today_ml: 40.,
-            origin: CommandOrigin::EdgeCommand,
+            origin: CommandOrigin::HubCommand,
             detail: None,
         }
     }

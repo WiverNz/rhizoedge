@@ -129,7 +129,7 @@ pub trait Scale {
     fn read(&mut self) -> Result<f32, SensorError>;
 }
 
-/// The wall clock, synchronised from the Edge over MQTT (ADR-013).
+/// The wall clock, synchronised from the Hub over MQTT (ADR-013).
 pub trait Clock {
     /// Unix epoch milliseconds, or `None` when unsynchronised.
     fn now_ms(&self) -> Option<i64>;
@@ -146,7 +146,7 @@ pub trait Monotonic {
     fn monotonic_ms(&self) -> u64;
 }
 
-/// Persistent device state.
+/// Persistent Node state.
 pub trait NvsStore {
     /// Loads the persisted state, or `None` when absent or unreadable.
     fn load(&self) -> Option<crate::persist::PersistedState>;
@@ -184,7 +184,7 @@ pub trait BatterySensor {
 /// Drivers receive the bus, never pins. Every transaction is bounded by the
 /// implementation's own timeout; an `Err` is a failed read, never a value.
 pub trait I2cBus {
-    /// Writes `bytes` to the device at the 7-bit `address`.
+    /// Writes `bytes` to the Node at the 7-bit `address`.
     fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError>;
     /// Writes `bytes`, then reads exactly `out.len()` bytes, as one transaction.
     fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError>;

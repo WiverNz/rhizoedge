@@ -29,7 +29,7 @@ Expose profile CRUD with validation errors that teach.
 ## Implementation notes
 
 The 422 body must name the rule and the limit, e.g. `dose_ml (200) exceeds
-the device hard limit FIRMWARE_MAX_ML_PER_RUN (80)`. ADR-011's reasoning: an
+the node hard limit FIRMWARE_MAX_ML_PER_RUN (80)`. ADR-011's reasoning: an
 error at edit time teaches the real limit while the operator is paying
 attention.
 
@@ -46,7 +46,7 @@ operator inventing numbers.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::profiles
+cargo test -p rhizo-hub api::profiles
 curl -s -X POST localhost:8080/api/v1/profiles -d '{"dose_ml":200,...}' | jq
 ```
 
@@ -63,5 +63,5 @@ curl -s -X POST localhost:8080/api/v1/profiles -d '{"dose_ml":200,...}' | jq
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/profiles.rs
+crates/hub/src/api/profiles.rs
 ```

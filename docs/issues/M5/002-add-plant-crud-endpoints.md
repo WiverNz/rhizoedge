@@ -50,7 +50,7 @@ now keeps the API stable.
 ## Verification
 
 ```bash
-cargo test -p edge-controller api::plants
+cargo test -p rhizo-hub api::plants
 curl -s localhost:8080/api/v1/plants | jq
 ```
 
@@ -68,5 +68,5 @@ curl -s localhost:8080/api/v1/plants | jq
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/api/plants.rs
+crates/hub/src/api/plants.rs
 ```

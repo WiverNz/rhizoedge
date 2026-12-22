@@ -4,7 +4,7 @@
 
 ## Context
 
-[ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) makes a
+[ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) makes a
 battery-powered Wi-Fi node a supported deployment. M5-021 defined its observable
 behaviour against the simulator; this issue makes real silicon behave the same
 way, which is the claim M9-014's conformance test exists to check.
@@ -20,9 +20,9 @@ sleep honestly.
 
 ## Scope
 
-- `PowerMode` read from the retained `device.config`, persisted to NVS, defaulting
+- `PowerMode` read from the retained `node.config`, persisted to NVS, defaulting
   to `AlwaysOn` when absent or unrecognised
-- The wake cycle of [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)
+- The wake cycle of [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md)
   §5, as an explicit state machine in `src/app/`
 - `esp_deep_sleep` with a timer wake source at `wake_interval_seconds`
 - The sleep announcement - retained status, `reason: "sleeping"`, the `power`
@@ -32,7 +32,7 @@ sleep honestly.
 - Wake-reason handling per §6: a timer wake with a valid checksum credits the RTC
   counter's elapsed time; every other reset reason, and any checksum failure,
   falls back to SAFETY-015's "assume no time has passed"
-- `wake_reason` reported in `device.status`
+- `wake_reason` reported in `node.status`
 - `awake_budget_seconds` bounding an idle wake, extended by an active watering
   cycle (M9-021)
 - Fast reconnect: persist BSSID and channel in RTC memory and use them to skip a

@@ -67,5 +67,5 @@ cargo test safety_004
 
 ```text
 crates/domain/src/reservoir.rs
-crates/edge-controller/src/control/tick.rs
+crates/hub/src/control/tick.rs
 ```

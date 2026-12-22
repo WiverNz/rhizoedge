@@ -66,7 +66,7 @@ recommendation logic against a real plant before M6 gives it a pump.
 ```bash
 cargo test --workspace --all-features
 cargo test --test integration
-mosquitto_sub -h localhost -u rhizo-edge -P "$P" -t 'rhizo/v1/devices/+/commands/#' -v  # silent
+mosquitto_sub -h localhost -u rhizo-hub -P "$P" -t 'rhizo/v1/nodes/+/commands/#' -v  # silent
 cargo run --manifest-path tools/docscheck/Cargo.toml
 ```
 

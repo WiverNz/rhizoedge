@@ -1,0 +1,251 @@
+# ADR-012 - Node identity and provisioning
+
+## Status
+
+Accepted - 2026-08-25. Grammar in M1; broker ACLs in M0; Node-side flow in M9;
+multi-Node onboarding in M13.
+
+**Revised 2026-08-26.** The Node ↔ plant section is rewritten for the binding
+model ([ADR-016](016-plant-binding-and-policy-model.md)): a plant is no longer a
+child of one Node. Identity, credentials, ACLs, the grammar, and the
+provisioning flow are **unchanged** - they were always Node-scoped, which is
+exactly why the binding change did not disturb them.
+
+## Context
+
+`node_id` appears in every topic, every payload, every database row, and every
+ACL rule. It is effectively permanent: changing it orphans a Node's history.
+It is also a security boundary - a Node that can name itself arbitrarily can
+publish into another Node's topic subtree.
+
+Decisions needed: the grammar, how an id is assigned, how credentials are
+issued, and how a Node is registered with the Hub.
+
+## Decision
+
+### Grammar
+
+```text
+^[a-z0-9]([a-z0-9-]{1,30})[a-z0-9]$      3-32 characters
+```
+
+Lowercase alphanumerics and hyphens; must start and end alphanumeric.
+
+The exclusions matter more than the inclusions. Barring `+`, `#`, `/`, and
+whitespace is what prevents topic injection: a Node calling itself `x/#` or
+`+` would otherwise break out of its subtree and match wildcard subscriptions.
+Lowercase-only removes any question about case sensitivity in topic matching
+versus database collation - two systems that disagree about whether `Plant-01`
+and `plant-01` are the same Node is a bug waiting to happen.
+
+Validated in `NodeId::parse` in `rhizo-mqtt-contract`. The type has no public
+constructor that skips validation, so an invalid id cannot exist in a running
+system.
+
+### Assignment: derived from MAC, overridable
+
+Default at first boot:
+
+```text
+node-<last 3 bytes of Wi-Fi MAC, lowercase hex>
+e.g. node-a4c1f9
+```
+
+- Unique without a central allocator, which matters because provisioning happens
+  on a bench with no network to a registry.
+- Stable across reflashes - the same board keeps its history.
+- Not sequential, so ids do not imply an ordering that does not exist.
+
+The derived id is written to NVS on first boot and read from NVS thereafter. An
+operator may override it during provisioning (e.g. `monstera-window`), and the
+NVS value always wins. Once set, it is not changed automatically - a Node
+whose id changed would appear as a new Node with no history.
+
+### Credentials: one MQTT account per Node
+
+```text
+username = node_id
+password = 32 random bytes, base64, generated at provisioning
+```
+
+Mosquitto ACL:
+
+```text
+pattern readwrite rhizo/v1/nodes/%u/#
+```
+
+`%u` substitutes the authenticated username, so a Node authenticated as
+`node-a4c1f9` can only touch its own subtree. This single line is what
+makes Node identity a real boundary rather than a convention, and it is why
+the topic hierarchy puts `node_id` before the message kind
+([ADR-002](002-mqtt-topic-versioning-and-qos.md)).
+
+The Hub uses a separate account with broader rights:
+
+```text
+user rhizo-hub
+topic readwrite rhizo/v1/#
+```
+
+Anonymous access is disabled from M0.
+
+**Password rotation** is a manual procedure in V1: regenerate, update the
+Mosquitto password file, reflash or re-provision the Node. Documented in M13;
+not automated.
+
+### Provisioning flow (V1: bench provisioning)
+
+```text
+1. Flash firmware.
+2. Provide Wi-Fi SSID/PSK, MQTT host, and credentials via one of:
+     a. a `.env`-style file consumed at build time (dev), or
+     b. a serial provisioning command writing directly to NVS (preferred)
+3. Node boots, reads NVS, derives or reads node_id, connects.
+4. Node publishes retained status → the hub sees an unknown node.
+5. Hub auto-registers it in `nodes` with status 'unknown', recording the
+   capabilities it declared, and creates NO plant and NO binding.
+6. Operator names it, then explicitly binds specific declared capabilities to
+   specific plants through the UI/API.
+```
+
+**Step 5 is the important one: auto-registration creates a Node row, never a
+plant and never a binding.** Declaring a capability is a Node saying what
+hardware it has; it is not a request to be attached to anything. A newly
+appeared Node produces telemetry and nothing else - nothing can be watered
+through it because no plant references it, and `auto_watering_enabled` defaults
+to false besides. **No binding is ever created implicitly.** A new Node on the
+network cannot cause actuation. That is SAFETY-012 applied to onboarding, and it
+is unchanged by the binding model - if anything the binding model strengthens it,
+because attachment is now an explicit, per-capability act rather than a single
+`node_id` column being filled in.
+
+Option (b) is preferred over (a) because build-time credentials mean the binary
+contains secrets and every Node needs its own build. A serial provisioning
+command means one firmware image for all Nodes.
+
+### Boot identity
+
+Each boot generates a fresh `boot_id` (UUIDv4 from the hardware RNG; v7 is not
+available before the first Hub time sync). Together with `sequence` it distinguishes messages
+from different boot sessions, which a bare sequence number cannot do after a
+power cut. See [ADR-002](002-mqtt-topic-versioning-and-qos.md).
+
+`boot_id` is *not* identity - it changes every boot. `node_id` is identity and
+is stable.
+
+### Node ↔ plant relationship
+
+**Many-to-many, through explicit bindings.** There is no `node_id` on a plant.
+
+```text
+Node
+  exposes SensorCapability[]      declared in node.status
+  exposes ActuatorCapability[]    declared in node.status
+
+Plant
+  has SensorBinding[]             (node_id, sensor_id, point, kind, role)
+  has ActuatorBinding             0..1 - optional; absence is normal
+```
+
+Consequences of that shape:
+
+- **One Node may serve several plants.** A room temperature and light sensor is
+  bound as `advisory` by every plant in the room; each plant applies its own
+  thresholds to the same physical reading, because thresholds belong to the plant,
+  not to the sensor.
+- **One plant may consume measurements from several Nodes.** A soil probe on the
+  node in its pot, ambient conditions from a shared node, and a pump on a third
+  are one plant's bindings, not three plants.
+- **The actuator is optional.** A plant with no `ActuatorBinding` is a fully
+  supported monitoring plant, not a degraded one (SAFETY-018).
+- **A binding must reference a capability the Node actually declared.** The Hub
+  never assumes an undeclared capability exists.
+
+`measurements.point` defaults to `'default'`, so multi-probe and multi-depth
+deployments need no schema change
+([ADR-004](004-sqlite-hub-persistence-model.md),
+[ADR-017](017-extensible-measurement-model.md)).
+
+**None of this touches identity.** `node_id` remains the unit of authentication,
+of ACL scoping, and of topic ownership. A binding is Hub-side configuration and
+has no representation in the broker, in any credential, or in any topic - which is
+why introducing it required no change to anything above this section.
+
+### What identity is not, in V1
+
+- **Not authenticated cryptographically.** A password is a shared secret; anyone
+  who reads it can impersonate the Node. Adequate for a home LAN, inadequate
+  for anything else.
+- **Not attested.** There is no proof the firmware is genuine; signed firmware
+  is deferred.
+- **Not revocable at scale.** Revocation means editing the Mosquitto password
+  file and reloading.
+
+These are V1 limitations recorded deliberately. The upgrade path - per-Node
+X.509 certificates with TLS mutual auth - is an M13/M14 topic, and the
+`node_id`-as-username structure maps directly onto a certificate CN, so the
+ACL model survives that transition unchanged.
+
+## Alternatives considered
+
+**UUID as `node_id`.** Rejected: unreadable in a topic, in a log, and on a
+label stuck to a pot. Human-legible ids matter enormously during hardware
+bring-up.
+
+**Sequential ids assigned by the Hub** (`node-001`). Rejected: requires the
+Hub to be reachable during provisioning, and creates an allocation authority
+that must be consistent across reinstalls.
+
+**Full MAC as the id** (`node-a4c1f9e2b301`). Rejected: 18 characters of
+mostly-redundant hex; three bytes give 16.7 million values, ample for any
+plausible fleet, with collisions detectable at registration.
+
+**Shared MQTT credentials for all Nodes.** Rejected: it makes the ACL
+meaningless, since every Node could publish as any other. The per-Node
+account costs one line in a password file.
+
+**Registering Nodes only after operator approval** (rejecting telemetry from
+unknown Nodes). Rejected: it discards data during the window before someone
+notices, and the auto-registered-but-plantless state already prevents actuation.
+
+**Cloud-issued identity.** Rejected: the cloud is optional
+([ADR-003](003-hub-first-ownership-model.md)); identity cannot depend on it.
+
+## Consequences
+
+Positive:
+
+- Node ids are readable in topics, logs, the UI, and on a physical label.
+- The `%u` ACL makes the identity boundary real with one configuration line.
+- A newly appearing Node cannot water anything.
+- The schema already accommodates multi-plant and multi-probe Nodes.
+
+Negative, accepted:
+
+- Per-Node credentials mean per-Node provisioning; onboarding twenty Nodes
+  is twenty operations. M13 adds tooling; V1 has one Node.
+- MAC-derived ids can collide in principle (3 bytes). Detected at registration
+  and resolved by an operator override.
+- No cryptographic identity in V1, so the LAN is the trust boundary.
+
+## Risks
+
+- **An operator changes `node_id` after deployment**, orphaning history.
+  *Mitigation:* documented as a one-way decision; the API offers a Node
+  *rename* (display name) that is distinct from the id, so the common need does
+  not require the dangerous operation.
+- **Credentials leaking via a build-time config** if option (a) is used in
+  production. *Mitigation:* option (b) is the documented default for anything
+  beyond a bench, and `.env` is gitignored.
+- **ACL misconfiguration** silently granting broad access. *Mitigation:* M2-012
+  is an integration test asserting a Node account cannot publish to another
+  Node's topic.
+
+## Follow-up
+
+- M0-008 configures Mosquitto authentication and ACLs.
+- M1-002 implements `NodeId` and its grammar tests.
+- M2-012 tests ACL enforcement.
+- M4-003 implements auto-registration without plant attachment.
+- M9-004 implements NVS identity and serial provisioning.
+- M13-002 covers multi-Node onboarding tooling.

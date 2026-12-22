@@ -12,7 +12,7 @@
 //! gate would nullify SAFETY-003, SAFETY-004, and SAFETY-005 while looking
 //! perfectly reasonable in review, so the module exposes none.
 //!
-//! The **offline** evaluator an isolated device runs is a different, smaller
+//! The **offline** evaluator an isolated Node runs is a different, smaller
 //! function in a different, `no_std` crate: [`rhizo_policy::evaluate_offline`].
 //! The two are deliberately not merged - one has a database behind it and the
 //! other has 320 KB of RAM - and

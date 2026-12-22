@@ -38,7 +38,7 @@ Each entry shows its type, origin and verification separately.
 | Manual external watering | User, or a classified suspicion | Reported by you, or confirmed by you | `annotations` |
 | Suspected watering | Moisture detector | Suspected, or dismissed | `annotations`, or `watering_events` with mode `detected` |
 | Weather | User | Reported by you | `annotations` |
-| Other | User, or the Node event log | Reported by you, or recorded | `annotations`, `device_events` |
+| Other | User, or the Node event log | Reported by you, or recorded | `annotations`, `node_events` |
 
 - **Add an event** with the button, by clicking a time on a chart, or with the A
   key on a focused chart. Choose the type, time, accuracy, duration, water amount,
@@ -69,7 +69,7 @@ in which the command was valid. The amount is the Node's estimate.
 ### Adding an event type
 
 Types live in one place, the registry in
-[`event_types.rs`](../../crates/edge-controller/src/event_types.rs). Add an entry
+[`event_types.rs`](../../crates/hub/src/event_types.rs). Add an entry
 with an id, label, category, icon and details, and rebuild the Hub. Neither the
 database nor the dashboard needs a change: the dashboard reads
 `GET /api/v1/event-types` for names, form fields and icons. An icon or category it
@@ -81,7 +81,7 @@ dismissed, so a new type cannot present a guess as a fact.
 
 ### Suspected waterings
 
-Off by default. Set `RHIZO_EDGE__ANNOTATIONS__DETECT_WATERING=true` on the Hub. It
+Off by default. Set `RHIZO_HUB__ANNOTATIONS__DETECT_WATERING=true` on the Hub. It
 looks every five minutes for a sudden rise in soil moisture that lasts, and only
 writes a suspected event. It never waters, and nothing in the control path reads
 its events. It compares the 20 minutes before a rise with minutes 10 to 25 after
@@ -106,7 +106,7 @@ changed here.
 
 The dashboard can create, change and delete annotations, set the power mode and set
 names, and nothing else. Caddy passes `POST`, `PUT` and `DELETE` only for annotation paths and
-`PUT` for `/devices/{id}/power`, and `PATCH` for the names of the Hub, a Node or a
+`PUT` for `/nodes/{id}/power`, and `PATCH` for the names of the Hub, a Node or a
 Component, only for a loopback host name, and only when `Origin` is the dashboard
 itself. Bodies are limited to 16 KB. The Hub checks the origin again and answers a browser preflight only for
 `[api].cors_allowed_origins`. There is no login: anyone who can reach the port on
@@ -115,7 +115,7 @@ this computer can edit events and names and change the power mode.
 ## Using the dashboard
 
 - **Nodes.** All registered nodes stay selectable. The dashboard remembers
-  the selected ID in `rhizo-ui-device`. An explicit sleep announcement shows
+  the selected ID in `rhizo-ui-node`. An explicit sleep announcement shows
   Sleeping and the expected wake time when available. Last contact refers to
   the registry. Each measurement has its own timestamp and age. If the Hub is
   unreachable, the open page retains the last response and shows Unknown.
@@ -183,7 +183,7 @@ bash scripts/telemetry.sh stop
 
 [Compose](../../deploy/docker-compose.telemetry.yml) manages only Caddy and
 its static assets in a dedicated project. It connects to the existing
-`rhizo-edge_rhizo` network and resolves `edge-controller:8080`. Keep the
+`rhizo-edge_rhizo` network and resolves `hub:8080`. Keep the
 existing Hub and MQTT containers on this Docker daemon. Do not start the
 whole base Compose stack to run the dashboard. It includes a simulator.
 The dashboard starts none. Previously recorded simulator Nodes may still
@@ -193,10 +193,10 @@ Only the dashboard port is published on loopback. Caddy proxies same-origin
 GETs for the Node list, latest readings, history, series, timeline and exports,
 and writes for annotations, the power mode and names only. No Hub CORS change
 or extra host API port is needed. Keep any existing host API mapping on
-loopback. The Hub owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
+loopback. The Hub owns the `rhizo-edge_hub-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
 For a separate upstream check, run
-`curl -fsS http://127.0.0.1:18081/api/v1/devices`. An HTTP 502 indicates
+`curl -fsS http://127.0.0.1:18081/api/v1/nodes`. An HTTP 502 indicates
 an unavailable upstream. A 404 for history on a registered Node usually
 means the running Hub predates the Node history route.
 
@@ -204,7 +204,7 @@ means the running Hub predates the Node history route.
 
 A dashboard rebuild never rebuilds the Hub. Events, export and ranges over 24 hours
 need the current Hub. While this is a prototype, schema changes go straight into
-`migrations/edge/0001_initial.sql`, so the Hub refuses an older database with
+`migrations/hub/0001_initial.sql`, so the Hub refuses an older database with
 `migration 1 was previously applied but has been modified`. Add the missing
 tables and indexes to that database and record the new checksum, with Hub
 stopped and the volume backed up. Never clear the volume to get past the message.
@@ -267,7 +267,7 @@ local Compose API on port 8089, run from the repository root instead of the demo
 cd ui/rhizo-ui
 export PATH="$PATH:$PWD/target/tools"
 unset NO_COLOR
-RHIZO_UI_EDGE=http://127.0.0.1:8089 trunk serve --address 127.0.0.1 --port 18081
+RHIZO_UI_HUB=http://127.0.0.1:8089 trunk serve --address 127.0.0.1 --port 18081
 ```
 
 Select the Node at <http://127.0.0.1:18081/>. The URL is compiled into
@@ -277,9 +277,9 @@ for hardware.
 
 ## Data and limits
 
-Every 10 seconds the client reads `GET /api/v1/devices` and the selected
+Every 10 seconds the client reads `GET /api/v1/nodes` and the selected
 Node's `measurements/latest`. It also reads `measurements/series` with either
-`minutes=60` or RFC 3339 `start` and `end`, all under `/api/v1/devices/{id}/`.
+`minutes=60` or RFC 3339 `start` and `end`, all under `/api/v1/nodes/{id}/`.
 Long ranges refresh less often, at most every 5 minutes, and a finished fixed
 range is read once.
 
@@ -328,10 +328,10 @@ dashboard shows no thresholds and gives no watering advice.
 ## Focused checks
 
 ```bash
-cargo test --locked -p edge-controller --lib api::devices
-cargo test --locked -p edge-controller --lib api::series
-cargo test --locked -p edge-controller --lib api::annotations
-cargo test --locked -p edge-controller --lib watering_detector
+cargo test --locked -p rhizo-hub --lib api::nodes
+cargo test --locked -p rhizo-hub --lib api::series
+cargo test --locked -p rhizo-hub --lib api::annotations
+cargo test --locked -p rhizo-hub --lib watering_detector
 cargo test --locked -p rhizo-storage annotation
 cd ui/rhizo-ui
 cargo test --locked

@@ -4,7 +4,7 @@
 
 ## Context
 
-SAFETY-010's recovery procedure. Restarting the edge - at any point,
+SAFETY-010's recovery procedure. Restarting the Hub - at any point,
 including mid-dose - must never re-issue a completed command or double-count a
 watering event.
 
@@ -23,7 +23,7 @@ Reconcile in-flight commands and restore irrigation state on boot.
 
 ## Non-goals
 
-- Device-side recovery (M9-013).
+- Node-side recovery (M9-013).
 
 ## Dependencies
 
@@ -53,7 +53,7 @@ The recovery log is the operator's evidence; list counts, not a bare 'started'.
 ## Verification
 
 ```bash
-cargo test -p edge-controller startup::reconcile
+cargo test -p rhizo-hub startup::reconcile
 cargo test safety_010
 cargo test --test integration restart_mid_command
 ```
@@ -71,6 +71,6 @@ cargo test --test integration restart_mid_command
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/startup.rs
-crates/edge-controller/src/control/reconcile.rs
+crates/hub/src/startup.rs
+crates/hub/src/control/reconcile.rs
 ```

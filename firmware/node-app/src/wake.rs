@@ -1,9 +1,9 @@
 //! What one battery wake has done, and when it is finished (ADR-018 §5).
 //!
-//! [`crate::power::WakeCycle`] decides whether the device *may* sleep. This
+//! [`crate::power::WakeCycle`] decides whether the Node *may* sleep. This
 //! module decides whether it has *finished*, and keeps the evidence that makes
 //! wake-up reliability measurable: [`WakeLog`] lives in RTC memory and counts
-//! wakes across sleeps, including the ones the edge never heard from.
+//! wakes across sleeps, including the ones the Hub never heard from.
 //!
 //! None of it is a safety input. A lost or corrupt log restarts the counters.
 #[allow(unused_imports)]
@@ -126,7 +126,7 @@ impl WakeWork {
         }
     }
 
-    /// Battery mode was just switched on in a running device: the next sleep
+    /// Battery mode was just switched on in a running Node: the next sleep
     /// waits for one fresh reading.
     pub fn restart(&mut self, now_ms: u64) {
         self.sent = false;
@@ -185,16 +185,16 @@ impl WakeWork {
         !self.sent
     }
 
-    /// Whether the wake has done everything it woke for. `edge_answered` is
-    /// that the edge has synchronised the clock, so it has seen this wake and
-    /// had its chance to send work; `owes_edge` that a result or buffered
+    /// Whether the wake has done everything it woke for. `hub_answered` is
+    /// that the Hub has synchronised the clock, so it has seen this wake and
+    /// had its chance to send work; `owes_hub` that a result or buffered
     /// history still waits for its acknowledgement.
     #[must_use]
-    pub fn finished(&self, now_ms: u64, edge_answered: bool, owes_edge: bool) -> bool {
+    pub fn finished(&self, now_ms: u64, hub_answered: bool, owes_hub: bool) -> bool {
         self.acked
             && self.unacked.is_empty()
-            && edge_answered
-            && !owes_edge
+            && hub_answered
+            && !owes_hub
             && now_ms.saturating_sub(self.last_activity_ms) >= SETTLE_MS
     }
 
@@ -240,7 +240,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_wake_finishes_only_after_delivery_an_edge_answer_and_quiet() {
+    fn a_wake_finishes_only_after_delivery_a_hub_answer_and_quiet() {
         let mut work = WakeWork::new(WakeLog::default(), None);
         work.wifi_up(900);
         work.session_up(1_000);
@@ -252,7 +252,7 @@ mod tests {
         work.acknowledged(8, 1_300);
         assert!(!work.finished(1_300 + SETTLE_MS - 1, true, false));
         assert!(work.finished(1_300 + SETTLE_MS, true, false));
-        assert!(!work.finished(60_000, false, false), "the edge is silent");
+        assert!(!work.finished(60_000, false, false), "the Hub is silent");
         assert!(!work.finished(60_000, true, true), "a result is owed");
         work.activity(5_000);
         assert!(!work.finished(5_100, true, false), "a message just arrived");

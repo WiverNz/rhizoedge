@@ -8,20 +8,20 @@ marked "exists" are in the code. Terms: [glossary](../glossary.md).
 | Part | Question | Owner | Today |
 |---|---|---|---|
 | Hardware catalog | What is a SEN0601? | Repository file | Spread over three places |
-| Device registry | Which Nodes do I know? | Hub, table `devices` | Exists |
-| Device manifest | What does this Node have? | Node | Partly: `capabilities` in `device.status` |
+| Node registry | Which Nodes do I know? | Hub, table `nodes` | Exists |
+| Node manifest | What does this Node have? | Node | Partly: `capabilities` in `node.status` |
 | Component identity | Which one is it? | Node: `sensor_id`, `actuator_id` | Exists |
 | Component capabilities | What can it measure or do? | Node, checked by the Hub | Exists for kinds and points |
 | Runtime state | Is it working now? | Node | Exists: `present`, `healthy`, `errors` |
 | Telemetry schema | Units and ranges | MQTT contract, `KindSpec` | Exists |
-| Configuration schema | What can be set, in which range? | MQTT contract | Fixed fields of `device.config` |
+| Configuration schema | What can be set, in which range? | MQTT contract | Fixed fields of `node.config` |
 | Supported commands | What may be offered? | Node | Missing |
 | Custom name | What does the user call it? | Hub | Exists since 2026-12-22 |
 
 ```mermaid
 flowchart LR
   C[Hardware catalog<br/>in the repository] -->|model key| F[Firmware adapter table]
-  C -->|model key| H[Hub]
+  C -->|model key| H[Hub program]
   C -->|bench_type| B[Bench Wiring drawings]
   F --> N[Node]
   N -->|manifest and state| H
@@ -82,9 +82,9 @@ Consequences:
 
 ## Manifest on the wire
 
-The manifest extends `device.status` instead of adding a second retained
+The manifest extends `node.status` instead of adding a second retained
 document. One message keeps one ordering rule and one retained copy. Proposed
-optional fields are in the [contracts](../protocol/device-management-proposals.md#manifest-fields).
+optional fields are in the [contracts](../protocol/node-management-proposals.md#manifest-fields).
 
 ## Versions and compatibility
 
@@ -100,7 +100,7 @@ Two rules keep the UI dynamic without giving control away:
 
 1. **Display is generic, control is not.** Any declared measurement can be
    shown. A new action needs its own reviewed command, limits, failure behaviour
-   and tests ([extensibility](../DEVICE_EXTENSIBILITY.md)).
+   and tests ([extensibility](../NODE_EXTENSIBILITY.md)).
 2. **A manifest is a claim, not a permission.** A Node can lie about itself.
    Bindings, roles and safety checks stay on the Hub, compiled limits on the Node.
 

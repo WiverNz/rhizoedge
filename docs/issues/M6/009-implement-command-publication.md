@@ -9,7 +9,7 @@ retained command would be redelivered on every reconnect indefinitely.
 
 ## Goal
 
-Publish commands to devices correctly.
+Publish commands to Nodes correctly.
 
 ## Scope
 
@@ -48,7 +48,7 @@ so what is published is exactly what was recorded.
 ## Verification
 
 ```bash
-cargo test -p edge-controller command::publish
+cargo test -p rhizo-hub command::publish
 cargo test --test integration no_retained_commands
 ```
 
@@ -66,5 +66,5 @@ cargo test --test integration no_retained_commands
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/publish.rs
+crates/hub/src/control/publish.rs
 ```

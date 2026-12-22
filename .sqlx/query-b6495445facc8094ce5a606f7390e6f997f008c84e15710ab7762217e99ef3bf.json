@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO replay_progress(node_id,boot_id,through_node_seq,complete,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(node_id,boot_id) DO UPDATE SET through_node_seq=CASE WHEN excluded.through_node_seq IS NULL THEN through_node_seq WHEN through_node_seq IS NULL THEN excluded.through_node_seq ELSE max(through_node_seq,excluded.through_node_seq) END,complete=max(complete,excluded.complete),updated_at=excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "b6495445facc8094ce5a606f7390e6f997f008c84e15710ab7762217e99ef3bf"
+}

@@ -3,17 +3,17 @@
 **/target/
 *.pdb
 
-# Local edge database and runtime state
+# Local Hub database and runtime state
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
 /data/
 /deploy/**/data/
 
-# The device simulator's NVS-equivalent state file, and the copies its
+# The Node simulator's NVS-equivalent state file, and the copies its
 # fail-closed path sets aside. Runtime state, like the database above: it
-# records what a particular device did, and committing one would hand every
-# clone another device's deduplication ring and spent budget.
+# records what a particular Node did, and committing one would hand every
+# clone another Node's deduplication ring and spent budget.
 *.state.json
 *.state.json.corrupt
 *.state.json.tmp

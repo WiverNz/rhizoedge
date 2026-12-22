@@ -56,24 +56,24 @@ impl<'de> Deserialize<'de> for EventKind {
 #[serde(tag = "detail_type", rename_all = "snake_case")]
 pub enum EventDetail {
     Watering {
-        /// The plant the dose was delivered to, as the **device** understood it.
+        /// The plant the dose was delivered to, as the **Node** understood it.
         ///
-        /// A replayed dose has to name its own subject. The edge otherwise has
+        /// A replayed dose has to name its own subject. The Hub otherwise has
         /// to infer ownership from the actuator bindings that exist *at replay
         /// time*, which is a different fact from the one that was true when the
         /// water went into the pot: bindings can be edited, moved, or deleted
-        /// while a device is isolated, and the budget would then be charged to
+        /// while a Node is isolated, and the budget would then be charged to
         /// whichever plant happens to be bound now. That misattribution is
         /// unsafe in both directions at once - the plant that really was watered
         /// keeps a clean budget and may be watered again, and a plant that was
         /// never touched is charged for water it did not receive.
         ///
-        /// The device already knows the answer: `evaluate_offline` runs against
+        /// The Node already knows the answer: `evaluate_offline` runs against
         /// exactly one `OfflinePolicy`, and that policy names its `plant_id`.
         /// Carrying it costs one optional field.
         ///
-        /// `None` only for a v1 device published before this field existed. The
-        /// edge falls back to binding-based attribution for those and says so.
+        /// `None` only for a v1 Node published before this field existed. The
+        /// Hub falls back to binding-based attribution for those and says so.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plant_id: Option<SensorId>,
         /** Applied policy. */
@@ -114,8 +114,8 @@ pub enum EventDetail {
 pub struct BufferedEvent {
     /** Stable replay id. */
     pub event_id: EventId,
-    /** Device sequence. */
-    pub device_seq: u64,
+    /** Node sequence. */
+    pub node_seq: u64,
     /** Buffer tier. */
     pub tier: EventTier,
     /** Event kind. */
@@ -124,13 +124,13 @@ pub struct BufferedEvent {
     pub monotonic_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Optional synced wall time. */
-    pub device_time_ms: Option<UtcMillis>,
+    pub node_time_ms: Option<UtcMillis>,
     /** Typed details. */
     pub detail: EventDetail,
 }
-/// Batch of live or replayed device events.
+/// Batch of live or replayed Node events.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct DeviceEventBatch {
+pub struct NodeEventBatch {
     /** Replay marker. */
     pub replay: bool,
     #[serde(default)]
@@ -138,84 +138,84 @@ pub struct DeviceEventBatch {
     pub complete: bool,
     /** Events. */
     pub events: Vec<BufferedEvent>,
-    /// Where this batch sits in the sender's buffer (§5.13). Absent from devices
+    /// Where this batch sits in the sender's buffer (§5.13). Absent from Nodes
     /// built before it existed, which keep the older acknowledgement rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<ReplayPrefix>,
 }
 
-/// Where a replay batch starts, so the edge can acknowledge a buffer whose
+/// Where a replay batch starts, so the Hub can acknowledge a buffer whose
 /// beginning it never saw (protocol §5.13).
 ///
-/// A device deletes events once an edge acknowledges them, and `device_seq`
+/// A Node deletes events once a Hub acknowledges them, and `node_seq`
 /// continues across reboots. Its buffer therefore usually starts above 0, and
-/// an edge whose database was replaced cannot learn from the events alone that
+/// a Hub whose database was replaced cannot learn from the events alone that
 /// nothing is missing below them. Without this it never acknowledges, and the
-/// device replays for ever.
+/// Node replays for ever.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayPrefix {
-    /// Every event at or below this was acknowledged by an edge and is no longer
+    /// Every event at or below this was acknowledged by a Hub and is no longer
     /// held. `None` if nothing has been acknowledged yet.
     #[serde(default)]
-    pub acked_through_device_seq: Option<u64>,
+    pub acked_through_node_seq: Option<u64>,
     /// Every event at or below this is acknowledged or in an earlier batch of
     /// this replay. Events that were evicted are reported by a gap marker. `None`
-    /// if this batch starts the device's history.
+    /// if this batch starts the Node's history.
     #[serde(default)]
-    pub after_device_seq: Option<u64>,
+    pub after_node_seq: Option<u64>,
 }
 
 impl ReplayPrefix {
     /// Whether the claims fit together and fit the batch they describe.
     #[must_use]
     pub fn consistent_with(&self, events: &[BufferedEvent]) -> bool {
-        let ordered = match (self.acked_through_device_seq, self.after_device_seq) {
+        let ordered = match (self.acked_through_node_seq, self.after_node_seq) {
             (Some(acked), Some(after)) => after >= acked,
             (Some(_), None) => false,
             (None, _) => true,
         };
-        let first = events.iter().map(|e| e.device_seq).min();
+        let first = events.iter().map(|e| e.node_seq).min();
         ordered
             && first
-                .zip(self.after_device_seq)
+                .zip(self.after_node_seq)
                 .is_none_or(|(first, after)| first > after)
     }
 }
 
-/// Cumulative acknowledgement of replayed history (edge → device).
+/// Cumulative acknowledgement of replayed history (Hub → Node).
 ///
-/// The transport primitive behind protocol §5.4's "a device MUST retain
-/// replayed events until the edge acknowledges them". Without it that rule has
-/// no mechanism: QoS 1 gives the device the *broker's* acknowledgement, and the
-/// broker acks a message the edge may never have committed.
+/// The transport primitive behind protocol §5.4's "a Node MUST retain
+/// replayed events until the Hub acknowledges them". Without it that rule has
+/// no mechanism: QoS 1 gives the Node the *broker's* acknowledgement, and the
+/// broker acks a message the Hub may never have committed.
 ///
 /// # Cumulative, not a list of ids
 ///
 /// A prefix acknowledgement rather than an array of `event_id` values because it
 /// is bounded on the wire whatever the buffer holds, is naturally idempotent, is
-/// cheap for a device with kilobytes of RAM to apply, and matches the replay it
-/// acknowledges - which is emitted in `device_seq` order, so every batch the
-/// edge can have persisted is a prefix.
+/// cheap for a Node with kilobytes of RAM to apply, and matches the replay it
+/// acknowledges - which is emitted in `node_seq` order, so every batch the
+/// Hub can have persisted is a prefix.
 ///
 /// # What it asserts
 ///
-/// > The edge has **durably committed** every replayed event for this
-/// > `boot_id` up to and including `through_device_seq`.
+/// > The Hub has **durably committed** every replayed event for this
+/// > `boot_id` up to and including `through_node_seq`.
 ///
 /// Durably: the acknowledgement is published *after* the persistence
 /// transaction commits, never before. An acknowledgement sent on receipt would
-/// license the device to delete history the edge is about to lose.
+/// license the Node to delete history the Hub is about to lose.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct EventAck {
     /// The boot whose replay is being acknowledged.
     ///
-    /// Echoed from the envelope of the replay batch. A device MUST ignore an
+    /// Echoed from the envelope of the replay batch. A Node MUST ignore an
     /// acknowledgement naming any other boot: a delayed acknowledgement from a
     /// previous run says nothing about the history this run is holding, and
     /// acting on it would delete unacknowledged events.
     pub boot_id: BootId,
-    /// The highest `device_seq` the edge has durably committed.
-    pub through_device_seq: u64,
+    /// The highest `node_seq` the Hub has durably committed.
+    pub through_node_seq: u64,
 }
 
 /// Event batch structural failure.
@@ -223,7 +223,7 @@ pub struct EventAck {
 pub enum EventBatchError {
     DuplicateEventId,
 }
-impl DeviceEventBatch {
+impl NodeEventBatch {
     /** Rejects duplicate ids within one batch. */
     pub fn validate(&self) -> Result<(), EventBatchError> {
         for (i, e) in self.events.iter().enumerate() {
@@ -245,16 +245,16 @@ mod tests {
     use uuid::Uuid;
     #[test]
     fn gap_detail_and_optional_wall_time_round_trip() {
-        let batch = DeviceEventBatch {
+        let batch = NodeEventBatch {
             replay: true,
             complete: false,
             events: vec![BufferedEvent {
                 event_id: EventId::from_uuid(Uuid::nil()),
-                device_seq: 4,
+                node_seq: 4,
                 tier: EventTier::Audit,
                 kind: EventKind::HistoryGap,
                 monotonic_ms: 99,
-                device_time_ms: None,
+                node_time_ms: None,
                 detail: EventDetail::Gap {
                     from_seq: 1,
                     to_seq: 3,
@@ -263,29 +263,29 @@ mod tests {
                 },
             }],
             prefix: Some(ReplayPrefix {
-                acked_through_device_seq: Some(0),
-                after_device_seq: Some(0),
+                acked_through_node_seq: Some(0),
+                after_node_seq: Some(0),
             }),
         };
         let json = serde_json::to_string(&batch).unwrap();
-        let decoded: DeviceEventBatch = serde_json::from_str(&json).unwrap();
+        let decoded: NodeEventBatch = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded, batch);
         assert!(!decoded.complete);
-        assert!(decoded.events[0].device_time_ms.is_none());
+        assert!(decoded.events[0].node_time_ms.is_none());
     }
     #[test]
     fn duplicate_event_id_rejected() {
         let e = BufferedEvent {
             event_id: EventId::from_uuid(Uuid::nil()),
-            device_seq: 1,
+            node_seq: 1,
             tier: EventTier::Audit,
             kind: EventKind::PolicyActivated,
             monotonic_ms: 1,
-            device_time_ms: None,
+            node_time_ms: None,
             detail: EventDetail::PolicyActivated { policy_version: 1 },
         };
         assert_eq!(
-            DeviceEventBatch {
+            NodeEventBatch {
                 replay: true,
                 complete: true,
                 events: vec![e.clone(), e],
@@ -298,21 +298,21 @@ mod tests {
     #[test]
     fn a_batch_without_a_prefix_still_decodes_and_prefixes_are_checked() {
         let old = r#"{"replay":true,"complete":true,"events":[]}"#;
-        let decoded: DeviceEventBatch = serde_json::from_str(old).unwrap();
+        let decoded: NodeEventBatch = serde_json::from_str(old).unwrap();
         assert_eq!(decoded.prefix, None);
         assert!(!serde_json::to_string(&decoded).unwrap().contains("prefix"));
         let event = |seq| BufferedEvent {
             event_id: EventId::from_uuid(Uuid::nil()),
-            device_seq: seq,
+            node_seq: seq,
             tier: EventTier::Audit,
             kind: EventKind::PolicyActivated,
             monotonic_ms: 1,
-            device_time_ms: None,
+            node_time_ms: None,
             detail: EventDetail::PolicyActivated { policy_version: 1 },
         };
         let prefix = |acked, after| ReplayPrefix {
-            acked_through_device_seq: acked,
-            after_device_seq: after,
+            acked_through_node_seq: acked,
+            after_node_seq: after,
         };
         assert!(prefix(Some(0), Some(0)).consistent_with(&[event(1)]));
         assert!(prefix(None, None).consistent_with(&[event(0)]));

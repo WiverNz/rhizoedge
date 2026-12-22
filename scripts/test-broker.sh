@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run a command against a throwaway Mosquitto, never the one a real Edge uses.
+# Run a command against a throwaway Mosquitto, never the one a real Hub uses.
 #
-#     ./scripts/test-broker.sh cargo test -p edge-controller --test integration
+#     ./scripts/test-broker.sh cargo test -p rhizo-hub --test integration
 #
 # The broker has the repository's accounts and ACLs, its own container and a
 # random loopback port, and is removed afterwards. Needs .env and

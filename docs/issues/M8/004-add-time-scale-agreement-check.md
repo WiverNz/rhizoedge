@@ -14,7 +14,7 @@ Fail loudly at startup when services disagree about time.
 
 ## Scope
 
-- Both the edge and simulator read the scale from one Compose variable
+- Both the Hub and simulator read the scale from one Compose variable
 - Each reports its scale at startup and via an endpoint
 - The scenario runner asserts agreement before running anything
 - A mismatch fails immediately with a clear message
@@ -64,6 +64,6 @@ curl -s localhost:8080/api/v1/overview | jq .time_scale
 
 ```text
 deploy/docker-compose.test.yml
-crates/edge-controller/src/api/overview.rs
+crates/hub/src/api/overview.rs
 test/scenarios/runner.rs
 ```

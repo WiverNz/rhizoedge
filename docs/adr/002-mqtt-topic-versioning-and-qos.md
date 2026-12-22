@@ -20,14 +20,14 @@ are detected.
 ### Topic grammar
 
 ```text
-rhizo/v1/devices/{device_id}/telemetry          batch of typed measurements
-rhizo/v1/devices/{device_id}/actuator           actuator state
-rhizo/v1/devices/{device_id}/events             buffered/offline event replay
-rhizo/v1/devices/{device_id}/status             retained
-rhizo/v1/devices/{device_id}/config             retained
-rhizo/v1/devices/{device_id}/policy             retained - offline policy
-rhizo/v1/devices/{device_id}/commands/{water|tare|calibrate}
-rhizo/v1/devices/{device_id}/commands/result
+rhizo/v1/nodes/{node_id}/telemetry          batch of typed measurements
+rhizo/v1/nodes/{node_id}/actuator           actuator state
+rhizo/v1/nodes/{node_id}/events             buffered/offline event replay
+rhizo/v1/nodes/{node_id}/status             retained
+rhizo/v1/nodes/{node_id}/config             retained
+rhizo/v1/nodes/{node_id}/policy             retained - offline policy
+rhizo/v1/nodes/{node_id}/commands/{water|tare|calibrate}
+rhizo/v1/nodes/{node_id}/commands/result
 ```
 
 > **Revised 2026-08-26, before M1 implementation.** The original four telemetry
@@ -35,7 +35,7 @@ rhizo/v1/devices/{device_id}/commands/result
 > `telemetry` topic plus a separate `actuator` state topic
 > ([ADR-017](017-extensible-measurement-model.md)), and two topics were added for
 > offline autonomy: retained `policy` and Node→Hub `events`
-> ([ADR-015](015-device-offline-autonomy.md)). Nothing was deployed at the time
+> ([ADR-015](015-node-offline-autonomy.md)). Nothing was deployed at the time
 > of the change, so no compatibility was owed - see
 > [versioning-policy.md](../protocol/versioning-policy.md) §pre-implementation.
 
@@ -43,10 +43,10 @@ rhizo/v1/devices/{device_id}/commands/result
   subscribe to both `rhizo/v1/#` and `rhizo/v2/#` during a migration, and lets a
   v1-only Node coexist with v2 Nodes on the same broker indefinitely. A
   payload-only version would force every consumer to parse before it can route.
-- **`device_id` before the message kind.** This orders the tree by the thing that
+- **`node_id` before the message kind.** This orders the tree by the thing that
   has an owner and a lifecycle. It makes per-Node ACLs in Mosquitto a simple
-  prefix rule (`topic readwrite rhizo/v1/devices/%u/#`), which is what makes
-  per-Node credentials practical in [ADR-012](012-device-identity-and-provisioning.md).
+  prefix rule (`topic readwrite rhizo/v1/nodes/%u/#`), which is what makes
+  per-Node credentials practical in [ADR-012](012-node-identity-and-provisioning.md).
 - **`commands/result` is a single topic**, not one per command type. Results are
   correlated by `command_id`, not by topic, so the Hub subscribes once.
 - **One batched `telemetry` topic**, not one per measurement kind. A new kind
@@ -134,10 +134,10 @@ Every payload is an envelope with a typed `data` field:
   "v": 1,
   "kind": "telemetry.batch",
   "message_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a20",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "boot_id": "018fd6b0-1122-7000-8000-aabbccddeeff",
   "sequence": 81273,
-  "device_time_ms": 1756121400000,
+  "node_time_ms": 1756121400000,
   "clock_synced": true,
   "data": {
     "batch_id": "018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a21",
@@ -163,14 +163,14 @@ The current exhaustive envelope and payload contract is maintained in
 - **`boot_id`** is generated fresh at every Node boot. Together with
   `sequence` it distinguishes "sequence 5 from this boot" from "sequence 5 from
   the boot before the power cut", which a bare sequence number cannot do.
-- **`device_id` is duplicated** in the payload even though the topic carries it.
+- **`node_id` is duplicated** in the payload even though the topic carries it.
   A mismatch means misrouting or a spoofing attempt, and the message is rejected.
-- **`clock_synced`** tells the Hub whether `device_time_ms` means anything and
+- **`clock_synced`** tells the Hub whether `node_time_ms` means anything and
   drives the SAFETY-002 refusal path in [ADR-013](013-clock-and-time-semantics.md).
 
 ### Deduplication contract
 
-The consumer deduplicates on `message_id` alone. `(device_id, boot_id, sequence)`
+The consumer deduplicates on `message_id` alone. `(node_id, boot_id, sequence)`
 is used only for gap and regression detection, never for dedup, because a Node
 that reboots mid-second could legitimately reuse a sequence value while
 `message_id` remains globally unique.
@@ -199,10 +199,10 @@ it makes broker configuration part of the safety argument. Application-level
 `expires_at` checked on the Node is auditable, works on any broker, and is
 identical in the simulator.
 
-**Version in the payload only** (`rhizo/devices/...` + `"v": 1`). Rejected:
+**Version in the payload only** (`rhizo/nodes/...` + `"v": 1`). Rejected:
 forces parse-before-route and makes mixed-version fleets harder.
 
-**Flat topics** (`rhizo/v1/telemetry/soil/{device_id}`). Rejected: breaks the
+**Flat topics** (`rhizo/v1/telemetry/soil/{node_id}`). Rejected: breaks the
 one-prefix-per-Node ACL rule that makes per-Node credentials cheap.
 
 **Protobuf or CBOR payloads.** Rejected for V1: JSON is debuggable with
@@ -215,7 +215,7 @@ behind the same types (M14).
 
 Positive:
 
-- One subscription pattern (`rhizo/v1/devices/+/#`) covers everything the Hub
+- One subscription pattern (`rhizo/v1/nodes/+/#`) covers everything the Hub
   needs, and per-Node ACLs are a one-line Mosquitto rule.
 - The "no retained commands, no persistent sessions" pair makes the stale-command
   failure mode structurally impossible rather than merely handled.
@@ -239,7 +239,7 @@ Negative, accepted:
 - **Node id spoofing on a shared broker.** A Node authenticating as `A` could
   publish as `B` if ACLs were misconfigured. *Mitigation:* Mosquitto ACL pattern
   `%u` ties the topic prefix to the authenticated username, plus the Hub's
-  topic/payload `device_id` consistency check. Issue M0-008.
+  topic/payload `node_id` consistency check. Issue M0-008.
 
 ## Follow-up
 

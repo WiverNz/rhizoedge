@@ -5,7 +5,7 @@
 Accepted - 2026-08-26. Contract in M1, storage in M3, thresholds in M5.
 
 **Amends [ADR-002](002-mqtt-topic-versioning-and-qos.md)** (telemetry topics)
-and **[ADR-004](004-sqlite-edge-persistence-model.md)** (the `measurements`
+and **[ADR-004](004-sqlite-hub-persistence-model.md)** (the `measurements`
 table shape).
 
 ## Context
@@ -136,7 +136,7 @@ deployed and no compatibility is owed. See §Protocol version below.
 ```sql
 CREATE TABLE measurements (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    device_id      TEXT NOT NULL REFERENCES devices(device_id),
+    node_id      TEXT NOT NULL REFERENCES nodes(node_id),
     sensor_id      TEXT,
     point          TEXT NOT NULL DEFAULT 'default',
     kind           TEXT NOT NULL,          -- MeasurementKind, snake_case
@@ -145,13 +145,13 @@ CREATE TABLE measurements (
     unit           TEXT NOT NULL,
     quality        TEXT NOT NULL,
     calibration_ref TEXT,
-    received_at    INTEGER NOT NULL,       -- edge clock, AUTHORITATIVE
-    device_time_ms INTEGER,                -- advisory
+    received_at    INTEGER NOT NULL,       -- hub clock, AUTHORITATIVE
+    node_time_ms INTEGER,                -- advisory
     boot_id        TEXT,
     sequence       INTEGER,
     batch_id       TEXT NOT NULL           -- groups one sampling cycle
 );
-CREATE INDEX idx_meas_lookup ON measurements(device_id, point, kind, received_at DESC);
+CREATE INDEX idx_meas_lookup ON measurements(node_id, point, kind, received_at DESC);
 CREATE INDEX idx_meas_time   ON measurements(received_at);
 CREATE INDEX idx_meas_batch  ON measurements(batch_id);
 ```
@@ -160,7 +160,7 @@ The safety-critical query stays a single index seek:
 
 ```sql
 SELECT value_num, quality, received_at FROM measurements
-WHERE device_id=?1 AND point=?2 AND kind=?3
+WHERE node_id=?1 AND point=?2 AND kind=?3
 ORDER BY received_at DESC LIMIT 1;
 ```
 
@@ -172,7 +172,7 @@ that is ~1 700 rows/Node/day, ~630 k/Node/year, tens of megabytes with
 indexes. SQLite is entirely comfortable there, and M13's hourly downsampling
 bounds it further.
 
-Cloud PostgreSQL mirrors the shape, partitioned by `edge_id` as before
+Cloud PostgreSQL mirrors the shape, partitioned by `hub_id` as before
 ([ADR-005](005-cloud-event-model-and-idempotency.md)).
 
 ### Fertilisation: events are not measurements
@@ -275,7 +275,7 @@ Negative, accepted:
 ## Follow-up
 
 - [docs/protocol/mqtt-v1.md](../protocol/mqtt-v1.md) §5 - the normative payloads.
-- [ADR-004](004-sqlite-edge-persistence-model.md) - schema revision.
+- [ADR-004](004-sqlite-hub-persistence-model.md) - schema revision.
 - [ADR-016](016-plant-binding-and-policy-model.md) - how plants consume kinds.
 - M1 implements the kinds, specs, and batch payload; M3 the narrow table; M5 the
   per-kind thresholds; M10 real sensors producing new kinds.

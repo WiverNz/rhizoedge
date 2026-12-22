@@ -113,7 +113,7 @@ impl LeakLockout {
 /// The ordered veto. `None` means every check passed.
 ///
 /// Every step refuses, so order never decides *whether* the gate refuses -
-/// only *which* reason it answers. That reason is not cosmetic: the edge
+/// only *which* reason it answers. That reason is not cosmetic: the Hub
 /// persists it, and [`is_auto_clearable`] of the persisted reason decides
 /// whether the lockout may lift by itself. A transient reason answered ahead
 /// of a sticky one therefore erases the sticky one, which is why a silent leak
@@ -172,7 +172,7 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
         return Some(LockoutReason::Uncertain);
     }
 
-    // Step 4 (SAFETY-016). A device that autonomously watered ninety seconds
+    // Step 4 (SAFETY-016). A Node that autonomously watered ninety seconds
     // before reconnecting has that dose in its buffer, not yet in the budget.
     if inputs.reconciling {
         return Some(LockoutReason::Uncertain);
@@ -203,7 +203,7 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
 
     // Steps 8-13 are the sensor-health checks, and the only ones `manual` skips.
     if !inputs.mode.skips_sensor_health() {
-        // SAFETY-017's edge half. Requirements are declared by binding role, not
+        // SAFETY-017's Hub half. Requirements are declared by binding role, not
         // inferred: a plant that never bound a scale is unaffected by the
         // absence of one, and a plant that declared pot weight `required` does
         // not water while its scale is silent.
@@ -226,7 +226,7 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
                 if !sample.is_valid() {
                     return Some(LockoutReason::SensorFault);
                 }
-                // `received_at`, never `device_time_ms`: a device with a
+                // `received_at`, never `node_time_ms`: a Node with a
                 // backwards clock must not be able to make stale data look
                 // fresh. The threshold comes from the telemetry cadence and the
                 // plant's own policy, and from no power field.
@@ -261,11 +261,11 @@ pub fn safety_gate(inputs: &IrrigationInputs<'_>) -> Option<LockoutReason> {
 /// authorise automatic watering on day-old soil data.
 ///
 /// Three hours is `max_sample_age_seconds` evaluated at the slowest cadence the
-/// edge will ever configure: `DeviceConfig::validate` accepts
+/// Hub will ever configure: `NodeConfig::validate` accepts
 /// `telemetry_interval_seconds` in `10..=3600`, and `3 x 3600 s` is three
 /// hours. No correctly resolved limit can exceed it, so clamping here can only
 /// ever catch a mistake - never tighten a legitimate configuration.
-/// `edge-controller`'s `the_domain_ceiling_matches_the_slowest_configurable_cadence`
+/// `rhizo-hub`'s `the_domain_ceiling_matches_the_slowest_configurable_cadence`
 /// fails if the two ever drift apart.
 pub const MAX_FRESHNESS_SECONDS: i64 = 3 * 60 * 60;
 
@@ -296,7 +296,7 @@ pub(crate) mod fixture {
     use crate::profile::SoilSample;
     use crate::state::IrrigationState;
     use chrono::{DateTime, Duration, TimeZone, Utc};
-    use rhizo_mqtt_contract::DeviceId;
+    use rhizo_mqtt_contract::NodeId;
     use rhizo_mqtt_contract::payload::{ActuatorKind, SensorId};
 
     pub fn now() -> DateTime<Utc> {
@@ -312,7 +312,7 @@ pub(crate) mod fixture {
         pub pre_dose: SoilSample,
         pub actuator: ActuatorBinding,
         pub bindings: Vec<SensorBinding>,
-        /// The resolved control-freshness limit, as the edge adapter would have
+        /// The resolved control-freshness limit, as the Hub adapter would have
         /// narrowed it. The default is the 15-minute floor.
         pub control_max_age: Duration,
         /// The resolved reservoir-freshness limit.
@@ -334,7 +334,7 @@ pub(crate) mod fixture {
                     received_at: now() - Duration::minutes(30),
                 },
                 actuator: ActuatorBinding {
-                    device_id: DeviceId::parse("plant-node-01").unwrap(),
+                    node_id: NodeId::parse("node-01").unwrap(),
                     actuator_id: SensorId::parse("pump-0").unwrap(),
                     kind: ActuatorKind::IrrigationPump,
                 },
@@ -383,7 +383,7 @@ pub(crate) mod fixture {
                 last_cycle_completed_at: None,
                 wait_until: None,
                 auto_watering_enabled: true,
-                device_online: true,
+                node_online: true,
                 dry_duration: Duration::minutes(45),
                 reconciling: false,
                 required_inputs: &self.required,
@@ -427,7 +427,7 @@ mod safety_gate {
     }
 
     /// SAFETY-006's first half: the cap refuses before a dose is chosen, and a
-    /// total the edge cannot read refuses too.
+    /// total the Hub cannot read refuses too.
     #[test]
     fn the_daily_cap_blocks() {
         let scene = Scene::default();
@@ -735,7 +735,7 @@ mod safety_gate {
         ];
 
         /// SAFETY-003 with F-060-41: a silent leak sensor does not displace a
-        /// latched lockout, in any mode. The gate's answer is what the edge
+        /// latched lockout, in any mode. The gate's answer is what the Hub
         /// persists, so answering `Uncertain` here would erase the latch.
         #[test]
         fn safety_003_an_unknown_signal_does_not_displace_a_sticky_lockout() {
@@ -977,7 +977,7 @@ mod safety_gate {
             assert_eq!(answer(&[], &lapsed), None);
         }
 
-        /// A device's `clock_unsynced` hold is a hold like any other.
+        /// A Node's `clock_unsynced` hold is a hold like any other.
         #[test]
         fn a_clock_unsynced_hold_and_a_latch_are_independent() {
             let held = [
@@ -1286,7 +1286,7 @@ mod safety_gate {
             assert_eq!(safety_gate(&scene.inputs()), None);
         }
 
-        /// SAFETY-017's edge half, and its converse.
+        /// SAFETY-017's Hub half, and its converse.
         #[test]
         fn required_measurements_block_and_an_undeclared_one_does_not() {
             let scene = Scene::default();
@@ -1332,12 +1332,12 @@ mod safety_gate {
             assert_eq!(safety_gate(&scene.inputs()), Some(LockoutReason::StaleData));
         }
 
-        /// SAFETY-005: the age is measured from **edge receipt**, so a device
+        /// SAFETY-005: the age is measured from **Hub receipt**, so a Node
         /// clock running hours ahead changes nothing at all. `SoilSample`
-        /// carries only `received_at`; there is deliberately no device timestamp
+        /// carries only `received_at`; there is deliberately no Node timestamp
         /// for the gate to prefer.
         #[test]
-        fn a_wrong_device_clock_changes_nothing() {
+        fn a_wrong_node_clock_changes_nothing() {
             let mut scene = Scene::default();
             scene.soil.received_at = now() - Duration::hours(4);
             assert_eq!(safety_gate(&scene.inputs()), Some(LockoutReason::StaleData));
@@ -1345,9 +1345,9 @@ mod safety_gate {
 
         /// ADR-018 §7: no power field reaches the control-freshness threshold.
         /// The gate takes its limit from the plant's `MeasurementPolicy` alone -
-        /// there is no field on `IrrigationInputs` a device could widen - so a
-        /// battery device declaring an 86 400-second wake interval is blocked on
-        /// a stale sample exactly like any other device.
+        /// there is no field on `IrrigationInputs` a Node could widen - so a
+        /// battery Node declaring an 86 400-second wake interval is blocked on
+        /// a stale sample exactly like any other Node.
         #[test]
         fn a_long_declared_wake_interval_cannot_widen_the_window() {
             let mut scene = Scene::default();
@@ -1383,7 +1383,7 @@ mod safety_gate {
         /// clamped to it, so a caller that forgets to apply the cadence bound
         /// cannot authorise watering on arbitrarily old data.
         ///
-        /// The ceiling is `3 x 3600 s`, the slowest cadence the edge will ever
+        /// The ceiling is `3 x 3600 s`, the slowest cadence the Hub will ever
         /// configure, tripled. A day-long limit was what an operator could
         /// previously set through `PUT /measurement-policies/{kind}`, which
         /// validates `stale_after_ms` only as positive.

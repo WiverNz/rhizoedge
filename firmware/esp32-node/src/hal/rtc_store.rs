@@ -14,7 +14,7 @@
 //! # Why the accounting lives here rather than in NVS
 //!
 //! At roughly 96 wakes a day, writing the budget accumulator to flash on every
-//! wake makes NVS endurance the limiting component of the device. NVS is
+//! wake makes NVS endurance the limiting component of the Node. NVS is
 //! written on change and on watering; the per-wake accounting lives here
 //! (F-090-60).
 

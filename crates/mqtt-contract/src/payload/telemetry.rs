@@ -22,7 +22,7 @@ pub enum MeasurementKind {
     LeakState,
     NitrateConcentration,
     /// Supply voltage. Telemetry only: power is never a safety input
-    /// ([ADR-018](../../../../docs/adr/018-battery-and-deep-sleep-device-mode.md) section 7).
+    /// ([ADR-018](../../../../docs/adr/018-battery-and-deep-sleep-node-mode.md) section 7).
     BatteryVoltage,
     /// Estimated state of charge. Telemetry only, for the same reason.
     BatteryPercent,
@@ -36,7 +36,7 @@ pub enum MeasurementKind {
     LoadPower,
     /** Reservoir high-level switch reached; `true` means at or above it. */
     TankHigh,
-    /** Output level a light channel is driven at, as applied by the device. */
+    /** Output level a light channel is driven at, as applied by the Node. */
     LightOutput,
     Unknown(String),
 }
@@ -143,7 +143,7 @@ impl MeasurementKind {
             })
         )
     }
-    /** Whether the kind describes the device's own supply rather than the
+    /** Whether the kind describes the Node's own supply rather than the
     plant. Such a reading may be recorded, charted, and alerted on, and may never
     reach an irrigation decision. */
     pub const fn is_power_telemetry(&self) -> bool {
@@ -291,7 +291,7 @@ macro_rules! validated_string {
 /// Invalid point/sensor/calibration reference.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LocalIdError;
-validated_string!(MeasurementPoint, "A measurement location within a device.");
+validated_string!(MeasurementPoint, "A measurement location within a Node.");
 validated_string!(SensorId, "A stable sensor capability identifier.");
 validated_string!(CalibrationRef, "An opaque calibration-record reference.");
 fn default_point() -> MeasurementPoint {
@@ -350,8 +350,8 @@ pub struct TelemetryBatch {
     pub batch_id: Uuid,
     /** One to 64 samples. */
     pub samples: Vec<MeasurementSample>,
-    /** Milliseconds on the device's monotonic clock from taking the readings to
-    publishing this message (§5.2). Absent from devices built before it. */
+    /** Milliseconds on the Node's monotonic clock from taking the readings to
+    publishing this message (§5.2). Absent from Nodes built before it. */
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub age_ms: Option<u64>,
 }
@@ -383,7 +383,7 @@ pub struct ActuatorState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Previous run duration. */
     pub last_run_ms: Option<u32>,
-    /** Volume in rolling device budget. */
+    /** Volume in rolling Node budget. */
     pub delivered_today_ml: f32,
     /** Hardware fault. */
     pub faulted: bool,

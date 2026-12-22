@@ -11,14 +11,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 /// Seconds between refreshes a viewer can choose. The choice is stored in this
-/// browser and changes neither the device nor Edge.
+/// browser and changes neither the Node nor Hub.
 const REFRESH: [i64; 4] = [5, 10, 30, 60];
 const REFRESH_DEFAULT: i64 = 10;
 const MINUTE: i64 = 60_000;
 const MIN_WINDOW: i64 = MINUTE;
-/// The longest range Edge serves.
+/// The longest range the Hub serves.
 const MAX_WINDOW: i64 = 3600 * 1440 * MINUTE;
-/// How often to look for the series route again on an older Edge.
+/// How often to look for the series route again on an older Hub.
 const LEGACY_RETRY: i64 = 5 * MINUTE;
 const PRESETS: [(i64, &str, &str); 9] = [
     (15, "short_15m", "range_15m"),
@@ -34,9 +34,9 @@ const PRESETS: [(i64, &str, &str); 9] = [
 
 #[derive(Deserialize)]
 struct Registry {
-    edge_version: Option<String>,
+    hub_version: Option<String>,
     hub: Option<Hub>,
-    devices: Vec<Device>,
+    nodes: Vec<Node>,
 }
 #[derive(Deserialize)]
 struct Latest {
@@ -96,7 +96,7 @@ pub struct Ctx {
     pub hidden: RwSignal<BTreeSet<String>>,
     pub timeline: RwSignal<Option<Timeline>>,
     pub timeline_error: RwSignal<Option<String>>,
-    /// What Edge lets a person record. Read once, it changes only with Edge.
+    /// What Hub lets a person record. Read once, it changes only with Hub.
     pub types: RwSignal<Vec<EventType>>,
     /// The event picked on a chart, for the list to show.
     pub picked: RwSignal<Option<String>>,
@@ -109,9 +109,9 @@ pub struct Ctx {
     pub selection: RwSignal<Option<(i64, i64)>>,
     /// Read by assistive technology after keyboard movement.
     pub announce: RwSignal<String>,
-    edge_version: RwSignal<Option<String>>,
+    hub_version: RwSignal<Option<String>>,
     hub: RwSignal<Option<Hub>>,
-    devices: RwSignal<Vec<Device>>,
+    nodes: RwSignal<Vec<Node>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
     /// Browser time of the last registry response. Ages count on from here, so
@@ -215,9 +215,9 @@ impl Ctx {
     }
 
     fn select(self, id: String) {
-        save_setting("device", &id);
+        save_setting("node", &id);
         self.selected.set(id);
-        // Another device's values must never appear under this name.
+        // Another Node's values must never appear under this name.
         self.latest.set(Vec::new());
         self.series.set(None);
         self.series_error.set(None);
@@ -251,7 +251,7 @@ impl Ctx {
         });
     }
 
-    /// Edge may be slow or gone. Whatever is on screen stays until new data
+    /// Hub may be slow or gone. Whatever is on screen stays until new data
     /// arrives, and its age keeps counting.
     async fn fetch(self, generation: u64) -> Result<(), String> {
         let current = move || generation == self.generation.get_value();
@@ -261,20 +261,20 @@ impl Ctx {
         }
         self.registry_unavailable.set(registry.is_err());
         let Registry {
-            mut devices,
-            edge_version,
+            mut nodes,
+            hub_version,
             hub,
         } = registry.map_err(Failure::text)?;
-        self.edge_version.set(edge_version);
+        self.hub_version.set(hub_version);
         self.hub.set(hub);
-        devices.sort_by(|a, b| a.device_id.cmp(&b.device_id));
+        nodes.sort_by(|a, b| a.node_id.cmp(&b.node_id));
         if self.selected.with_untracked(String::is_empty) {
-            let saved = setting("device");
-            let preferred = devices
+            let saved = setting("node");
+            let preferred = nodes
                 .iter()
-                .find(|d| Some(&d.device_id) == saved.as_ref())
+                .find(|d| Some(&d.node_id) == saved.as_ref())
                 .or_else(|| {
-                    devices.iter().min_by_key(|d| {
+                    nodes.iter().min_by_key(|d| {
                         let live = d.status == "online" && !d.stale;
                         // If all nodes are offline, prefer the most recent contact.
                         (
@@ -288,13 +288,13 @@ impl Ctx {
                     })
                 });
             if let Some(first) = preferred {
-                save_setting("device", &first.device_id);
-                self.selected.set(first.device_id.clone());
+                save_setting("node", &first.node_id);
+                self.selected.set(first.node_id.clone());
             }
         }
         let id = self.selected.get_untracked();
-        let known = devices.iter().any(|d| d.device_id == id);
-        self.devices.set(devices);
+        let known = nodes.iter().any(|d| d.node_id == id);
+        self.nodes.set(nodes);
         self.fetched.set(now());
         if !known {
             return Err(t("waiting").into());
@@ -374,7 +374,7 @@ impl Ctx {
                 Err(other) => return Err(other.text()),
             }
         }
-        // An older Edge has raw rows for the last 24 hours only.
+        // An older Hub has raw rows for the last 24 hours only.
         let minutes = match window {
             Window::Live(minutes) => minutes,
             Window::Fixed(start, _) => ((now() - start) / MINUTE + 1).max(1),
@@ -402,7 +402,7 @@ impl Ctx {
         }
         let window = self.query_window.get_untracked();
         let result = get::<Timeline>(&format!("/{id}/timeline?{}", window.query()), 8000).await;
-        // A newer choice of device or range has its own request.
+        // A newer choice of Node or range has its own request.
         if self.query_window.get_untracked() != window || self.selected.with_untracked(|s| s != id)
         {
             return;
@@ -430,22 +430,22 @@ impl Ctx {
         id: Option<String>,
         body: Option<serde_json::Value>,
     ) -> Result<(), String> {
-        let device = self.selected.get_untracked();
+        let node = self.selected.get_untracked();
         let method = match (&id, &body) {
             (None, _) => Method::POST,
             (Some(_), Some(_)) => Method::PUT,
             (Some(_), None) => Method::DELETE,
         };
         let path = match id {
-            Some(id) => format!("/{device}/annotations/{id}"),
-            None => format!("/{device}/annotations"),
+            Some(id) => format!("/{node}/annotations/{id}"),
+            None => format!("/{node}/annotations"),
         };
         let result = write(method, &path, body).await;
-        self.load_timeline(&device).await;
+        self.load_timeline(&node).await;
         result
     }
 
-    /// Only an Edge with a timeline can store events.
+    /// Only a Hub with a timeline can store events.
     pub fn can_write(self) -> bool {
         self.timeline.with(Option::is_some) && !self.types.with(Vec::is_empty)
     }
@@ -507,10 +507,10 @@ impl Ctx {
 
     /// Soil sensors an event can be about, as (sensor, point).
     pub fn sensors(self) -> Vec<(String, String)> {
-        self.devices.with_untracked(|all| {
+        self.nodes.with_untracked(|all| {
             let id = self.selected.get_untracked();
             all.iter()
-                .filter(|d| d.device_id == id)
+                .filter(|d| d.node_id == id)
                 .flat_map(|d| &d.sensors)
                 .filter(|s| s.kinds.iter().any(|k| SOIL.contains(&k.as_str())))
                 .map(|s| (s.sensor_id.clone(), s.point.clone()))
@@ -518,9 +518,9 @@ impl Ctx {
         })
     }
 
-    /// Badge class and text for where this device's data comes from.
+    /// Badge class and text for where this Node's data comes from.
     pub fn source(self) -> Option<(&'static str, &'static str)> {
-        let d = self.device()?;
+        let d = self.node()?;
         let labels: BTreeSet<_> = self.latest.with(|latest| {
             keys(&d, latest, &[])
                 .iter()
@@ -536,17 +536,17 @@ impl Ctx {
         }
     }
 
-    fn device(self) -> Option<Device> {
+    fn node(self) -> Option<Node> {
         let id = self.selected.get();
-        self.devices
-            .with(|all| all.iter().find(|d| d.device_id == id).cloned())
+        self.nodes
+            .with(|all| all.iter().find(|d| d.node_id == id).cloned())
     }
 
     fn sample_elapsed(self) -> f64 {
         (self.now.get() - self.samples_fetched.get()).max(0) as f64 / 1000.
     }
 
-    /// Seconds since the last registry response from Edge.
+    /// Seconds since the last registry response from Hub.
     fn since_fetch(self) -> f64 {
         (self.now.get() - self.fetched.get()).max(0) as f64 / 1000.
     }
@@ -578,7 +578,7 @@ pub fn Dashboard() -> impl IntoView {
             .collect::<BTreeSet<String>>(),
     );
     let items = Memo::new(move |_| {
-        let device: Vec<Event> = series.with(|s| {
+        let node: Vec<Event> = series.with(|s| {
             let Some(s) = s else { return Vec::new() };
             let all = &s.events.items;
             all.iter()
@@ -586,7 +586,7 @@ pub fn Dashboard() -> impl IntoView {
                 .cloned()
                 .collect()
         });
-        timeline.with(|t| merge(t.as_ref(), &device))
+        timeline.with(|t| merge(t.as_ref(), &node))
     });
     let (window, preset) = SavedRange::restore();
     let ctx = Ctx {
@@ -625,9 +625,9 @@ pub fn Dashboard() -> impl IntoView {
         cursor: RwSignal::new(None),
         selection: RwSignal::new(None),
         announce: RwSignal::new(String::new()),
-        edge_version: RwSignal::new(None),
+        hub_version: RwSignal::new(None),
         hub: RwSignal::new(None),
-        devices: RwSignal::new(Vec::new()),
+        nodes: RwSignal::new(Vec::new()),
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
         fetched: RwSignal::new(now()),
@@ -671,11 +671,11 @@ pub fn Dashboard() -> impl IntoView {
     });
 
     let streams = Memo::new(move |_| {
-        let Some(device) = ctx.device() else {
+        let Some(node) = ctx.node() else {
             return Vec::new();
         };
         ctx.latest.with(|latest| {
-            series.with(|s| keys(&device, latest, s.as_ref().map_or(&[], |s| &s.streams)))
+            series.with(|s| keys(&node, latest, s.as_ref().map_or(&[], |s| &s.streams)))
         })
     });
     let charted = move || {
@@ -717,7 +717,7 @@ pub fn Dashboard() -> impl IntoView {
                 {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
                 <footer>
-                    {if EDGE.is_empty() { t("local_edge") } else { EDGE }}
+                    {if HUB.is_empty() { t("local_hub") } else { HUB }}
                     " · "{t("footer")}
                 </footer>
             </main>
@@ -735,7 +735,7 @@ fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
             <small class="muted">
                 {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}
                 "UI v"{env!("RHIZO_BUILD_VERSION")}" · Hub "
-                {move || ctx.edge_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
+                {move || ctx.hub_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
             </small>
             <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {
                 let code=event_target_value(&e);
@@ -790,24 +790,23 @@ fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
 #[component]
 fn Status(ctx: Ctx) -> impl IntoView {
     let options = Memo::new(move |_| {
-        ctx.devices.with(|all| {
+        ctx.nodes.with(|all| {
             all.iter()
                 .map(|d| {
                     let name = d.name.clone().filter(|n| !n.is_empty());
-                    let label =
-                        name.map_or(d.device_id.clone(), |n| format!("{n} ({})", d.device_id));
+                    let label = name.map_or(d.node_id.clone(), |n| format!("{n} ({})", d.node_id));
                     let status = if ctx.registry_unavailable.get() {
                         t("unknown_state")
                     } else {
                         d.badge().1
                     };
-                    (d.device_id.clone(), format!("{label} · {status}"))
+                    (d.node_id.clone(), format!("{label} · {status}"))
                 })
                 .collect::<Vec<_>>()
         })
     });
     let state = Memo::new(move |_| {
-        let d = ctx.device()?;
+        let d = ctx.node()?;
         let (tone, text) = if ctx.registry_unavailable.get() {
             ("unknown", t("lost"))
         } else {
@@ -829,7 +828,7 @@ fn Status(ctx: Ctx) -> impl IntoView {
     });
     let source = Memo::new(move |_| ctx.source());
     let contact = move || {
-        let d = ctx.device()?;
+        let d = ctx.node()?;
         let Some(at) = d.last_seen_at.as_deref().and_then(millis) else {
             return Some(t("never").to_owned());
         };
@@ -837,9 +836,9 @@ fn Status(ctx: Ctx) -> impl IntoView {
         Some(format!("{} · {}", age_label(age), ctx.zone.get().full(at)))
     };
     view! {
-        <section class="status" aria-label=t("device")>
-            <label>{t("device")}" "
-                <select id="device" on:change=move |e| ctx.select(event_target_value(&e))
+        <section class="status" aria-label=t("node")>
+            <label>{t("node")}" "
+                <select id="node" on:change=move |e| ctx.select(event_target_value(&e))
                     prop:value=move || { options.track(); ctx.selected.get() }>
                     {move || options.get().into_iter().map(|(id, label)| {
                         let chosen = ctx.selected.with_untracked(|s| *s == id);
@@ -863,16 +862,16 @@ fn Status(ctx: Ctx) -> impl IntoView {
 /// Offered sleep times in seconds. 0 is always on.
 const SLEEPS: [u32; 6] = [0, 30, 120, 600, 1800, 3600];
 
-/// Switches periodic sleep while the device runs. It shows what the device
+/// Switches periodic sleep while the Node runs. It shows what the Node
 /// reports, or the choice that is still on its way.
 #[component]
 fn PowerSelect(ctx: Ctx) -> impl IntoView {
-    let reported = Memo::new(move |_| Some((ctx.selected.get(), ctx.device()?.sleep_seconds()?)));
+    let reported = Memo::new(move |_| Some((ctx.selected.get(), ctx.node()?.sleep_seconds()?)));
     let sent = RwSignal::new(None::<(String, u32)>);
     let problem = RwSignal::new(None::<(String, String)>);
     let waiting = Memo::new(move |_| {
         let (id, now) = reported.get()?;
-        let (_, wanted) = sent.get().filter(|(device, _)| *device == id)?;
+        let (_, wanted) = sent.get().filter(|(node, _)| *node == id)?;
         (wanted != now).then_some(wanted)
     });
     // Applied. A later change from elsewhere must not look like this one waiting.
@@ -892,8 +891,8 @@ fn PowerSelect(ctx: Ctx) -> impl IntoView {
             return;
         };
         let pump = ctx
-            .devices
-            .with_untracked(|all| all.iter().any(|d| d.device_id == id && d.has_pump()));
+            .nodes
+            .with_untracked(|all| all.iter().any(|d| d.node_id == id && d.has_pump()));
         if pump
             && !window()
                 .confirm_with_message(t("power_pump"))
@@ -942,7 +941,7 @@ fn PowerSelect(ctx: Ctx) -> impl IntoView {
             }
         })}
         {move || waiting.get().map(|_| view! {
-            <span class="wake" role="status">{if ctx.device().is_some_and(|d| d.sleeping()) { t("power_at_wake") } else { t("power_sent") }}</span>
+            <span class="wake" role="status">{if ctx.node().is_some_and(|d| d.sleeping()) { t("power_at_wake") } else { t("power_sent") }}</span>
         })}
         {move || problem.get().filter(|(id, _)| *id == ctx.selected.get())
             .map(|(_, text)| view! { <span class="alert" role="alert">{text}</span> })}
@@ -969,7 +968,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
                 .map(|a| a + ctx.sample_elapsed())
         })
     };
-    // Same limits as Edge, plus an early hint after three missed samples.
+    // Same limits as Hub, plus an early hint after three missed samples.
     let freshness = move || {
         let (late, stale) = ctx.series.with(|s| {
             s.as_ref().map_or((900., 900.), |s| {
@@ -979,7 +978,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         });
         match age() {
             None => ("unknown", t("no_reading")),
-            Some(a) if a > late && ctx.device().is_some_and(|d| d.sleeping()) => (
+            Some(a) if a > late && ctx.node().is_some_and(|d| d.sleeping()) => (
                 "sleeping",
                 if a >= stale { t("stale") } else { t("asleep") },
             ),
@@ -1026,12 +1025,10 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
     let uncalibrated =
         move || sample.with(|r| r.as_ref().is_some_and(|r| r.quality == "uncalibrated"));
     let sensor = move || {
-        let device = ctx.device()?;
+        let node = ctx.node()?;
         let key = key.get_value();
-        let label = ctx
-            .latest
-            .with(|latest| stream_source(&device, latest, &key));
-        let sensor = device
+        let label = ctx.latest.with(|latest| stream_source(&node, latest, &key));
+        let sensor = node
             .sensors
             .iter()
             .find(|s| s.sensor_id == key.sensor && s.point == key.point);
@@ -1051,7 +1048,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         });
         let bad = sensor.is_some_and(|s| !s.present || !s.healthy);
         Some(view! {
-            <span title=format!("{} / {}", key.sensor, key.point)>{device.component(&key.sensor)}" · "{known(label)}</span>
+            <span title=format!("{} / {}", key.sensor, key.point)>{node.component(&key.sensor)}" · "{known(label)}</span>
             <span class:alert=bad>{health}</span>
         })
     };
@@ -1157,7 +1154,7 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
                 fallback=move || view! {
                     {move || if matches!(ctx.query_window.get(),Window::Fixed(..)) {
                         view! { <b class="badge anchored">{t("last_window")}</b> }.into_any()
-                    } else if ctx.registry_unavailable.get() || ctx.device().is_none_or(|d| d.status!="online" || d.stale || d.sleeping()) {
+                    } else if ctx.registry_unavailable.get() || ctx.node().is_none_or(|d| d.status!="online" || d.stale || d.sleeping()) {
                         view! { <b class="badge">{t("history")}</b> }.into_any()
                     } else {
                         view! { <b class="badge state good">{t("live")}</b> }.into_any()
@@ -1321,10 +1318,10 @@ fn Storage() -> impl IntoView {
 fn Measurements(ctx: Ctx) -> impl IntoView {
     use crate::measurements::{Reading, State, actuators, bounded, number, rows, unit_label};
     let content = move || {
-        let device = ctx.device()?;
+        let node = ctx.node()?;
         let elapsed = ctx.sample_elapsed();
-        let list = ctx.latest.with(|latest| rows(&device, latest, elapsed));
-        Some((device.clone(), list, actuators(&device)))
+        let list = ctx.latest.with(|latest| rows(&node, latest, elapsed));
+        Some((node.clone(), list, actuators(&node)))
     };
     let kind_label = |kind: &str| match kind {
         "soil_moisture" => t("moisture").to_owned(),
@@ -1332,8 +1329,8 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
         "soil_ec" => t("ec").to_owned(),
         other => bounded(other),
     };
-    let render = move |(device, list, acts): (
-        Device,
+    let render = move |(node, list, acts): (
+        Node,
         Vec<crate::measurements::Row>,
         Vec<crate::measurements::Actuator>,
     )| {
@@ -1374,7 +1371,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
                     .collect_view();
                 view! {
                     <tr class=format!("m-{class}")>
-                        <td>{device.component(&r.sensor)}</td>
+                        <td>{node.component(&r.sensor)}</td>
                         <td>{bounded(&r.point)}</td>
                         <td>{kind_label(&r.kind)}" "{marks}</td>
                         <td>{value}</td>
@@ -1393,7 +1390,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
                     .map(|k| bounded(k))
                     .collect::<Vec<_>>()
                     .join(", ");
-                view! { <li>{device.component(&a.id)}" · "{bounded(&a.point)}" · "{kinds}</li> }
+                view! { <li>{node.component(&a.id)}" · "{bounded(&a.point)}" · "{kinds}</li> }
             })
             .collect_view();
         view! {
@@ -1426,10 +1423,10 @@ fn Names(ctx: Ctx) -> impl IntoView {
     // Rows are rebuilt only when a name changes, so typing survives a refresh.
     let rows = Memo::new(move |_| {
         let hub = ctx.hub.get()?;
-        let mut rows = vec![("/hub".to_owned(), t("hub"), hub.edge_id, hub.name)];
-        if let Some(d) = ctx.device() {
-            let node = format!("/devices/{}", d.device_id);
-            rows.push((node.clone(), t("device"), d.device_id, d.name));
+        let mut rows = vec![("/hub".to_owned(), t("hub"), hub.hub_id, hub.name)];
+        if let Some(d) = ctx.node() {
+            let node = format!("/nodes/{}", d.node_id);
+            rows.push((node.clone(), t("node"), d.node_id, d.name));
             rows.extend(d.capabilities.into_iter().map(|c| {
                 let path = js_sys::encode_uri_component(&c.id);
                 (
@@ -1489,9 +1486,9 @@ fn Names(ctx: Ctx) -> impl IntoView {
     }
 }
 
-/// Grow lights of the selected device: off, a level, or a daily schedule.
-/// Edge renews a short lease while a light should be on, so lights turn off
-/// by themselves if Edge goes away.
+/// Grow lights of the selected Node: off, a level, or a daily schedule.
+/// Hub renews a short lease while a light should be on, so lights turn off
+/// by themselves if Hub goes away.
 #[component]
 fn LightsPanel(ctx: Ctx) -> impl IntoView {
     use crate::lighting::{Light, Lights, light_name, manual_body, measured, schedule_body};
@@ -1541,7 +1538,7 @@ fn LightsPanel(ctx: Ctx) -> impl IntoView {
         view! {
             <div class="light">
                 <p>
-                    <b>{ctx.device().map_or_else(|| light_name(&light), |d| d.component(&light.actuator_id))}</b>" "<b class="badge">{mode}</b>" "
+                    <b>{ctx.node().map_or_else(|| light_name(&light), |d| d.component(&light.actuator_id))}</b>" "<b class="badge">{mode}</b>" "
                     {msg!("l_levels", light.desired_output_percent, measured(&light))}
                 </p>
                 <p class="controls">
@@ -1580,7 +1577,7 @@ fn LightsPanel(ctx: Ctx) -> impl IntoView {
     }
 }
 
-/// VPD, PPFD and DLI, lux, and power and energy, derived by Edge.
+/// VPD, PPFD and DLI, lux, and power and energy, derived by Hub.
 #[component]
 fn EnvironmentPanel(ctx: Ctx) -> impl IntoView {
     use crate::lighting::{Environment, with_unit};

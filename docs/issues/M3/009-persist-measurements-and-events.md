@@ -1,6 +1,6 @@
-# Issue M3-009 - Persist measurements and device events with per-field validation
+# Issue M3-009 - Persist measurements and Node events with per-field validation
 
-**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-edge-ingestion-and-storage.md) · **Depends on:** M3-008, M1-006
+**Milestone:** M3 · **PRD:** [PRD 030](../../prd/030-hub-ingestion-and-storage.md) · **Depends on:** M3-008, M1-006
 
 ## Context
 
@@ -17,15 +17,15 @@ Write measurements and diagnostic events inside the dedup transaction.
 - Validate every `MeasurementSample` through the shared kind specification;
   invalid value columns become NULL plus a `sensor_invalid` event
 - Insert one narrow row per sample, preserving `batch_id`, point, kind, unit,
-  quality, calibration reference, `received_at`, and advisory `device_time_ms`
-- Update `devices.last_seen_at`, `boot_id`, `last_sequence`
+  quality, calibration reference, `received_at`, and advisory `node_time_ms`
+- Update `nodes.last_seen_at`, `boot_id`, `last_sequence`
 - Record `sequence_regression` when sequence decreases within a `boot_id`
 - Record `boot` when `boot_id` changes; **do not** flag the sequence restart
 - Insert the outbox row (drained from M7)
 
 ## Non-goals
 
-- Device online/offline (M4).
+- Node online/offline (M4).
 - Outbox draining (M7-006).
 
 ## Dependencies
@@ -58,7 +58,7 @@ All of this happens inside the M3-008 transaction.
 ## Verification
 
 ```bash
-cargo test -p edge-controller persist::
+cargo test -p rhizo-hub persist::
 cargo test --test integration partial_invalid_fields
 ```
 
@@ -76,6 +76,6 @@ cargo test --test integration partial_invalid_fields
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/pipeline/persist.rs
+crates/hub/src/pipeline/persist.rs
 crates/storage/src/repo/measurement.rs
 ```

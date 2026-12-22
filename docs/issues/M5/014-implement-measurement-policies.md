@@ -54,7 +54,7 @@ existing plants is not a feature (ADR-016).
 
 ```bash
 cargo test -p rhizo-domain measurement_policy::
-cargo test -p edge-controller api::policies
+cargo test -p rhizo-hub api::policies
 ```
 
 ## Tests required
@@ -72,5 +72,5 @@ cargo test -p edge-controller api::policies
 
 ```text
 crates/domain/src/measurement_policy.rs
-crates/edge-controller/src/api/measurement_policies.rs
+crates/hub/src/api/measurement_policies.rs
 ```

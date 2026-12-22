@@ -25,13 +25,13 @@
 use sqlx::Row as _;
 use sqlx::{Sqlite, Transaction};
 
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// A command as stored.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommandRow {
     pub command_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub plant_id: Option<String>,
     pub kind: String,
     pub requested_ml: Option<f64>,
@@ -48,7 +48,7 @@ pub struct CommandRow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewCommand {
     pub command_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub plant_id: Option<String>,
     pub kind: String,
     pub requested_ml: Option<f64>,
@@ -87,7 +87,7 @@ pub fn is_terminal(status: &str) -> bool {
 fn row_to_command(row: &sqlx::sqlite::SqliteRow) -> CommandRow {
     CommandRow {
         command_id: row.get("command_id"),
-        device_id: row.get("device_id"),
+        node_id: row.get("node_id"),
         plant_id: row.get("plant_id"),
         kind: row.get("kind"),
         requested_ml: row.get("requested_ml"),
@@ -121,7 +121,7 @@ fn row_to_state(row: &sqlx::sqlite::SqliteRow) -> IrrigationStateRow {
 /// `Normal` would silently drop its cooldown, its dose count, and an
 /// in-progress absorption wait (M6-012).
 pub async fn irrigation_state(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<IrrigationStateRow>, StorageError> {
     Ok(
@@ -191,7 +191,7 @@ async fn put_state_in_tx(
 ///
 /// Returns [`StorageError`] if the write fails.
 pub async fn put_irrigation_state_if_unchanged(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     expected: &str,
     state: &IrrigationStateRow,
@@ -234,7 +234,7 @@ pub async fn put_irrigation_state_if_unchanged(
 
 /// Writes the irrigation state outside a command transaction.
 pub async fn put_irrigation_state(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     state: &IrrigationStateRow,
     now: i64,
@@ -280,7 +280,7 @@ pub enum IssueOutcome {
 /// A duplicate `command_id` is a primary-key violation and is reported as
 /// [`StorageError::Constraint`].
 pub async fn issue(
-    db: &EdgeDb,
+    db: &HubDb,
     command: &NewCommand,
     next_state: &IrrigationStateRow,
     now: i64,
@@ -299,11 +299,11 @@ pub async fn issue(
         }
     }
     sqlx::query(
-        "INSERT INTO commands(command_id,device_id,plant_id,kind,requested_ml,mode,issued_at,expires_at,status) \
+        "INSERT INTO commands(command_id,node_id,plant_id,kind,requested_ml,mode,issued_at,expires_at,status) \
          VALUES(?,?,?,?,?,?,?,?,'issued')",
     )
     .bind(&command.command_id)
-    .bind(&command.device_id)
+    .bind(&command.node_id)
     .bind(&command.plant_id)
     .bind(&command.kind)
     .bind(command.requested_ml)
@@ -322,9 +322,9 @@ pub async fn issue(
     // written here purely so history survives a later sync (M7). It shares the
     // transaction because a command the cloud never hears about is a hole in the
     // ledger, not a retryable failure.
-    crate::repo::outbox::emit(&mut tx,crate::repo::outbox::EventKind::COMMAND_ISSUED,&serde_json::json!({"command_id":command.command_id,"device_id":command.device_id,"plant_id":command.plant_id,"kind":command.kind,"requested_ml":command.requested_ml,"mode":command.mode,"issued_at":command.issued_at}),now).await?;
+    crate::repo::outbox::emit(&mut tx,crate::repo::outbox::EventKind::COMMAND_ISSUED,&serde_json::json!({"command_id":command.command_id,"node_id":command.node_id,"plant_id":command.plant_id,"kind":command.kind,"requested_ml":command.requested_ml,"mode":command.mode,"issued_at":command.issued_at}),now).await?;
     if command.kind == "water" {
-        crate::repo::outbox::emit(&mut tx,crate::repo::outbox::EventKind::WATERING_STARTED,&serde_json::json!({"watering_event_id":command.command_id,"command_id":command.command_id,"device_id":command.device_id,"plant_id":command.plant_id,"requested_ml":command.requested_ml,"mode":command.mode,"started_at":command.issued_at}),now).await?;
+        crate::repo::outbox::emit(&mut tx,crate::repo::outbox::EventKind::WATERING_STARTED,&serde_json::json!({"watering_event_id":command.command_id,"command_id":command.command_id,"node_id":command.node_id,"plant_id":command.plant_id,"requested_ml":command.requested_ml,"mode":command.mode,"started_at":command.issued_at}),now).await?;
     }
 
     tx.commit().await.map_err(StorageError::from_sqlx)?;
@@ -360,14 +360,14 @@ pub enum PublishAuthorization {
 ///
 /// What this cannot close: the instant between this commit and the broker
 /// accepting the message, and everything after that. A published command is
-/// not recallable; the device's own leak and tank checks and the command's TTL
+/// not recallable; the Node's own leak and tank checks and the command's TTL
 /// are what remain.
 ///
 /// # Errors
 ///
 /// A database failure, including `Busy` when another writer holds the lock.
 pub async fn authorize_publish(
-    db: &EdgeDb,
+    db: &HubDb,
     command_id: &str,
     blocked_state: Option<(&str, &IrrigationStateRow)>,
     now: i64,
@@ -415,7 +415,7 @@ pub async fn authorize_publish(
 }
 
 /// Reads one command.
-pub async fn get(db: &EdgeDb, command_id: &str) -> Result<Option<CommandRow>, StorageError> {
+pub async fn get(db: &HubDb, command_id: &str) -> Result<Option<CommandRow>, StorageError> {
     Ok(sqlx::query("SELECT * FROM commands WHERE command_id=?")
         .bind(command_id)
         .fetch_optional(db.pool())
@@ -426,7 +426,7 @@ pub async fn get(db: &EdgeDb, command_id: &str) -> Result<Option<CommandRow>, St
 }
 
 /// Records the moment a command reached the broker.
-pub async fn mark_published(db: &EdgeDb, command_id: &str, at: i64) -> Result<bool, StorageError> {
+pub async fn mark_published(db: &HubDb, command_id: &str, at: i64) -> Result<bool, StorageError> {
     let done = sqlx::query(
         "UPDATE commands SET published_at=?,status='in_flight' WHERE command_id=? AND status='issued'",
     )
@@ -439,7 +439,7 @@ pub async fn mark_published(db: &EdgeDb, command_id: &str, at: i64) -> Result<bo
 }
 
 /// Every command that has neither settled nor expired, oldest first.
-pub async fn open_commands(db: &EdgeDb) -> Result<Vec<CommandRow>, StorageError> {
+pub async fn open_commands(db: &HubDb) -> Result<Vec<CommandRow>, StorageError> {
     let rows = sqlx::query(
         "SELECT * FROM commands WHERE status IN ('issued','in_flight') ORDER BY issued_at",
     )
@@ -460,7 +460,7 @@ pub async fn open_commands(db: &EdgeDb) -> Result<Vec<CommandRow>, StorageError>
 /// no-op (F-060-25).
 #[allow(clippy::too_many_arguments)]
 pub async fn settle(
-    db: &EdgeDb,
+    db: &HubDb,
     command_id: &str,
     status: &str,
     reason: Option<&str>,
@@ -502,8 +502,8 @@ async fn settle_in_tx(
             .await
             .map_err(StorageError::from_sqlx)?;
     match current {
-        // A result for a command the edge never issued is logged and ignored by
-        // the caller. The edge does not invent a command row to match it.
+        // A result for a command the Hub never issued is logged and ignored by
+        // the caller. The Hub does not invent a command row to match it.
         None => return Ok(false),
         Some(existing) if is_terminal(&existing) => return Ok(false),
         Some(_) => {}
@@ -519,12 +519,12 @@ async fn settle_in_tx(
 
     if let Some(event) = watering {
         sqlx::query(
-            "INSERT INTO watering_events(watering_event_id,plant_id,device_id,command_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status,reason_json) \
-             VALUES(?,?,?,?,?,'edge_command',?,?,?,?,'completed',?) ON CONFLICT(watering_event_id) DO NOTHING",
+            "INSERT INTO watering_events(watering_event_id,plant_id,node_id,command_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status,reason_json) \
+             VALUES(?,?,?,?,?,'hub_command',?,?,?,?,'completed',?) ON CONFLICT(watering_event_id) DO NOTHING",
         )
         .bind(&event.watering_event_id)
         .bind(&event.plant_id)
-        .bind(&event.device_id)
+        .bind(&event.node_id)
         .bind(command_id)
         .bind(&event.mode)
         .bind(event.started_at)
@@ -535,7 +535,7 @@ async fn settle_in_tx(
         .execute(&mut **tx)
         .await
         .map_err(StorageError::from_sqlx)?;
-        crate::repo::outbox::emit(tx,crate::repo::outbox::EventKind::WATERING_COMPLETED,&serde_json::json!({"watering_event_id":event.watering_event_id,"command_id":command_id,"device_id":event.device_id,"plant_id":event.plant_id,"mode":event.mode,"started_at":event.started_at,"completed_at":event.completed_at,"requested_ml":event.requested_ml,"delivered_ml":event.delivered_ml}),now).await?;
+        crate::repo::outbox::emit(tx,crate::repo::outbox::EventKind::WATERING_COMPLETED,&serde_json::json!({"watering_event_id":event.watering_event_id,"command_id":command_id,"node_id":event.node_id,"plant_id":event.plant_id,"mode":event.mode,"started_at":event.started_at,"completed_at":event.completed_at,"requested_ml":event.requested_ml,"delivered_ml":event.delivered_ml}),now).await?;
     }
 
     if let Some((plant_id, state)) = next_state {
@@ -595,7 +595,7 @@ pub struct SettleTransition<'a> {
 /// Empty for every settlement that has none, which is most of them.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SettleExtras<'a> {
-    /// A hold the result implies, such as a device's `clock_unsynced`.
+    /// A hold the result implies, such as a Node's `clock_unsynced`.
     pub hold: Option<SettleHold<'a>>,
     /// The irrigation transition the new state represents.
     pub transition: Option<SettleTransition<'a>>,
@@ -628,7 +628,7 @@ async fn record_transition_in_tx(
 pub struct NewWateringEvent {
     pub watering_event_id: String,
     pub plant_id: String,
-    pub device_id: String,
+    pub node_id: String,
     pub mode: String,
     pub started_at: i64,
     pub completed_at: i64,
@@ -647,7 +647,7 @@ pub struct NewWateringEvent {
 /// There is no counter anywhere. A restart cannot reset this, because there is
 /// nothing to reset (SAFETY-006).
 pub async fn delivered_in_window(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     since: i64,
 ) -> Result<f64, StorageError> {
@@ -697,7 +697,7 @@ pub async fn delivered_in_window(
 ///
 /// A database failure.
 pub async fn set_summary(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     reason: Option<&str>,
     cleared_by: Option<&str>,
@@ -800,7 +800,7 @@ async fn set_summary_in_tx(
 /// held-until column (always `NULL` since the per-reason cutover). For
 /// display and change detection only; never a watering input.
 pub async fn lockout(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<(String, Option<i64>, Option<i64>)>, StorageError> {
     Ok(sqlx::query(
@@ -825,10 +825,10 @@ pub async fn lockout(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod cas {
     use super::*;
-    use crate::EdgeDb;
+    use crate::HubDb;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         sqlx::query("INSERT INTO plants(plant_id,name,created_at) VALUES('p','P',0)")
             .execute(db.pool())
@@ -896,8 +896,8 @@ mod cas {
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         crate::repo::outbox::configure(&db, true, 500_000)
             .await
@@ -914,7 +914,7 @@ mod tests {
     fn command() -> NewCommand {
         NewCommand {
             command_id: "cmd-1".into(),
-            device_id: "plant-node-01".into(),
+            node_id: "node-01".into(),
             plant_id: Some("monstera-01".into()),
             kind: "water".into(),
             requested_ml: Some(40.0),
@@ -1012,7 +1012,7 @@ mod tests {
         let event = NewWateringEvent {
             watering_event_id: "we-1".into(),
             plant_id: "monstera-01".into(),
-            device_id: "plant-node-01".into(),
+            node_id: "node-01".into(),
             mode: "automatic".into(),
             started_at: 1_000,
             completed_at: 5_000,
@@ -1079,7 +1079,7 @@ mod tests {
             .fetch_one(db.pool())
             .await
             .unwrap();
-        assert_eq!(rows, 0, "the edge does not invent a command row");
+        assert_eq!(rows, 0, "the Hub does not invent a command row");
     }
 
     /// SAFETY-006: the window is a sum over rows, and an interrupted dose is
@@ -1094,7 +1094,7 @@ mod tests {
         let event = NewWateringEvent {
             watering_event_id: "we-1".into(),
             plant_id: "monstera-01".into(),
-            device_id: "plant-node-01".into(),
+            node_id: "node-01".into(),
             mode: "automatic".into(),
             started_at: 1_000,
             completed_at: 5_000,
@@ -1198,7 +1198,7 @@ mod tests {
 
     // ------------------------------------------- lockouts at issue and publish
 
-    async fn command_rows(db: &EdgeDb) -> i64 {
+    async fn command_rows(db: &HubDb) -> i64 {
         sqlx::query_scalar("SELECT count(*) FROM commands")
             .fetch_one(db.pool())
             .await
@@ -1261,7 +1261,7 @@ mod tests {
 
     /// A command with no plant has no plant lockout to consult.
     #[tokio::test]
-    async fn a_device_command_is_not_a_plant_command() {
+    async fn a_node_command_is_not_a_plant_command() {
         let db = db().await;
         crate::repo::lockout::latch(&db, "monstera-01", "leak", 0)
             .await
@@ -1393,7 +1393,7 @@ mod tests {
     }
 
     /// Plant-scoped lockout events, oldest first.
-    async fn lockout_events(db: &EdgeDb) -> Vec<(String, String, String)> {
+    async fn lockout_events(db: &HubDb) -> Vec<(String, String, String)> {
         sqlx::query(
             "SELECT kind,severity,detail_json FROM plant_events \
              WHERE plant_id='monstera-01' AND kind IN('lockout_set','lockout_cleared') \
@@ -1422,7 +1422,7 @@ mod tests {
         // Deliberately not the shared `db()` helper: that one enables cloud
         // sync, and the whole point here is the default local-first
         // configuration, where `emit` writes nothing at all.
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         sqlx::query(
             "INSERT INTO plants(plant_id,name,created_at) VALUES('monstera-01','Monstera',0)",

@@ -75,7 +75,7 @@ Node before verified watering exists.
 ## Verification
 
 ```bash
-cargo test -p edge-controller hydration::responses
+cargo test -p rhizo-hub hydration::responses
 ```
 
 ## Tests required
@@ -92,6 +92,6 @@ cargo test -p edge-controller hydration::responses
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/plant/hydration/responses.rs
+crates/hub/src/plant/hydration/responses.rs
 crates/storage/src/repo/hydration.rs
 ```

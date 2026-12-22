@@ -67,7 +67,7 @@
       "command": "docker compose -f deploy/docker-compose.yml up -d --wait mosquitto",
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "shared" },
-      "detail": "Starts the broker the edge and the simulators connect to."
+      "detail": "Starts the broker the hub and the simulators connect to."
     },
     {
       "label": "Mosquitto: logs",
@@ -89,7 +89,7 @@
       // Needs mosquitto_sub on PATH, and MQTT_PASSWORD from .env.
       "label": "MQTT: watch everything",
       "type": "shell",
-      "command": "mosquitto_sub -h localhost -u rhizo-edge -P \"${env:MQTT_PASSWORD}\" -t 'rhizo/v1/#' -v",
+      "command": "mosquitto_sub -h localhost -u rhizo-hub -P \"${env:MQTT_PASSWORD}\" -t 'rhizo/v1/#' -v",
       "problemMatcher": [],
       "isBackground": true,
       "presentation": { "reveal": "always", "panel": "dedicated" },
@@ -99,25 +99,25 @@
       // The property M5 exists to keep: nothing may appear here before M6.
       "label": "MQTT: watch command topics only",
       "type": "shell",
-      "command": "mosquitto_sub -h localhost -u rhizo-edge -P \"${env:MQTT_PASSWORD}\" -t 'rhizo/v1/devices/+/commands/#' -v",
+      "command": "mosquitto_sub -h localhost -u rhizo-hub -P \"${env:MQTT_PASSWORD}\" -t 'rhizo/v1/nodes/+/commands/#' -v",
       "problemMatcher": [],
       "isBackground": true,
       "presentation": { "reveal": "always", "panel": "dedicated" },
-      "detail": "Silent through M5: the edge recommends, it does not act."
+      "detail": "Silent through M5: the hub recommends, it does not act."
     },
     {
-      "label": "Rhizo: Edge readiness",
+      "label": "Rhizo: Hub readiness",
       "type": "process",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "edge", "readiness"],
+      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "hub", "readiness"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "shared", "clear": true }
     },
     {
-      "label": "Rhizo: show Edge device state...",
+      "label": "Rhizo: show Hub node state...",
       "type": "process",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "edge", "device-state", "${input:rhizoDeviceId}"],
+      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "hub", "node-state", "${input:rhizoNodeId}"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "shared", "clear": true }
     },
@@ -125,19 +125,19 @@
       "label": "Rhizo: show plant recommendation...",
       "type": "process",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "edge", "plant-recommendation", "${input:rhizoPlantId}"],
+      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "hub", "plant-recommendation", "${input:rhizoPlantId}"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "shared", "clear": true },
-      "detail": "Reads the latest persisted or on-demand Edge recommendation for a plant."
+      "detail": "Reads the latest persisted or on-demand Hub recommendation for a plant."
     },
     {
       "label": "Rhizo: show latest measurements...",
       "type": "process",
       "command": "cargo",
-      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "edge", "latest-measurements", "${input:rhizoDeviceId}"],
+      "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "hub", "latest-measurements", "${input:rhizoNodeId}"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "shared", "clear": true },
-      "detail": "Shows Edge's latest persisted value for every sensor/point/kind stream of the selected device."
+      "detail": "Shows Hub's latest persisted value for every sensor/point/kind stream of the selected node."
     },
     {
       "label": "Rhizo: simulator state",
@@ -202,21 +202,21 @@
       "args": ["run", "--quiet", "-p", "rhizo-devctl", "--", "reset-local-state", "--confirmation", "${input:rhizoResetConfirmation}"],
       "problemMatcher": [],
       "presentation": { "reveal": "always", "focus": true, "panel": "shared", "clear": true, "showReuseMessage": false },
-      "detail": "DESTRUCTIVE MAINTENANCE: type RESET, after stopping Edge and all simulators, to delete configured local development state."
+      "detail": "DESTRUCTIVE MAINTENANCE: type RESET, after stopping Hub and all simulators, to delete configured local development state."
     }
   ],
   "inputs": [
     {
-      "id": "rhizoDeviceId",
+      "id": "rhizoNodeId",
       "type": "pickString",
-      "description": "Edge device to inspect",
-      "default": "plant-node-01",
-      "options": ["plant-node-01", "plant-node-02"]
+      "description": "Hub node to inspect",
+      "default": "node-01",
+      "options": ["node-01", "node-02"]
     },
     {
       "id": "rhizoPlantId",
       "type": "promptString",
-      "description": "Edge plant ID to inspect",
+      "description": "Hub plant ID to inspect",
       "default": "monstera-01"
     },
     {
@@ -247,7 +247,7 @@
     {
       "id": "rhizoResetConfirmation",
       "type": "promptString",
-      "description": "Destructive maintenance: type RESET to delete local Edge and simulator state"
+      "description": "Destructive maintenance: type RESET to delete local Hub and simulator state"
     }
   ]
 }

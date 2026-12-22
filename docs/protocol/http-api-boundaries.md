@@ -9,7 +9,7 @@ document defines both, and - more importantly - what neither is allowed to do.
 ## 1. The boundary rule
 
 ```text
-UI → Edge REST API → domain safety gate → MQTT command → device veto → pump
+UI → Hub REST API → domain safety gate → MQTT command → node veto → pump
 ```
 
 **Every actuation request MUST pass through the domain safety gate.** There is
@@ -24,7 +24,7 @@ The UI has no MQTT client dependency, so the shortcut does not compile
 
 ## 2. Hub REST API
 
-Base: `http://{edge}:8080/api/v1`
+Base: `http://{hub}:8080/api/v1`
 Bind: `127.0.0.1:8080` by default; a LAN address is an explicit configuration
 choice. No authentication in V1 - the network is the boundary
 ([ADR-011](../adr/011-configuration-and-secrets-model.md) §5).
@@ -76,21 +76,21 @@ Cloud reachability is deliberately **not** a readiness input (SAFETY-008).
 ```text
 GET  /api/v1/hub
 PATCH /api/v1/hub                            { "name": "Home" }
-GET  /api/v1/devices
-GET  /api/v1/devices/{device_id}
-PATCH /api/v1/devices/{device_id}            { "name": "Window sill node" }
-PATCH /api/v1/devices/{device_id}/components/{component_id}   { "name": "Basil probe" }
-GET  /api/v1/devices/{device_id}/events?since=&limit=
-PUT  /api/v1/devices/{device_id}/config      → 202, bumps config_version
-POST /api/v1/devices/{device_id}/commands/tare       → 202
-POST /api/v1/devices/{device_id}/commands/calibrate  { "run_seconds": 10 } → 202
+GET  /api/v1/nodes
+GET  /api/v1/nodes/{node_id}
+PATCH /api/v1/nodes/{node_id}            { "name": "Window sill node" }
+PATCH /api/v1/nodes/{node_id}/components/{component_id}   { "name": "Basil probe" }
+GET  /api/v1/nodes/{node_id}/events?since=&limit=
+PUT  /api/v1/nodes/{node_id}/config      → 202, bumps config_version
+POST /api/v1/nodes/{node_id}/commands/tare       → 202
+POST /api/v1/nodes/{node_id}/commands/calibrate  { "run_seconds": 10 } → 202
 ```
 
-`GET /api/v1/devices/{id}`:
+`GET /api/v1/nodes/{id}`:
 
 ```json
 {
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "name": "Window sill node",
   "status": "online",
   "firmware_version": "0.1.0",
@@ -117,9 +117,9 @@ POST /api/v1/devices/{device_id}/commands/calibrate  { "run_seconds": 10 } → 2
 }
 ```
 
-`PATCH` changes the **custom name only**. `edge_id`, `device_id` and component IDs
+`PATCH` changes the **custom name only**. `hub_id`, `node_id` and component IDs
 are immutable - changing one would orphan history
-([ADR-012](../adr/012-device-identity-and-provisioning.md),
+([ADR-012](../adr/012-node-identity-and-provisioning.md),
 [ADR-024](../adr/024-hubs-nodes-and-names.md)).
 
 - `name` is required. `null` or an empty text removes the name. Spaces at the ends
@@ -127,7 +127,7 @@ are immutable - changing one would orphan history
   change text direction are `422 invalid_name`.
 - Only a Component the Node has declared can be named, otherwise
   `404 component_not_found`.
-- `GET /hub` returns `edge_id`, `name` and `edge_version`. `GET /devices` contains the
+- `GET /hub` returns `hub_id`, `name` and `hub_version`. `GET /nodes` contains the
   same object as `hub`, each entry of `capabilities` has a `name`, and the overview has
   `hub_name`.
 - A browser needs an allowed origin, as for annotations.
@@ -150,9 +150,9 @@ one stored half, because it counts events rather than describing the present, an
 it may therefore still be zero on the first read after a missed wake.
 
 `power_mode` is `always_on` or `battery`. M5-019 added the
-`device.config.power` block the Hub will publish, but **nothing publishes Node
+`node.config.power` block the Hub will publish, but **nothing publishes Node
 configuration yet** - the config publisher is M6's - so the field's source is
-still the Node's own `power` declaration on `device.status`: `battery` while the Node declares it, `always_on` on any
+still the Node's own `power` declaration on `node.status`: `battery` while the Node declares it, `always_on` on any
 other explicit declaration, and unchanged when a status carries no `power` block
 at all. `wake_interval_seconds` is the interval of the most recent accepted sleep
 announcement and is cleared when the Node stops declaring battery mode. Neither
@@ -174,14 +174,14 @@ seconds. A longer answer is cut at a whole reading and `complete_from` gives its
 
 | Route | Purpose |
 |---|---|
-| `GET /devices/{id}/measurements/series` | Reduced soil series with gaps, faults and Node events |
-| `GET /devices/{id}/measurements/export` | Every stored soil sample as CSV |
-| `GET /devices/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
-| `GET /devices/{id}/timeline/export` | The same and Node events as CSV |
+| `GET /nodes/{id}/measurements/series` | Reduced soil series with gaps, faults and Node events |
+| `GET /nodes/{id}/measurements/export` | Every stored soil sample as CSV |
+| `GET /nodes/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
+| `GET /nodes/{id}/timeline/export` | The same and Node events as CSV |
 | `GET /storage` | Database size, retention, progress and expected growth |
 | `GET /event-types` | Registry of event types with labels, categories, groups, icons and details |
-| `POST /devices/{id}/annotations` | Record an event by hand |
-| `GET`, `PUT`, `DELETE /devices/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
+| `POST /nodes/{id}/annotations` | Record an event by hand |
+| `GET`, `PUT`, `DELETE /nodes/{id}/annotations/{annotation_id}` | Read with history, replace, delete |
 
 The four series and timeline routes take `minutes`, or RFC 3339 `start` and `end`,
 for at most 3600 days. `PUT` and `DELETE` name the `revision` they replace and get
@@ -194,11 +194,11 @@ Clients show a type they do not know by its `label` and treat an unknown `catego
 `icon` as a plain one.
 
 Node events in `series` keep their stored `kind` and add `type`, `category` and
-`icon` from the registry. Categories are `device_lifecycle` (start, restart,
+`icon` from the registry. Categories are `node_lifecycle` (start, restart,
 shutdown, sleep, wake), `connectivity` (connected, connection lost, stale,
 isolated) and `recovery` (history reconciled or unavailable). `offline` is a lost
 connection, never lost power; only an offline status the Node sent with reason
-`shutdown` is typed `device_shutdown`. A restart's `detail.reason` is the Node's
+`shutdown` is typed `node_shutdown`. A restart's `detail.reason` is the Node's
 own wake reason (`cold_boot`, `watchdog`, `timer`, `external`) when it reported
 one. `GET /event-types` also lists `groups`, each naming its categories, for
 coarser filters. Hourly `reconciling` rows are not timeline events and stay out.
@@ -234,7 +234,7 @@ GET    /api/v1/plants/{plant_id}/watering-events?from=&to=&limit=
   "plant_id": "monstera-01",
   "name": "Monstera",
   "species": "Monstera deliciosa",
-  "device_id": "plant-node-01",
+  "node_id": "node-01",
   "profile_id": "monstera_default",
   "state": "Healthy",
   "irrigation_state": "Normal",
@@ -357,18 +357,18 @@ Behaviour:
 
 The result is asynchronous. The caller polls the command or the plant.
 
-#### A sleeping Node: `pending_for_device_wake`
+#### A sleeping Node: `pending_for_node_wake`
 
 A battery Node is reachable for a few seconds per wake interval. Publishing to
 it immediately would deliver a command whose TTL expired while it slept, so the
 Hub instead persists an **intent** and mints the command at the next wake, after
 re-running the full safety gate against current inputs
-([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §3).
+([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3).
 
 ```json
 {
   "intent_id": "018fd7c9-8a11-7003-b21c-5e7f80112233",
-  "status": "pending_for_device_wake",
+  "status": "pending_for_node_wake",
   "requested_ml": 30.0,
   "expected_delivery_after": "2026-08-25T11:45:00Z",
   "intent_expires_at": "2026-08-25T12:15:00Z"
@@ -378,10 +378,10 @@ re-running the full safety gate against current inputs
 Still **202**, and deliberately a different shape. **There is no `command_id`**,
 because no command exists yet - the field is *absent* rather than null, so a
 client that reads it unconditionally fails loudly instead of polling a null id.
-`pending_for_device_wake` and `sent` are distinct states and must be presented
+`pending_for_node_wake` and `sent` are distinct states and must be presented
 distinctly (M12-018); a pending dose is never rendered as sent.
 
-Intent states: `pending_for_device_wake` → `sent` | `refused` |
+Intent states: `pending_for_node_wake` → `sent` | `refused` |
 `expired_before_wake`. On delivery the intent gains the `command_id` that was
 allocated at that moment, so a caller can follow the handover.
 
@@ -440,7 +440,7 @@ PUT   /api/v1/profiles/{profile_id}
 ```
 
 Validation failures return **422** with the specific violated rule - for example
-`dose_ml (200) exceeds the device hard limit FIRMWARE_MAX_ML_PER_RUN (80)`.
+`dose_ml (200) exceeds the node hard limit FIRMWARE_MAX_ML_PER_RUN (80)`.
 Values are rejected, never silently clamped
 ([ADR-011](../adr/011-configuration-and-secrets-model.md)).
 
@@ -455,10 +455,10 @@ UI-shaped endpoint:
 
 ```json
 {
-  "edge_id": "home-01",
+  "hub_id": "home-01",
   "plants": [ /* summary per plant */ ],
-  "devices_online": 1,
-  "devices_offline": 0,
+  "nodes_online": 1,
+  "nodes_offline": 0,
   "plants_locked_out": 0,
   "cloud": {
     "enabled": true,
@@ -478,9 +478,9 @@ GET /api/v1/quarantined-messages?limit=
 
 ### 2.9 CORS
 
-Disabled by default. `RHIZO_EDGE__API__CORS_ALLOWED_ORIGINS` enables specific
+Disabled by default. `RHIZO_HUB__API__CORS_ALLOWED_ORIGINS` enables specific
 origins. This exists so a browser-hosted frontend can be added later without
-Edge Controller changes ([ADR-009](../adr/009-ui-architecture-and-rust-web-stack.md));
+Hub changes ([ADR-009](../adr/009-ui-architecture-and-rust-web-stack.md));
 V1 ships with it off.
 
 ---
@@ -492,7 +492,7 @@ Base: `http://{cloud}:8081/api/v1`
 ### 3.1 Ingestion
 
 ```text
-POST /api/v1/edges/{edge_id}/events
+POST /api/v1/hubs/{hub_id}/events
 ```
 
 ```json
@@ -521,11 +521,11 @@ Maximum batch size 500 events, 5 MiB. See
 ### 3.2 Reads
 
 ```text
-GET /api/v1/edges
-GET /api/v1/edges/{edge_id}/devices
-GET /api/v1/edges/{edge_id}/plants
-GET /api/v1/edges/{edge_id}/plants/{plant_id}/measurements?from=&to=&resolution=
-GET /api/v1/edges/{edge_id}/plants/{plant_id}/watering-events
+GET /api/v1/hubs
+GET /api/v1/hubs/{hub_id}/nodes
+GET /api/v1/hubs/{hub_id}/plants
+GET /api/v1/hubs/{hub_id}/plants/{plant_id}/measurements?from=&to=&resolution=
+GET /api/v1/hubs/{hub_id}/plants/{plant_id}/watering-events
 GET /health/live   /health/ready   /metrics
 ```
 
@@ -533,12 +533,12 @@ GET /health/live   /health/ready   /metrics
 
 - **No command endpoints.** The cloud cannot water anything.
 - **No configuration write endpoints.** The cloud pushes no desired state in V1
-  ([ADR-003](../adr/003-edge-first-ownership-model.md)).
+  ([ADR-003](../adr/003-hub-first-ownership-model.md)).
 - **No endpoint the Hub polls for instructions.** The Hub→cloud relationship
   is write-only plus acknowledgement.
 
 These absences are the architecture. An endpoint added here would move the
-system from edge-first to cloud-influenced, and would require revisiting
+system from Hub-first to cloud-influenced, and would require revisiting
 SAFETY-008 and SAFETY-009.
 
 ---

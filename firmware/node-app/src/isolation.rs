@@ -14,8 +14,8 @@
 //!   monotonic *delta* and never an instant, and computing that delta in the
 //!   loop is precisely where a since-boot number gets passed where a credit
 //!   belongs;
-//! * **whether the edge has been in control since**, because time spent
-//!   connected must not be credited to an offline cooldown - the edge was
+//! * **whether the Hub has been in control since**, because time spent
+//!   connected must not be credited to an offline cooldown - the Hub was
 //!   pacing the plant then, from rows, and crediting it here would shorten the
 //!   first offline cooldown by however long the session lasted;
 //! * **the refusal last buffered**, because a leak that lasts a week would
@@ -25,7 +25,7 @@
 //! # A reboot credits zero, and so does a reconnection
 //!
 //! [`IsolationDriver::step`] credits `now - last_evaluation`, and there is no
-//! last evaluation immediately after a boot or after the edge has had control.
+//! last evaluation immediately after a boot or after the Hub has had control.
 //! Zero is the conservative answer in both cases and is the same rule
 //! `credit_elapsed` applies to a wake: with no trustworthy evidence that time
 //! passed, assume none did (SAFETY-015).
@@ -60,7 +60,7 @@ impl IsolationDriver {
         }
     }
 
-    /// Hands control back to the edge.
+    /// Hands control back to the Hub.
     ///
     /// Called when a session opens. It clears the evaluation instant so the
     /// first evaluation after the *next* isolation credits zero rather than the
@@ -68,7 +68,7 @@ impl IsolationDriver {
     /// refusal of a new isolation is always recorded - an operator reading the
     /// replayed history needs to see why *this* isolation refused, not be told
     /// it looks like the last one.
-    pub const fn on_edge_control(&mut self) {
+    pub const fn on_hub_control(&mut self) {
         self.last_evaluation_ms = None;
         self.last_refusal = None;
     }
@@ -108,8 +108,8 @@ impl IsolationDriver {
     /// Runs one isolated evaluation and acts on the answer.
     ///
     /// Returns what the evaluation did, so the caller can log it. The caller is
-    /// responsible for having established that the device is actually isolated:
-    /// a connected device is told what to do, and evaluating here as well would
+    /// responsible for having established that the Node is actually isolated:
+    /// a connected Node is told what to do, and evaluating here as well would
     /// be a second decision path (ADR-006).
     #[allow(
         clippy::too_many_arguments,
@@ -123,7 +123,7 @@ impl IsolationDriver {
         plant_id: &str,
         inputs: &OfflineSeamInputs,
         now_mono: u64,
-        device_time_ms: Option<UtcMillis>,
+        node_time_ms: Option<UtcMillis>,
         mint_command_id: impl FnOnce() -> CommandId,
         mint_event_id: impl Fn() -> EventId,
     ) -> AutonomousOutcome {
@@ -138,7 +138,7 @@ impl IsolationDriver {
                 inputs,
                 elapsed,
                 monotonic_ms: now_mono,
-                device_time_ms,
+                node_time_ms,
                 last_refusal: self.last_refusal,
             },
             mint_command_id,
@@ -158,10 +158,10 @@ impl IsolationDriver {
     }
 }
 
-/// The plant an isolated device evaluates.
+/// The plant an isolated Node evaluates.
 ///
-/// The first plant in the activated set. M9 provisions one policy per device
-/// and the loop evaluates one plant; a device carrying several is an M10
+/// The first plant in the activated set. M9 provisions one policy per Node
+/// and the loop evaluates one plant; a Node carrying several is an M10
 /// question about *ordering*, not about this function, and returning the first
 /// deterministically is better than returning an arbitrary one.
 #[must_use]
@@ -180,7 +180,7 @@ pub fn plant_to_evaluate(state: &PersistedState) -> Option<&str> {
 /// **Marshalling only - nothing here classifies.** Every threshold, veto and
 /// staleness rule belongs to `rhizo_policy::offline_gate`, which this feeds.
 /// The one judgement call is the age it stamps on the samples: a batch this
-/// device has just read is zero milliseconds old, and that is a fact about when
+/// Node has just read is zero milliseconds old, and that is a fact about when
 /// it was read rather than an opinion about whether it is usable. A sensor that
 /// failed to read arrives as `value: None, quality: Fault` and the gate refuses
 /// it - which is why a failed read must reach here as a sample rather than be
@@ -335,8 +335,8 @@ mod tests {
         assert_eq!(driver.credit(9_999_999), MonotonicMillis(0));
     }
 
-    /// And so does the first evaluation after the edge has had control: the
-    /// connected period was paced by the edge, from rows.
+    /// And so does the first evaluation after the Hub has had control: the
+    /// connected period was paced by the Hub, from rows.
     #[test]
     fn a_connected_period_is_not_credited_to_an_offline_cooldown() {
         let mut driver = IsolationDriver::new();
@@ -358,11 +358,11 @@ mod tests {
         );
         assert_eq!(driver.credit(61_000), MonotonicMillis(60_000));
 
-        driver.on_edge_control();
+        driver.on_hub_control();
         assert_eq!(
             driver.credit(61_000),
             MonotonicMillis(0),
-            "an hour of edge control is not an hour of offline cooldown"
+            "an hour of Hub control is not an hour of offline cooldown"
         );
     }
 
@@ -397,7 +397,7 @@ mod tests {
         state
     }
 
-    /// **The gate refuses an empty batch**, which is what an M9 device with no
+    /// **The gate refuses an empty batch**, which is what an M9 Node with no
     /// sensors fitted produces. Fail-closed, and the reason says which input is
     /// missing rather than a generic failure.
     #[test]
@@ -457,7 +457,7 @@ mod tests {
     }
 
     /// The control sample is found by kind **and point**: another probe on the
-    /// same device reporting the same kind at a different point is not evidence
+    /// same Node reporting the same kind at a different point is not evidence
     /// about this plant.
     #[test]
     fn the_control_sample_is_matched_by_kind_and_point() {
@@ -509,22 +509,22 @@ mod tests {
     }
 
     /// The plant evaluated comes from the activated set, and an unprovisioned
-    /// device names none. Absence is not permission (SAFETY-013).
+    /// Node names none. Absence is not permission (SAFETY-013).
     #[test]
-    fn safety_013_an_unprovisioned_device_names_no_plant() {
+    fn safety_013_an_unprovisioned_node_names_no_plant() {
         assert_eq!(plant_to_evaluate(&PersistedState::default()), None);
         assert_eq!(plant_to_evaluate(&state_with_policy()), Some("basil"));
     }
     /// **M9-016's headline criterion, through the driver the image calls.**
     ///
     /// The evaluator and the gate were host-tested from the start; what was
-    /// missing was any path from the loop to them, so a provisioned device
+    /// missing was any path from the loop to them, so a provisioned Node
     /// spent every outage doing nothing at all. This drives the driver exactly
     /// as `run::serve_isolated` does - one evaluation per sampling interval,
     /// monotonic instants, nothing else - and asserts that a dose reaches the
     /// pump.
     #[test]
-    fn safety_013_an_isolated_device_with_a_valid_policy_waters_through_the_driver() {
+    fn safety_013_an_isolated_node_with_a_valid_policy_waters_through_the_driver() {
         let mut driver = IsolationDriver::new();
         let mut state = state_with_policy();
         let mut nvs = FakeNvs::default();
@@ -592,7 +592,7 @@ mod tests {
         );
         assert_eq!(pump.total_run_ms, 5_000, "40 ml at 8 ml/s");
         assert!(state.in_flight_dose.is_none());
-        // The edge learns what happened twice over: through replayed history
+        // The Hub learns what happened twice over: through replayed history
         // and through the result ledger.
         assert!(!state.buffer.is_empty());
         assert_eq!(state.pending_results.len(), 1);

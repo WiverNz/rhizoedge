@@ -1,6 +1,6 @@
 # Issue M2-010 - Assert no retained messages on command or telemetry topics
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-008
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-008
 
 ## Context
 
@@ -8,8 +8,8 @@ ADR-002 calls a retained command topic the single most damaging mistake
 available in this protocol: the broker would redeliver it on every reconnect
 indefinitely, causing repeated watering. It is easy to introduce while debugging.
 
-The `time` topic is the same trap in a subtler form. A retained `edge.time` would
-set every reconnecting device's clock back to the publication instant, which makes
+The `time` topic is the same trap in a subtler form. A retained `hub.time` would
+set every reconnecting Node's clock back to the publication instant, which makes
 long-expired commands look valid and silently defeats SAFETY-002
 ([mqtt-v1.md](../../protocol/mqtt-v1.md) §5.12).
 
@@ -49,32 +49,32 @@ This is SCEN-015.
 - [x] Nothing is received on `commands/*`.
 - [x] Nothing is received on `telemetry` or `actuator`.
 - [x] Nothing is received on `events`.
-- [x] Nothing is received on `time`, after at least one `edge.time` has been
+- [x] Nothing is received on `time`, after at least one `hub.time` has been
       published in the cycle - so the assertion cannot pass vacuously.
 - [x] Deliberately setting retain on a command publish fails the test.
-- [x] Deliberately setting retain on an `edge.time` publish fails the test.
+- [x] Deliberately setting retain on a `hub.time` publish fails the test.
 
 ## Verification
 
 ```bash
-cargo test -p device-simulator --test integration retained_topics
+cargo test -p node-simulator --test integration retained_topics
 ```
 
 Both negative controls were run and reverted: publishing the water command with
 `retain: true` fails with *"commands/water was retained"*, and publishing
-`edge.time` with `retain: true` fails with *"time was retained"*.
+`hub.time` with `retain: true` fails with *"time was retained"*.
 
 The second control also showed why the rule matters operationally: a retained
-`edge.time` **persists in the broker** and poisoned every later run until it was
-explicitly deleted. `support::clear_device_retained` now clears every
-edge→device topic before a retention-sensitive test, so a single bad run cannot
+`hub.time` **persists in the broker** and poisoned every later run until it was
+explicitly deleted. `support::clear_node_retained` now clears every
+Hub→Node topic before a retention-sensitive test, so a single bad run cannot
 leave the suite permanently red.
 
 ## Tests required
 
 - SCEN-015.
 - Negative check: set retain on a command, confirm the test fails, revert.
-- Negative check: set retain on `edge.time`, confirm the test fails, revert.
+- Negative check: set retain on `hub.time`, confirm the test fails, revert.
 
 ## Documentation impact
 
@@ -83,5 +83,5 @@ leave the suite permanently red.
 ## Files likely affected
 
 ```text
-crates/device-simulator/tests/integration.rs
+crates/node-simulator/tests/integration.rs
 ```

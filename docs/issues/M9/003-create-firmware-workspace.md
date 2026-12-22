@@ -11,7 +11,7 @@ ADR-007's 2026-08-28 amendment adds the second half of this issue.
 **The official Espressif ESP32-C3-DEVKITM-1-N4X is the development and
 reference board; it is not a
 commitment to a product board.** The battery deployment
-([ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md)) will likely run
+([ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md)) will likely run
 on a Seeed XIAO ESP32-C3 or a custom ESP32-C3 PCB. Same chip, different wiring -
 so the board must be a compile-time profile from the first commit, not something
 retrofitted once a second board exists. Retrofitting it means editing safety

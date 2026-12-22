@@ -2,7 +2,7 @@
 
 > **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
-**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-device-management.md) · **Depends on:** M13-018, M13-020
+**Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-018, M13-020
 
 ## Context
 
@@ -30,7 +30,7 @@ Each Node declares what it has, how it knows, and what it supports.
 
 ## Implementation notes
 
-Unknown values become a conservative `unknown`. Measure the size of `device.status` against the MQTT buffers.
+Unknown values become a conservative `unknown`. Measure the size of `node.status` against the MQTT buffers.
 
 ## Acceptance criteria
 
@@ -41,7 +41,7 @@ Unknown values become a conservative `unknown`. Measure the size of `device.stat
 ## Verification
 
 ```bash
-cargo test -p rhizo-mqtt-contract -p device-simulator
+cargo test -p rhizo-mqtt-contract -p node-simulator
 ```
 
 ## Tests required

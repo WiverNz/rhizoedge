@@ -7,7 +7,7 @@
 > ([ADR-017](../adr/017-extensible-measurement-model.md)), Node capability
 > declaration ([ADR-016](../adr/016-plant-binding-and-policy-model.md)), the
 > offline policy and event payloads, and the new `rhizo-policy` crate
-> ([ADR-015](../adr/015-device-offline-autonomy.md)). Issues M1-014…M1-018 were
+> ([ADR-015](../adr/015-node-offline-autonomy.md)). Issues M1-014…M1-018 were
 > added and M1-006/007/008/010 expanded. This is the milestone that freezes the
 > contract, which is why the changes landed before it started.
 >
@@ -62,7 +62,7 @@ in pots. Two specific dangers:
 Developer-facing:
 
 ```text
-write a message  → Envelope::new(kind, device_id, data).to_json()
+write a message  → Envelope::new(kind, node_id, data).to_json()
 read a message   → Topic::parse(topic) → Envelope::<T>::from_json(bytes)
                  → validate identity consistency → typed payload
 guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
@@ -76,12 +76,12 @@ guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
 |---|---|
 | F-010-01 | `#![no_std]` with `extern crate alloc`; a `std` feature adds only `std::error::Error` impls |
 | F-010-02 | No `chrono` dependency; time is `UtcMillis(i64)` |
-| F-010-03 | `DeviceId` newtype with the §2 grammar; no constructor bypasses validation |
+| F-010-03 | `NodeId` newtype with the §2 grammar; no constructor bypasses validation |
 | F-010-04 | `Topic` enum with `to_string` and `parse` covering all twelve topic forms |
 | F-010-05 | `Envelope<T>` with all envelope fields per protocol §4 |
 | F-010-06 | Payload types for all twelve message kinds |
 | F-010-07 | Range constants and per-field validation returning which field failed |
-| F-010-13 | `EdgeTime` payload (`edge_time_ms`) plus `TIME_SYNC_INTERVAL_SECONDS` and `TIME_SYNC_MAX_AGE_SECONDS` constants |
+| F-010-13 | `HubTime` payload (`hub_time_ms`) plus `TIME_SYNC_INTERVAL_SECONDS` and `TIME_SYNC_MAX_AGE_SECONDS` constants |
 | F-010-08 | Inbound types use `#[serde(default)]`; unknown fields ignored |
 | F-010-09 | Safety-relevant enums decode unknown values to a conservative variant |
 | F-010-10 | Hard-limit constants (`FIRMWARE_MAX_*`) defined here |
@@ -117,13 +117,13 @@ pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
 pub const MAX_CLOCK_SKEW_SECONDS: i64 = 5;
 pub const COMMAND_DEDUP_RING: usize = 16;
 
-pub struct DeviceId(/* private */);
-impl DeviceId { pub fn parse(s: &str) -> Result<Self, DeviceIdError>; }
+pub struct NodeId(/* private */);
+impl NodeId { pub fn parse(s: &str) -> Result<Self, NodeIdError>; }
 
 pub struct UtcMillis(pub i64);
 
-pub enum MessageKind { TelemetryBatch, ActuatorState, DeviceEvents,
-                       DeviceStatus, DeviceConfig, DevicePolicy, EdgeTime,
+pub enum MessageKind { TelemetryBatch, ActuatorState, NodeEvents,
+                       NodeStatus, NodeConfig, NodePolicy, HubTime,
                        CommandWater, CommandTare, CommandCalibrate,
                        CommandResult, EventAck }
 
@@ -131,17 +131,17 @@ pub struct Envelope<T> { /* protocol §4 fields */ }
 impl<T: Serialize + DeserializeOwned> Envelope<T> {
     pub fn to_json(&self) -> Result<String, EncodeError>;
     pub fn from_json(bytes: &[u8]) -> Result<Self, DecodeError>;
-    pub fn check_identity(&self, topic_device: &DeviceId) -> Result<(), DecodeError>;
+    pub fn check_identity(&self, topic_node: &NodeId) -> Result<(), DecodeError>;
 }
 
 pub enum Topic { /* twelve variants; see mqtt-v1.md §3 for the exhaustive list */ }
 impl Topic {
     pub fn to_string(&self) -> alloc::string::String;
     pub fn parse(topic: &str) -> Result<Topic, TopicError>;
-    pub fn device_id(&self) -> &DeviceId;
+    pub fn node_id(&self) -> &NodeId;
 }
 
-pub fn validate_water_command(cmd: &WaterCommand, state: &DeviceGuardState)
+pub fn validate_water_command(cmd: &WaterCommand, state: &NodeGuardState)
     -> CommandVerdict;
 ```
 
@@ -173,8 +173,8 @@ pub enum LockoutReason { Leak, TankLow, StaleData, SensorFault, DailyLimit,
 |---|---|
 | Malformed JSON | `DecodeError::Json` - caller quarantines |
 | `v` != 1 | `DecodeError::UnsupportedVersion` |
-| topic/payload `device_id` mismatch | `DecodeError::DeviceMismatch` |
-| invalid `device_id` grammar | `TopicError::InvalidDeviceId` |
+| topic/payload `node_id` mismatch | `DecodeError::NodeMismatch` |
+| invalid `node_id` grammar | `TopicError::InvalidNodeId` |
 | field out of range | not a decode error - decodes with the field `None` plus a `ValidationReport` listing what was clamped, so the caller can store the good fields |
 | unknown enum value | decodes to the conservative variant |
 
@@ -207,7 +207,7 @@ expectation) for the caller to log usefully.
 
 - Encode/decode round trip for every message kind.
 - Topic build/parse round trip; malformed topics rejected.
-- `DeviceId` grammar: valid cases plus `x/#`, `+`, `#`, uppercase, too short,
+- `NodeId` grammar: valid cases plus `x/#`, `+`, `#`, uppercase, too short,
   too long, leading/trailing hyphen.
 - Range validation at exact boundaries: 0.0, 100.0, 100.1, −0.1, NaN, Infinity.
 - `validate_water_command`: **one test per ordered check**, each asserting the
@@ -222,7 +222,7 @@ expectation) for the caller to log usefully.
 
 - [x] All twelve topic forms build and parse round-trip.
 - [x] All twelve message kinds encode and decode round-trip.
-- [x] `DeviceId::parse("x/#")` and `DeviceId::parse("Plant-01")` both fail.
+- [x] `NodeId::parse("x/#")` and `NodeId::parse("Plant-01")` both fail.
 - [x] Every ordered check in protocol §5.8 has a test asserting its reason.
 - [x] `validate_water_command(requested_ml = 10000)` never returns an `Accept`
       whose `effective_ml` exceeds `FIRMWARE_MAX_ML_PER_RUN`.

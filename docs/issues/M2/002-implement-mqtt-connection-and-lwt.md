@@ -1,10 +1,10 @@
 # Issue M2-002 - Implement MQTT connection, LWT, and reconnection
 
-**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-device-simulator.md) · **Depends on:** M2-001
+**Milestone:** M2 · **PRD:** [PRD 020](../../prd/020-node-simulator.md) · **Depends on:** M2-001
 
 ## Context
 
-Protocol section 8 specifies the device connection sequence: LWT configured
+Protocol section 8 specifies the Node connection sequence: LWT configured
 before connect, `clean_session = true`, retained online status, and subscriptions
 re-established every time.
 
@@ -14,11 +14,11 @@ Connect to the broker correctly and stay connected across failures.
 
 ## Scope
 
-- `rumqttc` client with `clean_session = true` and client id = `device_id`
+- `rumqttc` client with `clean_session = true` and client id = `node_id`
 - LWT configured **before** connect, retained, QoS 1
 - Retained `status: online` published on connect
 - Subscribe only to the exact topics of protocol §3, via
-  `Topic::device_subscriptions` - never a hand-built string and never a wildcard
+  `Topic::node_subscriptions` - never a hand-built string and never a wildcard
 - Reconnect with M0-007 backoff, base 2 s cap 300 s, unlimited
 - Clean-disconnect status with `reason: "shutdown"`
 
@@ -34,12 +34,12 @@ Connect to the broker correctly and stay connected across failures.
 ## Implementation notes
 
 `clean_session = true` is normative (ADR-002): a persistent session would
-have the broker queue water commands for an offline device, which is exactly
+have the broker queue water commands for an offline Node, which is exactly
 what SAFETY-002 exists to prevent.
 
 The LWT must be set on the `MqttOptions` before `AsyncClient::new`. Setting it
 after connecting silently does nothing, and the omission is invisible until a
-device dies in a test.
+Node dies in a test.
 
 Subscriptions are re-established on every reconnect, never assumed to survive.
 
@@ -50,11 +50,11 @@ Subscriptions are re-established on every reconnect, never assumed to survive.
 - [x] A clean shutdown publishes `offline` with `reason: "shutdown"`.
 - [x] A fresh subscriber receives the retained status.
 - [x] Stopping and restarting the broker reconnects and **re-subscribes**.
-- [x] Every reconnect restores exactly the normative edge→device subscriptions
+- [x] Every reconnect restores exactly the normative Hub→Node subscriptions
       of protocol §3.
 - [x] The simulator does not subscribe to `commands/result`. *(Amended after M2
       by the protocol seam cleanup: the subscription set is now seven **exact**
-      topics, so the broker cannot deliver the device its own results at all.
+      topics, so the broker cannot deliver the Node its own results at all.
       The original `commands/+` filter matched them, and the rule had to be
       softened to "never act on it"; it is now a property of the subscription
       set rather than of the dispatch code - see mqtt-v1.md §3.)*
@@ -63,8 +63,8 @@ Subscriptions are re-established on every reconnect, never assumed to survive.
 
 ```bash
 docker compose up -d mosquitto
-cargo run -p device-simulator -- --device-id plant-node-01 &
-mosquitto_sub -h localhost -u rhizo-edge -P "$P" -t 'rhizo/v1/#' -v --retained-only
+cargo run -p node-simulator -- --node-id node-01 &
+mosquitto_sub -h localhost -u rhizo-hub -P "$P" -t 'rhizo/v1/#' -v --retained-only
 ```
 
 ## Tests required
@@ -73,11 +73,11 @@ mosquitto_sub -h localhost -u rhizo-edge -P "$P" -t 'rhizo/v1/#' -v --retained-o
 
 ## Documentation impact
 
-- `docs/protocol/mqtt-v1.md` §3: the device subscribes to seven exact topics
+- `docs/protocol/mqtt-v1.md` §3: the Node subscribes to seven exact topics
   and to no wildcard, so it is never delivered a topic it publishes.
 
 ## Files likely affected
 
 ```text
-crates/device-simulator/src/mqtt.rs
+crates/node-simulator/src/mqtt.rs
 ```

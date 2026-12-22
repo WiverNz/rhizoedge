@@ -5,7 +5,7 @@
 ## Context
 
 ADR-014 specifies one backoff implementation used by all five retry sites
-(MQTT connect, MQTT publish, SQLite busy, cloud sync, device Wi-Fi). Full
+(MQTT connect, MQTT publish, SQLite busy, cloud sync, Node Wi-Fi). Full
 jitter, not exponential-plus-a-little-random, because the naive form preserves
 the synchronised retry storm that a broker restart causes.
 

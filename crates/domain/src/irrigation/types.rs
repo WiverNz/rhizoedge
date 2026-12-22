@@ -29,7 +29,7 @@ use crate::profile::SoilSample;
 use crate::recommend::Reason;
 use crate::state::{IrrigationState, LockoutReason};
 
-/// A pot-scale reading, dated by the **edge**'s receipt time.
+/// A pot-scale reading, dated by the **Hub**'s receipt time.
 ///
 /// The counterpart of [`SoilSample`] for the second delivery signal. Weight is
 /// what makes no-delivery detection trustworthy near field capacity, where soil
@@ -38,7 +38,7 @@ use crate::state::{IrrigationState, LockoutReason};
 pub struct WeightSample {
     /// Pot mass in grams, or `None` for a failed read.
     pub grams: Option<f64>,
-    /// Edge-authoritative receipt time (SAFETY-005).
+    /// Hub-authoritative receipt time (SAFETY-005).
     pub received_at: DateTime<Utc>,
 }
 
@@ -49,14 +49,14 @@ impl WeightSample {
         self.grams.is_some_and(|v| v.is_finite() && v >= 0.0)
     }
 
-    /// Age against the **edge** clock; stale at the exact boundary.
+    /// Age against the **Hub** clock; stale at the exact boundary.
     #[must_use]
     pub fn is_stale(&self, now: DateTime<Utc>, max_age: Duration) -> bool {
         now.signed_duration_since(self.received_at) >= max_age
     }
 }
 
-/// The leak signal as the edge currently understands it.
+/// The leak signal as the Hub currently understands it.
 ///
 /// Three variants, never `Option<bool>`. `Unknown` is a first-class answer and
 /// is **not** `Clear`: a plant whose tray sensor has never reported is a plant
@@ -72,7 +72,7 @@ pub enum LeakState {
 }
 
 impl From<rhizo_mqtt_contract::safety::LeakState> for LeakState {
-    /// The device's own tri-state maps one-for-one, so the two halves of
+    /// The Node's own tri-state maps one-for-one, so the two halves of
     /// SAFETY-003 cannot drift apart. Exhaustive on purpose.
     fn from(value: rhizo_mqtt_contract::safety::LeakState) -> Self {
         match value {
@@ -83,7 +83,7 @@ impl From<rhizo_mqtt_contract::safety::LeakState> for LeakState {
     }
 }
 
-/// The reservoir as the edge currently understands it.
+/// The reservoir as the Hub currently understands it.
 ///
 /// `Level` carries the age alongside the number so the gate can decide freshness
 /// without a second lookup, and so a reading that is *low* is refused before a
@@ -91,7 +91,7 @@ impl From<rhizo_mqtt_contract::safety::LeakState> for LeakState {
 /// more specific answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TankState {
-    /// A finite percentage, with its age against the edge clock.
+    /// A finite percentage, with its age against the Hub clock.
     Level {
         /// Reservoir level, 0-100.
         percent: f64,
@@ -118,22 +118,22 @@ pub enum RequiredInputState {
     Missing,
     /// A reading exists but is out of range, non-finite, or wrongly typed.
     Invalid,
-    /// A valid reading, older than its limit against the **edge** clock.
+    /// A valid reading, older than its limit against the **Hub** clock.
     Stale,
 }
 
-/// One `required`-role binding and what the edge currently knows about it.
+/// One `required`-role binding and what the Hub currently knows about it.
 ///
 /// Leak and tank have their own dedicated gate inputs, because they are hard
 /// vetoes with their own refusal reasons. Every *other* required kind arrives
-/// here (SAFETY-017's edge counterpart), so a plant that requires pot weight
+/// here (SAFETY-017's Hub counterpart), so a plant that requires pot weight
 /// blocks when its scale is silent, and a plant that never bound one is
 /// unaffected by the absence of a scale.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RequiredInput {
     /// The bound kind.
     pub kind: rhizo_mqtt_contract::payload::MeasurementKind,
-    /// What the edge knows about it.
+    /// What the Hub knows about it.
     pub state: RequiredInputState,
 }
 
@@ -204,7 +204,7 @@ impl EvaluationMode {
 /// invariant is enforced by the dependency graph as well as by review.
 #[derive(Clone, Copy, Debug)]
 pub struct IrrigationInputs<'a> {
-    /// The edge clock, supplied by the caller. This crate never reads one.
+    /// The Hub clock, supplied by the caller. This crate never reads one.
     pub now: DateTime<Utc>,
     /// The persisted irrigation state, loaded from SQLite this tick.
     pub state: &'a IrrigationState,
@@ -245,15 +245,15 @@ pub struct IrrigationInputs<'a> {
     /// kind, which coupled the soil threshold to the ambient-temperature policy
     /// and read nothing like what its own documentation claimed.
     ///
-    /// **No power field may reach this**: a battery device declaring an
+    /// **No power field may reach this**: a battery Node declaring an
     /// 86 400-second wake interval must not thereby make a three-day-old
     /// moisture reading actionable (ADR-018 §7).
     pub control_max_age: Duration,
     /// The freshness limit the **reservoir** reading is judged against.
     ///
     /// Resolved the same way as [`Self::control_max_age`], from the tank kind's
-    /// own policy and the tank device's own cadence. A plant may read its soil
-    /// from one device and its tank from another, so the two limits are
+    /// own policy and the tank Node's own cadence. A plant may read its soil
+    /// from one Node and its tank from another, so the two limits are
     /// genuinely separate numbers and not one number used twice.
     pub tank_max_age: Duration,
     /// The automation configuration: doses, budgets, and durations.
@@ -268,8 +268,8 @@ pub struct IrrigationInputs<'a> {
     pub wait_until: Option<DateTime<Utc>>,
     /// The operator's connected-automation opt-in. Defaults to `false`.
     pub auto_watering_enabled: bool,
-    /// Whether the actuator's device is reachable right now.
-    pub device_online: bool,
+    /// Whether the actuator's Node is reachable right now.
+    pub node_online: bool,
     /// Continuous observed dryness, accumulated from samples rather than ticks.
     ///
     /// **Not in PRD 060's illustrative struct**, and required by its normative
@@ -279,16 +279,16 @@ pub struct IrrigationInputs<'a> {
     /// [`AutomationPolicy`]; the alternative was a partial function, which
     /// F-060-11 forbids.
     pub dry_duration: Duration,
-    /// Whether reconciliation of this plant's device is incomplete.
+    /// Whether reconciliation of this plant's Node is incomplete.
     ///
-    /// A device that autonomously watered ninety seconds before reconnecting has
+    /// A Node that autonomously watered ninety seconds before reconnecting has
     /// that dose in its buffer and not yet in the budget, so acting on the
     /// budget would double-water it (SAFETY-016). Also absent from PRD 060's
     /// illustrative struct, which predates ADR-015.
     pub reconciling: bool,
     /// Every `required`-role measurement other than leak and tank.
     ///
-    /// The edge half of SAFETY-017. Absent from PRD 060's illustrative struct,
+    /// The Hub half of SAFETY-017. Absent from PRD 060's illustrative struct,
     /// which predates ADR-016's binding roles; without it a plant that requires
     /// pot weight would water on a silent scale.
     pub required_inputs: &'a [RequiredInput],
@@ -314,7 +314,7 @@ pub struct IrrigationInputs<'a> {
 }
 
 /// A time-bounded block recorded by a writer that knows its deadline: a
-/// forward clock step (F-060-51) or a device's `clock_unsynced` refusal.
+/// forward clock step (F-060-51) or a Node's `clock_unsynced` refusal.
 ///
 /// Not the `Uncertain` the gate *derives* from a silent sensor or an open
 /// reconciliation. That one is an answer, recomputed on every call and
@@ -324,7 +324,7 @@ pub struct IrrigationInputs<'a> {
 pub struct Hold {
     /// Why the plant is held: `uncertain` or `clock_unsynced`.
     pub reason: LockoutReason,
-    /// The edge instant the hold ends; it blocks while `now < until`.
+    /// The Hub instant the hold ends; it blocks while `now < until`.
     pub until: DateTime<Utc>,
 }
 
@@ -413,7 +413,7 @@ pub const fn state_name(state: IrrigationState) -> &'static str {
 /// Decodes a stored irrigation state.
 ///
 /// An unrecognised name reads as [`IrrigationState::Locked`], never as
-/// `Normal`: a state the edge cannot interpret is not a state it may water from
+/// `Normal`: a state the Hub cannot interpret is not a state it may water from
 /// (SAFETY-012).
 #[must_use]
 pub fn state_from_str(name: &str) -> IrrigationState {
@@ -489,7 +489,7 @@ pub const fn display_rank(reason: LockoutReason) -> u8 {
 /// or needs an operator to say so (F-060-41).
 ///
 /// Exhaustive, with `Unknown` classified explicitly as needing a human: a
-/// lockout the edge cannot name is not one it may lift by itself.
+/// lockout the Hub cannot name is not one it may lift by itself.
 #[must_use]
 pub const fn is_auto_clearable(reason: LockoutReason) -> bool {
     match reason {
@@ -600,7 +600,7 @@ mod types {
             last_cycle_completed_at: None,
             wait_until: None,
             auto_watering_enabled: false,
-            device_online: false,
+            node_online: false,
             dry_duration: Duration::zero(),
             reconciling: false,
             required_inputs: &[],
@@ -731,7 +731,7 @@ mod types {
         }
     }
 
-    /// A weight reading is dated by the edge and stale at the boundary.
+    /// A weight reading is dated by the Hub and stale at the boundary.
     #[test]
     fn weight_validity_and_staleness() {
         let sample = WeightSample {

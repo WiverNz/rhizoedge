@@ -1,6 +1,6 @@
 //! Durable optional-cloud outbox operations.
 #![allow(missing_docs)]
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 use sqlx::{Row, Sqlite, Transaction};
 
 /// One kind from the ADR-005 V1 cloud event catalogue.
@@ -8,21 +8,21 @@ use sqlx::{Row, Sqlite, Transaction};
 /// A newtype over a `&'static str` rather than a bare string, because the whole
 /// catalogue is a set of exact names that two independent programs have to agree
 /// on. `emit` takes this type and nothing else, so a call site cannot name a
-/// kind the catalogue does not contain: the `device.capabilities_changed` the
-/// edge used to emit for ADR-005's `device.capabilities` would not compile
+/// kind the catalogue does not contain: the `node.capabilities_changed` the
+/// Hub used to emit for ADR-005's `node.capabilities` would not compile
 /// through this type, which is the point of introducing it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, PartialOrd, Ord)]
 pub struct EventKind(&'static str);
 
 impl EventKind {
     pub const MEASUREMENT_SAMPLE: Self = Self("measurement.sample");
-    pub const DEVICE_STATUS: Self = Self("device.status");
-    pub const DEVICE_EVENT: Self = Self("device.event");
-    pub const DEVICE_CONFIG_APPLIED: Self = Self("device.config_applied");
-    pub const DEVICE_CAPABILITIES: Self = Self("device.capabilities");
-    pub const DEVICE_POLICY_APPLIED: Self = Self("device.policy_applied");
-    pub const DEVICE_ISOLATED: Self = Self("device.isolated");
-    pub const DEVICE_RECONCILED: Self = Self("device.reconciled");
+    pub const NODE_STATUS: Self = Self("node.status");
+    pub const NODE_EVENT: Self = Self("node.event");
+    pub const NODE_CONFIG_APPLIED: Self = Self("node.config_applied");
+    pub const NODE_CAPABILITIES: Self = Self("node.capabilities");
+    pub const NODE_POLICY_APPLIED: Self = Self("node.policy_applied");
+    pub const NODE_ISOLATED: Self = Self("node.isolated");
+    pub const NODE_RECONCILED: Self = Self("node.reconciled");
     pub const HISTORY_GAP: Self = Self("history.gap");
     pub const PLANT_CREATED: Self = Self("plant.created");
     pub const PLANT_UPDATED: Self = Self("plant.updated");
@@ -47,13 +47,13 @@ impl EventKind {
     /// exactly it, so the document and the code cannot drift apart silently.
     pub const ALL: &'static [Self] = &[
         Self::MEASUREMENT_SAMPLE,
-        Self::DEVICE_STATUS,
-        Self::DEVICE_EVENT,
-        Self::DEVICE_CONFIG_APPLIED,
-        Self::DEVICE_CAPABILITIES,
-        Self::DEVICE_POLICY_APPLIED,
-        Self::DEVICE_ISOLATED,
-        Self::DEVICE_RECONCILED,
+        Self::NODE_STATUS,
+        Self::NODE_EVENT,
+        Self::NODE_CONFIG_APPLIED,
+        Self::NODE_CAPABILITIES,
+        Self::NODE_POLICY_APPLIED,
+        Self::NODE_ISOLATED,
+        Self::NODE_RECONCILED,
         Self::HISTORY_GAP,
         Self::PLANT_CREATED,
         Self::PLANT_UPDATED,
@@ -73,18 +73,18 @@ impl EventKind {
         Self::FERTILISATION_APPLIED,
     ];
 
-    /// Catalogue kinds the V1 edge deliberately never emits.
+    /// Catalogue kinds the V1 Hub deliberately never emits.
     ///
     /// The catalogue is the *vocabulary* the cloud accepts, and it was written
-    /// ahead of the features that fill it. Fertilisation has no edge feature at
+    /// ahead of the features that fill it. Fertilisation has no Hub feature at
     /// all in v1 - no table, no route, no ingest path - so there is nothing
     /// truthful to emit, and inventing an emitter would be worse than saying so.
     /// The cloud still recognises and projects the kind, so a later milestone
     /// adds an emitter and nothing else.
     ///
-    /// `every_catalogue_kind_has_an_edge_emitter` treats this as the exhaustive
+    /// `every_catalogue_kind_has_a_hub_emitter` treats this as the exhaustive
     /// exception list: a kind that quietly loses its emitter fails that test.
-    pub const WITHOUT_EDGE_EMITTER: &'static [Self] = &[Self::FERTILISATION_APPLIED];
+    pub const WITHOUT_HUB_EMITTER: &'static [Self] = &[Self::FERTILISATION_APPLIED];
 
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -150,7 +150,7 @@ pub struct RowData {
     pub attempts: i64,
     pub created_at: i64,
 }
-pub async fn configure(db: &EdgeDb, enabled: bool, max_rows: u64) -> Result<(), StorageError> {
+pub async fn configure(db: &HubDb, enabled: bool, max_rows: u64) -> Result<(), StorageError> {
     sqlx::query("UPDATE cloud_sync_settings SET enabled=?,outbox_max_rows=? WHERE singleton=1")
         .bind(i64::from(enabled))
         .bind(max_rows as i64)
@@ -159,7 +159,7 @@ pub async fn configure(db: &EdgeDb, enabled: bool, max_rows: u64) -> Result<(), 
         .map_err(StorageError::from_sqlx)?;
     Ok(())
 }
-pub async fn ready(db: &EdgeDb, now: i64, limit: u32) -> Result<Vec<RowData>, StorageError> {
+pub async fn ready(db: &HubDb, now: i64, limit: u32) -> Result<Vec<RowData>, StorageError> {
     let rows=sqlx::query("SELECT event_id,kind,payload_json,attempts,created_at FROM pending_cloud_events WHERE status='pending' AND next_attempt_at<=? ORDER BY created_at,event_id LIMIT ?").bind(now).bind(i64::from(limit)).fetch_all(db.pool()).await.map_err(StorageError::from_sqlx)?;
     Ok(rows
         .iter()
@@ -172,11 +172,11 @@ pub async fn ready(db: &EdgeDb, now: i64, limit: u32) -> Result<Vec<RowData>, St
         })
         .collect())
 }
-pub async fn synced(db: &EdgeDb, id: &str, now: i64) -> Result<(), StorageError> {
+pub async fn synced(db: &HubDb, id: &str, now: i64) -> Result<(), StorageError> {
     sqlx::query("UPDATE pending_cloud_events SET status='synced',synced_at=?,last_error=NULL WHERE event_id=?").bind(now).bind(id).execute(db.pool()).await.map_err(StorageError::from_sqlx)?;
     Ok(())
 }
-pub async fn quarantine(db: &EdgeDb, id: &str, error: &str) -> Result<(), StorageError> {
+pub async fn quarantine(db: &HubDb, id: &str, error: &str) -> Result<(), StorageError> {
     sqlx::query(
         "UPDATE pending_cloud_events SET status='quarantined',last_error=? WHERE event_id=?",
     )
@@ -187,19 +187,14 @@ pub async fn quarantine(db: &EdgeDb, id: &str, error: &str) -> Result<(), Storag
     .map_err(StorageError::from_sqlx)?;
     Ok(())
 }
-pub async fn retry(
-    db: &EdgeDb,
-    ids: &[String],
-    next: i64,
-    error: &str,
-) -> Result<(), StorageError> {
+pub async fn retry(db: &HubDb, ids: &[String], next: i64, error: &str) -> Result<(), StorageError> {
     let mut tx = db.begin().await?;
     for id in ids {
         sqlx::query("UPDATE pending_cloud_events SET attempts=attempts+1,next_attempt_at=?,last_error=? WHERE event_id=? AND status='pending'").bind(next).bind(error).bind(id).execute(&mut *tx).await.map_err(StorageError::from_sqlx)?;
     }
     tx.commit().await.map_err(StorageError::from_sqlx)
 }
-pub async fn counts(db: &EdgeDb) -> Result<(i64, i64), StorageError> {
+pub async fn counts(db: &HubDb) -> Result<(i64, i64), StorageError> {
     let pending =
         sqlx::query_scalar("SELECT count(*) FROM pending_cloud_events WHERE status='pending'")
             .fetch_one(db.pool())
@@ -212,7 +207,7 @@ pub async fn counts(db: &EdgeDb) -> Result<(i64, i64), StorageError> {
             .map_err(StorageError::from_sqlx)?;
     Ok((pending, quarantined))
 }
-pub async fn settings(db: &EdgeDb) -> Result<(bool, i64), StorageError> {
+pub async fn settings(db: &HubDb) -> Result<(bool, i64), StorageError> {
     let (enabled, max): (i64, i64) =
         sqlx::query_as("SELECT enabled,outbox_max_rows FROM cloud_sync_settings WHERE singleton=1")
             .fetch_one(db.pool())
@@ -220,7 +215,7 @@ pub async fn settings(db: &EdgeDb) -> Result<(bool, i64), StorageError> {
             .map_err(StorageError::from_sqlx)?;
     Ok((enabled != 0, max))
 }
-pub async fn quarantined(db: &EdgeDb, limit: u32) -> Result<Vec<RowData>, StorageError> {
+pub async fn quarantined(db: &HubDb, limit: u32) -> Result<Vec<RowData>, StorageError> {
     let rows=sqlx::query("SELECT event_id,kind,payload_json,attempts,created_at FROM pending_cloud_events WHERE status='quarantined' ORDER BY created_at LIMIT ?").bind(i64::from(limit.min(1000))).fetch_all(db.pool()).await.map_err(StorageError::from_sqlx)?;
     Ok(rows
         .iter()
@@ -258,7 +253,7 @@ pub const SYNCED_RETENTION_MS: i64 = 24 * 3_600_000;
 /// if one ever existed the `<=` comparison would be false for ever and the row
 /// would be the one thing this module must not have: an unbounded class. Its
 /// status already says the cloud has it.
-pub async fn prune_synced(db: &EdgeDb, now: i64, limit: u32) -> Result<u64, StorageError> {
+pub async fn prune_synced(db: &HubDb, now: i64, limit: u32) -> Result<u64, StorageError> {
     let before = now.saturating_sub(SYNCED_RETENTION_MS);
     let limit = i64::from(limit);
     // `query!` rather than `query`: the retention module delegates its outbox
@@ -300,7 +295,7 @@ pub async fn prune_synced(db: &EdgeDb, now: i64, limit: u32) -> Result<u64, Stor
 /// delete, and it deletes nothing rather than deleting something. Preservation
 /// wins over the cap; `the_cap_yields_to_preservation_under_high_tier_pressure`
 /// asserts it so nobody later "fixes" the cap into a data-loss bug.
-pub async fn prune_low(db: &EdgeDb) -> Result<u64, StorageError> {
+pub async fn prune_low(db: &HubDb) -> Result<u64, StorageError> {
     let max: i64 =
         sqlx::query_scalar("SELECT outbox_max_rows FROM cloud_sync_settings WHERE singleton=1")
             .fetch_one(db.pool())
@@ -326,7 +321,7 @@ mod tests {
     /// so a schema change breaks these tests loudly instead of shifting a
     /// positional `VALUES` list into the wrong columns.
     async fn row(
-        db: &EdgeDb,
+        db: &HubDb,
         id: &str,
         tier: &str,
         status: &str,
@@ -335,7 +330,7 @@ mod tests {
     ) {
         sqlx::query(
             "INSERT INTO pending_cloud_events(event_id,kind,value_tier,payload_json,status,attempts,next_attempt_at,created_at,synced_at) \
-             VALUES(?,'device.event',?,'{}',?,0,0,?,?)",
+             VALUES(?,'node.event',?,'{}',?,0,0,?,?)",
         )
         .bind(id)
         .bind(tier)
@@ -347,15 +342,15 @@ mod tests {
         .unwrap();
     }
 
-    async fn ids(db: &EdgeDb) -> Vec<String> {
+    async fn ids(db: &HubDb) -> Vec<String> {
         sqlx::query_scalar("SELECT event_id FROM pending_cloud_events ORDER BY event_id")
             .fetch_all(db.pool())
             .await
             .unwrap()
     }
 
-    async fn fresh() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn fresh() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         db
     }
@@ -399,7 +394,7 @@ mod tests {
     }
 
     /// Retention retires *delivered* rows. A row still waiting to be delivered,
-    /// or quarantined for an operator to look at, is history the edge still
+    /// or quarantined for an operator to look at, is history the Hub still
     /// holds - age is not a reason to lose it, and only `status` says otherwise.
     #[tokio::test]
     async fn retention_never_removes_pending_or_quarantined_rows() {
@@ -549,7 +544,7 @@ mod tests {
 
     #[tokio::test]
     async fn prune_never_removes_high_tier_and_is_oldest_first() {
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         configure(&db, true, 3).await.unwrap();
         for (i, tier) in [(1, "low"), (2, "high"), (3, "low"), (4, "high"), (5, "low")] {
@@ -597,8 +592,8 @@ mod tests {
 
     /// ADR-005 is canonical, so the code reads it rather than restating it.
     ///
-    /// This is the test that makes a name like `device.capabilities_changed`
-    /// impossible to keep: the ADR says `device.capabilities`, and any constant
+    /// This is the test that makes a name like `node.capabilities_changed`
+    /// impossible to keep: the ADR says `node.capabilities`, and any constant
     /// that does not appear there - or any ADR kind with no constant - fails
     /// here rather than surviving to a live deployment.
     #[test]
@@ -626,7 +621,7 @@ mod tests {
         assert_eq!(documented, implemented);
     }
 
-    /// Every catalogue kind is reachable from an edge emitter, or is listed as
+    /// Every catalogue kind is reachable from a Hub emitter, or is listed as
     /// deliberately unemitted. Nothing may be silently neither.
     ///
     /// A source scan rather than a runtime probe: emission is spread across
@@ -636,22 +631,22 @@ mod tests {
     /// aliased import would hide it from this scan, which is a small price for a
     /// check that needs no database, no broker, and no cloud to run.
     #[test]
-    fn every_catalogue_kind_has_an_edge_emitter() {
+    fn every_catalogue_kind_has_a_hub_emitter() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut sources = String::new();
-        for crate_dir in ["crates/storage/src", "crates/edge-controller/src"] {
+        for crate_dir in ["crates/storage/src", "crates/hub/src"] {
             collect_rust_sources(&root.join(crate_dir), &mut sources);
         }
         // The declaration site itself must not count as a use.
         let declarations = std::fs::read_to_string(root.join("crates/storage/src/repo/outbox.rs"))
             .expect("this file is readable");
-        assert!(!sources.is_empty(), "found no edge sources to scan");
+        assert!(!sources.is_empty(), "found no Hub sources to scan");
         for kind in EventKind::ALL {
             let constant = constant_name(*kind);
             let reference = format!("EventKind::{constant}");
             let uses =
                 sources.matches(&reference).count() - declarations.matches(&reference).count();
-            let exempt = EventKind::WITHOUT_EDGE_EMITTER.contains(kind);
+            let exempt = EventKind::WITHOUT_HUB_EMITTER.contains(kind);
             assert_eq!(
                 uses > 0,
                 !exempt,
@@ -672,7 +667,7 @@ mod tests {
     fn emit_is_the_only_production_writer_of_the_outbox_table() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut offenders = Vec::new();
-        for crate_dir in ["crates/storage/src", "crates/edge-controller/src"] {
+        for crate_dir in ["crates/storage/src", "crates/hub/src"] {
             visit_rust_sources(&root.join(crate_dir), &mut |path, body| {
                 if path.ends_with("outbox.rs") {
                     return;
@@ -722,7 +717,7 @@ mod tests {
     }
     #[tokio::test]
     async fn canonical_writer_emits_the_complete_catalogue_and_disabled_is_a_noop() {
-        let db = EdgeDb::in_memory().await.unwrap();
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         configure(&db, true, 500_000).await.unwrap();
         let mut tx = db.begin().await.unwrap();

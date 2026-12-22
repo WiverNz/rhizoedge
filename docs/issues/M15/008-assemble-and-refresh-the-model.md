@@ -74,9 +74,9 @@ overnight?" is unanswerable, and that question will be asked.
 ## Verification
 
 ```bash
-cargo test -p edge-controller hydration::refresh
-cargo test -p edge-controller hydration::rebuild
-cargo test -p edge-controller control::tick
+cargo test -p rhizo-hub hydration::refresh
+cargo test -p rhizo-hub hydration::rebuild
+cargo test -p rhizo-hub control::tick
 ```
 
 ## Tests required
@@ -94,8 +94,8 @@ cargo test -p edge-controller control::tick
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/plant/hydration/mod.rs
-crates/edge-controller/src/control/tick.rs
+crates/hub/src/plant/hydration/mod.rs
+crates/hub/src/control/tick.rs
 crates/storage/src/repo/hydration.rs
 docs/architecture/data-flow.md
 ```

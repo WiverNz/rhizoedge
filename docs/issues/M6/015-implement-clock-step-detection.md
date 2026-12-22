@@ -1,12 +1,12 @@
-# Issue M6-015 - Implement edge clock step detection
+# Issue M6-015 - Implement Hub clock step detection
 
 **Milestone:** M6 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** M6-007
 
 ## Context
 
-[ADR-013](../../adr/013-clock-and-time-semantics.md) §"Edge clock steps": a
-forward step on the **edge host** - which is genuinely NTP-synced, unlike the
-devices - drops older watering events out of the rolling window early,
+[ADR-013](../../adr/013-clock-and-time-semantics.md) §"Hub clock steps": a
+forward step on the **Hub host** - which is genuinely NTP-synced, unlike the
+Nodes - drops older watering events out of the rolling window early,
 potentially permitting an extra dose. The asymmetry is deliberate: backwards is
 safe, forwards locks out.
 
@@ -24,8 +24,8 @@ Detect wall-clock steps and respond conservatively.
 
 ## Non-goals
 
-- Device clock skew, which is a separate condition (M4).
-- Device time synchronisation, which does not use NTP at all (M4-001, M4-004).
+- Node clock skew, which is a separate condition (M4).
+- Node time synchronisation, which does not use NTP at all (M4-001, M4-004).
 
 ## Dependencies
 
@@ -55,7 +55,7 @@ conservative - safe, and logged for diagnosis only.
 ## Verification
 
 ```bash
-cargo test -p edge-controller clock_step::
+cargo test -p rhizo-hub clock_step::
 cargo test --test integration clock_forward_step
 ```
 
@@ -73,5 +73,5 @@ cargo test --test integration clock_forward_step
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/control/clock_step.rs
+crates/hub/src/control/clock_step.rs
 ```

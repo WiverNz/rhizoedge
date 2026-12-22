@@ -19,7 +19,7 @@
 #![allow(missing_docs)]
 use sqlx::Row as _;
 
-use crate::{EdgeDb, StorageError};
+use crate::{HubDb, StorageError};
 
 /// A plant as stored.
 #[derive(Clone, Debug, PartialEq)]
@@ -79,7 +79,7 @@ fn row_to_plant(row: &sqlx::sqlite::SqliteRow) -> PlantRow {
 }
 
 /// Inserts a plant. Automation is off, whatever the caller wanted.
-pub async fn create(db: &EdgeDb, plant: &NewPlant, now: i64) -> Result<PlantRow, StorageError> {
+pub async fn create(db: &HubDb, plant: &NewPlant, now: i64) -> Result<PlantRow, StorageError> {
     let mut tx = db.begin().await?;
     sqlx::query(
         "INSERT INTO plants(plant_id,profile_id,name,species,pot_volume_ml,soil_type,auto_watering_enabled,created_at) \
@@ -103,7 +103,7 @@ pub async fn create(db: &EdgeDb, plant: &NewPlant, now: i64) -> Result<PlantRow,
 }
 
 /// Reads one live plant. A soft-deleted plant is gone as far as callers go.
-pub async fn get(db: &EdgeDb, plant_id: &str) -> Result<Option<PlantRow>, StorageError> {
+pub async fn get(db: &HubDb, plant_id: &str) -> Result<Option<PlantRow>, StorageError> {
     Ok(
         sqlx::query("SELECT * FROM plants WHERE plant_id=? AND deleted_at IS NULL")
             .bind(plant_id)
@@ -120,7 +120,7 @@ pub async fn get(db: &EdgeDb, plant_id: &str) -> Result<Option<PlantRow>, Storag
 /// Keyset pagination on the primary key: a stable cursor that does not shift
 /// when a plant is added or removed, which an `OFFSET` would.
 pub async fn list(
-    db: &EdgeDb,
+    db: &HubDb,
     cursor: Option<&str>,
     limit: i64,
 ) -> Result<Vec<PlantRow>, StorageError> {
@@ -137,7 +137,7 @@ pub async fn list(
 
 /// Applies a partial update. Returns `None` for an unknown or deleted plant.
 pub async fn update(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     patch: &PlantPatch,
     now: i64,
@@ -177,7 +177,7 @@ pub async fn update(
 ///
 /// Written once, at application. Nothing reads these columns to decide anything.
 pub async fn record_applied_preset(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     preset_id: &str,
     catalogue_version: u32,
@@ -199,11 +199,11 @@ pub async fn record_applied_preset(
 /// The deletion is announced with the canonical `plant.updated`, carrying
 /// `operation: "delete"` and the identity the plant had. ADR-005's catalogue has
 /// no `plant.deleted`, and a plant that simply stopped producing events would be
-/// indistinguishable in cloud history from one whose edge went quiet - the
+/// indistinguishable in cloud history from one whose Hub went quiet - the
 /// deletion is a fact, and a fact is what an event is for.
 ///
 /// A second delete of the same plant changes no row and emits nothing.
-pub async fn delete(db: &EdgeDb, plant_id: &str, now: i64) -> Result<bool, StorageError> {
+pub async fn delete(db: &HubDb, plant_id: &str, now: i64) -> Result<bool, StorageError> {
     let mut tx = db.begin().await?;
     let previous: Option<(Option<String>, Option<String>)> =
         sqlx::query_as("SELECT name,species FROM plants WHERE plant_id=? AND deleted_at IS NULL")
@@ -235,7 +235,7 @@ pub async fn delete(db: &EdgeDb, plant_id: &str, now: i64) -> Result<bool, Stora
 /// they were taken from (M10-006).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MoistureReferenceRow {
-    pub device_id: String,
+    pub node_id: String,
     pub sensor_id: String,
     pub point: String,
     pub dry_raw: Option<f64>,
@@ -245,11 +245,11 @@ pub struct MoistureReferenceRow {
 }
 
 pub async fn moisture_reference(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<MoistureReferenceRow>, StorageError> {
     let row = sqlx::query(
-        "SELECT device_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at \
+        "SELECT node_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at \
          FROM plant_moisture_reference WHERE plant_id=?",
     )
     .bind(plant_id)
@@ -257,7 +257,7 @@ pub async fn moisture_reference(
     .await
     .map_err(StorageError::from_sqlx)?;
     Ok(row.map(|r| MoistureReferenceRow {
-        device_id: r.get("device_id"),
+        node_id: r.get("node_id"),
         sensor_id: r.get("sensor_id"),
         point: r.get("point"),
         dry_raw: r.get("dry_raw"),
@@ -271,7 +271,7 @@ pub async fn moisture_reference(
 /// the same transaction: time spent below the *old* threshold proves nothing
 /// about the new one.
 pub async fn put_moisture_reference(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     row: Option<&MoistureReferenceRow>,
     now: i64,
@@ -284,11 +284,11 @@ pub async fn put_moisture_reference(
         .map_err(StorageError::from_sqlx)?;
     if let Some(row) = row {
         sqlx::query(
-            "INSERT INTO plant_moisture_reference(plant_id,device_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at) \
+            "INSERT INTO plant_moisture_reference(plant_id,node_id,sensor_id,point,dry_raw,dry_at,wet_raw,wet_at) \
              VALUES(?,?,?,?,?,?,?,?)",
         )
         .bind(plant_id)
-        .bind(&row.device_id)
+        .bind(&row.node_id)
         .bind(&row.sensor_id)
         .bind(&row.point)
         .bind(row.dry_raw)
@@ -320,7 +320,7 @@ pub struct DryStateRow {
     pub last_sample_at: Option<i64>,
 }
 
-pub async fn dry_state(db: &EdgeDb, plant_id: &str) -> Result<DryStateRow, StorageError> {
+pub async fn dry_state(db: &HubDb, plant_id: &str) -> Result<DryStateRow, StorageError> {
     let row = sqlx::query("SELECT dry_ms,last_sample_at FROM plant_dry_state WHERE plant_id=?")
         .bind(plant_id)
         .fetch_optional(db.pool())
@@ -333,7 +333,7 @@ pub async fn dry_state(db: &EdgeDb, plant_id: &str) -> Result<DryStateRow, Stora
 }
 
 pub async fn put_dry_state(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     state: DryStateRow,
     now: i64,
@@ -355,7 +355,7 @@ pub async fn put_dry_state(
 // ----------------------------------------------------------------- plant state
 
 /// The persisted operator-facing state (M5-010).
-pub async fn plant_state(db: &EdgeDb, plant_id: &str) -> Result<Option<String>, StorageError> {
+pub async fn plant_state(db: &HubDb, plant_id: &str) -> Result<Option<String>, StorageError> {
     sqlx::query_scalar::<_, String>("SELECT state FROM plant_state_current WHERE plant_id=?")
         .bind(plant_id)
         .fetch_optional(db.pool())
@@ -368,7 +368,7 @@ pub async fn plant_state(db: &EdgeDb, plant_id: &str) -> Result<Option<String>, 
 /// Called only when the state actually changed: steady state writes nothing, so
 /// a 30-second tick does not fill the event log with "still healthy".
 pub async fn record_state_transition(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     from: Option<&str>,
     to: &str,
@@ -412,7 +412,7 @@ pub async fn record_state_transition(
 
 /// Records a plant-scoped event, at most once per `event_id`.
 pub async fn record_plant_event(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: Option<&str>,
     event_id: &str,
     kind: &str,
@@ -439,7 +439,7 @@ pub async fn record_plant_event(
         let cloud_kind = match severity {
             "critical" => crate::repo::outbox::EventKind::THRESHOLD_CRITICAL,
             "warning" => crate::repo::outbox::EventKind::THRESHOLD_WARNING,
-            _ => crate::repo::outbox::EventKind::DEVICE_EVENT,
+            _ => crate::repo::outbox::EventKind::NODE_EVENT,
         };
         crate::repo::outbox::emit(&mut tx, cloud_kind, &serde_json::json!({"plant_id":plant_id,"source_event_id":event_id,"kind":kind,"severity":severity,"detail":detail}), now).await?;
     }
@@ -449,7 +449,7 @@ pub async fn record_plant_event(
 
 /// Plant-scoped events, newest first.
 pub async fn plant_events(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     limit: i64,
 ) -> Result<Vec<(String, String, Option<String>, i64)>, StorageError> {
@@ -489,7 +489,7 @@ pub struct RecommendationRow {
 }
 
 pub async fn latest_recommendation(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<RecommendationRow>, StorageError> {
     let row = sqlx::query(
@@ -511,7 +511,7 @@ pub async fn latest_recommendation(
 }
 
 pub async fn insert_recommendation(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     row: &RecommendationRow,
 ) -> Result<(), StorageError> {
@@ -532,7 +532,7 @@ pub async fn insert_recommendation(
     Ok(())
 }
 
-pub async fn recommendation_count(db: &EdgeDb, plant_id: &str) -> Result<i64, StorageError> {
+pub async fn recommendation_count(db: &HubDb, plant_id: &str) -> Result<i64, StorageError> {
     sqlx::query_scalar::<_, i64>("SELECT count(*) FROM plant_recommendations WHERE plant_id=?")
         .bind(plant_id)
         .fetch_one(db.pool())
@@ -551,7 +551,7 @@ pub struct ThresholdStateRow {
 }
 
 pub async fn threshold_state(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     kind: &str,
 ) -> Result<Option<ThresholdStateRow>, StorageError> {
@@ -571,7 +571,7 @@ pub async fn threshold_state(
 }
 
 pub async fn put_threshold_state(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     kind: &str,
     state: &ThresholdStateRow,
@@ -595,7 +595,7 @@ pub async fn put_threshold_state(
 }
 
 pub async fn threshold_states(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Vec<(String, String)>, StorageError> {
     let rows = sqlx::query(
@@ -618,7 +618,7 @@ pub async fn threshold_states(
 pub struct StuckStateRow {
     pub last_bits: Option<i64>,
     pub last_bool: Option<bool>,
-    /// Edge receipt time of the reading the run last consumed, so the same row
+    /// Hub receipt time of the reading the run last consumed, so the same row
     /// is never folded in twice.
     pub last_received_at: Option<i64>,
     pub repeats: i64,
@@ -626,17 +626,17 @@ pub struct StuckStateRow {
 }
 
 pub async fn stuck_state(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
     point: &str,
     kind: &str,
 ) -> Result<StuckStateRow, StorageError> {
     let row = sqlx::query(
         "SELECT last_bits,last_bool,last_received_at,repeats,reported FROM sensor_stuck_state \
-         WHERE device_id=? AND sensor_id=? AND point=? AND kind=?",
+         WHERE node_id=? AND sensor_id=? AND point=? AND kind=?",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -653,8 +653,8 @@ pub async fn stuck_state(
 }
 
 pub async fn put_stuck_state(
-    db: &EdgeDb,
-    device_id: &str,
+    db: &HubDb,
+    node_id: &str,
     sensor_id: &str,
     point: &str,
     kind: &str,
@@ -662,12 +662,12 @@ pub async fn put_stuck_state(
     now: i64,
 ) -> Result<(), StorageError> {
     sqlx::query(
-        "INSERT INTO sensor_stuck_state(device_id,sensor_id,point,kind,last_bits,last_bool,last_received_at,repeats,reported,updated_at) \
-         VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id,sensor_id,point,kind) DO UPDATE SET \
+        "INSERT INTO sensor_stuck_state(node_id,sensor_id,point,kind,last_bits,last_bool,last_received_at,repeats,reported,updated_at) \
+         VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_id,sensor_id,point,kind) DO UPDATE SET \
          last_bits=excluded.last_bits,last_bool=excluded.last_bool,last_received_at=excluded.last_received_at, \
          repeats=excluded.repeats,reported=excluded.reported,updated_at=excluded.updated_at",
     )
-    .bind(device_id)
+    .bind(node_id)
     .bind(sensor_id)
     .bind(point)
     .bind(kind)
@@ -690,7 +690,7 @@ pub async fn put_stuck_state(
 pub struct WateringEventRow {
     pub watering_event_id: String,
     pub plant_id: Option<String>,
-    pub device_id: Option<String>,
+    pub node_id: Option<String>,
     pub command_id: Option<String>,
     pub mode: String,
     pub origin: String,
@@ -711,9 +711,9 @@ pub struct WateringEventRow {
 /// The identifier is deterministic, so replaying the same pair of samples after
 /// a restart records the same event once rather than twice.
 pub async fn insert_detected_watering(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
-    device_id: Option<&str>,
+    node_id: Option<&str>,
     at: i64,
     estimated_ml: Option<f64>,
     detail: &serde_json::Value,
@@ -721,12 +721,12 @@ pub async fn insert_detected_watering(
     let id = format!("detected:{plant_id}:{at}");
     let mut tx = db.begin().await?;
     let done = sqlx::query(
-        "INSERT INTO watering_events(watering_event_id,plant_id,device_id,command_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status,reason_json) \
+        "INSERT INTO watering_events(watering_event_id,plant_id,node_id,command_id,mode,origin,started_at,completed_at,requested_ml,delivered_ml,status,reason_json) \
          VALUES(?,?,?,NULL,'detected','detected',?,?,NULL,?,'completed',?) ON CONFLICT(watering_event_id) DO NOTHING",
     )
     .bind(&id)
     .bind(plant_id)
-    .bind(device_id)
+    .bind(node_id)
     .bind(at)
     .bind(at)
     .bind(estimated_ml)
@@ -735,7 +735,7 @@ pub async fn insert_detected_watering(
     .await
     .map_err(StorageError::from_sqlx)?;
     if done.rows_affected() == 1 {
-        crate::repo::outbox::emit(&mut tx, crate::repo::outbox::EventKind::WATERING_DETECTED, &serde_json::json!({"watering_event_id":id,"plant_id":plant_id,"device_id":device_id,"completed_at":at,"delivered_ml":estimated_ml,"detail":detail}), at).await?;
+        crate::repo::outbox::emit(&mut tx, crate::repo::outbox::EventKind::WATERING_DETECTED, &serde_json::json!({"watering_event_id":id,"plant_id":plant_id,"node_id":node_id,"completed_at":at,"delivered_ml":estimated_ml,"detail":detail}), at).await?;
     }
     tx.commit().await.map_err(StorageError::from_sqlx)?;
     Ok(done.rows_affected() == 1)
@@ -743,7 +743,7 @@ pub async fn insert_detected_watering(
 
 /// The completion instant of the most recent watering of **any** mode
 /// (F-050-13), which is what the cooldown is measured from.
-pub async fn last_watering_at(db: &EdgeDb, plant_id: &str) -> Result<Option<i64>, StorageError> {
+pub async fn last_watering_at(db: &HubDb, plant_id: &str) -> Result<Option<i64>, StorageError> {
     sqlx::query_scalar::<_, Option<i64>>(
         "SELECT max(completed_at) FROM watering_events WHERE plant_id=? AND completed_at IS NOT NULL",
     )
@@ -756,7 +756,7 @@ pub async fn last_watering_at(db: &EdgeDb, plant_id: &str) -> Result<Option<i64>
 /// The completion instant of the most recent **commanded** watering, used to
 /// attribute a moisture rise to the command that caused it (F-050-16).
 pub async fn last_command_completed_at(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
 ) -> Result<Option<i64>, StorageError> {
     sqlx::query_scalar::<_, Option<i64>>(
@@ -775,7 +775,7 @@ pub async fn last_command_completed_at(
 /// reset on restart, and a calendar day would permit two allowances around
 /// midnight (SAFETY-006). `detected` rows are excluded because they were not
 /// automatic; they still reset the cooldown through [`last_watering_at`].
-pub async fn delivered_since(db: &EdgeDb, plant_id: &str, since: i64) -> Result<f64, StorageError> {
+pub async fn delivered_since(db: &HubDb, plant_id: &str, since: i64) -> Result<f64, StorageError> {
     let total: Option<f64> = sqlx::query_scalar(
         "SELECT sum(delivered_ml) FROM watering_events \
          WHERE plant_id=? AND mode<>'detected' AND completed_at IS NOT NULL AND completed_at>=?",
@@ -790,7 +790,7 @@ pub async fn delivered_since(db: &EdgeDb, plant_id: &str, since: i64) -> Result<
 
 /// The watering ledger for a plant, newest first.
 pub async fn watering_events(
-    db: &EdgeDb,
+    db: &HubDb,
     plant_id: &str,
     from: Option<i64>,
     to: Option<i64>,
@@ -812,7 +812,7 @@ pub async fn watering_events(
         .map(|r| WateringEventRow {
             watering_event_id: r.get("watering_event_id"),
             plant_id: r.get("plant_id"),
-            device_id: r.get("device_id"),
+            node_id: r.get("node_id"),
             command_id: r.get("command_id"),
             mode: r.get("mode"),
             origin: r.get("origin"),
@@ -834,7 +834,7 @@ pub async fn watering_events(
 /// and then fail the delete with a constraint error nobody asked about. A
 /// removed plant still holds the record of which template it was seeded from,
 /// and that is worth more than the ability to tidy an unused profile away.
-pub async fn count_using_profile(db: &EdgeDb, profile_id: &str) -> Result<i64, StorageError> {
+pub async fn count_using_profile(db: &HubDb, profile_id: &str) -> Result<i64, StorageError> {
     sqlx::query_scalar::<_, i64>("SELECT count(*) FROM plants WHERE profile_id=?")
         .bind(profile_id)
         .fetch_one(db.pool())
@@ -843,7 +843,7 @@ pub async fn count_using_profile(db: &EdgeDb, profile_id: &str) -> Result<i64, S
 }
 
 /// The number of live plants, for the `plants_total` gauge.
-pub async fn live_count(db: &EdgeDb) -> Result<i64, StorageError> {
+pub async fn live_count(db: &HubDb) -> Result<i64, StorageError> {
     sqlx::query_scalar::<_, i64>("SELECT count(*) FROM plants WHERE deleted_at IS NULL")
         .fetch_one(db.pool())
         .await
@@ -854,8 +854,8 @@ pub async fn live_count(db: &EdgeDb) -> Result<i64, StorageError> {
 mod tests {
     use super::*;
 
-    async fn db() -> EdgeDb {
-        let db = EdgeDb::in_memory().await.unwrap();
+    async fn db() -> HubDb {
+        let db = HubDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
         db
     }
@@ -875,7 +875,7 @@ mod tests {
     /// `plant.deleted` to spend on it. The canonical `plant.updated` carries it,
     /// with the operation named and the identity the plant had - a plant that
     /// merely stopped producing events would be indistinguishable in cloud
-    /// history from one whose edge went quiet.
+    /// history from one whose Hub went quiet.
     #[tokio::test]
     async fn deleting_a_plant_emits_plant_updated_once_and_never_for_a_second_delete() {
         let db = db().await;
@@ -1004,7 +1004,7 @@ mod tests {
             insert_detected_watering(
                 &db,
                 "monstera-01",
-                Some("plant-node-01"),
+                Some("node-01"),
                 2_000,
                 Some(350.0),
                 &serde_json::json!({"source": "weight"}),
@@ -1175,7 +1175,7 @@ mod tests {
         };
         put_stuck_state(
             &db,
-            "plant-node-01",
+            "node-01",
             "soil-0",
             "default",
             "soil_moisture",
@@ -1185,7 +1185,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            stuck_state(&db, "plant-node-01", "soil-0", "default", "soil_moisture",)
+            stuck_state(&db, "node-01", "soil-0", "default", "soil_moisture",)
                 .await
                 .unwrap(),
             stuck
@@ -1196,7 +1196,7 @@ mod tests {
         };
         put_stuck_state(
             &db,
-            "plant-node-01",
+            "node-01",
             "soil-1",
             "default",
             "soil_moisture",
@@ -1206,7 +1206,7 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(
-            stuck_state(&db, "plant-node-01", "soil-0", "default", "soil_moisture",)
+            stuck_state(&db, "node-01", "soil-0", "default", "soil_moisture",)
                 .await
                 .unwrap(),
             stuck,

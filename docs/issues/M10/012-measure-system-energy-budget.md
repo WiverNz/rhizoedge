@@ -7,7 +7,7 @@
 
 ## Context
 
-[ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8 makes one
+[ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §8 makes one
 commitment about power: **no autonomy figure is stated as a specification until
 the complete-system figure has been measured.** This issue is that measurement,
 and it gates the target in [PRD 140](../../prd/140-field-readiness.md).
@@ -146,7 +146,7 @@ grep -rn 'months' docs/prd/140-field-readiness.md   # every figure labelled
 - `docs/testing/hil-runs/energy-budget.md` - new.
 - [PRD 140](../../prd/140-field-readiness.md) - hardware targets confirmed or
   corrected.
-- [ADR-018](../../adr/018-battery-and-deep-sleep-device-mode.md) §8.
+- [ADR-018](../../adr/018-battery-and-deep-sleep-node-mode.md) §8.
 - [deployment-model.md](../../architecture/deployment-model.md) §2b.
 
 ## Files likely affected

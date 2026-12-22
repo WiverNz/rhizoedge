@@ -50,7 +50,7 @@ generated and delivery failed', which are different bugs.
 ## Verification
 
 ```bash
-cargo test -p edge-controller notify::
+cargo test -p rhizo-hub notify::
 curl -X POST localhost:8080/api/v1/notifications/test
 ```
 
@@ -68,6 +68,6 @@ curl -X POST localhost:8080/api/v1/notifications/test
 ## Files likely affected
 
 ```text
-crates/edge-controller/src/notify/mod.rs
-migrations/edge/0004_notifications.sql
+crates/hub/src/notify/mod.rs
+migrations/hub/0004_notifications.sql
 ```

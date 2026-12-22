@@ -118,7 +118,7 @@ on the driver gate is wrong - fix the hardware before continuing.
 - [ ] Retained config is received and `applied_config_version` echoes it.
 - [ ] Disconnect Wi-Fi for 10 minutes. The Node reconnects with backoff and
       does **not** flush a large telemetry backlog.
-- [ ] Withhold `edge.time` (stop the Hub, or block the `time` topic). Confirm
+- [ ] Withhold `hub.time` (stop the Hub, or block the `time` topic). Confirm
       `clock_synced: false` is reported after the max age and telemetry continues.
 
 ---
@@ -128,7 +128,7 @@ on the driver gate is wrong - fix the hardware before continuing.
 **Prerequisite:** outlet in a measuring cup. HIL-1 passed.
 
 - [ ] Prime the line manually; confirm no leaks at any joint.
-- [ ] `POST /devices/{id}/commands/calibrate { "run_seconds": 10 }` five times,
+- [ ] `POST /nodes/{id}/commands/calibrate { "run_seconds": 10 }` five times,
       recording delivered volume each run.
 - [ ] Compute mean and standard deviation of `ml/second`.
 - [ ] Store the mean as `pump.ml_per_second` in the Node config.
@@ -159,7 +159,7 @@ bypassing the Hub entirely - this stage tests the Node's independent veto.
       `over_daily_max` once the cap is reached.
 - [ ] Power-cycle the Node, then repeat a previously executed `command_id` →
       still deduplicated (the NVS ring survived).
-- [ ] Withhold `edge.time`, reboot, then send a valid command → rejected with
+- [ ] Withhold `hub.time`, reboot, then send a valid command → rejected with
       `clock_unsynced`.
 
 **Pass criterion:** every one of these behaves identically to the simulator. Any
@@ -287,7 +287,7 @@ these gate a *claim*:
 | Measurement | Issue | Gates |
 |---|---|---|
 | Sensor power-on → time until stable usable reading | M10-011 | the configured `sensor_warmup_ms`, and an input to the energy budget |
-| Complete-system sleep current and wake-cycle energy | M10-012 | **every autonomy figure in the repository** - until it exists, all of them stay labelled targets ([ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md) §8) |
+| Complete-system sleep current and wake-cycle energy | M10-012 | **every autonomy figure in the repository** - until it exists, all of them stay labelled targets ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §8) |
 
 Neither involves water, and neither is on the HIL-1…HIL-7 critical path - nor
 on HIL-8's, when M16 adds it. M10-012

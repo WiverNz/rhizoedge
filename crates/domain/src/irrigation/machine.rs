@@ -51,8 +51,8 @@ pub fn evaluate(inputs: IrrigationInputs<'_>) -> IrrigationDecision {
 
 /// An operator-initiated dose, after the gate has already passed.
 fn operator_request(inputs: &IrrigationInputs<'_>, ml: f32) -> IrrigationDecision {
-    // A volume the edge cannot interpret is not a volume it may command
-    // (SAFETY-012). The device would refuse it too; refusing here means nothing
+    // A volume the Hub cannot interpret is not a volume it may command
+    // (SAFETY-012). The Node would refuse it too; refusing here means nothing
     // is persisted or published at all.
     if !ml.is_finite() || ml <= 0.0 {
         return IrrigationDecision::Lock {
@@ -153,9 +153,9 @@ fn drying_cycle(inputs: &IrrigationInputs<'_>) -> IrrigationDecision {
         };
     }
     // An unreachable pump is not a safety lockout, it is nothing to do. The
-    // operator-facing path routes a request for a *sleeping* device to a durable
-    // intent instead (M6-022); the automatic loop simply waits for the device.
-    if !inputs.device_online {
+    // operator-facing path routes a request for a *sleeping* Node to a durable
+    // intent instead (M6-022); the automatic loop simply waits for the Node.
+    if !inputs.node_online {
         return IrrigationDecision::Idle;
     }
     if !budget::dose_fits(
@@ -714,12 +714,12 @@ mod machine {
         ));
     }
 
-    /// An offline device is nothing to do, not a lockout.
+    /// An offline Node is nothing to do, not a lockout.
     #[test]
-    fn an_offline_device_is_idle_rather_than_locked() {
+    fn an_offline_node_is_idle_rather_than_locked() {
         let scene = ready();
         let mut inputs = scene.inputs();
-        inputs.device_online = false;
+        inputs.node_online = false;
         assert_eq!(evaluate(inputs), IrrigationDecision::Idle);
     }
 
@@ -898,7 +898,7 @@ mod machine {
             inputs.doses_this_cycle = doses;
             inputs.dry_duration = Duration::minutes(dry_minutes);
             inputs.auto_watering_enabled = auto;
-            inputs.device_online = online;
+            inputs.node_online = online;
             inputs.reconciling = reconciling;
             if manual {
                 inputs.mode = EvaluationMode::ManualRequest { ml: 30.0 };
