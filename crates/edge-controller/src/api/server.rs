@@ -1,9 +1,9 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, annotations, bindings, device_config, devices, health, intents, measurement_policies,
-    moisture_reference, offline_policy, overview, plants, presets, profiles, recommendation,
-    series, storage, sync, watering,
+    ApiState, annotations, bindings, device_config, devices, health, intents, lights,
+    measurement_policies, moisture_reference, offline_policy, overview, plants, presets, profiles,
+    recommendation, series, storage, sync, watering,
 };
 use axum::{
     Router,
@@ -66,6 +66,15 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route(
             "/api/v1/devices/{id}/pump/stop",
             post(device_config::stop_pump),
+        )
+        .route("/api/v1/devices/{id}/lights", get(lights::list))
+        .route(
+            "/api/v1/devices/{id}/lights/{actuator_id}",
+            put(lights::set),
+        )
+        .route(
+            "/api/v1/devices/{id}/environment",
+            get(lights::environment),
         )
         .route(
             "/api/v1/devices/{id}/commands/tare",

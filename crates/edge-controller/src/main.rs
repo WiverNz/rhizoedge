@@ -211,6 +211,16 @@ async fn start() -> Result<(), String> {
             supervisor.shutdown_receiver(),
         ),
     );
+    // Grow lights: renews leases while a light should be on (lighting.rs).
+    supervisor.spawn(
+        "lighting",
+        edge_controller::lighting::run(
+            commander.clone(),
+            clock.clone(),
+            std::time::Duration::from_secs_f64((15.0 / c.time_scale).max(0.01)),
+            supervisor.shutdown_receiver(),
+        ),
+    );
     supervisor.spawn(
         "plant_control",
         edge_controller::control::tick::run_control(

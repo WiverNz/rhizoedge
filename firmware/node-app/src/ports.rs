@@ -174,6 +174,32 @@ pub trait BatterySensor {
     fn read_mv(&mut self) -> Result<u32, SensorError>;
 }
 
+/// A shared I2C bus owned by the board.
+///
+/// Drivers receive the bus, never pins. Every transaction is bounded by the
+/// implementation's own timeout; an `Err` is a failed read, never a value.
+pub trait I2cBus {
+    /// Writes `bytes` to the device at the 7-bit `address`.
+    fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError>;
+    /// Writes `bytes`, then reads exactly `out.len()` bytes, as one transaction.
+    fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError>;
+    /// Reads exactly `out.len()` bytes.
+    fn read(&mut self, address: u8, out: &mut [u8]) -> Result<(), SensorError>;
+    /// Waits, for a conversion that must finish before the next read.
+    fn delay_ms(&mut self, ms: u32);
+}
+
+/// One light channel's output (a DFR0457 driven by PWM).
+///
+/// Off at construction. The board's pin has an external pull-down, so an
+/// unconfigured or reset pin is also off.
+pub trait LightOutput {
+    /// Drives the channel at `permille` of full output, 0 (off) to 1000.
+    fn set_permille(&mut self, permille: u16) -> Result<(), PumpError>;
+    /// Turns the channel off. Must be safe to call at any time.
+    fn off(&mut self);
+}
+
 /// The hardware watchdog.
 pub trait Watchdog {
     /// Feeds the watchdog.

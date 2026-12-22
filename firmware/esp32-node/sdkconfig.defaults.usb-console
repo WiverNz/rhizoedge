@@ -1,0 +1,11 @@
+# Console on the chip's native USB Serial/JTAG instead of UART0.
+#
+# For ESP32-C6 boards whose USB-C port is the native USB (DFRobot FireBeetle 2
+# ESP32-C6, Seeed XIAO ESP32-C6). Not for the ESP32-C3-DevKitM-1 or the Olimex
+# ESP32-C6-DevKit-Lipo, whose consoles are UART0 behind a USB-UART bridge.
+#
+#   ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.usb-console"
+#
+# The provisioning console reads stdin through ESP-IDF's console layer, so it
+# works on either. Not yet verified on hardware.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

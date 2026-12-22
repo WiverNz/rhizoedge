@@ -192,6 +192,31 @@ impl Console {
                 }
                 ConsoleResponse::Staged(format!("{input} input (takes effect on reboot)"))
             }
+            // provision sht45|veml7700 on|off
+            // provision ina260 <hex address> <point>|clear
+            // provision par <modbus address>|off
+            // provision light <channel> on|off [dim]
+            // provision tank-high fitted|none
+            // provision invert tank|leak|tank-high on|off
+            Some(
+                item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"),
+            ) => {
+                let args: Vec<&str> = parts.collect();
+                let mut next = self.staged.peripherals.clone();
+                if let Err(usage) = peripheral(&mut next, item, &args) {
+                    return ConsoleResponse::Unknown(usage.into());
+                }
+                let soil: &[u8] = if self.staged.soil.kind == "sen0601" {
+                    &self.staged.soil.addresses
+                } else {
+                    &[]
+                };
+                if let Err(error) = next.validate(soil, crate::env::Peripherals::MAX_LIGHTS) {
+                    return ConsoleResponse::Unknown(error.into());
+                }
+                self.staged.peripherals = next;
+                ConsoleResponse::Staged(format!("{item} (takes effect on reboot)"))
+            }
             Some("show") => ConsoleResponse::Shown(self.redacted()),
             Some("commit") => {
                 state.provisioning = self.staged.clone();
@@ -199,6 +224,32 @@ impl Console {
             }
             _ => ConsoleResponse::Unknown(trimmed.to_owned()),
         }
+    }
+
+    /// The peripherals line of [`Self::redacted`].
+    fn peripherals_shown(&self) -> String {
+        let p = &self.staged.peripherals;
+        let onoff = |b: bool| if b { "on" } else { "off" };
+        format!(
+            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}",
+            onoff(p.sht45),
+            onoff(p.veml7700),
+            p.ina260
+                .iter()
+                .map(|m| format!("{:#04x}:{}", m.address, m.point))
+                .collect::<Vec<_>>()
+                .join(","),
+            p.par.map_or("off".into(), |a| a.to_string()),
+            p.lights
+                .iter()
+                .map(|l| format!("{}{}", l.channel, if l.dimming { ":dim" } else { "" }))
+                .collect::<Vec<_>>()
+                .join(","),
+            if p.tank_high { "fitted" } else { "none" },
+            onoff(p.invert_tank),
+            onoff(p.invert_leak),
+            onoff(p.invert_tank_high),
+        )
     }
 
     /// A redacted view. Secrets are never echoed, only their presence.
@@ -210,7 +261,7 @@ impl Console {
         fn hidden(value: Option<&String>) -> &'static str {
             if value.is_some() { "<set>" } else { "<unset>" }
         }
-        format!(
+        let mut shown = format!(
             "device-id {}\nwifi_ssid {}\nwifi_psk {}\nmqtt_host {}\nmqtt_user {}\nmqtt_pass {}\nsoil {} {:?}{}\ntank {}\nleak {}",
             shown(self.staged.device_id.as_ref()),
             shown(self.staged.wifi_ssid.as_ref()),
@@ -236,7 +287,9 @@ impl Console {
             } else {
                 "none"
             },
-        )
+        );
+        shown.push_str(&self.peripherals_shown());
+        shown
     }
 }
 
@@ -268,6 +321,76 @@ impl LineBuffer {
         }
         None
     }
+}
+
+/// Applies one peripheral console command to a copy of the configuration.
+fn peripheral(
+    p: &mut crate::env::Peripherals,
+    item: &str,
+    args: &[&str],
+) -> Result<(), &'static str> {
+    let flag = |text: Option<&&str>, usage| match text.copied() {
+        Some("on" | "fitted") => Ok(true),
+        Some("off" | "none") => Ok(false),
+        _ => Err(usage),
+    };
+    match item {
+        "sht45" => p.sht45 = flag(args.first(), "sht45 on|off")?,
+        "veml7700" => p.veml7700 = flag(args.first(), "veml7700 on|off")?,
+        "tank-high" => p.tank_high = flag(args.first(), "tank-high fitted|none")?,
+        "invert" => {
+            const USAGE: &str = "invert tank|leak|tank-high on|off";
+            let on = flag(args.get(1), USAGE)?;
+            match args.first().copied() {
+                Some("tank") => p.invert_tank = on,
+                Some("leak") => p.invert_leak = on,
+                Some("tank-high") => p.invert_tank_high = on,
+                _ => return Err(USAGE),
+            }
+        }
+        "par" => {
+            p.par = match args.first().copied() {
+                Some("off") => None,
+                Some(a) => Some(a.parse::<u8>().map_err(|_| "par <address 1..=254>|off")?),
+                None => return Err("par <address 1..=254>|off"),
+            };
+        }
+        "ina260" => {
+            const USAGE: &str = "ina260 <0x40..0x4f> <point>|clear";
+            let address = args
+                .first()
+                .and_then(|a| u8::from_str_radix(a.trim_start_matches("0x"), 16).ok())
+                .ok_or(USAGE)?;
+            p.ina260.retain(|m| m.address != address);
+            match args.get(1).copied() {
+                Some("clear") => {}
+                Some(point) => p.ina260.push(crate::env::PowerMonitor {
+                    address,
+                    point: point.to_owned(),
+                }),
+                None => return Err(USAGE),
+            }
+        }
+        "light" => {
+            const USAGE: &str = "light <channel> on|off [dim]";
+            let channel = args
+                .first()
+                .and_then(|c| c.parse::<u8>().ok())
+                .ok_or(USAGE)?;
+            p.lights.retain(|l| l.channel != channel);
+            if flag(args.get(1), USAGE)? {
+                let dimming = match args.get(2).copied() {
+                    None => false,
+                    Some("dim") => true,
+                    Some(_) => return Err(USAGE),
+                };
+                p.lights.push(crate::env::LightChannel { channel, dimming });
+                p.lights.sort_by_key(|l| l.channel);
+            }
+        }
+        _ => return Err("unknown peripheral"),
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -435,5 +558,73 @@ mod tests {
         ));
         console.handle("provision commit", &mut state);
         assert_eq!(state.provisioning.wifi_ssid, None);
+    }
+
+    #[test]
+    fn peripherals_are_staged_validated_and_survive_storage() {
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state);
+        for line in [
+            "provision soil sen0601 1 2",
+            "provision sht45 on",
+            "provision veml7700 on",
+            "provision ina260 0x40 light-1",
+            "provision ina260 41 light-2",
+            "provision par 10",
+            "provision light 1 on",
+            "provision light 2 on dim",
+            "provision tank-high fitted",
+            "provision invert tank-high on",
+        ] {
+            assert!(
+                matches!(console.handle(line, &mut state), ConsoleResponse::Staged(_)),
+                "{line}"
+            );
+        }
+        for bad in [
+            "provision ina260 0x44 light-3", // the sht45 address
+            "provision ina260 0x41 light-3", // already used? replaced, so allowed below
+            "provision par 2",               // a soil sensor's address
+            "provision light 5 on",          // no such channel
+            "provision light 1 maybe",
+            "provision invert pump on",
+            "provision sht45",
+        ] {
+            let response = console.handle(bad, &mut state);
+            if bad.contains("0x41") {
+                assert!(matches!(response, ConsoleResponse::Staged(_)), "{bad}");
+                console.handle("provision ina260 0x41 light-2", &mut state);
+            } else {
+                assert!(matches!(response, ConsoleResponse::Unknown(_)), "{bad}");
+            }
+        }
+        let shown = console.redacted();
+        assert!(
+            shown.contains("par 10") && shown.contains("lights 1,2:dim"),
+            "{shown}"
+        );
+        console.handle("provision commit", &mut state);
+        let p = &state.provisioning.peripherals;
+        assert!(p.sht45 && p.veml7700 && p.tank_high && p.invert_tank_high && !p.invert_tank);
+        assert_eq!(p.par, Some(10));
+        assert_eq!(p.ina260.len(), 2);
+        assert_eq!(
+            p.lights
+                .iter()
+                .map(|l| (l.channel, l.dimming))
+                .collect::<Vec<_>>(),
+            [(1, false), (2, true)]
+        );
+        let json = serde_json::to_string(&state).unwrap();
+        let back: PersistedState = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.provisioning, state.provisioning);
+        // An NVS record from before peripherals existed has none of them.
+        let old: crate::persist::Provisioning = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.peripherals, crate::env::Peripherals::default());
+        console.handle("provision light 2 off", &mut state);
+        console.handle("provision par off", &mut state);
+        console.handle("provision commit", &mut state);
+        assert_eq!(state.provisioning.peripherals.lights.len(), 1);
+        assert_eq!(state.provisioning.peripherals.par, None);
     }
 }

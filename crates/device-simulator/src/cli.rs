@@ -39,16 +39,31 @@ pub enum SensorGroup {
     /// `--power-mode battery`; selectable here for a mains device that still
     /// reports a backup pack.
     Battery,
+    /// Air temperature and humidity (SHT45).
+    Air,
+    /// Ambient light in lux (VEML7700).
+    Lux,
+    /// PPFD from a PAR sensor (SEN0641).
+    Par,
+    /// Reservoir high-level switch (SEN0368).
+    TankHigh,
+    /// One power monitor (INA260) per declared grow light.
+    Power,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 10] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
         Self::Leak,
         Self::Battery,
+        Self::Air,
+        Self::Lux,
+        Self::Par,
+        Self::TankHigh,
+        Self::Power,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -60,6 +75,11 @@ impl SensorGroup {
             Self::Tank => "tank",
             Self::Leak => "leak",
             Self::Battery => "battery",
+            Self::Air => "air",
+            Self::Lux => "lux",
+            Self::Par => "par",
+            Self::TankHigh => "tank-high",
+            Self::Power => "power",
         }
     }
 }

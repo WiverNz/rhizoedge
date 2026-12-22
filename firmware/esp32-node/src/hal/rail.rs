@@ -21,6 +21,8 @@ impl<'d> GpioRail<'d> {
     /// # Errors
     ///
     /// If the pin cannot be driven.
+    // Boards without switched rails (the ESP32-C6 profiles) never call it.
+    #[cfg_attr(not(feature = "board-devkitm1"), allow(dead_code))]
     pub fn new(
         mut pin: PinDriver<'d, Output>,
         active_high: bool,

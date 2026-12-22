@@ -137,7 +137,7 @@ pub fn sample_cycle(
             let state = health(spec, kind);
             // The generator is drawn from whatever the health is, so a fault
             // does not shift the noise stream and change every later reading.
-            let reading = read(kind, environment, noise);
+            let reading = read(spec, kind, environment, noise);
             let value = if state == SensorHealth::Faulted {
                 None
             } else {
@@ -167,10 +167,20 @@ pub fn sample_cycle(
 
 /// Reads one kind from the models.
 fn read(
+    spec: &SensorSpec,
     kind: &MeasurementKind,
     environment: &mut Environment,
     noise: bool,
 ) -> Option<MeasurementValue> {
+    // Light and power channels are named by the light they belong to.
+    let light = spec.point.as_str();
+    let jitter = |environment: &mut Environment, spread: f64| {
+        if noise {
+            (environment.rng.next_unit() - 0.5) * spread
+        } else {
+            0.0
+        }
+    };
     let value = match kind {
         MeasurementKind::SoilMoisture => {
             MeasurementValue::Scalar(environment.soil.sample_vwc(&mut environment.rng, noise))
@@ -214,10 +224,42 @@ fn read(
         // Kinds this hardware does not have. Reaching here would mean the
         // capability table declared something the sampler cannot produce, which
         // is the divergence `sampled_kinds` exists to prevent.
+        MeasurementKind::AmbientTemperature => {
+            let t = environment.air_temperature_c() + jitter(environment, 0.2);
+            MeasurementValue::Scalar(t)
+        }
+        MeasurementKind::AmbientHumidity => {
+            let rh = environment.air_humidity_rh() + jitter(environment, 1.0);
+            MeasurementValue::Scalar(rh.clamp(0.0, 100.0))
+        }
+        MeasurementKind::Ppfd => {
+            let ppfd = environment.lights.ppfd() + jitter(environment, 4.0);
+            MeasurementValue::Scalar(ppfd.max(0.0).round())
+        }
+        MeasurementKind::Illuminance => {
+            let lux = environment.lights.ppfd() * crate::model::light::LUX_PER_PPFD;
+            MeasurementValue::Scalar((lux + jitter(environment, 50.0)).max(0.0))
+        }
+        MeasurementKind::TankHigh => MeasurementValue::Boolean(
+            environment.tank.sample_percent(&mut environment.rng, false) >= 95.0,
+        ),
+        MeasurementKind::LightOutput => {
+            MeasurementValue::Scalar(f64::from(environment.lights.output(light)))
+        }
+        // Power telemetry: recorded, charted, never a decision input.
+        MeasurementKind::LoadVoltage => {
+            let lit = environment.lights.output(light) > 0;
+            MeasurementValue::Scalar(if lit {
+                crate::model::light::SUPPLY_VOLTS
+            } else {
+                0.0
+            })
+        }
+        MeasurementKind::LoadCurrent => MeasurementValue::Scalar(environment.lights.amps(light)),
+        MeasurementKind::LoadPower => MeasurementValue::Scalar(
+            environment.lights.amps(light) * crate::model::light::SUPPLY_VOLTS,
+        ),
         MeasurementKind::SoilPh
-        | MeasurementKind::AmbientTemperature
-        | MeasurementKind::AmbientHumidity
-        | MeasurementKind::Illuminance
         | MeasurementKind::NitrateConcentration
         | MeasurementKind::Unknown(_) => return None,
     };

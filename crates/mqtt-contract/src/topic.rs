@@ -17,7 +17,7 @@ pub struct TopicMetadata {
     /** Required retain flag. */
     pub retained: bool,
 }
-/// Every MQTT v1 topic (thirteen concrete topic forms).
+/// Every MQTT v1 topic (fourteen concrete topic forms).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Topic {
     Telemetry(DeviceId),
@@ -30,6 +30,8 @@ pub enum Topic {
     CommandWater(DeviceId),
     CommandTare(DeviceId),
     CommandCalibrate(DeviceId),
+    /** Light channel level with a lease (§5.15). */
+    CommandLight(DeviceId),
     CommandResult(DeviceId),
     CommandResultAck(DeviceId),
     EventsAck(DeviceId),
@@ -56,7 +58,7 @@ impl Topic {
         "rhizo/v1/devices/+/status",
         "rhizo/v1/devices/+/commands/result",
     ];
-    /// The eight subscriptions a device MUST establish, in protocol §3 order.
+    /// The nine subscriptions a device MUST establish, in protocol §3 order.
     ///
     /// **Exact topics, never a wildcard.** `commands/+` would also match
     /// `commands/result`, which the device itself publishes, and MQTT 3.1.1 has
@@ -79,7 +81,7 @@ impl Topic {
     /// failure: an unreceived command is a command not executed, whereas a
     /// wildcard that silently delivered the device its own output is a live
     /// seam in the one topic tree that carries actuation.
-    pub fn device_subscriptions(device_id: &DeviceId) -> [String; 8] {
+    pub fn device_subscriptions(device_id: &DeviceId) -> [String; 9] {
         [
             Self::Config(device_id.clone()).as_string(),
             Self::Policy(device_id.clone()).as_string(),
@@ -87,6 +89,7 @@ impl Topic {
             Self::CommandWater(device_id.clone()).as_string(),
             Self::CommandTare(device_id.clone()).as_string(),
             Self::CommandCalibrate(device_id.clone()).as_string(),
+            Self::CommandLight(device_id.clone()).as_string(),
             Self::CommandResultAck(device_id.clone()).as_string(),
             Self::EventsAck(device_id.clone()).as_string(),
         ]
@@ -104,6 +107,7 @@ impl Topic {
             Self::CommandWater(i) => (i, "commands/water"),
             Self::CommandTare(i) => (i, "commands/tare"),
             Self::CommandCalibrate(i) => (i, "commands/calibrate"),
+            Self::CommandLight(i) => (i, "commands/light"),
             Self::CommandResult(i) => (i, "commands/result"),
             Self::CommandResultAck(i) => (i, "commands/result/ack"),
             Self::EventsAck(i) => (i, "events/ack"),
@@ -131,6 +135,7 @@ impl Topic {
             ["commands", "water"] => Ok(Self::CommandWater(id)),
             ["commands", "tare"] => Ok(Self::CommandTare(id)),
             ["commands", "calibrate"] => Ok(Self::CommandCalibrate(id)),
+            ["commands", "light"] => Ok(Self::CommandLight(id)),
             ["commands", "result"] => Ok(Self::CommandResult(id)),
             ["commands", "result", "ack"] => Ok(Self::CommandResultAck(id)),
             ["events", "ack"] => Ok(Self::EventsAck(id)),
@@ -150,6 +155,7 @@ impl Topic {
             | Self::CommandWater(i)
             | Self::CommandTare(i)
             | Self::CommandCalibrate(i)
+            | Self::CommandLight(i)
             | Self::CommandResult(i)
             | Self::CommandResultAck(i)
             | Self::EventsAck(i) => i,
@@ -260,7 +266,7 @@ mod tests {
         assert!(!subs.contains(&result));
     }
 
-    /// Protocol §3 "Subscriptions": exactly eight **exact** topics, and no
+    /// Protocol §3 "Subscriptions": exactly nine **exact** topics, and no
     /// wildcard that could reach the device's own output.
     #[test]
     fn device_subscribes_to_exactly_the_normative_topics() {
@@ -275,6 +281,7 @@ mod tests {
                 "rhizo/v1/devices/node-01/commands/water",
                 "rhizo/v1/devices/node-01/commands/tare",
                 "rhizo/v1/devices/node-01/commands/calibrate",
+                "rhizo/v1/devices/node-01/commands/light",
                 "rhizo/v1/devices/node-01/commands/result/ack",
                 "rhizo/v1/devices/node-01/events/ack",
             ]

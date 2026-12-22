@@ -32,6 +32,7 @@ pub mod clock;
 pub mod detect;
 pub mod dry_duration;
 pub mod ec;
+pub mod environment;
 pub mod ids;
 pub mod irrigation;
 pub mod measurement_policy;

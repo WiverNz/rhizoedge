@@ -126,6 +126,24 @@ CREATE TABLE watering_events (watering_event_id TEXT PRIMARY KEY, plant_id TEXT 
 CREATE INDEX idx_watering_plant_time ON watering_events(plant_id, completed_at DESC);
 CREATE INDEX idx_watering_device_time ON watering_events(device_id, completed_at DESC);
 CREATE TABLE device_capabilities (device_id TEXT NOT NULL REFERENCES devices(device_id), capability_id TEXT NOT NULL, class TEXT NOT NULL, kinds_json TEXT NOT NULL, point TEXT, limits_json TEXT, declared_at INTEGER NOT NULL, PRIMARY KEY(device_id, capability_id));
+-- Grow-light channels (lighting.rs). Edge decides the level and renews a short
+-- device-side lease; the device turns a channel off when the lease ends.
+-- Schedule minutes are local to a fixed utc_offset_minutes; DST is not followed.
+CREATE TABLE light_channels (
+    device_id TEXT NOT NULL REFERENCES devices(device_id),
+    actuator_id TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'off' CHECK(mode IN ('off','manual','schedule')),
+    manual_output INTEGER NOT NULL DEFAULT 0 CHECK(manual_output BETWEEN 0 AND 100),
+    manual_until INTEGER,
+    schedule_on_minute INTEGER CHECK(schedule_on_minute BETWEEN 0 AND 1439),
+    schedule_off_minute INTEGER CHECK(schedule_off_minute BETWEEN 0 AND 1439),
+    schedule_output INTEGER NOT NULL DEFAULT 100 CHECK(schedule_output BETWEEN 0 AND 100),
+    utc_offset_minutes INTEGER NOT NULL DEFAULT 0,
+    last_sent_output INTEGER,
+    last_sent_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(device_id, actuator_id)
+);
 CREATE TABLE sensor_bindings (binding_id TEXT PRIMARY KEY, plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE, device_id TEXT NOT NULL, sensor_id TEXT NOT NULL, point TEXT NOT NULL DEFAULT 'default', kind TEXT NOT NULL, role TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE INDEX idx_binding_plant ON sensor_bindings(plant_id, role);
 CREATE UNIQUE INDEX uq_binding_control ON sensor_bindings(plant_id) WHERE role='control';

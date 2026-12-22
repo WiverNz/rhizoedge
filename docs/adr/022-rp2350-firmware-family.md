@@ -2,8 +2,11 @@
 
 ## Status
 
-**Proposed - 2026-12-22. Not accepted.** Nothing here is implemented, and no
-`firmware/rp2350-node` crate exists. Until it is accepted,
+**Proposed - 2026-12-22. Not accepted.** No `firmware/rp2350-node` crate
+exists. Two Pico 2 WH boards are ordered (see the
+[hardware inventory](../hardware/inventory.md)). What exists: `node-app` builds
+`no_std` for the RP2350 target, and the sensor, light and input logic it would
+use (env, lights, inputs) is host-tested and transport-independent. Until it is accepted,
 [ADR-007](007-esp32-rust-framework-and-toolchain.md) remains the only firmware
 framework decision.
 

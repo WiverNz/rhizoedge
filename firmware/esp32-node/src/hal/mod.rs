@@ -12,6 +12,10 @@
 pub mod battery;
 pub mod clock;
 pub mod console;
+#[cfg(not(feature = "bench-virtual-actuator"))]
+pub mod i2c;
+#[cfg(not(feature = "bench-virtual-actuator"))]
+pub mod light;
 pub mod nvs;
 #[cfg(not(feature = "bench-virtual-actuator"))]
 pub mod pump;

@@ -42,6 +42,8 @@ pub struct Environment {
     pub ec: EcModel,
     /// The pack, where the device has one. Telemetry only (ADR-018 section 7).
     pub battery: crate::model::battery::BatteryModel,
+    /// Grow-light channels and the light on the canopy.
+    pub lights: crate::model::light::LightModel,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -73,6 +75,7 @@ impl Environment {
                 crate::model::battery::BatteryParams::default(),
                 100.0,
             ),
+            lights: crate::model::light::LightModel::default(),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }
@@ -83,6 +86,19 @@ impl Environment {
         self.soil.step(dt_ms);
         self.weight.step(dt_ms);
         self.ec.step(dt_ms);
+        self.lights.step(dt_ms);
+    }
+
+    /// Air temperature: a room at 22 °C, warmed slightly by lit lamps.
+    #[must_use]
+    pub fn air_temperature_c(&self) -> f64 {
+        22.0 + 0.8 * self.lights.load()
+    }
+
+    /// Relative humidity of the room air.
+    #[must_use]
+    pub fn air_humidity_rh(&self) -> f64 {
+        (55.0 - 2.0 * self.lights.load()).clamp(0.0, 100.0)
     }
 
     /// Runs water from the reservoir into the pot.

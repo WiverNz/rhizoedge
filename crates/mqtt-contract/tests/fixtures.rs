@@ -139,6 +139,9 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         MessageKind::CommandCalibrate => typed!(CalibrateCommand, cmd => {
             cmd.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
+        MessageKind::CommandLight => typed!(LightCommand, cmd => {
+            cmd.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }),
         MessageKind::CommandResult => typed!(CommandResult, _d => {}),
         // A result acknowledgement carries one `command_id` and no rule the
         // bytes can break: any UUID is a representable correlation key. Whether

@@ -82,6 +82,7 @@ Base namespace: `rhizo/v1/`
 | `rhizo/v1/devices/{id}/commands/water` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/tare` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/calibrate` | edge | device | 1 | no |
+| `rhizo/v1/devices/{id}/commands/light` | edge | device | 1 | no |
 | `rhizo/v1/devices/{id}/commands/result` | device | edge | 1 | no |
 | `rhizo/v1/devices/{id}/commands/result/ack` | edge | device | 1 | **no - never** |
 | `rhizo/v1/devices/{id}/events/ack` | edge | device | 1 | **no - never** |
@@ -149,7 +150,7 @@ stated twice: here, and in the retention rules below.
 ### Subscriptions
 
 - Edge subscribes to `rhizo/v1/devices/+/#`.
-- A device MUST subscribe to exactly these **eight exact topics**, and to no
+- A device MUST subscribe to exactly these **nine exact topics**, and to no
   wildcard:
 
   | | |
@@ -158,6 +159,7 @@ stated twice: here, and in the retention rules below.
   | `rhizo/v1/devices/{own_id}/policy` | `rhizo/v1/devices/{own_id}/commands/tare` |
   | `rhizo/v1/devices/{own_id}/time` | `rhizo/v1/devices/{own_id}/commands/calibrate` |
   | `rhizo/v1/devices/{own_id}/events/ack` | `rhizo/v1/devices/{own_id}/commands/result/ack` |
+  | | `rhizo/v1/devices/{own_id}/commands/light` |
 
 - A device MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`, or
   `commands/result`, all of which it publishes.
@@ -278,9 +280,26 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 | `nitrate_concentration` | `mg_l` | scalar | 0.0 - 5000.0 |
 | `battery_voltage` | `volt` | scalar | 0.0 - 30.0 |
 | `battery_percent` | `percent` | scalar | 0.0 - 100.0 |
+| `ppfd` | `umol_m2_s` | scalar | 0.0 - 3000.0 |
+| `load_voltage` | `volt` | scalar | 0.0 - 36.0 |
+| `load_current` | `ampere` | scalar | −15.0 - 15.0 |
+| `load_power` | `watt` | scalar | 0.0 - 540.0 |
+| `tank_high` | `boolean` | boolean | - |
+| `light_output` | `percent` | scalar | 0.0 - 100.0 |
 
 Rules:
 
+- A receiver MUST decode an unrecognised `unit` to `unknown` rather than
+  rejecting the batch. A recognised kind with that unit fails sample
+  validation, so only that sample is lost (added 2026-12-22; receivers built
+  before then reject the whole batch, so update the edge with the devices).
+- `ppfd`, `illuminance` and `light_output` are never a policy's control
+  measurement. `load_voltage`, `load_current` and `load_power` are advisory
+  power telemetry like `battery_voltage`. `tank_high` is reported only; the
+  pump's reservoir veto remains `tank_level` against `tank.min_percent`.
+- `ppfd` and `illuminance` are different quantities: PPFD counts photons in
+  400-700 nm, lux is weighted for the human eye. Neither is converted into the
+  other anywhere in the system.
 - A sender MUST use the canonical unit for the kind. The `unit` field is a
   **check, not a choice**: a sample whose `unit` disagrees with its `kind` MUST be
   rejected.
@@ -754,7 +773,7 @@ part**. The correct value is a measured property of the hardware (M10-011), and 
 guess baked into firmware is how a device reads a probe that has not settled.
 
 A device in `battery` mode changes nothing about the protocol: it subscribes to
-the same eight exact topics (§3), publishes the same messages, and validates
+the same nine exact topics (§3), publishes the same messages, and validates
 command TTL by the same rules. It is simply connected less often.
 
 Device behaviour:
@@ -1460,6 +1479,43 @@ device and the edge is carried end to end by §5.13 and this section.
 
 ---
 
+### 5.15 `command.light` → `commands/light` (edge → device, **never retained**)
+
+Drives one declared `grow_light` actuator at a level for a bounded lease.
+Lights are **not** part of irrigation: a light command never reaches the water
+gate, the pump, a policy or the dose budget, and grants no watering authority.
+
+```json
+{
+  "command_id": "018fd7b1-4c2e-7f10-a3b8-9d1e2f304060",
+  "actuator_id": "light-1",
+  "output_percent": 60,
+  "lease_seconds": 900,
+  "issued_at_ms": 1756121500000,
+  "expires_at_ms": 1756121620000
+}
+```
+
+| Field | Rule |
+|---|---|
+| `actuator_id` | A declared actuator of kind `grow_light`. Anything else is ignored. |
+| `output_percent` | 0 (off) to 100. A channel without dimming treats any value above 0 as 100. |
+| `lease_seconds` | 1 to 86400. The device turns the channel off when the lease ends unless a newer command renews it. |
+| `expires_at_ms` | After `issued_at_ms`. A device with an unsynchronised clock, or receiving it at or after expiry, ignores it. |
+
+Device behaviour:
+
+- Every light channel is **off at boot** and after any reset.
+- The applied level is reported as `light_output` telemetry at the light's
+  point; there is no `command.result` for a light command.
+- A newer command replaces the level and lease; duplicates are harmless
+  because a light command sets a state rather than performing an action.
+
+The edge renews a lit channel's lease well before it ends (Rhizo Edge sends a
+180 s lease every 60 s), so a lost edge, broker or network turns lights off
+within one lease. A device that does not subscribe to this topic never lights
+anything, which is safe; the topic is therefore additive.
+
 ## 6. Deduplication - normative
 
 Receivers MUST use `message_id` as the transport deduplication key. Because
@@ -1522,8 +1578,8 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 
 1. Configure LWT before connecting.
 2. Connect with `clean_session = true`.
-3. Subscribe to the eight exact topics of §3 - `config`, `policy`, `time`,
-   `events/ack`, `commands/result/ack`, and the three `commands/*` topics. No
+3. Subscribe to the nine exact topics of §3 - `config`, `policy`, `time`,
+   `events/ack`, `commands/result/ack`, and the four `commands/*` topics. No
    wildcard: a device MUST NOT subscribe to a filter that matches a topic it
    publishes, and `commands/result/ack` is a distinct exact topic from
    `commands/result`.
@@ -1582,6 +1638,18 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-22 - lighting, environment and power (ADR-023).** Additive except as
+noted; no version bump.
+
+*Added:* the kinds `ppfd`, `load_voltage`, `load_current`, `load_power`,
+`tank_high` and `light_output` and the units `umol_m2_s`, `ampere` and `watt`
+(§5.1); `command.light` on `commands/light` (§5.15), which makes the device
+subscription set nine exact topics; tolerant decoding of an unrecognised unit
+as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
+control measurement (it never was meaningful for watering). *Compatibility:* an
+edge built before this entry rejects a whole batch containing one of the new
+units, so the edge must be updated before or with devices that send them.
 
 **2026-12-20 - pump operating limits (M11).** Additive; no version bump.
 
@@ -1703,7 +1771,7 @@ writes per minute per device.
 An implementation is conformant when:
 
 - [ ] `clean_session = true`; LWT configured before connect
-- [ ] the eight device subscriptions are established on **every** connect
+- [ ] the nine device subscriptions are established on **every** connect
 - [ ] messages arriving on `commands/result` are ignored, never acted on
 - [ ] retained on `status`, `config`, and `policy` only; never on `commands/*`, telemetry, events, actuator, or time
 - [ ] QoS 1 everywhere
@@ -1731,7 +1799,7 @@ An implementation is conformant when:
 - [ ] `policy` is validated, staged, verified, then activated atomically
 - [ ] a policy with `policy_version` ≤ applied is ignored
 - [ ] an invalid or interrupted policy update leaves the previous policy active
-- [ ] the device subscribes to eight **exact** topics and to no wildcard
+- [ ] the device subscribes to nine **exact** topics and to no wildcard
 - [ ] no subscription matches a topic the device publishes, `commands/result`
       included - checked as a subscription-set property, not as "ignored on
       receipt"

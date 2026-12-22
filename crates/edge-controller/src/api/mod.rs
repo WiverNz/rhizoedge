@@ -5,6 +5,7 @@ pub mod device_config;
 pub mod devices;
 pub mod health;
 pub mod intents;
+pub mod lights;
 pub mod measurement_policies;
 pub mod moisture_reference;
 pub mod offline_policy;

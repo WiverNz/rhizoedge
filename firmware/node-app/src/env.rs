@@ -1,0 +1,769 @@
+//! Environment and power sensors: SHT45, VEML7700, INA260 and SEN0641.
+//!
+//! Each driver is split into a pure decoder, tested here against datasheet
+//! values, and a small transaction over a board-owned port. Drivers never see a
+//! pin. A failed read is a `fault` sample with a null value, never a stale or
+//! guessed one.
+//!
+//! Every sensor here is optional and absent until provisioned
+//! ([`Peripherals`]). None of them is an irrigation safety input, and the
+//! contract keeps light and power kinds out of watering control.
+//!
+//! Datasheet values used:
+//!
+//! - **SHT45** (Sensirion SHT4x datasheet): address 0x44, command 0xFD (high
+//!   repeatability, at most 8.3 ms), 6-byte reply with CRC-8 (polynomial 0x31,
+//!   init 0xFF). T = −45 + 175·S/65535 °C, RH = −6 + 125·S/65535 %, clamped.
+//! - **VEML7700** (Vishay datasheet and application note): address 0x10.
+//!   Configured for gain 1/8 and 100 ms integration, about 35 klux full scale.
+//!   Resolution is 0.0042 lux/count at gain 2 and 800 ms, scaled linearly
+//!   (**confirm against the delivered part's datasheet revision**), with
+//!   Vishay's high-lux correction polynomial.
+//! - **INA260** (TI datasheet): address 0x40-0x4F (Adafruit 4226: 0x40, A0
+//!   0x41, A1 0x44, both 0x45). Current 1.25 mA/LSB signed, bus voltage
+//!   1.25 mV/LSB, power 10 mW/LSB. Manufacturer ID 0x5449, die ID 0x227x.
+//! - **SEN0641** (DFRobot wiki): Modbus RTU, PPFD in holding register 0x0000,
+//!   1 µmol/m²/s per count, range 0-2500. Factory address 1 at 4800 baud:
+//!   it must be readdressed and set to 9600 baud before sharing the SEN0601 bus.
+
+use crate::ports::{I2cBus, SensorError};
+#[allow(unused_imports)]
+use crate::prelude::*;
+use rhizo_mqtt_contract::payload::{
+    MeasurementKind, MeasurementPoint, MeasurementSample, MeasurementValue, Quality,
+    SensorCapability, SensorId, TelemetryBatch, Unit,
+};
+use serde::{Deserialize, Serialize};
+
+/// SHT45 driver.
+pub mod sht45 {
+    use crate::ports::{I2cBus, SensorError};
+
+    /// Fixed I2C address of the Adafruit 5665.
+    pub const ADDRESS: u8 = 0x44;
+    const MEASURE_HIGH: u8 = 0xFD;
+
+    /// Sensirion CRC-8, polynomial 0x31, init 0xFF.
+    #[must_use]
+    pub fn crc8(bytes: &[u8]) -> u8 {
+        let mut crc = 0xFFu8;
+        for byte in bytes {
+            crc ^= byte;
+            for _ in 0..8 {
+                crc = if crc & 0x80 != 0 {
+                    (crc << 1) ^ 0x31
+                } else {
+                    crc << 1
+                };
+            }
+        }
+        crc
+    }
+
+    /// Temperature °C and relative humidity % from a measurement reply.
+    pub fn decode(frame: &[u8; 6]) -> Result<(f32, f32), SensorError> {
+        if crc8(&frame[..2]) != frame[2] || crc8(&frame[3..5]) != frame[5] {
+            return Err(SensorError::ReadFailed);
+        }
+        let t = f32::from(u16::from_be_bytes([frame[0], frame[1]]));
+        let rh = f32::from(u16::from_be_bytes([frame[3], frame[4]]));
+        let temperature = -45.0 + 175.0 * t / 65535.0;
+        let humidity = (-6.0 + 125.0 * rh / 65535.0).clamp(0.0, 100.0);
+        Ok((temperature, humidity))
+    }
+
+    /// One high-repeatability measurement.
+    pub fn measure(bus: &mut dyn I2cBus) -> Result<(f32, f32), SensorError> {
+        bus.write(ADDRESS, &[MEASURE_HIGH])?;
+        bus.delay_ms(10);
+        let mut frame = [0u8; 6];
+        bus.read(ADDRESS, &mut frame)?;
+        decode(&frame)
+    }
+}
+
+/// VEML7700 driver.
+pub mod veml7700 {
+    use crate::ports::{I2cBus, SensorError};
+
+    /// Fixed I2C address of the Adafruit 4162.
+    pub const ADDRESS: u8 = 0x10;
+    /// ALS_CONF: gain 1/8 (bits 12:11 = 10), 100 ms (bits 9:6 = 0000), on.
+    pub const CONFIG: u16 = 0x1000;
+    /// Lux per count at gain 1/8 and 100 ms: 0.0042 · (800/100) · (2/0.125).
+    pub const LUX_PER_COUNT: f64 = 0.0042 * 8.0 * 16.0;
+
+    /// Lux from a raw ALS count, with Vishay's correction for gain 1/8.
+    /// `None` when the count is saturated.
+    #[must_use]
+    pub fn lux(count: u16) -> Option<f64> {
+        if count == u16::MAX {
+            return None;
+        }
+        let x = f64::from(count) * LUX_PER_COUNT;
+        // Horner form; `powi` is not in `core`.
+        Some((((6.0135e-13 * x - 9.3924e-9) * x + 8.1488e-5) * x + 1.0023) * x)
+    }
+
+    /// Writes the configuration. The first valid reading follows one
+    /// integration time later.
+    pub fn configure(bus: &mut dyn I2cBus) -> Result<(), SensorError> {
+        let [lsb, msb] = CONFIG.to_le_bytes();
+        bus.write(ADDRESS, &[0x00, lsb, msb])
+    }
+
+    /// Reads the ALS register.
+    pub fn read_count(bus: &mut dyn I2cBus) -> Result<u16, SensorError> {
+        let mut out = [0u8; 2];
+        bus.write_read(ADDRESS, &[0x04], &mut out)?;
+        Ok(u16::from_le_bytes(out))
+    }
+}
+
+/// INA260 driver.
+pub mod ina260 {
+    use crate::ports::{I2cBus, SensorError};
+
+    /// Averaging 16, 1.1 ms conversions, continuous shunt and bus.
+    pub const CONFIG: u16 = 0x6527;
+
+    /// Volts, amps and watts from the three measurement registers.
+    #[must_use]
+    pub fn decode(current: u16, bus_voltage: u16, power: u16) -> (f64, f64, f64) {
+        let amps = f64::from(current as i16) * 0.001_25;
+        let volts = f64::from(bus_voltage) * 0.001_25;
+        let watts = f64::from(power) * 0.01;
+        (volts, amps, watts)
+    }
+
+    fn register(bus: &mut dyn I2cBus, address: u8, reg: u8) -> Result<u16, SensorError> {
+        let mut out = [0u8; 2];
+        bus.write_read(address, &[reg], &mut out)?;
+        Ok(u16::from_be_bytes(out))
+    }
+
+    /// Checks the IDs and writes the configuration.
+    pub fn configure(bus: &mut dyn I2cBus, address: u8) -> Result<(), SensorError> {
+        if register(bus, address, 0xFE)? != 0x5449 || register(bus, address, 0xFF)? >> 4 != 0x227 {
+            return Err(SensorError::NotPresent);
+        }
+        let [msb, lsb] = CONFIG.to_be_bytes();
+        bus.write(address, &[0x00, msb, lsb])
+    }
+
+    /// Volts, amps, watts.
+    pub fn read(bus: &mut dyn I2cBus, address: u8) -> Result<(f64, f64, f64), SensorError> {
+        let current = register(bus, address, 0x01)?;
+        let voltage = register(bus, address, 0x02)?;
+        let power = register(bus, address, 0x03)?;
+        Ok(decode(current, voltage, power))
+    }
+}
+
+/// SEN0641 PAR sensor over the shared Modbus exchange.
+pub mod sen0641 {
+    use crate::ports::SensorError;
+    use crate::sensors::crc16;
+
+    /// Datasheet measuring range.
+    pub const MAX_PPFD: u16 = 2500;
+
+    /// Reads one register (PPFD) at 0x0000.
+    #[must_use]
+    pub fn request(address: u8) -> [u8; 8] {
+        let mut frame = [address, 3, 0, 0, 0, 1, 0, 0];
+        let crc = crc16(&frame[..6]).to_le_bytes();
+        frame[6..].copy_from_slice(&crc);
+        frame
+    }
+
+    /// PPFD from a complete reply.
+    pub fn decode(address: u8, frame: &[u8]) -> Result<u16, SensorError> {
+        if frame.len() != 7
+            || frame[0] != address
+            || frame[1] != 3
+            || frame[2] != 2
+            || crc16(&frame[..5]) != u16::from_le_bytes([frame[5], frame[6]])
+        {
+            return Err(SensorError::ReadFailed);
+        }
+        Ok(u16::from_be_bytes([frame[3], frame[4]]))
+    }
+}
+
+/// One INA260 on the bus and the point it measures, for example `light-1`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerMonitor {
+    /// 7-bit address, 0x40-0x4F.
+    pub address: u8,
+    /// Measurement point, usually the light it supplies.
+    pub point: String,
+}
+
+/// One light channel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LightChannel {
+    /// Board channel, 1-based. Its actuator id is `light-<channel>`.
+    pub channel: u8,
+    /// Whether levels between 0 and 100 are passed on. Off means on/off only,
+    /// the safe choice until PWM has been checked on the bench.
+    #[serde(default)]
+    pub dimming: bool,
+}
+
+/// Optional peripherals, all absent until provisioned. Old NVS records have
+/// none, so an existing installation behaves exactly as before.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Peripherals {
+    /// SHT45 air temperature and humidity at 0x44.
+    #[serde(default)]
+    pub sht45: bool,
+    /// VEML7700 ambient light at 0x10.
+    #[serde(default)]
+    pub veml7700: bool,
+    /// INA260 power monitors.
+    #[serde(default)]
+    pub ina260: Vec<PowerMonitor>,
+    /// SEN0641 Modbus address on the shared RS485 bus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub par: Option<u8>,
+    /// Light channels.
+    #[serde(default)]
+    pub lights: Vec<LightChannel>,
+    /// Reservoir high-level switch fitted.
+    #[serde(default)]
+    pub tank_high: bool,
+    /// Contact inversion. An inverted input reads an open contact as safe and
+    /// therefore **cannot detect a broken wire**.
+    #[serde(default)]
+    pub invert_tank: bool,
+    /// See [`Self::invert_tank`].
+    #[serde(default)]
+    pub invert_leak: bool,
+    /// See [`Self::invert_tank`].
+    #[serde(default)]
+    pub invert_tank_high: bool,
+}
+
+impl Peripherals {
+    /// The most light channels any board offers.
+    pub const MAX_LIGHTS: u8 = 4;
+
+    /// Rejects address conflicts and out-of-range values. `soil_addresses` are
+    /// the Modbus addresses already used by SEN0601s on the same bus.
+    pub fn validate(&self, soil_addresses: &[u8], board_lights: u8) -> Result<(), &'static str> {
+        let mut seen: Vec<u8> = Vec::new();
+        for m in &self.ina260 {
+            if !(0x40..=0x4F).contains(&m.address) || seen.contains(&m.address) {
+                return Err("ina260 needs distinct addresses in 0x40..=0x4f");
+            }
+            if self.sht45 && m.address == sht45::ADDRESS {
+                return Err("ina260 at 0x44 conflicts with the sht45");
+            }
+            if MeasurementPoint::parse(&m.point).is_err() {
+                return Err("ina260 point must be a lowercase id, for example light-1");
+            }
+            seen.push(m.address);
+        }
+        if self.ina260.len() > 4 {
+            return Err("at most four ina260");
+        }
+        if let Some(address) = self.par {
+            if !(1..=254).contains(&address) {
+                return Err("par address must be in 1..=254");
+            }
+            if soil_addresses.contains(&address) {
+                return Err("par address is already used by a soil sensor");
+            }
+        }
+        let mut channels: Vec<u8> = Vec::new();
+        for l in &self.lights {
+            if l.channel == 0
+                || l.channel > board_lights.min(Self::MAX_LIGHTS)
+                || channels.contains(&l.channel)
+            {
+                return Err("light channels must be distinct and exist on this board");
+            }
+            channels.push(l.channel);
+        }
+        Ok(())
+    }
+
+    /// Whether anything on the I2C bus is configured.
+    #[must_use]
+    pub fn needs_i2c(&self) -> bool {
+        self.sht45 || self.veml7700 || !self.ina260.is_empty()
+    }
+}
+
+fn id(text: &str) -> SensorId {
+    SensorId::parse(text).unwrap_or_else(|_| unreachable!("generated id is valid"))
+}
+fn at(text: &str) -> MeasurementPoint {
+    MeasurementPoint::parse(text).unwrap_or_else(|_| unreachable!("validated point"))
+}
+
+#[derive(Clone, Debug)]
+struct Slot {
+    capability: SensorCapability,
+    configured: bool,
+}
+
+/// Configured environment and power sensors, their health and their samples.
+pub struct EnvSensors {
+    config: Peripherals,
+    slots: Vec<Slot>,
+}
+
+impl EnvSensors {
+    /// Declares what is configured. Nothing is touched yet.
+    #[must_use]
+    pub fn new(config: Peripherals) -> Self {
+        let mut slots = Vec::new();
+        let mut declare = |sensor: String, point: &str, kinds: Vec<MeasurementKind>| {
+            slots.push(Slot {
+                capability: SensorCapability {
+                    sensor_id: id(&sensor),
+                    point: at(point),
+                    kinds,
+                    present: false,
+                    healthy: false,
+                    errors: 0,
+                    calibrated: None,
+                },
+                configured: false,
+            });
+        };
+        if config.sht45 {
+            declare(
+                "air-0".into(),
+                "air",
+                vec![
+                    MeasurementKind::AmbientTemperature,
+                    MeasurementKind::AmbientHumidity,
+                ],
+            );
+        }
+        if config.veml7700 {
+            declare("lux-0".into(), "canopy", vec![MeasurementKind::Illuminance]);
+        }
+        if let Some(address) = config.par {
+            declare(
+                format!("par-{address}"),
+                "canopy",
+                vec![MeasurementKind::Ppfd],
+            );
+        }
+        for m in &config.ina260 {
+            declare(
+                format!("power-{:02x}", m.address),
+                &m.point,
+                vec![
+                    MeasurementKind::LoadVoltage,
+                    MeasurementKind::LoadCurrent,
+                    MeasurementKind::LoadPower,
+                ],
+            );
+        }
+        Self { config, slots }
+    }
+
+    /// Status declarations.
+    #[must_use]
+    pub fn capabilities(&self) -> Vec<SensorCapability> {
+        self.slots.iter().map(|s| s.capability.clone()).collect()
+    }
+
+    /// Samples everything configured and appends to `batch`. A missing port
+    /// makes its sensors fault, it never makes them silently absent.
+    pub fn sample(
+        &mut self,
+        mut i2c: Option<&mut dyn I2cBus>,
+        mut modbus: Option<&mut crate::sensors::Exchange>,
+        batch: &mut TelemetryBatch,
+    ) {
+        for index in 0..self.slots.len() {
+            let sensor = self.slots[index].capability.sensor_id.as_str().to_owned();
+            let readings: Result<Vec<(MeasurementKind, f64, Quality)>, SensorError> =
+                if sensor == "air-0" {
+                    i2c.as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|bus| {
+                            let (t, rh) = sht45::measure(bus)?;
+                            Ok(vec![
+                                (
+                                    MeasurementKind::AmbientTemperature,
+                                    f64::from(t),
+                                    Quality::Ok,
+                                ),
+                                (MeasurementKind::AmbientHumidity, f64::from(rh), Quality::Ok),
+                            ])
+                        })
+                } else if sensor == "lux-0" {
+                    let configured = self.slots[index].configured;
+                    i2c.as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|bus| {
+                            if !configured {
+                                veml7700::configure(bus)?;
+                                bus.delay_ms(110);
+                            }
+                            let count = veml7700::read_count(bus)?;
+                            Ok(vec![match veml7700::lux(count) {
+                                Some(lux) => (
+                                    MeasurementKind::Illuminance,
+                                    lux.min(200_000.0),
+                                    Quality::Ok,
+                                ),
+                                // Saturated: the true level is higher than this.
+                                None => (MeasurementKind::Illuminance, 35_000.0, Quality::Suspect),
+                            }])
+                        })
+                } else if let Some(address) = sensor
+                    .strip_prefix("par-")
+                    .and_then(|a| a.parse::<u8>().ok())
+                {
+                    modbus
+                        .as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|exchange| {
+                            let mut response = [0u8; 11];
+                            let len = exchange(&sen0641::request(address), &mut response)?;
+                            let ppfd = sen0641::decode(
+                                address,
+                                response.get(..len).ok_or(SensorError::ReadFailed)?,
+                            )?;
+                            let quality = if ppfd > sen0641::MAX_PPFD {
+                                Quality::Suspect
+                            } else {
+                                Quality::Ok
+                            };
+                            Ok(vec![(
+                                MeasurementKind::Ppfd,
+                                f64::from(ppfd.min(3000)),
+                                quality,
+                            )])
+                        })
+                } else if let Some(address) = sensor
+                    .strip_prefix("power-")
+                    .and_then(|a| u8::from_str_radix(a, 16).ok())
+                {
+                    let configured = self.slots[index].configured;
+                    i2c.as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|bus| {
+                            if !configured {
+                                ina260::configure(bus, address)?;
+                            }
+                            let (v, a, w) = ina260::read(bus, address)?;
+                            Ok(vec![
+                                (MeasurementKind::LoadVoltage, v.min(36.0), Quality::Ok),
+                                (
+                                    MeasurementKind::LoadCurrent,
+                                    a.clamp(-15.0, 15.0),
+                                    Quality::Ok,
+                                ),
+                                (MeasurementKind::LoadPower, w.min(540.0), Quality::Ok),
+                            ])
+                        })
+                } else {
+                    Err(SensorError::NotPresent)
+                };
+            let slot = &mut self.slots[index];
+            let capability = &mut slot.capability;
+            match readings {
+                Ok(values) => {
+                    slot.configured = true;
+                    capability.present = true;
+                    capability.healthy = values.iter().all(|(_, _, q)| *q == Quality::Ok);
+                    for (kind, value, quality) in values {
+                        batch
+                            .samples
+                            .push(sample(capability, kind, Some(value), quality));
+                    }
+                }
+                Err(_) => {
+                    slot.configured = false;
+                    capability.present = false;
+                    capability.healthy = false;
+                    capability.errors = capability.errors.saturating_add(1);
+                    for kind in capability.kinds.clone() {
+                        batch
+                            .samples
+                            .push(sample(capability, kind, None, Quality::Fault));
+                    }
+                }
+            }
+        }
+    }
+
+    /// The configuration in use.
+    #[must_use]
+    pub const fn config(&self) -> &Peripherals {
+        &self.config
+    }
+}
+
+fn unit(kind: &MeasurementKind) -> Unit {
+    kind.spec().map_or(Unit::Unknown, |s| s.unit)
+}
+
+fn sample(
+    capability: &SensorCapability,
+    kind: MeasurementKind,
+    value: Option<f64>,
+    quality: Quality,
+) -> MeasurementSample {
+    MeasurementSample {
+        point: capability.point.clone(),
+        unit: unit(&kind),
+        kind,
+        value: value.map(MeasurementValue::Scalar),
+        quality,
+        sensor_id: Some(capability.sensor_id.clone()),
+        calibration_ref: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    /// A bus with register maps per address, recording writes.
+    #[derive(Default)]
+    struct FakeBus {
+        registers: BTreeMap<(u8, u8), Vec<u8>>,
+        reads: BTreeMap<u8, Vec<u8>>,
+        writes: Vec<(u8, Vec<u8>)>,
+        dead: Vec<u8>,
+    }
+    impl I2cBus for FakeBus {
+        fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError> {
+            if self.dead.contains(&address) {
+                return Err(SensorError::ReadFailed);
+            }
+            self.writes.push((address, bytes.to_vec()));
+            Ok(())
+        }
+        fn write_read(
+            &mut self,
+            address: u8,
+            bytes: &[u8],
+            out: &mut [u8],
+        ) -> Result<(), SensorError> {
+            if self.dead.contains(&address) {
+                return Err(SensorError::ReadFailed);
+            }
+            let data = self
+                .registers
+                .get(&(address, bytes[0]))
+                .ok_or(SensorError::ReadFailed)?;
+            out.copy_from_slice(&data[..out.len()]);
+            Ok(())
+        }
+        fn read(&mut self, address: u8, out: &mut [u8]) -> Result<(), SensorError> {
+            let data = self.reads.get(&address).ok_or(SensorError::ReadFailed)?;
+            out.copy_from_slice(&data[..out.len()]);
+            Ok(())
+        }
+        fn delay_ms(&mut self, _ms: u32) {}
+    }
+
+    fn sht_frame(t: u16, rh: u16) -> Vec<u8> {
+        let [a, b] = t.to_be_bytes();
+        let [c, d] = rh.to_be_bytes();
+        vec![a, b, sht45::crc8(&[a, b]), c, d, sht45::crc8(&[c, d])]
+    }
+
+    #[test]
+    fn sht45_crc_and_conversion_follow_the_datasheet() {
+        // Sensirion's worked example: CRC(0xBEEF) = 0x92.
+        assert_eq!(sht45::crc8(&[0xBE, 0xEF]), 0x92);
+        let (t, rh) = sht45::decode(&sht_frame(0x6666, 0x8000).try_into().unwrap()).unwrap();
+        assert!((t - 25.0).abs() < 0.01, "{t}");
+        assert!((rh - 56.5).abs() < 0.01, "{rh}");
+        let (_, low) = sht45::decode(&sht_frame(0, 0).try_into().unwrap()).unwrap();
+        assert_eq!(low, 0.0, "clamped, not negative");
+        let mut bad: [u8; 6] = sht_frame(0x6666, 0x8000).try_into().unwrap();
+        bad[1] ^= 1;
+        assert!(sht45::decode(&bad).is_err());
+    }
+
+    #[test]
+    fn veml7700_scales_corrects_and_flags_saturation() {
+        assert!((veml7700::LUX_PER_COUNT - 0.5376).abs() < 1e-12);
+        assert_eq!(veml7700::lux(0), Some(0.0));
+        let lux = veml7700::lux(1000).unwrap();
+        // 537.6 lux raw, corrected upward slightly.
+        assert!(lux > 537.6 && lux < 565.0, "{lux}");
+        assert_eq!(veml7700::lux(u16::MAX), None);
+        assert_eq!(veml7700::CONFIG.to_le_bytes(), [0x00, 0x10]);
+    }
+
+    #[test]
+    fn ina260_lsbs_and_sign_follow_the_datasheet() {
+        let (v, a, w) = ina260::decode(624, 19200, 1870);
+        assert!((a - 0.78).abs() < 1e-9 && (v - 24.0).abs() < 1e-9 && (w - 18.7).abs() < 1e-9);
+        let (_, reverse, _) = ina260::decode((-8i16) as u16, 0, 0);
+        assert!((reverse + 0.01).abs() < 1e-9);
+    }
+
+    #[test]
+    fn sen0641_frames_match_the_wiki_example() {
+        // DFRobot's example request: 01 03 00 00 00 01 84 0A.
+        assert_eq!(
+            sen0641::request(1),
+            [0x01, 0x03, 0x00, 0x00, 0x00, 0x01, 0x84, 0x0A]
+        );
+        let mut reply = vec![0x0A, 0x03, 0x02, 0x00, 0x64];
+        reply.extend(crate::sensors::crc16(&reply).to_le_bytes());
+        assert_eq!(sen0641::decode(10, &reply), Ok(100));
+        assert!(sen0641::decode(11, &reply).is_err());
+        let mut corrupt = reply.clone();
+        corrupt[4] ^= 1;
+        assert!(sen0641::decode(10, &corrupt).is_err());
+        assert!(sen0641::decode(10, &reply[..6]).is_err());
+    }
+
+    #[test]
+    fn validation_rejects_address_conflicts() {
+        let ok = Peripherals {
+            sht45: true,
+            ina260: vec![
+                PowerMonitor {
+                    address: 0x40,
+                    point: "light-1".into(),
+                },
+                PowerMonitor {
+                    address: 0x41,
+                    point: "light-2".into(),
+                },
+            ],
+            par: Some(10),
+            lights: vec![
+                LightChannel {
+                    channel: 1,
+                    dimming: false,
+                },
+                LightChannel {
+                    channel: 2,
+                    dimming: true,
+                },
+            ],
+            ..Peripherals::default()
+        };
+        assert_eq!(ok.validate(&[1, 2, 3], 2), Ok(()));
+        let mut bad = ok.clone();
+        bad.ina260[1].address = 0x44;
+        assert!(bad.validate(&[], 2).is_err(), "0x44 is the sht45");
+        let mut bad = ok.clone();
+        bad.ina260[1].address = 0x40;
+        assert!(bad.validate(&[], 2).is_err(), "duplicate ina260");
+        assert!(ok.validate(&[10], 2).is_err(), "par shares a soil address");
+        assert!(ok.validate(&[], 1).is_err(), "board has one light");
+        assert_eq!(Peripherals::default().validate(&[1], 0), Ok(()));
+        assert!(!Peripherals::default().needs_i2c());
+    }
+
+    #[test]
+    fn configured_sensors_sample_and_failures_are_fault_samples() {
+        let config = Peripherals {
+            sht45: true,
+            veml7700: true,
+            ina260: vec![
+                PowerMonitor {
+                    address: 0x40,
+                    point: "light-1".into(),
+                },
+                PowerMonitor {
+                    address: 0x41,
+                    point: "light-2".into(),
+                },
+            ],
+            par: Some(10),
+            ..Peripherals::default()
+        };
+        let mut env = EnvSensors::new(config);
+        assert_eq!(env.capabilities().len(), 5);
+        let mut bus = FakeBus::default();
+        bus.reads.insert(0x44, sht_frame(0x6666, 0x8000));
+        bus.registers
+            .insert((0x10, 0x04), 1000u16.to_le_bytes().to_vec());
+        for (reg, value) in [
+            (0xFE, 0x5449u16),
+            (0xFF, 0x2270),
+            (0x01, 624),
+            (0x02, 19200),
+            (0x03, 1870),
+        ] {
+            bus.registers
+                .insert((0x40, reg), value.to_be_bytes().to_vec());
+        }
+        bus.dead.push(0x41);
+        let mut modbus: Box<crate::sensors::Exchange> = Box::new(|request, out| {
+            assert_eq!(request[0], 10);
+            let mut reply = vec![10, 3, 2, 0x01, 0x9A];
+            reply.extend(crate::sensors::crc16(&reply).to_le_bytes());
+            out[..7].copy_from_slice(&reply);
+            Ok(7)
+        });
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: vec![],
+        };
+        env.sample(Some(&mut bus), Some(&mut *modbus), &mut batch);
+        assert!(batch.validate().is_ok());
+        for s in &batch.samples {
+            assert!(s.validate().is_valid(), "{} invalid", s.kind.as_str());
+        }
+        let value = |kind: &str, point: &str| {
+            batch
+                .samples
+                .iter()
+                .find(|s| s.kind.as_str() == kind && s.point.as_str() == point)
+                .map(|s| (s.value, s.quality))
+        };
+        assert_eq!(
+            value("ppfd", "canopy"),
+            Some((Some(MeasurementValue::Scalar(410.0)), Quality::Ok))
+        );
+        assert!(
+            matches!(value("load_current", "light-1"), Some((Some(MeasurementValue::Scalar(a)), Quality::Ok)) if (a - 0.78).abs() < 1e-9)
+        );
+        assert_eq!(value("load_power", "light-2"), Some((None, Quality::Fault)));
+        assert!(
+            bus.writes.contains(&(0x40, vec![0x00, 0x65, 0x27])),
+            "configured once"
+        );
+        assert!(bus.writes.contains(&(0x10, vec![0x00, 0x00, 0x10])));
+        let caps = env.capabilities();
+        assert!(
+            caps.iter()
+                .find(|c| c.sensor_id.as_str() == "power-41")
+                .is_some_and(|c| !c.present && c.errors == 1)
+        );
+        assert!(
+            caps.iter()
+                .find(|c| c.sensor_id.as_str() == "air-0")
+                .is_some_and(|c| c.healthy)
+        );
+
+        // No bus at all: every I2C sensor faults, the PAR sensor still reads.
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: vec![],
+        };
+        env.sample(None, Some(&mut *modbus), &mut batch);
+        assert_eq!(
+            batch
+                .samples
+                .iter()
+                .filter(|s| s.quality == Quality::Fault)
+                .count(),
+            9
+        );
+    }
+}

@@ -158,6 +158,7 @@ mod tests {
                 "event_types",
                 "history_gaps",
                 "irrigation_state",
+                "light_channels",
                 "measurement_policies",
                 "measurement_rollups",
                 "measurement_streams",

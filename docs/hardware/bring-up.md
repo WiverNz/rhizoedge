@@ -1,0 +1,189 @@
+# Rhizo Edge - physical bring-up checklists
+
+One checklist per component, for the day it arrives. The software path for
+each is already implemented and tested without hardware
+([inventory](inventory.md) has the status). Bring-up is wiring, configuration,
+measurement and correction.
+
+Before any of it:
+
+1. Run the status check (`./scripts/esp-status.sh --json`) and read the local
+   inventory, as the local agent instructions require.
+2. Get the current bench state from Bench Wiring (`GET /api/state/current`) and
+   draw the change as a walkthrough (AGENTS.md §Bench Wiring). Use the catalog
+   part types named below.
+3. Wire with power off. Measure before power. Change one thing at a time.
+
+Never connect 5 V, 12 V or 24 V to a GPIO. Never carry pump or lamp current
+through a breadboard, Dupont jumpers or 2.54 mm terminals. A diagram, a build
+or a simulator run is not physical verification; record evidence.
+
+Console commands are typed in the pre-network serial window
+(`provision unlock` first if the device is already configured), then
+`provision commit`, which persists and reboots.
+
+## Cross-cutting checks
+
+| Topic | Rule |
+|---|---|
+| I2C addresses | VEML7700 0x10, SHT45 0x44, INA260 0x40 / 0x41 / 0x45. Do **not** bridge A1 alone on an INA260 (0x44 = SHT45); the console refuses it |
+| I2C pull-ups | Adafruit boards pull SDA/SCL to their VIN. Power them from **3.3 V** so the bus never sees 5 V |
+| RS485 | One bus, 9600 8N1. SEN0601 at 1/2/3, SEN0641 at 10. Readdress each device alone with the FIT0737. Terminate the two bus ends only if needed |
+| PWM | DFR0457 ≤1 kHz; firmware 500 Hz. COP20FS dimming is **not** in the maker's datasheet: keep `dim` off until measured |
+| GPIO at reset | Pump and light pins float until configured. Each needs a **10 kΩ pull-down** at the module input |
+| Sensor outputs | SEN0368 output level is undocumented and may be its 5-12 V supply. SEN0454 contacts must be checked to be dry contacts. Neither may meet a GPIO until measured |
+| Contact sense | Inputs are closed-to-ground = safe, pulled up, so a broken wire is unsafe. `provision invert …` reverses that and **loses broken-wire detection**; prefer inverting at the sensor (SEN0368 IO1) or in the interface |
+| Supplies | Pump 5.95 V supply only to DFR0523. 12 V supply to SEN0601/SEN0641/SEN0454/SEN0368. One COM20 per COP20FS (20 W supply, 18.7 W lamp). Common ground only where the topology needs it; keep DFR0845's isolated side isolated |
+
+## Controllers
+
+### ESP32-C3-DevKitM-1 (`esp`, owned)
+
+- Power: USB only for bring-up.
+- Pins: pump GPIO5, light 1 GPIO10, light 2 GPIO4, tank GPIO1, leak GPIO0,
+  I2C SDA GPIO3 / SCL GPIO2 (4.7 kΩ pull-ups to 3V3, GPIO2 is a strapping
+  pin), RS485 UART1 TX 18 / RX 19, rails GPIO6/7. No high-level input.
+- Flash: `firmware/README.md` §Building the image (default target and profile).
+- Check: serial log shows "pump on GPIO5 … stopped and disarmed".
+- Measure: scope GPIO5, GPIO10 and GPIO4 through 20 resets, a watchdog reset
+  and power cuts: no pulse (M11-009 / HIL-1).
+
+### ESP32-C6 boards (`esp32c6firebeetle`, `esp32c6xiao`, `esp32c6devkitlipo`, ordered)
+
+- Pin maps: the doc comment at the top of each profile file in
+  `firmware/esp32-node/src/board/`. Documentation-derived: **compare every pin
+  with the delivered board's silkscreen first**.
+- Build: `MCU=esp32c6 cargo build --locked --release --target riscv32imac-esp-espidf --no-default-features --features <profile>`.
+  FireBeetle and XIAO: add
+  `ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.usb-console"`
+  for the console on native USB (not yet tried on hardware).
+- Flash: `espflash flash --monitor` on the board's port. Hold BOOT if it does
+  not enter download mode.
+- XIAO: solder headers first. Check Wi-Fi works with GPIO3/GPIO14 driven low
+  (Seeed: RF switch on, built-in antenna).
+- Olimex: never feed EXT1.1 while USB is connected; keep GPIO2/3 solder
+  jumpers open.
+- Measure: same pulse captures as the C3 on the pump and light pins.
+- Uncertain: reset state of each chosen GPIO on the C6; confirm on the scope.
+
+### Raspberry Pi Pico 2 WH (`rp2350w`, ordered)
+
+- No Rhizo image yet ([ADR-022](../adr/022-rp2350-firmware-family.md)). Use it
+  for the breadboard trial of wiring only, or with vendor examples.
+- Power: USB. 3V3(OUT) under 300 mA.
+- Before any pump wiring: external pull-down on the pump pin, erratum E9
+  review, scope captures (ADR-022 §Pre-power safety).
+
+## Sensors
+
+### SEN0601 soil probe (`sen0601`, owned, one verified)
+
+- Supply 12 V; RS485 via DFR0845 A/B.
+- `provision soil sen0601 1 2 3`.
+- Expect `soil_moisture`, `soil_temperature`, `soil_ec` per address,
+  `uncalibrated` until `provision soil-cal …`.
+- Calibrate: two-point VWC per sensor (`firmware/README.md`).
+
+### SEN0641 PAR (`sen0641`, ordered)
+
+- Supply 5-30 V (12 V); RS485 A yellow, B blue (verify on the cable).
+- First, alone on the FIT0737 at **4800 baud**: write register 0x07D1 = 2
+  (9600 baud), then 0x07D0 = 10 (address). Read back with address 0xFF,
+  function 3, register 0x07D0, length 2.
+- `provision par 10`.
+- Expect `ppfd` at point `canopy`, sensor `par-10`; 0 in the dark, about
+  240 µmol/m²/s 15 cm under one COP20FS at full output (maker's average).
+- Remove the white cap to measure. No calibration in firmware; range 0-2500.
+
+### VEML7700 (`veml7700`, ordered)
+
+- Supply 3.3 V at VIN; I2C on the controller's SDA/SCL.
+- `provision veml7700 on`.
+- Expect `illuminance` at `canopy`. Gain 1/8, 100 ms, about 35 klux full
+  scale; saturation is reported `suspect`.
+- Check: resolution constant 0.0042 lux/count at gain 2, 800 ms against the
+  delivered part's datasheet revision; compare with a phone lux meter only
+  as a sanity check.
+
+### SHT45 (`sht45`, ordered)
+
+- Supply 3.3 V at VIN; I2C.
+- `provision sht45 on`.
+- Expect `ambient_temperature` and `ambient_humidity` at `air`; Edge shows VPD.
+- Keep it out of the lamp's direct heat and away from the pump's water.
+
+### INA260 (`ina260`, owned + ordered)
+
+- Logic 3.3 V at VCC; I2C. Power path in series on the **high side** of each
+  lamp: COM20 + → VIN+ → VIN- → DFR0457 VIN (or lamp +).
+- Address jumpers: 0x40 (none), 0x41 (A0), 0x45 (A0+A1).
+- `provision ina260 0x40 light-1`, `provision ina260 0x41 light-2`.
+- Expect `load_voltage` ≈ 24 V, `load_current` ≈ 0.78 A at full output,
+  `load_power` ≈ 18.7 W; Edge shows energy.
+- Measure: compare voltage with the multimeter; current in series with the
+  meter's protected input for one reading.
+
+### SEN0454 leak detector (`sen0454`, owned + ordered)
+
+- Supply 12 V red/black. **Wire colours differ between DFRobot sources: check
+  every wire on the unit.**
+- With power off and on, measure that COM/NC/NO are isolated from 12 V and
+  from each other as expected (dry contacts).
+- Wire the contact that is **closed when dry** between GPIO and GND.
+- `provision leak fitted`.
+- Check both states and a disconnected detector: dry = `leak_state false`,
+  wet or unplugged = `true` and the pump refuses.
+
+### SEN0368 level switch (`sen0368`, ordered)
+
+- Supply 5-12 V. **Measure IO2 in both states before anything touches a
+  GPIO.** If it reaches its supply, interface it (NPN transistor or
+  optocoupler pulling the GPIO to ground) so that the safe state pulls low.
+- Use IO1 to choose the sense at the sensor rather than inverting in firmware.
+- Minimum level: `provision tank fitted` (shares the tank contact).
+  High level: `provision tank-high fitted` (C6 boards only).
+- Expect `tank_level` 100/0 and `tank_high` true/false. The pump refuses when
+  the minimum switch is open.
+- Uncertain: output type and level, connector labelling (the wiki's two
+  pin tables disagree).
+
+## Actuators and lighting
+
+### DFR0523 pump (`dfr0523`, owned)
+
+- Supply 5.95 V adapter to + / −, never 12 V; rated wiring and terminals.
+- D to the pump pin through the 10 kΩ pull-down arrangement.
+- `provision tank fitted`, `provision leak fitted`; then a config with
+  `pump.enabled = true` from Edge arms it for this boot.
+- First with the motor disconnected: scope D at boot, reset, watchdog, power
+  cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only.
+- Then into a cup: `POST /devices/{id}/commands/calibrate` for a few seconds,
+  measure the volume, set `pump.ml_per_second`.
+- Verify: stop (`POST /devices/{id}/pump/stop`), maximum run, cooldown, leak
+  and tank vetoes, stale and expired commands, MQTT loss mid-dose.
+
+### DFR0457 and COP20FS with COM20 (`dfr0457`, `cop20fs`, `com20`)
+
+- COM20 24 V → INA260 → DFR0457 VIN; DFR0457 VOUT → lamp +; lamp − to COM20 −.
+  Confirm the COM20 plug polarity with the multimeter.
+- DFR0457 control (Gravity) to the light pin with a 10 kΩ pull-down; control
+  GND to controller GND (the load side is opto-isolated on the module).
+- `provision light 1 on` (and `2`), no `dim`.
+- From the UI light panel or `PUT /devices/{id}/lights/light-1
+  {"mode":"manual","output_percent":100}`: lamp on, `light_output` 100,
+  INA260 ≈ 0.78 A. Off: lamp off. Stop Edge: lamp off within 3 minutes.
+- Dimming: only after scoping lamp current at 500 Hz and a few duty cycles
+  and checking for flicker or noise; then `provision light 1 on dim`.
+- Watch lamp and supply temperature on a first long run.
+
+## Recommended order
+
+1. Controller on USB alone (status check, flash, console).
+2. SEN0601 path, already verified, as the reference.
+3. I2C sensors at 3.3 V: SHT45, then VEML7700, then one INA260.
+4. SEN0641 readdressed on the FIT0737, then on the shared RS485 bus.
+5. Leak detector and level switches, unpowered contacts first.
+6. Pump pre-power captures, then the cup test (M11-009, M11-010).
+7. One lamp with DFR0457 and INA260 on/off; then the second lamp.
+8. Dimming measurements, only if dimming is wanted.
+9. First plant watering (the main milestone), then lighting schedules.

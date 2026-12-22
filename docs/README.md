@@ -107,6 +107,7 @@ normalised out of the project plan.
 | [ADR-020](adr/020-verified-watering-and-delivery-evidence.md) | Measured delivery evidence, an explicit outcome taxonomy, and a reservoir scale rather than a flow meter |
 | [ADR-021](adr/021-independent-plant-lockouts.md) | Plant lockouts are independent records: latches cleared one by one by an operator, holds by time, derived conditions never stored |
 | [ADR-022](adr/022-rp2350-firmware-family.md) | **Proposed, not accepted.** An Embassy-based RP2350 firmware family for the Pico 2 W over the shared `node-app` logic |
+| [ADR-023](adr/023-lighting-environment-and-power.md) | Leased grow-light commands, light/air/power kinds and units, Edge-side schedules and derived VPD, DLI and energy; no new control authority |
 
 ## Product requirements
 
@@ -160,6 +161,8 @@ One PRD per milestone.
 
 | Document | Contents |
 |---|---|
+| [inventory.md](hardware/inventory.md) | **Source of truth** for owned, ordered and planned hardware and its integration and verification status |
+| [bring-up.md](hardware/bring-up.md) | Per-component physical bring-up checklists, address plan and recommended order |
 | [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide - bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
 | [rigol-dho814.md](hardware/rigol-dho814.md) | Primary oscilloscope runbook: RIGOL DHO814 over USBTMC from WSL, setup, capture/export, GPIO5 boot/reset workflow |
 | [picoscope-2205a.md](hardware/picoscope-2205a.md) | Backup instrument. Living PicoScope 2205A setup/operation runbook: Windows ps2000 from WSL, wiring, capture, evidence and verified limits |

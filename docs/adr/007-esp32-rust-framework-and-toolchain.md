@@ -736,11 +736,20 @@ On 2026-12-21 in WSL, `MCU=esp32c6 cargo build --locked --release --target
 riscv32imac-esp-espidf --no-default-features --features board-xiao-esp32c6`
 built `std`, ESP-IDF v5.5.1 and the pinned `esp-idf-sys`, `esp-idf-hal` and
 `esp-idf-svc` for ESP32-C6. It then stopped at the reserved-profile error, as
-intended. No C6 image exists yet, and nothing ran on a C6.
+intended.
+
+**2026-12-22:** the three profiles are implemented with pin maps taken from the
+vendors' schematics through the Bench Wiring catalog, and replace the reserved
+names. All three images build and pass clippy for `riscv32imac-esp-espidf`, and
+CI builds them. They share `src/board/common.rs`; the pump is constructed
+stopped and disarmed and the two light channels at zero duty, as on the
+reference board. **None has run on hardware, and no pin map is physically
+verified.** The FireBeetle and XIAO use `sdkconfig.defaults.usb-console` for
+a native-USB console, also untried.
 
 ### Open before acceptance
 
-1. A first real C6 profile from an inspected board, and its image built in CI.
+1. Each C6 pin map checked against the delivered board, and the image run on it.
 2. Whether the C6 needs its own `sdkconfig.defaults` entries. Recheck the
    watchdog, brownout and NVS settings.
 3. Each board's flash size against `partitions.csv`, which assumes 4 MiB.

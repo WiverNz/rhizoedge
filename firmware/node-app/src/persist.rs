@@ -33,6 +33,10 @@ pub struct Provisioning {
     /// Which watering vetoes are fitted; old NVS records have none.
     #[serde(default)]
     pub water_inputs: crate::inputs::WaterInputs,
+    /// Optional environment, power and light peripherals; old NVS records have
+    /// none, so an existing installation behaves exactly as before.
+    #[serde(default)]
+    pub peripherals: crate::env::Peripherals,
     /// Explicit identity override; absent means derive from the MAC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_id: Option<String>,

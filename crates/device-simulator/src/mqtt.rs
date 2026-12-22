@@ -278,6 +278,7 @@ impl Connection {
         match parsed {
             Topic::Config(_) | Topic::Policy(_) | Topic::Time(_) => {}
             Topic::CommandWater(_) | Topic::CommandTare(_) | Topic::CommandCalibrate(_) => {}
+            Topic::CommandLight(_) => {}
             Topic::EventsAck(_) | Topic::CommandResultAck(_) => {}
             Topic::CommandResult(_)
             | Topic::Telemetry(_)

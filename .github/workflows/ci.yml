@@ -321,8 +321,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile:
-          - board-devkitm1
+        include:
+          - profile: board-devkitm1
+            target: riscv32imc-esp-espidf
+            mcu: esp32c3
+          # ESP32-C6 boards: pin maps from vendor documentation, not physically
+          # verified. Built so a change cannot break them unnoticed.
+          - profile: board-firebeetle2-esp32c6
+            target: riscv32imac-esp-espidf
+            mcu: esp32c6
+          - profile: board-xiao-esp32c6
+            target: riscv32imac-esp-espidf
+            mcu: esp32c6
+          - profile: board-olimex-esp32c6-devkit-lipo
+            target: riscv32imac-esp-espidf
+            mcu: esp32c6
+    env:
+      MCU: ${{ matrix.mcu }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -421,13 +436,15 @@ jobs:
       - name: Build the image
         if: steps.changed.outputs.run == 'true'
         working-directory: firmware/esp32-node
-        run: cargo build --locked --release --no-default-features --features ${{ matrix.profile }}
+        run: >-
+          cargo build --locked --release --target ${{ matrix.target }}
+          --no-default-features --features ${{ matrix.profile }}
 
       - name: cargo clippy
         if: steps.changed.outputs.run == 'true'
         working-directory: firmware/esp32-node
         run: >-
-          cargo clippy --locked --release --all-targets
+          cargo clippy --locked --release --all-targets --target ${{ matrix.target }}
           --no-default-features --features ${{ matrix.profile }} -- -D warnings
 
       # Zero or two board profiles must fail loudly and say why. Asserted on
@@ -435,7 +452,7 @@ jobs:
       # unrelated reason would otherwise look like the guard working
       # (F-090-46).
       - name: Exactly one board profile
-        if: steps.changed.outputs.run == 'true'
+        if: steps.changed.outputs.run == 'true' && matrix.profile == 'board-devkitm1'
         working-directory: firmware/esp32-node
         run: |
           set -euo pipefail
@@ -452,13 +469,13 @@ jobs:
           fi
           grep -q "exactly one board profile must be selected" /tmp/two.txt
 
-          # Reserved ESP32-C6 profiles must refuse to build without a pin map.
+          # An ESP32-C6 profile must refuse the ESP32-C3 target.
           for profile in board-firebeetle2-esp32c6 board-xiao-esp32c6 board-olimex-esp32c6-devkit-lipo; do
-            if cargo build --locked --release --no-default-features --features "$profile" 2>/tmp/reserved.txt; then
-              echo "reserved profile $profile built; the guard is gone" >&2
+            if cargo build --locked --release --no-default-features --features "$profile" 2>/tmp/chip.txt; then
+              echo "$profile built for the ESP32-C3; the chip guard is gone" >&2
               exit 1
             fi
-            grep -q "\`$profile\` (.*) is a reserved ESP32-C6 profile and has no pin map" /tmp/reserved.txt
+            grep -q "\`$profile\` is an ESP32-C6 board" /tmp/chip.txt
           done
           echo "all guards fire with a message naming the profiles"
 

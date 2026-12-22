@@ -30,6 +30,7 @@ pub mod device;
 pub mod error;
 pub mod event_types;
 pub mod faults;
+pub mod lighting;
 pub mod metrics;
 pub mod mqtt;
 pub mod pipeline;

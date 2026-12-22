@@ -705,6 +705,8 @@ pub fn Dashboard() -> impl IntoView {
                 <Legend/>
                 <EventList ctx/>
                 <Measurements ctx/>
+                <EnvironmentPanel ctx/>
+                <LightsPanel ctx/>
                 <Storage/>
                 {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
@@ -1314,6 +1316,148 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
             <summary>{t("m_title")}</summary>
             <p class="muted">{t("m_note")}</p>
             {move || content().map(render)}
+        </details>
+    }
+}
+
+/// Grow lights of the selected device: off, a level, or a daily schedule.
+/// Edge renews a short lease while a light should be on, so lights turn off
+/// by themselves if Edge goes away.
+#[component]
+fn LightsPanel(ctx: Ctx) -> impl IntoView {
+    use crate::lighting::{Light, Lights, light_name, manual_body, measured, schedule_body};
+    let data = RwSignal::new(None::<Result<Lights, String>>);
+    let message = RwSignal::new(None::<String>);
+    let load = move || {
+        let id = ctx.selected.get_untracked();
+        spawn_local(async move {
+            let result = get::<Lights>(&format!("/{id}/lights"), 4000).await;
+            data.set(Some(result.map_err(Failure::text)));
+        });
+    };
+    let send = move |light: String, body: Option<serde_json::Value>| {
+        let Some(body) = body else {
+            message.set(Some(t("l_invalid").into()));
+            return;
+        };
+        let id = ctx.selected.get_untracked();
+        spawn_local(async move {
+            let result = write(Method::PUT, &format!("/{id}/lights/{light}"), Some(body)).await;
+            message.set(result.err());
+            let result = get::<Lights>(&format!("/{id}/lights"), 4000).await;
+            data.set(Some(result.map_err(Failure::text)));
+        });
+    };
+    // Schedules are stored with this browser's current offset from UTC.
+    let offset = || -(js_sys::Date::new_0().get_timezone_offset() as i16);
+    let row = move |light: Light| {
+        let name = StoredValue::new(light.actuator_id.clone());
+        let level = RwSignal::new(light.manual_output_percent.max(1).to_string());
+        let (on, off, scheduled) = light
+            .schedule
+            .as_ref()
+            .map_or(("06:00".to_owned(), "22:00".to_owned(), 100), |s| {
+                (s.on.clone(), s.off.clone(), s.output_percent)
+            });
+        let (on, off, scheduled) = (
+            RwSignal::new(on),
+            RwSignal::new(off),
+            RwSignal::new(scheduled.to_string()),
+        );
+        let mode = match light.mode.as_str() {
+            "manual" => t("l_mode_manual"),
+            "schedule" => t("l_mode_schedule"),
+            _ => t("l_mode_off"),
+        };
+        view! {
+            <div class="light">
+                <p>
+                    <b>{light_name(&light)}</b>" "<b class="badge">{mode}</b>" "
+                    {msg!("l_levels", light.desired_output_percent, measured(&light))}
+                </p>
+                <p class="controls">
+                    <button on:click=move |_| send(name.get_value(), manual_body(0))>{t("l_off")}</button>
+                    <button on:click=move |_| send(name.get_value(), manual_body(100))>{t("l_on")}</button>
+                    <input type="number" min="0" max="100" aria-label=t("l_level")
+                        prop:value=level on:input=move |e| level.set(event_target_value(&e))/>
+                    <button on:click=move |_| send(name.get_value(), level.get_untracked().parse::<u8>().ok().and_then(manual_body))>
+                        {t("l_set")}
+                    </button>
+                </p>
+                <p class="controls">
+                    <label>{t("l_on_time")}" "<input type="time" prop:value=on on:input=move |e| on.set(event_target_value(&e))/></label>
+                    <label>{t("l_off_time")}" "<input type="time" prop:value=off on:input=move |e| off.set(event_target_value(&e))/></label>
+                    <input type="number" min="1" max="100" aria-label=t("l_level")
+                        prop:value=scheduled on:input=move |e| scheduled.set(event_target_value(&e))/>
+                    <button on:click=move |_| {
+                        let level = scheduled.get_untracked().parse::<u8>().unwrap_or(0);
+                        send(name.get_value(), schedule_body(&on.get_untracked(), &off.get_untracked(), level, offset()));
+                    }>{t("l_use_schedule")}</button>
+                </p>
+            </div>
+        }
+    };
+    view! {
+        <details class="panel storage lights" on:toggle=move |_| load()>
+            <summary>{t("l_title")}</summary>
+            <p class="muted">{t("l_note")}</p>
+            {move || message.get().map(|m| view! { <p class="alert" role="alert">{m}</p> })}
+            {move || data.get().map(|result| match result {
+                Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
+                Ok(l) if l.lights.is_empty() => view! { <p class="muted">{t("l_none")}</p> }.into_any(),
+                Ok(l) => l.lights.into_iter().map(row).collect_view().into_any(),
+            })}
+        </details>
+    }
+}
+
+/// VPD, PPFD and DLI, lux, and power and energy, derived by Edge.
+#[component]
+fn EnvironmentPanel(ctx: Ctx) -> impl IntoView {
+    use crate::lighting::{Environment, with_unit};
+    use crate::measurements::bounded;
+    let data = RwSignal::new(None::<Result<Environment, String>>);
+    let load = move |_| {
+        let id = ctx.selected.get_untracked();
+        let offset = -(js_sys::Date::new_0().get_timezone_offset() as i16);
+        spawn_local(async move {
+            let path = format!("/{id}/environment?utc_offset_minutes={offset}");
+            let result = get::<Environment>(&path, 6000).await;
+            data.set(Some(result.map_err(Failure::text)));
+        });
+    };
+    let table = |e: Environment| {
+        if e.is_empty() {
+            return view! { <p class="muted">{t("e_none")}</p> }.into_any();
+        }
+        let air = e.air.into_iter().map(|a| view! {
+            <tr><td>{t("e_air")}" · "{bounded(&a.point)}</td>
+                <td>{with_unit(Some(a.temperature_c), 1, "°C")}" · "{with_unit(a.relative_humidity, 0, "%")}" · "{t("e_vpd")}" "{with_unit(a.vpd_kpa, 2, "kPa")}</td></tr>
+        });
+        let par = e.light.into_iter().map(|p| view! {
+            <tr><td>{t("e_ppfd")}" · "{bounded(&p.point)}</td>
+                <td>{with_unit(p.ppfd_umol_m2_s, 0, "µmol/m²/s")}" · "
+                    {t("e_dli24")}" "{with_unit(Some(p.dli_24h_mol_m2), 2, "mol/m²")}" "{msg!("e_covered", crate::i18n::decimal(format!("{:.1}", p.covered_hours_24h)))}" · "
+                    {t("e_dli_today")}" "{with_unit(Some(p.dli_today_mol_m2), 2, "mol/m²")}</td></tr>
+        });
+        let lux = e.illuminance.into_iter().map(|l| view! {
+            <tr><td>{t("e_lux")}" · "{bounded(&l.point)}</td><td>{with_unit(Some(l.lux), 0, "lx")}</td></tr>
+        });
+        let power = e.power.into_iter().map(|p| view! {
+            <tr><td>{t("e_power")}" · "{bounded(&p.point)}</td>
+                <td>{with_unit(p.voltage_v, 2, "V")}" · "{with_unit(p.current_a, 3, "A")}" · "{with_unit(p.power_w, 1, "W")}" · "
+                    {t("e_energy")}" "{with_unit(Some(p.energy_24h_wh), 1, "Wh")}" "{msg!("e_covered", crate::i18n::decimal(format!("{:.1}", p.covered_hours_24h)))}</td></tr>
+        });
+        view! { <table>{air.collect_view()}{par.collect_view()}{lux.collect_view()}{power.collect_view()}</table> }.into_any()
+    };
+    view! {
+        <details class="panel storage environment" on:toggle=load>
+            <summary>{t("e_title")}</summary>
+            <p class="muted">{t("e_note")}</p>
+            {move || data.get().map(|result| match result {
+                Ok(e) => table(e),
+                Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
+            })}
         </details>
     }
 }

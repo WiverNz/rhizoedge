@@ -14,8 +14,15 @@ use serde::{Deserialize, Serialize};
 /// One bounded RTU transaction. The transport returns the actual response length.
 pub type Exchange = dyn FnMut(&[u8; 8], &mut [u8; 11]) -> Result<usize, SensorError>;
 
-/// The serial bus shared by every sensor of one adapter.
-type SharedBus = Rc<RefCell<Box<Exchange>>>;
+/// The serial bus shared by every sensor on it: the soil adapters and, where
+/// provisioned, the SEN0641 PAR sensor.
+pub type SharedBus = Rc<RefCell<Box<Exchange>>>;
+
+/// Wraps a board exchange so several adapters can share it.
+#[must_use]
+pub fn share(bus: Box<Exchange>) -> SharedBus {
+    Rc::new(RefCell::new(bus))
+}
 
 /// What an adapter needs from the board before it can be constructed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -351,12 +358,17 @@ pub struct SoilAdapters {
 impl SoilAdapters {
     /// Construct once at boot. Fake/absent modes never require a bus.
     pub fn new(config: SoilConfig, bus: Option<Box<Exchange>>) -> Result<Self, &'static str> {
+        Self::with_table(config, bus.map(share), ADAPTERS)
+    }
+
+    /// Like [`Self::new`], over a bus other sensors also use.
+    pub fn new_shared(config: SoilConfig, bus: Option<SharedBus>) -> Result<Self, &'static str> {
         Self::with_table(config, bus, ADAPTERS)
     }
 
     fn with_table(
         config: SoilConfig,
-        bus: Option<Box<Exchange>>,
+        bus: Option<SharedBus>,
         table: &'static [AdapterSpec],
     ) -> Result<Self, &'static str> {
         let adapter = config.validate_with(table)?;
@@ -364,7 +376,7 @@ impl SoilAdapters {
             Build::Nothing => Vec::new(),
             Build::Standalone(build) => config.addresses.iter().map(|a| build(*a)).collect(),
             Build::OnBus(build, missing) => {
-                let bus: SharedBus = Rc::new(RefCell::new(bus.ok_or(missing)?));
+                let bus: SharedBus = bus.ok_or(missing)?;
                 config
                     .addresses
                     .iter()
@@ -830,7 +842,7 @@ mod tests {
         );
 
         let bus: Box<Exchange> = Box::new(|_, _| Err(SensorError::ReadFailed));
-        let mut soil = SoilAdapters::with_table(probe, Some(bus), WITH_PROBE).unwrap();
+        let mut soil = SoilAdapters::with_table(probe, Some(share(bus)), WITH_PROBE).unwrap();
         let declared = soil.capabilities();
         assert_eq!(declared.len(), 2);
         assert_eq!(

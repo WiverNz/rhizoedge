@@ -67,6 +67,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<ActuatorState>("actuator.json");
     decodes::<ActuatorState>("actuator-running.json");
     decodes::<rhizo_mqtt_contract::payload::CalibrateCommand>("command-calibrate.json");
+    decodes::<rhizo_mqtt_contract::payload::LightCommand>("command-light.json");
     decodes::<CommandResultAck>("command-result-ack.json");
     decodes::<CommandResult>("command-result-interrupted.json");
     decodes::<CommandResult>("command-result.json");
@@ -88,6 +89,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<TelemetryBatch>("telemetry-batch.json");
     decodes::<TelemetryBatch>("telemetry-buffered.json");
     decodes::<TelemetryBatch>("telemetry-battery-kinds.json");
+    decodes::<TelemetryBatch>("telemetry-environment.json");
     decodes::<TelemetryBatch>("telemetry-partial.json");
     decodes::<TelemetryBatch>("telemetry-unknown.json");
 }
@@ -106,8 +108,8 @@ fn the_named_list_covers_the_whole_corpus() {
         .collect();
     assert_eq!(
         present.len(),
-        26,
-        "the corpus has {} fixtures and this test names 26; add the new one to \
+        28,
+        "the corpus has {} fixtures and this test names 28; add the new one to \
          `every_valid_fixture_decodes_as_its_concrete_payload_type`: {present:?}",
         present.len()
     );

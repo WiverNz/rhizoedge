@@ -227,6 +227,23 @@ provision show                  # secrets redacted, always
 provision commit
 ```
 
+Optional peripherals, all off until provisioned (old NVS records have none).
+The console refuses address conflicts, for example an INA260 at the SHT45's
+0x44 or a PAR address used by a soil sensor:
+
+```text
+provision sht45 on|off                 # SHT45 at 0x44: air temperature, humidity
+provision veml7700 on|off              # VEML7700 at 0x10: lux
+provision ina260 <0x40..0x4f> <point>  # INA260 power monitor; `clear` removes it
+provision par <address>|off            # SEN0641 on the RS485 bus (9600 baud)
+provision light <1|2> on|off [dim]     # DFR0457 channel; `dim` passes levels, else on/off
+provision tank-high fitted|none        # reservoir high-level switch (C6 boards)
+provision invert tank|leak|tank-high on|off   # loses broken-wire detection
+```
+
+Each light is declared as `light-<n>` and is off at boot. Edge drives it with a
+leased `command.light`; when the lease ends the light turns off.
+
 A successful commit persists to NVS and reboots automatically. Input is not
 echoed. A provisioned board opens this console for five seconds after reset;
 unprovisioned boards wait for provisioning. The device derives `plant-node-<3-byte MAC hex>` when no identity
@@ -256,14 +273,15 @@ cargo build --locked --release --no-default-features --features board-devkitm1
 |---|---|---|
 | `board-devkitm1` | Espressif ESP32-C3-DEVKITM-1-N4X | the reference board; the default |
 | `board-xiao-esp32c3` | Seeed XIAO ESP32-C3 | **reserved name, no pin map** |
-| `board-firebeetle2-esp32c6` | DFRobot FireBeetle 2 ESP32-C6 | **reserved name, no pin map** |
-| `board-xiao-esp32c6` | Seeed XIAO ESP32-C6 | **reserved name, no pin map** |
-| `board-olimex-esp32c6-devkit-lipo` | Olimex ESP32-C6-DevKit-Lipo | **reserved name, no pin map** |
+| `board-firebeetle2-esp32c6` | DFRobot FireBeetle 2 ESP32-C6 | pin map from vendor documentation, **not physically verified**; builds in CI |
+| `board-xiao-esp32c6` | Seeed XIAO ESP32-C6 | pin map from vendor documentation, **not physically verified**; builds in CI |
+| `board-olimex-esp32c6-devkit-lipo` | Olimex ESP32-C6-DevKit-Lipo | pin map from vendor documentation, **not physically verified**; builds in CI |
 
 Zero or two profiles is a `compile_error!` naming the available profiles - not a
 runtime default, because a device that boots with the wrong pin map drives the
-pump GPIO as something else. A reserved profile fails the same way until its
-board has been inspected. The three ESP32-C6 boards are equal alternatives.
+pump GPIO as something else. A reserved profile fails the same way. The three
+ESP32-C6 boards are equal alternatives; each profile file documents its pin
+plan, and [bring-up.md](../docs/hardware/bring-up.md) the checks before use.
 
 ESP32-C3 is the default chip. Another chip is chosen per build with its target
 and a matching `MCU`, without editing `.cargo/config.toml`:
@@ -276,6 +294,15 @@ MCU=esp32c6 cargo build --locked --release --target riscv32imac-esp-espidf \
 A mismatched `MCU` and target is refused. `build.rs` sets
 `cfg(rhizo_mcu = "...")`, and each implemented profile refuses any other chip.
 ESP32-C6 support is a proposed ADR-007 amendment, not yet accepted.
+
+The FireBeetle 2 and XIAO ESP32-C6 have only the chip's native USB, so put
+their console there (not yet tried on hardware):
+
+```bash
+ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.usb-console" \
+MCU=esp32c6 cargo build --locked --release --target riscv32imac-esp-espidf \
+    --no-default-features --features board-xiao-esp32c6
+```
 
 Adding a board is a new file in `src/board/`, a feature entry, its name in
 `exactly_one!` and `available!` in `src/board/mod.rs`, a chip guard, and a line

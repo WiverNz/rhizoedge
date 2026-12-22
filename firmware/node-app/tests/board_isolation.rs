@@ -230,7 +230,6 @@ fn zero_or_two_board_profiles_is_a_compile_error_naming_the_profiles() {
     assert!(profiles.contains(&"board-devkitm1") && profiles.len() >= 2);
     let listed = section("exactly_one!(\n", ");");
     let available = section("macro_rules! available", "\n}\n");
-    let reserved_c6 = section("reserved_esp32c6!(\n", ");");
     for profile in &profiles {
         let quoted = format!("\"{profile}\"");
         assert!(listed.contains(&quoted), "{profile} is not in exactly_one!");
@@ -238,10 +237,26 @@ fn zero_or_two_board_profiles_is_a_compile_error_naming_the_profiles() {
             available.contains(&format!("`{profile}`")),
             "{profile} is not named by available!"
         );
+        // Every implemented profile has a module and refuses the wrong chip.
+        let lines: Vec<&str> = code.lines().collect();
+        let implemented = lines.windows(2).any(|w| {
+            w[0].starts_with("#[cfg(")
+                && w[0].contains(&format!("feature = {quoted}"))
+                && !w[0].contains(&format!("not(feature = {quoted})"))
+                && w[1].starts_with("mod ")
+        });
+        let reserved = code.contains(&format!("#[cfg(feature = {quoted})]\ncompile_error!("));
+        assert!(
+            implemented ^ reserved,
+            "{profile} must be implemented or reserved, not both"
+        );
         if profile.ends_with("-esp32c6") {
+            assert!(implemented, "{profile} has a profile module");
             assert!(
-                reserved_c6.contains(&quoted),
-                "{profile} has no pin map and must be reserved"
+                code.contains(&format!(
+                    "#[cfg(all(feature = {quoted}, not(rhizo_mcu = \"esp32c6\")))]\ncompile_error!("
+                )),
+                "{profile} must refuse any chip but the ESP32-C6"
             );
         }
     }

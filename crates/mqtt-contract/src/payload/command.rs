@@ -36,12 +36,50 @@ pub struct CalibrateCommand {
     /** Expiry. */
     pub expires_at_ms: UtcMillis,
 }
+/// Light command: drive one light channel at a level for a bounded lease.
+///
+/// The device turns the channel off when the lease ends unless a newer command
+/// renews it, so a light never stays on because the edge went away. Off is
+/// `output_percent: 0`. Lights are not part of the irrigation gate and grant
+/// no watering authority.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LightCommand {
+    /** Idempotency key. */
+    pub command_id: CommandId,
+    /** Declared light actuator, for example `light-1`. */
+    pub actuator_id: crate::payload::SensorId,
+    /** Output level, 0 (off) to 100. A channel without dimming treats any
+    value above 0 as fully on. */
+    pub output_percent: u8,
+    /** How long the level holds without renewal, 1 s to 24 h. */
+    pub lease_seconds: u32,
+    /** Edge issue time. */
+    pub issued_at_ms: UtcMillis,
+    /** Expiry. */
+    pub expires_at_ms: UtcMillis,
+}
+impl LightCommand {
+    /// The longest lease a device accepts.
+    pub const MAX_LEASE_SECONDS: u32 = 86_400;
+    /** Validates level, lease and expiry. */
+    pub fn validate(&self) -> Result<(), CommandError> {
+        if self.output_percent > 100 {
+            return Err(CommandError::OutputLevel);
+        }
+        if self.lease_seconds == 0 || self.lease_seconds > Self::MAX_LEASE_SECONDS {
+            return Err(CommandError::Lease);
+        }
+        validate_times(self.issued_at_ms, self.expires_at_ms)
+    }
+}
 /// Structural command validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CommandError {
     RequestedVolume,
     Expiry,
     RunDuration,
+    OutputLevel,
+    Lease,
 }
 impl WaterCommand {
     /** Validates wire-level invariants. */

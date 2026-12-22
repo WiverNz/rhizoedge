@@ -21,14 +21,14 @@
 //! | 5 | **DFR0523 pump signal**, 50 Hz servo pulses (constructed) | out | input, no pull, no glitch | **10 kΩ pull-down** |
 //! | 6 | sensor rail enable (constructed) | out | input **with weak pull-up** (JTAG pad) | 10 kΩ pull-down |
 //! | 7 | RS485 rail enable (constructed) | out | input, no pull | 10 kΩ pull-down |
-//! | 10 | available; candidate future SCL alternative, not reserved | - | input, no pull | - |
+//! | 10 | **light 1**, DFR0457 PWM (constructed, zero duty) | out | input, no pull | **10 kΩ pull-down** |
 //! | 18 | UART1 TX → DFR0845 RS485 module | out | 50 µs high glitch | - |
 //! | 19 | UART1 RX ← DFR0845 RS485 module | in | USB D+ pull-up | - |
 //! | 3 | I2C SDA (INA260; bench OLED) | od | input, no pull | 4.7 kΩ to 3V3 |
 //! | 2 | I2C SCL - strapping pin | od | floating | 4.7 kΩ to 3V3, **required** |
 //! | 0 | leak contact, closed to GND = dry (constructed) | in | floating | internal pull-up |
 //! | 1 | tank contact, closed to GND = water (constructed) | in | floating | internal pull-up |
-//! | 4 | analogue soil probe, ADC1 ch4 | in | input, no pull | - |
+//! | 4 | **light 2**, DFR0457 PWM (constructed, zero duty); was the analogue probe allocation, which has no hardware | out | input, no pull | **10 kΩ pull-down** |
 //! | 8 | on-board RGB LED, strapping pin | out | - | fitted on board |
 //! | 9 | BOOT button, strapping pin | in | weak pull-up | fitted on board |
 //! | 20, 21 | UART0 console via CP2102N | - | - | fitted on board |
@@ -45,7 +45,8 @@
 //!   SDA low through a reset. SCL on GPIO2 is safe because only the master
 //!   drives SCL, neither the INA260 nor the SH1106 stretches the clock, and the
 //!   required pull-up holds GPIO2 at the level the datasheet recommends.
-//! - **GPIO10 is the only unclaimed pin**, and it is not reserved. The
+//! - **No GPIO is left**: GPIO10 and GPIO4 drive the two light channels
+//!   since 2026-12-22, so this board has no reservoir high-level input. The
 //!   DFR0845 RS485 module needs UART TX/RX only, with no DE or /RE pin.
 //!   Further expansion goes on the I2C bus, never by doubling up a pin.
 //!   GPIO 11-17 are the in-package flash and are not on the
@@ -127,11 +128,22 @@ impl BoardProfile for Devkitm1 {
 
         // Tank on GPIO1, leak on GPIO0: each contact closes to ground when safe,
         // so a broken wire reads high. Any high sample out of five is unsafe.
+        // Lights next, at zero duty, before anything else is constructed.
+        let lights = crate::board::common::lights(
+            peripherals.ledc.timer1,
+            peripherals.ledc.channel1,
+            peripherals.ledc.channel2,
+            [pins.gpio10.degrade_output(), pins.gpio4.degrade_output()],
+        )?;
         let tank = PinDriver::input(pins.gpio1, Pull::Up)?;
         let leak = PinDriver::input(pins.gpio0, Pull::Up)?;
-        let contacts: std::rc::Rc<dyn Fn() -> Contacts> = std::rc::Rc::new(move || Contacts {
-            tank_closed: (0..5).all(|_| tank.is_low()),
-            leak_closed: (0..5).all(|_| leak.is_low()),
+        let contacts: std::rc::Rc<dyn Fn() -> Contacts> = std::rc::Rc::new(move || {
+            rhizo_node_app::inputs::CONTACT_SENSE.apply(Contacts {
+                tank_closed: (0..5).all(|_| tank.is_low()),
+                leak_closed: (0..5).all(|_| leak.is_low()),
+                // No pin left for a high-level switch on this board.
+                tank_high_closed: false,
+            })
         });
         let pump = ServoPump::new(pulses, timer, contacts.clone())?;
         log::info!("pump on GPIO5: DFR0523 servo pulses, stopped and disarmed");
@@ -171,9 +183,17 @@ impl BoardProfile for Devkitm1 {
             )?;
             Ok(crate::hal::soil_bus::exchange(uart))
         });
+        // SDA GPIO3, SCL GPIO2, as allocated in the pin plan above.
+        let i2c = crate::board::common::i2c(
+            peripherals.i2c0,
+            pins.gpio3.degrade_input_output(),
+            pins.gpio2.degrade_input_output(),
+        );
         Ok(Board {
             contacts,
             soil_bus: Some(soil_bus),
+            i2c: Some(i2c),
+            lights,
             pump,
             sensor_rail: Some(sensor_rail),
             rs485_rail: Some(rs485_rail),

@@ -27,6 +27,8 @@ pub enum MessageKind {
     CommandTare,
     #[serde(rename = "command.calibrate")]
     CommandCalibrate,
+    #[serde(rename = "command.light")]
+    CommandLight,
     #[serde(rename = "command.result")]
     CommandResult,
     #[serde(rename = "command.result.ack")]
@@ -48,6 +50,7 @@ impl MessageKind {
             Topic::CommandWater(_) => Self::CommandWater,
             Topic::CommandTare(_) => Self::CommandTare,
             Topic::CommandCalibrate(_) => Self::CommandCalibrate,
+            Topic::CommandLight(_) => Self::CommandLight,
             Topic::CommandResult(_) => Self::CommandResult,
             Topic::CommandResultAck(_) => Self::CommandResultAck,
             Topic::EventsAck(_) => Self::EventAck,

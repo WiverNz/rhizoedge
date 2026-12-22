@@ -673,7 +673,7 @@ impl Device {
     /// Exact topics from the contract, never a wildcard: `commands/+` would
     /// also match `commands/result`, which this device publishes.
     #[must_use]
-    pub fn subscriptions(&self) -> [String; 8] {
+    pub fn subscriptions(&self) -> [String; 9] {
         Topic::device_subscriptions(self.device_id())
     }
 
@@ -1139,6 +1139,7 @@ impl Device {
             Topic::CommandWater(_) => self.on_water_command(payload),
             Topic::CommandTare(_) => self.on_tare_command(payload),
             Topic::CommandCalibrate(_) => self.on_calibrate_command(payload),
+            Topic::CommandLight(_) => self.on_light_command(payload),
             Topic::Policy(_) => self.on_policy(payload),
             Topic::EventsAck(_) => self.on_event_ack(payload),
             Topic::CommandResultAck(_) => self.on_command_result_ack(payload),
@@ -1971,6 +1972,7 @@ mod tests {
                 "rhizo/v1/devices/plant-node-01/commands/water",
                 "rhizo/v1/devices/plant-node-01/commands/tare",
                 "rhizo/v1/devices/plant-node-01/commands/calibrate",
+                "rhizo/v1/devices/plant-node-01/commands/light",
                 "rhizo/v1/devices/plant-node-01/commands/result/ack",
                 "rhizo/v1/devices/plant-node-01/events/ack",
             ]

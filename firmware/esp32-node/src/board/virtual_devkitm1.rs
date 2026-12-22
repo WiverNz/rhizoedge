@@ -14,6 +14,8 @@ impl BoardProfile for Devkitm1 {
         Ok(Board {
             contacts: std::rc::Rc::new(Default::default),
             soil_bus: None,
+            i2c: None,
+            lights: Vec::new(),
             pump: VirtualPump::default(),
             sensor_rail: None,
             rs485_rail: None,

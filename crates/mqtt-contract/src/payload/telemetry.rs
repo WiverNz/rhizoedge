@@ -26,6 +26,18 @@ pub enum MeasurementKind {
     BatteryVoltage,
     /// Estimated state of charge. Telemetry only, for the same reason.
     BatteryPercent,
+    /** Photosynthetic photon flux density, 400-700 nm (PAR sensor). */
+    Ppfd,
+    /** Voltage of a monitored load supply (power monitor). */
+    LoadVoltage,
+    /** Current into a monitored load (power monitor). */
+    LoadCurrent,
+    /** Power into a monitored load (power monitor). */
+    LoadPower,
+    /** Reservoir high-level switch reached; `true` means at or above it. */
+    TankHigh,
+    /** Output level a light channel is driven at, as applied by the device. */
+    LightOutput,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -50,6 +62,12 @@ impl MeasurementKind {
             Self::NitrateConcentration => "nitrate_concentration",
             Self::BatteryVoltage => "battery_voltage",
             Self::BatteryPercent => "battery_percent",
+            Self::Ppfd => "ppfd",
+            Self::LoadVoltage => "load_voltage",
+            Self::LoadCurrent => "load_current",
+            Self::LoadPower => "load_power",
+            Self::TankHigh => "tank_high",
+            Self::LightOutput => "light_output",
             Self::Unknown(v) => v,
         }
     }
@@ -76,6 +94,19 @@ impl MeasurementKind {
             // through a 24 V bank, which is every supply ADR-018 contemplates.
             Self::BatteryVoltage => Some(KindSpec::scalar(Unit::Volt, 0.0, 30.0)),
             Self::BatteryPercent => Some(KindSpec::scalar(Unit::Percent, 0.0, 100.0)),
+            // SEN0641 measures 0-2500; sunlight peaks near 2200.
+            Self::Ppfd => Some(KindSpec::scalar(Unit::UmolM2S, 0.0, 3000.0)),
+            // INA260: bus 0-36 V, current +/-15 A, power up to 36 V x 15 A.
+            Self::LoadVoltage => Some(KindSpec::scalar(Unit::Volt, 0.0, 36.0)),
+            Self::LoadCurrent => Some(KindSpec::scalar(Unit::Ampere, -15.0, 15.0)),
+            Self::LoadPower => Some(KindSpec::scalar(Unit::Watt, 0.0, 540.0)),
+            Self::TankHigh => Some(KindSpec {
+                unit: Unit::Boolean,
+                class: MeasurementClass::Boolean,
+                min: 0.0,
+                max: 1.0,
+            }),
+            Self::LightOutput => Some(KindSpec::scalar(Unit::Percent, 0.0, 100.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -99,6 +130,11 @@ impl MeasurementKind {
         if self.is_power_telemetry() {
             return false;
         }
+        // Light is not a soil-water signal, and a light's own output level is
+        // an actuator echo. Neither may drive irrigation.
+        if matches!(self, Self::Ppfd | Self::Illuminance | Self::LightOutput) {
+            return false;
+        }
         matches!(
             self.spec(),
             Some(KindSpec {
@@ -111,7 +147,14 @@ impl MeasurementKind {
     plant. Such a reading may be recorded, charted, and alerted on, and may never
     reach an irrigation decision. */
     pub const fn is_power_telemetry(&self) -> bool {
-        matches!(self, Self::BatteryVoltage | Self::BatteryPercent)
+        matches!(
+            self,
+            Self::BatteryVoltage
+                | Self::BatteryPercent
+                | Self::LoadVoltage
+                | Self::LoadCurrent
+                | Self::LoadPower
+        )
     }
 }
 impl<'de> Deserialize<'de> for MeasurementKind {
@@ -131,11 +174,21 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "nitrate_concentration" => Self::NitrateConcentration,
             "battery_voltage" => Self::BatteryVoltage,
             "battery_percent" => Self::BatteryPercent,
+            "ppfd" => Self::Ppfd,
+            "load_voltage" => Self::LoadVoltage,
+            "load_current" => Self::LoadCurrent,
+            "load_power" => Self::LoadPower,
+            "tank_high" => Self::TankHigh,
+            "light_output" => Self::LightOutput,
             _ => Self::Unknown(s),
         })
     }
 }
 /// Canonical measurement unit.
+///
+/// An unrecognised unit decodes to [`Unit::Unknown`] instead of failing the
+/// whole batch. A known kind with that unit then fails sample validation, so
+/// only that sample is lost.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unit {
@@ -150,6 +203,13 @@ pub enum Unit {
     Boolean,
     MgL,
     Volt,
+    /** Micromoles of photons per square metre per second. */
+    UmolM2S,
+    Ampere,
+    Watt,
+    /** A unit this contract version does not know. Never sent. */
+    #[serde(other)]
+    Unknown,
 }
 /// Scalar versus boolean measurement class.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -405,8 +465,41 @@ mod tests {
     }
     #[test]
     fn a_future_kind_does_not_open_the_unit_vocabulary() {
+        // An unknown unit no longer breaks the batch: it decodes as `unknown`.
         let raw = r#"{"kind":"future_sensor","value":4.0,"unit":"vendor_unit","quality":"ok"}"#;
-        assert!(serde_json::from_str::<MeasurementSample>(raw).is_err());
+        let future: MeasurementSample = serde_json::from_str(raw).unwrap();
+        assert_eq!(future.unit, Unit::Unknown);
+        assert!(future.advisory_only() && future.validate().is_valid());
+        // A known kind with an unknown unit is rejected, sample by sample.
+        let raw = r#"{"kind":"soil_moisture","value":4.0,"unit":"vendor_unit","quality":"ok"}"#;
+        let wrong: MeasurementSample = serde_json::from_str(raw).unwrap();
+        assert!(!wrong.validate().is_valid());
+    }
+    #[test]
+    fn light_and_power_kinds_have_units_and_grant_no_control() {
+        for (kind, unit, value) in [
+            ("ppfd", "umol_m2_s", 410.0),
+            ("load_voltage", "volt", 24.1),
+            ("load_current", "ampere", 0.78),
+            ("load_power", "watt", 18.7),
+            ("light_output", "percent", 60.0),
+        ] {
+            let raw = alloc::format!(
+                r#"{{"kind":"{kind}","value":{value},"unit":"{unit}","quality":"ok"}}"#
+            );
+            let s: MeasurementSample = serde_json::from_str(&raw).unwrap();
+            assert!(s.kind.is_known() && s.validate().is_valid(), "{kind}");
+            assert!(!s.kind.control_eligible(), "{kind} must not drive watering");
+            assert_eq!(s.kind.as_str(), kind);
+        }
+        let high: MeasurementSample = serde_json::from_str(
+            r#"{"kind":"tank_high","value":true,"unit":"boolean","quality":"ok"}"#,
+        )
+        .unwrap();
+        assert!(high.validate().is_valid() && !high.kind.control_eligible());
+        assert!(MeasurementKind::LoadPower.is_power_telemetry());
+        assert!(!MeasurementKind::Illuminance.control_eligible());
+        assert!(MeasurementKind::SoilMoisture.control_eligible());
     }
     /// Advisory status tracks recognition; control eligibility tracks value
     /// class. A healthy `leak_state` sample is a recognised boolean safety input

@@ -13,8 +13,8 @@
 //! impossible is to have one definition rather than two that must agree.
 
 use rhizo_mqtt_contract::payload::{
-    ActuatorCapability, DeviceCapabilities, MeasurementKind, MeasurementPoint, SensorCapability,
-    SensorId,
+    ActuatorCapability, ActuatorKind, DeviceCapabilities, MeasurementKind, MeasurementPoint,
+    SensorCapability, SensorId,
 };
 
 use crate::cli::{Cli, SensorGroup};
@@ -107,6 +107,39 @@ impl Capabilities {
                     kinds: vec![MeasurementKind::TankLevel],
                     calibrated: None,
                 }),
+                SensorGroup::Air => sensors.push(SensorSpec {
+                    sensor_id: local_id("air-0"),
+                    point: point("air"),
+                    group: SensorGroup::Air,
+                    kinds: vec![
+                        MeasurementKind::AmbientTemperature,
+                        MeasurementKind::AmbientHumidity,
+                    ],
+                    calibrated: None,
+                }),
+                SensorGroup::Lux => sensors.push(SensorSpec {
+                    sensor_id: local_id("lux-0"),
+                    point: point("canopy"),
+                    group: SensorGroup::Lux,
+                    kinds: vec![MeasurementKind::Illuminance],
+                    calibrated: None,
+                }),
+                SensorGroup::Par => sensors.push(SensorSpec {
+                    sensor_id: local_id("par-0"),
+                    point: point("canopy"),
+                    group: SensorGroup::Par,
+                    kinds: vec![MeasurementKind::Ppfd],
+                    calibrated: None,
+                }),
+                SensorGroup::TankHigh => sensors.push(SensorSpec {
+                    sensor_id: local_id("tank-high-0"),
+                    point: point("reservoir"),
+                    group: SensorGroup::TankHigh,
+                    kinds: vec![MeasurementKind::TankHigh],
+                    calibrated: None,
+                }),
+                // One monitor per light, added after the actuators are known.
+                SensorGroup::Power => {}
                 SensorGroup::Leak => sensors.push(SensorSpec {
                     sensor_id: local_id("leak-0"),
                     point: point("tray"),
@@ -123,7 +156,7 @@ impl Capabilities {
         if cli.power_mode.is_battery() && !sensors.iter().any(|s| s.group == SensorGroup::Battery) {
             sensors.push(battery_sensor());
         }
-        let actuators = cli
+        let actuators: Vec<ActuatorCapability> = cli
             .actuators
             .specs()
             .iter()
@@ -134,6 +167,35 @@ impl Capabilities {
                 healthy: true,
             })
             .collect();
+        // Every light reports the level it is driven at, and with `power` one
+        // INA260-style monitor in its supply.
+        let lights = actuators
+            .iter()
+            .filter(|a| a.kind == ActuatorKind::GrowLight)
+            .enumerate();
+        for (index, light) in lights {
+            let at = point(light.actuator_id.as_str());
+            sensors.push(SensorSpec {
+                sensor_id: local_id(&format!("out-{}", light.actuator_id.as_str())),
+                point: at.clone(),
+                group: SensorGroup::Power,
+                kinds: vec![MeasurementKind::LightOutput],
+                calibrated: None,
+            });
+            if cli.sensors.contains(SensorGroup::Power) {
+                sensors.push(SensorSpec {
+                    sensor_id: local_id(&format!("power-{index}")),
+                    point: at,
+                    group: SensorGroup::Power,
+                    kinds: vec![
+                        MeasurementKind::LoadVoltage,
+                        MeasurementKind::LoadCurrent,
+                        MeasurementKind::LoadPower,
+                    ],
+                    calibrated: None,
+                });
+            }
+        }
         Self { sensors, actuators }
     }
 
@@ -149,10 +211,21 @@ impl Capabilities {
         &self.actuators
     }
 
-    /// The first declared actuator, which is the one a water command drives.
+    /// The first declared irrigation pump, which is the one a water command
+    /// drives. A light declared first must never receive a dose.
     #[must_use]
     pub fn primary_actuator(&self) -> Option<&ActuatorCapability> {
-        self.actuators.first()
+        self.actuators
+            .iter()
+            .find(|a| a.kind == ActuatorKind::IrrigationPump)
+    }
+
+    /// Whether `actuator_id` is a declared grow light.
+    #[must_use]
+    pub fn declares_light(&self, actuator_id: &SensorId) -> bool {
+        self.actuators.iter().any(|a| {
+            a.kind == ActuatorKind::GrowLight && a.actuator_id.as_str() == actuator_id.as_str()
+        })
     }
 
     /// Whether an actuator id was declared.

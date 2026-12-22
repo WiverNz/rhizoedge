@@ -104,6 +104,19 @@ Read-only Git inspection and requested working-tree edits are allowed. Preserve 
 
 ## Bench Wiring
 
+Hardware discovery: `GET http://localhost:8765/api/catalog` lists every part
+Bench Wiring can draw (`devices.<type>` with pins, signals, voltage domains,
+supply, limitations, source URLs and the inventory ids it represents; the
+`connectors` field explains `deviceId:pinId` endpoints). Use it as the source
+for pinouts and electrical limits instead of copying them into Rhizo Edge.
+[docs/hardware/inventory.md](docs/hardware/inventory.md) maps each owned or
+ordered item to its catalog type and records integration status;
+[docs/hardware/bring-up.md](docs/hardware/bring-up.md) gives the wiring and
+checks per component, and each firmware board profile documents its pin plan.
+To request a wiring diagram for a configuration, draw it as a walkthrough from
+those three sources as described below. If Bench Wiring is not running, say
+so and continue with the docs; do not invent catalog types.
+
 1. Before proposing any physical connection, disconnection, rewiring or
    measurement, Claude Code and Codex must first retrieve the canonical bench
    state with `GET /api/state/current`. Never infer the starting wiring from a

@@ -79,8 +79,8 @@ async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Re
     }
 }
 
-/// Changes an annotation. The only requests here that are not reads, and only
-/// for paths under `annotations`.
+/// Changes something under `/devices`: an annotation or a light setting.
+/// The only requests here that are not reads.
 pub async fn write(
     method: Method,
     path: &str,

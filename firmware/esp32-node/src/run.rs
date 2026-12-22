@@ -23,8 +23,9 @@ use esp_idf_hal::delay::FreeRtos;
 use esp_idf_svc::mqtt::client::EspMqttClient;
 
 use rhizo_mqtt_contract::payload::{
-    CommandResult, CommandResultAck, DeviceConfig, DeviceStatus, DeviceStatusValue, EdgeTime,
-    EventAck, OfflinePolicySet, PowerMode, PowerStatus, TelemetryBatch, WaterCommand,
+    CalibrateCommand, CommandResult, CommandResultAck, DeviceConfig, DeviceStatus,
+    DeviceStatusValue, EdgeTime, EventAck, LightCommand, OfflinePolicySet, PowerMode, PowerStatus,
+    TelemetryBatch, WaterCommand,
 };
 #[cfg(feature = "bench-virtual-actuator")]
 use rhizo_mqtt_contract::safety::LeakState;
@@ -71,6 +72,14 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub device_id: DeviceId,
     /// Randomness for identifier generation.
     pub rng: EspRng,
+    /// Provisioned environment and power sensors; empty when none are.
+    pub env: &'a mut rhizo_node_app::env::EnvSensors,
+    /// Light channels, all off until commanded and off again when a lease ends.
+    pub lights: &'a mut rhizo_node_app::lights::LightBank,
+    /// The board's I2C bus, constructed only when a sensor on it is provisioned.
+    pub i2c: Option<&'a mut (dyn rhizo_node_app::ports::I2cBus + 'static)>,
+    /// The RS485 Modbus bus, shared with the soil adapters.
+    pub modbus: Option<rhizo_node_app::sensors::SharedBus>,
 }
 
 /// Runs one connected session until it drops.
@@ -96,6 +105,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     loop {
         watchdog.feed();
         let now_mono = monotonic_ms();
+        context.lights.tick(now_mono);
         cycle.sync_holds();
 
         for event in session.drain() {
@@ -242,6 +252,8 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
     loop {
         watchdog.feed();
         let now_mono = monotonic_ms();
+        // A lease ends whether or not the edge is reachable.
+        context.lights.tick(now_mono);
         if now_mono.saturating_sub(started) >= for_ms {
             return;
         }
@@ -392,55 +404,7 @@ fn dispatch<N: NvsStore, P: Pump>(
         }
         Topic::CommandWater(_) => {
             if let Ok(envelope) = Envelope::<WaterCommand>::from_json(payload) {
-                // The hold is acquired before actuation and released when the
-                // guard drops, so no error path can leave a battery device
-                // awake for ever - or asleep mid-dose.
-                let hold = cycle.acquire_hold();
-                let inputs = gate_inputs(context, clock, now_mono);
-                let started_mono = monotonic_ms();
-                #[cfg(feature = "bench-virtual-actuator")]
-                log::warn!(
-                    "VIRTUAL_DELIVERY generation={} command_id={}",
-                    context.state.boot_generation,
-                    envelope.data.command_id
-                );
-                let handled = handle_water(
-                    context.state,
-                    context.nvs,
-                    context.pump,
-                    &envelope.data,
-                    &inputs,
-                );
-                #[cfg(feature = "bench-virtual-actuator")]
-                {
-                    log::warn!(
-                        "VIRTUAL_HANDLED command_id={} actuated={} unledgered={}",
-                        envelope.data.command_id,
-                        handled.actuated,
-                        handled.unledgered
-                    );
-                    crate::bench::snapshot("handled", context.state);
-                }
-                if handled.actuated {
-                    *context.last_run_end_ms = Some(monotonic_ms());
-                }
-                log::info!(
-                    "water: {:?} {:?} ran={} took_ms={}",
-                    handled.result.status,
-                    handled.result.reason,
-                    handled.actuated,
-                    monotonic_ms().saturating_sub(started_mono)
-                );
-                if handled.saturation_raised {
-                    log::error!(
-                        "pending-result ledger saturated: actuation refused until the edge \
-                         acknowledges results ({} ml unaccounted)",
-                        context.state.pending_results.unacknowledged_ml()
-                    );
-                }
-                publish_result(context, session, clock, &handled.result, now_mono);
-                drop(hold);
-                cycle.sync_holds();
+                run_water(context, session, clock, cycle, &envelope.data, now_mono);
             }
         }
         Topic::CommandResultAck(_) => {
@@ -479,8 +443,47 @@ fn dispatch<N: NvsStore, P: Pump>(
         // and a calibrated pump to answer for. Receiving and not executing is
         // the conservative behaviour: an unimplemented command is not an
         // executed one.
-        Topic::CommandTare(_) | Topic::CommandCalibrate(_) => {
-            log::info!("received {topic:?}; not implemented before M11");
+        // A calibration is a fixed-duration dose through the same gate.
+        Topic::CommandCalibrate(_) => {
+            if let Ok(envelope) = Envelope::<CalibrateCommand>::from_json(payload) {
+                let rate = context.state.config.map_or(0.0, |c| c.pump.ml_per_second);
+                match rhizo_node_app::command::calibration_dose(&envelope.data, rate) {
+                    Ok(dose) => run_water(context, session, clock, cycle, &dose, now_mono),
+                    Err(reason) => {
+                        let result = rhizo_node_app::command::result_for(
+                            envelope.data.command_id,
+                            0.0,
+                            context.state.daily.delivered_ml,
+                            rhizo_mqtt_contract::payload::CommandOrigin::EdgeCommand,
+                            rhizo_node_app::command::ResultOutcome::Rejected(reason),
+                        );
+                        log::info!("calibrate: rejected {reason:?}");
+                        publish_result(context, session, clock, &result, now_mono);
+                    }
+                }
+            }
+        }
+        // There is no scale on these boards. Receiving and not executing is
+        // the conservative behaviour: an unimplemented command is not an
+        // executed one.
+        Topic::CommandTare(_) => {
+            log::info!("received {topic:?}; no scale fitted");
+        }
+        // Lights are not irrigation: no gate, no pump, no ledger.
+        Topic::CommandLight(_) => {
+            if let Ok(envelope) = Envelope::<LightCommand>::from_json(payload) {
+                let at = ClockAt::capture(clock, now_mono);
+                let wall = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
+                match context.lights.handle(&envelope.data, wall, now_mono) {
+                    Ok(level) => {
+                        log::info!("light {}: {level}%", envelope.data.actuator_id.as_str())
+                    }
+                    Err(refusal) => log::warn!(
+                        "light {} refused: {refusal:?}",
+                        envelope.data.actuator_id.as_str()
+                    ),
+                }
+            }
         }
         // Never subscribed to: the device publishes all of these. Since the
         // subscriptions became exact topics the broker cannot deliver one here
@@ -491,6 +494,64 @@ fn dispatch<N: NvsStore, P: Pump>(
         | Topic::Status(_)
         | Topic::CommandResult(_) => {}
     }
+}
+
+/// Handles one water dose end to end: the gate, the pump and the result.
+///
+/// The one place a dose is executed from a command. `command.water` and
+/// `command.calibrate` both arrive here, so calibration passes the same gate,
+/// limits, ledger and result path as any dose (M11-004).
+fn run_water<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    session: &mut Session,
+    clock: &mut EdgeClock,
+    cycle: &mut WakeCycle,
+    command: &WaterCommand,
+    now_mono: u64,
+) {
+    // The hold is acquired before actuation and released when the
+    // guard drops, so no error path can leave a battery device
+    // awake for ever - or asleep mid-dose.
+    let hold = cycle.acquire_hold();
+    let inputs = gate_inputs(context, clock, now_mono);
+    let started_mono = monotonic_ms();
+    #[cfg(feature = "bench-virtual-actuator")]
+    log::warn!(
+        "VIRTUAL_DELIVERY generation={} command_id={}",
+        context.state.boot_generation,
+        command.command_id
+    );
+    let handled = handle_water(context.state, context.nvs, context.pump, command, &inputs);
+    #[cfg(feature = "bench-virtual-actuator")]
+    {
+        log::warn!(
+            "VIRTUAL_HANDLED command_id={} actuated={} unledgered={}",
+            command.command_id,
+            handled.actuated,
+            handled.unledgered
+        );
+        crate::bench::snapshot("handled", context.state);
+    }
+    if handled.actuated {
+        *context.last_run_end_ms = Some(monotonic_ms());
+    }
+    log::info!(
+        "water: {:?} {:?} ran={} took_ms={}",
+        handled.result.status,
+        handled.result.reason,
+        handled.actuated,
+        monotonic_ms().saturating_sub(started_mono)
+    );
+    if handled.saturation_raised {
+        log::error!(
+            "pending-result ledger saturated: actuation refused until the edge \
+                     acknowledges results ({} ml unaccounted)",
+            context.state.pending_results.unacknowledged_ml()
+        );
+    }
+    publish_result(context, session, clock, &handled.result, now_mono);
+    drop(hold);
+    cycle.sync_holds();
 }
 
 /// The gate inputs, read once so every check in one pass sees the same instant.
@@ -643,13 +704,22 @@ fn status_for<N: NvsStore, P: Pump>(
             sensors: {
                 let mut sensors = context.soil.capabilities();
                 sensors.extend(context.state.provisioning.water_inputs.sensors());
+                sensors.extend(rhizo_node_app::inputs::tank_high_sensor(
+                    context.state.provisioning.peripherals.tank_high,
+                ));
+                sensors.extend(context.env.capabilities());
+                sensors.extend(context.lights.sensors());
                 sensors
             },
-            actuators: context
-                .state
-                .provisioning
-                .water_inputs
-                .actuators(!context.pump.is_faulted()),
+            actuators: {
+                let mut actuators = context
+                    .state
+                    .provisioning
+                    .water_inputs
+                    .actuators(!context.pump.is_faulted());
+                actuators.extend(context.lights.actuators());
+                actuators
+            },
         },
         limits: Some(rhizo_node_app::reported_limits()),
     }
@@ -714,6 +784,27 @@ fn read_batch<N: NvsStore, P: Pump>(
         .water_inputs
         .append((context.contacts)(), &mut batch);
     let soil_errors = context.soil.sample(&mut batch);
+    rhizo_node_app::inputs::append_tank_high(
+        context.state.provisioning.peripherals.tank_high,
+        (context.contacts)(),
+        &mut batch,
+    );
+    {
+        let mut modbus = context.modbus.as_ref().map(|bus| bus.borrow_mut());
+        // Reborrowed inside closures so the trait objects' lifetimes can
+        // shorten; through `Option` alone they cannot.
+        // `as_deref_mut` cannot shorten the object lifetime; this closure can.
+        #[allow(clippy::option_as_ref_deref)]
+        let i2c = context
+            .i2c
+            .as_mut()
+            .map(|bus| -> &mut dyn rhizo_node_app::ports::I2cBus { &mut **bus });
+        let exchange = modbus
+            .as_mut()
+            .map(|bus| -> &mut rhizo_node_app::sensors::Exchange { &mut ***bus });
+        context.env.sample(i2c, exchange, &mut batch);
+    }
+    context.lights.append(&mut batch);
     if soil_errors.total() > 0 {
         log::warn!("soil sensor errors this cycle: {soil_errors:?}");
     }

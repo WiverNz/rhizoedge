@@ -1,4 +1,5 @@
-//! Bounded SEN0601 transactions over the board-owned UART and DFR0845.
+//! Bounded Modbus RTU transactions (SEN0601, SEN0641) over the board-owned
+//! UART and DFR0845.
 use esp_idf_hal::{
     delay::{FreeRtos, TickType},
     uart::UartDriver,
@@ -38,6 +39,11 @@ pub fn exchange(uart: UartDriver<'static>) -> Box<Exchange> {
             len += count;
             if len >= 2 && response[1] & 0x80 != 0 {
                 expected = 5;
+            } else if len >= 3 && response[1] == 3 {
+                // A read reply is address, function, byte count, data, CRC:
+                // 11 bytes for a SEN0601's three registers, 7 for a SEN0641's
+                // one. Never more than the buffer.
+                expected = (5 + usize::from(response[2])).min(response.len());
             }
         }
         // Reject trailing data rather than accepting the prefix of a bad frame.

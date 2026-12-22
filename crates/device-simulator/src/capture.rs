@@ -112,6 +112,7 @@ pub const fn file_stem(kind: MessageKind) -> &'static str {
         MessageKind::CommandWater => "command-water",
         MessageKind::CommandTare => "command-tare",
         MessageKind::CommandCalibrate => "command-calibrate",
+        MessageKind::CommandLight => "command-light",
         MessageKind::CommandResult => "command-result",
         MessageKind::CommandResultAck => "command-result-ack",
         MessageKind::EventAck => "event-ack",

@@ -165,22 +165,62 @@ fn main() {
             halt();
         }
     };
-    let bus = match transport {
-        rhizo_node_app::sensors::SoilTransport::SerialBus => {
-            match board.soil_bus.take().map(|factory| factory()) {
-                Some(Ok(bus)) => Some(bus),
-                _ => {
-                    log::error!(
-                        "soil adapter {} needs a UART unavailable on this board profile",
-                        soil_config.kind
-                    );
-                    halt();
-                }
+    // Optional peripherals. An invalid set disables them all and keeps the
+    // watering path as it was; it never halts the device.
+    let peripherals = {
+        let wanted = state.provisioning.peripherals.clone();
+        let soil_addresses: &[u8] = if soil_config.kind == "sen0601" {
+            &soil_config.addresses
+        } else {
+            &[]
+        };
+        let board_lights = u8::try_from(board.lights.len()).unwrap_or(0);
+        match wanted.validate(soil_addresses, board_lights) {
+            Ok(()) => wanted,
+            Err(error) => {
+                log::error!("peripherals: {error}; optional peripherals disabled");
+                rhizo_node_app::env::Peripherals::default()
             }
         }
-        rhizo_node_app::sensors::SoilTransport::None => None,
     };
-    let mut soil = match rhizo_node_app::sensors::SoilAdapters::new(soil_config, bus) {
+    rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
+    let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
+    let bus = if soil_needs_bus || peripherals.par.is_some() {
+        match board.soil_bus.take().map(|factory| factory()) {
+            Some(Ok(bus)) => Some(rhizo_node_app::sensors::share(bus)),
+            _ if soil_needs_bus => {
+                log::error!(
+                    "soil adapter {} needs a UART unavailable on this board profile",
+                    soil_config.kind
+                );
+                halt();
+            }
+            _ => {
+                log::error!("par sensor needs a UART unavailable on this board profile");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut i2c: Option<Box<dyn rhizo_node_app::ports::I2cBus>> = if peripherals.needs_i2c() {
+        match board.i2c.take().map(|factory| factory()) {
+            Some(Ok(i2c)) => Some(i2c),
+            _ => {
+                log::error!("i2c unavailable on this board profile; its sensors will fault");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut env = rhizo_node_app::env::EnvSensors::new(peripherals.clone());
+    let mut lights = rhizo_node_app::lights::LightBank::new(
+        &peripherals.lights,
+        std::mem::take(&mut board.lights),
+    );
+    let mut soil = match rhizo_node_app::sensors::SoilAdapters::new_shared(soil_config, bus.clone())
+    {
         Ok(soil) => soil,
         Err(error) => {
             log::error!("soil adapter: {error}");
@@ -283,6 +323,10 @@ fn main() {
             identity,
             device_id: device_id.clone(),
             rng,
+            env: &mut env,
+            lights: &mut lights,
+            i2c: i2c.as_deref_mut(),
+            modbus: bus.clone(),
         };
 
         // No radio is the deepest isolation there is, and the one the plant

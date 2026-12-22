@@ -348,6 +348,31 @@ pub struct Handled {
     pub saturation_raised: bool,
 }
 
+/// The dose a `command.calibrate` asks for: its fixed run time at the
+/// configured pump rate, as a water command through the **same gate**
+/// (M11-004). The reference simulator converts it the same way.
+///
+/// # Errors
+/// `MalformedCommand` for an invalid duration or expiry, `PumpUnavailable`
+/// when the configured rate cannot turn a time into a volume.
+pub fn calibration_dose(
+    command: &rhizo_mqtt_contract::payload::CalibrateCommand,
+    ml_per_second: f32,
+) -> Result<WaterCommand, RejectReason> {
+    if command.validate().is_err() {
+        return Err(RejectReason::MalformedCommand);
+    }
+    if !ml_per_second.is_finite() || ml_per_second <= 0.0 {
+        return Err(RejectReason::PumpUnavailable);
+    }
+    Ok(WaterCommand {
+        command_id: command.command_id,
+        requested_ml: command.run_seconds * ml_per_second,
+        issued_at_ms: command.issued_at_ms,
+        expires_at_ms: command.expires_at_ms,
+    })
+}
+
 /// Handles one inbound `command.water` end to end.
 pub fn handle_water(
     state: &mut PersistedState,
@@ -467,6 +492,42 @@ pub const EXPECTED_GATE_CALL_SITES: usize = 1;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calibration_is_a_bounded_dose_through_the_same_gate() {
+        use rhizo_mqtt_contract::payload::CalibrateCommand;
+        let cal = CalibrateCommand {
+            command_id: CommandId::from_uuid(uuid::Uuid::from_u128(7)),
+            run_seconds: 10.0,
+            issued_at_ms: UtcMillis(1_000),
+            expires_at_ms: UtcMillis(61_000),
+        };
+        let dose = calibration_dose(&cal, 1.25).unwrap();
+        assert_eq!((dose.command_id, dose.requested_ml), (cal.command_id, 12.5));
+        assert_eq!(
+            calibration_dose(&cal, 0.0),
+            Err(RejectReason::PumpUnavailable)
+        );
+        assert_eq!(
+            calibration_dose(&cal, f32::NAN),
+            Err(RejectReason::PumpUnavailable)
+        );
+        let bad = CalibrateCommand {
+            run_seconds: -1.0,
+            ..cal
+        };
+        assert_eq!(
+            calibration_dose(&bad, 1.25),
+            Err(RejectReason::MalformedCommand)
+        );
+        // A calibration far beyond the hard limit is clamped by the gate, like
+        // any dose; it is not a way around FIRMWARE_MAX_RUN_SECONDS.
+        let long = CalibrateCommand {
+            run_seconds: 10_000.0,
+            ..cal
+        };
+        assert!(calibration_dose(&long, 1.25).unwrap().requested_ml > 0.0);
+    }
     use crate::fakes::{FakeNvs, FakePump, call_log};
     use crate::ledger::ACTUATION_THRESHOLD;
     use uuid::Uuid;

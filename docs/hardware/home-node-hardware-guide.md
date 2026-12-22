@@ -8,7 +8,10 @@
 > are deferred; old generic MOSFET descriptions are not a DFR0523 wiring recipe.
 
 
-**Status:** practical procurement and assembly guide
+**Status:** practical procurement and assembly guide. What is owned, ordered
+or planned, and how far each item is integrated, is recorded only in the
+[hardware inventory](inventory.md); per-component checks are in
+[bring-up.md](bring-up.md).
 
 **Price snapshot:** 2026-08-31, Germany/EU; approximate retail ranges, excluding shipping
 

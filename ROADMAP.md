@@ -164,6 +164,27 @@ IDs, so these stages are tracked here until they are scheduled:
    preferred direction, to be confirmed with the first real plugin. Plugins are
    permanently monitoring-only and never reach the pump path. ESP32 firmware has no runtime plugins.
 
+### Hardware preparation before delivery (2026-12-22)
+
+Software support for the ordered and planned hardware is implemented so that
+delivery means wiring, configuration, calibration and verification, not new
+code. Status per item is in [docs/hardware/inventory.md](docs/hardware/inventory.md),
+the checks in [docs/hardware/bring-up.md](docs/hardware/bring-up.md), and the
+design in [ADR-023](docs/adr/023-lighting-environment-and-power.md). None of it
+gates the main milestone, the first supervised watering on the DevKitM-1; it
+is the parallel track the 2026-11-22 strategy allows. Physically unverified
+until bring-up evidence exists:
+
+- SHT45, VEML7700, INA260 and SEN0641 drivers, provisioning, telemetry, Edge
+  and UI; the simulator produces all of them.
+- Leased grow-light control on DFR0457 channels with Edge manual and schedule
+  modes, off at boot and after a lost edge.
+- Reservoir minimum and high-level switches and leak contacts with optional
+  inversion.
+- `command.calibrate` executed by the firmware through the water gate
+  (M11-004 software path).
+- No `rp2350-node` image yet (ADR-022).
+
 ### Additional boards and hardware prototyping
 
 The ESP32-C3-DevKitM-1 remains the board for M11 and the first supervised
@@ -179,9 +200,10 @@ unchanged `node-app` logic:
    `firmware/rp2350-node` crate.
 2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
    ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
-   available. Done: per-chip target selection and three reserved profiles that
-   refuse to build. Remaining: accept the proposed ADR-007 amendment, inspect a
-   board and write its pin map. Vendor choice affects only the board profile.
+   available. Done: per-chip target selection and three profiles with
+   documentation-derived pin maps whose images build in CI (2026-12-22).
+   Remaining: check each pin map on the delivered board, the pre-power checks,
+   and the ADR-007 amendment. Vendor choice affects only the board profile.
 3. **Carrier board:** a perfboard or prototype PCB with female header sockets
    for a removable microcontroller board, screw terminals and rated pump wiring.
 4. **Pump power** on any new board or carrier only after the essential

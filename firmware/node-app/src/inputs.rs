@@ -14,12 +14,87 @@ use rhizo_mqtt_contract::safety::LeakState;
 use serde::{Deserialize, Serialize};
 
 /// Debounced contact levels, before anyone has said what is fitted.
+///
+/// "Closed" is the level after [`CONTACT_SENSE`] is applied, so it always
+/// means *safe* for the tank and leak inputs.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Contacts {
     /// Float switch closed: water present.
     pub tank_closed: bool,
     /// Leak relay closed: dry.
     pub leak_closed: bool,
+    /// High-level switch closed: the reservoir is at or above it. Reported
+    /// only; it never gates the pump. A board without the input reads open.
+    pub tank_high_closed: bool,
+}
+
+/// Per-input inversion, set once from provisioning and applied by the board
+/// to every read, for the pump's in-run veto and the app alike.
+///
+/// Until it is set, nothing is inverted: an input is closed when its pin is
+/// pulled to ground, and an open contact or a broken wire is unsafe. An
+/// inverted input reads an open contact as safe and **cannot detect a broken
+/// wire**; prefer inverting at the sensor (SEN0368 IO1) or in the interface.
+pub struct ContactSense(core::sync::atomic::AtomicU8);
+
+/// The one instance the board reads.
+pub static CONTACT_SENSE: ContactSense = ContactSense(core::sync::atomic::AtomicU8::new(0));
+
+impl ContactSense {
+    const TANK: u8 = 1;
+    const LEAK: u8 = 2;
+    const TANK_HIGH: u8 = 4;
+
+    /// Stores the provisioned inversion.
+    pub fn set(&self, peripherals: &crate::env::Peripherals) {
+        let bits = (u8::from(peripherals.invert_tank) * Self::TANK)
+            | (u8::from(peripherals.invert_leak) * Self::LEAK)
+            | (u8::from(peripherals.invert_tank_high) * Self::TANK_HIGH);
+        self.0.store(bits, core::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Raw pin-to-ground levels to contacts.
+    #[must_use]
+    pub fn apply(&self, raw: Contacts) -> Contacts {
+        let bits = self.0.load(core::sync::atomic::Ordering::SeqCst);
+        Contacts {
+            tank_closed: raw.tank_closed != (bits & Self::TANK != 0),
+            leak_closed: raw.leak_closed != (bits & Self::LEAK != 0),
+            tank_high_closed: raw.tank_high_closed != (bits & Self::TANK_HIGH != 0),
+        }
+    }
+}
+
+/// Appends the high-level switch, if fitted.
+pub fn append_tank_high(fitted: bool, contacts: Contacts, batch: &mut TelemetryBatch) {
+    if fitted {
+        batch.samples.push(MeasurementSample {
+            point: point("reservoir"),
+            kind: MeasurementKind::TankHigh,
+            value: Some(MeasurementValue::Boolean(contacts.tank_high_closed)),
+            unit: Unit::Boolean,
+            quality: Quality::Ok,
+            sensor_id: Some(id("tank-high-0")),
+            calibration_ref: None,
+        });
+    }
+}
+
+/// Declares the high-level switch, if fitted.
+#[must_use]
+pub fn tank_high_sensor(fitted: bool) -> Vec<SensorCapability> {
+    if !fitted {
+        return Vec::new();
+    }
+    vec![SensorCapability {
+        sensor_id: id("tank-high-0"),
+        point: point("reservoir"),
+        kinds: vec![MeasurementKind::TankHigh],
+        present: true,
+        healthy: true,
+        errors: 0,
+        calibrated: None,
+    }]
 }
 
 /// Which inputs an operator has declared fitted. None, on an old NVS record.
@@ -141,10 +216,45 @@ mod tests {
         let closed = Contacts {
             tank_closed: true,
             leak_closed: true,
+            tank_high_closed: false,
         };
         assert_eq!(none.tank_percent(closed), None);
         assert_eq!(none.leak(closed), LeakState::Unknown);
         assert!(none.sensors().is_empty() && none.actuators(true).is_empty());
+    }
+
+    #[test]
+    fn inversion_is_applied_per_input_and_off_until_provisioned() {
+        let sense = ContactSense(core::sync::atomic::AtomicU8::new(0));
+        let raw = Contacts {
+            tank_closed: true,
+            leak_closed: false,
+            tank_high_closed: true,
+        };
+        assert_eq!(
+            sense.apply(raw),
+            raw,
+            "nothing inverted before provisioning"
+        );
+        sense.set(&crate::env::Peripherals {
+            invert_leak: true,
+            ..Default::default()
+        });
+        let applied = sense.apply(raw);
+        assert!(applied.tank_closed && applied.leak_closed && applied.tank_high_closed);
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: Vec::new(),
+        };
+        append_tank_high(true, applied, &mut batch);
+        append_tank_high(false, applied, &mut batch);
+        assert_eq!(batch.samples.len(), 1);
+        assert!(batch.samples[0].validate().is_valid());
+        assert_eq!(
+            tank_high_sensor(true)[0].sensor_id,
+            batch.samples[0].sensor_id.clone().unwrap()
+        );
     }
 
     #[test]
@@ -164,6 +274,7 @@ mod tests {
         let closed = Contacts {
             tank_closed: true,
             leak_closed: true,
+            tank_high_closed: false,
         };
         BOTH.append(closed, &mut batch);
         assert!(batch.validate().is_ok());

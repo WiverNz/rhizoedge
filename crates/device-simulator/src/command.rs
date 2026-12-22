@@ -133,6 +133,47 @@ impl Device {
         )
     }
 
+    /// Handles `command.light`.
+    ///
+    /// **Not an actuation path for water.** A light command never reaches the
+    /// irrigation gate and can neither start nor enable the pump. It is applied
+    /// only with a synchronised clock and before its expiry, only to a declared
+    /// grow light, and only for its lease: the channel turns itself off when
+    /// the lease runs out. Its effect is published as `light_output` telemetry.
+    pub(crate) fn on_light_command(&mut self, payload: &[u8]) -> Vec<Publication> {
+        let Some(envelope) = self
+            .decode_command::<rhizo_mqtt_contract::payload::LightCommand>(payload, "command.light")
+        else {
+            return Vec::new();
+        };
+        let command = envelope.data;
+        if command.validate().is_err() {
+            tracing::warn!("light command refused: malformed");
+            return Vec::new();
+        }
+        let Some(now) = self.wall_now() else {
+            tracing::warn!("light command refused: clock not synchronised");
+            return Vec::new();
+        };
+        if command.expires_at_ms <= now {
+            tracing::warn!("light command refused: expired");
+            return Vec::new();
+        }
+        if !self.capabilities().declares_light(&command.actuator_id) {
+            tracing::warn!(
+                actuator = command.actuator_id.as_str(),
+                "light command refused: not a declared light"
+            );
+            return Vec::new();
+        }
+        self.environment_mut().lights.set(
+            command.actuator_id.as_str(),
+            command.output_percent,
+            u64::from(command.lease_seconds) * 1000,
+        );
+        Vec::new()
+    }
+
     /// Handles `command.tare`.
     ///
     /// **Not an actuation path.** Taring zeroes the scale and moves no water, so
@@ -1425,5 +1466,94 @@ mod tests {
         );
         assert_eq!(results[0].delivered_ml, None);
         assert!(!device.pump_running());
+    }
+
+    fn light(id: u128, actuator: &str, output: u8, lease_seconds: u32) -> Vec<u8> {
+        envelope(
+            "command.light",
+            serde_json::json!({
+                "command_id": command_id(id),
+                "actuator_id": actuator,
+                "output_percent": output,
+                "lease_seconds": lease_seconds,
+                "issued_at_ms": SYNCED_AT_MS,
+                "expires_at_ms": SYNCED_AT_MS + 120_000,
+            }),
+        )
+    }
+
+    fn latest(sent: &[Publication], kind: &str, point: &str) -> Option<f64> {
+        sent.iter()
+            .filter(|p| matches!(p.topic, Topic::Telemetry(_)))
+            .flat_map(|p| {
+                Envelope::<rhizo_mqtt_contract::payload::TelemetryBatch>::from_json(
+                    p.payload.as_bytes(),
+                )
+                .unwrap()
+                .data
+                .samples
+            })
+            .filter(|s| s.kind.as_str() == kind && s.point.as_str() == point)
+            .filter_map(|s| match s.value {
+                Some(rhizo_mqtt_contract::payload::MeasurementValue::Scalar(v)) => Some(v),
+                _ => None,
+            })
+            .next_back()
+    }
+
+    #[test]
+    fn light_commands_drive_only_declared_lights_for_their_lease_and_never_water() {
+        let mut device = ready(&[
+            "--actuators",
+            "light-1:grow_light,pump-0,light-2:grow_light",
+            "--sensors",
+            "soil,air,lux,par,power",
+            "--no-noise",
+            "--telemetry-interval",
+            "60",
+        ]);
+        let topic = Topic::CommandLight(DeviceId::parse("plant-node-01").unwrap());
+        assert!(
+            device
+                .on_message(&topic, &light(1, "light-1", 100, 60))
+                .is_empty()
+        );
+        device.on_message(&topic, &light(2, "light-2", 50, 600));
+        // Neither a pump nor an unknown id is a light, and no light command doses.
+        device.on_message(&topic, &light(3, "pump-0", 100, 600));
+        device.on_message(&topic, &light(4, "light-9", 100, 600));
+        device.on_message(&topic, &light(5, "light-1", 101, 600));
+        let lights = &device.environment_mut().lights;
+        assert_eq!(
+            (lights.output("light-1"), lights.output("light-2")),
+            (100, 50)
+        );
+        assert_eq!(lights.output("pump-0"), 0);
+        assert!(!device.pump_running());
+        // The water command still goes to the pump, not to the first actuator.
+        assert_eq!(
+            device
+                .capabilities()
+                .primary_actuator()
+                .unwrap()
+                .actuator_id
+                .as_str(),
+            "pump-0"
+        );
+
+        let mut sent = Vec::new();
+        for _ in 0..61 {
+            sent.extend(device.tick(1_000));
+        }
+        // light-1's 60 s lease has run out; light-2 holds.
+        assert_eq!(device.environment_mut().lights.output("light-1"), 0);
+        assert_eq!(latest(&sent, "light_output", "light-2"), Some(50.0));
+        let ppfd = latest(&sent, "ppfd", "canopy").unwrap();
+        assert!((ppfd - 119.0).abs() <= 1.0, "half of one lamp: {ppfd}");
+        let amps = latest(&sent, "load_current", "light-2").unwrap();
+        assert!((amps - 0.39).abs() < 1e-6);
+        assert_eq!(latest(&sent, "load_current", "light-1"), Some(0.0));
+        assert!(latest(&sent, "ambient_humidity", "air").is_some());
+        assert!(latest(&sent, "illuminance", "canopy").unwrap() > 0.0);
     }
 }
