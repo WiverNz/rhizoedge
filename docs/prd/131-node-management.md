@@ -80,6 +80,9 @@ Nothing more. The first watering does not depend on this document.
 | F-131-11 | The list request returns summaries in pages. Details load only for the opened Node | M13-019 |
 | F-131-12 | Plants, devices and settings are one interface at one address, the same in the browser and on the desktop | done |
 | F-131-13 | Each Node has a [connection diagram](../architecture/hardware-manifest.md#connection-diagram) with its Components and their states. It needs only the manifest. Where a Bench Wiring drawing is linked, it shows parts and wires as drawn, follows a saved drawing by itself, and lists where the drawing and the Node differ | done |
+| F-131-14 | All known hardware is listed with its support status, connected or not. A status needs its evidence, and missing data is named | done |
+| F-131-15 | One activity log tells changes by the user, actions of the Hub, messages of Nodes and errors apart, with filters, search and pages | done |
+| F-131-16 | The firmware page shows board, version and slots of each Node and why it cannot be updated. It offers no step that does not exist | done, updates in M13-025 and M13-027 to M13-030 |
 
 ### Node states in the UI
 

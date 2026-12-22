@@ -1,7 +1,9 @@
 //! Local operator REST API.
+pub mod activity;
 pub mod annotations;
 pub mod audit;
 pub mod bindings;
+pub mod catalog;
 pub mod hardware;
 pub mod health;
 pub mod intents;

@@ -169,6 +169,7 @@ mod tests {
                 "node_wiring",
                 "nodes",
                 "offline_policies",
+                "part_details",
                 "part_pictures",
                 "pending_cloud_events",
                 "plant_dry_state",

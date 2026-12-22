@@ -95,6 +95,14 @@ def first_events():
                                        "temperature_change": 0.1, "scale": "uncalibrated"})]
 
 
+def api_status(hub):
+    counts = dict.fromkeys(("total", "online", "sleeping", "offline", "faulted", "sensors", "actuators", "displays"), 0)
+    return {"as_of": iso(int(time.time() * 1000)), "hub": hub, "state": "ok", "uptime_seconds": 60,
+            "mqtt": {"connected": True}, "database": {"used_bytes": 1000}, "nodes": counts, "problems": [],
+            "disk": {"free_bytes": 1000, "total_bytes": 2000, "ok": True}, "problem_count": 0, "firmware_updates": None,
+            "build": {"version": "9.8.7", "debug": False, "protocol_version": 1, "platform": "test/test"}}
+
+
 class Hub:
     """A small stand-in for the REST API."""
 
@@ -127,6 +135,9 @@ class Hub:
             return reply({"database_bytes": 35e6, "free_disk_bytes": 2e10, "status": "low_disk",
                           "tiers": [{"resolution_seconds": 0, "keep_days": 30}, {"resolution_seconds": 900, "keep_days": None}],
                           "growth": {"total_bytes_after_1_year": 2.5e9, "per_day": [{"source": "raw_samples", "rows": 25920, "bytes": 13.7e6}]}})
+        if url.path.endswith("/hub/status"):
+            status = api_status(self.hub)
+            return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply(status)
         if url.path.endswith("/event-types"):
             return route.fulfill(status=404, body="", headers=CORS) if self.mode == "old" else reply({"types": TYPES})
         parts = url.path.split("/api/v1/nodes")[-1].strip("/").split("/")
@@ -496,12 +507,12 @@ def check_saved_range(page, hub):
     assert "start" in hub.queries[-1][2]
     reload_with({"minutes": "10080"})
     assert pressed(page) == ["7d"]
-    page.select_option("#zone", "utc")
+    prefer(page, "zone", "utc")
     page.get_by_role("button", name="Custom").click()
     page.get_by_label("From").fill("2025-03-02T10:00")
     page.get_by_label("To", exact=True).fill("2025-03-03T11:30")
     click(page, "Apply")
-    page.select_option("#zone", "local")
+    prefer(page, "zone", "local")
     reload_with({"start": "2025-03-02T10:00:00.000Z", "end": "2025-03-03T11:30:00.000Z"})
     assert pressed(page) == ["Custom"]
     click(page, "Return to live")
@@ -510,7 +521,7 @@ def check_saved_range(page, hub):
 
 
 def check_custom(page, hub):
-    page.select_option("#zone", "utc")
+    prefer(page, "zone", "utc")
     page.get_by_role("button", name="Custom").click()
     page.get_by_label("From").fill("2026-03-02T10:00")
     page.get_by_label("To", exact=True).fill("2026-03-02T09:00")
@@ -522,10 +533,30 @@ def check_custom(page, hub):
     assert hub.queries[-1][2] == {"start": "2026-03-02T10:00:00.000Z", "end": "2026-03-09T10:00:00.000Z"}
     expect(page.locator(".shown")).to_have_text("Mar 2, 10:00:00 UTC to Mar 9, 10:00:00 UTC")
     assert page.locator(".x-axis").first.locator("span").first.inner_text() == "Mar 4"
-    page.select_option("#zone", "local")
+    prefer(page, "zone", "local")
     expect(page.locator(".shown")).to_contain_text(
         time.strftime("%H:%M:%S", time.localtime(utc_ms("2026-03-02T10:00:00+00:00") / 1000)))
     click(page, "Return to live")
+
+
+def on_settings(page, use):
+    """Language, zone, refresh and theme live on the settings page only."""
+    back = page.evaluate("location.hash")
+    page.evaluate("location.hash = '#/settings'")
+    expect(page.locator("#language")).to_be_visible()
+    result = use()
+    page.evaluate("hash => { location.hash = hash || '#/' }", back)
+    expect(page.locator("#language")).to_have_count(0)
+    settle(page)
+    return result
+
+
+def prefer(page, name, value):
+    on_settings(page, lambda: page.select_option(f"#{name}", value))
+
+
+def preferred(page, name):
+    return on_settings(page, lambda: page.locator(f"#{name}").input_value())
 
 
 def check_settings(page, url):
@@ -534,19 +565,19 @@ def check_settings(page, url):
     page.emulate_media(color_scheme="dark")
     dark = background(page)
     assert light != dark
-    page.select_option("#theme", "light")
+    prefer(page, "theme", "light")
     assert background(page) == light
-    page.select_option("#zone", "utc")
+    prefer(page, "zone", "utc")
     open_page(page, url)
     assert background(page) == light, "a saved theme overrides the OS after a reload"
-    expect(page.locator("#zone")).to_have_value("utc")
+    assert preferred(page, "zone") == "utc"
     expect(page.locator(".card").first).to_contain_text(" UTC")
     page.emulate_media(color_scheme="light")
-    page.select_option("#theme", "dark")
+    prefer(page, "theme", "dark")
     assert background(page) == dark
-    page.select_option("#theme", "system")
+    prefer(page, "theme", "system")
     assert background(page) == light
-    page.select_option("#zone", "local")
+    prefer(page, "zone", "local")
 
 
 def row(page, text):
@@ -620,7 +651,7 @@ def check_events(page, hub, url):
     expect(own).to_have_count(0)
 
     # A backdated event, typed in UTC, outside the range shown.
-    page.select_option("#zone", "utc")
+    prefer(page, "zone", "utc")
     page.get_by_role("button", name="Add event", exact=True).click()
     expect(form).to_contain_text("Time (UTC)")
     form.locator("[name=type]").select_option("soil_changed")
@@ -632,7 +663,7 @@ def check_events(page, hub, url):
     form.get_by_role("button", name="Save").click()
     expect(form).to_have_count(0)
     assert hub.writes[-1][2]["start"] == "2026-03-02T10:15:30.000Z"
-    page.select_option("#zone", "local")
+    prefer(page, "zone", "local")
     hub.items.pop()
 
     # Types, names and details come from Hub. Unknown categories still work.
@@ -734,8 +765,8 @@ def check_export(page, hub, saves_files):
 
 
 def check_refresh(page, hub, url):
-    expect(page.locator("#refresh")).to_have_value("10")
-    page.select_option("#refresh", "5")
+    assert preferred(page, "refresh") == "10"
+    prefer(page, "refresh", "5")
     # The first refresh may still follow the old schedule. Time the ones after it.
     count = lambda: sum(q[1] == "series" for q in hub.queries)
     seen, start = [count()], time.time()
@@ -747,8 +778,8 @@ def check_refresh(page, hub, url):
         assert time.time() - start < 25, "refreshes at 5 s"
     assert time.time() - start < 7.5, f"{time.time() - start:.1f} s between refreshes"
     open_page(page, url)
-    expect(page.locator("#refresh")).to_have_value("5")
-    page.select_option("#refresh", "10")
+    assert preferred(page, "refresh") == "5"
+    prefer(page, "refresh", "10")
     page.locator("summary", has_text="Storage").click()
     expect(page.locator("#storage")).to_contain_text("Low disk space")
     expect(page.locator("#storage")).to_contain_text("25,920 rows, about 13.7 MB a day")
@@ -822,7 +853,6 @@ def check_new_sensor(page, url):
 def check_older_hub(page, hub, url):
     hub.mode = "old"
     open_page(page, url)
-    expect(page.locator(".top small")).to_contain_text("Hub unknown")
     assert [q[1] for q in hub.queries[-2:]] == ["series", "history"]
     for name, off in (("24 hours", False), ("3 days", True), ("30 days", True), ("Export CSV", True),
                       ("Export events", True)):
@@ -839,7 +869,12 @@ def run(page, url, saves_files):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(re.compile(r".*/(api/v1/(nodes|event-types|storage|hub)|health/live).*"), hub.handle)
     open_page(page, url)
-    expect(page.locator(".top small")).to_have_text(re.compile(r"UI v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9a-z.]+)? · Hub v9\.8\.7"))
+    page.evaluate("location.hash = '#/settings'")
+    system = page.locator(".system")
+    expect(system).to_contain_text(re.compile(r"[0-9]+\.[0-9]+\.[0-9]+"))
+    expect(system).to_contain_text("9.8.7")
+    expect(page.locator(".top")).not_to_contain_text("9.8.7")
+    open_page(page, url)
     assert page.locator("#node").input_value() == "node-a"
     for name, check in (
             ("ranges", lambda: check_ranges(page, hub)), ("gaps and events", lambda: check_gaps(page)),

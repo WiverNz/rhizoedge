@@ -4,7 +4,7 @@
 # ports of its own and removed at the end. No real Hub or Node is involved.
 #
 # Run from WSL: bash ui/rhizo-ui/tests/hardware.sh [screenshot folder] [check]
-# With the name of one check only that one runs, for work on a page.
+# With the name of a check, or several with commas, only those run.
 # Needs Docker, Trunk (see README.md) and Python with Playwright on Windows.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."

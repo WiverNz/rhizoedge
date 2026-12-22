@@ -6,6 +6,7 @@
 !ui/rhizo-ui/Trunk.toml
 !ui/rhizo-ui/build.rs
 !ui/rhizo-ui/src/
+!ui/rhizo-ui/plants/
 !ui/rhizo-ui/src-tauri/icons/
 !ui/rhizo-ui/index.html
 !ui/rhizo-ui/style.css

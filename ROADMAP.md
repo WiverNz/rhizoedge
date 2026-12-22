@@ -33,14 +33,14 @@ features remain supported directions, not prerequisites for this prototype.
 | M8 | End-to-End Test Environment | The whole software system reproducible and verifiable with one command, no hardware | M7 | 18 | **DONE** |
 | M9 | ESP32 firmware foundation | Reuse demonstrated firmware; resolve relevant gaps when integrating hardware | M8 | 22 | IN PROGRESS |
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
-| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 17 | IN PROGRESS |
+| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 18 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
 | M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 32 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 16 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**310 issues**, no new milestones. On 2026-12-22 the owner asked for Node
+**311 issues**, no new milestones. On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 21 issues (see
 [Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
@@ -181,8 +181,11 @@ accepted.
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
 | Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. On the ESP32-C3 since 2026-12-22. It needs `provision pump-rate` before the first pump test |
+| Pause counted from every watering, not only the Hub's own cycles | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Before automatic watering of a real plant |
 | Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code with simulated Nodes and on the ESP32-C3 |
 | Connection diagram, menu by sections | [F-131-13](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22, with pictures and wires from Bench Wiring for the ESP32-C3 with the SEN0601 |
+| Hardware catalog, activity log, full-screen diagram | [F-131-14 to F-131-16](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22 |
+| Plant catalog and plant page | M12-017, M12-004 in part | Done 2026-12-22. The review of every starting value before saving stays open |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
 | Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |

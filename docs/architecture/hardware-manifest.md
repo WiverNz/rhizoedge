@@ -54,12 +54,47 @@ A catalog entry:
   "bus": "rs485_modbus",
   "kinds": ["soil_moisture", "soil_temperature", "soil_ec"],
   "presence": "responding",
-  "bench_type": "sen0601"
+  "bench_type": "sen0601",
+  "category": "soil_sensors",
+  "manufacturer": "DFRobot",
+  "support": ["implemented", "simulator_tested", "hardware_verified"],
+  "driver": "firmware/node-app/src/sensors.rs",
+  "evidence": { "document": "docs/issues/M10/013-m10-verification.md", "date": "2026-12-20" }
 }
 ```
 
+`boards` and `components` have a driver or a profile. `parts` is the rest of the
+[inventory](../hardware/inventory.md): modules, supplies, tools and cables.
+
 A test compares the file with `ADAPTERS`. The Hub embeds the file when it is
 built. An unknown model key is shown as text and stays monitoring-only.
+
+## Hardware catalog
+
+**Devices > Hardware catalog** shows every entry of `catalog.json`, and each has its own page.
+It is the same file and the same Bench Wiring key as for the diagram, not a second catalog.
+
+| Support | Needs |
+|---|---|
+| `known` | An entry |
+| `planned` | An issue or a plan to use it |
+| `implemented` | A driver or board profile, named in `driver` |
+| `simulator_tested` | The simulator runs the path end to end |
+| `hardware_verified` | `evidence`: a dated record of a check on the real part |
+
+A firmware image that compiles is `implemented` and no more. A test refuses
+`hardware_verified` without evidence and a driver path that does not exist.
+
+| On the page | Source |
+|---|---|
+| Category, support, driver, evidence, known limits | `catalog.json` |
+| Description, specifications, pins, limits, addresses, documents, example wiring, drawings | Bench Wiring, copied to the Hub by `rhizo-wiring-sync` into `part_details` |
+| Set up, detected | Manifests of the Nodes |
+| Drawn | The linked drawing. Never counted as connected |
+| Works with | Shared interface. "Tried together" only with evidence that names the board |
+
+Without a description the page says that there is none. Values that Bench Wiring marks as
+unconfirmed keep that mark.
 
 ## What a Node can really know
 

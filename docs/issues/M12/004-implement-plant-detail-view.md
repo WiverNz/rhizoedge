@@ -74,3 +74,9 @@ cd ui/rhizo-ui && cargo tauri dev   # manual inspection
 ```text
 ui/rhizo-ui/src/views/plant.rs
 ```
+
+## Progress, 2026-12-22
+
+The plant page shows picture, species, Nodes, calibration, values with age, the 24-hour
+amount, blocks with their reasons, charts and the log. The recommendation in plain language
+is not on it, so this issue stays open.

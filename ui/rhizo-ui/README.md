@@ -2,14 +2,14 @@
 
 This early M12 slice implements a Leptos CSR monitor with event annotations and a
 [desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This is
-the whole interface: dashboard, [plants](#plants), [hardware](#hardware-pages) and settings
+the whole interface: dashboard, [plants](#plants), [devices](#devices), activity and settings
 at one address, <http://127.0.0.1:18081/>. The desktop window opens the same address,
 so both always do the same. The page of the Hub itself (port 8089) only
 stops all pumps, in case this one is down.
 
 ## Language
 
-Choose English, Русский, Deutsch or Español in the header. On first use the
+Choose English, Русский, Deutsch or Español under **Settings > Display**. On first use the
 dashboard follows the primary browser or WebView2 language, including regional
 variants. Unsupported languages fall back to English. An explicit selection
 takes precedence and stays in local storage under `rhizo-ui-language` for that
@@ -160,7 +160,23 @@ accounts or roles.
 
 ### Plants
 
-**Plants** lists the plants. On the page of one:
+**Plants** lists the plants. **Add a plant** opens the plant catalog: 22 species with a photo,
+names in four languages and the botanical name, and a way in for a plant that is not there.
+Search accepts any of these names. What the catalog says about a species is shown before
+anything is stored, only as far as it names a source, and never as advice on watering.
+
+Choosing a species stores its name and nothing else. It sets no moisture limit and does not
+turn watering on. The starting values of a species are offered on the plant's page after both
+moisture references were saved for this pot, and are applied only after a confirmation.
+
+The photos in [`plants/`](plants/credits.json) come from Wikimedia Commons under the license
+listed there and under **Settings > About the system**. To add one, put a 320 x 320 JPEG named
+after the preset ID there and add its line to `credits.json`. Own photos of a plant are not
+possible yet.
+
+On the page of one plant:
+
+- **Top:** picture, species, its Nodes, calibration, and whether watering is automatic.
 
 - **Components:** choose any sensor or pump that a Node reports and give a sensor its role.
 - **Watering:** one dose, stop, and automatic watering. The Hub refuses all of it except the stop
@@ -168,19 +184,37 @@ accounts or roles.
 - **Blocks:** each with its reason. After a dose without an answer look at the pot first, then
   confirm. It stays blocked until then, also after a restart of the Hub.
 - **Moisture reference:** two saved readings, dry and watered, for this pot.
-- **Settings:** name, plant type and removal. History stays after a removal.
+- **Settings:** name, species, starting values and removal. History stays after a removal.
+- **Measurements and events:** the charts of its Nodes, and the last entries of the activity log.
 
 ### Devices
 
-The menu has two levels: **Telemetry**, **Plants**, **Devices**, **Settings**, and under
-**Devices** the **Hub overview**, **Nodes**, **Diagram** and **Firmware**.
+The menu has two levels: **Telemetry**, **Plants**, **Devices**, **Activity**, **Settings**,
+and under **Devices** the **Hub overview**, **Nodes**, **Diagram**, **Hardware catalog** and
+**Firmware**. Language, time zone, refresh and theme are only under **Settings**, together
+with **About the system**: versions, commit, build and protocol of this interface and the Hub.
 
 **Diagram** draws the Hub with all Nodes and Components, or the only Node in full. A box opens
 its page, and its hint names the model, connection and state. For a Node with a linked Bench
-Wiring drawing the page also shows the parts and wires as drawn, with zoom, and compares the
+Wiring drawing the page also shows the parts and wires as drawn and compares the
 drawing with what the Node reports. See
 [connection diagram](../../docs/architecture/hardware-manifest.md#connection-diagram) for the
-sources, the marks and what is shown when something is missing.
+sources, the marks and what is shown when something is missing. The mouse wheel or `+` and `-`
+zoom, dragging moves, `0` fits the drawing to the view, `F` opens the full screen and Esc leaves it.
+
+**Hardware catalog** lists all hardware the project knows, connected or not, with filters for
+category, manufacturer, interface and support. Each item has a page. What it says about support
+is this project's own record, with a link to the evidence. Specifications, pins, limits,
+example wiring and documents come from Bench Wiring. Missing data is named as missing. See
+[hardware catalog](../../docs/architecture/hardware-manifest.md#hardware-catalog).
+
+**Firmware** shows for each Node its board, version, both slots as far as the Node reports
+them, and why it cannot be updated from here. The steps of an update are listed as planned.
+Nothing there can be started before M13-025 and M13-027.
+
+**Activity** tells who did what: the user, the Hub by itself, a Node, or an error. Filter by
+who, operation, result, Node, Component, plant and period, or search. The request, the code
+and the ID are under **Technical details**. Passwords and tokens are not stored in it.
 
 **Stop all pumps** is on every page. It sends a stop to each Node at once and names those
 that did not take it. The Hub's own page does the same and stays, for when this interface
@@ -457,7 +491,7 @@ uses this probe to read telemetry.
 - An entry from the plant loop's own detector cannot be dismissed here.
 - Real pump runs have not been seen yet. See
   [M11-014](../../docs/issues/M11/014-m11-verification.md#timeline-integration).
-- The URL contains neither Node nor range. Selections are local to the browser profile.
+- The URL of the telemetry page contains neither Node nor range. Selections are local to the browser profile.
 - No table of samples in the page. Use the arrow keys or the CSV export.
 - The chart does not mark which of several sensors an isolated event concerned,
   except for rejected readings.

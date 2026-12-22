@@ -84,6 +84,22 @@ impl Topology {
         }
     }
 
+    /// Stands in for a Node where only the board of a drawing is known.
+    pub fn of_drawing(drawing: &Drawing) -> Self {
+        let board = drawing.name(&drawing.node, "en").0;
+        Self {
+            node_id: String::new(),
+            title: board.clone(),
+            named: false,
+            board,
+            tone: "between",
+            state: String::new(),
+            faulted: false,
+            parts: Vec::new(),
+            bench_type: None,
+        }
+    }
+
     /// Which side of the Node each Component is on: what measures on the left,
     /// what acts on the right. One kind alone is split in halves.
     pub fn sides(&self) -> (Vec<Spot>, Vec<Spot>) {
@@ -204,7 +220,7 @@ impl Drawing {
     }
 
     pub fn url(&self) -> String {
-        format!("http://localhost:8765/diagrams/{}", self.diagram)
+        crate::catalog::bench_drawing(&self.diagram)
     }
 }
 
@@ -293,6 +309,10 @@ pub struct Placed {
     pub kind: String,
     pub name: String,
     pub label: String,
+    /// The two lines above it.
+    pub title: String,
+    pub state: String,
+    pub tone: &'static str,
     /// The Component it stands for, if the Node reports one.
     pub component: Option<Spot>,
     pub board: bool,
@@ -322,6 +342,8 @@ const GAP: [f64; 2] = [190., 70.];
 pub const CAPTION: f64 = 90.;
 /// A caption needs this much whatever the size of the part.
 const NARROW: f64 = 300.;
+/// Widths of one letter of the two lines, a little more than most have.
+const LETTER: [f64; 2] = [18., 14.];
 
 impl Scene {
     /// Places the parts in columns by their distance from the board. A part goes
@@ -407,7 +429,31 @@ impl Scene {
         let mut order: Vec<i32> = columns.values().copied().collect();
         order.sort_by_key(|c| (c.abs(), *c));
         order.dedup();
-        let width = |id: &str| area(id)[2].max(NARROW);
+        // Title, state and tone. A part of an example is not between anything.
+        let doubtful = |id: &str| differences.iter().any(|d| d.part.as_deref() == Some(id));
+        let component = |id: &str| {
+            let linked = drawing.components.iter().find(|(_, p)| *p == id);
+            linked.and_then(|(id, _)| node.parts.iter().find(|p| p.id == *id))
+        };
+        let caption = |id: &str| {
+            let (name, label) = drawing.name(id, language);
+            match component(id) {
+                Some(c) => (c.title.clone(), c.state.clone(), c.tone),
+                None if *id == drawing.node => (node.title.clone(), node.state.clone(), node.tone),
+                None if doubtful(id) => (name, t("d_only_drawn").to_owned(), "doubt"),
+                None if node.node_id.is_empty() => (name, label, "between"),
+                None => (name, t("d_between").to_owned(), "between"),
+            }
+        };
+        // Names stand beside each other without being cut.
+        let width = |id: &str| {
+            let (title, state, _) = caption(id);
+            let long = |text: &str, letter: f64| text.chars().count() as f64 * letter + 20.;
+            area(id)[2]
+                .max(NARROW)
+                .max(long(&title, LETTER[0]))
+                .max(long(&state, LETTER[1]))
+        };
         let mut edges = [0., 0.];
         for column in order {
             let mut ids: Vec<(f64, &str)> = columns
@@ -510,17 +556,18 @@ impl Scene {
             .map(|(id, at)| {
                 let [_, _, w, h] = area(id);
                 let (name, label) = drawing.name(id, language);
-                let linked = drawing.components.iter().find(|(_, p)| p == id);
-                let component =
-                    linked.and_then(|(id, _)| node.parts.iter().find(|p| p.id == *id).cloned());
+                let (title, state, tone) = caption(id);
                 Placed {
                     part: (*id).to_owned(),
                     kind: drawing.parts[*id].kind.clone(),
                     name,
                     label,
-                    component,
+                    title,
+                    state,
+                    tone,
+                    component: component(id).cloned(),
                     board: *id == drawing.node,
-                    doubtful: differences.iter().any(|d| d.part.as_deref() == Some(id)),
+                    doubtful: doubtful(id),
                     at: *at,
                     size: [w, h],
                     turned: turned(id),

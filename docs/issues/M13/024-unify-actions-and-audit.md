@@ -55,3 +55,8 @@ cargo test -p rhizo-hub
 crates/hub/src/api/
 migrations/hub/
 ```
+
+## Progress, 2026-12-22
+
+`GET /api/v1/activity` joins the change log with Node events, plant events, commands and
+rejected messages. The interface shows it with localized names, filters, search and pages.

@@ -166,13 +166,16 @@ irrigation gate uses (SAFETY-005).
 | `GET /hub/status` | Hub state, uptime, broker, database, disk, counts and problems |
 | `GET /hardware/nodes?q=&state=&board=&sort=&offset=&limit=` | Every registered Node, filtered on the Hub, in pages |
 | `GET /hardware/nodes/{id}` | One Node with its Components, readings, problems and actions |
-| `GET /hardware/catalog` | The hardware catalog built into the Hub |
+| `GET /hardware/catalog` | The hardware catalog built into the Hub, with how often each item is set up, detected and drawn |
+| `GET /hardware/catalog/{id}` | One item: entry, `details` from Bench Wiring or `null`, what it works with and where it is used |
+| `GET /hardware/parts`, `GET` and `PUT /hardware/parts/{type}` | Descriptions of parts by Bench Wiring type, for display only |
 | `PUT /hardware/nodes/{id}/wiring` | Replaces the drawing of a Node's wiring, shown as `wiring` in `GET /hardware/nodes/{id}` |
 | `POST /hardware/nodes/{id}/wiring/checked` | `{"revision"}`: still current. `{"problem"}`: `drawing_missing` or `drawing_unusable`. `409` without that drawing |
 | `GET /hardware/pictures`, `GET` and `PUT /hardware/pictures/{type}` | SVG pictures of parts by Bench Wiring type, up to 512 KiB each |
 | `GET /nodes/{id}/commands` | Command history with results |
 | `PUT /nodes/{id}/telemetry-interval` | Reporting interval. Like `/power`, it leaves the pump disabled |
 | `GET /audit?node=&limit=` | Changes asked for through this API, refused ones included |
+| `GET /activity?node=&component=&plant=&kind=&operation=&result=&from=&to=&q=&limit=&before=` | One log of changes, Node events, plant events, commands and rejected messages, newest first. `next` is the `before` of the next page. `kind` is `user`, `hub`, `node` or `error` |
 
 - A drawing and its pictures are for display only. The dashboard can read them and not
   write them. Repeated looks and pictures are not in the change log, a new drawing is.

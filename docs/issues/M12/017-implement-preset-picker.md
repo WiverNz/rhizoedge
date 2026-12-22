@@ -135,3 +135,11 @@ ui/rhizo-ui/src/views/plant_create.rs
 ui/rhizo-ui/src/components/preset_picker.rs
 ui/rhizo-ui/src/components/preset_review.rs
 ```
+
+## Progress, 2026-12-22
+
+The plant catalog has search by localized, botanical and other names, photos, sourced facts
+with their source, and a plant that is not in the catalog. A species can be changed later.
+Starting values are offered only after both moisture references exist and never turn on
+watering. The field-by-field review and the difference before applying are missing, so this
+issue stays open.

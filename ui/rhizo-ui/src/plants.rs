@@ -2,10 +2,12 @@
 //!
 //! What can be bound comes from what the Nodes declare, so a new kind of sensor
 //! needs no change here.
+use crate::activity::Sieve;
+use crate::activity_view::Recent;
 use crate::browser::*;
-use crate::dashboard::Ctx;
+use crate::dashboard::{Ctx, NodeHistory};
 use crate::hardware::*;
-use crate::i18n::{coded, t};
+use crate::i18n::{coded, current, t};
 use crate::manage::{Live, Rename, Water, encode, facts, or_missing, stamp};
 use crate::measurements::{bounded, number};
 use crate::plant::*;
@@ -73,8 +75,10 @@ fn state_badge(p: &PlantInfo) -> impl IntoView + use<> {
 #[component]
 pub fn Plants(ctx: Ctx) -> impl IntoView {
     let live = Live::<PlantPage>::new(ctx, Signal::derive(|| "/plants?limit=500".into()));
+    let list = presets();
     let rows = move || {
         let page = live.data.get()?;
+        let list = list.get();
         if page.plants.is_empty() {
             return Some(view! { <p class="panel block muted">{t("pl_none")}</p> }.into_any());
         }
@@ -85,8 +89,13 @@ pub fn Plants(ctx: Ctx) -> impl IntoView {
             let locks: Vec<_> = p.lockouts.iter().map(|l| coded("h_why", &l.reason)).collect();
             view! {
                 <tr>
-                    <td data-label=t("h_name")><a href=Route::Plant(p.plant_id.clone()).href()>{p.title()}</a>
-                        {p.species.as_deref().map(|s| view! { <small>{bounded(s)}</small> })}</td>
+                    <td data-label=t("h_name")><span class="who-plant">
+                        {portrait(preset_of(&list, p.species.as_deref()).as_deref(), "thumb")}
+                        <span><a href=Route::Plant(p.plant_id.clone()).href()>{p.title()}</a>
+                        {p.species.as_deref().map(|s| {
+                            let (name, botanical) = species_name(&list, s);
+                            view! { <small>{name.map(|n| format!("{n}, "))}<i>{botanical}</i></small> }
+                        })}</span></span></td>
                     <td data-label=t("status")>{state_badge(p)}{(!locks.is_empty()).then(|| view! { <small>{locks.join(" ")}</small> })}</td>
                     <td data-label=t("latest")>{readings}</td>
                     <td data-label=t("pl_auto")>{if p.auto_watering_enabled { t("yes") } else { t("no") }}</td>
@@ -102,10 +111,9 @@ pub fn Plants(ctx: Ctx) -> impl IntoView {
         }.into_any())
     };
     view! {
-        <h2 class="page-title">{t("h_plants")}</h2>
+        <h2 class="page-title">{t("h_plants")}<a class="button primary add-plant" href=Route::NewPlant.href()>{t("pl_add_plant")}</a></h2>
         {live.notice()}
         {rows}
-        <NewPlant/>
     }
 }
 
@@ -119,11 +127,63 @@ fn presets() -> RwSignal<Vec<Preset>> {
     list
 }
 
+/// Who took a picture, and what allows its use.
+#[derive(serde::Deserialize)]
+pub struct Credit {
+    id: String,
+    pub name: String,
+    pub title: String,
+    pub author: String,
+    pub license: String,
+    pub page: String,
+}
+pub fn credits() -> &'static [Credit] {
+    static ALL: std::sync::LazyLock<Vec<Credit>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../plants/credits.json")).unwrap_or_default()
+    });
+    &ALL
+}
+
+/// The picture of a species. A plant of the owner's own has none yet: a place
+/// for pictures of people is kept for later (M12-017).
+fn portrait(preset: Option<&str>, class: &'static str) -> AnyView {
+    match preset.filter(|id| credits().iter().any(|c| c.id == *id)) {
+        Some(id) => view! { <img class=class src=format!("plants/{id}.jpg") alt="" loading="lazy"/> }.into_any(),
+        None => view! {
+            <span class=format!("{class} none") aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 21v-9M12 14C12 9 8 7 3.5 7 3.5 11.500 7 14 12 14zM12 11c0-4.500 3.500-7 8.500-7 0 4.500-3.500 7-8.500 7z"/></svg>
+            </span>
+        }.into_any(),
+    }
+}
+
+fn preset_of(list: &[Preset], species: Option<&str>) -> Option<String> {
+    let species = species?;
+    list.iter()
+        .find(|p| p.is(species))
+        .map(|p| p.preset_id.clone())
+}
+
+/// Its name in this language, and the botanical one.
+fn species_name(list: &[Preset], species: &str) -> (Option<String>, String) {
+    match list.iter().find(|p| p.is(species)) {
+        Some(p) => (Some(bounded(p.name(current()))), p.scientific_name.clone()),
+        None => (None, bounded(species)),
+    }
+}
+
+/// The plant catalog. Choosing an entry shows it first. Adding a plant only
+/// writes down its name and species: no limit is set and nothing is watered.
 #[component]
-fn NewPlant() -> impl IntoView {
-    let name = RwSignal::new(String::new());
-    let preset = RwSignal::new(String::new());
+pub fn NewPlant(ctx: Ctx) -> impl IntoView {
+    let _ = ctx;
     let list = presets();
+    let search = RwSignal::new(String::new());
+    // `None`: nothing yet. An empty id: a plant that is not in the catalog.
+    let chosen = RwSignal::new(None::<Option<Preset>>);
+    let about = RwSignal::new(None::<Species>);
+    let name = RwSignal::new(String::new());
+    let species = RwSignal::new(String::new());
     // One id for one form: pressing again after a lost answer adds no second plant.
     let id = random_id();
     let id = format!(
@@ -138,16 +198,42 @@ fn NewPlant() -> impl IntoView {
                 .set_hash(&Route::Plant(id.clone()).href());
         }
     });
-    let problem = act.problem;
+    let choose = move |preset: Option<Preset>| {
+        about.set(None);
+        let title = preset.as_ref().map(|p| p.name(current()).to_owned());
+        name.set(title.unwrap_or_default());
+        species.set(
+            preset
+                .as_ref()
+                .map(|p| p.scientific_name.clone())
+                .unwrap_or_default(),
+        );
+        if let Some(id) = preset.as_ref().map(|p| p.preset_id.clone()) {
+            spawn_local(async move {
+                let found = get_path::<Species>(&format!("/presets/{}", encode(&id)), 8000).await;
+                // Another entry may be open by now.
+                let same = chosen.try_with_untracked(|c| {
+                    c.as_ref()
+                        .and_then(Option::as_ref)
+                        .is_some_and(|p| p.preset_id == id)
+                });
+                if same == Some(true) {
+                    about.set(found.ok());
+                }
+            });
+        }
+        chosen.set(Some(preset));
+        window().scroll_to_with_x_and_y(0., 0.);
+    };
     let save = move |e: leptos::ev::SubmitEvent| {
         e.prevent_default();
-        let (name, preset) = (name.get_untracked(), preset.get_untracked());
+        let (name, species) = (name.get_untracked(), species.get_untracked());
         if name.trim().is_empty() || act.busy.get_untracked() {
             return;
         }
         let mut body = json!({"plant_id": id, "name": name.trim()});
-        if !preset.is_empty() {
-            body["preset_id"] = json!(preset);
+        if !species.trim().is_empty() {
+            body["species"] = json!(species.trim());
         }
         act.busy.set(true);
         spawn_local(async move {
@@ -156,33 +242,132 @@ fn NewPlant() -> impl IntoView {
             if result.is_ok() {
                 act.done.run(());
             }
-            let _ = problem.try_set(result.err());
+            let _ = act.problem.try_set(result.err());
         });
     };
+    let save = StoredValue::new(save);
+    let info = move || {
+        chosen.with(|c| {
+            let preset = c.as_ref()?.as_ref()?;
+            let other: Vec<_> = preset.synonyms.iter().map(|s| bounded(s)).collect();
+            Some(view! {
+                {portrait(Some(&preset.preset_id), "large")}
+                <div>
+                    <p><b>{bounded(preset.name(current()))}</b>" "<i>{bounded(&preset.scientific_name)}</i></p>
+                    {(!other.is_empty()).then(|| view! { <p class="muted">{t("pl_other_names")}": "<span lang="en">{other.join(", ")}</span></p> })}
+                    {move || about.get().map(|s| {
+                        let rows = s.climate().into_iter().map(|(kind, range, source)| view! {
+                            <li>{kind}": "<b>{range}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
+                        }).collect::<Vec<_>>();
+                        (!rows.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{rows}</ul> })
+                    })}
+                    <p class="note">{t("pl_no_advice")}</p>
+                </div>
+            })
+        })
+    };
+    let form = move || {
+        view! {
+            <section class="panel block new-plant-form">
+                <h2>{t("pl_new")}</h2>
+                <div class="about">{info}</div>
+                <form class="controls new-plant" on:submit=move |e| save.with_value(|s| s.clone()(e))>
+                    <label>{t("h_name")}" "
+                        <input type="text" maxlength="60" required prop:value=name on:input=move |e| name.set(event_target_value(&e))/>
+                    </label>
+                    <label>{t("pl_species")}" "
+                        <input type="text" maxlength="120" prop:value=species on:input=move |e| species.set(event_target_value(&e))/>
+                    </label>
+                    <button type="submit" class="primary" disabled=act.busy>{t("pl_add")}</button>
+                    <button type="button" on:click=move |_| chosen.set(None)>{t("cancel")}</button>
+                </form>
+                {act.alert()}
+            </section>
+        }
+    };
+    let cards = move || {
+        let found: Vec<_> = list.with(|all| {
+            search.with(|text| all.iter().filter(|p| p.matches(text)).cloned().collect())
+        });
+        let none = found.is_empty() && !list.with(Vec::is_empty);
+        view! {
+            {none.then(|| view! { <p class="muted">{t("pl_not_found")}</p> })}
+            <div class="items">
+                {found.into_iter().map(|p| {
+                    let title = bounded(p.name(current()));
+                    view! {
+                        <button type="button" class="panel item species" on:click={let p = p.clone(); move |_| choose(Some(p.clone()))}>
+                            {portrait(Some(&p.preset_id), "shot")}
+                            <strong>{title}</strong>
+                            <small><i>{bounded(&p.scientific_name)}</i></small>
+                        </button>
+                    }
+                }).collect_view()}
+                <button type="button" class="panel item species own" on:click=move |_| choose(None)>
+                    {portrait(None, "shot")}
+                    <strong>{t("pl_own")}</strong>
+                    <small>{t("pl_own_note")}</small>
+                </button>
+            </div>
+        }
+    };
     view! {
-        <section class="panel block">
-            <h2>{t("pl_new")}</h2>
-            <form class="controls new-plant" on:submit=save>
-                <label>{t("h_name")}" "
-                    <input type="text" maxlength="60" required prop:value=name on:input=move |e| name.set(event_target_value(&e))/>
-                </label>
-                <label>{t("pl_preset")}" "<PresetSelect list chosen=preset/></label>
-                <button type="submit" disabled=act.busy>{t("pl_add")}</button>
-            </form>
-            {act.alert()}
-        </section>
+        <p class="crumbs"><a href=Route::Plants.href()>{t("h_plants")}</a>" / "</p>
+        <h2 class="page-title">{t("pl_catalog")}</h2>
+        <Show when=move || chosen.with(Option::is_some)>{form}</Show>
+        <form class="filters" role="search" on:submit=|e| e.prevent_default()>
+            <input type="search" aria-label=t("pl_search") placeholder=t("pl_search")
+                prop:value=search on:input=move |e| search.set(event_target_value(&e))/>
+        </form>
+        {cards}
     }
 }
 
+/// What kind of plant it is. A name of the catalog is stored as the botanical one.
 #[component]
-fn PresetSelect(list: RwSignal<Vec<Preset>>, chosen: RwSignal<String>) -> impl IntoView {
+fn SpeciesForm(
+    path: String,
+    saved: Signal<Option<String>>,
+    list: RwSignal<Vec<Preset>>,
+    act: Act,
+) -> impl IntoView {
+    let draft = RwSignal::new(None::<String>);
+    let shown = move || {
+        draft.get().unwrap_or_else(|| {
+            let stored = saved.get().unwrap_or_default();
+            list.with(|l| species_name(l, &stored).0).unwrap_or(stored)
+        })
+    };
+    Effect::new(move |_| {
+        // What was typed is saved now, or somebody else changed it.
+        saved.track();
+        draft.set(None);
+    });
+    let save = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        let typed = shown();
+        let species = list.with_untracked(|l| {
+            l.iter()
+                .find(|p| p.is(&typed))
+                .map_or(typed.trim().to_owned(), |p| p.scientific_name.clone())
+        });
+        let species = (!species.is_empty()).then_some(species);
+        act.send(
+            Method::PATCH,
+            path.clone(),
+            Some(json!({"species": species})),
+        );
+    };
     view! {
-        <select on:change=move |e| chosen.set(event_target_value(&e))>
-            <option value="">{t("pl_no_preset")}</option>
-            {move || list.get().into_iter().map(|p| view! {
-                <option value=p.preset_id>{bounded(&p.display_name)}</option>
-            }).collect_view()}
-        </select>
+        <form class="controls species-form" on:submit=save>
+            <label>{t("pl_species")}" "
+                <input type="text" list="species-list" maxlength="120" prop:value=shown on:input=move |e| draft.set(Some(event_target_value(&e)))/>
+            </label>
+            <datalist id="species-list">
+                {move || list.get().into_iter().map(|p| view! { <option value=bounded(p.name(current()))>{p.scientific_name.clone()}</option> }).collect_view()}
+            </datalist>
+            <button type="submit" disabled=move || act.busy.get() || draft.with(Option::is_none)>{t("save")}</button>
+        </form>
     }
 }
 
@@ -388,18 +573,133 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
     };
 
     let list = presets();
-    let preset = RwSignal::new(String::new());
+    let species = Memo::new(move |_| live.data.with(|p| p.as_ref()?.species.clone()));
+    let preset = Memo::new(move |_| list.with(|l| species.with(|s| preset_of(l, s.as_deref()))));
     let applied = move || live.data.with(|p| p.as_ref()?.applied_preset_id.clone());
-    let apply = move |e: leptos::ev::SubmitEvent| {
-        e.prevent_default();
-        let chosen = preset.get_untracked();
-        if !chosen.is_empty() && sure(t("pl_preset_confirm")) {
+    // Starting values are numbers for soil moisture too, so they are offered
+    // only once this sensor was compared with this pot, and never set alone.
+    let calibrated = Memo::new(move |_| index.with(|i| i.as_ref().is_some_and(|i| i.ready)));
+    let apply = move |_| {
+        if let Some(chosen) = preset
+            .get_untracked()
+            .filter(|_| sure(t("pl_preset_confirm")))
+        {
             act.send(
                 Method::POST,
                 path("/apply-preset"),
                 Some(json!({"preset_id": chosen, "overwrite": true})),
             );
         }
+    };
+    let identity = move || {
+        let p = live.data.get()?;
+        let named = p
+            .species
+            .as_deref()
+            .map(|s| list.with(|l| species_name(l, s)));
+        let nodes: Vec<_> = p
+            .nodes()
+            .into_iter()
+            .map(|id| {
+                let title = nodes.data.with(|page| {
+                    page.as_ref().and_then(|page| {
+                        page.nodes
+                            .iter()
+                            .find(|n| n.node_id == id)
+                            .map(NodeInfo::title)
+                    })
+                });
+                let href = Route::Node(id.clone()).href();
+                view! { <a href=href>{title.unwrap_or(id)}</a>" " }
+            })
+            .collect();
+        let raw = p.moisture_index.as_ref();
+        let points = raw.map_or(0, |m| {
+            u8::from(m.needs_water_raw.is_some()) + u8::from(m.watered_raw.is_some())
+        });
+        let (tone, reference) = match (raw.is_some_and(|m| m.ready), points) {
+            (true, _) => ("good", "pl_cal_ready"),
+            (_, 0) => ("late", "pl_cal_none"),
+            _ => ("late", "pl_cal_half"),
+        };
+        Some(facts(vec![
+            (
+                "pl_species",
+                match named {
+                    Some((name, botanical)) => {
+                        view! { {name.map(|n| format!("{n}, "))}<i>{botanical}</i> }.into_any()
+                    }
+                    None => t("pl_no_species").into_any(),
+                },
+            ),
+            (
+                "h_nodes",
+                if nodes.is_empty() {
+                    t("pl_no_node").into_any()
+                } else {
+                    nodes.into_any()
+                },
+            ),
+            (
+                "pl_calibration",
+                view! { <b class=format!("badge state {tone}")>{t(reference)}</b> }.into_any(),
+            ),
+            (
+                "pl_auto",
+                if p.auto_watering_enabled {
+                    t("pl_is_on")
+                } else {
+                    t("pl_is_off")
+                }
+                .into_any(),
+            ),
+        ]))
+    };
+    // Charts start anew only when the plant gets another sensor.
+    let history = Memo::new(move |_| {
+        live.data.with(|p| {
+            let p = p.as_ref()?;
+            let first = p
+                .bindings
+                .iter()
+                .find(|b| b.role == "control")
+                .or(p.bindings.first());
+            let node = first.map(|b| b.node_id.clone())?;
+            let all: Vec<_> = p
+                .nodes()
+                .into_iter()
+                .filter(|n| p.bindings.iter().any(|b| b.node_id == *n))
+                .collect();
+            let wanted: Vec<_> = p
+                .bindings
+                .iter()
+                .map(|b| (b.node_id.clone(), b.sensor_id.clone(), b.kind.clone()))
+                .collect();
+            Some((node, all, wanted))
+        })
+    });
+    let chosen_node = RwSignal::new(None::<String>);
+    let charts = move || {
+        let Some((first, all, wanted)) = history.get() else {
+            return view! { <p class="muted">{t("pl_no_bindings")}</p> }.into_any();
+        };
+        let node = chosen_node
+            .get()
+            .filter(|n| all.contains(n))
+            .unwrap_or(first);
+        let wanted = wanted
+            .into_iter()
+            .filter(|w| w.0 == node)
+            .map(|w| (w.1, w.2))
+            .collect::<Vec<_>>();
+        let choice = (all.len() > 1).then(|| {
+            let options = all.into_iter().map(|n| {
+                let on = n == node;
+                view! { <option value=n.clone() selected=on>{n.clone()}</option> }
+            }).collect_view();
+            view! { <label>{t("node")}" "<select on:change=move |e| chosen_node.set(Some(event_target_value(&e)))>{options}</select></label> }
+        });
+        view! { {choice}<NodeHistory node=node.clone() wanted ctx/> }.into_any()
     };
     let remove = move |_| {
         if !sure(&msg!("pl_remove_confirm", bounded(&title.get_untracked()))) {
@@ -421,6 +721,12 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
         <h2 class="page-title">{move || bounded(&title.get())}</h2>
         {live.notice()}
         {act.alert()}
+        <Show when=move || known.get()>
+            <section class="panel block about identity">
+                {move || preset.with(|p| portrait(p.as_deref(), "large"))}
+                <div>{identity}</div>
+            </section>
+        </Show>
         {overview}
         <Show when=move || known.get()>
             <section class="panel block watering">
@@ -450,14 +756,21 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
             <section class="panel block settings">
                 <h2>{t("h_settings")}</h2>
                 <Rename path=base.get_value() id=id.get_value() saved done=move |()| live.reload()/>
-                <form class="controls" on:submit=apply>
-                    <label>{t("pl_preset")}" "<PresetSelect list chosen=preset/></label>
-                    <button type="submit" disabled=move || act.busy.get() || preset.with(String::is_empty)>{t("pl_apply")}</button>
-                    <small class="muted">{move || applied().map(|p| bounded(&p))}</small>
-                </form>
-                <p class="muted">{t("pl_preset_note")}</p>
+                <SpeciesForm path=base.get_value() saved=Signal::derive(move || species.get()) list act/>
+                <Show when=move || preset.with(Option::is_some)>
+                    <h3>{t("pl_start")}</h3>
+                    <p class="muted">{t("pl_preset_note")}</p>
+                    <Show when=move || calibrated.get() fallback=|| view! { <p class="note">{t("pl_start_locked")}</p> }>
+                        <p class="controls">
+                            <button id="apply-preset" on:click=apply disabled=act.busy>{t("pl_apply")}</button>
+                            {move || applied().map(|_| view! { <small class="muted">{t("pl_applied")}</small> })}
+                        </p>
+                    </Show>
+                </Show>
                 <p class="controls"><button class="danger" on:click=remove>{t("pl_remove")}</button></p>
             </section>
+            <section class="plant-history"><h2>{t("pl_history")}</h2>{charts}</section>
+            <Recent sieve=Sieve { plant: id.get_value(), ..Sieve::default() } ctx/>
         </Show>
     }
 }

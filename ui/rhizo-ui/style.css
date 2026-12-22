@@ -127,8 +127,8 @@ small { font-weight: 400; color: var(--muted) }
 
 .top, .status, .toolbar, .presets, .legend, .badges { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px }
 .top { padding: 12px 0; border-bottom: 1px solid var(--line) }
-.top b { display: flex; align-items: center; gap: 9px; font-size: 18px }
-.top h1 { margin: 0 auto 0 0; padding-left: 12px; border-left: 1px solid var(--line); font-size: 16px; font-weight: 500; color: var(--muted) }
+.top .brand { display: flex; align-items: center; gap: 9px; font-size: 16px; line-height: 1.15 }
+.brand small { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400 }
 .status { padding: 12px 0 }
 .contact { margin-left: auto; color: var(--muted); font-size: 13px }
 .contact b { color: var(--ink); font-variant-numeric: tabular-nums }
@@ -145,6 +145,7 @@ select, button, input {
   background: var(--control);
 }
 select { max-width: 70vw }
+input[type=checkbox] { min-height: 0; vertical-align: middle }
 button { cursor: pointer }
 button:hover:enabled { border-color: var(--strong) }
 button:disabled { opacity: .5; cursor: default }
@@ -332,12 +333,12 @@ textarea { padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px;
 .marker.episode::after { content: ""; position: absolute; bottom: -3px; left: 4px; right: 4px; border-bottom: 2px solid var(--tone) }
 /* Hardware pages. */
 a { color: var(--strong) }
-.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 }
 .tabs a { padding: 6px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px }
 .tabs a:hover { background: var(--note-wash) }
 .tabs a[aria-current] { color: var(--on-strong); background: var(--strong) }
 /* The pages of the devices, under the entry they belong to. */
-.tabs.sub { gap: 0 18px; padding: 0 12px }
+.tabs.sub { gap: 0 18px; padding: 0 2px; border-bottom: 1px solid var(--line) }
 .tabs.sub a { padding: 8px 2px 6px; border-bottom: 2px solid transparent; border-radius: 0 }
 .tabs.sub a[aria-current] { color: var(--ink); font-weight: 600; background: none; border-color: var(--strong) }
 .page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 12px; font-size: 22px; overflow-wrap: anywhere }
@@ -362,6 +363,7 @@ a { color: var(--strong) }
 .problems li { padding: 5px 0; overflow-wrap: anywhere }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px }
 .controls input[type=number] { width: 7em }
+.page-title + .muted { margin: -6px 0 12px }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px }
 .filters input { flex: 1 1 260px; min-width: 0 }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px }
@@ -373,9 +375,9 @@ a { color: var(--strong) }
 .reading { display: block }
 /* Connection diagram. Every box takes a row of the same height, so the lines
    beside them need no measuring. */
-.topology { --row: 134px; --tone: var(--muted); display: grid; align-items: center; height: calc(var(--rows) * var(--row)); grid-template: "left from node to right" 100% / minmax(0, 1fr) 70px minmax(0, 240px) 70px minmax(0, 1fr) }
-.topology.one { grid-template: "node to right" 100% / minmax(0, 250px) 90px minmax(0, 380px) }
-.topology.compact { --row: 74px }
+.topology { --row: 164px; --tone: var(--muted); display: grid; align-items: center; height: calc(var(--rows) * var(--row)); grid-template: "left from node to right" 100% / minmax(0, 1fr) 60px minmax(0, 290px) 60px minmax(0, 1fr) }
+.topology.one { grid-template: "node to right" 100% / minmax(0, 330px) 90px minmax(0, 420px) }
+.topology.compact { --row: 84px }
 .topology.one:not(.compact) { min-height: 150px }
 .topology.compact.one { min-height: 90px }
 .topology > .node { grid-area: node }
@@ -398,7 +400,8 @@ a { color: var(--strong) }
 .spot, .spot > div { display: flex; gap: 2px; min-width: 0 }
 .spot > div, .spot.hub { flex-direction: column; justify-content: center }
 .spot { align-items: center; gap: 12px; box-sizing: border-box; padding: 6px 12px; overflow: hidden; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tone, var(--line)); border-radius: 10px; text-decoration: none; font-size: 14px }
-.spot > div > *, .spot.hub > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.spot > div > *, .spot.hub > * { max-width: 100%; overflow: hidden; overflow-wrap: anywhere }
+.spot > div > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25 }
 .spot small { color: var(--muted); font-size: 12px }
 .spot span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
 a.spot:hover { background: var(--note-wash) }
@@ -422,9 +425,15 @@ a.spot:hover { background: var(--note-wash) }
 .compact .photo, .branches .photo { width: 52px; height: 52px; padding: 4px }
 .zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 8px }
 .zoom button { min-width: 38px }
+.zoom output { min-width: 48px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums }
+.zoom .screen { margin-left: 6px }
 /* The pictures are made for a dark ground, in both themes. */
-.canvas { overflow: auto; max-height: 78vh; background: var(--bench); border: 1px solid var(--line); border-radius: 10px }
-.canvas svg { display: block; width: max(calc(100% * var(--zoom)), calc(860px * var(--zoom))); height: auto }
+.canvas { overflow: auto; max-height: 78vh; background: var(--bench); border: 1px solid var(--line); border-radius: 10px; cursor: grab }
+.canvas:active { cursor: grabbing }
+.canvas svg { display: block; width: 100%; height: auto; margin: 0 auto; user-select: none }
+.viewer.full { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; padding: 8px 12px 12px; background: var(--page) }
+.viewer.full .zoom { margin: 0 0 8px }
+.viewer.full .canvas { flex: 1; max-height: none; min-height: 0; display: grid; align-content: safe center }
 .canvas a { cursor: pointer }
 .canvas text { fill: #eef5ff; text-anchor: middle; font-size: 32px; paint-order: stroke; stroke: var(--bench); stroke-width: 8px; stroke-linejoin: round }
 .canvas .name { font-weight: 650 }
@@ -455,9 +464,10 @@ a.spot:hover { background: var(--note-wash) }
 .contacts ul { margin: 0; padding: 0; list-style: none }
 .compare { margin-top: 10px }
 .compare .differs td { background: var(--warn-wash) }
-#stop-all { float: right; margin-top: -42px; border-color: var(--bad) }
+#stop-all { margin-left: auto; border-color: var(--bad); font-weight: 600 }
 .stop-result .note.bad { color: var(--bad); background: var(--bad-wash); font-weight: 600 }
-.stop-result .note { margin: 8px 0 }
+.stop-result:not(:empty) { flex-basis: 100% }
+.stop-result .note { margin: 2px 0 }
 .wires { display: grid; align-content: center; gap: 6px; font-size: 12px }
 .wires li { display: flex; align-items: center; gap: 6px; --wire: var(--c-ec) }
 .wires .power { --wire: var(--bad) }
@@ -465,12 +475,59 @@ a.spot:hover { background: var(--note-wash) }
 .wires i { flex: 1; min-width: 20px; border-top: 3px solid var(--wire); box-shadow: 0 0 0 1px var(--line) }
 .wires code { font-size: 12px }
 
+.flow { display: flex; align-items: center; gap: 10px; margin: 0 0 12px !important; color: var(--muted); font-size: 13px }
+.flow i { font-style: normal }
+.branches .node::after, .branches .leaves:not(:empty)::after { content: ""; position: absolute; top: 50%; border: 5px solid transparent; border-left-color: var(--muted); transform: translateY(-50%) }
+.branches .node::after { right: calc(100% - 1px) }
+.branches .leaves:not(:empty)::after { right: calc(100% - 4px) }
+/* Hardware catalog and plant catalog. */
+.shelf h2 { margin: 18px 0 8px; font-size: 16px }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px }
+.item { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px 12px; color: var(--ink); text-align: left; text-decoration: none; overflow-wrap: anywhere }
+.item .badge { white-space: normal }
+.item:hover { border-color: var(--strong) }
+.item small { color: var(--muted); font-size: 12px }
+.item > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
+.tags, .counts { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px }
+.tags code { padding: 1px 6px; border-radius: 6px; background: var(--note-wash) }
+.counts { margin-top: auto }
+.shot, .large, .thumb { flex: none; box-sizing: border-box; object-fit: contain; border-radius: 8px }
+.shot { width: 100%; height: 130px; padding: 8px; background: var(--bench) }
+.large { width: 260px; height: 260px; padding: 12px; background: var(--bench) }
+.thumb { width: 44px; height: 44px }
+.none { display: grid; place-items: center; color: var(--muted); background: var(--note-wash); font-size: 30px }
+.none svg { width: 45%; max-width: 72px; fill: none; stroke: currentColor; stroke-width: 1.2 }
+.species .shot { height: 150px; padding: 0; object-fit: cover }
+:is(.identity, .new-plant-form) .large { width: 180px; height: 180px; padding: 0; object-fit: cover }
+.about { display: flex; flex-wrap: wrap; gap: 14px 22px }
+.about > div { flex: 1 1 320px; min-width: 0 }
+.about p { margin: 0 0 8px }
+.about ul { margin: 4px 0 12px; padding-left: 18px }
+.who-plant { display: flex; align-items: center; gap: 10px }
+.button { display: inline-block; padding: 7px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none }
+.add-plant { margin-left: auto }
+.steps, .plain-list { margin: 0; padding: 0; list-style: none; font-size: 14px }
+.steps li, .plain-list li { padding: 4px 0 }
+.steps .off { color: var(--muted) }
+.care ul { margin: 4px 0; padding-left: 18px; font-size: 14px }
+.plant-history > h2 { margin: 18px 0 0; font-size: 16px }
+.plant-history { margin-bottom: 12px }
+/* Activity log. */
+.did { font-weight: 600 }
+.log summary { color: var(--muted); font-size: 12px; font-weight: 400 }
+.log pre { max-width: 60ch; margin: 4px 0; padding: 8px 10px; border-radius: 8px; background: var(--note-wash); font-size: 12px; white-space: pre-wrap }
+.about-list { display: flex; flex-wrap: wrap; gap: 2px 8px }
+.badge.who.error { color: var(--bad); background: var(--bad-wash) }
+.badge.who.user { color: var(--on-strong); background: var(--strong) }
+.system { margin-top: 12px }
+.system h3 { margin: 14px 0 6px; font-size: 14px }
+.system details { margin-top: 14px }
+.system ul { font-size: 13px }
+
 footer { margin-top: 18px }
 
 @media (max-width: 720px) {
   main { padding: 0 12px 20px }
-  .top h1 { display: none }
-  .top b { margin-right: auto }
   .contact, .export, .add { margin-left: 0 }
   .event-form form { grid-template-columns: 1fr }
   .events li { flex-wrap: wrap }
@@ -487,7 +544,16 @@ footer { margin-top: 18px }
   .topology li::before { content: ""; position: absolute; left: -10px; top: 0; bottom: 0; border-left: 2px solid var(--line) }
   .topology li::after { content: ""; position: absolute; left: -10px; top: calc(50% + 5px); width: 10px; border-top: 2px solid var(--line) }
   .topology ul:last-child li:last-child::before { bottom: calc(50% - 6px) }
-  #stop-all { float: none; display: block; width: 100%; margin: 8px 0 }
+  /* The name and the stop on one line, the pages below on a line that slides. */
+  .top .tabs { order: 3; flex-basis: 100% }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+  .tabs a { flex: none }
+  .top .tabs { justify-content: space-between; gap: 0 }
+  .top .tabs a { padding: 7px 6px; font-size: 13px }
+  .items { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px }
+  .species .shot { height: 110px }
+  .large { width: 200px; height: 200px }
+  .list td:empty { display: none }
   .branches > li { grid-template-columns: 1fr; gap: 8px }
   .branches > li:last-child::before { height: 40px }
   .branches .leaves::before { display: none }

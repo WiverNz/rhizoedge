@@ -9,12 +9,12 @@ struct Pin {
     at: [f64; 2],
 }
 
-fn text(value: &Value) -> String {
+pub(crate) fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
 /// Bench Wiring stores a text in one language or in several.
-fn texts(value: &Value) -> Texts {
+pub(crate) fn texts(value: &Value) -> Texts {
     match value {
         Value::String(one) => Texts::from([("en".to_owned(), one.clone())]),
         Value::Object(many) => many

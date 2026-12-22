@@ -60,6 +60,7 @@ fn summary_json(preset: &PlantPreset) -> serde_json::Value {
     serde_json::json!({
         "preset_id": preset.preset_id,
         "display_name": preset.display_name,
+        "names": preset.names,
         "scientific_name": preset.scientific_name,
         "synonyms": preset.synonyms,
         "dose_class": preset.dose_class,

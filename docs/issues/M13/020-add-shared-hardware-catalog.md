@@ -55,3 +55,9 @@ cargo test --manifest-path firmware/node-app/Cargo.toml
 docs/hardware/catalog.json
 firmware/node-app/src/sensors.rs
 ```
+
+## Progress, 2026-12-22
+
+The catalog now holds the whole inventory with category, support status, driver and
+evidence, and has [its own pages](../../architecture/hardware-manifest.md#hardware-catalog)
+in the interface. Descriptions, pins and limits stay in Bench Wiring.

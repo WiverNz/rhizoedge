@@ -139,6 +139,8 @@ CREATE TABLE component_names (node_id TEXT NOT NULL REFERENCES nodes(node_id), c
 -- that something is connected. `checked_at`: when the source last had the same.
 CREATE TABLE node_wiring (node_id TEXT PRIMARY KEY REFERENCES nodes(node_id), revision TEXT NOT NULL, wiring_json TEXT NOT NULL, synced_at INTEGER NOT NULL, checked_at INTEGER NOT NULL, problem TEXT);
 CREATE TABLE part_pictures (bench_type TEXT PRIMARY KEY, version TEXT NOT NULL, view_box TEXT NOT NULL, svg TEXT NOT NULL);
+-- What Bench Wiring says about a type of part, for the hardware catalog.
+CREATE TABLE part_details (bench_type TEXT PRIMARY KEY, version TEXT NOT NULL, details_json TEXT NOT NULL);
 -- Every change asked for through the API, refused ones included (api/audit.rs).
 -- `status` stays NULL when no answer was sent, so the outcome is unknown. There
 -- are no users yet: `source` is the page or program that asked, not a person.

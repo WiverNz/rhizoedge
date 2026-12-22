@@ -10,6 +10,17 @@ use axum::{
 };
 use chrono::{SecondsFormat, TimeZone, Utc};
 
+/// What this program was built from, for the page about the system.
+#[must_use]
+pub fn build() -> serde_json::Value {
+    serde_json::json!({
+        "version": env!("RHIZO_BUILD_VERSION"),
+        "debug": cfg!(debug_assertions),
+        "protocol_version": rhizo_mqtt_contract::PROTOCOL_VERSION,
+        "platform": format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
+    })
+}
+
 /// The documented error envelope.
 #[must_use]
 pub fn error(status: StatusCode, code: &str, message: &str) -> Response {

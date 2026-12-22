@@ -79,10 +79,109 @@ pub struct Presets {
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Preset {
     pub preset_id: String,
+    /// In English.
     pub display_name: String,
+    #[serde(default)]
+    pub names: BTreeMap<String, String>,
+    pub scientific_name: String,
+    #[serde(default)]
+    pub synonyms: Vec<String>,
+}
+/// One entry with its values and where they come from.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Species {
+    pub provenance: Provenance,
+    pub measurements: Vec<Preference>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Provenance {
+    pub source: String,
+    pub source_ref: String,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Preference {
+    pub kind: String,
+    pub target_low: Claim,
+    pub target_high: Claim,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Claim {
+    pub value: f64,
+    pub provenance: String,
+    pub units: Option<String>,
+    pub source_ref: Option<String>,
+}
+
+impl Preset {
+    pub fn name(&self, language: &str) -> &str {
+        self.names.get(language).unwrap_or(&self.display_name)
+    }
+    /// Whether every word is somewhere in its names, in any language.
+    pub fn matches(&self, text: &str) -> bool {
+        let names = [&self.display_name, &self.scientific_name];
+        let names = names
+            .into_iter()
+            .chain(self.names.values())
+            .chain(&self.synonyms);
+        let all = names
+            .map(|n| n.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ");
+        text.to_lowercase()
+            .split_whitespace()
+            .all(|w| all.contains(w))
+    }
+    /// Whether this is what a person wrote as the species of a plant.
+    pub fn is(&self, species: &str) -> bool {
+        let same = |n: &String| n.to_lowercase() == species.trim().to_lowercase();
+        same(&self.scientific_name) || same(&self.display_name) || self.names.values().any(same)
+    }
+}
+
+impl Species {
+    /// Ranges that a source gives for the place of the plant, as (kind, text,
+    /// source). Soil moisture is left out: such a number means nothing for a
+    /// sensor and a soil that were never compared.
+    pub fn climate(&self) -> Vec<(String, String, String)> {
+        let sourced = |p: &&Preference| {
+            p.kind != "soil_moisture"
+                && [&p.target_low, &p.target_high]
+                    .iter()
+                    .all(|c| c.provenance == "source_fact")
+        };
+        self.measurements
+            .iter()
+            .filter(sourced)
+            .map(|p| {
+                let n = |v: f64| crate::i18n::decimal(v.to_string());
+                let unit = p.target_low.units.as_deref().unwrap_or_default();
+                let unit = crate::measurements::unit_label(unit);
+                let text = format!(
+                    "{} - {} {unit}",
+                    n(p.target_low.value),
+                    n(p.target_high.value)
+                );
+                (
+                    kind_name(&p.kind),
+                    text,
+                    p.target_low.source_ref.clone().unwrap_or_default(),
+                )
+            })
+            .collect()
+    }
 }
 
 impl PlantInfo {
+    /// Its Nodes, each once.
+    pub fn nodes(&self) -> Vec<String> {
+        let sensors = self.bindings.iter().map(|b| b.node_id.clone());
+        let mut all: Vec<_> = sensors
+            .chain(self.actuator.iter().map(|a| a.node_id.clone()))
+            .collect();
+        all.sort();
+        all.dedup();
+        all
+    }
     pub fn title(&self) -> String {
         label(Some(&self.name), &self.plant_id)
     }
@@ -168,6 +267,39 @@ mod tests {
             ]
         }))
         .unwrap()
+    }
+
+    fn preset() -> Preset {
+        serde_json::from_value(json!({"preset_id": "aloe-vera", "display_name": "Aloe vera",
+            "names": {"ru": "Алоэ вера"}, "scientific_name": "Aloe barbadensis", "synonyms": ["true aloe"]}))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_plant_is_found_by_any_of_its_names() {
+        let p = preset();
+        for text in ["алоэ", "ALOE", "barbadensis", "true", "вера aloe", ""] {
+            assert!(p.matches(text), "{text}");
+        }
+        assert!(!p.matches("rose"));
+        assert!(p.is("aloe barbadensis ") && p.is("алоэ вера") && !p.is("aloe"));
+        assert_eq!((p.name("ru"), p.name("de")), ("Алоэ вера", "Aloe vera"));
+    }
+
+    /// Soil moisture and guesses of this project never look like advice.
+    #[test]
+    fn only_sourced_ranges_are_shown() {
+        let claim = |v: f64, sure: &str| json!({"value": v, "provenance": sure, "units": "degC", "source_ref": "RHS"});
+        let row = |kind: &str, sure: &str| json!({"kind": kind, "target_low": claim(18., sure), "target_high": claim(27., sure)});
+        let species: Species = serde_json::from_value(json!({
+            "provenance": {"source": "x", "source_ref": "y"},
+            "measurements": [row("soil_moisture", "source_fact"), row("ambient_temperature", "source_fact"),
+                row("ambient_humidity", "rhizo_default")]
+        }))
+        .unwrap();
+        let shown = species.climate();
+        assert_eq!(shown.len(), 1);
+        assert!(shown[0].1.starts_with("18 - 27"), "{}", shown[0].1);
     }
 
     #[test]

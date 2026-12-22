@@ -9,6 +9,7 @@
 //! checks again for itself: hiding a button is not a safety measure.
 //!
 //! Each Node is one row of three bounded queries, whatever the number of Nodes.
+use super::catalog::{entry as catalog, reportable};
 use super::{ApiState, support::error, support::storage_error, support::timestamp};
 use crate::node::connectivity::{self, State as Connectivity};
 use axum::{
@@ -22,7 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::Row as _;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 use std::time::Instant;
 
 /// RSSI at which a link is likely to drop messages.
@@ -31,32 +32,6 @@ const WEAK_SIGNAL_DBM: i64 = -80;
 const COMMANDS_BEFORE_MANIFEST: [&str; 4] = ["water", "tare", "calibrate", "light"];
 /// Kinds that come from a contact or an output, where nothing answers.
 const SILENT_KINDS: [&str; 4] = ["tank_level", "tank_high", "leak_state", "light_output"];
-
-/// The hardware catalog of the repository, by board and by model.
-static CATALOG: LazyLock<(Value, HashMap<String, Value>)> = LazyLock::new(|| {
-    let catalog: Value =
-        serde_json::from_str(include_str!("../../../../docs/hardware/catalog.json"))
-            .unwrap_or(Value::Null);
-    let mut by_key = HashMap::new();
-    for (list, key) in [("boards", "board"), ("components", "model")] {
-        for entry in catalog[list].as_array().into_iter().flatten() {
-            by_key.insert(
-                format!("{key}:{}", entry[key].as_str().unwrap_or_default()),
-                entry.clone(),
-            );
-        }
-    }
-    (catalog, by_key)
-});
-
-fn catalog(key: &str, name: Option<&str>) -> Option<&'static Value> {
-    CATALOG.1.get(&format!("{key}:{}", name?))
-}
-
-/// `GET /hardware/catalog`.
-pub async fn get_catalog() -> Response {
-    Json(&CATALOG.0).into_response()
-}
 
 /// When this process started to serve.
 pub(super) fn started() -> Instant {
@@ -573,6 +548,14 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
     })
 }
 
+/// Every Node as `GET /hardware/nodes` describes it.
+pub(super) async fn all(state: &ApiState) -> Result<Vec<Value>, sqlx::Error> {
+    let now = state.clock.now().timestamp_millis();
+    let raw = load(&state.db, None).await?;
+    let nodes = raw.iter().map(|r| describe(r, now, &state.commander));
+    Ok(nodes.collect())
+}
+
 /// Filters of `GET /hardware/nodes`.
 #[derive(Deserialize)]
 pub struct ListQuery {
@@ -704,11 +687,7 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
     let now = state.clock.now().timestamp_millis();
     let mut node = describe(raw, now, &state.commander);
     node["as_of"] = json!(timestamp(now));
-    let known = |kind: &str| {
-        let parts = CATALOG.0["components"].as_array();
-        parts.is_some_and(|parts| parts.iter().any(|p| p["bench_type"] == kind))
-    };
-    let Ok(wiring) = super::wiring::of(&state, &node, known).await else {
+    let Ok(wiring) = super::wiring::of(&state, &node, reportable).await else {
         return storage_error();
     };
     node["wiring"] = wiring;
@@ -873,7 +852,7 @@ pub async fn hub_status(State(state): State<ApiState>) -> Response {
     problems.sort_by_key(|p| p["severity"] != "error");
     problems.truncate(50);
     Json(json!({
-        "as_of": timestamp(now), "hub": hub, "state": own, "uptime_seconds": started().elapsed().as_secs(),
+        "as_of": timestamp(now), "hub": hub, "build": super::support::build(), "state": own, "uptime_seconds": started().elapsed().as_secs(),
         "mqtt": {"connected": connected},
         "database": {"used_bytes": used},
         "disk": {"free_bytes": disk.map(|d| d.0), "total_bytes": disk.map(|d| d.1), "ok": disk_ok},
@@ -1433,26 +1412,5 @@ mod tests {
         }
         let (_, node) = api.get(&format!("{LIST}/node-01")).await;
         assert_eq!(node["telemetry_interval_seconds"], 30);
-    }
-
-    #[test]
-    fn the_catalog_has_unique_keys_and_known_words() {
-        let entries = CATALOG.0["components"].as_array().unwrap();
-        assert_eq!(
-            CATALOG.1.len(),
-            entries.len() + CATALOG.0["boards"].as_array().unwrap().len()
-        );
-        for entry in entries {
-            let evidence: Evidence = serde_json::from_value(entry["presence"].clone()).unwrap();
-            assert_ne!(evidence, Evidence::Unknown, "{entry}");
-            for kind in entry["kinds"].as_array().unwrap() {
-                let known: rhizo_mqtt_contract::payload::MeasurementKind =
-                    serde_json::from_value(kind.clone()).unwrap();
-                assert!(
-                    known.spec().is_some() || entry["class"] == "actuator",
-                    "{kind}"
-                );
-            }
-        }
     }
 }

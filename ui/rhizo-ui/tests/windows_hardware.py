@@ -88,6 +88,17 @@ class Pages:
         self.page.wait_for_timeout(300)
         self.page.screenshot(path=str(self.shots / f"{name}.png"), full_page=True)
 
+    def prefer(self, name, value):
+        """The settings of this browser live on one page. Comes back afterwards."""
+        back = self.page.evaluate("location.hash")
+        self.go("settings")
+        self.page.locator(f"#{name}").select_option(value)
+        self.page.evaluate("hash => { location.hash = hash || '#/' }", back)
+
+    def fits(self, name):
+        wide = self.page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        assert wide <= 0, f"{name} is {wide} px too wide"
+
     def row(self, node):
         return self.page.locator(".list tbody tr").filter(has=self.page.locator(f"a[href$='/nodes/{node}']"))
 
@@ -154,11 +165,11 @@ def diagrams(p):
     # One level of the menu is about the devices, and only their pages show it.
     tabs = page.locator(".tabs").first.locator("a")
     p.go("")
-    expect(tabs).to_have_text(["Telemetry", "Plants", "Devices", "Settings"])
+    expect(tabs).to_have_text(["Telemetry", "Plants", "Devices", "Activity", "Settings"])
     expect(page.locator(".tabs.sub")).to_have_count(0)
     tabs.nth(2).click()
     below = page.locator(".tabs.sub a")
-    expect(below).to_have_text(["Hub overview", "Nodes", "Diagram", "Firmware"])
+    expect(below).to_have_text(["Hub overview", "Nodes", "Diagram", "Hardware catalog", "Firmware"])
     expect(page.locator(".tabs.sub [aria-current]")).to_have_text("Hub overview")
     below.nth(2).click()
     expect(page.locator(".tabs [aria-current]")).to_have_text(["Devices", "Diagram"])
@@ -196,15 +207,46 @@ def diagrams(p):
     p.shot("21-diagram-wires")
 
     canvas = page.locator(".canvas svg")
-    before = canvas.bounding_box()["width"]
+    shown = page.locator(".zoom output")
+    whole = shown.inner_text()
+    before = canvas.bounding_box()
     page.get_by_role("button", name="Zoom in").click()
     page.get_by_role("button", name="Zoom in").click()
-    expect(page.locator(".zoom .fit")).to_have_text("200%")
-    assert abs(canvas.bounding_box()["width"] / before - 2) < 0.05
+    expect(shown).not_to_have_text(whole)
+    after, larger = canvas.bounding_box(), shown.inner_text()
+    assert abs(after["width"] / before["width"] - 1.25 ** 2) < 0.03, (before, after)
+    assert abs(after["width"] / after["height"] - before["width"] / before["height"]) < 0.02, "stretched"
+    # A refresh does not undo the zoom.
     page.wait_for_timeout(6000)
-    expect(page.locator(".zoom .fit")).to_have_text("200%")
+    expect(shown).to_have_text(larger)
     page.locator(".zoom .fit").click()
-    expect(page.locator(".zoom .fit")).to_have_text("100%")
+    expect(shown).to_have_text(whole)
+
+    # The wheel zooms at the pointer, the mouse drags, and a drag opens nothing.
+    frame = page.locator(".canvas")
+    page.locator(".viewer").scroll_into_view_if_needed()
+    spot = frame.bounding_box()
+    middle = (spot["x"] + spot["width"] / 2, spot["y"] + min(spot["height"], 300) / 2)
+    page.mouse.move(*middle)
+    for _ in range(4):
+        page.mouse.wheel(0, -120)
+    expect(shown).not_to_have_text(whole)
+    left = frame.evaluate("e => e.scrollLeft")
+    address = page.url
+    page.mouse.down()
+    page.mouse.move(middle[0] - 120, middle[1], steps=6)
+    page.mouse.up()
+    assert abs(frame.evaluate("e => e.scrollLeft") - left - 120) < 3
+    assert page.url == address
+    page.locator(".zoom .screen").click()
+    expect(page.locator(".viewer.full")).to_be_visible()
+    page.wait_for_timeout(500)
+    big = page.locator(".viewer.full").bounding_box()
+    assert big["width"] >= page.evaluate("innerWidth") - 1 and big["height"] >= page.evaluate("innerHeight") - 1, big
+    page.screenshot(path=str(p.shots / "36-diagram-full.png"))
+    page.locator(".zoom .screen").click()
+    expect(page.locator(".viewer.full")).to_have_count(0)
+    page.locator(".zoom .fit").click()
 
     # A saved drawing appears by itself. Another model in it is a fault of the
     # drawing or of the Node, and a lost source takes nothing away.
@@ -274,7 +316,7 @@ def diagrams(p):
 
     for code in ("ru", "de", "es", "en"):
         words = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
-        page.locator("#language").select_option(code)
+        p.prefer("language", code)
         for path, word in (("hardware/diagram", "d_diagram"), ("hardware/nodes/node-soil/diagram", "d_wires")):
             p.go(path)
             expect(page.locator("main")).to_contain_text(words[word])
@@ -283,7 +325,7 @@ def diagrams(p):
             assert not re.search(r"\b(h|d)_[a-z]", text), "an untranslated key"
             if code == "ru":
                 p.shot("26-ru-" + word)
-    page.locator("#theme").select_option("dark")
+    p.prefer("theme", "dark")
     p.shot("27-diagram-dark")
     p.go("hardware/nodes/node-pump/diagram")
     expect(box).to_have_count(9)
@@ -298,7 +340,7 @@ def diagrams(p):
         assert wide <= 0, f"{path} is {wide} px too wide"
         p.shot(name)
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.locator("#theme").select_option("light")
+    p.prefer("theme", "light")
     step("diagrams in four languages, dark and on a phone")
 
 
@@ -369,8 +411,9 @@ def names_and_settings(p):
     page.locator("form.rename input").fill("Home")
     page.locator("form.rename button").click()
     expect(page.locator("h2.page-title")).to_contain_text("Home")
-    expect(page.locator(".top small")).to_contain_text("Home")
-    expect(page.locator(".changes")).to_contain_text("this dashboard")
+    expect(page.locator(".top .brand small")).to_have_text("Home")
+    expect(page.locator(".changes .did").first).to_have_text("Hub renamed")
+    expect(page.locator(".changes")).not_to_contain_text(re.compile(r"PATCH|/api/v1"), use_inner_text=True)
     step("names of Hub, Node and Component, the interval, and typing survives telemetry")
 
 
@@ -470,12 +513,12 @@ def pump(p):
     wait("the Hub", lambda: "unconfirmed_dose" in reasons())
     do("kill-pump")
     p.go(plant_page)
-    expect(page.locator(".watering")).to_contain_text("the Node never said what happened", timeout=SLOW)
-    expect(page.locator(".watering form")).to_have_count(0)
+    expect(page.locator("section.watering")).to_contain_text("the Node never said what happened", timeout=SLOW)
+    expect(page.locator("section.watering form")).to_have_count(0)
     p.shot("05b-unconfirmed")
     page.get_by_role("button", name="I checked the pot").click()
     wait("the confirmation", lambda: "unconfirmed_dose" not in reasons())
-    expect(page.locator(".watering")).not_to_contain_text("the Node never said what happened")
+    expect(page.locator("section.watering")).not_to_contain_text("the Node never said what happened")
     do("start-pump")
     wait("the Node", lambda: api("GET", "/hardware/nodes/node-pump")["state"] == "online")
     step("an unanswered dose blocks across a restart of the Hub until a person confirms")
@@ -500,9 +543,21 @@ def plants(p):
     page.locator(".tabs").get_by_role("link", name="Plants").click()
     for name in ("Basil", "Mint"):
         p.go("plants")
+        page.locator(".add-plant").click()
         form = page.locator("form.new-plant")
-        form.locator("input").fill(name)
-        form.get_by_role("button").click()
+        expect(page.locator(".item.species")).to_have_count(23)
+        if name == "Basil":
+            # Found by its Russian name too, and shown before anything is stored.
+            page.get_by_role("searchbox").fill("базилик")
+            expect(page.locator(".item.species")).to_have_count(2)
+            page.locator(".item.species").first.click()
+            expect(form.locator("input").nth(1)).to_have_value("Ocimum basilicum")
+            expect(page.locator(".new-plant-form")).to_contain_text("Basil")
+        else:
+            page.locator(".item.species.own").click()
+            expect(form.locator("input").nth(1)).to_have_value("")
+        form.locator("input").first.fill(name)
+        form.locator("[type=submit]").click()
         expect(page.locator("h2.page-title")).to_have_text(name)
         bind = page.locator("form.bind")
         option = bind.locator("select").first.locator("option", has_text=re.compile("Twins.*(left|right).*Moisture"))
@@ -520,12 +575,20 @@ def plants(p):
     page.locator("form.bind").get_by_role("button", name="Save").click()
     expect(page.locator(".bindings tbody")).to_contain_text("left")
     expect(page.locator(".bindings tbody tr")).to_have_count(1)
-    expect(page.locator(".watering")).to_contain_text("This plant has no pump.")
+    expect(page.locator("section.watering")).to_contain_text("This plant has no pump.")
     page.get_by_role("button", name='Save as "needs water"').click()
-    expect(page.locator(".reference")).to_contain_text(re.compile(r"Needs water\s*\d"), timeout=SLOW)
-    page.locator(".settings form").nth(1).locator("select").select_option(index=1)
-    page.get_by_role("button", name="Apply").click()
-    wait("the plant type", lambda: any(x["applied_preset_id"] for x in api("GET", "/plants")["plants"]))
+    expect(page.locator("section.reference")).to_contain_text(re.compile(r"Needs water\s*\d"), timeout=SLOW)
+    # The kind alone sets no limit and no watering, and the numbers for soil
+    # stay locked until the sensor was compared with this pot.
+    page.locator(".species-form input").fill("Spearmint")
+    page.locator(".species-form button").click()
+    expect(page.locator(".identity")).to_contain_text("Mentha spicata")
+    expect(page.locator(".settings")).to_contain_text("Starting values")
+    expect(page.locator("#apply-preset")).to_have_count(0)
+    mint = next(x for x in api("GET", "/plants")["plants"] if x["name"] == "Mint")
+    assert mint["species"] == "Mentha spicata" and not mint["applied_preset_id"], mint
+    assert not mint.get("auto_water") and not mint.get("automatic_watering_enabled"), mint
+    p.shot("37-plant-species")
     page.locator("form.rename input").fill("Peppermint")
     page.locator("form.rename button").click()
     expect(page.locator("h2.page-title")).to_have_text("Peppermint")
@@ -542,8 +605,8 @@ def plants(p):
     # A pump that nobody released: the page says why, and the Hub refuses too.
     api("PUT", "/plants/test-plant/bindings/actuator", {"node_id": "node-twins", "actuator_id": "pump-0"})
     p.go("plants/test-plant")
-    expect(page.locator(".watering")).to_contain_text("M11-001", timeout=SLOW)
-    expect(page.locator(".watering form")).to_have_count(0)
+    expect(page.locator("section.watering")).to_contain_text("M11-001", timeout=SLOW)
+    expect(page.locator("section.watering form")).to_have_count(0)
     code = page.evaluate("""async () => (await fetch('/api/v1/nodes/node-twins/config', {method: 'PUT',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify({telemetry_interval_seconds: 10,
         pump: {ml_per_second: 1, enabled: true}, tank: {min_percent: 15}})})).status""")
@@ -560,6 +623,11 @@ def plants(p):
     p.go("settings")
     expect(page.locator("#zone")).to_have_count(1)
     expect(page.locator("#storage")).to_be_visible()
+    system = page.locator(".system")
+    expect(system).to_contain_text("Protocol version")
+    status = api("GET", "/hub/status")
+    expect(system).to_contain_text(status["build"]["version"])
+    expect(page.locator(".top")).not_to_contain_text(status["build"]["version"])
     p.shot("05e-settings")
     step("sleep is offered only by a Node that limits it, and the settings page")
 
@@ -624,6 +692,79 @@ def stop_all(p):
     step("one button stops the pumps of all Nodes and says when it could not")
 
 
+def catalog(p):
+    """Every known part, one page for each, with and without Bench Wiring."""
+    page = p.page
+    items = api("GET", "/hardware/catalog")["items"]
+    p.go("hardware/catalog")
+    cards = page.locator(".item")
+    expect(cards).to_have_count(len(items))
+    pico = cards.filter(has_text="Pico 2 W")
+    expect(pico).not_to_contain_text("Checked on real hardware")
+    expect(cards.filter(has_text="SEN0601")).to_contain_text("Checked on real hardware")
+    p.shot("40-catalog")
+    page.get_by_role("searchbox").fill("sht45")
+    expect(cards).to_have_count(1)
+    page.get_by_role("searchbox").fill("")
+    page.locator("#category").select_option("pumps")
+    expect(cards).to_have_count(sum(i["entry"]["category"] == "pumps" for i in items))
+    page.locator("#category").select_option("")
+    page.locator("#maker").select_option("DFRobot")
+    expect(cards).to_have_count(sum(i["entry"].get("manufacturer") == "DFRobot" for i in items))
+    page.locator("#maker").select_option("")
+    page.locator("#support").select_option("hardware_verified")
+    expect(cards).to_have_count(sum("hardware_verified" in i["entry"].get("support", []) for i in items))
+    page.locator("#support").select_option("")
+    page.locator("#used").check()
+    expect(cards.filter(has_text="SEN0601")).to_be_visible()
+    assert cards.count() < len(items)
+    page.locator("#used").uncheck()
+    # The descriptions come from Bench Wiring. Without them the page says so.
+    cards.filter(has_text="SEN0601").click()
+    expect(page.locator("h2.page-title")).to_contain_text("DFRobot SEN0601")
+    expect(page.locator("main")).to_contain_text("Window sill")
+    expect(page.locator(".support")).to_contain_text("firmware/node-app/src/sensors.rs")
+    expect(page.locator("main")).to_contain_text("no data")
+    p.shot("41-part-without-details")
+    p.go("hardware/catalog/no-such-part")
+    expect(page.locator("main .note, main .banner, main [role=alert]").first).to_be_visible()
+    step("the hardware catalog: filters, status, a page without details and an unknown part")
+
+
+def activity(p):
+    page = p.page
+    p.go("hardware")
+    page.locator(".tabs").get_by_role("link", name="Activity").click()
+    rows = page.locator(".log tbody tr")
+    expect(rows.first).to_be_visible()
+    text = page.locator(".log").inner_text()
+    assert "/api/v1" not in text and not re.search(r"\b[a-z]+_[a-z_]+\b", text.replace("Technical details", "")), text
+    rows.first.locator("summary").click()
+    expect(rows.first.locator("pre")).to_be_visible()
+    page.locator("#log-kind").select_option("user")
+    expect(rows.first.locator(".who")).to_have_class(re.compile("user"))
+    assert set(page.locator(".log .who").all_inner_texts()) == {page.locator(".log .who").first.inner_text()}
+    page.locator("#log-kind").select_option("")
+    page.locator("#log-node").select_option("node-soil")
+    expect(page.locator("#log-component")).to_be_visible()
+    expect(rows.first).to_contain_text("Window sill")
+    p.shot("42-activity")
+    page.get_by_role("searchbox").fill("nothing like this")
+    expect(rows).to_have_count(0)
+    page.get_by_role("button", name=re.compile("reset|clear", re.I)).click()
+    expect(rows.first).to_be_visible()
+    first = rows.first.inner_text()
+    page.get_by_role("button", name="Older").click()
+    expect(page.locator(".pager")).to_contain_text("2")
+    expect(rows.first).not_to_have_text(first)
+    page.get_by_role("button", name="Newer").click()
+    expect(page.locator(".pager")).to_contain_text("1")
+    answer = json.dumps(api("GET", "/activity?limit=200")).lower()
+    for word in ("password", "token", "secret"):
+        assert word not in answer, word
+    step("the activity log: words, filters, search, pages, nothing secret")
+
+
 def many(p):
     page = p.page
     p.go("hardware/nodes")
@@ -645,10 +786,13 @@ def many(p):
     expect(page.locator(".tile").first).to_have_text("100Registered", timeout=SLOW)
     p.shot("06-hub")
     p.go("hardware/firmware")
-    expect(page.get_by_text("Updates over the air are not supported yet")).to_be_visible()
-    expect(page.locator(".list")).to_contain_text("One slot, cable only")
+    expect(page.locator(".note").first).to_contain_text("not supported yet")
+    boards = page.locator(".firmware")
+    expect(boards).to_have_count(50)
+    expect(page.locator("main")).to_contain_text("One slot, cable only")
     page.get_by_role("button", name="Next").click()
-    expect(page.locator(".list")).to_contain_text("Two slots")
+    expect(page.locator("main")).to_contain_text("Two slots")
+    expect(page.locator("main button", has_text=re.compile("install|roll back|start", re.I))).to_have_count(0)
     p.shot("07-firmware")
     step("100 Nodes in pages")
 
@@ -657,35 +801,38 @@ def looks(p):
     page = p.page
     for code in ("ru", "de", "es", "en"):
         words = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
-        page.locator("#language").select_option(code)
+        p.prefer("language", code)
         p.go("hardware/nodes/node-pump/components/pump-0")
         expect(page.locator(".pump")).to_contain_text(words["h_pump_note"])
         p.go("hardware/nodes/node-pump")
         expect(page.locator(".components")).to_contain_text(words["h_k_irrigation_pump"])
-        for path in ("plants", "plants/test-plant", "settings", "hardware/nodes/node-pump"):
+        for path in ("plants", "plants/test-plant", "new-plant", "settings", "hardware/nodes/node-pump", "hardware/catalog",
+                     "hardware/catalog/sen0601", "activity", "hardware/firmware"):
             p.go(path)
-            expect(page.locator(".block").first).to_be_visible()
+            expect(page.locator(".block, .item").first).to_be_visible()
             page.wait_for_timeout(300)
             text = page.locator("main").inner_text()
-            assert not re.search(r"\b(h|pl|s)_[a-z]", text), "an untranslated key"
+            assert not re.search(r"\b(a|c|d|h|pl|s|ab)_[a-z]", text), "an untranslated key"
             if code == "ru" and path == "plants/test-plant":
                 p.shot("08b-plant-ru")
         if code == "ru":
             p.shot("08-node-ru")
-    page.locator("#theme").select_option("dark")
+    p.prefer("theme", "dark")
     p.shot("09-node-dark")
     page.set_viewport_size({"width": 390, "height": 844})
     for path, name in (("hardware/nodes", "10-nodes-phone"), ("hardware/nodes/node-pump", "11-node-phone"),
                        ("hardware/nodes/node-pump/components/pump-0", "12-pump-phone"), ("hardware", "13-hub-phone"),
-                       ("plants", "14-plants-phone"), ("plants/test-plant", "15-plant-phone"), ("settings", "16-settings-phone")):
+                       ("plants", "14-plants-phone"), ("plants/test-plant", "15-plant-phone"), ("settings", "16-settings-phone"),
+                       ("hardware/catalog", "17-catalog-phone"), ("hardware/catalog/sen0601", "17b-part-phone"),
+                       ("new-plant", "18-species-phone"), ("activity", "18b-activity-phone"), ("hardware/firmware", "18c-firmware-phone")):
         p.go(path)
-        expect(page.locator(".block").first).to_be_visible()
+        expect(page.locator(".block, .item").first).to_be_visible()
         page.wait_for_timeout(500)
         wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         assert wide <= 0, f"{path} is {wide} px too wide"
         p.shot(name)
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.locator("#theme").select_option("light")
+    p.prefer("theme", "light")
     step("four languages, dark theme, a phone screen")
 
 
@@ -695,10 +842,11 @@ def main():
     parser.add_argument("--only")
     args = parser.parse_args()
     shots = args.shots
-    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, stop_all, many, looks)
+    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, stop_all, catalog, activity, many, looks)
     if args.only:
-        checks = (registration, *(c for c in checks if c.__name__ == args.only))
-        assert len(checks) == 2, args.only
+        only = args.only.split(",")
+        checks = (registration, *(c for c in checks if c.__name__ in only))
+        assert len(checks) == 1 + len(only), args.only
     wait("the Hub", lambda: api("GET", "/hub/status")["mqtt"]["connected"])
     with sync_playwright() as pl:
         chrome = pl.chromium.launch(channel="chrome")

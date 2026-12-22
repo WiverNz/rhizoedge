@@ -1,11 +1,11 @@
-//! Brings drawings and part pictures from Bench Wiring to the Hub.
+//! Brings drawings, part pictures and part descriptions from Bench Wiring to the Hub.
 //!
 //! Optional. The Hub never asks Bench Wiring for anything and keeps the last
 //! drawing it got, so both can be off at any time. This program only reads Bench
 //! Wiring and changes nothing on a Node.
 use clap::Parser;
 use reqwest::{Client, Method, StatusCode};
-use rhizo_wiring::{Link, Wiring, export, is_id, version, view_box};
+use rhizo_wiring::{Example, LANGUAGES, Link, Wiring, details, export, is_id, version, view_box};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ struct Args {
         default_value = "docs/wiring/links/nodes.json"
     )]
     links: PathBuf,
-    /// The hardware catalog, for the pictures of parts that no drawing has.
+    /// The hardware catalog, for the pictures and descriptions of its parts.
     #[arg(
         long,
         env = "RHIZO_HARDWARE_CATALOG",
@@ -58,6 +58,8 @@ struct Bridge {
     sent: BTreeMap<String, (String, Link, Instant)>,
     /// Part types whose pictures were compared since Bench Wiring came up.
     pictures: BTreeSet<String>,
+    /// The same for the descriptions.
+    details: BTreeSet<String>,
     /// The last trouble, so that it is written once and not every few seconds.
     trouble: BTreeMap<String, String>,
 }
@@ -111,6 +113,16 @@ impl Bridge {
             .ask(&format!("/api/files/{}", link.diagram), None)
             .await?;
         let drawing = &stored["diagram"];
+        let revision = stored["revision"].as_str().unwrap_or_default();
+        self.wiring(link, revision, drawing).await
+    }
+
+    async fn wiring(
+        &self,
+        link: &Link,
+        revision: &str,
+        drawing: &Value,
+    ) -> Result<Wiring, Failure> {
         let body = json!({"board": {"type": "perfboard"}, "diagram": drawing});
         let plan = self.ask("/api/solder-plan", Some(&body)).await?;
         let kinds: BTreeSet<&str> = drawing["devices"]
@@ -126,7 +138,6 @@ impl Bridge {
             let path = format!("/api/catalog/components/{kind}?pins=all");
             catalog.insert(kind.to_owned(), self.ask(&path, None).await?);
         }
-        let revision = stored["revision"].as_str().unwrap_or_default();
         Ok(export(link, revision, drawing, &plan["diagram"], &catalog)?)
     }
 
@@ -220,10 +231,88 @@ impl Bridge {
         Ok(())
     }
 
-    /// The boards and Components that Rhizo Edge knows.
+    /// Everything about one type of part, and its examples ready to be drawn.
+    async fn describe(&self, kind: &str) -> Result<Value, Failure> {
+        let mut answers = BTreeMap::new();
+        for lang in LANGUAGES {
+            let path = format!("/api/catalog/components/{kind}?pins=all&lang={lang}");
+            answers.insert(lang.to_owned(), self.ask(&path, None).await?);
+        }
+        let mut examples = Vec::new();
+        for example in answers["en"]["wiring"]["examples"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let drawing = &example["diagram"];
+            let devices = drawing["devices"].as_array().map_or(&[][..], Vec::as_slice);
+            // A controller in the middle, or the part itself.
+            let mut middle = devices.iter().find(|d| d["type"] == kind);
+            for device in devices {
+                let kind = device["type"].as_str().unwrap_or_default();
+                let path = format!("/api/catalog/components/{kind}");
+                if is_id(kind) && self.ask(&path, None).await?["category"] == "controller" {
+                    middle = Some(device);
+                    break;
+                }
+            }
+            let Some(node) = middle.and_then(|d| d["id"].as_str()) else {
+                continue;
+            };
+            let link = Link {
+                diagram: "example".into(),
+                node: node.to_owned(),
+                components: BTreeMap::new(),
+            };
+            // One that cannot be drawn does not hide the rest.
+            match self.wiring(&link, "example", drawing).await {
+                Ok(drawing) => examples.push(Example {
+                    title: serde_json::from_value(example["title"].clone()).unwrap_or_default(),
+                    drawing,
+                }),
+                Err(error) => tracing::warn!(kind, %error, "an example cannot be drawn"),
+            }
+        }
+        Ok(serde_json::to_value(details(&answers, examples))?)
+    }
+
+    /// Brings the descriptions of parts whose text changed.
+    async fn descriptions(&mut self, types: &[String]) -> Result<(), Failure> {
+        let new: Vec<_> = types
+            .iter()
+            .filter(|t| is_id(t) && !self.details.contains(*t))
+            .cloned()
+            .collect();
+        if new.is_empty() {
+            return Ok(());
+        }
+        let url = format!("{}/api/v1/hardware/parts", self.args.hub);
+        let answer = self.http.get(url).send().await?.error_for_status()?;
+        let known: BTreeMap<String, String> = answer.json().await?;
+        for kind in new {
+            let body = self.describe(&kind).await?;
+            let details: rhizo_wiring::Details = serde_json::from_value(body.clone())?;
+            if known.get(&kind) != Some(&version(&serde_json::to_string(&details)?)) {
+                self.tell(Method::PUT, &format!("/parts/{kind}"), &body)
+                    .await?;
+                tracing::info!(kind, "description sent to the Hub");
+            }
+            // Its examples may show parts that the catalog does not have.
+            let shown = details
+                .examples
+                .iter()
+                .flat_map(|e| e.drawing.parts.values().map(|p| p.kind.clone()))
+                .collect();
+            self.pictures(shown).await?;
+            self.details.insert(kind);
+        }
+        Ok(())
+    }
+
+    /// The hardware that Rhizo Edge knows.
     fn catalog_types(&self) -> Result<Vec<String>, Failure> {
         let catalog: Value = serde_json::from_slice(&std::fs::read(&self.args.catalog)?)?;
-        let entries = ["boards", "components"]
+        let entries = ["boards", "components", "parts"]
             .iter()
             .flat_map(|k| catalog[*k].as_array());
         Ok(entries
@@ -256,19 +345,26 @@ impl Bridge {
             Err(error) => {
                 // A new version may come up with other pictures.
                 self.pictures.clear();
+                self.details.clear();
                 return self.report("Bench Wiring", Err(error));
             }
         };
         self.report("Bench Wiring", Ok(()));
         let types = self.catalog_types();
-        let result = match types {
-            Ok(types) => self.pictures(types).await,
-            Err(error) => Err(error),
-        };
-        let mut good = self.report("pictures", result);
+        let mut good = true;
         for (id, link) in links {
             let result = self.node(&id, &link, saved[&link.diagram].as_str()).await;
             good &= self.report(&id, result);
+        }
+        // After the drawings: this takes longer when it is new.
+        match types {
+            Ok(types) => {
+                let result = self.pictures(types.clone()).await;
+                good &= self.report("pictures", result);
+                let result = self.descriptions(&types).await;
+                good &= self.report("descriptions", result);
+            }
+            Err(error) => good &= self.report("catalog", Err(error)),
         }
         good
     }
@@ -285,6 +381,7 @@ async fn main() -> Result<(), Failure> {
         http,
         sent: BTreeMap::new(),
         pictures: BTreeSet::new(),
+        details: BTreeSet::new(),
         trouble: BTreeMap::new(),
     };
     loop {

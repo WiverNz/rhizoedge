@@ -74,3 +74,7 @@ ui/rhizo-ui/src/views/sync.rs
 The telemetry dashboard lists Node events for one Node and range, with manual
 annotations and reported pump runs, filtered by category. Severity styling, sync
 status and quarantined items are not part of it, so this issue stays open.
+
+## Progress, 2026-12-22
+
+The activity log filters Node events and lists rejected messages. Sync status is still missing.

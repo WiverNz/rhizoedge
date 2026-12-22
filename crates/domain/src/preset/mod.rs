@@ -218,6 +218,9 @@ pub struct PlantPreset {
     pub preset_id: String,
     /// What an operator calls it.
     pub display_name: String,
+    /// The same in other languages, by code. `display_name` is English.
+    #[serde(default)]
+    pub names: std::collections::BTreeMap<String, String>,
     /// Botanical name.
     pub scientific_name: String,
     /// Common names, for search.
@@ -253,6 +256,7 @@ impl PlantPreset {
             || self
                 .synonyms
                 .iter()
+                .chain(self.names.values())
                 .any(|s| s.to_lowercase().contains(&needle))
     }
 
@@ -276,6 +280,20 @@ pub struct Catalogue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_species_has_a_name_in_each_language() {
+        for preset in catalogue::list() {
+            for language in ["ru", "de", "es"] {
+                let name = preset.names.get(language).map(|n| n.trim());
+                assert!(
+                    name.is_some_and(|n| !n.is_empty()),
+                    "{}: {language}",
+                    preset.preset_id
+                );
+            }
+        }
+    }
 
     #[test]
     fn a_value_without_a_provenance_tag_does_not_exist() {

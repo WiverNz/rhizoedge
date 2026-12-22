@@ -4,7 +4,9 @@
 //! Bench Wiring keeps the drawing, the part catalog, the pictures and the
 //! tracing of nets. [`export`] only picks out what concerns one Node. A drawing
 //! shows intended wiring. It never says what is really connected.
+mod details;
 mod export;
+pub use details::{Contact, Details, Diagram, Document, Example, LANGUAGES, details, is_web};
 pub use export::export;
 
 use serde::{Deserialize, Serialize};

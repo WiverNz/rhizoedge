@@ -22,7 +22,7 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets)$
+		path_regexp ^/api/v1/(event-types|storage|activity|hub(/status)?|hardware/(catalog(/[A-Za-z0-9_.-]+)?|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets(/[a-z0-9-]+)?)$
 	}
 	# The only writes, each from this dashboard's own page on a loopback name.
 	# Anything else keeps the 405 below. The Hub checks every one again: it

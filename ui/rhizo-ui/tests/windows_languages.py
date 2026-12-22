@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
-from windows_interaction import Hub, T0, item, open_page
+from windows_interaction import Hub, T0, item, on_settings, open_page, prefer, preferred
 
 LOCALES = Path(__file__).resolve().parents[1] / "src" / "locales"
 NOTE = "Rain 2.5 {} · Привет · Grüße · ¡Hola!"
@@ -20,21 +20,20 @@ def check(page, url, expected, restore=False):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route(re.compile(r".*/(api/v1/(nodes|event-types|storage|hub)|health/live).*"), hub.handle)
     open_page(page, url)
-    language = page.locator("#language")
-    expect(language).to_have_value(expected)
+    assert preferred(page, "language") == expected
     if restore:
         expect(page.locator("html")).to_have_attribute("lang", "es")
         print("ok restored Spanish after restart")
         return
-    page.select_option("#zone", "utc")
+    prefer(page, "zone", "utc")
     for code in ["de", "en", "ru", "es"]:
         strings = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
-        language.select_option(code)
+        prefer(page, "language", code)
         expect(page.locator("html")).to_have_attribute("lang", code)
         expect(page.locator("h1")).to_have_text(strings["title"])
         expect(page).to_have_title("Rhizo Edge | " + strings["title"])
-        expect(page.locator("#zone")).to_have_value("utc")
-        expect(page.locator("#refresh")).to_have_attribute("title", strings["refresh_tip"])
+        assert preferred(page, "zone") == "utc"
+        assert on_settings(page, lambda: page.locator("#refresh").get_attribute("title")) == strings["refresh_tip"]
         expect(page.locator(".presets button").first).to_have_attribute("title", strings["range_15m"])
         expect(page.locator(".card h2").first).to_have_text(strings["moisture"])
         expect(page.locator(".value").first).to_contain_text(strings["decimal"])
@@ -68,7 +67,7 @@ def check(page, url, expected, restore=False):
         expect(page.locator("#storage")).to_contain_text("25" + strings["group"] + "920")
         print("ok", code)
     open_page(page, url)
-    expect(language).to_have_value("es")
+    assert preferred(page, "language") == "es"
     assert not hub.writes and not hub.unsafe and not errors, errors
     page.unroute_all(behavior="ignoreErrors")
 
@@ -89,7 +88,7 @@ if __name__ == "__main__":
             chrome = pl.chromium.launch(channel="chrome")
             for locale, expected in [("fr-FR", "en"), ("es-MX", "es"), ("de-AT", "de")]:
                 page = chrome.new_page(locale=locale)
-                page.goto(args.url)
+                page.goto(args.url.rstrip("/") + "/#/settings")
                 expect(page.locator("#language")).to_have_value(expected)
                 page.close()
             check(chrome.new_page(locale="ru-RU"), args.url, "ru")

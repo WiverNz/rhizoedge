@@ -2,6 +2,7 @@
 //!
 //! What a person typed lives in signals of its own form. A refresh replaces
 //! only what is shown beside it.
+use crate::activity::Sieve;
 use crate::browser::*;
 use crate::dashboard::Ctx;
 use crate::hardware::Action;
@@ -246,6 +247,10 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Component(node, id) => view! { <PartView node id ctx/> }.into_any(),
         Route::Plants => view! { <crate::plants::Plants ctx/> }.into_any(),
         Route::Plant(id) => view! { <crate::plants::PlantView id ctx/> }.into_any(),
+        Route::NewPlant => view! { <crate::plants::NewPlant ctx/> }.into_any(),
+        Route::Catalog => view! { <crate::catalog_view::Hardware ctx/> }.into_any(),
+        Route::Hardware(id) => view! { <crate::catalog_view::HardwarePage id ctx/> }.into_any(),
+        Route::Activity => view! { <crate::activity_view::ActivityLog ctx/> }.into_any(),
         Route::Settings => view! { <crate::dashboard::Settings ctx/> }.into_any(),
         Route::Diagrams => view! { <crate::diagram::Overview ctx/> }.into_any(),
         Route::Diagram(id) => view! { <crate::diagram::NodeDiagram id ctx/> }.into_any(),
@@ -333,7 +338,7 @@ fn HubView(filter: RwSignal<Filter>, ctx: Ctx) -> impl IntoView {
         {move || known.get().map(|id| view! {
             <section class="panel block"><h2>{t("h_settings")}</h2><Rename path="/hub" id saved done=renamed/></section>
         })}
-        <Changes node=None ctx/>
+        <crate::activity_view::Recent sieve=Sieve::default() ctx/>
     }
 }
 
@@ -507,7 +512,60 @@ fn slots(n: &NodeInfo) -> String {
         .map_or_else(|| t("h_not_reported").into(), |s| coded("h_slots", s))
 }
 
-/// The start of update management: what runs where.
+/// What each slot holds. Which image a slot has is only known for the active one.
+fn slot_table(n: &NodeInfo) -> AnyView {
+    let Some(slots) = n.firmware.slot_list.as_ref().filter(|s| !s.is_empty()) else {
+        return view! { <p class="muted">{t("h_slots_unreported")}</p> }.into_any();
+    };
+    let rows = slots
+        .iter()
+        .map(|s| {
+            let active = n.firmware.active_slot.as_deref() == Some(s.slot.as_str());
+            let (tone, state) = match (active, s.has_image) {
+                (true, _) => ("good", "h_slot_active"),
+                (_, true) => ("unknown", "h_slot_used"),
+                _ => ("unknown", "h_slot_empty"),
+            };
+            view! {
+                <tr>
+                    <td data-label=t("h_slot")><code>{bounded(&s.slot)}</code></td>
+                    <td data-label=t("status")><b class=format!("badge state {tone}")>{t(state)}</b></td>
+                    <td data-label=t("h_slot_size")>{bytes(s.size_bytes)}</td>
+                    <td data-label=t("h_slot_free")>{if s.has_image { t("h_not_reported").to_owned() } else { bytes(s.size_bytes) }}</td>
+                </tr>
+            }
+        })
+        .collect_view();
+    view! {
+        <table class="list slots">
+            <thead><tr><th>{t("h_slot")}</th><th>{t("status")}</th><th>{t("h_slot_size")}</th><th>{t("h_slot_free")}</th></tr></thead>
+            <tbody>{rows}</tbody>
+        </table>
+    }
+    .into_any()
+}
+
+/// Whether the memory of a Node is ready for updates over the air.
+fn readiness(n: &NodeInfo) -> (&'static str, &'static str) {
+    match n.firmware.slots.as_deref() {
+        Some("two_slot") => ("check", "h_ota_ready"),
+        Some("none") => ("bad", "h_ota_one_slot"),
+        _ => ("unknown", "h_ota_unknown"),
+    }
+}
+
+/// Steps of an update, none of which exists yet. When they do, each gets its
+/// control here (M13-025, M13-027 to M13-030).
+const UPDATE_STEPS: [&str; 5] = [
+    "h_step_registry",
+    "h_step_choose",
+    "h_step_start",
+    "h_step_progress",
+    "h_step_rollback",
+];
+
+/// The start of update management: what runs where, and why nothing can be
+/// updated from here yet.
 #[component]
 fn FirmwareList(ctx: Ctx) -> impl IntoView {
     let offset = RwSignal::new(0usize);
@@ -521,26 +579,48 @@ fn FirmwareList(ctx: Ctx) -> impl IntoView {
             .query(encode)
         }),
     );
+    let nodes = Memo::new(move |_| {
+        // Only what this page shows, so that telemetry does not redraw it.
+        live.data.with(|p| {
+            p.as_ref().map(|p| {
+                let mut nodes = p.nodes.clone();
+                for n in &mut nodes {
+                    n.components.clear();
+                    n.problems.clear();
+                    (n.uptime_ms, n.free_heap_bytes, n.rssi_dbm) = (None, None, None);
+                    (n.last_seen_at, n.reported_at, n.battery_mv) = (None, None, None);
+                }
+                (p.total, nodes)
+            })
+        })
+    });
     let rows = move || {
-        live.data.get().map(|p| {
-            if p.nodes.is_empty() {
+        nodes.get().map(|(total, nodes)| {
+            if nodes.is_empty() {
                 return view! { <p class="panel block muted">{t("h_no_nodes")}</p> }.into_any();
             }
-            let total = p.total;
-            let rows = p.nodes.iter().map(|n| view! {
-                <tr>
-                    <td data-label=t("h_name")><a href=Route::Node(n.node_id.clone()).href()>{n.title()}</a>{n.name.is_some().then(|| view! { <small>{n.node_id.clone()}</small> })}</td>
-                    <td data-label=t("h_board")>{n.board_label()}</td>
-                    <td data-label=t("h_version")>{or_missing(n.firmware.version.as_deref().map(bounded))}</td>
-                    <td data-label=t("h_slots")>{slots(n)}</td>
-                    <td data-label=t("h_active_slot")>{or_missing(n.firmware.active_slot.as_deref().map(bounded))}</td>
-                </tr>
+            let cards = nodes.iter().map(|n| {
+                let (tone, ready) = readiness(n);
+                let flash = n.board.as_ref().and_then(|b| b.flash_bytes).map(bytes);
+                view! {
+                    <section class="panel block firmware">
+                        <h2><a href=Route::Node(n.node_id.clone()).href()>{n.title()}</a>" "
+                            {n.name.is_some().then(|| view! { <small class="muted">{n.node_id.clone()}</small> })}" "{node_badge(n)}</h2>
+                        {facts(vec![
+                            ("h_board", n.board_label().into_any()),
+                            ("h_running_version", or_missing(n.firmware.version.as_deref().map(bounded)).into_any()),
+                            ("h_active_slot", or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any()),
+                            ("h_slots", slots(n).into_any()),
+                            ("h_flash", or_missing(flash).into_any()),
+                            ("h_ota_support", view! { <b class=format!("badge state {tone}")>{t(ready)}</b> }.into_any()),
+                        ])}
+                        {slot_table(n)}
+                        <p class="muted">{t("h_no_update")}": "{t("h_why_no_update_client")}</p>
+                    </section>
+                }
             }).collect_view();
             view! {
-                <div class="panel block"><table class="list">
-                    <thead><tr><th>{t("h_name")}</th><th>{t("h_board")}</th><th>{t("h_version")}</th><th>{t("h_slots")}</th><th>{t("h_active_slot")}</th></tr></thead>
-                    <tbody>{rows}</tbody>
-                </table></div>
+                {cards}
                 {(total > PAGE).then(|| view! {
                     <p class="pager">
                         <button disabled=move || { offset.get() == 0 } on:click=move |_| offset.update(|o| *o = o.saturating_sub(PAGE))>{t("h_previous")}</button>
@@ -550,11 +630,20 @@ fn FirmwareList(ctx: Ctx) -> impl IntoView {
             }.into_any()
         })
     };
+    let steps = UPDATE_STEPS
+        .map(|s| {
+            view! { <li><b class="badge">{t("c_sup_planned")}</b>" "{t(s)}</li> }
+        })
+        .collect_view();
     view! {
         <h2 class="page-title">{t("firmware")}</h2>
         <p class="note">{t("h_ota_note")}</p>
         {live.notice()}
         {rows}
+        <section class="panel block"><h2>{t("h_ota")}</h2>
+            <p>{t("h_ota_missing")}</p>
+            <ol class="plain-list">{steps}</ol>
+        </section>
     }
 }
 
@@ -712,50 +801,26 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
             </table>
         }.into_any())
     };
-    let firmware =
-        move || {
-            let n = live.data.get()?;
-            Some(facts(vec![
-                (
-                    "h_version",
-                    or_missing(n.firmware.version.as_deref().map(bounded)).into_any(),
-                ),
-                (
-                    "h_protocol",
-                    or_missing(n.firmware.protocol_version.map(|v| v.to_string())).into_any(),
-                ),
-                ("h_slots", slots(&n).into_any()),
-                (
-                    "h_active_slot",
-                    or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
-                ),
-                (
-                    "h_slot_list",
-                    or_missing(n.firmware.slot_list.as_ref().filter(|s| !s.is_empty()).map(
-                        |slots| {
-                            slots
-                                .iter()
-                                .map(|s| {
-                                    let state = if s.has_image {
-                                        t("h_slot_used")
-                                    } else {
-                                        t("h_slot_empty")
-                                    };
-                                    format!(
-                                        "{}: {}, {state}",
-                                        bounded(&s.slot),
-                                        bytes(s.size_bytes)
-                                    )
-                                })
-                                .collect::<Vec<_>>()
-                                .join(" · ")
-                        },
-                    ))
-                    .into_any(),
-                ),
-                ("h_a_update", t("h_why_no_update_client").into_any()),
-            ]))
-        };
+    let firmware = move || {
+        let n = live.data.get()?;
+        let rows = facts(vec![
+            (
+                "h_version",
+                or_missing(n.firmware.version.as_deref().map(bounded)).into_any(),
+            ),
+            (
+                "h_protocol",
+                or_missing(n.firmware.protocol_version.map(|v| v.to_string())).into_any(),
+            ),
+            ("h_slots", slots(&n).into_any()),
+            (
+                "h_active_slot",
+                or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
+            ),
+            ("h_a_update", t("h_why_no_update_client").into_any()),
+        ]);
+        Some(view! { {rows}{slot_table(&n)} })
+    };
     let actions = Memo::new(move |_| live.data.with(|n| n.as_ref().map(|n| n.actions.clone())));
     let command = Memo::new(move |_| {
         live.data
@@ -782,10 +847,10 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 <Rename path=format!("/nodes/{}", id.get_value()) id=id.get_value() saved done=move |()| live.reload()/>
                 <NodeSettings id=id.get_value() live/>
             </section>
-            <section class="panel block"><h2>{t("firmware")}</h2>{firmware}</section>
+            <section class="panel block"><h2>{t("firmware")}" "<a class="details" href=Route::Firmware.href()>{t("h_all_firmware")}</a></h2>{firmware}</section>
             {move || actions.get().map(|a| unavailable(&a))}
             <Show when=move || command.get()><History node=id.get_value() ctx/></Show>
-            <Changes node=Some(id.get_value()) ctx/>
+            <crate::activity_view::Recent sieve=Sieve { node: id.get_value(), ..Sieve::default() } ctx/>
         </Show>
     }
 }
@@ -1481,52 +1546,6 @@ fn History(node: String, ctx: Ctx) -> impl IntoView {
     view! {
         <section class="panel block history">
             <h2>{t("h_commands")}</h2>
-            {live.notice()}
-            {rows}
-        </section>
-    }
-}
-
-/// Every change made through the Hub, also the refused ones.
-#[component]
-fn Changes(node: Option<String>, ctx: Ctx) -> impl IntoView {
-    let query = node.map_or(String::new(), |n| format!("&node={n}"));
-    let live = Live::<Audit>::new(
-        ctx,
-        Signal::derive(move || format!("/audit?limit=20{query}")),
-    );
-    let rows = move || {
-        let list = live.data.get()?.entries;
-        if list.is_empty() {
-            return Some(view! { <p class="muted">{t("h_no_changes")}</p> }.into_any());
-        }
-        let rows = list.into_iter().map(|c| {
-            let ok = c.status.is_some_and(|s| (200..300).contains(&s));
-            let text = match (ok, &c.code, c.status) {
-                (true, ..) => t("h_accepted").to_owned(),
-                (_, Some(code), _) => crate::i18n::refusal(code, None).unwrap_or_else(|| bounded(code)),
-                (_, None, Some(status)) => msg!("http", status),
-                _ => t("h_no_result").to_owned(),
-            };
-            view! {
-                <tr>
-                    <td data-label=t("h_time")>{stamp(ctx, c.at.as_deref())}</td>
-                    <td data-label=t("h_change")>{c.what()}<small>{bounded(&c.path)}</small></td>
-                    <td data-label=t("h_source")>{coded("h_src", &c.source)}</td>
-                    <td data-label=t("h_result") class:alert=!ok>{text}</td>
-                </tr>
-            }
-        }).collect_view();
-        Some(view! {
-            <table class="list">
-                <thead><tr><th>{t("h_time")}</th><th>{t("h_change")}</th><th>{t("h_source")}</th><th>{t("h_result")}</th></tr></thead>
-                <tbody>{rows}</tbody>
-            </table>
-        }.into_any())
-    };
-    view! {
-        <section class="panel block changes">
-            <h2>{t("h_changes")}</h2>
             {live.notice()}
             {rows}
         </section>

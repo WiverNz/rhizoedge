@@ -17,6 +17,12 @@ pub enum Route {
     Hub,
     Nodes,
     Firmware,
+    /// All hardware that Rhizo Edge knows, and one entry of it.
+    Catalog,
+    Hardware(String),
+    Activity,
+    /// The plant catalog, to add a plant from.
+    NewPlant,
     Settings,
     Node(String),
     Component(String, String),
@@ -40,9 +46,13 @@ impl Route {
             ["plants", plant] if id(plant).is_some() => Self::Plant(plant.into()),
             ["plants", ..] => Self::Plants,
             ["settings"] => Self::Settings,
+            ["activity"] => Self::Activity,
+            ["new-plant"] => Self::NewPlant,
             ["hardware"] => Self::Hub,
             ["hardware", "firmware"] => Self::Firmware,
             ["hardware", "diagram"] => Self::Diagrams,
+            ["hardware", "catalog", entry] if id(entry).is_some() => Self::Hardware(entry.into()),
+            ["hardware", "catalog", ..] => Self::Catalog,
             ["hardware", "nodes", node, "diagram"] if id(node).is_some() => {
                 Self::Diagram(node.into())
             }
@@ -63,6 +73,10 @@ impl Route {
             Self::Plants => "#/plants".into(),
             Self::Plant(plant) => format!("#/plants/{plant}"),
             Self::Settings => "#/settings".into(),
+            Self::Activity => "#/activity".into(),
+            Self::NewPlant => "#/new-plant".into(),
+            Self::Catalog => "#/hardware/catalog".into(),
+            Self::Hardware(id) => format!("#/hardware/catalog/{id}"),
             Self::Hub => "#/hardware".into(),
             Self::Nodes => "#/hardware/nodes".into(),
             Self::Firmware => "#/hardware/firmware".into(),
@@ -77,11 +91,16 @@ impl Route {
     /// a page of the devices.
     pub fn menu(&self) -> (Self, Option<Self>) {
         let below = match self {
-            Self::Plant(_) => return (Self::Plants, None),
-            Self::Telemetry | Self::Plants | Self::Settings => return (self.clone(), None),
+            Self::Plant(_) | Self::NewPlant => return (Self::Plants, None),
+            Self::Telemetry | Self::Plants | Self::Activity | Self::Settings => {
+                return (self.clone(), None);
+            }
+            Self::Hardware(_) => Self::Catalog,
             Self::Node(_) | Self::Component(..) => Self::Nodes,
             Self::Diagram(_) => Self::Diagrams,
-            Self::Hub | Self::Nodes | Self::Firmware | Self::Diagrams => self.clone(),
+            Self::Hub | Self::Nodes | Self::Firmware | Self::Diagrams | Self::Catalog => {
+                self.clone()
+            }
         };
         (Self::Hub, Some(below))
     }
@@ -100,6 +119,16 @@ pub struct HubStatus {
     pub problems: Vec<Problem>,
     pub problem_count: usize,
     pub firmware_updates: Option<u64>,
+    /// Absent from an older Hub.
+    #[serde(default)]
+    pub build: Option<Build>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Build {
+    pub version: String,
+    pub debug: bool,
+    pub protocol_version: i64,
+    pub platform: String,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct HubInfo {
@@ -339,46 +368,6 @@ pub struct Command {
     pub settled_at: Option<String>,
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
-pub struct Audit {
-    pub entries: Vec<Change>,
-}
-#[derive(Clone, PartialEq, Deserialize)]
-pub struct Change {
-    pub id: i64,
-    pub at: Option<String>,
-    pub method: String,
-    pub path: String,
-    pub source: String,
-    pub status: Option<i64>,
-    pub code: Option<String>,
-}
-
-impl Change {
-    /// What was changed, in words. A route this page does not know is shown
-    /// as it is.
-    pub fn what(&self) -> String {
-        let end = self.path.rsplit('/').next().unwrap_or_default();
-        let key = match (self.method.as_str(), end) {
-            ("PATCH", _) => "rename",
-            (_, "telemetry-interval") => "telemetry_interval",
-            (_, "power") => "power",
-            (_, "stop") => "stop",
-            (_, "water") => "water",
-            (_, "tare") => "tare",
-            (_, "config") => "config",
-            (_, "clear") => "clear",
-            (_, "moisture-reference") => "reference",
-            (_, "enable" | "disable") => "auto",
-            _ if self.path.contains("/bindings/") => "bindings",
-            _ if self.path.starts_with("/api/v1/plants") => "plant",
-            _ if self.path.contains("/lights/") => "light",
-            _ => return format!("{} {}", self.method, bounded(&self.path)),
-        };
-        coded("h_a", key)
-    }
-}
-
 /// The name a person gave, or the id.
 pub fn label(name: Option<&str>, id: &str) -> String {
     bounded(name.filter(|n| !n.is_empty()).unwrap_or(id))
@@ -569,6 +558,10 @@ mod tests {
             Route::Hub,
             Route::Nodes,
             Route::Firmware,
+            Route::Catalog,
+            Route::Hardware("tr9cb3000".into()),
+            Route::Activity,
+            Route::NewPlant,
             Route::Node("node-01".into()),
             Route::Component("node-01".into(), "soil-1".into()),
             Route::Diagrams,
@@ -592,6 +585,7 @@ mod tests {
             (Route::Hub, Route::Hub),
             (Route::Component(node(), node()), Route::Nodes),
             (Route::Diagram(node()), Route::Diagrams),
+            (Route::Hardware(node()), Route::Catalog),
         ] {
             assert_eq!(page.menu(), (Route::Hub, Some(below)));
         }
@@ -645,21 +639,6 @@ mod tests {
         for bad in ["9", "3601", "1.5", ""] {
             assert_eq!(interval(bad), None, "{bad}");
         }
-    }
-
-    #[test]
-    fn changes_are_named_and_unknown_ones_shown_as_sent() {
-        let change = |method: &str, path: &str| Change {
-            id: 1,
-            at: None,
-            method: method.into(),
-            path: path.into(),
-            source: "program".into(),
-            status: Some(200),
-            code: None,
-        };
-        assert_ne!(change("PUT", "/api/v1/nodes/a/power").what(), "power");
-        assert_eq!(change("PUT", "/api/v1/new").what(), "PUT /api/v1/new");
     }
 
     /// Every code the Hub can send has words in every language.

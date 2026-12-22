@@ -1,7 +1,7 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, annotations, audit, bindings, hardware, health, intents, lights,
+    ApiState, activity, annotations, audit, bindings, catalog, hardware, health, intents, lights,
     measurement_policies, moisture_reference, names, node_config, nodes, offline_policy, overview,
     plants, presets, profiles, recommendation, series, storage, sync, watering, wiring,
 };
@@ -63,7 +63,13 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             put(node_config::put_interval).options(annotations::preflight),
         )
         .route("/api/v1/hub/status", get(hardware::hub_status))
-        .route("/api/v1/hardware/catalog", get(hardware::get_catalog))
+        .route("/api/v1/hardware/catalog", get(catalog::list))
+        .route("/api/v1/hardware/catalog/{id}", get(catalog::get))
+        .route("/api/v1/hardware/parts", get(catalog::parts))
+        .route(
+            "/api/v1/hardware/parts/{type}",
+            put(catalog::put_part).layer(DefaultBodyLimit::max(catalog::MAX_DETAILS)),
+        )
         .route("/api/v1/hardware/nodes", get(hardware::nodes))
         .route("/api/v1/hardware/nodes/{id}", get(hardware::node))
         .route("/api/v1/hardware/nodes/{id}/wiring", put(wiring::put))
@@ -79,6 +85,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 .layer(DefaultBodyLimit::max(wiring::MAX_PICTURE)),
         )
         .route("/api/v1/nodes/{id}/commands", get(hardware::commands))
+        .route("/api/v1/activity", get(activity::list))
         .route("/api/v1/audit", get(audit::list));
     // Requests that act once per call. A repeated key answers from storage.
     let once = middleware::from_fn_with_state(state.clone(), audit::once);
@@ -314,13 +321,16 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/hub"
     } else if path == "/api/v1/hub/status" {
         "/api/v1/hub/status"
-    } else if path == "/api/v1/audit" {
+    } else if path == "/api/v1/audit" || path == "/api/v1/activity" {
         "/api/v1/audit"
-    } else if path == "/api/v1/hardware/catalog" {
+    } else if path.starts_with("/api/v1/hardware/catalog") {
         "/api/v1/hardware/catalog"
     } else if path == "/api/v1/hardware/nodes" {
         "/api/v1/hardware/nodes"
-    } else if path.starts_with("/api/v1/hardware/pictures") || path.contains("/wiring") {
+    } else if path.starts_with("/api/v1/hardware/pictures")
+        || path.starts_with("/api/v1/hardware/parts")
+        || path.contains("/wiring")
+    {
         "/api/v1/hardware/wiring"
     } else if path.starts_with("/api/v1/hardware/nodes/") {
         "/api/v1/hardware/nodes/{id}"

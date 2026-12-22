@@ -57,7 +57,29 @@ async fn run(next: Next, request: Request) -> (StatusCode, HeaderMap, Bytes) {
 /// Requests that change no setting: a program repeats them on its own.
 fn is_routine(path: &str) -> bool {
     path.starts_with("/api/v1/hardware/pictures/")
+        || path.starts_with("/api/v1/hardware/parts/")
         || (path.starts_with("/api/v1/hardware/nodes/") && path.ends_with("/wiring/checked"))
+}
+
+/// What the record keeps of a body: no credentials, and of a drawing only which
+/// one it is. A body that is not JSON was refused, so only its size is of use.
+fn kept_body(path: &str, body: &[u8]) -> Option<String> {
+    if body.is_empty() {
+        return None;
+    }
+    let Ok(mut value) = serde_json::from_slice::<Value>(body) else {
+        return Some(json!({"unreadable_bytes": body.len()}).to_string());
+    };
+    if path.ends_with("/wiring") {
+        value = json!({"diagram": value["diagram"], "revision": value["revision"]});
+    }
+    super::activity::redact(&mut value);
+    let text = value.to_string();
+    Some(if text.len() > KEPT_BODY {
+        json!({"too_long_bytes": text.len()}).to_string()
+    } else {
+        text
+    })
 }
 
 /// Records every change. Annotations keep their own history of revisions.
@@ -78,16 +100,13 @@ pub async fn record(State(state): State<ApiState>, request: Request, next: Next)
             "the request is too large",
         );
     };
-    let kept: String = String::from_utf8_lossy(&body)
-        .chars()
-        .take(KEPT_BODY)
-        .collect();
+    let kept = kept_body(&path, &body);
     let entry = sqlx::query("INSERT INTO audit_log(at,method,path,source,body) VALUES(?,?,?,?,?)")
         .bind(state.clock.now().timestamp_millis())
         .bind(parts.method.as_str())
         .bind(&path)
         .bind(source(&parts.headers))
-        .bind((!kept.is_empty()).then_some(kept))
+        .bind(kept)
         .execute(state.db.pool())
         .await
         .map(|done| done.last_insert_rowid());

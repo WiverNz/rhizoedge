@@ -2,7 +2,7 @@
 import argparse
 import re
 from playwright.sync_api import expect, sync_playwright
-from windows_interaction import CORS, DAY, Hub, KINDS, MIN, T0, click, iso, pressed, settle, utc_ms, value
+from windows_interaction import CORS, DAY, Hub, KINDS, MIN, T0, click, iso, pressed, settle, utc_ms, value, prefer
 
 
 class OfflineHub(Hub):
@@ -42,7 +42,7 @@ def run(page, url):
     settle(page)
     page.select_option("#node", "node-b")
     click(page, "6 hours")
-    page.select_option("#refresh", "5")
+    prefer(page, "refresh", "5")
     state = page.locator(".status .badge.state")
     paths = page.locator("path.line[d^=M]")
     expect(state).to_have_text("Online")

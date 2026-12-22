@@ -114,6 +114,12 @@ pub struct Ctx {
     pub hub: RwSignal<Option<Hub>>,
     /// Pictures of parts that the Hub has, for the diagrams.
     pub pictures: RwSignal<crate::topology::Pictures>,
+    /// Filters that stay while other pages are open.
+    pub shelf: RwSignal<crate::catalog::Shelf>,
+    pub sieve: RwSignal<crate::activity::Sieve>,
+    pub language: RwSignal<usize>,
+    /// Whether its choice of Node is the one this browser remembers.
+    remembers: bool,
     nodes: RwSignal<Vec<Node>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
@@ -218,7 +224,9 @@ impl Ctx {
     }
 
     pub fn select(self, id: String) {
-        save_setting("node", &id);
+        if self.remembers {
+            save_setting("node", &id);
+        }
         self.selected.set(id);
         // Another Node's values must never appear under this name.
         self.latest.set(Vec::new());
@@ -245,7 +253,7 @@ impl Ctx {
         let generation = self.generation.get_value();
         spawn_local(async move {
             let result = self.fetch(generation).await;
-            if generation != self.generation.get_value() {
+            if self.generation.try_get_value() != Some(generation) {
                 return;
             }
             self.error.set(result.err());
@@ -257,7 +265,8 @@ impl Ctx {
     /// Hub may be slow or gone. Whatever is on screen stays until new data
     /// arrives, and its age keeps counting.
     async fn fetch(self, generation: u64) -> Result<(), String> {
-        let current = move || generation == self.generation.get_value();
+        // A page with charts of its own may be gone by now.
+        let current = move || self.generation.try_get_value() == Some(generation);
         let registry = get::<Registry>("", 4000).await;
         if !current() {
             return Ok(());
@@ -367,13 +376,15 @@ impl Ctx {
             let path = format!("/{id}/measurements/series?{}", window.query());
             match get::<Series>(&path, 12_000).await {
                 Ok(series) => {
-                    self.legacy_until.set(0);
+                    let _ = self.legacy_until.try_set(0);
                     return match series.window() {
                         Some(_) => Ok(series),
                         None => Err(t("invalid_meta").into()),
                     };
                 }
-                Err(Failure::NoRoute) => self.legacy_until.set(now() + LEGACY_RETRY),
+                Err(Failure::NoRoute) => {
+                    let _ = self.legacy_until.try_set(now() + LEGACY_RETRY);
+                }
                 Err(other) => return Err(other.text()),
             }
         }
@@ -401,12 +412,15 @@ impl Ctx {
         if self.types.with_untracked(Vec::is_empty)
             && let Ok(registry) = get_path::<EventTypes>("/event-types", 8000).await
         {
-            self.types.set(registry.types);
+            let _ = self.types.try_set(registry.types);
         }
-        let window = self.query_window.get_untracked();
+        let Some(window) = self.query_window.try_get_untracked() else {
+            return;
+        };
         let result = get::<Timeline>(&format!("/{id}/timeline?{}", window.query()), 8000).await;
         // A newer choice of Node or range has its own request.
-        if self.query_window.get_untracked() != window || self.selected.with_untracked(|s| s != id)
+        if self.query_window.try_get_untracked() != Some(window)
+            || self.selected.with_untracked(|s| s != id)
         {
             return;
         }
@@ -561,15 +575,22 @@ fn plot_width() -> f64 {
     page.unwrap_or(1280.).min(1280.) - 126.
 }
 
-#[component]
-pub fn Dashboard() -> impl IntoView {
-    let language = RwSignal::new(crate::i18n::init());
+/// Everything the page of readings needs, for one Node. With `shared`, another
+/// part of the page gets charts of its own and keeps the settings of this one.
+fn context(shared: Option<(Ctx, String)>) -> Ctx {
+    let common = shared.as_ref().map(|s| s.0);
+    let language = common.map_or_else(|| RwSignal::new(crate::i18n::init()), |c| c.language);
     let series = RwSignal::new(None::<Series>);
-    let zone = RwSignal::new(if setting("zone").as_deref() == Some("utc") {
-        Zone::Utc
-    } else {
-        Zone::Local
-    });
+    let zone = common.map_or_else(
+        || {
+            RwSignal::new(if setting("zone").as_deref() == Some("utc") {
+                Zone::Utc
+            } else {
+                Zone::Local
+            })
+        },
+        |c| c.zone,
+    );
     let range = Memo::new(move |_| series.with(|s| s.as_ref().and_then(Series::window)));
     let timeline = RwSignal::new(None::<Timeline>);
     let hidden = RwSignal::new(
@@ -592,7 +613,11 @@ pub fn Dashboard() -> impl IntoView {
         timeline.with(|t| merge(t.as_ref(), &node))
     });
     let (window, preset) = SavedRange::restore();
-    let ctx = Ctx {
+    Ctx {
+        language,
+        remembers: common.is_none(),
+        shelf: common.map_or_else(|| RwSignal::new(Default::default()), |c| c.shelf),
+        sieve: common.map_or_else(|| RwSignal::new(Default::default()), |c| c.sieve),
         series,
         range,
         ticks: Memo::new(move |_| {
@@ -632,7 +657,7 @@ pub fn Dashboard() -> impl IntoView {
         hub: RwSignal::new(None),
         pictures: RwSignal::new(Default::default()),
         nodes: RwSignal::new(Vec::new()),
-        selected: RwSignal::new(String::new()),
+        selected: RwSignal::new(shared.map_or_else(String::new, |s| s.1)),
         latest: RwSignal::new(Vec::new()),
         fetched: RwSignal::new(now()),
         samples_fetched: RwSignal::new(now()),
@@ -644,18 +669,29 @@ pub fn Dashboard() -> impl IntoView {
         error: RwSignal::new(None),
         series_error: RwSignal::new(None),
         loading: RwSignal::new(true),
-        now: RwSignal::new(now()),
+        now: common.map_or_else(|| RwSignal::new(now()), |c| c.now),
         generation: StoredValue::new(0),
         busy: StoredValue::new(false),
         series_due: StoredValue::new(0),
-        refresh: RwSignal::new(
-            setting("refresh")
-                .and_then(|s| s.parse().ok())
-                .filter(|s| REFRESH.contains(s))
-                .unwrap_or(REFRESH_DEFAULT),
+        refresh: common.map_or_else(
+            || {
+                RwSignal::new(
+                    setting("refresh")
+                        .and_then(|s| s.parse().ok())
+                        .filter(|s| REFRESH.contains(s))
+                        .unwrap_or(REFRESH_DEFAULT),
+                )
+            },
+            |c| c.refresh,
         ),
         legacy_until: RwSignal::new(0),
-    };
+    }
+}
+
+#[component]
+pub fn Dashboard() -> impl IntoView {
+    let ctx = context(None);
+    let (language, series) = (ctx.language, ctx.series);
     let route = RwSignal::new(address());
     let filter = RwSignal::new(Filter::default());
     let moved = window_event_listener(leptos::ev::hashchange, move |_| {
@@ -731,8 +767,7 @@ pub fn Dashboard() -> impl IntoView {
         language.track();
         view! {
             <main>
-                <Header ctx language route/>
-                <Tabs route/>
+                <Header ctx route/>
                 {move || match route.get() {
                     Route::Telemetry => telemetry().into_any(),
                     other => crate::manage::page(other, filter, ctx),
@@ -751,9 +786,9 @@ fn address() -> Route {
     Route::parse(&window().location().hash().unwrap_or_default())
 }
 
-/// Every page, so nobody has to know a second address.
+/// Every page, so nobody has to know a second address, and the stop.
 #[component]
-fn Tabs(route: RwSignal<Route>) -> impl IntoView {
+fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
     let menu = Memo::new(move |_| route.get().menu());
     let tab = move |target: Route, name: &'static str| {
         let href = target.href();
@@ -769,64 +804,58 @@ fn Tabs(route: RwSignal<Route>) -> impl IntoView {
         view! { <a href=href aria-current=current>{t(name)}</a> }
     };
     view! {
-        <nav class="tabs" aria-label=t("h_pages")>
-            {tab(Route::Telemetry, "title")}
-            {tab(Route::Plants, "h_plants")}
-            {tab(Route::Hub, "h_devices")}
-            {tab(Route::Settings, "h_settings")}
-        </nav>
-        <crate::manage::StopPumps/>
+        <header class="top">
+            <b class="brand"><img src="icon.png" width="28" height="28" alt=""/>
+                <span>"Rhizo Edge"{move || ctx.hub.get().and_then(|h| h.name).map(|name| view! { <small>{crate::measurements::bounded(&name)}</small> })}</span></b>
+            <h1 class="sr-only">{move || match menu.get().0 {
+                Route::Telemetry => t("title"),
+                Route::Plants => t("h_plants"),
+                Route::Activity => t("a_title"),
+                Route::Settings => t("h_settings"),
+                _ => t("h_devices"),
+            }}</h1>
+            <nav class="tabs" aria-label=t("h_pages")>
+                {tab(Route::Telemetry, "title")}
+                {tab(Route::Plants, "h_plants")}
+                {tab(Route::Hub, "h_devices")}
+                {tab(Route::Activity, "a_title")}
+                {tab(Route::Settings, "h_settings")}
+            </nav>
+            <crate::manage::StopPumps/>
+        </header>
         <Show when=move || menu.with(|m| m.1.is_some())>
             <nav class="tabs sub" aria-label=t("h_devices")>
                 {below(Route::Hub, "h_hub")}
                 {below(Route::Nodes, "h_nodes")}
                 {below(Route::Diagrams, "d_diagram")}
+                {below(Route::Catalog, "c_title")}
                 {below(Route::Firmware, "firmware")}
             </nav>
         </Show>
     }
 }
 
-#[component]
-fn Header(ctx: Ctx, language: RwSignal<usize>, route: RwSignal<Route>) -> impl IntoView {
-    view! {
-        <header class="top">
-            <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
-            <h1>{move || match route.get() {
-                Route::Telemetry => t("title"),
-                Route::Plants | Route::Plant(_) => t("h_plants"),
-                Route::Settings => t("h_settings"),
-                _ => t("h_devices"),
-            }}</h1>
-            <small class="muted">
-                {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}
-                "UI v"{env!("RHIZO_BUILD_VERSION")}" · Hub "
-                {move || ctx.hub_version.get().map_or_else(|| t("unknown").to_owned(), |v| format!("v{v}"))}
-            </small>
-            <select id="language" aria-label=t("language") title=t("language") on:change=move |e| {
-                let code=event_target_value(&e);
-                if let Some(i)=LANGUAGES.iter().position(|l|l.code==code){
-                    save_setting("language",&code);
-                    crate::i18n::activate(i);
-                    ctx.announce.set(String::new());
-                    language.set(i);
-                    if ctx.error.get_untracked().is_some() || ctx.series_error.get_untracked().is_some() || ctx.timeline_error.get_untracked().is_some() { ctx.request(); }
-                }
-            }>
-                {LANGUAGES.iter().enumerate().map(|(i,l)| view!{
-                    <option lang=l.code value=l.code selected=language.get_untracked()==i>{l.name}</option>
-                }).collect_view()}
-            </select>
-            <Show when=move || route.get() != Route::Settings><Preferences ctx/></Show>
-        </header>
-    }
-}
-
-/// Zone, refresh and theme. In the header, and on the settings page instead.
+/// Language, zone, refresh and theme of this browser. Only here.
 #[component]
 fn Preferences(ctx: Ctx) -> impl IntoView {
     let theme = RwSignal::new(saved_theme());
     view! {
+        <label>{t("language")}" "
+            <select id="language" on:change=move |e| {
+                let code = event_target_value(&e);
+                if let Some(i) = LANGUAGES.iter().position(|l| l.code == code) {
+                    save_setting("language", &code);
+                    crate::i18n::activate(i);
+                    ctx.announce.set(String::new());
+                    ctx.language.set(i);
+                    if ctx.error.get_untracked().is_some() || ctx.series_error.get_untracked().is_some() || ctx.timeline_error.get_untracked().is_some() { ctx.request(); }
+                }
+            }>
+                {LANGUAGES.iter().enumerate().map(|(i, l)| view! {
+                    <option lang=l.code value=l.code selected=ctx.language.get_untracked() == i>{l.name}</option>
+                }).collect_view()}
+            </select>
+        </label>
         <label>{t("zone")}" "
             <select id="zone" on:change=move |e| {
                 let id = event_target_value(&e);
@@ -879,6 +908,121 @@ pub fn Settings(ctx: Ctx) -> impl IntoView {
             </ul>
         </section>
         <Storage/>
+        <About ctx/>
+    }
+}
+
+/// The builds that run, for a report of a problem.
+#[component]
+fn About(ctx: Ctx) -> impl IntoView {
+    let live = crate::manage::Live::<crate::hardware::HubStatus>::new(
+        ctx,
+        Signal::derive(|| "/hub/status".into()),
+    );
+    let program = |version: &str, debug: bool| {
+        let (base, commit, dirty) = crate::catalog::build_parts(version);
+        let mut kind = vec![t(if commit.is_some() {
+            "s_dev"
+        } else {
+            "s_release"
+        })];
+        if dirty {
+            kind.push(t("s_dirty"));
+        }
+        if debug {
+            kind.push(t("s_debug"));
+        }
+        vec![
+            ("h_version", base.into_any()),
+            (
+                "s_commit",
+                commit.map_or_else(
+                    || t("h_not_reported").into_any(),
+                    |c| view! { <code>{c}</code> }.into_any(),
+                ),
+            ),
+            ("s_build", kind.join(", ").into_any()),
+            (
+                "s_full_version",
+                view! { <code>{version.to_owned()}</code> }.into_any(),
+            ),
+        ]
+    };
+    let hub = move || {
+        let build = live.data.with(|h| h.as_ref().map(|h| h.build.clone()))?;
+        let Some(build) = build else {
+            let old = ctx.hub_version.get().unwrap_or_else(|| t("unknown").into());
+            return Some(crate::manage::facts(vec![("s_full_version", old.into_any())]).into_any());
+        };
+        let mut rows = program(&build.version, build.debug);
+        rows.push(("h_protocol", build.protocol_version.into_any()));
+        rows.push(("s_platform", build.platform.into_any()));
+        Some(crate::manage::facts(rows).into_any())
+    };
+    let credits = crate::plants::credits().iter().map(|c| {
+        let page = c.page.clone();
+        view! {
+            <li><i>{c.name.clone()}</i>": "<a href=page target="_blank" rel="noopener noreferrer">{c.title.clone()}</a>
+                {format!(", {}, {}", c.author, c.license)}</li>
+        }
+    }).collect_view();
+    view! {
+        <section class="panel block system"><h2>{t("s_about")}</h2>
+            <h3>{t("s_interface")}</h3>
+            {crate::manage::facts(program(env!("RHIZO_BUILD_VERSION"), cfg!(debug_assertions)))}
+            <h3>{t("hub")}</h3>
+            {live.notice()}
+            {hub}
+            <details><summary>{t("s_pictures")}</summary>
+                <p class="muted">{t("s_pictures_note")}</p>
+                <ul>{credits}</ul>
+            </details>
+        </section>
+    }
+}
+
+/// Charts and events of one Node for the readings that `wanted` names, as
+/// (sensor, kind). The same charts as on the page of readings.
+#[component]
+pub fn NodeHistory(node: String, wanted: Vec<(String, String)>, ctx: Ctx) -> impl IntoView {
+    let ctx = context(Some((ctx, node)));
+    ctx.request();
+    let polled = StoredValue::new(now());
+    Effect::new(move |_| {
+        let time = ctx.now.get();
+        if time - polled.get_value() >= ctx.refresh.get() * 1000 && !ctx.busy.get_value() {
+            polled.set_value(time);
+            ctx.load();
+        }
+    });
+    let charted = Memo::new(move |_| {
+        let Some(node) = ctx.node() else {
+            return Vec::new();
+        };
+        let mut all = ctx.latest.with(|latest| {
+            ctx.series
+                .with(|s| keys(&node, latest, s.as_ref().map_or(&[], |s| &s.streams)))
+        });
+        all.retain(|k| {
+            !k.absent()
+                && wanted
+                    .iter()
+                    .any(|(part, kind)| *part == k.sensor && *kind == k.kind)
+        });
+        all
+    });
+    view! {
+        <Toolbar ctx/>
+        <EventBar ctx/>
+        {move || ctx.error.get().or_else(|| ctx.series_error.get()).map(|message| view! {
+            <p class="banner" role="status">{t("history_error")}" · "{message}</p>
+        })}
+        <Coverage ctx/>
+        <section class="charts" class:loading=ctx.loading aria-label=t("history") aria-busy=move || ctx.loading.get().to_string()>
+            <For each=move || charted.get() key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
+        </section>
+        <EventList ctx/>
+        {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
     }
 }
 

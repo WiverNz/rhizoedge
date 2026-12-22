@@ -57,3 +57,9 @@ cargo test -p rhizo-hub
 crates/
 deploy/docker-compose.yml
 ```
+
+## Progress, 2026-12-22
+
+Only the page is prepared. It shows board, version, slots and the reason why there is no
+update, and lists choosing a version, starting, progress and rollback as planned. There is
+no registry, signature or download, so this issue stays open.

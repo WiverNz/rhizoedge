@@ -4,6 +4,7 @@
     {
       "preset_id": "monstera-deliciosa",
       "display_name": "Monstera",
+      "names": {"ru": "Монстера", "de": "Fensterblatt", "es": "Costilla de Adán"},
       "scientific_name": "Monstera deliciosa",
       "synonyms": ["swiss cheese plant", "split-leaf philodendron", "ceriman"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -33,6 +34,7 @@
     {
       "preset_id": "ficus-lyrata",
       "display_name": "Fiddle-leaf fig",
+      "names": {"ru": "Фикус лировидный", "de": "Geigenfeige", "es": "Ficus lira"},
       "scientific_name": "Ficus lyrata",
       "synonyms": ["fiddle leaf fig", "banjo fig"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -62,6 +64,7 @@
     {
       "preset_id": "ficus-elastica",
       "display_name": "Rubber plant",
+      "names": {"ru": "Фикус каучуконосный", "de": "Gummibaum", "es": "Árbol del caucho"},
       "scientific_name": "Ficus elastica",
       "synonyms": ["rubber fig", "rubber tree"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -91,6 +94,7 @@
     {
       "preset_id": "epipremnum-aureum",
       "display_name": "Pothos",
+      "names": {"ru": "Эпипремнум золотистый", "de": "Efeutute", "es": "Potos"},
       "scientific_name": "Epipremnum aureum",
       "synonyms": ["devil's ivy", "golden pothos", "money plant"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -120,6 +124,7 @@
     {
       "preset_id": "sansevieria-trifasciata",
       "display_name": "Snake plant",
+      "names": {"ru": "Сансевиерия", "de": "Bogenhanf", "es": "Lengua de suegra"},
       "scientific_name": "Dracaena trifasciata",
       "synonyms": ["sansevieria", "mother-in-law's tongue", "viper's bowstring hemp"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -149,6 +154,7 @@
     {
       "preset_id": "spathiphyllum-wallisii",
       "display_name": "Peace lily",
+      "names": {"ru": "Спатифиллум", "de": "Einblatt", "es": "Espatifilo"},
       "scientific_name": "Spathiphyllum wallisii",
       "synonyms": ["peace lily", "spathe flower", "white sails"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -178,6 +184,7 @@
     {
       "preset_id": "chlorophytum-comosum",
       "display_name": "Spider plant",
+      "names": {"ru": "Хлорофитум", "de": "Grünlilie", "es": "Cinta"},
       "scientific_name": "Chlorophytum comosum",
       "synonyms": ["spider ivy", "ribbon plant", "airplane plant"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -207,6 +214,7 @@
     {
       "preset_id": "dracaena-marginata",
       "display_name": "Dragon tree",
+      "names": {"ru": "Драцена окаймлённая", "de": "Drachenbaum", "es": "Drácena marginada"},
       "scientific_name": "Dracaena marginata",
       "synonyms": ["madagascar dragon tree", "red-edged dracaena"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -236,6 +244,7 @@
     {
       "preset_id": "zamioculcas-zamiifolia",
       "display_name": "ZZ plant",
+      "names": {"ru": "Замиокулькас", "de": "Glücksfeder", "es": "Zamioculca"},
       "scientific_name": "Zamioculcas zamiifolia",
       "synonyms": ["zanzibar gem", "zz", "emerald palm"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -265,6 +274,7 @@
     {
       "preset_id": "calathea-orbifolia",
       "display_name": "Calathea",
+      "names": {"ru": "Калатея орбифолия", "de": "Korbmarante", "es": "Calatea orbifolia"},
       "scientific_name": "Goeppertia orbifolia",
       "synonyms": ["calathea orbifolia", "prayer plant", "round-leaf calathea"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -294,6 +304,7 @@
     {
       "preset_id": "nephrolepis-exaltata",
       "display_name": "Boston fern",
+      "names": {"ru": "Нефролепис", "de": "Schwertfarn", "es": "Helecho de Boston"},
       "scientific_name": "Nephrolepis exaltata",
       "synonyms": ["sword fern", "boston fern", "ladder fern"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -323,6 +334,7 @@
     {
       "preset_id": "aloe-vera",
       "display_name": "Aloe vera",
+      "names": {"ru": "Алоэ вера", "de": "Echte Aloe", "es": "Aloe vera"},
       "scientific_name": "Aloe vera",
       "synonyms": ["aloe", "true aloe", "medicinal aloe"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -352,6 +364,7 @@
     {
       "preset_id": "echeveria-elegans",
       "display_name": "Echeveria",
+      "names": {"ru": "Эхеверия", "de": "Echeverie", "es": "Echeveria"},
       "scientific_name": "Echeveria elegans",
       "synonyms": ["mexican snowball", "hen and chicks", "white mexican rose"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -381,6 +394,7 @@
     {
       "preset_id": "ocimum-basilicum",
       "display_name": "Basil",
+      "names": {"ru": "Базилик", "de": "Basilikum", "es": "Albahaca"},
       "scientific_name": "Ocimum basilicum",
       "synonyms": ["sweet basil", "genovese basil"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -410,6 +424,7 @@
     {
       "preset_id": "mentha-spicata",
       "display_name": "Spearmint",
+      "names": {"ru": "Мята колосистая", "de": "Grüne Minze", "es": "Hierbabuena"},
       "scientific_name": "Mentha spicata",
       "synonyms": ["mint", "garden mint", "common mint"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -439,6 +454,7 @@
     {
       "preset_id": "salvia-rosmarinus",
       "display_name": "Rosemary",
+      "names": {"ru": "Розмарин", "de": "Rosmarin", "es": "Romero"},
       "scientific_name": "Salvia rosmarinus",
       "synonyms": ["rosmarinus officinalis", "rosemary"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -468,6 +484,7 @@
     {
       "preset_id": "solanum-lycopersicum",
       "display_name": "Tomato",
+      "names": {"ru": "Томат", "de": "Tomate", "es": "Tomate"},
       "scientific_name": "Solanum lycopersicum",
       "synonyms": ["tomato", "tomatoes", "love apple"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -497,6 +514,7 @@
     {
       "preset_id": "capsicum-annuum",
       "display_name": "Chilli pepper",
+      "names": {"ru": "Стручковый перец", "de": "Paprika und Chili", "es": "Pimiento"},
       "scientific_name": "Capsicum annuum",
       "synonyms": ["chili", "chilli", "sweet pepper", "bell pepper"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -526,6 +544,7 @@
     {
       "preset_id": "fragaria-ananassa",
       "display_name": "Strawberry",
+      "names": {"ru": "Садовая земляника", "de": "Erdbeere", "es": "Fresa"},
       "scientific_name": "Fragaria x ananassa",
       "synonyms": ["strawberry", "garden strawberry"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -555,6 +574,7 @@
     {
       "preset_id": "rosa-hybrida",
       "display_name": "Rose",
+      "names": {"ru": "Роза", "de": "Rose", "es": "Rosa"},
       "scientific_name": "Rosa x hybrida",
       "synonyms": ["rose", "hybrid tea rose", "patio rose"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -584,6 +604,7 @@
     {
       "preset_id": "citrus-limon",
       "display_name": "Lemon",
+      "names": {"ru": "Лимон", "de": "Zitrone", "es": "Limonero"},
       "scientific_name": "Citrus x limon",
       "synonyms": ["lemon tree", "meyer lemon", "citrus"],
       "source": "Rhizo-authored from general horticultural guidance",
@@ -613,6 +634,7 @@
     {
       "preset_id": "lavandula-angustifolia",
       "display_name": "Lavender",
+      "names": {"ru": "Лаванда", "de": "Lavendel", "es": "Lavanda"},
       "scientific_name": "Lavandula angustifolia",
       "synonyms": ["lavender", "english lavender", "common lavender"],
       "source": "Rhizo-authored from general horticultural guidance",

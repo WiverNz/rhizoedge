@@ -1,2 +1,2 @@
 [watch]
-watch = ["src", "src-tauri/icons", "index.html", "style.css", "Cargo.toml", "Cargo.lock"]
+watch = ["src", "src-tauri/icons", "plants", "index.html", "style.css", "Cargo.toml", "Cargo.lock"]
