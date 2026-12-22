@@ -58,3 +58,59 @@ async fn a_restart_keeps_the_wake_reason_the_device_reported() {
         vec![Some(r#"{"reason":"watchdog"}"#.to_owned()), None, None]
     );
 }
+
+/// An expected sleep and its timer wake are not a failure and not a restart, and
+/// the event history keeps the device's own report of the cycle. A power loss
+/// during that sleep still shows as a restart.
+#[tokio::test]
+async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
+    let db = EdgeDb::in_memory().await.unwrap();
+    db.migrate().await.unwrap();
+    let boots = [
+        "018fd6b0-1122-4000-8000-aaaaaaaaaaaa",
+        "018fd6b0-1122-4000-8000-bbbbbbbbbbbb",
+        "018fd6b0-1122-4000-8000-cccccccccccc",
+    ];
+    let mut at = 0;
+    for (n, reason) in ["cold_boot", "timer", "cold_boot"].into_iter().enumerate() {
+        let generation = n as u64 + 1;
+        let power = json!({"mode":"battery","wake_interval_seconds":30,"wake_reason":reason,
+            "awake_ms":4200,"cycle":{"wake_count":n % 2,"slept_ms":30_100,"mqtt_ms":2_900,
+            "sensor_errors":0,"telemetry_acked":true}});
+        at += 1_000;
+        let online = status(boots[n], generation, Some(power));
+        ingest::persist_status(&db, &online, at).await.unwrap();
+        let mut asleep = online.clone();
+        asleep.message_id = rhizo_mqtt_contract::MessageId::from_uuid(uuid::Uuid::new_v4());
+        asleep.sequence = Some(online.sequence.unwrap() + 1);
+        asleep.data.status = rhizo_mqtt_contract::payload::DeviceStatusValue::Offline;
+        asleep.data.reason = Some("sleeping".into());
+        at += 1_000;
+        ingest::persist_status(&db, &asleep, at).await.unwrap();
+    }
+    let events: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT kind,detail_json FROM device_events
+         WHERE kind NOT IN ('device_registered','capabilities_changed') ORDER BY occurred_at,rowid",
+    )
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    let kinds: Vec<&str> = events.iter().map(|(kind, _)| kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "online",
+            "device_slept",
+            "device_woke",
+            "device_slept",
+            "device_woke",
+            "device_restart",
+            "device_slept",
+        ]
+    );
+    let slept: Value = serde_json::from_str(events[3].1.as_deref().unwrap()).unwrap();
+    assert_eq!(slept["boot_generation"], 2);
+    assert_eq!(slept["power"]["wake_reason"], "timer");
+    assert_eq!(slept["power"]["cycle"]["wake_count"], 1);
+    assert_eq!(slept["power"]["cycle"]["telemetry_acked"], true);
+}

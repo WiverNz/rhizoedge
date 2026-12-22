@@ -163,10 +163,11 @@ pub fn assemble(units: Units, pins: PinPlan) -> Result<Assembled, esp_idf_sys::E
             .frequency(PULSE_HZ.Hz())
             .resolution(Resolution::Bits14),
     )?;
+    let pump_pin = esp_idf_hal::gpio::Pin::pin(&pins.pump);
     let pulses = LedcDriver::new(units.channel0, &timer, pins.pump)?;
     let lights = lights(units.timer1, units.channel1, units.channel2, pins.lights)?;
     let contacts = contacts(pins.tank, pins.leak, pins.tank_high)?;
-    let pump = ServoPump::new(pulses, timer, contacts.clone())?;
+    let pump = ServoPump::new(pulses, pump_pin, timer, contacts.clone())?;
     Ok(Assembled {
         pump,
         lights,

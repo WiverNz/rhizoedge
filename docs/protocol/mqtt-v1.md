@@ -629,6 +629,24 @@ mode, all of it **advisory** in the same sense as `connectivity`
 | `wake_reason` | `timer`, `cold_boot`, `external`, `watchdog`, or an unrecognised value |
 | `battery_mv` | supply voltage, omitted where the hardware cannot measure it |
 | `awake_ms` | how long this wake has lasted so far |
+| `cycle` | optional evidence about this wake, in `battery` mode only - see below |
+
+`power.cycle` exists for reliability analysis. Nothing may use it for liveness,
+safety or watering. Times are milliseconds since the firmware started.
+
+| `cycle` field | Meaning |
+|---|---|
+| `wake_count` | timer wakes since the last cold boot; a gap is wakes the edge never heard from |
+| `failed_wakes`, `failed_streak` | earlier wakes that delivered no telemetry: all, and directly before this one |
+| `last_failure` | `wifi`, `mqtt` or `publish`: how far the last failed wake got |
+| `slept_ms` | measured sleep before this wake, by the RTC counter, start-up included |
+| `wifi_ms`, `mqtt_ms` | when Wi-Fi had an address and the broker accepted the session |
+| `sensor_errors` | failed soil reads in the last sample |
+| `telemetry_acked` | the broker acknowledged this wake's telemetry |
+
+The edge stores the whole `power` block in the detail of its `device_slept` and
+`device_woke` events. A new `boot_id` with `wake_reason: "timer"` is a wake and
+not a `device_restart`.
 
 **`expected_wake_ms` MUST NOT be applied to any clock, by anything.** It appears
 on a *retained* message, and a retained timestamp applied to a clock is precisely
@@ -701,7 +719,7 @@ resolves to *unexpectedly absent*, never to *peacefully asleep* (SAFETY-012,
 SAFETY-021).
 
 An announcement is valid only if it carries a `power` block declaring
-`mode: "battery"` and a `wake_interval_seconds` within `60 - 86400`. A receiver
+`mode: "battery"` and a `wake_interval_seconds` within `30 - 86400`. A receiver
 MUST **reject** an announcement that does not - never clamp it, and never open a
 window on a default. The three ways to fail are an out-of-range interval, a
 non-battery declaration, and a missing block, and each has a fixture under
@@ -749,7 +767,7 @@ hiding in the sleep state indefinitely.
 | `pump.cooldown_seconds` | integer, optional | 0 - 86400 |
 | `tank.min_percent` | float | 0.0 - 100.0 |
 | `power.mode` | enum | `always_on` \| `battery` |
-| `power.wake_interval_seconds` | integer | 60 - 86400 |
+| `power.wake_interval_seconds` | integer | 30 - 86400 |
 | `power.sensor_warmup_ms` | integer | 0 - 60000 |
 | `power.awake_budget_seconds` | integer | 5 - 300 |
 

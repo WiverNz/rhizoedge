@@ -211,6 +211,13 @@ impl<'d> Station<'d> {
         delay
     }
 
+    /// Stops the radio before deep sleep, which also sends what is queued.
+    pub fn stop(&mut self) {
+        if let Err(error) = self.wifi.stop() {
+            log::warn!("wifi stop failed: {error}");
+        }
+    }
+
     /// Whether the interface is up.
     #[must_use]
     pub fn is_up(&self) -> bool {

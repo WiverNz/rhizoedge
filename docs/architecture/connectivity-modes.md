@@ -84,7 +84,7 @@ same way:
 | offline status with an unrecognised `reason` | `Isolated` (SAFETY-012) |
 | `power.mode` unrecognised, anywhere | `always_on` - never start sleeping on a guess |
 | `power` block absent from a status | a declaration was not made; the Edge keeps what it already knew |
-| sleep announced with an interval outside `60 - 86400` | rejected, so `Isolated` - never clamped to a default |
+| sleep announced with an interval outside `30 - 86400` | rejected, so `Isolated` - never clamped to a default |
 
 A device with a wrong clock cannot make itself look punctual, for the same reason
 it cannot make stale data look fresh (SAFETY-005).

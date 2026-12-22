@@ -1078,6 +1078,7 @@ pub async fn persist_status_with_transitions(
     if prior_status.as_deref() != Some(status.as_str())
         && !preserve_expected_sleep
         && !announced_sleep
+        && !waking
     {
         let severity = if e.data.reason.as_deref() == Some("connection_lost") {
             "warning"
@@ -1088,14 +1089,37 @@ pub async fn persist_status_with_transitions(
         let inserted = insert_edge_event(&mut tx, &dev, &status, severity, detail, at).await?;
         record_status_transition(&mut transitions, inserted, &status, severity, detail);
     }
-    if announced_sleep && prior_connectivity.as_deref() != Some("sleeping") {
-        let inserted = insert_edge_event(&mut tx, &dev, "device_slept", "info", None, at).await?;
-        record_status_transition(&mut transitions, inserted, "device_slept", "info", None);
-    } else if waking {
-        let inserted = insert_edge_event(&mut tx, &dev, "device_woke", "info", None, at).await?;
-        record_status_transition(&mut transitions, inserted, "device_woke", "info", None);
+    if announced_sleep && prior_connectivity.as_deref() != Some("sleeping") || waking {
+        let kind = if announced_sleep {
+            "device_slept"
+        } else {
+            "device_woke"
+        };
+        // The device's own account of the cycle, kept with the event so that
+        // the event history is the wake-up reliability record.
+        let detail = e.data.power.as_ref().map(|power| {
+            serde_json::json!({
+                "boot_generation": e.data.boot_generation,
+                "rssi_dbm": e.data.rssi_dbm,
+                "power": power,
+            })
+            .to_string()
+        });
+        let inserted =
+            insert_event_detail(&mut tx, &dev, kind, "info", detail.as_deref(), at).await?;
+        if inserted {
+            transitions.push(StatusTransition {
+                kind: kind.to_owned(),
+                severity: "info".to_owned(),
+                detail,
+            });
+        }
     }
-    if prior_boot.is_some() && prior_boot != boot {
+    // A timer wake is a new boot by construction and `device_woke` records it.
+    // Every other cause, a power loss during sleep included, is a restart.
+    let timer_wake = e.data.power.as_ref().and_then(|p| p.wake_reason)
+        == Some(rhizo_mqtt_contract::payload::WakeReason::Timer);
+    if prior_boot.is_some() && prior_boot != boot && !timer_wake {
         // Why the new boot started, when the device says: its own wake reason,
         // such as a cold boot (power-on or reset) or a watchdog reset.
         let reason = e
@@ -1200,8 +1224,19 @@ async fn insert_edge_event(
     detail: Option<&str>,
     at: i64,
 ) -> Result<bool, StorageError> {
-    let event_id = format!("edge:{device}:{kind}:{at}");
     let detail_json = detail.map(|value| serde_json::json!({"reason": value}).to_string());
+    insert_event_detail(tx, device, kind, severity, detail_json.as_deref(), at).await
+}
+
+async fn insert_event_detail(
+    tx: &mut Transaction<'_, Sqlite>,
+    device: &str,
+    kind: &str,
+    severity: &str,
+    detail_json: Option<&str>,
+    at: i64,
+) -> Result<bool, StorageError> {
+    let event_id = format!("edge:{device}:{kind}:{at}");
     let result = sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at,received_at,origin) VALUES(?,?,?,?,?,?,?,'edge')")
         .bind(event_id).bind(device).bind(kind).bind(severity).bind(detail_json).bind(at).bind(at)
         .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;

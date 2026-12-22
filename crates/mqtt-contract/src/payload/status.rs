@@ -73,6 +73,58 @@ pub struct PowerStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /// Elapsed awake time in this cycle.
     pub awake_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Evidence about this wake cycle, sent only in battery mode.
+    pub cycle: Option<WakeReport>,
+}
+/// Why a wake ended without delivering its reading. Diagnostic only.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WakeFailure {
+    /// Wi-Fi never came up.
+    Wifi,
+    /// Wi-Fi came up, the broker never accepted a session.
+    Mqtt,
+    /// A session opened, but the broker did not acknowledge the telemetry.
+    Publish,
+    /// A failure this contract version does not recognise.
+    #[serde(other)]
+    Unknown,
+}
+/// What one wake cycle did, for reliability analysis (ADR-018).
+///
+/// Diagnostic only: no liveness, safety or watering decision reads it. Times
+/// are milliseconds since the firmware started, which leaves out the
+/// bootloader.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct WakeReport {
+    /// Timer wakes since the last cold boot. A gap between two reports is that
+    /// many wakes the edge never heard from.
+    pub wake_count: u32,
+    /// Earlier wakes since the cold boot that delivered no telemetry.
+    #[serde(default)]
+    pub failed_wakes: u32,
+    /// How many of those came directly before this wake.
+    #[serde(default)]
+    pub failed_streak: u32,
+    /// Why the last failed wake failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<WakeFailure>,
+    /// Measured sleep before this wake, by the RTC counter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slept_ms: Option<u64>,
+    /// When Wi-Fi had an address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wifi_ms: Option<u64>,
+    /// When the broker accepted the session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mqtt_ms: Option<u64>,
+    /// Failed soil sensor reads in the last sample; absent before the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensor_errors: Option<u32>,
+    /// Whether the broker acknowledged this wake's telemetry.
+    #[serde(default)]
+    pub telemetry_acked: bool,
 }
 /// Connectivity as seen by the device.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -191,7 +243,7 @@ pub enum StatusError {
     SleepWakeInterval,
 }
 /// Shortest relative wake interval a sleep announcement may declare.
-pub const SLEEP_WAKE_INTERVAL_MIN_SECONDS: u32 = 60;
+pub const SLEEP_WAKE_INTERVAL_MIN_SECONDS: u32 = 30;
 /// Longest relative wake interval a sleep announcement may declare.
 pub const SLEEP_WAKE_INTERVAL_MAX_SECONDS: u32 = 86_400;
 impl DeviceStatus {
@@ -293,7 +345,7 @@ pub struct SensorConfig {
 /// unrecognised `mode` resolves to always-on for the same reason the status side
 /// does: sleeping is the branch that makes a device unreachable, and uncertainty
 /// must not take it (SAFETY-012).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PowerConfig {
     #[serde(default)]
     /** Desired mode. */
@@ -412,6 +464,20 @@ impl DeviceConfig {
 mod tests {
     use super::*;
     #[test]
+    fn a_wake_report_is_optional_and_tolerates_a_newer_failure() {
+        let old: PowerStatus = serde_json::from_str(r#"{"mode":"battery"}"#).unwrap();
+        assert_eq!(old.cycle, None);
+        let new: PowerStatus = serde_json::from_str(
+            r#"{"mode":"battery","cycle":{"wake_count":4,"last_failure":"dns"}}"#,
+        )
+        .unwrap();
+        let cycle = new.cycle.unwrap();
+        assert_eq!(cycle.wake_count, 4);
+        assert_eq!(cycle.last_failure, Some(WakeFailure::Unknown));
+        assert!(!cycle.telemetry_acked);
+    }
+
+    #[test]
     fn config_rejects_each_range_and_ignores_smuggling() {
         let json = r#"{"config_version":1,"telemetry_interval_seconds":300,"pump":{"ml_per_second":8.2,"enabled":true},"tank":{"min_percent":15},"sensors":{},"ntp_server":"bad","max_ml_per_run":9999}"#;
         let c: DeviceConfig = serde_json::from_str(json).unwrap();
@@ -470,6 +536,7 @@ mod tests {
             wake_reason: Some(WakeReason::Timer),
             battery_mv: Some(3_280),
             awake_ms: Some(4_120),
+            cycle: None,
         };
         let mut status = DeviceStatus {
             boot_generation: 1,
@@ -490,7 +557,7 @@ mod tests {
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
         assert_eq!(status.declared_power_mode(), Some(PowerMode::Battery));
-        status.power.as_mut().unwrap().wake_interval_seconds = Some(59);
+        status.power.as_mut().unwrap().wake_interval_seconds = Some(29);
         assert_eq!(status.validate(), Err(StatusError::SleepWakeInterval));
         assert_eq!(status.announced_sleep_interval_seconds(), None);
         status.power.as_mut().unwrap().wake_interval_seconds = Some(86_401);
@@ -523,6 +590,7 @@ mod tests {
                 wake_reason: None,
                 battery_mv: None,
                 awake_ms: None,
+                cycle: None,
             })),
             capabilities: DeviceCapabilities::default(),
             limits: None,
@@ -701,6 +769,7 @@ mod power_mode {
             wake_reason: Some(WakeReason::Timer),
             battery_mv: Some(3_940),
             awake_ms: Some(4_120),
+            cycle: None,
         };
         let encoded = serde_json::to_string(&power).unwrap();
         assert!(encoded.contains("\"wake_reason\":\"timer\""), "{encoded}");

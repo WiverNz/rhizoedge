@@ -227,8 +227,8 @@ pub const TYPES: &[EventType] = &[
     },
     // What devices report, by the kind `device_events` stores. Each needs
     // evidence: `boot` is the first message of a new boot id, `device_restart` a
-    // status with a boot id other than the last one, sleep and wake the
-    // device's own announcement. `offline` is a lost connection (the broker's
+    // status with a boot id other than the last one (a timer wake is a
+    // `device_woke` instead), sleep and wake the device's own announcement. `offline` is a lost connection (the broker's
     // will): it never means lost power. `device_shutdown` is an offline status
     // the device itself sent with `reason: "shutdown"`.
     recorded("boot", "Device started", LIFECYCLE, "power"),

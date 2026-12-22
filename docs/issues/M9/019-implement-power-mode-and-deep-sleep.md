@@ -104,6 +104,12 @@ reasons - which is the only practical way to test the checksum-failure branch.
 - [ ] **With a board:** 20 consecutive wake cycles complete with no missed wake
       and no watchdog reset.
 
+**2026-12-22:** early end of a finished wake, unannounced sleep without a network,
+the wake report, mode changes without a reboot and the serial setting are
+implemented and host-tested. The board criterion is still open; run it with
+[deep-sleep-bench.md](../../testing/deep-sleep-bench.md). Fast reconnect (stored
+BSSID and channel) is not implemented.
+
 ## Verification
 
 ```bash

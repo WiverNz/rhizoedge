@@ -44,6 +44,8 @@ fn duty(max_duty: u32, pulse_us: u32) -> u32 {
 /// The pulse output alone.
 struct ServoOutput {
     driver: LedcDriver<'static>,
+    /// Where the pulses go, for holding the output low through deep sleep.
+    pin: i32,
 }
 
 impl ServoOutput {
@@ -82,10 +84,19 @@ impl ServoPump {
     /// If the output or the guard timer cannot be set up.
     pub fn new(
         driver: LedcDriver<'static>,
+        pin: u8,
         timer: LedcTimerDriver<'static, LowSpeed>,
         contacts: Rc<dyn Fn() -> Contacts>,
     ) -> Result<Self, esp_idf_sys::EspError> {
-        let mut output = ServoOutput { driver };
+        let mut output = ServoOutput {
+            driver,
+            pin: i32::from(pin),
+        };
+        // Released while the channel is still at zero duty, so the held low
+        // level continues and no partial pulse can precede the first stop.
+        // SAFETY: the pin belongs to the driver above; releasing an output that
+        // is not held does nothing.
+        esp_idf_sys::esp!(unsafe { esp_idf_sys::gpio_hold_dis(output.pin) })?;
         let stop = duty(output.driver.get_max_duty(), STOP_US);
         output.driver.set_duty(stop)?;
 
@@ -159,6 +170,23 @@ impl Pump for ServoPump {
         if self.output.stop().is_err() {
             log::error!("the pump output would not accept a stop");
             self.faulted.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// Stops the pulses and holds the output low. The LEDC peripheral loses
+    /// power in deep sleep, which would leave the pin floating.
+    fn park(&mut self) {
+        self.off();
+        let mode = esp_idf_sys::ledc_mode_t_LEDC_LOW_SPEED_MODE;
+        // SAFETY: a channel and a pin this driver owns, on the main task, with
+        // no dose running.
+        let result = unsafe {
+            esp_idf_sys::ledc_stop(mode, self.output.driver.channel(), 0);
+            esp_idf_hal::delay::FreeRtos::delay_ms(1000 / PULSE_HZ + 1);
+            esp_idf_sys::gpio_hold_en(self.output.pin)
+        };
+        if result != esp_idf_sys::ESP_OK {
+            log::error!("the pump output could not be held for sleep ({result})");
         }
     }
 

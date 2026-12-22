@@ -192,6 +192,20 @@ impl Console {
                 }
                 ConsoleResponse::Staged(format!("{input} input (takes effect on reboot)"))
             }
+            // provision power continuous
+            // provision power deep-sleep <seconds>
+            Some("power") => {
+                let args: Vec<&str> = parts.collect();
+                match power(&args) {
+                    Ok(power) => {
+                        self.staged.power = Some(power);
+                        ConsoleResponse::Staged(
+                            "power (until the edge sends a newer config)".into(),
+                        )
+                    }
+                    Err(usage) => ConsoleResponse::Unknown(usage.into()),
+                }
+            }
             // provision sht45|veml7700 on|off
             // provision ina260 <hex address> <point>|clear
             // provision par <modbus address>|off
@@ -289,6 +303,13 @@ impl Console {
             },
         );
         shown.push_str(&self.peripherals_shown());
+        shown.push_str(&match self.staged.power {
+            None => "\npower <set by edge>".to_owned(),
+            Some(power) => match power.wake_interval_seconds {
+                Some(seconds) => format!("\npower deep-sleep {seconds}s"),
+                None => "\npower continuous".to_owned(),
+            },
+        });
         shown
     }
 }
@@ -320,6 +341,29 @@ impl LineBuffer {
             self.bytes.push(byte);
         }
         None
+    }
+}
+
+/// Parses `power continuous|deep-sleep <seconds>`.
+fn power(args: &[&str]) -> Result<rhizo_mqtt_contract::payload::PowerConfig, &'static str> {
+    use rhizo_mqtt_contract::payload::{
+        PowerConfig, PowerMode, SLEEP_WAKE_INTERVAL_MAX_SECONDS, SLEEP_WAKE_INTERVAL_MIN_SECONDS,
+    };
+    match args {
+        ["continuous"] => Ok(PowerConfig::default()),
+        ["deep-sleep", seconds] => seconds
+            .parse::<u32>()
+            .ok()
+            .filter(|s| {
+                (SLEEP_WAKE_INTERVAL_MIN_SECONDS..=SLEEP_WAKE_INTERVAL_MAX_SECONDS).contains(s)
+            })
+            .map(|seconds| PowerConfig {
+                mode: PowerMode::Battery,
+                wake_interval_seconds: Some(seconds),
+                ..PowerConfig::default()
+            })
+            .ok_or("deep-sleep takes 30 to 86400 seconds"),
+        _ => Err("power continuous|deep-sleep <seconds>"),
     }
 }
 
@@ -411,6 +455,37 @@ mod tests {
             buffer.push(*byte);
         }
         assert_eq!(buffer.push(b'\r').as_deref(), Some("provision show"));
+    }
+
+    #[test]
+    fn deep_sleep_is_set_over_serial_and_refuses_a_bad_interval() {
+        use crate::config::{power_mode, wake_interval_seconds};
+        use rhizo_mqtt_contract::payload::PowerMode;
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state);
+        for bad in [
+            "provision power",
+            "provision power deep-sleep",
+            "provision power deep-sleep 29",
+            "provision power deep-sleep 86401",
+            "provision power deep-sleep 30 1",
+            "provision power solar",
+        ] {
+            assert!(
+                matches!(console.handle(bad, &mut state), ConsoleResponse::Unknown(_)),
+                "{bad}"
+            );
+        }
+        console.handle("provision power deep-sleep 30", &mut state);
+        assert_eq!(power_mode(&state), PowerMode::AlwaysOn, "not committed");
+        console.handle("provision commit", &mut state);
+        assert_eq!(power_mode(&state), PowerMode::Battery);
+        assert_eq!(wake_interval_seconds(&state), 30);
+        assert!(console.redacted().contains("power deep-sleep 30s"));
+
+        console.handle("provision power continuous", &mut state);
+        console.handle("provision commit", &mut state);
+        assert_eq!(power_mode(&state), PowerMode::AlwaysOn);
     }
 
     #[test]

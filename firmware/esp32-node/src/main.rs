@@ -155,7 +155,14 @@ fn main() {
         identity.boot_generation
     );
 
-    hal::console::before_network(&mut state, &mut nvs, &mut watchdog);
+    // A timer wake skips the provisioning window: nobody is typing, and five
+    // seconds would double the time awake. Any reset or power-on opens it, so a
+    // sleeping device is always one press of EN away from its console.
+    let provisioned =
+        state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
+    if wake_reason != rhizo_node_app::power::WakeReason::Timer || !provisioned {
+        hal::console::before_network(&mut state, &mut nvs, &mut watchdog);
+    }
 
     let soil_config = state.provisioning.soil.clone();
     let transport = match soil_config.transport() {
@@ -276,13 +283,22 @@ fn main() {
     let url = run::broker_url(&host);
     let mut clock = hal::clock::EdgeClock::new();
     let mut cycle = run::wake_cycle(&state, wake_reason);
+    let slept_ms = (wake_reason == rhizo_node_app::power::WakeReason::Timer
+        && rtc.checksum_valid())
+    .then(|| rtc_now_ms.saturating_sub(rtc.slept_at_ms));
+    let mut wake = rhizo_node_app::wake::WakeWork::new(
+        hal::rtc_store::read_wake_log().resume(wake_reason),
+        slept_ms,
+    );
+    log::info!("power mode {:?}, {:?}", cycle.mode(), wake.report());
     let mut ring = rhizo_node_app::telemetry::TelemetryRing::new();
     let mut driver = rhizo_node_app::isolation::IsolationDriver::new();
     let mut attempt = 0u32;
 
     // ---------------------------------------------------------------- STEP 7
     // Connect, serve, reconnect. **Unlimited**, with full-jitter backoff capped
-    // at 300 s: a device that gives up after N attempts is a device that needs
+    // at 300 s (a battery device instead sleeps when its wake runs out of time,
+    // and tries again at the next one): a device that gives up after N attempts is a device that needs
     // a human to power-cycle it, which is the failure mode this project exists
     // to avoid.
     //
@@ -313,6 +329,10 @@ fn main() {
             }
         };
 
+        if wifi_failure.is_none() {
+            wake.wifi_up(hal::clock::monotonic_ms());
+        }
+
         let mut context = run::Context {
             soil: &mut soil,
             contacts: contacts.as_ref(),
@@ -327,11 +347,21 @@ fn main() {
             lights: &mut lights,
             i2c: i2c.as_deref_mut(),
             modbus: bus.clone(),
+            wake: &mut wake,
+        };
+        // A battery device stops trying when its time to reach the edge is
+        // spent; a backoff must not outlast that.
+        let budget = rhizo_node_app::config::awake_budget_seconds(context.state);
+        let within_wake = |cycle: &rhizo_node_app::power::WakeCycle, delay: u64| {
+            cycle
+                .reach_edge_left_ms(hal::clock::monotonic_ms(), budget)
+                .map_or(delay, |left| delay.min(left))
         };
 
         // No radio is the deepest isolation there is, and the one the plant
         // most needs the device to handle by itself.
-        if let Some(delay) = wifi_failure {
+        let end = if let Some(delay) = wifi_failure {
+            let delay = within_wake(&cycle, delay);
             run::serve_isolated(
                 &mut context,
                 &clock,
@@ -341,42 +371,58 @@ fn main() {
                 &mut watchdog,
                 delay,
             );
-            continue;
-        }
-        let opened = {
-            let settings = run::settings(context.state, &url, &device_id);
-            net::session::Session::open(&settings, identity)
+            run::SessionEnd::Dropped
+        } else {
+            let opened = {
+                let settings = run::settings(context.state, &url, &device_id);
+                net::session::Session::open(&settings, identity)
+            };
+            match opened {
+                Ok(mut session) => {
+                    let end = run::serve(
+                        &mut context,
+                        &mut session,
+                        &mut clock,
+                        &mut cycle,
+                        &mut ring,
+                        &mut driver,
+                        &mut watchdog,
+                    );
+                    log::warn!("session ended ({end:?})");
+                    // Dropping the session sends DISCONNECT, so a sleep leaves
+                    // no Last Will behind.
+                    end
+                }
+                Err(error) => {
+                    // Wi-Fi is up but the broker is not answering. The device is
+                    // isolated in exactly the sense ADR-015 means, so the backoff
+                    // is spent evaluating rather than waiting.
+                    let delay = crate::net::wifi::backoff_delay_ms(attempt, &mut rng);
+                    log::warn!("mqtt connect failed ({error}); isolated for {delay}ms");
+                    attempt = attempt.saturating_add(1);
+                    let delay = within_wake(&cycle, delay);
+                    run::serve_isolated(
+                        &mut context,
+                        &clock,
+                        &mut cycle,
+                        &mut ring,
+                        &mut driver,
+                        &mut watchdog,
+                        delay,
+                    );
+                    run::SessionEnd::Dropped
+                }
+            }
         };
-        match opened {
-            Ok(mut session) => {
-                run::serve(
-                    &mut context,
-                    &mut session,
-                    &mut clock,
-                    &mut cycle,
-                    &mut ring,
-                    &mut driver,
-                    &mut watchdog,
-                );
-                log::warn!("session ended; reconnecting");
-            }
-            Err(error) => {
-                // Wi-Fi is up but the broker is not answering. The device is
-                // isolated in exactly the sense ADR-015 means, so the backoff
-                // is spent evaluating rather than waiting.
-                let delay = crate::net::wifi::backoff_delay_ms(attempt, &mut rng);
-                log::warn!("mqtt connect failed ({error}); isolated for {delay}ms");
-                attempt = attempt.saturating_add(1);
-                run::serve_isolated(
-                    &mut context,
-                    &clock,
-                    &mut cycle,
-                    &mut ring,
-                    &mut driver,
-                    &mut watchdog,
-                    delay,
-                );
-            }
+
+        // The only way into deep sleep: announced by `serve`, or refused for as
+        // long as time is left when the edge could not be reached.
+        if end == run::SessionEnd::Sleep
+            || cycle
+                .request_unannounced_sleep(hal::clock::monotonic_ms(), budget)
+                .is_ok()
+        {
+            run::sleep(&mut context, &mut cycle, || station.stop());
         }
     }
 }

@@ -67,6 +67,15 @@ impl EspNvsStore {
         self.active
     }
 
+    fn active_slot_holds(&self, bytes: &[u8]) -> bool {
+        let slot = SLOTS[usize::from(self.active % 2)];
+        if self.nvs.blob_len(slot).ok().flatten() != Some(bytes.len()) {
+            return false;
+        }
+        let mut stored = vec![0u8; bytes.len()];
+        matches!(self.nvs.get_blob(slot, &mut stored), Ok(Some(found)) if found == bytes)
+    }
+
     fn read_slot(&self, slot: u8) -> Option<PersistedState> {
         let mut buffer = vec![0u8; MAX_BLOB];
         let bytes = self
@@ -111,6 +120,12 @@ impl NvsStore for EspNvsStore {
         }
         let checksum = crc32(&payload);
         payload.extend_from_slice(&checksum.to_le_bytes());
+
+        // Identical bytes are already durable. The retained configuration comes
+        // back on every connection, and a wake must not cost flash for it.
+        if self.active_slot_holds(&payload) {
+            return Ok(());
+        }
 
         let target = 1 - self.active;
         self.nvs

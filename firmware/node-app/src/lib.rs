@@ -41,7 +41,7 @@
 //! | the one offline evaluator call site | [`offline`] |
 //! | monotonic budget and cooldown (SAFETY-015) | [`budget`] |
 //! | event buffer and gaps (SAFETY-016, -020) | [`buffer`] |
-//! | power mode and the wake cycle (ADR-018) | [`power`], [`awake_hold`] |
+//! | power mode and the wake cycle (ADR-018) | [`power`], [`awake_hold`], [`wake`] |
 //! | rails and warm-up | [`sampling`] |
 //! | telemetry and status | [`telemetry`] |
 //! | serial provisioning | [`provision`] |
@@ -110,6 +110,7 @@ pub mod recovery;
 pub mod sampling;
 pub mod sensors;
 pub mod telemetry;
+pub mod wake;
 
 /// The firmware version reported in `device.status`.
 pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));

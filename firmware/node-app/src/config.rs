@@ -15,7 +15,7 @@
 #[allow(unused_imports)]
 use crate::prelude::*;
 
-use rhizo_mqtt_contract::payload::{ConfigError, DeviceConfig, PowerMode};
+use rhizo_mqtt_contract::payload::{ConfigError, DeviceConfig, PowerConfig, PowerMode};
 
 use crate::persist::PersistedState;
 
@@ -71,6 +71,7 @@ pub fn apply(state: &mut PersistedState, config: &DeviceConfig) -> ConfigOutcome
     }
     state.config = Some(*config);
     state.config_version = Some(config.config_version);
+    state.provisioning.power = None;
     ConfigOutcome::Applied {
         config_version: config.config_version,
     }
@@ -86,6 +87,15 @@ pub fn telemetry_interval_seconds(state: &PersistedState) -> u32 {
         })
 }
 
+/// The power settings in force: those set over serial since the last applied
+/// configuration, else the configuration's.
+fn power(state: &PersistedState) -> Option<PowerConfig> {
+    state
+        .provisioning
+        .power
+        .or_else(|| state.config.and_then(|config| config.power))
+}
+
 /// The effective power mode, resolved conservatively.
 ///
 /// An absent `power` block and an unrecognised mode both yield
@@ -94,18 +104,13 @@ pub fn telemetry_interval_seconds(state: &PersistedState) -> u32 {
 /// "uncertainty must not choose the branch that makes a device unreachable".
 #[must_use]
 pub fn power_mode(state: &PersistedState) -> PowerMode {
-    state
-        .config
-        .and_then(|config| config.power)
-        .map_or(PowerMode::AlwaysOn, |power| power.effective_mode())
+    power(state).map_or(PowerMode::AlwaysOn, |power| power.effective_mode())
 }
 
 /// The effective wake interval for a battery device.
 #[must_use]
 pub fn wake_interval_seconds(state: &PersistedState) -> u32 {
-    state
-        .config
-        .and_then(|config| config.power)
+    power(state)
         .and_then(|power| power.wake_interval_seconds)
         .unwrap_or(defaults::WAKE_INTERVAL_SECONDS)
 }
@@ -113,9 +118,7 @@ pub fn wake_interval_seconds(state: &PersistedState) -> u32 {
 /// The configured peripheral warm-up.
 #[must_use]
 pub fn sensor_warmup_ms(state: &PersistedState) -> u32 {
-    state
-        .config
-        .and_then(|config| config.power)
+    power(state)
         .and_then(|power| power.sensor_warmup_ms)
         .unwrap_or(defaults::SENSOR_WARMUP_MS)
 }
@@ -123,9 +126,7 @@ pub fn sensor_warmup_ms(state: &PersistedState) -> u32 {
 /// The configured idle awake budget.
 #[must_use]
 pub fn awake_budget_seconds(state: &PersistedState) -> u32 {
-    state
-        .config
-        .and_then(|config| config.power)
+    power(state)
         .and_then(|power| power.awake_budget_seconds)
         .unwrap_or(defaults::AWAKE_BUDGET_SECONDS)
 }
@@ -133,7 +134,7 @@ pub fn awake_budget_seconds(state: &PersistedState) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rhizo_mqtt_contract::payload::{PowerConfig, PumpConfig, SensorConfig, TankConfig};
+    use rhizo_mqtt_contract::payload::{PumpConfig, SensorConfig, TankConfig};
 
     fn config(version: u32) -> DeviceConfig {
         DeviceConfig {
@@ -227,6 +228,24 @@ mod tests {
             "the limit is a compile-time constant and no message reaches it"
         );
         assert_eq!(rhizo_mqtt_contract::safety::FIRMWARE_MAX_DAILY_ML, 500.0);
+    }
+
+    #[test]
+    fn a_serial_power_mode_wins_until_the_edge_sends_a_newer_config() {
+        let mut state = PersistedState::default();
+        apply(&mut state, &config(4));
+        state.provisioning.power = Some(PowerConfig {
+            mode: PowerMode::Battery,
+            wake_interval_seconds: Some(30),
+            ..PowerConfig::default()
+        });
+        assert_eq!(power_mode(&state), PowerMode::Battery);
+        assert_eq!(wake_interval_seconds(&state), 30);
+        // The retained config every wake receives again changes nothing.
+        apply(&mut state, &config(4));
+        assert_eq!(power_mode(&state), PowerMode::Battery);
+        apply(&mut state, &config(5));
+        assert_eq!(power_mode(&state), PowerMode::AlwaysOn);
     }
 
     #[test]

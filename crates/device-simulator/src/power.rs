@@ -255,6 +255,7 @@ impl PowerState {
             wake_reason: Some(self.wake_reason),
             battery_mv,
             awake_ms: Some(self.awake_ms),
+            cycle: None,
         })
     }
 }

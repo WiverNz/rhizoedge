@@ -19,6 +19,7 @@
 //! (F-090-60).
 
 use rhizo_node_app::power::{RtcSleepState, WakeReason};
+use rhizo_node_app::wake::WakeLog;
 
 /// The RTC-retained words.
 ///
@@ -75,6 +76,41 @@ pub fn write(state: &RtcSleepState) {
     // one call site, with no other task running.
     unsafe {
         core::ptr::write_volatile(core::ptr::addr_of_mut!(RTC_SLEEP_STATE), words);
+    }
+}
+
+/// The retained wake counters: wakes, failed, streak, last failure, checksum.
+/// Diagnostics only, so they are kept apart from the accounting above.
+#[link_section = ".rtc.data"]
+static mut RTC_WAKE_LOG: [u32; 5] = [0; 5];
+
+/// Reads the retained wake counters, unchecked; [`WakeLog::resume`] judges them.
+#[must_use]
+pub fn read_wake_log() -> WakeLog {
+    // SAFETY: as `read`: plain data, read once on the main task.
+    let [wakes, failed, streak, last_failure, checksum] =
+        unsafe { core::ptr::read_volatile(core::ptr::addr_of!(RTC_WAKE_LOG)) };
+    WakeLog {
+        wakes,
+        failed,
+        streak,
+        last_failure,
+        checksum,
+    }
+}
+
+/// Retains the wake counters across the coming sleep.
+pub fn write_wake_log(log: &WakeLog) {
+    let words = [
+        log.wakes,
+        log.failed,
+        log.streak,
+        log.last_failure,
+        log.checksum,
+    ];
+    // SAFETY: as `write`: from the one sleep path, on the main task.
+    unsafe {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(RTC_WAKE_LOG), words);
     }
 }
 

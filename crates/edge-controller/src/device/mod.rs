@@ -60,6 +60,7 @@ mod status {
             wake_reason: Some(rhizo_mqtt_contract::payload::WakeReason::Timer),
             battery_mv: None,
             awake_ms: None,
+            cycle: None,
         }));
         e
     }
@@ -209,6 +210,7 @@ mod status {
                 wake_reason: None,
                 battery_mv: None,
                 awake_ms: None,
+                cycle: None,
             })
         }
         for (label, reason, declared) in [
@@ -301,6 +303,7 @@ mod status {
                     wake_reason: None,
                     battery_mv: None,
                     awake_ms: None,
+                    cycle: None,
                 })
             });
             ingest::persist_status(&db, &wake, 3_000).await.unwrap();
@@ -346,6 +349,7 @@ mod status {
             wake_reason: None,
             battery_mv: None,
             awake_ms: None,
+            cycle: None,
         }));
         ingest::persist_status(&db, &will, 2_000).await.unwrap();
         let row = sqlx::query("SELECT power_mode,connectivity_mode,expected_wake_at FROM devices")

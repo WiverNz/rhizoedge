@@ -74,6 +74,7 @@ async fn one(
         "stale": last_seen.is_some_and(|seen| crate::device::health::sample_age_seconds(now, seen) >= crate::device::health::max_sample_age_seconds(liveness_interval)),
         "config":{"desired_version":desired,"applied_version":applied,"drift":applied != Some(desired) && drift_since.is_some_and(|since| now.saturating_sub(since) >= interval.saturating_mul(2000))},
         "sensors": sensors, "capabilities": capabilities,
+        "power": status_snapshot.get("power").cloned().unwrap_or(serde_json::Value::Null),
         "limits": status_snapshot.get("limits").cloned().unwrap_or(serde_json::Value::Null),
         "connectivity": connectivity.api_name(),
         "expected_wake_at": timestamp(connectivity.expected_wake_at()),
@@ -547,6 +548,7 @@ mod tests {
             wake_reason: None,
             battery_mv: None,
             awake_ms: None,
+            cycle: None,
         }));
         #[allow(
             clippy::disallowed_methods,

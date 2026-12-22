@@ -186,6 +186,15 @@ check all require the device to be running. The pump is de-energised and the
 result durably published before sleep is entered, and an interrupted dose is
 reported exactly as it already is.
 
+**Amendment, 2026-12-22 - when a wake ends.** A wake ends once its telemetry is
+acknowledged and the edge has answered, not after the whole awake budget. A wake
+that cannot reach the edge ends at the budget (at least 30 s) and sleeps
+**unannounced**: staying awake until the network returns would empty a battery.
+It opens no window, so the edge goes on counting from the last announcement and
+reports the device `isolated` once that is overdue (SAFETY-021 is unchanged). An
+awake hold still blocks both paths. The shortest wake interval is now 30 s, from
+60 s, for bench testing; it is not a sensible battery setting.
+
 ### 6. Deep sleep may credit elapsed time only from a validated RTC monotonic source
 
 [connectivity-modes.md](../architecture/connectivity-modes.md) §4 requires that a

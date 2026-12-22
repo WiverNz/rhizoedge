@@ -253,6 +253,49 @@ with no plant attached.
 The physical image has no runtime serial reader. Reboot to use the pre-network
 window; `provision unlock` is a parser command, not a wired runtime entry point.
 
+### Periodic deep sleep
+
+Continuous operation is the default. In periodic deep sleep the node wakes on a
+timer, connects, reads its sensors, delivers the reading and sleeps again. The
+usual way to set it is the Edge, with no serial cable and no rebuild:
+
+```bash
+./scripts/sleep_cycles.py --device <id> set 30          # seconds, 30 to 86400
+./scripts/sleep_cycles.py --device <id> set continuous
+```
+
+That is `PUT /api/v1/devices/{id}/config` with
+`"power": {"mode": "battery", "wake_interval_seconds": 30}`. A sleeping node picks
+the change up at its next wake. Over serial:
+
+```text
+provision power deep-sleep 30
+provision power continuous
+provision commit
+```
+
+A serial setting holds until the Edge sends a newer configuration, so the last
+writer wins. A timer wake skips the five-second console window; press EN to get
+it back.
+
+- A wake ends as soon as the broker has the reading, the Edge has answered with
+  the time, no result or history is owed, and the line has been quiet for 1.5 s.
+  Otherwise it ends at `awake_budget_seconds` (default 60, never under 30 for
+  reaching the Edge). A node that cannot reach Wi-Fi or the broker sleeps then
+  too, unannounced, and tries again at the next wake.
+- Readings from a wake that never connected are lost: the RAM ring does not
+  survive deep sleep. The wake itself is counted and reported by the next good one.
+- Sleep is refused while a dose runs. Before sleep the pump output is stopped and
+  held low; the hold is released at the next start with the pulses still off.
+- Every wake is a boot, and every boot disarms the pump. A node in deep sleep
+  therefore refuses water until a person enables the pump again in that wake.
+  Water from a node in continuous mode.
+- Lights are switched off before sleep.
+- Each wake writes the state to NVS once, for the boot generation. A write that
+  would change nothing is skipped.
+
+To test it on a board, see [deep-sleep-bench.md](../docs/testing/deep-sleep-bench.md).
+
 **Reconnection.** A Wi-Fi attempt ends as soon as the driver reports the
 disconnect (for example "no AP found"), then the jittered backoff applies.
 Readings taken while Wi-Fi or the broker is unreachable are kept in a 16-batch

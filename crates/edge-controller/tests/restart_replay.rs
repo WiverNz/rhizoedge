@@ -52,6 +52,7 @@ fn sleep_announcement(base: &Envelope<DeviceStatus>) -> Envelope<DeviceStatus> {
         wake_reason: Some(rhizo_mqtt_contract::payload::WakeReason::Timer),
         battery_mv: Some(3_280),
         awake_ms: Some(4_120),
+        cycle: None,
     }));
     e
 }

@@ -92,6 +92,11 @@ pub trait Pump {
     fn run_for(&mut self, ms: u32) -> Result<u32, PumpError>;
     /// De-energises. Must be safe to call at any time, including before init.
     fn off(&mut self);
+    /// De-energises for deep sleep. A driver whose output would float while the
+    /// chip sleeps must also hold it at its inactive level.
+    fn park(&mut self) {
+        self.off();
+    }
     /// Whether the driver has latched a fault.
     fn is_faulted(&self) -> bool;
 }

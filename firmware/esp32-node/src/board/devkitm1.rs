@@ -124,6 +124,7 @@ impl BoardProfile for Devkitm1 {
                 .frequency(PULSE_HZ.Hz())
                 .resolution(Resolution::Bits14),
         )?;
+        let pump_pin = esp_idf_hal::gpio::Pin::pin(&pins.gpio5);
         let pulses = LedcDriver::new(peripherals.ledc.channel0, &timer, pins.gpio5)?;
 
         // Tank on GPIO1, leak on GPIO0: each contact closes to ground when safe,
@@ -145,7 +146,7 @@ impl BoardProfile for Devkitm1 {
                 tank_high_closed: false,
             })
         });
-        let pump = ServoPump::new(pulses, timer, contacts.clone())?;
+        let pump = ServoPump::new(pulses, pump_pin, timer, contacts.clone())?;
         log::info!("pump on GPIO5: DFR0523 servo pulses, stopped and disarmed");
 
         let sensor_rail = GpioRail::new(

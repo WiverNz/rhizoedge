@@ -149,6 +149,7 @@ One PRD per milestone.
 | [failure-scenarios.md](testing/failure-scenarios.md) | **SCEN-001…117** - the executable scenario catalogue and its invariant coverage matrix |
 | [simulator-strategy.md](testing/simulator-strategy.md) | Physical model, fault catalogue, the permissiveness rule |
 | [hardware-in-the-loop.md](testing/hardware-in-the-loop.md) | Essential prototype checks plus deferred HIL-1…HIL-7 campaigns; HIL-8 belongs to deferred M16-015 |
+| [deep-sleep-bench.md](testing/deep-sleep-bench.md) | Real-hardware sleep and wake test from 30 s to 60 min, and what deep sleep does and does not save |
 | [local-development.md](testing/local-development.md) | Running, debugging, inspecting, common problems, and (§14) reproducing a 2-vCPU CI runner locally |
 
 ## Firmware

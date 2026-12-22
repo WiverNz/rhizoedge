@@ -41,6 +41,7 @@ use rhizo_node_app::power::{WakeCycle, WakeReason};
 use rhizo_node_app::telemetry::TelemetryRing;
 #[cfg(not(feature = "bench-sensors"))]
 use rhizo_node_app::telemetry::{ChemistryCurve, Sensors};
+use rhizo_node_app::wake::WakeWork;
 use rhizo_node_app::{config, identity, policy, telemetry};
 
 use crate::hal::clock::{monotonic_ms, ClockAt, EdgeClock};
@@ -80,12 +81,25 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub i2c: Option<&'a mut (dyn rhizo_node_app::ports::I2cBus + 'static)>,
     /// The RS485 Modbus bus, shared with the soil adapters.
     pub modbus: Option<rhizo_node_app::sensors::SharedBus>,
+    /// What this wake has done so far, for the status and the decision to sleep.
+    pub wake: &'a mut WakeWork,
+}
+
+/// Why [`serve`] returned.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionEnd {
+    /// The connection ended; the caller reconnects.
+    Dropped,
+    /// Sleep is announced and authorised; the caller closes the session and
+    /// calls [`sleep`].
+    Sleep,
 }
 
 /// Runs one connected session until it drops.
 ///
 /// Returns when the session ends, so the caller can back off and reconnect -
-/// **without limit**, because a device that gives up needs a human.
+/// **without limit**, because a device that gives up needs a human. In battery
+/// mode it also returns when the wake is over.
 pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
@@ -94,7 +108,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
     ring: &mut TelemetryRing,
     driver: &mut IsolationDriver,
     watchdog: &mut W,
-) {
+) -> SessionEnd {
     let mut next_telemetry_ms = 0u64;
     let mut telemetry_cycles: u32 = 0;
     let mut last_unsynced_status_ms = 0u64;
@@ -113,9 +127,10 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                 Inbound::Connected => {
                     if let Err(error) = session.subscribe() {
                         log::warn!("mqtt subscriptions failed ({error}); reconnecting");
-                        return;
+                        return SessionEnd::Dropped;
                     }
                     connected = true;
+                    context.wake.session_up(now_mono);
                     // On the existing cadence: the publish also flushes what
                     // was buffered while the broker was out of reach.
                     let interval_ms =
@@ -133,10 +148,11 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                     // The session is gone. Return so the caller reconnects; the
                     // pump is untouched and buffered work is still buffered.
                     log::warn!("mqtt session dropped");
-                    return;
+                    return SessionEnd::Dropped;
                 }
                 Inbound::Message { topic, payload } => {
                     if let Some(topic) = topic {
+                        context.wake.activity(now_mono);
                         dispatch(
                             context,
                             session,
@@ -154,13 +170,19 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                 // `event.ack` retires history.
                 Inbound::PublishAcknowledged(id) => {
                     log::debug!("broker acknowledged publish {id} (not delivery)");
+                    context.wake.acknowledged(id, now_mono);
                 }
             }
         }
 
         // Telemetry on its own cadence, with a status heartbeat every fifth.
         let interval_ms = u64::from(config::telemetry_interval_seconds(context.state)) * 1000;
+        let budget = config::awake_budget_seconds(context.state);
         if !connected {
+            if cycle.reach_edge_left_ms(now_mono, budget) == Some(0) {
+                log::warn!("no broker session in this wake's time");
+                return SessionEnd::Dropped;
+            }
             // The client retries the broker by itself, so an unreachable broker
             // keeps the loop here, not in `serve_isolated`. Readings are still
             // taken and buffered, with their age, as the isolated path does;
@@ -175,9 +197,10 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             FreeRtos::delay_ms(TICK_MS);
             continue;
         }
-        if now_mono >= next_telemetry_ms {
+        let battery = cycle.mode() == PowerMode::Battery;
+        if now_mono >= next_telemetry_ms || (battery && context.wake.needs_reading()) {
             next_telemetry_ms = now_mono.saturating_add(interval_ms);
-            publish_telemetry(context, session, clock, ring, now_mono);
+            publish_telemetry(context, session, clock, ring, battery, now_mono);
             telemetry_cycles = telemetry_cycles.wrapping_add(1);
             if telemetry_cycles.is_multiple_of(telemetry::STATUS_HEARTBEAT_INTERVALS) {
                 publish_online_status(context, session, clock, cycle, now_mono);
@@ -200,13 +223,26 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             replay_history(context, session, clock, now_mono);
         }
 
-        // Battery mode: once the idle budget is spent and nothing holds the
-        // device awake, announce and sleep. The hold is what makes an active
-        // watering cycle immune to this.
-        if cycle.mode() == PowerMode::Battery
-            && cycle.idle_budget_spent(now_mono, config::awake_budget_seconds(context.state))
-        {
-            announce_and_sleep(context, session, clock, cycle, now_mono);
+        // Battery mode: announce and sleep once the reading is delivered and
+        // the edge has had its say, or when the budget is spent without that.
+        // The hold is what makes an active watering cycle immune to this.
+        if battery {
+            let owes_edge =
+                !context.state.pending_results.is_empty() || !context.state.buffer.is_empty();
+            let finished = context
+                .wake
+                .finished(now_mono, clock.is_synced(now_mono), owes_edge);
+            let spent = cycle.idle_budget_spent(now_mono, budget)
+                && cycle.reach_edge_left_ms(now_mono, budget) == Some(0);
+            if (finished || spent) && announce_sleep(context, session, clock, cycle, now_mono) {
+                return SessionEnd::Sleep;
+            }
+            let now = monotonic_ms();
+            if cycle.overstayed(now, budget) && cycle.request_unannounced_sleep(now, budget).is_ok()
+            {
+                log::warn!("sleep could not be announced; sleeping unannounced");
+                return SessionEnd::Sleep;
+            }
         }
 
         FreeRtos::delay_ms(TICK_MS);
@@ -390,6 +426,10 @@ fn dispatch<N: NvsStore, P: Pump>(
                     crate::hal::pump::ARMING.applied(&envelope.data);
                 }
                 log::info!("config: {outcome:?}; pump armed: {}", pump_armed());
+                if cycle.set_mode(config::power_mode(context.state), now_mono) {
+                    log::info!("power mode is now {:?}", cycle.mode());
+                    context.wake.restart(now_mono);
+                }
                 let _ = context.nvs.store(context.state);
                 publish_online_status(context, session, clock, cycle, now_mono);
             }
@@ -699,6 +739,7 @@ fn status_for<N: NvsStore, P: Pump>(
             wake_reason: Some(cycle.wake_reason()),
             battery_mv: None,
             awake_ms: Some(cycle.awake_ms(now_mono)),
+            cycle: (cycle.mode() == PowerMode::Battery).then(|| context.wake.report()),
         })),
         capabilities: rhizo_mqtt_contract::payload::DeviceCapabilities {
             sensors: {
@@ -784,6 +825,7 @@ fn read_batch<N: NvsStore, P: Pump>(
         .water_inputs
         .append((context.contacts)(), &mut batch);
     let soil_errors = context.soil.sample(&mut batch);
+    context.wake.sampled(soil_errors.total());
     rhizo_node_app::inputs::append_tank_high(
         context.state.provisioning.peripherals.tank_high,
         (context.contacts)(),
@@ -819,17 +861,31 @@ fn publish_telemetry<N: NvsStore, P: Pump>(
     session: &mut Session,
     clock: &EdgeClock,
     ring: &mut TelemetryRing,
+    retry_soil: bool,
     now_mono: u64,
 ) {
-    let Some(batch) = read_batch(context, now_mono) else {
+    let mut batch = read_batch(context, now_mono);
+    // A sleeping node has one reading per wake, so one bad exchange right after
+    // start-up gets a second try. A continuous one just reads again later.
+    if retry_soil && context.wake.report().sensor_errors != Some(0) {
+        log::warn!("soil read failed; trying once more in this wake");
+        FreeRtos::delay_ms(TICK_MS);
+        batch = read_batch(context, now_mono);
+    }
+    let Some(batch) = batch else {
+        // Nothing to send counts as a failed publication, not as a reason to
+        // read again on every tick.
+        context.wake.published(&[None], now_mono);
         return;
     };
     ring.push(batch, now_mono);
+    let mut packets = Vec::new();
     for batch in ring.drain(now_mono) {
         let envelope = envelope_for(context, clock, MessageKind::TelemetryBatch, now_mono, batch);
         let topic = Topic::Telemetry(context.device_id.clone());
-        publish(session.client(), &topic, &envelope);
+        packets.push(publish_with_id(session.client(), &topic, &envelope));
     }
+    context.wake.published(&packets, monotonic_ms());
 }
 
 fn publish_result<N: NvsStore, P: Pump>(
@@ -908,17 +964,17 @@ fn replay_history<N: NvsStore, P: Pump>(
     let _ = context.nvs.store(context.state);
 }
 
-/// Announces sleep, waits for its acknowledgement, and sleeps.
+/// Announces sleep, waits for its acknowledgement, and authorises it.
 ///
-/// Returns only if sleep was refused. The refusals are the whole of "the device
-/// does not sleep with a pump running or a result unreported".
-fn announce_and_sleep<N: NvsStore, P: Pump>(
+/// Returns whether the device may now sleep. The refusals are the whole of "the
+/// device does not sleep with a pump running or a result unreported".
+fn announce_sleep<N: NvsStore, P: Pump>(
     context: &mut Context<'_, N, P>,
     session: &mut Session,
     clock: &EdgeClock,
     cycle: &mut WakeCycle,
     now_mono: u64,
-) {
+) -> bool {
     let status = status_for(
         context,
         cycle,
@@ -931,12 +987,12 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
     // to stay awake than to disappear unannounced.
     if status.announced_sleep_interval_seconds().is_none() {
         log::warn!("sleep announcement would not open a wake window; staying awake");
-        return;
+        return false;
     }
     let envelope = envelope_for(context, clock, MessageKind::DeviceStatus, now_mono, status);
     let topic = Topic::Status(context.device_id.clone());
     let Some(packet_id) = publish_with_id(session.client(), &topic, &envelope) else {
-        return;
+        return false;
     };
     log::info!("sleep announcement published packet_id={packet_id}");
 
@@ -953,7 +1009,7 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
             // changes normally before considering another sleep announcement.
             session.defer(batch.pending);
             log::info!("sleep postponed: inbound work pending");
-            return;
+            return false;
         }
         if batch.acknowledged {
             acknowledged = true;
@@ -963,7 +1019,7 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
     }
     if !acknowledged {
         log::warn!("sleep refused: no PUBACK for packet_id={packet_id}");
-        return;
+        return false;
     }
     log::info!("sleep announcement PUBACK packet_id={packet_id}");
     cycle.announcement_acknowledged();
@@ -972,22 +1028,53 @@ fn announce_and_sleep<N: NvsStore, P: Pump>(
     // budget floor must.
     if let Err(error) = context.nvs.store(context.state) {
         log::error!("sleep refused: accounting could not be persisted: {error}");
-        return;
+        return false;
     }
 
     match cycle.request_sleep() {
-        Ok(()) => {
-            let action = cycle.step(monotonic_ms(), 0);
-            let interval = config::wake_interval_seconds(context.state);
-            let _ = crate::hal::sleep::enter(
-                action,
-                interval,
-                context.identity.boot_generation,
-                context.state.offline_runtime.cooldown_remaining_ms,
-            );
+        Ok(()) => true,
+        Err(refused) => {
+            log::info!("sleep refused: {refused:?}");
+            false
         }
-        Err(refused) => log::info!("sleep refused: {refused:?}"),
     }
+}
+
+/// Puts the outputs in their sleeping state and enters deep sleep.
+///
+/// Called with the MQTT session already closed, so the broker saw a clean
+/// disconnect and publishes no Last Will over the announcement. Returns only if
+/// the wake machine did not authorise sleep or the state could not be saved.
+pub fn sleep<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    cycle: &mut WakeCycle,
+    stop_radio: impl FnOnce(),
+) {
+    let action = cycle.step(monotonic_ms(), 0);
+    if action != rhizo_node_app::power::WakeAction::Sleep {
+        return;
+    }
+    if let Err(error) = context.nvs.store(context.state) {
+        log::error!("sleep refused: accounting could not be persisted: {error}");
+        return;
+    }
+    context.lights.all_off();
+    context.pump.park();
+    stop_radio();
+    let report = context.wake.report();
+    log::info!(
+        "WAKE_END count={} awake_ms={} failure={:?} {report:?}",
+        report.wake_count,
+        cycle.awake_ms(monotonic_ms()),
+        context.wake.failure(),
+    );
+    crate::hal::rtc_store::write_wake_log(&context.wake.log_at_sleep());
+    let _ = crate::hal::sleep::enter(
+        action,
+        config::wake_interval_seconds(context.state),
+        context.identity.boot_generation,
+        context.state.offline_runtime.cooldown_remaining_ms,
+    );
 }
 
 /// Free heap, reported in status.
@@ -1021,8 +1108,8 @@ pub fn settings<'a>(
     }
 }
 
-/// The wake cycle this boot runs under.
+/// The wake cycle this boot runs under, timed from the start of the firmware.
 #[must_use]
 pub fn wake_cycle(state: &PersistedState, wake_reason: WakeReason) -> WakeCycle {
-    WakeCycle::new(config::power_mode(state), wake_reason, monotonic_ms())
+    WakeCycle::new(config::power_mode(state), wake_reason, 0)
 }

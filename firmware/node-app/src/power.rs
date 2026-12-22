@@ -118,6 +118,13 @@ pub enum SleepRefused {
     AnnouncementUnacknowledged,
 }
 
+/// The shortest time a wake may try to reach the edge. A configured budget
+/// below it bounds an idle connected wake, not the connection attempt.
+pub const REACH_EDGE_MIN_SECONDS: u32 = 30;
+/// How long a connected wake may outlast that limit, while its announcement
+/// goes unacknowledged, before it sleeps unannounced.
+pub const OVERSTAY_GRACE_MS: u64 = 15_000;
+
 /// The wake-cycle state machine.
 #[derive(Clone, Debug)]
 pub struct WakeCycle {
@@ -153,6 +160,73 @@ impl WakeCycle {
             announced: false,
             woke_at_ms: monotonic_ms,
             warmup_started_ms: None,
+        }
+    }
+
+    /// Applies a mode that arrived while awake. Returns whether it changed.
+    ///
+    /// Switching to battery starts a wake now: the hours a continuous device
+    /// has been up are not a spent budget.
+    pub fn set_mode(&mut self, mode: PowerMode, monotonic_ms: u64) -> bool {
+        let mode = mode.effective();
+        if mode == self.mode {
+            return false;
+        }
+        self.mode = mode;
+        self.announced = false;
+        self.woke_at_ms = monotonic_ms;
+        self.phase = match mode {
+            PowerMode::Battery if self.is_held() => WakePhase::Holding,
+            PowerMode::Battery => WakePhase::Active,
+            _ => WakePhase::StayingAwake,
+        };
+        true
+    }
+
+    /// Time left to reach the edge in this wake; `None` for a continuous
+    /// device, which tries for ever. Zero while nothing holds the device means
+    /// it must sleep and try again at the next wake.
+    #[must_use]
+    pub fn reach_edge_left_ms(&self, monotonic_ms: u64, awake_budget_seconds: u32) -> Option<u64> {
+        if self.mode != PowerMode::Battery {
+            return None;
+        }
+        let limit = u64::from(awake_budget_seconds.max(REACH_EDGE_MIN_SECONDS)) * 1000;
+        Some(limit.saturating_sub(self.awake_ms(monotonic_ms)))
+    }
+
+    /// Whether a connected wake has failed to end itself in reasonable time.
+    #[must_use]
+    pub fn overstayed(&self, monotonic_ms: u64, awake_budget_seconds: u32) -> bool {
+        !self.is_held()
+            && self.reach_edge_left_ms(
+                monotonic_ms.saturating_sub(OVERSTAY_GRACE_MS),
+                awake_budget_seconds,
+            ) == Some(0)
+    }
+
+    /// Requests sleep without an announcement, because the edge could not be
+    /// reached in the time allowed. The edge sees a late device, and an
+    /// `isolated` one once its own window closes.
+    ///
+    /// # Errors
+    ///
+    /// Refuses like [`Self::request_sleep`], and while time is left.
+    pub fn request_unannounced_sleep(
+        &mut self,
+        monotonic_ms: u64,
+        awake_budget_seconds: u32,
+    ) -> Result<(), SleepRefused> {
+        if self.is_held() {
+            return Err(SleepRefused::HoldOutstanding);
+        }
+        match self.reach_edge_left_ms(monotonic_ms, awake_budget_seconds) {
+            None => Err(SleepRefused::AlwaysOn),
+            Some(0) => {
+                self.phase = WakePhase::ReadyToSleep;
+                Ok(())
+            }
+            Some(_) => Err(SleepRefused::AnnouncementUnacknowledged),
         }
     }
 
@@ -369,6 +443,58 @@ mod tests {
         assert!(cycle.idle_budget_spent(30_000, 30));
         let _hold = cycle.acquire_hold();
         assert!(!cycle.idle_budget_spent(3_600_000, 30));
+    }
+
+    #[test]
+    fn an_unreachable_edge_ends_the_wake_but_never_a_held_one() {
+        let mut cycle = WakeCycle::new(PowerMode::Battery, WakeReason::Timer, 0);
+        assert_eq!(cycle.reach_edge_left_ms(20_000, 60), Some(40_000));
+        assert_eq!(
+            cycle.request_unannounced_sleep(59_999, 60),
+            Err(SleepRefused::AnnouncementUnacknowledged)
+        );
+        // A short idle budget still leaves time to connect.
+        assert_eq!(cycle.reach_edge_left_ms(5_000, 5), Some(25_000));
+        let hold = cycle.acquire_hold();
+        assert_eq!(
+            cycle.request_unannounced_sleep(900_000, 60),
+            Err(SleepRefused::HoldOutstanding)
+        );
+        assert!(!cycle.overstayed(900_000, 60));
+        drop(hold);
+        cycle.sync_holds();
+        assert!(!cycle.overstayed(74_999, 60));
+        assert!(cycle.overstayed(75_000, 60));
+        assert_eq!(cycle.request_unannounced_sleep(60_000, 60), Ok(()));
+        assert_eq!(cycle.step(60_000, 0), WakeAction::Sleep);
+    }
+
+    #[test]
+    fn a_continuous_device_never_sleeps_for_want_of_an_edge() {
+        let mut cycle = WakeCycle::new(PowerMode::AlwaysOn, WakeReason::ColdBoot, 0);
+        assert_eq!(cycle.reach_edge_left_ms(u64::MAX, 60), None);
+        assert!(!cycle.overstayed(u64::MAX, 60));
+        assert_eq!(
+            cycle.request_unannounced_sleep(u64::MAX, 60),
+            Err(SleepRefused::AlwaysOn)
+        );
+    }
+
+    #[test]
+    fn a_mode_that_arrives_while_awake_applies_at_once_and_back() {
+        let day = 86_400_000;
+        let mut cycle = WakeCycle::new(PowerMode::AlwaysOn, WakeReason::ColdBoot, 0);
+        assert!(!cycle.set_mode(PowerMode::Unknown, day));
+        assert!(cycle.set_mode(PowerMode::Battery, day));
+        assert!(!cycle.idle_budget_spent(day + 59_999, 60));
+        assert_eq!(
+            cycle.request_sleep(),
+            Err(SleepRefused::AnnouncementUnacknowledged)
+        );
+        cycle.announcement_acknowledged();
+        assert!(cycle.set_mode(PowerMode::AlwaysOn, day + 1));
+        assert_eq!(cycle.request_sleep(), Err(SleepRefused::AlwaysOn));
+        assert_eq!(cycle.step(day + 2, 0), WakeAction::StayAwake);
     }
 
     #[test]

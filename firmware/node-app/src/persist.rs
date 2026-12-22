@@ -37,6 +37,10 @@ pub struct Provisioning {
     /// none, so an existing installation behaves exactly as before.
     #[serde(default)]
     pub peripherals: crate::env::Peripherals,
+    /// Power mode set over serial. It wins until the edge sends a newer
+    /// configuration, which clears it, so the last writer decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power: Option<rhizo_mqtt_contract::payload::PowerConfig>,
     /// Explicit identity override; absent means derive from the MAC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_id: Option<String>,

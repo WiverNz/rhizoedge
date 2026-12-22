@@ -322,6 +322,7 @@ mod staleness {
             wake_reason: None,
             battery_mv: None,
             awake_ms: None,
+            cycle: None,
         }));
         rhizo_storage::repo::ingest::persist_status(&db, &status, 1_000)
             .await

@@ -279,6 +279,7 @@ async fn intentional_sleep_and_duplicate_each_receive_edge_time() {
         wake_reason: Some(rhizo_mqtt_contract::payload::WakeReason::Timer),
         battery_mv: None,
         awake_ms: None,
+        cycle: None,
     }));
     let payload = status.to_json().unwrap();
     for _ in 0..2 {
