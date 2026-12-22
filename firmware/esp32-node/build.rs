@@ -41,4 +41,8 @@ fn main() {
         cfg.get("esp_idf_esp_task_wdt_init").is_some(),
         "task watchdog must be initialized"
     );
+    assert!(
+        cfg.get("esp_idf_bootloader_app_rollback_enable").is_some(),
+        "the bootloader must be able to roll back; check sdkconfig.defaults"
+    );
 }

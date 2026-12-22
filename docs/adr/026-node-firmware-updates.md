@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed - 2026-12-22. No OTA code exists. Design and sources:
+**Accepted** by the owner - 2026-12-22. The two slots exist (M13-026). No OTA code
+exists yet. Design and sources:
 [Node OTA](../architecture/node-ota.md).
 
 ## Context
@@ -35,7 +36,8 @@ differential updates. Reasons are in the design document.
 
 ## Consequences
 
-- Each ESP32 needs one more USB flash with a new partition table.
+- Each ESP32 needs one USB flash with the new partition table **and our own
+  bootloader**, because `espflash` alone writes one without rollback. The ESP32-C3 has it.
 - A slot leaves about 12 to 14 % free above today's images. Image size becomes a
   release criterion.
 - Losing the signing key ends updates over the air. USB remains.

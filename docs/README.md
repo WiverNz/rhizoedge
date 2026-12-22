@@ -115,7 +115,7 @@ normalised out of the project plan.
 | [ADR-023](adr/023-lighting-environment-and-power.md) | Leased grow-light commands, light/air/power kinds and units, Hub-side schedules and derived VPD, DLI and energy; no new control authority |
 | [ADR-024](adr/024-hubs-nodes-and-names.md) | Product terms, the Hub as a role, several Hubs, custom names as labels |
 | [ADR-025](adr/025-hardware-manifest.md) | **Proposed.** Manifest inside `node.status`, one hardware catalog |
-| [ADR-026](adr/026-node-firmware-updates.md) | **Proposed.** Signed two-slot updates with rollback |
+| [ADR-026](adr/026-node-firmware-updates.md) | **Accepted.** Signed two-slot updates with rollback |
 | [ADR-027](adr/027-management-authority-and-security.md) | **Proposed.** Cloud requests, Hub authorizes, Node refuses |
 
 ## Product requirements

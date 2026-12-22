@@ -48,6 +48,7 @@ jobs:
         run: |
           ./scripts/release.sh --check
           python3 scripts/test_release.py
+          python3 scripts/test_firmware_size.py
           ./scripts/test-node-accounts.sh
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
@@ -492,6 +493,13 @@ jobs:
         run: >-
           cargo build --locked --release --target ${{ matrix.target }}
           --no-default-features --features ${{ matrix.profile }}
+
+      # A slot cannot grow later, so an image that nearly fills it is an error.
+      - name: The image leaves room in its slot
+        if: steps.changed.outputs.run == 'true'
+        run: >-
+          python3 scripts/firmware-size.py
+          firmware/esp32-node/target/${{ matrix.target }}/release/esp32-node
 
       - name: cargo clippy
         if: steps.changed.outputs.run == 'true'

@@ -1,7 +1,7 @@
 # Secure firmware updates for Nodes
 
-**Status:** proposed ([ADR-026](../adr/026-node-firmware-updates.md)). No OTA code
-exists. Moving a Node to two slots needs one USB flash and the owner's approval.
+**Status:** accepted ([ADR-026](../adr/026-node-firmware-updates.md)). The two slots are
+built and run on the ESP32-C3 since 2026-12-22 (M13-026). No OTA code exists.
 Sources were read on 2026-12-22.
 
 ## What our boards allow
@@ -17,7 +17,7 @@ All five boards have 4 MB of flash ([DFRobot][df], [Olimex][olimex],
 | Olimex ESP32-C6-DevKit-Lipo | the same | Yes | the same | Yes |
 | Raspberry Pi Pico 2 W | RP2350 boot ROM A/B partitions, or `embassy-boot-rp` | Yes, two variants below | Signed boot through OTP | Yes, BOOTSEL |
 
-Nothing in this table has been tried on our hardware.
+On our hardware only the two slots of the ESP32-C3 have been tried. No rollback has.
 
 ### ESP32 (ESP-IDF v5.5.1, `esp-idf-svc` 0.52.1)
 
@@ -32,8 +32,10 @@ Nothing in this table has been tried on our hardware.
 - OTA cannot replace the bootloader ([bootloader][idf-boot]). A bootloader option
   such as rollback therefore has to be right at the USB flash.
 
-Today there is a single `factory` slot. Proposed layout, with NVS at its present
-place so that identity, daily total and calibration can survive:
+Layout for every ESP32 board with 4 MB
+([`partitions.csv`](../../firmware/esp32-node/partitions.csv)). NVS keeps the place it had
+with one slot, so identity, daily total and calibration survive. With NVS there, no larger
+pair of slots fits:
 
 | Partition | Offset | Size |
 |---|---|---|
@@ -45,12 +47,27 @@ place so that identity, daily total and calibration can survive:
 
 | Image today | Size | Free in a slot |
 |---|---|---|
-| ESP32-C3 | 1,694,704 bytes | 13.8 % |
-| ESP32-C6 | 1,727,328 bytes | 12.1 % |
+| ESP32-C3 | 1,705,984 bytes | 13.2 % |
+| ESP32-C6 | 1,751,056 bytes | 10.9 % |
 
-**This is the main hardware limit.** Signature code and an HTTP client must fit in
-about 240 KB. CI should fail when an image leaves less than 5 % free. Ways out:
-size optimisation, fewer ESP-IDF features, or a board with 8 MB.
+**This is the main hardware limit.** Measured on 2026-12-22 with throwaway ESP32-C3
+builds, none of it is in the firmware:
+
+| Build | Image | Free in a slot |
+|---|---|---|
+| Today | 1,705,984 bytes | 13.2 % |
+| With HTTPS client, OTA calls and Ed25519 (`ed25519-compact`, `opt_size`) | 1,783,552 bytes | 9.3 % |
+| The same, `std` built without backtraces | 1,625,200 bytes | 17.3 % |
+
+- The TLS code is already in the image through the MQTT client, so MQTT over TLS
+  costs little flash. It costs RAM: about 170 KB of heap is free after the start,
+  and the need of a TLS session is still to be measured.
+- `ed25519-compact` without `opt_size` adds 834 KB and does not fit.
+- The drivers for the ordered sensors are already included.
+- The ESP32-C6 has about 45 KB less room. Building `std` without backtraces is the first
+  reserve to use, at the cost of less detail after a panic. After that, fewer ESP-IDF
+  features or a board with 8 MB.
+- CI fails when an image leaves less than 5 % free (`scripts/firmware-size.py`).
 
 ### Raspberry Pi Pico 2 W
 
@@ -241,7 +258,7 @@ Separate mechanism, separate artifacts, separate approval (M13-030).
 
 ## Checks that need hardware
 
-1. NVS content survives the change to two slots.
+1. NVS content survives the change to two slots. **Done on the ESP32-C3, 2026-12-22.**
 2. Rollback after a crash, a hang and a power cut in each phase.
 3. Confirmation before the first deep sleep.
 4. The pump output stays at stop during download, restart and rollback.

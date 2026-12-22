@@ -10,7 +10,8 @@ target = "riscv32imc-esp-espidf"
 # ESP32-C3.
 [target.riscv32imc-esp-espidf]
 linker = "ldproxy"
-runner = "espflash flash --monitor --partition-table partitions.csv --partition-table-offset 0x8000"
+# Not plain `espflash`: that writes a bootloader that cannot roll back.
+runner = "../../scripts/esp-flash.sh flash"
 # `espidf_time64` matches ESP-IDF 5.x's 64-bit `time_t`. Omitting it produces a
 # binary that builds and then disagrees with the C SDK about the size of a
 # timestamp, which is the worst class of bug this project could have.
@@ -19,7 +20,8 @@ rustflags = ["--cfg", "espidf_time64"]
 # ESP32-C6. Same settings; only the target differs.
 [target.riscv32imac-esp-espidf]
 linker = "ldproxy"
-runner = "espflash flash --monitor --partition-table partitions.csv --partition-table-offset 0x8000"
+# Not plain `espflash`: that writes a bootloader that cannot roll back.
+runner = "../../scripts/esp-flash.sh flash"
 rustflags = ["--cfg", "espidf_time64"]
 
 [unstable]

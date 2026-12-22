@@ -237,13 +237,36 @@ sandbox before concluding anything about the hardware.
 ## Flashing and monitoring
 
 ```bash
-espflash flash --monitor --partition-table partitions.csv --partition-table-offset 0x8000 \
-  "$CARGO_TARGET_DIR/riscv32imc-esp-espidf/release/esp32-node"
+./scripts/esp-flash.sh backup before-update   # whole flash to local/secrets/, about 4 minutes
+./scripts/esp-flash.sh flash                  # or: flash <ELF> for another ESP32 board
+espflash monitor
 ```
 
-Run it in `firmware/esp32-node`. Always give the offset: `espflash` 4.6 does not
-take it from `espflash.toml`, and an erased board then restarts in a loop with
-`load partition table error`.
+Every ESP32 board gets two firmware slots ([layout](../docs/architecture/node-ota.md)).
+Use the script and not plain `espflash flash`, which writes its own bootloader without
+rollback. The script also gives the partition table and its offset, writes the first slot
+and compares the stored settings before and after. It never prints flash contents. For a
+board with native USB set `ESPFLASH_PORT=/dev/ttyACM0`.
+
+### Recovery over USB
+
+| Problem | Step |
+|---|---|
+| New firmware does not start or misbehaves | Build the older version and `esp-flash.sh flash <ELF>`. Settings stay |
+| Settings are damaged | `esp-flash.sh restore-nvs local/secrets/NAME.bin` |
+| Nothing works, or back to the old layout | `esp-flash.sh restore local/secrets/NAME.bin`: firmware, layout and settings as they were |
+| The board does not answer | Hold BOOT, press and release RST, release BOOT, then repeat the step |
+| No backup | `esp-flash.sh flash`, then provision again over serial |
+
+- **Disconnect pump power first.** Afterwards the pump stays disabled until the Hub
+  enables it with a newer configuration.
+- A restored backup also brings back the old record of the daily limit and of handled
+  commands. Do not water for 24 hours after it.
+- A backup holds the Wi-Fi and MQTT passwords. Keep it in `local/secrets/`, never open or
+  print it, and delete it when it is no longer needed.
+- Writing and comparing were tried on the ESP32-C3. A full `restore` was not.
+- The Pico 2 W has its own way: BOOTSEL and `picotool`, see
+  [its section](../docs/architecture/node-ota.md#raspberry-pi-pico-2-w).
 
 On Linux, `espflash` needs `libudev-dev`.
 
@@ -460,7 +483,7 @@ are logged. Broker capture and Hub database queries provide independent result
 and accounting counts. Do not describe simulated delivered amounts as water.
 
 
-**Partition table:** always flash with `partitions.csv` at offset 0x8000, as in
+**Partition table:** always flash with `scripts/esp-flash.sh`, as in
 [Flashing and monitoring](#flashing-and-monitoring).
 The 192 KiB NVS partition is required for the durable ledger. Previously flashed
 boards using the default 24 KiB NVS require a preserved-state migration first;
@@ -526,8 +549,8 @@ black GND, yellow A, blue B; 12V-IN stays empty.
 **First reading, 2026-12-20:** board #1 published three consecutive batches from
 `soil-1` over MQTT with no soil errors: 15.4-15.5 % moisture, 19.7 °C, 107-108 µS/cm,
 all uncalibrated. Images built before 2026-11-27 have no SEN0601 support: if
-`provision show` prints no `soil` line, flash a current build first, with
-`--partition-table partitions.csv` so saved settings survive.
+`provision show` prints no `soil` line, flash a current build first; saved settings
+survive.
 The 3V3 startup overshoot is a
 [known issue, accepted for the prototype](../docs/hardware/rigol-dho814.md#3v3-startup-overshoot-known-issue---risk-accepted-prototype).
 

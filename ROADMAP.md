@@ -181,7 +181,8 @@ accepted.
 | Board, link quality, uptime | M13-018 | Any time, small |
 | Hub page, catalog, manifest, Component UI | M13-019 to M13-022 | After the first watering |
 | Restart, diagnostics, one action list, audit | M13-023, M13-024 | After the manifest |
-| Signed updates for one Node | M13-025 to M13-028 | Early once several Nodes are in use. Needs a USB flash for two slots |
+| Two firmware slots | M13-026 | Done 2026-12-22 on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
+| Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |
 | Limits against a Node kept asleep | M14-016 | **Before power mode can be changed remotely**, so before that part of M13-023 |
 | TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |
 | Staged rollout, Hub update, Secure Boot, several Hubs | M13-029, M13-030, M14-014, M14-015 | Later |

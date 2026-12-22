@@ -1,4 +1,9 @@
+# Two firmware slots for every ESP32 board with 4 MB of flash (ADR-026, M13-026).
+# NVS stays where the single-slot layout had it, so stored settings survive.
+# No slot may move or shrink later: a partition table cannot be updated over the air.
 # Name, Type, SubType, Offset, Size
+otadata, data, ota, 0xd000, 0x2000
 phy_init, data, phy, 0xf000, 0x1000
-factory, app, factory, 0x10000, 0x3c0000
+ota_0, app, ota_0, 0x10000, 0x1e0000
+ota_1, app, ota_1, 0x1f0000, 0x1e0000
 nvs, data, nvs, 0x3d0000, 0x30000

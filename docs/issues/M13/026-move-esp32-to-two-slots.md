@@ -1,6 +1,6 @@
 # Issue M13-026 - Move ESP32 Nodes to two firmware slots
 
-> **Execution scope, 2026-12-22:** **NEEDS APPROVAL AND HARDWARE.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE on the ESP32-C3**, approved by the owner. The ESP32-C6 boards build with the same table and wait for delivery. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M10-013
 
@@ -31,16 +31,23 @@ Every ESP32 Node has two slots and keeps its stored state.
 
 Layout: [Node OTA](../../architecture/node-ota.md#esp32-esp-idf-v551-esp-idf-svc-0521). The stored state stays at `0x3d0000`. Not on a Node that is in the middle of an experiment.
 
+**On the board (ESP32-C3, 2026-12-22, no pump connected):** the stored settings had the same
+checksum before and after the flash. The bootloader found both slots and started `ota_0`. Six
+resets started cleanly with the same Node ID, Wi-Fi, MQTT and soil readings every 10 s. 4748 bytes of the
+main stack were never used, about 170 KB of heap were free. Not checked: a power cut, a
+rollback, and GPIO5 on the oscilloscope with the new bootloader.
+
 ## Acceptance criteria
 
-- [ ] Identity, calibration and daily total are the same after the change.
-- [ ] CI fails if less than 5 % of a slot is free.
-- [ ] The image starts on each delivered board.
+- [x] Identity, calibration and daily total are the same after the change.
+- [x] CI fails if less than 5 % of a slot is free.
+- [ ] The image starts on each delivered board. Done: ESP32-C3-DevKitM-1.
 
 ## Verification
 
 ```bash
-cat firmware/esp32-node/partitions.csv
+python3 scripts/test_firmware_size.py
+python3 scripts/firmware-size.py firmware/esp32-node/target/riscv32imc-esp-espidf/release/esp32-node
 ```
 
 ## Tests required
