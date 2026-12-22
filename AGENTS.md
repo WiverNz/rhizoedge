@@ -149,6 +149,9 @@ every Docker build. Clean up after yourself as part of the task.
   projects, copies, scratch folders. Keep at most one image to go back to.
 - Before you add a large or generated folder, exclude it in `.dockerignore`. After a change
   there, look at `transferring context` of a build: more than 100 MB is a mistake.
+- Docker keeps up to 75% of the disk as build cache by default. `builder.gc` in
+  `/etc/docker/daemon.json` must limit it to 30 GB; `docker buildx inspect default` shows the
+  rules in force.
 - Build in `target/` only. Do not start a second target folder elsewhere for one task.
 - Never delete volumes, databases and their backups, `local/`, provisioning or measurements
   to gain space. Ask before you delete anything of another project.

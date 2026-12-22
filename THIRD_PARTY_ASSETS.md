@@ -63,7 +63,7 @@ Documents. Never part of a build.
 | wordmark | preview.png | Generated for this project. The terms assign the output to the user. | verified |
 | app-icon | ui/rhizo-ui/src-tauri/icons/icon.png | Generated for this project. The terms assign the output to the user. | verified |
 | app-icon-windows | ui/rhizo-ui/src-tauri/icons/icon.ico | Generated for this project. The terms assign the output to the user. | verified |
-| photo-bench | docs/assets/prototype/bench.jpg | The picture shows this project's own bench. The owner still has to confirm who took it. A mouse mat with the ROG logo of ASUS is visible by chance. | owner_to_confirm |
+| photo-bench | docs/assets/prototype/bench.jpg | The owner of the project confirmed on 2026-12-22 that the picture is their own. A mouse mat with the ROG logo of ASUS is visible by chance. | verified |
 | screenshot-history | docs/assets/prototype/history.png | Screenshot of our own program. | verified |
 | screenshot-readings | docs/assets/prototype/readings.png | Screenshot of our own program. | verified |
 | drawing-wiring | docs/assets/prototype/wiring.svg | Exported from our own Bench Wiring. It holds no part drawn after a share-alike board file. | verified |

@@ -683,9 +683,9 @@
       "path": "docs/assets/prototype/bench.jpg",
       "sha256": "63b8b7f2edeafdcd07a34ed66b37ae706831a64400d58aebcd5160161ce4cf84",
       "verification": {
-        "status": "owner_to_confirm",
+        "status": "verified",
         "date": "2026-12-22",
-        "basis": "The picture shows this project's own bench. The owner still has to confirm who took it. A mouse mat with the ROG logo of ASUS is visible by chance."
+        "basis": "The owner of the project confirmed on 2026-12-22 that the picture is their own. A mouse mat with the ROG logo of ASUS is visible by chance."
       }
     },
     {

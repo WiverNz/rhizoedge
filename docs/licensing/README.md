@@ -62,4 +62,4 @@ No tool can tell whether a licence is valid or whether the uploader really was t
 - **Logo:** made with an image generator and signed as such. The terms give the output to the
   user, but promise no uniqueness. Do a trademark search before selling anything under it.
 - **PicoScope guide:** may be passed on unchanged, only in this repository.
-- **Open:** the owner has to confirm who took `docs/assets/prototype/bench.jpg`.
+- **Bench photo:** the owner confirmed on 2026-12-22 that `docs/assets/prototype/bench.jpg` is their own.

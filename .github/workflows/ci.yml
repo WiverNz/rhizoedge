@@ -53,7 +53,7 @@ jobs:
           ./scripts/test-node-accounts.sh
       # Every graphic file needs a registered source and an allowed licence.
       - name: Check the licences of pictures and fonts
-        run: ./scripts/assets.py
+        run: python3 scripts/assets.py
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
 
