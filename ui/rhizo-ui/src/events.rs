@@ -160,7 +160,8 @@ pub fn EventBar(ctx: Ctx) -> impl IntoView {
                     match off { 0 => "true", n if n == members.len() => "false", _ => "mixed" }
                 };
                 let total = move || members.iter().map(|m| count(m)).sum::<usize>();
-                // A group of one is its category's chip.
+                // A group of one is its category's chip. A larger one is the
+                // heading of its frame, with a tick box for all, some or none.
                 let class = if members.len() == 1 { format!("chip {}", members[0]) } else { format!("chip group {group}") };
                 let parts = (members.len() > 1).then(|| members.iter().map(|&id| {
                     let name = CATEGORIES.iter().find(|(c, _)| *c == id).map_or(id, |(_, n)| n);
@@ -176,7 +177,8 @@ pub fn EventBar(ctx: Ctx) -> impl IntoView {
                     <span class=format!("chip-group {group}") role="group" aria-label=tr(name)>
                         <button class=class title=msg!("toggle",tr(name)) aria-pressed=state
                             on:click=move |_| ctx.toggle_all(members)>
-                            {icon(mark)}{tr(name)}" "<small>{total}</small>
+                            {if members.len() == 1 { icon(mark).into_any() } else { view! { <i class="tick" aria-hidden="true"></i> }.into_any() }}
+                            {tr(name)}" "<small>{total}</small>
                         </button>
                         {parts}
                     </span>

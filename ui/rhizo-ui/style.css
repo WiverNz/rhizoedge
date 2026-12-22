@@ -269,8 +269,22 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .chip[aria-pressed=false] .icon { opacity: .4 }
 .chip[aria-pressed=mixed] { color: var(--ink); background: none; border-color: var(--tone, var(--muted)); border-style: dashed }
 .chip-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px }
-.chip-group:has(.sub) { padding: 2px; border: 1px solid var(--line, var(--muted)); border-radius: 99px }
-.chip.group { font-weight: 600 }
+.chip-group:has(.sub) { padding-right: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.chip.group, .chip.group[aria-pressed] {
+  align-self: stretch;
+  gap: 8px;
+  margin-right: 3px;
+  padding: 5px 12px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 9px 0 0 9px;
+  background: var(--note-wash);
+  font-weight: 700;
+  text-decoration: none;
+}
+.tick { position: relative; flex: none; width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px }
+[aria-pressed=true] > .tick::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+[aria-pressed=mixed] > .tick::after { content: ""; position: absolute; left: 2px; right: 2px; top: 4.5px; height: 2px; background: currentColor }
 .chip.sub { min-height: 26px; padding: 2px 9px; font-size: 12px }
 .add { margin-left: auto }
 .danger { color: var(--bad) }
@@ -331,6 +345,12 @@ footer { margin-top: 18px }
   .frame { grid-template: 170px 24px / 42px 1fr }
   .x-axis span:nth-child(even) { display: none }
   .presets button { padding: 5px 9px }
+}
+/* The watering group no longer fits one line: its heading gets its own. */
+@media (max-width: 880px) {
+  .chip-group:has(.sub) { padding: 0 0 5px }
+  .chip.group, .chip.group[aria-pressed] { flex-basis: 100%; margin: 0; border-right: 0; border-bottom: 1px solid var(--line); border-radius: 9px 9px 0 0 }
+  .chip.sub { margin-left: 5px }
 }
 @media (prefers-reduced-motion: reduce) { .charts { transition: none } }
 @media (forced-colors: active) {

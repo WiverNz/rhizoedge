@@ -49,7 +49,8 @@ Each entry shows its type, origin and verification separately.
 - **Edit and delete** your own events. Earlier versions stay in the database.
   Node records have no edit action.
 - **Filter** by group (watering, weather, Node, other) or by category within it
-  above the charts. A group shows mixed when only some of its categories show.
+  above the charts. A group is the heading of a frame. Its tick box shows whether
+  all, some or none of the categories next to it are shown.
   The choice is stored in this browser, per category.
 - **Node events** have their own categories: lifecycle (start, restart,
   shutdown, sleep, wake), connectivity and recovery. The events of one restart,

@@ -367,6 +367,9 @@ def check_node_events(page, url):
     for group, name in (("watering", "Watering"), ("node", "Node")):
         expect(page.locator(f".chip-group.{group} .chip.group")).to_contain_text(name)
     expect(page.locator(".chip-group.node .chip.sub")).to_have_count(3)
+    # Only a group has a tick box, so it does not look like one more category.
+    expect(page.locator(".chip.group > .tick")).to_have_count(2)
+    expect(page.locator(".tick")).to_have_count(2)
     node = page.locator(".chip-group.node .chip.group")
     node.click()
     expect(node).to_have_attribute("aria-pressed", "false")
