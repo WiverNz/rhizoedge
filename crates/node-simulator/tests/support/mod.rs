@@ -744,7 +744,7 @@ pub async fn clear_node_retained(broker: &TestBroker, node_id: &str) {
 /// by one test gave the Node of another a `last_seen_at` it had never earned.
 /// The wait also lets the wills of clients that were just dropped arrive.
 async fn clear_all_retained(broker: &TestBroker) {
-    let id = format!("test-clean-{}", uuid::Uuid::new_v4());
+    let id = format!("test-clean-{}", std::process::id());
     let mut all = broker.hub_subscriber(&id, "rhizo/v1/nodes/#").await;
     let client = all.client();
     let mut topics: Vec<String> = all
