@@ -175,6 +175,7 @@ One PRD per milestone, and one more for Node management.
 |---|---|
 | [inventory.md](hardware/inventory.md) | **Source of truth** for owned, ordered and planned hardware and its integration and verification status |
 | [bring-up.md](hardware/bring-up.md) | Per-component physical bring-up checklists, address plan and recommended order |
+| [dfr0523-signal-loss-test.md](hardware/dfr0523-signal-loss-test.md) | Test plan: does the pump driver stop without a control signal. Gate for motor power |
 | [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide - bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
 | [rigol-dho814.md](hardware/rigol-dho814.md) | Primary oscilloscope runbook: RIGOL DHO814 over USBTMC from WSL, setup, capture/export, GPIO5 boot/reset workflow |
 | [picoscope-2205a.md](hardware/picoscope-2205a.md) | Backup instrument. Living PicoScope 2205A setup/operation runbook: Windows ps2000 from WSL, wiring, capture, evidence and verified limits |

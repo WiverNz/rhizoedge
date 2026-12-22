@@ -72,6 +72,8 @@ class CliTests(unittest.TestCase):
             def __init__(self, short=False, empty_first=0):
                 self.short, self.empty, self.range = short, empty_first, None
             def query_binary_values(self, *a, **k):
+                if k['datatype'] == 'B':  # the screen read that must come before RAW
+                    return [0]
                 if self.empty:
                     self.empty -= 1
                     return dho.array.array('H')
@@ -99,6 +101,7 @@ class CliTests(unittest.TestCase):
             f = Fake(Inst(empty_first=2))
             pre, raw = dho.read_channel(f, 1, 1000)
             self.assertEqual((len(raw), raw[0], raw[-1], pre['record_points'], pre['empty_read_retries']), (2500, 1, 2500, 2500, 2))
+            self.assertLess(f.cmds.index(':WAVeform:MODE NORMal'), f.cmds.index(':WAVeform:MODE RAW'))
             self.assertIn(':WAVeform:STOP 2500', f.cmds)
             with self.assertRaises(RuntimeError):
                 dho.read_channel(Fake(Inst(short=True)), 1, 1000)

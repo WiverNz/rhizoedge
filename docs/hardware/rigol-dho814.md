@@ -137,6 +137,11 @@ timeout (no waveform), 23 invalid capture.
 - `:ACQuire:SRATe?` read while stopped before arming may show a stale rate;
   the preamble `xincrement` of the captured record is authoritative.
 - Just after `STOP`, the first `:WAVeform:DATA?` can return 0 points once.
+- With four channels on, a RAW read right after a change of settings returned CH1 data as CH3 and CH2 as CH4
+  (2026-12-22). The scale check marked these records INVALID. The CLI now switches unused channels off, waits
+  1 s and reads the screen record first: 5 of 5 correct, 1 M points per channel. Use 1 M with four
+  channels, 10 M failed. Never use a record marked INVALID.
+  Evidence: `channel-map-01/`.
 
 The official DHO800/DHO900 programming guide could not be downloaded from the
 vendor (download host unresolvable on 2026-12-15); the behaviour above is from

@@ -255,6 +255,11 @@ def connect(a, res=None):
 
 def read_channel(s, ch, chunk, ready_timeout_s=10):
     s.w(f':WAVeform:SOURce CHANnel{ch}')
+    # One screen read first: a direct RAW read sometimes returned the memory of another channel.
+    s.w(':WAVeform:MODE NORMal')
+    s.w(':WAVeform:FORMat BYTE')
+    s.q(':WAVeform:PREamble?')
+    s.inst.query_binary_values(':WAVeform:DATA?', datatype='B', header_fmt='ieee', expect_termination=True)
     s.w(':WAVeform:MODE RAW')
     s.w(':WAVeform:FORMat WORD')
     pre = [float(x) for x in s.q(':WAVeform:PREamble?').split(',')]
@@ -305,6 +310,9 @@ def capture(a):
         s.w(':TIMebase:ROLL 0')  # roll mode (default at slow timebases) cannot single-trigger; 'OFF' is rejected (-120)
         s.w(f':ACQuire:TYPE {a.acquire_type}')
         trig_ch = int(a.trigger_source)
+        # A channel left on from an earlier run shares the memory and slows the download.
+        for n in {1, 2, 3, 4} - set(a.channels) - {trig_ch}:
+            s.w(f':CHANnel{n}:DISPlay OFF')
         for n in sorted(set(a.channels) | {trig_ch}):
             s.w(f':CHANnel{n}:DISPlay ON')
             s.w(f':CHANnel{n}:COUPling DC')
@@ -321,6 +329,10 @@ def capture(a):
         s.w(f':TRIGger:EDGE:SLOPe {"POSitive" if a.trigger == "rising" else "NEGative"}')
         s.w(f':TRIGger:EDGE:LEVel {a.trigger_v:g}')
         s.w(':TRIGger:SWEep NORMal' if a.trigger != 'none' else ':TRIGger:SWEep AUTO')
+        # Without this pause firmware 00.01.05 rejected settings or returned the record of another
+        # channel (CH1 data as CH3) once four channels were on.
+        s.q('*OPC?')
+        time.sleep(1)
         errs = s.errors()
         res['settings_before'] = s.settings()
         if errs:
@@ -363,6 +375,7 @@ def capture(a):
             time.sleep(0.1)
         s.q('*OPC?')
         completed = utc()
+        time.sleep(1)  # same reason, before the first memory read
         res['settings_after'] = s.settings()
         cap = dict(acquisition=1, armed_utc=armed, completed_utc=completed,
                    triggered=a.trigger != 'none' and forced_utc is None, forced_utc=forced_utc,

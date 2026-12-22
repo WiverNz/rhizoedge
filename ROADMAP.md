@@ -76,7 +76,8 @@ implementation may proceed independently once their own interfaces are available
    dose/frequency/volume limits, manual water, stop, and clear fault/refusal state.
    Use the existing REST API and Rust UI stack; no cloud or packaging project.
 5. **Cup before plant:** M11-009…M11-012. With pump disabled first, check
-   startup/reset/watchdog and loss-of-control-signal safety on the actual driver.
+   startup/reset/watchdog and loss-of-control-signal safety on the actual driver
+   ([test plan](docs/hardware/dfr0523-signal-loss-test.md), M11-001, before any motor power).
    Then calibrate small doses into a cup; demonstrate stop, maximum runtime,
    volume cap/cooldown, invalid or missing inputs, communication loss and safe
    restart without duplicate watering. Keep a reachable power disconnect.
@@ -181,7 +182,7 @@ accepted.
 | Board, link quality, uptime | M13-018 | Any time, small |
 | Hub page, catalog, manifest, Component UI | M13-019 to M13-022 | After the first watering |
 | Restart, diagnostics, one action list, audit | M13-023, M13-024 | After the manifest |
-| Two firmware slots | M13-026 | Done 2026-12-22 on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
+| Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
 | Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |
 | Limits against a Node kept asleep | M14-016 | **Before power mode can be changed remotely**, so before that part of M13-023 |
 | TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |

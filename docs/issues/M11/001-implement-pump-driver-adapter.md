@@ -53,6 +53,8 @@ timing from conflicting specifications or add a generic MOSFET by default.
 - [ ] Motor remains disabled until essential physical safety checks pass.
 - [ ] With the driver powered and the motor replaced by a test load, one cut pulse followed by silence
   does not leave the output on. If it does, a hardware or timing fix comes first.
+- [ ] The same after 2 s of forward pulses: signal lost, EN reset, watchdog reset, software restart and
+  Node power loss. Plan: [DFR0523 without a control signal](../../hardware/dfr0523-signal-loss-test.md).
 
 ## Verification
 

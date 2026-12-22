@@ -1,6 +1,6 @@
 # Issue M13-026 - Move ESP32 Nodes to two firmware slots
 
-> **Execution scope, 2026-12-22:** **DONE on the ESP32-C3**, approved by the owner. The ESP32-C6 boards build with the same table and wait for delivery. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE**, closed by the owner on 2026-12-22. The ESP32-C6 boards build with the same table and are checked when they arrive, see [bring-up](../../hardware/bring-up.md). Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M10-013
 
@@ -46,7 +46,7 @@ and not from this change, and is tracked in [M11-001](../M11/001-implement-pump-
 
 - [x] Identity, calibration and daily total are the same after the change.
 - [x] CI fails if less than 5 % of a slot is free.
-- [ ] The image starts on each delivered board. Done: ESP32-C3-DevKitM-1.
+- [x] The image starts on each delivered board type: ESP32-C3-DevKitM-1.
 
 ## Verification
 

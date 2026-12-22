@@ -1,0 +1,2768 @@
+{
+  "version": 1,
+  "title": {
+    "en": "M11-001 · DFR0523 without a signal, no motor",
+    "ru": "M11-001 · DFR0523 без сигнала, без мотора"
+  },
+  "verification": {
+    "en": "Proposed · not yet wired or measured",
+    "ru": "Предложено · ещё не собрано и не измерено"
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "board",
+      "type": "bb830",
+      "x": 0,
+      "y": 360,
+      "label": {
+        "en": "BB830 · 63 → 1",
+        "ru": "BB830 · 63 → 1"
+      },
+      "rotation": 180,
+      "reversedMarkings": true
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 101,
+      "y": 316,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "ESP32-C3 board #1 · USB left",
+        "ru": "ESP32-C3 плата №1 · USB слева"
+      },
+      "description": {
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 792,
+      "y": 444,
+      "label": {
+        "en": "SH1106 OLED on breadboard (visible blue PCB)",
+        "ru": "SH1106 OLED на breadboard (синяя плата)"
+      },
+      "description": {
+        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
+      },
+      "rotation": 0,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 499,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ",
+        "ru": "R1 · 10 кОм"
+      },
+      "description": {
+        "en": "SparkFun COM-10969, axial, g35 to g30.",
+        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "g35",
+        "g30"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": 984,
+      "y": 37,
+      "label": {
+        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
+        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 392,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 · GPIO5",
+        "ru": "CH1 · GPIO5"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        86
+      ]
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": 554,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 · driver +",
+        "ru": "CH2 · + драйвера"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        -30
+      ]
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": -174,
+      "y": 504,
+      "label": {
+        "en": "USB-A · Node board #1",
+        "ru": "USB-A · плата Node №1"
+      },
+      "usbPower": "off"
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": 552,
+      "y": 773,
+      "label": {
+        "en": "Shared GND",
+        "ru": "Общая GND"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
+      }
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
+      }
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
+      }
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
+      }
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      }
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
+    },
+    {
+      "id": "RL",
+      "type": "resistor",
+      "x": 659.0,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 1000,
+      "mount": "board",
+      "leadHoles": [
+        "g25",
+        "g20"
+      ],
+      "label": {
+        "en": "RL · 1 kΩ test load",
+        "ru": "RL · 1 кОм вместо мотора"
+      }
+    },
+    {
+      "id": "R2",
+      "type": "resistor",
+      "x": 579.0,
+      "y": 538,
+      "rotation": 270,
+      "ohms": 10000,
+      "mount": "board",
+      "leadHoles": [
+        "i30",
+        "i25"
+      ],
+      "label": {
+        "en": "R2 · 10 kΩ, M+ to GND",
+        "ru": "R2 · 10 кОм, M+ на GND"
+      }
+    },
+    {
+      "id": "drv",
+      "type": "dfr0523",
+      "x": 1130,
+      "y": 560,
+      "label": {
+        "en": "DFR0523 driver only, motor unsoldered",
+        "ru": "DFR0523: только драйвер, мотор отпаян"
+      },
+      "description": {
+        "en": "The drawing shows the pump. In this test the driver board is off the motor. M+ and M- go to resistors only.",
+        "ru": "На рисунке показан насос. В этом тесте плата драйвера снята с мотора. M+ и M- идут только на резисторы."
+      }
+    },
+    {
+      "id": "esp2",
+      "type": "esp",
+      "x": 560,
+      "y": -60,
+      "rotation": 90,
+      "label": {
+        "en": "ESP32-C3 board #2 · 5 V source only",
+        "ru": "ESP32-C3 плата №2 · только источник 5 В"
+      }
+    },
+    {
+      "id": "usb2",
+      "type": "usb",
+      "x": 250,
+      "y": 128,
+      "usbPower": "off",
+      "label": {
+        "en": "USB-B · board #2",
+        "ru": "USB-B · плата №2"
+      }
+    },
+    {
+      "id": "P3",
+      "type": "probe",
+      "x": 716,
+      "y": 880,
+      "ratio": 10,
+      "rotation": 270,
+      "label": {
+        "en": "CH3 · M+",
+        "ru": "CH3 · M+"
+      }
+    },
+    {
+      "id": "P4",
+      "type": "probe",
+      "x": 878,
+      "y": 880,
+      "ratio": 10,
+      "rotation": 270,
+      "label": {
+        "en": "CH4 · M-",
+        "ru": "CH4 · M-"
+      }
+    },
+    {
+      "id": "gnd2",
+      "type": "post",
+      "x": 584,
+      "y": 474,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "GND jumper · e28",
+        "ru": "Перемычка GND · e28"
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": -460,
+      "y": 60,
+      "mode": "off",
+      "label": {
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Take the driver off the motor",
+        "ru": "Снимите драйвер с мотора"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "The driver board sits on the two motor terminals and is soldered there. Nothing is connected or powered yet.",
+        "ru": "Плата драйвера надета на два вывода мотора и припаяна. Ничего не подключено и не под напряжением."
+      },
+      "expected": {
+        "en": "Driver board alone, two short wires on it. The pump lies aside.",
+        "ru": "Отдельная плата драйвера с двумя короткими проводами. Насос лежит в стороне."
+      },
+      "stop": {
+        "en": "The driver has a plug instead of solder, or a pad lifts: stop and send a photo. No soldering iron: do not cut or pull, tell Claude.",
+        "ru": "Вместо пайки разъём или отрывается площадка: остановитесь и пришлите фото. Нет паяльника: не режьте и не тяните, сообщите Claude."
+      },
+      "leads": [],
+      "actions": [
+        {
+          "title": {
+            "en": "Photograph both sides",
+            "ru": "Сфотографируйте с двух сторон"
+          },
+          "instruction": {
+            "en": "Photo of the driver on the motor: labels D, +, - and both motor tabs.",
+            "ru": "Фото драйвера на моторе: надписи D, +, - и оба вывода мотора."
+          },
+          "expected": {
+            "en": "Labels are readable in the photo.",
+            "ru": "Надписи на фото читаются."
+          },
+          "targets": [
+            "drv"
+          ]
+        },
+        {
+          "title": {
+            "en": "Mark the tabs",
+            "ru": "Пометьте выводы"
+          },
+          "instruction": {
+            "en": "Hold the board with the connector on the right, as in the DFRobot drawing. Call the upper slot M+ and the lower slot M-. The names only give the sign of the reading.",
+            "ru": "Держите плату разъёмом вправо, как на рисунке DFRobot. Верхнее отверстие назовём M+, нижнее M-. Названия влияют только на знак показания."
+          },
+          "expected": {
+            "en": "Both slots are marked.",
+            "ru": "Оба отверстия помечены."
+          },
+          "targets": [
+            "drv:M+",
+            "drv:M-"
+          ]
+        },
+        {
+          "title": {
+            "en": "Unsolder the board",
+            "ru": "Отпаяйте плату"
+          },
+          "instruction": {
+            "en": "Remove the solder from both slots with the braid and the pump, then lift the board straight off.",
+            "ru": "Уберите припой из обоих отверстий оплёткой и отсосом, затем снимите плату прямо вверх."
+          },
+          "expected": {
+            "en": "The board comes off without force.",
+            "ru": "Плата снимается без усилия."
+          },
+          "targets": [
+            "drv"
+          ]
+        },
+        {
+          "title": {
+            "en": "Solder two wires",
+            "ru": "Припаяйте два провода"
+          },
+          "instruction": {
+            "en": "Cut one male-to-male jumper in half. Solder one half to M+ and one to M-.",
+            "ru": "Разрежьте пополам одну перемычку папа-папа. Одну половину припаяйте к M+, другую к M-."
+          },
+          "expected": {
+            "en": "Two wires with a male pin at the end. No solder bridge to other parts.",
+            "ru": "Два провода со штырём на конце. Припой не касается других деталей."
+          },
+          "targets": [
+            "drv:M+",
+            "drv:M-"
+          ]
+        },
+        {
+          "title": {
+            "en": "Put the pump away",
+            "ru": "Уберите насос"
+          },
+          "instruction": {
+            "en": "The motor stays disconnected for the whole test.",
+            "ru": "Мотор остаётся отключён весь тест."
+          },
+          "expected": {
+            "en": "Nothing leads to the motor.",
+            "ru": "К мотору ничего не идёт."
+          }
+        }
+      ],
+      "layout": {
+        "removed": [
+          "gnd-bridge",
+          "esp2-gnd",
+          "esp2-5v",
+          "drv-d",
+          "drv-plus",
+          "drv-minus",
+          "m-plus",
+          "m-minus",
+          "ch3-tip",
+          "ch4-tip"
+        ],
+        "wires": [
+          {
+            "id": "wire-purple",
+            "from": "board:a45",
+            "to": "P2:tip",
+            "via": [
+              [
+                328,
+                404
+              ],
+              [
+                380,
+                404
+              ],
+              [
+                642,
+                521
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "meter": "DMM",
+      "mode": "voltage",
+      "title": {
+        "en": "Switch the Node off",
+        "ru": "Выключите Node"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Tell Claude first. The soil readings pause from here.",
+        "ru": "Сначала сообщите Claude. С этого момента показания почвы прерываются."
+      },
+      "expected": {
+        "en": "3V3 below 0.1 V.",
+        "ru": "На 3V3 ниже 0,1 В."
+      },
+      "stop": {
+        "en": "Any higher voltage: find the other supply first.",
+        "ru": "Напряжение выше: сначала найдите второй источник."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Unplug USB-A at the PC",
+            "ru": "Выньте USB-A из ПК"
+          },
+          "instruction": {
+            "en": "Pull the plug at the PC, not at the board.",
+            "ru": "Выньте вилку со стороны ПК, а не платы."
+          },
+          "expected": {
+            "en": "The board goes dark.",
+            "ru": "Плата гаснет."
+          },
+          "targets": [
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "Meter to V⎓",
+            "ru": "Мультиметр: V⎓"
+          },
+          "instruction": {
+            "en": "Black lead in COM, red in VΩ. Selector to V⎓.",
+            "ru": "Чёрный провод в COM, красный в VΩ. Переключатель на V⎓."
+          },
+          "expected": {
+            "en": "The display shows this mode.",
+            "ru": "Дисплей показывает этот режим."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc"
+        },
+        {
+          "title": {
+            "en": "3V3 is discharged",
+            "ru": "3V3 разряжена"
+          },
+          "instruction": {
+            "en": "Black on the black GND post, red on the purple jumper at a45.",
+            "ru": "Чёрный на чёрный штырь GND, красный на фиолетовую перемычку в a45."
+          },
+          "expected": {
+            "en": "Below 0.1 V.",
+            "ru": "Ниже 0,1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ground-1",
+            "ground-2",
+            "m-com-free",
+            "m-33"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              0.1
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "removed": [
+          "gnd-bridge",
+          "esp2-gnd",
+          "esp2-5v",
+          "drv-d",
+          "drv-plus",
+          "drv-minus",
+          "m-plus",
+          "m-minus",
+          "ch3-tip",
+          "ch4-tip"
+        ],
+        "wires": [
+          {
+            "id": "wire-purple",
+            "from": "board:a45",
+            "to": "P2:tip",
+            "via": [
+              [
+                328,
+                404
+              ],
+              [
+                380,
+                404
+              ],
+              [
+                642,
+                521
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "meter": "DMM",
+      "mode": "resistance",
+      "title": {
+        "en": "Fit the test load",
+        "ru": "Установите нагрузку"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Two resistors from the SparkFun kit replace the motor. At 5 V the 1 kΩ load takes 5 mA and 25 mW.",
+        "ru": "Два резистора из набора SparkFun заменяют мотор. При 5 В нагрузка 1 кОм берёт 5 мА и 25 мВт."
+      },
+      "expected": {
+        "en": "RL in g25 and g20, R2 in i30 and i25.",
+        "ru": "RL в g25 и g20, R2 в i30 и i25."
+      },
+      "stop": {
+        "en": "A value is more than 5 % off: take another resistor.",
+        "ru": "Значение отличается больше чем на 5 %: возьмите другой резистор."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Meter to Ω",
+            "ru": "Мультиметр: Ω"
+          },
+          "instruction": {
+            "en": "Black lead in COM, red in VΩ. Selector to Ω.",
+            "ru": "Чёрный провод в COM, красный в VΩ. Переключатель на Ω."
+          },
+          "expected": {
+            "en": "The display shows this mode.",
+            "ru": "Дисплей показывает этот режим."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "ohms"
+        },
+        {
+          "title": {
+            "en": "Measure both resistors",
+            "ru": "Измерьте оба резистора"
+          },
+          "instruction": {
+            "en": "Measure them loose, before fitting.",
+            "ru": "Измерьте их отдельно, до установки."
+          },
+          "expected": {
+            "en": "0.95-1.05 kΩ and 9.5-10.5 kΩ.",
+            "ru": "0,95-1,05 кОм и 9,5-10,5 кОм."
+          },
+          "targets": [
+            "RL",
+            "R2"
+          ]
+        },
+        {
+          "title": {
+            "en": "RL into g25 and g20",
+            "ru": "RL в g25 и g20"
+          },
+          "instruction": {
+            "en": "Put the 1 kΩ resistor into g25 and g20.",
+            "ru": "Вставьте резистор 1 кОм в g25 и g20."
+          },
+          "expected": {
+            "en": "Its legs touch nothing else.",
+            "ru": "Его выводы больше ничего не касаются."
+          },
+          "targets": [
+            "RL"
+          ]
+        },
+        {
+          "title": {
+            "en": "R2 into i30 and i25",
+            "ru": "R2 в i30 и i25"
+          },
+          "instruction": {
+            "en": "Put the 10 kΩ resistor into i30 and i25. i30 is GND.",
+            "ru": "Вставьте резистор 10 кОм в i30 и i25. i30 это GND."
+          },
+          "expected": {
+            "en": "R1 in g35 and g30 stays in place.",
+            "ru": "R1 в g35 и g30 остаётся на месте."
+          },
+          "targets": [
+            "R2"
+          ]
+        }
+      ],
+      "layout": {
+        "removed": [
+          "gnd-bridge",
+          "esp2-gnd",
+          "esp2-5v",
+          "drv-d",
+          "drv-plus",
+          "drv-minus",
+          "m-plus",
+          "m-minus",
+          "ch3-tip",
+          "ch4-tip"
+        ],
+        "wires": [
+          {
+            "id": "wire-purple",
+            "from": "board:a45",
+            "to": "P2:tip",
+            "via": [
+              [
+                328,
+                404
+              ],
+              [
+                380,
+                404
+              ],
+              [
+                642,
+                521
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect board #2 and the driver",
+        "ru": "Подключите плату №2 и драйвер"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Board #2 is used only as a separate 5 V source: its 5V pin gave 4.81 V before. So the driver keeps power while the Node is off. Do not use the 5.95 V or 12 V adapter.",
+        "ru": "Плата №2 нужна только как отдельный источник 5 В: раньше на её 5V было 4,81 В. Так драйвер остаётся под питанием, когда Node выключен. Адаптеры 5,95 В и 12 В не использовать."
+      },
+      "expected": {
+        "en": "Nine wires match the diagram. Both USB cables are out of the PC.",
+        "ru": "Девять проводов совпадают со схемой. Оба USB вынуты из ПК."
+      },
+      "stop": {
+        "en": "The labels on the driver connector are not D, +, -, or the cable is too short: stop.",
+        "ru": "Надписи у разъёма драйвера не D, +, - или кабель короток: остановитесь."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "GND bridge j30 to a28",
+            "ru": "Перемычка GND j30 и a28"
+          },
+          "instruction": {
+            "en": "Male-to-male jumper from j30 to a28.",
+            "ru": "Перемычка папа-папа из j30 в a28."
+          },
+          "expected": {
+            "en": "Column 28 a-e is GND now.",
+            "ru": "Ряд 28 a-e теперь GND."
+          },
+          "targets": [
+            "gnd-bridge"
+          ]
+        },
+        {
+          "title": {
+            "en": "Board #2: GND to c28",
+            "ru": "Плата №2: GND в c28"
+          },
+          "instruction": {
+            "en": "Male-to-female jumper from pin GND (J1, next to 5V) to c28.",
+            "ru": "Перемычка папа-мама с вывода GND (J1, рядом с 5V) в c28."
+          },
+          "expected": {
+            "en": "The label at the pin reads GND.",
+            "ru": "У вывода надпись GND."
+          },
+          "targets": [
+            "esp2-gnd",
+            "esp2:J1.15"
+          ]
+        },
+        {
+          "title": {
+            "en": "Board #2: 5V to a23",
+            "ru": "Плата №2: 5V в a23"
+          },
+          "instruction": {
+            "en": "Male-to-female jumper from pin 5V to a23.",
+            "ru": "Перемычка папа-мама с вывода 5V в a23."
+          },
+          "expected": {
+            "en": "The label at the pin reads 5V.",
+            "ru": "У вывода надпись 5V."
+          },
+          "targets": [
+            "esp2-5v",
+            "esp2:J1.13"
+          ]
+        },
+        {
+          "title": {
+            "en": "Driver - to b28",
+            "ru": "- драйвера в b28"
+          },
+          "instruction": {
+            "en": "Gravity cable, wire from -. If its end is female, use a male-to-male jumper.",
+            "ru": "Кабель Gravity, провод от -. Если на конце гнездо, используйте перемычку папа-папа."
+          },
+          "expected": {
+            "en": "Trace it by the label on the board, not by color.",
+            "ru": "Проверьте по надписи на плате, а не по цвету."
+          },
+          "targets": [
+            "drv-minus"
+          ]
+        },
+        {
+          "title": {
+            "en": "Driver + to b23",
+            "ru": "+ драйвера в b23"
+          },
+          "instruction": {
+            "en": "Wire from + to b23.",
+            "ru": "Провод от + в b23."
+          },
+          "expected": {
+            "en": "b23 is in the same row as the 5V wire.",
+            "ru": "b23 в том же ряду, что и провод 5V."
+          },
+          "targets": [
+            "drv-plus"
+          ]
+        },
+        {
+          "title": {
+            "en": "Driver D to i35",
+            "ru": "D драйвера в i35"
+          },
+          "instruction": {
+            "en": "Wire from D to i35, the GPIO5 row.",
+            "ru": "Провод от D в i35, это ряд GPIO5."
+          },
+          "expected": {
+            "en": "i35 is in the row of R1 and the white CH1 wire.",
+            "ru": "i35 в ряду R1 и белого провода CH1."
+          },
+          "targets": [
+            "drv-d"
+          ]
+        },
+        {
+          "title": {
+            "en": "M+ to j25, M- to j20",
+            "ru": "M+ в j25, M- в j20"
+          },
+          "instruction": {
+            "en": "Put the two soldered wires into j25 and j20.",
+            "ru": "Вставьте два припаянных провода в j25 и j20."
+          },
+          "expected": {
+            "en": "One on each side of RL.",
+            "ru": "По одному с каждой стороны RL."
+          },
+          "targets": [
+            "m-plus",
+            "m-minus"
+          ]
+        }
+      ],
+      "layout": {
+        "removed": [
+          "ch3-tip",
+          "ch4-tip"
+        ],
+        "wires": [
+          {
+            "id": "wire-purple",
+            "from": "board:a45",
+            "to": "P2:tip",
+            "via": [
+              [
+                328,
+                404
+              ],
+              [
+                380,
+                404
+              ],
+              [
+                642,
+                521
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect the probes",
+        "ru": "Подключите щупы"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "All four clips go to GND only. The probe clips are joined to protective earth inside the scope and through the PC. A clip on M+ or M- would short the driver output.",
+        "ru": "Все четыре зажима только на GND. Зажимы щупов соединены с защитным заземлением внутри осциллографа и через ПК. Зажим на M+ или M- закоротит выход драйвера."
+      },
+      "expected": {
+        "en": "CH1 D, CH2 driver +, CH3 M+, CH4 M-. Voltage across the load is CH3 minus CH4.",
+        "ru": "CH1 D, CH2 + драйвера, CH3 M+, CH4 M-. Напряжение на нагрузке это CH3 минус CH4."
+      },
+      "stop": {
+        "en": "Only two probes are available: tell Claude, the test then runs in two passes.",
+        "ru": "Есть только два щупа: сообщите Claude, тест пройдёт в два прохода."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "All probes to 10X",
+            "ru": "Все щупы на 10X"
+          },
+          "instruction": {
+            "en": "Set the switch on each probe to 10X.",
+            "ru": "Поставьте переключатель каждого щупа на 10X."
+          },
+          "expected": {
+            "en": "Four probes at 10X.",
+            "ru": "Четыре щупа на 10X."
+          },
+          "targets": [
+            "P1",
+            "P2",
+            "P3",
+            "P4"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH2: purple jumper from a45 to c23",
+            "ru": "CH2: фиолетовая перемычка из a45 в c23"
+          },
+          "instruction": {
+            "en": "Move the board end of the purple jumper. The clip stays.",
+            "ru": "Переставьте конец фиолетовой перемычки на плате. Зажим не трогайте."
+          },
+          "expected": {
+            "en": "CH2 tip is on the driver supply.",
+            "ru": "Наконечник CH2 на питании драйвера."
+          },
+          "targets": [
+            "wire-purple"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH3 tip to h25",
+            "ru": "Наконечник CH3 на h25"
+          },
+          "instruction": {
+            "en": "Jumper from h25 to the CH3 tip.",
+            "ru": "Перемычка из h25 на наконечник CH3."
+          },
+          "expected": {
+            "en": "CH3 is on M+.",
+            "ru": "CH3 на M+."
+          },
+          "targets": [
+            "ch3-tip"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH4 tip to h20",
+            "ru": "Наконечник CH4 на h20"
+          },
+          "instruction": {
+            "en": "Jumper from h20 to the CH4 tip.",
+            "ru": "Перемычка из h20 на наконечник CH4."
+          },
+          "expected": {
+            "en": "CH4 is on M-.",
+            "ru": "CH4 на M-."
+          },
+          "targets": [
+            "ch4-tip"
+          ]
+        },
+        {
+          "title": {
+            "en": "CH3 and CH4 clips to e28",
+            "ru": "Зажимы CH3 и CH4 на e28"
+          },
+          "instruction": {
+            "en": "Male-to-male jumper into e28, both clips on its free pin.",
+            "ru": "Перемычка папа-папа в e28, оба зажима на её свободный штырь."
+          },
+          "expected": {
+            "en": "No clip touches M+, M-, 5V or D.",
+            "ru": "Ни один зажим не касается M+, M-, 5V или D."
+          },
+          "targets": [
+            "gnd2",
+            "ground-3",
+            "ground-4"
+          ]
+        }
+      ]
+    },
+    {
+      "meter": "DMM",
+      "mode": "resistance",
+      "title": {
+        "en": "Check before power",
+        "ru": "Проверка без питания"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Both USB cables are out. Four resistance checks.",
+        "ru": "Оба USB вынуты. Четыре проверки сопротивления."
+      },
+      "expected": {
+        "en": "No short, D is pulled to GND, the load is in place.",
+        "ru": "Нет короткого замыкания, D подтянут к GND, нагрузка на месте."
+      },
+      "stop": {
+        "en": "Any value outside its range: do not plug in USB, send the reading.",
+        "ru": "Любое значение вне диапазона: не вставляйте USB, пришлите показание."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Meter to Ω",
+            "ru": "Мультиметр: Ω"
+          },
+          "instruction": {
+            "en": "Black lead in COM, red in VΩ. Selector to Ω.",
+            "ru": "Чёрный провод в COM, красный в VΩ. Переключатель на Ω."
+          },
+          "expected": {
+            "en": "The display shows this mode.",
+            "ru": "Дисплей показывает этот режим."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "ohms"
+        },
+        {
+          "title": {
+            "en": "GND is shared",
+            "ru": "GND общая"
+          },
+          "instruction": {
+            "en": "Black on the e28 pin, red on j44 (Node GND).",
+            "ru": "Чёрный на штырь e28, красный на j44 (GND Node)."
+          },
+          "expected": {
+            "en": "Below 1 Ω after subtracting the leads.",
+            "ru": "Ниже 1 Ом за вычетом проводов."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "m-com",
+            "m-g1"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "ohms",
+            "value": 0.3,
+            "unit": "Ω",
+            "range": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "title": {
+            "en": "Driver supply is not shorted",
+            "ru": "Питание драйвера не закорочено"
+          },
+          "instruction": {
+            "en": "Red on d23. Wait 5 s.",
+            "ru": "Красный на d23. Подождите 5 с."
+          },
+          "expected": {
+            "en": "Above 100 Ω. The value may climb while capacitors charge.",
+            "ru": "Больше 100 Ом. Значение может расти, пока заряжаются конденсаторы."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "m-com",
+            "m-5"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "ohms",
+            "value": 5000,
+            "unit": "Ω",
+            "range": [
+              100,
+              10000000
+            ]
+          }
+        },
+        {
+          "title": {
+            "en": "D is pulled down",
+            "ru": "D подтянут вниз"
+          },
+          "instruction": {
+            "en": "Red on j35.",
+            "ru": "Красный на j35."
+          },
+          "expected": {
+            "en": "8-10.5 kΩ. Clearly lower: the driver input loads the line, send the value.",
+            "ru": "8-10,5 кОм. Заметно ниже: вход драйвера нагружает линию, пришлите значение."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "m-com",
+            "m-d"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "ohms",
+            "value": 9900,
+            "unit": "Ω",
+            "range": [
+              8000,
+              10500
+            ]
+          }
+        },
+        {
+          "title": {
+            "en": "The load is in place",
+            "ru": "Нагрузка на месте"
+          },
+          "instruction": {
+            "en": "Black on f20 (M-), red on f25 (M+).",
+            "ru": "Чёрный на f20 (M-), красный на f25 (M+)."
+          },
+          "expected": {
+            "en": "0.9-1.05 kΩ.",
+            "ru": "0,9-1,05 кОм."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "m-com-mm",
+            "m-mp"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "ohms",
+            "value": 1000,
+            "unit": "Ω",
+            "range": [
+              900,
+              1050
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "meter": "DMM",
+      "mode": "voltage",
+      "title": {
+        "en": "Driver on, Node off",
+        "ru": "Драйвер включён, Node выключен"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The first power-up is without any control signal. Claude records the scope. Plug in only after Claude says ARMED.",
+        "ru": "Первое включение без управляющего сигнала. Claude пишет осциллограмму. Вставляйте только после слова ARMED."
+      },
+      "expected": {
+        "en": "4.7-5.2 V on the driver, output off.",
+        "ru": "4,7-5,2 В на драйвере, выход выключен."
+      },
+      "stop": {
+        "en": "Heat, smell or more than 0.3 V across the load: pull USB-B. Output on without a signal means the driver is not fail-safe.",
+        "ru": "Нагрев, запах или больше 0,3 В на нагрузке: выньте USB-B. Выход включён без сигнала: драйвер небезопасен при сбое."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "usb2-lead"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Plug USB-B into the PC after ARMED",
+            "ru": "Вставьте USB-B в ПК после ARMED"
+          },
+          "instruction": {
+            "en": "Only board #2. USB-A stays out. Do not attach board #2 to WSL.",
+            "ru": "Только плата №2. USB-A остаётся вынутым. Плату №2 к WSL не подключать."
+          },
+          "expected": {
+            "en": "Board #2 lights up, the Node stays dark.",
+            "ru": "Плата №2 светится, Node не горит."
+          },
+          "targets": [
+            "usb2-lead"
+          ]
+        },
+        {
+          "title": {
+            "en": "Meter to V⎓",
+            "ru": "Мультиметр: V⎓"
+          },
+          "instruction": {
+            "en": "Black lead in COM, red in VΩ. Selector to V⎓.",
+            "ru": "Чёрный провод в COM, красный в VΩ. Переключатель на V⎓."
+          },
+          "expected": {
+            "en": "The display shows this mode.",
+            "ru": "Дисплей показывает этот режим."
+          },
+          "device": "DMM",
+          "control": "dial",
+          "value": "dc"
+        },
+        {
+          "title": {
+            "en": "Driver supply",
+            "ru": "Питание драйвера"
+          },
+          "instruction": {
+            "en": "Black on e28, red on d23.",
+            "ru": "Чёрный на e28, красный на d23."
+          },
+          "expected": {
+            "en": "4.7-5.2 V. The maker gives 5-6 V, so slightly less is noted in the result.",
+            "ru": "4,7-5,2 В. Производитель указывает 5-6 В, поэтому чуть меньшее значение отмечаем в результате."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "usb2-lead",
+            "m-com",
+            "m-5"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 4.8,
+            "unit": "V",
+            "range": [
+              4.7,
+              5.2
+            ]
+          }
+        },
+        {
+          "title": {
+            "en": "Load without a signal",
+            "ru": "Нагрузка без сигнала"
+          },
+          "instruction": {
+            "en": "Black on f20, red on f25.",
+            "ru": "Чёрный на f20, красный на f25."
+          },
+          "expected": {
+            "en": "Between -0.1 and 0.1 V.",
+            "ru": "От -0,1 до 0,1 В."
+          },
+          "leads": [
+            "rigol-ch1-bnc",
+            "rigol-ch2-bnc",
+            "ch3-bnc",
+            "ch4-bnc",
+            "ground-1",
+            "ground-2",
+            "ground-3",
+            "ground-4",
+            "usb2-lead",
+            "m-com-mm",
+            "m-mp"
+          ],
+          "preview": {
+            "kind": "meter",
+            "dial": "dc",
+            "value": 0,
+            "unit": "V",
+            "range": [
+              -0.1,
+              0.1
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb2",
+            "usbPower": "on"
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Node on: resets run by Claude",
+        "ru": "Node включён: сбросы выполняет Claude"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Take the meter leads off. Claude then runs all series alone over serial and LAN. Do not touch the wires.",
+        "ru": "Уберите щупы мультиметра. Дальше Claude сам проводит все серии по последовательному порту и LAN. Провода не трогайте."
+      },
+      "expected": {
+        "en": "Series: stop pulses, EN reset, short pulse then restart, short pulse then silence, plain silence, software restart. Five records each.",
+        "ru": "Серии: импульсы «стоп», EN reset, короткий импульс и перезапуск, короткий импульс и тишина, просто тишина, программный перезапуск. По пять записей."
+      },
+      "stop": {
+        "en": "Heat, smell or smoke: pull USB-B first, then USB-A.",
+        "ru": "Нагрев, запах или дым: сначала выньте USB-B, затем USB-A."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "esp-micro-usb",
+        "usb2-lead"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Plug USB-A into the PC after ARMED",
+            "ru": "Вставьте USB-A в ПК после ARMED"
+          },
+          "instruction": {
+            "en": "The Node starts while the driver already has power.",
+            "ru": "Node запускается, когда драйвер уже под питанием."
+          },
+          "expected": {
+            "en": "CH1 shows 1.5 ms pulses every 20 ms.",
+            "ru": "На CH1 импульсы 1,5 мс каждые 20 мс."
+          },
+          "targets": [
+            "esp-micro-usb"
+          ]
+        },
+        {
+          "title": {
+            "en": "Attach the Node to WSL",
+            "ru": "Подключите Node к WSL"
+          },
+          "instruction": {
+            "en": "Run scripts\\esp-wsl-attach.ps1 in Windows if Claude does not see the board. If it finds two boards, stop and send its output.",
+            "ru": "Если Claude не видит плату, запустите в Windows scripts\\esp-wsl-attach.ps1. Если он нашёл две платы, остановитесь и пришлите вывод."
+          },
+          "expected": {
+            "en": "/dev/ttyUSB0 is back.",
+            "ru": "/dev/ttyUSB0 снова есть."
+          },
+          "targets": [
+            "esp"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wait",
+            "ru": "Подождите"
+          },
+          "instruction": {
+            "en": "Claude reports the result of each series.",
+            "ru": "Claude сообщит результат каждой серии."
+          },
+          "expected": {
+            "en": "No series leaves the output on for longer than Claude names.",
+            "ru": "Ни в одной серии выход не остаётся включён дольше, чем сообщит Claude."
+          }
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          },
+          {
+            "id": "usb2",
+            "usbPower": "on"
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Node loses power, driver keeps it",
+        "ru": "Node теряет питание, драйвер нет"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Three times, each after ARMED. Work at the PC end of the cable only.",
+        "ru": "Три раза, каждый после ARMED. Работайте только с концом кабеля у ПК."
+      },
+      "expected": {
+        "en": "Output off within the time measured before, and still off after the return.",
+        "ru": "Выход выключен за измеренное ранее время и остаётся выключенным после возврата питания."
+      },
+      "stop": {
+        "en": "The output stays on: pull USB-B.",
+        "ru": "Выход остался включён: выньте USB-B."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "usb2-lead"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "ARMED: pull USB-A",
+            "ru": "ARMED: выньте USB-A"
+          },
+          "instruction": {
+            "en": "Pull the Node cable at the PC.",
+            "ru": "Выньте кабель Node со стороны ПК."
+          },
+          "expected": {
+            "en": "CH1 goes silent, CH2 stays near 5 V.",
+            "ru": "CH1 замолкает, CH2 остаётся около 5 В."
+          },
+          "targets": [
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "Next ARMED: plug USB-A in",
+            "ru": "Следующий ARMED: вставьте USB-A"
+          },
+          "instruction": {
+            "en": "Wait at least 10 s before plugging in.",
+            "ru": "Перед включением подождите не меньше 10 с."
+          },
+          "expected": {
+            "en": "Stop pulses return.",
+            "ru": "Импульсы «стоп» возвращаются."
+          },
+          "targets": [
+            "usb-cable"
+          ]
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb2",
+            "usbPower": "on"
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Driver loses power and gets it back",
+        "ru": "Драйвер теряет и получает питание"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The Node keeps running. Three times, each after ARMED.",
+        "ru": "Node продолжает работать. Три раза, каждый после ARMED."
+      },
+      "expected": {
+        "en": "Output off after the driver starts, with stop pulses present.",
+        "ru": "После запуска драйвера выход выключен, импульсы «стоп» идут."
+      },
+      "stop": {
+        "en": "CH2 stays above 1 V with USB-B out: D feeds the driver backwards. Pull USB-A and send the value.",
+        "ru": "CH2 выше 1 В при вынутом USB-B: драйвер питается через D. Выньте USB-A и пришлите значение."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "esp-micro-usb"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "ARMED: pull USB-B",
+            "ru": "ARMED: выньте USB-B"
+          },
+          "instruction": {
+            "en": "Pull the cable of board #2 at the PC.",
+            "ru": "Выньте кабель платы №2 со стороны ПК."
+          },
+          "expected": {
+            "en": "CH2 falls below 1 V.",
+            "ru": "CH2 падает ниже 1 В."
+          },
+          "targets": [
+            "usb2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Next ARMED: plug USB-B in",
+            "ru": "Следующий ARMED: вставьте USB-B"
+          },
+          "instruction": {
+            "en": "Wait at least 10 s.",
+            "ru": "Подождите не меньше 10 с."
+          },
+          "expected": {
+            "en": "CH2 returns to about 4.8 V.",
+            "ru": "CH2 возвращается примерно к 4,8 В."
+          },
+          "targets": [
+            "usb2"
+          ]
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Broken D wire",
+        "ru": "Обрыв провода D"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Now the driver input is open, without the pull-down. Rewire only with both USB cables out.",
+        "ru": "Теперь вход драйвера ни к чему не подключён, без подтяжки. Переставляйте только при вынутых обоих USB."
+      },
+      "expected": {
+        "en": "Output off with an open input.",
+        "ru": "При открытом входе выход выключен."
+      },
+      "stop": {
+        "en": "Any output activity: pull USB-B. This case then needs a pull-down at the driver.",
+        "ru": "Любая активность на выходе: выньте USB-B. Тогда нужна подтяжка прямо у драйвера."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "esp-micro-usb",
+        "usb2-lead"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Unplug both USB cables",
+            "ru": "Выньте оба USB"
+          },
+          "instruction": {
+            "en": "First USB-B, then USB-A.",
+            "ru": "Сначала USB-B, затем USB-A."
+          },
+          "expected": {
+            "en": "Both boards are dark.",
+            "ru": "Обе платы не горят."
+          },
+          "targets": [
+            "usb2",
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "Take D out of i35",
+            "ru": "Выньте D из i35"
+          },
+          "instruction": {
+            "en": "Leave the free end where it touches nothing.",
+            "ru": "Оставьте свободный конец так, чтобы он ничего не касался."
+          },
+          "expected": {
+            "en": "Only D is disconnected.",
+            "ru": "Отключён только D."
+          },
+          "targets": [
+            "drv:D"
+          ]
+        },
+        {
+          "title": {
+            "en": "Plug in USB-A, then USB-B after ARMED",
+            "ru": "Вставьте USB-A, затем после ARMED USB-B"
+          },
+          "instruction": {
+            "en": "Do not touch the free wire.",
+            "ru": "Не касайтесь свободного провода."
+          },
+          "expected": {
+            "en": "Claude records 10 s.",
+            "ru": "Claude записывает 10 с."
+          },
+          "targets": [
+            "usb2"
+          ]
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          },
+          {
+            "id": "usb2",
+            "usbPower": "on"
+          }
+        ],
+        "removed": [
+          "drv-d"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Finish",
+        "ru": "Завершение"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Leave the wiring in place until Claude has checked the records.",
+        "ru": "Не разбирайте схему, пока Claude не проверит записи."
+      },
+      "expected": {
+        "en": "Driver without power. The Node measures soil every 10 s again.",
+        "ru": "Драйвер без питания. Node снова измеряет почву каждые 10 с."
+      },
+      "stop": {
+        "en": "Do not solder the motor back before the result is agreed.",
+        "ru": "Не припаивайте мотор обратно, пока не согласован результат."
+      },
+      "leads": [
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ch3-bnc",
+        "ch4-bnc",
+        "ground-1",
+        "ground-2",
+        "ground-3",
+        "ground-4",
+        "esp-micro-usb"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "Unplug both USB cables",
+            "ru": "Выньте оба USB"
+          },
+          "instruction": {
+            "en": "First USB-B, then USB-A.",
+            "ru": "Сначала USB-B, затем USB-A."
+          },
+          "expected": {
+            "en": "Both boards are dark.",
+            "ru": "Обе платы не горят."
+          },
+          "targets": [
+            "usb2",
+            "usb-cable"
+          ]
+        },
+        {
+          "title": {
+            "en": "Take D and - off the bench",
+            "ru": "Уберите D и - драйвера"
+          },
+          "instruction": {
+            "en": "Take D out of i35 and - out of b28. The driver is separate from the Node now.",
+            "ru": "Выньте D из i35 и - из b28. Теперь драйвер отделён от Node."
+          },
+          "expected": {
+            "en": "Nothing of the driver leads to the Node.",
+            "ru": "От драйвера к Node ничего не идёт."
+          },
+          "targets": [
+            "drv"
+          ]
+        },
+        {
+          "title": {
+            "en": "Plug USB-A in and tell Claude",
+            "ru": "Вставьте USB-A и сообщите Claude"
+          },
+          "instruction": {
+            "en": "Claude checks the soil readings.",
+            "ru": "Claude проверит показания почвы."
+          },
+          "expected": {
+            "en": "A reading every 10 s.",
+            "ru": "Показание каждые 10 с."
+          },
+          "targets": [
+            "usb-cable"
+          ]
+        }
+      ],
+      "layout": {
+        "devices": [
+          {
+            "id": "usb-cable",
+            "usbPower": "on"
+          }
+        ],
+        "removed": [
+          "drv-d",
+          "drv-minus"
+        ]
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:j53",
+      "to": "board:f35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          207,
+          687
+        ],
+        [
+          286,
+          722
+        ],
+        [
+          494,
+          709
+        ],
+        [
+          491,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Green · GPIO5 → R1",
+        "ru": "Зелёный · GPIO5 → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:j50",
+      "to": "board:f30",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          265,
+          692
+        ],
+        [
+          314,
+          742
+        ],
+        [
+          542,
+          733
+        ],
+        [
+          549,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Blue · GND → R1",
+        "ru": "Синий · GND → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:c23",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          672,
+          404
+        ],
+        [
+          700,
+          404
+        ]
+      ],
+      "label": {
+        "en": "Purple · driver + (c23) → CH2 tip, moved from a45",
+        "ru": "Фиолетовый · + драйвера (c23) → наконечник CH2, перенесён с a45"
+      },
+      "evidence": "unverified",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:h35",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); not yet checked on CH1",
+        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 ещё не проверено"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": []
+    },
+    {
+      "id": "wire-black",
+      "from": "board:h30",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · shared ground contact",
+        "ru": "Чёрный · общий контакт земли"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:a10",
+      "to": "board:a18",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          880,
+          366
+        ],
+        [
+          865,
+          352
+        ],
+        [
+          790,
+          352
+        ],
+        [
+          776,
+          366
+        ]
+      ],
+      "label": {
+        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:a9",
+      "to": "board:a16",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          896,
+          353
+        ],
+        [
+          881,
+          339
+        ],
+        [
+          770,
+          339
+        ],
+        [
+          756,
+          353
+        ]
+      ],
+      "label": {
+        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:a8",
+      "to": "board:a19",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          912,
+          340
+        ],
+        [
+          897,
+          326
+        ],
+        [
+          750,
+          326
+        ],
+        [
+          736,
+          340
+        ]
+      ],
+      "label": {
+        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
+        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:a7",
+      "to": "board:a20",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          928,
+          327
+        ],
+        [
+          913,
+          313
+        ],
+        [
+          730,
+          313
+        ],
+        [
+          716,
+          327
+        ]
+      ],
+      "label": {
+        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "lead",
+      "via": [
+        [
+          1147.929379638954,
+          932.8976350153371
+        ],
+        [
+          561.4494090951014,
+          1006.4317826275895
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "lead",
+      "via": [
+        [
+          1192.7673450109169,
+          988.4966687274085
+        ],
+        [
+          587,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "ground-1",
+      "kind": "lead",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 ground clip",
+        "ru": "Зажим земли CH1"
+      }
+    },
+    {
+      "id": "ground-2",
+      "kind": "lead",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 ground clip",
+        "ru": "Зажим земли CH2"
+      }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "gnd-bridge",
+      "from": "board:j30",
+      "to": "board:a28",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "GND bridge j30 → a28",
+        "ru": "Перемычка GND j30 → a28"
+      },
+      "via": [
+        [
+          540,
+          640
+        ],
+        [
+          470,
+          640
+        ],
+        [
+          470,
+          420
+        ],
+        [
+          576,
+          420
+        ]
+      ],
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "esp2-gnd",
+      "from": "esp2:J1.15",
+      "to": "board:c28",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Board #2 GND → c28",
+        "ru": "GND платы №2 → c28"
+      },
+      "fromConnector": "socket",
+      "toConnector": "pin"
+    },
+    {
+      "id": "esp2-5v",
+      "from": "esp2:J1.13",
+      "to": "board:a23",
+      "color": "#ef4444",
+      "kind": "circuit",
+      "label": {
+        "en": "Board #2 5V → a23",
+        "ru": "5V платы №2 → a23"
+      },
+      "fromConnector": "socket",
+      "toConnector": "pin"
+    },
+    {
+      "id": "drv-d",
+      "from": "board:i35",
+      "to": "drv:D",
+      "color": "#22c55e",
+      "kind": "circuit",
+      "label": {
+        "en": "D · GPIO5 (i35) → driver D",
+        "ru": "D · GPIO5 (i35) → D драйвера"
+      },
+      "via": [
+        [
+          480,
+          700
+        ],
+        [
+          1060,
+          700
+        ],
+        [
+          1060,
+          600
+        ]
+      ]
+    },
+    {
+      "id": "drv-plus",
+      "from": "board:b23",
+      "to": "drv:+",
+      "color": "#ef4444",
+      "kind": "circuit",
+      "label": {
+        "en": "+ · b23 → driver +",
+        "ru": "+ · b23 → + драйвера"
+      },
+      "via": [
+        [
+          690,
+          330
+        ],
+        [
+          1226,
+          330
+        ]
+      ]
+    },
+    {
+      "id": "drv-minus",
+      "from": "board:b28",
+      "to": "drv:-",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "- · b28 → driver -",
+        "ru": "- · b28 → - драйвера"
+      },
+      "via": [
+        [
+          600,
+          310
+        ],
+        [
+          1253,
+          310
+        ]
+      ]
+    },
+    {
+      "id": "m-plus",
+      "from": "drv:M+",
+      "to": "board:j25",
+      "color": "#f97316",
+      "kind": "circuit",
+      "label": {
+        "en": "M+ → j25",
+        "ru": "M+ → j25"
+      },
+      "via": [
+        [
+          1100,
+          730
+        ],
+        [
+          1100,
+          760
+        ],
+        [
+          640,
+          760
+        ]
+      ]
+    },
+    {
+      "id": "m-minus",
+      "from": "drv:M-",
+      "to": "board:j20",
+      "color": "#3b82f6",
+      "kind": "circuit",
+      "label": {
+        "en": "M- → j20",
+        "ru": "M- → j20"
+      },
+      "via": [
+        [
+          1292,
+          790
+        ],
+        [
+          720,
+          790
+        ]
+      ]
+    },
+    {
+      "id": "ch3-tip",
+      "from": "board:h25",
+      "to": "P3:tip",
+      "color": "#a855f7",
+      "kind": "circuit",
+      "label": {
+        "en": "M+ (h25) → CH3 tip",
+        "ru": "M+ (h25) → наконечник CH3"
+      }
+    },
+    {
+      "id": "ch4-tip",
+      "from": "board:h20",
+      "to": "P4:tip",
+      "color": "#3b82f6",
+      "kind": "circuit",
+      "label": {
+        "en": "M- (h20) → CH4 tip",
+        "ru": "M- (h20) → наконечник CH4"
+      }
+    },
+    {
+      "id": "ch3-bnc",
+      "from": "rigol:CH3",
+      "to": "P3:BNC",
+      "color": "#e879f9",
+      "kind": "lead",
+      "label": {
+        "en": "CH3 probe cable",
+        "ru": "Кабель щупа CH3"
+      },
+      "via": [
+        [
+          1420,
+          1120
+        ],
+        [
+          740,
+          1120
+        ]
+      ]
+    },
+    {
+      "id": "ch4-bnc",
+      "from": "rigol:CH4",
+      "to": "P4:BNC",
+      "color": "#60a5fa",
+      "kind": "lead",
+      "label": {
+        "en": "CH4 probe cable",
+        "ru": "Кабель щупа CH4"
+      },
+      "via": [
+        [
+          1450,
+          1150
+        ],
+        [
+          900,
+          1150
+        ]
+      ]
+    },
+    {
+      "id": "ground-3",
+      "from": "P3:clip",
+      "to": "gnd2:test",
+      "color": "#8997a8",
+      "kind": "lead",
+      "label": {
+        "en": "CH3 ground clip → GND, never M- or M+",
+        "ru": "Зажим земли CH3 → GND, никогда не M- или M+"
+      }
+    },
+    {
+      "id": "ground-4",
+      "from": "P4:clip",
+      "to": "gnd2:test",
+      "color": "#8997a8",
+      "kind": "lead",
+      "label": {
+        "en": "CH4 ground clip → GND, never M- or M+",
+        "ru": "Зажим земли CH4 → GND, никогда не M- или M+"
+      }
+    },
+    {
+      "id": "usb2-lead",
+      "from": "usb2:USB",
+      "to": "esp2:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "USB-B · PC → board #2",
+        "ru": "USB-B · ПК → плата №2"
+      }
+    },
+    {
+      "id": "m-com-free",
+      "from": "DMM:COM",
+      "to": "black-free:test",
+      "color": "#161c27",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-com",
+      "from": "DMM:COM",
+      "to": "gnd2:test",
+      "color": "#161c27",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-com-mm",
+      "from": "DMM:COM",
+      "to": "board:f20",
+      "color": "#161c27",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-33",
+      "from": "DMM:VΩ",
+      "to": "board:a45",
+      "color": "#ff4e59",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-5",
+      "from": "DMM:VΩ",
+      "to": "board:d23",
+      "color": "#ff4e59",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-d",
+      "from": "DMM:VΩ",
+      "to": "board:j35",
+      "color": "#ff4e59",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-mp",
+      "from": "DMM:VΩ",
+      "to": "board:f25",
+      "color": "#ff4e59",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    },
+    {
+      "id": "m-g1",
+      "from": "DMM:VΩ",
+      "to": "board:j44",
+      "color": "#ff4e59",
+      "kind": "lead",
+      "label": {
+        "en": "Meter lead",
+        "ru": "Щуп мультиметра"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "en": "No motor in this test. The driver board must be off the pump.",
+      "ru": "В этом тесте нет мотора. Плата драйвера должна быть снята с насоса."
+    },
+    {
+      "en": "All scope ground clips go to GND only. A clip on M+ or M- shorts the driver output through protective earth.",
+      "ru": "Все зажимы земли осциллографа только на GND. Зажим на M+ или M- закоротит выход драйвера через защитное заземление."
+    },
+    {
+      "en": "Driver power comes only from the 5V pin of board #2. No 5.95 V or 12 V adapter. The breadboard carries about 6 mA. The check below still reports pump-path, because it assumes a motor. With a motor this wiring is not allowed.",
+      "ru": "Драйвер питается только с вывода 5V платы №2. Адаптеры 5,95 В и 12 В не подключать. По макетной плате идёт около 6 мА. Проверка всё равно сообщает pump-path, потому что рассчитывает на мотор. С мотором такая схема недопустима."
+    },
+    {
+      "en": "RS485 GND of the DFR0845 stays isolated. No probe clip goes there.",
+      "ru": "GND RS485 на DFR0845 остаётся изолированной. Зажимы щупов туда не подключать."
+    }
+  ],
+  "kind": "walkthrough",
+  "description": {
+    "en": "Does the DFR0523 driver switch its output off when the control signal is cut short or lost? A 1 kΩ resistor replaces the motor.",
+    "ru": "Отключает ли драйвер DFR0523 выход, когда управляющий сигнал обрезан или пропал? Вместо мотора резистор 1 кОм."
+  },
+  "requiredNets": [],
+  "updatedAt": "2026-12-22T13:31:45.000Z",
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-22T13:31:45.000Z"
+}
