@@ -98,7 +98,7 @@ pub async fn tick(
 ) -> Result<(), rhizo_storage::StorageError> {
     use sqlx::Row as _;
     let now = clock.now().timestamp_millis();
-    let rows = sqlx::query("SELECT device_id,status,last_seen_at,telemetry_interval_seconds,desired_config_version,applied_config_version,drift_since,connectivity_mode,last_time_sync_at,power_mode,wake_interval_seconds,expected_wake_at,overdue_at FROM devices")
+    let rows = sqlx::query("SELECT device_id,status,last_seen_at,telemetry_interval_seconds,desired_config_version,applied_config_version,drift_since,connectivity_mode,last_time_sync_at,power_mode,wake_interval_seconds,sleep_received_at,expected_wake_at,overdue_at FROM devices")
         .fetch_all(db.pool()).await.map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
     let mut online = 0;
     let mut offline = 0;
@@ -191,7 +191,13 @@ pub async fn tick(
                 );
             }
         } else if let Some(since) = drift_since {
-            if now.saturating_sub(since) >= telemetry.saturating_mul(2000) {
+            // A node that has slept since before the change has had no chance to
+            // apply it. It is judged once it has been awake with the change.
+            let asleep_since_change = connectivity == "sleeping"
+                && row
+                    .get::<Option<i64>, _>("sleep_received_at")
+                    .is_some_and(|slept| slept <= since);
+            if !asleep_since_change && now.saturating_sub(since) >= telemetry.saturating_mul(2000) {
                 let id = format!("edge:{device}:config_drift:{desired}");
                 let inserted = sqlx::query("INSERT OR IGNORE INTO device_events(event_id,device_id,kind,severity,occurred_at,received_at,origin) VALUES(?,?,'config_drift','warning',?,?,'edge')")
                     .bind(id).bind(&device).bind(now).bind(now).execute(db.pool()).await.map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
@@ -384,6 +390,60 @@ mod staleness {
         assert_eq!(row.get::<String, _>("connectivity_mode"), "connected");
         assert_eq!(row.get::<i64, _>("missed_wake_count"), 0);
         assert_eq!(row.get::<Option<i64>, _>("expected_wake_at"), None);
+    }
+    /// A config change sent to a sleeping node is not drift until the node has
+    /// been awake with it. One that then sleeps again without applying it is.
+    #[tokio::test]
+    async fn a_config_change_during_sleep_is_drift_only_after_the_next_wake() {
+        use chrono::{TimeZone, Utc};
+        use rhizo_mqtt_contract::payload::{DeviceStatus, DeviceStatusValue};
+        let db = rhizo_storage::EdgeDb::in_memory().await.unwrap();
+        db.migrate().await.unwrap();
+        let mut status: Envelope<DeviceStatus> = Envelope::from_json(include_bytes!(
+            "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+        ))
+        .unwrap();
+        status.data.status = DeviceStatusValue::Offline;
+        status.data.reason = Some("sleeping".into());
+        status.data.applied_config_version = Some(4);
+        status.data.power = Some(Box::new(
+            serde_json::from_value(
+                serde_json::json!({"mode":"battery","wake_interval_seconds":3600}),
+            )
+            .unwrap(),
+        ));
+        rhizo_storage::repo::ingest::persist_status(&db, &status, 1_000)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE devices SET desired_config_version=5,telemetry_interval_seconds=10")
+            .execute(db.pool())
+            .await
+            .unwrap();
+        let (client, _events) = rumqttc::AsyncClient::new(
+            rumqttc::MqttOptions::new("sleep-drift-test", "127.0.0.1", 9),
+            4,
+        );
+        let metrics = Metrics::new().unwrap();
+        let drift_events = async |at: i64| {
+            let clock =
+                rhizo_testkit::TestClock::new(Utc.timestamp_millis_opt(at).single().unwrap());
+            tick(&db, &clock, &client, &metrics).await.unwrap();
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM device_events WHERE kind='config_drift'",
+            )
+            .fetch_one(db.pool())
+            .await
+            .unwrap()
+        };
+        assert_eq!(drift_events(10_000).await, 0);
+        assert_eq!(drift_events(600_000).await, 0, "still the same sleep");
+
+        status.message_id = MessageId::from_uuid(uuid::Uuid::new_v4());
+        status.sequence = Some(status.sequence.unwrap() + 1);
+        rhizo_storage::repo::ingest::persist_status(&db, &status, 700_000)
+            .await
+            .unwrap();
+        assert_eq!(drift_events(701_000).await, 1, "it woke and did not apply");
     }
     /// The domain's backstop and this module's cadence formula must agree.
     ///

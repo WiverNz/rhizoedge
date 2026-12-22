@@ -188,8 +188,9 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             // taken and buffered, with their age, as the isolated path does;
             // nothing else runs, and no watering decision is made here. The
             // ring keeps the cadence, because each refused connection ends the
-            // session and this loop starts again.
-            if now_mono >= ring.next_due(interval_ms) {
+            // session and this loop starts again. A battery wake waits for the
+            // session instead: the ring would not survive its sleep.
+            if cycle.mode() != PowerMode::Battery && now_mono >= ring.next_due(interval_ms) {
                 if let Some(batch) = read_batch(context, now_mono) {
                     ring.push(batch, now_mono);
                 }

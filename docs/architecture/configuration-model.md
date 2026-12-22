@@ -173,7 +173,8 @@ Edge-owned desired state, delivered as a **retained** MQTT message on
 - The device persists the applied config in NVS and echoes
   `applied_config_version` in every status message.
 - The edge compares desired vs applied and exposes the drift through the API.
-  Persistent drift raises a `config_drift` device event.
+  Persistent drift raises a `config_drift` device event. A node that has slept
+  since before the change is judged only once it has been awake with it.
 - Retention means a device that boots days later still gets current config with
   no edge-side tracking of who is awake.
 

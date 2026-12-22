@@ -6,8 +6,8 @@ Decisions behind the mode are in
 [ADR-018](../adr/018-battery-and-deep-sleep-device-mode.md); commands to set it
 over serial are in the [firmware README](../../firmware/README.md#periodic-deep-sleep).
 
-**Status, 2026-12-22:** software complete and host-tested. No interval has been
-run on hardware yet; the results table below is empty until one is.
+**Status, 2026-12-22:** 30 s and 2 min pass on the real node. The 10, 30 and
+60 min intervals and the outage check are still to do.
 
 ## Before the run
 
@@ -69,7 +69,15 @@ wake therefore raises no alarm, but the report still counts it.
 
 | Date | Interval | Cycles | Passed | Missed | Resets | Wake to Edge, median | Awake, median | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| - | - | - | - | - | - | - | - | not run yet |
+| 2026-12-22 | 30 s | 5 | 5 | 0 | 0 | 5.1 s | 6.8 s | `local/evidence/deep-sleep-30s-02/` (untracked) |
+| 2026-12-22 | 30 s | 20 | 20 | 0 | 0 | 5.1 s | 6.7 s | `local/evidence/deep-sleep-long-01/` (untracked) |
+| 2026-12-22 | 2 min | 10 | 10 | 0 | 0 | 4.6 s | 6.8 s | same folder |
+
+The node was also left at 30 s between these runs: 469 wakes in 5 hours, none
+missed or failed (`overnight-30s.json`). In 54 of them (about 11%) joining Wi-Fi
+took 6 to 30 s instead of 4 s, so the node stayed awake longer. Every reading
+still arrived. A wake whose first Wi-Fi attempt fails can store two readings: one
+taken while offline and one after connecting.
 
 ## What this saves, and what it does not
 

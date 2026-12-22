@@ -114,3 +114,39 @@ async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
     assert_eq!(slept["power"]["cycle"]["wake_count"], 1);
     assert_eq!(slept["power"]["cycle"]["telemetry_acked"], true);
 }
+
+/// The broker can miss a sleeping node's disconnect and publish its Last Will.
+/// That will carries no configuration, so it must not read as drift.
+#[tokio::test]
+async fn a_last_will_during_sleep_keeps_the_applied_config_and_the_sleep() {
+    let db = EdgeDb::in_memory().await.unwrap();
+    db.migrate().await.unwrap();
+    let boot = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
+    let power = json!({"mode":"battery","wake_interval_seconds":30,"wake_reason":"timer"});
+    let mut asleep = status(boot, 1, Some(power));
+    asleep.data.status = rhizo_mqtt_contract::payload::DeviceStatusValue::Offline;
+    asleep.data.reason = Some("sleeping".into());
+    asleep.data.applied_config_version = Some(23);
+    ingest::persist_status(&db, &asleep, 1_000).await.unwrap();
+
+    let mut v: Value = serde_json::from_slice(FIXTURE).unwrap();
+    v["message_id"] = json!(uuid::Uuid::new_v4());
+    v["boot_id"] = json!(boot);
+    v["sequence"] = json!(0);
+    v["data"] = json!({"boot_generation":1,"status":"offline","reason":"connection_lost",
+        "protocol_version":1});
+    let will: Envelope<DeviceStatus> =
+        Envelope::from_json(&serde_json::to_vec(&v).unwrap()).unwrap();
+    ingest::persist_status(&db, &will, 20_000).await.unwrap();
+
+    // `status_lwt_message_id` proves the will was applied, not dropped.
+    let row: (Option<i64>, String, Option<String>) = sqlx::query_as(
+        "SELECT applied_config_version,connectivity_mode,status_lwt_message_id FROM devices",
+    )
+    .fetch_one(db.pool())
+    .await
+    .unwrap();
+    assert_eq!(row.0, Some(23));
+    assert_eq!(row.1, "sleeping");
+    assert_eq!(row.2, Some(will.message_id.to_string()));
+}

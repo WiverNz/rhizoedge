@@ -1061,10 +1061,11 @@ pub async fn persist_status_with_transitions(
     // stopped being a battery device. A window left behind by a retired mode
     // would keep answering "asleep" for a device that no longer sleeps.
     let close_window = waking || retired_battery_state;
-    sqlx::query("UPDATE devices SET status_json=?,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=?,protocol_version=?,boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=?,uptime_ms=?,free_heap_bytes=?,rssi_dbm=?,sensors_json=?,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE device_id=?")
+    sqlx::query("UPDATE devices SET status_json=?,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=?,protocol_version=?,boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=CASE WHEN ? THEN applied_config_version ELSE ? END,uptime_ms=?,free_heap_bytes=?,rssi_dbm=?,sensors_json=?,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE device_id=?")
     .bind(status_json).bind(generation).bind(stored_sequence).bind(lwt_id)
     .bind(&status).bind(firmware).bind(protocol).bind(&boot).bind(seq)
-    .bind(e.clock_synced.unwrap_or(false)).bind(last_seen).bind(applied).bind(uptime)
+    // A will says nothing about configuration: keep what the device last reported.
+    .bind(e.clock_synced.unwrap_or(false)).bind(last_seen).bind(is_lwt).bind(applied).bind(uptime)
     .bind(heap).bind(rssi).bind(sensors_json).bind(connectivity)
     .bind(declared_mode.is_some()).bind(power_mode)
     .bind(announced_sleep).bind(wake_interval.map(i64::from)).bind(retired_battery_state)
