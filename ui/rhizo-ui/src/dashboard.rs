@@ -112,6 +112,8 @@ pub struct Ctx {
     pub announce: RwSignal<String>,
     pub hub_version: RwSignal<Option<String>>,
     pub hub: RwSignal<Option<Hub>>,
+    /// Pictures of parts that the Hub has, for the diagrams.
+    pub pictures: RwSignal<crate::topology::Pictures>,
     nodes: RwSignal<Vec<Node>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
@@ -628,6 +630,7 @@ pub fn Dashboard() -> impl IntoView {
         announce: RwSignal::new(String::new()),
         hub_version: RwSignal::new(None),
         hub: RwSignal::new(None),
+        pictures: RwSignal::new(Default::default()),
         nodes: RwSignal::new(Vec::new()),
         selected: RwSignal::new(String::new()),
         latest: RwSignal::new(Vec::new()),
@@ -772,6 +775,7 @@ fn Tabs(route: RwSignal<Route>) -> impl IntoView {
             {tab(Route::Hub, "h_devices")}
             {tab(Route::Settings, "h_settings")}
         </nav>
+        <crate::manage::StopPumps/>
         <Show when=move || menu.with(|m| m.1.is_some())>
             <nav class="tabs sub" aria-label=t("h_devices")>
                 {below(Route::Hub, "h_hub")}

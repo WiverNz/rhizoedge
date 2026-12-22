@@ -37,6 +37,9 @@ impl HubHarness {
         let (tx, rx) = tokio::sync::mpsc::channel(8);
         let (stop, shutdown) = tokio::sync::watch::channel(false);
         let metrics = Metrics::new().unwrap();
+        // One gauge for the whole process: without this the wait below ends at
+        // once on the value of the Hub before.
+        metrics.connection.set(0);
         let ingress = tokio::spawn(ingress::run(
             client.clone(),
             events,

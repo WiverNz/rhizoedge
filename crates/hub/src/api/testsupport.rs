@@ -94,6 +94,10 @@ impl TestApi {
         self
     }
 
+    pub async fn raw(&self, request: Request<Body>) -> Response<Body> {
+        self.router.clone().oneshot(request).await.unwrap()
+    }
+
     pub async fn send(&self, request: Request<Body>) -> (StatusCode, serde_json::Value) {
         let response: Response<Body> = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();

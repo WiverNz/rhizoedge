@@ -8,6 +8,8 @@ Since 2026-12-22 the window opens `http://127.0.0.1:18081`, the address of the b
 version. Both therefore have the same pages, checks and permissions, and the desktop
 program needs no rebuild when the interface changes. The dashboard container must run
 ([start it](README.md#persistent-local-dashboard)). Without it the window shows an error.
+A link to a Bench Wiring drawing opens in the default browser, every other new window is
+refused.
 The window uses no proxy: the search for one delayed the first page by 20 seconds.
 
 ```powershell

@@ -1,0 +1,7 @@
+{
+  "node-579814": {
+    "diagram": "current-bench-state",
+    "node": "esp",
+    "components": { "soil-1": "SOIL1" }
+  }
+}

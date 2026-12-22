@@ -1,0 +1,576 @@
+{
+ "components": {
+  "air-0": "AIR",
+  "lux-0": "LIGHT",
+  "pump-0": "PUMP",
+  "soil-0": "SOIL"
+ },
+ "diagram": "demo",
+ "drawn_at": "2026-12-22T12:00:00.000Z",
+ "node": "mcu",
+ "parts": {
+  "AIR": {
+   "column": 1,
+   "label": {
+    "en": "Air"
+   },
+   "name": "Adafruit SHT45 #5665",
+   "pins": {
+    "GND": [
+     80.0,
+     96.0
+    ],
+    "SCL": [
+     96.0,
+     96.0
+    ],
+    "SDA": [
+     112.0,
+     96.0
+    ],
+    "VIN": [
+     48.0,
+     96.0
+    ]
+   },
+   "size": [
+    160.0,
+    112.0
+   ],
+   "type": "sht45"
+  },
+  "LIGHT": {
+   "column": 1,
+   "label": {
+    "en": "Light"
+   },
+   "name": "Adafruit VEML7700 #4162",
+   "pins": {
+    "GND": [
+     80.0,
+     96.0
+    ],
+    "SCL": [
+     96.0,
+     96.0
+    ],
+    "SDA": [
+     112.0,
+     96.0
+    ],
+    "VIN": [
+     48.0,
+     96.0
+    ]
+   },
+   "size": [
+    160.0,
+    112.0
+   ],
+   "type": "veml7700"
+  },
+  "OLED": {
+   "column": 1,
+   "label": {
+    "en": "Display"
+   },
+   "name": "SH1106 OLED",
+   "pins": {
+    "GND": [
+     104.0,
+     10.0
+    ],
+    "SCL": [
+     120.0,
+     10.0
+    ],
+    "SDA": [
+     136.0,
+     10.0
+    ],
+    "VCC": [
+     88.0,
+     10.0
+    ]
+   },
+   "size": [
+    224.0,
+    212.0
+   ],
+   "type": "sh1106"
+  },
+  "PUMP": {
+   "column": 1,
+   "label": {
+    "en": "Pump"
+   },
+   "name": "DFRobot DFR0523",
+   "pins": {
+    "+": [
+     96.0,
+     66.0
+    ],
+    "-": [
+     123.0,
+     66.0
+    ],
+    "D": [
+     69.0,
+     66.0
+    ]
+   },
+   "size": [
+    664.0,
+    306.0
+   ],
+   "type": "dfr0523"
+  },
+  "SOIL": {
+   "column": 2,
+   "label": {
+    "en": "Soil probe"
+   },
+   "name": "DFRobot SEN0601",
+   "pins": {
+    "A": [
+     420.0,
+     83.0
+    ],
+    "B": [
+     420.0,
+     113.0
+    ],
+    "GND": [
+     420.0,
+     53.0
+    ],
+    "VCC": [
+     420.0,
+     23.0
+    ]
+   },
+   "size": [
+    430.0,
+    136.0
+   ],
+   "type": "sen0601"
+  },
+  "conv": {
+   "column": 1,
+   "label": {
+    "en": "Converter"
+   },
+   "name": "DFRobot DFR0845",
+   "pins": {
+    "+": [
+     198.0,
+     242.0
+    ],
+    "-": [
+     174.0,
+     242.0
+    ],
+    "12V": [
+     243.0,
+     32.0
+    ],
+    "A": [
+     177.0,
+     32.0
+    ],
+    "B": [
+     143.0,
+     32.0
+    ],
+    "GND": [
+     210.0,
+     32.0
+    ],
+    "R": [
+     150.0,
+     242.0
+    ],
+    "T": [
+     126.0,
+     242.0
+    ]
+   },
+   "size": [
+    320.0,
+    256.0
+   ],
+   "type": "dfr0845"
+  },
+  "mcu": {
+   "column": 0,
+   "label": {
+    "en": "XIAO"
+   },
+   "name": "Seeed Studio XIAO ESP32C6",
+   "pins": {
+    "11": [
+     104.0,
+     66.0
+    ],
+    "12": [
+     104.0,
+     50.0
+    ],
+    "13": [
+     104.0,
+     34.0
+    ],
+    "14": [
+     104.0,
+     18.0
+    ],
+    "5": [
+     8.0,
+     82.0
+    ],
+    "6": [
+     8.0,
+     98.0
+    ],
+    "7": [
+     8.0,
+     114.0
+    ],
+    "8": [
+     104.0,
+     114.0
+    ]
+   },
+   "size": [
+    112.0,
+    132.0
+   ],
+   "type": "esp32c6xiao"
+  }
+ },
+ "revision": "1",
+ "wires": [
+  {
+   "color": "#eab308",
+   "from": {
+    "name": "A",
+    "part": "conv",
+    "pin": "A"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "A",
+    "part": "SOIL",
+    "pin": "A"
+   }
+  },
+  {
+   "color": "#2563eb",
+   "from": {
+    "name": "B",
+    "part": "conv",
+    "pin": "B"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "B",
+    "part": "SOIL",
+    "pin": "B"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "12V OUT",
+    "part": "conv",
+    "pin": "12V"
+   },
+   "kind": "power",
+   "to": {
+    "name": "VCC",
+    "part": "SOIL",
+    "pin": "VCC"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "ISO GND",
+    "part": "conv",
+    "pin": "GND"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "GND",
+    "part": "SOIL",
+    "pin": "GND"
+   }
+  },
+  {
+   "color": "#eab308",
+   "from": {
+    "name": "D4 (5)",
+    "part": "mcu",
+    "pin": "5"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SDA",
+    "part": "AIR",
+    "pin": "SDA"
+   }
+  },
+  {
+   "color": "#16a34a",
+   "from": {
+    "name": "D5 (6)",
+    "part": "mcu",
+    "pin": "6"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SCL",
+    "part": "AIR",
+    "pin": "SCL"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "3V3",
+    "part": "mcu",
+    "pin": "12"
+   },
+   "kind": "power",
+   "to": {
+    "name": "VIN",
+    "part": "AIR",
+    "pin": "VIN"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "GND",
+    "part": "mcu",
+    "pin": "13"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "GND",
+    "part": "AIR",
+    "pin": "GND"
+   }
+  },
+  {
+   "color": "#eab308",
+   "from": {
+    "name": "D4 (5)",
+    "part": "mcu",
+    "pin": "5"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SDA",
+    "part": "LIGHT",
+    "pin": "SDA"
+   }
+  },
+  {
+   "color": "#16a34a",
+   "from": {
+    "name": "D5 (6)",
+    "part": "mcu",
+    "pin": "6"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SCL",
+    "part": "LIGHT",
+    "pin": "SCL"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "3V3",
+    "part": "mcu",
+    "pin": "12"
+   },
+   "kind": "power",
+   "to": {
+    "name": "VIN",
+    "part": "LIGHT",
+    "pin": "VIN"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "GND",
+    "part": "mcu",
+    "pin": "13"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "GND",
+    "part": "LIGHT",
+    "pin": "GND"
+   }
+  },
+  {
+   "color": "#eab308",
+   "from": {
+    "name": "D4 (5)",
+    "part": "mcu",
+    "pin": "5"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SDA",
+    "part": "OLED",
+    "pin": "SDA"
+   }
+  },
+  {
+   "color": "#16a34a",
+   "from": {
+    "name": "D5 (6)",
+    "part": "mcu",
+    "pin": "6"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "SCK",
+    "part": "OLED",
+    "pin": "SCL"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "3V3",
+    "part": "mcu",
+    "pin": "12"
+   },
+   "kind": "power",
+   "to": {
+    "name": "VCC",
+    "part": "OLED",
+    "pin": "VCC"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "GND",
+    "part": "mcu",
+    "pin": "13"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "GND",
+    "part": "OLED",
+    "pin": "GND"
+   }
+  },
+  {
+   "color": "#eab308",
+   "from": {
+    "name": "D10 (11)",
+    "part": "mcu",
+    "pin": "11"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "D",
+    "part": "PUMP",
+    "pin": "D"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "5V",
+    "part": "mcu",
+    "pin": "14"
+   },
+   "kind": "power",
+   "to": {
+    "name": "+",
+    "part": "PUMP",
+    "pin": "+"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "GND",
+    "part": "mcu",
+    "pin": "13"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "-",
+    "part": "PUMP",
+    "pin": "-"
+   }
+  },
+  {
+   "color": "#16a34a",
+   "from": {
+    "name": "D6 (7)",
+    "part": "mcu",
+    "pin": "7"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "T",
+    "part": "conv",
+    "pin": "T"
+   }
+  },
+  {
+   "color": "#2563eb",
+   "from": {
+    "name": "D7 (8)",
+    "part": "mcu",
+    "pin": "8"
+   },
+   "kind": "signal",
+   "to": {
+    "name": "R",
+    "part": "conv",
+    "pin": "R"
+   }
+  },
+  {
+   "color": "#d9302c",
+   "from": {
+    "name": "3V3",
+    "part": "mcu",
+    "pin": "12"
+   },
+   "kind": "power",
+   "to": {
+    "name": "+",
+    "part": "conv",
+    "pin": "+"
+   }
+  },
+  {
+   "color": "#161c27",
+   "from": {
+    "name": "GND",
+    "part": "mcu",
+    "pin": "13"
+   },
+   "kind": "ground",
+   "to": {
+    "name": "-",
+    "part": "conv",
+    "pin": "-"
+   }
+  }
+ ]
+}

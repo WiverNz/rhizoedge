@@ -174,5 +174,7 @@ so and continue with the docs; do not invent catalog types.
    the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
    the revised changes before retrying.
 
-After an approved change of the bench state, run `scripts/wiring-export.py`, so the
-connection diagram of the UI follows it. It only reads Bench Wiring.
+The connection diagram of the UI follows a saved bench state by itself while
+`deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or
+Component needs a link in `docs/wiring/links/nodes.json`
+([connection diagram](docs/architecture/hardware-manifest.md#connection-diagram)).

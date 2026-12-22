@@ -12,6 +12,7 @@ members = [
     "crates/domain",
     "crates/storage",
     "crates/telemetry",
+    "crates/wiring",
     "crates/build-info",
     "crates/cloud-client",
     "crates/testkit",

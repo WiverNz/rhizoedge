@@ -1,0 +1,315 @@
+{
+ "checked_at": "2026-12-22T17:49:53.201Z",
+ "differences": [
+  {
+   "code": "not_reported",
+   "component_id": null,
+   "part": "oled"
+  }
+ ],
+ "drawing": {
+  "components": {
+   "soil-1": "SOIL1"
+  },
+  "diagram": "current-bench-state",
+  "drawn_at": "2026-12-20T16:14:35.624Z",
+  "node": "esp",
+  "parts": {
+   "R1": {
+    "column": 1,
+    "label": {
+     "en": "R1 · 10 kΩ",
+     "ru": "R1 · 10 кОм"
+    },
+    "name": "Resistor",
+    "pins": {
+     "1": [
+      21.0,
+      4.0
+     ],
+     "2": [
+      21.0,
+      116.0
+     ]
+    },
+    "size": [
+     42.0,
+     120.0
+    ],
+    "type": "resistor"
+   },
+   "SOIL1": {
+    "column": 2,
+    "label": {
+     "en": "SEN0601 #1 · address 1",
+     "ru": "SEN0601 №1 · адрес 1"
+    },
+    "name": "DFRobot SEN0601",
+    "pins": {
+     "A": [
+      420.0,
+      83.0
+     ],
+     "B": [
+      420.0,
+      113.0
+     ],
+     "GND": [
+      420.0,
+      53.0
+     ],
+     "VCC": [
+      420.0,
+      23.0
+     ]
+    },
+    "size": [
+     430.0,
+     136.0
+    ],
+    "type": "sen0601"
+   },
+   "esp": {
+    "column": 0,
+    "label": {
+     "en": "ESP32-C3 board #1 · USB left",
+     "ru": "ESP32-C3 плата №1 · USB слева"
+    },
+    "name": "ESP32-C3-DevKitM-1-N4X",
+    "pins": {
+     "J1.2": [
+      15.0,
+      66.0
+     ],
+     "J3.10": [
+      231.0,
+      258.0
+     ],
+     "J3.13": [
+      231.0,
+      330.0
+     ],
+     "J3.14": [
+      231.0,
+      354.0
+     ],
+     "J3.7": [
+      231.0,
+      186.0
+     ]
+    },
+    "size": [
+     246.0,
+     420.0
+    ],
+    "type": "esp"
+   },
+   "iso": {
+    "column": 1,
+    "label": {
+     "en": "DFR0845 · 120 Ω switch OFF",
+     "ru": "DFR0845 · переключатель 120 Ω OFF"
+    },
+    "name": "DFRobot DFR0845",
+    "pins": {
+     "+": [
+      198.0,
+      242.0
+     ],
+     "-": [
+      174.0,
+      242.0
+     ],
+     "12V": [
+      243.0,
+      32.0
+     ],
+     "A": [
+      177.0,
+      32.0
+     ],
+     "B": [
+      143.0,
+      32.0
+     ],
+     "GND": [
+      210.0,
+      32.0
+     ],
+     "R": [
+      150.0,
+      242.0
+     ],
+     "T": [
+      126.0,
+      242.0
+     ]
+    },
+    "size": [
+     320.0,
+     256.0
+    ],
+    "type": "dfr0845"
+   },
+   "oled": {
+    "column": null,
+    "label": {
+     "en": "SH1106 OLED on breadboard (visible blue PCB)",
+     "ru": "SH1106 OLED на breadboard (синяя плата)"
+    },
+    "name": "SH1106 OLED",
+    "pins": {},
+    "size": [
+     224.0,
+     212.0
+    ],
+    "type": "sh1106"
+   }
+  },
+  "revision": "8771ee2339153a284522a79ed51af7671254a42542b241f0fef5cc058a3e8921",
+  "wires": [
+   {
+    "color": null,
+    "from": {
+     "name": "IO5 (J3.10)",
+     "part": "esp",
+     "pin": "J3.10"
+    },
+    "kind": "signal",
+    "to": {
+     "name": "1",
+     "part": "R1",
+     "pin": "1"
+    }
+   },
+   {
+    "color": "#161c27",
+    "from": {
+     "name": "GND",
+     "part": "esp",
+     "pin": "J3.7"
+    },
+    "kind": "ground",
+    "to": {
+     "name": "2",
+     "part": "R1",
+     "pin": "2"
+    }
+   },
+   {
+    "color": "#1c9b5e",
+    "from": {
+     "name": "IO18 (J3.13)",
+     "part": "esp",
+     "pin": "J3.13"
+    },
+    "kind": "signal",
+    "to": {
+     "name": "T",
+     "part": "iso",
+     "pin": "T"
+    }
+   },
+   {
+    "color": "#2450a4",
+    "from": {
+     "name": "IO19 (J3.14)",
+     "part": "esp",
+     "pin": "J3.14"
+    },
+    "kind": "signal",
+    "to": {
+     "name": "R",
+     "part": "iso",
+     "pin": "R"
+    }
+   },
+   {
+    "color": "#d9302c",
+    "from": {
+     "name": "3V3",
+     "part": "esp",
+     "pin": "J1.2"
+    },
+    "kind": "power",
+    "to": {
+     "name": "+",
+     "part": "iso",
+     "pin": "+"
+    }
+   },
+   {
+    "color": "#161c27",
+    "from": {
+     "name": "GND",
+     "part": "esp",
+     "pin": "J3.7"
+    },
+    "kind": "ground",
+    "to": {
+     "name": "-",
+     "part": "iso",
+     "pin": "-"
+    }
+   },
+   {
+    "color": "#eab308",
+    "from": {
+     "name": "A",
+     "part": "iso",
+     "pin": "A"
+    },
+    "kind": "signal",
+    "to": {
+     "name": "A",
+     "part": "SOIL1",
+     "pin": "A"
+    }
+   },
+   {
+    "color": "#2563eb",
+    "from": {
+     "name": "B",
+     "part": "iso",
+     "pin": "B"
+    },
+    "kind": "signal",
+    "to": {
+     "name": "B",
+     "part": "SOIL1",
+     "pin": "B"
+    }
+   },
+   {
+    "color": "#8b5a2b",
+    "from": {
+     "name": "12V OUT",
+     "part": "iso",
+     "pin": "12V"
+    },
+    "kind": "power",
+    "to": {
+     "name": "VCC",
+     "part": "SOIL1",
+     "pin": "VCC"
+    }
+   },
+   {
+    "color": "#1f2937",
+    "from": {
+     "name": "ISO GND",
+     "part": "iso",
+     "pin": "GND"
+    },
+    "kind": "ground",
+    "to": {
+     "name": "GND",
+     "part": "SOIL1",
+     "pin": "GND"
+    }
+   }
+  ]
+ },
+ "problem": null,
+ "synced_at": "2026-12-22T17:49:53.201Z"
+}

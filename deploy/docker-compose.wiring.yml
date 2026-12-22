@@ -1,0 +1,32 @@
+# Optional: brings saved Bench Wiring drawings to the Hub (crates/wiring).
+# A separate project. Nothing depends on it, and stopping it loses nothing: the
+# Hub keeps the last drawing.
+name: rhizo-wiring
+services:
+  sync:
+    build:
+      context: ..
+      dockerfile: deploy/wiring-sync.Dockerfile
+    restart: unless-stopped
+    # Both sides listen on this computer's loopback only, and Bench Wiring
+    # answers under no other name.
+    network_mode: host
+    environment:
+      BENCH_WIRING_URL: ${BENCH_WIRING_URL:-http://localhost:8765}
+      RHIZO_HUB_URL: ${RHIZO_HUB_URL:-http://127.0.0.1:8089}
+      RHIZO_WIRING_LINKS: /links/nodes.json
+      RHIZO_HARDWARE_CATALOG: /hardware/catalog.json
+    user: "10001:10001"
+    read_only: true
+    # Folders, not files: an editor replaces a file, and a mounted file would
+    # stay the old one.
+    volumes:
+      - ../docs/wiring/links:/links:ro
+      - ../docs/hardware:/hardware:ro
+    logging:
+      driver: local
+      options:
+        max-size: "1m"
+        max-file: "2"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

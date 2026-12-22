@@ -8,6 +8,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Rhizo Edge",
         "width": 1080,
         "height": 900,

@@ -25,6 +25,7 @@ pub mod sync;
 #[cfg(test)]
 pub mod testsupport;
 pub mod watering;
+pub mod wiring;
 
 use crate::metrics::Metrics;
 use std::sync::Arc;

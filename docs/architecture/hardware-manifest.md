@@ -134,32 +134,39 @@ are two levels, and the first never depends on the second.
 
 | Level | Shows | Source |
 |---|---|---|
-| Simple, always | The Node, its board, each Component with name, ID, kinds, model, bus and state | `GET /hardware/nodes/{id}`: manifest, catalog, names, state |
-| Wires, if there is a drawing | The parts between the Node and each Component, with contacts and wires | `docs/wiring/nodes/<node id>.json`, exported from Bench Wiring |
+| Simple, always | The Node, its board, each Component with picture, name, ID, kinds, model, bus and state | `GET /hardware/nodes/{id}`: manifest, catalog, names, state |
+| Detailed, if there is a drawing | All drawn parts with their pictures, wires in their drawn colors between the real contacts, zoom | The last drawing that the Hub got from Bench Wiring |
+| Drawing and reality | Per part: drawn, set up on the Node, checked by the Node, difference | Both |
 
 ```mermaid
 flowchart LR
-  N[Node manifest] --> H[Hub API]
+  N[Node manifest] --> H[Hub]
   C[Hardware catalog] -->|bench_type| H
-  H --> S[Simple diagram]
-  B[Bench Wiring drawing] -->|scripts/wiring-export.py| F[docs/wiring/nodes]
-  F --> W[Wires]
-  H -->|same bench_type?| W
+  B[Bench Wiring] -->|drawing, nets, pictures| Y[rhizo-wiring-sync, optional]
+  L[docs/wiring/links/nodes.json] --> Y
+  Y -->|PUT when changed| H
+  H --> U[Diagram in the UI]
 ```
 
 - **One key.** `bench_type` in the catalog is the part type in Bench Wiring. No second
-  catalog and no pin list exist in the UI.
-- **Nets come from Bench Wiring.** The script asks its local API which contacts are
-  joined. The Hub and the dashboard run without Bench Wiring.
-- **A person says which drawn board is which Node.** A drawing holds no Node ID, and
-  it is never guessed.
+  catalog, pin list or picture exists in the UI.
+- **Bench Wiring draws and traces.** Pictures and contact positions are its own part
+  drawings, and its API says which contacts are joined. Only the placement is done here,
+  because the breadboard is left out.
+- **The Hub never asks Bench Wiring.** An optional program
+  ([`crates/wiring`](../../crates/wiring/src/main.rs)) looks for a saved drawing every
+  3 seconds and sends it. The Hub keeps the last one with its pictures in its database.
+  Everything works with Bench Wiring and this program off.
+- **A person says which drawn part is what**, in
+  [`docs/wiring/links/nodes.json`](../wiring/links/nodes.json). It is never guessed.
 
 | Case | The page |
 |---|---|
-| No export for the Node | Simple diagram and a note |
-| Another board is drawn, or the Node does not report its board | Simple diagram and a note, no wires |
-| Another model of a Component is drawn, or it is not in the drawing | Wires of the others, and its name in a note |
-| The drawing was saved after the export | Wires and a note to export again |
+| No drawing for the Node | Simple diagram and a note |
+| Another board is drawn, or the Node does not report its board | Simple diagram, a note and the comparison, no wires |
+| Another model, a Component that is not drawn, a drawn one the Node does not report | Marked on the drawing and in the comparison |
+| Bench Wiring not seen for 5 minutes, or it lost the drawing | The last copy with its times and a note |
+| A part without a picture | A plain box with its name |
 | Unknown model, bus or board | "not reported", never a guess |
 
 A drawing shows intended wiring. The page says so, and a state always comes from
@@ -172,13 +179,23 @@ the Node, never from the drawing.
 | Cannot be checked, such as a pump; waiting for the first reading | Yellow, dashed line, different signs |
 | Node asleep; unknown behind an offline Node | Grey, dotted line, different signs |
 
-After a change of the wiring, or for a new Node, with Bench Wiring running:
+A part between, such as a level converter, is drawn without a state: no Node can
+report it. Being on the drawing never counts as being connected.
+
+For a new Node add its link: the drawing, the part that is its board, and the part of
+each Component.
+
+```json
+{ "node-579814": { "diagram": "current-bench-state", "node": "esp", "components": { "soil-1": "SOIL1" } } }
+```
 
 ```bash
-scripts/wiring-export.py node-579814 current-bench-state esp soil-1=SOIL1  # Node, drawing, its board, Components
-scripts/wiring-export.py            # export all again
-scripts/wiring-export.py --check    # is any export old?
+docker compose -f deploy/docker-compose.wiring.yml up -d --build  # keep it in step
+cargo run -p rhizo-wiring -- --hub http://127.0.0.1:8089 --once   # or once, by hand
 ```
+
+After removing a link the Hub keeps the last drawing, and the page says since when it
+was not compared.
 
 ## Alternatives considered
 

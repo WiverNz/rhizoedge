@@ -704,6 +704,14 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
     let now = state.clock.now().timestamp_millis();
     let mut node = describe(raw, now, &state.commander);
     node["as_of"] = json!(timestamp(now));
+    let known = |kind: &str| {
+        let parts = CATALOG.0["components"].as_array();
+        parts.is_some_and(|parts| parts.iter().any(|p| p["bench_type"] == kind))
+    };
+    let Ok(wiring) = super::wiring::of(&state, &node, known).await else {
+        return storage_error();
+    };
+    node["wiring"] = wiring;
     let released = state.commander.pump_released(&id);
     let mut usage = raw.status.as_ref().and_then(|s| s.water_usage);
     let Ok(readings) =

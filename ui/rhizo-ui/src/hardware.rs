@@ -196,6 +196,9 @@ pub struct NodeInfo {
     pub memory: Option<Memory>,
     pub actions: Vec<Action>,
     pub components: Vec<Part>,
+    /// In the answer for one Node, if the Hub ever got a drawing.
+    #[serde(default)]
+    pub wiring: Option<crate::topology::Wiring>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Board {

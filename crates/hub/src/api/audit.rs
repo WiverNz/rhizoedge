@@ -54,10 +54,20 @@ async fn run(next: Next, request: Request) -> (StatusCode, HeaderMap, Bytes) {
     (parts.status, parts.headers, body)
 }
 
+/// Requests that change no setting: a program repeats them on its own.
+fn is_routine(path: &str) -> bool {
+    path.starts_with("/api/v1/hardware/pictures/")
+        || (path.starts_with("/api/v1/hardware/nodes/") && path.ends_with("/wiring/checked"))
+}
+
 /// Records every change. Annotations keep their own history of revisions.
 pub async fn record(State(state): State<ApiState>, request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
-    if reads(request.method()) || !path.starts_with("/api/v1/") || path.contains("/annotations") {
+    if reads(request.method())
+        || !path.starts_with("/api/v1/")
+        || path.contains("/annotations")
+        || is_routine(&path)
+    {
         return next.run(request).await;
     }
     let (parts, body) = request.into_parts();

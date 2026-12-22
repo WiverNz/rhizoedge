@@ -33,13 +33,6 @@ bind = "127.0.0.1:18080"
 pump_nodes = ["node-pump"]
 CONFIG
 sed 's/hub:8080/127.0.0.1:18080/; s/^:8080/:18082/' ui/rhizo-ui/Caddyfile > "$state/Caddyfile"
-# The real export under the names of simulated Nodes. node-pump reports another
-# board than the one drawn.
-mkdir -p "$state/drawings/nodes"
-cp docs/wiring/current-bench-state.json "$state/drawings/"
-for id in node-soil node-pump; do
-    sed "s/node-579814/$id/; s/\"soil-1\"/\"soil-0\"/" docs/wiring/nodes/node-579814.json > "$state/drawings/nodes/$id.json"
-done
 chmod -R a+rX "$state"
 
 broker=rhizo-hardware-test-broker web=rhizo-hardware-test-web
@@ -62,7 +55,7 @@ cleanup() {
 trap cleanup EXIT
 docker run -d --name "$broker" -p 127.0.0.1:19883:1883 eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf >/dev/null
 docker run -d --name "$web" --network host -v "$state/Caddyfile:/etc/caddy/Caddyfile:ro" \
-    -v "$state/drawings:/drawings:ro" -v "$PWD/ui/rhizo-ui/$dist:/srv:ro" caddy:2-alpine >/dev/null
+    -v "$PWD/ui/rhizo-ui/$dist:/srv:ro" caddy:2-alpine >/dev/null
 hub_start
 
 act() {
@@ -74,6 +67,7 @@ act() {
             node node-old --no-manifest --sensors soil --actuators '' --telemetry-interval 10
             node node-pico --board pico2w --sensors soil --actuators '' --fault unplugged-soil --telemetry-interval 10
             node node-sleepy --board devkitm1 --sensors soil,battery --actuators '' --power-mode battery --wake-interval-seconds 600 --awake-budget-seconds 5 --no-service-window
+            node node-demo --board xiao-esp32c6 --sensors soil,air,lux --actuators pump-0 --telemetry-interval 10
             node node-gone --board devkitm1 --sensors soil --actuators '' --telemetry-interval 10 ;;
         gone) kill -KILL "${nodes[node-gone]}" ;;
         change)
@@ -83,13 +77,12 @@ act() {
         kill-pump) kill -KILL "${nodes[node-pump]}" ;;
         start-pump)
             node node-pump --board xiao-esp32c6 --sensors soil,weight,tank,leak --actuators pump-0,light-1:grow_light --telemetry-interval 10 ;;
-        redraw) sed -i 's/"updatedAt": *"[^"]*"/"updatedAt": "2026-12-23T00:00:00.000Z"/' "$state/drawings/current-bench-state.json" ;;
         thaw) kill -CONT "${nodes[node-pump]}" ;;
         hub-stop) stop "$hub" ;;
         hub-start) hub_start ;;
         broker-stop) docker stop -t 1 "$broker" >/dev/null ;;
         broker-start) docker start "$broker" >/dev/null ;;
-        ten) for i in $(seq 1 4); do node "many-00$i" --sensors soil --actuators '' --telemetry-interval 60; done ;;
+        ten) for i in $(seq 1 3); do node "many-00$i" --sensors soil --actuators '' --telemetry-interval 60; done ;;
         hundred) for i in $(seq 5 93); do node "$(printf 'many-%03d' "$i")" --sensors soil --actuators '' --telemetry-interval 60; done ;;
         *) echo "unknown step $1" >&2; return 1 ;;
     esac

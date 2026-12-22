@@ -675,6 +675,7 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 .map(|n| (n.node_id.clone(), n.components.clone()))
         })
     });
+    crate::diagram::load_pictures(ctx);
     let drawn = Memo::new(move |_| {
         live.data
             .with(|n| n.as_ref().map(crate::topology::Topology::new))
@@ -770,7 +771,7 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
         <Show when=move || known.get()>
             <section class="panel block diagram">
                 <h2>{t("d_connection")}" "<a class="details" href=Route::Diagram(id.get_value()).href()>{t("d_open")}</a></h2>
-                {move || drawn.with(|n| n.as_ref().map(|n| crate::diagram::picture(n, true)))}
+                {move || drawn.with(|n| n.as_ref().map(|n| crate::diagram::picture(n, true, &ctx.pictures.get())))}
             </section>
         </Show>
         {overview}
@@ -1038,6 +1039,58 @@ fn PartView(node: String, id: String, ctx: Ctx) -> impl IntoView {
             {move || actions.get().map(|a| unavailable(&a))}
             <Show when=move || class.get().is_some_and(|c| c.0)><History node=node.get_value() ctx/></Show>
         </Show>
+    }
+}
+
+/// Stops the pump of every Node, on every page. No question first: a stop must
+/// be quick, and nothing starts again by itself. The Hub's own page does the
+/// same without this interface.
+#[component]
+pub fn StopPumps() -> impl IntoView {
+    #[derive(serde::Deserialize)]
+    struct Id {
+        node_id: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Ids {
+        nodes: Vec<Id>,
+    }
+    let busy = RwSignal::new(false);
+    // Whether it worked, and the text.
+    let result = RwSignal::new(None::<(bool, String)>);
+    let stop = move |_| {
+        busy.set(true);
+        result.set(None);
+        spawn_local(async move {
+            let done = match get_path::<Ids>("/nodes", 8000).await {
+                Ok(all) => {
+                    let each = all.nodes.into_iter().map(|n| async move {
+                        let path = format!("/{}/pump/stop", encode(&n.node_id));
+                        let failed = write(Method::POST, &path, None).await.is_err();
+                        failed.then_some(n.node_id)
+                    });
+                    let failed: Vec<_> = futures::future::join_all(each)
+                        .await
+                        .into_iter()
+                        .flatten()
+                        .collect();
+                    if failed.is_empty() {
+                        (true, t("stop_all_sent").to_owned())
+                    } else {
+                        (false, msg!("stop_all_failed", failed.join(", ")))
+                    }
+                }
+                Err(e) => (false, msg!("stop_all_failed", e.text())),
+            };
+            let _ = result.try_set(Some(done));
+            let _ = busy.try_set(false);
+        });
+    };
+    view! {
+        <button id="stop-all" class="danger" disabled=busy title=t("stop_all_hint") on:click=stop>{t("stop_all")}</button>
+        <div class="stop-result">
+            {move || result.get().map(|(ok, text)| view! { <p role="alert" class=if ok { "note" } else { "note bad" }>{text}</p> })}
+        </div>
     }
 }
 

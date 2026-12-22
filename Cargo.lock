@@ -1765,6 +1765,7 @@ dependencies = [
  "rhizo-storage",
  "rhizo-telemetry",
  "rhizo-testkit",
+ "rhizo-wiring",
  "rumqttc",
  "rustix",
  "serde",
@@ -1849,6 +1850,19 @@ version = "0.1.2"
 dependencies = [
  "chrono",
  "rhizo-domain",
+]
+
+[[package]]
+name = "rhizo-wiring"
+version = "0.1.2"
+dependencies = [
+ "clap",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

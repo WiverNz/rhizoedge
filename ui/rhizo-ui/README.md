@@ -176,10 +176,15 @@ The menu has two levels: **Telemetry**, **Plants**, **Devices**, **Settings**, a
 **Devices** the **Hub overview**, **Nodes**, **Diagram** and **Firmware**.
 
 **Diagram** draws the Hub with all Nodes and Components, or the only Node in full. A box opens
-its page, and its hint names the model, connection and state. Wires appear where a Bench
-Wiring drawing was exported for the Node. See
+its page, and its hint names the model, connection and state. For a Node with a linked Bench
+Wiring drawing the page also shows the parts and wires as drawn, with zoom, and compares the
+drawing with what the Node reports. See
 [connection diagram](../../docs/architecture/hardware-manifest.md#connection-diagram) for the
 sources, the marks and what is shown when something is missing.
+
+**Stop all pumps** is on every page. It sends a stop to each Node at once and names those
+that did not take it. The Hub's own page does the same and stays, for when this interface
+does not run: <http://127.0.0.1:8089/> on the bench.
 
 There is one page for each Node and Component. Their Components and actions come from the
 Hub, so a new sensor needs no change here. A part that cannot report whether it is

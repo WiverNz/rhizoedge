@@ -22,7 +22,7 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets)$
+		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets)$
 	}
 	# The only writes, each from this dashboard's own page on a loopback name.
 	# Anything else keeps the 405 below. The Hub checks every one again: it
@@ -86,12 +86,6 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/plants/[A-Za-z0-9_.-]+/(moisture-reference|bindings/(sensors/[A-Za-z0-9-]+|actuator))$
 	}
-	# Drawings that Bench Wiring exported for the connection diagram. Read only,
-	# and missing ones are normal.
-	@wiring {
-		method GET
-		path_regexp ^/wiring/(nodes/)?[a-z0-9][a-z0-9_-]*\.json$
-	}
 	@write not method GET HEAD
 	route {
 		request_body {
@@ -109,13 +103,6 @@
 		respond @write 405
 		import hub @read
 		respond /api/* 404
-		handle @wiring {
-			root * /drawings
-			uri strip_prefix /wiring
-			header Cache-Control no-cache
-			file_server
-		}
-		respond /wiring/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.
 		header Cache-Control no-cache

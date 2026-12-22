@@ -182,7 +182,7 @@ accepted.
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
 | Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. On the ESP32-C3 since 2026-12-22. It needs `provision pump-rate` before the first pump test |
 | Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code with simulated Nodes and on the ESP32-C3 |
-| Connection diagram, menu by sections | [F-131-13](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22, wires for the ESP32-C3 with the SEN0601 |
+| Connection diagram, menu by sections | [F-131-13](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22, with pictures and wires from Bench Wiring for the ESP32-C3 with the SEN0601 |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
 | Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |

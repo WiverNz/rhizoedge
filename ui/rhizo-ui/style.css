@@ -107,6 +107,7 @@
   --e-recovery: #7fc496;
   --shadow: 0 4px 16px #000000a0;
 }
+:root { --bench: #14232f }
 .moisture { --accent: var(--c-moisture) }
 .temperature { --accent: var(--c-temperature) }
 .ec { --accent: var(--c-ec) }
@@ -378,7 +379,7 @@ a { color: var(--strong) }
 .topology.one:not(.compact) { min-height: 150px }
 .topology.compact.one { min-height: 90px }
 .topology > .node { grid-area: node }
-.topology ul, .tree ul, .chain ul, .aside { margin: 0; padding: 0; list-style: none }
+.topology ul, .tree ul { margin: 0; padding: 0; list-style: none }
 .topology .left { grid-area: left }
 .topology .right { grid-area: right }
 .topology .join { height: 100% }
@@ -394,12 +395,14 @@ a { color: var(--strong) }
 .spot.bad, .lines .bad { --tone: var(--bad) }
 .spot.check, .spot.late, .lines .check, .lines .late { --tone: var(--warn) }
 .spot.unknown, .spot.sleeping, .lines .unknown, .lines .sleeping { --tone: var(--muted) }
-.spot { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 6px 12px; overflow: hidden; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tone, var(--line)); border-radius: 10px; text-decoration: none; font-size: 14px }
-.spot > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.spot, .spot > div { display: flex; gap: 2px; min-width: 0 }
+.spot > div, .spot.hub { flex-direction: column; justify-content: center }
+.spot { align-items: center; gap: 12px; box-sizing: border-box; padding: 6px 12px; overflow: hidden; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tone, var(--line)); border-radius: 10px; text-decoration: none; font-size: 14px }
+.spot > div > *, .spot.hub > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .spot small { color: var(--muted); font-size: 12px }
-.spot > span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
+.spot span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
 a.spot:hover { background: var(--note-wash) }
-.spot.node, .spot.hub, .chain > .part:first-child { border-width: 2px; border-left-width: 5px; background: var(--note-wash) }
+.spot.node, .spot.hub { border-width: 2px; border-left-width: 5px; background: var(--note-wash) }
 .legend-states { display: flex; flex-wrap: wrap; gap: 6px }
 .block > .legend-states { margin-top: 16px }
 .block h2 .details { margin-left: 10px; font-weight: 400 }
@@ -414,19 +417,52 @@ a.spot:hover { background: var(--note-wash) }
 .branches .leaves:not(:empty)::before { content: ""; position: absolute; right: 100%; top: 50%; width: 34px; border-top: 2px solid var(--line) }
 .leaves a { text-decoration: none }
 .leaves a:hover { text-decoration: underline }
-.wired { padding: 10px 0; border-top: 1px solid var(--line) }
-.wired summary { cursor: pointer }
-.wired summary a { font-weight: 600 }
-.chain { display: flex; align-items: stretch; margin-top: 10px }
-.chain .part { flex: 0 1 220px; border-left-width: 1px }
-.chain .part > * { white-space: normal }
+.photo { flex: none; width: 92px; height: 92px; padding: 6px; box-sizing: border-box; object-fit: contain; background: var(--bench); border-radius: 8px }
+.photo.wide { width: 140px }
+.compact .photo, .branches .photo { width: 52px; height: 52px; padding: 4px }
+.zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 8px }
+.zoom button { min-width: 38px }
+/* The pictures are made for a dark ground, in both themes. */
+.canvas { overflow: auto; max-height: 78vh; background: var(--bench); border: 1px solid var(--line); border-radius: 10px }
+.canvas svg { display: block; width: max(calc(100% * var(--zoom)), calc(860px * var(--zoom))); height: auto }
+.canvas a { cursor: pointer }
+.canvas text { fill: #eef5ff; text-anchor: middle; font-size: 32px; paint-order: stroke; stroke: var(--bench); stroke-width: 8px; stroke-linejoin: round }
+.canvas .name { font-weight: 650 }
+.canvas .state { fill: var(--tone); font-size: 25px }
+.canvas .blank { fill: #22384a; stroke: #7d93a6 }
+.frame-line { fill: none; stroke: var(--tone); stroke-width: 3 }
+:is(.placed, .caption) { --tone: #8fa6b8 }
+:is(.placed, .caption).good { --tone: #7fd694 }
+:is(.placed, .caption).bad { --tone: #ff9d85 }
+:is(.placed, .caption):is(.check, .late, .doubt) { --tone: #f0bd6a }
+.placed.between .frame-line { stroke: none }
+.placed.check .frame-line, .placed.late .frame-line, .placed.unknown .frame-line, .placed.sleeping .frame-line { stroke-dasharray: 12 7 }
+.placed.doubtful .frame-line { stroke-dasharray: 4 8 }
+.placed.doubt image { opacity: .5 }
+.canvas a:hover .frame-line, .canvas a:focus-visible .frame-line { stroke-width: 6 }
+.wire path { fill: none; stroke: var(--wire); stroke-width: 5; stroke-linecap: round }
+/* A light edge, so that a black wire shows on the dark ground. */
+.wire .edge { stroke: #dbe7f0; stroke-width: 8 }
+.wire:hover path { stroke-width: 8 }
+.wire:hover .edge { stroke-width: 13 }
+.wire.signal { --wire: #338ced }
+.wire.power { --wire: #d9302c }
+.wire.ground { --wire: #161c27 }
+.contacts { margin: 14px 0 }
+.contacts summary { cursor: pointer; font-weight: 600 }
+.contacts > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 28px }
+.contacts h3 { margin: 12px 0 6px; font-size: 13px }
+.contacts ul { margin: 0; padding: 0; list-style: none }
+.compare { margin-top: 10px }
+.compare .differs td { background: var(--warn-wash) }
+#stop-all { float: right; margin-top: -42px; border-color: var(--bad) }
+.stop-result .note.bad { color: var(--bad); background: var(--bad-wash); font-weight: 600 }
+.stop-result .note { margin: 8px 0 }
 .wires { display: grid; align-content: center; gap: 6px; font-size: 12px }
-.chain .wires { flex: 1 1 200px; max-width: 320px; padding: 6px 8px }
-.wires.aside { max-width: 320px }
 .wires li { display: flex; align-items: center; gap: 6px; --wire: var(--c-ec) }
 .wires .power { --wire: var(--bad) }
 .wires .ground { --wire: var(--ink) }
-.wires i { flex: 1; min-width: 20px; border-top: 3px solid var(--wire) }
+.wires i { flex: 1; min-width: 20px; border-top: 3px solid var(--wire); box-shadow: 0 0 0 1px var(--line) }
 .wires code { font-size: 12px }
 
 footer { margin-top: 18px }
@@ -451,12 +487,10 @@ footer { margin-top: 18px }
   .topology li::before { content: ""; position: absolute; left: -10px; top: 0; bottom: 0; border-left: 2px solid var(--line) }
   .topology li::after { content: ""; position: absolute; left: -10px; top: calc(50% + 5px); width: 10px; border-top: 2px solid var(--line) }
   .topology ul:last-child li:last-child::before { bottom: calc(50% - 6px) }
+  #stop-all { float: none; display: block; width: 100%; margin: 8px 0 }
   .branches > li { grid-template-columns: 1fr; gap: 8px }
   .branches > li:last-child::before { height: 40px }
   .branches .leaves::before { display: none }
-  .chain { flex-direction: column }
-  .chain .part { flex: none }
-  .chain .wires { flex: none; max-width: none; padding: 8px 12px }
 }
 /* A wide table becomes one block per row, with the column names inside. */
 @media (max-width: 900px) {

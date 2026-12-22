@@ -167,10 +167,15 @@ irrigation gate uses (SAFETY-005).
 | `GET /hardware/nodes?q=&state=&board=&sort=&offset=&limit=` | Every registered Node, filtered on the Hub, in pages |
 | `GET /hardware/nodes/{id}` | One Node with its Components, readings, problems and actions |
 | `GET /hardware/catalog` | The hardware catalog built into the Hub |
+| `PUT /hardware/nodes/{id}/wiring` | Replaces the drawing of a Node's wiring, shown as `wiring` in `GET /hardware/nodes/{id}` |
+| `POST /hardware/nodes/{id}/wiring/checked` | `{"revision"}`: still current. `{"problem"}`: `drawing_missing` or `drawing_unusable`. `409` without that drawing |
+| `GET /hardware/pictures`, `GET` and `PUT /hardware/pictures/{type}` | SVG pictures of parts by Bench Wiring type, up to 512 KiB each |
 | `GET /nodes/{id}/commands` | Command history with results |
 | `PUT /nodes/{id}/telemetry-interval` | Reporting interval. Like `/power`, it leaves the pump disabled |
 | `GET /audit?node=&limit=` | Changes asked for through this API, refused ones included |
 
+- A drawing and its pictures are for display only. The dashboard can read them and not
+  write them. Repeated looks and pictures are not in the change log, a new drawing is.
 - `state` is `online`, `sleeping` or `offline`, and `faulted` is separate, so counts may
   add up to more than the total. A silent Node stays in the list.
 - Each entry of `actions` has `available` and a `reason` code when it is not. Clients

@@ -79,7 +79,7 @@ Nothing more. The first watering does not depend on this document.
 | F-131-10 | One Node can be updated through the Hub without internet | M13-027 |
 | F-131-11 | The list request returns summaries in pages. Details load only for the opened Node | M13-019 |
 | F-131-12 | Plants, devices and settings are one interface at one address, the same in the browser and on the desktop | done |
-| F-131-13 | Each Node has a [connection diagram](../architecture/hardware-manifest.md#connection-diagram) with its Components and their states. It needs only the manifest, and shows wires where a matching drawing exists | done |
+| F-131-13 | Each Node has a [connection diagram](../architecture/hardware-manifest.md#connection-diagram) with its Components and their states. It needs only the manifest. Where a Bench Wiring drawing is linked, it shows parts and wires as drawn, follows a saved drawing by itself, and lists where the drawing and the Node differ | done |
 
 ### Node states in the UI
 

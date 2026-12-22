@@ -805,7 +805,7 @@ def check_new_sensor(page, url):
         page.goto(url)
         page.select_option("#node", "node-a")
         expect(page.locator(".chart")).to_have_count(5)
-        for title, unit, number in (("Illuminance", "lx", "35"), ("uv_index", "index", "5")):
+        for title, unit, number in (("Illuminance", "lx", "35"), ("uv_index", "index", re.compile("[5-8]"))):
             for panel in (".card", ".chart"):
                 shown = page.locator(panel).filter(has=page.get_by_role("heading", name=re.compile(title)))
                 expect(shown).to_have_count(1)

@@ -49,6 +49,34 @@ def step(text):
     print("ok", text, flush=True)
 
 
+def drawing(name):
+    return json.loads((Path(__file__).parent / "wiring" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def send_drawing(node, name, components, change=None):
+    """What the sync program sends after a drawing was saved."""
+    data = drawing(name)
+    data = data.get("drawing", data)
+    if components:
+        data["components"] = components
+    if change:
+        change(data)
+        data["revision"] = "changed"
+    api("PUT", f"/hardware/nodes/{node}/wiring", data)
+
+
+def send_pictures():
+    """The real pictures if Bench Wiring runs, else a plain box of the same type."""
+    kinds = {p["type"] for n in ("node-579814", "node-demo") for p in drawing(n).get("drawing", drawing(n))["parts"].values()}
+    for kind in sorted(kinds):
+        try:
+            with urllib.request.urlopen(f"http://localhost:8765/api/catalog/components/{kind}/picture", timeout=3) as answer:
+                svg = answer.read().decode()
+        except OSError:
+            svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="200" height="150"><rect width="200" height="150" fill="#46a"/></svg>'
+        api("PUT", f"/hardware/pictures/{kind}", {"svg": svg})
+
+
 class Pages:
     def __init__(self, page, shots):
         self.page, self.shots = page, shots
@@ -87,7 +115,7 @@ def registration(p):
     p.go("hardware/nodes")
     do("nodes")
     # The list is open while the Nodes appear.
-    for node in ("node-soil", "node-pump", "node-old", "node-pico", "node-sleepy", "node-gone", "node-twins"):
+    for node in ("node-soil", "node-demo", "node-pump", "node-old", "node-pico", "node-sleepy", "node-gone", "node-twins"):
         expect(p.row(node)).to_be_visible(timeout=SLOW)
     expect(p.row("node-soil")).to_contain_text("Espressif ESP32-C3-DevKitM-1")
     expect(p.row("node-pico")).to_contain_text("Pico 2 W")
@@ -134,29 +162,68 @@ def diagrams(p):
     expect(page.locator(".tabs.sub [aria-current]")).to_have_text("Hub overview")
     below.nth(2).click()
     expect(page.locator(".tabs [aria-current]")).to_have_text(["Devices", "Diagram"])
-    expect(page.locator(".branches > li")).to_have_count(7)
+    expect(page.locator(".branches > li")).to_have_count(8)
     p.shot("20-diagram-all")
 
-    # A real drawing under a simulated Node: the known probe has wires, the
-    # unknown Component only its box.
-    page.locator(".branches .node", has_text="node-soil").click()
+    # The real drawing under a simulated Node: the known probe is linked, the
+    # unknown Component is not drawn, and the display is only drawn.
+    stop_page = page.locator(".branches .node", has_text="node-soil")
+    send_pictures()
+    send_drawing("node-soil", "node-579814", {"soil-0": "SOIL1"})
+    stop_page.click()
     box = page.locator(".topology .spot")
     expect(box).to_have_count(4)
     expect(box.filter(has_text="co2-0")).to_contain_text("not in the hardware catalog")
-    expect(page.locator(".wired")).to_have_count(1)
-    expect(page.locator(".wired")).to_contain_text("IO18 (J3.13)")
-    expect(page.locator(".wired .part")).to_have_count(3)
-    expect(page.locator(".wiring .note")).to_have_text("No matching wires in the drawing: co2-0, ec-0")
+    expect(box.filter(has_text="soil-0").locator("img")).to_have_count(1)
+    expect(box.filter(has_text="co2-0").locator("img")).to_have_count(0)
+    placed = page.locator(".canvas .placed")
+    expect(placed).to_have_count(5)
+    expect(page.locator(".canvas .wire")).to_have_count(10)
+    expect(page.locator(".canvas image")).to_have_count(5)
+    expect(placed.filter(has_text="DFR0845")).to_contain_text("Part between")
+    expect(placed.filter(has_text="SH1106")).to_contain_text("Only drawn")
+    assert page.evaluate("[...document.querySelectorAll('.photo')].every(i => i.complete && i.naturalWidth > 0)")
+    expect(page.locator(".contacts")).to_contain_text("IO18 (J3.13)")
+    expect(page.locator(".wiring .note")).to_have_count(0)
+    expect(page.locator(".wiring")).to_contain_text("Copied to the Hub")
     assert "Connection: RS485 Modbus" in box.filter(has_text="soil-0").get_attribute("title")
+    line = page.locator(".compare tbody tr")
+    expect(line.filter(has_text="soil-0")).to_contain_text("Working")
+    expect(line.filter(has_text="soil-0")).not_to_have_class("differs")
+    expect(line.filter(has_text="co2-0")).to_contain_text("Missing on the drawing")
+    expect(line.filter(has_text="SH1106")).to_contain_text("Drawn, but not set up on the Node")
+    expect(line.filter(has_text="SH1106").locator(".badge")).to_have_count(0)
     p.shot("21-diagram-wires")
-    do("redraw")
-    page.wait_for_timeout(500)
-    page.reload()
-    expect(page.locator(".wiring .note").first).to_contain_text("changed after this export")
-    page.locator(".wired summary").click(position={"x": 4, "y": 8})
-    expect(page.locator(".chain")).to_be_hidden()
-    box.filter(has_text="soil-0").click()
+
+    canvas = page.locator(".canvas svg")
+    before = canvas.bounding_box()["width"]
+    page.get_by_role("button", name="Zoom in").click()
+    page.get_by_role("button", name="Zoom in").click()
+    expect(page.locator(".zoom .fit")).to_have_text("200%")
+    assert abs(canvas.bounding_box()["width"] / before - 2) < 0.05
+    page.wait_for_timeout(6000)
+    expect(page.locator(".zoom .fit")).to_have_text("200%")
+    page.locator(".zoom .fit").click()
+    expect(page.locator(".zoom .fit")).to_have_text("100%")
+
+    # A saved drawing appears by itself. Another model in it is a fault of the
+    # drawing or of the Node, and a lost source takes nothing away.
+    send_drawing("node-soil", "node-579814", {"soil-0": "SOIL1"}, lambda d: d["parts"]["SOIL1"].update(type="sen0641"))
+    expect(line.filter(has_text="soil-0")).to_contain_text("Another model is drawn")
+    api("POST", "/hardware/nodes/node-soil/wiring/checked", {"problem": "drawing_missing"})
+    expect(page.locator(".wiring .note")).to_contain_text("no longer has this drawing")
+    expect(placed).to_have_count(5)
+    placed.filter(has_text="soil-0").click()
     expect(page.locator("h2.page-title")).to_contain_text("soil-0")
+
+    # Several kinds of Components, a pump among them.
+    send_drawing("node-demo", "node-demo", None)
+    p.go("hardware/nodes/node-demo/diagram")
+    expect(placed).to_have_count(7)
+    expect(placed.filter(has_text="pump-0")).to_have_class(re.compile("check"))
+    expect(placed.filter(has_text="air-0")).to_have_class(re.compile("good"), timeout=SLOW)
+    p.shot("33-diagram-demo")
+    page.locator(".canvas").screenshot(path=str(p.shots / "34-diagram-demo-detail.png"))
 
     # Eight Components, six of them in the small one. The board is not the drawn one, so no wires.
     p.go("hardware/nodes/node-pump")
@@ -164,7 +231,9 @@ def diagrams(p):
     expect(small.locator("li .spot")).to_have_count(6)
     expect(page.locator(".diagram")).to_contain_text("2 more")
     p.shot("19-node-small-diagram")
+    send_drawing("node-pump", "node-579814", {"soil-0": "SOIL1"})
     page.get_by_role("link", name="Open the full diagram").click()
+    expect(page.locator(".compare .differs").first).to_contain_text("Another board is drawn")
     expect(page.locator(".wiring .note")).to_contain_text("another board")
     pump = box.filter(has_text="pump-0")
     expect(pump.locator(".badge")).to_have_class(re.compile("check"))
@@ -535,6 +604,26 @@ def outages(p):
     step("a restart of the Hub keeps Nodes and names")
 
 
+def stop_all(p):
+    page = p.page
+    for path in ("", "plants", "hardware/nodes", "settings"):
+        p.go(path)
+        expect(page.locator("#stop-all")).to_be_visible()
+    seen = {e["id"] for e in api("GET", "/audit?limit=200")["entries"]}
+    page.locator("#stop-all").click()
+    expect(page.locator(".stop-result .note")).to_contain_text("Stop sent to every Node")
+    stops = {e["path"] for e in api("GET", "/audit?limit=200")["entries"] if e["id"] not in seen and e["path"].endswith("/pump/stop")}
+    nodes = {f"/api/v1/nodes/{n['node_id']}/pump/stop" for n in api("GET", "/nodes")["nodes"]}
+    assert stops == nodes, (stops, nodes)
+    # One Node without an answer must not look like success.
+    page.route("**/nodes/node-pump/pump/stop", lambda route: route.abort())
+    page.locator("#stop-all").click()
+    expect(page.locator(".stop-result .bad")).to_contain_text("STOP WAS NOT SENT: node-pump")
+    p.shot("35-stop-failed")
+    page.unroute("**/nodes/node-pump/pump/stop")
+    step("one button stops the pumps of all Nodes and says when it could not")
+
+
 def many(p):
     page = p.page
     p.go("hardware/nodes")
@@ -606,7 +695,7 @@ def main():
     parser.add_argument("--only")
     args = parser.parse_args()
     shots = args.shots
-    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, many, looks)
+    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, stop_all, many, looks)
     if args.only:
         checks = (registration, *(c for c in checks if c.__name__ == args.only))
         assert len(checks) == 2, args.only

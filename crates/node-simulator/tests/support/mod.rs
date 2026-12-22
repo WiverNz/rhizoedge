@@ -116,6 +116,7 @@ pub async fn broker(test_name: &str) -> Option<BrokerGuard> {
     )
     .lock_owned()
     .await;
+    clear_all_retained(&broker).await;
     Some(BrokerGuard {
         broker,
         _guard: guard,
@@ -735,6 +736,35 @@ pub async fn clear_node_retained(broker: &TestBroker, node_id: &str) {
     // Let the broker apply the deletions before the Node subscribes, or it
     // would still be delivered the message being removed.
     tokio::time::sleep(Duration::from_millis(250)).await;
+}
+
+/// Removes what earlier tests left on the broker, of every Node.
+///
+/// The Hub of the next test would receive it on connect. An online status left
+/// by one test gave the Node of another a `last_seen_at` it had never earned.
+/// The wait also lets the wills of clients that were just dropped arrive.
+async fn clear_all_retained(broker: &TestBroker) {
+    let id = format!("test-clean-{}", uuid::Uuid::new_v4());
+    let mut all = broker.hub_subscriber(&id, "rhizo/v1/nodes/#").await;
+    let client = all.client();
+    let mut topics: Vec<String> = all
+        .drain_for(Duration::from_millis(300))
+        .await
+        .into_iter()
+        .filter(|m| !m.payload.is_empty())
+        .map(|m| m.topic)
+        .collect();
+    topics.sort();
+    topics.dedup();
+    for topic in topics {
+        clear_retained(&client, &topic).await;
+        // The broker sends the empty message back once it has removed the old one.
+        all.next_matching(RECEIVE_TIMEOUT, |m| {
+            m.topic == topic && m.payload.is_empty()
+        })
+        .await
+        .expect("the broker did not remove a retained message");
+    }
 }
 
 /// Clears a retained topic so one test cannot leak state into the next.
