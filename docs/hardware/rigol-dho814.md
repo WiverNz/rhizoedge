@@ -315,10 +315,30 @@ Board #1, firmware `a18466586`, R1 10 kΩ pull-down, CH1 on h35, 2026-12-20:
 | EN reset | at most 0.08 V for 725 ms, then pulses again |
 | Running, pump disabled | 1499 µs every 20.0 ms, about 3.4 V: the stop pulse |
 
-One capture each. The reset fell between two pulses, so a pulse cut short by a reset is
-not covered. Neither are a watchdog reset, the 600 µs forward pulse, or what the DFR0523
+One capture each. The reset fell between two pulses. Not covered: a watchdog reset, the 600 µs forward pulse, or what the DFR0523
 does during 0.7 s without pulses. Evidence: `board1-dfr0845-gpio5-cold-plug-01/`,
 `board1-gpio5-en-reset-01/`.
+
+**With two firmware slots and our own bootloader** (2026-12-22, board #1, firmware
+`e23b9089c0b6.dirty`, same probes, LAN, 400 ns/sample, 25 EN resets fully recorded):
+
+| | Before, 1 reset | Two slots, 25 resets |
+|---|---|---|
+| GPIO5 from the reset to the first pulse | at most 0.08 V | at most 0.09 V, never 0.4 V |
+| Time without pulses | 725 ms | 760-778 ms, depends on the phase of the reset |
+| Pulses after the start | 1499 µs | 1499 µs |
+| Reset inside a pulse | not covered | **5 of 5 cut the pulse: 531, 532, 864, 887, 1339 µs** |
+
+- The new bootloader adds no pulse. The application starts about 38 ms later by the boot log.
+- **A cut pulse has the shape of a forward command** (500-1400 µs). The reset itself causes
+  it, not the bootloader. A reset at a random moment hits a pulse in about 7.5 % of cases.
+- What the DFR0523 does after one such pulse and 0.76 s of silence is not documented. If it
+  keeps the last command, the pump runs until the first stop pulse, about 1 ml, or without
+  end if the Node does not start again. This must be measured before motor power
+  ([M11-001](../issues/M11/001-implement-pump-driver-adapter.md)).
+
+Not covered: power loss, watchdog and software resets, and pulses shorter than about 1 µs.
+Evidence: `two-slots-gpio5-01/`.
 
 ## Verification record
 

@@ -5,7 +5,10 @@
 
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M9-005, M9-011, M9-012
 
-**2026-12-20:** DFR0523 servo-pulse driver implemented. The waveform has not been measured and no motor has been powered.
+**2026-12-20:** DFR0523 servo-pulse driver implemented. No motor has been powered.
+
+**2026-12-22:** the stop pulse is measured, 1499 µs at 50 Hz. An EN reset inside a pulse cuts it to
+531-1339 µs, which reads as forward ([measurement](../../hardware/rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
 
 ## Context
 
@@ -48,6 +51,8 @@ timing from conflicting specifications or add a generic MOSFET by default.
 - [ ] Confirmed control/off-state and separate supply requirements are documented.
 - [ ] Relevant host tests cover timing/clamping with a fake output.
 - [ ] Motor remains disabled until essential physical safety checks pass.
+- [ ] With the driver powered and the motor replaced by a test load, one cut pulse followed by silence
+  does not leave the output on. If it does, a hardware or timing fix comes first.
 
 ## Verification
 

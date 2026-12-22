@@ -34,8 +34,13 @@ Layout: [Node OTA](../../architecture/node-ota.md#esp32-esp-idf-v551-esp-idf-svc
 **On the board (ESP32-C3, 2026-12-22, no pump connected):** the stored settings had the same
 checksum before and after the flash. The bootloader found both slots and started `ota_0`. Six
 resets started cleanly with the same Node ID, Wi-Fi, MQTT and soil readings every 10 s. 4748 bytes of the
-main stack were never used, about 170 KB of heap were free. Not checked: a power cut, a
-rollback, and GPIO5 on the oscilloscope with the new bootloader.
+main stack were never used, about 170 KB of heap were free. Not checked: a power cut and a
+rollback.
+
+**GPIO5 on the oscilloscope (2026-12-22):** 25 EN resets, no pulse from the new bootloader and at most
+0.09 V until the first stop pulse. A reset inside a pulse cuts it short. That comes from the reset
+and not from this change, and is tracked in [M11-001](../M11/001-implement-pump-driver-adapter.md)
+([measurement](../../hardware/rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
 
 ## Acceptance criteria
 
