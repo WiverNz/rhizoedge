@@ -959,13 +959,6 @@ fn About(ctx: Ctx) -> impl IntoView {
         rows.push(("s_platform", build.platform.into_any()));
         Some(crate::manage::facts(rows).into_any())
     };
-    let credits = crate::plants::credits().iter().map(|c| {
-        let page = c.page.clone();
-        view! {
-            <li><i>{c.name.clone()}</i>": "<a href=page target="_blank" rel="noopener noreferrer">{c.title.clone()}</a>
-                {format!(", {}, {}", c.author, c.license)}</li>
-        }
-    }).collect_view();
     view! {
         <section class="panel block system"><h2>{t("s_about")}</h2>
             <h3>{t("s_interface")}</h3>
@@ -973,10 +966,7 @@ fn About(ctx: Ctx) -> impl IntoView {
             <h3>{t("hub")}</h3>
             {live.notice()}
             {hub}
-            <details><summary>{t("s_pictures")}</summary>
-                <p class="muted">{t("s_pictures_note")}</p>
-                <ul>{credits}</ul>
-            </details>
+            <crate::assets_view::Licenses/>
         </section>
     }
 }

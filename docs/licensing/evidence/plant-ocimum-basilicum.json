@@ -1,0 +1,18 @@
+{
+  "source": "Flickr, account of the photographer",
+  "retrieved": "2026-12-22T20:55:07+00:00",
+  "page": "https://www.flickr.com/photos/gnuckx/4276828527",
+  "title": "205 gnuckx Basil-Taormina-Sicilia-Italy-castielli_CC0_HQ",
+  "description": null,
+  "author": "gnuckx",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "image": "https://live.staticflickr.com/2784/4276828527_591631646e_b.jpg",
+  "image_sha256": "85b9c7fe884a18e3050a856347d5cf84683a4b2eb65802dbdb4c3455a32daf0a",
+  "image_bytes": 97274,
+  "license_record_of_the_page": "\"@type\": \"ImageObject\", \"contentUrl\": \"https://live.staticflickr.com/2784/4276828527_591631646e_b.jpg\", \"license\": \"https://creativecommons.org/publicdomain/zero/1.0/\", \"acquireLicensePage\": \"https://www.flickr.com/photos/gnuckx/4276828527\", \"author\": { \"@type\": \"Person\", \"name\": \"gnuckx\", \"url\": \"https://www.flickr.com/photos/gnuckx\", \"image\": \"https://live.staticflickr.com/2846/buddyicons/34409164@N06.jpg?1383010657#34409164@N06\" }, ",
+  "copy_on_wikimedia_commons": {
+    "permalink": "https://commons.wikimedia.org/w/index.php?oldid=1174256399",
+    "sha1": "d557ffa69ee37285e15d8bc464a17412457d2ac4",
+    "license_review": "The page records an automatic comparison with Flickr."
+  }
+}

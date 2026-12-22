@@ -127,27 +127,10 @@ fn presets() -> RwSignal<Vec<Preset>> {
     list
 }
 
-/// Who took a picture, and what allows its use.
-#[derive(serde::Deserialize)]
-pub struct Credit {
-    id: String,
-    pub name: String,
-    pub title: String,
-    pub author: String,
-    pub license: String,
-    pub page: String,
-}
-pub fn credits() -> &'static [Credit] {
-    static ALL: std::sync::LazyLock<Vec<Credit>> = std::sync::LazyLock::new(|| {
-        serde_json::from_str(include_str!("../plants/credits.json")).unwrap_or_default()
-    });
-    &ALL
-}
-
 /// The picture of a species. A plant of the owner's own has none yet: a place
 /// for pictures of people is kept for later (M12-017).
 fn portrait(preset: Option<&str>, class: &'static str) -> AnyView {
-    match preset.filter(|id| credits().iter().any(|c| c.id == *id)) {
+    match preset.filter(|id| crate::assets::photo(id).is_some()) {
         Some(id) => view! { <img class=class src=format!("plants/{id}.jpg") alt="" loading="lazy"/> }.into_any(),
         None => view! {
             <span class=format!("{class} none") aria-hidden="true">
@@ -155,6 +138,12 @@ fn portrait(preset: Option<&str>, class: &'static str) -> AnyView {
             </span>
         }.into_any(),
     }
+}
+
+/// The large picture with its credit.
+fn figure(preset: Option<&str>) -> impl IntoView + use<> {
+    let credit = preset.and_then(crate::assets_view::photo_credit);
+    view! { <figure>{portrait(preset, "large")}{credit}</figure> }
 }
 
 fn preset_of(list: &[Preset], species: Option<&str>) -> Option<String> {
@@ -251,7 +240,7 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
             let preset = c.as_ref()?.as_ref()?;
             let other: Vec<_> = preset.synonyms.iter().map(|s| bounded(s)).collect();
             Some(view! {
-                {portrait(Some(&preset.preset_id), "large")}
+                {figure(Some(&preset.preset_id))}
                 <div>
                     <p><b>{bounded(preset.name(current()))}</b>" "<i>{bounded(&preset.scientific_name)}</i></p>
                     {(!other.is_empty()).then(|| view! { <p class="muted">{t("pl_other_names")}": "<span lang="en">{other.join(", ")}</span></p> })}
@@ -723,7 +712,7 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
         {act.alert()}
         <Show when=move || known.get()>
             <section class="panel block about identity">
-                {move || preset.with(|p| portrait(p.as_deref(), "large"))}
+                {move || preset.with(|p| figure(p.as_deref()))}
                 <div>{identity}</div>
             </section>
         </Show>

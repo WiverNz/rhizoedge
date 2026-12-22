@@ -196,6 +196,9 @@ mod tests {
     fn catalogs_match_english_and_templates() {
         for (lang, dict) in LANGUAGES.iter().zip(CATALOGS.iter()) {
             assert!(dict.keys().eq(CATALOGS[0].keys()), "{}", lang.code);
+            // A key written twice would silently replace the first text.
+            let lines = lang.json.lines().filter(|l| l.starts_with("  \"")).count();
+            assert_eq!(lines, dict.len(), "{} repeats a key", lang.code);
             for (key, value) in dict {
                 assert!(!value.is_empty(), "{} {key}", lang.code);
                 assert_eq!(

@@ -169,9 +169,11 @@ Choosing a species stores its name and nothing else. It sets no moisture limit a
 turn watering on. The starting values of a species are offered on the plant's page after both
 moisture references were saved for this pot, and are applied only after a confirmation.
 
-The photos in [`plants/`](plants/credits.json) come from Wikimedia Commons under the license
-listed there and under **Settings > About the system**. To add one, put a 320 x 320 JPEG named
-after the preset ID there and add its line to `credits.json`. Own photos of a plant are not
+The photos in `plants/` are listed in the [registry of assets](../../docs/licensing/README.md)
+with author, source and license. The page of a plant shows the credit of its photo, the page of
+a part that of its drawing, and **Settings > About the system > Licences and attribution** shows
+all of them. To add one, register it first, then put a 320 x 320 JPEG named after the preset ID
+there: the build stops at a picture that is not registered. Own photos of a plant are not
 possible yet.
 
 On the page of one plant:

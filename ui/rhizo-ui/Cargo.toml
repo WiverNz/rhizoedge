@@ -44,3 +44,4 @@ debug = 0
 
 [build-dependencies]
 rhizo-build-info = { path = "../../crates/build-info" }
+serde_json = "1"

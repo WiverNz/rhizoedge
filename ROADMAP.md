@@ -186,6 +186,7 @@ accepted.
 | Connection diagram, menu by sections | [F-131-13](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22, with pictures and wires from Bench Wiring for the ESP32-C3 with the SEN0601 |
 | Hardware catalog, activity log, full-screen diagram | [F-131-14 to F-131-16](docs/prd/131-node-management.md#functional-requirements) | Done 2026-12-22 |
 | Plant catalog and plant page | M12-017, M12-004 in part | Done 2026-12-22. The review of every starting value before saving stays open |
+| Licences of pictures, fonts and drawings | [docs/licensing](docs/licensing/README.md) | Done 2026-12-22. The owner still has to confirm the bench photo and check the logo for trademarks |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
 | Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |

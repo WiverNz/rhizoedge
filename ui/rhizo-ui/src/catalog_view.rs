@@ -387,7 +387,10 @@ pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
         }
         Some(view! {
             <section class="panel block about">
-                {picture(ctx, e.bench_type.clone(), "large", bounded(&e.name))}
+                <figure>
+                    {picture(ctx, e.bench_type.clone(), "large", bounded(&e.name))}
+                    {e.bench_type.as_deref().map(crate::assets_view::drawing_credit)}
+                </figure>
                 <div>
                     {spoken(|d| &d.description).map(|text| view! { <p>{text}</p> })}
                     {spoken(|d| &d.summary).map(|text| view! { <p>{text}</p> })}

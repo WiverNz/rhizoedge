@@ -98,6 +98,25 @@ contain them: `.env`, `local/secrets/`, flash or NVS dumps, databases and backup
 - If one was shown: say so at once, name where it went without repeating it, and
   recommend changing it.
 
+## Pictures, icons, fonts and other graphics
+
+Rhizo Edge may become a commercial product. The rules are in
+[docs/licensing](docs/licensing/README.md), the one registry is
+[docs/licensing/assets.json](docs/licensing/assets.json).
+
+- Prefer own work, then CC0, confirmed public domain and CC BY. CC BY-SA and other
+  share-alike terms need the owner's decision. Never use NonCommercial, NoDerivatives,
+  unknown terms, or pictures from shops, makers' sites or an image search.
+- A picture on the internet or on Wikimedia Commons is not permission. Open the page of
+  the photographer, check the licence, who uploaded it, whether the camera data fits and
+  whether somebody disputes it. If a doubt remains, use the neutral placeholder.
+- Register every graphic file before you use it: source, author, exact licence, date,
+  changes, evidence, sha256. Then run `scripts/assets.py --write`. A passing check says that
+  the metadata is complete, not that the licence is valid.
+- Show the credit where the licence asks for it, and store pictures locally. No picture,
+  icon or font is loaded from the internet or embedded as `data:`.
+- A drawing made after a board file or another drawing keeps the terms of its source.
+
 ## Proportional testing
 
 Follow [testing policy](docs/testing/strategy.md). Run relevant unit tests and a
@@ -118,6 +137,23 @@ Documentation-only changes need `cargo run -p rhizo-docscheck` and a diff review
 Mark only demonstrated acceptance criteria complete. Deferred scope stays open
 and linked from the roadmap. Keep documentation concise, files LF, toolchains
 pinned and local inventory/instructions untracked. Do not bulk regenerate issues.
+
+## Disk space
+
+Builds once filled 700 GB of the WSL disk, because a 5 GB toolchain folder was part of
+every Docker build. Clean up after yourself as part of the task.
+
+- After a series of builds or tests run `scripts/disk.sh`, and `scripts/disk.sh --clean`
+  when it warns. It keeps running containers, images in use, volumes and evidence.
+- Remove what a task created once it is done: extra image tags such as `before-x`, test
+  projects, copies, scratch folders. Keep at most one image to go back to.
+- Before you add a large or generated folder, exclude it in `.dockerignore`. After a change
+  there, look at `transferring context` of a build: more than 100 MB is a mistake.
+- Build in `target/` only. Do not start a second target folder elsewhere for one task.
+- Never delete volumes, databases and their backups, `local/`, provisioning or measurements
+  to gain space. Ask before you delete anything of another project.
+- Space freed inside WSL does not shrink `ext4.vhdx`. The owner compacts it with
+  WSL shut down.
 
 ## Git rules
 

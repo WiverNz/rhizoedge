@@ -5,6 +5,11 @@ mod i18n;
 mod activity;
 #[cfg(target_arch = "wasm32")]
 mod activity_view;
+#[cfg(any(target_arch = "wasm32", test))]
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod assets;
+#[cfg(target_arch = "wasm32")]
+mod assets_view;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 #[cfg(any(target_arch = "wasm32", test))]

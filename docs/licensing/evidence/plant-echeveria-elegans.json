@@ -1,0 +1,18 @@
+{
+  "source": "Flickr, account of the photographer",
+  "retrieved": "2026-12-22T20:55:07+00:00",
+  "page": "https://www.flickr.com/photos/srboisvert/4565380390",
+  "title": "Echeveria Elegans",
+  "description": null,
+  "author": "stephen boisvert",
+  "license_url": "https://creativecommons.org/licenses/by/2.0/",
+  "image": "https://live.staticflickr.com/3605/4565380390_c154fb3804_b.jpg",
+  "image_sha256": "c189c277580e04014932910bc8c890d6a540461c4498c02c3ad9548c14afe957",
+  "image_bytes": 157136,
+  "license_record_of_the_page": "\"@type\": \"ImageObject\", \"contentUrl\": \"https://live.staticflickr.com/3605/4565380390_c154fb3804_b.jpg\", \"license\": \"https://creativecommons.org/licenses/by/2.0/\", \"acquireLicensePage\": \"https://www.flickr.com/photos/srboisvert/4565380390\", \"author\": { \"@type\": \"Person\", \"name\": \"stephen boisvert\", \"url\": \"https://www.flickr.com/photos/srboisvert\", \"image\": \"https://live.staticflickr.com/1/buddyicons/35034346289@N01.jpg?1159991091#35034346289@N01\" }, ",
+  "copy_on_wikimedia_commons": {
+    "permalink": "https://commons.wikimedia.org/w/index.php?oldid=1289586964",
+    "sha1": "43e6f291e8e31b9201e7356a5b3ed91eb51b6952",
+    "license_review": "The page records an automatic comparison with Flickr."
+  }
+}

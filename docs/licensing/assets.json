@@ -1,0 +1,973 @@
+{
+  "version": 1,
+  "licenses": {
+    "CC0-1.0": {
+      "name": "CC0 1.0",
+      "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": false,
+      "share_alike": false
+    },
+    "PD-self": {
+      "name": "Public domain (released by the author)",
+      "url": "https://commons.wikimedia.org/wiki/Template:PD-self",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": false,
+      "share_alike": false
+    },
+    "CC-BY-2.0": {
+      "name": "CC BY 2.0",
+      "url": "https://creativecommons.org/licenses/by/2.0/",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": true,
+      "share_alike": false
+    },
+    "CC-BY-SA-3.0": {
+      "name": "CC BY-SA 3.0",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": true,
+      "share_alike": true
+    },
+    "CC-BY-SA-4.0": {
+      "name": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": true,
+      "share_alike": true
+    },
+    "CERN-OHL-S-2.0": {
+      "name": "CERN-OHL-S 2.0",
+      "url": "https://ohwr.org/cern_ohl_s_v2.txt",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": true,
+      "share_alike": true
+    },
+    "LicenseRef-Pico-SDK": {
+      "name": "Pico Technology SDK terms",
+      "url": "https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf",
+      "commercial": true,
+      "modify": false,
+      "redistribute": true,
+      "attribution": true,
+      "share_alike": false
+    },
+    "LicenseRef-X11-Misc-Fixed": {
+      "name": "Public domain font (X.Org misc-misc)",
+      "url": "https://gitlab.freedesktop.org/xorg/font/misc-misc/-/tree/master",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": false,
+      "share_alike": false
+    },
+    "LicenseRef-OpenAI-Output": {
+      "name": "OpenAI Terms of Use, output assigned to the user",
+      "url": "https://openai.com/policies/row-terms-of-use/",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": false,
+      "share_alike": false
+    },
+    "LicenseRef-Rhizo-Edge-Proprietary": {
+      "name": "Rhizo Edge, own work",
+      "url": "https://github.com/WiverNz/rhizoedge/blob/main/LICENSE",
+      "commercial": true,
+      "modify": true,
+      "redistribute": true,
+      "attribution": false,
+      "share_alike": false
+    }
+  },
+  "assets": [
+    {
+      "id": "plant-monstera-deliciosa",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/monstera-deliciosa.jpg",
+      "sha256": "a7b6c4a98c717985c2764bf727f828c8c2796c87829b0e043542092b77ed92b4",
+      "preset_id": "monstera-deliciosa",
+      "title": "starr-070306-5202-Monstera_deliciosa-leaf-Huelo-Maui",
+      "species": "Monstera deliciosa",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24766082352",
+      "attribution": "\"starr-070306-5202-Monstera_deliciosa-leaf-Huelo-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-monstera-deliciosa.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-ficus-lyrata",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/ficus-lyrata.jpg",
+      "sha256": "a25136a9c07e09be9c7a97d42fbfd32e77d076e375af4b1d5d2d92e23f799a9a",
+      "preset_id": "ficus-lyrata",
+      "title": "starr-110209-0875-Ficus_lyrata-leaves-Resort_Management_Group_Nursery_Kihei-Maui",
+      "species": "Ficus lyrata",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24956693532",
+      "attribution": "\"starr-110209-0875-Ficus_lyrata-leaves-Resort_Management_Group_Nursery_Kihei-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-ficus-lyrata.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-ficus-elastica",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/ficus-elastica.jpg",
+      "sha256": "0f5311f931de59a21ba96f8a83e0f45cc84636b9aa693f5e1d60fae202740970",
+      "preset_id": "ficus-elastica",
+      "title": "starr-010424-0010-Ficus_elastica-leaves-Kihei-Maui",
+      "species": "Ficus elastica",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24506272436",
+      "attribution": "\"starr-010424-0010-Ficus_elastica-leaves-Kihei-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-ficus-elastica.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-epipremnum-aureum",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/epipremnum-aureum.jpg",
+      "sha256": "b9cbcb9dfb09e847fbcb604cc546fa8a4e418a5e3d394e913130078e232a03b4",
+      "preset_id": "epipremnum-aureum",
+      "title": "starr-110215-1033-Epipremnum_pinnatum-habit-KiHana_Nursery_Kihei-Maui",
+      "species": "Epipremnum aureum",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24957103682",
+      "attribution": "\"starr-110215-1033-Epipremnum_pinnatum-habit-KiHana_Nursery_Kihei-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-epipremnum-aureum.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-sansevieria-trifasciata",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "PD-self",
+      "author": "Daderot",
+      "path": "ui/rhizo-ui/plants/sansevieria-trifasciata.jpg",
+      "sha256": "7b4d827f7d90c4ffc385a3afe29d9594a681c69ad755353f924758939c28536e",
+      "preset_id": "sansevieria-trifasciata",
+      "title": "Cordia abyssinica - Koko Crater Botanical Garden - IMG 2314.JPG",
+      "species": "Dracaena trifasciata",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cordia_abyssinica_-_Koko_Crater_Botanical_Garden_-_IMG_2314.JPG",
+      "attribution": "\"Cordia abyssinica - Koko Crater Botanical Garden - IMG 2314.JPG\" by Daderot, Public domain (released by the author), cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-sansevieria-trifasciata.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-spathiphyllum-wallisii",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/spathiphyllum-wallisii.jpg",
+      "sha256": "fa481174861efeb2d64e82ee887f44ffe8c13df7220bbaa64fae45ac505a9b2b",
+      "preset_id": "spathiphyllum-wallisii",
+      "title": "starr-080117-2216-Spathiphyllum_sp-flowering_habit-Home_Depot_Nursery_Kahului-Maui",
+      "species": "Spathiphyllum wallisii",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24275815623",
+      "attribution": "\"starr-080117-2216-Spathiphyllum_sp-flowering_habit-Home_Depot_Nursery_Kahului-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-spathiphyllum-wallisii.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-chlorophytum-comosum",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/chlorophytum-comosum.jpg",
+      "sha256": "83003ddbd65481d2e1b6e17c6ddea871645f57186d045fa59fb5f008184702dd",
+      "preset_id": "chlorophytum-comosum",
+      "title": "starr-110124-0035-Chlorophytum_comosum-habit-Sacred_Garden_of_Maliko-Maui",
+      "species": "Chlorophytum comosum",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/25045822786",
+      "attribution": "\"starr-110124-0035-Chlorophytum_comosum-habit-Sacred_Garden_of_Maliko-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-chlorophytum-comosum.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-dracaena-marginata",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/dracaena-marginata.jpg",
+      "sha256": "3bdaa92101ccd86371194d98dd91b34ba252f7a5f9566585eefcdfe3a4b3778e",
+      "preset_id": "dracaena-marginata",
+      "title": "starr-110209-0641-Dracaena_marginata-leaves-Resort_Management_Group_Nursery_Kihei-Maui",
+      "species": "Dracaena marginata",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24706555149",
+      "attribution": "\"starr-110209-0641-Dracaena_marginata-leaves-Resort_Management_Group_Nursery_Kihei-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-dracaena-marginata.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-zamioculcas-zamiifolia",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/zamioculcas-zamiifolia.jpg",
+      "sha256": "c3507099b1bba6abd6b23276f50ac678310acc15e26dd272a89a9a9a1c0b376c",
+      "preset_id": "zamioculcas-zamiifolia",
+      "title": "starr-110215-1120-Zamioculcas_zamiifolia-habit-KiHana_Nursery_Kihei-Maui",
+      "species": "Zamioculcas zamiifolia",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24448790233",
+      "attribution": "\"starr-110215-1120-Zamioculcas_zamiifolia-habit-KiHana_Nursery_Kihei-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-zamioculcas-zamiifolia.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-calathea-orbifolia",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Daderot",
+      "path": "ui/rhizo-ui/plants/calathea-orbifolia.jpg",
+      "sha256": "f22f33d733a4594c577b84b704e4e006dfeab0ebcdedaa0e9503a870bd90a7c7",
+      "preset_id": "calathea-orbifolia",
+      "title": "Calathea orbiculata - Begonia House - Wellington Botanic Garden - Wellington, NZ - DSC09392.jpg",
+      "species": "Goeppertia orbifolia",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Calathea_orbiculata_-_Begonia_House_-_Wellington_Botanic_Garden_-_Wellington,_NZ_-_DSC09392.jpg",
+      "attribution": "\"Calathea orbiculata - Begonia House - Wellington Botanic Garden - Wellington, NZ - DSC09392.jpg\" by Daderot, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-calathea-orbifolia.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-nephrolepis-exaltata",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "PD-self",
+      "author": "Dun Holm",
+      "path": "ui/rhizo-ui/plants/nephrolepis-exaltata.jpg",
+      "sha256": "a698518a1185524faa12d9852459953e072b59af4f04df3e81661b96ffb53777",
+      "preset_id": "nephrolepis-exaltata",
+      "title": "Nephrolepis exaltata DUBG 2009-06-03.JPG",
+      "species": "Nephrolepis exaltata",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Nephrolepis_exaltata_DUBG_2009-06-03.JPG",
+      "attribution": "\"Nephrolepis exaltata DUBG 2009-06-03.JPG\" by Dun Holm, Public domain (released by the author), cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-nephrolepis-exaltata.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-aloe-vera",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/aloe-vera.jpg",
+      "sha256": "cf1ef5cbde31fa611ac7c2d0751fbeb9a7dfdd2d832322dce571b0a37bcfc663",
+      "preset_id": "aloe-vera",
+      "title": "starr-011104-0040-Aloe_vera-habit-Kalepolepo-Maui",
+      "species": "Aloe vera",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24434962072",
+      "attribution": "\"starr-011104-0040-Aloe_vera-habit-Kalepolepo-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-aloe-vera.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-echeveria-elegans",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "stephen boisvert",
+      "path": "ui/rhizo-ui/plants/echeveria-elegans.jpg",
+      "sha256": "67c101375ab0fc6078262dbd6ce8f90e0bd9855f7f937abdc562ffb8aab99bbf",
+      "preset_id": "echeveria-elegans",
+      "title": "Echeveria Elegans",
+      "species": "Echeveria elegans",
+      "source_url": "https://www.flickr.com/photos/srboisvert/4565380390",
+      "attribution": "\"Echeveria Elegans\" by stephen boisvert, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-echeveria-elegans.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo."
+      }
+    },
+    {
+      "id": "plant-ocimum-basilicum",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "gnuckx",
+      "path": "ui/rhizo-ui/plants/ocimum-basilicum.jpg",
+      "sha256": "5c1147a8e8ce6cbb436f3495c3a14ab9bdc6247fd7e179bd907cae339307f8f2",
+      "preset_id": "ocimum-basilicum",
+      "title": "205 gnuckx Basil-Taormina-Sicilia-Italy-castielli_CC0_HQ",
+      "species": "Ocimum basilicum",
+      "source_url": "https://www.flickr.com/photos/gnuckx/4276828527",
+      "attribution": "\"205 gnuckx Basil-Taormina-Sicilia-Italy-castielli_CC0_HQ\" by gnuckx, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-ocimum-basilicum.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo."
+      }
+    },
+    {
+      "id": "plant-mentha-spicata",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "AnRo0002",
+      "path": "ui/rhizo-ui/plants/mentha-spicata.jpg",
+      "sha256": "d6f87b83938f7f486da1dd3ea1f222a4b2747ec2e407c39dcec9076073a7bdc1",
+      "preset_id": "mentha-spicata",
+      "title": "20140727Mentha spicata6.jpg",
+      "species": "Mentha spicata",
+      "source_url": "https://commons.wikimedia.org/wiki/File:20140727Mentha_spicata6.jpg",
+      "attribution": "\"20140727Mentha spicata6.jpg\" by AnRo0002, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-mentha-spicata.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-salvia-rosmarinus",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/salvia-rosmarinus.jpg",
+      "sha256": "5419790ac667b07cffced9f5db59172919c832dd8393826ca7df9381751a42a2",
+      "preset_id": "salvia-rosmarinus",
+      "title": "starr-080117-2176-Rosmarinus_officinalis-habit-Home_Depot_Nursery_Kahului-Maui",
+      "species": "Salvia rosmarinus",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24784644602",
+      "attribution": "\"starr-080117-2176-Rosmarinus_officinalis-habit-Home_Depot_Nursery_Kahului-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-salvia-rosmarinus.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-solanum-lycopersicum",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "AnRo0002",
+      "path": "ui/rhizo-ui/plants/solanum-lycopersicum.jpg",
+      "sha256": "69668f406cd58964bca3708c9281cd5f3d174db66dc4b1710e05adae1e7be437",
+      "preset_id": "solanum-lycopersicum",
+      "title": "20160831Solanum lycopersicum1.jpg",
+      "species": "Solanum lycopersicum",
+      "source_url": "https://commons.wikimedia.org/wiki/File:20160831Solanum_lycopersicum1.jpg",
+      "attribution": "\"20160831Solanum lycopersicum1.jpg\" by AnRo0002, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-solanum-lycopersicum.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-capsicum-annuum",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/capsicum-annuum.jpg",
+      "sha256": "98504aa5c4b14e24bdc8cd493645a0184689853cdf531d805931b3c586829708",
+      "preset_id": "capsicum-annuum",
+      "title": "starr-150326-0872-Capsicum_annuum-green_Bell_fruit_in_Hydroponics_greenhouse-Town_Sand_Island-Midway_Atoll",
+      "species": "Capsicum annuum",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24971458160",
+      "attribution": "\"starr-150326-0872-Capsicum_annuum-green_Bell_fruit_in_Hydroponics_greenhouse-Town_Sand_Island-Midway_Atoll\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-capsicum-annuum.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "plant-fragaria-ananassa",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Wilfredor",
+      "path": "ui/rhizo-ui/plants/fragaria-ananassa.jpg",
+      "sha256": "e2b4b64f587881ce2bb3bc25392ec531a40c2090ef37c49caf72cc0f32e3eb90",
+      "preset_id": "fragaria-ananassa",
+      "title": "Strawberries growing in a PVC pipe, São José dos Pinhais.jpg",
+      "species": "Fragaria x ananassa",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Strawberries_growing_in_a_PVC_pipe,_S%C3%A3o_Jos%C3%A9_dos_Pinhais.jpg",
+      "attribution": "\"Strawberries growing in a PVC pipe, São José dos Pinhais.jpg\" by Wilfredor, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-fragaria-ananassa.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-rosa-hybrida",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Bernard Spragg. NZ",
+      "path": "ui/rhizo-ui/plants/rosa-hybrida.jpg",
+      "sha256": "b037d571a46267c4c743380f121d307b3c690c8b063b2991a61085ffd01758d4",
+      "preset_id": "rosa-hybrida",
+      "title": "Burma Star Rose.",
+      "species": "Rosa x hybrida",
+      "source_url": "https://www.flickr.com/photos/volvob12b/23251223304",
+      "attribution": "\"Burma Star Rose.\" by Bernard Spragg. NZ, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-rosa-hybrida.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo."
+      }
+    },
+    {
+      "id": "plant-citrus-limon",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Dinkum",
+      "path": "ui/rhizo-ui/plants/citrus-limon.jpg",
+      "sha256": "f8d717aa59bef41b3d2db268092d365e479231ae180abb20c4db148ddbc99d60",
+      "preset_id": "citrus-limon",
+      "title": "Citron dans un jardin de Cordoue.JPG",
+      "species": "Citrus x limon",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Citron_dans_un_jardin_de_Cordoue.JPG",
+      "attribution": "\"Citron dans un jardin de Cordoue.JPG\" by Dinkum, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-citrus-limon.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer uploaded the photo as own work and released it. Camera data and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-lavandula-angustifolia",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC-BY-2.0",
+      "author": "Forest & Kim Starr",
+      "path": "ui/rhizo-ui/plants/lavandula-angustifolia.jpg",
+      "sha256": "8c987845ca001f68e16c2721695cbc0f5ee859317d272bfd2f0dcd92a8522db4",
+      "preset_id": "lavandula-angustifolia",
+      "title": "starr-070621-7411-Lavandula_angustifolia-flowers-Waipoli_Rd_Kula-Maui",
+      "species": "Lavandula angustifolia",
+      "source_url": "https://www.flickr.com/photos/starr-environmental/24771607922",
+      "attribution": "\"starr-070621-7411-Lavandula_angustifolia-flowers-Waipoli_Rd_Kula-Maui\" by Forest & Kim Starr, CC BY 2.0, cropped and resized",
+      "retrieved": "2026-12-22",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-lavandula-angustifolia.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The photographer's own Flickr account names this licence for this photo, and the photographers' website allows the same for all their photos."
+      }
+    },
+    {
+      "id": "logo",
+      "kind": "logo",
+      "origin": "generated",
+      "distribution": "repository",
+      "license": "LicenseRef-OpenAI-Output",
+      "author": "Rhizo Edge, made with OpenAI gpt-image 2.0",
+      "path": "icon.png",
+      "sha256": "709a4ede26eaa598844fe0e51a61f105b2bef3de178a4e9bd9f0b1eda62fca09",
+      "evidence": "docs/licensing/evidence/logo.json",
+      "source_url": "https://openai.com/policies/row-terms-of-use/",
+      "retrieved": "2026-08-26",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Generated for this project. The terms assign the output to the user."
+      }
+    },
+    {
+      "id": "wordmark",
+      "kind": "logo",
+      "origin": "generated",
+      "distribution": "repository",
+      "license": "LicenseRef-OpenAI-Output",
+      "author": "Rhizo Edge, made with OpenAI gpt-image 2.0",
+      "path": "preview.png",
+      "sha256": "0be6a777a0107a450e6fead3e0a2b6d9ab55ce83f2e9808611e2d00616a2874b",
+      "evidence": "docs/licensing/evidence/logo.json",
+      "source_url": "https://openai.com/policies/row-terms-of-use/",
+      "retrieved": "2026-08-26",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Generated for this project. The terms assign the output to the user."
+      }
+    },
+    {
+      "id": "app-icon",
+      "kind": "logo",
+      "origin": "generated",
+      "distribution": "product",
+      "license": "LicenseRef-OpenAI-Output",
+      "author": "Rhizo Edge, made with OpenAI gpt-image 2.0",
+      "path": "ui/rhizo-ui/src-tauri/icons/icon.png",
+      "sha256": "5a9e8bdea42ce02e85f3a8718298ff724c722d492b34ef4a9b2b8e3597b2171e",
+      "evidence": "docs/licensing/evidence/logo.json",
+      "modifications": "icon.png scaled to 128 x 128 pixels.",
+      "source_url": "https://openai.com/policies/row-terms-of-use/",
+      "retrieved": "2026-08-26",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Generated for this project. The terms assign the output to the user."
+      }
+    },
+    {
+      "id": "app-icon-windows",
+      "kind": "logo",
+      "origin": "generated",
+      "distribution": "product",
+      "license": "LicenseRef-OpenAI-Output",
+      "author": "Rhizo Edge, made with OpenAI gpt-image 2.0",
+      "path": "ui/rhizo-ui/src-tauri/icons/icon.ico",
+      "sha256": "b249618157b3ef12a6e0bc0317b7a746128fc07e25c5ffc10064b8215ea4c742",
+      "evidence": "docs/licensing/evidence/logo.json",
+      "modifications": "icon.png converted to a Windows icon.",
+      "source_url": "https://openai.com/policies/row-terms-of-use/",
+      "retrieved": "2026-08-26",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Generated for this project. The terms assign the output to the user."
+      }
+    },
+    {
+      "id": "photo-bench",
+      "kind": "photo",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/bench.jpg",
+      "sha256": "63b8b7f2edeafdcd07a34ed66b37ae706831a64400d58aebcd5160161ce4cf84",
+      "verification": {
+        "status": "owner_to_confirm",
+        "date": "2026-12-22",
+        "basis": "The picture shows this project's own bench. The owner still has to confirm who took it. A mouse mat with the ROG logo of ASUS is visible by chance."
+      }
+    },
+    {
+      "id": "screenshot-history",
+      "kind": "screenshot",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/history.png",
+      "sha256": "7457537ee5bcd2c32b520c984e21f3f499df824d63ea942ef2d7ee46760471b3",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Screenshot of our own program."
+      }
+    },
+    {
+      "id": "screenshot-readings",
+      "kind": "screenshot",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/readings.png",
+      "sha256": "0367e10d40e7a262c95ffe7152ccf7be9b863745235d978f9edb8443793fcb6e",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Screenshot of our own program."
+      }
+    },
+    {
+      "id": "drawing-wiring",
+      "kind": "drawing",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Bench Wiring, own work",
+      "path": "docs/assets/prototype/wiring.svg",
+      "sha256": "1bdb9a8e68ba97ff229dd27312f8a7e77189e799bc293a5f71eaa97a5a9e26ec",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Exported from our own Bench Wiring. It holds no part drawn after a share-alike board file."
+      }
+    },
+    {
+      "id": "icons-interface",
+      "kind": "icons",
+      "origin": "own",
+      "distribution": "product",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "sources": [
+        "ui/rhizo-ui/src/events.rs",
+        "ui/rhizo-ui/src/plants.rs",
+        "ui/rhizo-ui/src/chart.rs",
+        "ui/rhizo-ui/src/diagram.rs"
+      ],
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Drawn in the code for this project (first commits aac618c, 9ea3b64, 2b7210a). No icon library is used."
+      }
+    },
+    {
+      "id": "font-display",
+      "kind": "font",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "LicenseRef-X11-Misc-Fixed",
+      "author": "X.Org Foundation, through the embedded-graphics crate",
+      "title": "FONT_6X10",
+      "sources": [
+        "firmware/node-app/src/display.rs"
+      ],
+      "source_url": "https://github.com/embedded-graphics/embedded-graphics/tree/master/fonts",
+      "attribution": "FONT_6X10, public domain font of the X.Org project, through embedded-graphics (MIT OR Apache-2.0)",
+      "retrieved": "2026-12-22",
+      "modifications": "None by us. The crate turned the font into a bitmap.",
+      "evidence": "docs/licensing/evidence/font-display.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The crate names the fonts as public domain and is itself MIT OR Apache-2.0."
+      }
+    },
+    {
+      "id": "document-picoscope-guide",
+      "kind": "document",
+      "origin": "third_party",
+      "distribution": "repository",
+      "license": "LicenseRef-Pico-SDK",
+      "author": "Pico Technology Ltd.",
+      "path": "docs/vendor/pico/picoscope-2000-series-programmers-guide.pdf",
+      "sha256": "450d6d0578e8137ed46554a4ce00577b822938625517380e5bee0a0cbf7d2278",
+      "title": "PicoScope 2000 Series Programmer's Guide",
+      "source_url": "https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf",
+      "attribution": "PicoScope 2000 Series Programmer's Guide, Copyright (c) 2006-2022 Pico Technology Ltd. All rights reserved.",
+      "retrieved": "2026-11-01",
+      "modifications": "None.",
+      "evidence": "docs/licensing/evidence/document-picoscope-guide.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Section 1.3 allows copying and distribution without restriction while the copyright statements stay. Never put it into a product."
+      }
+    },
+    {
+      "id": "hardware-drawings",
+      "kind": "hardware_drawing",
+      "origin": "own",
+      "distribution": "runtime",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Bench Wiring, own work",
+      "source_url": "https://github.com/WiverNz/benchwiring",
+      "modifications": "Turned into a picture file by Bench Wiring.",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "Vector drawings made for our own Bench Wiring from published dimensions. No photo and no drawing of a maker was copied. The Hub reads them from a running Bench Wiring, they are not part of the release."
+      }
+    },
+    {
+      "id": "hardware-perma-proto",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-3.0",
+      "author": "Limor Fried/Ladyada for Adafruit Industries",
+      "bench_types": [
+        "permaProtoFull",
+        "permaProtoHalf",
+        "permaProtoQuarter",
+        "permaProtoMint",
+        "permaProtoSmall",
+        "permaProtoHat"
+      ],
+      "title": "Adafruit Perma-Proto PCB",
+      "source_url": "https://github.com/adafruit/Adafruit-Perma-Proto-PCB",
+      "attribution": "Based on \"Adafruit Perma-Proto PCB\" by Limor Fried/Ladyada for Adafruit Industries, CC BY-SA 3.0, changed. This drawing is available under CC BY-SA 3.0 as well",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Outline, holes, copper and print follow the board file. The HAT follows https://github.com/adafruit/Adafruit-Perma-Proto-HAT-PCB.",
+      "evidence": "docs/licensing/evidence/hardware-perma-proto.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-bq25185",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-3.0",
+      "author": "Limor Fried/Ladyada for Adafruit Industries",
+      "bench_types": [
+        "bq25185"
+      ],
+      "title": "Adafruit bq25185 Charger Breakout PCB",
+      "source_url": "https://github.com/adafruit/Adafruit-bq25185-Charger-Breakout-PCB",
+      "attribution": "Based on \"Adafruit bq25185 Charger Breakout PCB\" by Limor Fried/Ladyada for Adafruit Industries, CC BY-SA 3.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-bq25185.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-sht45",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-3.0",
+      "author": "Limor Fried/Ladyada for Adafruit Industries",
+      "bench_types": [
+        "sht45"
+      ],
+      "title": "Adafruit SHT40 PCB",
+      "source_url": "https://github.com/adafruit/Adafruit-SHT40-PCB",
+      "attribution": "Based on \"Adafruit SHT40 PCB\" by Limor Fried/Ladyada for Adafruit Industries, CC BY-SA 3.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-sht45.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-ina260",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-3.0",
+      "author": "Bryan Siepert for Adafruit Industries",
+      "bench_types": [
+        "ina260"
+      ],
+      "title": "Adafruit INA260 PCB",
+      "source_url": "https://github.com/adafruit/Adafruit-INA260-PCB",
+      "attribution": "Based on \"Adafruit INA260 PCB\" by Bryan Siepert for Adafruit Industries, CC BY-SA 3.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-ina260.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-veml7700",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-3.0",
+      "author": "Kattni Rembor for Adafruit Industries",
+      "bench_types": [
+        "veml7700"
+      ],
+      "title": "Adafruit VEML7700 PCB",
+      "source_url": "https://github.com/adafruit/Adafruit-VEML7700-PCB",
+      "attribution": "Based on \"Adafruit VEML7700 PCB\" by Kattni Rembor for Adafruit Industries, CC BY-SA 3.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-veml7700.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-esp32c6devkitlipo",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CERN-OHL-S-2.0",
+      "author": "OLIMEX Ltd",
+      "bench_types": [
+        "esp32c6devkitlipo"
+      ],
+      "title": "ESP32-C6-DevKit-Lipo",
+      "source_url": "https://github.com/OLIMEX/ESP32-C6-DevKit-Lipo",
+      "attribution": "Based on \"ESP32-C6-DevKit-Lipo\" by OLIMEX Ltd, CERN-OHL-S 2.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-esp32c6devkitlipo.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    },
+    {
+      "id": "hardware-tps63070",
+      "kind": "hardware_drawing",
+      "origin": "third_party",
+      "distribution": "runtime",
+      "license": "CC-BY-SA-4.0",
+      "author": "SparkFun Electronics",
+      "bench_types": [
+        "tps63070"
+      ],
+      "title": "SparkFun Buck-Boost",
+      "source_url": "https://github.com/sparkfun/Buck-Boost",
+      "attribution": "Based on \"SparkFun Buck-Boost\" by SparkFun Electronics, CC BY-SA 4.0, changed",
+      "retrieved": "2026-12-22",
+      "modifications": "Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file.",
+      "evidence": "docs/licensing/evidence/hardware-tps63070.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-22",
+        "basis": "The licence stands in the repository of the maker."
+      }
+    }
+  ]
+}

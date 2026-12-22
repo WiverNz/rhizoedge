@@ -49,7 +49,11 @@ jobs:
           ./scripts/release.sh --check
           python3 scripts/test_release.py
           python3 scripts/test_firmware_size.py
+          python3 scripts/test_assets.py
           ./scripts/test-node-accounts.sh
+      # Every graphic file needs a registered source and an allowed licence.
+      - name: Check the licences of pictures and fonts
+        run: ./scripts/assets.py
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck
 

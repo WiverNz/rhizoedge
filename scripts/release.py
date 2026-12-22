@@ -165,6 +165,7 @@ def main():
     for path, content in changes.items():
         path.write_text(content, encoding="utf-8", newline="\n")
     metadata(target, target)
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets.py")], check=True)
     git("diff", "--check")
     if set(git("diff", "--name-only", "HEAD").splitlines()) != {p.as_posix() for p in changes}:
         raise ValueError("Unexpected changed paths, commit skipped")

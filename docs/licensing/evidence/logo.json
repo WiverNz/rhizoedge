@@ -1,0 +1,16 @@
+{
+  "files": [
+    "icon.png",
+    "preview.png"
+  ],
+  "content_credentials": "Both files carry a signed C2PA manifest: softwareAgent gpt-image 2.0, digitalSourceType trainedAlgorithmicMedia, created 2026-08-26. Do not strip it.",
+  "terms": {
+    "url": [
+      "https://openai.com/policies/row-terms-of-use/",
+      "https://openai.com/policies/eu-terms-of-use/"
+    ],
+    "retrieved": "2026-12-22",
+    "text": "As between you and OpenAI, and to the extent permitted by applicable law, you (a) retain your ownership rights in Input and (b) own the Output. We hereby assign to you all our right, title, and interest, if any, in and to Output. [...] output may not be unique and other users may receive similar output from our Services."
+  },
+  "limits": "Whether a generated picture is protected by copyright at all depends on the country. The terms promise no uniqueness. A trademark search was not made."
+}

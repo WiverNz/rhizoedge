@@ -1,6 +1,6 @@
 # Rhizo Edge - Documentation Index
 
-Terms: [glossary](glossary.md).
+Terms: [glossary](glossary.md). Pictures, icons and fonts: [licences](licensing/README.md).
 
 See the [Node extensibility assessment](NODE_EXTENSIBILITY.md) for adapter boundaries, a worked soil probe example, cross-platform (Linux and Windows) module development and the future plugin path.
 

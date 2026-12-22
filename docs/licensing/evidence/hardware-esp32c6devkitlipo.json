@@ -1,0 +1,7 @@
+{
+  "source_url": "https://github.com/OLIMEX/ESP32-C6-DevKit-Lipo",
+  "retrieved": "2026-12-22",
+  "license_url": "https://ohwr.org/cern_ohl_s_v2.txt",
+  "text": "Hardware is released under CERN Open Hardware Licence Version 2 - Strongly Reciprocal",
+  "used": "Only the outline and the positions of holes and connectors follow the board file."
+}

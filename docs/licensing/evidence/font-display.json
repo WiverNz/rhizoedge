@@ -1,0 +1,8 @@
+{
+  "crate": "embedded-graphics 0.8.2",
+  "file": "fonts/src/README.md",
+  "text": "This directory contains public domain fonts from the xorg project: https://gitlab.freedesktop.org/xorg/font/misc-misc/-/tree/master",
+  "source_url": "https://github.com/embedded-graphics/embedded-graphics/tree/master/fonts",
+  "license_url": "https://gitlab.freedesktop.org/xorg/font/misc-misc/-/tree/master",
+  "crate_license": "MIT OR Apache-2.0"
+}

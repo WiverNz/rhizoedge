@@ -419,7 +419,6 @@ def names_and_settings(p):
 
 def pump(p):
     page = p.page
-    page.on("dialog", lambda d: d.accept())
     pump_page = "hardware/nodes/node-pump/components/pump-0"
     p.go(pump_page)
     expect(page.locator(".pump")).to_contain_text("Do not connect a real pump yet")
@@ -553,6 +552,8 @@ def plants(p):
             page.locator(".item.species").first.click()
             expect(form.locator("input").nth(1)).to_have_value("Ocimum basilicum")
             expect(page.locator(".new-plant-form")).to_contain_text("Basil")
+            credit = page.locator(".new-plant-form figcaption a")
+            assert credit.count() == 2 and all("https://" in a.get_attribute("href") for a in credit.all()), "photo credit"
         else:
             page.locator(".item.species.own").click()
             expect(form.locator("input").nth(1)).to_have_value("")
@@ -624,6 +625,9 @@ def plants(p):
     expect(page.locator("#zone")).to_have_count(1)
     expect(page.locator("#storage")).to_be_visible()
     system = page.locator(".system")
+    system.locator(".licenses summary").click()
+    assert system.locator(".licenses li").count() >= 30, "licences"
+    assert all(i.locator("a").count() == 2 for i in system.locator(".licenses li").all()), "source and licence"
     expect(system).to_contain_text("Protocol version")
     status = api("GET", "/hub/status")
     expect(system).to_contain_text(status["build"]["version"])
@@ -742,6 +746,8 @@ def activity(p):
     rows.first.locator("summary").click()
     expect(rows.first.locator("pre")).to_be_visible()
     page.locator("#log-kind").select_option("user")
+    # The first row can be a user's before the filter answers.
+    expect(page.locator(".log .who:not(.user)")).to_have_count(0)
     expect(rows.first.locator(".who")).to_have_class(re.compile("user"))
     assert set(page.locator(".log .who").all_inner_texts()) == {page.locator(".log .who").first.inner_text()}
     page.locator("#log-kind").select_option("")
@@ -854,6 +860,7 @@ def main():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if "panicked" in m.text else None)
+        page.on("dialog", lambda d: d.accept())
         page.goto(UI)
         page.evaluate("localStorage.setItem('rhizo-ui-refresh', '5')")
         page.reload()

@@ -14,3 +14,9 @@ deploy/artifacts/
 local/
 **/target/
 **/.embuild/
+
+# Not part of the host workspace. The interface has its own ignore file.
+# Every changed file in the context makes a new cache layer of the whole context.
+ui/
+docs/assets/
+docs/vendor/

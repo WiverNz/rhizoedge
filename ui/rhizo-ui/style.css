@@ -497,6 +497,10 @@ a.spot:hover { background: var(--note-wash) }
 .thumb { width: 44px; height: 44px }
 .none { display: grid; place-items: center; color: var(--muted); background: var(--note-wash); font-size: 30px }
 .none svg { width: 45%; max-width: 72px; fill: none; stroke: currentColor; stroke-width: 1.2 }
+figure { flex: none; margin: 0; width: min-content }
+figcaption { margin-top: 6px; min-width: 100%; font-size: 12px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere }
+.licenses ul { padding-left: 18px; overflow-wrap: anywhere }
+.licenses h4 { margin: 12px 0 4px }
 .species .shot { height: 150px; padding: 0; object-fit: cover }
 :is(.identity, .new-plant-form) .large { width: 180px; height: 180px; padding: 0; object-fit: cover }
 .about { display: flex; flex-wrap: wrap; gap: 14px 22px }

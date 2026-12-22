@@ -12,6 +12,7 @@ RUN curl -fsSL --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/d
 WORKDIR /app/ui/rhizo-ui
 COPY Cargo.toml /app/Cargo.toml
 COPY crates/build-info/ /app/crates/build-info/
+COPY docs/licensing/assets.json /app/docs/licensing/assets.json
 COPY ui/rhizo-ui/Cargo.toml ui/rhizo-ui/Cargo.lock ui/rhizo-ui/Trunk.toml ui/rhizo-ui/index.html ui/rhizo-ui/style.css ui/rhizo-ui/build.rs ./
 COPY ui/rhizo-ui/src/ src/
 COPY ui/rhizo-ui/plants/ plants/

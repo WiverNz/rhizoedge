@@ -845,4 +845,7 @@ Rights granted by GitHub's Terms of Service for viewing and forking through
 GitHub are unaffected, and third-party dependencies remain governed by their own
 licences.
 
+Pictures, fonts and documents of others are listed with their licences in
+[THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md).
+
 Full terms: [LICENSE](LICENSE).
