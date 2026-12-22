@@ -1,0 +1,723 @@
+//! The connected device loop: MQTT v1 over Wi-Fi, with every decision made in
+//! `rhizo-node-app`.
+//!
+//! This is the always-on path of the ESP image's `run.rs`, written for one
+//! async executor. What it does not do, and why that is the conservative
+//! direction, is listed in the crate README:
+//!
+//! * no autonomous watering while isolated - an offline policy is not applied,
+//!   so the status never claims one;
+//! * no battery mode and no deep sleep - the status always reports
+//!   `always_on`;
+//! * readings taken while the broker is unreachable are kept in the same
+//!   bounded telemetry ring as on the ESP image.
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::net::Ipv4Addr;
+use core::num::NonZero;
+use core::str::FromStr;
+
+use embassy_futures::select::{Either, select};
+use embassy_net::Stack;
+use embassy_net::dns::DnsQueryType;
+use embassy_net::tcp::TcpSocket;
+use embassy_time::{Duration, Timer};
+use rhizo_mqtt_contract::payload::{
+    CalibrateCommand, CommandOrigin, CommandResult, CommandResultAck, DeviceCapabilities,
+    DeviceConfig, DeviceStatus, DeviceStatusValue, EdgeTime, EventAck, LightCommand, PowerMode,
+    PowerStatus, TelemetryBatch, WaterCommand,
+};
+use rhizo_mqtt_contract::{DeviceId, Envelope, MessageKind, Topic, UtcMillis};
+use rhizo_node_app::clock::{ClockAt, EdgeClock};
+use rhizo_node_app::command::{GateInputs, ResultOutcome, handle_water};
+use rhizo_node_app::display::{Glance, PumpGlance, StatusDisplay};
+use rhizo_node_app::env::EnvSensors;
+use rhizo_node_app::flash_store::SlotStore;
+use rhizo_node_app::inputs::Contacts;
+use rhizo_node_app::lights::LightBank;
+use rhizo_node_app::persist::{BootIdentity, PersistedState};
+use rhizo_node_app::ports::{I2cBus, NvsStore, Pump};
+use rhizo_node_app::sensors::{SharedBus, SoilAdapters};
+use rhizo_node_app::telemetry::TelemetryRing;
+use rhizo_node_app::{config, identity, telemetry};
+use rust_mqtt::Bytes;
+use rust_mqtt::buffer::AllocBuffer;
+use rust_mqtt::client::Client;
+use rust_mqtt::client::event::Event;
+use rust_mqtt::client::options::{
+    ConnectOptions, PublicationOptions, SubscriptionOptions, TopicReference, WillOptions,
+};
+use rust_mqtt::config::KeepAlive;
+use rust_mqtt::types::{MqttBinary, MqttString, TopicFilter, TopicName};
+
+use crate::hw::{self, ARMING, HwRng, StateFlash, monotonic_ms};
+
+/// Housekeeping cadence.
+const TICK_MS: u64 = 250;
+/// MQTT keep-alive. A dose blocks the loop for at most 20 s.
+const KEEP_ALIVE_S: u16 = 60;
+/// PINGREQ cadence, well inside the keep-alive.
+const PING_MS: u64 = 20_000;
+
+/// Everything the loop owns.
+pub struct Node {
+    /// Persisted state.
+    pub state: PersistedState,
+    /// Durable storage.
+    pub nvs: SlotStore<StateFlash>,
+    /// The pump.
+    pub pump: hw::ServoPump,
+    /// Contact levels.
+    pub contacts: alloc::rc::Rc<dyn Fn() -> Contacts>,
+    /// This boot's identity.
+    pub identity: BootIdentity,
+    /// The device's own id.
+    pub device_id: DeviceId,
+    /// Randomness for identifiers.
+    pub rng: HwRng,
+    /// Soil adapters.
+    pub soil: SoilAdapters,
+    /// Environment and power sensors.
+    pub env: EnvSensors,
+    /// Light channels.
+    pub lights: LightBank,
+    /// The I2C bus, when a sensor on it is provisioned.
+    pub i2c: Option<Box<dyn I2cBus>>,
+    /// The RS485 bus, shared with the soil adapters.
+    pub modbus: Option<SharedBus>,
+    /// The edge clock.
+    pub clock: EdgeClock,
+    /// Readings not yet published.
+    pub ring: TelemetryRing,
+    /// When the last pump run ended.
+    pub last_run_end_ms: Option<u64>,
+    /// The status display.
+    pub display: StatusDisplay,
+    /// The last valid batch, for the display.
+    pub last_batch: Option<TelemetryBatch>,
+    /// The last Wi-Fi RSSI read.
+    pub rssi_dbm: Option<i16>,
+    /// Heap still free, read by the status.
+    pub free_heap: fn() -> usize,
+}
+
+type Mqtt<'n, 'b> = Client<'static, 'b, TcpSocket<'n>, AllocBuffer, 1, 4, 16, 0, 0, 0, 0>;
+
+/// Why a session ended.
+#[derive(Debug)]
+pub enum SessionError {
+    /// DNS or address parsing failed.
+    Resolve,
+    /// The TCP connection failed.
+    Connect,
+    /// The broker refused or dropped the session.
+    Mqtt,
+}
+
+/// `mqtt://host:port`, `host:port` or `host`.
+fn host_port(raw: &str) -> (&str, u16) {
+    let raw = raw.split_once("://").map_or(raw, |(_, rest)| rest);
+    match raw.rsplit_once(':') {
+        Some((host, port)) => (host, port.parse().unwrap_or(1883)),
+        None => (raw, 1883),
+    }
+}
+
+/// A topic string the client accepts.
+fn topic_name(topic: &str) -> Option<TopicName<'_>> {
+    TopicName::new(MqttString::try_from(topic).ok()?)
+}
+
+/// Only status, config and policy are retained (protocol §3).
+fn retain_for(topic: &Topic) -> bool {
+    matches!(
+        topic,
+        Topic::Status(_) | Topic::Config(_) | Topic::Policy(_)
+    )
+}
+
+impl Node {
+    /// Redraws the display when due. Never fails the loop.
+    pub fn refresh_display(&mut self, online: bool, now_mono: u64) {
+        if !self.display.configured() {
+            return;
+        }
+        let pump = if self.pump.is_faulted() {
+            PumpGlance::Faulted
+        } else if ARMING.is_armed() && self.state.config.is_some_and(|c| c.pump.enabled) {
+            PumpGlance::Ready
+        } else {
+            PumpGlance::Disarmed
+        };
+        let device_id = self.device_id.to_string();
+        let glance = Glance {
+            device_id: &device_id,
+            online,
+            clock_synced: self.clock.is_synced(now_mono),
+            pump,
+            batch: self.last_batch.as_ref(),
+        };
+        // Reborrowed in a closure so the object lifetime can shorten.
+        #[allow(clippy::option_as_ref_deref)]
+        let i2c = self
+            .i2c
+            .as_mut()
+            .map(|bus| -> &mut dyn I2cBus { &mut **bus });
+        let failures = self.display.failures();
+        self.display.tick(i2c, now_mono, &glance);
+        if self.display.failures() > failures {
+            log::warn!("status display did not respond; retrying later");
+        }
+    }
+
+    /// Reads one batch from what is fitted; the one place the sensor set is
+    /// assembled.
+    pub fn read_batch(&mut self, now_mono: u64) -> Option<TelemetryBatch> {
+        let mut batch = TelemetryBatch {
+            batch_id: uuid::Uuid::from_u64_pair(now_mono, self.identity.boot_generation),
+            samples: Vec::new(),
+            age_ms: None,
+        };
+        let contacts = (self.contacts)();
+        self.state
+            .provisioning
+            .water_inputs
+            .append(contacts, &mut batch);
+        let soil_errors = self.soil.sample(&mut batch);
+        rhizo_node_app::inputs::append_tank_high(
+            self.state.provisioning.peripherals.tank_high,
+            contacts,
+            &mut batch,
+        );
+        {
+            let mut modbus = self.modbus.as_ref().map(|bus| bus.borrow_mut());
+            let exchange = modbus
+                .as_mut()
+                .map(|bus| -> &mut rhizo_node_app::sensors::Exchange { &mut ***bus });
+            #[allow(clippy::option_as_ref_deref)]
+            let i2c = self
+                .i2c
+                .as_mut()
+                .map(|bus| -> &mut dyn I2cBus { &mut **bus });
+            self.env.sample(i2c, exchange, &mut batch);
+        }
+        self.lights.append(&mut batch);
+        if soil_errors.total() > 0 {
+            log::warn!("soil sensor errors this cycle: {soil_errors:?}");
+        }
+        if batch.validate().is_ok() {
+            self.last_batch = Some(batch.clone());
+            Some(batch)
+        } else {
+            None
+        }
+    }
+
+    fn envelope<T>(&mut self, kind: MessageKind, now_mono: u64, data: T) -> Envelope<T> {
+        let now_ms = self.clock.now_ms_at(now_mono).map(UtcMillis);
+        Envelope {
+            v: rhizo_mqtt_contract::PROTOCOL_VERSION,
+            kind,
+            message_id: identity::mint_message_id(now_ms, &mut self.rng),
+            device_id: self.device_id.clone(),
+            boot_id: Some(self.identity.boot_id),
+            sequence: Some(now_mono),
+            device_time_ms: now_ms,
+            clock_synced: Some(now_ms.is_some()),
+            data,
+        }
+    }
+
+    fn status(&self, now_mono: u64) -> DeviceStatus {
+        DeviceStatus {
+            boot_generation: self.identity.boot_generation,
+            status: DeviceStatusValue::Online,
+            reason: None,
+            firmware_version: Some(format!("{}-rp2350", rhizo_node_app::FIRMWARE_VERSION)),
+            protocol_version: Some(rhizo_mqtt_contract::PROTOCOL_VERSION),
+            applied_config_version: self.state.config_version,
+            uptime_ms: Some(now_mono),
+            free_heap_bytes: u32::try_from((self.free_heap)()).ok(),
+            rssi_dbm: self.rssi_dbm,
+            // Offline policies are not applied on this image (module docs).
+            applied_policy_versions: alloc::collections::BTreeMap::new(),
+            connectivity: None,
+            power: Some(Box::new(PowerStatus {
+                mode: PowerMode::AlwaysOn,
+                wake_interval_seconds: None,
+                expected_wake_ms: None,
+                wake_reason: None,
+                battery_mv: None,
+                awake_ms: Some(now_mono),
+                cycle: None,
+            })),
+            capabilities: DeviceCapabilities {
+                sensors: {
+                    let mut sensors = self.soil.capabilities();
+                    sensors.extend(self.state.provisioning.water_inputs.sensors());
+                    sensors.extend(rhizo_node_app::inputs::tank_high_sensor(
+                        self.state.provisioning.peripherals.tank_high,
+                    ));
+                    sensors.extend(self.env.capabilities());
+                    sensors.extend(self.lights.sensors());
+                    sensors
+                },
+                actuators: {
+                    let mut actuators = self
+                        .state
+                        .provisioning
+                        .water_inputs
+                        .actuators(!self.pump.is_faulted());
+                    actuators.extend(self.lights.actuators());
+                    actuators
+                },
+            },
+            limits: Some(rhizo_node_app::reported_limits()),
+        }
+    }
+
+    fn gate_inputs(&self, now_mono: u64) -> GateInputs {
+        let config = self.state.config;
+        let contacts = (self.contacts)();
+        let at = ClockAt::capture(&self.clock, now_mono);
+        let now_ms = rhizo_node_app::ports::Clock::now_ms(&at);
+        GateInputs {
+            clock_synced: now_ms.is_some(),
+            now_ms: UtcMillis(now_ms.unwrap_or(0)),
+            // Unfitted inputs stay unknown, and the shared gate refuses unknown.
+            leak: self.state.provisioning.water_inputs.leak(contacts),
+            tank_percent: self.state.provisioning.water_inputs.tank_percent(contacts),
+            tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
+            pump_enabled: config.is_some_and(|c| c.pump.enabled) && ARMING.is_armed(),
+            pump_faulted: self.pump.is_faulted(),
+            pump_ml_per_second: config.map_or(0.0, |c| c.pump.ml_per_second),
+            cooldown_remaining_ms: self.last_run_end_ms.map_or(0, |ended| {
+                config
+                    .and_then(|c| c.pump.cooldown_seconds)
+                    .map_or(0, |s| u64::from(s) * 1000)
+                    .saturating_sub(now_mono.saturating_sub(ended))
+            }),
+        }
+    }
+}
+
+/// Resolves the broker.
+async fn resolve(stack: Stack<'static>, host: &str) -> Result<Ipv4Addr, SessionError> {
+    if let Ok(address) = Ipv4Addr::from_str(host) {
+        return Ok(address);
+    }
+    let found = stack
+        .dns_query(host, DnsQueryType::A)
+        .await
+        .map_err(|_| SessionError::Resolve)?;
+    match found.first() {
+        Some(embassy_net::IpAddress::Ipv4(address)) => Ok(*address),
+        _ => Err(SessionError::Resolve),
+    }
+}
+
+/// One inbound message, copied out of the client's buffer.
+struct Inbound {
+    topic: String,
+    payload: Vec<u8>,
+}
+
+fn take_publish(event: Event<'_, 0, 0>, inbox: &mut Vec<Inbound>) -> Result<(), SessionError> {
+    if let Event::Publish(publish) = event {
+        let topic = match &publish.topic {
+            TopicReference::Name(name) | TopicReference::Mapping(name, _) => {
+                let text: &MqttString<'_> = name.as_ref();
+                let text: &str = text.as_ref();
+                text.to_string()
+            }
+            TopicReference::Alias(_) => return Ok(()),
+        };
+        inbox.push(Inbound {
+            topic,
+            payload: publish.message.to_vec(),
+        });
+    }
+    Ok(())
+}
+
+/// Publishes with the retention and QoS the topic requires.
+async fn send<T: serde::Serialize>(
+    client: &mut Mqtt<'_, '_>,
+    topic: &Topic,
+    envelope: &Envelope<T>,
+) -> Result<(), SessionError> {
+    let Ok(payload) = envelope.to_json() else {
+        log::error!("failed to encode a {:?} payload", envelope.kind);
+        return Ok(());
+    };
+    let name = topic.as_string();
+    let name = topic_name(&name).ok_or(SessionError::Mqtt)?;
+    let mut options = PublicationOptions::new(TopicReference::Name(name)).at_least_once();
+    if retain_for(topic) {
+        options = options.retain();
+    }
+    client
+        .publish(&options, Bytes::from(payload.as_bytes()))
+        .await
+        .map(|_| ())
+        .map_err(|error| {
+            log::warn!("publish to {topic:?} failed: {error:?}");
+            SessionError::Mqtt
+        })
+}
+
+/// Runs one broker session until it ends.
+#[allow(clippy::too_many_lines)]
+pub async fn session(
+    node: &mut Node,
+    stack: Stack<'static>,
+    host: &str,
+    user: Option<&str>,
+    pass: Option<&str>,
+) -> Result<(), SessionError> {
+    let (host, port) = host_port(host);
+    let address = resolve(stack, host).await?;
+    let mut rx = [0u8; 4096];
+    let mut tx = [0u8; 4096];
+    let mut socket = TcpSocket::new(stack, &mut rx, &mut tx);
+    socket.set_timeout(Some(Duration::from_secs(u64::from(KEEP_ALIVE_S) * 2)));
+    socket.connect((address, port)).await.map_err(|error| {
+        log::warn!("broker {host}:{port} unreachable: {error:?}");
+        SessionError::Connect
+    })?;
+
+    let will_topic = Topic::Status(node.device_id.clone()).as_string();
+    let will_payload =
+        rhizo_node_app::will::last_will_payload(&node.device_id, node.identity, &mut node.rng);
+    let mut buffer = AllocBuffer;
+    let mut client: Mqtt<'_, '_> = Client::new(&mut buffer);
+    let mut options = ConnectOptions::new()
+        .clean_start()
+        .keep_alive(KeepAlive::Seconds(
+            NonZero::new(KEEP_ALIVE_S).unwrap_or(NonZero::<u16>::MIN),
+        ))
+        .will(
+            WillOptions::new(
+                topic_name(&will_topic).ok_or(SessionError::Mqtt)?,
+                MqttBinary::try_from(will_payload.as_bytes()).map_err(|_| SessionError::Mqtt)?,
+            )
+            .at_least_once()
+            .retain(),
+        );
+    if let Some(user) = user {
+        options = options.user_name(MqttString::try_from(user).map_err(|_| SessionError::Mqtt)?);
+    }
+    if let Some(pass) = pass {
+        options = options.password(MqttBinary::try_from(pass).map_err(|_| SessionError::Mqtt)?);
+    }
+    let client_id = node.device_id.to_string();
+    client
+        .connect(
+            socket,
+            &options,
+            Some(MqttString::try_from(client_id.as_str()).map_err(|_| SessionError::Mqtt)?),
+        )
+        .await
+        .map_err(|error| {
+            log::warn!("mqtt connect refused: {error:?}");
+            SessionError::Mqtt
+        })?;
+    log::info!("mqtt session up");
+
+    let mut inbox: Vec<Inbound> = Vec::new();
+    for topic in Topic::device_subscriptions(&node.device_id) {
+        let filter = MqttString::try_from(topic.as_str()).map_err(|_| SessionError::Mqtt)?;
+        let filter = TopicFilter::new(filter).ok_or(SessionError::Mqtt)?;
+        client
+            .subscribe(filter, &SubscriptionOptions::new().at_least_once())
+            .await
+            .map_err(|_| SessionError::Mqtt)?;
+        // Retained configuration can arrive before the SUBACK: keep it.
+        loop {
+            match client.poll().await.map_err(|_| SessionError::Mqtt)? {
+                Event::Suback(_) => break,
+                other => take_publish(other, &mut inbox)?,
+            }
+        }
+        log::info!("subscribed {topic}");
+    }
+
+    let now = monotonic_ms();
+    let status = node.status(now);
+    let envelope = node.envelope(MessageKind::DeviceStatus, now, status);
+    send(
+        &mut client,
+        &Topic::Status(node.device_id.clone()),
+        &envelope,
+    )
+    .await?;
+
+    let interval_ms = || u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
+    let mut next_telemetry_ms = node.ring.next_due(interval_ms());
+    let mut telemetry_cycles: u32 = 0;
+    let mut last_unsynced_status_ms = 0u64;
+    let mut last_ping_ms = monotonic_ms();
+
+    loop {
+        match select(client.poll_header(), Timer::after_millis(TICK_MS)).await {
+            Either::First(Ok(header)) => {
+                let event = client.poll_body(header).await.map_err(|error| {
+                    log::warn!("mqtt session dropped: {error:?}");
+                    SessionError::Mqtt
+                })?;
+                take_publish(event, &mut inbox)?;
+            }
+            Either::First(Err(error)) => {
+                log::warn!("mqtt session dropped: {error:?}");
+                return Err(SessionError::Mqtt);
+            }
+            Either::Second(()) => {}
+        }
+        let now_mono = monotonic_ms();
+        node.lights.tick(now_mono);
+        node.refresh_display(true, now_mono);
+
+        for message in core::mem::take(&mut inbox) {
+            dispatch(node, &mut client, &message, now_mono).await?;
+        }
+
+        let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
+        if now_mono >= next_telemetry_ms {
+            next_telemetry_ms = now_mono.saturating_add(interval);
+            if let Some(batch) = node.read_batch(now_mono) {
+                node.ring.push(batch, now_mono);
+            }
+            for batch in node.ring.drain(now_mono) {
+                let envelope = node.envelope(MessageKind::TelemetryBatch, now_mono, batch);
+                send(
+                    &mut client,
+                    &Topic::Telemetry(node.device_id.clone()),
+                    &envelope,
+                )
+                .await?;
+            }
+            telemetry_cycles = telemetry_cycles.wrapping_add(1);
+            if telemetry_cycles.is_multiple_of(telemetry::STATUS_HEARTBEAT_INTERVALS) {
+                publish_status(node, &mut client, now_mono).await?;
+            }
+        }
+
+        // Protocol §5.12: while unsynchronised the retained status is the
+        // request for `edge.time`, at most once a minute.
+        if !node.clock.is_synced(now_mono)
+            && now_mono.saturating_sub(last_unsynced_status_ms)
+                >= telemetry::UNSYNCED_STATUS_REPUBLISH_MS
+        {
+            last_unsynced_status_ms = now_mono;
+            publish_status(node, &mut client, now_mono).await?;
+        }
+
+        let due: Vec<CommandResult> = node
+            .state
+            .pending_results
+            .due(now_mono)
+            .into_iter()
+            .cloned()
+            .collect();
+        for result in due {
+            publish_result(node, &mut client, &result, now_mono).await?;
+        }
+
+        if now_mono.saturating_sub(last_ping_ms) >= PING_MS {
+            last_ping_ms = now_mono;
+            client.ping().await.map_err(|_| SessionError::Mqtt)?;
+        }
+    }
+}
+
+async fn publish_status(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    let status = node.status(now_mono);
+    let envelope = node.envelope(MessageKind::DeviceStatus, now_mono, status);
+    send(client, &Topic::Status(node.device_id.clone()), &envelope).await
+}
+
+async fn publish_result(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    result: &CommandResult,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    let envelope = node.envelope(MessageKind::CommandResult, now_mono, result.clone());
+    send(
+        client,
+        &Topic::CommandResult(node.device_id.clone()),
+        &envelope,
+    )
+    .await?;
+    node.state
+        .pending_results
+        .mark_published(result.command_id, now_mono);
+    let _ = node.nvs.store(&node.state);
+    Ok(())
+}
+
+/// Handles one water dose end to end: the gate, the pump and the result.
+async fn run_water(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    command: &WaterCommand,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    let inputs = node.gate_inputs(now_mono);
+    let started = monotonic_ms();
+    let handled = handle_water(
+        &mut node.state,
+        &mut node.nvs,
+        &mut node.pump,
+        command,
+        &inputs,
+    );
+    if handled.actuated {
+        node.last_run_end_ms = Some(monotonic_ms());
+    }
+    log::info!(
+        "water: {:?} {:?} ran={} took_ms={}",
+        handled.result.status,
+        handled.result.reason,
+        handled.actuated,
+        monotonic_ms().saturating_sub(started)
+    );
+    if handled.saturation_raised {
+        log::error!(
+            "pending-result ledger saturated: actuation refused until results are acknowledged"
+        );
+    }
+    publish_result(node, client, &handled.result, monotonic_ms()).await
+}
+
+async fn dispatch(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    message: &Inbound,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    let topic = match Topic::parse(&message.topic) {
+        Ok(topic) if topic.device_id() == &node.device_id => topic,
+        _ => {
+            log::warn!("ignoring {}", message.topic);
+            return Ok(());
+        }
+    };
+    let payload = message.payload.as_slice();
+    match topic {
+        Topic::Time(_) => {
+            if let Ok(envelope) = Envelope::<EdgeTime>::from_json(payload) {
+                let was_synced = node.clock.is_synced(now_mono);
+                if node.clock.apply(envelope.data.edge_time_ms, now_mono) {
+                    log::info!("clock synchronised from the edge");
+                    if !was_synced {
+                        publish_status(node, client, now_mono).await?;
+                    }
+                }
+            }
+        }
+        Topic::Config(_) => {
+            if let Ok(envelope) = Envelope::<DeviceConfig>::from_json(payload) {
+                let outcome = config::apply(&mut node.state, &envelope.data);
+                if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
+                    ARMING.applied(&envelope.data);
+                }
+                log::info!("config: {outcome:?}; pump armed: {}", ARMING.is_armed());
+                let _ = node.nvs.store(&node.state);
+                publish_status(node, client, now_mono).await?;
+            }
+        }
+        Topic::Policy(_) => {
+            log::warn!("offline policy received; this image does not run offline policies");
+        }
+        Topic::CommandWater(_) => {
+            if let Ok(envelope) = Envelope::<WaterCommand>::from_json(payload) {
+                run_water(node, client, &envelope.data, now_mono).await?;
+            }
+        }
+        Topic::CommandCalibrate(_) => {
+            if let Ok(envelope) = Envelope::<CalibrateCommand>::from_json(payload) {
+                let rate = node.state.config.map_or(0.0, |c| c.pump.ml_per_second);
+                match rhizo_node_app::command::calibration_dose(&envelope.data, rate) {
+                    Ok(dose) => run_water(node, client, &dose, now_mono).await?,
+                    Err(reason) => {
+                        let result = rhizo_node_app::command::result_for(
+                            envelope.data.command_id,
+                            0.0,
+                            node.state.daily.delivered_ml,
+                            CommandOrigin::EdgeCommand,
+                            ResultOutcome::Rejected(reason),
+                        );
+                        publish_result(node, client, &result, now_mono).await?;
+                    }
+                }
+            }
+        }
+        Topic::CommandResultAck(_) => {
+            if let Ok(envelope) = Envelope::<CommandResultAck>::from_json(payload) {
+                if rhizo_node_app::command::acknowledge_result(
+                    &mut node.state,
+                    envelope.data.command_id,
+                ) {
+                    log::info!("pending-result ledger recovered; actuation permitted again");
+                }
+                let _ = node.nvs.store(&node.state);
+            }
+        }
+        Topic::EventsAck(_) => {
+            if let Ok(envelope) = Envelope::<EventAck>::from_json(payload) {
+                let outcome = node.state.buffer.acknowledge(
+                    envelope.data.boot_id,
+                    node.identity.boot_id,
+                    envelope.data.through_device_seq,
+                );
+                log::info!("event.ack: {outcome:?}");
+                let _ = node.nvs.store(&node.state);
+            }
+        }
+        Topic::CommandTare(_) => log::info!("tare received; no scale fitted"),
+        // Lights are not irrigation: no gate, no pump, no ledger.
+        Topic::CommandLight(_) => {
+            if let Ok(envelope) = Envelope::<LightCommand>::from_json(payload) {
+                let at = ClockAt::capture(&node.clock, now_mono);
+                let wall = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
+                match node.lights.handle(&envelope.data, wall, now_mono) {
+                    Ok(level) => {
+                        log::info!("light {}: {level}%", envelope.data.actuator_id.as_str())
+                    }
+                    Err(refusal) => log::warn!(
+                        "light {} refused: {refusal:?}",
+                        envelope.data.actuator_id.as_str()
+                    ),
+                }
+            }
+        }
+        Topic::Telemetry(_)
+        | Topic::Actuator(_)
+        | Topic::Events(_)
+        | Topic::Status(_)
+        | Topic::CommandResult(_) => {}
+    }
+    Ok(())
+}
+
+/// Readings while the broker is out of reach, buffered with their age.
+pub fn sample_offline(node: &mut Node, next_due_ms: &mut u64) {
+    let now = monotonic_ms();
+    node.lights.tick(now);
+    node.refresh_display(false, now);
+    let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
+    if now >= *next_due_ms {
+        *next_due_ms = now.saturating_add(interval);
+        if let Some(batch) = node.read_batch(now) {
+            node.ring.push(batch, now);
+        }
+    }
+}

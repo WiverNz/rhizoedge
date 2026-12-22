@@ -292,6 +292,8 @@ fn main() {
     );
     log::info!("power mode {:?}, {:?}", cycle.mode(), wake.report());
     let mut ring = rhizo_node_app::telemetry::TelemetryRing::new();
+    let mut display = rhizo_node_app::display::StatusDisplay::new(peripherals.oled);
+    let mut last_batch = None;
     let mut driver = rhizo_node_app::isolation::IsolationDriver::new();
     let mut attempt = 0u32;
 
@@ -348,6 +350,8 @@ fn main() {
             i2c: i2c.as_deref_mut(),
             modbus: bus.clone(),
             wake: &mut wake,
+            display: &mut display,
+            last_batch: &mut last_batch,
         };
         // A battery device stops trying when its time to reach the edge is
         // spent; a backoff must not outlast that.

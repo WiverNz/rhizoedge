@@ -83,6 +83,10 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub modbus: Option<rhizo_node_app::sensors::SharedBus>,
     /// What this wake has done so far, for the status and the decision to sleep.
     pub wake: &'a mut WakeWork,
+    /// The optional status display; monitoring only.
+    pub display: &'a mut rhizo_node_app::display::StatusDisplay,
+    /// The last valid batch, for the display.
+    pub last_batch: &'a mut Option<TelemetryBatch>,
 }
 
 /// Why [`serve`] returned.
@@ -120,6 +124,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         watchdog.feed();
         let now_mono = monotonic_ms();
         context.lights.tick(now_mono);
+        refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
 
         for event in session.drain() {
@@ -291,6 +296,7 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
         let now_mono = monotonic_ms();
         // A lease ends whether or not the edge is reachable.
         context.lights.tick(now_mono);
+        refresh_display(context, false, clock.is_synced(now_mono), now_mono);
         if now_mono.saturating_sub(started) >= for_ms {
             return;
         }
@@ -854,7 +860,50 @@ fn read_batch<N: NvsStore, P: Pump>(
     if errors.total() > 0 {
         log::warn!("sensor errors this cycle: {errors:?}");
     }
-    batch.validate().is_ok().then_some(batch)
+    if batch.validate().is_ok() {
+        *context.last_batch = Some(batch.clone());
+        Some(batch)
+    } else {
+        None
+    }
+}
+
+/// Redraws the status display when it is due. Never fails the loop.
+fn refresh_display<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    online: bool,
+    clock_synced: bool,
+    now_mono: u64,
+) {
+    use rhizo_node_app::display::{Glance, PumpGlance};
+    if !context.display.configured() {
+        return;
+    }
+    let pump = if context.pump.is_faulted() {
+        PumpGlance::Faulted
+    } else if pump_armed() && context.state.config.is_some_and(|c| c.pump.enabled) {
+        PumpGlance::Ready
+    } else {
+        PumpGlance::Disarmed
+    };
+    let device_id = context.device_id.to_string();
+    let glance = Glance {
+        device_id: &device_id,
+        online,
+        clock_synced,
+        pump,
+        batch: context.last_batch.as_ref(),
+    };
+    #[allow(clippy::option_as_ref_deref)]
+    let i2c = context
+        .i2c
+        .as_mut()
+        .map(|bus| -> &mut dyn rhizo_node_app::ports::I2cBus { &mut **bus });
+    let failures = context.display.failures();
+    context.display.tick(i2c, now_mono, &glance);
+    if context.display.failures() > failures {
+        log::warn!("status display did not respond; retrying later");
+    }
 }
 
 fn publish_telemetry<N: NvsStore, P: Pump>(

@@ -2,13 +2,40 @@
 
 ## Status
 
-**Proposed - 2026-12-22. Not accepted.** No `firmware/rp2350-node` crate
-exists. Two Pico 2 WH boards are ordered (see the
-[hardware inventory](../hardware/inventory.md)). What exists: `node-app` builds
-`no_std` for the RP2350 target, and the sensor, light and input logic it would
-use (env, lights, inputs) is host-tested and transport-independent. Until it is accepted,
-[ADR-007](007-esp32-rust-framework-and-toolchain.md) remains the only firmware
-framework decision.
+**Proposed - 2026-12-22. Not accepted.** A first implementation exists:
+`firmware/rp2350-node`, profile `board-pico2w`, builds and passes clippy on
+Linux and native Windows with the host toolchain pin, and CI builds it. It has
+not run on a board: two Pico 2 WH boards are ordered (see the
+[hardware inventory](../hardware/inventory.md)). Until this ADR is accepted,
+[ADR-007](007-esp32-rust-framework-and-toolchain.md) remains the only accepted
+firmware framework decision.
+
+### What the implementation chose (2026-12-22)
+
+- **Versions:** `embassy-rp` 0.10, `embassy-executor` 0.10, `embassy-net` 0.9,
+  `embassy-usb` 0.6, `cyw43` 0.7 with `cyw43-pio` 0.10, the radio firmware from
+  `cyw43-firmware` 0.1 and the Pico W NVRAM text from the Embassy repository
+  (`firmware/rp2350-node/cyw43/`, Infineon permissive binary licence).
+- **MQTT client:** `rust-mqtt` 0.6 speaking MQTT 5 to the broker, QoS 1,
+  retained status/config/policy, the shared last will
+  (`node-app::will`), clean start, keep-alive 60 s with PINGREQ every 20 s.
+  The topics and payloads are MQTT v1's, produced by the same `node-app` code.
+- **Storage:** `node-app::flash_store`, two 32 KiB slots in the last 64 KiB of
+  flash (outside the image, `memory.x`), header written last, CRC-32, no
+  rewrite of an unchanged state. Host tests cover a power cut at every byte,
+  corruption and sequence wrap-around.
+- **Heap:** 160 KiB `embedded-alloc`. Allocation failure reaches the panic
+  handler, which drives the pump line low through SIO and resets.
+- **Run guard:** the hardware watchdog, fed only from the dose's own poll with
+  a 500 ms timeout while the pump runs (8 s otherwise).
+- **Console:** USB CDC, running the shared `node-app` provisioning console.
+- **Deliberately not implemented:** offline-policy execution (a policy message
+  is logged and not applied, so the status never claims one), battery mode and
+  deep sleep (the status always reports `always_on`), and history replay.
+  Readings taken while the broker is unreachable are kept in the shared
+  telemetry ring.
+- **One executor:** a dose (at most 20 s) and a flash write block it; the radio
+  keeps its association, and the keep-alive tolerates the pause.
 
 If accepted, it adds a second firmware family next to ADR-007's ESP-IDF image.
 It changes no wire format, no Edge behavior and no shared crate.
@@ -133,8 +160,13 @@ Until then, the board runs with the virtual actuator or with no pump connected.
 
 ## Open before acceptance
 
-1. Choose the MQTT client crate and confirm it covers MQTT v1's features.
-2. Confirm the Embassy versions build with the host toolchain pin.
-3. Define the flash storage layout and check its endurance.
-4. Run the breadboard trial with the virtual actuator.
-5. Add the CI job that builds the image.
+1. ~~Choose the MQTT client crate~~ `rust-mqtt` 0.6 (above). Confirm against
+   the broker on hardware, including the last will and retained status.
+2. ~~Confirm the Embassy versions build with the host toolchain pin~~ Done,
+   Linux and Windows.
+3. ~~Define the flash storage layout~~ Done. Endurance: one erase of a 32 KiB
+   slot per changed state; measure the real write rate on the bench.
+4. Run the breadboard trial with no pump connected: flash, provisioning,
+   Wi-Fi, MQTT session, power cut during a state write.
+5. ~~Add the CI job that builds the image~~ Done (`rp2350-image`).
+6. The pre-power safety requirements above, on the delivered board.

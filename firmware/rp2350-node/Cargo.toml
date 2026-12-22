@@ -1,0 +1,66 @@
+# Raspberry Pi Pico 2 W (RP2350 + CYW43439) node image (ADR-022, Proposed).
+#
+# Its own workspace, like `esp32-node`: `firmware/` is excluded from the root
+# workspace (ADR-001). Every decision - the watering gate, limits, ledger,
+# configuration, provisioning, lights, sensors and the display - is a call into
+# `rhizo-node-app`; this crate moves bytes and time on the RP2350.
+#
+# Built on the host toolchain pin (stable `thumbv8m.main-none-eabihf`), not the
+# ESP nightly.
+
+[workspace]
+members = ["."]
+
+[package]
+name = "rp2350-node"
+description = "Rhizo Edge plant-node image for the Raspberry Pi Pico 2 W"
+version = "0.1.2"
+edition = "2024"
+license = "LicenseRef-Rhizo-Edge-Proprietary"
+rust-version = "1.100.1"
+repository = "https://github.com/wivernz/rhizoedge"
+publish = false
+
+[features]
+# Exactly one board profile per build (ADR-007 rules, kept for this family).
+board-pico2w = []
+
+[dependencies]
+rhizo-node-app = { path = "../node-app", default-features = false }
+rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
+embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
+embassy-rp = { version = "0.10.0", features = ["rp235xa", "time-driver", "critical-section-impl", "unstable-pac"] }
+embassy-time = "0.5.2"
+embassy-sync = "0.9.0"
+embassy-futures = "0.1.2"
+embassy-net = { version = "0.9.1", features = ["tcp", "dhcpv4", "dns", "proto-ipv4", "medium-ethernet"] }
+embassy-usb = "0.6"
+cyw43 = "0.7.0"
+cyw43-pio = "0.10.0"
+cyw43-firmware = { version = "0.1.0", features = ["wifi"] }
+rust-mqtt = { version = "0.6.0", default-features = false, features = ["v5", "alloc"] }
+embedded-alloc = "0.7.0"
+embedded-hal-nb = "1.0.0"
+static_cell = "2.1.1"
+cortex-m = "0.7.7"
+cortex-m-rt = "0.7.7"
+log = "0.4"
+serde = { version = "1.0.229", default-features = false }
+uuid = { version = "1.25.0", default-features = false }
+
+[profile.release]
+debug = 2
+lto = true
+opt-level = "s"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+todo = "warn"

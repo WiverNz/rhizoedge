@@ -243,6 +243,9 @@ pub struct Peripherals {
     /// See [`Self::invert_tank`].
     #[serde(default)]
     pub invert_tank_high: bool,
+    /// SH1106 status display address (0x3C or 0x3D), monitoring only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oled: Option<u8>,
 }
 
 impl Peripherals {
@@ -276,6 +279,11 @@ impl Peripherals {
                 return Err("par address is already used by a soil sensor");
             }
         }
+        if let Some(address) = self.oled
+            && !crate::display::sh1106::ADDRESSES.contains(&address)
+        {
+            return Err("oled address must be 0x3c or 0x3d");
+        }
         let mut channels: Vec<u8> = Vec::new();
         for l in &self.lights {
             if l.channel == 0
@@ -292,7 +300,7 @@ impl Peripherals {
     /// Whether anything on the I2C bus is configured.
     #[must_use]
     pub fn needs_i2c(&self) -> bool {
-        self.sht45 || self.veml7700 || !self.ina260.is_empty()
+        self.sht45 || self.veml7700 || !self.ina260.is_empty() || self.oled.is_some()
     }
 }
 

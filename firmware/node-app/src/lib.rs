@@ -89,11 +89,14 @@ pub mod awake_hold;
 pub mod boot;
 pub mod budget;
 pub mod buffer;
+pub mod clock;
 pub mod command;
 pub mod config;
 pub mod dedup;
+pub mod display;
 pub mod env;
 pub mod fakes;
+pub mod flash_store;
 pub mod identity;
 pub mod inputs;
 pub mod isolation;
@@ -111,6 +114,7 @@ pub mod sampling;
 pub mod sensors;
 pub mod telemetry;
 pub mod wake;
+pub mod will;
 
 /// The firmware version reported in `device.status`.
 pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));

@@ -183,7 +183,9 @@ until bring-up evidence exists:
   inversion.
 - `command.calibrate` executed by the firmware through the water gate
   (M11-004 software path).
-- No `rp2350-node` image yet (ADR-022).
+- SH1106 OLED status display (monitoring only) on every image.
+- `firmware/rp2350-node` for the Pico 2 WH (ADR-022, Proposed): builds on
+  Linux and Windows and in CI; never run on a board. Always-on only.
 
 ### Additional boards and hardware prototyping
 
@@ -194,10 +196,11 @@ unchanged `node-app` logic:
 
 1. **Pico 2 W breadboard trial:** a Pico 2 WH with factory-soldered headers on
    the breadboard, at 3.3 V signal level, with a virtual or indicator pump
-   output. Done: `node-app` on `no_std` with `alloc`, built for the RP2350
-   target in CI. Remaining: accept the proposed
-   [ADR-022](docs/adr/022-rp2350-firmware-family.md), then a
-   `firmware/rp2350-node` crate.
+   output. Done: `node-app` on `no_std` with `alloc`, and the
+   `firmware/rp2350-node` image (profile `board-pico2w`), built on Linux,
+   Windows and in CI (2026-12-22). Remaining: run it on the delivered board,
+   the pre-power checks, then accept or amend the proposed
+   [ADR-022](docs/adr/022-rp2350-firmware-family.md).
 2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
    ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
    available. Done: per-chip target selection and three profiles with

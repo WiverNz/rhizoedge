@@ -1,7 +1,6 @@
-//! Exercise the actual ESP wire serializer without radio hardware.
+//! Exercise the production Last Will serializer without radio hardware.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-#[path = "../../esp32-node/src/net/will.rs"]
-mod will;
+use rhizo_node_app::will;
 
 #[test]
 fn reconnect_and_reboot_wills_have_distinct_complete_envelopes() {

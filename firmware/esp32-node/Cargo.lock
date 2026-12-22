@@ -1177,6 +1177,7 @@ dependencies = [
 name = "rhizo-node-app"
 version = "0.1.2"
 dependencies = [
+ "embedded-graphics",
  "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",

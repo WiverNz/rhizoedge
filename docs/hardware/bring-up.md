@@ -68,9 +68,23 @@ Console commands are typed in the pre-network serial window
 
 ### Raspberry Pi Pico 2 WH (`rp2350w`, ordered)
 
-- No Rhizo image yet ([ADR-022](../adr/022-rp2350-firmware-family.md)). Use it
-  for the breadboard trial of wiring only, or with vendor examples.
+- Image: `firmware/rp2350-node`, `--features board-pico2w`
+  ([firmware README](../../firmware/README.md#the-raspberry-pi-pico-2-w-image-rp2350-node)).
+  Built, never run on a board.
+- Flash: hold BOOTSEL, plug USB in, `picotool load -u -v -x -t elf <elf>`
+  (install `picotool` first), or `probe-rs` with a debug probe.
+- Console: the USB serial port; `provision wifi`, `provision mqtt`, `provision
+  device-id`, `provision commit`. Expect `boot: pump at the stop pulse first`,
+  `identity ...`, `wifi up`, `mqtt session up`, then nine `subscribed` lines.
+- Check: retained `device.status` online with `firmware_version` ending
+  `-rp2350`; the last will after pulling USB; provisioning survives a reflash.
+- Pins: pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, UART0
+  GP0/GP1 (datasheet-derived; check against the board silkscreen).
 - Power: USB. 3V3(OUT) under 300 mA.
+- Uncertain: whether the RP2350 pad isolation (ISO) keeps a pin's last level
+  through a watchdog or brownout reset until firmware reconfigures it. The
+  panic handler drives the pump pin low before resetting; those resets do not.
+  Capture the pump pin through each.
 - Before any pump wiring: external pull-down on the pump pin, erratum E9
   review, scope captures (ADR-022 §Pre-power safety).
 
@@ -111,6 +125,18 @@ Console commands are typed in the pre-network serial window
 - `provision sht45 on`.
 - Expect `ambient_temperature` and `ambient_humidity` at `air`; Edge shows VPD.
 - Keep it out of the lamp's direct heat and away from the pump's water.
+
+### SH1106 OLED (`sh1106`, owned)
+
+- Supply 3.3 V at VCC; I2C on the board's bus. Check the module's own pull-ups
+  go to VCC, not 5 V.
+- `provision oled 0x3c` (or `0x3d` if the address jumper is moved), then
+  `provision commit`.
+- Expect six lines within 2 s of boot: device id, `MQTT up|down clock ok|--`,
+  soil, air, tank and leak, pump. A missing value shows `--`, never 0.
+- Unplug it while running: the node logs `status display did not respond` and
+  carries on; plug it back in and it redraws within 30 s.
+- One display per bus: the three modules share an address.
 
 ### INA260 (`ina260`, owned + ordered)
 
@@ -180,7 +206,8 @@ Console commands are typed in the pre-network serial window
 
 1. Controller on USB alone (status check, flash, console).
 2. SEN0601 path, already verified, as the reference.
-3. I2C sensors at 3.3 V: SHT45, then VEML7700, then one INA260.
+3. I2C sensors at 3.3 V: SHT45, then VEML7700, then one INA260; the OLED
+   any time after the bus works.
 4. SEN0641 readdressed on the FIT0737, then on the shared RS485 bus.
 5. Leak detector and level switches, unpowered contacts first.
 6. Pump pre-power captures, then the cup test (M11-009, M11-010).

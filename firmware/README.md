@@ -28,7 +28,7 @@ made structural rather than grep-enforced.
 
 ```bash
 cd firmware/node-app
-cargo test          # 139 tests, seconds, no board and no ESP-IDF
+cargo test          # about 240 tests, seconds, no board and no ESP-IDF
 ```
 
 This is where SAFETY-001, -002, -007, -011, -012, -013, -015, -016, -019, -020
@@ -46,6 +46,45 @@ cd firmware/node-app
 rustup target add thumbv8m.main-none-eabihf
 cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
 ```
+
+## The Raspberry Pi Pico 2 W image (`rp2350-node`)
+
+[ADR-022](../docs/adr/022-rp2350-firmware-family.md) (Proposed). Its own
+workspace on the host toolchain pin; no nightly, no ESP-IDF. Built on Linux and
+native Windows; **not yet run on a board**.
+
+```bash
+cd firmware/rp2350-node
+cargo build --release --features board-pico2w
+```
+
+The ELF is `target/thumbv8m.main-none-eabihf/release/rp2350-node`. Flash it
+with the board in BOOTSEL mode (hold BOOTSEL while plugging USB in):
+`picotool load -u -v -x -t elf <elf>`, which `cargo run --release --features
+board-pico2w` also does. With a debug probe on SWD: `probe-rs run --chip RP235x
+<elf>`. Neither tool is installed on the development machine yet.
+
+The console is the USB serial port (`/dev/ttyACM*` on Linux, a COM port on
+Windows) and takes the same `provision ...` commands as the ESP image. State
+lives in the last 64 KiB of flash, so reflashing keeps provisioning.
+
+Pins (profile `board-pico2w`, from the datasheet, not verified on a board):
+pump GP15, lights GP16 and GP17, reservoir minimum GP10, leak GP11, reservoir
+high GP12, I2C0 SDA GP4 and SCL GP5, RS485 UART0 TX GP0 and RX GP1. External
+pull-downs on GP15-GP17 are required (RP2350 erratum E9).
+
+Always-on only: the image does not execute offline policies and has no battery
+mode. Everything else on the MQTT v1 path, the watering gate included, is the
+shared `node-app` code.
+
+## The status display
+
+An SH1106 128x64 I2C OLED shows the device id, MQTT and clock state, soil
+moisture and temperature, air temperature and humidity, tank and leak state,
+and the pump state with PPFD or lux. It is monitoring only: a missing display is
+retried every 30 s and never affects the loop. Enable it with
+`provision oled 0x3c` (or `0x3d`), then `provision commit`; `provision oled
+off` disables it. It shares the I2C bus with the SHT45, VEML7700 and INA260.
 
 ---
 

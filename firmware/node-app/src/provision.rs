@@ -213,7 +213,8 @@ impl Console {
             // provision tank-high fitted|none
             // provision invert tank|leak|tank-high on|off
             Some(
-                item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"),
+                item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"
+                | "oled"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -245,7 +246,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}",
+            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}",
             onoff(p.sht45),
             onoff(p.veml7700),
             p.ina260
@@ -263,6 +264,7 @@ impl Console {
             onoff(p.invert_tank),
             onoff(p.invert_leak),
             onoff(p.invert_tank_high),
+            p.oled.map_or("off".into(), |a| format!("{a:#04x}")),
         )
     }
 
@@ -391,6 +393,16 @@ fn peripheral(
                 Some("tank-high") => p.invert_tank_high = on,
                 _ => return Err(USAGE),
             }
+        }
+        "oled" => {
+            const USAGE: &str = "oled <0x3c|0x3d>|off";
+            p.oled = match args.first().copied() {
+                Some("off") => None,
+                Some(a) => {
+                    Some(u8::from_str_radix(a.trim_start_matches("0x"), 16).map_err(|_| USAGE)?)
+                }
+                None => return Err(USAGE),
+            };
         }
         "par" => {
             p.par = match args.first().copied() {
@@ -650,6 +662,7 @@ mod tests {
             "provision light 2 on dim",
             "provision tank-high fitted",
             "provision invert tank-high on",
+            "provision oled 0x3c",
         ] {
             assert!(
                 matches!(console.handle(line, &mut state), ConsoleResponse::Staged(_)),
@@ -664,6 +677,7 @@ mod tests {
             "provision light 1 maybe",
             "provision invert pump on",
             "provision sht45",
+            "provision oled 0x44",
         ] {
             let response = console.handle(bad, &mut state);
             if bad.contains("0x41") {
@@ -682,6 +696,8 @@ mod tests {
         let p = &state.provisioning.peripherals;
         assert!(p.sht45 && p.veml7700 && p.tank_high && p.invert_tank_high && !p.invert_tank);
         assert_eq!(p.par, Some(10));
+        assert_eq!(p.oled, Some(0x3C));
+        assert!(shown.contains("oled 0x3c"), "{shown}");
         assert_eq!(p.ina260.len(), 2);
         assert_eq!(
             p.lights

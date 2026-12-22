@@ -32,7 +32,7 @@ A compilation, a simulator run or a diagram is **never** physical verification.
 | Item | Qty | Status | BW | Firmware support | Software | Physical |
 |---|---:|---|---|---|---|---|
 | Espressif ESP32-C3-DevKitM-1-N4X (ESP32-C3-MINI-1, 4 MB) | 2 | owned | `esp` MCU-01 | Reference profile `board-devkitm1`: pump, 2 light channels (GPIO10, GPIO4), tank and leak contacts, I2C (SDA 3, SCL 2), RS485 UART1 (18/19), rails 6/7. No pin left for a high-level switch | build verified, tests passed | Board #1 flashed and running with SEN0601 (M10). Pump output boot behavior: **not verified** (M11-009) |
-| Raspberry Pi Pico 2 WH, SC1634 (RP2350, CYW43439) | 2 | ordered | `rp2350w` ORDER-16 | Shared logic (`node-app`) builds `no_std` for `thumbv8m.main-none-eabihf`. **No `rp2350-node` image yet**; see [ADR-022](../adr/022-rp2350-firmware-family.md) and §Remaining work | build verified (logic only) | awaiting hardware; blocked on the RP2350 firmware crate |
+| Raspberry Pi Pico 2 WH, SC1634 (RP2350, CYW43439, headers fitted) | 2 | ordered | `rp2350w` ORDER-16 | Image `firmware/rp2350-node`, profile `board-pico2w` (Embassy, [ADR-022](../adr/022-rp2350-firmware-family.md), Proposed): pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, RS485 UART0 GP0/GP1, USB serial console, state in the last 64 KiB of flash. Always-on only: no offline policy, no deep sleep | build verified, clippy clean; shared logic tests passed | awaiting hardware. Pin map from the datasheet. Pre-power checks in ADR-022 apply |
 | DFRobot FireBeetle 2 ESP32-C6, DFR1075 (4 MB) | 1 | ordered | `esp32c6firebeetle` ORDER-17 | Profile `board-firebeetle2-esp32c6`, pin map from the vendor schematic | build verified (C6 image, clippy clean) | awaiting hardware |
 | Seeed Studio XIAO ESP32-C6, 113991254 | 1 | ordered | `esp32c6xiao` ORDER-19 | Profile `board-xiao-esp32c6`, RF switch GPIO3/14 driven low | build verified | awaiting hardware; headers must be soldered |
 | Olimex ESP32-C6-DevKit-Lipo (rev B) | 1 | ordered | `esp32c6devkitlipo` ORDER-18 | Profile `board-olimex-esp32c6-devkit-lipo` | build verified | awaiting hardware |
@@ -52,7 +52,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | DFRobot SEN0454 water leak detector | 2 (1 owned + 1 ordered) | owned + ordered | `sen0454` LEAK-01, ORDER-06 | Relay COM/NO/NC; supply 7-18 V | Leak contact input, inversion option, `leak_state`, pump veto and in-run stop, simulator | tests passed, simulator verified | not verified. Wire colours differ between sources |
 | DFRobot SEN0368 non-contact level switch | 2 | ordered | `sen0368` ORDER-07 | Switch output, level not documented; supply 5-12 V | Reservoir minimum (tank contact) and high (`tank_high`) inputs, inversion option, simulator | tests passed, simulator verified | awaiting hardware. **Needs a level interface before a 3.3 V GPIO** |
 | Standex-Meder LS03-1A66-PA-500W float switch | 1 | owned | `float` LEVEL-01 | Reed contact | Tank contact input, `tank_level` 0/100 | tests passed | not verified |
-| SH1106 1.3" OLED, 128x64 | 3 | owned | `sh1106` UI-01 | I2C 0x3C/0x3D unverified | Bench probe example only | - | not verified |
+| Binghe SH1106 1.3" OLED, 128x64, white | 3 | owned | `sh1106` UI-01 | I2C 0x3C or 0x3D (jumper); 3.3 V | `node-app::display` SH1106 driver and six-line status screen, monitoring only; `provision oled 0x3c`; ESP32-C3, ESP32-C6 and Pico images | tests passed, build verified | 0x3C answered on one module with the bench probe (`examples/oled_probe.rs`). The image's display path: not verified |
 
 ## Actuators and lighting
 
@@ -85,12 +85,22 @@ No firmware involved. For the soldered carrier described in the
 | BusBoard BB830 breadboard | 1 | owned | `bb830` PROTO-01 | 3.3 V signal prototyping only |
 | SparkFun PRT-12615 full-size breadboard | 2 | ordered | `prt12615` ORDER-08 | Second bench; Pico 2 WH breadboard trial |
 | Adafruit 1606 Perma-Proto full-size PCB | 2 | ordered | `permaProtoFull` ORDER-09 | Soldered carrier with socketed controller |
-| Adafruit 5583 female socket headers (2x20) | 4 | ordered | `socketStrip` ORDER-10 | Removable Pico 2 WH or ESP board on the carrier |
+| Adafruit 5583 socket headers for Raspberry Pi Pico (female, 2 x 1x20 per pack, as listed by Adafruit; confirm on delivery) | 4 packs | ordered | `socketStrip` ORDER-10 | Removable Pico 2 WH on the carrier. The Bench Wiring `socketStrip` part models a 4-contact strip, so a 20-way strip still needs a catalog entry |
 | Sullins PRPC040SAAN-RC male pin headers, 40 pin | 10 | ordered | `pinHeader` ORDER-11 | XIAO headers, breakout pins |
 | Würth 691210910002 / 003 / 004 screw terminals, 2.54 mm, 2/3/4 pin | 6 / 4 / 6 | ordered | `terminal254` ORDER-12..14 | Sensor and logic wiring on the carrier. **2.54 mm terminals are not rated for the pump or lamp currents**; check the rating before carrying more than signal current |
 | Adafruit 1311 22 AWG solid hook-up wire, 6 x 25 ft | 1 | ordered | ORDER-15 (not a device) | Carrier wiring, signal level |
 | SparkFun 10969 resistor kit | 1 | owned | `resistor` PROTO-02 | 10 kΩ pull-downs on pump and light pins; pull-ups |
-| Jumper sets, USB cables, cable glands, vent | various | owned | WIRE-01..04, USB-01..06, CASE-01/02 | As named |
+| SparkFun 12794 / 12795 / 12796 jumper wires, 6 in: M/F, M/M, F/F | 20 each | owned | WIRE-01..03 | Breadboard and header wiring, signal current only |
+| Dupont female-to-female jumper set, 10-40 cm | 160 | owned | WIRE-04 | Header wiring; not for pump current |
+| SparkFun 14724 USB 3.0 A to USB 3.0 Micro-B, 1 m | 2 | owned | USB-01 | **Not** the ESP32 Micro-B socket; do not force it |
+| CNC Tech 102-1092-BL-00100 / 102-1492-BL-F0100 USB 2.0 A to Micro-B, 1 m | 1 / 2 | owned | USB-02, USB-03 | ESP32-C3 and Pico 2 WH to the PC |
+| Delock 83901 USB 2.0 A to Micro-B, 2 m | 1 | owned | USB-04 | ESP32-C3 and Pico 2 WH to the PC |
+| Delock 83881 / 83883 USB 2.0 A extension, 1 m / 2 m | 1 each | owned | USB-05, USB-06 | USB extension |
+| Adam Tech CG-P-M16 cable gland, 4.5-8.5 mm | 3 | owned | CASE-01 | Enclosure cable entry |
+| Amphenol LTW VENT-PS1NBK-N8002 vent, M12x1.5 | 1 | owned | CASE-02 | Enclosure pressure equalisation; no sensor |
+| Schurter 6004.0225 EU mains to angled IEC C13 cord, 2.5 m | 1 | owned | MAINS-01 | For an adapter with an IEC C14 inlet; check before use |
+| ELL STA 2,5 Solder-Ex desoldering braid, 2.5 mm x 1.6 m | 1 | owned | SOLDER-01 | Rework |
+| ELP METALL metal desoldering pump | 1 | owned | SOLDER-02 | Rework. No soldering iron or solder is in the inventory |
 
 ## I2C and RS485 address plan
 
@@ -99,15 +109,19 @@ No firmware involved. For the soldered carrier described in the
 | I2C | VEML7700 | 0x10 fixed | none |
 | I2C | SHT45 | 0x44 fixed | an INA260 with A1 bridged is also 0x44: firmware refuses that combination |
 | I2C | INA260 #1 / #2 / #3 | 0x40 / 0x41 (A0) / 0x45 (A0+A1) | use these three; 0x44 is the SHT45 |
-| I2C | SH1106 | 0x3C or 0x3D, unverified | none expected |
+| I2C | SH1106 | 0x3C (bench probe, one module) or 0x3D | none. Three identical displays at one address cannot share a bus; the firmware drives one |
 | RS485 | SEN0601 x3 | 1, 2, 3 | factory 1: readdress one at a time |
 | RS485 | SEN0641 | 10 | factory 1 at **4800**: set 9600 and address 10 on the FIT0737 first |
 
 ## Remaining integration work
 
-- **RP2350 firmware crate** (`firmware/rp2350-node`): blocked on ADR-022
-  acceptance, Embassy version selection, the CYW43439 firmware blobs and an
-  MQTT client choice. The shared logic is ready.
+- **Pico 2 WH image** (`firmware/rp2350-node`): built and clippy clean, not
+  flashed. On delivery: flash, Wi-Fi and MQTT session, provisioning over USB
+  serial, flash-state survival across a power cut, then the ADR-022 pre-power
+  checks before any pump power. Deliberately absent: offline-policy execution
+  and battery mode.
+- **OLED status display**: verify the image's display path on one module, at
+  the address the probe found.
 - **Physical verification** of every item marked so, in the order in
   [bring-up.md](bring-up.md#recommended-order).
 - **PWM dimming** of the COP20FS: measure before enabling `dim` on a channel.

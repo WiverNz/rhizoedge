@@ -261,6 +261,52 @@ jobs:
           rustup target add thumbv8m.main-none-eabihf
           cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
 
+  # The Raspberry Pi Pico 2 W image (ADR-022, Proposed). Stable Rust, no
+  # ESP-IDF, so it is cheap; it proves the Embassy stack still builds with the
+  # host pin and that the board seam holds across chip families.
+  rp2350-image:
+    name: firmware image (rp2350, board-pico2w)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        working-directory: firmware/rp2350-node
+        run: rustup show active-toolchain
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            firmware/rp2350-node/target
+          key: >-
+            ${{ runner.os }}-rp2350-${{ hashFiles('firmware/rp2350-node/rust-toolchain.toml') }}-${{ hashFiles('firmware/rp2350-node/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rp2350-${{ hashFiles('firmware/rp2350-node/rust-toolchain.toml') }}-
+
+      - name: cargo fmt
+        working-directory: firmware/rp2350-node
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        working-directory: firmware/rp2350-node
+        run: cargo clippy --locked --release --features board-pico2w -- -D warnings
+
+      - name: cargo build
+        working-directory: firmware/rp2350-node
+        run: cargo build --locked --release --features board-pico2w
+
+      - name: No profile is refused
+        working-directory: firmware/rp2350-node
+        run: |
+          if cargo build --locked --release 2> out.txt; then
+            echo "a build without a board profile must fail"; exit 1
+          fi
+          grep -q "no board profile selected" out.txt
+
   # The same host code on native Windows. Linux and Windows are both
   # first-class development hosts (docs/DEVICE_EXTENSIBILITY.md). Formatting,
   # clippy, SQLx metadata and the broker suite stay on Linux; this job proves
@@ -300,6 +346,12 @@ jobs:
       - name: cargo test (firmware/node-app)
         working-directory: firmware/node-app
         run: cargo test --all-features --locked
+
+      - name: cargo build (firmware/rp2350-node)
+        working-directory: firmware/rp2350-node
+        run: |
+          rustup show active-toolchain
+          cargo build --locked --release --features board-pico2w
 
   # The ESP32-C3 image itself (M9-002).
   #

@@ -1,0 +1,10 @@
+# The RP2350 image builds on the host toolchain pin (ADR-022).
+#
+# `thumbv8m.main-none-eabihf` is a stable Rust target, so unlike `esp32-node`
+# this crate needs no nightly and no `-Z build-std`.
+
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["thumbv8m.main-none-eabihf"]
+profile = "minimal"

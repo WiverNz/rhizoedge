@@ -1,0 +1,397 @@
+//! Rhizo Edge plant-node image for the Raspberry Pi Pico 2 W (ADR-022).
+//!
+//! # Boot order, the same as the ESP image's
+//!
+//! 1. The pump output is constructed at the stop pulse before anything else.
+//! 2. The hardware watchdog starts.
+//! 3. State is loaded from the reserved flash region; a new boot identity is
+//!    minted and an interrupted dose is reported before anything networked.
+//! 4. The provisioning console runs (USB serial), for five seconds when the
+//!    node is provisioned and until it is otherwise.
+//! 5. Optional peripherals are validated; an invalid set disables them all.
+//! 6. Wi-Fi, DHCP and MQTT v1, retried with a backoff.
+//!
+//! A panic drives the pump line low and resets the chip.
+
+#![no_std]
+#![no_main]
+
+extern crate alloc;
+
+mod board;
+mod console;
+mod hw;
+mod node;
+
+use alloc::boxed::Box;
+use core::mem::MaybeUninit;
+
+use cyw43::JoinOptions;
+use cyw43_pio::{DEFAULT_CLOCK_DIVIDER, PioSpi};
+use embassy_executor::Spawner;
+use embassy_rp::bind_interrupts;
+use embassy_rp::gpio::{Level, Output};
+use embassy_rp::peripherals::{DMA_CH0, PIO0, TRNG, USB};
+use embassy_rp::pio::{InterruptHandler as PioInterruptHandler, Pio};
+use embassy_time::{Duration, Timer, with_timeout};
+use embassy_usb::class::cdc_acm::{CdcAcmClass, State as CdcState};
+use embedded_alloc::LlffHeap;
+use rhizo_node_app::ports::{NvsStore, Pump, Rng, Watchdog};
+use rhizo_node_app::provision::{Console, ConsoleResponse};
+use static_cell::StaticCell;
+
+#[global_allocator]
+static HEAP: LlffHeap = LlffHeap::empty();
+const HEAP_BYTES: usize = 160 * 1024;
+
+/// The RP2350 boot ROM's image definition: a secure Arm executable.
+#[unsafe(link_section = ".start_block")]
+#[used]
+pub static IMAGE_DEF: embassy_rp::block::ImageDef = embassy_rp::block::ImageDef::secure_exe();
+
+bind_interrupts!(struct Irqs {
+    PIO0_IRQ_0 => PioInterruptHandler<PIO0>;
+    USBCTRL_IRQ => embassy_rp::usb::InterruptHandler<USB>;
+    TRNG_IRQ => embassy_rp::trng::InterruptHandler<TRNG>;
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
+});
+
+/// Drives the pump line low and resets. An allocation failure arrives here too.
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+    hw::pump_line_low(board::PUMP_GPIO);
+    cortex_m::peripheral::SCB::sys_reset()
+}
+
+type RadioRunner = cyw43::Runner<'static, cyw43::SpiBus<Output<'static>, PioSpi<'static, PIO0, 0>>>;
+
+#[embassy_executor::task]
+async fn radio_task(runner: RadioRunner) -> ! {
+    runner.run().await
+}
+
+#[embassy_executor::task]
+async fn net_task(mut runner: embassy_net::Runner<'static, cyw43::NetDriver<'static>>) -> ! {
+    runner.run().await
+}
+
+/// Feeds the watchdog while the executor is running. A synchronous stall (a
+/// dose, a flash write) stops this task, and the watchdog then resets.
+#[embassy_executor::task]
+async fn watchdog_task() -> ! {
+    loop {
+        hw::HwWatchdog.feed();
+        Timer::after_secs(1).await;
+    }
+}
+
+/// Stays here with the pump undriven, keeping the console alive.
+async fn halt() -> ! {
+    log::error!("halted; the pump is not driven");
+    loop {
+        Timer::after_secs(1).await;
+    }
+}
+
+#[embassy_executor::main]
+#[allow(clippy::too_many_lines)]
+async fn main(spawner: Spawner) {
+    {
+        static mut MEMORY: [MaybeUninit<u8>; HEAP_BYTES] = [MaybeUninit::uninit(); HEAP_BYTES];
+        // SAFETY: called once, before any allocation.
+        #[allow(static_mut_refs)]
+        unsafe {
+            HEAP.init(MEMORY.as_ptr() as usize, HEAP_BYTES);
+        }
+    }
+    let p = embassy_rp::init(embassy_rp::config::Config::default());
+
+    // 1. The pump, at the stop pulse, before anything else.
+    let mut board = board::take(board::Units {
+        pwm7: p.PWM_SLICE7,
+        pump: p.PIN_15,
+        pwm0: p.PWM_SLICE0,
+        light1: p.PIN_16,
+        light2: p.PIN_17,
+        tank: p.PIN_10,
+        leak: p.PIN_11,
+        tank_high: p.PIN_12,
+        uart0: p.UART0,
+        uart_tx: p.PIN_0,
+        uart_rx: p.PIN_1,
+        i2c0: p.I2C0,
+        sda: p.PIN_4,
+        scl: p.PIN_5,
+    });
+    board.pump.off();
+
+    // The console, so everything after this is visible.
+    console::init_log();
+    let driver = embassy_rp::usb::Driver::new(p.USB, Irqs);
+    let mut usb_config = embassy_usb::Config::new(0x2e8a, 0x000f);
+    usb_config.manufacturer = Some("Rhizo Edge");
+    usb_config.product = Some("rhizo-node rp2350");
+    usb_config.max_power = 100;
+    static CONFIG_DESC: StaticCell<[u8; 256]> = StaticCell::new();
+    static BOS_DESC: StaticCell<[u8; 256]> = StaticCell::new();
+    static CONTROL_BUF: StaticCell<[u8; 64]> = StaticCell::new();
+    static CDC_STATE: StaticCell<CdcState<'static>> = StaticCell::new();
+    let mut builder = embassy_usb::Builder::new(
+        driver,
+        usb_config,
+        CONFIG_DESC.init([0; 256]),
+        BOS_DESC.init([0; 256]),
+        &mut [],
+        CONTROL_BUF.init([0; 64]),
+    );
+    let class = CdcAcmClass::new(&mut builder, CDC_STATE.init(CdcState::new()), 64);
+    spawner.spawn(console::usb_task(builder.build()).unwrap_or_else(|_| unreachable!()));
+    spawner.spawn(console::serial_task(class).unwrap_or_else(|_| unreachable!()));
+    log::info!(
+        "boot: pump at the stop pulse first (board profile {}), firmware {}",
+        board::PROFILE,
+        rhizo_node_app::FIRMWARE_VERSION
+    );
+
+    // 2. The watchdog.
+    hw::start_watchdog(p.WATCHDOG);
+    spawner.spawn(watchdog_task().unwrap_or_else(|_| unreachable!()));
+
+    // 3. State and identity.
+    let mut nvs =
+        rhizo_node_app::flash_store::SlotStore::new(hw::StateFlash::new(p.FLASH), hw::SLOT_SIZE);
+    let mut rng = hw::HwRng(embassy_rp::trng::Trng::new(
+        p.TRNG,
+        Irqs,
+        embassy_rp::trng::Config::default(),
+    ));
+    let loaded = nvs.load();
+    if loaded.is_none() {
+        log::warn!("state empty or unreadable; starting fresh and reporting nvs_reset");
+    }
+    let mut state = loaded.unwrap_or_default();
+    let identity = rhizo_node_app::identity::begin_boot(&mut state, None, &mut rng);
+    if let Some(result) = rhizo_node_app::recovery::report_interrupted(&mut state, &mut nvs) {
+        log::warn!(
+            "interrupted dose {} reported with delivered_ml = null",
+            result.command_id
+        );
+    }
+    if nvs.store(&state).is_err() {
+        log::error!("state commit failed at boot");
+        halt().await;
+    }
+
+    // The radio, for its MAC and later the network.
+    static FIRMWARE: &cyw43::Aligned<cyw43::A4, [u8]> =
+        &cyw43::Aligned(*cyw43_firmware::CYW43_43439A0);
+    let nvram = cyw43::aligned_bytes!(concat!(env!("OUT_DIR"), "/nvram.bin"));
+    let pwr = Output::new(p.PIN_23, Level::Low);
+    let cs = Output::new(p.PIN_25, Level::High);
+    let mut pio = Pio::new(p.PIO0, Irqs);
+    let spi = PioSpi::new(
+        &mut pio.common,
+        pio.sm0,
+        DEFAULT_CLOCK_DIVIDER,
+        pio.irq0,
+        cs,
+        p.PIN_24,
+        p.PIN_29,
+        embassy_rp::dma::Channel::new(p.DMA_CH0, Irqs),
+    );
+    static RADIO: StaticCell<cyw43::State> = StaticCell::new();
+    let (net_device, mut control, runner) =
+        cyw43::new(RADIO.init(cyw43::State::new()), pwr, spi, FIRMWARE, nvram).await;
+    spawner.spawn(radio_task(runner).unwrap_or_else(|_| unreachable!()));
+    control.init(cyw43_firmware::CYW43_43439A0_CLM).await;
+    control
+        .set_power_management(cyw43::PowerManagementMode::PowerSave)
+        .await;
+    let mac = control.address().await;
+    let Some(device_id) = rhizo_node_app::identity::resolve(&state, mac) else {
+        log::error!("no usable device identity; provision one over USB serial");
+        halt().await
+    };
+    log::info!(
+        "identity {device_id}, boot_generation {}",
+        identity.boot_generation
+    );
+
+    // 4. Provisioning.
+    provision(&mut state, &mut nvs).await;
+
+    // 5. Optional peripherals and sensors.
+    let soil_config = state.provisioning.soil.clone();
+    let Ok(transport) = soil_config.transport() else {
+        log::error!("soil configuration invalid");
+        halt().await
+    };
+    let peripherals = {
+        let wanted = state.provisioning.peripherals.clone();
+        let soil_addresses: &[u8] = if soil_config.kind == "sen0601" {
+            &soil_config.addresses
+        } else {
+            &[]
+        };
+        let board_lights = u8::try_from(board.lights.len()).unwrap_or(0);
+        match wanted.validate(soil_addresses, board_lights) {
+            Ok(()) => wanted,
+            Err(error) => {
+                log::error!("peripherals: {error}; optional peripherals disabled");
+                rhizo_node_app::env::Peripherals::default()
+            }
+        }
+    };
+    rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
+    let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
+    let modbus = if soil_needs_bus || peripherals.par.is_some() {
+        board
+            .soil_bus
+            .take()
+            .map(|factory| rhizo_node_app::sensors::share(factory()))
+    } else {
+        None
+    };
+    let i2c = if peripherals.needs_i2c() {
+        board.i2c.take().map(|factory| factory())
+    } else {
+        None
+    };
+    let env = rhizo_node_app::env::EnvSensors::new(peripherals.clone());
+    let lights = rhizo_node_app::lights::LightBank::new(
+        &peripherals.lights,
+        core::mem::take(&mut board.lights),
+    );
+    let Ok(soil) = rhizo_node_app::sensors::SoilAdapters::new_shared(soil_config, modbus.clone())
+    else {
+        log::error!("soil adapter could not be constructed");
+        halt().await
+    };
+
+    let (Some(ssid), Some(host)) = (
+        state.provisioning.wifi_ssid.clone(),
+        state.provisioning.mqtt_host.clone(),
+    ) else {
+        log::warn!(
+            "unprovisioned: run `provision wifi <ssid> <psk>`, \
+             `provision mqtt <host> <user> <pass>`, then `provision commit`"
+        );
+        halt().await
+    };
+    let psk = state.provisioning.wifi_psk.clone().unwrap_or_default();
+    let user = state.provisioning.mqtt_user.clone();
+    let pass = state.provisioning.mqtt_pass.clone();
+
+    // 6. Network.
+    let mut seed = [0u8; 8];
+    rng.fill(&mut seed);
+    static RESOURCES: StaticCell<embassy_net::StackResources<4>> = StaticCell::new();
+    let (stack, net_runner) = embassy_net::new(
+        net_device,
+        embassy_net::Config::dhcpv4(embassy_net::DhcpConfig::default()),
+        RESOURCES.init(embassy_net::StackResources::new()),
+        u64::from_le_bytes(seed),
+    );
+    spawner.spawn(net_task(net_runner).unwrap_or_else(|_| unreachable!()));
+
+    let mut node = node::Node {
+        state,
+        nvs,
+        pump: board.pump,
+        contacts: board.contacts,
+        identity,
+        device_id,
+        rng,
+        soil,
+        env,
+        lights,
+        i2c,
+        modbus,
+        clock: rhizo_node_app::clock::EdgeClock::new(),
+        ring: rhizo_node_app::telemetry::TelemetryRing::new(),
+        last_run_end_ms: None,
+        display: rhizo_node_app::display::StatusDisplay::new(peripherals.oled),
+        last_batch: None,
+        rssi_dbm: None,
+        free_heap: || HEAP.free(),
+    };
+
+    let mut attempt = 0u32;
+    let mut next_sample_ms = 0u64;
+    loop {
+        let options = if psk.is_empty() {
+            JoinOptions::new_open()
+        } else {
+            JoinOptions::new(psk.as_bytes())
+        };
+        if control.join(&ssid, options).await.is_ok() {
+            if with_timeout(Duration::from_secs(20), stack.wait_config_up())
+                .await
+                .is_ok()
+            {
+                node.rssi_dbm = i16::try_from(control.get_rssi().await).ok();
+                log::info!("wifi up, rssi {:?} dBm", node.rssi_dbm);
+                match node::session(&mut node, stack, &host, user.as_deref(), pass.as_deref()).await
+                {
+                    Ok(()) => attempt = 0,
+                    Err(error) => log::warn!("session ended: {error:?}"),
+                }
+            } else {
+                log::warn!("no DHCP lease");
+            }
+        } else {
+            log::warn!("wifi join failed");
+        }
+        // Back off, sampling into the ring meanwhile; the pump stays off.
+        attempt = attempt.saturating_add(1);
+        let backoff_ms = (1_000u64 << attempt.min(6)).min(60_000);
+        let until = hw::monotonic_ms().saturating_add(backoff_ms);
+        while hw::monotonic_ms() < until {
+            node::sample_offline(&mut node, &mut next_sample_ms);
+            Timer::after_millis(250).await;
+        }
+    }
+}
+
+/// The provisioning console, before the network (the ESP image's order).
+async fn provision(state: &mut rhizo_node_app::persist::PersistedState, nvs: &mut impl NvsStore) {
+    let provisioned =
+        state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
+    let mut console = Console::open(state);
+    let mut editing = false;
+    log::info!("serial provisioning ready; input is not echoed; commit persists and reboots");
+    let deadline = hw::monotonic_ms().saturating_add(5000);
+    loop {
+        let wait = if provisioned && !editing {
+            let left = deadline.saturating_sub(hw::monotonic_ms());
+            if left == 0 {
+                console.close();
+                return;
+            }
+            Duration::from_millis(left)
+        } else {
+            Duration::from_secs(3600)
+        };
+        let Ok(text) = with_timeout(wait, console::LINES.receive()).await else {
+            continue;
+        };
+        editing = true;
+        match console.handle_durable(&text, state, nvs) {
+            Ok(ConsoleResponse::Committed) => {
+                log::info!("provisioning committed; rebooting");
+                Timer::after_millis(200).await;
+                cortex_m::peripheral::SCB::sys_reset();
+            }
+            Ok(ConsoleResponse::Shown(view)) => log::info!("{view}"),
+            Ok(ConsoleResponse::Staged(field)) => log::info!("provisioning staged: {field}"),
+            Ok(ConsoleResponse::Unknown(_) | ConsoleResponse::Refused) => {
+                log::warn!("provisioning command refused");
+            }
+            Err(_) => log::error!("provisioning commit failed; previous credentials retained"),
+        }
+    }
+}
+
+/// Keeps `Box` in scope for the board's trait objects.
+#[allow(dead_code)]
+type Unused = Box<()>;
