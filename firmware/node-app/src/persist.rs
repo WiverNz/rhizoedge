@@ -34,6 +34,9 @@ pub struct Provisioning {
     /// Which watering vetoes are fitted; old NVS records have none.
     #[serde(default)]
     pub water_inputs: crate::inputs::WaterInputs,
+    /// Rates the fitted pump can have; without it the pump never runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pump_rate: Option<crate::inputs::PumpRate>,
     /// Optional environment, power and light peripherals; old NVS records have
     /// none, so an existing installation behaves exactly as before.
     #[serde(default)]

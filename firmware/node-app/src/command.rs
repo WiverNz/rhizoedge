@@ -58,8 +58,6 @@ pub struct GateInputs {
     pub pump_faulted: bool,
     /// Pump calibration.
     pub pump_ml_per_second: f32,
-    /// What is left of the configured pause since the last run.
-    pub cooldown_remaining_ms: u64,
 }
 
 /// What the gate decided, plus the Node-local veto.
@@ -133,7 +131,7 @@ pub fn authorise(
                 return Authorisation::Refused(RejectReason::ResultLedgerFull);
             }
             // Step 13b, likewise only a veto.
-            if inputs.cooldown_remaining_ms > 0 {
+            if crate::config::pause_remaining_ms(state) > 0 {
                 return Authorisation::Refused(RejectReason::CooldownActive);
             }
             Authorisation::Dose {
@@ -555,7 +553,6 @@ mod tests {
             pump_enabled: true,
             pump_faulted: false,
             pump_ml_per_second: 8.0,
-            cooldown_remaining_ms: 0,
         }
     }
 
@@ -607,11 +604,14 @@ mod tests {
     #[test]
     fn the_cooldown_refuses_without_running_the_pump() {
         let (mut state, mut nvs, mut pump) = rig();
-        let waiting = GateInputs {
-            cooldown_remaining_ms: 1,
-            ..inputs()
-        };
-        let handled = handle_water(&mut state, &mut nvs, &mut pump, &command(1, 40.0), &waiting);
+        state.daily_usage.charge(1.0, 1_000);
+        let handled = handle_water(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &command(1, 40.0),
+            &inputs(),
+        );
         assert_eq!(handled.result.reason, Some(RejectReason::CooldownActive));
         assert!(!handled.actuated);
         assert_eq!(pump.total_run_ms, 0);

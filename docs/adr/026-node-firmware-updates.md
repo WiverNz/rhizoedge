@@ -23,7 +23,8 @@ compromised, so it cannot be the one who vouches for firmware.
    today. The image is confirmed only after a self-test and before any sleep.
 6. Only newer releases are accepted. A downgrade needs a signed permit for one
    Node or a USB cable.
-7. Stored state stays readable by the previous release.
+7. Stored state stays readable by the previous release. An update or a rollback never
+   clears the daily limit: a record that is missing afterwards counts as used up.
 8. Hub updates are a separate mechanism.
 9. Secure Boot and eFuse anti-rollback are a later, separate decision.
 

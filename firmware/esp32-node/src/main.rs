@@ -265,7 +265,6 @@ fn main() {
     let modem = board.modem;
     let mut pump = board.pump;
     let contacts = board.contacts;
-    let mut last_run_end_ms = None;
     let mut daily_clock = rhizo_node_app::budget::DailyClock::default();
 
     let mut station = match net::wifi::Station::new(modem, sysloop, partition) {
@@ -338,7 +337,6 @@ fn main() {
         let mut context = run::Context {
             soil: &mut soil,
             contacts: contacts.as_ref(),
-            last_run_end_ms: &mut last_run_end_ms,
             state: &mut state,
             nvs: &mut nvs,
             daily_clock: &mut daily_clock,

@@ -501,7 +501,8 @@ firmware.
 the Node to run the pump longer than `FIRMWARE_MAX_RUN_SECONDS` or deliver
 more than `FIRMWARE_MAX_ML_PER_RUN` in one command. In any 24 hours it delivers at
 most `FIRMWARE_MAX_DAILY_ML` and runs the pump at most
-`FIRMWARE_MAX_DAILY_RUN_SECONDS`.
+`FIRMWARE_MAX_DAILY_RUN_SECONDS`. Between two runs it waits at least
+`FIRMWARE_MIN_PAUSE_SECONDS`.
 
 **Rationale.** This is the invariant that makes the system trustworthy with a
 real plant and a real floor. Every other component may be compromised, buggy, or
@@ -538,12 +539,30 @@ simulator).
   charge.
 - The run time limit exists because the Hub sets `pump.ml_per_second`. A false value
   makes the millilitres wrong, but not the seconds.
-- Unreadable or missing records count as a used-up limit. Only an erased store, which
-  needs physical access, starts at zero.
+- Unreadable or missing records count as a used-up limit. Two slots are kept, and every
+  dose is written before and after its run, so one damaged slot does not forget it.
+- An erased store starts at zero, but it has also lost the fitted sensors and the pump
+  range. Such a Node cannot water until a person sets them over USB.
 - Flash: no write of its own on an idle Node, at most 25 extra writes after a dose.
   A restart loses at most one hour of progress, which only waits longer. A Node
   that restarts more often than once an hour never releases anything and stops
   watering. That is intended.
+
+**Limits the Hub cannot loosen** (M11-016, 2026-12-22):
+
+| Limit | Value | Set by | What the Hub can do |
+|---|---|---|---|
+| One run | 20 s | Firmware | Shorten it with `pump.run_limit_seconds` |
+| Run time in 24 hours | 360 s | Firmware | Ask for less |
+| Pause between runs | 60 s | Firmware | Lengthen it with `pump.cooldown_seconds` |
+| Pump rate | A range up to 90 ml/min | USB, `provision pump-rate` | Choose a value inside the range |
+
+- There is no flow sensor, so every volume is **calculated**: run time multiplied by a
+  rate. Only the seconds are certain. 360 s of the fastest accepted pump are 540 ml, and
+  that is the real bound. A faster pump needs shorter limits in the firmware.
+- Without a range, or with a rate outside it, the pump counts as unavailable.
+- The pause counts observed time and is stored with the daily limit, so a restart
+  never shortens it.
 
 **Failure scenarios covered.** Malicious or buggy Hub sending `10000 ml`; a
 compromised cloud; an operator typo; Hub software regression.

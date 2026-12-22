@@ -33,14 +33,14 @@ features remain supported directions, not prerequisites for this prototype.
 | M8 | End-to-End Test Environment | The whole software system reproducible and verifiable with one command, no hardware | M7 | 18 | **DONE** |
 | M9 | ESP32 firmware foundation | Reuse demonstrated firmware; resolve relevant gaps when integrating hardware | M8 | 22 | IN PROGRESS |
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
-| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 15 | IN PROGRESS |
+| M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 16 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
 | M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 30 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 16 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**306 issues**, no new milestones. On 2026-12-22 the owner asked for Node
+**307 issues**, no new milestones. On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 20 issues (see
 [Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
@@ -177,11 +177,13 @@ accepted.
 |---|---|---|
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
+| Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. The board needs a flash and `provision pump-rate` before the first pump test |
 | Board, link quality, uptime | M13-018 | Any time, small |
 | Hub page, catalog, manifest, Component UI | M13-019 to M13-022 | After the first watering |
 | Restart, diagnostics, one action list, audit | M13-023, M13-024 | After the manifest |
 | Signed updates for one Node | M13-025 to M13-028 | Early once several Nodes are in use. Needs a USB flash for two slots |
-| TLS, accounts, roles, limits | M14-011 to M14-013, M14-016 | Before any access from outside |
+| Limits against a Node kept asleep | M14-016 | **Before power mode can be changed remotely**, so before that part of M13-023 |
+| TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |
 | Staged rollout, Hub update, Secure Boot, several Hubs | M13-029, M13-030, M14-014, M14-015 | Later |
 
 ### Hardware preparation before delivery (2026-12-22)

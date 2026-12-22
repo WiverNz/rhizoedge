@@ -761,10 +761,10 @@ hiding in the sleep state indefinitely.
 |---|---|---|
 | `config_version` | integer | monotonically increasing, Hub-owned |
 | `telemetry_interval_seconds` | integer | 10 - 3600 |
-| `pump.ml_per_second` | float | 0.1 - 100.0 |
+| `pump.ml_per_second` | float | 0.1 - 100.0; firmware treats a rate outside the range set over USB as no pump |
 | `pump.enabled` | boolean | `false` stops a running dose on receipt |
 | `pump.run_limit_seconds` | integer, optional | 1 - 20; can only shorten a run |
-| `pump.cooldown_seconds` | integer, optional | 0 - 86400 |
+| `pump.cooldown_seconds` | integer, optional | 0 - 86400; can only lengthen the compiled 60 s |
 | `tank.min_percent` | float | 0.0 - 100.0 |
 | `power.mode` | enum | `always_on` \| `battery` |
 | `power.wake_interval_seconds` | integer | 30 - 86400 |
@@ -873,12 +873,17 @@ The Node MUST evaluate these checks in this order and MUST publish a
         → reject(over_daily_max)        [SAFETY-007]
 13a. the node's durable pending-result ledger is saturated
         → reject(result_ledger_full)     [SAFETY-006, ADR-014]
-13b. less than pump.cooldown_seconds since the last pump run
-        → reject(cooldown_active)
+13b. less than max(pump.cooldown_seconds, FIRMWARE_MIN_PAUSE_SECONDS)
+    of observed time since the last pump run
+        → reject(cooldown_active)       [SAFETY-007]
 13. persist (command_id, started_at, requested_ml) and the full
     charge to the daily limit in one NVS write              [SAFETY-011]
 14. actuate
 ```
+
+Step 9 in the firmware also covers a rate outside the range that was set over USB for
+the fitted pump, or no such range. The simulator has no USB console and no pause, so it
+skips that part of step 9 and step 13b.
 
 Steps 10 and 12 clamp; every other failure rejects. Step 13 **MUST** complete
 before step 14, so an interrupted dose is detectable on the next boot.
@@ -1672,6 +1677,11 @@ as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
 control measurement (it never was meaningful for watering). *Compatibility:* a
 Hub built before this entry rejects a whole batch containing one of the new
 units, so the Hub must be updated before or with Nodes that send them.
+
+**2026-12-22 - local pump limits (M11-016).** No change on the wire; no version bump.
+
+*Narrowed:* a Node keeps a compiled pause of 60 s between runs, also after a restart, and
+refuses with `pump_unavailable` when `pump.ml_per_second` is outside the range set over USB.
 
 **2026-12-20 - pump operating limits (M11).** Additive; no version bump.
 

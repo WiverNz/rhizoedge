@@ -281,6 +281,7 @@ provision veml7700 on|off              # VEML7700 at 0x10: lux
 provision ina260 <0x40..0x4f> <point>  # INA260 power monitor; `clear` removes it
 provision par <address>|off            # SEN0641 on the RS485 bus (9600 baud)
 provision light <1|2> on|off [dim]     # DFR0457 channel; `dim` passes levels, else on/off
+provision pump-rate 45 85|none         # range of the fitted pump in ml/min, at most 90; without it no pumping
 provision tank-high fitted|none        # reservoir high-level switch (C6 boards)
 provision invert tank|leak|tank-high on|off   # loses broken-wire detection
 ```
@@ -544,8 +545,10 @@ needed for the prototype, and its readings are not used together with the index.
 1500 µs stop, 600 µs forward. Every boot leaves the pump disabled until a newer
 configuration enables it. A run ends at the dose time, at `run_limit_seconds`, on a
 stop, on an open tank or leak contact, or at the 20 s firmware maximum; a timer on
-another task stops it if the main task hangs. `cooldown_seconds` is counted on the
-Node and starts over after a reset.
+another task stops it if the main task hangs. Between runs the Node waits 60 s, or
+`cooldown_seconds` if that is longer; a reset never shortens it. `provision pump-rate
+<min> <max>` says what the fitted pump can deliver, in ml/min. Without it, or with a rate
+from the Hub outside it, every dose is refused.
 
 Tank is GPIO1 and leak is GPIO0. Each contact must **close to GND when safe**.
 Declare them only once fitted, with `provision tank fitted`,

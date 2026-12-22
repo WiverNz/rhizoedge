@@ -209,7 +209,6 @@ fn inputs_from(node: &Node, now_ms: UtcMillis) -> GateInputs {
         pump_enabled: true,
         pump_faulted: !node.pump_health().unwrap_or(false),
         pump_ml_per_second: ML_PER_SECOND,
-        cooldown_remaining_ms: 0,
     }
 }
 
@@ -388,6 +387,8 @@ fn conformance_over_daily_max_refusal() {
         command.issued_at_ms = now;
         command.expires_at_ms = UtcMillis(now.0 + 120_000);
         let inputs = inputs_from(&node, now);
+        // The simulator has no pause between runs (step 13b), so let it pass.
+        firmware.state.daily_usage.observe(80_000);
         let (simulated, at) = simulator_result(&mut node, &command);
         now = at.unwrap_or(now);
         let actual = firmware.result(&command, &inputs);

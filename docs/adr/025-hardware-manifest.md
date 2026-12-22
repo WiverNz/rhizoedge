@@ -20,7 +20,8 @@ commands they support. Hardware facts live in three unlinked lists.
 4. Nodes list supported commands. The Hub refuses the rest. Without a list, only
    the commands that exist in December 2026 are allowed.
 5. Display is generic. Control always needs reviewed code on both sides.
-6. A manifest is a claim and grants nothing.
+6. A manifest is a claim and grants nothing. It may show the Node's local limits, such
+   as the pump range set over USB, but the Hub can never set them through it.
 
 ## Alternatives considered
 

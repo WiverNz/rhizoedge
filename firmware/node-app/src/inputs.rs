@@ -106,6 +106,49 @@ pub struct WaterInputs {
     pub leak: bool,
 }
 
+/// The rates the fitted pump can really have, in ml/min, set only over serial.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PumpRate {
+    /// Slowest plausible rate.
+    pub min_ml_per_min: u16,
+    /// Fastest plausible rate.
+    pub max_ml_per_min: u16,
+}
+
+impl PumpRate {
+    /// Parses `<min> <max>` in ml/min.
+    ///
+    /// # Errors
+    /// The usage, for a range that is empty or faster than the firmware allows.
+    pub fn parse(args: &[&str]) -> Result<Self, &'static str> {
+        const USAGE: &str = "pump-rate <min> <max>|none, in ml/min, at most 90";
+        let [min, max] = args else {
+            return Err(USAGE);
+        };
+        let range = Self {
+            min_ml_per_min: min.parse().map_err(|_| USAGE)?,
+            max_ml_per_min: max.parse().map_err(|_| USAGE)?,
+        };
+        range.is_valid().then_some(range).ok_or(USAGE)
+    }
+
+    fn is_valid(self) -> bool {
+        (1..=self.max_ml_per_min).contains(&self.min_ml_per_min)
+            && self.max_ml_per_min <= rhizo_mqtt_contract::safety::FIRMWARE_MAX_PUMP_ML_PER_MIN
+    }
+
+    /// Whether a configured rate is plausible for this pump.
+    #[must_use]
+    pub fn contains(self, ml_per_second: f32) -> bool {
+        // A small tolerance, so that a limit entered in ml/min and the same rate
+        // rounded to ml/s still agree.
+        let per_minute = ml_per_second * 60.0;
+        self.is_valid()
+            && per_minute >= f32::from(self.min_ml_per_min) - 0.1
+            && per_minute <= f32::from(self.max_ml_per_min) + 0.1
+    }
+}
+
 fn id(name: &str) -> SensorId {
     SensorId::parse(name).unwrap_or_else(|_| unreachable!("literal is a valid id"))
 }

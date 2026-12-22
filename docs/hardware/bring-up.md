@@ -179,6 +179,8 @@ Console commands are typed in the pre-network serial window
 
 - Supply 5.95 V adapter to + / −, never 12 V; rated wiring and terminals.
 - D to the pump pin through the 10 kΩ pull-down arrangement.
+- `provision pump-rate 45 85`: the range of the fitted pump in ml/min. Without it the
+  pump never runs. Narrow it after the calibration into a cup.
 - `provision tank fitted`, `provision leak fitted`; then a config with
   `pump.enabled = true` from the Hub arms it for this boot.
 - First with the motor disconnected: scope D at boot, reset, watchdog, power

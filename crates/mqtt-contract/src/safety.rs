@@ -18,6 +18,15 @@ pub const FIRMWARE_MAX_DAILY_ML: f32 = 500.0;
 /// than flows. Seconds need no calibration. 360 s is what the project's pump
 /// needs for 500 ml at its maximum of 85 ml/min.
 pub const FIRMWARE_MAX_DAILY_RUN_SECONDS: u32 = 360;
+/// Compile-time pause between two pump runs of a Node. The Hub can only ask for a
+/// longer one (`pump.cooldown_seconds`).
+pub const FIRMWARE_MIN_PAUSE_SECONDS: u32 = 60;
+/// The fastest pump this firmware may drive, in ml/min.
+///
+/// Without a flow sensor the volume is only run time multiplied by a rate, so the
+/// run time limits hold back water only for a pump that is not faster than this:
+/// 360 s at 90 ml/min are 540 ml. A faster pump needs shorter limits.
+pub const FIRMWARE_MAX_PUMP_ML_PER_MIN: u16 = 90;
 /// TTL skew allowance.
 pub const MAX_CLOCK_SKEW_SECONDS: i64 = 5;
 /// Fixed NVS command outcome ring size.
@@ -172,6 +181,11 @@ pub struct DailyUsage {
     run_ms: [u32; USAGE_HOURS],
     /// Observed time in the current hour.
     into_hour_ms: u32,
+    /// Observed time since the last run ended. It starts negative, by the length
+    /// of the run, because the clock tick after a run includes the run. A stored
+    /// state without it counts as a run that has just ended.
+    #[serde(default)]
+    since_run_ms: i64,
 }
 
 impl DailyUsage {
@@ -212,6 +226,20 @@ impl DailyUsage {
             FIRMWARE_MAX_DAILY_ML
         };
         self.run_ms[0] = self.run_ms[0].saturating_add(run_ms);
+        self.since_run_ms = -i64::from(run_ms);
+    }
+
+    /// What is left of a pause of `pause_ms` after the last run. Like the limit
+    /// itself, it passes only with observed time, so a restart cannot shorten it.
+    /// The longest pause a configuration may ask for is 24 hours, which is also
+    /// the least time a charge stays.
+    #[must_use]
+    pub fn pause_remaining_ms(&self, pause_ms: u64) -> u64 {
+        if self.is_empty() {
+            return 0;
+        }
+        let pause = i64::try_from(pause_ms).unwrap_or(i64::MAX);
+        u64::try_from(pause.saturating_sub(self.since_run_ms)).unwrap_or(0)
     }
 
     /// Adds time the Node observed. Returns whether an hour ended while
@@ -222,6 +250,9 @@ impl DailyUsage {
             self.into_hour_ms = 0;
             return false;
         }
+        self.since_run_ms = self
+            .since_run_ms
+            .saturating_add(i64::try_from(elapsed_ms).unwrap_or(i64::MAX));
         let total = u64::from(self.into_hour_ms).saturating_add(elapsed_ms);
         // The remainder is below one hour, so it fits.
         self.into_hour_ms = (total % HOUR_MS) as u32;

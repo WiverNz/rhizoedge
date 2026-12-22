@@ -63,18 +63,18 @@ tell a compromised Hub from a healthy one.
 | At most 500 ml and 360 s of pump time in 24 hours per Node | **Seconds: yes. Millilitres: only with a true pump rate** | Compiled. Counted by the Node from its own timer, stored before each run, no way to clear it ([SAFETY-007](safety-invariants.md#safety-007---node-hard-maximum-cannot-be-bypassed)). 360 s of the project's pump is about 500 ml |
 | A detected or unknown leak, or an empty or unknown tank, blocks the pump | **Yes** | Checked in the Node, also during a run. Which inputs are fitted is set over USB only. The Hub sets the minimum tank level, but the float switch reports only 0 or 100 %, and 0 % is always refused. A sensor with a real level would be exposed |
 | The pump is off after a start | **Yes, until the Hub enables it** | A new setting from the Hub arms it, and a compromised Hub can send one |
-| Pause between runs | **No** | `pump.cooldown_seconds` comes from the Hub and may be 0. The whole daily allowance can then run in about six minutes |
+| Pause between runs | **Yes, 60 s** | Compiled, stored, not shortened by a restart (M11-016). The whole daily allowance still fits into about 25 minutes |
 | Offline watering stays inside its limits | **Partly** | The Hub writes the policy. The compiled limits above still bound it |
 | Sleep is at most 24 h at a time | **Yes, but it can repeat** | See [below](#keeping-a-node-switched-off) |
 | Old commands never run | **No** | Expiry relies on the Hub clock. Command IDs still stop exact repeats while they are remembered |
 | Not all pumps run at the same time | **No** | Each Node stays inside its own limits, but no Node knows of the others |
-| Dose volume is true | **No** | The Hub sets the pump rate |
+| Dose volume is true | **Within the USB range** | The Hub sets the pump rate, but only inside the range provisioned for the fitted pump (M11-016). Without a flow sensor it stays a calculation |
 | Nodes stay useful | **No** | The Hub can disable pumps, change intervals or stay silent |
 | Readings and history are true | **No** | The Hub can show and store anything |
 | Only our firmware is installed | **Not applicable today**, yes with OTA | Needs the offline signature. A Hub can then only withhold updates |
 
 Checked against the code on 2026-12-22. So the compiled limits make a compromised Hub **bounded, not harmless**. The worst
-case for water is the number of Nodes with pumps times 500 ml a day, all within minutes. Choose the
+case for water is the number of Nodes with pumps times 540 ml a day, all within half an hour. Choose the
 reservoir and the drip tray for that amount. A shared supply that can run only one
 pump at a time, or a flow limiter, is the honest hardware answer to "never all
 at once". Cryptography cannot give it while the Hub is the authority.
@@ -90,10 +90,19 @@ can change them:
 | Limit | Value | Why |
 |---|---|---|
 | Longest sleep the Hub can set | 1 hour | Longer needs `provision power deep-sleep` over USB, so a person at the board |
-| Service window | 10 minutes awake in a row in every 24 observed hours, whatever the mode | A guaranteed time to reach, stop or reconfigure the Node. About 15 mAh a day at an assumed 90 mA, to be measured |
-| After power-on or reset | 10 minutes awake before the first sleep | Pressing reset is always a way in |
+| Service window | 10 minutes awake **in total** in every 24 observed hours. Normal wakes count, and only the missing part is added, once | A guaranteed time to reach, stop or reconfigure the Node. At most about 15 mAh a day at an assumed 90 mA, to be measured |
+| After power-on or reset | 10 minutes awake before the first sleep | Pressing reset is always a way in. A wake from sleep is not a reset |
+| Low battery | No added awake time | The Node measures this itself. A protection must not empty the battery |
 | Accepted settings | A burst of 10, then 4 an hour | Protects flash and stops flapping between modes |
 | Always accepted | Stop, and the change to continuous operation | Both lead to the safe side |
+
+**Battery Nodes** keep working as before: 15 minutes is the default interval and one hour
+the longest without USB. A Node that wakes every 15 minutes for 7 seconds is awake for
+11 minutes a day, so nothing is added. For longer intervals a person sets the time over
+USB, and can switch the added window off there.
+
+M14-016 comes before power mode can be changed remotely (M13-023 or Cloud). The existing
+switch in the local UI has the weakness described above and is for the trusted network only.
 
 The service window counts time like the daily water limit: only what the Node
 measured, kept over a restart. The version limit below still applies.

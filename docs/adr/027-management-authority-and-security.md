@@ -23,10 +23,12 @@ must not disable a home.
    ([ADR-018](018-battery-and-deep-sleep-node-mode.md)).
 4. No fleet-wide action except a staged firmware rollout and "stop all pumps".
    Stop is never delayed by limits or approvals.
-5. Nodes keep compiled limits for dose, day, run time and sleep. New limits for
-   restarts, updates, jumps of `config_version` and sleep are added in the Node.
-   The Hub can set at most one hour of sleep, and every Node is awake for ten
-   minutes in 24 hours
+5. Nodes keep their own limits for run time, day, pause and sleep, and the range of
+   the fitted pump is set over USB. The Hub can only be stricter. New limits for
+   restarts, updates, jumps of `config_version` and sleep are added in the Node
+   **before** power mode can be changed remotely. The Hub can then set at most one
+   hour of sleep, and every Node is awake for ten minutes in 24 hours, where normal
+   wakes count, so battery Nodes are not disturbed
    ([details](../architecture/threat-model.md#keeping-a-node-switched-off)).
 6. TLS, per-Node certificates, API accounts, roles and audit are required
    together before any access from outside.

@@ -308,7 +308,6 @@ async fn main(spawner: Spawner) {
         modbus,
         clock: rhizo_node_app::clock::HubClock::new(),
         ring: rhizo_node_app::telemetry::TelemetryRing::new(),
-        last_run_end_ms: None,
         daily_clock: rhizo_node_app::budget::DailyClock::default(),
         display: rhizo_node_app::display::StatusDisplay::new(peripherals.oled),
         last_batch: None,

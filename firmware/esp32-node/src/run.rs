@@ -64,9 +64,6 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub daily_clock: &'a mut rhizo_node_app::budget::DailyClock,
     /// The pump.
     pub pump: &'a mut P,
-    /// When the last pump run ended, in monotonic time. A reset forgets it, and
-    /// also disarms the pump until a person enables it again.
-    pub last_run_end_ms: &'a mut Option<u64>,
     /// Tank and leak contact levels.
     pub contacts: &'a dyn Fn() -> rhizo_node_app::inputs::Contacts,
     /// This boot's identity.
@@ -347,7 +344,6 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
         return;
     };
 
-    let config = context.state.config;
     let inputs = seam_inputs(
         &policy,
         batch.as_ref().unwrap_or(&TelemetryBatch {
@@ -355,7 +351,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
             batch_id: uuid::Uuid::nil(),
             samples: Vec::new(),
         }),
-        config.map_or(0.0, |c| c.pump.ml_per_second),
+        pump_ml_per_second(context.state),
         Some(!context.pump.is_faulted() && pump_armed()),
     );
 
@@ -504,7 +500,7 @@ fn dispatch<N: NvsStore, P: Pump>(
         // A calibration is a fixed-duration dose through the same gate.
         Topic::CommandCalibrate(_) => {
             if let Ok(envelope) = Envelope::<CalibrateCommand>::from_json(payload) {
-                let rate = context.state.config.map_or(0.0, |c| c.pump.ml_per_second);
+                let rate = pump_ml_per_second(context.state);
                 match rhizo_node_app::command::calibration_dose(&envelope.data, rate) {
                     Ok(dose) => run_water(context, session, clock, cycle, &dose, now_mono),
                     Err(reason) => {
@@ -590,9 +586,6 @@ fn run_water<N: NvsStore, P: Pump>(
         );
         crate::bench::snapshot("handled", context.state);
     }
-    if handled.actuated {
-        *context.last_run_end_ms = Some(monotonic_ms());
-    }
     log::info!(
         "water: {:?} {:?} ran={} took_ms={}",
         handled.result.status,
@@ -643,14 +636,16 @@ fn gate_inputs<N: NvsStore, P: Pump>(
         tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
         pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed(),
         pump_faulted: context.pump.is_faulted(),
-        pump_ml_per_second: config.map_or(0.0, |c| c.pump.ml_per_second),
-        cooldown_remaining_ms: context.last_run_end_ms.map_or(0, |ended| {
-            config
-                .and_then(|c| c.pump.cooldown_seconds)
-                .map_or(0, |s| u64::from(s) * 1000)
-                .saturating_sub(now_mono.saturating_sub(ended))
-        }),
+        pump_ml_per_second: pump_ml_per_second(context.state),
     }
+}
+
+/// The usable pump rate. The virtual bench has no pump whose range could be set.
+fn pump_ml_per_second(state: &rhizo_node_app::persist::PersistedState) -> f32 {
+    #[cfg(not(feature = "bench-virtual-actuator"))]
+    return config::pump_ml_per_second(state);
+    #[cfg(feature = "bench-virtual-actuator")]
+    state.config.map_or(0.0, |c| c.pump.ml_per_second)
 }
 
 /// Whether an operator has enabled the pump since this boot.

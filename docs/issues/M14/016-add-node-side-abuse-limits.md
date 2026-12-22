@@ -1,6 +1,6 @@
 # Issue M14-016 - Add Node limits against abuse
 
-> **Execution scope, 2026-12-22:** **NEEDS APPROVAL.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **PLANNED**, kept by the owner on 2026-12-22. **Required before power mode can be changed remotely** (M13-023, Cloud). Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M13-023
 
@@ -19,12 +19,13 @@ A Node stays usable even with a bad Hub.
 - Largest accepted jump of `config_version`
 - Limit for configuration writes to flash
 - One hour as the longest sleep the Hub can set, longer only over USB
-- Ten minutes awake in every 24 observed hours and after every power-on or reset
-- A compiled pause between two runs that the Hub cannot shorten
+- Ten minutes awake in total in every 24 observed hours, where normal wakes count, and ten minutes after every power-on or reset
+- No added awake time with a low battery, and a USB setting to switch it off
 
 ## Non-goals
 
 - Overriding the compiled water limits
+- The pause between runs, done in M11-016
 
 ## Dependencies
 
@@ -39,6 +40,8 @@ Values and alternatives: [threat model](../../architecture/threat-model.md#keepi
 - [ ] A configuration with the highest version is refused.
 - [ ] A stop is applied while the limits are reached.
 - [ ] With the longest sleep requested again after every wake, the Node is still awake for 10 minutes in 24 hours.
+- [ ] A battery Node with the default 15 minute interval gets no added awake time.
+- [ ] With a low battery no awake time is added.
 - [ ] The change to continuous operation is always accepted.
 - [ ] Restarts and a wrong clock do not shorten the service window.
 

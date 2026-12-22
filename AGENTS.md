@@ -79,6 +79,25 @@ Read only the component and failure/time/offline contracts relevant to the chang
   required tank/leak health. No unattended watering until essential fail-safes
   have been demonstrated. Scope claims as prototype tested, not production validated.
 
+## Secrets
+
+Secrets are Wi-Fi and MQTT passwords, tokens, private keys, and every file that may
+contain them: `.env`, `local/secrets/`, flash or NVS dumps, databases and backups.
+
+- **Whatever a command prints leaves the machine**: tool output goes to the AI provider
+  and stays in the session transcript. So never print a secret, not even in part.
+- Do not run `cat`, `head`, `strings`, `xxd` or `grep` on such files, and no wildcard
+  over their folder. List names and sizes only. A flash or NVS dump always counts as a secret.
+- Use a value without showing it: let a script read the file, and print only key names,
+  file names, counts, or "set" and "not set".
+- Do not pass a secret as a command argument, and do not turn on `set -x` around one.
+- Keep secrets only in `.env` and `local/secrets/`, both ignored by Git. Before a commit,
+  check the staged file names. Never copy them to the scratchpad, evidence or an image.
+- Serial logs contain the network name. Keep them in `local/evidence/`, which is ignored,
+  and do not quote it.
+- If one was shown: say so at once, name where it went without repeating it, and
+  recommend changing it.
+
 ## Proportional testing
 
 Follow [testing policy](docs/testing/strategy.md). Run relevant unit tests and a

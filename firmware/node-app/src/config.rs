@@ -87,6 +87,38 @@ pub fn telemetry_interval_seconds(state: &PersistedState) -> u32 {
         })
 }
 
+/// What is left of the pause since the last pump run: the longer of the compiled
+/// one and the Hub's.
+#[must_use]
+pub fn pause_remaining_ms(state: &PersistedState) -> u64 {
+    let asked = state
+        .config
+        .and_then(|config| config.pump.cooldown_seconds)
+        .unwrap_or(0);
+    let pause = asked.max(rhizo_mqtt_contract::safety::FIRMWARE_MIN_PAUSE_SECONDS);
+    state
+        .daily_usage
+        .pause_remaining_ms(u64::from(pause) * 1000)
+}
+
+/// The pump rate the Hub configured, if it lies in the range set over serial for
+/// the pump that is really fitted. Otherwise 0, which the gate refuses as an
+/// unavailable pump.
+///
+/// There is no flow sensor: millilitres are run time multiplied by this number, and
+/// the Hub sets it. Without a range nobody has said which pump is fitted.
+#[must_use]
+pub fn pump_ml_per_second(state: &PersistedState) -> f32 {
+    let (Some(config), Some(range)) = (state.config, state.provisioning.pump_rate) else {
+        return 0.0;
+    };
+    if range.contains(config.pump.ml_per_second) {
+        config.pump.ml_per_second
+    } else {
+        0.0
+    }
+}
+
 /// The power settings in force: those set over serial since the last applied
 /// configuration, else the configuration's.
 fn power(state: &PersistedState) -> Option<PowerConfig> {

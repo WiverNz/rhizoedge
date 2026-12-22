@@ -182,6 +182,12 @@ pub fn evaluate_and_act(
             // function the commanded path uses.
             match bound_dose(ml, inputs.pump_ml_per_second, &state.daily_usage) {
                 DoseBound::Reject(reason) => AutonomousOutcome::BoundRefused(reason),
+                // The pause applies to every run too, whoever started the last one.
+                DoseBound::Accept { .. } if crate::config::pause_remaining_ms(state) > 0 => {
+                    AutonomousOutcome::BoundRefused(
+                        rhizo_mqtt_contract::payload::RejectReason::CooldownActive,
+                    )
+                }
                 DoseBound::Accept {
                     effective_ml,
                     run_ms,
@@ -605,6 +611,32 @@ mod tests {
         }
         assert_eq!(pump.total_run_ms, 0);
         assert_eq!(state.daily_usage.delivered_ml(), 0.0);
+    }
+
+    /// The pause applies to every run, whoever started the last one.
+    #[test]
+    fn a_dose_right_after_another_run_waits_for_the_pause() {
+        let (mut state, mut nvs, mut pump) = rig(true);
+        state.daily_usage.charge(1.0, 1_000);
+        let ids = Ids::new();
+        let mut outcome = AutonomousOutcome::Waiting;
+        for elapsed in [0, 600_000] {
+            outcome = run(
+                &mut state,
+                &mut nvs,
+                &mut pump,
+                &seam(10.0),
+                MonotonicMillis(elapsed),
+                &ids,
+            );
+        }
+        assert_eq!(
+            outcome,
+            AutonomousOutcome::BoundRefused(
+                rhizo_mqtt_contract::payload::RejectReason::CooldownActive
+            )
+        );
+        assert_eq!(pump.total_run_ms, 0);
     }
 
     /// SAFETY-007/-014: the hard limits bound an autonomous dose exactly as

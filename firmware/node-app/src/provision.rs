@@ -192,6 +192,19 @@ impl Console {
                 }
                 ConsoleResponse::Staged(format!("{input} input (takes effect on reboot)"))
             }
+            // provision pump-rate <min ml/min> <max ml/min>|none
+            Some("pump-rate") => {
+                let args: Vec<&str> = parts.collect();
+                self.staged.pump_rate = if args == ["none"] {
+                    None
+                } else {
+                    match crate::inputs::PumpRate::parse(&args) {
+                        Ok(range) => Some(range),
+                        Err(usage) => return ConsoleResponse::Unknown(usage.into()),
+                    }
+                };
+                ConsoleResponse::Staged("pump-rate".into())
+            }
             // provision power continuous
             // provision power deep-sleep <seconds>
             Some("power") => {
@@ -302,6 +315,15 @@ impl Console {
                 "none"
             },
         );
+        shown.push_str(&self.staged.pump_rate.map_or_else(
+            || "\npump-rate <unset>, the pump cannot run".to_owned(),
+            |r| {
+                format!(
+                    "\npump-rate {}-{} ml/min",
+                    r.min_ml_per_min, r.max_ml_per_min
+                )
+            },
+        ));
         shown.push_str(&self.peripherals_shown());
         shown.push_str(&match self.staged.power {
             None => "\npower <set by Hub>".to_owned(),

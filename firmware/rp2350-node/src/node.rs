@@ -94,8 +94,6 @@ pub struct Node {
     pub clock: HubClock,
     /// Readings not yet published.
     pub ring: TelemetryRing,
-    /// When the last pump run ended.
-    pub last_run_end_ms: Option<u64>,
     /// The status display.
     pub display: StatusDisplay,
     /// The last valid batch, for the display.
@@ -295,13 +293,7 @@ impl Node {
             tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
             pump_enabled: config.is_some_and(|c| c.pump.enabled) && ARMING.is_armed(),
             pump_faulted: self.pump.is_faulted(),
-            pump_ml_per_second: config.map_or(0.0, |c| c.pump.ml_per_second),
-            cooldown_remaining_ms: self.last_run_end_ms.map_or(0, |ended| {
-                config
-                    .and_then(|c| c.pump.cooldown_seconds)
-                    .map_or(0, |s| u64::from(s) * 1000)
-                    .saturating_sub(now_mono.saturating_sub(ended))
-            }),
+            pump_ml_per_second: config::pump_ml_per_second(&self.state),
         }
     }
 }
@@ -578,9 +570,6 @@ async fn run_water(
         command,
         &inputs,
     );
-    if handled.actuated {
-        node.last_run_end_ms = Some(monotonic_ms());
-    }
     log::info!(
         "water: {:?} {:?} ran={} took_ms={}",
         handled.result.status,
@@ -643,7 +632,7 @@ async fn dispatch(
         }
         Topic::CommandCalibrate(_) => {
             if let Ok(envelope) = Envelope::<CalibrateCommand>::from_json(payload) {
-                let rate = node.state.config.map_or(0.0, |c| c.pump.ml_per_second);
+                let rate = config::pump_ml_per_second(&node.state);
                 match rhizo_node_app::command::calibration_dose(&envelope.data, rate) {
                     Ok(dose) => run_water(node, client, &dose, now_mono).await?,
                     Err(reason) => {
