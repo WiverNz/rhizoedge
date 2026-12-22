@@ -847,8 +847,98 @@ fn Status(ctx: Ctx) -> impl IntoView {
                 <span class="muted">{if tone=="sleeping" || ctx.registry_unavailable.get() { String::new() } else {format!("{} · ",known(&connectivity))}}{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
                     {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
+            <PowerSelect ctx/>
             <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or(t("unknown").into())}</b></span>
         </section>
+    }
+}
+
+/// Offered sleep times in seconds. 0 is always on.
+const SLEEPS: [u32; 6] = [0, 30, 120, 600, 1800, 3600];
+
+/// Switches periodic sleep while the device runs. It shows what the device
+/// reports, or the choice that is still on its way.
+#[component]
+fn PowerSelect(ctx: Ctx) -> impl IntoView {
+    let reported = Memo::new(move |_| Some((ctx.selected.get(), ctx.device()?.sleep_seconds()?)));
+    let sent = RwSignal::new(None::<(String, u32)>);
+    let problem = RwSignal::new(None::<(String, String)>);
+    let waiting = Memo::new(move |_| {
+        let (id, now) = reported.get()?;
+        let (_, wanted) = sent.get().filter(|(device, _)| *device == id)?;
+        (wanted != now).then_some(wanted)
+    });
+    // Applied. A later change from elsewhere must not look like this one waiting.
+    Effect::new(move |_| {
+        let applied = reported.get();
+        if applied.is_some() && sent.with_untracked(|s| *s == applied) {
+            sent.set(None);
+        }
+    });
+    // Bumped to put a refused choice back.
+    let redraw = RwSignal::new(0u32);
+    let choose = move |e: leptos::ev::Event| {
+        let Some((id, _)) = reported.get_untracked() else {
+            return;
+        };
+        let Ok(seconds) = event_target_value(&e).parse::<u32>() else {
+            return;
+        };
+        let pump = ctx
+            .devices
+            .with_untracked(|all| all.iter().any(|d| d.device_id == id && d.has_pump()));
+        if pump
+            && !window()
+                .confirm_with_message(t("power_pump"))
+                .unwrap_or(false)
+        {
+            return redraw.update(|n| *n += 1);
+        }
+        let body = if seconds == 0 {
+            serde_json::json!({"mode": "always_on"})
+        } else {
+            serde_json::json!({"mode": "battery", "wake_interval_seconds": seconds})
+        };
+        let before = sent.get_untracked();
+        problem.set(None);
+        sent.set(Some((id.clone(), seconds)));
+        spawn_local(async move {
+            if let Err(text) = write(Method::PUT, &format!("/{id}/power"), Some(body)).await {
+                // What was asked for before, if anything, is still on its way.
+                sent.set(before);
+                problem.set(Some((id, text)));
+                redraw.update(|n| *n += 1);
+            }
+        });
+    };
+    let label = |seconds: u32| match seconds {
+        0 => t("power_on").to_owned(),
+        s => msg!("power_sleep", duration_label(i64::from(s))),
+    };
+    view! {
+        {move || reported.get().map(|(_, now)| {
+            redraw.track();
+            let shown = waiting.get().unwrap_or(now);
+            let mut choices = SLEEPS.to_vec();
+            choices.extend([now, shown]);
+            choices.sort_unstable();
+            choices.dedup();
+            view! {
+                <label>{t("power_mode")}" "
+                    <select id="power" on:change=choose prop:value=shown.to_string()
+                        disabled=move || ctx.registry_unavailable.get()>
+                        {choices.into_iter().map(|s| view! {
+                            <option value=s.to_string() selected={s == shown}>{label(s)}</option>
+                        }).collect_view()}
+                    </select>
+                </label>
+            }
+        })}
+        {move || waiting.get().map(|_| view! {
+            <span class="wake" role="status">{if ctx.device().is_some_and(|d| d.sleeping()) { t("power_at_wake") } else { t("power_sent") }}</span>
+        })}
+        {move || problem.get().filter(|(id, _)| *id == ctx.selected.get())
+            .map(|(_, text)| view! { <span class="alert" role="alert">{text}</span> })}
     }
 }
 

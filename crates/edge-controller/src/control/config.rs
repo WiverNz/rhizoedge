@@ -249,15 +249,48 @@ pub async fn stop_pump(
     now: DateTime<Utc>,
 ) -> Result<u32, EdgeError> {
     let version = next_version(commander.db(), device_id).await?;
-    let row = sqlx::query(
+    let row = stored(commander.db(), device_id).await?;
+    publish(commander, device_id, &pump_off_config(&row, version), now).await?;
+    Ok(version)
+}
+
+/// Changes a device's power mode while it runs, and leaves its pump disabled.
+///
+/// The device applies it as it arrives, or at its next wake. Everything else
+/// comes from storage, which has no pump calibration, so the pump goes off as it
+/// does in [`stop_pump`].
+///
+/// # Errors
+/// If the device is unknown to storage or the broker refuses the message.
+/// The inner result is the refusal of a wake interval out of range.
+pub async fn set_power(
+    commander: &Commander,
+    device_id: &str,
+    power: PowerConfig,
+    now: DateTime<Utc>,
+) -> Result<Result<u32, ConfigRejection>, EdgeError> {
+    let version = next_version(commander.db(), device_id).await?;
+    let row = stored(commander.db(), device_id).await?;
+    let config = DeviceConfig {
+        power: Some(power),
+        ..pump_off_config(&row, version)
+    };
+    if let Err(e) = config.validate() {
+        return Ok(Err(ConfigRejection::Contract(e)));
+    }
+    publish(commander, device_id, &config, now).await?;
+    Ok(Ok(version))
+}
+
+/// The row [`pump_off_config`] reads.
+async fn stored(db: &EdgeDb, device_id: &str) -> Result<sqlx::sqlite::SqliteRow, EdgeError> {
+    sqlx::query(
         "SELECT telemetry_interval_seconds,power_mode,wake_interval_seconds FROM devices WHERE device_id=?",
     )
     .bind(device_id)
-    .fetch_one(commander.db().pool())
+    .fetch_one(db.pool())
     .await
-    .map_err(|e| EdgeError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
-    publish(commander, device_id, &pump_off_config(&row, version), now).await?;
-    Ok(version)
+    .map_err(|e| EdgeError::Storage(rhizo_storage::StorageError::Database(e.to_string())))
 }
 
 /// What storage knows of a device's configuration, **with the pump disabled**.
@@ -685,6 +718,58 @@ mod publish {
                 "/api/v1/devices/absent-node/pump/stop",
                 serde_json::json!({}),
             )
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    /// The mode changes in one request, the measuring interval stays, and a
+    /// device with a pump is never left armed by it.
+    #[tokio::test]
+    async fn power_mode_changes_alone_and_disables_the_pump() {
+        let api = TestApi::start().await;
+        api.with_device().await;
+        sqlx::query("UPDATE devices SET applied_config_version=24,telemetry_interval_seconds=10")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        let path = "/api/v1/devices/plant-node-01/power";
+        for bad in [
+            serde_json::json!({"mode":"battery"}),
+            serde_json::json!({"mode":"battery","wake_interval_seconds":1}),
+            serde_json::json!({"mode":"nap"}),
+            serde_json::json!({"mode":"always_on","pump":true}),
+        ] {
+            let (status, _) = api.json("PUT", path, bad.clone()).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+        }
+        assert!(api.transport.published().is_empty());
+        for (n, body, expected) in [
+            (
+                0,
+                serde_json::json!({"mode":"battery","wake_interval_seconds":120}),
+                (PowerMode::Battery, Some(120)),
+            ),
+            (
+                1,
+                serde_json::json!({"mode":"always_on"}),
+                (PowerMode::AlwaysOn, None),
+            ),
+        ] {
+            let (status, response) = api.json("PUT", path, body).await;
+            assert_eq!(status, StatusCode::ACCEPTED, "{response}");
+            let published = api.transport.published();
+            let envelope: rhizo_mqtt_contract::Envelope<
+                rhizo_mqtt_contract::payload::DeviceConfig,
+            > = rhizo_mqtt_contract::Envelope::from_json(&published[n].payload).unwrap();
+            let power = envelope.data.power.unwrap();
+            assert!(published[n].retain && !envelope.data.pump.enabled);
+            assert_eq!(envelope.data.config_version, 25 + n as u32);
+            assert_eq!(envelope.data.telemetry_interval_seconds, 10);
+            assert_eq!((power.mode, power.wake_interval_seconds), expected);
+        }
+        let absent = "/api/v1/devices/absent-node/power";
+        let (status, _) = api
+            .json("PUT", absent, serde_json::json!({"mode":"always_on"}))
             .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }

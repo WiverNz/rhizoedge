@@ -30,14 +30,25 @@ sensor stays `uncalibrated`.
 | Label | Window, UTC | n | Moisture | Temperature | EC |
 |---|---|---|---|---|---|
 | Wet soil (watered, per owner) | 2026-12-20 17:01:02-17:10:56 | 60 | **19.1 %** (19.1-19.2) | **22.8 °C** (22.8-22.8) | **184 µS/cm** (183-184) |
+| Original watered area, approximately 1.5 days later | 2026-12-22 08:41:37-08:50:17 | 6 | **18.4 %** (18.4-18.4) | **21.6 °C** (21.5-21.6) | **164 µS/cm** (164-165) |
+| Previously unwatered area - before watering | 2026-12-22 09:11:06-09:20:59 | 57 | **14.6 %** (14.6-14.7) | **21.9 °C** (21.8-22.0) | **105 µS/cm** (105-106) |
 
 Median (min-max) of one reading about every 10 s. Device `plant-node-579814`, sensor and
 point `soil-1`, plant `test-plant-01`, quality `uncalibrated`, no failed reads. Over the
 last hour moisture stayed within 18.9-19.2 %, while EC rose from 177 to 184.
 
-Next: the owner asks for a second reading on 2026-12-22. Once the readings have settled,
-take the same 10-minute median, add a row here, and report absolute and relative changes
-and the direction. Do not make it the dry point: the owner decides that from the plant.
+Row 2 (2026-12-22): probe not moved since row 1. The device now reports about every
+2 minutes, so the 10-minute window holds 6 readings. Over the preceding 3 hours
+(05:52-08:50 UTC, n = 179) moisture stayed within 18.4-18.5 %, temperature
+21.4-21.6 °C and EC 164-166 µS/cm. Against row 1: moisture -0.7 points (-3.7 %),
+temperature -1.2 °C, EC -20 µS/cm (-10.9 %). Slightly drier, close to stable; part of
+the EC drop may come from the lower temperature. Not a dry point.
+
+Row 3 (2026-12-22): probe moved by the owner at about 08:53 UTC to a spot in the same
+container that was not watered; same depth. First reading 14.4 %, settled at 14.6-14.7 %
+from about 09:01. Against row 2: moisture -3.8 points (-20.7 %), temperature +0.3 °C,
+EC -59 µS/cm (-36 %). This is a difference between two locations, not drying over time:
+the drying over time is rows 1-2 (-0.7 points in about 1.5 days).
 
 ## Context
 

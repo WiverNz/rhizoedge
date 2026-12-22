@@ -1090,6 +1090,19 @@ pub async fn persist_status_with_transitions(
         let inserted = insert_edge_event(&mut tx, &dev, &status, severity, detail, at).await?;
         record_status_transition(&mut transitions, inserted, &status, severity, detail);
     }
+    // Only the device's own word counts, not the configuration sent to it.
+    if let Some(prior) = &prior
+        && declared_mode.is_some()
+        && prior.get::<String, _>("power_mode") != power_mode
+    {
+        let kind = if declared_battery {
+            "power_save_on"
+        } else {
+            "power_save_off"
+        };
+        let inserted = insert_edge_event(&mut tx, &dev, kind, "info", None, at).await?;
+        record_status_transition(&mut transitions, inserted, kind, "info", None);
+    }
     if announced_sleep && prior_connectivity.as_deref() != Some("sleeping") || waking {
         let kind = if announced_sleep {
             "device_slept"

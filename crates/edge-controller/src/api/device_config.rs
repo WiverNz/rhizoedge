@@ -149,6 +149,74 @@ pub async fn stop_pump(State(state): State<ApiState>, Path(id): Path<String>) ->
     }
 }
 
+/// The whole body of `PUT /devices/{id}/power`.
+#[derive(Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+enum PowerChoice {
+    AlwaysOn {},
+    Battery { wake_interval_seconds: u32 },
+}
+
+/// `PUT /devices/{id}/power`: switches periodic sleep on or off while the
+/// device runs. Unlike a full configuration it cannot enable a pump.
+pub async fn put_power(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Json(body): Json<serde_json::Value>,
+) -> Response {
+    let (mode, wake_interval_seconds) = match serde_json::from_value(body) {
+        Ok(PowerChoice::AlwaysOn {}) => (PowerMode::AlwaysOn, None),
+        Ok(PowerChoice::Battery {
+            wake_interval_seconds,
+        }) => (PowerMode::Battery, Some(wake_interval_seconds)),
+        Err(e) => {
+            return error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_power",
+                &e.to_string(),
+            );
+        }
+    };
+    let power = PowerConfig {
+        mode,
+        wake_interval_seconds,
+        sensor_warmup_ms: None,
+        awake_budget_seconds: None,
+    };
+    let known: Result<Option<String>, _> =
+        sqlx::query_scalar("SELECT device_id FROM devices WHERE device_id=?")
+            .bind(&id)
+            .fetch_optional(state.db.pool())
+            .await;
+    match known {
+        Ok(Some(_)) => {}
+        Ok(None) => return error(StatusCode::NOT_FOUND, "device_not_found", "unknown device"),
+        Err(_) => return storage_error(),
+    }
+    match config::set_power(&state.commander, &id, power, state.clock.now()).await {
+        Ok(Ok(version)) => (
+            StatusCode::ACCEPTED,
+            Json(serde_json::json!({
+                "device_id": id,
+                "config_version": version,
+                "pump_enabled": false,
+            })),
+        )
+            .into_response(),
+        Ok(Err(rejection)) => error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            rejection.code(),
+            &rejection.message(),
+        ),
+        Err(crate::error::EdgeError::Mqtt(_)) => error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "publish_failed",
+            "the power mode could not be published to the broker",
+        ),
+        Err(_) => storage_error(),
+    }
+}
+
 pub async fn put(
     State(state): State<ApiState>,
     Path(id): Path<String>,

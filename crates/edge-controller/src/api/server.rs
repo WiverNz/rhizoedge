@@ -39,6 +39,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 .delete(annotations::delete)
                 .options(annotations::preflight),
         )
+        .route(
+            "/api/v1/devices/{id}/power",
+            put(device_config::put_power).options(annotations::preflight),
+        )
         .layer(middleware::from_fn_with_state(
             cors_origins.clone(),
             annotations::guard_origin,
@@ -276,6 +280,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/devices/{id}/measurements/export"
     } else if path.ends_with("/config") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/config"
+    } else if path.ends_with("/power") && path.starts_with("/api/v1/devices/") {
+        "/api/v1/devices/{id}/power"
     } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/devices/") {
         "/api/v1/devices/{id}/pump/stop"
     } else if path.ends_with("/commands/tare") && path.starts_with("/api/v1/devices/") {

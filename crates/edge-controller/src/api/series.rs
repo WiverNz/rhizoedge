@@ -40,6 +40,11 @@ const MAX_FAULTS: usize = 200;
 const MAX_EVENTS: i64 = 200;
 /// Newest event rows examined. A flapping device can write several per second.
 const EVENT_SCAN: i64 = 2_000_000;
+/// The same for a chart, which asks about each sleep and wake it leaves out.
+const CHART_EVENT_SCAN: i64 = 200_000;
+/// A wake this long after the announced time is still the announced one: joining
+/// Wi-Fi alone can take 30 s.
+const WAKE_GRACE_MS: i64 = 60_000;
 
 #[derive(Deserialize)]
 pub struct Window {
@@ -485,12 +490,53 @@ impl Scan<'_> {
         Ok(())
     }
 
+    /// Tells a silence the device announced as sleep from a real one. `known`
+    /// keeps the answers: the readings of one wake share their receipt time.
+    async fn mark_sleep(
+        &self,
+        stream: &mut Stream,
+        known: &mut BTreeMap<(i64, i64), bool>,
+    ) -> Result<(), Failure> {
+        let mut last = None;
+        for p in &mut stream.points {
+            let before = last.replace(p.last);
+            let Some(from) = before.filter(|_| p.gap == Some("silence")) else {
+                continue;
+            };
+            let asleep = match known.get(&(from, p.first)) {
+                Some(asleep) => *asleep,
+                None => {
+                    let slept: Option<(i64, Option<i64>)> = sqlx::query_as(
+                        "SELECT occurred_at,json_extract(detail_json,'$.power.wake_interval_seconds')
+                         FROM device_events WHERE device_id=? AND kind='device_slept'
+                         AND occurred_at BETWEEN ? AND ? ORDER BY occurred_at LIMIT 1",
+                    )
+                    .bind(self.device)
+                    .bind(from)
+                    .bind(p.first)
+                    .fetch_optional(self.db.pool())
+                    .await?;
+                    let asleep = slept.is_some_and(|(at, seconds)| {
+                        seconds.is_some_and(|s| p.first - at <= s * 1000 + WAKE_GRACE_MS)
+                    });
+                    known.insert((from, p.first), asleep);
+                    asleep
+                }
+            };
+            if asleep {
+                p.gap = Some("sleep");
+            }
+        }
+        Ok(())
+    }
+
     /// Every stream, and when the oldest stored sample of any was received.
     async fn all(&self) -> Result<(Vec<serde_json::Value>, Option<i64>), Failure> {
         let points = rollup::points(self.db, self.device).await?;
         let mut rows_left = MAX_ROWS;
         let mut out = Vec::new();
         let mut first: Option<i64> = None;
+        let mut sleeps = BTreeMap::new();
         for kind in SOIL {
             for point in &points {
                 let mut streams = Streams::new();
@@ -503,7 +549,8 @@ impl Scan<'_> {
                             .await?;
                     }
                 }
-                for (sensor, stream) in streams {
+                for (sensor, mut stream) in streams {
+                    self.mark_sleep(&mut stream, &mut sleeps).await?;
                     out.push(stream.json(sensor.as_deref(), point, kind));
                 }
                 let at = rollup::first_sample(self.db, (self.device, point, kind)).await?;
@@ -516,11 +563,16 @@ impl Scan<'_> {
 
 /// Recorded connection, restart and sensor events. `reconciling` and
 /// configuration events are not shown on charts.
+///
+/// With `chart_at`, the present time, sleeps that ended or can still end as
+/// announced are left out, with their wakes and the empty reconciliation after
+/// one. A node that sleeps for 30 s has thousands a day, which hid all else.
 pub(super) async fn recorded_events(
     db: &sqlx::SqlitePool,
     device: &str,
     (start, end): (i64, i64),
     limit: i64,
+    chart_at: Option<i64>,
 ) -> Result<serde_json::Value, sqlx::Error> {
     let floor: Option<i64> = sqlx::query_scalar(
         "SELECT occurred_at FROM device_events WHERE device_id=? AND occurred_at BETWEEN ? AND ?
@@ -529,21 +581,43 @@ pub(super) async fn recorded_events(
     .bind(device)
     .bind(start)
     .bind(end)
-    .bind(EVENT_SCAN)
+    .bind(if chart_at.is_some() {
+        CHART_EVENT_SCAN
+    } else {
+        EVENT_SCAN
+    })
     .fetch_optional(db)
     .await?;
     let mut rows = sqlx::query(
-        "SELECT kind,severity,detail_json,occurred_at FROM device_events
-         WHERE device_id=? AND occurred_at BETWEEN ? AND ?
+        "SELECT kind,severity,detail_json,occurred_at FROM device_events e
+         WHERE device_id=?1 AND occurred_at BETWEEN ?2 AND ?3
          AND kind IN ('online','offline','stale','boot','device_restart','device_slept',
            'device_woke','device_wake_missed','device.isolated','device.reconciled',
-           'history_unavailable','sensor_invalid')
-         ORDER BY occurred_at DESC LIMIT ?",
+           'history_unavailable','sensor_invalid','power_save_on','power_save_off')
+         AND (?5 IS NULL OR NOT CASE kind
+           WHEN 'device_slept' THEN
+             coalesce(json_extract(detail_json,'$.power.wake_interval_seconds'),0)*1000+?6 >=
+             coalesce((SELECT min(w.occurred_at) FROM device_events w WHERE w.device_id=?1
+               AND w.kind='device_woke' AND w.occurred_at>=e.occurred_at),?5)-occurred_at
+           WHEN 'device_woke' THEN
+             coalesce(json_extract(detail_json,'$.power.wake_interval_seconds'),0)*1000+?6 >=
+             occurred_at-coalesce((SELECT max(s.occurred_at) FROM device_events s WHERE s.device_id=?1
+               AND s.kind='device_slept' AND s.occurred_at<=e.occurred_at),0)
+           WHEN 'device.reconciled' THEN
+             coalesce(json_extract(detail_json,'$.events'),2)<=1
+             AND coalesce(json_extract(detail_json,'$.gaps'),1)=0
+             AND coalesce(json_extract(detail_json,'$.autonomous_doses'),1)=0
+             AND EXISTS (SELECT 1 FROM device_events w WHERE w.device_id=?1 AND w.kind='device_woke'
+               AND w.occurred_at BETWEEN e.occurred_at-5000 AND e.occurred_at)
+           ELSE 0 END)
+         ORDER BY occurred_at DESC LIMIT ?4",
     )
     .bind(device)
     .bind(floor.unwrap_or(start))
     .bind(end)
     .bind(limit + 1)
+    .bind(chart_at)
+    .bind(WAKE_GRACE_MS)
     .fetch_all(db)
     .await?;
     let more = rows.len() as i64 > limit;
@@ -623,7 +697,8 @@ pub async fn series(
             );
         }
     };
-    let Ok(events) = recorded_events(state.db.pool(), &id, (start, end), MAX_EVENTS).await else {
+    let events = recorded_events(state.db.pool(), &id, (start, end), MAX_EVENTS, Some(now));
+    let Ok(events) = events.await else {
         return failed();
     };
     Json(serde_json::json!({
@@ -938,6 +1013,75 @@ mod tests {
         assert_eq!(points[0]["n"], 4);
         assert_eq!(points[0]["breaks"], 2);
         assert_eq!(points[1]["gap"], "scale");
+    }
+
+    /// Announced sleep joins the line and is no news. A wake that comes late or
+    /// never is both a gap and an event.
+    #[tokio::test]
+    async fn announced_sleep_is_neither_a_gap_nor_an_event() {
+        let (api, now) = device().await;
+        let t = now - 900_000;
+        let event = async |at: i64, kind: &str, detail: serde_json::Value| {
+            sqlx::query("INSERT INTO device_events(event_id,device_id,kind,severity,detail_json,occurred_at) VALUES(?,'plant-node-01',?,'info',?,?)")
+                .bind(uuid::Uuid::new_v4().to_string()).bind(kind).bind(detail.to_string()).bind(at)
+                .execute(api.db.pool()).await.unwrap();
+        };
+        let power = serde_json::json!({"power":{"wake_interval_seconds":120}});
+        let empty = serde_json::json!({"events":1,"gaps":0,"autonomous_doses":0});
+        // Two cycles on time, then one that returns after five minutes.
+        for woke in [0, 125, 250, 550] {
+            let at = t + woke * 1000;
+            event(at, "device_woke", power.clone()).await;
+            insert(&api, at + 100, "soil_moisture", Some(18.4), OK).await;
+            event(at + 200, "device.reconciled", empty.clone()).await;
+            event(at + 2000, "device_slept", power.clone()).await;
+        }
+        // The next silence follows no announcement.
+        event(t + 670_000, "device_woke", power.clone()).await;
+        insert(&api, t + 670_000, "soil_moisture", Some(18.4), OK).await;
+        insert(&api, t + 730_000, "soil_moisture", Some(18.4), OK).await;
+        let (_, body) = api.get(&format!("{PATH}/series?minutes=15")).await;
+        let gaps: Vec<_> = body["streams"][0]["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["gap"].as_str())
+            .collect();
+        assert_eq!(
+            gaps,
+            [
+                None,
+                Some("sleep"),
+                Some("sleep"),
+                Some("silence"),
+                Some("sleep"),
+                Some("silence")
+            ]
+        );
+        let shown: Vec<_> = body["events"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                let at = e["t"].as_i64().unwrap() - t;
+                (at / 1000, e["kind"].as_str().unwrap())
+            })
+            .collect();
+        // The first wake has no known sleep before it. The fixture connects now.
+        assert_eq!(
+            shown,
+            [
+                (0, "device_woke"),
+                (252, "device_slept"),
+                (550, "device_woke"),
+                (900, "online")
+            ]
+        );
+        // The export keeps every one.
+        let all = recorded_events(api.db.pool(), "plant-node-01", (t, now), 100, None)
+            .await
+            .unwrap();
+        assert_eq!(all["items"].as_array().unwrap().len(), 14);
     }
 
     #[tokio::test]

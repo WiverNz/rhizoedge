@@ -22,7 +22,7 @@
 		method GET
 		path_regexp ^/api/v1/(event-types|storage|devices(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
 	}
-	# The only writes: annotations, and only from this dashboard's own page on a
+	# The only writes: annotations and the power mode, only from this dashboard's own page on a
 	# loopback name. Anything else keeps the 405 below.
 	@add {
 		method POST
@@ -36,6 +36,13 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/devices/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
 	}
+	# The power mode. Edge never enables a pump through this route.
+	@power {
+		method PUT
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/devices/[a-z0-9-]+/power$
+	}
 	@write not method GET HEAD
 	route {
 		request_body {
@@ -43,6 +50,7 @@
 		}
 		import edge @add
 		import edge @edit
+		import edge @power
 		respond @write 405
 		import edge @read
 		respond /api/* 404

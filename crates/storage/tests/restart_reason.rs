@@ -115,6 +115,36 @@ async fn a_timer_wake_is_recorded_as_a_wake_and_a_power_loss_as_a_restart() {
     assert_eq!(slept["power"]["cycle"]["telemetry_acked"], true);
 }
 
+/// A mode change is recorded once, when the device reports it.
+#[tokio::test]
+async fn a_power_mode_change_is_recorded_when_the_device_reports_it() {
+    let db = EdgeDb::in_memory().await.unwrap();
+    db.migrate().await.unwrap();
+    let boot = "018fd6b0-1122-4000-8000-aaaaaaaaaaaa";
+    let modes = ["always_on", "battery", "battery", "always_on"];
+    for (n, mode) in modes.into_iter().enumerate() {
+        let power = json!({"mode":mode,"wake_interval_seconds":30});
+        let mut s = status(boot, 1, Some(power));
+        s.sequence = Some(10 + n as u64);
+        ingest::persist_status(&db, &s, 1_000 * (n as i64 + 1))
+            .await
+            .unwrap();
+    }
+    let events: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT kind,occurred_at FROM device_events WHERE kind LIKE 'power_save%' ORDER BY occurred_at",
+    )
+    .fetch_all(db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        events,
+        [
+            ("power_save_on".to_owned(), 2_000),
+            ("power_save_off".to_owned(), 4_000)
+        ]
+    );
+}
+
 /// The broker can miss a sleeping node's disconnect and publish its Last Will.
 /// That will carries no configuration, so it must not read as drift.
 #[tokio::test]

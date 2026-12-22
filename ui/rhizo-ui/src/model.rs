@@ -19,6 +19,12 @@ pub struct Device {
     /// How often the device samples and publishes.
     pub telemetry_interval_seconds: Option<i64>,
     pub firmware_version: Option<String>,
+    /// As the device last reported it: `always_on` or `battery`.
+    pub power_mode: Option<String>,
+    /// Set once the device has announced a sleep.
+    pub wake_interval_seconds: Option<u32>,
+    /// Its own power report, which has the interval before that.
+    pub power: Option<PowerReport>,
     pub sensors: Vec<Sensor>,
     /// Normalized declarations. Absent from older Edge servers.
     #[serde(default)]
@@ -35,9 +41,31 @@ pub struct Capability {
     pub point: Option<String>,
 }
 
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct PowerReport {
+    pub wake_interval_seconds: Option<u32>,
+}
+
 impl Device {
     pub fn sleeping(&self) -> bool {
         self.connectivity == "sleeping" || self.status == "sleeping"
+    }
+
+    /// Seconds between wakes, 0 when always on. `None` from an Edge that does
+    /// not say.
+    pub fn sleep_seconds(&self) -> Option<u32> {
+        match self.power_mode.as_deref()? {
+            "battery" => self
+                .wake_interval_seconds
+                .or(self.power.as_ref()?.wake_interval_seconds),
+            _ => Some(0),
+        }
+    }
+
+    pub fn has_pump(&self) -> bool {
+        self.capabilities
+            .iter()
+            .any(|c| c.class == "actuator" && c.kinds.iter().any(|k| k == "irrigation_pump"))
     }
 
     pub fn badge(&self) -> (&'static str, &'static str) {
@@ -207,6 +235,14 @@ pub struct Point {
 }
 
 impl Point {
+    /// Whether the line runs on from the previous point. Announced sleep between
+    /// two readings is the device's normal cadence, not missing data.
+    pub fn joined(&self) -> bool {
+        self.gap.is_none() || self.after_sleep()
+    }
+    pub fn after_sleep(&self) -> bool {
+        self.gap.as_deref() == Some("sleep")
+    }
     pub fn until(&self) -> i64 {
         self.last.unwrap_or(self.t)
     }
@@ -546,6 +582,8 @@ pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
         "boot" => (t("boot"), "note"),
         "device_slept" => (t("sleep"), "note"),
         "device_woke" => (t("wake"), "note"),
+        "power_save_on" => (t("save_on"), "note"),
+        "power_save_off" => (t("save_off"), "note"),
         "device_shutdown" => (t("shutdown_event"), "note"),
         "history_unavailable" => (t("history_gap"), "bad"),
         _ => return None,

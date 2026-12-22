@@ -247,7 +247,7 @@ pub async fn export(
     let Ok((mut items, cut)) = collect(&state, &id, range, EXPORT_LIMIT).await else {
         return storage_error();
     };
-    let Ok(events) = recorded_events(state.db.pool(), &id, range, EXPORT_LIMIT).await else {
+    let Ok(events) = recorded_events(state.db.pool(), &id, range, EXPORT_LIMIT, None).await else {
         return storage_error();
     };
     if cut || !events["complete_from"].is_null() {

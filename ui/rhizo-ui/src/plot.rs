@@ -114,11 +114,10 @@ pub fn plot(
         let (from, to) = (from.clamp(start, end), to.clamp(start, end));
         (x(from) / 10., (x(to) - x(from)) / 10.)
     };
-    let joined = |p: &Point| p.gap.is_none();
     let mut run = 0;
     for (i, p) in points.iter().enumerate() {
-        let starts = i == 0 || !joined(p);
-        let ends = points.get(i + 1).is_none_or(|next| !joined(next));
+        let starts = i == 0 || !p.joined();
+        let ends = points.get(i + 1).is_none_or(|next| !next.joined());
         let (px, py) = (x(p.mid()), y(p.v));
         if starts {
             run = i;
@@ -174,16 +173,18 @@ pub fn plot(
     Some(out)
 }
 
-/// The point under `t`, or the closest one no further than `reach` away.
+/// The point under `t`, or the closest one no further than `reach` away. Between
+/// two readings with announced sleep in between, the closer one.
 pub fn nearest(points: &[Point], t: i64, reach: i64) -> Option<usize> {
     let after = points.partition_point(|p| p.until() < t);
+    let asleep = after > 0 && points.get(after).is_some_and(Point::after_sleep);
     [after.checked_sub(1), Some(after)]
         .into_iter()
         .flatten()
         .filter_map(|i| {
             let p = points.get(i)?;
             let distance = (p.t - t).max(t - p.until()).max(0);
-            (distance <= reach).then_some((distance, i))
+            (asleep || distance <= reach).then_some((distance, i))
         })
         .min()
         .map(|(_, i)| i)
@@ -356,6 +357,18 @@ mod tests {
         assert_eq!(nearest(&stream.points, 50_000, 15_000), None);
         assert_eq!(nearest(&stream.points, 90_000, 15_000), Some(1));
         assert_eq!(nearest(&[], 0, 1), None);
+    }
+
+    #[test]
+    fn announced_sleep_keeps_the_line_and_the_cursor() {
+        let (mut stream, _) = ec(&[(0, Some(1.), "ok"), (120, Some(2.), "ok")], 10);
+        stream.points[1].gap = Some("sleep".into());
+        let plot = plot(&stream, (0, 120_000), 120_000, 15_000, 10., true).unwrap();
+        assert_eq!(plot.line.matches('M').count(), 1);
+        assert!(plot.dots.is_empty() && plot.gaps.is_empty());
+        assert_eq!(nearest(&stream.points, 50_000, 15_000), Some(0));
+        assert_eq!(nearest(&stream.points, 70_000, 15_000), Some(1));
+        assert_eq!(nearest(&stream.points, 200_000, 15_000), None);
     }
 
     #[test]

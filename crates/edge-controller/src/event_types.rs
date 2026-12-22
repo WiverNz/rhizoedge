@@ -246,6 +246,9 @@ pub const TYPES: &[EventType] = &[
         "sleep",
     ),
     recorded("device_woke", "Woke up", LIFECYCLE, "wake"),
+    // The device reported another power mode than before.
+    recorded("power_save_on", "Power saving on", LIFECYCLE, "sleep"),
+    recorded("power_save_off", "Power saving off", LIFECYCLE, "wake"),
     recorded(
         "device_wake_missed",
         "Missed its wake-up",

@@ -328,6 +328,9 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             if !left_out.is_empty() {
                 notes.push(msg!("excluded", left_out.join(", ")));
             }
+            if s.points.iter().any(Point::after_sleep) {
+                notes.push(tr("slept_between").into());
+            }
             if s.scales.len() > 1 {
                 notes.push(tr("scale_change").into());
             }

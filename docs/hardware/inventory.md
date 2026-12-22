@@ -85,7 +85,7 @@ No firmware involved. For the soldered carrier described in the
 | BusBoard BB830 breadboard | 1 | owned | `bb830` PROTO-01 | 3.3 V signal prototyping only |
 | SparkFun PRT-12615 full-size breadboard | 2 | ordered | `prt12615` ORDER-08 | Second bench; Pico 2 WH breadboard trial |
 | Adafruit 1606 Perma-Proto full-size PCB | 2 | ordered | `permaProtoFull` ORDER-09 | Soldered carrier with socketed controller |
-| Adafruit 5583 socket headers for Raspberry Pi Pico (female, 2 x 1x20 per pack, as listed by Adafruit; confirm on delivery) | 4 packs | ordered | `socketStrip` ORDER-10 | Removable Pico 2 WH on the carrier. The Bench Wiring `socketStrip` part models a 4-contact strip, so a 20-way strip still needs a catalog entry |
+| Adafruit 5583 socket headers for Raspberry Pi Pico (female, 2 x 1x20 per pack, as listed by Adafruit; confirm on delivery) | 4 packs | ordered | `socketStrip` ORDER-10 | Removable Pico 2 WH on the carrier. In Bench Wiring, set `socketStrip` to 20 ways per strip; two strips carry one Pico |
 | Sullins PRPC040SAAN-RC male pin headers, 40 pin | 10 | ordered | `pinHeader` ORDER-11 | XIAO headers, breakout pins |
 | Würth 691210910002 / 003 / 004 screw terminals, 2.54 mm, 2/3/4 pin | 6 / 4 / 6 | ordered | `terminal254` ORDER-12..14 | Sensor and logic wiring on the carrier. **2.54 mm terminals are not rated for the pump or lamp currents**; check the rating before carrying more than signal current |
 | Adafruit 1311 22 AWG solid hook-up wire, 6 x 25 ft | 1 | ordered | ORDER-15 (not a device) | Carrier wiring, signal level |

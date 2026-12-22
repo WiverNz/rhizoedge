@@ -63,7 +63,7 @@ async fn send(path: &str) -> Result<gloo_net::http::Response, Failure> {
 
 async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Response, Failure> {
     match response.status() {
-        200 | 201 | 204 => Ok(response),
+        200 | 201 | 202 | 204 => Ok(response),
         502..=504 if EDGE.is_empty() => Err(Failure::Connection(t("proxy").into())),
         408 => Err(Failure::Message(t("slow").into())),
         status => {

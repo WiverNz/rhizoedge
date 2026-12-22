@@ -3,8 +3,8 @@
 This early M12 slice implements a Leptos CSR monitor with event annotations and a
 [desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This workspace
 is independent of the embedded Edge page at `/`, which includes controls.
-There is no plant binding requirement, MQTT client, command or configuration
-editor in this dashboard.
+There is no plant binding requirement, MQTT client, command or general
+configuration editor in this dashboard. The power mode is the one device setting.
 
 ## Language
 
@@ -56,7 +56,9 @@ Each entry shows its type, origin and verification separately.
   reconnection or sleep share one marker, with how long the device was away, the
   restart reason when the device reported one, and what was reconciled; repeats
   are counted. Click the marker to list each event with its time. The event list
-  keeps every record.
+  keeps every record listed for the range. Sleeps that end as announced are left out
+  of both, or a node that wakes every 30 s would hide everything else. A late or missed wake
+  and a change of the power mode are shown. The export has every sleep and wake.
 - **Export events** saves the timeline and device events as CSV.
 
 A pump run is listed only after the device reported it. A command that was
@@ -102,12 +104,12 @@ changed here.
 
 ### What may write
 
-The dashboard can create, change and delete annotations, and nothing else. Caddy
-passes `POST`, `PUT` and `DELETE` only for annotation paths, only for a loopback
-host name, and only when `Origin` is the dashboard itself. Bodies are limited to
+The dashboard can create, change and delete annotations and set the power mode, and
+nothing else. Caddy passes `POST`, `PUT` and `DELETE` only for annotation paths and
+`PUT` for `/devices/{id}/power`, only for a loopback host name, and only when `Origin` is the dashboard itself. Bodies are limited to
 16 KB. Edge checks the origin again and answers a browser preflight only for
 `[api].cors_allowed_origins`. There is no login: anyone who can reach the port on
-this computer can edit events.
+this computer can edit events and change the power mode.
 
 ## Using the dashboard
 
@@ -116,6 +118,11 @@ this computer can edit events.
   Sleeping and the expected wake time when available. Last contact refers to
   the registry. Each measurement has its own timestamp and age. If Edge is
   unreachable, the open page retains the last response and shows Unknown.
+- **Power.** Always on, or sleep with a wake every 30 s to 60 min. The device changes
+  over without a restart: at once when it is awake, at its next wake when it sleeps.
+  The list shows what the device reports, or your choice until then. The change
+  also disables the pump, because Edge does not store its calibration. The page
+  asks first if the device has one.
 - **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
   The range stays when you switch devices. This browser or desktop profile
   saves the selection in `rhizo-ui-range`. Presets move with the current time.
@@ -179,7 +186,7 @@ appear in the registry. Without a saved selection, the dashboard prefers a fresh
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
 GETs for the device list, latest readings, history, series, timeline and exports,
-and writes for annotations only. No Edge CORS change
+and writes for annotations and the power mode only. No Edge CORS change
 or extra host API port is needed. Keep any existing host API mapping on
 loopback. Edge owns the `rhizo-edge_edge-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
@@ -276,14 +283,16 @@ the 10 second interval shows every sample. Longer ranges show the mean of each
 period with its minimum to maximum band. Statistics always cover every plotted
 sample. A period is never averaged across a calibration change.
 
-A line breaks after 1.5 telemetry intervals of silence, at every fault,
+A line runs on through sleep that the device announced, if it woke within a minute of
+the announced time. A note under the chart says so. It breaks after any other silence
+of 1.5 telemetry intervals, at every fault,
 invalid, suspect or replayed sample, and when quality or calibration changes.
-Breaks inside a reduced period are counted in its tooltip. Nothing is
+Breaks inside a reduced period, sleep included, are counted in its tooltip. Nothing is
 interpolated. The limit uses the current interval, so data recorded at a slower
 interval appears as separate dots.
 
 Events are the connection, sleep, restart and rejected reading rows that Edge
-recorded. At most 200 are listed, from the newest 2 million event rows. The
+recorded. At most 200 are listed, from the newest 200,000 event rows. The
 event list says when older ones were not searched. A request that would read
 more than 3 million rows is refused with `range_too_dense`.
 

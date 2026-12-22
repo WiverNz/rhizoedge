@@ -124,6 +124,7 @@ Secrets are never written to the TOML file. See §5.
 | What | Where it lives | Default | Range | Change it with |
 |---|---|---|---|---|
 | Measuring and publishing | Device config, L3, stored in the device's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/devices/{id}/config` |
+| Periodic sleep | Device config, L3 | always on | 30 to 86,400 s between wakes | **Power** in the dashboard, or `PUT /api/v1/devices/{id}/power` |
 | Simulator | `--telemetry-interval`, then the same device config | 300 s | 10 to 3600 s | the option, or the same `PUT` |
 | Control loop | `[control].tick_interval_seconds` | 30 s | above 0 | Edge configuration |
 | Dashboard refresh | the browser | 10 s | 5, 10, 30 or 60 s | **Refresh** in the dashboard |
@@ -151,6 +152,15 @@ curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/config -H 'Content-Typ
   "tank": {"min_percent": 15},
   "sensors": {"soil": true}
 }'
+```
+
+The power mode has its own request, which keeps the measuring interval and needs no
+restart. A sleeping node applies it at its next wake. It always disables the pump,
+because the Edge has no calibration to send with it:
+
+```bash
+curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/power -H 'Content-Type: application/json' -d '{"mode":"always_on"}'
+curl -X PUT http://127.0.0.1:8089/api/v1/devices/<device>/power -H 'Content-Type: application/json' -d '{"mode":"battery","wake_interval_seconds":120}'
 ```
 
 ### L3 - Device runtime config
