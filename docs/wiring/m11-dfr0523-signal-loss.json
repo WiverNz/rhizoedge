@@ -1,12 +1,12 @@
 {
   "version": 1,
   "title": {
-    "en": "M11-001 · DFR0523 without a signal, no motor",
-    "ru": "M11-001 · DFR0523 без сигнала, без мотора"
+    "en": "M11-001 · variant B: DFR0523 without a signal, no motor",
+    "ru": "M11-001 · вариант B: DFR0523 без сигнала, без мотора"
   },
   "verification": {
-    "en": "Proposed · not yet wired or measured",
-    "ru": "Предложено · ещё не собрано и не измерено"
+    "en": "Not the chosen variant · not wired",
+    "ru": "Не выбранный вариант · не собрано"
   },
   "power": "off",
   "devices": [
@@ -2739,6 +2739,10 @@
   ],
   "warnings": [
     {
+      "en": "Variant B with a resistor. The owner prefers the test with the motor and without water, which needs other wiring. Do not build this one for it.",
+      "ru": "Вариант B с резистором. Выбран тест с мотором без воды, для него нужна другая схема. Эту для него не собирать."
+    },
+    {
       "en": "No motor in this test. The driver board must be off the pump.",
       "ru": "В этом тесте нет мотора. Плата драйвера должна быть снята с насоса."
     },
@@ -2761,7 +2765,7 @@
     "ru": "Отключает ли драйвер DFR0523 выход, когда управляющий сигнал обрезан или пропал? Вместо мотора резистор 1 кОм."
   },
   "requiredNets": [],
-  "updatedAt": "2026-12-22T13:31:45.000Z",
+  "updatedAt": "2026-12-22T13:46:49.000Z",
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-22T13:31:45.000Z"

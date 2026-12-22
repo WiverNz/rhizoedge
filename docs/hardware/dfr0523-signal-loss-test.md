@@ -1,6 +1,7 @@
 # DFR0523 without a control signal: test plan
 
-**Status:** prepared 2026-12-22, not run. Gate for motor power in
+**Status:** prepared 2026-12-22, not run. The owner prefers **variant A, with the motor and without
+water**, so nothing is unsoldered. Gate for the first water in
 [M11-001](../issues/M11/001-implement-pump-driver-adapter.md). Wiring and steps:
 `docs/wiring/m11-dfr0523-signal-loss.json`, in Bench Wiring under
 `/diagrams/m11-dfr0523-signal-loss`.
@@ -23,7 +24,36 @@ switch its output off by itself, and how fast?
 "Below 1 mA (No PPM Signal Input)" hints at an idle state without a signal. It does not say how the
 driver gets there from a running state.
 
-## Test load
+## Variant A: with the motor, without water (preferred)
+
+The pump stays in one piece. If the driver keeps a command, the motor turns visibly and moves only air.
+
+**Before it can start:**
+
+- A socket for the 5.5 x 2.5 mm plug of the 5.95 V adapter with screw terminals, and wire for 2.5 A. Neither
+  is in stock. No pump current through the breadboard, jumpers or a controller board.
+- A photo of the driver on the owned pump, to check the labels and whether probes reach the motor tabs.
+- Adapter voltage and polarity measured at the screws with the pump disconnected.
+- New Bench Wiring steps. `m11-dfr0523-signal-loss` shows variant B and must not be used for this one.
+
+**Rules:**
+
+- Tubes empty and open, no water within reach. The pump is fixed so that it cannot roll.
+- The owner has a hand on the 5.95 V plug during every series. First power-up without a signal.
+- The program ends forward after 2 s. If the motor turns 3 s longer than expected, pull the plug.
+  Pause between runs: long dry running wears the tube.
+- Adapter minus and Node GND are joined at the driver. D comes from GPIO5 as before.
+- CH1 D, CH2 driver +, CH3 and CH4 on the motor tabs, all clips on GND. If the tabs cannot be reached safely,
+  the current through an INA260 or a video of the rotor shows on and off, with less precision.
+- A motor that runs down gives a voltage of its own. "Off" is when the driver stops driving, not when the
+  rotor stands still.
+
+The series and the decision table below apply. Series 11 at 5.95 V is part of the test, so no repeat is needed.
+In series 9 the 5.95 V plug is pulled instead of the USB cable of the spare board, which is not needed at all.
+
+## Variant B: resistor instead of the motor
+
+Only if the driver is taken off the motor, which needs a soldering iron.
 
 - **1 kΩ, 1/4 W between M+ and M-** in place of the motor: 5 mA and 25 mW at 5 V. Enough to
   give both outputs a defined level, too little to heat anything if the output stays on.
@@ -31,7 +61,7 @@ driver gets there from a running state.
 - The motor must be off the driver. With the motor in parallel the load has no use.
 - Supply: the 5V pin of the spare ESP32-C3 board on its own USB cable. It keeps the driver on while
   the Node is off, and no barrel plug adapter is needed. It gave 4.81 V before, slightly below the 5 V
-  minimum. The key series are repeated at 5.95 V before the motor is connected.
+  minimum. The key series are repeated at 5.95 V before the motor is connected again.
 
 ## Grounding
 
@@ -59,7 +89,7 @@ Output on means a 2 ms mean of |M+ - M-| above 0.3 V. 10 s records, 10 µs per s
 
 **Series 11 decides about a crash during watering**, and only it gives the timeout after a
 valid forward command. The Node firmware sends no forward pulses while the pump is disabled, and
-cannot be made to hang for a watchdog reset. It needs a small bench program on the spare board,
+cannot be made to hang for a watchdog reset. It needs a small bench program on the same board,
 separate from the Node firmware: [M11-017](../issues/M11/017-write-pump-fault-bench-program.md), postponed
 by the owner on 2026-12-22.
 
@@ -70,9 +100,9 @@ Series 1-10 use the unchanged Node firmware. Scripts and records:
 
 | Result | Consequence |
 |---|---|
-| The output is never on in 3-10, and goes off in 11 within 100 ms | Passed. Repeat 5 and 11 at 5.95 V, then the motor may be connected |
+| The output is never on in 3-10, and goes off in 11 within 100 ms | Passed. Next is the cup test. Variant B first repeats 5 and 11 at 5.95 V |
 | The output goes off later | The extra volume counts against the limits. The owner decides |
-| The output stays on until the next stop pulse, or without end | No motor before the power gate below |
+| The output stays on until the next stop pulse, or without end | No water before the power gate below |
 
 ## If the driver keeps the last command
 

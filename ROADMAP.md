@@ -77,7 +77,7 @@ implementation may proceed independently once their own interfaces are available
    Use the existing REST API and Rust UI stack; no cloud or packaging project.
 5. **Cup before plant:** M11-009…M11-012. With pump disabled first, check
    startup/reset/watchdog and loss-of-control-signal safety on the actual driver
-   ([test plan](docs/hardware/dfr0523-signal-loss-test.md), M11-001, before any motor power).
+   ([test plan](docs/hardware/dfr0523-signal-loss-test.md), M11-001, with the motor but without water, before the first dose).
    The watchdog and mid-dose cases need the bench program M11-017 (postponed, not dropped).
    After the first dose read the unused stack in the board log (M11-010).
    Then calibrate small doses into a cup; demonstrate stop, maximum runtime,

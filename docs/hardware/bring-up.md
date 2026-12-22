@@ -184,12 +184,12 @@ Console commands are typed in the pre-network serial window
   pump never runs. Narrow it after the calibration into a cup.
 - `provision tank fitted`, `provision leak fitted`; then a config with
   `pump.enabled = true` from the Hub arms it for this boot.
-- First with the motor disconnected: scope D at boot, reset, watchdog, power
+- First without pump power: scope D at boot, reset, watchdog, power
   cut, flashing; expect 50 Hz pulses of 1500 µs (stop) only. Exception: a reset
   inside a pulse cuts it, and a short pulse means forward
   ([measured](rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
-- Then the powered driver with a test load instead of the motor: one 600 µs pulse and
-  silence. The output must switch off by itself. Do not connect the motor before that
+- Then with pump power, empty tubes and a hand on the plug: one 600 µs pulse and
+  silence. The motor must stop by itself. No water before that
   ([test plan](dfr0523-signal-loss-test.md)).
 - Then into a cup: `POST /nodes/{id}/commands/calibrate` for a few seconds,
   measure the volume, set `pump.ml_per_second`.

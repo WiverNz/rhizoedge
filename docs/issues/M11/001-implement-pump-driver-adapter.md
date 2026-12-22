@@ -50,8 +50,8 @@ timing from conflicting specifications or add a generic MOSFET by default.
 - [ ] Duration is computed, measured and clamped to firmware maximum.
 - [ ] Confirmed control/off-state and separate supply requirements are documented.
 - [ ] Relevant host tests cover timing/clamping with a fake output.
-- [ ] Motor remains disabled until essential physical safety checks pass.
-- [ ] With the driver powered and the motor replaced by a test load, one cut pulse followed by silence
+- [ ] No water until essential physical safety checks pass. The dry test below is the only motor run before that.
+- [ ] With the driver powered, the motor connected and no water in the tubes, one cut pulse followed by silence
   does not leave the output on. If it does, a hardware or timing fix comes first.
 - [ ] The same after 2 s of forward pulses: signal lost, EN reset, watchdog reset, software restart and
   Node power loss. Plan: [DFR0523 without a control signal](../../hardware/dfr0523-signal-loss-test.md),
