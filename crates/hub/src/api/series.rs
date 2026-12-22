@@ -1,4 +1,7 @@
-//! Read-only soil series and CSV export for long dashboard ranges.
+//! Read-only measurement series and CSV export for long dashboard ranges.
+//!
+//! Every numeric quantity a Node has sent is included, also one this version does
+//! not know, so a new sensor needs no change here.
 //!
 //! `measurements/history` keeps its raw rows and 24 hour limit. This route
 //! reduces any range to a bounded number of points and reports every
@@ -17,12 +20,12 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
+use rhizo_mqtt_contract::payload::{MeasurementClass, MeasurementKind};
 use rhizo_storage::{HubDb, StorageError, repo::rollup};
 use serde::Deserialize;
 use sqlx::Row as _;
 use std::collections::{BTreeMap, VecDeque};
 
-const SOIL: [&str; 3] = ["soil_moisture", "soil_temperature", "soil_ec"];
 const DAY_MS: i64 = 86_400_000;
 /// Almost ten years, in the widest bucket.
 const MAX_WINDOW_MS: i64 = 3600 * DAY_MS;
@@ -111,12 +114,11 @@ struct Piece {
 }
 
 impl Piece {
-    fn raw(row: &sqlx::sqlite::SqliteRow, kind: &str) -> Self {
+    fn raw(row: &sqlx::sqlite::SqliteRow, quantity: &Quantity) -> Self {
         let at = row.get("received_at");
-        let (_, range) = plotted_as(kind);
         let value = row
             .get::<Option<f64>, _>("value_num")
-            .filter(|v| range.contains(v));
+            .filter(|v| quantity.holds(*v));
         let v = value.unwrap_or_default();
         Self {
             first: at,
@@ -154,25 +156,63 @@ impl Piece {
     }
 
     /// Why this is left out of the line, if it is.
-    fn excluded(&self, kind: &str) -> Option<&'static str> {
+    fn excluded(&self, quantity: &Quantity) -> Option<&'static str> {
         if self.origin != "live" {
             return Some("replay");
         }
         match self.quality.as_str() {
             "fault" => Some("fault"),
             "suspect" => Some("suspect"),
-            "ok" | "uncalibrated" if self.valid > 0 && self.unit == plotted_as(kind).0 => None,
+            "ok" | "uncalibrated" if self.valid > 0 && quantity.has_unit(&self.unit) => None,
             _ => Some("invalid"),
         }
     }
 }
 
-fn plotted_as(kind: &str) -> (&'static str, std::ops::RangeInclusive<f64>) {
-    match kind {
-        "soil_moisture" => ("vwc_percent", 0.0..=100.0),
-        "soil_temperature" => ("celsius", -20.0..=80.0),
-        _ => ("us_cm", 0.0..=20_000.0),
+/// A numeric quantity, with the unit and range of the contract. Neither is known
+/// for a kind this version does not know, which is then shown as it was sent.
+struct Quantity {
+    kind: String,
+    spec: Option<(String, std::ops::RangeInclusive<f64>)>,
+}
+
+impl Quantity {
+    /// `None` for yes-or-no kinds, which have no line to draw.
+    fn new(kind: String) -> Option<Self> {
+        let known: MeasurementKind = serde_json::from_value(kind.clone().into()).ok()?;
+        let spec = match known.spec() {
+            Some(spec) if spec.class == MeasurementClass::Boolean => return None,
+            Some(spec) => {
+                let unit = serde_json::to_value(spec.unit).ok()?.as_str()?.to_owned();
+                Some((unit, spec.min..=spec.max))
+            }
+            None => None,
+        };
+        Some(Self { kind, spec })
     }
+
+    fn holds(&self, v: f64) -> bool {
+        self.spec
+            .as_ref()
+            .map_or(v.is_finite(), |(_, r)| r.contains(&v))
+    }
+
+    fn has_unit(&self, unit: &str) -> bool {
+        self.spec.as_ref().is_none_or(|(known, _)| known == unit)
+    }
+}
+
+/// The quantities of a Node as (point, quantity), soil first.
+async fn quantities(db: &HubDb, node: &str) -> Result<Vec<(String, Quantity)>, StorageError> {
+    let mut all: Vec<_> = rollup::quantities(db, node)
+        .await?
+        .into_iter()
+        .filter_map(|(point, kind)| Some((point, Quantity::new(kind)?)))
+        .collect();
+    let soil = ["soil_moisture", "soil_temperature", "soil_ec"];
+    let rank = |kind: &str| soil.iter().position(|k| *k == kind).unwrap_or(soil.len());
+    all.sort_by_cached_key(|(point, q)| (rank(&q.kind), q.kind.clone(), point.clone()));
+    Ok(all)
 }
 
 struct Point {
@@ -195,6 +235,8 @@ type Run = (i64, i64, u64);
 
 #[derive(Default)]
 struct Stream {
+    /// Of the newest row.
+    unit: String,
     /// Receipt time, origin and calibration of the last row, plotted or not.
     newest: Option<(i64, String, Option<String>)>,
     points: Vec<Point>,
@@ -214,9 +256,10 @@ struct Stream {
 }
 
 impl Stream {
-    fn push(&mut self, kind: &str, piece: Piece, bucket: i64, join_ms: i64) {
+    fn push(&mut self, quantity: &Quantity, piece: Piece, bucket: i64, join_ms: i64) {
+        self.unit.clone_from(&piece.unit);
         self.newest = Some((piece.last, piece.origin.clone(), piece.calibration.clone()));
-        if let Some(reason) = piece.excluded(kind) {
+        if let Some(reason) = piece.excluded(quantity) {
             return self.exclude(reason, &piece);
         }
         self.running = None;
@@ -322,7 +365,7 @@ impl Stream {
                 "avg":self.sum / self.count as f64})
         });
         serde_json::json!({
-            "sensor_id":sensor, "point":point, "kind":kind, "stats":stats,
+            "sensor_id":sensor, "point":point, "kind":kind, "unit":self.unit, "stats":stats,
             "scales":self.scales.iter().map(|(quality, calibration)| serde_json::json!({
                 "quality":quality, "calibration_ref":calibration})).collect::<Vec<_>>(),
             "excluded":self.excluded,
@@ -430,7 +473,7 @@ impl Scan<'_> {
     /// transaction outlives a page.
     async fn raw(
         &self,
-        (point, kind): (&str, &str),
+        (point, quantity): (&str, &Quantity),
         part: Part,
         streams: &mut Streams,
         rows_left: &mut usize,
@@ -445,7 +488,7 @@ impl Scan<'_> {
             )
             .bind(self.node)
             .bind(point)
-            .bind(kind)
+            .bind(&quantity.kind)
             .bind(after.0)
             .bind(part.to)
             .bind(after.1)
@@ -456,7 +499,12 @@ impl Scan<'_> {
             for row in &rows {
                 after = (row.get("received_at"), row.get("id"));
                 let stream = streams.entry(row.get("sensor_id")).or_default();
-                stream.push(kind, Piece::raw(row, kind), self.bucket, self.join_ms);
+                stream.push(
+                    quantity,
+                    Piece::raw(row, quantity),
+                    self.bucket,
+                    self.join_ms,
+                );
             }
             if (rows.len() as i64) < PAGE {
                 return Ok(());
@@ -466,7 +514,7 @@ impl Scan<'_> {
 
     async fn summaries(
         &self,
-        (point, kind): (&str, &str),
+        (point, quantity): (&str, &Quantity),
         part: Part,
         streams: &mut Streams,
         rows_left: &mut usize,
@@ -475,7 +523,7 @@ impl Scan<'_> {
         let mut from = part.from;
         while from < part.to {
             let to = part.to.min(from + step);
-            let key = (self.node, point, kind);
+            let key = (self.node, point, quantity.kind.as_str());
             let cells = rollup::cells(self.db, part.seconds, key, (from, to)).await?;
             *rows_left = rows_left
                 .checked_sub(cells.len())
@@ -483,7 +531,7 @@ impl Scan<'_> {
             for cell in cells {
                 let (sensor, piece) = Piece::summary(cell);
                 let stream = streams.entry(sensor).or_default();
-                stream.push(kind, piece, self.bucket, self.join_ms);
+                stream.push(quantity, piece, self.bucket, self.join_ms);
             }
             from = to;
         }
@@ -532,30 +580,28 @@ impl Scan<'_> {
 
     /// Every stream, and when the oldest stored sample of any was received.
     async fn all(&self) -> Result<(Vec<serde_json::Value>, Option<i64>), Failure> {
-        let points = rollup::points(self.db, self.node).await?;
         let mut rows_left = MAX_ROWS;
         let mut out = Vec::new();
         let mut first: Option<i64> = None;
         let mut sleeps = BTreeMap::new();
-        for kind in SOIL {
-            for point in &points {
-                let mut streams = Streams::new();
-                for part in &self.parts {
-                    let of = (point.as_str(), kind);
-                    if part.seconds == 0 {
-                        self.raw(of, *part, &mut streams, &mut rows_left).await?;
-                    } else {
-                        self.summaries(of, *part, &mut streams, &mut rows_left)
-                            .await?;
-                    }
+        for (point, quantity) in quantities(self.db, self.node).await? {
+            let kind = quantity.kind.as_str();
+            let mut streams = Streams::new();
+            for part in &self.parts {
+                let of = (point.as_str(), &quantity);
+                if part.seconds == 0 {
+                    self.raw(of, *part, &mut streams, &mut rows_left).await?;
+                } else {
+                    self.summaries(of, *part, &mut streams, &mut rows_left)
+                        .await?;
                 }
-                for (sensor, mut stream) in streams {
-                    self.mark_sleep(&mut stream, &mut sleeps).await?;
-                    out.push(stream.json(sensor.as_deref(), point, kind));
-                }
-                let at = rollup::first_sample(self.db, (self.node, point, kind)).await?;
-                first = first.into_iter().chain(at).min();
             }
+            for (sensor, mut stream) in streams {
+                self.mark_sleep(&mut stream, &mut sleeps).await?;
+                out.push(stream.json(sensor.as_deref(), &point, kind));
+            }
+            let at = rollup::first_sample(self.db, (self.node, &point, kind)).await?;
+            first = first.into_iter().chain(at).min();
         }
         Ok((out, first))
     }
@@ -741,7 +787,7 @@ async fn csv_page(
            node_time_ms,boot_id,sequence,time_basis
          FROM measurements INDEXED BY idx_meas_time
          WHERE received_at BETWEEN ?1 AND ?2 AND (received_at>?1 OR id>?3) AND node_id=?4
-         AND kind IN ('soil_moisture','soil_temperature','soil_ec')
+         AND value_bool IS NULL AND kind NOT IN ('leak_state','tank_high')
          ORDER BY received_at,id LIMIT ?5",
     )
     .bind(after.0)
@@ -794,46 +840,45 @@ async fn csv_page(
 /// the number of samples and their spread in the last columns.
 async fn csv_summaries(db: &HubDb, node: &str, part: Part) -> Result<String, StorageError> {
     let mut rows = Vec::new();
-    for point in rollup::points(db, node).await? {
-        for kind in SOIL {
-            let key = (node, point.as_str(), kind);
-            for c in rollup::cells(db, part.seconds, key, (part.from, part.to)).await? {
-                let some = |v: f64| {
-                    if c.valid > 0 {
-                        v.to_string()
-                    } else {
-                        String::new()
-                    }
-                };
-                let line = [
-                    timestamp(Some(c.first_at)).unwrap_or_default(),
-                    csv_text(node),
-                    csv_text(c.sensor_id.as_deref().unwrap_or("")),
-                    csv_text(&point),
-                    kind.to_owned(),
-                    some(c.sum / c.valid as f64),
-                    csv_text(&c.unit),
-                    csv_text(&c.quality),
-                    csv_text(c.calibration_ref.as_deref().unwrap_or("")),
-                    csv_text(&c.origin),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    part.seconds.to_string(),
-                    c.rows.to_string(),
-                    some(c.min),
-                    some(c.max),
-                ];
-                // A summary spans many readings: no single time basis.
-                rows.push((c.first_at, line.join(",") + ",\r\n"));
-            }
+    for (point, quantity) in quantities(db, node).await? {
+        let kind = quantity.kind.as_str();
+        let key = (node, point.as_str(), kind);
+        for c in rollup::cells(db, part.seconds, key, (part.from, part.to)).await? {
+            let some = |v: f64| {
+                if c.valid > 0 {
+                    v.to_string()
+                } else {
+                    String::new()
+                }
+            };
+            let line = [
+                timestamp(Some(c.first_at)).unwrap_or_default(),
+                csv_text(node),
+                csv_text(c.sensor_id.as_deref().unwrap_or("")),
+                csv_text(&point),
+                csv_text(kind),
+                some(c.sum / c.valid as f64),
+                csv_text(&c.unit),
+                csv_text(&c.quality),
+                csv_text(c.calibration_ref.as_deref().unwrap_or("")),
+                csv_text(&c.origin),
+                String::new(),
+                String::new(),
+                String::new(),
+                part.seconds.to_string(),
+                c.rows.to_string(),
+                some(c.min),
+                some(c.max),
+            ];
+            // A summary spans many readings: no single time basis.
+            rows.push((c.first_at, line.join(",") + ",\r\n"));
         }
     }
     rows.sort_by_key(|(at, _)| *at);
     Ok(rows.into_iter().map(|(_, line)| line).collect())
 }
 
-/// Every stored soil row in the window, unreduced, including faults, suspect
+/// Every stored numeric row in the window, unreduced, including faults, suspect
 /// samples and replay, and summaries for the time before the oldest raw sample.
 /// Streamed a page at a time.
 pub async fn export(
@@ -1246,6 +1291,62 @@ mod tests {
             lines[2],
             "2026-08-29T11:59:59.000Z,node-01,soil-1,soil-1,soil_ec,,us_cm,fault,,live,,,,,,,arrival"
         );
+    }
+
+    #[tokio::test]
+    async fn every_numeric_quantity_has_a_series_also_an_unknown_one() {
+        let (api, now) = node().await;
+        for (sensor, point, kind, unit, number, flag) in [
+            (
+                "lux-0",
+                "canopy",
+                "illuminance",
+                "lux",
+                Some(35_000.0),
+                None,
+            ),
+            ("par-10", "canopy", "ppfd", "umol_m2_s", Some(410.0), None),
+            ("uv-1", "canopy", "uv_index", "index", Some(5.5), None),
+            ("leak-0", "tray", "leak_state", "boolean", None, Some(0)),
+            (
+                "soil-1",
+                "soil-1",
+                "soil_moisture",
+                "vwc_percent",
+                Some(20.0),
+                None,
+            ),
+        ] {
+            sqlx::query("INSERT INTO measurements(node_id,sensor_id,point,kind,value_num,value_bool,unit,quality,origin,received_at,batch_id) VALUES('node-01',?,?,?,?,?,?,'ok','live',?,'b')")
+                .bind(sensor).bind(point).bind(kind).bind(number).bind(flag).bind(unit)
+                .bind(now - 60_000)
+                .execute(api.db.pool()).await.unwrap();
+        }
+        for summarized in [false, true] {
+            if summarized {
+                while rollup::roll_up(&api.db).await.unwrap() > 0 {}
+            }
+            let body = api.get(&format!("{PATH}/series?minutes=4320")).await.1;
+            let found: Vec<_> = body["streams"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| {
+                    let text = |name: &str| s[name].as_str().unwrap().to_owned();
+                    (text("kind"), text("unit"), s["stats"]["max"].as_f64())
+                })
+                .collect();
+            let row = |kind: &str, unit: &str, v| (kind.to_owned(), unit.to_owned(), Some(v));
+            assert_eq!(
+                found,
+                [
+                    row("soil_moisture", "vwc_percent", 20.0),
+                    row("illuminance", "lux", 35_000.0),
+                    row("ppfd", "umol_m2_s", 410.0),
+                    row("uv_index", "index", 5.5),
+                ]
+            );
+        }
     }
 
     #[test]

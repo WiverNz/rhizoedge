@@ -818,6 +818,28 @@ def check_reconnect(page, hub):
     expect(page.get_by_role("status")).to_have_count(0, timeout=25000)
 
 
+def check_new_sensor(page, url):
+    """A light sensor and a quantity the UI has never heard of get a card and a chart."""
+    light = {"illuminance": ("lux", 35000), "uv_index": ("index", 5)}
+    KINDS.update(light)
+    try:
+        page.goto(url)
+        page.select_option("#node", "node-a")
+        expect(page.locator(".chart")).to_have_count(5)
+        for title, unit, number in (("Illuminance", "lx", "35"), ("uv_index", "index", "5")):
+            for panel in (".card", ".chart"):
+                shown = page.locator(panel).filter(has=page.get_by_role("heading", name=re.compile(title)))
+                expect(shown).to_have_count(1)
+                expect(shown).to_contain_text(unit)
+                expect(shown).to_contain_text(number)
+        assert page.locator(".chart.q-light .line").get_attribute("d")
+    finally:
+        for kind in light:
+            del KINDS[kind]
+    open_page(page, url)
+    expect(page.locator(".chart")).to_have_count(3)
+
+
 def check_older_hub(page, hub, url):
     hub.mode = "old"
     open_page(page, url)
@@ -850,6 +872,7 @@ def run(page, url, saves_files):
             ("names", lambda: check_names(page, hub)),
             ("reconnect", lambda: check_reconnect(page, hub)),
             ("export", lambda: check_export(page, hub, saves_files)),
+            ("new sensor", lambda: check_new_sensor(page, url)),
             ("older Hub", lambda: check_older_hub(page, hub, url))):
         check()
         print("ok", name)

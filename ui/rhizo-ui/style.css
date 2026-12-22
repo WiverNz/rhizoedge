@@ -21,6 +21,9 @@
   --c-moisture: #00866a;
   --c-temperature: #b95020;
   --c-ec: #375cab;
+  --c-light: #8f6400;
+  --c-air: #1d7484;
+  --c-other: #6a5a86;
   --e-automatic: #6a4ce2;
   --e-manual: #c2185b;
   --e-external: #007f9c;
@@ -56,6 +59,9 @@
     --c-moisture: #00a888;
     --c-temperature: #e76624;
     --c-ec: #338ced;
+  --c-light: #d6a21c;
+  --c-air: #3aa5b8;
+  --c-other: #a390c9;
     --e-automatic: #8f7cf0;
     --e-manual: #e2477f;
     --e-external: #12a5b8;
@@ -88,6 +94,9 @@
   --c-moisture: #00a888;
   --c-temperature: #e76624;
   --c-ec: #338ced;
+  --c-light: #d6a21c;
+  --c-air: #3aa5b8;
+  --c-other: #a390c9;
   --e-automatic: #8f7cf0;
   --e-manual: #e2477f;
   --e-external: #12a5b8;
@@ -101,6 +110,9 @@
 .moisture { --accent: var(--c-moisture) }
 .temperature { --accent: var(--c-temperature) }
 .ec { --accent: var(--c-ec) }
+.q-light { --accent: var(--c-light) }
+.q-air { --accent: var(--c-air) }
+.q-other { --accent: var(--c-other) }
 
 * { box-sizing: border-box }
 body { margin: 0 }

@@ -136,6 +136,10 @@ this computer can edit events and names and change the power mode.
 - **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not
   change how often a Node measures. See the
   [list of intervals](../../docs/architecture/configuration-model.md#intervals-which-setting-does-what).
+- **New sensors.** Every numeric quantity a Node sends gets a card and a chart, for
+  example illuminance or PPFD from a light sensor. A quantity the dashboard does not
+  know appears under the name and unit the Node sends. To give it a title, a color and
+  an axis, add one line to `QUANTITIES` in `src/model.rs` and its title to the locales.
 - **Reading a chart.** Hover for the value and time. The crosshair moves in all
   charts together. Hatching means no valid sample, red means the sensor
   reported a fault, amber marks suspect readings that are not plotted. Lines never
@@ -147,7 +151,7 @@ this computer can edit events and names and change the power mode.
   the marked range and Esc resets.
 - **Theme and time zone.** System theme follows the OS. Both choices are stored
   in this browser only.
-- **Export CSV.** Every stored soil sample in the range shown, not the reduced
+- **Export CSV.** Every stored numeric sample in the range shown, not the reduced
   points: UTC receipt time, value, unit, quality, calibration reference,
   origin, Node time, boot ID and sequence. Faults, suspect samples and replay
   are included, with an empty value where there was none.

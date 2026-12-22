@@ -267,17 +267,24 @@ pub async fn cells(
         .collect())
 }
 
-/// Points with stored telemetry, summarized or not yet.
-pub async fn points(db: &HubDb, node: &str) -> Result<Vec<String>, StorageError> {
-    sqlx::query_scalar(
-        // Steps from one point to the next in the index, without reading rows.
+/// Every (point, kind) with stored telemetry, summarized or not yet.
+pub async fn quantities(db: &HubDb, node: &str) -> Result<Vec<(String, String)>, StorageError> {
+    sqlx::query_as(
+        // Steps from one pair to the next in the index, without reading rows.
         "WITH RECURSIVE p(point) AS (
            SELECT min(point) FROM measurements WHERE node_id=?1
            UNION ALL
            SELECT (SELECT min(m.point) FROM measurements m WHERE m.node_id=?1 AND m.point>p.point)
-           FROM p WHERE p.point IS NOT NULL)
-         SELECT point FROM p WHERE point IS NOT NULL
-         UNION SELECT point FROM measurement_streams WHERE node_id=?1 ORDER BY 1",
+           FROM p WHERE p.point IS NOT NULL),
+         q(point,kind) AS (
+           SELECT point,(SELECT min(m.kind) FROM measurements m WHERE m.node_id=?1 AND m.point=p.point)
+           FROM p WHERE point IS NOT NULL
+           UNION ALL
+           SELECT point,(SELECT min(m.kind) FROM measurements m
+             WHERE m.node_id=?1 AND m.point=q.point AND m.kind>q.kind)
+           FROM q WHERE kind IS NOT NULL)
+         SELECT point,kind FROM q WHERE kind IS NOT NULL
+         UNION SELECT point,kind FROM measurement_streams WHERE node_id=?1 ORDER BY 1,2",
     )
     .bind(node)
     .fetch_all(db.pool())
@@ -411,6 +418,9 @@ mod tests {
             first_sample(&db, ("d", "p", "soil_ec")).await.unwrap(),
             Some(0)
         );
-        assert_eq!(points(&db, "d").await.unwrap(), ["p"]);
+        assert_eq!(
+            quantities(&db, "d").await.unwrap(),
+            [("p".to_owned(), "soil_ec".to_owned())]
+        );
     }
 }

@@ -101,7 +101,7 @@ pub struct Ctx {
     /// The event picked on a chart, for the list to show.
     pub picked: RwSignal<Option<String>>,
     /// The clicked chart and time.
-    pub pin: RwSignal<Option<(usize, i64)>>,
+    pub pin: RwSignal<Option<(String, i64)>>,
     pub form: RwSignal<Option<Form>>,
     pub plot_width: RwSignal<f64>,
     pub zone: RwSignal<Zone>,
@@ -524,7 +524,7 @@ impl Ctx {
         let labels: BTreeSet<_> = self.latest.with(|latest| {
             keys(&d, latest, &[])
                 .iter()
-                .filter(|k| !k.absent())
+                .filter(|k| !k.absent() && k.soil())
                 .map(|k| source_badge(stream_source(&d, latest, k)))
                 .collect()
         });
@@ -1048,7 +1048,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         });
         let bad = sensor.is_some_and(|s| !s.present || !s.healthy);
         Some(view! {
-            <span title=format!("{} / {}", key.sensor, key.point)>{node.component(&key.sensor)}" · "{known(label)}</span>
+            <span title=format!("{} / {}", key.sensor, key.point)>{node.component(&key.sensor)}{key.soil().then(|| format!(" · {}", known(label)))}</span>
             <span class:alert=bad>{health}</span>
         })
     };
@@ -1056,7 +1056,7 @@ fn Card(key: Key, ctx: Ctx) -> impl IntoView {
         <article class=format!("panel card {css}")>
             <h2>{title}</h2>
             <p class="value" class:dim=move || ctx.registry_unavailable.get() || matches!(freshness().0, "late" | "sleeping")>
-                {move || value.get().map_or(t("na").into(), |v| decimal(format!("{v:.*}", usize::from(css != "ec"))))}
+                {move || value.get().map_or(t("na").into(), |v| key.with_value(|k| k.reading(v)))}
                 " "<small>{unit}</small>
             </p>
             {if absent {
@@ -1323,12 +1323,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
         let list = ctx.latest.with(|latest| rows(&node, latest, elapsed));
         Some((node.clone(), list, actuators(&node)))
     };
-    let kind_label = |kind: &str| match kind {
-        "soil_moisture" => t("moisture").to_owned(),
-        "soil_temperature" => t("temperature").to_owned(),
-        "soil_ec" => t("ec").to_owned(),
-        other => bounded(other),
-    };
+    let kind_label = quantity_title;
     let render = move |(node, list, acts): (
         Node,
         Vec<crate::measurements::Row>,

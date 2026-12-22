@@ -17,7 +17,7 @@ fn percent(t: i64, (start, end): (i64, i64)) -> f64 {
 #[component]
 pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     let area = NodeRef::<html::Div>::new();
-    let kind_index = key.kind;
+    let kind = StoredValue::new(key.kind.clone());
     let pressed = StoredValue::new(None::<(i64, f64)>);
     let key = StoredValue::new(key);
 
@@ -37,17 +37,8 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             s.as_ref()
                 .and_then(|s| Some((millis(&s.as_of)?, s.join_ms())))
         })?;
-        let kind = key.with_value(|k| k.kind);
-        stream.with(|s| {
-            plot(
-                s.as_ref()?,
-                range,
-                as_of,
-                join,
-                [1., 1., 10.][kind],
-                kind != 1,
-            )
-        })
+        let (least, not_negative) = key.with_value(Key::axis);
+        stream.with(|s| plot(s.as_ref()?, range, as_of, join, least, not_negative))
     });
     // Reduced points stand for a whole bucket, raw ones for one interval.
     let reach = Memo::new(move |_| {
@@ -106,7 +97,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
             ctx.zoom(from, to);
         } else {
             // A click offers to record an event at that time.
-            ctx.pin.set(Some((kind_index, from)));
+            ctx.pin.set(Some((kind.get_value(), from)));
         }
     };
     let cancel = move |_: ev::PointerEvent| {
@@ -268,7 +259,10 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
     };
     let pin =
         move || {
-            let (_, t) = ctx.pin.get().filter(|(kind, _)| *kind == kind_index)?;
+            let (_, t) = ctx
+                .pin
+                .get()
+                .filter(|(k, _)| kind.with_value(|own| k == own))?;
             let range = ctx.range.get()?;
             (range.0..=range.1).contains(&t).then_some(())?;
             let left = percent(t, range);
@@ -388,7 +382,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                         <path class="line" d=move || path(|p| &p.line)/>
                         <path class="dots" d=move || path(|p| &p.dots)/>
                     </svg>
-                    <Markers kind=kind_index ctx/>
+                    <Markers kind=kind.get_value() ctx/>
                     {selected}
                     {move || Some(view! { <i class="crosshair" style:left=format!("{}%", percent(ctx.cursor.get()?, ctx.range.get()?))></i> })}
                     {dot}

@@ -75,19 +75,17 @@ undeclared streams, unknown kinds and sensors that report a problem, and shows
 unknown kind, unit and quality names as bounded text with control and
 direction-override characters removed. Actuator declarations are listed without
 any controls. It needs no new REST endpoint, and an older Hub without
-`capabilities` still works. Charts and cards still cover only the three soil
-quantities.
+`capabilities` still works. Since 2026-12-22 cards,
+charts and the CSV export cover every numeric quantity a Node sends:
 
-* `crates/hub/src/api/nodes.rs` filters history to moisture,
-  soil temperature and EC. Its sibling `series.rs` repeats that selection and
-  plotting rules for series and CSV.
-* `ui/rhizo-ui/src/model.rs` accepts string kinds and units, then uses `SOIL`,
-  indexed titles, units and ranges. `dashboard.rs` filters sensors and
-  `chart.rs` indexes scale settings. Model inference from firmware version,
-  IDs and channel count can mislabel a second vendor as SEN0601 or simulated.
-* Next, when needed: optional REST metadata derived from `KindSpec`, with local
-  translation keys and formatting hints. Keep existing soil charts and old Hub
-  compatibility.
+* `crates/hub/src/api/series.rs` takes units and ranges from
+  `MeasurementKind::spec`. An unknown kind is returned as it was sent.
+* `ui/rhizo-ui/src/model.rs` lists titles, colors and axes in `QUANTITIES`. An
+  unknown kind needs no entry. Yes-or-no kinds have no chart.
+* `crates/hub/src/api/nodes.rs` still limits the raw 24 hour history to the soil
+  quantities. Only the fallback for an older Hub uses it.
+* Model inference from firmware version, IDs and channel count can mislabel a
+  second soil vendor as SEN0601 or simulated.
 
 ## Adding a second soil probe
 

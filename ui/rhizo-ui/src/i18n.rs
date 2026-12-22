@@ -183,7 +183,7 @@ mod tests {
         }
         assert_eq!(
             lookup(&Catalog::new(), &CATALOGS[0], "title"),
-            Some("Soil telemetry")
+            Some("Telemetry")
         );
     }
     #[test]
@@ -218,14 +218,9 @@ mod tests {
     }
     #[test]
     fn switching_preserves_free_text_and_numeric_precision() {
-        for (index, title) in [
-            "Soil telemetry",
-            "Показания почвы",
-            "Bodenmesswerte",
-            "Telemetría del suelo",
-        ]
-        .iter()
-        .enumerate()
+        for (index, title) in ["Telemetry", "Показания", "Messwerte", "Telemetría"]
+            .iter()
+            .enumerate()
         {
             CURRENT.set(index);
             assert_eq!(t("title"), *title);

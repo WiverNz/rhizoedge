@@ -168,14 +168,18 @@ history inside the window. `coarser` lists parts where only summaries are left.
 `first_sample_at` tells time without data from lost data. The export writes summaries for
 expired samples, with `resolution_seconds`, `samples`, `min` and `max` in the last columns.
 
+Both contain every numeric quantity the Node has sent, also one this version does not
+know. Each stream names its `kind` and `unit`. Yes-or-no kinds such as `leak_state` have
+no line and are left out.
+
 `measurements/history` still returns raw rows for at most 24 hours. Its limit counts rows
 of all quantities together and is now 30,000, enough for a day of one sensor at 10
 seconds. A longer answer is cut at a whole reading and `complete_from` gives its start.
 
 | Route | Purpose |
 |---|---|
-| `GET /nodes/{id}/measurements/series` | Reduced soil series with gaps, faults and Node events |
-| `GET /nodes/{id}/measurements/export` | Every stored soil sample as CSV |
+| `GET /nodes/{id}/measurements/series` | Reduced series of every numeric quantity with gaps, faults and Node events |
+| `GET /nodes/{id}/measurements/export` | Every stored numeric sample as CSV |
 | `GET /nodes/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |
 | `GET /nodes/{id}/timeline/export` | The same and Node events as CSV |
 | `GET /storage` | Database size, retention, progress and expected growth |

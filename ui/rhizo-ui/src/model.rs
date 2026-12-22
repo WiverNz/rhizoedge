@@ -6,6 +6,144 @@ use std::collections::BTreeMap;
 
 pub const SOIL: [&str; 3] = ["soil_moisture", "soil_temperature", "soil_ec"];
 
+/// How a quantity of the contract is shown. The order is the order on the page.
+pub struct Quantity {
+    pub kind: &'static str,
+    title: &'static str,
+    unit: &'static str,
+    css: &'static str,
+    /// Smallest height of the chart axis, so noise does not fill it.
+    pub least: f64,
+    pub not_negative: bool,
+    /// Decimals of the large reading.
+    decimals: usize,
+}
+
+const fn quantity(
+    kind: &'static str,
+    title: &'static str,
+    unit: &'static str,
+    css: &'static str,
+    least: f64,
+    not_negative: bool,
+    decimals: usize,
+) -> Quantity {
+    Quantity {
+        kind,
+        title,
+        unit,
+        css,
+        least,
+        not_negative,
+        decimals,
+    }
+}
+
+/// Every numeric quantity with a name of its own. Another one needs no entry: it
+/// gets a card and a chart under the name and unit the Node sends.
+pub const QUANTITIES: [Quantity; 17] = [
+    quantity("soil_moisture", "moisture", "%", "moisture", 1., true, 1),
+    quantity(
+        "soil_temperature",
+        "temperature",
+        "°C",
+        "temperature",
+        1.,
+        false,
+        1,
+    ),
+    quantity("soil_ec", "ec", "µS/cm", "ec", 10., true, 0),
+    quantity("illuminance", "e_lux", "lx", "q-light", 50., true, 0),
+    quantity("ppfd", "e_ppfd", "µmol/m²/s", "q-light", 10., true, 0),
+    quantity(
+        "ambient_temperature",
+        "q_air_temperature",
+        "°C",
+        "temperature",
+        1.,
+        false,
+        1,
+    ),
+    quantity(
+        "ambient_humidity",
+        "q_air_humidity",
+        "%",
+        "q-air",
+        2.,
+        true,
+        1,
+    ),
+    quantity("soil_ph", "q_ph", "pH", "q-other", 0.5, true, 2),
+    quantity(
+        "nitrate_concentration",
+        "q_nitrate",
+        "mg/L",
+        "q-other",
+        5.,
+        true,
+        1,
+    ),
+    quantity("pot_weight", "q_weight", "g", "q-other", 20., true, 0),
+    quantity("tank_level", "q_tank", "%", "q-air", 2., true, 1),
+    quantity(
+        "battery_voltage",
+        "q_battery_voltage",
+        "V",
+        "q-other",
+        0.2,
+        true,
+        2,
+    ),
+    quantity(
+        "battery_percent",
+        "q_battery_percent",
+        "%",
+        "q-other",
+        2.,
+        true,
+        0,
+    ),
+    quantity(
+        "light_output",
+        "q_light_output",
+        "%",
+        "q-light",
+        5.,
+        true,
+        0,
+    ),
+    quantity(
+        "load_voltage",
+        "q_load_voltage",
+        "V",
+        "q-other",
+        0.5,
+        true,
+        2,
+    ),
+    quantity(
+        "load_current",
+        "q_load_current",
+        "A",
+        "q-other",
+        0.2,
+        false,
+        2,
+    ),
+    quantity("load_power", "q_load_power", "W", "q-other", 1., true, 1),
+];
+
+/// Yes-or-no kinds have no line to draw.
+const SWITCHES: [&str; 2] = ["leak_state", "tank_high"];
+
+/// Title of a quantity. One without a translation keeps the Node's own name.
+pub fn quantity_title(kind: &str) -> String {
+    QUANTITIES
+        .iter()
+        .find(|q| q.kind == kind)
+        .map_or_else(|| crate::measurements::bounded(kind), |q| t(q.title).into())
+}
+
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Node {
     pub node_id: String,
@@ -201,6 +339,9 @@ pub struct Stream {
     pub sensor_id: Option<String>,
     pub point: String,
     pub kind: String,
+    /// Absent from an older Hub.
+    #[serde(default)]
+    pub unit: Option<String>,
     pub stats: Option<Stats>,
     pub scales: Vec<Scale>,
     pub excluded: BTreeMap<String, u64>,
@@ -294,7 +435,8 @@ impl Sample {
             "soil_moisture" => ("vwc_percent", 0., 100.),
             "soil_temperature" => ("celsius", -20., 80.),
             "soil_ec" => ("us_cm", 0., 20000.),
-            _ => return None,
+            // The Hub checked the unit and range of the other known kinds.
+            _ => (self.unit.as_str(), f64::MIN, f64::MAX),
         };
         self.value.as_ref()?.as_f64().filter(|v| {
             self.unit == unit
@@ -361,6 +503,7 @@ impl Series {
                     sensor_id: row.sensor_id.clone(),
                     point: row.point.clone(),
                     kind: row.kind.clone(),
+                    unit: Some(row.unit.clone()),
                     ..Stream::default()
                 });
                 state.push((false, false));
@@ -447,60 +590,127 @@ impl Series {
 /// One plotted stream. An empty sensor marks a quantity the Node lacks.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Key {
-    /// Index into `SOIL`.
-    pub kind: usize,
+    /// Index into `QUANTITIES`, or its length for an unknown kind.
+    rank: usize,
+    pub kind: String,
     pub point: String,
     pub sensor: String,
+    /// As sent, for an unknown kind only.
+    sent_unit: String,
 }
 
 impl Key {
+    pub fn new(kind: &str, point: &str, sensor: &str) -> Self {
+        Self {
+            rank: QUANTITIES
+                .iter()
+                .position(|q| q.kind == kind)
+                .unwrap_or(QUANTITIES.len()),
+            kind: kind.into(),
+            point: point.into(),
+            sensor: sensor.into(),
+            sent_unit: String::new(),
+        }
+    }
     pub fn matches(&self, kind: &str, point: &str, sensor: Option<&str>) -> bool {
-        SOIL[self.kind] == kind && self.point == point && self.sensor == sensor.unwrap_or("")
+        self.kind == kind && self.point == point && self.sensor == sensor.unwrap_or("")
     }
     pub fn absent(&self) -> bool {
         self.point.is_empty()
     }
-    pub fn title(&self) -> &'static str {
-        t(["moisture", "temperature", "ec"][self.kind])
+    pub fn soil(&self) -> bool {
+        SOIL.contains(&self.kind.as_str())
     }
-    pub fn unit(&self) -> &'static str {
-        ["%", "°C", "µS/cm"][self.kind]
+    fn known(&self) -> Option<&'static Quantity> {
+        QUANTITIES.get(self.rank)
+    }
+    pub fn title(&self) -> String {
+        quantity_title(&self.kind)
+    }
+    pub fn unit(&self) -> String {
+        self.known().map_or_else(
+            || crate::measurements::unit_label(&self.sent_unit),
+            |q| q.unit.into(),
+        )
     }
     pub fn css(&self) -> &'static str {
-        ["moisture", "temperature", "ec"][self.kind]
+        self.known().map_or("q-other", |q| q.css)
+    }
+    /// The smallest axis height, and whether the axis stops at zero.
+    pub fn axis(&self) -> (f64, bool) {
+        self.known()
+            .map_or((1., false), |q| (q.least, q.not_negative))
+    }
+    /// The large reading on a card.
+    pub fn reading(&self, v: f64) -> String {
+        match self.known() {
+            Some(q) => decimal(format!("{v:.*}", q.decimals)),
+            None => brief(v),
+        }
     }
 }
 
+/// A card and a chart for each numeric quantity a Node declares, has sent last or
+/// has history of. Soil quantities it lacks are shown as missing, unless the Node
+/// measures only other things.
 pub fn keys(node: &Node, latest: &[Sample], series: &[Stream]) -> Vec<Key> {
+    let known = |kind: &str| QUANTITIES.iter().any(|q| q.kind == kind);
     let mut out = std::collections::BTreeSet::new();
-    for (kind, name) in SOIL.into_iter().enumerate() {
-        let mut add = |point: &str, sensor: &str| {
-            out.insert(Key {
-                kind,
-                point: point.into(),
-                sensor: sensor.into(),
-            })
-        };
-        for s in &node.sensors {
-            if s.kinds.iter().any(|k| k == name) {
-                add(&s.point, &s.sensor_id);
-            }
-        }
-        for r in latest.iter().filter(|r| r.kind == name) {
-            add(&r.point, r.sensor_id.as_deref().unwrap_or(""));
-        }
-        for s in series.iter().filter(|s| s.kind == name) {
-            add(&s.point, s.sensor_id.as_deref().unwrap_or(""));
-        }
-        if !out.iter().any(|k| k.kind == kind) {
-            out.insert(Key {
-                kind,
-                point: String::new(),
-                sensor: String::new(),
-            });
+    // An unknown kind counts once a number has arrived.
+    for s in &node.sensors {
+        for kind in s.kinds.iter().filter(|k| known(k)) {
+            out.insert(Key::new(kind, &s.point, &s.sensor_id));
         }
     }
-    out.into_iter().collect()
+    let numeric = |r: &&Sample| {
+        known(&r.kind)
+            || !SWITCHES.contains(&r.kind.as_str())
+                && r.value.as_ref().is_some_and(serde_json::Value::is_number)
+    };
+    for r in latest.iter().filter(numeric) {
+        out.insert(Key::new(
+            &r.kind,
+            &r.point,
+            r.sensor_id.as_deref().unwrap_or(""),
+        ));
+    }
+    for s in series
+        .iter()
+        .filter(|s| known(&s.kind) || !s.points.is_empty())
+    {
+        out.insert(Key::new(
+            &s.kind,
+            &s.point,
+            s.sensor_id.as_deref().unwrap_or(""),
+        ));
+    }
+    if out.is_empty() || out.iter().any(Key::soil) {
+        for kind in SOIL {
+            if !out.iter().any(|k| k.kind == kind) {
+                out.insert(Key::new(kind, "", ""));
+            }
+        }
+    }
+    let unit = |k: &Key| {
+        let sample = latest
+            .iter()
+            .find(|r| k.matches(&r.kind, &r.point, r.sensor_id.as_deref()))
+            .map(|r| r.unit.clone());
+        sample.or_else(|| {
+            series
+                .iter()
+                .find(|s| k.matches(&s.kind, &s.point, s.sensor_id.as_deref()))
+                .and_then(|s| s.unit.clone())
+        })
+    };
+    out.into_iter()
+        .map(|mut k| {
+            if k.known().is_none() {
+                k.sent_unit = unit(&k).unwrap_or_default();
+            }
+            k
+        })
+        .collect()
 }
 
 // Current status identifies the adapter, not the provenance of every past row.
@@ -638,7 +848,7 @@ pub fn brief(v: f64) -> String {
 }
 
 pub fn mean(key: &Key, v: f64) -> String {
-    if key.kind == 2 {
+    if key.kind == "soil_ec" {
         decimal(format!("{v:.1}"))
     } else {
         decimal(format!("{v:.2}"))
@@ -701,6 +911,42 @@ pub mod tests {
         assert_eq!(source(Some("0.1.0"), "default", "ec-0", None), "Simulator");
         assert_eq!(source(node, "m9-bench", "", None), "Bench simulation");
         assert_eq!(source_badge("Bench simulation").0, "simulator");
+    }
+
+    #[test]
+    fn a_new_sensor_gets_a_chart_without_a_change_here() {
+        let node = |sensors: &str| -> Node {
+            serde_json::from_str(&format!(
+                r#"{{"node_id":"n","status":"online","connectivity":"connected","stale":false,"sensors":[{sensors}]}}"#
+            ))
+            .unwrap()
+        };
+        let lux = r#"{"sensor_id":"lux-0","point":"canopy","kinds":["illuminance"],"healthy":true,"present":true,"errors":0}"#;
+        let soil = r#"{"sensor_id":"soil-1","point":"soil-1","kinds":["soil_moisture"],"healthy":true,"present":true,"errors":0}"#;
+        let kinds = |keys: &[Key]| keys.iter().map(|k| k.kind.clone()).collect::<Vec<_>>();
+        assert_eq!(kinds(&keys(&node(lux), &[], &[])), ["illuminance"]);
+        assert_eq!(kinds(&keys(&node(""), &[], &[])), SOIL);
+        let mut uv = row(0, Some(5.5), "ok", "live");
+        (uv.kind, uv.unit) = ("uv_index".into(), "index".into());
+        let mut leak = uv.clone();
+        (leak.kind, leak.value) = ("leak_state".into(), Some(false.into()));
+        let all = keys(&node(&format!("{lux},{soil}")), &[uv, leak], &[]);
+        assert_eq!(
+            kinds(&all),
+            [
+                "soil_moisture",
+                "soil_temperature",
+                "soil_ec",
+                "illuminance",
+                "uv_index"
+            ]
+        );
+        let last = all.last().unwrap();
+        assert_eq!(
+            (last.title(), last.unit()),
+            ("uv_index".into(), "index".into())
+        );
+        assert!(all[1].absent() && !all[3].absent());
     }
 
     #[test]
