@@ -6,7 +6,7 @@
 #   scripts/disk.sh --clean   trim the build cache, old images and compile caches
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-cache_limit=${RHIZO_CACHE_GB:-20}
+cache_limit=${RHIZO_CACHE_GB:-30}
 target_limit=${RHIZO_TARGET_GB:-30}
 projects='rhizo-edge rhizo-e2e rhizo-telemetry rhizo-wiring'
 targets=(target target/wsl firmware/node-app/target firmware/node-app/target/wsl)
