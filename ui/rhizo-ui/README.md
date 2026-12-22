@@ -170,10 +170,18 @@ accounts or roles.
 - **Moisture reference:** two saved readings, dry and watered, for this pot.
 - **Settings:** name, plant type and removal. History stays after a removal.
 
-### Hardware pages
+### Devices
 
-**Hardware** has the Hub overview, the Nodes with search, filters and order, one page
-for each Node and Component, and the firmware list. Their Components and actions come from the
+The menu has two levels: **Telemetry**, **Plants**, **Devices**, **Settings**, and under
+**Devices** the **Hub overview**, **Nodes**, **Diagram** and **Firmware**.
+
+**Diagram** draws the Hub with all Nodes and Components, or the only Node in full. A box opens
+its page, and its hint names the model, connection and state. Wires appear where a Bench
+Wiring drawing was exported for the Node. See
+[connection diagram](../../docs/architecture/hardware-manifest.md#connection-diagram) for the
+sources, the marks and what is shown when something is missing.
+
+There is one page for each Node and Component. Their Components and actions come from the
 Hub, so a new sensor needs no change here. A part that cannot report whether it is
 connected says so, and an unknown one has no controls.
 
@@ -408,6 +416,7 @@ Run it from WSL:
 
 ```bash
 bash ui/rhizo-ui/tests/hardware.sh
+bash ui/rhizo-ui/tests/hardware.sh "$PWD/ui/rhizo-ui/target/screenshots" diagrams  # one check
 ```
 
 To run the same checks in WebView2, open the desktop build from

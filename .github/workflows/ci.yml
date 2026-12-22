@@ -49,6 +49,7 @@ jobs:
           ./scripts/release.sh --check
           python3 scripts/test_release.py
           python3 scripts/test_firmware_size.py
+          python3 scripts/test_wiring_export.py
           ./scripts/test-node-accounts.sh
       - name: Validate planning artefacts
         run: cargo run -p rhizo-docscheck

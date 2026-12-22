@@ -781,7 +781,7 @@ pub fn stream_source(node: &Node, latest: &[Sample], key: &Key) -> &'static str 
 /// CSS class and short badge text for a source label.
 pub fn source_badge(label: &str) -> (&'static str, &'static str) {
     if label.starts_with("SEN0601") {
-        ("hardware", t("hardware"))
+        ("hardware", t("real_source"))
     } else if label == "Source unknown" {
         ("unknown", t("unknown_source"))
     } else {

@@ -78,7 +78,8 @@ Nothing more. The first watering does not depend on this document.
 | F-131-09 | Names of the Hub, Nodes and Components never change a technical ID | done |
 | F-131-10 | One Node can be updated through the Hub without internet | M13-027 |
 | F-131-11 | The list request returns summaries in pages. Details load only for the opened Node | M13-019 |
-| F-131-12 | Plants, hardware and settings are one interface at one address, the same in the browser and on the desktop | done |
+| F-131-12 | Plants, devices and settings are one interface at one address, the same in the browser and on the desktop | done |
+| F-131-13 | Each Node has a [connection diagram](../architecture/hardware-manifest.md#connection-diagram) with its Components and their states. It needs only the manifest, and shows wires where a matching drawing exists | done |
 
 ### Node states in the UI
 

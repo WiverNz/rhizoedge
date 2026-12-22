@@ -773,7 +773,7 @@ def check_nodes(page, hub):
     hub.slow_node = None
     page.select_option("#node", "node-a")
     expect(page.locator("path.line[d^=M]")).to_have_count(3)
-    expect(page.locator(".status")).to_contain_text("Hardware")
+    expect(page.locator(".status")).to_contain_text("Real sensor")
 
 
 def check_names(page, hub):

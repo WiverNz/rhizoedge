@@ -20,6 +20,9 @@ pub enum Route {
     Settings,
     Node(String),
     Component(String, String),
+    /// Every Node with its Components, and the diagram of one Node.
+    Diagrams,
+    Diagram(String),
 }
 
 impl Route {
@@ -39,6 +42,10 @@ impl Route {
             ["settings"] => Self::Settings,
             ["hardware"] => Self::Hub,
             ["hardware", "firmware"] => Self::Firmware,
+            ["hardware", "diagram"] => Self::Diagrams,
+            ["hardware", "nodes", node, "diagram"] if id(node).is_some() => {
+                Self::Diagram(node.into())
+            }
             ["hardware", "nodes", node] if id(node).is_some() => Self::Node(node.into()),
             ["hardware", "nodes", node, "components", part]
                 if id(node).is_some() && id(part).is_some() =>
@@ -59,9 +66,24 @@ impl Route {
             Self::Hub => "#/hardware".into(),
             Self::Nodes => "#/hardware/nodes".into(),
             Self::Firmware => "#/hardware/firmware".into(),
+            Self::Diagrams => "#/hardware/diagram".into(),
+            Self::Diagram(node) => format!("#/hardware/nodes/{node}/diagram"),
             Self::Node(node) => format!("#/hardware/nodes/{node}"),
             Self::Component(node, part) => format!("#/hardware/nodes/{node}/components/{part}"),
         }
+    }
+
+    /// The entry of the menu this page belongs to, and the entry below it for
+    /// a page of the devices.
+    pub fn menu(&self) -> (Self, Option<Self>) {
+        let below = match self {
+            Self::Plant(_) => return (Self::Plants, None),
+            Self::Telemetry | Self::Plants | Self::Settings => return (self.clone(), None),
+            Self::Node(_) | Self::Component(..) => Self::Nodes,
+            Self::Diagram(_) => Self::Diagrams,
+            Self::Hub | Self::Nodes | Self::Firmware | Self::Diagrams => self.clone(),
+        };
+        (Self::Hub, Some(below))
     }
 }
 
@@ -181,6 +203,9 @@ pub struct Board {
     pub name: Option<String>,
     pub revision: Option<String>,
     pub chip: String,
+    /// The same board in Bench Wiring.
+    #[serde(default)]
+    pub bench_type: Option<String>,
     pub chip_revision: Option<String>,
     pub flash_bytes: Option<f64>,
     pub heap_bytes: Option<f64>,
@@ -243,6 +268,9 @@ pub struct Part {
     pub class: String,
     pub kinds: Vec<String>,
     pub point: Option<String>,
+    /// The same model in Bench Wiring.
+    #[serde(default)]
+    pub bench_type: Option<String>,
     pub model: Option<String>,
     pub product: Option<String>,
     pub in_catalog: bool,
@@ -425,18 +453,19 @@ pub fn node_tone(state: &str) -> &'static str {
     match state {
         "online" => "good",
         "sleeping" => "sleeping",
-        "offline" => "offline",
+        "offline" => "bad",
         _ => "unknown",
     }
 }
 
 /// Badge class for the state of a Component. Only a Component that answers is
-/// green.
+/// green. One that cannot be checked asks for a look and is not grey.
 pub fn part_tone(state: &str) -> &'static str {
     match state {
         "working" => "good",
         "fault" | "not_responding" => "bad",
         "waiting" => "late",
+        "not_verifiable" => "check",
         _ => "unknown",
     }
 }
@@ -539,6 +568,8 @@ mod tests {
             Route::Firmware,
             Route::Node("node-01".into()),
             Route::Component("node-01".into(), "soil-1".into()),
+            Route::Diagrams,
+            Route::Diagram("node-01".into()),
         ] {
             assert_eq!(Route::parse(&route.href()), route);
         }
@@ -549,6 +580,20 @@ mod tests {
                 Route::Nodes
             );
         }
+    }
+
+    #[test]
+    fn every_page_has_its_place_in_the_menu() {
+        let node = || "node-01".to_owned();
+        for (page, below) in [
+            (Route::Hub, Route::Hub),
+            (Route::Component(node(), node()), Route::Nodes),
+            (Route::Diagram(node()), Route::Diagrams),
+        ] {
+            assert_eq!(page.menu(), (Route::Hub, Some(below)));
+        }
+        assert_eq!(Route::Plant(node()).menu(), (Route::Plants, None));
+        assert_eq!(Route::Telemetry.menu(), (Route::Telemetry, None));
     }
 
     fn part(state: &str) -> Part {

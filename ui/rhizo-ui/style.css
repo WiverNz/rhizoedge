@@ -154,9 +154,11 @@ button[aria-pressed=true], .primary { color: var(--on-strong); background: var(-
 .badge.bad::before { content: "▲" }
 .badge.late::before { content: "◆" }
 .badge.unknown::before { content: "○" }
+.badge.check::before { content: "?" }
+.badge.sleeping::before { content: "☾" }
 .badge.good, .badge.hardware { color: var(--good); background: var(--good-wash) }
 .badge.bad { color: var(--bad); background: var(--bad-wash) }
-.badge.late, .badge.warn, .badge.simulator { color: var(--warn); background: var(--warn-wash) }
+.badge.late, .badge.check, .badge.warn, .badge.simulator { color: var(--warn); background: var(--warn-wash) }
 .banner { margin: 0 0 12px; padding: 9px 14px; border-radius: 8px; color: var(--bad); background: var(--bad-wash); font-weight: 600 }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
@@ -333,8 +335,10 @@ a { color: var(--strong) }
 .tabs a { padding: 6px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px }
 .tabs a:hover { background: var(--note-wash) }
 .tabs a[aria-current] { color: var(--on-strong); background: var(--strong) }
-.tabs .divider { align-self: stretch; margin: 4px 8px; border-left: 1px solid var(--line) }
-.tabs .muted { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--line) }
+/* The pages of the devices, under the entry they belong to. */
+.tabs.sub { gap: 0 18px; padding: 0 12px }
+.tabs.sub a { padding: 8px 2px 6px; border-bottom: 2px solid transparent; border-radius: 0 }
+.tabs.sub a[aria-current] { color: var(--ink); font-weight: 600; background: none; border-color: var(--strong) }
 .page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 12px; font-size: 22px; overflow-wrap: anywhere }
 .page-title .details { margin-left: auto; font-size: 14px; font-weight: 400 }
 .details { font-size: 14px }
@@ -366,6 +370,64 @@ a { color: var(--strong) }
 .list td small { display: block }
 .list td a { font-weight: 600 }
 .reading { display: block }
+/* Connection diagram. Every box takes a row of the same height, so the lines
+   beside them need no measuring. */
+.topology { --row: 134px; --tone: var(--muted); display: grid; align-items: center; height: calc(var(--rows) * var(--row)); grid-template: "left from node to right" 100% / minmax(0, 1fr) 70px minmax(0, 240px) 70px minmax(0, 1fr) }
+.topology.one { grid-template: "node to right" 100% / minmax(0, 250px) 90px minmax(0, 380px) }
+.topology.compact { --row: 74px }
+.topology.one:not(.compact) { min-height: 150px }
+.topology.compact.one { min-height: 90px }
+.topology > .node { grid-area: node }
+.topology ul, .tree ul, .chain ul, .aside { margin: 0; padding: 0; list-style: none }
+.topology .left { grid-area: left }
+.topology .right { grid-area: right }
+.topology .join { height: 100% }
+.topology .join.left { grid-area: from }
+.topology .join.right { grid-area: to }
+.topology li { height: var(--row); padding: 6px 0; box-sizing: border-box }
+.topology li .spot { height: 100% }
+.lines { display: block; width: 100%; height: 100% }
+.lines path { fill: none; stroke: var(--tone); stroke-width: 2.5 }
+.lines .check, .lines .late { stroke-dasharray: 7 4 }
+.lines .unknown, .lines .sleeping { stroke-dasharray: 2 5 }
+.spot.good, .lines .good { --tone: var(--good) }
+.spot.bad, .lines .bad { --tone: var(--bad) }
+.spot.check, .spot.late, .lines .check, .lines .late { --tone: var(--warn) }
+.spot.unknown, .spot.sleeping, .lines .unknown, .lines .sleeping { --tone: var(--muted) }
+.spot { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 6px 12px; overflow: hidden; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--tone, var(--line)); border-radius: 10px; text-decoration: none; font-size: 14px }
+.spot > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.spot small { color: var(--muted); font-size: 12px }
+.spot > span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
+a.spot:hover { background: var(--note-wash) }
+.spot.node, .spot.hub, .chain > .part:first-child { border-width: 2px; border-left-width: 5px; background: var(--note-wash) }
+.legend-states { display: flex; flex-wrap: wrap; gap: 6px }
+.block > .legend-states { margin-top: 16px }
+.block h2 .details { margin-left: 10px; font-weight: 400 }
+.tree .hub { width: fit-content; padding-right: 30px }
+.branches { padding-left: 24px !important }
+.branches > li { position: relative; display: grid; grid-template-columns: minmax(0, 260px) 1fr; align-items: center; gap: 0 34px; padding-top: 14px }
+.branches > li::before { content: ""; position: absolute; left: -12px; top: 0; bottom: 0; border-left: 2px solid var(--line) }
+.branches > li:last-child::before { bottom: auto; height: calc(50% + 7px) }
+.branches .node { position: relative; overflow: visible }
+.branches .node::before { content: ""; position: absolute; right: 100%; top: 50%; width: 12px; margin-right: 5px; border-top: 2px solid var(--line) }
+.branches .leaves { position: relative; display: flex; flex-wrap: wrap; gap: 6px }
+.branches .leaves:not(:empty)::before { content: ""; position: absolute; right: 100%; top: 50%; width: 34px; border-top: 2px solid var(--line) }
+.leaves a { text-decoration: none }
+.leaves a:hover { text-decoration: underline }
+.wired { padding: 10px 0; border-top: 1px solid var(--line) }
+.wired summary { cursor: pointer }
+.wired summary a { font-weight: 600 }
+.chain { display: flex; align-items: stretch; margin-top: 10px }
+.chain .part { flex: 0 1 220px; border-left-width: 1px }
+.chain .part > * { white-space: normal }
+.wires { display: grid; align-content: center; gap: 6px; font-size: 12px }
+.chain .wires { flex: 1 1 200px; max-width: 320px; padding: 6px 8px }
+.wires.aside { max-width: 320px }
+.wires li { display: flex; align-items: center; gap: 6px; --wire: var(--c-ec) }
+.wires .power { --wire: var(--bad) }
+.wires .ground { --wire: var(--ink) }
+.wires i { flex: 1; min-width: 20px; border-top: 3px solid var(--wire) }
+.wires code { font-size: 12px }
 
 footer { margin-top: 18px }
 
@@ -382,6 +444,19 @@ footer { margin-top: 18px }
   .frame { grid-template: 170px 24px / 42px 1fr }
   .x-axis span:nth-child(even) { display: none }
   .presets button { padding: 5px 9px }
+  /* The Node on top and its Components below it on one line. */
+  .topology, .topology.one, .topology.compact { display: block; height: auto; min-height: 0 }
+  .topology .join { display: none }
+  .topology li { position: relative; height: auto; margin-left: 18px; padding: 10px 0 0 }
+  .topology li::before { content: ""; position: absolute; left: -10px; top: 0; bottom: 0; border-left: 2px solid var(--line) }
+  .topology li::after { content: ""; position: absolute; left: -10px; top: calc(50% + 5px); width: 10px; border-top: 2px solid var(--line) }
+  .topology ul:last-child li:last-child::before { bottom: calc(50% - 6px) }
+  .branches > li { grid-template-columns: 1fr; gap: 8px }
+  .branches > li:last-child::before { height: 40px }
+  .branches .leaves::before { display: none }
+  .chain { flex-direction: column }
+  .chain .part { flex: none }
+  .chain .wires { flex: none; max-width: none; padding: 8px 12px }
 }
 /* A wide table becomes one block per row, with the column names inside. */
 @media (max-width: 900px) {

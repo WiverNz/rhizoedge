@@ -84,6 +84,7 @@ def empty(p):
 
 
 def registration(p):
+    p.go("hardware/nodes")
     do("nodes")
     # The list is open while the Nodes appear.
     for node in ("node-soil", "node-pump", "node-old", "node-pico", "node-sleepy", "node-gone", "node-twins"):
@@ -118,6 +119,118 @@ def registration(p):
     page.locator(".filters select").nth(2).select_option("state")
     expect(page.locator(".list tbody tr").first).to_contain_text("node-pico")
     step("search, filters and order")
+
+
+def diagrams(p):
+    page = p.page
+    # One level of the menu is about the devices, and only their pages show it.
+    tabs = page.locator(".tabs").first.locator("a")
+    p.go("")
+    expect(tabs).to_have_text(["Telemetry", "Plants", "Devices", "Settings"])
+    expect(page.locator(".tabs.sub")).to_have_count(0)
+    tabs.nth(2).click()
+    below = page.locator(".tabs.sub a")
+    expect(below).to_have_text(["Hub overview", "Nodes", "Diagram", "Firmware"])
+    expect(page.locator(".tabs.sub [aria-current]")).to_have_text("Hub overview")
+    below.nth(2).click()
+    expect(page.locator(".tabs [aria-current]")).to_have_text(["Devices", "Diagram"])
+    expect(page.locator(".branches > li")).to_have_count(7)
+    p.shot("20-diagram-all")
+
+    # A real drawing under a simulated Node: the known probe has wires, the
+    # unknown Component only its box.
+    page.locator(".branches .node", has_text="node-soil").click()
+    box = page.locator(".topology .spot")
+    expect(box).to_have_count(4)
+    expect(box.filter(has_text="co2-0")).to_contain_text("not in the hardware catalog")
+    expect(page.locator(".wired")).to_have_count(1)
+    expect(page.locator(".wired")).to_contain_text("IO18 (J3.13)")
+    expect(page.locator(".wired .part")).to_have_count(3)
+    expect(page.locator(".wiring .note")).to_have_text("No matching wires in the drawing: co2-0, ec-0")
+    assert "Connection: RS485 Modbus" in box.filter(has_text="soil-0").get_attribute("title")
+    p.shot("21-diagram-wires")
+    do("redraw")
+    page.wait_for_timeout(500)
+    page.reload()
+    expect(page.locator(".wiring .note").first).to_contain_text("changed after this export")
+    page.locator(".wired summary").click(position={"x": 4, "y": 8})
+    expect(page.locator(".chain")).to_be_hidden()
+    box.filter(has_text="soil-0").click()
+    expect(page.locator("h2.page-title")).to_contain_text("soil-0")
+
+    # Eight Components, six of them in the small one. The board is not the drawn one, so no wires.
+    p.go("hardware/nodes/node-pump")
+    small = page.locator(".topology.compact")
+    expect(small.locator("li .spot")).to_have_count(6)
+    expect(page.locator(".diagram")).to_contain_text("2 more")
+    p.shot("19-node-small-diagram")
+    page.get_by_role("link", name="Open the full diagram").click()
+    expect(page.locator(".wiring .note")).to_contain_text("another board")
+    pump = box.filter(has_text="pump-0")
+    expect(pump.locator(".badge")).to_have_class(re.compile("check"))
+    expect(box.filter(has_text="soil-0").locator(".badge")).to_have_class(re.compile("good"))
+    colors = [box.filter(has_text=x).locator(".badge").evaluate("e => getComputedStyle(e).color") for x in ("pump-0", "soil-0")]
+    assert colors[0] != colors[1], "a pump looks like a working sensor"
+    # Each line ends at the middle of its box.
+    off = page.evaluate("""() => ["left", "right"].flatMap(side => {
+        const svg = document.querySelector(`.join.${side} svg`).getBoundingClientRect();
+        const ends = [...document.querySelectorAll(`.join.${side} path`)].map(p => Number(p.getAttribute("d").split(",").pop()));
+        return [...document.querySelectorAll(`ul.${side} .spot`)].map((s, i) => {
+            const b = s.getBoundingClientRect();
+            return Math.abs(b.top + b.height / 2 - (svg.top + svg.height * ends[i] / 100));
+        });
+    })""")
+    assert len(off) == 8 and max(off) < 3, off
+    p.shot("22-diagram-eight")
+
+    # From one Node to the next, and back to its page.
+    page.locator("#diagram-node").select_option("node-pico")
+    expect(page.locator("h2.page-title")).to_contain_text("node-pico")
+    expect(page.locator(".topology li .bad").first).to_contain_text("Not responding")
+    expect(page.locator(".wiring .note")).to_contain_text("no Bench Wiring drawing")
+    p.shot("23-diagram-fault")
+    page.locator("#diagram-node").select_option("node-gone")
+    expect(page.locator(".topology > .node .bad")).to_contain_text("Offline")
+    expect(page.locator(".topology li .unknown").first).to_contain_text("Unknown")
+    p.shot("24-diagram-offline")
+    page.locator("#diagram-node").select_option("node-sleepy")
+    expect(page.locator(".topology li .good")).to_have_count(0)
+    expect(page.locator(".topology > .node .sleeping")).to_contain_text("Sleeping")
+    p.shot("25-diagram-sleeping")
+    page.locator("#diagram-node").select_option("node-old")
+    expect(page.locator(".topology > .node")).to_contain_text("not reported")
+    page.locator(".topology > .node").click()
+    expect(page.locator(".components")).to_be_visible()
+    step("menu, simple diagram, wires, their fallbacks and every state")
+
+    for code in ("ru", "de", "es", "en"):
+        words = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
+        page.locator("#language").select_option(code)
+        for path, word in (("hardware/diagram", "d_diagram"), ("hardware/nodes/node-soil/diagram", "d_wires")):
+            p.go(path)
+            expect(page.locator("main")).to_contain_text(words[word])
+            expect(page.locator(".spot").first).to_be_visible()
+            text = page.locator("main").inner_text()
+            assert not re.search(r"\b(h|d)_[a-z]", text), "an untranslated key"
+            if code == "ru":
+                p.shot("26-ru-" + word)
+    page.locator("#theme").select_option("dark")
+    p.shot("27-diagram-dark")
+    p.go("hardware/nodes/node-pump/diagram")
+    expect(box).to_have_count(9)
+    p.shot("28-diagram-eight-dark")
+    page.set_viewport_size({"width": 390, "height": 844})
+    for path, name in (("hardware/diagram", "29-all-phone"), ("hardware/nodes/node-soil/diagram", "30-wires-phone"),
+                       ("hardware/nodes/node-pump/diagram", "31-eight-phone"), ("hardware/nodes/node-pump", "32-node-phone")):
+        p.go(path)
+        expect(page.locator(".spot").first).to_be_visible()
+        page.wait_for_timeout(500)
+        wide = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        assert wide <= 0, f"{path} is {wide} px too wide"
+        p.shot(name)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.locator("#theme").select_option("light")
+    step("diagrams in four languages, dark and on a phone")
 
 
 def components(p):
@@ -490,7 +603,13 @@ def looks(p):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--shots", type=Path, required=True)
-    shots = parser.parse_args().shots
+    parser.add_argument("--only")
+    args = parser.parse_args()
+    shots = args.shots
+    checks = (empty, registration, diagrams, components, names_and_settings, pump, plants, proxy, outages, many, looks)
+    if args.only:
+        checks = (registration, *(c for c in checks if c.__name__ == args.only))
+        assert len(checks) == 2, args.only
     wait("the Hub", lambda: api("GET", "/hub/status")["mqtt"]["connected"])
     with sync_playwright() as pl:
         chrome = pl.chromium.launch(channel="chrome")
@@ -503,7 +622,7 @@ def main():
         page.reload()
         p = Pages(page, shots)
         try:
-            for check in (empty, registration, components, names_and_settings, pump, plants, proxy, outages, many, looks):
+            for check in checks:
                 check(p)
         except BaseException:
             p.shot("failed")

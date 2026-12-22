@@ -751,29 +751,35 @@ fn address() -> Route {
 /// Every page, so nobody has to know a second address.
 #[component]
 fn Tabs(route: RwSignal<Route>) -> impl IntoView {
+    let menu = Memo::new(move |_| route.get().menu());
     let tab = move |target: Route, name: &'static str| {
         let href = target.href();
+        let current = move || menu.with(|m| m.0 == target).then_some("true");
+        view! { <a href=href aria-current=current>{t(name)}</a> }
+    };
+    let below = move |target: Route, name: &'static str| {
+        let href = target.href();
         let current = move || {
-            let now = match route.get() {
-                Route::Node(_) | Route::Component(..) => Route::Nodes,
-                Route::Plant(_) => Route::Plants,
-                other => other,
-            };
-            (now == target).then_some("page")
+            menu.with(|m| m.1.as_ref() == Some(&target))
+                .then_some("page")
         };
         view! { <a href=href aria-current=current>{t(name)}</a> }
     };
     view! {
         <nav class="tabs" aria-label=t("h_pages")>
-            {tab(Route::Telemetry, "s_dashboard")}
+            {tab(Route::Telemetry, "title")}
             {tab(Route::Plants, "h_plants")}
-            <span class="muted">{t("hardware")}</span>
-            {tab(Route::Hub, "h_hub")}
-            {tab(Route::Nodes, "h_nodes")}
-            {tab(Route::Firmware, "firmware")}
-            <span class="divider"></span>
+            {tab(Route::Hub, "h_devices")}
             {tab(Route::Settings, "h_settings")}
         </nav>
+        <Show when=move || menu.with(|m| m.1.is_some())>
+            <nav class="tabs sub" aria-label=t("h_devices")>
+                {below(Route::Hub, "h_hub")}
+                {below(Route::Nodes, "h_nodes")}
+                {below(Route::Diagrams, "d_diagram")}
+                {below(Route::Firmware, "firmware")}
+            </nav>
+        </Show>
     }
 }
 
@@ -786,7 +792,7 @@ fn Header(ctx: Ctx, language: RwSignal<usize>, route: RwSignal<Route>) -> impl I
                 Route::Telemetry => t("title"),
                 Route::Plants | Route::Plant(_) => t("h_plants"),
                 Route::Settings => t("h_settings"),
-                _ => t("hardware"),
+                _ => t("h_devices"),
             }}</h1>
             <small class="muted">
                 {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}

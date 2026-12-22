@@ -538,7 +538,7 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
         "expected_wake_at": connection.expected_wake_at().and_then(timestamp),
         "manifest": hardware.is_some(),
         "board": hardware.map(|h| json!({
-            "id": h.board, "name": board.map(|b| &b["name"]), "revision": h.board_revision,
+            "id": h.board, "name": board.map(|b| &b["name"]), "bench_type": board.map(|b| &b["bench_type"]), "revision": h.board_revision,
             "chip": h.chip, "chip_revision": h.chip_revision,
             "flash_bytes": h.flash_bytes, "heap_bytes": h.heap_bytes,
         })),
@@ -1183,8 +1183,10 @@ mod tests {
         .await;
         let (_, node) = api.get(&format!("{LIST}/node-01")).await;
         assert_eq!(node["board"]["name"], "Espressif ESP32-C3-DevKitM-1");
+        assert_eq!(node["board"]["bench_type"], "esp");
         assert_eq!(node["firmware"]["slots"], "two_slot");
         let soil = part(&node, "soil-1");
+        assert_eq!(soil["bench_type"], "sen0601");
         assert_eq!(
             (&soil["state"], &soil["product"]),
             (&json!("working"), &json!("DFRobot SEN0601"))

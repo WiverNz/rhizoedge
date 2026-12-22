@@ -247,6 +247,8 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Plants => view! { <crate::plants::Plants ctx/> }.into_any(),
         Route::Plant(id) => view! { <crate::plants::PlantView id ctx/> }.into_any(),
         Route::Settings => view! { <crate::dashboard::Settings ctx/> }.into_any(),
+        Route::Diagrams => view! { <crate::diagram::Overview ctx/> }.into_any(),
+        Route::Diagram(id) => view! { <crate::diagram::NodeDiagram id ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }
@@ -673,6 +675,10 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 .map(|n| (n.node_id.clone(), n.components.clone()))
         })
     });
+    let drawn = Memo::new(move |_| {
+        live.data
+            .with(|n| n.as_ref().map(crate::topology::Topology::new))
+    });
     let components = move || {
         let (node, parts) = parts.get()?;
         if parts.is_empty() {
@@ -761,6 +767,12 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
             <a class="details" href=Route::Telemetry.href() on:click=move |_| ctx.select(id.get_value())>{t("h_charts")}</a>
         </h2>
         {live.notice()}
+        <Show when=move || known.get()>
+            <section class="panel block diagram">
+                <h2>{t("d_connection")}" "<a class="details" href=Route::Diagram(id.get_value()).href()>{t("d_open")}</a></h2>
+                {move || drawn.with(|n| n.as_ref().map(|n| crate::diagram::picture(n, true)))}
+            </section>
+        </Show>
         {overview}
         <Show when=move || known.get()>
             <section class="panel block components"><h2>{t("h_components")}</h2>{components}</section>

@@ -56,6 +56,12 @@ pub fn activate(index: usize) {
     doc.set_title(&format!("Rhizo Edge | {}", t("title")));
 }
 
+/// The code of the language in use.
+#[cfg(target_arch = "wasm32")]
+pub fn current() -> &'static str {
+    LANGUAGES[CURRENT.get()].code
+}
+
 fn lookup<'a>(catalog: &'a Catalog, english: &'a Catalog, key: &str) -> Option<&'a str> {
     catalog
         .get(key)

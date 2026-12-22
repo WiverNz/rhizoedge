@@ -173,3 +173,6 @@ so and continue with the docs; do not invent catalog types.
    (`kind: "current-state"`, `steps: []`) via `PUT /api/state/current` with
    the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
    the revised changes before retrying.
+
+After an approved change of the bench state, run `scripts/wiring-export.py`, so the
+connection diagram of the UI follows it. It only reads Bench Wiring.

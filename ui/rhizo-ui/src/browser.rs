@@ -168,6 +168,13 @@ pub async fn get_path<T: DeserializeOwned>(path: &str, limit_ms: u32) -> Result<
     }
 }
 
+/// A file served beside this page. Absent or unreadable is the same here.
+pub async fn local<T: DeserializeOwned>(path: &str) -> Option<T> {
+    let request = Request::get(path).cache(RequestCache::NoStore).send();
+    let response = request.await.ok().filter(|r| r.status() == 200)?;
+    response.json().await.ok()
+}
+
 /// Fetches a file before saving it, so an error appears in the page instead of
 /// replacing it. This also works for the cross-origin desktop build.
 pub async fn download(path: &str, name: &str) -> Result<(), String> {

@@ -41,7 +41,7 @@ should be linked by one key rather than merged.
 | Model key, class, bus, kinds, how presence can be checked | `docs/hardware/catalog.json` |
 | How to talk to it | Firmware adapter |
 | Owned, ordered, verified | `inventory.md` |
-| Pins and drawings | Bench Wiring. It is a drawing tool and never tells the Hub what is connected |
+| Pins and drawings | Bench Wiring. It is a drawing tool and never tells the Hub what is connected. The UI can show an export of a drawing |
 | What is attached to this Node | The Node's manifest |
 
 A catalog entry:
@@ -126,6 +126,59 @@ Two rules keep the UI dynamic without giving control away:
 Examples: a new light or soil sensor of a known kind appears by itself. A second
 pump appears, but automatic watering needs a binding. A fan appears as
 "no control available", because the protocol only reserves its kind.
+
+## Connection diagram
+
+**Devices > Diagram** and the page of each Node draw what is connected. There
+are two levels, and the first never depends on the second.
+
+| Level | Shows | Source |
+|---|---|---|
+| Simple, always | The Node, its board, each Component with name, ID, kinds, model, bus and state | `GET /hardware/nodes/{id}`: manifest, catalog, names, state |
+| Wires, if there is a drawing | The parts between the Node and each Component, with contacts and wires | `docs/wiring/nodes/<node id>.json`, exported from Bench Wiring |
+
+```mermaid
+flowchart LR
+  N[Node manifest] --> H[Hub API]
+  C[Hardware catalog] -->|bench_type| H
+  H --> S[Simple diagram]
+  B[Bench Wiring drawing] -->|scripts/wiring-export.py| F[docs/wiring/nodes]
+  F --> W[Wires]
+  H -->|same bench_type?| W
+```
+
+- **One key.** `bench_type` in the catalog is the part type in Bench Wiring. No second
+  catalog and no pin list exist in the UI.
+- **Nets come from Bench Wiring.** The script asks its local API which contacts are
+  joined. The Hub and the dashboard run without Bench Wiring.
+- **A person says which drawn board is which Node.** A drawing holds no Node ID, and
+  it is never guessed.
+
+| Case | The page |
+|---|---|
+| No export for the Node | Simple diagram and a note |
+| Another board is drawn, or the Node does not report its board | Simple diagram and a note, no wires |
+| Another model of a Component is drawn, or it is not in the drawing | Wires of the others, and its name in a note |
+| The drawing was saved after the export | Wires and a note to export again |
+| Unknown model, bus or board | "not reported", never a guess |
+
+A drawing shows intended wiring. The page says so, and a state always comes from
+the Node, never from the drawing.
+
+| State | Mark |
+|---|---|
+| Works | Green |
+| Fault, no answer, Node offline | Red |
+| Cannot be checked, such as a pump; waiting for the first reading | Yellow, dashed line, different signs |
+| Node asleep; unknown behind an offline Node | Grey, dotted line, different signs |
+
+After a change of the wiring, or for a new Node, with Bench Wiring running:
+
+```bash
+scripts/wiring-export.py node-579814 current-bench-state esp soil-1=SOIL1  # Node, drawing, its board, Components
+scripts/wiring-export.py            # export all again
+scripts/wiring-export.py --check    # is any export old?
+```
 
 ## Alternatives considered
 

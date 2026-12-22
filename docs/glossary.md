@@ -53,7 +53,8 @@ Do not repeat a term that the context already gives: `RHIZO_NODE_01_PASSWORD`, n
 ## When "device" and "edge" are still right
 
 - **Device:** hardware in general or a term of another system: a USB, I2C or serial
-  device, a phone, `/dev/ttyUSB0`, the `devices` list of Bench Wiring.
+  device, a phone, `/dev/ttyUSB0`, the `devices` list of Bench Wiring. Also the menu
+  entry **Devices**, which holds the Hub, the Nodes and their Components together.
 - **Edge:** the edge of a signal, a window or a range, "edge case", and the product
   name Rhizo Edge, also in the repository name and the Compose project `rhizo-edge`.
 
