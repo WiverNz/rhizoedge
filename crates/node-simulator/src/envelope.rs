@@ -215,6 +215,10 @@ mod tests {
             power: None,
             capabilities: Default::default(),
             limits: None,
+            hardware: None,
+            firmware: None,
+            commands: None,
+            water_usage: None,
         }
     }
 

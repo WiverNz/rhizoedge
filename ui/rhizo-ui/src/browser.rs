@@ -1,5 +1,5 @@
 //! REST reads and the few browser services the dashboard needs.
-use crate::i18n::{hub_error, t};
+use crate::i18n::{hub_error, refusal, t};
 use crate::plot::{formatted, zone_label};
 pub use gloo_net::http::Method;
 use gloo_net::http::Request;
@@ -69,11 +69,18 @@ async fn accept(response: gloo_net::http::Response) -> Result<gloo_net::http::Re
         status => {
             // Hub explains its own errors. A missing route has no such body.
             let body = response.json::<serde_json::Value>().await.ok();
-            let message = body.as_ref().and_then(|b| b["error"]["message"].as_str());
+            let error = body.as_ref().map(|b| &b["error"]);
+            let message = error.and_then(|e| e["message"].as_str());
             Err(match (status, message) {
                 (404, None) => Failure::NoRoute,
                 (_, Some(message)) => {
-                    Failure::Message(format!("{}: {}", t("hub"), hub_error(message)))
+                    let error = error.unwrap_or(&serde_json::Value::Null);
+                    let text = refusal(
+                        error["code"].as_str().unwrap_or_default(),
+                        error["details"]["reason"].as_str(),
+                    )
+                    .unwrap_or_else(|| hub_error(message));
+                    Failure::Message(format!("{}: {text}", t("hub")))
                 }
                 _ => Failure::Message(msg!("http", status)),
             })
@@ -90,29 +97,46 @@ pub async fn write(
     write_path(method, &format!("/nodes{path}"), body).await
 }
 
-/// The only requests here that are not reads.
 pub async fn write_path(
     method: Method,
     path: &str,
     body: Option<serde_json::Value>,
 ) -> Result<(), String> {
+    write_once(method, path, body, None).await.map_err(|e| e.0)
+}
+
+/// The only requests here that are not reads. With a key the Hub acts at most
+/// once, however often the same request is sent. The error says whether the
+/// outcome is known: without an answer the same key must be used again.
+pub async fn write_once(
+    method: Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+    key: Option<&str>,
+) -> Result<(), (String, bool)> {
     use futures::future::{Either, select};
     let url = format!("{HUB}/api/v1{path}");
     let request = async {
-        let request = gloo_net::http::RequestBuilder::new(&url).method(method);
+        let mut request = gloo_net::http::RequestBuilder::new(&url).method(method);
+        if let Some(key) = key {
+            request = request.header("Idempotency-Key", key);
+        }
         let request = match &body {
             Some(body) => request.json(body),
             None => request.build(),
         }
-        .map_err(|_| t("send").to_owned())?;
+        .map_err(|_| (t("send").to_owned(), true))?;
         let Ok(response) = request.send().await else {
-            return Err(connection_error().await);
+            return Err((connection_error().await, false));
         };
-        accept(response).await.map(drop).map_err(Failure::text)
+        accept(response).await.map(drop).map_err(|e| {
+            let known = !matches!(e, Failure::Connection(_));
+            (e.text(), known)
+        })
     };
     match select(Box::pin(request), TimeoutFuture::new(8000)).await {
         Either::Left((result, _)) => result,
-        Either::Right(_) => Err(t("unsure").into()),
+        Either::Right(_) => Err((t("unsure").into(), false)),
     }
 }
 

@@ -147,6 +147,7 @@ mod tests {
                 "actuator_states",
                 "annotation_revisions",
                 "annotations",
+                "audit_log",
                 "cloud_sync_settings",
                 "command_intents",
                 "command_results",
@@ -155,6 +156,7 @@ mod tests {
                 "event_types",
                 "history_gaps",
                 "hub_settings",
+                "idempotency_keys",
                 "irrigation_state",
                 "light_channels",
                 "measurement_policies",
@@ -195,6 +197,7 @@ mod tests {
         assert_eq!(
             indexes,
             [
+                "idx_actuator_latest",
                 "idx_annotations_node_time",
                 "idx_binding_plant",
                 "idx_commands_open",
@@ -263,7 +266,8 @@ mod tests {
                 "sleep_received_at",
                 "expected_wake_at",
                 "overdue_at",
-                "missed_wake_count"
+                "missed_wake_count",
+                "status_received_at"
             ]
         );
         assert_eq!(

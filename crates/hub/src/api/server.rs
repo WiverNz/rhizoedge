@@ -1,9 +1,9 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, annotations, bindings, health, intents, lights, measurement_policies,
-    moisture_reference, names, node_config, nodes, offline_policy, overview, plants, presets,
-    profiles, recommendation, series, storage, sync, watering,
+    ApiState, annotations, audit, bindings, hardware, health, intents, lights,
+    measurement_policies, moisture_reference, names, node_config, nodes, offline_policy, overview,
+    plants, presets, profiles, recommendation, series, storage, sync, watering,
 };
 use axum::{
     Router,
@@ -18,8 +18,7 @@ use std::time::Duration;
 pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     let cors_origins = std::sync::Arc::new(origins);
     let request_metrics = state.metrics.clone();
-    // Writes to these are limited to pages the owner trusts. Everything else in
-    // them is a read.
+    hardware::started();
     let events = Router::new()
         .route("/api/v1/event-types", get(annotations::types))
         .route("/api/v1/storage", get(storage::get))
@@ -59,10 +58,18 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/nodes/{id}/components/{component_id}",
             patch(names::patch_component).options(annotations::preflight),
         )
-        .layer(middleware::from_fn_with_state(
-            cors_origins.clone(),
-            annotations::guard_origin,
-        ));
+        .route(
+            "/api/v1/nodes/{id}/telemetry-interval",
+            put(node_config::put_interval).options(annotations::preflight),
+        )
+        .route("/api/v1/hub/status", get(hardware::hub_status))
+        .route("/api/v1/hardware/catalog", get(hardware::get_catalog))
+        .route("/api/v1/hardware/nodes", get(hardware::nodes))
+        .route("/api/v1/hardware/nodes/{id}", get(hardware::node))
+        .route("/api/v1/nodes/{id}/commands", get(hardware::commands))
+        .route("/api/v1/audit", get(audit::list));
+    // Requests that act once per call. A repeated key answers from storage.
+    let once = middleware::from_fn_with_state(state.clone(), audit::once);
     Router::new()
         .merge(events)
         .route(
@@ -86,7 +93,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route("/api/v1/nodes/{id}/lights", get(lights::list))
         .route(
             "/api/v1/nodes/{id}/lights/{actuator_id}",
-            put(lights::set),
+            put(lights::set).options(annotations::preflight),
         )
         .route(
             "/api/v1/nodes/{id}/environment",
@@ -94,11 +101,15 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         )
         .route(
             "/api/v1/nodes/{id}/commands/tare",
-            post(watering::tare),
+            post(watering::tare)
+                .layer(once.clone())
+                .options(annotations::preflight),
         )
         .route(
             "/api/v1/nodes/{id}/commands/calibrate",
-            post(watering::calibrate),
+            post(watering::calibrate)
+                .layer(once.clone())
+                .options(annotations::preflight),
         )
         .route(
             "/api/v1/nodes/{id}/measurements/latest",
@@ -143,7 +154,12 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         // The safety-critical endpoints. Every one of them reaches the pump
         // through `rhizo_domain::irrigation::evaluate`, and none of them accepts
         // an override, force, bypass, expedite, or wake parameter.
-        .route("/api/v1/plants/{id}/water", post(watering::water))
+        .route(
+            "/api/v1/plants/{id}/water",
+            post(watering::water)
+                .layer(once)
+                .options(annotations::preflight),
+        )
         .route(
             "/api/v1/plants/{id}/auto-watering/enable",
             post(watering::enable_auto),
@@ -212,6 +228,16 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         // ----------------------------------------------------------- presets
         .route("/api/v1/presets", get(presets::list))
         .route("/api/v1/presets/{id}", get(presets::get))
+        // Every write, wherever its route is: a page from another origin may
+        // change nothing, and every attempt is recorded. Added last to first.
+        .layer(middleware::from_fn_with_state(
+            cors_origins.clone(),
+            annotations::guard_origin,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            audit::record,
+        ))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn(
             move |request: axum::extract::Request, next: middleware::Next| {
@@ -274,6 +300,16 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/storage"
     } else if path == "/api/v1/hub" {
         "/api/v1/hub"
+    } else if path == "/api/v1/hub/status" {
+        "/api/v1/hub/status"
+    } else if path == "/api/v1/audit" {
+        "/api/v1/audit"
+    } else if path == "/api/v1/hardware/catalog" {
+        "/api/v1/hardware/catalog"
+    } else if path == "/api/v1/hardware/nodes" {
+        "/api/v1/hardware/nodes"
+    } else if path.starts_with("/api/v1/hardware/nodes/") {
+        "/api/v1/hardware/nodes/{id}"
     } else if path == "/api/v1/event-types" {
         "/api/v1/event-types"
     } else if path == "/api/v1/nodes" {
@@ -294,6 +330,10 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/nodes/{id}/measurements/export"
     } else if path.ends_with("/config") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/config"
+    } else if path.ends_with("/telemetry-interval") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/telemetry-interval"
+    } else if path.ends_with("/commands") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/commands"
     } else if path.ends_with("/power") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/power"
     } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/nodes/") {

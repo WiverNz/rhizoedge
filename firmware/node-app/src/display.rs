@@ -335,6 +335,33 @@ impl StatusDisplay {
         self.failures
     }
 
+    /// The status declaration, when a display is configured.
+    #[must_use]
+    pub fn capabilities(&self) -> Vec<rhizo_mqtt_contract::payload::DisplayCapability> {
+        use rhizo_mqtt_contract::payload::{
+            ComponentHardware, DisplayCapability, Evidence, SensorId,
+        };
+        let answers = self.display.is_some();
+        self.address
+            .and_then(|_| SensorId::parse("display-0").ok())
+            .map(|display_id| DisplayCapability {
+                display_id,
+                present: answers,
+                healthy: answers,
+                hardware: ComponentHardware::new(
+                    "sh1106",
+                    "i2c",
+                    if answers {
+                        Evidence::Responding
+                    } else {
+                        Evidence::Configured
+                    },
+                ),
+            })
+            .into_iter()
+            .collect()
+    }
+
     /// Redraws when due. Returns whether a frame was sent.
     pub fn tick(&mut self, bus: Option<&mut dyn I2cBus>, now_ms: u64, glance: &Glance<'_>) -> bool {
         let (Some(address), Some(bus)) = (self.address, bus) else {

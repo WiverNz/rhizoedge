@@ -777,39 +777,15 @@ def check_nodes(page, hub):
 
 
 def check_names(page, hub):
-    """Names are labels: the ids stay visible and every request uses them."""
-    hub.nodes[0]["capabilities"] = [{"id": "soil-1", "name": None, "class": "sensor", "point": "soil-1",
+    """A name is shown beside the id, and the hardware pages are one click away."""
+    hub.nodes[0]["name"] = "Kitchen"
+    hub.nodes[0]["capabilities"] = [{"id": "soil-1", "name": "Basil", "class": "sensor", "point": "soil-1",
                                         "kinds": ["soil_moisture"]}]
-    panel = page.locator(".names")
-    panel.locator("summary").click()
-    expect(panel.locator("form")).to_have_count(3, timeout=25000)
-    # Saving one name keeps what is being typed in another row.
-    panel.locator("form").nth(2).locator("input").fill("Draft")
-    for row, name in ((0, "Home"), (1, "Kitchen"), (2, "Basil")):
-        form = panel.locator("form").nth(row)
-        if row == 2:
-            expect(form.locator("input")).to_have_value("Draft")
-        else:
-            expect(form.locator("button")).to_be_disabled()
-        form.locator("input").fill(name)
-        form.locator("button").click()
-        expect(panel.locator("form").nth(row).locator("input")).to_have_value(name)
-        expect(panel.locator("form").nth(row).locator("button")).to_be_disabled(timeout=25000)
-    assert [r[0] for r in hub.renames] == ["/api/v1/hub", "/api/v1/nodes/node-a",
-                                            "/api/v1/nodes/node-a/components/soil-1"], hub.renames
-    expect(page.locator(".top small")).to_contain_text("Home")
-    expect(page.locator("#node option").first).to_contain_text("Kitchen (node-a)")
+    expect(page.locator("#node option").first).to_contain_text("Kitchen (node-a)", timeout=25000)
     expect(page.locator(".card").first).to_contain_text("Basil (soil-1)")
-    form = panel.locator("form").first
-    form.locator("input").fill("bad")
-    form.locator("button").click()
-    expect(form.get_by_role("alert")).to_have_text("Hub: Name cannot contain control characters")
-    # What is being typed survives a refresh.
-    page.wait_for_timeout(11000)
-    expect(form.locator("input")).to_have_value("bad")
-    form.locator("input").fill("")
-    form.locator("button").click()
-    expect(page.locator(".top small")).not_to_contain_text("Home", timeout=25000)
+    expect(page.locator("a.details")).to_have_attribute("href", "#/hardware/nodes/node-a")
+    # Editing and control live on the hardware pages (tests/hardware.sh).
+    expect(page.locator(".names, .lights, #power")).to_have_count(0)
 
 
 def check_reconnect(page, hub):

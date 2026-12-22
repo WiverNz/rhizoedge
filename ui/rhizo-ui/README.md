@@ -3,8 +3,9 @@
 This early M12 slice implements a Leptos CSR monitor with event annotations and a
 [desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This workspace
 is independent of the embedded Hub page at `/`, which includes controls.
-There is no plant binding requirement, MQTT client, command or general
-configuration editor in this dashboard. The power mode is the one Node setting.
+There is no plant binding requirement, MQTT client or general configuration
+editor in this dashboard. Plants are managed on the Hub page. Hardware has its own
+pages here, see [Hardware pages](#hardware-pages).
 
 ## Language
 
@@ -105,13 +106,13 @@ changed here.
 
 ### What may write
 
-The dashboard can create, change and delete annotations, set the power mode and set
-names, and nothing else. Caddy passes `POST`, `PUT` and `DELETE` only for annotation paths and
-`PUT` for `/nodes/{id}/power`, and `PATCH` for the names of the Hub, a Node or a
-Component, only for a loopback host name, and only when `Origin` is the dashboard
+The dashboard can edit annotations, names, the reporting interval, the power mode and
+grow lights, ask for one bounded dose, stop a pump and zero a scale. Caddy passes only
+these routes ([Caddyfile](Caddyfile)), only for a loopback host name, and only when `Origin` is the dashboard
 itself. Bodies are limited to 16 KB. The Hub checks the origin again and answers a browser preflight only for
 `[api].cors_allowed_origins`. There is no login: anyone who can reach the port on
-this computer can edit events and names and change the power mode.
+this computer can do all of this. Do not open it to other networks: it has no TLS,
+accounts or roles.
 
 ## Using the dashboard
 
@@ -157,9 +158,20 @@ this computer can edit events and names and change the power mode.
   origin, Node time, boot ID and sequence. Faults, suspect samples and replay
   are included, with an empty value where there was none.
 
-The **Names** panel sets a custom name for the Hub, the selected Node and each of
-its Components. The technical ID stays visible, and an empty name removes the
-name. An older Hub without names hides the panel.
+### Hardware pages
+
+**Hardware** has the Hub overview, the Nodes with search, filters and order, one page
+for each Node and Component, and the firmware list. Their Components and actions come from the
+Hub, so a new sensor needs no change here. A part that cannot report whether it is
+connected says so, and an unknown one has no controls.
+
+- An unavailable action is listed with its reason. Enabling and calibrating a pump
+  wait for the driver check (M11-001), restart and diagnostics for limits in the Node
+  (M14-016), and updates over the air do not exist.
+- A custom name is set on the page of the Hub, Node or Component. The technical ID stays
+  visible, and an empty name removes the name.
+- The command history shows the state the Hub knows. "No answer" means that the volume
+  is unknown.
 
 Ranges over 24 hours, events and export need a Hub with the `series` and
 `export` routes. With an older Hub the dashboard says so, disables those
@@ -196,7 +208,7 @@ appear in the registry. Without a saved selection, the dashboard prefers a fresh
 
 Only the dashboard port is published on loopback. Caddy proxies same-origin
 GETs for the Node list, latest readings, history, series, timeline and exports,
-and writes for annotations, the power mode and names only. No Hub CORS change
+and the hardware pages, and only the writes listed above. No Hub CORS change
 or extra host API port is needed. Keep any existing host API mapping on
 loopback. The Hub owns the `rhizo-edge_hub-data` SQLite volume. The dashboard
 neither mounts nor manages it. Its health check covers the static server.
@@ -376,6 +388,14 @@ older Hub. `--url` selects another address.
 ```powershell
 python -X utf8 ui/rhizo-ui/tests/windows_interaction.py
 python -X utf8 ui/rhizo-ui/tests/windows_languages.py
+```
+
+The hardware pages have their own test. It starts a broker, a Hub, the proxy and simulated
+Nodes on other ports, so it touches no real Hub or Node, and takes about 3.5 minutes.
+Run it from WSL:
+
+```bash
+bash ui/rhizo-ui/tests/hardware.sh
 ```
 
 To run the same checks in WebView2, open the desktop build from

@@ -2,7 +2,7 @@
 //!
 //! `GET /nodes/{id}/lights` and `GET /nodes/{id}/environment`. Kept apart
 //! from the browser code so the parsing and formatting are tested on the host.
-use crate::measurements::{bounded, number};
+use crate::measurements::number;
 use serde::Deserialize;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -126,11 +126,6 @@ pub fn schedule_body(
             "schedule": {"on": on, "off": off, "output_percent": level, "utc_offset_minutes": utc_offset_minutes},
         })
     })
-}
-
-/// A light's id for display.
-pub fn light_name(light: &Light) -> String {
-    bounded(&light.actuator_id)
 }
 
 /// The level Hub last measured, as applied by the Node.

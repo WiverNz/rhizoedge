@@ -141,6 +141,57 @@ pub struct Connectivity {
     /** Isolation duration. */
     pub isolated_ms: u64,
 }
+/// What a Node really knows about a Component being there.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Evidence {
+    /// The part returned an identity of its own.
+    Detected,
+    /// It answers as the configured model would.
+    Responding,
+    /// It is configured and does not answer now.
+    Configured,
+    /// It has no return signal, so nobody can know.
+    NotVerifiable,
+    /// A future value. Never read as "there".
+    #[serde(other)]
+    Unknown,
+}
+/// Which hardware a Component is. All of it is a claim by the Node: shown to a
+/// person, never a permission (ADR-025).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentHardware {
+    /// Key in the hardware catalog, for example `sen0601`. Absent when the Node
+    /// cannot tell, as for a plain contact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// How it is connected, for example `rs485_modbus`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bus: Option<String>,
+    /// How the Node knows it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Evidence>,
+}
+impl ComponentHardware {
+    /// A catalog model on a bus.
+    #[must_use]
+    pub fn new(model: &str, bus: &str, evidence: Evidence) -> Self {
+        Self {
+            model: Some(model.into()),
+            bus: Some(bus.into()),
+            evidence: Some(evidence),
+        }
+    }
+    /// An output or contact whose far end the Node cannot see.
+    #[must_use]
+    pub fn unverifiable(bus: &str) -> Self {
+        Self {
+            model: None,
+            bus: Some(bus.into()),
+            evidence: Some(Evidence::NotVerifiable),
+        }
+    }
+}
 /// One declared sensor.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SensorCapability {
@@ -159,6 +210,9 @@ pub struct SensorCapability {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Calibration applicability/state. */
     pub calibrated: Option<bool>,
+    /** Which hardware it is. */
+    #[serde(flatten)]
+    pub hardware: ComponentHardware,
 }
 /// One declared actuator.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -171,6 +225,22 @@ pub struct ActuatorCapability {
     pub present: bool,
     /** Health. */
     pub healthy: bool,
+    /** Which hardware it is. */
+    #[serde(flatten)]
+    pub hardware: ComponentHardware,
+}
+/// One declared display. It only shows; nothing can be sent to it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DisplayCapability {
+    /** Stable id. */
+    pub display_id: SensorId,
+    /** Answered the last time it was drawn. */
+    pub present: bool,
+    /** Health. */
+    pub healthy: bool,
+    /** Which hardware it is. */
+    #[serde(flatten)]
+    pub hardware: ComponentHardware,
 }
 /// Node capability declaration. Empty actuators is valid.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -181,6 +251,63 @@ pub struct NodeCapabilities {
     #[serde(default)]
     /** Actuators. */
     pub actuators: Vec<ActuatorCapability>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /** Displays. */
+    pub displays: Vec<DisplayCapability>,
+}
+/// The controller board, as the firmware knows it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HardwareInfo {
+    /** Version of the manifest fields. */
+    pub manifest_version: u16,
+    /** Compiled board profile, for example `devkitm1`. */
+    pub board: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Board revision, when somebody told the Node; boards cannot report it. */
+    pub board_revision: Option<String>,
+    /** Chip, for example `esp32c3`. */
+    pub chip: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Chip revision read from the chip. */
+    pub chip_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Power modes this image can run in. Absent means nobody said. */
+    pub power_modes: Option<Vec<PowerMode>>,
+}
+/// The manifest version this contract writes.
+pub const MANIFEST_VERSION: u16 = 1;
+/// How the installed image could be replaced.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateSupport {
+    /// Two firmware slots exist. This says nothing about an update client.
+    TwoSlot,
+    /// One slot: only a cable can replace the image.
+    None,
+    /// A future value, treated as [`UpdateSupport::None`].
+    #[serde(other)]
+    Unknown,
+}
+/// The installed firmware image.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirmwareInfo {
+    /** Slot layout. */
+    pub update: UpdateSupport,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The slot that is running, for example `ota_0`. */
+    pub active_slot: Option<String>,
+}
+/// What the Node's own 24-hour water limit has left. Volumes are calculated from
+/// run time, not measured. A report, never an input to a watering decision.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WaterUsage {
+    /** Volume counted in the last 24 observed hours. */
+    pub delivered_24h_ml: f32,
+    /** Volume the limit still allows. */
+    pub remaining_ml: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Pump rates the Node accepts, ml/min, set over the cable only. */
+    pub pump_rate_ml_per_min: Option<[u16; 2]>,
 }
 /// Compile-time limits reported read-only.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -235,6 +362,19 @@ pub struct NodeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Read-only hard limits. */
     pub limits: Option<ReportedLimits>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The board. Boxed to keep the message small on a Node's stack. */
+    pub hardware: Option<Box<HardwareInfo>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The installed image. */
+    pub firmware: Option<Box<FirmwareInfo>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Commands this Node accepts, by the last topic part. Absent means a
+    firmware from before this field. */
+    pub commands: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The Node's own daily limit, on a Node with a pump. */
+    pub water_usage: Option<WaterUsage>,
 }
 /// Semantic status validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -499,6 +639,26 @@ mod tests {
         assert_eq!(x.validate(), Err(ConfigError::TankMinimum));
     }
     #[test]
+    fn an_older_or_newer_manifest_is_read_conservatively() {
+        // No manifest at all: today's flashed firmware.
+        let old: NodeCapabilities = serde_json::from_str(
+            r#"{"sensors":[{"sensor_id":"soil-1","point":"soil-1","kinds":["soil_moisture"],"present":true,"healthy":true,"errors":0}],"actuators":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(old.sensors[0].hardware, ComponentHardware::default());
+        assert!(!serde_json::to_string(&old).unwrap().contains("evidence"));
+        // A later one, with values this version does not know.
+        let new: SensorCapability = serde_json::from_str(
+            r#"{"sensor_id":"x-0","point":"air","kinds":["co2"],"present":true,"healthy":true,"errors":0,"model":"scd99","bus":"i2c","evidence":"certified","extra":1}"#,
+        )
+        .unwrap();
+        assert_eq!(new.hardware.evidence, Some(Evidence::Unknown));
+        assert_eq!(new.hardware.model.as_deref(), Some("scd99"));
+        let firmware: FirmwareInfo =
+            serde_json::from_str(r#"{"update":"three_slot","security_epoch":4}"#).unwrap();
+        assert_eq!(firmware.update, UpdateSupport::Unknown);
+    }
+    #[test]
     fn status_without_actuators_is_normal() {
         let s = NodeStatus {
             boot_generation: 1,
@@ -515,6 +675,10 @@ mod tests {
             power: None,
             capabilities: NodeCapabilities::default(),
             limits: None,
+            hardware: None,
+            firmware: None,
+            commands: None,
+            water_usage: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
@@ -553,6 +717,10 @@ mod tests {
             power: Some(Box::new(power)),
             capabilities: NodeCapabilities::default(),
             limits: None,
+            hardware: None,
+            firmware: None,
+            commands: None,
+            water_usage: None,
         };
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -594,6 +762,10 @@ mod tests {
             })),
             capabilities: NodeCapabilities::default(),
             limits: None,
+            hardware: None,
+            firmware: None,
+            commands: None,
+            water_usage: None,
         };
         assert!(status.announces_sleep());
         assert_eq!(status.announced_sleep_interval_seconds(), None);

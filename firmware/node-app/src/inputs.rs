@@ -94,6 +94,7 @@ pub fn tank_high_sensor(fitted: bool) -> Vec<SensorCapability> {
         healthy: true,
         errors: 0,
         calibrated: None,
+        hardware: rhizo_mqtt_contract::payload::ComponentHardware::unverifiable("contact"),
     }]
 }
 
@@ -224,6 +225,7 @@ impl WaterInputs {
             healthy: true,
             errors: 0,
             calibrated: None,
+            hardware: rhizo_mqtt_contract::payload::ComponentHardware::unverifiable("contact"),
         })
         .collect()
     }
@@ -240,6 +242,12 @@ impl WaterInputs {
             kind: ActuatorKind::IrrigationPump,
             present: true,
             healthy: pump_healthy,
+            // The driver takes pulses and answers nothing.
+            hardware: rhizo_mqtt_contract::payload::ComponentHardware::new(
+                "dfr0523",
+                "servo_pwm",
+                rhizo_mqtt_contract::payload::Evidence::NotVerifiable,
+            ),
         }]
     }
 }

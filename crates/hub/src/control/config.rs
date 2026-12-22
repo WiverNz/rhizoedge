@@ -277,6 +277,30 @@ pub async fn set_power(
     Ok(Ok(version))
 }
 
+/// Changes how often a Node reports, and leaves its pump disabled, for the
+/// reason given at [`set_power`].
+///
+/// # Errors
+/// As [`set_power`].
+pub async fn set_interval(
+    commander: &Commander,
+    node_id: &str,
+    seconds: u32,
+    now: DateTime<Utc>,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
+    let version = next_version(commander.db(), node_id).await?;
+    let row = stored(commander.db(), node_id).await?;
+    let config = NodeConfig {
+        telemetry_interval_seconds: seconds,
+        ..pump_off_config(&row, version)
+    };
+    if let Err(e) = config.validate() {
+        return Ok(Err(ConfigRejection::Contract(e)));
+    }
+    publish(commander, node_id, &config, now).await?;
+    Ok(Ok(version))
+}
+
 /// The row [`pump_off_config`] reads.
 async fn stored(db: &HubDb, node_id: &str) -> Result<sqlx::sqlite::SqliteRow, HubError> {
     sqlx::query(

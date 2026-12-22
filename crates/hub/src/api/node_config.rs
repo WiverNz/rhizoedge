@@ -193,7 +193,21 @@ pub async fn put_power(
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     }
-    match config::set_power(&state.commander, &id, power, state.clock.now()).await {
+    if let Err(refusal) = super::hardware::require_power_mode(&state.db, &id, mode).await {
+        return *refusal;
+    }
+    changed(
+        &id,
+        config::set_power(&state.commander, &id, power, state.clock.now()).await,
+    )
+}
+
+/// The answer to a change that leaves the pump disabled.
+fn changed(
+    id: &str,
+    outcome: Result<Result<u32, config::ConfigRejection>, crate::error::HubError>,
+) -> Response {
+    match outcome {
         Ok(Ok(version)) => (
             StatusCode::ACCEPTED,
             Json(serde_json::json!({
@@ -211,10 +225,39 @@ pub async fn put_power(
         Err(crate::error::HubError::Mqtt(_)) => error(
             StatusCode::SERVICE_UNAVAILABLE,
             "publish_failed",
-            "the power mode could not be published to the broker",
+            "the change could not be published to the broker",
         ),
         Err(_) => storage_error(),
     }
+}
+
+/// `PUT /nodes/{id}/telemetry-interval`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntervalBody {
+    seconds: u32,
+}
+
+/// Changes how often a Node reports. Like [`put_power`] it cannot enable a pump.
+pub async fn put_interval(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    Json(body): Json<IntervalBody>,
+) -> Response {
+    let known: Result<Option<String>, _> =
+        sqlx::query_scalar("SELECT node_id FROM nodes WHERE node_id=?")
+            .bind(&id)
+            .fetch_optional(state.db.pool())
+            .await;
+    match known {
+        Ok(Some(_)) => {}
+        Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
+        Err(_) => return storage_error(),
+    }
+    changed(
+        &id,
+        config::set_interval(&state.commander, &id, body.seconds, state.clock.now()).await,
+    )
 }
 
 pub async fn put(

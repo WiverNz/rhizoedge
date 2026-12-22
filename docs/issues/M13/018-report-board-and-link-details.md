@@ -1,6 +1,6 @@
 # Issue M13-018 - Report the board, link quality and uptime
 
-> **Execution scope, 2026-12-22:** **READY. Small and additive.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE** in code, tests and the simulator. The board must be flashed before it reports its own board and revision. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M10-013
 
@@ -32,8 +32,8 @@ The API part needs no firmware change and can come first. Fields: [contracts](..
 
 ## Acceptance criteria
 
-- [ ] Values that were not reported are shown as such, not as zero.
-- [ ] Old firmware and an old Hub still work with the new counterpart.
+- [x] Values that were not reported are shown as such, not as zero.
+- [x] Old firmware and an old Hub still work with the new counterpart.
 
 ## Verification
 

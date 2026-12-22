@@ -1,6 +1,6 @@
 # Issue M13-019 - Add the Hub page and Node list
 
-> **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE** with simulated Nodes and the real `node-579814`. Grouping by room waits for rooms. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-018, M12-005
 
@@ -34,9 +34,9 @@ Counts and filters run in SQL, not in the browser. Use one connection state per 
 
 ## Acceptance criteria
 
-- [ ] Usable with 1, 10 and 100 simulated Nodes.
-- [ ] A sleeping Node is not counted as offline.
-- [ ] A failed service on the Hub is visible.
+- [x] Usable with 1, 10 and 100 simulated Nodes.
+- [x] A sleeping Node is not counted as offline.
+- [x] A failed service on the Hub is visible.
 
 ## Verification
 

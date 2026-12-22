@@ -114,9 +114,9 @@ normalised out of the project plan.
 | [ADR-022](adr/022-rp2350-firmware-family.md) | **Proposed, not accepted.** An Embassy-based RP2350 firmware family for the Pico 2 W over the shared `node-app` logic |
 | [ADR-023](adr/023-lighting-environment-and-power.md) | Leased grow-light commands, light/air/power kinds and units, Hub-side schedules and derived VPD, DLI and energy; no new control authority |
 | [ADR-024](adr/024-hubs-nodes-and-names.md) | Product terms, the Hub as a role, several Hubs, custom names as labels |
-| [ADR-025](adr/025-hardware-manifest.md) | **Proposed.** Manifest inside `node.status`, one hardware catalog |
+| [ADR-025](adr/025-hardware-manifest.md) | **Accepted.** Manifest inside `node.status`, one hardware catalog |
 | [ADR-026](adr/026-node-firmware-updates.md) | **Accepted.** Signed two-slot updates with rollback |
-| [ADR-027](adr/027-management-authority-and-security.md) | **Proposed.** Cloud requests, Hub authorizes, Node refuses |
+| [ADR-027](adr/027-management-authority-and-security.md) | **Accepted.** Cloud requests, Hub authorizes, Node refuses |
 
 ## Product requirements
 
@@ -190,7 +190,7 @@ the board is a compile-time profile.
 
 ## Implementation issues
 
-308 issues across 17 milestones, each with context, scope, dependencies,
+309 issues across 17 milestones, each with context, scope, dependencies,
 acceptance criteria, and verification commands.
 
 | Milestone | Issues | Subject |
@@ -208,7 +208,7 @@ acceptance criteria, and verification commands.
 | [M10](issues/M10/) | 13 | Real soil sensor |
 | [M11](issues/M11/) | 15 | Real pump and safety hardware |
 | [M12](issues/M12/) | 19 | Rust UI |
-| [M13](issues/M13/) | 30 | Multi-plant home system |
+| [M13](issues/M13/) | 31 | Multi-plant home system |
 | [M14](issues/M14/) | 16 | Field readiness architecture |
 | [M15](issues/M15/) | 14 | Per-plant adaptive water model |
 | [M16](issues/M16/) | 16 | Verified watering |

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "boards": [
+    {"board": "devkitm1", "name": "Espressif ESP32-C3-DevKitM-1", "chip": "esp32c3", "bench_type": "esp"},
+    {"board": "firebeetle2-esp32c6", "name": "DFRobot FireBeetle 2 ESP32-C6", "chip": "esp32c6", "bench_type": "esp32c6firebeetle"},
+    {"board": "xiao-esp32c6", "name": "Seeed Studio XIAO ESP32-C6", "chip": "esp32c6", "bench_type": "esp32c6xiao"},
+    {"board": "olimex-esp32c6-devkit-lipo", "name": "Olimex ESP32-C6-DevKit-Lipo", "chip": "esp32c6", "bench_type": "esp32c6devkitlipo"},
+    {"board": "pico2w", "name": "Raspberry Pi Pico 2 W", "chip": "rp2350", "bench_type": "rp2350w"},
+    {"board": "simulator", "name": "Simulator", "chip": "simulator", "bench_type": null}
+  ],
+  "components": [
+    {"model": "sen0601", "class": "sensor", "name": "DFRobot SEN0601", "bus": "rs485_modbus", "kinds": ["soil_moisture", "soil_temperature", "soil_ec"], "presence": "responding", "bench_type": "sen0601"},
+    {"model": "sen0641", "class": "sensor", "name": "DFRobot SEN0641", "bus": "rs485_modbus", "kinds": ["ppfd"], "presence": "responding", "bench_type": "sen0641"},
+    {"model": "sht45", "class": "sensor", "name": "Adafruit SHT45", "bus": "i2c", "kinds": ["ambient_temperature", "ambient_humidity"], "presence": "responding", "bench_type": "sht45"},
+    {"model": "veml7700", "class": "sensor", "name": "Adafruit VEML7700", "bus": "i2c", "kinds": ["illuminance"], "presence": "responding", "bench_type": "veml7700"},
+    {"model": "ina260", "class": "sensor", "name": "Adafruit INA260", "bus": "i2c", "kinds": ["load_voltage", "load_current", "load_power"], "presence": "detected", "bench_type": "ina260"},
+    {"model": "dfr0523", "class": "actuator", "name": "DFRobot DFR0523", "bus": "servo_pwm", "kinds": ["irrigation_pump"], "presence": "not_verifiable", "bench_type": "dfr0523"},
+    {"model": "sh1106", "class": "display", "name": "SH1106 OLED 128x64", "bus": "i2c", "kinds": [], "presence": "responding", "bench_type": "sh1106"},
+    {"model": "fake", "class": "sensor", "name": "Built-in test sensor", "bus": "simulated", "kinds": ["soil_moisture"], "presence": "not_verifiable", "bench_type": null}
+  ]
+}

@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed - 2026-12-22. Design: [hardware manifest](../architecture/hardware-manifest.md).
+**Accepted** - 2026-12-22, under the owner's instruction to accept it if it fits the
+management UI task. It does. Implemented for the Hub, the simulator and both firmware
+families; no board has been flashed with it yet. Design: [hardware manifest](../architecture/hardware-manifest.md).
 
 ## Context
 
@@ -31,6 +33,8 @@ and full plug and play. Reasons are in the design document.
 ## Consequences
 
 - Additive within MQTT v1. Old firmware keeps working with less detail.
-- `node.status` grows. Its size must be measured against the MQTT buffer of
-  each firmware before release.
+- `node.status` grows. The full example in the test corpus is about 1.8 kB. The
+  ESP-IDF client has a 1 kB buffer and sends a longer message in parts, and the
+  Pico client allocates what it needs. This was read in the sources, not measured
+  on a board, so check it at the next flash.
 - Discovery finds candidates. A person still confirms the hardware.

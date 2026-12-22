@@ -8,7 +8,7 @@ use crate::ports::{SensorError, SoilReading, SoilSensor};
 use crate::prelude::*;
 use alloc::rc::Rc;
 use core::cell::RefCell;
-use rhizo_mqtt_contract::payload::{MeasurementKind, Unit};
+use rhizo_mqtt_contract::payload::{Evidence, MeasurementKind, Unit};
 use serde::{Deserialize, Serialize};
 
 /// One bounded RTU transaction. The transport returns the actual response length.
@@ -401,6 +401,14 @@ impl SoilAdapters {
                     healthy: false,
                     errors: 0,
                     calibrated: Some(config.calibrations.iter().any(|c| c.address == *address)),
+                    hardware: rhizo_mqtt_contract::payload::ComponentHardware::new(
+                        adapter.key,
+                        match adapter.transport() {
+                            SoilTransport::SerialBus => "rs485_modbus",
+                            SoilTransport::None => "simulated",
+                        },
+                        Evidence::Configured,
+                    ),
                 }
             })
             .collect();
@@ -450,6 +458,13 @@ impl SoilAdapters {
             errors.warmup_incomplete += current.warmup_incomplete;
             capability.present = self.adapter.reports_presence && current.total() == 0;
             capability.healthy = capability.present;
+            capability.hardware.evidence = Some(if !self.adapter.reports_presence {
+                Evidence::NotVerifiable
+            } else if capability.present {
+                Evidence::Responding
+            } else {
+                Evidence::Configured
+            });
             capability.errors = capability.errors.saturating_add(current.total());
             if let (true, Some(primary)) = (current.total() > 0, readings.samples.first().cloned())
             {
@@ -871,5 +886,22 @@ mod tests {
                 (MeasurementKind::SoilTemperature, Quality::Fault)
             ]
         );
+    }
+
+    #[test]
+    fn every_adapter_is_in_the_hardware_catalog() {
+        let catalog: serde_json::Value =
+            serde_json::from_str(include_str!("../../../docs/hardware/catalog.json")).unwrap();
+        let parts = catalog["components"].as_array().unwrap();
+        for adapter in ADAPTERS.iter().filter(|a| a.key != "none") {
+            let part = parts.iter().find(|p| p["model"] == adapter.key).unwrap();
+            let kinds: Vec<_> = adapter.channels.iter().map(|(k, _)| k.as_str()).collect();
+            assert_eq!(part["kinds"], serde_json::json!(kinds), "{}", adapter.key);
+        }
+        for model in [
+            "sht45", "veml7700", "ina260", "sen0641", "dfr0523", "sh1106",
+        ] {
+            assert!(parts.iter().any(|p| p["model"] == model), "{model}");
+        }
     }
 }

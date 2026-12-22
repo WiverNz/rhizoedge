@@ -1,6 +1,6 @@
 # Issue M13-021 - Declare Component models, evidence and commands
 
-> **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE** in code, tests and the simulator. No board has been flashed with it. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-018, M13-020
 
@@ -34,9 +34,9 @@ Unknown values become a conservative `unknown`. Measure the size of `node.status
 
 ## Acceptance criteria
 
-- [ ] Pump and lamp are `not_verifiable`, never healthy by default.
-- [ ] An unknown model is visible and has no controls.
-- [ ] Mixed old and new versions pass the contract tests.
+- [x] Pump and lamp are `not_verifiable`, never healthy by default.
+- [x] An unknown model is visible and has no controls.
+- [x] Mixed old and new versions pass the contract tests.
 
 ## Verification
 

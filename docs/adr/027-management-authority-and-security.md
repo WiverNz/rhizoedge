@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed - 2026-12-22. Analysis: [threat model](../architecture/threat-model.md).
+**Accepted** - 2026-12-22, under the owner's instruction to accept it if it fits the
+management UI task. It does. The change log, `Idempotency-Key` and the refusal of undeclared
+commands exist. `commands/manage`, TLS, accounts and roles do not. Analysis: [threat model](../architecture/threat-model.md).
 Contracts: [proposal](../protocol/node-management-proposals.md).
 
 ## Context

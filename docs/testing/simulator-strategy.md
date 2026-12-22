@@ -205,6 +205,7 @@ originates at the Node must be reproducible on demand.
 | `--fault tank-empty` | drive tank level to 0 |
 | `--fault pump-no-delivery` | run the pump but deliver no water |
 | `--fault pump-stuck-on` | fail to de-energise (tests the run-timer guard) |
+| `--fault unplugged-soil` | the soil probe no longer answers, `evidence: configured` |
 | `--fault restart-mid-dose` | terminate during actuation |
 | `--fault restart` | full restart with a new `boot_id` |
 | `--fault miss-wake:<n>` | skip N wake cycles without announcing (M5-021) |
@@ -249,6 +250,10 @@ cargo run -p node-simulator -- \
 `--sensors` controls which telemetry topics are published, so the
 missing-sensor lockout paths (SAFETY-005, SAFETY-012) can be exercised by
 omission rather than by injected failure.
+
+`--board <name>` sets the board in the manifest, `--no-manifest` sends the status of
+an older firmware, and the sensor group `future` declares a model and a quantity that
+the Hub does not know.
 
 A `--scenario <file.yaml>` mode replays a scripted sequence of state changes and
 faults for reproducible test runs.

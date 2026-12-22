@@ -144,6 +144,15 @@ pub fn quantity_title(kind: &str) -> String {
         .map_or_else(|| crate::measurements::bounded(kind), |q| t(q.title).into())
 }
 
+/// A value as precise as its card shows it, two decimals for an unknown kind.
+pub fn rounded(kind: &str, value: f64) -> String {
+    let digits = QUANTITIES
+        .iter()
+        .find(|q| q.kind == kind)
+        .map_or(2, |q| q.decimals);
+    decimal(format!("{value:.digits$}"))
+}
+
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Node {
     pub node_id: String,
@@ -198,17 +207,6 @@ impl Node {
         self.connectivity == "sleeping" || self.status == "sleeping"
     }
 
-    /// Seconds between wakes, 0 when always on. `None` from a Hub that does
-    /// not say.
-    pub fn sleep_seconds(&self) -> Option<u32> {
-        match self.power_mode.as_deref()? {
-            "battery" => self
-                .wake_interval_seconds
-                .or(self.power.as_ref()?.wake_interval_seconds),
-            _ => Some(0),
-        }
-    }
-
     /// A component as people know it: its name beside its id, or the id.
     pub fn component(&self, id: &str) -> String {
         use crate::measurements::bounded;
@@ -217,12 +215,6 @@ impl Node {
             Some(name) => format!("{} ({})", bounded(name), bounded(id)),
             None => bounded(id),
         }
-    }
-
-    pub fn has_pump(&self) -> bool {
-        self.capabilities
-            .iter()
-            .any(|c| c.class == "actuator" && c.kinds.iter().any(|k| k == "irrigation_pump"))
     }
 
     pub fn badge(&self) -> (&'static str, &'static str) {

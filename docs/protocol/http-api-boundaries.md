@@ -159,6 +159,33 @@ announcement and is cleared when the Node stops declaring battery mode. Neither
 field is a safety input, and neither widens the freshness threshold the
 irrigation gate uses (SAFETY-005).
 
+#### Hardware management
+
+| Route | Purpose |
+|---|---|
+| `GET /hub/status` | Hub state, uptime, broker, database, disk, counts and problems |
+| `GET /hardware/nodes?q=&state=&board=&sort=&offset=&limit=` | Every registered Node, filtered on the Hub, in pages |
+| `GET /hardware/nodes/{id}` | One Node with its Components, readings, problems and actions |
+| `GET /hardware/catalog` | The hardware catalog built into the Hub |
+| `GET /nodes/{id}/commands` | Command history with results |
+| `PUT /nodes/{id}/telemetry-interval` | Reporting interval. Like `/power`, it leaves the pump disabled |
+| `GET /audit?node=&limit=` | Changes asked for through this API, refused ones included |
+
+- `state` is `online`, `sleeping` or `offline`, and `faulted` is separate, so counts may
+  add up to more than the total. A silent Node stays in the list.
+- Each entry of `actions` has `available` and a `reason` code when it is not. Clients
+  offer nothing else. The Hub refuses an undeclared command with
+  `409 command_unsupported`.
+- A command is `pending`, `queued`, `executing`, `completed`, `rejected`, `expired` or
+  `failed`. A Node answers once, so there is no separate "acknowledged". `expired` with
+  `no_answer` means that the result is late and the volume unknown. The command stays
+  open inside the Hub, which sends no further dose to that plant.
+- `Idempotency-Key` works on every write. A repeat gets the first answer. If that is
+  not known, `409 outcome_unknown`, and nothing runs again. Keys live 7 days.
+- A change that cannot be recorded is refused, except a pump stop. The record names the
+  page or program, not a person, because there are no accounts (M14-012). The last
+  20,000 entries stay. Annotations keep their own history.
+
 #### Measurement series and event timeline
 
 `series` covers its whole window or says what is missing. It reads samples, 1 minute or

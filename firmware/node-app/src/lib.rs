@@ -85,6 +85,9 @@ mod prelude {
     };
 }
 
+#[allow(unused_imports)]
+use prelude::*;
+
 pub mod awake_hold;
 pub mod boot;
 pub mod budget;
@@ -118,6 +121,74 @@ pub mod will;
 
 /// The firmware version reported in `node.status`.
 pub const FIRMWARE_VERSION: &str = concat!("rhizo-node-", env!("RHIZO_BUILD_VERSION"));
+
+/// The board as this image knows it. Boards cannot report their own revision.
+#[must_use]
+pub fn hardware_info(
+    board: &str,
+    chip: &str,
+    chip_revision: Option<String>,
+    battery: bool,
+) -> alloc::boxed::Box<rhizo_mqtt_contract::payload::HardwareInfo> {
+    alloc::boxed::Box::new(rhizo_mqtt_contract::payload::HardwareInfo {
+        manifest_version: rhizo_mqtt_contract::payload::MANIFEST_VERSION,
+        board: board.into(),
+        board_revision: None,
+        chip: chip.into(),
+        chip_revision,
+        power_modes: Some({
+            use rhizo_mqtt_contract::payload::PowerMode;
+            let mut modes = vec![PowerMode::AlwaysOn];
+            if battery {
+                modes.push(PowerMode::Battery);
+            }
+            modes
+        }),
+    })
+}
+
+/// The commands worth offering: only those with a Component behind them. A Node
+/// still refuses each one for itself.
+#[must_use]
+pub fn accepted_commands(
+    actuators: &[rhizo_mqtt_contract::payload::ActuatorCapability],
+) -> Vec<String> {
+    use rhizo_mqtt_contract::payload::ActuatorKind;
+    let has = |kind| actuators.iter().any(|a| a.kind == kind);
+    let mut commands = Vec::new();
+    if has(ActuatorKind::IrrigationPump) {
+        commands.push("water".into());
+        commands.push("calibrate".into());
+    }
+    if has(ActuatorKind::GrowLight) {
+        commands.push("light".into());
+    }
+    commands
+}
+
+/// The Node's own daily limit, for a Node that has a pump to limit.
+#[must_use]
+pub fn water_usage(
+    state: &persist::PersistedState,
+    actuators: &[rhizo_mqtt_contract::payload::ActuatorCapability],
+) -> Option<rhizo_mqtt_contract::payload::WaterUsage> {
+    use rhizo_mqtt_contract::payload::{ActuatorKind, WaterUsage};
+    actuators
+        .iter()
+        .any(|a| a.kind == ActuatorKind::IrrigationPump)
+        .then(|| {
+            let delivered = state.daily_usage.delivered_ml();
+            WaterUsage {
+                delivered_24h_ml: delivered,
+                remaining_ml: (rhizo_mqtt_contract::safety::FIRMWARE_MAX_DAILY_ML - delivered)
+                    .max(0.0),
+                pump_rate_ml_per_min: state
+                    .provisioning
+                    .pump_rate
+                    .map(|r| [r.min_ml_per_min, r.max_ml_per_min]),
+            }
+        })
+}
 
 /// The compile-time limits reported read-only in `node.status`.
 ///

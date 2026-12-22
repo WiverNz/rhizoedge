@@ -1,6 +1,7 @@
 use crate::browser::*;
 use crate::chart::Chart;
 use crate::events::{EventBar, EventForm, EventList, Form};
+use crate::hardware::{Filter, Route};
 use crate::i18n::{LANGUAGES, decimal, known, t};
 use crate::model::*;
 use crate::plot::*;
@@ -109,8 +110,8 @@ pub struct Ctx {
     pub selection: RwSignal<Option<(i64, i64)>>,
     /// Read by assistive technology after keyboard movement.
     pub announce: RwSignal<String>,
-    hub_version: RwSignal<Option<String>>,
-    hub: RwSignal<Option<Hub>>,
+    pub hub_version: RwSignal<Option<String>>,
+    pub hub: RwSignal<Option<Hub>>,
     nodes: RwSignal<Vec<Node>>,
     selected: RwSignal<String>,
     latest: RwSignal<Vec<Sample>>,
@@ -130,12 +131,12 @@ pub struct Ctx {
     error: RwSignal<Option<String>>,
     series_error: RwSignal<Option<String>>,
     loading: RwSignal<bool>,
-    now: RwSignal<i64>,
+    pub now: RwSignal<i64>,
     generation: StoredValue<u64>,
     busy: StoredValue<bool>,
     series_due: StoredValue<i64>,
     /// Seconds between refreshes.
-    refresh: RwSignal<i64>,
+    pub refresh: RwSignal<i64>,
     legacy_until: RwSignal<i64>,
 }
 
@@ -214,7 +215,7 @@ impl Ctx {
         });
     }
 
-    fn select(self, id: String) {
+    pub fn select(self, id: String) {
         save_setting("node", &id);
         self.selected.set(id);
         // Another Node's values must never appear under this name.
@@ -652,6 +653,13 @@ pub fn Dashboard() -> impl IntoView {
         ),
         legacy_until: RwSignal::new(0),
     };
+    let route = RwSignal::new(address());
+    let filter = RwSignal::new(Filter::default());
+    let moved = window_event_listener(leptos::ev::hashchange, move |_| {
+        route.set(address());
+        leptos::prelude::window().scroll_to_with_x_and_y(0., 0.);
+    });
+    on_cleanup(move || moved.remove());
     ctx.request();
     spawn_local(async move {
         let mut polled = now();
@@ -663,7 +671,11 @@ pub fn Dashboard() -> impl IntoView {
                 ctx.plot_width.set(width);
             }
             // Let a slow request finish instead of replacing it.
-            if now() - polled >= ctx.refresh.get_untracked() * 1000 && !ctx.busy.get_value() {
+            // The hardware pages ask for what they show.
+            if route.get_untracked() == Route::Telemetry
+                && now() - polled >= ctx.refresh.get_untracked() * 1000
+                && !ctx.busy.get_value()
+            {
                 polled = now();
                 ctx.load();
             }
@@ -685,36 +697,43 @@ pub fn Dashboard() -> impl IntoView {
     };
 
     // Keep polling, selection, zoom and telemetry alive across language changes.
+    let telemetry = move || {
+        view! {
+            <Status ctx/>
+            {move || ctx.error.get().map(|message| {
+                let shown = if ctx.latest.with(Vec::is_empty) { "" } else { t("last_data") };
+                view! { <p class="banner" role="status">{message}" · "{t("retry")}" "{shown}</p> }
+            })}
+            <section class="cards" aria-label=t("latest")>
+                <For each=move || streams.get() key=Clone::clone children=move |key| view! { <Card key ctx/> }/>
+            </section>
+            <Toolbar ctx/>
+            <EventBar ctx/>
+            {move || ctx.series_error.get().map(|message| view! {
+                <p class="banner" role="status">{t("history_error")}" · "{message}</p>
+            })}
+            <Coverage ctx/>
+            <section class="charts" class:loading=ctx.loading aria-label=t("history") aria-busy=move || ctx.loading.get().to_string()>
+                <For each=charted key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
+            </section>
+            <Legend/>
+            <EventList ctx/>
+            <Measurements ctx/>
+            <EnvironmentPanel ctx/>
+            <Storage/>
+            {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
+        }
+    };
     move || {
         language.track();
         view! {
             <main>
-                <Header ctx language/>
-                <Status ctx/>
-                {move || ctx.error.get().map(|message| {
-                    let shown = if ctx.latest.with(Vec::is_empty) { "" } else { t("last_data") };
-                    view! { <p class="banner" role="status">{message}" · "{t("retry")}" "{shown}</p> }
-                })}
-                <section class="cards" aria-label=t("latest")>
-                    <For each=move || streams.get() key=Clone::clone children=move |key| view! { <Card key ctx/> }/>
-                </section>
-                <Toolbar ctx/>
-                <EventBar ctx/>
-                {move || ctx.series_error.get().map(|message| view! {
-                    <p class="banner" role="status">{t("history_error")}" · "{message}</p>
-                })}
-                <Coverage ctx/>
-                <section class="charts" class:loading=ctx.loading aria-label=t("history") aria-busy=move || ctx.loading.get().to_string()>
-                    <For each=charted key=Clone::clone children=move |key| view! { <Chart key ctx/> }/>
-                </section>
-                <Legend/>
-                <EventList ctx/>
-                <Measurements ctx/>
-                <EnvironmentPanel ctx/>
-                <LightsPanel ctx/>
-                <Names ctx/>
-                <Storage/>
-                {move || ctx.form.get().map(|form| view! { <EventForm form ctx/> })}
+                <Header ctx language route/>
+                <Tabs route/>
+                {move || match route.get() {
+                    Route::Telemetry => telemetry().into_any(),
+                    other => crate::manage::page(other, filter, ctx),
+                }}
                 <p class="sr-only" aria-live="polite">{ctx.announce}</p>
                 <footer>
                     {if HUB.is_empty() { t("local_hub") } else { HUB }}
@@ -725,13 +744,42 @@ pub fn Dashboard() -> impl IntoView {
     }
 }
 
+fn address() -> Route {
+    Route::parse(&window().location().hash().unwrap_or_default())
+}
+
+/// Plants and charts are one place, equipment another.
 #[component]
-fn Header(ctx: Ctx, language: RwSignal<usize>) -> impl IntoView {
+fn Tabs(route: RwSignal<Route>) -> impl IntoView {
+    let tab = move |target: Route, name: &'static str| {
+        let href = target.href();
+        let current = move || {
+            let now = match route.get() {
+                Route::Node(_) | Route::Component(..) => Route::Nodes,
+                other => other,
+            };
+            (now == target).then_some("page")
+        };
+        view! { <a href=href aria-current=current>{t(name)}</a> }
+    };
+    view! {
+        <nav class="tabs" aria-label=t("h_pages")>
+            {tab(Route::Telemetry, "title")}
+            <span class="muted">{t("hardware")}</span>
+            {tab(Route::Hub, "h_hub")}
+            {tab(Route::Nodes, "h_nodes")}
+            {tab(Route::Firmware, "firmware")}
+        </nav>
+    }
+}
+
+#[component]
+fn Header(ctx: Ctx, language: RwSignal<usize>, route: RwSignal<Route>) -> impl IntoView {
     let theme = RwSignal::new(saved_theme());
     view! {
         <header class="top">
             <b><img src="icon.png" width="32" height="32" alt=""/>"Rhizo Edge"</b>
-            <h1>{t("title")}</h1>
+            <h1>{move || if route.get() == Route::Telemetry { t("title") } else { t("hardware") }}</h1>
             <small class="muted">
                 {move || ctx.hub.get().and_then(|h| h.name).map(|name| format!("{} · ", crate::measurements::bounded(&name)))}
                 "UI v"{env!("RHIZO_BUILD_VERSION")}" · Hub "
@@ -853,98 +901,9 @@ fn Status(ctx: Ctx) -> impl IntoView {
                 <span class="muted">{if tone=="sleeping" || ctx.registry_unavailable.get() { String::new() } else {format!("{} · ",known(&connectivity))}}{t("firmware")}" "{firmware.unwrap_or(t("unknown").into())}
                     {interval.map(|s| format!(" · {}",msg!("interval", duration_label(s))))}</span>
             })}
-            <PowerSelect ctx/>
+            <a class="details" href=move || Route::Node(ctx.selected.get()).href() hidden=move || ctx.selected.with(String::is_empty)>{t("h_details")}</a>
             <span class="contact">{t("last_contact")}" "<b>{move || contact().unwrap_or(t("unknown").into())}</b></span>
         </section>
-    }
-}
-
-/// Offered sleep times in seconds. 0 is always on.
-const SLEEPS: [u32; 6] = [0, 30, 120, 600, 1800, 3600];
-
-/// Switches periodic sleep while the Node runs. It shows what the Node
-/// reports, or the choice that is still on its way.
-#[component]
-fn PowerSelect(ctx: Ctx) -> impl IntoView {
-    let reported = Memo::new(move |_| Some((ctx.selected.get(), ctx.node()?.sleep_seconds()?)));
-    let sent = RwSignal::new(None::<(String, u32)>);
-    let problem = RwSignal::new(None::<(String, String)>);
-    let waiting = Memo::new(move |_| {
-        let (id, now) = reported.get()?;
-        let (_, wanted) = sent.get().filter(|(node, _)| *node == id)?;
-        (wanted != now).then_some(wanted)
-    });
-    // Applied. A later change from elsewhere must not look like this one waiting.
-    Effect::new(move |_| {
-        let applied = reported.get();
-        if applied.is_some() && sent.with_untracked(|s| *s == applied) {
-            sent.set(None);
-        }
-    });
-    // Bumped to put a refused choice back.
-    let redraw = RwSignal::new(0u32);
-    let choose = move |e: leptos::ev::Event| {
-        let Some((id, _)) = reported.get_untracked() else {
-            return;
-        };
-        let Ok(seconds) = event_target_value(&e).parse::<u32>() else {
-            return;
-        };
-        let pump = ctx
-            .nodes
-            .with_untracked(|all| all.iter().any(|d| d.node_id == id && d.has_pump()));
-        if pump
-            && !window()
-                .confirm_with_message(t("power_pump"))
-                .unwrap_or(false)
-        {
-            return redraw.update(|n| *n += 1);
-        }
-        let body = if seconds == 0 {
-            serde_json::json!({"mode": "always_on"})
-        } else {
-            serde_json::json!({"mode": "battery", "wake_interval_seconds": seconds})
-        };
-        let before = sent.get_untracked();
-        problem.set(None);
-        sent.set(Some((id.clone(), seconds)));
-        spawn_local(async move {
-            if let Err(text) = write(Method::PUT, &format!("/{id}/power"), Some(body)).await {
-                // What was asked for before, if anything, is still on its way.
-                sent.set(before);
-                problem.set(Some((id, text)));
-                redraw.update(|n| *n += 1);
-            }
-        });
-    };
-    let label = |seconds: u32| match seconds {
-        0 => t("power_on").to_owned(),
-        s => msg!("power_sleep", duration_label(i64::from(s))),
-    };
-    view! {
-        {move || reported.get().map(|(_, now)| {
-            redraw.track();
-            let shown = waiting.get().unwrap_or(now);
-            let mut choices = SLEEPS.to_vec();
-            choices.extend([now, shown]);
-            choices.sort_unstable();
-            choices.dedup();
-            view! {
-                <label>{t("power_mode")}" "
-                    <select id="power" on:change=choose prop:value=shown.to_string()
-                        disabled=move || ctx.registry_unavailable.get()>
-                        {choices.into_iter().map(|s| view! {
-                            <option value=s.to_string() selected={s == shown}>{label(s)}</option>
-                        }).collect_view()}
-                    </select>
-                </label>
-            }
-        })}
-        {move || waiting.get().map(|_| view! {
-            <span class="wake" role="status">{if ctx.node().is_some_and(|d| d.sleeping()) { t("power_at_wake") } else { t("power_sent") }}</span>
-        })}
-        {move || problem.get().filter(|(id, _)| *id == ctx.selected.get())
-            .map(|(_, text)| view! { <span class="alert" role="alert">{text}</span> })}
     }
 }
 
@@ -1406,168 +1365,6 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
             <summary>{t("m_title")}</summary>
             <p class="muted">{t("m_note")}</p>
             {move || content().map(render)}
-        </details>
-    }
-}
-
-/// Names for the Hub, the selected Node and its components. A name is stored on
-/// the Hub and never sent to a Node. Hidden for a Hub that cannot store names.
-#[component]
-fn Names(ctx: Ctx) -> impl IntoView {
-    use crate::measurements::bounded;
-    // Rows are rebuilt only when a name changes, so typing survives a refresh.
-    let rows = Memo::new(move |_| {
-        let hub = ctx.hub.get()?;
-        let mut rows = vec![("/hub".to_owned(), t("hub"), hub.hub_id, hub.name)];
-        if let Some(d) = ctx.node() {
-            let node = format!("/nodes/{}", d.node_id);
-            rows.push((node.clone(), t("node"), d.node_id, d.name));
-            rows.extend(d.capabilities.into_iter().map(|c| {
-                let path = js_sys::encode_uri_component(&c.id);
-                (
-                    format!("{node}/components/{path}"),
-                    t("n_component"),
-                    c.id,
-                    c.name,
-                )
-            }));
-        }
-        Some(rows)
-    });
-    let row = move |(path, what, id, name): (String, &'static str, String, Option<String>)| {
-        let saved = name.unwrap_or_default();
-        let text = RwSignal::new(saved.clone());
-        let problem = RwSignal::new(None::<String>);
-        let busy = RwSignal::new(false);
-        let label = format!("{what} {}", bounded(&id));
-        let save = move |e: leptos::ev::SubmitEvent| {
-            e.prevent_default();
-            let path = path.clone();
-            busy.set(true);
-            spawn_local(async move {
-                let body = serde_json::json!({"name": text.get_untracked()});
-                let result = write_path(Method::PATCH, &path, Some(body)).await;
-                busy.set(false);
-                problem.set(result.err());
-                if problem.with_untracked(Option::is_none) {
-                    ctx.load();
-                }
-            });
-        };
-        view! {
-            <form class="controls" on:submit=save>
-                <label>{label.clone()}" "
-                    <input type="text" maxlength="60" placeholder=t("n_name") prop:value=text
-                        on:input=move |e| text.set(event_target_value(&e))/>
-                </label>
-                <button type="submit" aria-label=format!("{} {label}", t("save"))
-                    disabled=move || busy.get() || text.with(|t| t.trim() == saved)>{t("save")}</button>
-                {move || problem.get().map(|m| view! { <span class="alert" role="alert">{m}</span> })}
-            </form>
-        }
-    };
-    // Without the memo every name change would rebuild all rows and lose typing.
-    let known = Memo::new(move |_| rows.with(Option::is_some));
-    move || {
-        known.get().then(|| {
-            view! {
-                <details class="panel storage names">
-                    <summary>{t("n_title")}</summary>
-                    <p class="muted">{t("n_note")}</p>
-                    <For each=move || rows.get().unwrap_or_default() key=Clone::clone children=row/>
-                </details>
-            }
-        })
-    }
-}
-
-/// Grow lights of the selected Node: off, a level, or a daily schedule.
-/// Hub renews a short lease while a light should be on, so lights turn off
-/// by themselves if Hub goes away.
-#[component]
-fn LightsPanel(ctx: Ctx) -> impl IntoView {
-    use crate::lighting::{Light, Lights, light_name, manual_body, measured, schedule_body};
-    let data = RwSignal::new(None::<Result<Lights, String>>);
-    let message = RwSignal::new(None::<String>);
-    let load = move || {
-        let id = ctx.selected.get_untracked();
-        spawn_local(async move {
-            let result = get::<Lights>(&format!("/{id}/lights"), 4000).await;
-            data.set(Some(result.map_err(Failure::text)));
-        });
-    };
-    let send = move |light: String, body: Option<serde_json::Value>| {
-        let Some(body) = body else {
-            message.set(Some(t("l_invalid").into()));
-            return;
-        };
-        let id = ctx.selected.get_untracked();
-        spawn_local(async move {
-            let result = write(Method::PUT, &format!("/{id}/lights/{light}"), Some(body)).await;
-            message.set(result.err());
-            let result = get::<Lights>(&format!("/{id}/lights"), 4000).await;
-            data.set(Some(result.map_err(Failure::text)));
-        });
-    };
-    // Schedules are stored with this browser's current offset from UTC.
-    let offset = || -(js_sys::Date::new_0().get_timezone_offset() as i16);
-    let row = move |light: Light| {
-        let name = StoredValue::new(light.actuator_id.clone());
-        let level = RwSignal::new(light.manual_output_percent.max(1).to_string());
-        let (on, off, scheduled) = light
-            .schedule
-            .as_ref()
-            .map_or(("06:00".to_owned(), "22:00".to_owned(), 100), |s| {
-                (s.on.clone(), s.off.clone(), s.output_percent)
-            });
-        let (on, off, scheduled) = (
-            RwSignal::new(on),
-            RwSignal::new(off),
-            RwSignal::new(scheduled.to_string()),
-        );
-        let mode = match light.mode.as_str() {
-            "manual" => t("l_mode_manual"),
-            "schedule" => t("l_mode_schedule"),
-            _ => t("l_mode_off"),
-        };
-        view! {
-            <div class="light">
-                <p>
-                    <b>{ctx.node().map_or_else(|| light_name(&light), |d| d.component(&light.actuator_id))}</b>" "<b class="badge">{mode}</b>" "
-                    {msg!("l_levels", light.desired_output_percent, measured(&light))}
-                </p>
-                <p class="controls">
-                    <button on:click=move |_| send(name.get_value(), manual_body(0))>{t("l_off")}</button>
-                    <button on:click=move |_| send(name.get_value(), manual_body(100))>{t("l_on")}</button>
-                    <input type="number" min="0" max="100" aria-label=t("l_level")
-                        prop:value=level on:input=move |e| level.set(event_target_value(&e))/>
-                    <button on:click=move |_| send(name.get_value(), level.get_untracked().parse::<u8>().ok().and_then(manual_body))>
-                        {t("l_set")}
-                    </button>
-                </p>
-                <p class="controls">
-                    <label>{t("l_on_time")}" "<input type="time" prop:value=on on:input=move |e| on.set(event_target_value(&e))/></label>
-                    <label>{t("l_off_time")}" "<input type="time" prop:value=off on:input=move |e| off.set(event_target_value(&e))/></label>
-                    <input type="number" min="1" max="100" aria-label=t("l_level")
-                        prop:value=scheduled on:input=move |e| scheduled.set(event_target_value(&e))/>
-                    <button on:click=move |_| {
-                        let level = scheduled.get_untracked().parse::<u8>().unwrap_or(0);
-                        send(name.get_value(), schedule_body(&on.get_untracked(), &off.get_untracked(), level, offset()));
-                    }>{t("l_use_schedule")}</button>
-                </p>
-            </div>
-        }
-    };
-    view! {
-        <details class="panel storage lights" on:toggle=move |_| load()>
-            <summary>{t("l_title")}</summary>
-            <p class="muted">{t("l_note")}</p>
-            {move || message.get().map(|m| view! { <p class="alert" role="alert">{m}</p> })}
-            {move || data.get().map(|result| match result {
-                Err(text) => view! { <p class="muted">{text}</p> }.into_any(),
-                Ok(l) if l.lights.is_empty() => view! { <p class="muted">{t("l_none")}</p> }.into_any(),
-                Ok(l) => l.lights.into_iter().map(row).collect_view().into_any(),
-            })}
         </details>
     }
 }

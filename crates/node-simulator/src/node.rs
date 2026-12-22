@@ -10,8 +10,10 @@
 //! the part that would otherwise be untestable.
 
 use rhizo_mqtt_contract::payload::{
-    ActuatorState, CommandOrigin, CommandResult, CommandStatus, Connectivity, HubTime,
-    MeasurementKind, NodeConfig, NodeStatus, NodeStatusValue, ReportedLimits, TelemetryBatch,
+    ActuatorKind, ActuatorState, CommandOrigin, CommandResult, CommandStatus, ComponentHardware,
+    Connectivity, FirmwareInfo, HardwareInfo, HubTime, MANIFEST_VERSION, MeasurementKind,
+    NodeConfig, NodeStatus, NodeStatusValue, PowerMode, ReportedLimits, TelemetryBatch,
+    UpdateSupport, WaterUsage,
 };
 use rhizo_mqtt_contract::payload::{EventAck, EventDetail, EventKind, EventTier};
 use rhizo_mqtt_contract::safety::{
@@ -24,7 +26,7 @@ use std::collections::BTreeMap;
 
 use crate::buffer::{AckOutcome, Buffered};
 use crate::capabilities::Capabilities;
-use crate::cli::Cli;
+use crate::cli::{Cli, SensorGroup};
 use crate::clock::MonotonicClock;
 use crate::config::{ConfigOutcome, EffectiveConfig};
 use crate::envelope::{Identity, Publication};
@@ -119,6 +121,10 @@ pub struct Node {
     pump_delivers: bool,
     /// The faults currently injected.
     faults: FaultSet,
+    /// Board name for the manifest.
+    board: String,
+    /// Behave like a firmware from before the manifest.
+    no_manifest: bool,
     /// The settings this Node was started with, so it can restart itself.
     settings: std::sync::Arc<Cli>,
     /// The readings frozen by `stuck-sensor`, captured when it was enabled.
@@ -282,6 +288,8 @@ impl Node {
             pending_origin: CommandOrigin::HubCommand,
             pump_delivers: true,
             faults: FaultSet::from_flags(&cli.faults),
+            board: cli.board.clone(),
+            no_manifest: cli.no_manifest,
             settings: std::sync::Arc::new(cli.clone()),
             stuck_readings: None,
             restart_notice: false,
@@ -1008,11 +1016,18 @@ impl Node {
         let batch_id = self.identity.next_uuid(self.wall_now());
         let stuck = self.stuck_readings.clone();
         let invalid_soil_rate = self.faults.rate("invalid-soil");
+        let unplugged = self.faults.is_enabled("unplugged-soil");
         let batch = telemetry::sample_cycle(
             &self.capabilities,
             &mut self.environment,
             batch_id,
-            |_, _| SensorHealth::Ok,
+            |spec, _| {
+                if unplugged && spec.group == SensorGroup::Soil {
+                    SensorHealth::Faulted
+                } else {
+                    SensorHealth::Ok
+                }
+            },
             |kind, _reading| {
                 // `stuck-sensor`: hand back the *memorised* value, bit for bit.
                 // A value that merely changed slowly would still look alive to
@@ -1772,6 +1787,12 @@ impl Node {
         self.identity.seal(topic, data, wall, synced)
     }
 
+    /// The status this Node would publish now.
+    #[must_use]
+    pub fn status_now(&self) -> NodeStatus {
+        self.status_skeleton()
+    }
+
     /// The status fields every publication shares.
     ///
     /// `limits` reports the compile-time hard limits for observability.
@@ -1779,6 +1800,51 @@ impl Node {
     /// is why they are read straight from the contract crate's constants rather
     /// than from any field the Node holds.
     fn status_skeleton(&self) -> NodeStatus {
+        let unplugged = self.faults.is_enabled("unplugged-soil");
+        let mut capabilities = self.capabilities.declaration(|spec| {
+            if unplugged && spec.group == SensorGroup::Soil {
+                (false, 1)
+            } else {
+                (true, 0)
+            }
+        });
+        for (sensor, spec) in capabilities
+            .sensors
+            .iter_mut()
+            .zip(self.capabilities.sensors())
+        {
+            sensor.present = !(unplugged && spec.group == SensorGroup::Soil);
+        }
+        let has_pump = self.capabilities.primary_actuator().is_some();
+        let mut commands = Vec::new();
+        if has_pump {
+            commands.extend(["water".to_owned(), "calibrate".to_owned()]);
+        }
+        if capabilities
+            .actuators
+            .iter()
+            .any(|a| a.kind == ActuatorKind::GrowLight)
+        {
+            commands.push("light".to_owned());
+        }
+        if self
+            .capabilities
+            .sensors()
+            .iter()
+            .any(|s| s.group == SensorGroup::Weight)
+        {
+            commands.push("tare".to_owned());
+        }
+        let manifest = !self.no_manifest;
+        if !manifest {
+            for sensor in &mut capabilities.sensors {
+                sensor.hardware = ComponentHardware::default();
+            }
+            for actuator in &mut capabilities.actuators {
+                actuator.hardware = ComponentHardware::default();
+            }
+        }
+        let delivered = self.delivered_today_ml();
         NodeStatus {
             boot_generation: self.store.state().boot_count,
             status: NodeStatusValue::Online,
@@ -1797,11 +1863,46 @@ impl Node {
                 .power
                 .status(Some(self.environment.battery.sample_millivolts()))
                 .map(Box::new),
-            capabilities: self.capabilities.declaration(|_| (true, 0)),
+            capabilities,
             limits: Some(ReportedLimits {
                 max_run_seconds: FIRMWARE_MAX_RUN_SECONDS,
                 max_ml_per_run: FIRMWARE_MAX_ML_PER_RUN,
                 max_daily_ml: FIRMWARE_MAX_DAILY_ML,
+            }),
+            hardware: manifest.then(|| {
+                Box::new(HardwareInfo {
+                    manifest_version: MANIFEST_VERSION,
+                    board: self.board.clone(),
+                    board_revision: None,
+                    chip: "simulator".to_owned(),
+                    chip_revision: None,
+                    // Like the real boards: the Pico firmware cannot sleep.
+                    power_modes: Some(if self.board == "pico2w" {
+                        vec![PowerMode::AlwaysOn]
+                    } else {
+                        vec![PowerMode::AlwaysOn, PowerMode::Battery]
+                    }),
+                })
+            }),
+            // What the firmware of the named board would say. The Pico and the
+            // simulator itself have no second slot.
+            firmware: manifest.then(|| {
+                let two = !matches!(self.board.as_str(), "pico2w" | "simulator");
+                Box::new(FirmwareInfo {
+                    update: if two {
+                        UpdateSupport::TwoSlot
+                    } else {
+                        UpdateSupport::None
+                    },
+                    active_slot: two.then(|| "ota_0".to_owned()),
+                })
+            }),
+            commands: manifest.then_some(commands),
+            water_usage: (manifest && has_pump).then(|| WaterUsage {
+                delivered_24h_ml: delivered,
+                remaining_ml: (FIRMWARE_MAX_DAILY_ML - delivered).max(0.0),
+                // It takes any rate the contract allows: 0.1 to 100 ml/s.
+                pump_rate_ml_per_min: Some([6, 6000]),
             }),
         }
     }

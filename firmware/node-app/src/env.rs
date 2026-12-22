@@ -30,7 +30,7 @@ use crate::ports::{I2cBus, SensorError};
 #[allow(unused_imports)]
 use crate::prelude::*;
 use rhizo_mqtt_contract::payload::{
-    MeasurementKind, MeasurementPoint, MeasurementSample, MeasurementValue, Quality,
+    Evidence, MeasurementKind, MeasurementPoint, MeasurementSample, MeasurementValue, Quality,
     SensorCapability, SensorId, TelemetryBatch, Unit,
 };
 use serde::{Deserialize, Serialize};
@@ -328,22 +328,30 @@ impl EnvSensors {
     #[must_use]
     pub fn new(config: Peripherals) -> Self {
         let mut slots = Vec::new();
-        let mut declare = |sensor: String, point: &str, kinds: Vec<MeasurementKind>| {
-            slots.push(Slot {
-                capability: SensorCapability {
-                    sensor_id: id(&sensor),
-                    point: at(point),
-                    kinds,
-                    present: false,
-                    healthy: false,
-                    errors: 0,
-                    calibrated: None,
-                },
-                configured: false,
-            });
-        };
+        let mut declare =
+            |model: &str, bus: &str, sensor: String, point: &str, kinds: Vec<MeasurementKind>| {
+                slots.push(Slot {
+                    capability: SensorCapability {
+                        sensor_id: id(&sensor),
+                        point: at(point),
+                        kinds,
+                        present: false,
+                        healthy: false,
+                        errors: 0,
+                        calibrated: None,
+                        hardware: rhizo_mqtt_contract::payload::ComponentHardware::new(
+                            model,
+                            bus,
+                            Evidence::Configured,
+                        ),
+                    },
+                    configured: false,
+                });
+            };
         if config.sht45 {
             declare(
+                "sht45",
+                "i2c",
                 "air-0".into(),
                 "air",
                 vec![
@@ -353,10 +361,18 @@ impl EnvSensors {
             );
         }
         if config.veml7700 {
-            declare("lux-0".into(), "canopy", vec![MeasurementKind::Illuminance]);
+            declare(
+                "veml7700",
+                "i2c",
+                "lux-0".into(),
+                "canopy",
+                vec![MeasurementKind::Illuminance],
+            );
         }
         if let Some(address) = config.par {
             declare(
+                "sen0641",
+                "rs485_modbus",
                 format!("par-{address}"),
                 "canopy",
                 vec![MeasurementKind::Ppfd],
@@ -364,6 +380,8 @@ impl EnvSensors {
         }
         for m in &config.ina260 {
             declare(
+                "ina260",
+                "i2c",
                 format!("power-{:02x}", m.address),
                 &m.point,
                 vec![
@@ -483,6 +501,13 @@ impl EnvSensors {
                 Ok(values) => {
                     slot.configured = true;
                     capability.present = true;
+                    // Only the INA260 returns an identity that is checked.
+                    capability.hardware.evidence =
+                        Some(if capability.hardware.model.as_deref() == Some("ina260") {
+                            Evidence::Detected
+                        } else {
+                            Evidence::Responding
+                        });
                     capability.healthy = values.iter().all(|(_, _, q)| *q == Quality::Ok);
                     for (kind, value, quality) in values {
                         batch
@@ -493,6 +518,7 @@ impl EnvSensors {
                 Err(_) => {
                     slot.configured = false;
                     capability.present = false;
+                    capability.hardware.evidence = Some(Evidence::Configured);
                     capability.healthy = false;
                     capability.errors = capability.errors.saturating_add(1);
                     for kind in capability.kinds.clone() {

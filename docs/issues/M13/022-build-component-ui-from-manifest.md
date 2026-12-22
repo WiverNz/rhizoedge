@@ -1,6 +1,6 @@
 # Issue M13-022 - Build the Component UI from the manifest
 
-> **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE** in the browser test with simulated Nodes. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-019, M13-021
 
@@ -33,8 +33,8 @@ The UI has reviewed controls for known commands and picks from them. It never bu
 
 ## Acceptance criteria
 
-- [ ] A second light sensor appears without a code change.
-- [ ] A fan is shown without a control.
+- [x] A second light sensor appears without a code change.
+- [x] A fan is shown without a control.
 
 ## Verification
 

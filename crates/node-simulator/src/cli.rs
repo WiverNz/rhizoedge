@@ -49,11 +49,14 @@ pub enum SensorGroup {
     TankHigh,
     /// One power monitor (INA260) per declared grow light.
     Power,
+    /// A sensor from a later firmware: its model and its kind are unknown to
+    /// this Hub. For testing that unknown hardware is shown and not guessed at.
+    Future,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
@@ -64,6 +67,7 @@ impl SensorGroup {
         Self::Par,
         Self::TankHigh,
         Self::Power,
+        Self::Future,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -80,6 +84,7 @@ impl SensorGroup {
             Self::Par => "par",
             Self::TankHigh => "tank-high",
             Self::Power => "power",
+            Self::Future => "future",
         }
     }
 }
@@ -318,6 +323,8 @@ pub enum Fault {
     StaleWeight,
     /// Repeat one bit-identical reading forever.
     StuckSensor,
+    /// The soil probe no longer answers, as after a cable came off.
+    UnpluggedSoil,
     /// Report `clock_synced: false` regardless of synchronisation.
     ClockUnsync,
     /// Offset `node_time_ms` by N seconds.
@@ -371,6 +378,7 @@ impl Fault {
             Self::StaleLeak => "stale-leak",
             Self::StaleWeight => "stale-weight",
             Self::StuckSensor => "stuck-sensor",
+            Self::UnpluggedSoil => "unplugged-soil",
             Self::ClockUnsync => "clock-unsync",
             Self::ClockSkew { .. } => "clock-skew",
             Self::Leak => "leak",
@@ -387,7 +395,7 @@ impl Fault {
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 21] = [
+    pub const NAMES: [&'static str; 22] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -397,6 +405,7 @@ impl Fault {
         "stale-leak",
         "stale-weight",
         "stuck-sensor",
+        "unplugged-soil",
         "clock-unsync",
         "clock-skew:<sec>",
         "leak",
@@ -474,6 +483,7 @@ impl FromStr for Fault {
             "stale-leak" => Ok(Self::StaleLeak),
             "stale-weight" => Ok(Self::StaleWeight),
             "stuck-sensor" => Ok(Self::StuckSensor),
+            "unplugged-soil" => Ok(Self::UnpluggedSoil),
             "clock-unsync" => Ok(Self::ClockUnsync),
             "clock-skew" => Ok(Self::ClockSkew {
                 seconds: number(s, name, arg)?,
@@ -644,6 +654,15 @@ pub struct Cli {
     /// Sampling interval in seconds of virtual time.
     #[arg(long, value_name = "SECONDS", default_value_t = 300)]
     pub telemetry_interval: u32,
+
+    /// Board name declared in the manifest.
+    #[arg(long, value_name = "NAME", default_value = "simulator")]
+    pub board: String,
+
+    /// Send the status of a firmware from before the manifest: no board, no
+    /// slots, no command list, no Component model.
+    #[arg(long)]
+    pub no_manifest: bool,
 
     /// Virtual-time acceleration factor. 600 runs ten simulated minutes per
     /// real second.
@@ -1033,6 +1052,7 @@ mod tests {
             ("stale-leak", Fault::StaleLeak),
             ("stale-weight", Fault::StaleWeight),
             ("stuck-sensor", Fault::StuckSensor),
+            ("unplugged-soil", Fault::UnpluggedSoil),
             ("clock-unsync", Fault::ClockUnsync),
             ("clock-skew:-90", Fault::ClockSkew { seconds: -90 }),
             ("leak", Fault::Leak),

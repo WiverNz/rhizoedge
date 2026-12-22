@@ -68,6 +68,26 @@ pub fn t(key: &'static str) -> &'static str {
     lookup(&CATALOGS[CURRENT.get()], &CATALOGS[0], key).unwrap_or(key)
 }
 
+/// The text for a code the Hub sent, or the code itself when it is new.
+pub fn coded(prefix: &str, code: &str) -> String {
+    lookup(
+        &CATALOGS[CURRENT.get()],
+        &CATALOGS[0],
+        &format!("{prefix}_{code}"),
+    )
+    .map_or_else(|| crate::measurements::bounded(code), Into::into)
+}
+
+/// Words for an error code of the Hub that has its own text here.
+pub fn refusal(code: &str, reason: Option<&str>) -> Option<String> {
+    let text = |key: &str| lookup(&CATALOGS[CURRENT.get()], &CATALOGS[0], key);
+    let base = text(&format!("err_{code}"))?;
+    Some(match reason {
+        Some(reason) => format!("{base} {}", coded("h_why", reason)),
+        None => base.to_owned(),
+    })
+}
+
 // Insert each argument exactly once. Braces in names or text are literal.
 pub fn message(key: &'static str, args: &[&dyn std::fmt::Display]) -> String {
     let mut parts = t(key).split("{}");

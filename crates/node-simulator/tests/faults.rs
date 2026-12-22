@@ -595,6 +595,27 @@ fn disconnect_mid_dose_accepts_the_dose_then_loses_the_link() {
 }
 
 #[test]
+fn an_unplugged_probe_is_absent_in_status_and_null_in_telemetry() {
+    use rhizo_mqtt_contract::payload::Evidence;
+    let mut node = ready(&[]);
+    node.enable_fault(Fault::UnpluggedSoil);
+    let batch = one_batch(&mut node);
+    let soil = |s: &&rhizo_mqtt_contract::payload::MeasurementSample| {
+        matches!(
+            s.kind,
+            MeasurementKind::SoilMoisture | MeasurementKind::SoilEc
+        )
+    };
+    assert!(batch.samples.iter().any(|s| soil(&s)));
+    assert!(batch.samples.iter().filter(soil).all(|s| s.value.is_none()));
+    let status = node.status_now();
+    let probe = &status.capabilities.sensors[0];
+    assert!(!probe.present && !probe.healthy);
+    assert_eq!(probe.hardware.evidence, Some(Evidence::Configured));
+    assert_eq!(status.commands.unwrap(), ["water", "calibrate", "tare"]);
+}
+
+#[test]
 fn every_fault_in_the_catalogue_has_a_test_here() {
     // The catalogue and this file must not drift apart: a fault added without
     // a test is a fault nobody has checked does anything.
@@ -608,6 +629,7 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "stale-leak",
         "stale-weight",
         "stuck-sensor",
+        "unplugged-soil",
         "clock-unsync",
         "clock-skew",
         "leak",

@@ -171,7 +171,7 @@ async fn process(
         Topic::Telemetry(_) => decode::<TelemetryBatch>(&topic, &item.payload).map(Msg::Telemetry),
         Topic::Actuator(_) => decode::<ActuatorState>(&topic, &item.payload).map(Msg::Actuator),
         Topic::Events(_) => decode::<NodeEventBatch>(&topic, &item.payload).map(Msg::Events),
-        Topic::Status(_) => decode_status(&topic, &item.payload).map(Msg::Status),
+        Topic::Status(_) => decode_status(&topic, &item.payload).map(|e| Msg::Status(Box::new(e))),
         Topic::CommandResult(_) => decode::<CommandResult>(&topic, &item.payload).map(Msg::Result),
         _ => unreachable!(),
     };
@@ -521,7 +521,7 @@ enum Msg {
     Telemetry(Envelope<TelemetryBatch>),
     Actuator(Envelope<ActuatorState>),
     Events(Envelope<NodeEventBatch>),
-    Status(Envelope<NodeStatus>),
+    Status(Box<Envelope<NodeStatus>>),
     Result(Envelope<CommandResult>),
 }
 impl Msg {

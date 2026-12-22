@@ -12,7 +12,7 @@ use crate::event_types;
 use axum::{
     Json,
     extract::{Path, Query, State},
-    http::{HeaderMap, Method, StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -658,7 +658,10 @@ pub async fn preflight() -> Response {
     (
         StatusCode::NO_CONTENT,
         [
-            (header::ACCESS_CONTROL_ALLOW_HEADERS, "content-type"),
+            (
+                header::ACCESS_CONTROL_ALLOW_HEADERS,
+                "content-type, idempotency-key",
+            ),
             (header::VARY, "origin"),
         ],
     )
@@ -696,17 +699,15 @@ pub async fn guard_origin(
     request: axum::extract::Request,
     next: Next,
 ) -> Response {
-    let reads = matches!(
-        *request.method(),
-        Method::GET | Method::HEAD | Method::OPTIONS
-    );
-    if reads || may_write(request.headers(), &allowed) {
+    // Stopping a pump is allowed from anywhere: it can only end a run.
+    let free = super::audit::reads(request.method()) || super::audit::is_stop(request.uri().path());
+    if free || may_write(request.headers(), &allowed) {
         next.run(request).await
     } else {
         error(
             StatusCode::FORBIDDEN,
             "origin_not_allowed",
-            "this page may not change events",
+            "this page may not change anything here",
         )
     }
 }

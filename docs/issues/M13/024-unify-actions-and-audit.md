@@ -1,6 +1,6 @@
 # Issue M13-024 - Show every action to its end and keep an audit log
 
-> **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE** for the commands that exist. It did not need M13-023. Accounts stay in M14-012. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-023
 
@@ -32,8 +32,8 @@ Never write secrets to the log.
 
 ## Acceptance criteria
 
-- [ ] A repeated request creates one command.
-- [ ] Refused actions are recorded as well.
+- [x] A repeated request creates one command.
+- [x] Refused actions are recorded as well.
 
 ## Verification
 

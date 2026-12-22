@@ -259,6 +259,8 @@ fn read(
         MeasurementKind::LoadPower => MeasurementValue::Scalar(
             environment.lights.amps(light) * crate::model::light::SUPPLY_VOLTS,
         ),
+        // The part a later firmware might have.
+        MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh
         | MeasurementKind::NitrateConcentration
         | MeasurementKind::Unknown(_) => return None,

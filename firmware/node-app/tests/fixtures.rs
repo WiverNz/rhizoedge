@@ -86,6 +86,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<NodeStatus>("status-monitoring-only.json");
     decodes::<NodeStatus>("status-sleeping.json");
     decodes::<NodeStatus>("status-with-capabilities.json");
+    decodes::<NodeStatus>("status-with-manifest.json");
     decodes::<TelemetryBatch>("telemetry-batch.json");
     decodes::<TelemetryBatch>("telemetry-buffered.json");
     decodes::<TelemetryBatch>("telemetry-battery-kinds.json");
@@ -108,8 +109,8 @@ fn the_named_list_covers_the_whole_corpus() {
         .collect();
     assert_eq!(
         present.len(),
-        28,
-        "the corpus has {} fixtures and this test names 28; add the new one to \
+        29,
+        "the corpus has {} fixtures and this test names 29; add the new one to \
          `every_valid_fixture_decodes_as_its_concrete_payload_type`: {present:?}",
         present.len()
     );

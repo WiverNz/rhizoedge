@@ -21,7 +21,10 @@ CREATE TABLE nodes (
     connectivity_mode TEXT NOT NULL DEFAULT 'connected', isolation_started_at INTEGER,
     last_time_sync_at INTEGER, power_mode TEXT NOT NULL DEFAULT 'always_on',
     wake_interval_seconds INTEGER, sleep_received_at INTEGER, expected_wake_at INTEGER,
-    overdue_at INTEGER, missed_wake_count INTEGER NOT NULL DEFAULT 0
+    overdue_at INTEGER, missed_wake_count INTEGER NOT NULL DEFAULT 0,
+    -- When status_json arrived: the last status the Node wrote itself, never a
+    -- Last Will.
+    status_received_at INTEGER
 );
 CREATE TABLE plant_profiles (profile_id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE plants (
@@ -64,6 +67,7 @@ CREATE INDEX idx_meas_time ON measurements(received_at);
 CREATE INDEX idx_meas_batch ON measurements(batch_id);
 CREATE UNIQUE INDEX uq_measurement_batch_sample ON measurements(node_id, batch_id, sample_index) WHERE sample_index IS NOT NULL;
 CREATE TABLE actuator_states (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT NOT NULL UNIQUE, node_id TEXT NOT NULL, actuator_id TEXT NOT NULL, kind TEXT NOT NULL, state_json TEXT NOT NULL, received_at INTEGER NOT NULL, node_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
+CREATE INDEX idx_actuator_latest ON actuator_states(node_id, actuator_id, id);
 CREATE TABLE command_results (message_id TEXT PRIMARY KEY, command_id TEXT NOT NULL, node_id TEXT NOT NULL, result_json TEXT NOT NULL, received_at INTEGER NOT NULL, node_time_ms INTEGER, boot_id TEXT, sequence INTEGER);
 CREATE UNIQUE INDEX uq_command_result_command ON command_results(command_id);
 CREATE INDEX idx_results_node_time ON command_results(node_id, received_at DESC);
@@ -130,6 +134,13 @@ CREATE TABLE node_capabilities (node_id TEXT NOT NULL REFERENCES nodes(node_id),
 -- nodes.name. Labels only: ids stay the keys, and no name reaches a Node.
 CREATE TABLE hub_settings (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), name TEXT);
 CREATE TABLE component_names (node_id TEXT NOT NULL REFERENCES nodes(node_id), component_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(node_id, component_id));
+-- Every change asked for through the API, refused ones included (api/audit.rs).
+-- `status` stays NULL when no answer was sent, so the outcome is unknown. There
+-- are no users yet: `source` is the page or program that asked, not a person.
+CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, method TEXT NOT NULL, path TEXT NOT NULL, source TEXT NOT NULL, body TEXT, status INTEGER, code TEXT);
+-- Answers already given to a request with an Idempotency-Key (api/audit.rs). A
+-- row without an answer means the outcome is unknown, and is never repeated.
+CREATE TABLE idempotency_keys (key TEXT PRIMARY KEY, path TEXT NOT NULL, body BLOB NOT NULL, created_at INTEGER NOT NULL, status INTEGER, answer BLOB);
 -- Grow-light channels (lighting.rs). Hub decides the level and renews a short
 -- Node-side lease; the Node turns a channel off when the lease ends.
 -- Schedule minutes are local to a fixed utc_offset_minutes; DST is not followed.

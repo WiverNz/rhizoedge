@@ -232,6 +232,12 @@ impl Node {
     }
 
     fn status(&self, now_mono: u64) -> NodeStatus {
+        let mut actuators = self
+            .state
+            .provisioning
+            .water_inputs
+            .actuators(!self.pump.is_faulted());
+        actuators.extend(self.lights.actuators());
         NodeStatus {
             boot_generation: self.identity.boot_generation,
             status: NodeStatusValue::Online,
@@ -265,17 +271,22 @@ impl Node {
                     sensors.extend(self.lights.sensors());
                     sensors
                 },
-                actuators: {
-                    let mut actuators = self
-                        .state
-                        .provisioning
-                        .water_inputs
-                        .actuators(!self.pump.is_faulted());
-                    actuators.extend(self.lights.actuators());
-                    actuators
-                },
+                displays: self.display.capabilities(),
+                actuators: actuators.clone(),
             },
             limits: Some(rhizo_node_app::reported_limits()),
+            hardware: Some(rhizo_node_app::hardware_info(
+                crate::board::PROFILE.trim_start_matches("board-"),
+                "rp2350",
+                None,
+                false,
+            )),
+            firmware: Some(Box::new(rhizo_mqtt_contract::payload::FirmwareInfo {
+                update: rhizo_mqtt_contract::payload::UpdateSupport::None,
+                active_slot: None,
+            })),
+            commands: Some(rhizo_node_app::accepted_commands(&actuators)),
+            water_usage: rhizo_node_app::water_usage(&self.state, &actuators),
         }
     }
 

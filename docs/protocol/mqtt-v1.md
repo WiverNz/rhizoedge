@@ -606,6 +606,27 @@ an assumption this protocol permits
 A Node with **no actuators** is a normal, fully supported Node. A Hub MUST
 reject a binding or a policy naming a capability the Node did not declare.
 
+#### Manifest - normative
+
+All fields are optional. A Node without them is described by its `capabilities`
+alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
+
+| Field | Meaning |
+|---|---|
+| `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision` and `power_modes` |
+| `firmware` | `update`: `two_slot` or `none`, and `active_slot`. Two slots do not mean that an update client exists |
+| `commands` | Commands the Node accepts, by the last topic part. The Hub MUST refuse any other. Absent means only the commands that existed before this field |
+| `water_usage` | `delivered_24h_ml`, `remaining_ml` and the locally set `pump_rate_ml_per_min` range. Calculated from run time. The Hub MUST NOT use it to allow a dose |
+| `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
+
+`evidence` is `detected` (the part gave its own identity), `responding`,
+`configured` (does not answer now) or `not_verifiable` (no return signal). A
+receiver MUST read an unknown value as "not known to be there".
+
+A manifest is a claim. It MUST NOT grant a permission, a binding or a limit
+([ADR-025](../adr/025-hardware-manifest.md)). A Last Will carries none of it, and
+the Hub keeps the last one the Node sent.
+
 `applied_policy_versions` maps `plant_id` to the offline policy version currently
 active on this Node, so the Hub can detect policy drift the same way it
 detects config drift (§5.11).
@@ -1665,6 +1686,12 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-22 - hardware manifest (ADR-025).** Additive; no version bump.
+
+*Added:* `hardware`, `firmware`, `commands`, `water_usage` and
+`capabilities.displays` in `node.status`, and `model`, `bus` and `evidence` for each
+Component (§5.5). Old Hubs ignore them.
 
 **2026-12-22 - lighting, environment and power (ADR-023).** Additive except as
 noted; no version bump.

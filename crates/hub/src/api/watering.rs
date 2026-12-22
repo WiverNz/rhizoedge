@@ -156,6 +156,9 @@ pub async fn water(
 
     let now = state.clock.now();
     let node = actuator.node_id.to_string();
+    if let Err(refusal) = super::hardware::require_command(&state.db, &node, "water").await {
+        return *refusal;
+    }
     let route = match intents::route(&state.db, &id, &node, now).await {
         Ok(route) => route,
         Err(_) => return storage_error(),
@@ -633,6 +636,9 @@ async fn node_command(
         };
     if known.is_none() {
         return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node");
+    }
+    if let Err(refusal) = super::hardware::require_command(&state.db, node_id, kind.name()).await {
+        return *refusal;
     }
     // Diagnostics have no safety weight and no urgency, so they are never held
     // for a wake: a battery Node runs them at the next wake the operator is

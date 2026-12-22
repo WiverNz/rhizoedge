@@ -1,6 +1,6 @@
 # Issue M13-020 - Add one shared hardware catalog
 
-> **Execution scope, 2026-12-22:** **DEFERRED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DONE.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-018
 
@@ -32,8 +32,8 @@ Bench Wiring stays an external tool. Nothing in the build or on the Hub may need
 
 ## Acceptance criteria
 
-- [ ] A new adapter without a catalog entry fails the test.
-- [ ] Every model in the inventory that has firmware support has a key.
+- [x] A new adapter without a catalog entry fails the test.
+- [x] Every model in the inventory that has firmware support has a key.
 
 ## Verification
 

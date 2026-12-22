@@ -9,6 +9,8 @@
 		header_up -Origin
 		header_up -Cookie
 		header_up -Authorization
+		# The origin is checked here and removed, so tell the Hub's change log.
+		header_up X-Rhizo-Client dashboard
 		header_down -Access-Control-Allow-Origin
 	}
 }
@@ -20,10 +22,11 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(event-types|storage|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?))?)$
+		path_regexp ^/api/v1/(event-types|storage|audit|hub(/status)?|hardware/(catalog|nodes(/[a-z0-9-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?)$
 	}
-	# The only writes: annotations, the power mode and names, only from this dashboard's own page on a
-	# loopback name. Anything else keeps the 405 below.
+	# The only writes, each from this dashboard's own page on a loopback name.
+	# Anything else keeps the 405 below. The Hub checks every one again, and
+	# the raw configuration, which can enable a pump, is not among them.
 	@add {
 		method POST
 		host 127.0.0.1 localhost
@@ -36,12 +39,13 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/nodes/[a-z0-9-]+/annotations/[0-9a-f-]{36}$
 	}
-	# The power mode. Hub never enables a pump through this route.
+	# The power mode and the reporting interval. The Hub never enables a pump
+	# through these routes.
 	@power {
 		method PUT
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/nodes/[a-z0-9-]+/power$
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/(power|telemetry-interval|lights/[A-Za-z0-9_.-]+)$
 	}
 	# Names of the Hub, a Node and its components.
 	@rename {
@@ -49,6 +53,13 @@
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(hub|nodes/[a-z0-9-]+(/components/[A-Za-z0-9_.-]+)?)$
+	}
+	# One bounded dose for a plant, the scale, and the stop.
+	@command {
+		method POST
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(plants/[A-Za-z0-9_.-]+/water|nodes/[a-z0-9-]+/(pump/stop|commands/tare))$
 	}
 	@write not method GET HEAD
 	route {
@@ -59,6 +70,7 @@
 		import hub @edit
 		import hub @power
 		import hub @rename
+		import hub @command
 		respond @write 405
 		import hub @read
 		respond /api/* 404

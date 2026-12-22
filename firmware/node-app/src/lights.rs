@@ -152,6 +152,7 @@ impl LightBank {
                 kind: ActuatorKind::GrowLight,
                 present: true,
                 healthy: !s.faulted,
+                hardware: rhizo_mqtt_contract::payload::ComponentHardware::unverifiable("pwm"),
             })
             .collect()
     }
@@ -171,6 +172,7 @@ impl LightBank {
                 healthy: !s.faulted,
                 errors: 0,
                 calibrated: None,
+                hardware: rhizo_mqtt_contract::payload::ComponentHardware::unverifiable("pwm"),
             })
             .collect()
     }

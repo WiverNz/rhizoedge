@@ -230,6 +230,7 @@ mod tests {
             Fault::Reorder { rate: 0.5 },
             Fault::InvalidSoil { rate: 0.5 },
             Fault::StuckSensor,
+            Fault::UnpluggedSoil,
             Fault::ClockUnsync,
             Fault::ClockSkew { seconds: 1 },
             Fault::Leak,

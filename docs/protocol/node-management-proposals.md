@@ -10,31 +10,9 @@ Decisions: [ADR-025](../adr/025-hardware-manifest.md),
 
 ## Manifest fields
 
-Optional additions to `node.status`. Old Hubs ignore them.
-
-```json
-"hardware": {
-  "manifest_version": 1,
-  "board": "firebeetle2-esp32c6",
-  "board_revision": "1.0",
-  "chip": "esp32c6",
-  "chip_revision": "0.1"
-},
-"firmware": {
-  "image_sha256": "9f2c...",
-  "security_epoch": 3,
-  "update": "two_slot"
-},
-"commands": ["water", "calibrate", "light", "restart", "diagnostics", "update"]
-```
-
-Each entry in `sensors` and `actuators` may add `model` (catalog key), `bus` and
-`evidence` (`detected`, `responding`, `configured`, `not_verifiable`).
-
-- `board` is the compiled board profile. `board_revision` is set when the Node is
-  provisioned, because these boards cannot report it. Absent means unknown.
-- The Hub refuses a command that is missing from `commands`. If the whole field
-  is absent, only the commands that exist today are allowed.
+Implemented, see [mqtt-v1 §5.5](mqtt-v1.md#manifest---normative). Still proposed,
+for signed updates: `firmware.image_sha256` and `firmware.security_epoch`, and the
+commands `restart`, `diagnostics` and `update` in `commands`.
 
 ## Management command
 
@@ -103,7 +81,7 @@ stateDiagram-v2
 | Command ID | UUIDv7, created once by the Hub. A retry reuses it |
 | Expiry | 120 s, as today. The Node checks it. An unsynchronised clock means refusal |
 | Idempotency | The Node keeps recent IDs and results over a restart and repeats the stored result |
-| API retries | The client sends `Idempotency-Key`. The Hub returns the first command |
+| API retries | The client sends `Idempotency-Key`. The Hub returns the first answer (exists) |
 | Offline Node | Refused at once with `node_offline`. No queue |
 | Sleeping Node | An intent with its own deadline. No command exists until the Node is awake |
 | Held `restart`, `update` | Only the newest intent of each action is kept |
@@ -139,14 +117,15 @@ sequenceDiagram
 | `GET`, `PATCH /api/v1/hub` | Hub ID, name, version | exists |
 | `PATCH /api/v1/nodes/{id}` | Node name | exists |
 | `PATCH /api/v1/nodes/{id}/components/{component_id}` | Component name | exists |
-| `GET /api/v1/hub/status` | Counts, services, versions, updates | M13-019 |
-| `GET /api/v1/nodes?q=&state=&board=&group=&limit=&cursor=` | Filtered pages. Without parameters, today's answer | M13-019 |
+| `GET /api/v1/hub/status` | Counts, services, versions, problems | exists |
+| `GET /api/v1/hardware/nodes` and `/{id}` | Filtered pages, one Node with its Components | exists |
+| `GET /api/v1/nodes/{id}/commands` | Command history | exists |
 | `POST /api/v1/nodes/{id}/commands/manage` | Restart, diagnostics, scan | M13-023 |
 | `GET /api/v1/commands/{id}`, `GET /api/v1/intents/{id}` | State of an action | exists for watering |
 | `GET /api/v1/firmware`, `POST /api/v1/firmware` | List and import signed artifacts | M13-025 |
 | `POST /api/v1/nodes/{id}/update` | Update one Node | M13-027 |
 | `POST /api/v1/rollouts`, `POST /api/v1/rollouts/{id}/stop` | Staged rollout | M13-029 |
-| `GET /api/v1/audit` | Who did what | M13-024 |
+| `GET /api/v1/audit` | Which changes were asked for | exists, without accounts |
 
 There is no route for "all Nodes" except a rollout. Stopping pumps is the only
 fleet-wide action that needs no extra approval.

@@ -1058,12 +1058,14 @@ pub async fn persist_status_with_transitions(
     // stopped being a battery Node. A window left behind by a retired mode
     // would keep answering "asleep" for a Node that no longer sleeps.
     let close_window = waking || retired_battery_state;
-    sqlx::query("UPDATE nodes SET status_json=?,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=?,protocol_version=?,boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=CASE WHEN ? THEN applied_config_version ELSE ? END,uptime_ms=?,free_heap_bytes=?,rssi_dbm=?,sensors_json=?,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE node_id=?")
-    .bind(status_json).bind(generation).bind(stored_sequence).bind(lwt_id)
+    sqlx::query("UPDATE nodes SET status_json=CASE WHEN ? THEN status_json ELSE ? END,status_received_at=CASE WHEN ? THEN status_received_at ELSE ? END,status_boot_generation=?,status_sequence=?,status_lwt_message_id=?,status=?,firmware_version=COALESCE(?,firmware_version),protocol_version=COALESCE(?,protocol_version),boot_id=?,last_sequence=?,clock_synced=?,last_seen_at=COALESCE(?,last_seen_at),applied_config_version=CASE WHEN ? THEN applied_config_version ELSE ? END,uptime_ms=COALESCE(?,uptime_ms),free_heap_bytes=COALESCE(?,free_heap_bytes),rssi_dbm=COALESCE(?,rssi_dbm),sensors_json=CASE WHEN ? THEN sensors_json ELSE ? END,connectivity_mode=?,power_mode=CASE WHEN ? THEN ? ELSE power_mode END,wake_interval_seconds=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE wake_interval_seconds END,sleep_received_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE sleep_received_at END,expected_wake_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE expected_wake_at END,overdue_at=CASE WHEN ? THEN ? WHEN ? THEN NULL ELSE overdue_at END,missed_wake_count=CASE WHEN ? THEN 0 ELSE missed_wake_count END WHERE node_id=?")
+    // A will is written before anything it could describe, so it takes nothing
+    // away from what the Node said about itself.
+    .bind(is_lwt).bind(status_json).bind(is_lwt).bind(at).bind(generation).bind(stored_sequence).bind(lwt_id)
     .bind(&status).bind(firmware).bind(protocol).bind(&boot).bind(seq)
     // A will says nothing about configuration: keep what the Node last reported.
     .bind(e.clock_synced.unwrap_or(false)).bind(last_seen).bind(is_lwt).bind(applied).bind(uptime)
-    .bind(heap).bind(rssi).bind(sensors_json).bind(connectivity)
+    .bind(heap).bind(rssi).bind(is_lwt).bind(sensors_json).bind(connectivity)
     .bind(declared_mode.is_some()).bind(power_mode)
     .bind(announced_sleep).bind(wake_interval.map(i64::from)).bind(retired_battery_state)
     .bind(announced_sleep).bind(at).bind(close_window)
@@ -1145,7 +1147,9 @@ pub async fn persist_status_with_transitions(
         let inserted = insert_hub_event(&mut tx, &dev, "node_restart", "info", detail, at).await?;
         record_status_transition(&mut transitions, inserted, "node_restart", "info", detail);
     }
-    if replace_capabilities(&mut tx, &dev, &e.data.capabilities, at, prior_boot != boot).await? {
+    if !is_lwt
+        && replace_capabilities(&mut tx, &dev, &e.data.capabilities, at, prior_boot != boot).await?
+    {
         record_status_transition(
             &mut transitions,
             true,
@@ -1278,6 +1282,11 @@ async fn replace_capabilities(
         let kind = json_name(&actuator.kind)?;
         sqlx::query("INSERT INTO node_capabilities(node_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'actuator',?,NULL,NULL,?)")
             .bind(node).bind(actuator.actuator_id.as_str()).bind(serde_json::json!([kind]).to_string()).bind(at)
+            .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
+    }
+    for display in &capabilities.displays {
+        sqlx::query("INSERT INTO node_capabilities(node_id,capability_id,class,kinds_json,point,limits_json,declared_at) VALUES(?,?,'display','[]',NULL,NULL,?)")
+            .bind(node).bind(display.display_id.as_str()).bind(at)
             .execute(&mut **tx).await.map_err(StorageError::from_sqlx)?;
     }
     let new: Vec<String> = sqlx::query_scalar("SELECT capability_id || ':' || class || ':' || kinds_json || ':' || COALESCE(point,'') FROM node_capabilities WHERE node_id=? ORDER BY capability_id,class")

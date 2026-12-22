@@ -64,6 +64,12 @@ pub async fn database_bytes(db: &HubDb) -> Result<(i64, i64), StorageError> {
 /// Free bytes on the volume that holds `path`. `None` where this is unknown.
 #[must_use]
 pub fn free_disk_bytes(path: &std::path::Path) -> Option<u64> {
+    disk_bytes(path).map(|(free, _)| free)
+}
+
+/// Free and total bytes on the volume that holds `path`.
+#[must_use]
+pub fn disk_bytes(path: &std::path::Path) -> Option<(u64, u64)> {
     #[cfg(unix)]
     {
         let folder = path
@@ -71,7 +77,10 @@ pub fn free_disk_bytes(path: &std::path::Path) -> Option<u64> {
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(std::path::Path::new("."));
         let stat = rustix::fs::statvfs(folder).ok()?;
-        Some(stat.f_bavail.saturating_mul(stat.f_frsize))
+        Some((
+            stat.f_bavail.saturating_mul(stat.f_frsize),
+            stat.f_blocks.saturating_mul(stat.f_frsize),
+        ))
     }
     #[cfg(not(unix))]
     {

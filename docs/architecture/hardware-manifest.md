@@ -1,21 +1,21 @@
 # Hardware discovery, manifest and capabilities
 
-**Status:** proposed ([ADR-025](../adr/025-hardware-manifest.md)). Only the parts
-marked "exists" are in the code. Terms: [glossary](../glossary.md).
+**Status:** implemented 2026-12-22 ([ADR-025](../adr/025-hardware-manifest.md)),
+except a scan on request (M13-023). Boards send it after their next flash. Terms: [glossary](../glossary.md).
 
 ## The model
 
 | Part | Question | Owner | Today |
 |---|---|---|---|
-| Hardware catalog | What is a SEN0601? | Repository file | Spread over three places |
+| Hardware catalog | What is a SEN0601? | Repository file | Exists: `docs/hardware/catalog.json` |
 | Node registry | Which Nodes do I know? | Hub, table `nodes` | Exists |
-| Node manifest | What does this Node have? | Node | Partly: `capabilities` in `node.status` |
+| Node manifest | What does this Node have? | Node | Exists in `node.status` |
 | Component identity | Which one is it? | Node: `sensor_id`, `actuator_id` | Exists |
 | Component capabilities | What can it measure or do? | Node, checked by the Hub | Exists for kinds and points |
 | Runtime state | Is it working now? | Node | Exists: `present`, `healthy`, `errors` |
 | Telemetry schema | Units and ranges | MQTT contract, `KindSpec` | Exists |
 | Configuration schema | What can be set, in which range? | MQTT contract | Fixed fields of `node.config` |
-| Supported commands | What may be offered? | Node | Missing |
+| Supported commands | What may be offered? | Node | Exists: `commands` |
 | Custom name | What does the user call it? | Hub | Exists since 2026-12-22 |
 
 ```mermaid
@@ -38,13 +38,13 @@ should be linked by one key rather than merged.
 
 | Fact | Source |
 |---|---|
-| Model key, class, bus, kinds, how presence can be checked | New file `docs/hardware/catalog.json` |
+| Model key, class, bus, kinds, how presence can be checked | `docs/hardware/catalog.json` |
 | How to talk to it | Firmware adapter |
 | Owned, ordered, verified | `inventory.md` |
 | Pins and drawings | Bench Wiring. It is a drawing tool and never tells the Hub what is connected |
 | What is attached to this Node | The Node's manifest |
 
-A catalog entry (M13-020):
+A catalog entry:
 
 ```json
 {
@@ -83,8 +83,8 @@ Consequences:
 ## Manifest on the wire
 
 The manifest extends `node.status` instead of adding a second retained
-document. One message keeps one ordering rule and one retained copy. Proposed
-optional fields are in the [contracts](../protocol/node-management-proposals.md#manifest-fields).
+document. One message keeps one ordering rule and one retained copy. The
+optional fields are in [mqtt-v1 §5.5](../protocol/mqtt-v1.md#55-nodestatus--status-retained).
 
 ## Versions and compatibility
 

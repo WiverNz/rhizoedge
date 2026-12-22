@@ -155,6 +155,9 @@ pub async fn set(
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     }
+    if let Err(refusal) = super::hardware::require_command(&state.db, &id, "light").await {
+        return *refusal;
+    }
     let now = state.clock.now();
     let now_ms = now.timestamp_millis();
     let mut channel = match lighting::channel(&state.db, &id, &light).await {

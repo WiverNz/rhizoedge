@@ -13,8 +13,8 @@
 //! impossible is to have one definition rather than two that must agree.
 
 use rhizo_mqtt_contract::payload::{
-    ActuatorCapability, ActuatorKind, MeasurementKind, MeasurementPoint, NodeCapabilities,
-    SensorCapability, SensorId,
+    ActuatorCapability, ActuatorKind, ComponentHardware, Evidence, MeasurementKind,
+    MeasurementPoint, NodeCapabilities, SensorCapability, SensorId,
 };
 
 use crate::cli::{Cli, SensorGroup};
@@ -32,6 +32,40 @@ pub struct SensorSpec {
     pub kinds: Vec<MeasurementKind>,
     /// Calibration state. `None` means calibration does not apply.
     pub calibrated: Option<bool>,
+}
+
+impl SensorSpec {
+    /// The part a real Node of this shape would have, and what it could know.
+    fn hardware(&self, answers: bool) -> ComponentHardware {
+        let answering = if answers {
+            Evidence::Responding
+        } else {
+            Evidence::Configured
+        };
+        match self.group {
+            SensorGroup::Soil => ComponentHardware::new("sen0601", "rs485_modbus", answering),
+            SensorGroup::Par => ComponentHardware::new("sen0641", "rs485_modbus", answering),
+            SensorGroup::Air => ComponentHardware::new("sht45", "i2c", answering),
+            SensorGroup::Lux => ComponentHardware::new("veml7700", "i2c", answering),
+            SensorGroup::Power if self.kinds.contains(&MeasurementKind::LoadPower) => {
+                ComponentHardware::new(
+                    "ina260",
+                    "i2c",
+                    if answers {
+                        Evidence::Detected
+                    } else {
+                        Evidence::Configured
+                    },
+                )
+            }
+            SensorGroup::Power => ComponentHardware::unverifiable("pwm"),
+            SensorGroup::Tank | SensorGroup::Leak | SensorGroup::TankHigh => {
+                ComponentHardware::unverifiable("contact")
+            }
+            SensorGroup::Future => ComponentHardware::new("scd41", "i2c", answering),
+            SensorGroup::Weight | SensorGroup::Battery => ComponentHardware::unverifiable("analog"),
+        }
+    }
 }
 
 /// The Node's declared capabilities.
@@ -138,6 +172,13 @@ impl Capabilities {
                     kinds: vec![MeasurementKind::TankHigh],
                     calibrated: None,
                 }),
+                SensorGroup::Future => sensors.push(SensorSpec {
+                    sensor_id: local_id("co2-0"),
+                    point: point("air"),
+                    group: SensorGroup::Future,
+                    kinds: vec![MeasurementKind::Unknown("co2".into())],
+                    calibrated: None,
+                }),
                 // One monitor per light, added after the actuators are known.
                 SensorGroup::Power => {}
                 SensorGroup::Leak => sensors.push(SensorSpec {
@@ -165,6 +206,12 @@ impl Capabilities {
                 kind: spec.kind,
                 present: true,
                 healthy: true,
+                hardware: match spec.kind {
+                    ActuatorKind::IrrigationPump => {
+                        ComponentHardware::new("dfr0523", "servo_pwm", Evidence::NotVerifiable)
+                    }
+                    _ => ComponentHardware::unverifiable("pwm"),
+                },
             })
             .collect();
         // Every light reports the level it is driven at, and with `power` one
@@ -278,10 +325,12 @@ impl Capabilities {
                         healthy: is_healthy,
                         errors,
                         calibrated: spec.calibrated,
+                        hardware: spec.hardware(is_healthy),
                     }
                 })
                 .collect(),
             actuators: self.actuators.clone(),
+            displays: Vec::new(),
         }
     }
 }

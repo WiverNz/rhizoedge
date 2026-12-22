@@ -723,6 +723,12 @@ fn status_for<N: NvsStore, P: Pump>(
     value: NodeStatusValue,
     reason: Option<String>,
 ) -> NodeStatus {
+    let mut actuators = context
+        .state
+        .provisioning
+        .water_inputs
+        .actuators(!context.pump.is_faulted());
+    actuators.extend(context.lights.actuators());
     NodeStatus {
         boot_generation: context.identity.boot_generation,
         status: value,
@@ -765,17 +771,19 @@ fn status_for<N: NvsStore, P: Pump>(
                 sensors.extend(context.lights.sensors());
                 sensors
             },
-            actuators: {
-                let mut actuators = context
-                    .state
-                    .provisioning
-                    .water_inputs
-                    .actuators(!context.pump.is_faulted());
-                actuators.extend(context.lights.actuators());
-                actuators
-            },
+            displays: context.display.capabilities(),
+            actuators: actuators.clone(),
         },
         limits: Some(rhizo_node_app::reported_limits()),
+        hardware: Some(rhizo_node_app::hardware_info(
+            crate::board::PROFILE,
+            CHIP,
+            chip_revision(),
+            true,
+        )),
+        firmware: Some(Box::new(firmware_info())),
+        commands: Some(rhizo_node_app::accepted_commands(&actuators)),
+        water_usage: rhizo_node_app::water_usage(context.state, &actuators),
     }
 }
 
@@ -1147,6 +1155,49 @@ fn stack_never_used_bytes() -> u32 {
 }
 
 /// Free heap, reported in status.
+const CHIP: &str = if cfg!(rhizo_mcu = "esp32c6") {
+    "esp32c6"
+} else {
+    "esp32c3"
+};
+
+/// The silicon revision, as `major.minor`.
+fn chip_revision() -> Option<String> {
+    extern "C" {
+        /// ESP-IDF `hal/efuse_hal.h`, which has no generated binding.
+        fn efuse_hal_chip_revision() -> u32;
+    }
+    // SAFETY: reads fuses into a number; no preconditions.
+    let revision = unsafe { efuse_hal_chip_revision() };
+    Some(format!("{}.{}", revision / 100, revision % 100))
+}
+
+/// Which slot runs, and whether a second one exists.
+fn firmware_info() -> rhizo_mqtt_contract::payload::FirmwareInfo {
+    use rhizo_mqtt_contract::payload::{FirmwareInfo, UpdateSupport};
+    // SAFETY: both calls only read the partition table. A returned partition
+    // points into a table that lives for the whole program, and its label is a
+    // terminated string.
+    let (active_slot, spare) = unsafe {
+        let running = esp_idf_sys::esp_ota_get_running_partition();
+        let label = running.as_ref().map(|p| {
+            core::ffi::CStr::from_ptr(p.label.as_ptr())
+                .to_string_lossy()
+                .into_owned()
+        });
+        let next = esp_idf_sys::esp_ota_get_next_update_partition(core::ptr::null());
+        (label, !next.is_null() && !core::ptr::eq(next, running))
+    };
+    FirmwareInfo {
+        update: if spare {
+            UpdateSupport::TwoSlot
+        } else {
+            UpdateSupport::None
+        },
+        active_slot,
+    }
+}
+
 fn free_heap_bytes() -> u32 {
     // SAFETY: reads an allocator counter; no preconditions.
     unsafe { esp_idf_sys::esp_get_free_heap_size() }

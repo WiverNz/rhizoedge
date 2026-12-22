@@ -1,6 +1,6 @@
 # PRD 131 - Node management
 
-**Milestone:** M13 · **Status:** PLANNED, small slices may start earlier · **Depends on:** M4, M12
+**Milestone:** M13 · **Status:** IN PROGRESS, management UI done 2026-12-22 · **Depends on:** M4, M12
 
 Extends [PRD 040](040-node-registry-and-health.md) and
 [PRD 130](130-multi-plant-home.md). Nothing here gates the first supervised
@@ -30,24 +30,25 @@ Designs: [hardware manifest](../architecture/hardware-manifest.md),
   sleeping Node as an intent.
 - Bounded manual watering, pump stop, pump calibration, tare and leased lights.
 - Command ID, expiry, deduplication, stored result and acknowledgement.
+- Hub page, Node list, Node and Component pages, command history, change log and
+  firmware list in the dashboard (2026-12-22, M13-018 to M13-022). Components and
+  actions come from the manifest and the catalog.
 - Local work without the Cloud. `hub_id` already keys the Cloud history.
 
 ### 2. Partially implemented
 
 | Item | Missing |
 |---|---|
-| Node details | `rssi_dbm`, `uptime_ms` and `free_heap_bytes` are received, but the API does not return them. Board model and revision are not sent |
-| Hub state | Overview, health and storage exist as separate answers. No Hub page |
+| Node details | Boards flashed before the manifest do not report board, models, slots or commands |
 | Battery | `battery_mv` is in the protocol. No current board measures it |
-| Hardware catalog | Three sources: adapter table, inventory, Bench Wiring catalog |
-| Supported actions | The UI infers them from actuator kinds and power mode |
-| Audit | Commands and annotations are stored. Changes of names and configuration have no author |
+| Node list | No grouping by room, because rooms do not exist yet |
+| Audit | Changes are recorded with their source, but without a person (M14-012) |
+| Commands | Restart, diagnostics and scan (M13-023) wait for limits in the Node (M14-016) |
 | Provisioning | A script and serial commands. The tool is M13-002 |
 
 ### 3. Required for the current prototype
 
-Only custom names, which are done. The first watering needs nothing else from
-this document. M13-018 is small, additive and useful at any time.
+Nothing more. The first watering does not depend on this document.
 
 ### 4. Required before external access or production use
 
@@ -92,12 +93,13 @@ count, so the numbers may add up to more than the total.
 
 | Nodes | What must hold |
 |---|---|
-| 1 | The page opens with the Node expanded. No empty fleet tools |
+| 1 | The same list with one row |
 | 10 | One screen, warnings first |
 | 100+ | Pages of 50, filters on the Hub, counts from one query, no request per Node |
 
 SQLite, one broker and one Hub process stay. A load test with simulated Nodes
-gives the real limit before a number is promised.
+gives the real limit before a number is promised. The browser test runs 100
+simulated Nodes on one computer.
 
 ## Wireframes
 
