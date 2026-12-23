@@ -13,7 +13,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Swiss Cheese Plant, Monstera deliciosa", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/swiss-cheese-plant", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/monstera-deliciosa/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/swiss-cheese-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["leaves", "stems", "roots", "flowers", "fruits", "seeds", "bark"], "principle": "needle-like insoluble calcium oxalate crystals",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Swiss Cheese Plant, Monstera deliciosa", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/swiss-cheese-plant", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Monstera deliciosa", "url": "https://plants.ces.ncsu.edu/plants/monstera-deliciosa/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Monstera deliciosa, insoluble calcium oxalates", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"aroid guidance to let the upper root zone dry, read as volumetric water content"},
@@ -23,10 +33,8 @@
           "critical_low": {"provenance":"rhizo_default","value":16.0},
           "critical_high": {"provenance":"rhizo_default","value":65.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
+          "target_low": {"provenance":"source_fact","value":15.6,"units":"degC","source_ref":"NC State Extension: prefers 60 to 85 F (60 F = 15.6 C)"},
+          "target_high": {"provenance":"source_fact","value":29.4,"units":"degC","source_ref":"NC State Extension: prefers 60 to 85 F (85 F = 29.4 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.5,"units":"pH","source_ref":"general aroid potting-mix guidance, 5.5-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"general aroid potting-mix guidance, 5.5-7.0"} }
@@ -44,7 +52,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats":"unknown","dogs":"unknown"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ficus-lyrata/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "Pet Poison Helpline", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "mild", "dogs": "mild", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["sap", "leaves", "stems", "bark", "roots", "flowers", "fruits"], "principle": "insoluble calcium oxalates (NC State); furocoumarins, psoralens and ficin in the sap (Merck)",
+        "sources": [
+          {"name": "NC State Extension Plant Toolbox", "entry": "Ficus lyrata", "url": "https://plants.ces.ncsu.edu/plants/ficus-lyrata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Pet Poison Helpline", "entry": "Rubber Tree Plant: Ficus species plants", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Ficus spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance to water when the top few centimetres are dry, read as volumetric water content"},
@@ -54,10 +72,7 @@
           "critical_low": {"provenance":"rhizo_default","value":18.0},
           "critical_high": {"provenance":"rhizo_default","value":68.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-24 C"},
-          "target_high": {"provenance":"source_fact","value":24.0,"units":"degC","source_ref":"RHS: comfortable range 18-24 C"},
-          "critical_low": {"provenance":"source_fact","value":12.0,"units":"degC","source_ref":"RHS: leaf drop below about 12 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
+          "target_low": {"provenance":"source_fact","value":12.8,"units":"degC","source_ref":"NC State Extension: performs best above 55 F (55 F = 12.8 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Ficus, 6.0-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for Ficus, 6.0-7.0"} }
@@ -75,7 +90,16 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats":"unknown","dogs":"unknown"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ficus-elastica/", "checked_at": "2026-12-23", "used_for": ["temperature"]},
+        {"name": "Pet Poison Helpline", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "mild", "dogs": "mild", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["sap", "leaves", "stems"], "principle": "furocoumarins, psoralens and ficin in the sap (Merck)",
+        "sources": [
+          {"name": "Pet Poison Helpline", "entry": "Rubber Tree Plant, Ficus elastica", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Ficus spp: rubber tree", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"guidance to let the surface dry between waterings, read as volumetric water content"},
@@ -85,10 +109,7 @@
           "critical_low": {"provenance":"rhizo_default","value":16.0},
           "critical_high": {"provenance":"rhizo_default","value":65.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":16.0,"units":"degC","source_ref":"RHS: comfortable range 16-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 16-27 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
+          "target_low": {"provenance":"source_fact","value":12.8,"units":"degC","source_ref":"NC State Extension: does best above 55 F (55 F = 12.8 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.5,"units":"pH","source_ref":"extension guidance for Ficus elastica, 5.5-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for Ficus elastica, 5.5-7.0"} }
@@ -106,7 +127,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Golden Pothos, Epipremnum aureum", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/golden-pothos", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/golden-pothos", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["whole_plant"], "principle": "calcium oxalate crystals",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Golden Pothos, Epipremnum aureum", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/golden-pothos", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Epipremnum aureum", "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "Merck Veterinary Manual", "entry": "Epipremnum aureum", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":26.0,"derived_from":"a forgiving vine that tolerates drying, read as volumetric water content"},
@@ -115,11 +146,6 @@
           "warning_high": {"provenance":"rhizo_default","value":55.0},
           "critical_low": {"provenance":"rhizo_default","value":14.0},
           "critical_high": {"provenance":"rhizo_default","value":65.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-29 C"},
-          "target_high": {"provenance":"source_fact","value":29.0,"units":"degC","source_ref":"RHS: comfortable range 18-29 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.1,"units":"pH","source_ref":"extension guidance for Epipremnum, 6.1-6.8"},
           "target_high": {"provenance":"source_fact","value":6.8,"units":"pH","source_ref":"extension guidance for Epipremnum, 6.1-6.8"} }
@@ -137,7 +163,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Snake Plant, Sansevieria trifasciata", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/snake-plant", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/snake-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "hemolysis"], "parts": ["leaves", "flowers", "stems", "roots", "sap", "fruits"], "principle": "saponins",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Snake Plant, Sansevieria trifasciata", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/snake-plant", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Dracaena trifasciata", "url": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Sansevieria spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":12.0,"derived_from":"succulent guidance to water only when the mix is thoroughly dry"},
@@ -147,10 +183,7 @@
           "critical_low": {"provenance":"rhizo_default","value":5.0},
           "critical_high": {"provenance":"rhizo_default","value":45.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: heat stress above about 38 C"} },
+          "warning_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"NC State Extension: tolerates cool temperatures around 50 F (50 F = 10.0 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.5,"units":"pH","source_ref":"extension guidance for Dracaena trifasciata, 5.5-7.5"},
           "target_high": {"provenance":"source_fact","value":7.5,"units":"pH","source_ref":"extension guidance for Dracaena trifasciata, 5.5-7.5"} }
@@ -168,7 +201,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Peace Lily, Spathiphyllum", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/peace-lily", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/spathiphyllum/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/peace-lily", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal"], "parts": ["leaves"], "principle": "calcium oxalate crystals",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Peace Lily, Spathiphyllum", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/peace-lily", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Spathiphyllum wallisii", "url": "https://plants.ces.ncsu.edu/plants/spathiphyllum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "Merck Veterinary Manual", "entry": "Spathiphyllum spp, insoluble calcium oxalates", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":35.0,"derived_from":"guidance to keep the mix consistently moist, read as volumetric water content"},
@@ -178,10 +221,10 @@
           "critical_low": {"provenance":"rhizo_default","value":22.0},
           "critical_high": {"provenance":"rhizo_default","value":70.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "critical_low": {"provenance":"source_fact","value":12.0,"units":"degC","source_ref":"RHS: cold damage below about 12 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
+          "target_low": {"provenance":"source_fact","value":20.0,"units":"degC","source_ref":"NC State Extension: enjoys 68 to 85 F during the day (68 F = 20.0 C)"},
+          "target_high": {"provenance":"source_fact","value":29.4,"units":"degC","source_ref":"NC State Extension: enjoys 68 to 85 F during the day (85 F = 29.4 C)"},
+          "warning_low": {"provenance":"source_fact","value":15.6,"units":"degC","source_ref":"NC State Extension: 40 to 60 F slow growth considerably (60 F = 15.6 C)"},
+          "critical_low": {"provenance":"source_fact","value":4.4,"units":"degC","source_ref":"NC State Extension: extended periods below 40 F damage leaves, stems and roots (40 F = 4.4 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.8,"units":"pH","source_ref":"extension guidance for Spathiphyllum, 5.8-6.5"},
           "target_high": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for Spathiphyllum, 5.8-6.5"} }
@@ -199,7 +242,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Spider Plant, Chlorophytum comosum", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/spider-plant", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/spider-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "conflicting", "dogs": "non_toxic", "effects": ["gastrointestinal", "drooling"], "parts": ["leaves"],
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Spider Plant, Chlorophytum comosum", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/spider-plant", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Chlorophytum comosum", "url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "Merck Veterinary Manual", "entry": "Chlorophytum spp: signs reported in cats", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "unknown"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"guidance to let the surface dry, tolerant of both extremes"},
@@ -209,10 +262,7 @@
           "critical_low": {"provenance":"rhizo_default","value":16.0},
           "critical_high": {"provenance":"rhizo_default","value":66.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-24 C"},
-          "target_high": {"provenance":"source_fact","value":24.0,"units":"degC","source_ref":"RHS: comfortable range 18-24 C"},
-          "critical_low": {"provenance":"source_fact","value":7.0,"units":"degC","source_ref":"RHS: cold damage below about 7 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
+          "warning_low": {"provenance":"source_fact","value":7.2,"units":"degC","source_ref":"NC State Extension: keep temperatures above 45 F (45 F = 7.2 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Chlorophytum, 6.0-6.5"},
           "target_high": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for Chlorophytum, 6.0-6.5"} }
@@ -230,7 +280,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Madagascar Dragon Tree, Dracaena marginata", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/madagascar-dragon-tree", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/dracaena-marginata/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/madagascar-dragon-tree", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "lethargy", "skin_irritation"], "parts": ["leaves", "stems", "roots", "sap", "flowers", "fruits"], "principle": "saponins, alkaloids and resin",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Madagascar Dragon Tree, Dracaena marginata", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/madagascar-dragon-tree", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Dracaena marginata", "url": "https://plants.ces.ncsu.edu/plants/dracaena-marginata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Dracaena spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":20.0,"derived_from":"guidance to let the upper half of the mix dry, read as volumetric water content"},
@@ -239,11 +299,6 @@
           "warning_high": {"provenance":"rhizo_default","value":48.0},
           "critical_low": {"provenance":"rhizo_default","value":9.0},
           "critical_high": {"provenance":"rhizo_default","value":58.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-26 C"},
-          "target_high": {"provenance":"source_fact","value":26.0,"units":"degC","source_ref":"RHS: comfortable range 18-26 C"},
-          "critical_low": {"provenance":"source_fact","value":12.0,"units":"degC","source_ref":"RHS: cold damage below about 12 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: heat stress above about 35 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Dracaena, 6.0-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for Dracaena, 6.0-7.0"} }
@@ -261,7 +316,13 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats":"unknown","dogs":"unknown"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "parts": ["leaves"], "principle": "calcium oxalate",
+        "sources": [
+          {"name": "NC State Extension Plant Toolbox", "entry": "Zamioculcas zamiifolia", "url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":12.0,"derived_from":"rhizomatous storage organs make thorough drying normal"},
@@ -271,10 +332,7 @@
           "critical_low": {"provenance":"rhizo_default","value":5.0},
           "critical_high": {"provenance":"rhizo_default","value":45.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-26 C"},
-          "target_high": {"provenance":"source_fact","value":26.0,"units":"degC","source_ref":"RHS: comfortable range 18-26 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: heat stress above about 38 C"} },
+          "warning_low": {"provenance":"source_fact","value":15.6,"units":"degC","source_ref":"NC State Extension: bring it in once the temperature falls below 60 F (60 F = 15.6 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Zamioculcas, 6.0-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for Zamioculcas, 6.0-7.0"} }
@@ -292,7 +350,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Calathea, Calathea spp. (the genus as it was named before Goeppertia)", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Calathea, Calathea spp. (the genus before Goeppertia)", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Goeppertia orbifolia", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "care": {"light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "avoid", "source_ref": "NC State Extension Plant Toolbox, Goeppertia orbifolia: bright, indirect light or partial shade; direct sun can scorch the leaves, https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/ (2026-12-23)"}, "soil_moisture": {"level": "evenly_moist", "source_ref": "NC State Extension Plant Toolbox, Goeppertia orbifolia: consistently moist but not wet or soggy, https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/ (2026-12-23)"}, "air_humidity": {"level": "high", "min_percent": 60.0, "source_ref": "NC State Extension Plant Toolbox, Goeppertia orbifolia: high humidity of at least 60%, https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/ (2026-12-23)"}},
       "measurements": [
         { "kind": "soil_moisture",
@@ -303,10 +369,8 @@
           "critical_low": {"provenance":"rhizo_default","value":22.0},
           "critical_high": {"provenance":"rhizo_default","value":70.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "critical_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: chilling injury below about 15 C"},
-          "critical_high": {"provenance":"source_fact","value":32.0,"units":"degC","source_ref":"RHS: heat stress above about 32 C"} },
+          "target_low": {"provenance":"source_fact","value":18.3,"units":"degC","source_ref":"NC State Extension: consistent 65 to 75 F (65 F = 18.3 C)"},
+          "target_high": {"provenance":"source_fact","value":23.9,"units":"degC","source_ref":"NC State Extension: consistent 65 to 75 F (75 F = 23.9 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Marantaceae, 6.0-6.5"},
           "target_high": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for Marantaceae, 6.0-6.5"} }
@@ -324,7 +388,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Boston Fern, Nephrolepis exalta bostoniensis", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Boston Fern, Nephrolepis exalta bostoniensis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Nephrolepis exaltata", "url": "https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "care": {"light": {"levels": ["bright_indirect"], "source_ref": "NC State Extension Plant Toolbox, Nephrolepis exaltata: bright, indirect light, https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/ (2026-12-23)"}, "soil_moisture": {"level": "never_dry", "source_ref": "NC State Extension Plant Toolbox, Nephrolepis exaltata: moist soil that should never be allowed to dry out, https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/ (2026-12-23)"}, "air_humidity": {"level": "high", "source_ref": "NC State Extension Plant Toolbox, Nephrolepis exaltata: needs high humidity, https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/ (2026-12-23)"}},
       "measurements": [
         { "kind": "soil_moisture",
@@ -335,10 +407,8 @@
           "critical_low": {"provenance":"rhizo_default","value":24.0},
           "critical_high": {"provenance":"rhizo_default","value":72.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":16.0,"units":"degC","source_ref":"RHS: comfortable range 16-24 C"},
-          "target_high": {"provenance":"source_fact","value":24.0,"units":"degC","source_ref":"RHS: comfortable range 16-24 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: cold damage below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":32.0,"units":"degC","source_ref":"RHS: frond scorch above about 32 C"} },
+          "target_low": {"provenance":"source_fact","value":15.6,"units":"degC","source_ref":"NC State Extension: warmth of 60 to 70 F (60 F = 15.6 C)"},
+          "target_high": {"provenance":"source_fact","value":21.1,"units":"degC","source_ref":"NC State Extension: warmth of 60 to 70 F (70 F = 21.1 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.0,"units":"pH","source_ref":"extension guidance for Nephrolepis, 5.0-5.5"},
           "target_high": {"provenance":"source_fact","value":5.5,"units":"pH","source_ref":"extension guidance for Nephrolepis, 5.0-5.5"} }
@@ -356,7 +426,17 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Aloe, Aloe vera", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/aloe", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/aloe-vera/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/aloe", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "skin_irritation"], "parts": ["leaves", "sap"], "principle": "anthraquinone glycosides in the latex",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Aloe, Aloe vera", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/aloe", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Aloe vera", "url": "https://plants.ces.ncsu.edu/plants/aloe-vera/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
+          {"name": "Merck Veterinary Manual", "entry": "Aloe barbadensis", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":10.0,"derived_from":"succulent guidance to water deeply then let the mix dry completely"},
@@ -365,11 +445,6 @@
           "warning_high": {"provenance":"rhizo_default","value":34.0},
           "critical_low": {"provenance":"rhizo_default","value":4.0},
           "critical_high": {"provenance":"rhizo_default","value":44.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":13.0,"units":"degC","source_ref":"RHS: comfortable range 13-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 13-27 C"},
-          "critical_low": {"provenance":"source_fact","value":4.0,"units":"degC","source_ref":"RHS: frost tender, damage near 4 C"},
-          "critical_high": {"provenance":"source_fact","value":40.0,"units":"degC","source_ref":"RHS: heat stress above about 40 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Aloe, 6.0-8.0"},
           "target_high": {"provenance":"source_fact","value":8.0,"units":"pH","source_ref":"extension guidance for Aloe, 6.0-8.0"} }
@@ -387,7 +462,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Hens and Chickens, Echeveria elegans", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Hens and Chickens, Echeveria elegans", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Echeveria elegans", "url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":8.0,"derived_from":"rosette succulent guidance to keep the mix nearly dry"},
@@ -396,11 +479,6 @@
           "warning_high": {"provenance":"rhizo_default","value":32.0},
           "critical_low": {"provenance":"rhizo_default","value":3.0},
           "critical_high": {"provenance":"rhizo_default","value":42.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 15-27 C"},
-          "critical_low": {"provenance":"source_fact","value":2.0,"units":"degC","source_ref":"RHS: frost tender, damage near 2 C"},
-          "critical_high": {"provenance":"source_fact","value":40.0,"units":"degC","source_ref":"RHS: heat stress above about 40 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for Crassulaceae, 6.0-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for Crassulaceae, 6.0-7.0"} }
@@ -418,7 +496,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Basil, Ocimum basilicum", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ocimum-basilicum/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Basil, Ocimum basilicum", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Ocimum basilicum", "url": "https://plants.ces.ncsu.edu/plants/ocimum-basilicum/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"herb guidance to keep the mix evenly moist in active growth"},
@@ -427,11 +513,6 @@
           "warning_high": {"provenance":"rhizo_default","value":60.0},
           "critical_low": {"provenance":"rhizo_default","value":20.0},
           "critical_high": {"provenance":"rhizo_default","value":70.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 18-27 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: chilling injury below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: bolting and stress above about 35 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for basil, 6.0-7.5"},
           "target_high": {"provenance":"source_fact","value":7.5,"units":"pH","source_ref":"extension guidance for basil, 6.0-7.5"} }
@@ -449,7 +530,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Mint, Mentha sp. (the genus)", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "principle": "essential oils",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Mint, Mentha sp. (the genus)", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Mentha spicata", "url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":36.0,"derived_from":"a riparian herb that wants consistently damp ground"},
@@ -458,11 +547,6 @@
           "warning_high": {"provenance":"rhizo_default","value":64.0},
           "critical_low": {"provenance":"rhizo_default","value":22.0},
           "critical_high": {"provenance":"rhizo_default","value":74.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-24 C"},
-          "target_high": {"provenance":"source_fact","value":24.0,"units":"degC","source_ref":"RHS: comfortable range 15-24 C"},
-          "critical_low": {"provenance":"source_fact","value":0.0,"units":"degC","source_ref":"RHS: hardy, top growth dies back at freezing"},
-          "critical_high": {"provenance":"source_fact","value":32.0,"units":"degC","source_ref":"RHS: heat stress above about 32 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for mint, 6.0-7.5"},
           "target_high": {"provenance":"source_fact","value":7.5,"units":"pH","source_ref":"extension guidance for mint, 6.0-7.5"} }
@@ -480,7 +564,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Rosemary, Rosmarinus officinalis", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/salvia-rosmarinus/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Rosemary, Rosmarinus officinalis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Salvia rosmarinus", "url": "https://plants.ces.ncsu.edu/plants/salvia-rosmarinus/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":18.0,"derived_from":"mediterranean sub-shrub guidance for sharply drained, dryish soil"},
@@ -489,11 +581,6 @@
           "warning_high": {"provenance":"rhizo_default","value":45.0},
           "critical_low": {"provenance":"rhizo_default","value":8.0},
           "critical_high": {"provenance":"rhizo_default","value":55.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: comfortable range 15-27 C"},
-          "critical_low": {"provenance":"source_fact","value":-5.0,"units":"degC","source_ref":"RHS: hardy to about -5 C in well-drained soil"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: heat stress above about 38 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for rosemary, 6.0-7.5"},
           "target_high": {"provenance":"source_fact","value":7.5,"units":"pH","source_ref":"extension guidance for rosemary, 6.0-7.5"} }
@@ -511,7 +598,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Tomato Plant, Lycopersicon spp.", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/", "checked_at": "2026-12-23", "used_for": ["temperature", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "cardiac_respiratory"], "parts": ["leaves", "stems"], "principle": "tomatine and solanine",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Tomato Plant, Lycopersicon spp.", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Solanum lycopersicum", "url": "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"guidance to keep moisture steady, since swings cause blossom end rot and splitting"},
@@ -521,10 +616,8 @@
           "critical_low": {"provenance":"rhizo_default","value":20.0},
           "critical_high": {"provenance":"rhizo_default","value":70.0} },
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.0,"units":"degC","source_ref":"RHS: fruit set best between 18 and 27 C"},
-          "target_high": {"provenance":"source_fact","value":27.0,"units":"degC","source_ref":"RHS: fruit set best between 18 and 27 C"},
-          "critical_low": {"provenance":"source_fact","value":10.0,"units":"degC","source_ref":"RHS: growth stalls below about 10 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: pollen sterility above about 35 C"} },
+          "target_low": {"provenance":"source_fact","value":21.1,"units":"degC","source_ref":"NC State Extension: prefers 70 to 75 F (70 F = 21.1 C)"},
+          "target_high": {"provenance":"source_fact","value":23.9,"units":"degC","source_ref":"NC State Extension: prefers 70 to 75 F (75 F = 23.9 C)"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for tomato, 6.0-6.8"},
           "target_high": {"provenance":"source_fact","value":6.8,"units":"pH","source_ref":"extension guidance for tomato, 6.0-6.8"} }
@@ -542,7 +635,13 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats":"unknown","dogs":"unknown"},
+      "sources": [
+        {"name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "mild", "dogs": "mild", "effects": ["gastrointestinal", "oral_irritation"], "parts": ["fruits", "leaves"], "principle": "capsaicinoids in the ripe fruit; solanine and scopoletin in the leaves",
+        "sources": [
+          {"name": "Merck Veterinary Manual", "entry": "Capsicum annuum", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance for steady moisture with slight drying between waterings"},
@@ -551,11 +650,6 @@
           "warning_high": {"provenance":"rhizo_default","value":58.0},
           "critical_low": {"provenance":"rhizo_default","value":18.0},
           "critical_high": {"provenance":"rhizo_default","value":68.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":20.0,"units":"degC","source_ref":"RHS: comfortable range 20-30 C"},
-          "target_high": {"provenance":"source_fact","value":30.0,"units":"degC","source_ref":"RHS: comfortable range 20-30 C"},
-          "critical_low": {"provenance":"source_fact","value":12.0,"units":"degC","source_ref":"RHS: growth stalls below about 12 C"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: flower drop above about 38 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for peppers, 6.0-6.8"},
           "target_high": {"provenance":"source_fact","value":6.8,"units":"pH","source_ref":"extension guidance for peppers, 6.0-6.8"} }
@@ -573,7 +667,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "frequent",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Strawberry, Fragaria spp.", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/fragaria-x-ananassa/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Strawberry, Fragaria spp.", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Fragaria x ananassa", "url": "https://plants.ces.ncsu.edu/plants/fragaria-x-ananassa/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"shallow-rooted fruit guidance for consistently moist soil"},
@@ -582,11 +684,6 @@
           "warning_high": {"provenance":"rhizo_default","value":60.0},
           "critical_low": {"provenance":"rhizo_default","value":20.0},
           "critical_high": {"provenance":"rhizo_default","value":70.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-26 C"},
-          "target_high": {"provenance":"source_fact","value":26.0,"units":"degC","source_ref":"RHS: comfortable range 15-26 C"},
-          "critical_low": {"provenance":"source_fact","value":-5.0,"units":"degC","source_ref":"RHS: hardy, flowers damaged by frost"},
-          "critical_high": {"provenance":"source_fact","value":32.0,"units":"degC","source_ref":"RHS: fruit quality falls above about 32 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":5.5,"units":"pH","source_ref":"extension guidance for strawberry, 5.5-6.5"},
           "target_high": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for strawberry, 5.5-6.5"} }
@@ -604,7 +701,13 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "generous",
       "cooldown_class": "standard",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Rose, Rosa species", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Rose, Rosa species", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance to water deeply and let the surface dry between waterings"},
@@ -613,11 +716,6 @@
           "warning_high": {"provenance":"rhizo_default","value":58.0},
           "critical_low": {"provenance":"rhizo_default","value":18.0},
           "critical_high": {"provenance":"rhizo_default","value":68.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-26 C"},
-          "target_high": {"provenance":"source_fact","value":26.0,"units":"degC","source_ref":"RHS: comfortable range 15-26 C"},
-          "critical_low": {"provenance":"source_fact","value":-15.0,"units":"degC","source_ref":"RHS: fully hardy, roots at risk in containers below about -15 C"},
-          "critical_high": {"provenance":"source_fact","value":35.0,"units":"degC","source_ref":"RHS: bloom quality falls above about 35 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for roses, 6.0-6.5"},
           "target_high": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for roses, 6.0-6.5"} }
@@ -635,7 +733,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "moderate",
       "cooldown_class": "standard",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Lemon, Citrus limonia", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/citrus-x-limon/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "lethargy", "skin_irritation"], "parts": ["peel", "leaves", "stems"], "principle": "essential oils and psoralens, geraniol, citral, d-limonene",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Lemon, Citrus limonia", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Citrus x limon", "url": "https://plants.ces.ncsu.edu/plants/citrus-x-limon/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":26.0,"derived_from":"citrus guidance to let the upper mix dry, since they resent constant wet"},
@@ -644,11 +750,6 @@
           "warning_high": {"provenance":"rhizo_default","value":56.0},
           "critical_low": {"provenance":"rhizo_default","value":15.0},
           "critical_high": {"provenance":"rhizo_default","value":66.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-28 C"},
-          "target_high": {"provenance":"source_fact","value":28.0,"units":"degC","source_ref":"RHS: comfortable range 15-28 C"},
-          "critical_low": {"provenance":"source_fact","value":3.0,"units":"degC","source_ref":"RHS: damage below about 3 C"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: heat stress above about 38 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.0,"units":"pH","source_ref":"extension guidance for citrus, 6.0-7.0"},
           "target_high": {"provenance":"source_fact","value":7.0,"units":"pH","source_ref":"extension guidance for citrus, 6.0-7.0"} }
@@ -666,7 +767,15 @@
       "retrieved_at": "2026-08-29",
       "dose_class": "light",
       "cooldown_class": "infrequent",
-      "pets": {"cats": "toxic", "dogs": "toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Lavender, Lavendula angustifolia", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/lavandula-angustifolia/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "parts": ["flowers", "leaves", "stems"], "principle": "linalool, linalyl acetate",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Lavender, Lavendula angustifolia", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Lavandula angustifolia", "url": "https://plants.ces.ncsu.edu/plants/lavandula-angustifolia/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
+        ]},
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":16.0,"derived_from":"mediterranean sub-shrub guidance for lean, sharply drained soil"},
@@ -675,11 +784,6 @@
           "warning_high": {"provenance":"rhizo_default","value":42.0},
           "critical_low": {"provenance":"rhizo_default","value":6.0},
           "critical_high": {"provenance":"rhizo_default","value":52.0} },
-        { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":15.0,"units":"degC","source_ref":"RHS: comfortable range 15-28 C"},
-          "target_high": {"provenance":"source_fact","value":28.0,"units":"degC","source_ref":"RHS: comfortable range 15-28 C"},
-          "critical_low": {"provenance":"source_fact","value":-10.0,"units":"degC","source_ref":"RHS: hardy to about -10 C in well-drained soil"},
-          "critical_high": {"provenance":"source_fact","value":38.0,"units":"degC","source_ref":"RHS: heat stress above about 38 C"} },
         { "kind": "soil_ph",
           "target_low": {"provenance":"source_fact","value":6.5,"units":"pH","source_ref":"extension guidance for lavender, 6.5-8.0"},
           "target_high": {"provenance":"source_fact","value":8.0,"units":"pH","source_ref":"extension guidance for lavender, 6.5-8.0"} }
@@ -695,12 +799,20 @@
       "source_ref": "NC State Extension Plant Toolbox, https://plants.ces.ncsu.edu/plants/goeppertia-insignis/",
       "license": "rhizo-authored",
       "retrieved_at": "2026-12-23",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Calathea Lancifolia, Calathea insignis", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-insignis/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Calathea Lancifolia, Calathea insignis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Goeppertia insignis", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-insignis/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "care": {"light": {"levels": ["partial_shade", "shade"], "direct_sun": "morning_only", "source_ref": "NC State Extension Plant Toolbox, Goeppertia insignis: limited sun to bright shade; no full sun; tolerates early morning or diffused sun, https://plants.ces.ncsu.edu/plants/goeppertia-insignis/ (2026-12-23)"}, "soil_moisture": {"level": "evenly_moist", "source_ref": "NC State Extension Plant Toolbox, Goeppertia insignis: uniformly moist, moist but not wet, https://plants.ces.ncsu.edu/plants/goeppertia-insignis/ (2026-12-23)"}, "air_humidity": {"level": "high", "source_ref": "NC State Extension Plant Toolbox, Goeppertia insignis: requires high humidity, https://plants.ces.ncsu.edu/plants/goeppertia-insignis/ (2026-12-23)"}},
       "measurements": [
         { "kind": "ambient_temperature",
-          "target_low": {"provenance":"source_fact","value":18.3,"units":"degC","source_ref":"NC State Extension: room temperatures from 65 to 75 F (18.3-23.9 C)"},
-          "target_high": {"provenance":"source_fact","value":23.9,"units":"degC","source_ref":"NC State Extension: room temperatures from 65 to 75 F (18.3-23.9 C)"} }
+          "target_low": {"provenance":"source_fact","value":18.3,"units":"degC","source_ref":"NC State Extension: room temperatures from 65 to 75 F (65 F = 18.3 C)"},
+          "target_high": {"provenance":"source_fact","value":23.9,"units":"degC","source_ref":"NC State Extension: room temperatures from 65 to 75 F (75 F = 23.9 C)"} }
       ]
     },
     {
@@ -713,7 +825,15 @@
       "source_ref": "NC State Extension Plant Toolbox, https://plants.ces.ncsu.edu/plants/fittonia-albivenis/",
       "license": "rhizo-authored",
       "retrieved_at": "2026-12-23",
-      "pets": {"cats": "non_toxic", "dogs": "non_toxic", "source_ref": "ASPCA Animal Poison Control, toxic and non-toxic plants: Nerve Plant, Fittonia verschaffeltii", "source_url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23"},
+      "sources": [
+        {"name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/fittonia-albivenis/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
+        {"name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+      ],
+      "pets": {"cats": "non_toxic", "dogs": "non_toxic",
+        "sources": [
+          {"name": "ASPCA Animal Poison Control", "entry": "Nerve Plant, Fittonia verschaffeltii", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
+          {"name": "NC State Extension Plant Toolbox", "entry": "Fittonia albivenis", "url": "https://plants.ces.ncsu.edu/plants/fittonia-albivenis/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
+        ]},
       "care": {"light": {"levels": ["bright_indirect", "medium_indirect"], "direct_sun": "avoid", "source_ref": "NC State Extension Plant Toolbox, Fittonia albivenis: bright to medium light; direct sun scorches the leaves, https://plants.ces.ncsu.edu/plants/fittonia-albivenis/ (2026-12-23)"}, "soil_moisture": {"level": "evenly_moist", "source_ref": "NC State Extension Plant Toolbox, Fittonia albivenis: wilts when too dry; overwatering causes root rot, https://plants.ces.ncsu.edu/plants/fittonia-albivenis/ (2026-12-23)"}, "air_humidity": {"level": "medium", "source_ref": "NC State Extension Plant Toolbox, Fittonia albivenis: medium humidity, https://plants.ces.ncsu.edu/plants/fittonia-albivenis/ (2026-12-23)"}},
       "measurements": []
     }

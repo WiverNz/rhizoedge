@@ -49,8 +49,8 @@ fn value_json(value: &ProvenancedValue) -> serde_json::Value {
 fn preference_json(preference: &MeasurementPreference) -> serde_json::Value {
     serde_json::json!({
         "kind": preference.kind.as_str(),
-        "target_low": value_json(&preference.target_low),
-        "target_high": value_json(&preference.target_high),
+        "target_low": preference.target_low.as_ref().map(value_json),
+        "target_high": preference.target_high.as_ref().map(value_json),
         "warning_low": preference.warning_low.as_ref().map(value_json),
         "warning_high": preference.warning_high.as_ref().map(value_json),
         "critical_low": preference.critical_low.as_ref().map(value_json),
@@ -85,6 +85,7 @@ fn detail_json(preset: &PlantPreset) -> serde_json::Value {
             }),
         );
         object.insert("care".to_owned(), serde_json::json!(preset.care));
+        object.insert("sources".to_owned(), serde_json::json!(preset.sources));
         object.insert(
             "measurements".to_owned(),
             serde_json::Value::Array(preset.measurements.iter().map(preference_json).collect()),

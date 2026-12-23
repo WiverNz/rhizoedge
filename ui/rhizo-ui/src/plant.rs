@@ -92,16 +92,30 @@ pub struct Preset {
     #[serde(default)]
     pub pets: Pets,
 }
-/// Whether cats and dogs are harmed, by a source. `unknown` is never safe.
+/// Whether cats and dogs are harmed, by the sources. Only `non_toxic` is
+/// ever counted as harmless; `unknown` and `conflicting` never are.
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Pets {
     #[serde(default = "unknown")]
     pub cats: String,
     #[serde(default = "unknown")]
     pub dogs: String,
-    pub source_ref: Option<String>,
-    pub source_url: Option<String>,
-    pub checked_at: Option<String>,
+    #[serde(default)]
+    pub effects: Vec<String>,
+    #[serde(default)]
+    pub parts: Vec<String>,
+    pub principle: Option<String>,
+    #[serde(default)]
+    pub sources: Vec<PetSource>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct PetSource {
+    pub name: String,
+    pub entry: String,
+    pub url: String,
+    pub checked_at: String,
+    pub cats: String,
+    pub dogs: String,
 }
 fn unknown() -> String {
     "unknown".into()
@@ -111,20 +125,29 @@ impl Default for Pets {
         Self {
             cats: unknown(),
             dogs: unknown(),
-            source_ref: None,
-            source_url: None,
-            checked_at: None,
+            effects: Vec::new(),
+            parts: Vec::new(),
+            principle: None,
+            sources: Vec::new(),
         }
     }
 }
 impl Pets {
-    /// Only a source's "non-toxic" counts.
-    pub fn safe_for_cats(&self) -> bool {
+    pub fn non_toxic_to_cats(&self) -> bool {
         self.cats == "non_toxic"
     }
-    pub fn safe_for_dogs(&self) -> bool {
+    pub fn non_toxic_to_dogs(&self) -> bool {
         self.dogs == "non_toxic"
     }
+}
+/// One source of the recommendations.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Reference {
+    pub name: String,
+    pub url: String,
+    pub checked_at: String,
+    #[serde(default)]
+    pub used_for: Vec<String>,
 }
 /// One entry with its values and where they come from.
 #[derive(Clone, PartialEq, Deserialize)]
@@ -133,6 +156,8 @@ pub struct Species {
     pub measurements: Vec<Preference>,
     #[serde(default)]
     pub care: Care,
+    #[serde(default)]
+    pub sources: Vec<Reference>,
 }
 /// What a source says in words.
 #[derive(Clone, PartialEq, Deserialize, Default)]
@@ -166,8 +191,12 @@ pub struct Provenance {
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Preference {
     pub kind: String,
-    pub target_low: Claim,
-    pub target_high: Claim,
+    pub target_low: Option<Claim>,
+    pub target_high: Option<Claim>,
+    pub warning_low: Option<Claim>,
+    pub warning_high: Option<Claim>,
+    pub critical_low: Option<Claim>,
+    pub critical_high: Option<Claim>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Claim {
@@ -228,35 +257,52 @@ impl Care {
 }
 
 impl Species {
-    /// Ranges that a source gives for the place of the plant, as (kind, text,
-    /// source). Soil moisture is left out: such a number means nothing for a
-    /// sensor and a soil that were never compared.
-    pub fn climate(&self) -> Vec<(String, String, String)> {
-        let sourced = |p: &&Preference| {
-            p.kind != "soil_moisture"
-                && [&p.target_low, &p.target_high]
-                    .iter()
-                    .all(|c| c.provenance == "source_fact")
-        };
-        self.measurements
+    /// What a source gives for the place of the plant, as (kind, band, text,
+    /// source), the band being `pl_optimal`, `pl_tolerated` or `pl_critical`.
+    /// Soil moisture is left out: such a number means nothing for a sensor
+    /// and a soil that were never compared. A value Rhizo chose is left out.
+    pub fn climate(&self) -> Vec<(String, &'static str, String, String)> {
+        let mut out = Vec::new();
+        for p in self
+            .measurements
             .iter()
-            .filter(sourced)
-            .map(|p| {
-                let n = |v: f64| crate::i18n::decimal(v.to_string());
-                let unit = p.target_low.units.as_deref().unwrap_or_default();
-                let unit = crate::measurements::unit_label(unit);
-                let text = format!(
-                    "{} - {} {unit}",
-                    n(p.target_low.value),
-                    n(p.target_high.value)
-                );
-                (
-                    kind_name(&p.kind),
-                    text,
-                    p.target_low.source_ref.clone().unwrap_or_default(),
-                )
-            })
-            .collect()
+            .filter(|p| p.kind != "soil_moisture")
+        {
+            let fact = |c: &Option<Claim>| c.clone().filter(|c| c.provenance == "source_fact");
+            for (band, low, high) in [
+                ("pl_optimal", fact(&p.target_low), fact(&p.target_high)),
+                ("pl_tolerated", fact(&p.warning_low), fact(&p.warning_high)),
+                ("pl_critical", fact(&p.critical_low), fact(&p.critical_high)),
+            ] {
+                let Some(any) = low.as_ref().or(high.as_ref()) else {
+                    continue;
+                };
+                let n = |c: &Claim| crate::i18n::decimal(c.value.to_string());
+                let unit =
+                    crate::measurements::unit_label(any.units.as_deref().unwrap_or_default());
+                let text = match (&low, &high, band) {
+                    (Some(l), Some(h), _) => format!("{} - {} {unit}", n(l), n(h)),
+                    (Some(l), None, "pl_critical") => {
+                        msg!("pl_t_below", format!("{} {unit}", n(l)))
+                    }
+                    (Some(l), None, _) => msg!("pl_t_from", format!("{} {unit}", n(l))),
+                    (None, Some(h), "pl_critical") => {
+                        msg!("pl_t_above", format!("{} {unit}", n(h)))
+                    }
+                    (None, Some(h), _) => msg!("pl_t_up_to", format!("{} {unit}", n(h))),
+                    (None, None, _) => continue,
+                };
+                let source = [&low, &high]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|c| c.source_ref.clone())
+                    .collect::<Vec<_>>();
+                let mut source = source;
+                source.dedup();
+                out.push((kind_name(&p.kind), band, text, source.join("; ")));
+            }
+        }
+        out
     }
 }
 
@@ -388,7 +434,8 @@ mod tests {
         .unwrap();
         let shown = species.climate();
         assert_eq!(shown.len(), 1);
-        assert!(shown[0].1.starts_with("18 - 27"), "{}", shown[0].1);
+        assert_eq!(shown[0].1, "pl_optimal");
+        assert!(shown[0].2.starts_with("18 - 27"), "{}", shown[0].2);
     }
 
     #[test]
@@ -430,7 +477,31 @@ mod tests {
             "scientific_name": "Ficus lyrata", "pets": {"cats": "unknown", "dogs": "unknown"}
         }))
         .unwrap();
-        assert!(!unchecked.pets.safe_for_cats() && !unchecked.pets.safe_for_dogs());
+        assert!(!unchecked.pets.non_toxic_to_cats() && !unchecked.pets.non_toxic_to_dogs());
+        let disputed: Pets =
+            serde_json::from_value(json!({"cats": "conflicting", "dogs": "non_toxic"})).unwrap();
+        assert!(!disputed.non_toxic_to_cats() && disputed.non_toxic_to_dogs());
+        let peace: Species = serde_json::from_value(json!({
+            "provenance": {"source": "s", "source_ref": "r"},
+            "measurements": [{"kind": "ambient_temperature",
+                "target_low": {"provenance": "source_fact", "value": 20.0, "units": "degC", "source_ref": "a"},
+                "target_high": {"provenance": "source_fact", "value": 29.4, "units": "degC", "source_ref": "a"},
+                "warning_low": {"provenance": "source_fact", "value": 15.6, "units": "degC", "source_ref": "b"},
+                "critical_low": {"provenance": "source_fact", "value": 4.4, "units": "degC", "source_ref": "c"}}]
+        }))
+        .unwrap();
+        let bands: Vec<_> = peace
+            .climate()
+            .into_iter()
+            .map(|(_, band, text, _)| (band, text))
+            .collect();
+        assert_eq!(
+            bands.len(),
+            3,
+            "optimal, tolerated and damage are kept apart"
+        );
+        assert_eq!(bands[0].0, "pl_optimal");
+        assert!(bands[2].1.contains("4"), "{:?}", bands[2]);
         let old: Preset = serde_json::from_value(json!({
             "preset_id": "x", "display_name": "X", "scientific_name": "X x"
         }))
@@ -458,7 +529,7 @@ mod tests {
             include_str!("locales/es.json"),
         ] {
             let words: serde_json::Value = serde_json::from_str(file).unwrap();
-            for code in ["non_toxic", "toxic", "unknown"] {
+            for code in ["non_toxic", "mild", "toxic", "conflicting", "unknown"] {
                 assert!(words[format!("pl_tox_{code}")].is_string(), "{code}");
             }
         }

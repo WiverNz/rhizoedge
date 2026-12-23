@@ -278,9 +278,17 @@ Since 2026-12-23 an entry may also carry, each with its own source:
   `evenly_moist`, `high`), and a lowest air humidity where a source names one.
   These are shown to the owner. They become no threshold, no schedule and no
   lighting plan.
-- `pets`: `non_toxic`, `toxic` or `unknown` for cats and for dogs, with the
-  ASPCA entry, its link and the date of the check. `unknown` is the default and
-  is **never** treated as safe: the filter leaves it out.
+- `pets`: for cats and for dogs `non_toxic`, `mild`, `toxic`, `conflicting` or
+  `unknown`, combined from the verdict of each listed source (ASPCA, NC State,
+  Pet Poison Helpline, Merck Veterinary Manual), with the effects, the harmful
+  parts and the substance. Disagreement is `conflicting`. `unknown` is the
+  default; neither it nor `conflicting` is ever treated as non-toxic, and the
+  filter leaves both out.
+- `sources`: every source of the entry, with what was taken from it.
+- Temperature bounds are each optional: optimal (`target_*`), tolerated
+  (`warning_*`) and damage (`critical_*`), only as a source states them. Since
+  2026-12-23 every temperature in the catalog comes from NC State; figures
+  without a checkable source were removed.
 - `dose_class` and `cooldown_class` are optional. An entry whose sources give
   neither keeps the plant's own dose and spacing. No soil moisture band is
   written for a species whose sources give no figure.

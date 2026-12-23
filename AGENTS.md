@@ -143,6 +143,36 @@ Rhizo Edge may become a commercial product. The rules are in
   icon or font is loaded from the internet or embedded as `data:`.
 - A drawing made after a board file or another drawing keeps the terms of its source.
 
+## Plant catalog: botanical and toxicity data
+
+The built-in catalog is `crates/domain/data/presets.v1.json`. Plants of the
+owner and their own species are separate and never touched by catalog changes.
+
+- **Sources.** Use extension services, botanical gardens and veterinary
+  references: NC State Extension Plant Toolbox, ASPCA Animal Poison Control,
+  Pet Poison Helpline, Merck Veterinary Manual. Read the page itself; no shop,
+  blog or search summary. List every source an entry uses in its `sources`
+  with `used_for` and the date read.
+- **Never invent a figure.** A bound no source states is left out. Keep each
+  bound in its place: `target_*` is what a source calls best or preferred,
+  `warning_*` what it says is tolerated or slows growth, `critical_*` where it
+  reports damage. Convert units only, and write the source's own figure in
+  `source_ref`. Do not derive temperatures from hardiness zones or from words
+  such as "frost-tender". No soil moisture band, dose class or spacing class
+  without a source for it.
+- **Toxicity.** Record each source's own verdict for cats and for dogs
+  (`non_toxic`, `mild`, `toxic`, `unknown`), the entry as it names the plant,
+  and its link. The entry's verdict is `Toxicity::combine` of them, and the
+  catalog test enforces it: one source saying non-toxic and another harmful is
+  `conflicting`. Only `non_toxic` counts as non-toxic; `unknown` and
+  `conflicting` never do. A genus entry (`Calathea spp.`, `Ficus spp`) or an old
+  name may be used and is written as such. Name the effects, the parts and the
+  substance where a source does. Say "non-toxic", never "safe".
+- **Applying.** A catalog change affects only plants that the owner sets up
+  from the catalog afterwards. Never rewrite the settings of existing plants
+  (M5-018: an entry is applied once and never re-derived).
+- Run `cargo test -p rhizo-domain preset` after any catalog change.
+
 ## Proportional testing
 
 Follow [testing policy](docs/testing/strategy.md). Run relevant unit tests and a

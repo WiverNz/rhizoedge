@@ -164,9 +164,9 @@ fn species_name(list: &[Preset], species: &str) -> (Option<String>, String) {
     }
 }
 
-/// A short mark on a card, only where a source says it does no harm.
+/// A short mark on a card, only where the sources agree it is non-toxic.
 fn safe_badge(pets: &Pets) -> Option<impl IntoView + use<>> {
-    let key = match (pets.safe_for_cats(), pets.safe_for_dogs()) {
+    let key = match (pets.non_toxic_to_cats(), pets.non_toxic_to_dogs()) {
         (true, true) => "pl_safe_both",
         (true, false) => "pl_safe_cats_only",
         (false, true) => "pl_safe_dogs_only",
@@ -175,20 +175,34 @@ fn safe_badge(pets: &Pets) -> Option<impl IntoView + use<>> {
     Some(view! { <small class="badge good pets">{t(key)}</small> })
 }
 
-/// Cats and dogs, with the source. Unknown says so and is not safe.
+/// Cats and dogs: the verdict, what it does, which parts, and each source.
 fn pets_view(pets: &Pets) -> impl IntoView + use<> {
-    let source = pets.source_url.clone().map(|url| {
-        let name = pets.source_ref.clone().unwrap_or_default();
-        let date = pets.checked_at.clone().unwrap_or_default();
-        view! { <small class="muted" lang="en"><a href=url target="_blank" rel="noopener noreferrer">{bounded(&name)}</a>" "{date}</small> }
-    });
+    let list = |codes: &[String], prefix: &str| {
+        codes
+            .iter()
+            .map(|c| coded(prefix, c))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let effects = (!pets.effects.is_empty()).then(|| list(&pets.effects, "pl_effect"));
+    let parts = (!pets.parts.is_empty()).then(|| list(&pets.parts, "pl_part"));
+    let principle = pets.principle.clone();
+    let sources = pets.sources.iter().map(|s| view! {
+        <li><a href=s.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&s.name)}</a>
+            " "<small class="muted" lang="en">{bounded(&s.entry)}</small>": "
+            {t("pl_cats")}" "{coded("pl_tox", &s.cats)}", "{t("pl_dogs")}" "{coded("pl_tox", &s.dogs)}
+            " "<small class="muted">{s.checked_at.clone()}</small></li>
+    }).collect::<Vec<_>>();
     view! {
         <h3>{t("pl_pets")}</h3>
         <ul>
             <li>{t("pl_cats")}": "<b>{coded("pl_tox", &pets.cats)}</b></li>
             <li>{t("pl_dogs")}": "<b>{coded("pl_tox", &pets.dogs)}</b></li>
+            {effects.map(|e| view! { <li>{t("pl_effects")}": "{e}</li> })}
+            {parts.map(|p| view! { <li>{t("pl_parts")}": "{p}</li> })}
+            {principle.map(|p| view! { <li>{t("pl_principle")}": "<span lang="en">{bounded(&p)}</span></li> })}
         </ul>
-        {source}
+        {(!sources.is_empty()).then(|| view! { <details><summary>{t("pl_pet_sources")}</summary><ul>{sources}</ul></details> })}
     }
 }
 
@@ -295,8 +309,12 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                     <p><b>{bounded(preset.name(current()))}</b>" "<i>{bounded(&preset.scientific_name)}</i></p>
                     {(!other.is_empty()).then(|| view! { <p class="muted">{t("pl_other_names")}": "<span lang="en">{other.join(", ")}</span></p> })}
                     {move || about.get().map(|s| {
-                        let rows = s.climate().into_iter().map(|(kind, range, source)| view! {
-                            <li>{kind}": "<b>{range}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
+                        let rows = s.climate().into_iter().map(|(kind, band, range, source)| view! {
+                            <li>{kind}", "{t(band)}": "<b>{range}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
+                        }).collect::<Vec<_>>();
+                        let sources = s.sources.iter().map(|src| {
+                            let what = src.used_for.iter().map(|u| coded("pl_used", u)).collect::<Vec<_>>().join(", ");
+                            view! { <li><a href=src.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&src.name)}</a>": "{what}" "<small class="muted">{src.checked_at.clone()}</small></li> }
                         }).collect::<Vec<_>>();
                         let care = s.care.rows().into_iter().map(|(what, text, source)| view! {
                             <li>{t(what)}": "<b>{text}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
@@ -304,6 +322,7 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                         view! {
                             {(!rows.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{rows}</ul> })}
                             {(!care.is_empty()).then(|| view! { <h3>{t("pl_care")}</h3><ul>{care}</ul> })}
+                            {(!sources.is_empty()).then(|| view! { <h3>{t("pl_sources")}</h3><ul>{sources}</ul> })}
                         }
                     })}
                     {pets_view(&preset.pets)}
@@ -340,8 +359,8 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
             search.with(|text| {
                 all.iter()
                     .filter(|p| p.matches(text))
-                    .filter(|p| !cats || p.pets.safe_for_cats())
-                    .filter(|p| !dogs || p.pets.safe_for_dogs())
+                    .filter(|p| !cats || p.pets.non_toxic_to_cats())
+                    .filter(|p| !dogs || p.pets.non_toxic_to_dogs())
                     .cloned()
                     .collect()
             })

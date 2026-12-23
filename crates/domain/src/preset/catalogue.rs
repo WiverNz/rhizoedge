@@ -95,18 +95,24 @@ pub fn validate(catalogue: &Catalogue) -> Result<(), CatalogueError> {
             }
         }
         let pets = &preset.pets;
-        let filled = |v: Option<&String>| v.is_some_and(|v| !v.trim().is_empty());
-        if pets.claims()
-            && !(filled(pets.source_ref.as_ref())
-                && pets
-                    .source_url
-                    .as_ref()
-                    .is_some_and(|u| u.starts_with("https://"))
-                && filled(pets.checked_at.as_ref()))
-        {
+        let sourced = pets.sources.iter().all(|s| {
+            !s.name.trim().is_empty()
+                && !s.entry.trim().is_empty()
+                && s.url.starts_with("https://")
+                && !s.checked_at.trim().is_empty()
+        });
+        if !sourced || pets.combined() != (pets.cats, pets.dogs) {
             return Err(CatalogueError::MissingProvenanceMetadata {
                 preset_id: preset.preset_id.clone(),
                 field: "pets",
+            });
+        }
+        if preset.sources.iter().any(|s| {
+            s.name.trim().is_empty() || !s.url.starts_with("https://") || s.used_for.is_empty()
+        }) {
+            return Err(CatalogueError::MissingProvenanceMetadata {
+                preset_id: preset.preset_id.clone(),
+                field: "sources",
             });
         }
         let care = &preset.care;
@@ -147,63 +153,24 @@ pub fn validate(catalogue: &Catalogue) -> Result<(), CatalogueError> {
                 kind: kind.clone(),
                 detail,
             };
-            if preference.target_low.value() > preference.target_high.value() {
-                return Err(inverted("target_low above target_high"));
+            if preference.values().is_empty() {
+                return Err(inverted("no bound at all"));
             }
-            let pairs: [(Option<f64>, Option<f64>, &'static str); 3] = [
-                (
-                    preference
-                        .warning_low
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    preference
-                        .warning_high
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    "warning_low above warning_high",
-                ),
-                (
-                    preference
-                        .critical_low
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    preference
-                        .critical_high
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    "critical_low above critical_high",
-                ),
-                (
-                    preference
-                        .critical_low
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    preference
-                        .warning_low
-                        .as_ref()
-                        .map(super::ProvenancedValue::value),
-                    "critical_low above warning_low",
-                ),
+            let value = |v: &Option<super::ProvenancedValue>| {
+                v.as_ref().map(super::ProvenancedValue::value)
+            };
+            // Lowest to highest, each where given: critical, tolerated, optimal.
+            let ladder = [
+                value(&preference.critical_low),
+                value(&preference.warning_low),
+                value(&preference.target_low),
+                value(&preference.target_high),
+                value(&preference.warning_high),
+                value(&preference.critical_high),
             ];
-            for (low, high, detail) in pairs {
-                if let (Some(low), Some(high)) = (low, high)
-                    && low > high
-                {
-                    return Err(inverted(detail));
-                }
-            }
-            if let (Some(warning), Some(critical)) = (
-                preference
-                    .warning_high
-                    .as_ref()
-                    .map(super::ProvenancedValue::value),
-                preference
-                    .critical_high
-                    .as_ref()
-                    .map(super::ProvenancedValue::value),
-            ) && warning > critical
-            {
-                return Err(inverted("warning_high above critical_high"));
+            let given: Vec<f64> = ladder.into_iter().flatten().collect();
+            if given.windows(2).any(|w| w[0] > w[1]) {
+                return Err(inverted("bounds out of order"));
             }
         }
     }
@@ -483,45 +450,102 @@ mod tests {
         assert_eq!(names.len(), all, "a species is listed twice");
     }
 
-    /// Unknown is the default and never a claim of safety; a claim needs its
-    /// source.
+    /// Unknown is the default and never a claim of safety. Each verdict is
+    /// what the listed sources give together, and a disagreement is reported.
     #[test]
-    fn toxicity_is_unknown_unless_a_source_says_otherwise() {
+    fn toxicity_follows_its_sources_and_disagreement_is_never_safe() {
         use super::super::{Pets, Toxicity};
-        assert_eq!(Pets::default().cats, Toxicity::Unknown);
+        use Toxicity::{Conflicting, Mild, NonToxic, Toxic, Unknown};
+        assert_eq!(Pets::default().cats, Unknown);
         assert!(!Pets::default().claims());
+        assert_eq!(Toxicity::combine([]), Unknown);
+        assert_eq!(Toxicity::combine([NonToxic, Unknown]), NonToxic);
+        assert_eq!(Toxicity::combine([Mild, Toxic]), Toxic);
+        assert_eq!(Toxicity::combine([NonToxic, Mild]), Conflicting);
         for preset in list() {
+            assert_eq!(
+                preset.pets.combined(),
+                (preset.pets.cats, preset.pets.dogs),
+                "{}",
+                preset.preset_id
+            );
             if preset.pets.claims() {
-                assert!(
-                    preset
-                        .pets
-                        .source_url
-                        .as_deref()
-                        .is_some_and(|u| u.starts_with("https://www.aspca.org/")),
-                    "{}",
-                    preset.preset_id
-                );
+                assert!(!preset.pets.sources.is_empty(), "{}", preset.preset_id);
+            }
+            if [preset.pets.cats, preset.pets.dogs]
+                .iter()
+                .any(|t| matches!(t, Mild | Toxic))
+            {
+                assert!(!preset.pets.effects.is_empty(), "{}", preset.preset_id);
             }
         }
-        let fittonia = get("fittonia-albivenis").unwrap();
-        assert_eq!(fittonia.pets.cats, Toxicity::NonToxic);
-        assert_eq!(
-            get("monstera-deliciosa").unwrap().pets.dogs,
-            Toxicity::Toxic
-        );
-        assert_eq!(get("ficus-lyrata").unwrap().pets.cats, Toxicity::Unknown);
+        let pets = |id: &str| get(id).unwrap().pets.clone();
+        assert_eq!(pets("fittonia-albivenis").cats, NonToxic);
+        assert_eq!(pets("monstera-deliciosa").dogs, Toxic);
+        for (id, expected) in [
+            ("ficus-lyrata", Mild),
+            ("ficus-elastica", Mild),
+            ("zamioculcas-zamiifolia", Toxic),
+            ("capsicum-annuum", Mild),
+        ] {
+            assert_eq!((pets(id).cats, pets(id).dogs), (expected, expected), "{id}");
+        }
+        // ASPCA and NC State say non-toxic, Merck reports signs in cats.
+        assert_eq!(pets("chlorophytum-comosum").cats, Conflicting);
+        assert_eq!(pets("chlorophytum-comosum").dogs, NonToxic);
         // No source gives a dose or a spacing for these, so none is set.
+        let fittonia = get("fittonia-albivenis").unwrap();
         assert!(fittonia.dose_class.is_none() && fittonia.cooldown_class.is_none());
 
         let mut broken = catalogue().clone();
-        broken.presets[0].pets = Pets {
-            cats: Toxicity::NonToxic,
-            ..Pets::default()
-        };
+        broken.presets[0].pets.cats = NonToxic;
         assert!(matches!(
             validate(&broken),
             Err(CatalogueError::MissingProvenanceMetadata { field: "pets", .. })
         ));
+    }
+
+    /// Only temperatures a cited source states are kept, each in its place:
+    /// optimal, tolerated, damaging.
+    #[test]
+    fn every_temperature_is_a_cited_fact_in_its_order() {
+        use super::super::MeasurementKind;
+        for preset in list() {
+            let Some(t) = preset.preference(&MeasurementKind::AmbientTemperature) else {
+                continue;
+            };
+            assert!(
+                t.values().iter().all(|v| v.is_source_fact()),
+                "{}",
+                preset.preset_id
+            );
+            assert!(
+                preset
+                    .sources
+                    .iter()
+                    .any(|s| s.used_for.iter().any(|u| u == "temperature")),
+                "{}",
+                preset.preset_id
+            );
+        }
+        let peace = get("spathiphyllum-wallisii").unwrap();
+        let t = peace
+            .preference(&MeasurementKind::AmbientTemperature)
+            .unwrap();
+        assert_eq!(t.critical_low.as_ref().map(|v| v.value()), Some(4.4));
+        assert_eq!(t.warning_low.as_ref().map(|v| v.value()), Some(15.6));
+        assert_eq!(t.target_low.as_ref().map(|v| v.value()), Some(20.0));
+        let fig = get("ficus-lyrata").unwrap();
+        let t = fig
+            .preference(&MeasurementKind::AmbientTemperature)
+            .unwrap();
+        assert!(t.target_high.is_none(), "no source gives an upper bound");
+        assert!(
+            get("aloe-vera")
+                .unwrap()
+                .preference(&MeasurementKind::AmbientTemperature)
+                .is_none()
+        );
     }
 
     /// A malformed entry fails validation rather than shipping.
@@ -544,10 +568,10 @@ mod tests {
 
         let mut broken = catalogue().clone();
         let preference = &mut broken.presets[0].measurements[0];
-        preference.target_low = super::super::ProvenancedValue::RhizoDefault {
+        preference.target_low = Some(super::super::ProvenancedValue::RhizoDefault {
             value: 99.0,
             derived_from: None,
-        };
+        });
         assert!(matches!(
             validate(&broken),
             Err(CatalogueError::InvertedRange { .. })

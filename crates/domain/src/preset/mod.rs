@@ -90,20 +90,23 @@ impl ProvenancedValue {
 pub struct MeasurementPreference {
     /// The kind. Never a sensor.
     pub kind: MeasurementKind,
-    /// Lower end of the comfortable band.
-    pub target_low: ProvenancedValue,
-    /// Upper end of the comfortable band.
-    pub target_high: ProvenancedValue,
-    /// Lower warning bound.
+    /// Lower end of the optimal band. Every bound is optional: a bound no
+    /// source gives is left out, never invented.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_low: Option<ProvenancedValue>,
+    /// Upper end of the optimal band.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_high: Option<ProvenancedValue>,
+    /// Lower edge of what is tolerated: growth slows, no damage yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub warning_low: Option<ProvenancedValue>,
-    /// Upper warning bound.
+    /// Upper edge of what is tolerated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub warning_high: Option<ProvenancedValue>,
-    /// Lower critical bound.
+    /// Below this a source reports damage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub critical_low: Option<ProvenancedValue>,
-    /// Upper critical bound.
+    /// Above this a source reports damage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub critical_high: Option<ProvenancedValue>,
 }
@@ -122,8 +125,8 @@ impl MeasurementPreference {
     ) -> MeasurementPolicy {
         MeasurementPolicy {
             kind: self.kind.clone(),
-            target_min: Some(self.target_low.value()),
-            target_max: Some(self.target_high.value()),
+            target_min: self.target_low.as_ref().map(ProvenancedValue::value),
+            target_max: self.target_high.as_ref().map(ProvenancedValue::value),
             warning_low: self.warning_low.as_ref().map(ProvenancedValue::value),
             warning_high: self.warning_high.as_ref().map(ProvenancedValue::value),
             critical_low: self.critical_low.as_ref().map(ProvenancedValue::value),
@@ -137,7 +140,9 @@ impl MeasurementPreference {
     /// Every value the preference carries, in a stable order.
     #[must_use]
     pub fn values(&self) -> Vec<&ProvenancedValue> {
-        let mut out = vec![&self.target_low, &self.target_high];
+        let mut out = Vec::new();
+        out.extend(self.target_low.as_ref());
+        out.extend(self.target_high.as_ref());
         out.extend(self.warning_low.as_ref());
         out.extend(self.warning_high.as_ref());
         out.extend(self.critical_low.as_ref());
@@ -247,9 +252,12 @@ pub struct PlantPreset {
     /// owner; nothing here becomes a threshold or a schedule.
     #[serde(default)]
     pub care: Care,
-    /// Whether the species harms cats and dogs, by a cited source.
+    /// Whether the species harms cats and dogs, by the cited sources.
     #[serde(default)]
     pub pets: Pets,
+    /// Every source the recommendations were taken from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<Source>,
 }
 
 /// The care a source describes, without numbers that no source gave.
@@ -355,33 +363,140 @@ pub enum AirHumidityLevel {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Toxicity {
-    /// A cited source lists it as non-toxic.
+    /// A source lists it as non-toxic.
     NonToxic,
-    /// A cited source lists it as toxic.
+    /// A source reports only mild, self-limiting signs.
+    Mild,
+    /// A source lists it as toxic.
     Toxic,
-    /// Nobody checked, or no source lists it. **Never** read as safe.
+    /// One source says non-toxic and another says harmful. **Never** safe.
+    Conflicting,
+    /// No source covers it. **Never** read as safe.
     #[default]
     Unknown,
+}
+
+impl Toxicity {
+    /// What several sources say together. Disagreement between "non-toxic"
+    /// and anything harmful is reported, not resolved.
+    #[must_use]
+    pub fn combine(said: impl IntoIterator<Item = Self>) -> Self {
+        let said: Vec<Self> = said.into_iter().filter(|t| *t != Self::Unknown).collect();
+        let harmful = said.iter().any(|t| matches!(t, Self::Mild | Self::Toxic));
+        let harmless = said.contains(&Self::NonToxic);
+        if said.contains(&Self::Conflicting) || (harmful && harmless) {
+            Self::Conflicting
+        } else if said.contains(&Self::Toxic) {
+            Self::Toxic
+        } else if said.contains(&Self::Mild) {
+            Self::Mild
+        } else if harmless {
+            Self::NonToxic
+        } else {
+            Self::Unknown
+        }
+    }
+}
+
+/// What one source says about cats and dogs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PetSource {
+    /// The source, e.g. "ASPCA Animal Poison Control".
+    pub name: String,
+    /// Its entry, as it names the plant.
+    pub entry: String,
+    /// Where it is.
+    pub url: String,
+    /// When it was checked, ISO 8601 date.
+    pub checked_at: String,
+    /// Its verdict for cats.
+    pub cats: Toxicity,
+    /// Its verdict for dogs.
+    pub dogs: Toxicity,
+}
+
+/// What a plant does to an animal that eats it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PetEffect {
+    /// Pain and irritation of mouth, tongue and lips.
+    OralIrritation,
+    /// Drooling.
+    Drooling,
+    /// Vomiting, diarrhoea, loss of appetite.
+    Gastrointestinal,
+    /// Irritation of the skin from sap or latex.
+    SkinIrritation,
+    /// Dilated pupils.
+    DilatedPupils,
+    /// Depression, weakness, incoordination.
+    Lethargy,
+    /// Destruction of red blood cells.
+    Hemolysis,
+    /// Slowed heart and breathing.
+    CardiacRespiratory,
+}
+
+/// A part of a plant.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlantPart {
+    /// Every part.
+    WholePlant,
+    /// Leaves.
+    Leaves,
+    /// Stems.
+    Stems,
+    /// Sap, latex or juice.
+    Sap,
+    /// Flowers.
+    Flowers,
+    /// Fruits.
+    Fruits,
+    /// Seeds.
+    Seeds,
+    /// Roots and rhizomes.
+    Roots,
+    /// Bark.
+    Bark,
+    /// Peel of the fruit.
+    Peel,
 }
 
 /// Cats and dogs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Pets {
-    /// Cats.
+    /// For cats, as [`Toxicity::combine`] gives it over `sources`.
     #[serde(default)]
     pub cats: Toxicity,
-    /// Dogs.
+    /// For dogs, the same.
     #[serde(default)]
     pub dogs: Toxicity,
-    /// The entry of the source, as it names the plant.
+    /// What it does, by the sources.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<PetEffect>,
+    /// The parts the sources name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<PlantPart>,
+    /// The substance the sources name, verbatim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_ref: Option<String>,
+    pub principle: Option<String>,
+    /// Each source and its verdict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<PetSource>,
+}
+
+/// One source of an entry's recommendations.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Source {
+    /// Its name.
+    pub name: String,
     /// Where it is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_url: Option<String>,
-    /// When it was checked, ISO 8601 date.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checked_at: Option<String>,
+    pub url: String,
+    /// When it was read, ISO 8601 date.
+    pub checked_at: String,
+    /// What was taken from it: `temperature`, `care`, `toxicity`, `names`.
+    pub used_for: Vec<String>,
 }
 
 impl Pets {
@@ -389,6 +504,15 @@ impl Pets {
     #[must_use]
     pub fn claims(&self) -> bool {
         self.cats != Toxicity::Unknown || self.dogs != Toxicity::Unknown
+    }
+
+    /// The verdicts the sources give together, for cats and for dogs.
+    #[must_use]
+    pub fn combined(&self) -> (Toxicity, Toxicity) {
+        (
+            Toxicity::combine(self.sources.iter().map(|s| s.cats)),
+            Toxicity::combine(self.sources.iter().map(|s| s.dogs)),
+        )
     }
 }
 

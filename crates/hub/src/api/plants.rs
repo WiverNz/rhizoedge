@@ -919,6 +919,17 @@ mod tests {
         assert_eq!(detail["pets"]["cats"], "non_toxic");
         assert_eq!(detail["care"]["air_humidity"]["level"], "high");
         assert!(detail["dose_class"].is_null(), "no source gives one");
+        assert!(detail["sources"].as_array().unwrap().len() >= 2);
+        assert_eq!(
+            detail["pets"]["sources"][0]["name"],
+            "ASPCA Animal Poison Control"
+        );
+
+        // Disagreeing sources keep the spider plant out of the cats' list.
+        let (_, cats) = api.get("/api/v1/presets?safe_for=cats").await;
+        assert!(!ids(&cats).contains(&"chlorophytum-comosum".to_owned()));
+        let (_, dogs) = api.get("/api/v1/presets?safe_for=dogs").await;
+        assert!(ids(&dogs).contains(&"chlorophytum-comosum".to_owned()));
     }
 
     /// Materialised rows are indistinguishable from hand-configured ones, and
