@@ -21,7 +21,7 @@ features remain supported directions, not prerequisites for this prototype.
 ## 1. Milestone table
 
 | ID | Name | Objective | Depends on | Issues | Status |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | M0 | Foundation and Engineering Baseline | A clean Rust repository whose tooling, lint, test, container, and observability baseline every later milestone inherits | - | 13 | **DONE** |
 | M1 | Domain Model and MQTT Protocol | The shared wire contract, typed measurement kinds, capability and offline-policy payloads, and the pure domain and policy crates | M0 | 19 | **DONE** |
 | M2 | Node Simulator | A host Node indistinguishable from firmware at the protocol/mechanics level, including offline-policy persistence, isolation/replay mechanics, fault injection, and virtual time; policy evaluation activates in M6 | M1 | 19 | **DONE** |
@@ -42,7 +42,7 @@ features remain supported directions, not prerequisites for this prototype.
 
 **335 issues**, no new milestones. On 2026-12-23 the universal ESP32-S3 Node and the Node camera added M13-046 to M13-055 ([PRD 200](docs/prd/200-universal-esp32-s3-node-and-node-camera.md), [ADR-031](docs/adr/031-modular-universal-node-and-esp32-s3.md)); rain detection with the SEN0575 added M13-041 to M13-045 ([PRD 190](docs/prd/190-rain-and-weather-aware-watering.md), [ADR-030](docs/adr/030-rain-aware-watering.md)); grow lights, adaptive lighting and plant cameras added M13-034 to M13-040 ([PRD 170](docs/prd/170-grow-lights.md), [PRD 180](docs/prd/180-plant-camera-and-vision.md), [ADR-029](docs/adr/029-adaptive-lighting-and-plant-camera.md)). On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 21 issues (see
-[Node management](#Node-management-updates-and-security-2026-12-22)).
+[Node management](#node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
 is authorized. IN PROGRESS means unfinished work remains. DEFERRED means outside
 the current prototype path, not passed. DONE requires the current scoped exit
@@ -135,7 +135,7 @@ specific physical coverage obtained.
 Reuse these issues; do not generate a new validation project:
 
 | Existing work | Disposition / when to revisit |
-|---|---|
+| --- | --- |
 | M9-022 and unresolved items in the frozen inventory | Preserve all evidence; address immediate watering-path defects during integration; remaining exhaustive conformance, mutation/CI, replay/audit and endurance coverage after prototype usage |
 | M9-019…M9-021 battery/sleep coverage | Before enabling battery/deep-sleep operation; not for the always-on prototype |
 | M10-005 | Analogue adapter only if a real need arises |
@@ -177,7 +177,7 @@ watering, and M11 keeps its order.** Designs are proposals until their ADR is
 accepted.
 
 | Step | Issues | When |
-|---|---|---|
+| --- | --- | --- |
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
 | Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. On the ESP32-C3 since 2026-12-22. It needs `provision pump-rate` before the first pump test |
@@ -214,7 +214,7 @@ public release needs every row done**, or the row's limit removed with a
 recorded decision. Nothing here gates the first supervised watering.
 
 | Condition | Issue or record | Limit today |
-|---|---|---|
+| --- | --- | --- |
 | Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | Plant photos go to the Cloud without asking |
 | MQTT over TLS with Node certificates | [M14-011](docs/issues/M14/011-add-broker-tls-and-node-certificates.md) | The broker takes plain MQTT; anyone on the network can read and send |
 | Accounts and protected actions in the Hub API and UI | [M14-012](docs/issues/M14/012-add-api-accounts-and-protected-actions.md) | No login; whoever reaches the Hub can configure Nodes |
@@ -618,7 +618,7 @@ enforces none of its own.
 Full registry: [docs/architecture/safety-invariants.md](docs/architecture/safety-invariants.md).
 
 | ID | Invariant | Enforcing component | Enforced at | Re-verified |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | SAFETY-001 | Duplicate command → single watering | Hub + Node | M6 (Hub), M9 (Node) | M8, M11 |
 | SAFETY-002 | Expired command never executes | Node | M6 (sim), M9 (fw) | M8, M11 |
 | SAFETY-003 | Leak disables all watering | Hub + Node | M6 | M8, M11 |
@@ -650,7 +650,6 @@ pass. M6 and M7 met that bar on 2026-08-31; SAFETY-011, -019, and -020 wait on
 M9, and SAFETY-022 … -024 on M15 and M16.
 
 ---
-
 
 ## 5. Planning conventions
 

@@ -8,7 +8,7 @@ The rules stand in [docs/licensing](docs/licensing/README.md). Software librarie
 Delivered with the interface or the firmware.
 
 | Asset | Author | Licence | Source | Changes | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | [Monstera deliciosa](ui/rhizo-ui/plants/monstera-deliciosa.jpg) | Forest & Kim Starr | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [starr-070306-5202-Monstera_deliciosa-leaf-Huelo-Maui](https://www.flickr.com/photos/starr-environmental/24766082352) | Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged. | [record](docs/licensing/evidence/plant-monstera-deliciosa.json) |
 | [Ficus lyrata](ui/rhizo-ui/plants/ficus-lyrata.jpg) | Forest & Kim Starr | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [starr-110209-0875-Ficus_lyrata-leaves-Resort_Management_Group_Nursery_Kihei-Maui](https://www.flickr.com/photos/starr-environmental/24956693532) | Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged. | [record](docs/licensing/evidence/plant-ficus-lyrata.json) |
 | [Ficus elastica](ui/rhizo-ui/plants/ficus-elastica.jpg) | Forest & Kim Starr | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [starr-010424-0010-Ficus_elastica-leaves-Kihei-Maui](https://www.flickr.com/photos/starr-environmental/24506272436) | Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG. Colours unchanged. | [record](docs/licensing/evidence/plant-ficus-elastica.json) |
@@ -40,8 +40,8 @@ Delivered with the interface or the firmware.
 Read from a running Bench Wiring and kept by the Hub. Not part of a release.
 
 | Asset | Author | Licence | Source | Changes | Evidence |
-|---|---|---|---|---|---|
-| Adafruit Perma-Proto PCB | Limor Fried/Ladyada for Adafruit Industries | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Adafruit Perma-Proto PCB](https://github.com/adafruit/Adafruit-Perma-Proto-PCB) | Redrawn as our own vector picture. Outline, holes, copper and print follow the board file. The HAT follows https://github.com/adafruit/Adafruit-Perma-Proto-HAT-PCB. | [record](docs/licensing/evidence/hardware-perma-proto.json) |
+| --- | --- | --- | --- | --- | --- |
+| Adafruit Perma-Proto PCB | Limor Fried/Ladyada for Adafruit Industries | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Adafruit Perma-Proto PCB](https://github.com/adafruit/Adafruit-Perma-Proto-PCB) | Redrawn as our own vector picture. Outline, holes, copper and print follow the board file. The HAT follows <https://github.com/adafruit/Adafruit-Perma-Proto-HAT-PCB.> | [record](docs/licensing/evidence/hardware-perma-proto.json) |
 | Adafruit bq25185 Charger Breakout PCB | Limor Fried/Ladyada for Adafruit Industries | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Adafruit bq25185 Charger Breakout PCB](https://github.com/adafruit/Adafruit-bq25185-Charger-Breakout-PCB) | Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file. | [record](docs/licensing/evidence/hardware-bq25185.json) |
 | Adafruit SHT40 PCB | Limor Fried/Ladyada for Adafruit Industries | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Adafruit SHT40 PCB](https://github.com/adafruit/Adafruit-SHT40-PCB) | Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file. | [record](docs/licensing/evidence/hardware-sht45.json) |
 | Adafruit INA260 PCB | Bryan Siepert for Adafruit Industries | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Adafruit INA260 PCB](https://github.com/adafruit/Adafruit-INA260-PCB) | Redrawn as our own vector picture. Only the outline and the positions of holes and connectors follow the board file. | [record](docs/licensing/evidence/hardware-ina260.json) |
@@ -54,13 +54,13 @@ Read from a running Bench Wiring and kept by the Hub. Not part of a release.
 Documents. Never part of a build.
 
 | Asset | Author | Licence | Source | Changes | Evidence |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | [PicoScope 2000 Series Programmer's Guide](docs/vendor/pico/picoscope-2000-series-programmers-guide.pdf) | Pico Technology Ltd. | [Pico Technology SDK terms](https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf) | [PicoScope 2000 Series Programmer's Guide](https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf) | None. | [record](docs/licensing/evidence/document-picoscope-guide.json) |
 
 ## Own and generated work
 
 | Asset | File | Basis | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | logo | icon.png | Generated for this project. The terms assign the output to the user. | verified |
 | wordmark | preview.png | Generated for this project. The terms assign the output to the user. | verified |
 | app-icon | ui/rhizo-ui/src-tauri/icons/icon.png | Generated for this project. The terms assign the output to the user. | verified |
@@ -70,12 +70,12 @@ Documents. Never part of a build.
 | screenshot-readings | docs/assets/prototype/readings.png | Screenshot of our own program. | verified |
 | drawing-wiring | docs/assets/prototype/wiring.svg | Exported from our own Bench Wiring. It holds no part drawn after a share-alike board file. | verified |
 | icons-interface | ui/rhizo-ui/src/events.rs, ui/rhizo-ui/src/plants.rs, ui/rhizo-ui/src/chart.rs, ui/rhizo-ui/src/diagram.rs | Drawn in the code for this project (first commits aac618c, 9ea3b64, 2b7210a). No icon library is used. | verified |
-| hardware-drawings | https://github.com/WiverNz/benchwiring | Vector drawings made for our own Bench Wiring from published dimensions. No photo and no drawing of a maker was copied. The Hub reads them from a running Bench Wiring, they are not part of the release. | verified |
+| hardware-drawings | <https://github.com/WiverNz/benchwiring> | Vector drawings made for our own Bench Wiring from published dimensions. No photo and no drawing of a maker was copied. The Hub reads them from a running Bench Wiring, they are not part of the release. | verified |
 
 ## Licences
 
 | Licence | Commercial use | Changes | Redistribution | Attribution | Share alike |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | yes | yes | yes | yes | no |
 | [Public domain (released by the author)](https://commons.wikimedia.org/wiki/Template:PD-self) | yes | yes | yes | no | no |
 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | yes | yes | yes | no | no |

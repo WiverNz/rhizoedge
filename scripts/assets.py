@@ -133,6 +133,19 @@ def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+BARE_URL = re.compile(r"(?<![(<\[])\bhttps?://[^\s|)>]+")
+
+
+def prose(text):
+    """A table cell of free text: bare addresses become autolinks (MD034)."""
+    return BARE_URL.sub(lambda m: f"<{m.group(0)}>", cell(text))
+
+
+def rule(columns):
+    """A table's separator row, spaced like its cells (MD060)."""
+    return "| " + " | ".join(["---"] * columns) + " |"
+
+
 def notice(registry):
     """The text of THIRD_PARTY_ASSETS.md."""
     assets, licenses = registry["assets"], registry["licenses"]
@@ -145,21 +158,21 @@ def notice(registry):
               ("Only in the repository", "repository", "Documents. Never part of a build."))
     for title, where, note in groups:
         out += [f"## {title}", "", note, "",
-                "| Asset | Author | Licence | Source | Changes | Evidence |", "|---|---|---|---|---|---|"]
+                "| Asset | Author | Licence | Source | Changes | Evidence |", rule(6)]
         for a in (a for a in assets if a["distribution"] == where and a["origin"] == "third_party"):
             terms = licenses[a["license"]]
             label = a.get("species") or a["title"]
             file = f"[{cell(label)}]({a['path']})" if a.get("path") else cell(label)
             link = a["source_url"].replace("(", "%28").replace(")", "%29")
             out.append(f"| {file} | {cell(a['author'])} | [{terms['name']}]({terms['url']}) | [{cell(a['title'])}]({link})"
-                       f" | {cell(a['modifications'])} | [record]({a['evidence']}) |")
+                       f" | {prose(a['modifications'])} | [record]({a['evidence']}) |")
         out.append("")
-    out += ["## Own and generated work", "", "| Asset | File | Basis | Status |", "|---|---|---|---|"]
+    out += ["## Own and generated work", "", "| Asset | File | Basis | Status |", rule(4)]
     for a in (a for a in assets if a["origin"] != "third_party"):
         where = a.get("path") or ", ".join(a.get("sources", [])) or a.get("source_url", "")
-        out.append(f"| {a['id']} | {cell(where)} | {cell(a['verification']['basis'])} | {a['verification']['status']} |")
+        out.append(f"| {a['id']} | {prose(where)} | {prose(a['verification']['basis'])} | {a['verification']['status']} |")
     out += ["", "## Licences", "", "| Licence | Commercial use | Changes | Redistribution | Attribution | Share alike |",
-            "|---|---|---|---|---|---|"]
+            rule(6)]
     for code in dict.fromkeys(a["license"] for a in assets):
         t = licenses[code]
         out.append(f"| [{t['name']}]({t['url']}) | " + " | ".join(

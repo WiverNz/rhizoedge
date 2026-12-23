@@ -24,7 +24,7 @@
 > one shared sensor; editing a profile does **not** rewrite existing plants;
 > `POST /water` on an actuator-less plant returns **422**, distinguishable from a
 > 409 safety refusal; no threshold crossing of any kind triggers actuation.
-
+>
 > **Extended 2026-08-28 - battery Nodes.**
 > [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) adds a Node that
 > sleeps between samples. M5 gains three issues, M5-019…M5-021, which are
@@ -115,7 +115,7 @@ operator waters by hand
 ### Entities
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-050-01 | CRUD for plants; `auto_watering_enabled` defaults to **false** |
 | F-050-02 | CRUD for profiles; profiles are reusable across plants |
 | F-050-03 | Profile validation **rejects** rather than clamps: `target_min >= target_max`, `dose_ml × max_doses > max_daily_ml`, non-positive intervals, `dose_ml > FIRMWARE_MAX_ML_PER_RUN` |
@@ -125,7 +125,7 @@ operator waters by hand
 ### Analysis
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-050-10 | Moisture trend as a least-squares slope (%VWC/hour) over a configurable window (default 6 h), requiring ≥ 5 valid samples |
 | F-050-11 | Trend returns `None` when there is insufficient or too-sparse data - never a slope computed from two points |
 | F-050-12 | Dry-duration tracked as continuous time below `target_min`, reset by any valid sample at or above it |
@@ -139,7 +139,7 @@ operator waters by hand
 ### Recommendation
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-050-20 | Evaluated per plant on the control tick; result persisted with reasons |
 | F-050-21 | `recommendation ∈ water \| no_water \| blocked` |
 | F-050-22 | Reasons are typed enum values, never prose strings |
@@ -352,7 +352,7 @@ water".
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Insufficient samples for a trend | trend `None`; confidence reduced; recommendation still possible from the latest reading alone |
 | All samples invalid | plant state `SensorFault`; recommendation `blocked` |
 | Profile references a deleted Node | plant surfaced with an error state; no crash |
@@ -488,7 +488,6 @@ provenance discipline visible while it was still cheap to establish, and an
 operator with an unlisted species still has the manual path, which M5-018's tests
 check is unchanged by presets existing. Revisit once real usage shows what people
 actually plant.
-
 
 ## Future work
 

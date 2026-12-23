@@ -15,7 +15,7 @@
 ## Functional requirements
 
 | ID | Requirement | State |
-|---|---|---|
+| --- | --- | --- |
 | F-180-01 | Camera as a standard kind of hardware, added in the interface, not tied to a model; providers simulated, network snapshot, ESP32-S3, USB on the Hub, camera Node | done (USB and camera Node refused as not built) |
 | F-180-02 | One camera for several plants, with a region per plant; the stored picture is the region only | done |
 | F-180-03 | Daily picture at a set time, a picture on demand, an availability check, the latest picture per plant | done |
@@ -31,7 +31,7 @@
 The Hub owns pictures. A provider only answers "give me a still now".
 
 | Option | Integration with the Rust stack | Cost and power | Picture | Notes |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | ESP32-S3 board with a camera, snapshot over local HTTP (`esp32_s3`) | Hub side done (GET to a local URL). The board needs its own firmware: esp-idf camera driver from Rust through `esp-idf-sys`, not yet written | Low; Seeed XIAO ESP32S3 Sense: 5 V, about 140 mA with the camera running, 347 mA peaks (Seeed wiki) | OV5640 2592x1944 (may ship with OV3660 or OV2640) | Good as a dedicated camera Node later; Wi-Fi only on the LAN |
 | USB camera on the Hub (`usb`) | Needs a V4L2/UVC capture crate on Linux; not built | Any UVC webcam; powered by the Hub | Usually 1080p, autofocus on better models | Simplest image quality; ties the camera to the Hub's place |
 | Local IP camera (`http_snapshot`) | Done: most models offer a JPEG snapshot URL | Mains powered | Good | Often cloud-bound by default; must be kept off the internet; credentials by `secret_ref` |
@@ -58,7 +58,7 @@ the Node camera Component and the photo ingest path (M13-046 to M13-055).
 Not ordered; the owner decides.
 
 | Item | Why | Facts read |
-|---|---|---|
+| --- | --- | --- |
 | Seeed XIAO ESP32S3 Sense | Small, cheap camera board, same chip family as the Nodes | OV5640 (or OV3660/OV2640), 8 MB PSRAM, 8 MB flash, 5 V USB-C, about 140 mA streaming, microSD; price not on the wiki |
 | Espressif ESP32-S3-EYE | Reference board | End of life per Espressif; OV2640 1600x1200: not recommended |
 | A second PAR sensor: Apogee SQ-522-SS | Reference-grade full-spectrum PPFD, Modbus RTU on RS-485 like the SEN0641 | 389-692 nm, Modbus RTU over RS-232 or RS-485, USD 625 (Apogee, 2026-12-23); supply and range in its spec sheet, not read |
