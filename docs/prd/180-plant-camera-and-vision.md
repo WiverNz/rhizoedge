@@ -37,9 +37,16 @@ The Hub owns pictures. A provider only answers "give me a still now".
 | Local IP camera (`http_snapshot`) | Done: most models offer a JPEG snapshot URL | Mains powered | Good | Often cloud-bound by default; must be kept off the internet; credentials by `secret_ref` |
 | Dedicated camera Node over MQTT (`camera_node`) | Designed: chunked JPEG over MQTT TLS with a manifest; not built | As the ESP32-S3 | As the board | The long-term secure path (ADR-028) |
 
-Recommendation: start with the simulated provider (done), then one
-XIAO ESP32S3 Sense as a snapshot camera on the bench; move to a camera Node
-before any use outside the trusted bench. Nothing is ordered.
+**Decision 2026-12-23 (ADR-029 §8a):** the planned universal Node is a
+Seeed Studio XIAO ESP32-S3 Sense with its built-in camera, the sensors, the
+pump and the grow-light channels on one board. The camera is a Component of
+the plant's own Node; a separate camera board next to each plant is not
+required. The other providers stay optional. Open for the separate ESP32-S3
+task: a board profile and pin plan (the XIAO has few free pins once the
+camera is in use: pump, two light channels, I2C and RS485 must be checked
+against them), the camera driver through `esp-idf-sys`, capture never during
+a dose, PSRAM and power budget, and the snapshot over MQTT TLS for use
+outside the trusted bench. Nothing is ordered.
 
 ## Hardware proposals
 

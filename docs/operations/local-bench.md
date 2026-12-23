@@ -70,9 +70,13 @@ $C up -d --no-build hub && $T up -d --no-build dashboard
 The pump and lights stay off across a Hub restart; the Node keeps its limits.
 
 - **Hub schema** (`migrations/hub/0001_initial.sql`, one baseline in the
-  prototype): back up first (below), rehearse on a copy, then add the new
-  objects with the `addobjects.py` procedure in the local deployment record,
-  with the Hub stopped.
+  prototype): back up first (below), rehearse on a copy, then, with the Hub
+  stopped, `scripts/addobjects.py /db/hub.sqlite /m/0001_initial.sql` in a
+  `python:3-alpine` container with the volume at `/db` and
+  `migrations/hub` at `/m`. It adds new objects and rebuilds changed tables,
+  keeping every row; `--dry-run` checks without writing.
+- **Dashboard routes**: the dashboard proxies only the API routes listed in
+  `ui/rhizo-ui/Caddyfile`. A new page needs its routes there.
 - **Cloud schema** (`migrations/cloud/0001_initial.sql`): back up, then
   `$C rm -sf postgres cloud-api`, `docker volume rm rhizo-edge_postgres-data`,
   `$C up -d hub`. Restore the dump if the data is wanted.

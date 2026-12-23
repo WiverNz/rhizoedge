@@ -10,5 +10,5 @@
 - [x] Only local http/https addresses, no password in the address; a secret only by name from the environment.
 - [x] Picture on demand, check, daily picture at a set time (once, within six hours), latest picture per plant; each plant's region is cut out and re-encoded without metadata.
 - [x] Camera pictures never queued for the Cloud (test).
-- [ ] A real ESP32-S3 camera: firmware and a bench check.
+- [ ] The XIAO ESP32-S3 Sense as a universal Node with its camera as a Component (ADR-029 §8a): board profile, pin plan, camera driver, capture outside doses; a separate task.
 - [ ] USB capture on a Linux Hub; camera Node over MQTT TLS before use outside the bench.

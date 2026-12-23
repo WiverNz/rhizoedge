@@ -30,6 +30,11 @@
 		method GET
 		path_regexp ^/api/v1/(sync/status|photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|nodes/[a-z0-9-]+/components/plan)$
 	}
+	# Grow lights, plant light targets, cameras and the photo diary (PRD 170, 180).
+	@lighting_read {
+		method GET
+		path_regexp ^/api/v1/(grow-lights(/[A-Za-z0-9_.-]+(/stats)?)?|plants/[A-Za-z0-9_.-]+/(lighting|diary)|energy/tariff|cameras(/[A-Za-z0-9_.-]+)?|photo-settings)$
+	}
 	# The only writes, each from this dashboard's own page on a loopback name.
 	# Anything else keeps the 405 below. The Hub checks every one again: it
 	# enables no pump that is not listed in control.pump_nodes, and sends no
@@ -98,6 +103,14 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+(/image)?)?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|plants/[A-Za-z0-9_.-]+/details|nodes/[a-z0-9-]+/components/(plan(/(apply|rollback|discard))?|[A-Za-z0-9_.-]+/service))$
 	}
+	# Lamp setup, calibration, light targets, tariff, cameras and photo storage.
+	# Only declared grow lights can be switched; the Hub refuses anything else.
+	@lighting_write {
+		method POST PUT DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(grow-lights/[A-Za-z0-9_.-]+(/calibration)?|plants/[A-Za-z0-9_.-]+/lighting|energy/tariff|cameras(/[A-Za-z0-9_.-]+(/(capture|check))?)?|photo-settings)$
+	}
 	# A picture is checked, scaled and stripped of its metadata by the Hub.
 	@picture path /api/v1/photos /api/v1/photos/*/image
 	@not_picture not path /api/v1/photos /api/v1/photos/*/image
@@ -119,9 +132,11 @@
 		import hub @plant_bind
 		import hub @plant_forget
 		import hub @owner_write
+		import hub @lighting_write
 		respond @write 405
 		import hub @read
 		import hub @owner_read
+		import hub @lighting_read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.

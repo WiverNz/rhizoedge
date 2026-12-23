@@ -80,6 +80,18 @@ Node can refuse" stays.
    camera`. **Camera pictures never go to the Cloud or any service.** No
    video, no sound. Retention, a storage limit and backup inclusion are
    settings; manual photos are kept unless the owner says otherwise.
+8a. **A camera is a Component of a Node, not a separate device by rule**
+   (amended 2026-12-23). The planned universal Node is a Seeed Studio XIAO
+   ESP32-S3 Sense: camera, sensors, pump and grow-light channels on one
+   board, so a plant needs no extra camera board. Its camera is declared in
+   the Node's manifest like any Component, the Hub asks the Node for a still
+   (`esp32_s3`, later `camera_node` over MQTT TLS) and stores it as above.
+   A separate camera board, a USB camera on the Hub or an IP camera stay
+   possible, never required. Capture must not disturb the Node's safety work:
+   no picture while a dose runs, lights and pump state unchanged by a
+   capture, and the camera's power and PSRAM use counted in the Node's
+   budget. Full ESP32-S3 support (board profile, pin plan, camera driver) is a
+   separate task.
 9. **AI advice is advisory only and not built.** A future `PlantAnalyzer`
    interface takes a photo series plus sensor history and returns
    observations with confidence; local and external providers are equal
