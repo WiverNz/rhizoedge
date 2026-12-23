@@ -612,7 +612,10 @@ fn an_unplugged_probe_is_absent_in_status_and_null_in_telemetry() {
     let probe = &status.capabilities.sensors[0];
     assert!(!probe.present && !probe.healthy);
     assert_eq!(probe.hardware.evidence, Some(Evidence::Configured));
-    assert_eq!(status.commands.unwrap(), ["water", "calibrate", "tare"]);
+    assert_eq!(
+        status.commands.unwrap(),
+        ["water", "calibrate", "tare", "config.peripherals"]
+    );
 }
 
 #[test]

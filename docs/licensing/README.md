@@ -63,3 +63,10 @@ No tool can tell whether a licence is valid or whether the uploader really was t
   user, but promise no uniqueness. Do a trademark search before selling anything under it.
 - **PicoScope guide:** may be passed on unchanged, only in this repository.
 - **Bench photo:** the owner confirmed on 2026-12-22 that `docs/assets/prototype/bench.jpg` is their own.
+
+## Pictures the owner uploads
+
+Photos uploaded on a Hub (PRD 132) belong to whoever uploaded them. They stay in that Hub's
+database, are never shipped with Rhizo Edge, never enter `assets.json`, and never go to the
+Cloud without consent. They must not be copied into the repository unless their author says
+so and they are registered like any other picture.

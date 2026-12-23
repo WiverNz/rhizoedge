@@ -254,6 +254,10 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Settings => view! { <crate::dashboard::Settings ctx/> }.into_any(),
         Route::Diagrams => view! { <crate::diagram::Overview ctx/> }.into_any(),
         Route::Diagram(id) => view! { <crate::diagram::NodeDiagram id ctx/> }.into_any(),
+        Route::Equipment => view! { <crate::owner::EquipmentList ctx/> }.into_any(),
+        Route::EquipmentItem(id) => view! { <crate::owner::EquipmentEdit id ctx/> }.into_any(),
+        Route::Model(id) => view! { <crate::owner::ModelEdit id ctx/> }.into_any(),
+        Route::NodeConfig(id) => view! { <crate::owner::NodeConfigPage id ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }
@@ -788,7 +792,8 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                             {p.name.is_some().then(|| view! { <small>{bounded(&p.id)}</small> })}</td>
                         <td data-label=t("type")>{coded("h_class", &p.class)}<small>{p.kind_names()}</small></td>
                         <td data-label=t("h_model")>{p.hardware()}</td>
-                        <td data-label=t("status")>{part_badge(p)}<small>{coded("h_ev", &p.evidence)}</small></td>
+                        <td data-label=t("status")>{part_badge(p)}<small>{coded("h_ev", &p.evidence)}</small>
+                            {(!p.in_service).then(|| view! { <b class="badge late">{t("o_out_of_service")}</b> })}</td>
                         <td data-label=t("latest")>{now}{(!p.latest.is_empty()).then(|| view! { <small>{stamp(ctx, time)}</small> })}</td>
                     </tr>
                 }
@@ -841,7 +846,11 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
         </Show>
         {overview}
         <Show when=move || known.get()>
-            <section class="panel block components"><h2>{t("h_components")}</h2>{components}</section>
+            <section class="panel block components"><h2>{t("h_components")}
+                <a class="button details" href=move || Route::NodeConfig(id.get_value()).href()>{t("o_change_config")}</a>
+                <a class="button details" href=Route::EquipmentItem("new".into()).href()
+                    on:click=move |_| crate::owner::prefill(json!({"node_id": id.get_value()}))>{t("o_add_equipment")}</a>
+            </h2>{components}</section>
             <section class="panel block settings">
                 <h2>{t("h_settings")}</h2>
                 <Rename path=format!("/nodes/{}", id.get_value()) id=id.get_value() saved done=move |()| live.reload()/>

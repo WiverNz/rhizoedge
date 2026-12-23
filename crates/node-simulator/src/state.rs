@@ -241,6 +241,9 @@ pub struct PersistentState {
     pub boot_count: u64,
     /// The configuration version currently applied.
     pub applied_config_version: Option<u32>,
+    /// Monitoring-only peripherals the Hub last set; none means the command line.
+    #[serde(default)]
+    pub peripherals: Option<rhizo_mqtt_contract::payload::PeripheralConfig>,
     /// What the pump did in the last 24 observed hours, against the
     /// compile-time daily limits. A stored state without it reads as used up.
     #[serde(default = "DailyUsage::spent")]

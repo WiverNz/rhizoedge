@@ -4,6 +4,8 @@ pub mod annotations;
 pub mod audit;
 pub mod bindings;
 pub mod catalog;
+pub mod components;
+pub mod custom;
 pub mod hardware;
 pub mod health;
 pub mod intents;
@@ -15,6 +17,9 @@ pub mod node_config;
 pub mod nodes;
 pub mod offline_policy;
 pub mod overview;
+#[cfg(test)]
+mod owner_tests;
+pub mod photos;
 pub mod plants;
 pub mod presets;
 pub mod profiles;

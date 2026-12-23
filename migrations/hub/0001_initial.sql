@@ -361,3 +361,132 @@ CREATE TABLE telemetry_storage (
     quarter_from INTEGER NOT NULL DEFAULT 0
 );
 INSERT INTO telemetry_storage(singleton) VALUES(1);
+
+-- What the owner adds about plants and hardware (PRD 132). Kept apart from the
+-- built-in catalogs, which come with the program and change with an update:
+-- nothing here is written by an update, and nothing here changes a catalog.
+
+-- Pictures the owner took. The bytes are in `photo_data`, so a copy of this
+-- database is a copy of the pictures. Each was decoded and encoded again on
+-- upload, which leaves out EXIF, GPS and every other piece of metadata.
+-- `cloud_allowed` stays 0 until the owner agrees; nothing sends a picture today.
+CREATE TABLE photos (
+    photo_id TEXT PRIMARY KEY,
+    subject_kind TEXT NOT NULL CHECK (subject_kind IN ('plant', 'species', 'hardware_model', 'equipment')),
+    subject_id TEXT NOT NULL,
+    taken_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    caption TEXT,
+    cloud_allowed INTEGER NOT NULL DEFAULT 0 CHECK (cloud_allowed IN (0, 1))
+);
+CREATE INDEX idx_photos_subject ON photos(subject_kind, subject_id, taken_at DESC);
+CREATE TABLE photo_data (
+    photo_id TEXT NOT NULL REFERENCES photos(photo_id) ON DELETE CASCADE,
+    variant TEXT NOT NULL CHECK (variant IN ('full', 'thumb')),
+    bytes BLOB NOT NULL,
+    PRIMARY KEY (photo_id, variant)
+) WITHOUT ROWID;
+-- Species the owner described, offered next to the built-in plant catalog.
+CREATE TABLE user_species (
+    species_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    scientific_name TEXT,
+    description TEXT,
+    photo_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+);
+-- What a plant row does not hold: a description, the owner's species and the
+-- picture on its card. A missing row means none of them.
+CREATE TABLE plant_details (
+    plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id),
+    description TEXT,
+    user_species_id TEXT REFERENCES user_species(species_id),
+    cover_photo_id TEXT,
+    updated_at INTEGER NOT NULL
+);
+-- Models of hardware the owner added. A model never makes a driver: `driver_model`
+-- only links it to a model of the built-in catalog that has one.
+CREATE TABLE hardware_models (
+    model_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    category TEXT NOT NULL,
+    manufacturer TEXT,
+    model TEXT,
+    description TEXT,
+    specs_json TEXT NOT NULL DEFAULT '{}' CHECK (json_type(specs_json) = 'object'),
+    interfaces_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(interfaces_json) = 'array'),
+    doc_url TEXT,
+    driver_model TEXT,
+    photo_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+);
+-- Pieces of hardware the owner registered by hand: a lamp, a tank, a pot. Where
+-- it stands is not how it is wired: `connection_json` is only what the owner
+-- said about wiring, and empty means nothing was said.
+CREATE TABLE equipment (
+    equipment_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    category TEXT NOT NULL,
+    catalog_id TEXT,
+    model_id TEXT REFERENCES hardware_models(model_id),
+    manufacturer TEXT,
+    model TEXT,
+    specs_json TEXT NOT NULL DEFAULT '{}' CHECK (json_type(specs_json) = 'object'),
+    notes TEXT,
+    location TEXT,
+    at_hub INTEGER NOT NULL DEFAULT 0 CHECK (at_hub IN (0, 1)),
+    node_id TEXT,
+    connection_json TEXT CHECK (connection_json IS NULL OR json_type(connection_json) = 'object'),
+    plan_state TEXT NOT NULL DEFAULT 'installed' CHECK (plan_state IN ('installed', 'planned')),
+    photo_id TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_equipment_node ON equipment(node_id);
+CREATE TABLE equipment_plants (
+    equipment_id TEXT NOT NULL REFERENCES equipment(equipment_id) ON DELETE CASCADE,
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id),
+    PRIMARY KEY (equipment_id, plant_id)
+) WITHOUT ROWID;
+-- Where the owner put things on the diagram of a Node, and the categories they
+-- hid. A Bench Wiring drawing never writes here, so a new drawing keeps it.
+CREATE TABLE diagram_layouts (
+    node_id TEXT PRIMARY KEY,
+    layout_json TEXT NOT NULL CHECK (json_type(layout_json) = 'object'),
+    updated_at INTEGER NOT NULL
+);
+-- A Component out of service (M13-032): no faults and no use for control while
+-- the row exists. Watering that needs it is refused as if it were missing.
+CREATE TABLE component_service (
+    node_id TEXT NOT NULL,
+    component_id TEXT NOT NULL,
+    since INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    note TEXT,
+    PRIMARY KEY (node_id, component_id)
+) WITHOUT ROWID;
+-- The Component setup the owner wants on a Node, what the Node last confirmed,
+-- and the one before it to go back to. `sent_version` is the `config_version`
+-- that carried it; applied only when the Node reports that version.
+CREATE TABLE node_component_plans (
+    node_id TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    desired_json TEXT NOT NULL CHECK (json_type(desired_json) = 'object'),
+    desired_at INTEGER NOT NULL,
+    sent_version INTEGER,
+    sent_json TEXT,
+    sent_at INTEGER,
+    applied_json TEXT,
+    applied_at INTEGER,
+    previous_json TEXT,
+    problem TEXT
+);

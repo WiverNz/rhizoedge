@@ -138,7 +138,9 @@ revision of a board is never guessed.
 | Another model | The same. "Replace" on the plant page keeps the role and offers only sensors of the same kind |
 | Several equal sensors | Each has its own ID, for example `soil-1`. Give each a name |
 | One Node, several plants | Assign its sensors to different plants. A pump has one plant |
-| Switch a Component off for a while | Not possible yet (M13-032). Remove it from the plant, and assign it again later |
+| Switch a Component off for a while | A sensor: "In service" on the Node configuration page (M13-032). Its bindings stay; watering that needs it is refused |
+| Several pieces of hardware near a Node | Devices > Hardware. Placement only, until a connection is given ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)) |
+| A monitoring sensor without USB | Node configuration page, if the Node lists `config.peripherals`; otherwise it shows the `provision` lines |
 
 ## Versions and compatibility
 

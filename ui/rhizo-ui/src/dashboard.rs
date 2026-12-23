@@ -828,6 +828,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 {below(Route::Hub, "h_hub")}
                 {below(Route::Nodes, "h_nodes")}
                 {below(Route::Diagrams, "d_diagram")}
+                {below(Route::Equipment, "o_equipment")}
                 {below(Route::Catalog, "c_title")}
                 {below(Route::Firmware, "firmware")}
             </nav>

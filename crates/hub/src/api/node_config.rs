@@ -114,6 +114,8 @@ impl ConfigBody {
                 sensor_warmup_ms: power.sensor_warmup_ms,
                 awake_budget_seconds: power.awake_budget_seconds,
             }),
+            // A full configuration from a person leaves the peripherals alone.
+            peripherals: None,
         }
     }
 }

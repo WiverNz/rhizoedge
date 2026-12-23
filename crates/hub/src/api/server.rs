@@ -1,9 +1,10 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, activity, annotations, audit, bindings, catalog, hardware, health, intents, lights,
-    measurement_policies, moisture_reference, names, node_config, nodes, offline_policy, overview,
-    plants, presets, profiles, recommendation, series, storage, sync, watering, wiring,
+    ApiState, activity, annotations, audit, bindings, catalog, components, custom, hardware,
+    health, intents, lights, measurement_policies, moisture_reference, names, node_config, nodes,
+    offline_policy, overview, photos, plants, presets, profiles, recommendation, series, storage,
+    sync, watering, wiring,
 };
 use axum::{
     Router,
@@ -85,6 +86,101 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 .layer(DefaultBodyLimit::max(wiring::MAX_PICTURE)),
         )
         .route("/api/v1/nodes/{id}/commands", get(hardware::commands))
+        // ------------------------------------------- owner's own (PRD 132)
+        .route(
+            "/api/v1/photos",
+            get(photos::list)
+                .post(photos::upload)
+                .layer(DefaultBodyLimit::max(photos::MAX_UPLOAD))
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/photos/{id}",
+            patch(photos::patch)
+                .delete(photos::delete)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/photos/{id}/image",
+            put(photos::replace)
+                .layer(DefaultBodyLimit::max(photos::MAX_UPLOAD))
+                .options(annotations::preflight),
+        )
+        .route("/api/v1/photos/{id}/{variant}", get(photos::file))
+        .route(
+            "/api/v1/species",
+            get(custom::list_species)
+                .post(custom::create_species)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/species/{id}",
+            get(custom::get_species)
+                .patch(custom::patch_species)
+                .delete(custom::delete_species)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/plants/{id}/details",
+            patch(custom::patch_plant_details).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/hardware/models",
+            get(custom::list_models)
+                .post(custom::create_model)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/hardware/models/{id}",
+            get(custom::get_model)
+                .put(custom::put_model)
+                .delete(custom::delete_model)
+                .options(annotations::preflight),
+        )
+        .route("/api/v1/equipment/categories", get(custom::categories))
+        .route(
+            "/api/v1/equipment",
+            get(custom::list_equipment)
+                .post(custom::create_equipment)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/equipment/{id}",
+            get(custom::get_equipment)
+                .put(custom::put_equipment)
+                .delete(custom::delete_equipment)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/hardware/nodes/{id}/layout",
+            get(custom::get_layout)
+                .put(custom::put_layout)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan",
+            get(components::get)
+                .put(components::put)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/apply",
+            post(components::apply).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/rollback",
+            post(components::rollback).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/discard",
+            post(components::discard).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/{component_id}/service",
+            put(components::take_out)
+                .delete(components::put_back)
+                .options(annotations::preflight),
+        )
         .route("/api/v1/activity", get(activity::list))
         .route("/api/v1/audit", get(audit::list));
     // Requests that act once per call. A repeated key answers from storage.

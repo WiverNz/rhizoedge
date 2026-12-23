@@ -24,6 +24,12 @@
 		method GET
 		path_regexp ^/api/v1/(event-types|storage|activity|hub(/status)?|hardware/(catalog(/[A-Za-z0-9_.-]+)?|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets(/[a-z0-9-]+)?)$
 	}
+	# What the owner added by hand (PRD 132): pictures, own species and models,
+	# hardware, the arrangement on the diagram and the Component setup.
+	@owner_read {
+		method GET
+		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|nodes/[a-z0-9-]+/components/plan)$
+	}
 	# The only writes, each from this dashboard's own page on a loopback name.
 	# Anything else keeps the 405 below. The Hub checks every one again: it
 	# enables no pump that is not listed in control.pump_nodes, and sends no
@@ -86,10 +92,22 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/plants/[A-Za-z0-9_.-]+/(moisture-reference|bindings/(sensors/[A-Za-z0-9-]+|actuator))$
 	}
+	@owner_write {
+		method POST PUT PATCH DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+(/image)?)?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|plants/[A-Za-z0-9_.-]+/details|nodes/[a-z0-9-]+/components/(plan(/(apply|rollback|discard))?|[A-Za-z0-9_.-]+/service))$
+	}
+	# A picture is checked, scaled and stripped of its metadata by the Hub.
+	@picture path /api/v1/photos /api/v1/photos/*/image
+	@not_picture not path /api/v1/photos /api/v1/photos/*/image
 	@write not method GET HEAD
 	route {
-		request_body {
-			max_size 16KB
+		request_body @picture {
+			max_size 15MB
+		}
+		request_body @not_picture {
+			max_size 64KB
 		}
 		import hub @add
 		import hub @edit
@@ -100,8 +118,10 @@
 		import hub @plant_edit
 		import hub @plant_bind
 		import hub @plant_forget
+		import hub @owner_write
 		respond @write 405
 		import hub @read
+		import hub @owner_read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.

@@ -29,6 +29,13 @@ pub enum Route {
     /// Every Node with its Components, and the diagram of one Node.
     Diagrams,
     Diagram(String),
+    /// Hardware registered by hand, one piece, or a new one.
+    Equipment,
+    EquipmentItem(String),
+    /// The owner's own hardware model, or a new one.
+    Model(String),
+    /// The Component setup of a Node.
+    NodeConfig(String),
 }
 
 impl Route {
@@ -51,6 +58,14 @@ impl Route {
             ["hardware"] => Self::Hub,
             ["hardware", "firmware"] => Self::Firmware,
             ["hardware", "diagram"] => Self::Diagrams,
+            ["hardware", "equipment"] => Self::Equipment,
+            ["hardware", "equipment", item] if id(item).is_some() => {
+                Self::EquipmentItem(item.into())
+            }
+            ["hardware", "models", model] if id(model).is_some() => Self::Model(model.into()),
+            ["hardware", "nodes", node, "config"] if id(node).is_some() => {
+                Self::NodeConfig(node.into())
+            }
             ["hardware", "catalog", entry] if id(entry).is_some() => Self::Hardware(entry.into()),
             ["hardware", "catalog", ..] => Self::Catalog,
             ["hardware", "nodes", node, "diagram"] if id(node).is_some() => {
@@ -82,6 +97,10 @@ impl Route {
             Self::Firmware => "#/hardware/firmware".into(),
             Self::Diagrams => "#/hardware/diagram".into(),
             Self::Diagram(node) => format!("#/hardware/nodes/{node}/diagram"),
+            Self::Equipment => "#/hardware/equipment".into(),
+            Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
+            Self::Model(id) => format!("#/hardware/models/{id}"),
+            Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
             Self::Node(node) => format!("#/hardware/nodes/{node}"),
             Self::Component(node, part) => format!("#/hardware/nodes/{node}/components/{part}"),
         }
@@ -95,12 +114,16 @@ impl Route {
             Self::Telemetry | Self::Plants | Self::Activity | Self::Settings => {
                 return (self.clone(), None);
             }
-            Self::Hardware(_) => Self::Catalog,
-            Self::Node(_) | Self::Component(..) => Self::Nodes,
+            Self::Hardware(_) | Self::Model(_) => Self::Catalog,
+            Self::Node(_) | Self::Component(..) | Self::NodeConfig(_) => Self::Nodes,
+            Self::EquipmentItem(_) => Self::Equipment,
             Self::Diagram(_) => Self::Diagrams,
-            Self::Hub | Self::Nodes | Self::Firmware | Self::Diagrams | Self::Catalog => {
-                self.clone()
-            }
+            Self::Hub
+            | Self::Nodes
+            | Self::Firmware
+            | Self::Diagrams
+            | Self::Catalog
+            | Self::Equipment => self.clone(),
         };
         (Self::Hub, Some(below))
     }
@@ -315,12 +338,18 @@ pub struct Part {
     pub actions: Vec<Action>,
     #[serde(default)]
     pub plants: Vec<Plant>,
+    /// False while the owner has taken it out of service (M13-032).
+    #[serde(default = "in_service")]
+    pub in_service: bool,
     /// The three below are only in the answer for one Node.
     #[serde(default)]
     pub latest: Vec<Latest>,
     pub run: Option<Run>,
     #[serde(default)]
     pub blocked: Vec<Block>,
+}
+fn in_service() -> bool {
+    true
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Plant {

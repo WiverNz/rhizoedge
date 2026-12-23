@@ -40,6 +40,9 @@ clap = { workspace = true }
 figment = { workspace = true }
 # Already in the tree through axum. Streams the CSV export page by page.
 futures-util = { version = "0.3.34", default-features = false }
+# Photos of plants and hardware: decode, check, scale and re-encode, which also
+# drops EXIF and GPS. Only these formats, no SIMD or threads.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 prometheus = { workspace = true }
 rhizo-domain = { path = "../domain" }
 rhizo-cloud-client = { path = "../cloud-client" }
@@ -51,6 +54,8 @@ rhizo-wiring = { path = "../wiring" }
 rumqttc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# Already in the tree through sqlx. The checksum of a stored photo.
+sha2 = "0.10"
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

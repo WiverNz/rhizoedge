@@ -1,6 +1,6 @@
 # Issue M13-032 - Switch a Component off for a while
 
-> **Execution scope, 2026-12-22:** **PLANNED.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-23:** **DONE for sensors** (Hub, API, UI). Pumps and lights cannot be taken out of service. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 131](../../prd/131-node-management.md) · **Depends on:** M13-021
 
@@ -35,8 +35,8 @@ one (SAFETY-017). A pump out of service accepts only a stop.
 
 ## Acceptance criteria
 
-- [ ] A plant whose control or required sensor is out of service is not watered.
-- [ ] Back in service, its role and name are as before.
+- [x] A plant whose control or required sensor is out of service is not watered. A control sensor blocks automatic watering; a manual dose ignores moisture by design, and a required leak or tank sensor blocks it (`owner_tests`).
+- [x] Back in service, its role and name are as before.
 
 ## Verification
 

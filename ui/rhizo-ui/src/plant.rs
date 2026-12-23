@@ -11,6 +11,9 @@ pub struct PlantPage {
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct PlantInfo {
     pub plant_id: String,
+    /// The owner's own picture for its card (PRD 132).
+    #[serde(default)]
+    pub cover_photo_id: Option<String>,
     pub name: String,
     pub species: Option<String>,
     pub state: Option<String>,

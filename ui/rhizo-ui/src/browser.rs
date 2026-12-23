@@ -140,6 +140,59 @@ pub async fn write_once(
     }
 }
 
+/// A JSON change whose answer the page needs, such as a new id.
+pub async fn send_json(
+    method: Method,
+    path: &str,
+    body: Option<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    let url = format!("{HUB}/api/v1{path}");
+    let request = gloo_net::http::RequestBuilder::new(&url).method(method);
+    let request = match body {
+        Some(body) => request.json(&body),
+        None => request.build(),
+    }
+    .map_err(|_| t("send").to_owned())?;
+    let Ok(response) = request.send().await else {
+        return Err(connection_error().await);
+    };
+    let response = accept(response).await.map_err(Failure::text)?;
+    if response.status() == 204 {
+        return Ok(serde_json::Value::Null);
+    }
+    response.json().await.map_err(|_| t("malformed").to_owned())
+}
+
+/// Sends a picture as it is. The Hub checks it and removes its metadata.
+pub async fn upload(
+    method: Method,
+    path: &str,
+    file: web_sys::File,
+) -> Result<serde_json::Value, String> {
+    if file.size() > 15.0 * 1024.0 * 1024.0 {
+        return Err(t("o_too_large").into());
+    }
+    let url = format!("{HUB}/api/v1{path}");
+    let kind = file.type_();
+    let request = gloo_net::http::RequestBuilder::new(&url)
+        .method(method)
+        .header(
+            "Content-Type",
+            if kind.is_empty() {
+                "application/octet-stream"
+            } else {
+                &kind
+            },
+        )
+        .body(wasm_bindgen::JsValue::from(file))
+        .map_err(|_| t("send").to_owned())?;
+    let Ok(response) = request.send().await else {
+        return Err(connection_error().await);
+    };
+    let response = accept(response).await.map_err(Failure::text)?;
+    response.json().await.map_err(|_| t("malformed").to_owned())
+}
+
 /// Empty where the browser offers none. Hub then chooses the id.
 pub fn random_id() -> String {
     window()

@@ -516,6 +516,28 @@ GET /api/v1/sync/quarantined?limit=
 GET /api/v1/quarantined-messages?limit=
 ```
 
+### 2.8a What the owner adds (PRD 132)
+
+```text
+GET    /api/v1/photos?subject_kind=&subject_id=        POST (raw image body, up to 15 MB)
+PATCH  /api/v1/photos/{id}        DELETE /api/v1/photos/{id}
+PUT    /api/v1/photos/{id}/image  GET    /api/v1/photos/{id}/full|thumb
+GET|POST /api/v1/species          GET|PATCH|DELETE /api/v1/species/{id}
+PATCH  /api/v1/plants/{id}/details
+GET|POST /api/v1/hardware/models  GET|PUT|DELETE /api/v1/hardware/models/{id}
+GET    /api/v1/equipment/categories
+GET|POST /api/v1/equipment        GET|PUT|DELETE /api/v1/equipment/{id}
+GET|PUT  /api/v1/hardware/nodes/{id}/layout
+GET|PUT  /api/v1/nodes/{id}/components/plan
+POST   /api/v1/nodes/{id}/components/plan/apply|rollback|discard
+PUT|DELETE /api/v1/nodes/{id}/components/{component_id}/service
+```
+
+A photo upload is recorded in the change log by its size only. `apply` refuses
+a plan with errors (422) and publishes nothing; it sends only monitoring
+peripherals, to a Node that lists `config.peripherals`, with the pump off.
+Only sensors can be taken out of service.
+
 ### 2.9 CORS
 
 Disabled by default. `RHIZO_HUB__API__CORS_ALLOWED_ORIGINS` enables specific

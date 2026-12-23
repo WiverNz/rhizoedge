@@ -803,6 +803,20 @@ hiding in the sleep state indefinitely.
 | `power.wake_interval_seconds` | integer | 30 - 86400 |
 | `power.sensor_warmup_ms` | integer | 0 - 60000 |
 | `power.awake_budget_seconds` | integer | 5 - 300 |
+| `peripherals.sht45`, `peripherals.veml7700` | boolean, optional | fitted or not |
+| `peripherals.par` | integer, optional | SEN0641 Modbus address 1 - 247, 0 for none |
+| `peripherals.oled` | integer, optional | SH1106 address 0x3C or 0x3D, 0 for none |
+
+#### Peripherals - normative
+
+The `peripherals` block is **optional** and an absent block or field changes
+nothing: the Node keeps what was provisioned over USB. It names only
+monitoring-only parts that cannot move water or light. A Node applies it only
+if it lists `config.peripherals` in `commands` (§5.5); any other Node ignores it
+(§9). It checks the result as USB provisioning does, for example a PAR address
+used by a soil probe, and rejects the whole configuration on a conflict.
+Pumps, lights, soil probes and the inversion of tank and leak inputs are never
+set this way ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)).
 
 #### Power - normative
 
@@ -1703,6 +1717,11 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-23 - monitoring peripherals in `node.config` (PRD 132).** Additive; no version bump.
+
+*Added:* the optional `peripherals` block (§5.7) and the `commands` entry
+`config.peripherals` (§5.5). The simulator applies it; no firmware image does yet.
 
 **2026-12-22 - limits of the Node (M14-016, M13-031).** Additive; no version bump.
 

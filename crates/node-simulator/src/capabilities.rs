@@ -70,6 +70,31 @@ impl SensorSpec {
     }
 }
 
+/// The sensor of a monitoring-only group that `node.config` may switch.
+#[must_use]
+pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
+    let (id, at, kinds) = match group {
+        SensorGroup::Air => (
+            "air-0",
+            "air",
+            vec![
+                MeasurementKind::AmbientTemperature,
+                MeasurementKind::AmbientHumidity,
+            ],
+        ),
+        SensorGroup::Lux => ("lux-0", "canopy", vec![MeasurementKind::Illuminance]),
+        SensorGroup::Par => ("par-0", "canopy", vec![MeasurementKind::Ppfd]),
+        _ => return None,
+    };
+    Some(SensorSpec {
+        sensor_id: local_id(id),
+        point: point(at),
+        group,
+        kinds,
+        calibrated: None,
+    })
+}
+
 /// The Node's declared capabilities.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Capabilities {
@@ -94,6 +119,22 @@ fn battery_sensor() -> SensorSpec {
 }
 
 impl Capabilities {
+    /// Fits or removes a monitoring-only sensor, as `node.config` asks
+    /// (PRD 132). Any other group stays as the command line made it. Returns
+    /// whether anything changed.
+    pub fn set_monitoring(&mut self, group: SensorGroup, on: bool) -> bool {
+        let Some(spec) = monitoring_spec(group) else {
+            return false;
+        };
+        let has = self.sensors.iter().any(|s| s.group == group);
+        match (has, on) {
+            (false, true) => self.sensors.push(spec),
+            (true, false) => self.sensors.retain(|s| s.group != group),
+            _ => return false,
+        }
+        true
+    }
+
     /// Derives capabilities from `--sensors` and `--actuators`.
     ///
     /// The soil probe becomes **two** declared sensors. One assembly, but its
@@ -143,30 +184,9 @@ impl Capabilities {
                     kinds: vec![MeasurementKind::TankLevel],
                     calibrated: None,
                 }),
-                SensorGroup::Air => sensors.push(SensorSpec {
-                    sensor_id: local_id("air-0"),
-                    point: point("air"),
-                    group: SensorGroup::Air,
-                    kinds: vec![
-                        MeasurementKind::AmbientTemperature,
-                        MeasurementKind::AmbientHumidity,
-                    ],
-                    calibrated: None,
-                }),
-                SensorGroup::Lux => sensors.push(SensorSpec {
-                    sensor_id: local_id("lux-0"),
-                    point: point("canopy"),
-                    group: SensorGroup::Lux,
-                    kinds: vec![MeasurementKind::Illuminance],
-                    calibrated: None,
-                }),
-                SensorGroup::Par => sensors.push(SensorSpec {
-                    sensor_id: local_id("par-0"),
-                    point: point("canopy"),
-                    group: SensorGroup::Par,
-                    kinds: vec![MeasurementKind::Ppfd],
-                    calibrated: None,
-                }),
+                SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par => {
+                    sensors.extend(monitoring_spec(*group));
+                }
                 SensorGroup::TankHigh => sensors.push(SensorSpec {
                     sensor_id: local_id("tank-high-0"),
                     point: point("reservoir"),

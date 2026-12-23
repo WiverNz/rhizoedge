@@ -261,6 +261,7 @@ impl Node {
         // reboots does not silently regress to its command-line defaults and
         // then accept a republished retained config it had already applied.
         config.applied_version = store.state().applied_config_version;
+        let peripherals = store.state().peripherals;
         let boot_fault = store.fault().map(|fault| {
             tracing::error!(
                 reason = %fault.reason,
@@ -350,6 +351,10 @@ impl Node {
                     reason: "policy_invalid".to_owned(),
                 },
             );
+        }
+        // Peripherals the Hub set survive a restart, as they do in NVS.
+        if let Some(p) = peripherals {
+            node.apply_peripherals(p);
         }
         node
     }
@@ -527,6 +532,22 @@ impl Node {
     #[must_use]
     pub const fn capabilities(&self) -> &Capabilities {
         &self.capabilities
+    }
+
+    /// Switches the monitoring-only sensors `node.config` names (PRD 132). An
+    /// absent field keeps what the Node has; the display is not simulated.
+    fn apply_peripherals(&mut self, p: rhizo_mqtt_contract::payload::PeripheralConfig) {
+        for (group, on) in [
+            (SensorGroup::Air, p.sht45),
+            (SensorGroup::Lux, p.veml7700),
+            (SensorGroup::Par, p.par.map(|a| a != 0)),
+        ] {
+            if let Some(on) = on
+                && self.capabilities.set_monitoring(group, on)
+            {
+                tracing::info!(group = %group, on, "peripheral switched by configuration");
+            }
+        }
     }
 
     /// The simulated world, for the control API and the fault injector.
@@ -1391,6 +1412,15 @@ impl Node {
                 // Node's sleep. That is not hypothetical: it is exactly what a
                 // broker holding a pre-ADR-018 retained `node.config` does on
                 // the Node's very first subscribe.
+                if let Some(peripherals) = envelope.data.peripherals {
+                    self.apply_peripherals(peripherals);
+                    if let Err(e) = self
+                        .store
+                        .mutate(|state| state.peripherals = Some(peripherals))
+                    {
+                        tracing::error!(error = %e, "could not persist the peripherals");
+                    }
+                }
                 if let Some(power) = envelope.data.power {
                     self.power.reconfigure(
                         power.mode,
@@ -1926,6 +1956,8 @@ impl Node {
         {
             commands.push("tare".to_owned());
         }
+        // Monitoring-only peripherals can be switched by `node.config`.
+        commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
         let manifest = !self.no_manifest;
         if !manifest {
             for sensor in &mut capabilities.sensors {
@@ -2077,6 +2109,7 @@ mod tests {
                 tank: TankConfig { min_percent: 15.0 },
                 sensors: SensorConfig::default(),
                 power: None,
+                peripherals: None,
             })
             .unwrap(),
         )
@@ -2265,6 +2298,42 @@ mod tests {
     }
 
     // ------------------------------------------------------------- config
+
+    /// A `peripherals` block fits or removes monitoring-only sensors, and a
+    /// restart keeps them, as NVS would (PRD 132).
+    #[test]
+    fn peripherals_from_the_hub_are_fitted_and_survive_a_restart() {
+        let state = crate::testutil::scratch_state_file();
+        let path = state.display().to_string();
+        let args = ["--state-file", path.as_str(), "--sensors", "soil"];
+        let ids = |node: &Node| -> Vec<String> {
+            node.capabilities()
+                .sensors()
+                .iter()
+                .map(|s| s.sensor_id.as_str().to_owned())
+                .collect()
+        };
+        {
+            let mut node = connected(&args);
+            assert!(!ids(&node).contains(&"air-0".to_owned()));
+            let mut config: serde_json::Value =
+                serde_json::from_slice(&config_payload("node-01", 9, 60)).unwrap();
+            config["data"]["peripherals"] = serde_json::json!({"sht45": true, "par": 0});
+            let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+            let status = decode(&published[0]).data;
+            assert_eq!(status.applied_config_version, Some(9));
+            assert!(
+                status
+                    .commands
+                    .unwrap()
+                    .contains(&rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned())
+            );
+            assert!(ids(&node).contains(&"air-0".to_owned()));
+        }
+        let restarted = connected(&args);
+        assert!(ids(&restarted).contains(&"air-0".to_owned()));
+        assert!(!ids(&restarted).contains(&"par-0".to_owned()));
+    }
 
     #[test]
     fn a_valid_config_is_applied_echoed_and_changes_behaviour() {

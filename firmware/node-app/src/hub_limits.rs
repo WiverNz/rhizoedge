@@ -94,6 +94,7 @@ mod tests {
                 sensor_warmup_ms: None,
                 awake_budget_seconds: None,
             }),
+            peripherals: None,
         }
     }
 

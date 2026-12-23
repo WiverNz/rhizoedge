@@ -20,7 +20,8 @@
 
 use chrono::{DateTime, Utc};
 use rhizo_mqtt_contract::payload::{
-    ConfigError, HubTime, NodeConfig, PowerConfig, PowerMode, PumpConfig, SensorConfig, TankConfig,
+    ConfigError, HubTime, NodeConfig, PeripheralConfig, PowerConfig, PowerMode, PumpConfig,
+    SensorConfig, TankConfig,
 };
 use rhizo_mqtt_contract::safety::{FIRMWARE_MAX_DAILY_ML, FIRMWARE_MAX_ML_PER_RUN};
 use rhizo_mqtt_contract::{Envelope, MessageId, MessageKind, Topic, UtcMillis};
@@ -58,6 +59,7 @@ impl ConfigRejection {
             Self::Contract(ConfigError::WakeInterval) => "wake_interval",
             Self::Contract(ConfigError::SensorWarmup) => "sensor_warmup",
             Self::Contract(ConfigError::AwakeBudget) => "awake_budget",
+            Self::Contract(ConfigError::Peripherals) => "peripherals",
             Self::CarriesSafetyLimit => "config_carries_safety_limit",
             Self::AboveFirmwareLimit { .. } => "above_firmware_limit",
         }
@@ -111,6 +113,8 @@ pub struct DesiredConfig {
     pub sensors: SensorConfig,
     /// Power behaviour. Absent means always-on.
     pub power: Option<PowerConfig>,
+    /// Monitoring-only peripherals. Absent changes nothing on the Node.
+    pub peripherals: Option<PeripheralConfig>,
 }
 
 /// Validates a desired configuration against the contract and the hard limits.
@@ -126,6 +130,7 @@ pub fn validate(desired: &DesiredConfig, version: u32) -> Result<NodeConfig, Con
         tank: desired.tank,
         sensors: desired.sensors,
         power: desired.power,
+        peripherals: desired.peripherals,
     };
     config.validate().map_err(ConfigRejection::Contract)?;
     // A pump calibration is not a safety limit, but a *rate* that would make one
@@ -304,6 +309,30 @@ pub async fn set_interval(
     Ok(Ok(version))
 }
 
+/// Switches monitoring-only peripherals (PRD 132), and leaves the pump
+/// disabled for the reason given at [`set_power`].
+///
+/// # Errors
+/// As [`set_power`].
+pub async fn set_peripherals(
+    commander: &Commander,
+    node_id: &str,
+    peripherals: PeripheralConfig,
+    now: DateTime<Utc>,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
+    let version = next_version(commander.db(), node_id).await?;
+    let row = stored(commander.db(), node_id).await?;
+    let config = NodeConfig {
+        peripherals: Some(peripherals),
+        ..pump_off_config(&row, version)
+    };
+    if let Err(e) = config.validate() {
+        return Ok(Err(ConfigRejection::Contract(e)));
+    }
+    publish(commander, node_id, &config, now).await?;
+    Ok(Ok(version))
+}
+
 /// The row [`pump_off_config`] reads.
 async fn stored(db: &HubDb, node_id: &str) -> Result<sqlx::sqlite::SqliteRow, HubError> {
     sqlx::query(
@@ -342,6 +371,7 @@ fn pump_off_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> NodeConfig {
             sensor_warmup_ms: None,
             awake_budget_seconds: None,
         }),
+        peripherals: None,
     }
 }
 
@@ -431,6 +461,7 @@ mod tests {
 
     fn desired() -> DesiredConfig {
         DesiredConfig {
+            peripherals: None,
             telemetry_interval_seconds: 300,
             pump: PumpConfig {
                 ml_per_second: 8.2,

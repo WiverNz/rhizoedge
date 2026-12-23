@@ -139,6 +139,7 @@ One PRD per milestone, and one more for Node management.
 | [120](prd/120-rust-ui.md) | M12 | Rust UI |
 | [130](prd/130-multi-plant-home.md) | M13 | Multi-plant home system |
 | [131](prd/131-node-management.md) | M13 | Node management: Hub page, manifest, remote actions, wireframes |
+| [132](prd/132-owner-added-plants-and-hardware.md) | M13 | Own plants, photos, hardware, diagram arrangement, Node setup |
 | [140](prd/140-field-readiness.md) | M14 | Field readiness architecture |
 | [150](prd/150-per-plant-adaptive-water-model.md) | M15 | Per-plant adaptive water model |
 | [160](prd/160-verified-watering.md) | M16 | Verified watering |

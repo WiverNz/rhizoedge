@@ -49,6 +49,13 @@ pub(super) fn entry(key: &str, id: Option<&str>) -> Option<&'static Value> {
     BY_KEY.get(key)?.get(id?).copied()
 }
 
+/// An entry of the built-in catalog by its id, with its kind.
+pub(super) fn known(id: &str) -> Option<(&'static str, &'static Value)> {
+    shown()
+        .find(|(_, name, _)| *name == id)
+        .map(|(kind, _, e)| (kind, e))
+}
+
 /// Whether a type of Bench Wiring is a Component that a Node can report.
 pub(super) fn reportable(bench_type: &str) -> bool {
     let models = CATALOG["components"].as_array();

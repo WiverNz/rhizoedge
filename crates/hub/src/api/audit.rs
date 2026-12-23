@@ -92,6 +92,9 @@ pub async fn record(State(state): State<ApiState>, request: Request, next: Next)
     {
         return next.run(request).await;
     }
+    if is_upload(request.method(), &path) {
+        return record_upload(state, request, next).await;
+    }
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, MAX_BODY).await else {
         return error(
@@ -132,6 +135,42 @@ pub async fn record(State(state): State<ApiState>, request: Request, next: Next)
             .await;
     }
     (status, headers, answer).into_response()
+}
+
+/// A picture upload: its bytes are never buffered here or kept in the record.
+fn is_upload(method: &Method, path: &str) -> bool {
+    (*method == Method::POST && path == "/api/v1/photos")
+        || (*method == Method::PUT
+            && path.starts_with("/api/v1/photos/")
+            && path.ends_with("/image"))
+}
+
+/// Records an upload by its size only, and passes it on unread.
+async fn record_upload(state: ApiState, request: Request, next: Next) -> Response {
+    let size = request
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    let entry = sqlx::query("INSERT INTO audit_log(at,method,path,source,body) VALUES(?,?,?,?,?)")
+        .bind(state.clock.now().timestamp_millis())
+        .bind(request.method().as_str())
+        .bind(request.uri().path())
+        .bind(source(request.headers()))
+        .bind(json!({"picture_bytes": size}).to_string())
+        .execute(state.db.pool())
+        .await
+        .map(|done| done.last_insert_rowid());
+    let Ok(id) = entry else {
+        return storage_error();
+    };
+    let response = next.run(request).await;
+    let _ = sqlx::query("UPDATE audit_log SET status=? WHERE id=?")
+        .bind(i64::from(response.status().as_u16()))
+        .bind(id)
+        .execute(state.db.pool())
+        .await;
+    response
 }
 
 /// Answers a repeated `Idempotency-Key` from storage instead of acting twice.

@@ -205,6 +205,23 @@ pub async fn leak_evidence(
     )))
 }
 
+/// The bound Components of a plant that are out of service, as (Node, id).
+async fn out_of_service(
+    db: &HubDb,
+    loaded: &Loaded,
+) -> Result<Vec<(String, String)>, rhizo_storage::StorageError> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT s.node_id, s.component_id FROM component_service s
+         JOIN sensor_bindings b ON b.node_id=s.node_id AND b.sensor_id=s.component_id
+         WHERE b.plant_id=?",
+    )
+    .bind(loaded.plant.plant_id.as_str())
+    .fetch_all(db.pool())
+    .await
+    .map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
+    Ok(rows)
+}
+
 /// Reads everything one plant's watering decision may consider.
 pub async fn gather(
     db: &HubDb,
@@ -220,9 +237,16 @@ pub async fn gather(
         .as_ref()
         .map_or(IrrigationState::Normal, |row| state_from_str(&row.state));
 
+    // A Component the owner took out of service reads as missing (M13-032):
+    // the decision fails closed exactly as for an unplugged probe.
+    let out = out_of_service(db, loaded).await?;
+    let usable = |b: &SensorBinding| {
+        !out.contains(&(b.node_id.to_string(), b.sensor_id.as_str().to_owned()))
+    };
+
     // The control reading, from the exact bound stream.
     let mut soil = None;
-    if let Some(bound) = loaded.control() {
+    if let Some(bound) = loaded.control().filter(|b| usable(&b.binding)) {
         soil = query::latest_measurement(
             db,
             bound.binding.node_id.as_ref(),
@@ -251,10 +275,12 @@ pub async fn gather(
     // Leak and tank, the two hard vetoes, each with its own tri-state.
     let leak = match loaded.binding_for(&MeasurementKind::LeakState) {
         None => LeakState::Unknown,
+        Some(bound) if !usable(&bound.binding) => LeakState::Unknown,
         Some(bound) => read_leak(db, loaded, &bound.binding, now_ms).await?,
     };
     let tank = match loaded.binding_for(&MeasurementKind::TankLevel) {
         None => None,
+        Some(bound) if !usable(&bound.binding) => Some(TankState::Unknown),
         Some(bound) => Some(read_tank(db, &bound.binding, now_ms).await?),
     };
 
@@ -272,9 +298,14 @@ pub async fn gather(
             )
         })
     {
+        let state = if usable(&bound.binding) {
+            read_required(db, loaded, &bound.binding, now_ms).await?
+        } else {
+            RequiredInputState::Missing
+        };
         required.push(RequiredInput {
             kind: bound.binding.kind.clone(),
-            state: read_required(db, loaded, &bound.binding, now_ms).await?,
+            state,
         });
     }
 

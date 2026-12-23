@@ -575,6 +575,41 @@ pub struct NodeConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Desired power behaviour. An absent block means always-on. */
     pub power: Option<PowerConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Monitoring-only peripherals. An absent block changes nothing. */
+    pub peripherals: Option<PeripheralConfig>,
+}
+/// Monitoring-only peripherals the Hub may switch without USB (PRD 132).
+///
+/// Only parts that measure or show and can never move water or light: the
+/// SHT45, the VEML7700, a SEN0641 on the RS485 bus and the SH1106 display.
+/// Pumps, lights, soil probes and the inversion of tank and leak contacts stay
+/// USB provisioning, because each of them can change what the water gate sees.
+/// An absent field keeps what the Node has. A Node applies it only if its
+/// manifest lists `config.peripherals` in `commands`; others ignore it (§9).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PeripheralConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** SHT45 air sensor at its fixed address 0x44. */
+    pub sht45: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** VEML7700 light sensor at its fixed address 0x10. */
+    pub veml7700: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** SEN0641 Modbus address 1-247, or 0 for none. */
+    pub par: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** SH1106 I2C address 0x3C or 0x3D, or 0 for none. */
+    pub oled: Option<u8>,
+}
+/// The `commands` entry of a Node that applies [`PeripheralConfig`].
+pub const PERIPHERALS_FEATURE: &str = "config.peripherals";
+impl PeripheralConfig {
+    /** Whether every value is in its range. */
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        self.par.is_none_or(|a| a <= 247) && self.oled.is_none_or(|a| matches!(a, 0 | 0x3C | 0x3D))
+    }
 }
 /// Config validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -589,6 +624,8 @@ pub enum ConfigError {
     WakeInterval,
     /// `power.sensor_warmup_ms` is outside 0..=60000 (mqtt-v1.md §5.7).
     SensorWarmup,
+    /// `peripherals` names an address out of range (PRD 132).
+    Peripherals,
     /// `power.awake_budget_seconds` is outside 5..=300 (mqtt-v1.md §5.7).
     ///
     /// The floor matters: a budget short enough to end a wake before its
@@ -634,6 +671,9 @@ impl NodeConfig {
                 .contains(&seconds)
         {
             return Err(ConfigError::WakeInterval);
+        }
+        if self.peripherals.is_some_and(|p| !p.is_valid()) {
+            return Err(ConfigError::Peripherals);
         }
         if let Some(power) = self.power {
             if let Some(ms) = power.sensor_warmup_ms
@@ -865,6 +905,7 @@ mod power_mode {
             tank: TankConfig { min_percent: 15.0 },
             sensors: SensorConfig::default(),
             power: None,
+            peripherals: None,
         }
     }
 

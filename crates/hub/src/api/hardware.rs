@@ -552,8 +552,26 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
 pub(super) async fn all(state: &ApiState) -> Result<Vec<Value>, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let raw = load(&state.db, None).await?;
-    let nodes = raw.iter().map(|r| describe(r, now, &state.commander));
-    Ok(nodes.collect())
+    let mut nodes: Vec<Value> = raw
+        .iter()
+        .map(|r| describe(r, now, &state.commander))
+        .collect();
+    super::components::mark_service(&state.db, &mut nodes).await?;
+    Ok(nodes)
+}
+
+/// One Node as the list describes it, with the commands it lists.
+pub(super) async fn one(state: &ApiState, id: &str) -> Result<Option<Value>, sqlx::Error> {
+    let now = state.clock.now().timestamp_millis();
+    let raw = load(&state.db, Some(id)).await?;
+    let Some(raw) = raw.first() else {
+        return Ok(None);
+    };
+    let mut node = vec![describe(raw, now, &state.commander)];
+    super::components::mark_service(&state.db, &mut node).await?;
+    let mut node = node.remove(0);
+    node["commands"] = json!(raw.status.as_ref().and_then(|s| s.commands.clone()));
+    Ok(Some(node))
 }
 
 /// Filters of `GET /hardware/nodes`.
@@ -588,6 +606,12 @@ pub async fn nodes(State(state): State<ApiState>, Query(query): Query<ListQuery>
         .iter()
         .map(|r| describe(r, now, &state.commander))
         .collect();
+    if super::components::mark_service(&state.db, &mut nodes)
+        .await
+        .is_err()
+    {
+        return storage_error();
+    }
     let counts = counts(&nodes);
     let mut boards: Vec<&Value> = nodes.iter().map(|n| &n["board"]).collect();
     boards.retain(|b| !b.is_null());
@@ -685,7 +709,14 @@ pub async fn node(State(state): State<ApiState>, Path(id): Path<String>) -> Resp
         return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node");
     };
     let now = state.clock.now().timestamp_millis();
-    let mut node = describe(raw, now, &state.commander);
+    let mut node = vec![describe(raw, now, &state.commander)];
+    if super::components::mark_service(&state.db, &mut node)
+        .await
+        .is_err()
+    {
+        return storage_error();
+    }
+    let mut node = node.remove(0);
     node["as_of"] = json!(timestamp(now));
     let Ok(wiring) = super::wiring::of(&state, &node, reportable).await else {
         return storage_error();

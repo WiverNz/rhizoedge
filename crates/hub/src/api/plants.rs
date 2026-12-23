@@ -179,7 +179,10 @@ async fn one(
         })
     });
     let plant_state = plant_repo::plant_state(&state.db, plant_id).await?;
-    Ok(Some(plant_json(
+    let details = super::custom::plant_details(&state.db, plant_id)
+        .await
+        .map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
+    let mut value = plant_json(
         &loaded.plant,
         &Derived {
             state: plant_state,
@@ -203,7 +206,12 @@ async fn one(
                 &rhizo_storage::repo::lockout::active(&state.db, plant_id, now_ms).await?,
             ),
         },
-    )))
+    );
+    // What the owner added: a description, their own species, a cover picture.
+    if let (Some(target), serde_json::Value::Object(extra)) = (value.as_object_mut(), details) {
+        target.extend(extra);
+    }
+    Ok(Some(value))
 }
 
 #[derive(Deserialize)]

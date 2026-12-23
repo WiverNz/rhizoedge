@@ -118,6 +118,7 @@ pub fn Hardware(ctx: Ctx) -> impl IntoView {
                 on:change=move |e| shelf.update(|s| s.used = event_target_checked(&e))/>" "{t("c_used")}</label>
         </form>
         {live.notice()}
+        <crate::owner::OwnModels/>
         {shelves}
     }
 }

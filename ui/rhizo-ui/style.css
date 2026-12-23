@@ -583,3 +583,65 @@ footer { margin-top: 18px }
   .fault, .selection { background: Highlight }
   .dot { background: CanvasText }
 }
+
+/* What the owner adds by hand (PRD 132). Only theme variables, so both themes work. */
+.snap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px }
+.snap { margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; gap: 6px }
+.snap.cover { border-color: var(--good); box-shadow: 0 0 0 1px var(--good) }
+.snap img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; display: block; background: var(--bench) }
+.snap figcaption { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px }
+.snap-actions { display: flex; flex-wrap: wrap; gap: 4px }
+.snap-actions button, .snap-actions .button, .snap-actions input { font-size: 12px; padding: 3px 7px }
+.snap-day { margin: 14px 0 6px; font-size: 13px; color: var(--muted) }
+label.button { cursor: pointer; display: inline-flex; align-items: center }
+label.button input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0 }
+.controls.stacked { display: flex; flex-direction: column; align-items: stretch; gap: 10px; max-width: 640px }
+.controls.stacked label { display: flex; flex-direction: column; gap: 4px }
+.controls.stacked label.check, label.check { flex-direction: row; align-items: center; gap: 6px }
+.controls.stacked fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px }
+.controls.stacked fieldset legend { padding: 0 4px; color: var(--muted); font-size: 13px }
+.specs .pair { display: flex; gap: 6px; flex-wrap: wrap }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px }
+.own-species { margin: 8px 0 18px }
+.own-species .item.mine { position: relative }
+.item button.plain { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 5px }
+.item button.plain:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px }
+button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; align-self: flex-start }
+.shot.none { display: block; background: var(--bench) }
+.surroundings .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px }
+.chip { padding: 2px 8px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px }
+button[aria-pressed=true] { background: var(--strong); color: var(--on-strong); border-color: var(--strong) }
+svg.arrangement { width: 100%; height: auto; max-height: 70vh; background: var(--bench); border-radius: 10px; touch-action: none; user-select: none }
+.arrangement .thing { cursor: grab }
+.arrangement .thing:focus { outline: none }
+.arrangement .thing rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5 }
+.arrangement .thing:focus-visible rect, .arrangement .thing.picked rect { stroke: var(--strong); stroke-width: 3 }
+.arrangement .thing text { fill: var(--ink); font-size: 13px }
+.arrangement .thing text.sub { fill: var(--muted); font-size: 11px }
+.arrangement .node rect { stroke: var(--strong); stroke-width: 2.5 }
+.arrangement .detected rect { stroke: var(--good); stroke-width: 2 }
+.arrangement .configured rect { stroke: var(--muted); stroke-dasharray: 2 2 }
+.arrangement .manual rect { fill: var(--note-wash) }
+.arrangement .planned rect { fill: var(--surface); stroke-dasharray: 6 4; opacity: .75 }
+.arrangement .bench rect { fill: var(--warn-wash) }
+.arrangement .plant rect { fill: var(--good-wash) }
+.arrangement line.wire { stroke: var(--warn); stroke-width: 2.5 }
+.arrangement line.wire.planned { stroke-dasharray: 8 5; opacity: .8 }
+.arrangement line.near { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 5 }
+.legend-states .key { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 12px; color: var(--muted) }
+.legend-states .key.wire::before, .legend-states .key.near::before { content: ""; width: 26px; border-top: 3px solid var(--warn) }
+.legend-states .key.wire.planned::before { border-top-style: dashed }
+.legend-states .key.near::before { border-top: 2px dotted var(--muted) }
+.legend-states .key.box::before { content: ""; width: 14px; height: 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--surface) }
+.legend-states .key.box.detected::before { border-color: var(--good) }
+.legend-states .key.box.configured::before { border-style: dashed }
+.legend-states .key.box.manual::before { background: var(--note-wash) }
+.legend-states .key.box.planned::before { border-style: dashed; opacity: .7 }
+.legend-states .key.box.bench::before { background: var(--warn-wash) }
+.legend-states .key.box.plant::before { background: var(--good-wash) }
+.thing-details { margin-top: 10px }
+table.config input[type=text] { width: 100%; min-width: 4em; box-sizing: border-box }
+table.config tr.off td { opacity: .6 }
+pre.provision { margin: 6px 0 0; padding: 8px 10px; background: var(--note-wash); color: var(--ink); border-radius: 6px; overflow-x: auto; font-size: 12px }
+ul.changes, ul.issues { display: flex; flex-direction: column; gap: 8px; padding-left: 18px }
+ul.changes small { display: block }

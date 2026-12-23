@@ -224,6 +224,7 @@ mod tests {
                 leak: true,
             },
             power: None,
+            peripherals: None,
         }
     }
 

@@ -297,6 +297,38 @@ impl Peripherals {
         Ok(())
     }
 
+    /// The peripherals after a `peripherals` block of `node.config` (PRD 132).
+    ///
+    /// Only the monitoring-only fields change; an absent field keeps what was
+    /// provisioned. The result passes the same checks as USB provisioning, or
+    /// nothing changes. Not wired into a firmware image yet: the image must
+    /// persist the result, restart its sensors and list `config.peripherals`.
+    ///
+    /// # Errors
+    /// The first check that fails, as for `provision`.
+    pub fn with_remote(
+        &self,
+        remote: &rhizo_mqtt_contract::payload::PeripheralConfig,
+        soil_addresses: &[u8],
+        board_lights: u8,
+    ) -> Result<Self, &'static str> {
+        let mut next = self.clone();
+        if let Some(on) = remote.sht45 {
+            next.sht45 = on;
+        }
+        if let Some(on) = remote.veml7700 {
+            next.veml7700 = on;
+        }
+        if let Some(address) = remote.par {
+            next.par = (address != 0).then_some(address);
+        }
+        if let Some(address) = remote.oled {
+            next.oled = (address != 0).then_some(address);
+        }
+        next.validate(soil_addresses, board_lights)?;
+        Ok(next)
+    }
+
     /// Whether anything on the I2C bus is configured.
     #[must_use]
     pub fn needs_i2c(&self) -> bool {
@@ -561,6 +593,51 @@ fn sample(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_remote_block_changes_only_monitoring_peripherals() {
+        use rhizo_mqtt_contract::payload::PeripheralConfig;
+        let provisioned = Peripherals {
+            lights: vec![LightChannel {
+                channel: 1,
+                dimming: false,
+            }],
+            invert_leak: true,
+            ..Peripherals::default()
+        };
+        let next = provisioned
+            .with_remote(
+                &PeripheralConfig {
+                    sht45: Some(true),
+                    par: Some(12),
+                    ..PeripheralConfig::default()
+                },
+                &[1],
+                2,
+            )
+            .unwrap();
+        assert!(next.sht45 && next.par == Some(12));
+        assert_eq!(next.lights, provisioned.lights);
+        assert!(next.invert_leak);
+        // A conflict with a soil probe changes nothing.
+        let clash = PeripheralConfig {
+            par: Some(1),
+            ..PeripheralConfig::default()
+        };
+        assert!(provisioned.with_remote(&clash, &[1], 2).is_err());
+        let off = next
+            .with_remote(
+                &PeripheralConfig {
+                    sht45: Some(false),
+                    par: Some(0),
+                    ..PeripheralConfig::default()
+                },
+                &[1],
+                2,
+            )
+            .unwrap();
+        assert!(!off.sht45 && off.par.is_none());
+    }
+
     use super::*;
     use std::collections::BTreeMap;
 

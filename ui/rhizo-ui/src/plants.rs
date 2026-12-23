@@ -90,7 +90,10 @@ pub fn Plants(ctx: Ctx) -> impl IntoView {
             view! {
                 <tr>
                     <td data-label=t("h_name")><span class="who-plant">
-                        {portrait(preset_of(&list, p.species.as_deref()).as_deref(), "thumb")}
+                        {match p.cover_photo_id.as_deref() {
+                            Some(photo) => view! { <img class="thumb" src=crate::owner::photo_src(photo, "thumb") alt="" loading="lazy"/> }.into_any(),
+                            None => portrait(preset_of(&list, p.species.as_deref()).as_deref(), "thumb"),
+                        }}
                         <span><a href=Route::Plant(p.plant_id.clone()).href()>{p.title()}</a>
                         {p.species.as_deref().map(|s| {
                             let (name, botanical) = species_name(&list, s);
@@ -173,6 +176,9 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
     let about = RwSignal::new(None::<Species>);
     let name = RwSignal::new(String::new());
     let species = RwSignal::new(String::new());
+    let description = RwSignal::new(String::new());
+    // The owner's own species, when one of those was chosen.
+    let own = RwSignal::new(None::<String>);
     // One id for one form: pressing again after a lost answer adds no second plant.
     let id = random_id();
     let id = format!(
@@ -189,6 +195,7 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
     });
     let choose = move |preset: Option<Preset>| {
         about.set(None);
+        own.set(None);
         let title = preset.as_ref().map(|p| p.name(current()).to_owned());
         name.set(title.unwrap_or_default());
         species.set(
@@ -224,9 +231,21 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
         if !species.trim().is_empty() {
             body["species"] = json!(species.trim());
         }
+        let mut details = json!({});
+        let text = description.get_untracked();
+        if !text.trim().is_empty() {
+            details["description"] = json!(text.trim());
+        }
+        if let Some(own) = own.get_untracked() {
+            details["user_species_id"] = json!(own);
+        }
+        let details_path = format!("/plants/{}/details", encode(&id));
         act.busy.set(true);
         spawn_local(async move {
-            let result = write_path(Method::POST, "/plants", Some(body)).await;
+            let mut result = write_path(Method::POST, "/plants", Some(body)).await;
+            if result.is_ok() && details.as_object().is_some_and(|d| !d.is_empty()) {
+                result = write_path(Method::PATCH, &details_path, Some(details)).await;
+            }
             let _ = act.busy.try_set(false);
             if result.is_ok() {
                 act.done.run(());
@@ -267,6 +286,9 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                     <label>{t("pl_species")}" "
                         <input type="text" maxlength="120" prop:value=species on:input=move |e| species.set(event_target_value(&e))/>
                     </label>
+                    <label>{t("o_description")}" "
+                        <textarea rows="2" maxlength="4000" prop:value=description on:input=move |e| description.set(event_target_value(&e))></textarea>
+                    </label>
                     <button type="submit" class="primary" disabled=act.busy>{t("pl_add")}</button>
                     <button type="button" on:click=move |_| chosen.set(None)>{t("cancel")}</button>
                 </form>
@@ -304,6 +326,14 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
         <p class="crumbs"><a href=Route::Plants.href()>{t("h_plants")}</a>" / "</p>
         <h2 class="page-title">{t("pl_catalog")}</h2>
         <Show when=move || chosen.with(Option::is_some)>{form}</Show>
+        <p class="controls"><button type="button" class="primary" on:click=move |_| choose(None)>{t("o_add_own_plant")}</button></p>
+        <crate::owner::OwnSpecies choose=Callback::new(move |sp: serde_json::Value| {
+            choose(None);
+            name.set(sp["name"].as_str().unwrap_or_default().to_owned());
+            species.set(sp["scientific_name"].as_str().or(sp["name"].as_str()).unwrap_or_default().to_owned());
+            own.set(sp["species_id"].as_str().map(str::to_owned));
+        })/>
+        <h3>{t("o_builtin_species")}</h3>
         <form class="filters" role="search" on:submit=|e| e.prevent_default()>
             <input type="search" aria-label=t("pl_search") placeholder=t("pl_search")
                 prop:value=search on:input=move |e| search.set(event_target_value(&e))/>
@@ -712,7 +742,10 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
         {act.alert()}
         <Show when=move || known.get()>
             <section class="panel block about identity">
-                {move || preset.with(|p| figure(p.as_deref()))}
+                {move || match live.data.with(|p| p.as_ref().and_then(|p| p.cover_photo_id.clone())) {
+                    Some(photo) => view! { <figure><img class="large" src=crate::owner::photo_src(&photo, "full") alt=""/></figure> }.into_any(),
+                    None => preset.with(|p| figure(p.as_deref())).into_any(),
+                }}
                 <div>{identity}</div>
             </section>
         </Show>
@@ -729,6 +762,7 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
                     </Show>
                 </p>
             </section>
+            <crate::owner::PlantExtras id=id.get_value() ctx/>
             <Bindings live nodes base=base.get_value()/>
             <section class="panel block reference">
                 <h2>{t("pl_reference")}</h2>

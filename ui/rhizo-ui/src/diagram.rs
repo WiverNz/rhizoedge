@@ -701,7 +701,8 @@ pub fn NodeDiagram(id: String, ctx: Ctx) -> impl IntoView {
                 </label>
             </Show>
         </h2>
-        <Full id ctx/>
+        <Full id=id.clone() ctx/>
+        <crate::owner::Surroundings id ctx/>
     }
 }
 

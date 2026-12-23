@@ -571,6 +571,7 @@ mod tests {
             tank: rhizo_mqtt_contract::payload::TankConfig { min_percent: 15.0 },
             sensors: Default::default(),
             power: None,
+            peripherals: None,
         });
         let handled = handle_water(
             &mut state,
