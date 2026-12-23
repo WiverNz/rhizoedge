@@ -397,11 +397,12 @@ they were taken. The ring does not survive a reboot.
 ### An image with an SPI camera (PRD 200)
 
 The Arducam Mega on the board's camera group is the opt-in feature
-`spi-camera`. It adds about 150 KB, so on the 4 MB boards the image is built
-for size to keep 5 % of the firmware slot free:
+`spi-camera`. Built for size with link-time optimisation it leaves 17.1 % of the slot free
+on the ESP32-C3 and 14.9 % on the FireBeetle C6 (the rule is 5 %):
 
 ```sh
-CARGO_PROFILE_RELEASE_OPT_LEVEL=z python scripts/esp-flash.py build --features spi-camera
+CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_LTO=fat \
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 python scripts/esp-flash.py build --features spi-camera
 python scripts/firmware-size.py <the built ELF>      # must not warn
 ```
 

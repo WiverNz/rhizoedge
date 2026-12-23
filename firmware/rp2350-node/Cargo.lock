@@ -1444,6 +1444,7 @@ dependencies = [
  "log",
  "rhizo-mqtt-contract",
  "rhizo-node-app",
+ "rhizo-policy",
  "rust-mqtt",
  "serde",
  "static_cell",

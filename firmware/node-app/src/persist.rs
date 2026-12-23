@@ -152,6 +152,7 @@ pub struct PersistedState {
     /// The camera's scheduled slot and its last 48 pictures (PRD 200), so a
     /// reboot or a clock correction can neither repeat a slot nor free the
     /// daily budget. Written once per picture.
+    #[cfg(feature = "camera")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_ledger: Option<rhizo_policy::camera::Ledger>,
 }

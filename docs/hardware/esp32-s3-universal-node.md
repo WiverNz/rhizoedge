@@ -281,10 +281,10 @@ is read in 1 KB chunks.
 | XIAO ESP32-C6, Olimex C6 | would need the high-level contact pin, built at boot with the pump interlocks | not offered |
 | Pico 2 W | SPI0 on GP18-21, free | nothing |
 
-Image size on the 4 MB ESP32 boards: the camera adds about 150 KB; built with
-`opt-level = "z"` the C3 image leaves 7.3 % of its slot and the FireBeetle C6
-5.1 % (the rule is 5 %). The Pico image runs the allocator and provisioning;
-its camera runtime (second core) is the next step.
+Image size on the 4 MB ESP32 boards: the camera image is built with
+`opt-level = "z"`, fat LTO and one codegen unit and leaves 17.1 % (C3) and
+14.9 % (FireBeetle C6) of the slot free (the rule is 5 %). The Pico runs the
+camera on core 1; its image is 784 KB of 4 MB.
 
 Not assumed compatible without a check on the module: Arducam Mini 2MP Plus
 variants and generic OV2640 SPI modules.

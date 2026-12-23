@@ -207,7 +207,10 @@ fn main() {
         };
         if let Err(conflict) = fits(&checked) {
             log::error!("resources: {}", conflict.describe());
-            checked.camera = None;
+            #[cfg(feature = "spi-camera")]
+            {
+                checked.camera = None;
+            }
             if fits(&checked).is_err() {
                 log::error!("resources: optional peripherals disabled");
                 checked = rhizo_node_app::env::Peripherals::default();
@@ -215,6 +218,7 @@ fn main() {
         }
         checked
     };
+    #[cfg(feature = "spi-camera")]
     let camera_wanted = peripherals.camera.is_some()
         && rhizo_node_app::resources::allocate(
             &board::RESOURCES,
@@ -226,6 +230,8 @@ fn main() {
             ),
         )
         .is_ok_and(|a| a.has("camera.spi"));
+    #[cfg(not(feature = "spi-camera"))]
+    let camera_wanted = false;
     let outputs = match (board.outputs)(if camera_wanted {
         board::OutputUse::Camera
     } else {
@@ -279,8 +285,7 @@ fn main() {
         ),
         _ => None,
     };
-    #[cfg(not(feature = "spi-camera"))]
-    let _ = outputs.camera;
+
     let mut soil = match rhizo_node_app::sensors::SoilAdapters::new_shared(soil_config, bus.clone())
     {
         Ok(soil) => soil,

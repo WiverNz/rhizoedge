@@ -20,7 +20,8 @@ pub struct EspCameraSpi {
     cs: PinDriver<'static, Output>,
 }
 
-// The driver handle is used from the camera thread only, never shared.
+// SAFETY: the SPI device handle and the CS pin are moved into the camera
+// thread once and used only there; nothing else holds or touches them.
 unsafe impl Send for EspCameraSpi {}
 
 impl EspCameraSpi {

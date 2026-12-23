@@ -178,6 +178,23 @@ expect_denied "$D1 is DENIED subscribing to ${D2}'s subtree" \
     mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
         -t "rhizo/v1/nodes/$D2/telemetry" -C 1 -W 3
 
+# Cameras (PRD 200): a Node announces its own pictures and reads its own
+# grants and camera settings, and none of another Node's.
+expect_publish_allowed "$D1 publishes its OWN camera/captured" \
+    "rhizo/v1/nodes/$D1/camera/captured"
+
+expect_ok "$D1 subscribes to its OWN camera/grant" \
+    mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
+        -t "rhizo/v1/nodes/$D1/camera/grant" -C 1 -W 2 -E
+
+expect_publish_denied "$D1 is DENIED publishing ${D2}'s camera/config" \
+    "rhizo/v1/nodes/$D2/camera/config"
+
+expect_denied "$D1 is DENIED reading ${D2}'s camera/grant" \
+    "not authoris|not authorized|denied|Timed out|Error" \
+    mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
+        -t "rhizo/v1/nodes/$D2/camera/grant" -C 1 -W 3
+
 expect_denied "$D1 is DENIED the fleet-wide wildcard" \
     "not authoris|not authorized|denied|Timed out|Error" \
     mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \

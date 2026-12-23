@@ -93,7 +93,11 @@ pub mod awake_hold;
 pub mod boot;
 pub mod budget;
 pub mod buffer;
+#[cfg(feature = "camera")]
 pub mod camera;
+#[cfg(all(feature = "camera", feature = "std"))]
+pub mod camera_link;
+#[cfg(feature = "camera")]
 pub mod camera_task;
 pub mod clock;
 pub mod command;
@@ -103,6 +107,7 @@ pub mod display;
 pub mod env;
 pub mod fakes;
 pub mod flash_store;
+#[cfg(feature = "camera")]
 pub mod http;
 pub mod hub_limits;
 pub mod identity;
@@ -122,6 +127,7 @@ pub mod recovery;
 pub mod resources;
 pub mod sampling;
 pub mod sensors;
+#[cfg(feature = "camera")]
 pub mod sha256;
 pub mod telemetry;
 pub mod wake;

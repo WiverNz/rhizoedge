@@ -121,8 +121,8 @@ frame-memory module (Arducam Mega; Mini 2MP Plus) or a DVP sensor through
 esp32-camera. Adding the DVP backend later is one `CameraBackend` impl.
 
 - Cargo feature `spi-camera` (ESP32-C3/C6): the Arducam Mega on the board's
-  camera group. It adds about 150 KB; on the 4 MB boards that image is built
-  with `opt-level = "z"` to keep the 5 % slot margin.
+  camera group. Built with `opt-level = "z"`, fat LTO and one codegen unit it
+  leaves 17.1 % (C3) and 14.9 % (FireBeetle C6) of the slot free.
 
 - Cargo feature `camera` (ESP32-S3, prepared) links `espressif/esp32-camera` (ESP Component
   Registry, exact version) through `esp-idf-sys` extra components, with a
@@ -313,7 +313,7 @@ I2C (Mini) is not run off the main loop on the ESP32 image.
 
 - The pump guard is an ESP timer, far above application tasks. The camera
   thread runs at the main task's priority (1), never above it; on the Pico the
-  camera belongs on the second core (not built yet).
+  camera runs on core 1 and the watchdog is fed on core 0.
 - The camera flow is a step machine: no call waits for the camera or the
   network; each SPI access is a bounded register transfer; the upload has a
   30 s deadline; a frame without a grant is given up after five notices.

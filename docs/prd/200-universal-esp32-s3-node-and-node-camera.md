@@ -18,10 +18,10 @@ the tree that no compiler has built. Nothing ran on real hardware.
 | F-200-03 S3 board profiles | Prepared, not compiled: `board/xiao_esp32s3.rs`, `board/firebeetle2_esp32s3.rs` | Resource tables host-tested |
 | F-200-04 existing drivers on S3 | Blocked with F-200-01 | - |
 | F-200-05 allocator | **Implemented, tested**: `node-app/src/resources.rs`, tables for 8 boards, `provision` and boot checks on ESP32 and Pico | `resources` unit tests, `tests/board_resources.rs` (five examples per board) |
-| F-200-06 camera features | `spi-camera` implemented (ESP32-C3/C6; built with `opt-level = "z"`: C3 7.3 %, FireBeetle C6 5.1 % of the slot free); DVP `camera` prepared | Image builds; default C3 image 9.6 % free |
+| F-200-06 camera features | `spi-camera` implemented (ESP32-C3/C6; built with `opt-level = "z"`, fat LTO, one codegen unit: C3 17.1 %, FireBeetle C6 14.9 % of the slot free); node-app `camera` feature, so an image without a camera carries none of it; DVP `camera` prepared | Image builds; default C3 image 10.3 % free (10.8 % before PRD 200) |
 | F-200-07 camera driver | Arducam Mega implemented; Mini 2MP Plus protocol and check implemented, capture blocked on licence-clean OV2640 tables; DVP mapping written, not compiled | `camera` unit tests against fake buses |
 | F-200-08 no audio | Holds: no microphone code, mic pins in no group | - |
-| F-200-09 to 12 Camera Component | **Implemented, tested** as `camera_task` (sans-IO) on ESP32-C3/C6 (`spi-camera` thread); Pico 2 W: allocator and provisioning only, runtime on core 1 not built; microSD buffer not built (no board offers SD with every safety contact) | `camera_task`, `rhizo_policy::camera` tests |
+| F-200-09 to 12 Camera Component | **Implemented, tested** as `camera_task` (sans-IO): ESP32-C3/C6 on a thread (`camera_link`), Pico 2 W on core 1 with the upload on core 0; the camera sleeps between pictures; microSD buffer not built | `camera_task`, `rhizo_policy::camera`, `tests/camera_isolation.rs` (stuck camera, stalled SPI read, silent Hub: the main loop and a dose go on) |
 | F-200-13 to 15 transfer, ingest, `camera_node` | **Implemented, tested** | 8 ingest tests; isolated stack run (below) |
 | F-200-16 timeline | Implemented: latest picture, history, calendar strip, compare, timelapse, two-step delete, notes (existing), events | Dashboard build; screenshots |
 | F-200-17 quality | Implemented: dark, overexposed, blurred, view change (hint), missed picture, corrupt JPEG refused | `ingest` tests |
@@ -40,6 +40,20 @@ uploaded and stored once per plant region; an interrupted upload stored
 nothing and the retry a minute later stored it once; the master switch went
 to the Node as version 2 and the Hub refused a capture; the advisory report
 ran on the stored pictures.
+
+## Unfinished, on purpose for now
+
+| What | Why | Where it is tracked |
+|---|---|---|
+| ESP32-S3 (all three boards) and the DVP camera driver | No Xtensa Rust release meets MSRV 1.100.1; the MSRV is not lowered | M13-046, M13-048 |
+| Arducam Mini 2MP Plus pictures | Its register tables in Arducam's library are LGPL-2.1; an Apache-2.0 port from esp32-camera needs checking on a module | M13-048, [investigation](../hardware/cheap-cameras-and-gpio-expanders.md) |
+| A camera under EUR 15 | None with SPI JPEG is documented; the cheap route is a DVP sensor on an ESP32-S3 | same |
+| microSD buffer of offline pictures | No board offers SD together with every safety contact | M13-049 |
+| Light for the picture | Stored as a camera setting; the Hub does not act on it yet | M13-051 |
+| TLS on the ingest listener and MQTT | Plain HTTP and MQTT only on a trusted bench | M13-050, M14-011 |
+| Battery Nodes taking pictures on a scheduled wake | Not built; cameras run on always-on Nodes | M13-049 |
+| GPIO expander for non-safety outputs | Comparison done; waiting for the owner's choice of part | [investigation](../hardware/cheap-cameras-and-gpio-expanders.md) |
+| Anything on real hardware | Nothing is bought or connected | M13-054, M13-055 |
 
 ## Goal
 

@@ -19,6 +19,7 @@
 extern crate alloc;
 
 mod board;
+mod camera;
 mod console;
 mod hw;
 mod node;
@@ -260,14 +261,15 @@ async fn main(spawner: Spawner) {
             );
             checked = rhizo_node_app::env::Peripherals::default();
         }
-        if checked.camera.take().is_some() {
-            log::warn!(
-                "camera provisioned; its runtime is not built for the Pico yet, it stays off"
-            );
-        }
         checked
     };
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
+    let (state_soil_rs485, state_tank, state_leak) = (
+        soil_config.kind == "sen0601",
+        state.provisioning.water_inputs.tank,
+        state.provisioning.water_inputs.leak,
+    );
+    let camera_ledger = state.camera_ledger.clone();
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
     let modbus = if soil_needs_bus || peripherals.par.is_some() {
         board
@@ -318,6 +320,32 @@ async fn main(spawner: Spawner) {
         u64::from_le_bytes(seed),
     );
     spawner.spawn(net_task(net_runner).unwrap_or_else(|_| unreachable!()));
+    // The camera on core 1 (PRD 200), when provisioned and allocated.
+    let camera_fits = peripherals.camera.is_some()
+        && rhizo_node_app::resources::allocate(
+            &resources::RESOURCES,
+            &rhizo_node_app::resources::wanted(
+                &peripherals,
+                state_soil_rs485,
+                state_tank,
+                state_leak,
+            ),
+        )
+        .is_ok_and(|a| a.has("camera.spi"));
+    if let (true, Some(provision)) = (camera_fits, peripherals.camera) {
+        let units = camera::Units {
+            core1: p.CORE1,
+            spi0: p.SPI0,
+            sck: p.PIN_18,
+            mosi: p.PIN_19,
+            miso: p.PIN_20,
+            cs: p.PIN_21,
+        };
+        if camera::start(units, provision, camera_ledger.clone().unwrap_or_default()) {
+            spawner.spawn(camera::net_task(stack).unwrap_or_else(|_| unreachable!()));
+            log::info!("camera on core 1");
+        }
+    }
 
     let mut node = node::Node {
         state,

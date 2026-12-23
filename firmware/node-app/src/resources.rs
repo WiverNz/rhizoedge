@@ -357,7 +357,10 @@ pub fn wanted(p: &crate::env::Peripherals, rs485_soil: bool, tank: bool, leak: b
         tank_high: p.tank_high,
         lights: p.lights.iter().map(|l| l.channel).collect(),
         i2c,
+        #[cfg(feature = "camera")]
         camera: p.camera.map(|c| c.kind),
+        #[cfg(not(feature = "camera"))]
+        camera: None,
     }
 }
 

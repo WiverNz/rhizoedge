@@ -189,6 +189,7 @@ One PRD per milestone, and one more for Node management.
 | Document | Contents |
 |---|---|
 | [inventory.md](hardware/inventory.md) | **Source of truth** for owned, ordered and planned hardware and its integration and verification status |
+| [cheap-cameras-and-gpio-expanders.md](hardware/cheap-cameras-and-gpio-expanders.md) | Investigation: cameras under EUR 15, licence-clean OV2640 tables, I2C GPIO expanders for non-safety parts, image size, the Windows test executable |
 | [esp32-s3-universal-node.md](hardware/esp32-s3-universal-node.md) | ESP32-S3 boards (XIAO S3, XIAO S3 Sense, DFR0975): pins, resources, power, example configurations. Documentation-derived |
 | [bring-up.md](hardware/bring-up.md) | Per-component physical bring-up checklists, address plan and recommended order |
 | [dfr0523-signal-loss-test.md](hardware/dfr0523-signal-loss-test.md) | Test plan: does the pump driver stop without a control signal. Gate for motor power |

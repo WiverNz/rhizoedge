@@ -546,3 +546,32 @@ async fn a_scheduled_picture_that_never_came_is_reported_once() {
     assert_eq!(ingest::missed(&t.db, at).await.unwrap(), 1);
     assert_eq!(ingest::missed(&t.db, at).await.unwrap(), 0, "once per slot");
 }
+
+/// A Node from before cameras: its status names none, so the Hub creates no
+/// camera and sends it no camera settings (PRD 200, compatibility).
+#[tokio::test]
+async fn an_older_node_gets_no_camera_and_no_camera_settings() {
+    let t = TestApi::start().await;
+    let envelope: rhizo_mqtt_contract::Envelope<rhizo_mqtt_contract::payload::NodeStatus> =
+        rhizo_mqtt_contract::Envelope::from_json(include_bytes!(
+            "../../../test/fixtures/protocol/valid/status-with-manifest.json"
+        ))
+        .unwrap();
+    assert!(envelope.data.capabilities.cameras.is_empty() && envelope.data.cameras.is_none());
+    ingest::record_status(&t.db, &envelope.data, "node-01", 0)
+        .await
+        .unwrap();
+    let cameras: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM cameras")
+        .fetch_one(t.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(cameras, 0);
+    let at = crate::api::testsupport::base();
+    assert_eq!(ingest::sync_all(&t.db, &t.transport, at).await.unwrap(), 0);
+    assert!(
+        t.transport
+            .published()
+            .iter()
+            .all(|p| !p.topic.contains("/camera/"))
+    );
+}

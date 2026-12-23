@@ -168,6 +168,7 @@ pub fn outputs(
         }
         _ => Ok(Outputs {
             lights: lights(timer1, channel1, channel2, pins)?,
+            #[cfg(feature = "spi-camera")]
             camera: None,
         }),
     })

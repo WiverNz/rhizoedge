@@ -298,7 +298,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\ncamera {}",
+            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}{}",
             onoff(p.sht45),
             onoff(p.veml7700),
             p.ina260
@@ -340,12 +340,7 @@ impl Console {
                 r.pause_minutes
                     .unwrap_or(crate::rain::RainConfig::PAUSE_MINUTES),
             )),
-            p.camera.map_or("off".into(), |c| format!(
-                "{}{}{}",
-                c.kind.as_str(),
-                if c.vflip { " vflip" } else { "" },
-                if c.hmirror { " hmirror" } else { "" }
-            )),
+            camera_shown(p),
         )
     }
 
@@ -526,6 +521,9 @@ fn peripheral(
                 _ => return Err(USAGE),
             }
         }
+        #[cfg(not(feature = "camera"))]
+        "camera" => return Err("this image has no camera support"),
+        #[cfg(feature = "camera")]
         "camera" => {
             const USAGE: &str = "camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off";
             match args {
@@ -614,6 +612,27 @@ fn peripheral(
         _ => return Err("unknown peripheral"),
     }
     Ok(())
+}
+
+/// The camera line of `show`, in images that have cameras.
+fn camera_shown(p: &crate::env::Peripherals) -> String {
+    #[cfg(feature = "camera")]
+    {
+        format!(
+            "\ncamera {}",
+            p.camera.map_or("off".into(), |c| format!(
+                "{}{}{}",
+                c.kind.as_str(),
+                if c.vflip { " vflip" } else { "" },
+                if c.hmirror { " hmirror" } else { "" }
+            ))
+        )
+    }
+    #[cfg(not(feature = "camera"))]
+    {
+        let _ = p;
+        String::new()
+    }
 }
 
 #[cfg(test)]

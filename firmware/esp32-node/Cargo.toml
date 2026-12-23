@@ -29,7 +29,7 @@ board-devkitm1 = []
 # An SPI frame-memory camera (Arducam Mega) on the board's camera group
 # (PRD 200). Opt in: it adds about 150 KB, and the ESP32-C3 slot keeps its 5 %
 # margin only without it. A camera provisioned on an image without it stays off.
-spi-camera = []
+spi-camera = ["rhizo-node-app/camera"]
 # Explicit advisory fake measurements for M9 bare-board verification only.
 bench-sensors = []
 # Compile-time only: no actuator or peripheral GPIO construction.
@@ -65,7 +65,7 @@ camera = []
 # firmware and the host cannot drift.
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
 rhizo-policy = { path = "../../crates/policy", default-features = false }
-rhizo-node-app = { path = "../node-app" }
+rhizo-node-app = { path = "../node-app", default-features = false, features = ["std"] }
 
 # Pinned exactly. M9-001 verified this set builds for `riscv32imc-esp-espidf`.
 esp-idf-svc = "=0.52.1"

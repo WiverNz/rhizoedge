@@ -264,6 +264,7 @@ pub struct Outputs {
     /// Light outputs, off. Index 0 is channel 1. Empty with the camera.
     pub lights: Vec<Box<dyn rhizo_node_app::ports::LightOutput>>,
     /// The camera's SPI bus, when chosen and offered by the board.
+    #[cfg(feature = "spi-camera")]
     pub camera: Option<Box<dyn rhizo_node_app::camera::arducam::SpiBus + Send>>,
 }
 

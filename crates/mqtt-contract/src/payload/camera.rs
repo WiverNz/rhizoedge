@@ -527,4 +527,27 @@ mod tests {
         assert!(!GrantResult::RefusedQuota.drop_copy());
         assert!(!GrantResult::RefusedRate.drop_copy());
     }
+
+    /// A camera setting cannot be read as a Node configuration, nor the other
+    /// way round, so `camera/config` can never change watering (PRD 200).
+    #[test]
+    fn camera_and_node_configuration_never_stand_in_for_each_other() {
+        let camera = r#"{"config_version":3,"camera_id":"camera-0","enabled":true,
+            "schedule_utc_minutes":[480],"pump":{"ml_per_second":99.0,"enabled":true}}"#;
+        assert!(serde_json::from_str::<crate::payload::NodeConfig>(camera).is_err());
+        let parsed: CameraConfig = serde_json::from_str(camera).unwrap();
+        assert_eq!(
+            parsed.config_version, 3,
+            "unknown pump fields are ignored, not applied"
+        );
+        let node = r#"{"config_version":9,"telemetry_interval_seconds":900,
+            "pump":{"ml_per_second":8.2,"enabled":true},"tank":{"min_percent":15.0}}"#;
+        assert!(serde_json::from_str::<CameraConfig>(node).is_err());
+        // The envelope kind is bound to the topic as well.
+        let id = crate::NodeId::parse("node-01").unwrap();
+        assert_ne!(
+            crate::MessageKind::for_topic(&crate::Topic::CameraConfig(id.clone())),
+            crate::MessageKind::for_topic(&crate::Topic::Config(id))
+        );
+    }
 }

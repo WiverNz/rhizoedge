@@ -26,8 +26,9 @@ publish = false
 board-pico2w = []
 
 [dependencies]
-rhizo-node-app = { path = "../node-app", default-features = false }
+rhizo-node-app = { path = "../node-app", default-features = false, features = ["camera"] }
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
+rhizo-policy = { path = "../../crates/policy", default-features = false }
 embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
 embassy-rp = { version = "0.10.0", features = ["rp235xa", "time-driver", "critical-section-impl", "unstable-pac"] }
 embassy-time = "0.5.2"

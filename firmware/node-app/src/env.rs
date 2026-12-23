@@ -282,6 +282,7 @@ pub struct Peripherals {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rain: Option<crate::rain::RainConfig>,
     /// A camera (PRD 200). Absent claims nothing.
+    #[cfg(feature = "camera")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera: Option<crate::camera::CameraProvision>,
 }

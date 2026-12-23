@@ -1428,10 +1428,7 @@ fn camera_exchange<N: NvsStore, P: Pump>(
             return;
         };
         let at = ClockAt::capture(clock, now_mono);
-        link.clock(rhizo_node_app::ports::Clock::now_ms(&at));
-        link.shared
-            .connected
-            .store(connected, std::sync::atomic::Ordering::Relaxed);
+        link.clock(rhizo_node_app::ports::Clock::now_ms(&at), connected);
         link.send(crate::camera::In::Light(camera_lights(context), Vec::new()));
         while let Some(out) = link.poll() {
             match out {
@@ -1473,10 +1470,7 @@ fn camera_offline<N: NvsStore, P: Pump>(
             return;
         };
         let at = ClockAt::capture(clock, now_mono);
-        link.clock(rhizo_node_app::ports::Clock::now_ms(&at));
-        link.shared
-            .connected
-            .store(false, std::sync::atomic::Ordering::Relaxed);
+        link.clock(rhizo_node_app::ports::Clock::now_ms(&at), false);
         while let Some(out) = link.poll() {
             if let crate::camera::Out::Ledger(ledger) = out {
                 context.state.camera_ledger = Some(ledger);

@@ -273,7 +273,9 @@ impl Node {
                 },
                 displays: self.display.capabilities(),
                 actuators: actuators.clone(),
-                cameras: Vec::new(),
+                cameras: crate::camera::snapshot()
+                    .map(|(c, _)| alloc::vec![c])
+                    .unwrap_or_default(),
             },
             limits: Some(rhizo_node_app::reported_limits()),
             hardware: Some(rhizo_node_app::hardware_info(
@@ -288,7 +290,13 @@ impl Node {
                 active_slot: None,
                 slots: Vec::new(),
             })),
-            commands: Some(rhizo_node_app::accepted_commands(&actuators)),
+            commands: Some({
+                let mut commands = rhizo_node_app::accepted_commands(&actuators);
+                if crate::camera::running() {
+                    commands.push(alloc::string::String::from("camera"));
+                }
+                commands
+            }),
             water_usage: rhizo_node_app::water_usage(&self.state, &actuators),
             pump_blocks: rhizo_node_app::pump_blocks(
                 &self.state,
@@ -296,7 +304,7 @@ impl Node {
                 &actuators,
             ),
             memory: None,
-            cameras: None,
+            cameras: crate::camera::snapshot().map(|(_, s)| alloc::vec![s]),
         }
     }
 
@@ -320,7 +328,7 @@ impl Node {
 }
 
 /// Resolves the broker.
-async fn resolve(stack: Stack<'static>, host: &str) -> Result<Ipv4Addr, SessionError> {
+pub(crate) async fn resolve(stack: Stack<'static>, host: &str) -> Result<Ipv4Addr, SessionError> {
     if let Ok(address) = Ipv4Addr::from_str(host) {
         return Ok(address);
     }
@@ -495,6 +503,7 @@ pub async fn session(
         for message in core::mem::take(&mut inbox) {
             dispatch(node, &mut client, &message, now_mono).await?;
         }
+        camera_exchange(node, &mut client, now_mono).await?;
 
         let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
         if now_mono >= next_telemetry_ms {
@@ -584,6 +593,8 @@ async fn run_water(
 ) -> Result<(), SessionError> {
     let inputs = node.gate_inputs(now_mono);
     let started = monotonic_ms();
+    // Watering first: no picture while this runs (camera.rs).
+    crate::camera::dose(true);
     let handled = handle_water(
         &mut node.state,
         &mut node.nvs,
@@ -591,6 +602,7 @@ async fn run_water(
         command,
         &inputs,
     );
+    crate::camera::dose(false);
     log::info!(
         "water: {:?} {:?} ran={} took_ms={}",
         handled.result.status,
@@ -710,9 +722,24 @@ async fn dispatch(
                 }
             }
         }
-        // The camera runtime for this family is not built yet (PRD 200): a
-        // camera is never declared here, so the Hub sends nothing that needs it.
-        Topic::CameraConfig(_) | Topic::CommandCamera(_) | Topic::CameraGrant(_) => {}
+        // Cameras: handed to core 1 (camera.rs), never handled here.
+        Topic::CameraConfig(_) | Topic::CommandCamera(_) | Topic::CameraGrant(_) => {
+            use rhizo_mqtt_contract::payload::{CameraCommand, CameraConfig, CameraGrant};
+            let message = match topic {
+                Topic::CameraConfig(_) => Envelope::<CameraConfig>::from_json(&message.payload)
+                    .ok()
+                    .map(|e| crate::camera::In::Config(e.data)),
+                Topic::CommandCamera(_) => Envelope::<CameraCommand>::from_json(&message.payload)
+                    .ok()
+                    .map(|e| crate::camera::In::Command(e.data)),
+                _ => Envelope::<CameraGrant>::from_json(&message.payload)
+                    .ok()
+                    .map(|e| crate::camera::In::Grant(e.data)),
+            };
+            if let Some(m) = message {
+                crate::camera::inbound(m);
+            }
+        }
         Topic::Telemetry(_)
         | Topic::Actuator(_)
         | Topic::Events(_)
@@ -736,4 +763,43 @@ pub fn sample_offline(node: &mut Node, next_due_ms: &mut u64) {
             node.ring.push(batch, now);
         }
     }
+}
+
+/// Feeds core 1 the clock, the connection and the lamps; publishes its notices
+/// and persists its ledger. Never waits on the camera.
+async fn camera_exchange(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    if !crate::camera::running() {
+        return Ok(());
+    }
+    crate::camera::clock(node.clock.now_ms_at(now_mono), true);
+    let lit: Vec<rhizo_mqtt_contract::payload::SensorId> = (1
+        ..=rhizo_node_app::env::Peripherals::MAX_LIGHTS)
+        .filter(|c| node.lights.level(*c).is_some_and(|l| l > 0))
+        .filter_map(|c| {
+            rhizo_mqtt_contract::payload::SensorId::parse(&alloc::format!("light-{c}")).ok()
+        })
+        .collect();
+    crate::camera::inbound(crate::camera::In::Light(lit));
+    while let Some(out) = crate::camera::outbound() {
+        match out {
+            crate::camera::Out::Publish(notice) => {
+                let envelope = node.envelope(MessageKind::CameraCaptured, now_mono, *notice);
+                send(
+                    client,
+                    &Topic::CameraCaptured(node.node_id.clone()),
+                    &envelope,
+                )
+                .await?;
+            }
+            crate::camera::Out::Ledger(ledger) => {
+                node.state.camera_ledger = Some(ledger);
+                let _ = node.nvs.store(&node.state);
+            }
+        }
+    }
+    Ok(())
 }

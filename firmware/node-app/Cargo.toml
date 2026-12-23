@@ -27,8 +27,12 @@ publish = false
 [features]
 # The crate is `no_std` + `alloc`. `std` (on by default, used by host tests and
 # `esp32-node`) only enables `std` in the dependencies.
-default = ["std"]
+default = ["std", "camera"]
 std = ["serde/std", "serde_json/std"]
+# Cameras (PRD 200): the drivers, the camera flow, its HTTP request and hash,
+# the provisioning word and the persisted ledger. Off in images without a
+# camera, which then carry none of it.
+camera = []
 
 [dependencies]
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
