@@ -191,6 +191,13 @@ pub const TYPES: &[EventType] = &[
         ],
         ..plain("storm", "Storm", "storm")
     },
+    // Rain that the owner saw, for plants with no gauge. It explains a
+    // moisture rise like any entered event, and is never shown as measured.
+    EventType {
+        category: "weather",
+        fields: &[number("rain_mm", "Rain", "mm", (0., 2000.))],
+        ..plain("rain", "Rain", "rain")
+    },
     EventType {
         category: "weather",
         fields: &[

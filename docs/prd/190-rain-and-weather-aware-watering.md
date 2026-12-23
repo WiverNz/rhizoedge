@@ -94,9 +94,17 @@ counters across its own power loss.
   charts; events rain started, rain ended, rain gauge fault, watering
   postponed, skipped, resumed.
 - **F-190-11** Measured rain, a weather station, a forecast and manual
-  records stay apart (`RainSource`). Manual rain is a `weather` annotation.
+  records stay apart (`RainSource`). Manual rain is a `weather` annotation:
+  the `rain` type (optional mm), entered by the owner and shown as reported,
+  never as measured. Rain shows under the chart's Weather filter, with the
+  other weather events; it has no filter of its own.
 - **F-190-12** Offline-first: the gauge, the Hub logic and the Node logic
   need no internet.
+- **F-190-13** A moisture rise is never called rain. It is not flagged as a
+  suspected watering when an entered event explains it (a `rain` included)
+  or when the plant's gauge measured rain from 20 minutes before to 60
+  minutes after its onset, for a plant that the owner said rain reaches. A
+  sheltered or indoor plant's rise stays suspicious.
 
 ## Not in scope now
 

@@ -1000,6 +1000,13 @@ mod tests {
                 "Wind: 90 km/h",
             ),
             (
+                "rain",
+                "weather",
+                "rain",
+                json!({"rain_mm":4}),
+                "Rain: 4 mm",
+            ),
+            (
                 "snow",
                 "weather",
                 "snow",

@@ -243,6 +243,9 @@ async fn explained(db: &HubDb, node: &str, sensor: &str, onset: i64) -> Result<b
     }) {
         return Ok(true);
     }
+    if measured_rain(db, node, sensor, onset).await? {
+        return Ok(true);
+    }
     let (from, to) = near(BEFORE, 5);
     sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM node_events WHERE node_id=? AND occurred_at BETWEEN ? AND ?
@@ -254,6 +257,34 @@ async fn explained(db: &HubDb, node: &str, sensor: &str, onset: i64) -> Result<b
     .fetch_one(db.pool())
     .await
     .map_err(|e| StorageError::Database(e.to_string()))
+}
+
+/// Whether the gauge of the sensor's plant measured rain around the onset, for
+/// a plant that the owner said rain reaches (PRD 190). Only measured rain
+/// counts: the rise is then not flagged, and is not claimed as rain either.
+async fn measured_rain(
+    db: &HubDb,
+    node: &str,
+    sensor: &str,
+    onset: i64,
+) -> Result<bool, StorageError> {
+    let storage = |e: sqlx::Error| StorageError::Database(e.to_string());
+    let Some(plant) = annotation::bound_plant(db, node, Some(sensor)).await? else {
+        return Ok(false);
+    };
+    let rain = crate::rain::plant(db, &plant).await.map_err(storage)?;
+    let (true, Some(gauge)) = (rain.receives_rain, rain.gauge.as_ref()) else {
+        return Ok(false);
+    };
+    // Soil takes a while to answer rain, and the bucket tips late in light rain.
+    let (before, after) = (BEFORE * MINUTE, 60 * MINUTE);
+    let since = onset - after - 2 * rain.settings.rain_gap_ms;
+    let readings = crate::rain::readings(db, gauge, since)
+        .await
+        .map_err(storage)?;
+    Ok(rhizo_domain::rain::periods(&readings, &rain.settings)
+        .iter()
+        .any(|&(from, to, _)| from - before <= onset && onset <= to + after))
 }
 
 /// One pass over every declared moisture sensor. Returns the events added.
@@ -517,5 +548,49 @@ mod tests {
         sqlx::query("INSERT INTO node_events(event_id,node_id,kind,severity,occurred_at) VALUES('r','node-01','node_restart','info',?)")
             .bind(now - 61 * MINUTE).execute(api.db.pool()).await.unwrap();
         assert_eq!(scan(&api.db, now).await.unwrap(), 0);
+
+        // An entered rain, for a plant with no gauge.
+        let (api, now) = watered(60).await;
+        let draft = serde_json::json!({"type":"rain","start":chrono::DateTime::from_timestamp_millis(now - 70 * MINUTE).unwrap().to_rfc3339()});
+        assert_eq!(api.json("POST", url, draft).await.0, 201);
+        assert_eq!(scan(&api.db, now).await.unwrap(), 0);
+    }
+
+    /// The sensor's plant, set as rain reaches it or not, following a gauge
+    /// that tipped every minute from 80 to 50 minutes ago.
+    async fn rained_on(receives_rain: bool) -> (TestApi, i64) {
+        let (api, now) = watered(60).await;
+        api.plant("balcony").await;
+        api.bind_control("balcony").await;
+        for ago in 0..=120_i64 {
+            let tips = (80 - ago.clamp(50, 80)) as f64 + 1.;
+            let batch = format!("g{ago}");
+            for (kind, value) in [("rainfall_total", tips * 0.2794), ("rain_tips", tips)] {
+                sqlx::query("INSERT INTO measurements(node_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id,origin) VALUES('node-01','rain-0','rain',?,?,'millimetre','ok',?,?,'live')")
+                    .bind(kind).bind(value).bind(now - ago * MINUTE).bind(&batch)
+                    .execute(api.db.pool()).await.unwrap();
+            }
+        }
+        let body = serde_json::json!({"location": if receives_rain { "balcony_exposed" } else { "balcony_protected" },
+            "receives_rain": receives_rain, "gauge": {"node_id":"node-01","sensor_id":"rain-0"}});
+        let (status, body) = api.json("PUT", "/api/v1/plants/balcony/rain", body).await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        (api, now)
+    }
+
+    #[tokio::test]
+    async fn measured_rain_explains_a_rise_only_where_rain_reaches() {
+        let (api, now) = rained_on(true).await;
+        assert_eq!(
+            scan(&api.db, now).await.unwrap(),
+            0,
+            "the gauge measured rain over this plant"
+        );
+        let (api, now) = rained_on(false).await;
+        assert_eq!(
+            scan(&api.db, now).await.unwrap(),
+            1,
+            "a sheltered plant's rise stays suspicious"
+        );
     }
 }
