@@ -41,7 +41,7 @@ const fn quantity(
 
 /// Every numeric quantity with a name of its own. Another one needs no entry: it
 /// gets a card and a chart under the name and unit the Node sends.
-pub const QUANTITIES: [Quantity; 17] = [
+pub const QUANTITIES: [Quantity; 19] = [
     quantity("soil_moisture", "moisture", "%", "moisture", 1., true, 1),
     quantity(
         "soil_temperature",
@@ -131,6 +131,17 @@ pub const QUANTITIES: [Quantity; 17] = [
         2,
     ),
     quantity("load_power", "q_load_power", "W", "q-other", 1., true, 1),
+    // A gauge's counters: steps, not a rate. The rain chart shows mm per hour.
+    quantity(
+        "rainfall_total",
+        "q_rainfall_total",
+        "mm",
+        "q-other",
+        0.5,
+        true,
+        1,
+    ),
+    quantity("rain_tips", "q_rain_tips", "", "q-other", 2., true, 0),
 ];
 
 /// Yes-or-no kinds have no line to draw.
@@ -807,6 +818,12 @@ pub fn event_label(kind: &str) -> Option<(&'static str, &'static str)> {
         "power_save_off" => (t("save_off"), "note"),
         "node_shutdown" => (t("shutdown_event"), "note"),
         "history_unavailable" => (t("history_gap"), "bad"),
+        "rain_started" => (t("rain_ev_started"), "note"),
+        "rain_ended" => (t("rain_ev_ended"), "note"),
+        "rain_sensor_fault" => (t("rain_ev_fault"), "bad"),
+        "watering_postponed_rain" => (t("rain_ev_postponed"), "note"),
+        "watering_skipped_rain" => (t("rain_ev_skipped"), "note"),
+        "watering_resumed" => (t("rain_ev_resumed"), "good"),
         _ => return None,
     })
 }

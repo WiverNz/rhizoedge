@@ -649,3 +649,34 @@ CREATE TABLE photo_settings (
     external_ai_allowed INTEGER NOT NULL DEFAULT 0 CHECK (external_ai_allowed IN (0, 1)),
     updated_at INTEGER NOT NULL
 );
+-- Where a plant stands, whether rain reaches it, and the gauge that tells
+-- (PRD 190). Rain only ever postpones an automatic dose; the bounds below
+-- are checked by the API and again by rhizo_domain::rain.
+CREATE TABLE plant_rain (
+    plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE,
+    location TEXT NOT NULL DEFAULT 'indoor' CHECK (location IN ('indoor', 'outdoor', 'balcony_exposed', 'balcony_protected', 'greenhouse', 'custom')),
+    location_note TEXT,
+    receives_rain INTEGER NOT NULL DEFAULT 0 CHECK (receives_rain IN (0, 1)),
+    gauge_node_id TEXT,
+    gauge_sensor_id TEXT,
+    gauge_point TEXT,
+    rain_gap_minutes INTEGER NOT NULL DEFAULT 60 CHECK (rain_gap_minutes BETWEEN 10 AND 360),
+    pause_after_minutes INTEGER NOT NULL DEFAULT 180 CHECK (pause_after_minutes BETWEEN 0 AND 1440),
+    max_defer_minutes INTEGER NOT NULL DEFAULT 1440 CHECK (max_defer_minutes BETWEEN 60 AND 2880),
+    min_tips INTEGER NOT NULL DEFAULT 2 CHECK (min_tips BETWEEN 1 AND 20),
+    stale_minutes INTEGER NOT NULL DEFAULT 30 CHECK (stale_minutes BETWEEN 1 AND 240),
+    -- When rain first postponed a pending automatic dose; cleared when the
+    -- postponement ends with watering resumed or skipped.
+    postponed_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    CHECK ((gauge_node_id IS NULL) = (gauge_sensor_id IS NULL))
+);
+-- The state each gauge was last reported in, so rain events fire on change.
+CREATE TABLE rain_gauge_state (
+    node_id TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    episode_start INTEGER,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (node_id, sensor_id)
+);

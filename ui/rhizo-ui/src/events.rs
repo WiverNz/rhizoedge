@@ -98,6 +98,14 @@ pub fn icon(name: &str) -> AnyView {
             <path d="M8 1.6a4.4 4.4 0 0 0-2.6 8c.5.4.8 1 .8 1.6h3.6c0-.6.3-1.2.8-1.6a4.4 4.4 0 0 0-2.6-8Z"/>
             <path d="M6.2 13h3.6M6.8 14.6h2.4" class="hollow"/>
         }.into_any(),
+        "rain" => view! {
+            <path d="M4.2 8.6a3 3 0 0 1 .5-5.9 4 4 0 0 1 7.5 1.1 2.4 2.4 0 0 1-.4 4.8Z"/>
+            <path d="M5 11l-.8 2.6M8 11l-.8 2.6M11 11l-.8 2.6" class="hollow"/>
+        }.into_any(),
+        "rain_warning" => view! {
+            <path d="M4.2 8.6a3 3 0 0 1 .5-5.9 4 4 0 0 1 7.5 1.1 2.4 2.4 0 0 1-.4 4.8Z" class="hollow"/>
+            <path d="M8 4v2.4M8 7.6v.2M5 11l-.8 2.6M11 11l-.8 2.6" class="hollow"/>
+        }.into_any(),
         "light_warning" => view! {
             <path d="M8 1.6a4.4 4.4 0 0 0-2.6 8c.5.4.8 1 .8 1.6h3.6c0-.6.3-1.2.8-1.6a4.4 4.4 0 0 0-2.6-8Z" class="hollow"/>
             <path d="M8 4.2v3.4M8 9.2v.2M6.2 13h3.6" class="hollow"/>

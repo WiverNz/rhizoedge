@@ -38,6 +38,13 @@ pub enum MeasurementKind {
     TankHigh,
     /** Output level a light channel is driven at, as applied by the Node. */
     LightOutput,
+    /** Rainfall a tipping-bucket gauge has counted since its own counter
+    started, millimetres. A counter, not a rate: only differences between two
+    readings of the same sensor are rain, and a smaller value means the counter
+    restarted. Never a soil-water signal (§5.16). */
+    RainfallTotal,
+    /** Bucket tips the gauge has counted since its counter started. */
+    RainTips,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -68,6 +75,8 @@ impl MeasurementKind {
             Self::LoadPower => "load_power",
             Self::TankHigh => "tank_high",
             Self::LightOutput => "light_output",
+            Self::RainfallTotal => "rainfall_total",
+            Self::RainTips => "rain_tips",
             Self::Unknown(v) => v,
         }
     }
@@ -107,6 +116,9 @@ impl MeasurementKind {
                 max: 1.0,
             }),
             Self::LightOutput => Some(KindSpec::scalar(Unit::Percent, 0.0, 100.0)),
+            // SEN0575: a u32 of 1/10000 mm and a u32 tip counter.
+            Self::RainfallTotal => Some(KindSpec::scalar(Unit::Millimetre, 0.0, 429_497.0)),
+            Self::RainTips => Some(KindSpec::scalar(Unit::Count, 0.0, 4_294_967_295.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -133,6 +145,11 @@ impl MeasurementKind {
         // Light is not a soil-water signal, and a light's own output level is
         // an actuator echo. Neither may drive irrigation.
         if matches!(self, Self::Ppfd | Self::Illuminance | Self::LightOutput) {
+            return false;
+        }
+        // Rain in a gauge is not water in a pot (§5.16): it may defer an
+        // automatic dose, never request one.
+        if matches!(self, Self::RainfallTotal | Self::RainTips) {
             return false;
         }
         matches!(
@@ -180,6 +197,8 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "load_power" => Self::LoadPower,
             "tank_high" => Self::TankHigh,
             "light_output" => Self::LightOutput,
+            "rainfall_total" => Self::RainfallTotal,
+            "rain_tips" => Self::RainTips,
             _ => Self::Unknown(s),
         })
     }
@@ -207,6 +226,10 @@ pub enum Unit {
     UmolM2S,
     Ampere,
     Watt,
+    /** Millimetres of precipitation. */
+    Millimetre,
+    /** A dimensionless count, such as bucket tips. */
+    Count,
     /** A unit this contract version does not know. Never sent. */
     #[serde(other)]
     Unknown,
@@ -435,6 +458,12 @@ mod tests {
             (MeasurementKind::PotWeight, Unit::Gram, 0., 100000.),
             (MeasurementKind::TankLevel, Unit::Percent, 0., 100.),
             (MeasurementKind::NitrateConcentration, Unit::MgL, 0., 5000.),
+            (
+                MeasurementKind::RainfallTotal,
+                Unit::Millimetre,
+                0.,
+                429_497.,
+            ),
         ];
         for (k, u, min, max) in cases {
             assert!(
@@ -499,6 +528,8 @@ mod tests {
         assert!(high.validate().is_valid() && !high.kind.control_eligible());
         assert!(MeasurementKind::LoadPower.is_power_telemetry());
         assert!(!MeasurementKind::Illuminance.control_eligible());
+        assert!(!MeasurementKind::RainfallTotal.control_eligible());
+        assert!(!MeasurementKind::RainTips.control_eligible());
         assert!(MeasurementKind::SoilMoisture.control_eligible());
     }
     /// Advisory status tracks recognition; control eligibility tracks value

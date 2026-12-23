@@ -49,6 +49,15 @@ impl SensorSpec {
             SensorGroup::Par => ComponentHardware::new("sen0641", "rs485_modbus", answering),
             SensorGroup::Air => ComponentHardware::new("sht45", "i2c", answering),
             SensorGroup::Lux => ComponentHardware::new("veml7700", "i2c", answering),
+            SensorGroup::Rain => ComponentHardware::new(
+                "sen0575",
+                "i2c",
+                if answers {
+                    Evidence::Detected
+                } else {
+                    Evidence::Configured
+                },
+            ),
             SensorGroup::Power if self.kinds.contains(&MeasurementKind::LoadPower) => {
                 ComponentHardware::new(
                     "ina260",
@@ -84,6 +93,11 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
         ),
         SensorGroup::Lux => ("lux-0", "canopy", vec![MeasurementKind::Illuminance]),
         SensorGroup::Par => ("par-0", "canopy", vec![MeasurementKind::Ppfd]),
+        SensorGroup::Rain => (
+            "rain-0",
+            "rain",
+            vec![MeasurementKind::RainfallTotal, MeasurementKind::RainTips],
+        ),
         _ => return None,
     };
     Some(SensorSpec {
@@ -184,7 +198,7 @@ impl Capabilities {
                     kinds: vec![MeasurementKind::TankLevel],
                     calibrated: None,
                 }),
-                SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par => {
+                SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par | SensorGroup::Rain => {
                     sensors.extend(monitoring_spec(*group));
                 }
                 SensorGroup::TankHigh => sensors.push(SensorSpec {

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub type Texts = BTreeMap<String, String>;
 
 /// Headings in the order they are shown. A new category of the Hub comes last.
-pub const CATEGORIES: [&str; 15] = [
+pub const CATEGORIES: [&str; 16] = [
     "microcontrollers",
     "soil_sensors",
     "air_sensors",
@@ -20,6 +20,7 @@ pub const CATEGORIES: [&str; 15] = [
     "level_sensors",
     "leak_sensors",
     "weight_sensors",
+    "weather_sensors",
     "pumps",
     "drivers",
     "displays",

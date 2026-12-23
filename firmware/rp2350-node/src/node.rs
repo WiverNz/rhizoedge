@@ -202,7 +202,7 @@ impl Node {
                 .i2c
                 .as_mut()
                 .map(|bus| -> &mut dyn I2cBus { &mut **bus });
-            self.env.sample(i2c, exchange, &mut batch);
+            self.env.sample(now_mono, i2c, exchange, &mut batch);
         }
         self.lights.append(&mut batch);
         if soil_errors.total() > 0 {

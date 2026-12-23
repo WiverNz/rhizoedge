@@ -210,6 +210,10 @@ pub struct StateResponse {
     pub faults: Vec<String>,
     /// How many times the Node has booted.
     pub boot_count: u64,
+    /// Rain falling on the gauge, mm/h.
+    pub rain_mm_per_hour: f64,
+    /// The gauge's tip counter.
+    pub rain_tips: u32,
 }
 
 /// `POST /sim/state` - every field optional; absent fields are left alone.
@@ -234,6 +238,13 @@ pub struct SetStateRequest {
     /// now rather than in a fortnight. Telemetry only: it changes no decision
     /// anywhere (ADR-018 section 7).
     pub battery_percent: Option<f64>,
+    /// Set the rain falling on the gauge, mm/h.
+    pub rain_mm_per_hour: Option<f64>,
+    /// Set how many ml one mm of rain adds to the pot (0: under a roof).
+    pub rain_catch_ml_per_mm: Option<f64>,
+    /// Restart the gauge's counters, as a power cycle of the gauge does.
+    #[serde(default)]
+    pub rain_counter_reset: bool,
 }
 
 /// `GET /sim/scale`.
@@ -314,6 +325,21 @@ async fn set_state(
     }
     if let Some(faulted) = request.actuator_faulted {
         node.set_actuator_faulted(faulted);
+    }
+    if let Some(rate) = request.rain_mm_per_hour {
+        if !rate.is_finite() || !(0.0..=200.0).contains(&rate) {
+            return ControlError::bad_request("rain_mm_per_hour must be 0..=200");
+        }
+        node.environment_mut().rain.rate_mm_h = rate;
+    }
+    if let Some(catch) = request.rain_catch_ml_per_mm {
+        if !catch.is_finite() || !(0.0..=1000.0).contains(&catch) {
+            return ControlError::bad_request("rain_catch_ml_per_mm must be 0..=1000");
+        }
+        node.environment_mut().rain.catch_ml_per_mm = catch;
+    }
+    if request.rain_counter_reset {
+        node.environment_mut().rain.restart_counter();
     }
     Json(snapshot(&node)).into_response()
 }
@@ -410,6 +436,8 @@ fn snapshot(node: &Node) -> StateResponse {
         zero_credit_checksum_failures: node.zero_credit_checksum_failures(),
         faults: node.faults().active().map(|f| f.to_string()).collect(),
         boot_count: node.store().state().boot_count,
+        rain_mm_per_hour: environment.rain.rate_mm_h,
+        rain_tips: environment.rain.tips,
     }
 }
 

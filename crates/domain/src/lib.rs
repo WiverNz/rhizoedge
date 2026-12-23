@@ -43,6 +43,7 @@ pub mod plant;
 pub mod plant_state;
 pub mod preset;
 pub mod profile;
+pub mod rain;
 pub mod recommend;
 pub mod state;
 pub mod stuck;

@@ -262,6 +262,7 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::GrowLights => view! { <crate::grow_view::GrowLights ctx/> }.into_any(),
         Route::GrowLight(id) => view! { <crate::grow_view::GrowLightPage id ctx/> }.into_any(),
         Route::Cameras => view! { <crate::grow_view::Cameras ctx/> }.into_any(),
+        Route::Rain => view! { <crate::rain_view::RainGauges ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }

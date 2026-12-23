@@ -389,6 +389,7 @@ pub(crate) mod fixture {
                 required_inputs: &self.required,
                 latched: &[],
                 holds: &[],
+                rain_defer_until: None,
             }
         }
     }

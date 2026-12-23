@@ -621,7 +621,7 @@ impl StateStore {
             std::fs::rename(&temp, &self.path)
         };
         #[cfg(any(test, feature = "test-hooks"))]
-        let started = std::time::Instant::now();
+        let started = crate::clock::WorkBudget::start(std::time::Duration::ZERO);
         #[cfg(any(test, feature = "test-hooks"))]
         if !self.write_delay.is_zero() {
             std::thread::sleep(self.write_delay);
@@ -632,7 +632,7 @@ impl StateStore {
         })?;
         #[cfg(any(test, feature = "test-hooks"))]
         {
-            self.longest_write = self.longest_write.max(started.elapsed());
+            self.longest_write = self.longest_write.max(started.spent());
         }
         self.writes = self.writes.saturating_add(1);
         self.dirty = false;

@@ -232,9 +232,10 @@ impl Console {
             // provision light <channel> on|off [dim]
             // provision tank-high fitted|none
             // provision invert tank|leak|tank-high on|off
+            // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
             Some(
                 item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"
-                | "oled"),
+                | "oled" | "rain"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -266,7 +267,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}",
+            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}",
             onoff(p.sht45),
             onoff(p.veml7700),
             p.ina260
@@ -298,6 +299,16 @@ impl Console {
             onoff(p.invert_leak),
             onoff(p.invert_tank_high),
             p.oled.map_or("off".into(), |a| format!("{a:#04x}")),
+            p.rain.map_or("off".into(), |r| format!(
+                "on tip={} defer-offline={} pause={}",
+                r.tip_raw.map_or("gauge".into(), |t| format!(
+                    "{:.4}mm",
+                    f32::from(t) / 10_000.0
+                )),
+                onoff(r.defer_offline),
+                r.pause_minutes
+                    .unwrap_or(crate::rain::RainConfig::PAUSE_MINUTES),
+            )),
         )
     }
 
@@ -448,6 +459,35 @@ fn peripheral(
                 }
                 None => return Err(USAGE),
             };
+        }
+        "rain" => {
+            const USAGE: &str =
+                "rain on [tip <0.1..1.0 mm>] [defer-offline on|off] [pause <minutes>]|off";
+            match args.first().copied() {
+                Some("off") => p.rain = None,
+                Some("on") => {
+                    let mut rain = p.rain.unwrap_or_default();
+                    let mut rest = args[1..].chunks(2);
+                    for pair in &mut rest {
+                        match pair {
+                            ["tip", mm] => {
+                                let mm = mm.parse::<f32>().map_err(|_| USAGE)?;
+                                rain.tip_raw =
+                                    Some(crate::rain::sen0575::tip_register(mm).ok_or(USAGE)?);
+                            }
+                            ["defer-offline", on] => {
+                                rain.defer_offline = flag(Some(on), USAGE)?;
+                            }
+                            ["pause", m] => {
+                                rain.pause_minutes = Some(m.parse().map_err(|_| USAGE)?);
+                            }
+                            _ => return Err(USAGE),
+                        }
+                    }
+                    p.rain = Some(rain);
+                }
+                _ => return Err(USAGE),
+            }
         }
         "par" => {
             p.par = match args.first().copied() {
@@ -707,6 +747,43 @@ mod tests {
         ));
         console.handle("provision commit", &mut state);
         assert_eq!(state.provisioning.wifi_ssid, None);
+    }
+
+    #[test]
+    fn a_rain_gauge_is_provisioned_with_a_checked_calibration() {
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state);
+        for bad in [
+            "provision rain on tip 0",
+            "provision rain on tip 0.0",
+            "provision rain on tip 7",
+            "provision rain on pause 5",
+            "provision rain on defer-offline maybe",
+            "provision rain maybe",
+        ] {
+            assert!(
+                matches!(console.handle(bad, &mut state), ConsoleResponse::Unknown(_)),
+                "{bad}"
+            );
+        }
+        assert!(matches!(
+            console.handle(
+                "provision rain on tip 0.2794 defer-offline on pause 90",
+                &mut state
+            ),
+            ConsoleResponse::Staged(_)
+        ));
+        let ConsoleResponse::Shown(shown) = console.handle("provision show", &mut state) else {
+            panic!("show");
+        };
+        assert!(
+            shown.contains("rain on tip=0.2794mm defer-offline=on pause=90"),
+            "{shown}"
+        );
+        console.handle("provision commit", &mut state);
+        let rain = state.provisioning.peripherals.rain.expect("rain");
+        assert_eq!((rain.tip_raw, rain.defer_offline), (Some(2794), true));
+        assert!(state.provisioning.peripherals.needs_i2c());
     }
 
     #[test]

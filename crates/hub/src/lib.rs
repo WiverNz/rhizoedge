@@ -37,6 +37,7 @@ pub mod mqtt;
 pub mod node;
 pub mod pipeline;
 pub mod plant;
+pub mod rain;
 pub mod retention;
 pub mod state;
 pub mod supervisor;

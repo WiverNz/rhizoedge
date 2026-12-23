@@ -44,6 +44,8 @@ pub struct Environment {
     pub battery: crate::model::battery::BatteryModel,
     /// Grow-light channels and the light on the canopy.
     pub lights: crate::model::light::LightModel,
+    /// The rain gauge and the rain on it.
+    pub rain: crate::model::rain::RainModel,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -76,6 +78,10 @@ impl Environment {
                 100.0,
             ),
             lights: crate::model::light::LightModel::with_daylight(cli.daylight_ppfd),
+            rain: crate::model::rain::RainModel::new(
+                cli.rain_mm_per_hour,
+                cli.rain_catch_ml_per_mm,
+            ),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }
@@ -87,6 +93,13 @@ impl Environment {
         self.weight.step(dt_ms);
         self.ec.step(dt_ms);
         self.lights.step(dt_ms);
+        self.rain.step(dt_ms);
+        // Rain that reaches the pot wets it like water, never the reservoir.
+        let ml = self.rain.take_pot_ml();
+        if ml > 0.0 {
+            let split = self.soil.deliver(ml);
+            self.weight.deliver(split.retained_ml);
+        }
     }
 
     /// Air temperature: a room at 22 °C, warmed slightly by lit lamps.

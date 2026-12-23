@@ -250,6 +250,60 @@ async fn light_runs(
     Ok(items)
 }
 
+/// Kinds a rain period belongs on: moisture charts and the gauge's own.
+const RAIN_QUANTITIES: [&str; 3] = ["soil_moisture", "rainfall_total", "rain_tips"];
+
+/// Rain periods for a Node's charts: from gauges on this Node and from the
+/// gauges its plants follow (PRD 190). The gauge only knows its tips, so a
+/// period runs from the first tip of a rain to its last.
+async fn rain_periods(
+    state: &ApiState,
+    node: &str,
+    (start, end): (i64, i64),
+) -> Result<Vec<Value>, sqlx::Error> {
+    let gauges: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT DISTINCT node_id, sensor_id, point FROM measurements
+           WHERE node_id=?1 AND kind='rainfall_total' AND sensor_id IS NOT NULL AND received_at BETWEEN ?2 AND ?3
+         UNION
+         SELECT DISTINCT pr.gauge_node_id, pr.gauge_sensor_id, coalesce(pr.gauge_point,'rain') FROM plant_rain pr
+           JOIN sensor_bindings b ON b.plant_id=pr.plant_id
+           WHERE b.node_id=?1 AND pr.gauge_node_id IS NOT NULL",
+    )
+    .bind(node)
+    .bind(start - 86_400_000)
+    .bind(end)
+    .fetch_all(state.db.pool())
+    .await?;
+    let settings = rhizo_domain::rain::RainSettings::default();
+    let mut items = Vec::new();
+    for (gauge_node, sensor, point) in gauges {
+        let gauge = crate::rain::Gauge {
+            node_id: gauge_node,
+            sensor_id: sensor,
+            point,
+        };
+        let readings =
+            crate::rain::readings(&state.db, &gauge, start - settings.rain_gap_ms).await?;
+        let readings: Vec<_> = readings.into_iter().filter(|r| r.at_ms <= end).collect();
+        for (from, to, mm) in rhizo_domain::rain::periods(&readings, &settings) {
+            if to < start {
+                continue;
+            }
+            items.push(json!({
+                "id": format!("rain-{}-{}-{from}", gauge.node_id, gauge.sensor_id), "source": "rain_gauge",
+                "category": "weather", "type": "rain_period", "label": "Rain", "icon": "rain",
+                "start": text(from), "end": text(to.max(from + 60_000)), "duration_ms": to - from,
+                "time_basis": "sensor_data", "origin": "node_event", "verification": "recorded",
+                "quantities": RAIN_QUANTITIES,
+                "detail": format!("{mm:.1} mm"),
+                "details": {"node_id": gauge.node_id, "sensor_id": gauge.sensor_id, "mm": mm},
+                "editable": false, "reviewable": false,
+            }));
+        }
+    }
+    Ok(items)
+}
+
 /// Annotations, pump runs and light runs, oldest first, and whether any were
 /// left out.
 async fn collect(
@@ -263,11 +317,20 @@ async fn collect(
     let lights = light_runs(state, id, window, limit + 1)
         .await
         .map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
-    let cut = notes.len().max(runs.len()).max(lights.len()) as i64 > limit;
+    let rain = rain_periods(state, id, window)
+        .await
+        .map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
+    let cut = notes
+        .len()
+        .max(runs.len())
+        .max(lights.len())
+        .max(rain.len()) as i64
+        > limit;
     let keep = limit as usize;
     let mut items: Vec<_> = notes.iter().take(keep).map(annotation_item).collect();
     items.extend(runs.iter().take(keep).map(pump_item));
     items.extend(lights.into_iter().take(keep));
+    items.extend(rain.into_iter().take(keep));
     // One timestamp format with a fixed width, so text order is time order.
     items.sort_by(|a, b| a["start"].as_str().cmp(&b["start"].as_str()));
     Ok((items, cut))

@@ -1099,6 +1099,7 @@ impl Node {
         let stuck = self.stuck_readings.clone();
         let invalid_soil_rate = self.faults.rate("invalid-soil");
         let unplugged = self.faults.is_enabled("unplugged-soil");
+        let rain_unplugged = self.faults.is_enabled("rain-gauge-unplugged");
         let wall = self.wall_now().map(|w| w.0);
         let light_faults = crate::model::light::LightFaults {
             lamp_dead: self.faults.is_enabled("lamp-dead"),
@@ -1115,7 +1116,9 @@ impl Node {
             &mut self.environment,
             batch_id,
             |spec, _| {
-                if unplugged && spec.group == SensorGroup::Soil {
+                if (unplugged && spec.group == SensorGroup::Soil)
+                    || (rain_unplugged && spec.group == SensorGroup::Rain)
+                {
                     SensorHealth::Faulted
                 } else {
                     SensorHealth::Ok
@@ -1140,6 +1143,8 @@ impl Node {
             ("stale-weight", MeasurementKind::PotWeight),
             ("stale-light-sensor", MeasurementKind::Ppfd),
             ("stale-light-sensor", MeasurementKind::Illuminance),
+            ("stale-rain", MeasurementKind::RainfallTotal),
+            ("stale-rain", MeasurementKind::RainTips),
         ] {
             if self.faults.is_enabled(fault) {
                 batch.samples.retain(|sample| sample.kind != kind);
@@ -1935,19 +1940,20 @@ impl Node {
     /// than from any field the Node holds.
     fn status_skeleton(&self) -> NodeStatus {
         let unplugged = self.faults.is_enabled("unplugged-soil");
-        let mut capabilities = self.capabilities.declaration(|spec| {
-            if unplugged && spec.group == SensorGroup::Soil {
-                (false, 1)
-            } else {
-                (true, 0)
-            }
-        });
+        let rain_unplugged = self.faults.is_enabled("rain-gauge-unplugged");
+        let gone = move |spec: &crate::capabilities::SensorSpec| {
+            (unplugged && spec.group == SensorGroup::Soil)
+                || (rain_unplugged && spec.group == SensorGroup::Rain)
+        };
+        let mut capabilities = self
+            .capabilities
+            .declaration(|spec| if gone(spec) { (false, 1) } else { (true, 0) });
         for (sensor, spec) in capabilities
             .sensors
             .iter_mut()
             .zip(self.capabilities.sensors())
         {
-            sensor.present = !(unplugged && spec.group == SensorGroup::Soil);
+            sensor.present = !gone(spec);
         }
         let has_pump = self.capabilities.primary_actuator().is_some();
         let mut commands = Vec::new();

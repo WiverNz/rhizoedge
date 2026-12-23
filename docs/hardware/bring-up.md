@@ -119,6 +119,46 @@ Console commands are typed in the pre-network serial window
   delivered part's datasheet revision; compare with a phone lux meter only
   as a sanity check.
 
+### SEN0575 rain gauge (`sen0575`, planned)
+
+Not bought. Driver, Hub, UI and simulator are ready (PRD 190); nothing is
+verified on hardware. Walkthrough: `docs/wiring/rain-gauge-sen0575.json`.
+
+- I2C at the fixed address 0x1D: one gauge per bus. No clash with SH1106
+  (0x3C/0x3D), VEML7700 (0x10), SHT45 (0x44) or INA260 (0x40-0x4F).
+- Pins: D/T → SDA, C/R → SCL, - → GND, + → 3V3 (3.3-5.5 V allowed; at 3.3 V
+  the bus level matches every board). SDA/SCL per board profile:
+  ESP32-C3-DevKitM-1 GPIO3/GPIO2, FireBeetle 2 ESP32-C6 GPIO19/GPIO20,
+  XIAO ESP32-C6 GPIO22/GPIO23 (D4/D5), Olimex ESP32-C6-DevKit-Lipo GPIO6/GPIO7,
+  Pico 2 W GP4/GP5. The UART pins stay with the RS485 soil bus.
+- Mechanics: gauge level (spirit level on the rim), free drainage under the
+  outlet, away from walls, drips and sprinklers; the adapter board in a closed
+  box, cable leaving downwards through a gland.
+
+Checklist:
+
+1. Status check of the board first; Node unpowered while wiring. Do not run
+   the pump. Tell Claude before unplugging the bench Node (the soil readings
+   pause).
+2. Mode switch on I2C. Photograph the board, note the switch label.
+3. Wire as above, power on, `provision rain on`, `provision commit`, reboot.
+4. Expect `rain-0` present, model `sen0575`, evidence `detected` (identity
+   VID 0x3343, PID 0x100C0), `rainfall_total` and `rain_tips` every cycle with
+   quality `ok`. `present=false` with errors: wrong mode or wiring.
+5. Tip the bucket by hand ten times: `rain_tips` +10, `rainfall_total`
+   +10 x 0.2794 mm.
+6. Known water: funnel area A in cm² (measure the inner diameter), pour
+   V = A x 0.1 x 10 ml for 10 mm, slowly over at least 5 minutes. Expect
+   10 mm ±5 %. If the tips differ, set `provision rain on tip <mm>` with
+   mm = 10 / tips, repeat once, record both runs.
+7. Power-cycle the gauge alone: note whether its counters restart. The Hub
+   must show a restart, not rain (Rain gauges page, restarts).
+8. Unplug the gauge cable: within the stale limit the page shows a fault or
+   unknown and plants are **not** postponed.
+9. Assign the plants on their pages; only plants rain really reaches get
+   "Rain reaches this plant".
+10. Only now mark the catalog entry `hardware_verified` (M13-044).
+
 ### SHT45 (`sht45`, ordered)
 
 - Supply 3.3 V at VIN; I2C. On the ESP32-C3 SDA is GPIO3, SCL is GPIO2.
@@ -247,5 +287,6 @@ Console commands are typed in the pre-network serial window
 7. One lamp with DFR0457 and INA260 on/off; then the second lamp.
 8. Lamp calibration on the lamp page, then the unplugged-lamp warning test.
 9. Dimming measurements, only if dimming is wanted.
+9a. SEN0575 rain gauge on I2C, when bought (M13-044).
 10. First plant watering (the main milestone), then lighting schedules and,
     with confirmed plant targets, Adaptive Eco.

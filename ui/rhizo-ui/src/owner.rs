@@ -513,9 +513,8 @@ pub fn category_for(catalog: &str) -> &'static str {
         "cameras" => "camera",
         "power" => "power_supply",
         "pumps" => "pump",
-        "soil_sensors" | "air_sensors" | "light_sensors" | "level_sensors" | "leak_sensors" => {
-            "sensor"
-        }
+        "soil_sensors" | "air_sensors" | "light_sensors" | "level_sensors" | "leak_sensors"
+        | "weather_sensors" => "sensor",
         "microcontrollers" | "communication" | "drivers" | "displays" => "module",
         _ => "other",
     }

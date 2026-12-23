@@ -295,6 +295,29 @@ pub const TYPES: &[EventType] = &[
         LIGHTING,
         "light_warning",
     ),
+    // Rain from a gauge (PRD 190) and what it did to automatic watering.
+    recorded("rain_period", "Rain", "weather", "rain"),
+    recorded("rain_started", "Rain started", "weather", "rain"),
+    recorded("rain_ended", "Rain ended", "weather", "rain"),
+    recorded(
+        "rain_sensor_fault",
+        "Rain gauge fault",
+        "weather",
+        "rain_warning",
+    ),
+    recorded(
+        "watering_postponed_rain",
+        "Watering postponed: rain",
+        "weather",
+        "rain",
+    ),
+    recorded(
+        "watering_skipped_rain",
+        "Watering skipped: rain",
+        "weather",
+        "rain",
+    ),
+    recorded("watering_resumed", "Watering resumed", "weather", "rain"),
 ];
 
 /// The type of a stored Node event, or `None` for a kind that is not

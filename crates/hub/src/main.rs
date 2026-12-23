@@ -238,6 +238,11 @@ async fn start() -> Result<(), String> {
         "cameras",
         rhizo_hub::camera::run(db.clone(), clock.clone(), supervisor.shutdown_receiver()),
     );
+    // Rain gauges: events on rain and on postponed watering (rain.rs).
+    supervisor.spawn(
+        "rain",
+        rhizo_hub::rain::run(db.clone(), clock.clone(), supervisor.shutdown_receiver()),
+    );
     supervisor.spawn(
         "plant_control",
         rhizo_hub::control::tick::run_control(

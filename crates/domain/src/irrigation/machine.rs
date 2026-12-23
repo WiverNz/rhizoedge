@@ -147,6 +147,13 @@ fn drying_cycle(inputs: &IrrigationInputs<'_>) -> IrrigationDecision {
     if let Some(until) = cooldown_until(inputs) {
         return IrrigationDecision::Wait { until };
     }
+    // Rain postpones the next automatic dose (PRD 190). Placed after every
+    // check that refuses or waits for another reason, so it can only make the
+    // loop wait longer; when it expires the plant is dry or it is not, and
+    // `drying_cycle` decides on the soil reading at that moment.
+    if let Some(until) = inputs.rain_defer_until.filter(|u| *u > inputs.now) {
+        return IrrigationDecision::Wait { until };
+    }
     if u16::from(inputs.doses_this_cycle) >= inputs.automation.max_doses_per_cycle {
         return IrrigationDecision::Lock {
             reason: LockoutReason::MaxDosesReached,
@@ -529,6 +536,39 @@ mod machine {
             evaluate(inputs),
             IrrigationDecision::IssueDose { .. }
         ));
+    }
+
+    /// DryConfirmed | rain postponement running | Wait; an operator request is
+    /// untouched, and an expired postponement changes nothing.
+    #[test]
+    fn rain_postpones_only_the_automatic_dose() {
+        let scene = ready();
+        let mut inputs = scene.inputs();
+        inputs.rain_defer_until = Some(now() + Duration::hours(2));
+        assert_eq!(
+            evaluate(inputs),
+            IrrigationDecision::Wait {
+                until: now() + Duration::hours(2)
+            }
+        );
+        let mut inputs = scene.inputs();
+        inputs.rain_defer_until = Some(now() - Duration::minutes(1));
+        assert!(matches!(
+            evaluate(inputs),
+            IrrigationDecision::IssueDose { .. }
+        ));
+        let mut inputs = scene.inputs();
+        inputs.rain_defer_until = Some(now() + Duration::hours(2));
+        inputs.mode = EvaluationMode::ManualRequest { ml: 40.0 };
+        assert!(matches!(
+            evaluate(inputs),
+            IrrigationDecision::IssueDose { .. }
+        ));
+        // A safety lockout still wins over rain.
+        let mut inputs = scene.inputs();
+        inputs.rain_defer_until = Some(now() + Duration::hours(2));
+        inputs.leak = crate::irrigation::types::LeakState::Detected;
+        assert!(matches!(evaluate(inputs), IrrigationDecision::Lock { .. }));
     }
 
     /// DoseIssued | awaiting a result | Wait, and never a second command

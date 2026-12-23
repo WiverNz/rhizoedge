@@ -29,6 +29,7 @@
   --e-external: #007f9c;
   --e-suspected: #b07400;
   --e-weather: #4a6785;
+  --e-rain: #2f74d0;
   --e-lighting: #a87a00;
   --e-lifecycle: #7d5a28;
   --e-connectivity: #56656e;
@@ -68,6 +69,7 @@
     --e-external: #12a5b8;
     --e-suspected: #c99212;
     --e-weather: #8fb0d0;
+    --e-rain: #6aa8f0;
     --e-lighting: #e2c05a;
     --e-lifecycle: #d2a564;
     --e-connectivity: #a4b3bc;
@@ -104,6 +106,7 @@
   --e-external: #12a5b8;
   --e-suspected: #c99212;
   --e-weather: #8fb0d0;
+  --e-rain: #6aa8f0;
   --e-lighting: #e2c05a;
   --e-lifecycle: #d2a564;
   --e-connectivity: #a4b3bc;
@@ -228,6 +231,11 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 /* Grow lights: a band while a lamp is on, like a pump run on the moisture chart. */
 .lighting { --tone: var(--e-lighting); --rule: solid; --weight: 2px }
 .span.lighting { opacity: .16 }
+/* Rain from a gauge: a translucent blue band on the moisture chart (PRD 190). */
+.span.weather { background: var(--e-rain); opacity: .2 }
+.bars.rain-bars i { background: var(--e-rain) }
+.lamp.rain-gauge { grid-column: 1 / -1 }
+.bars.rain-bars { height: 120px }
 /* How long a node was away: a faint band, so it never hides the readings. */
 .span.connectivity, .span.node_lifecycle { opacity: .1 }
 .other { --tone: var(--muted); --rule: dashed; --weight: 1px }

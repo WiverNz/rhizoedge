@@ -1,0 +1,1102 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Rain gauge SEN0575 on the Node's I²C bus",
+    "ru": "Дождемер SEN0575 на шине I²C Узла"
+  },
+  "description": {
+    "en": "Derived from the current bench state of 2026-12-20. Everything added here is proposed and unverified.",
+    "ru": "Основано на текущем состоянии стенда от 2026-12-20. Всё добавленное здесь предлагается и не проверено."
+  },
+  "verification": {
+    "en": "Proposed · not wired · part not bought",
+    "ru": "Предлагаемая схема · не собрано · деталь не куплена"
+  },
+  "power": "off",
+  "warnings": [
+    {
+      "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
+      "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
+    },
+    {
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH2 on 3V3 was confirmed by waveform on 2026-12-20.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH2 на 3V3 подтверждён по форме сигнала 2026-12-20."
+    },
+    {
+      "en": "Everything added here is proposed: the SEN0575 is not bought, nothing is wired or verified. The rows of the OLED wires come from the bench photo and are not continuity-checked.",
+      "ru": "Всё добавленное здесь предлагается: SEN0575 не куплен, ничего не подключено и не проверено. Строки проводов OLED взяты с фото стенда и не прозвонены."
+    },
+    {
+      "en": "I²C pins of the other boards (board profiles): FireBeetle 2 ESP32-C6 SDA GPIO19, SCL GPIO20; XIAO ESP32-C6 SDA GPIO22 (D4), SCL GPIO23 (D5); Olimex ESP32-C6-DevKit-Lipo SDA GPIO6, SCL GPIO7; Pico 2 W SDA GP4, SCL GP5. None checked on hardware.",
+      "ru": "I²C других плат (профили плат): FireBeetle 2 ESP32-C6 SDA GPIO19, SCL GPIO20; XIAO ESP32-C6 SDA GPIO22 (D4), SCL GPIO23 (D5); Olimex ESP32-C6-DevKit-Lipo SDA GPIO6, SCL GPIO7; Pico 2 W SDA GP4, SCL GP5. На железе не проверено."
+    },
+    {
+      "en": "Do not run the pump during this work. The gauge never makes the Node water: it only postpones automatic doses of plants marked as receiving rain.",
+      "ru": "Насос во время работ не включать. Дождемер никогда не запускает полив: он только откладывает автополив растений, отмеченных как получающие дождь."
+    }
+  ],
+  "devices": [
+    {
+      "id": "board",
+      "type": "bb830",
+      "x": 0,
+      "y": 360,
+      "label": {
+        "en": "BB830 · 63 → 1",
+        "ru": "BB830 · 63 → 1"
+      },
+      "rotation": 180,
+      "reversedMarkings": true
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 101,
+      "y": 316,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "ESP32-C3 board #1 · USB left",
+        "ru": "ESP32-C3 плата №1 · USB слева"
+      },
+      "description": {
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 792,
+      "y": 444,
+      "label": {
+        "en": "SH1106 OLED on breadboard (visible blue PCB)",
+        "ru": "SH1106 OLED на breadboard (синяя плата)"
+      },
+      "description": {
+        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
+      },
+      "rotation": 0,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 499,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ",
+        "ru": "R1 · 10 кОм"
+      },
+      "description": {
+        "en": "SparkFun COM-10969, axial, g35 to g30.",
+        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "g35",
+        "g30"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": 984,
+      "y": 37,
+      "label": {
+        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
+        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 392,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 · GPIO5",
+        "ru": "CH1 · GPIO5"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        86
+      ]
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": 554,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 · 3V3",
+        "ru": "CH2 · 3V3"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        -30
+      ]
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": -174,
+      "y": 504,
+      "label": {
+        "en": "USB · on",
+        "ru": "USB · включено"
+      },
+      "usbPower": "on"
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": 552,
+      "y": 773,
+      "label": {
+        "en": "Shared GND",
+        "ru": "Общая GND"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
+      }
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
+      }
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
+      }
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
+      }
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      }
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
+    },
+    {
+      "id": "rain",
+      "type": "sen0575",
+      "x": 1500,
+      "y": 300,
+      "label": {
+        "en": "SEN0575 · rain-0 · PROPOSED, not bought",
+        "ru": "SEN0575 · rain-0 · ПРЕДЛАГАЕТСЯ, не куплен"
+      },
+      "description": {
+        "en": "Adapter switched to I²C. Fixed address 0x1D, no clash with the SH1106 at 0x3C.",
+        "ru": "Адаптер в режиме I²C. Фиксированный адрес 0x1D, не конфликтует с SH1106 на 0x3C."
+      }
+    },
+    {
+      "id": "rain-cable",
+      "type": "gravityCable",
+      "x": 1964,
+      "y": 692,
+      "mount": "rain",
+      "label": {
+        "en": "Gravity cable of the SEN0575",
+        "ru": "Кабель Gravity SEN0575"
+      }
+    },
+    {
+      "id": "rain-pin1",
+      "type": "post",
+      "x": 920,
+      "y": 466,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · c7 · proposed",
+        "ru": "Перемычка папа-папа · c7 · предлагается"
+      }
+    },
+    {
+      "id": "rain-pin2",
+      "type": "post",
+      "x": 904,
+      "y": 466,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · c8 · proposed",
+        "ru": "Перемычка папа-папа · c8 · предлагается"
+      }
+    },
+    {
+      "id": "rain-pin3",
+      "type": "post",
+      "x": 888,
+      "y": 466,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · c9 · proposed",
+        "ru": "Перемычка папа-папа · c9 · предлагается"
+      }
+    },
+    {
+      "id": "rain-pin4",
+      "type": "post",
+      "x": 872,
+      "y": 466,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · c10 · proposed",
+        "ru": "Перемычка папа-папа · c10 · предлагается"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:j53",
+      "to": "board:f35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          207,
+          687
+        ],
+        [
+          286,
+          722
+        ],
+        [
+          494,
+          709
+        ],
+        [
+          491,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Green · GPIO5 → R1",
+        "ru": "Зелёный · GPIO5 → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:j50",
+      "to": "board:f30",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          265,
+          692
+        ],
+        [
+          314,
+          742
+        ],
+        [
+          542,
+          733
+        ],
+        [
+          549,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Blue · GND → R1",
+        "ru": "Синий · GND → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:a45",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          328,
+          404
+        ],
+        [
+          380,
+          404
+        ],
+        [
+          642,
+          521
+        ]
+      ],
+      "label": {
+        "en": "Purple · 3V3 → CH2 tip · CH2 read 3.26 V on 2026-12-19",
+        "ru": "Фиолетовый · 3V3 → наконечник CH2 · CH2 показал 3,26 В 2026-12-19"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:h35",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); not yet checked on CH1",
+        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 ещё не проверено"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": []
+    },
+    {
+      "id": "wire-black",
+      "from": "board:h30",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · shared ground contact",
+        "ru": "Чёрный · общий контакт земли"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:a10",
+      "to": "board:a18",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          880,
+          366
+        ],
+        [
+          865,
+          352
+        ],
+        [
+          790,
+          352
+        ],
+        [
+          776,
+          366
+        ]
+      ],
+      "label": {
+        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:a9",
+      "to": "board:a16",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          896,
+          353
+        ],
+        [
+          881,
+          339
+        ],
+        [
+          770,
+          339
+        ],
+        [
+          756,
+          353
+        ]
+      ],
+      "label": {
+        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:a8",
+      "to": "board:a19",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          912,
+          340
+        ],
+        [
+          897,
+          326
+        ],
+        [
+          750,
+          326
+        ],
+        [
+          736,
+          340
+        ]
+      ],
+      "label": {
+        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
+        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:a7",
+      "to": "board:a20",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          928,
+          327
+        ],
+        [
+          913,
+          313
+        ],
+        [
+          730,
+          313
+        ],
+        [
+          716,
+          327
+        ]
+      ],
+      "label": {
+        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "lead",
+      "via": [
+        [
+          1147.929379638954,
+          932.8976350153371
+        ],
+        [
+          561.4494090951014,
+          1006.4317826275895
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "lead",
+      "via": [
+        [
+          1192.7673450109169,
+          988.4966687274085
+        ],
+        [
+          587,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "ground-1",
+      "kind": "lead",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 ground clip",
+        "ru": "Зажим земли CH1"
+      }
+    },
+    {
+      "id": "ground-2",
+      "kind": "lead",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 ground clip",
+        "ru": "Зажим земли CH2"
+      }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rain-sda",
+      "kind": "circuit",
+      "color": "#2e9d4a",
+      "from": "rain-cable:green",
+      "to": "rain-pin1:test",
+      "evidence": "unverified",
+      "label": {
+        "en": "Gravity cable lead onto a male-to-male jumper · proposed",
+        "ru": "Провод кабеля Gravity на перемычку папа-папа · предлагается"
+      }
+    },
+    {
+      "id": "rain-scl",
+      "kind": "circuit",
+      "color": "#2b6fd6",
+      "from": "rain-cable:blue",
+      "to": "rain-pin2:test",
+      "evidence": "unverified",
+      "label": {
+        "en": "Gravity cable lead onto a male-to-male jumper · proposed",
+        "ru": "Провод кабеля Gravity на перемычку папа-папа · предлагается"
+      }
+    },
+    {
+      "id": "rain-gnd",
+      "kind": "circuit",
+      "color": "#161c27",
+      "from": "rain-cable:black",
+      "to": "rain-pin3:test",
+      "evidence": "unverified",
+      "label": {
+        "en": "Gravity cable lead onto a male-to-male jumper · proposed",
+        "ru": "Провод кабеля Gravity на перемычку папа-папа · предлагается"
+      }
+    },
+    {
+      "id": "rain-vcc",
+      "kind": "circuit",
+      "color": "#d73b3b",
+      "from": "rain-cable:red",
+      "to": "rain-pin4:test",
+      "evidence": "unverified",
+      "label": {
+        "en": "Gravity cable lead onto a male-to-male jumper · proposed",
+        "ru": "Провод кабеля Gravity на перемычку папа-папа · предлагается"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Check the delivered gauge",
+        "ru": "Проверьте поставку"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Compare the label with SEN0575 (3.3-5.5 V, I²C/UART). Find the I²C/UART switch on the adapter and photograph both sides.",
+        "ru": "Сверьте маркировку с SEN0575 (3,3-5,5 В, I²C/UART). Найдите переключатель I²C/UART на адаптере и сфотографируйте обе стороны."
+      },
+      "expected": {
+        "en": "Label matches; switch found.",
+        "ru": "Маркировка совпадает; переключатель найден."
+      },
+      "stop": {
+        "en": "Another model or no switch: stop and tell Claude.",
+        "ru": "Другая модель или нет переключателя: стоп, сообщите Claude."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Switch the adapter to I²C",
+        "ru": "Переключите адаптер в I²C"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Set the mode switch to I²C. UART would put 3.3-5 V TX on the bus.",
+        "ru": "Установите переключатель режима в I²C. В режиме UART на шину попадёт выход TX."
+      },
+      "expected": {
+        "en": "Switch on I²C.",
+        "ru": "Переключатель на I²C."
+      },
+      "stop": {
+        "en": "Position unclear: stop, do not guess.",
+        "ru": "Положение неясно: стоп, не угадывайте."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Tell Claude, then unplug the Node",
+        "ru": "Сообщите Claude и отключите Узел"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "The soil experiment pauses while the Node is unplugged. Pull the USB cable.",
+        "ru": "Эксперимент с почвой прерывается, пока Узел отключён. Выньте USB-кабель."
+      },
+      "expected": {
+        "en": "Node unpowered.",
+        "ru": "Узел обесточен."
+      },
+      "stop": {
+        "en": "Anything still lit: find the other supply.",
+        "ru": "Что-то светится: найдите другой источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the gauge to the OLED's I²C rows",
+        "ru": "Подключите дождемер к строкам I²C дисплея"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Green D/T → row 7 (SDA, GPIO3), blue C/R → row 8 (SCL, GPIO2), black - → row 9 (GND), red + → row 10 (3V3), next to the SH1106 wires. Use 3V3, not 5 V: the adapter's I²C level follows its supply.",
+        "ru": "Зелёный D/T → строка 7 (SDA, GPIO3), синий C/R → строка 8 (SCL, GPIO2), чёрный - → строка 9 (GND), красный + → строка 10 (3V3), рядом с проводами SH1106. Только 3V3, не 5 В: уровень I²C адаптера равен его питанию."
+      },
+      "expected": {
+        "en": "Four wires in c7-c10; the OLED wires untouched.",
+        "ru": "Четыре провода в c7-c10; провода OLED не тронуты."
+      },
+      "stop": {
+        "en": "A hole is taken or a row differs from the photo: stop, re-check with Claude.",
+        "ru": "Отверстие занято или строка не совпадает с фото: стоп, сверьтесь с Claude."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Keep the adapter dry",
+        "ru": "Защитите адаптер от воды"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Outdoors the adapter goes into a closed box, the cable leaves it downwards through a gland. Mount the gauge level (bubble or spirit level) with free drainage below.",
+        "ru": "На улице адаптер помещается в закрытый корпус, кабель выходит вниз через гермоввод. Дождемер ставится по уровню, снизу свободный сток."
+      },
+      "expected": {
+        "en": "Box closed, gauge level.",
+        "ru": "Корпус закрыт, дождемер по уровню."
+      },
+      "stop": {
+        "en": "Gauge tilts or the outlet is blocked: fix before measuring.",
+        "ru": "Дождемер наклонён или сток закрыт: исправьте до измерений."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Power on and provision",
+        "ru": "Включите и настройте"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Plug the Node in. On the USB console: provision rain on, then provision commit, then reboot. Do not write a calibration yet.",
+        "ru": "Подключите Узел. В USB-консоли: provision rain on, затем provision commit и перезагрузка. Калибровку пока не записывайте."
+      },
+      "expected": {
+        "en": "node.status lists rain-0 (sen0575, detected); rainfall_total and rain_tips arrive every 10 s with quality ok.",
+        "ru": "node.status содержит rain-0 (sen0575, detected); rainfall_total и rain_tips приходят каждые 10 с с quality ok."
+      },
+      "stop": {
+        "en": "rain-0 present=false: power off, check the switch and the rows.",
+        "ru": "rain-0 present=false: выключите, проверьте переключатель и строки."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Known water test",
+        "ru": "Проверка известным объёмом"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Pour slowly, over at least 5 minutes, a measured volume: funnel area in cm² × 0.1 × mm wanted = ml. For a 10 mm test on the funnel you measured, count the tips and compare total mm with 10.",
+        "ru": "Медленно, не менее 5 минут, налейте отмеренный объём: площадь воронки в см² × 0,1 × мм = мл. Для 10 мм на вашей воронке посчитайте импульсы и сравните сумму мм с 10."
+      },
+      "expected": {
+        "en": "Within ±5 % of the poured amount, and the tip count matches the water.",
+        "ru": "В пределах ±5 % от налитого, число импульсов соответствует воде."
+      },
+      "stop": {
+        "en": "More than 10 % off: repeat slower; then set provision rain on tip <mm> from tips counted.",
+        "ru": "Отклонение более 10 %: повторите медленнее; затем задайте provision rain on tip <мм> по числу импульсов."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Assign plants",
+        "ru": "Назначьте растения"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "In the dashboard, Location and rain on each plant page: pick the location, tick 'Rain reaches this plant' only where it does, choose rain-0.",
+        "ru": "В панели, блок «Расположение и дождь» на странице растения: выберите расположение, отметьте «На растение попадает дождь» только там, где это так, выберите rain-0."
+      },
+      "expected": {
+        "en": "Rain gauges page lists rain-0 and its plants.",
+        "ru": "Страница дождемеров показывает rain-0 и его растения."
+      },
+      "stop": {
+        "en": "An indoor plant is postponed: its 'rain reaches' box is ticked by mistake.",
+        "ru": "Комнатное растение откладывается: отметка «попадает дождь» поставлена по ошибке."
+      },
+      "leads": []
+    }
+  ],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-23T16:39:46.000Z",
+  "updatedAt": "2026-12-23T16:39:46.000Z"
+}

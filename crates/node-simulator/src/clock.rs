@@ -131,6 +131,13 @@ impl WorkBudget {
     pub fn exhausted(&self) -> bool {
         self.started.elapsed() >= self.budget
     }
+
+    /// Host time spent since the start. For measuring host work, such as a
+    /// state-file write; never a Node timer.
+    #[must_use]
+    pub fn spent(&self) -> std::time::Duration {
+        self.started.elapsed()
+    }
 }
 
 /// The virtual clock the whole process runs on.

@@ -54,11 +54,13 @@ pub enum SensorGroup {
     Future,
     /// A second soil probe of the same model, uncalibrated like a new one.
     Soil2,
+    /// SEN0575 tipping-bucket rain gauge.
+    Rain,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
@@ -71,6 +73,7 @@ impl SensorGroup {
         Self::Power,
         Self::Future,
         Self::Soil2,
+        Self::Rain,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -89,6 +92,7 @@ impl SensorGroup {
             Self::Power => "power",
             Self::Future => "future",
             Self::Soil2 => "soil2",
+            Self::Rain => "rain",
         }
     }
 }
@@ -374,6 +378,10 @@ pub enum Fault {
     LightSensorCovered,
     /// Omit PPFD and illuminance while every other stream keeps reporting.
     StaleLightSensor,
+    /// The rain gauge does not answer: its samples are faults.
+    RainGaugeUnplugged,
+    /// Omit the rain gauge's samples while every other stream keeps reporting.
+    StaleRain,
 }
 
 impl Fault {
@@ -408,11 +416,13 @@ impl Fault {
             Self::LampSupplyOff => "lamp-supply-off",
             Self::LightSensorCovered => "light-sensor-covered",
             Self::StaleLightSensor => "stale-light-sensor",
+            Self::RainGaugeUnplugged => "rain-gauge-unplugged",
+            Self::StaleRain => "stale-rain",
         }
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 26] = [
+    pub const NAMES: [&'static str; 28] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -439,6 +449,8 @@ impl Fault {
         "lamp-supply-off",
         "light-sensor-covered",
         "stale-light-sensor",
+        "rain-gauge-unplugged",
+        "stale-rain",
     ];
 }
 
@@ -527,6 +539,8 @@ impl FromStr for Fault {
             "lamp-supply-off" => Ok(Self::LampSupplyOff),
             "light-sensor-covered" => Ok(Self::LightSensorCovered),
             "stale-light-sensor" => Ok(Self::StaleLightSensor),
+            "rain-gauge-unplugged" => Ok(Self::RainGaugeUnplugged),
+            "stale-rain" => Ok(Self::StaleRain),
             other => Err(CliError::UnknownFault(other.to_owned())),
         }
     }
@@ -669,6 +683,16 @@ pub struct Cli {
     /// with slow clouds; a simulation, not a measurement.
     #[arg(long, value_name = "UMOL", default_value_t = 0.0)]
     pub daylight_ppfd: f64,
+
+    /// Rain falling on the simulated gauge at start, mm/h. Change it at run
+    /// time with `POST /sim/state {"rain_mm_per_hour": ...}`.
+    #[arg(long, value_name = "MM_H", default_value_t = 0.0)]
+    pub rain_mm_per_hour: f64,
+
+    /// Millilitres one millimetre of rain adds to the simulated pot. 0
+    /// (default) is a plant under a roof, whatever the gauge measures.
+    #[arg(long, value_name = "ML", default_value_t = 0.0)]
+    pub rain_catch_ml_per_mm: f64,
 
     /// Pot volume in millilitres.
     #[arg(long, value_name = "ML", default_value_t = 2500.0)]
@@ -889,6 +913,17 @@ impl Cli {
             self.daylight_ppfd.is_finite() && (0.0..=2500.0).contains(&self.daylight_ppfd),
             "daylight-ppfd",
             "between 0 and 2500",
+        )?;
+        check(
+            self.rain_mm_per_hour.is_finite() && (0.0..=200.0).contains(&self.rain_mm_per_hour),
+            "rain-mm-per-hour",
+            "between 0 and 200",
+        )?;
+        check(
+            self.rain_catch_ml_per_mm.is_finite()
+                && (0.0..=1000.0).contains(&self.rain_catch_ml_per_mm),
+            "rain-catch-ml-per-mm",
+            "between 0 and 1000",
         )?;
         check(
             self.pot_volume_ml.is_finite() && self.pot_volume_ml > 0.0,
@@ -1115,6 +1150,8 @@ mod tests {
             ("light-sensor-covered", Fault::LightSensorCovered),
             ("stale-light-sensor", Fault::StaleLightSensor),
             ("sleep-without-announcing", Fault::SleepWithoutAnnouncing),
+            ("rain-gauge-unplugged", Fault::RainGaugeUnplugged),
+            ("stale-rain", Fault::StaleRain),
         ];
         assert_eq!(
             cases.len(),

@@ -345,7 +345,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
         return;
     };
 
-    let inputs = seam_inputs(
+    let mut inputs = seam_inputs(
         &policy,
         batch.as_ref().unwrap_or(&TelemetryBatch {
             age_ms: None,
@@ -355,6 +355,7 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
         pump_ml_per_second(context.state),
         Some(!context.pump.is_faulted() && pump_armed()),
     );
+    inputs.rain_defer = context.env.rain_defers_offline(now_mono);
 
     let at = ClockAt::capture(clock, now_mono);
     let node_time_ms = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
@@ -926,7 +927,7 @@ fn read_batch<N: NvsStore, P: Pump>(
         let exchange = modbus
             .as_mut()
             .map(|bus| -> &mut rhizo_node_app::sensors::Exchange { &mut ***bus });
-        context.env.sample(i2c, exchange, &mut batch);
+        context.env.sample(now_mono, i2c, exchange, &mut batch);
     }
     context.lights.append(&mut batch);
     if soil_errors.total() > 0 {

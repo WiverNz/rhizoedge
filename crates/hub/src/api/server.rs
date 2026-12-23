@@ -3,7 +3,7 @@
 use super::{
     ApiState, activity, annotations, audit, bindings, cameras, catalog, components, custom,
     grow_lights, hardware, health, intents, lights, measurement_policies, moisture_reference,
-    names, node_config, nodes, offline_policy, overview, photos, plants, presets, profiles,
+    names, node_config, nodes, offline_policy, overview, photos, plants, presets, profiles, rain,
     recommendation, series, storage, sync, watering, wiring,
 };
 use axum::{
@@ -231,6 +231,14 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/energy/tariff",
             get(grow_lights::tariff_get)
                 .put(grow_lights::tariff_put)
+                .options(annotations::preflight),
+        )
+        .route("/api/v1/rain/gauges", get(rain::list))
+        .route("/api/v1/rain/gauges/{node}/{sensor}", get(rain::history))
+        .route(
+            "/api/v1/plants/{id}/rain",
+            get(rain::plant_get)
+                .put(rain::plant_put)
                 .options(annotations::preflight),
         )
         .route("/api/v1/activity", get(activity::list))

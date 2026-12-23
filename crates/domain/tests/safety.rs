@@ -146,6 +146,7 @@ impl Scene {
             required_inputs: &self.required,
             latched: &self.latched,
             holds: &self.holds,
+            rain_defer_until: None,
         }
     }
 }

@@ -25,6 +25,7 @@ pub mod photos;
 pub mod plants;
 pub mod presets;
 pub mod profiles;
+pub mod rain;
 pub mod recommendation;
 pub mod series;
 pub mod server;

@@ -252,6 +252,60 @@ fn light_faults_separate_reported_level_current_and_light() {
     assert!(value(&b, "light_output", "light-1").is_some());
 }
 
+/// The rain gauge counts whole tips, keeps counting across a Node restart
+/// only as the hardware would, and its faults reach no actuator.
+#[test]
+fn rain_gauge_counts_tips_and_its_faults_are_visible() {
+    let args = [
+        "--sensors",
+        "soil,rain",
+        "--no-noise",
+        "--rain-mm-per-hour",
+        "10",
+    ];
+    let mut node = ready(&args);
+    let first = one_batch(&mut node);
+    let tips0 = value(&first, "rain_tips", "rain").unwrap();
+    for _ in 0..36 {
+        node.tick(10_000);
+    }
+    let later = one_batch(&mut node);
+    let tips = value(&later, "rain_tips", "rain").unwrap();
+    assert!(
+        tips - tips0 >= 1.0,
+        "10 mm/h tips about every 100 s: {tips0} -> {tips}"
+    );
+    let mm = value(&later, "rainfall_total", "rain").unwrap();
+    assert!((mm - tips * 0.2794).abs() < 1e-6);
+    // Light drizzle: nothing for a while.
+    node.environment_mut().rain.rate_mm_h = 0.1;
+    let before = value(&one_batch(&mut node), "rain_tips", "rain").unwrap();
+    for _ in 0..60 {
+        node.tick(10_000);
+    }
+    let after = value(&one_batch(&mut node), "rain_tips", "rain").unwrap();
+    assert!(after - before <= 1.0);
+    // A restarted gauge reports a smaller counter, never negative rain.
+    node.environment_mut().rain.restart_counter();
+    assert_eq!(value(&one_batch(&mut node), "rain_tips", "rain"), Some(0.0));
+    node.enable_fault(Fault::RainGaugeUnplugged);
+    let b = one_batch(&mut node);
+    let rain: Vec<_> = b
+        .samples
+        .iter()
+        .filter(|s| s.point.as_str() == "rain")
+        .collect();
+    assert_eq!(rain.len(), 2);
+    assert!(rain.iter().all(|s| s.value.is_none() && s.quality == rhizo_mqtt_contract::payload::Quality::Fault));
+    node.disable_fault("rain-gauge-unplugged");
+    node.enable_fault(Fault::StaleRain);
+    let b = one_batch(&mut node);
+    assert!(
+        value(&b, "rain_tips", "rain").is_none() && value(&b, "soil_moisture", "default").is_some()
+    );
+    assert!(!node.pump_running(), "rain moved water");
+}
+
 // ------------------------------------------------------------ sensor faults
 
 #[test]
@@ -737,6 +791,8 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "lamp-supply-off",
         "light-sensor-covered",
         "stale-light-sensor",
+        "rain-gauge-unplugged",
+        "stale-rain",
     ];
     assert_eq!(
         covered.len(),

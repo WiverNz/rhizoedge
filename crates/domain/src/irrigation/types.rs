@@ -311,6 +311,11 @@ pub struct IrrigationInputs<'a> {
     /// every call, which is what "clears when the condition resolves" means
     /// (F-060-40).
     pub holds: &'a [Hold],
+    /// Rain on a gauge the plant is assigned to postpones its next automatic
+    /// dose until this time (PRD 190). `None`: no rain to wait for, or the
+    /// gauge is not trusted. Never consulted for an operator request, never a
+    /// lockout, and always bounded by the Hub (`rain::deferral`).
+    pub rain_defer_until: Option<DateTime<Utc>>,
 }
 
 /// A time-bounded block recorded by a writer that knows its deadline: a
@@ -609,6 +614,7 @@ mod types {
             required_inputs: &[],
             latched: &[],
             holds: &[],
+            rain_defer_until: None,
         };
         assert!(inputs.latest_soil.is_none());
         assert!(inputs.tank.is_none());

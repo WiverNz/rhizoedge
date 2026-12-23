@@ -891,6 +891,7 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
             <CareRecommendations preset/>
             <crate::grow_view::LampCards plant=id.get_value() ctx/>
             <crate::grow_view::PlantLighting plant=id.get_value() ctx/>
+            <crate::rain_view::PlantRain plant=id.get_value() ctx/>
             <crate::grow_view::PlantDiary plant=id.get_value() ctx/>
             <crate::owner::PlantExtras id=id.get_value() ctx/>
             <Bindings live nodes base=base.get_value()/>

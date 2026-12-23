@@ -66,6 +66,9 @@ pub struct OfflineSeamInputs {
     pub pump_healthy: Option<bool>,
     /// Pump calibration, for the shared dose bound.
     pub pump_ml_per_second: f32,
+    /// This Node's own rain gauge saw rain within its pause (PRD 190). Only
+    /// ever makes the Node wait; `false` changes nothing.
+    pub rain_defer: bool,
 }
 
 /// One evaluation of one plant at one instant.
@@ -157,6 +160,13 @@ pub fn evaluate_and_act(
         );
         return AutonomousOutcome::NoValidPolicy;
     };
+
+    // Rain on this Node's own gauge postpones an offline dose. It is checked
+    // before the evaluator so nothing advances: no confirmation, no window
+    // credit. The gauge bounds the wait (`RainGauge::defers_offline`).
+    if inputs.rain_defer {
+        return AutonomousOutcome::Waiting;
+    }
 
     let evaluator_inputs = OfflineInputs {
         control: inputs.control.clone(),
@@ -441,7 +451,47 @@ mod tests {
             tank_percent: Some(60.0),
             pump_healthy: Some(true),
             pump_ml_per_second: 8.0,
+            rain_defer: false,
         }
+    }
+
+    #[test]
+    fn rain_on_the_nodes_own_gauge_postpones_an_offline_dose() {
+        let (mut state, mut nvs, mut pump) = rig(true);
+        let ids = Ids::new();
+        let dry = seam(10.0);
+        let raining = OfflineSeamInputs {
+            rain_defer: true,
+            ..dry.clone()
+        };
+        run(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &dry,
+            MonotonicMillis(0),
+            &ids,
+        );
+        let outcome = run(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &raining,
+            MonotonicMillis(600_000),
+            &ids,
+        );
+        assert_eq!(outcome, AutonomousOutcome::Waiting);
+        assert_eq!(pump.total_run_ms, 0);
+        // Once the gauge stops deferring, the usual bounds decide again.
+        let outcome = run(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &dry,
+            MonotonicMillis(600_000),
+            &ids,
+        );
+        assert!(matches!(outcome, AutonomousOutcome::Dosed { .. }));
     }
 
     struct Ids(Cell<u128>);

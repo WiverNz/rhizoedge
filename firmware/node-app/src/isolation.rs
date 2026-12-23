@@ -247,6 +247,7 @@ pub fn seam_inputs(
         tank_percent,
         pump_healthy,
         pump_ml_per_second,
+        rain_defer: false,
     }
 }
 

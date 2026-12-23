@@ -119,6 +119,7 @@ normalised out of the project plan.
 | [ADR-027](adr/027-management-authority-and-security.md) | **Accepted.** Cloud requests, Hub authorizes, Node refuses |
 | [ADR-028](adr/028-cryptography-and-post-quantum-readiness.md) | **Accepted.** Standard libraries only, hybrid TLS, Ed25519 + SLH-DSA firmware signatures, crypto agility |
 | [ADR-029](adr/029-adaptive-lighting-and-plant-camera.md) | **Accepted.** Grow light Components, Node and Hub light limits, verification, Adaptive Eco, plant cameras on the Hub only |
+| [ADR-030](adr/030-rain-aware-watering.md) | **Accepted.** Rain from gauge counters only postpones automatic watering, bounded, and a broken gauge postpones nothing |
 
 ## Product requirements
 
@@ -147,6 +148,7 @@ One PRD per milestone, and one more for Node management.
 | [160](prd/160-verified-watering.md) | M16 | Verified watering |
 | [170](prd/170-grow-lights.md) | M13 | Grow lights and adaptive lighting |
 | [180](prd/180-plant-camera-and-vision.md) | M13 | Plant camera, photo diary and AI advice |
+| [190](prd/190-rain-and-weather-aware-watering.md) | M13 | Rain gauge SEN0575, plant location, rain-aware watering |
 
 ## Operations
 

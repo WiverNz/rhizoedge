@@ -99,6 +99,8 @@ pub struct Gathered {
     pub active_command_id: Option<String>,
     /// The Node the actuator lives on, for convenience.
     pub actuator_node: Option<String>,
+    /// Rain postpones the next automatic dose until this time (PRD 190).
+    pub rain_defer_until: Option<DateTime<Utc>>,
 }
 
 impl Gathered {
@@ -131,6 +133,7 @@ impl Gathered {
             required_inputs: &self.required,
             latched: &self.latched,
             holds: &self.holds,
+            rain_defer_until: self.rain_defer_until,
         }
     }
 
@@ -392,6 +395,8 @@ pub async fn gather(
         holds,
         active_command_id: stored.and_then(|row| row.active_command_id),
         actuator_node,
+        // Fails open: an unreadable or untrusted gauge postpones nothing.
+        rain_defer_until: crate::rain::defer_until(db, plant_id, now_ms).await,
     })
 }
 

@@ -278,6 +278,9 @@ pub struct Peripherals {
     /// SH1106 status display address (0x3C or 0x3D), monitoring only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oled: Option<u8>,
+    /// SEN0575 rain gauge at 0x1D (PRD 190). Never a reason to water.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rain: Option<crate::rain::RainConfig>,
 }
 
 impl Peripherals {
@@ -315,6 +318,16 @@ impl Peripherals {
             && !crate::display::sh1106::ADDRESSES.contains(&address)
         {
             return Err("oled address must be 0x3c or 0x3d");
+        }
+        if let Some(rain) = &self.rain {
+            rain.validate()?;
+            if self
+                .ina260
+                .iter()
+                .any(|m| m.address == crate::rain::sen0575::ADDRESS)
+            {
+                return Err("the rain gauge's 0x1d is already used");
+            }
         }
         let mut channels: Vec<u8> = Vec::new();
         for l in &self.lights {
@@ -364,7 +377,11 @@ impl Peripherals {
     /// Whether anything on the I2C bus is configured.
     #[must_use]
     pub fn needs_i2c(&self) -> bool {
-        self.sht45 || self.veml7700 || !self.ina260.is_empty() || self.oled.is_some()
+        self.sht45
+            || self.veml7700
+            || !self.ina260.is_empty()
+            || self.oled.is_some()
+            || self.rain.is_some()
     }
 }
 
@@ -385,6 +402,7 @@ struct Slot {
 pub struct EnvSensors {
     config: Peripherals,
     slots: Vec<Slot>,
+    rain: Option<crate::rain::RainGauge>,
 }
 
 impl EnvSensors {
@@ -455,7 +473,27 @@ impl EnvSensors {
                 ],
             );
         }
-        Self { config, slots }
+        if config.rain.is_some() {
+            declare(
+                "sen0575",
+                "i2c",
+                "rain-0".into(),
+                "rain",
+                vec![MeasurementKind::RainfallTotal, MeasurementKind::RainTips],
+            );
+        }
+        let rain = config.rain.map(crate::rain::RainGauge::new);
+        Self {
+            config,
+            slots,
+            rain,
+        }
+    }
+
+    /// Whether this Node's own offline watering waits after rain on its gauge.
+    #[must_use]
+    pub fn rain_defers_offline(&self, now_ms: u64) -> bool {
+        self.rain.as_ref().is_some_and(|g| g.defers_offline(now_ms))
     }
 
     /// Status declarations.
@@ -468,6 +506,7 @@ impl EnvSensors {
     /// makes its sensors fault, it never makes them silently absent.
     pub fn sample(
         &mut self,
+        now_ms: u64,
         mut i2c: Option<&mut dyn I2cBus>,
         mut modbus: Option<&mut crate::sensors::Exchange>,
         batch: &mut TelemetryBatch,
@@ -556,6 +595,29 @@ impl EnvSensors {
                                 (MeasurementKind::LoadPower, w.min(540.0), Quality::Ok),
                             ])
                         })
+                } else if sensor == "rain-0" {
+                    let gauge = self.rain.as_mut();
+                    i2c.as_deref_mut()
+                        .zip(gauge)
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|(bus, gauge)| {
+                            let s = gauge.sample(bus, now_ms)?;
+                            // A restarted counter is reported as it is; the
+                            // Hub counts no rain across it.
+                            let quality = if s.restarted {
+                                Quality::Suspect
+                            } else {
+                                Quality::Ok
+                            };
+                            Ok(vec![
+                                (
+                                    MeasurementKind::RainfallTotal,
+                                    s.total_mm.min(429_497.0),
+                                    quality,
+                                ),
+                                (MeasurementKind::RainTips, f64::from(s.tips), quality),
+                            ])
+                        })
                 } else {
                     Err(SensorError::NotPresent)
                 };
@@ -566,12 +628,16 @@ impl EnvSensors {
                     slot.configured = true;
                     capability.present = true;
                     // Only the INA260 returns an identity that is checked.
-                    capability.hardware.evidence =
-                        Some(if capability.hardware.model.as_deref() == Some("ina260") {
+                    capability.hardware.evidence = Some(
+                        if matches!(
+                            capability.hardware.model.as_deref(),
+                            Some("ina260" | "sen0575")
+                        ) {
                             Evidence::Detected
                         } else {
                             Evidence::Responding
-                        });
+                        },
+                    );
                     capability.healthy = values.iter().all(|(_, _, q)| *q == Quality::Ok);
                     for (kind, value, quality) in values {
                         batch
@@ -711,6 +777,58 @@ mod tests {
             Ok(())
         }
         fn delay_ms(&mut self, _ms: u32) {}
+    }
+
+    #[test]
+    fn a_rain_gauge_reports_both_counters_or_faults() {
+        let config = Peripherals {
+            rain: Some(crate::rain::RainConfig::default()),
+            ..Peripherals::default()
+        };
+        assert!(config.validate(&[], 0).is_ok());
+        let mut env = EnvSensors::new(config);
+        let mut bus = crate::fakes::FakeI2c::default();
+        bus.reply(0x1D, 0x00, &[0xC0, 0x00, 0x43, 0x73]);
+        bus.reply(0x1D, 0x0A, &[0x10, 0x01]);
+        bus.reply(0x1D, 0x10, &5588u32.to_le_bytes());
+        bus.reply(0x1D, 0x14, &2u32.to_le_bytes());
+        bus.reply(0x1D, 0x18, &1u16.to_le_bytes());
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: Vec::new(),
+        };
+        env.sample(0, Some(&mut bus), None, &mut batch);
+        let kinds: Vec<_> = batch
+            .samples
+            .iter()
+            .map(|s| (s.kind.as_str().to_owned(), s.quality))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("rainfall_total".to_owned(), Quality::Ok),
+                ("rain_tips".to_owned(), Quality::Ok)
+            ]
+        );
+        assert!(
+            batch.samples.iter().all(|s| s.validate().is_valid()),
+            "{:?}",
+            batch.samples
+        );
+        assert_eq!(
+            env.capabilities()[0].hardware.evidence,
+            Some(Evidence::Detected)
+        );
+        bus.dead.push(0x1D);
+        batch.samples.clear();
+        env.sample(1, Some(&mut bus), None, &mut batch);
+        assert!(
+            batch
+                .samples
+                .iter()
+                .all(|s| s.quality == Quality::Fault && s.value.is_none())
+        );
     }
 
     fn sht_frame(t: u16, rh: u16) -> Vec<u8> {
@@ -857,7 +975,7 @@ mod tests {
             batch_id: uuid::Uuid::nil(),
             samples: vec![],
         };
-        env.sample(Some(&mut bus), Some(&mut *modbus), &mut batch);
+        env.sample(0, Some(&mut bus), Some(&mut *modbus), &mut batch);
         assert!(batch.validate().is_ok());
         for s in &batch.samples {
             assert!(s.validate().is_valid(), "{} invalid", s.kind.as_str());
@@ -900,7 +1018,7 @@ mod tests {
             batch_id: uuid::Uuid::nil(),
             samples: vec![],
         };
-        env.sample(None, Some(&mut *modbus), &mut batch);
+        env.sample(0, None, Some(&mut *modbus), &mut batch);
         assert_eq!(
             batch
                 .samples

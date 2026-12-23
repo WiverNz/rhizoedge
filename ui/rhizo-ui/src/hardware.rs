@@ -43,6 +43,8 @@ pub enum Route {
     GrowLight(String),
     /// Plant cameras and photo settings (PRD 180).
     Cameras,
+    /// Rain gauges (PRD 190).
+    Rain,
 }
 
 impl Route {
@@ -72,6 +74,7 @@ impl Route {
             ["hardware", "lights"] => Self::GrowLights,
             ["hardware", "lights", lamp] if id(lamp).is_some() => Self::GrowLight(lamp.into()),
             ["hardware", "cameras"] => Self::Cameras,
+            ["hardware", "rain"] => Self::Rain,
             ["hardware", "equipment", item] if id(item).is_some() => {
                 Self::EquipmentItem(item.into())
             }
@@ -114,6 +117,7 @@ impl Route {
             Self::GrowLights => "#/hardware/lights".into(),
             Self::GrowLight(id) => format!("#/hardware/lights/{id}"),
             Self::Cameras => "#/hardware/cameras".into(),
+            Self::Rain => "#/hardware/rain".into(),
             Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
             Self::Model(id) => format!("#/hardware/models/{id}"),
             Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
@@ -142,7 +146,8 @@ impl Route {
             | Self::Diagrams
             | Self::Catalog
             | Self::Equipment
-            | Self::GrowLights => self.clone(),
+            | Self::GrowLights
+            | Self::Rain => self.clone(),
         };
         (Self::Hub, Some(below))
     }

@@ -306,7 +306,7 @@ mod tests {
     use std::collections::HashSet;
 
     const LIST: &str = "/api/v1/hardware/catalog";
-    const CATEGORIES: [&str; 15] = [
+    const CATEGORIES: [&str; 16] = [
         "microcontrollers",
         "soil_sensors",
         "air_sensors",
@@ -314,6 +314,7 @@ mod tests {
         "level_sensors",
         "leak_sensors",
         "weight_sensors",
+        "weather_sensors",
         "pumps",
         "drivers",
         "displays",

@@ -114,6 +114,7 @@ pub mod ports;
 pub mod power;
 pub mod provision;
 pub mod pump_run;
+pub mod rain;
 pub mod recovery;
 pub mod sampling;
 pub mod sensors;

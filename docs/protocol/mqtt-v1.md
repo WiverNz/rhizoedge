@@ -1601,6 +1601,25 @@ The Hub renews a lit channel's lease well before it ends (Rhizo Edge sends a
 within one lease. A Node that does not subscribe to this topic never lights
 anything, which is safe; the topic is therefore additive.
 
+### 5.16 Rain gauge telemetry (`rainfall_total`, `rain_tips`)
+
+A tipping-bucket gauge (PRD 190) publishes two **counters** in ordinary
+telemetry batches, normally as sensor `rain-0` at point `rain`:
+
+| Kind | Unit | Range | Meaning |
+|---|---|---|---|
+| `rainfall_total` | `millimetre` | 0-429497 | Rainfall since the gauge's counter started |
+| `rain_tips` | `count` | 0-4294967295 | Bucket tips since the counter started |
+
+- They are not rates. Rain is the positive difference between two readings of
+  the same sensor. A smaller value means the counter restarted; the Node then
+  marks both samples `suspect` and the Hub counts no rain across it.
+- A failed read is `value: null, quality: "fault"` for both kinds.
+- Neither kind is control-eligible (§5.11). Rain may postpone an automatic
+  dose on the Hub (ADR-030), never request one, and never reaches the water
+  gate or the Node's hard limits.
+- Additive: a Hub that does not know these kinds stores them as unknown.
+
 ## 6. Deduplication - normative
 
 Receivers MUST use `message_id` as the transport deduplication key. Because
