@@ -10,6 +10,6 @@
 - [x] Only local http/https addresses, no password in the address; a secret only by name from the environment.
 - [x] Picture on demand, check, daily picture at a set time (once, within six hours), latest picture per plant; each plant's region is cut out and re-encoded without metadata.
 - [x] Camera pictures never queued for the Cloud (test).
-- [ ] The XIAO ESP32-S3 Sense as a universal Node with its camera as a Component (ADR-029 §8a): board profile, pin plan, camera driver, capture outside doses; a separate task.
+- [ ] The XIAO ESP32-S3 Sense as a universal Node with its camera as a Component (ADR-029 §8a): board profile, pin plan, camera driver, capture outside doses; a separate task, specified in PRD 200 as M13-046 to M13-055.
 - [ ] The ESP32-S3 profile hands up its I2C bus (`board_isolation.rs`), so SEN0575 and the other I2C sensors run on it unchanged; its image builds with `provision rain on`, and the gauge sits on an always-on 3V3 pin.
 - [ ] USB capture on a Linux Hub; camera Node over MQTT TLS before use outside the bench.

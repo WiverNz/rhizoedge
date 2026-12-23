@@ -64,6 +64,12 @@ ESP32-S3 remains a documented fallback if a future requirement needs more RAM,
 PSRAM, or a second core; that switch is an `espup install` and a target change,
 not a rewrite, because `esp-idf-svc` covers both.
 
+**Amended 2026-12-23 by [ADR-031](031-modular-universal-node-and-esp32-s3.md):**
+the ESP32-S3 joins as a third chip in the same crate, for Nodes with a camera
+or many Components, with the Xtensa `esp` toolchain pinned for its builds
+only. The ESP32-C3 stays the reference board and keeps the upstream RISC-V
+path.
+
 ### Board: development board versus product board
 
 The chip is a commitment. The **board** is not, and the two were previously

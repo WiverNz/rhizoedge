@@ -91,7 +91,10 @@ Node can refuse" stays.
    no picture while a dose runs, lights and pump state unchanged by a
    capture, and the camera's power and PSRAM use counted in the Node's
    budget. Full ESP32-S3 support (board profile, pin plan, camera driver) is a
-   separate task.
+   separate task, specified in [ADR-031](031-modular-universal-node-and-esp32-s3.md)
+   and [PRD 200](../prd/200-universal-esp32-s3-node-and-node-camera.md): the
+   picture goes to a separate ingest listener over HTTP with an MQTT grant,
+   not as a pull of `esp32_s3` and not over MQTT.
 9. **AI advice is advisory only and not built.** A future `PlantAnalyzer`
    interface takes a photo series plus sensor history and returns
    observations with confidence; local and external providers are equal

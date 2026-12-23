@@ -48,6 +48,11 @@ against them), the camera driver through `esp-idf-sys`, capture never during
 a dose, PSRAM and power budget, and the snapshot over MQTT TLS for use
 outside the trusted bench. Nothing is ordered.
 
+**Specified 2026-12-23:** [PRD 200](200-universal-esp32-s3-node-and-node-camera.md)
+and [ADR-031](../adr/031-modular-universal-node-and-esp32-s3.md) cover the
+XIAO ESP32-S3 Sense and the DFR0975 as universal Nodes, the camera driver,
+the Node camera Component and the photo ingest path (M13-046 to M13-055).
+
 ## Hardware proposals
 
 Not ordered; the owner decides.

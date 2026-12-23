@@ -305,6 +305,13 @@ Every real board must hand an I2C bus upward (`i2c: Some(..)`, checked by
 sensors need, so the planned ESP32-S3 boards (XIAO ESP32-S3 Sense, ADR-029
 §8a) get them with their profile. Keep the gauge on an always-on 3V3 pin.
 
+The ESP32-S3 boards (Seeed XIAO ESP32-S3 and Sense, DFRobot DFR0975) are
+specified in [ADR-031](adr/031-modular-universal-node-and-esp32-s3.md) and
+[PRD 200](prd/200-universal-esp32-s3-node-and-node-camera.md): a third chip
+in `esp32-node` (Xtensa), profiles with resource tables and alternative pin
+groups, and a `camera` feature. Pins, resources and power are in the
+[ESP32-S3 analysis](hardware/esp32-s3-universal-node.md).
+
 ### Safety for every new board
 
 A new board or carrier changes the pump's electrical path, so it repeats the

@@ -120,6 +120,7 @@ normalised out of the project plan.
 | [ADR-028](adr/028-cryptography-and-post-quantum-readiness.md) | **Accepted.** Standard libraries only, hybrid TLS, Ed25519 + SLH-DSA firmware signatures, crypto agility |
 | [ADR-029](adr/029-adaptive-lighting-and-plant-camera.md) | **Accepted.** Grow light Components, Node and Hub light limits, verification, Adaptive Eco, plant cameras on the Hub only |
 | [ADR-030](adr/030-rain-aware-watering.md) | **Accepted.** Rain from gauge counters only postpones automatic watering, bounded, and a broken gauge postpones nothing |
+| [ADR-031](adr/031-modular-universal-node-and-esp32-s3.md) | **Accepted** (main platform proposed). Modular universal Node, resource claims, ESP32-S3 boards, the camera as a Component, photo ingest over HTTP with an MQTT grant |
 
 ## Product requirements
 
@@ -149,6 +150,7 @@ One PRD per milestone, and one more for Node management.
 | [170](prd/170-grow-lights.md) | M13 | Grow lights and adaptive lighting |
 | [180](prd/180-plant-camera-and-vision.md) | M13 | Plant camera, photo diary and AI advice |
 | [190](prd/190-rain-and-weather-aware-watering.md) | M13 | Rain gauge SEN0575, plant location, rain-aware watering |
+| [200](prd/200-universal-esp32-s3-node-and-node-camera.md) | M13 | Universal ESP32-S3 Node and the Node camera |
 
 ## Operations
 
@@ -187,6 +189,7 @@ One PRD per milestone, and one more for Node management.
 | Document | Contents |
 |---|---|
 | [inventory.md](hardware/inventory.md) | **Source of truth** for owned, ordered and planned hardware and its integration and verification status |
+| [esp32-s3-universal-node.md](hardware/esp32-s3-universal-node.md) | ESP32-S3 boards (XIAO S3, XIAO S3 Sense, DFR0975): pins, resources, power, example configurations. Documentation-derived |
 | [bring-up.md](hardware/bring-up.md) | Per-component physical bring-up checklists, address plan and recommended order |
 | [dfr0523-signal-loss-test.md](hardware/dfr0523-signal-loss-test.md) | Test plan: does the pump driver stop without a control signal. Gate for motor power |
 | [home-node-hardware-guide.md](hardware/home-node-hardware-guide.md) | Milestone-organized BOM, wiring, measurement, and installation guide - bench bring-up on the official Espressif ESP32-C3-DEVKITM-1-N4X through battery and optional solar deployment |
