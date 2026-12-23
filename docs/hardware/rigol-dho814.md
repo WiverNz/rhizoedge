@@ -345,6 +345,12 @@ does during 0.7 s without pulses. Evidence: `board1-dfr0845-gpio5-cold-plug-01/`
 Not covered: power loss, watchdog and software resets, and pulses shorter than about 1 µs.
 Evidence: `two-slots-gpio5-01/`.
 
+**Firmware `89f926c`, flashed from Windows** (2026-12-23, board #1, same probes, LAN,
+400 ns/sample, 3 EN resets, all between pulses): stop pulses 1499 µs every 20 ms, high
+level 3.29 V (median); from the reset to the first pulse GPIO5 at most 0.08 V for
+765-779 ms. Short peaks up to 4.3 V on pulse edges were not examined. Cold power-up and a
+reset inside a pulse not covered. Evidence: `windows-89f926c-gpio5-01/`.
+
 ## Verification record
 
 2026-12-15, WSL2 Ubuntu, USB transport, scope firmware 00.01.05:

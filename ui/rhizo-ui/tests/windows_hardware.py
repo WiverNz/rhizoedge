@@ -792,7 +792,8 @@ def many(p):
     expect(page.locator(".tile").first).to_have_text("100Registered", timeout=SLOW)
     p.shot("06-hub")
     p.go("hardware/firmware")
-    expect(page.locator(".note").first).to_contain_text("not supported yet")
+    # The page's own note: the stop result of an earlier check stays in the top bar.
+    expect(page.locator(".note:not(.stop-result .note)").first).to_contain_text("not supported yet")
     boards = page.locator(".firmware")
     expect(boards).to_have_count(50)
     expect(page.locator("main")).to_contain_text("One slot, cable only")
