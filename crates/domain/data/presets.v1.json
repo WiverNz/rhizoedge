@@ -512,7 +512,8 @@
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/aloe", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
         {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
         {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
-        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "ufifas", "name": "UF/IFAS Gardening Solutions: Aloe vera", "url": "https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/aloe-vera/", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "skin_irritation"], "parts": ["leaves", "sap"], "principle": "anthraquinone glycosides in the latex",
         "sources": [
@@ -523,7 +524,8 @@
       "care": [
         {"source": "ncsu", "setting": "indoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "dry_completely", "overwatering_sensitive": true}, "soil": {"textures": ["succulent_mix", "loam", "sand"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"], "notes": ["clay_pot_with_holes"]}, "signs": {"overwatering": ["root_rot"]}, "seasons": ["reduce_water_winter", "outdoors_summer"]},
         {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
-        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}}
+        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}},
+        {"source": "ufifas", "setting": "indoor", "watering": {"drought_tolerant": true, "notes": ["water_when_top_dry", "never_stand_in_water"]}, "soil": {"drainage": ["good"], "notes": ["pot_at_most_two_sizes_up"]}, "seasons": ["outdoors_summer", "move_outdoors_gradually"], "signs": {"overwatering": ["root_rot"], "high_light": ["leaf_scorch"]}}
       ],
       "measurements": [
         { "kind": "soil_moisture",
@@ -551,7 +553,8 @@
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
         {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
-        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "ufifas", "name": "UF/IFAS Gardening Solutions: Echeveria (the genus)", "url": "https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/echeveria/", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
@@ -561,7 +564,8 @@
       "care": [
         {"source": "ncsu", "setting": "indoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "dry_between", "overwatering_sensitive": true}, "soil": {"textures": ["loam", "sand", "rocky"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"]}},
         {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
-        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}}
+        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}},
+        {"source": "ufifas", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"overwatering_sensitive": true, "notes": ["keep_rosette_dry"]}, "seasons": ["drier_in_winter"], "signs": {"overwatering": ["fungal_disease", "rosette_rot"]}}
       ],
       "measurements": [
         { "kind": "soil_moisture",
@@ -627,7 +631,8 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "ufifas", "name": "UF/IFAS Gardening Solutions: Mint (Mentha spp.)", "url": "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/vegetables/mint/", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "principle": "essential oils",
         "sources": [
@@ -635,7 +640,8 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Mentha spicata", "url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
       "care": [
-        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"]}, "seasons": ["cut_back_after_flowering"]}
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"]}, "seasons": ["cut_back_after_flowering"]},
+        {"source": "ufifas", "setting": "outdoor", "light": {"levels": ["partial_shade"]}, "watering": {"level": "evenly_moist"}, "soil": {"drainage": ["moist"], "notes": ["contain_runners"]}}
       ],
       "measurements": [
         { "kind": "soil_moisture",
@@ -778,7 +784,8 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/fragaria-x-ananassa/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "ufifas", "name": "UF/IFAS EDIS HS403: Growing Strawberries in the Florida Home Garden", "url": "https://edis.ifas.ufl.edu/publication/HS403", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
@@ -786,7 +793,8 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Fragaria x ananassa", "url": "https://plants.ces.ncsu.edu/plants/fragaria-x-ananassa/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
       "care": [
-        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "notes": ["short_roots_water_often"]}, "soil": {"textures": ["organic_rich", "loam", "clay"], "drainage": ["good", "moist"]}, "seasons": ["remove_first_year_flowers", "replace_every_three_four_years"]}
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "notes": ["short_roots_water_often"]}, "soil": {"textures": ["organic_rich", "loam", "clay"], "drainage": ["good", "moist"]}, "seasons": ["remove_first_year_flowers", "replace_every_three_four_years"]},
+        {"source": "ufifas", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "min_direct_sun_hours": 8.0, "flowering_day_length_max_hours": 14.0}, "temperature": {"optimal_low": 10.0, "optimal_high": 27.0, "critical_low": 0.0}, "soil": {"drainage": ["good"], "ph_classes": ["acid"], "ph_low": 5.5, "ph_high": 6.5, "notes": ["raised_beds"]}, "fertilizer": ["balanced_micronutrients_half_slow_release"]}
       ],
       "measurements": [
         { "kind": "soil_moisture",
@@ -812,14 +820,16 @@
       "cooldown_class": "standard",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/rosa/", "checked_at": "2026-12-23", "used_for": ["care"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "ufifas", "name": "UF/IFAS Gardening Solutions: Roses (the genus)", "url": "https://gardeningsolutions.ifas.ufl.edu/plants/ornamentals/roses/", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Rose, Rosa species", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
       "care": [
-        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral"]}, "seasons": ["prune_late_winter", "stop_deadheading_late_summer"]}
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral"]}, "seasons": ["prune_late_winter", "stop_deadheading_late_summer"]},
+        {"source": "ufifas", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "min_direct_sun_hours": 6.0}, "watering": {"notes": ["frequent_for_best_bloom"]}, "soil": {"textures": ["organic_rich"]}, "fertilizer": ["rose_fertilizer_monthly_feb_to_nov", "smaller_every_two_weeks_summer"], "seasons": ["plant_bare_root_december_january", "prune_january_february", "remove_faded_flowers"]}
       ],
       "measurements": [
         { "kind": "soil_moisture",

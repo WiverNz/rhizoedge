@@ -510,6 +510,9 @@ pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] 
                 "short_roots_water_often",
                 "plenty_in_growing_season",
                 "regular_in_growing_season",
+                "never_stand_in_water",
+                "keep_rosette_dry",
+                "frequent_for_best_bloom",
                 "even_watering_for_fruit",
             ],
         ),
@@ -548,6 +551,9 @@ pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] 
                 "large_pot_slightly_pot_bound",
                 "dislikes_root_disturbance",
                 "shallow_roots_small_pot",
+                "pot_at_most_two_sizes_up",
+                "raised_beds",
+                "contain_runners",
             ],
         ),
         (
@@ -567,6 +573,9 @@ pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] 
                 "weak_monthly_spring_to_early_fall",
                 "high_nitrogen_summer",
                 "low_fertility",
+                "balanced_micronutrients_half_slow_release",
+                "rose_fertilizer_monthly_feb_to_nov",
+                "smaller_every_two_weeks_summer",
             ],
         ),
         (
@@ -594,6 +603,11 @@ pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] 
                 "hard_to_overwinter_indoors",
                 "remove_first_year_flowers",
                 "replace_every_three_four_years",
+                "move_outdoors_gradually",
+                "drier_in_winter",
+                "prune_january_february",
+                "remove_faded_flowers",
+                "plant_bare_root_december_january",
             ],
         ),
         (
@@ -633,6 +647,8 @@ pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] 
                 "leaf_drop_cold_drafts",
                 "frond_drop",
                 "oedema",
+                "fungal_disease",
+                "rosette_rot",
             ],
         ),
     ]
@@ -650,6 +666,10 @@ pub struct LightNeed {
     /// The fewest hours of direct sun a day the source asks for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_direct_sun_hours: Option<f64>,
+    /// The longest day length, in hours, at which the source says flowers
+    /// and fruit still form: a photoperiod limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flowering_day_length_max_hours: Option<f64>,
     /// The category on the source's own [`LightScale`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,

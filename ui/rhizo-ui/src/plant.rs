@@ -190,6 +190,7 @@ pub struct Light {
     pub levels: Vec<String>,
     pub direct_sun: Option<String>,
     pub min_direct_sun_hours: Option<f64>,
+    pub flowering_day_length_max_hours: Option<f64>,
     pub category: Option<String>,
     pub dli: Option<Dli>,
     #[serde(default)]
@@ -350,6 +351,10 @@ impl Care {
         if let Some(l) = &self.light {
             let mut parts: Vec<String> = l.levels.iter().map(|v| coded("pl_light", v)).collect();
             parts.extend(l.direct_sun.iter().map(|v| coded("pl_sun", v)));
+            parts.extend(
+                l.flowering_day_length_max_hours
+                    .map(|h| crate::i18n::message("pl_flower_day", &[&num(h)])),
+            );
             parts.extend(
                 l.min_direct_sun_hours
                     .map(|h| crate::i18n::message("pl_sun_hours", &[&num(h)])),
