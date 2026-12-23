@@ -1,0 +1,19 @@
+# The local bench: the Hub with its own Cloud on this computer (PRD 132).
+#
+#   python scripts/cloud_token.py
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml up -d hub
+#
+# `up hub` starts the broker, PostgreSQL and the Cloud API with it, and all of
+# them come back with Docker (`restart: unless-stopped`). The Hub waits for the
+# broker only: a Cloud that does not start or answer delays history and photos,
+# never the Hub (SAFETY-008). The Cloud API and PostgreSQL stay on 127.0.0.1.
+services:
+  hub:
+    environment:
+      RHIZO_HUB__CLOUD__ENABLED: "true"
+    depends_on: !override
+      mosquitto:
+        condition: service_healthy
+      cloud-api:
+        condition: service_started
+        required: false

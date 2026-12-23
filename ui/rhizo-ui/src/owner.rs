@@ -1595,6 +1595,60 @@ pub fn Surroundings(id: String, ctx: Ctx) -> impl IntoView {
     }
 }
 
+// ------------------------------------------------------------------ cloud
+
+/// Whether the Cloud is reachable and what still waits for it. The Hub works
+/// the same without it: this is history and photos, never control.
+#[component]
+pub fn CloudStatus(ctx: Ctx) -> impl IntoView {
+    let live = Live::<Value>::new(ctx, Signal::derive(|| "/sync/status".into()));
+    move || {
+        let s = live.data.get()?;
+        let state = s["state"].as_str().unwrap_or("off").to_owned();
+        let tone = match state.as_str() {
+            "ok" => "good",
+            "syncing" => "late",
+            "unreachable" => "bad",
+            _ => "unknown",
+        };
+        let n = |v: &Value| v.as_i64().unwrap_or(0).to_string();
+        let mut rows = vec![(
+            "o_cloud_state",
+            view! { <b class=format!("badge state {tone}")>{coded("o_cloud_state", &state)}</b> }
+                .into_any(),
+        )];
+        if state != "off" {
+            rows.push((
+                "o_cloud_contact",
+                stamp(ctx, s["last_contact_at"].as_str()).into_any(),
+            ));
+            rows.push((
+                "o_cloud_events",
+                msg!("o_cloud_waiting", n(&s["pending"]), n(&s["quarantined"])).into_any(),
+            ));
+            rows.push((
+                "o_photos",
+                msg!(
+                    "o_cloud_photos",
+                    n(&s["photos"]["synced"]),
+                    n(&s["photos"]["pending"]),
+                    n(&s["photos"]["rejected"])
+                )
+                .into_any(),
+            ));
+        }
+        let error = opt(&s["last_error"]).or_else(|| opt(&s["photos"]["last_rejection"]));
+        Some(view! {
+            <section class="panel block cloud-status">
+                <h2>{t("o_cloud_title")}</h2>
+                {crate::manage::facts(rows)}
+                {error.map(|e| view! { <p class="note"><span lang="en">{e}</span></p> })}
+                <p class="muted">{if state == "off" { t("o_cloud_off_note") } else { t("o_cloud_note") }}</p>
+            </section>
+        })
+    }
+}
+
 // ------------------------------------------------------ node configuration
 
 fn how_badge(how: &str) -> impl IntoView + use<> {

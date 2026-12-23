@@ -22,6 +22,7 @@ of a Node, and change a Node's Components through the Hub where that is safe.
 - [x] The ESP32-C3 image applies `peripherals`, persists them, restarts, and the Hub confirms from the reported version (real board, 2026-12-23).
 - [x] Plant photos reach the Cloud once, are retried while it is away, and deletions follow (Hub, Cloud and PostgreSQL tests, smoke with both programs).
 - [x] A species page with photos; a piece of hardware from a catalog entry.
+- [x] The local bench runs its Cloud with a random token between Hub and Cloud; photos taken before, uploads, replacements and deletions synced, and both history and photos caught up by themselves after the Cloud API was stopped and started, while the Hub and its real Node went on (2026-12-23). The Hub page shows the Cloud state.
 - [ ] Consent before any photo reaches the Cloud: moved to [M14-017](../M14/017-ask-before-photos-leave-the-hub.md), required before a public release.
 
 ## Verification

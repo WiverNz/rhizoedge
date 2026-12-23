@@ -43,6 +43,9 @@ services:
     env_file:
       - path: ../.env
         required: false
+      # The token the Cloud asks for with plant photos (scripts/cloud_token.py).
+      - path: ../local/secrets/cloud.env
+        required: false
     environment:
       RHIZO_HUB__MQTT__BROKER_URL: mqtt://mosquitto:1883
       RHIZO_HUB__STORAGE__PATH: /var/lib/rhizo/hub.sqlite
@@ -147,9 +150,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # The photo token, made by scripts/cloud_token.py; nothing else from .env.
+    env_file:
+      - path: ../local/secrets/cloud.env
+        required: false
     environment:
-      # Asked for with plant photos when set; only this variable, no other secret.
-      RHIZO_CLOUD__API_TOKEN: ${RHIZO_CLOUD__API_TOKEN:-}
       RHIZO_CLOUD__DATABASE_URL: postgres://${POSTGRES_USER:-rhizo}:${POSTGRES_PASSWORD:-rhizo}@postgres:5432/${POSTGRES_DB:-rhizo}
       RHIZO_CLOUD__BIND: 0.0.0.0:8081
     ports:

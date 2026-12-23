@@ -191,7 +191,7 @@ accepted.
 | Restart, diagnostics, scan | M13-023 | Any time after M14-016, with a minimum time between restarts |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |
 | Switch a Component off for a while | M13-032 | Done 2026-12-23 for sensors |
-| Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud |
+| Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud. The local bench runs its own Cloud ([local development](docs/testing/local-development.md#the-local-bench-with-its-cloud)) |
 | Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | **Required before any public release.** The prototype sends plant photos without asking |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
 | Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |

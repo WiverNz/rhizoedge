@@ -533,6 +533,9 @@ POST   /api/v1/nodes/{id}/components/plan/apply|rollback|discard
 PUT|DELETE /api/v1/nodes/{id}/components/{component_id}/service
 ```
 
+`GET /api/v1/sync/status` also reports `state` (`off`, `ok`, `syncing`,
+`unreachable`), `last_contact_at`, `last_error` and the photo counts.
+
 A photo upload is recorded in the change log by its size only. `apply` refuses
 a plan with errors (422) and publishes nothing; it sends only monitoring
 peripherals, to a Node that lists `config.peripherals`, with the pump off.

@@ -1296,5 +1296,17 @@
   "o_no_plants_of_species": "Noch keine Pflanze dieser Art.",
   "o_cloud_pending": "Wartet auf die Cloud",
   "o_cloud_synced": "In der Cloud",
-  "o_cloud_rejected": "Von der Cloud abgelehnt"
+  "o_cloud_rejected": "Von der Cloud abgelehnt",
+  "o_cloud_title": "Rhizo Cloud",
+  "o_cloud_state": "Verbindung",
+  "o_cloud_state_off": "Aus",
+  "o_cloud_state_ok": "Abgeglichen",
+  "o_cloud_state_syncing": "Wird gesendet",
+  "o_cloud_state_unreachable": "Nicht erreichbar, neuer Versuch folgt",
+  "o_cloud_contact": "Letzte Übertragung",
+  "o_cloud_events": "Verlaufsereignisse",
+  "o_cloud_waiting": "{} warten, {} abgelehnt",
+  "o_cloud_photos": "{} in der Cloud, {} warten, {} abgelehnt",
+  "o_cloud_note": "Die Cloud hält eine Kopie des Verlaufs und der Pflanzenfotos. Ohne sie arbeitet der Hub wie bisher und sendet das Wartende, sobald sie zurück ist.",
+  "o_cloud_off_note": "Der Hub sendet nichts an eine Cloud. Alles funktioniert lokal."
 }

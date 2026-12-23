@@ -394,6 +394,48 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_status_says_whether_the_cloud_is_off_away_or_in_step() {
+        let api = TestApi::start().await;
+        let state = |v: &serde_json::Value| v["state"].as_str().unwrap().to_owned();
+        let (_, status) = api.get("/api/v1/sync/status").await;
+        assert_eq!(state(&status), "off");
+        sqlx::query("UPDATE cloud_sync_settings SET enabled=1")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        api.plant("basil-01").await;
+        let id = upload(&api, "basil-01").await;
+        let (_, status) = api.get("/api/v1/sync/status").await;
+        assert_eq!(state(&status), "syncing");
+        assert_eq!(status["photos"]["pending"], 1);
+        // The Cloud is away: the error is shown, and nothing else stops.
+        let away =
+            CloudClient::new("http://127.0.0.1:9/", "test-hub", Duration::from_secs(2)).unwrap();
+        let now = api.clock.now().timestamp_millis();
+        pass(&api.db, &away, now).await.unwrap();
+        let (_, status) = api.get("/api/v1/sync/status").await;
+        assert_eq!(state(&status), "unreachable");
+        assert!(status["last_error"].is_string());
+        let (code, _) = api.get("/api/v1/plants/basil-01").await;
+        assert_eq!(code, StatusCode::OK);
+        let fake = Fake::default();
+        *fake.status.lock().unwrap() = 200;
+        let client =
+            CloudClient::new(&fake_cloud(fake).await, "test-hub", Duration::from_secs(5)).unwrap();
+        pass(&api.db, &client, now + 10_000).await.unwrap();
+        // The event of the new plant, as the event drain would deliver it.
+        sqlx::query("UPDATE pending_cloud_events SET status='synced', synced_at=1")
+            .execute(api.db.pool())
+            .await
+            .unwrap();
+        let (_, status) = api.get("/api/v1/sync/status").await;
+        assert_eq!(state(&status), "ok");
+        assert_eq!(status["photos"]["synced"], 1);
+        assert!(status["last_contact_at"].is_string());
+        let _ = id;
+    }
+
+    #[tokio::test]
     async fn a_refusal_is_kept_and_the_internet_never_sees_plain_http() {
         let api = TestApi::start().await;
         api.plant("basil-01").await;

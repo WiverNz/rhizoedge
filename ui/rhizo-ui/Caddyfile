@@ -28,7 +28,7 @@
 	# hardware, the arrangement on the diagram and the Component setup.
 	@owner_read {
 		method GET
-		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|nodes/[a-z0-9-]+/components/plan)$
+		path_regexp ^/api/v1/(sync/status|photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|nodes/[a-z0-9-]+/components/plan)$
 	}
 	# The only writes, each from this dashboard's own page on a loopback name.
 	# Anything else keeps the 405 below. The Hub checks every one again: it

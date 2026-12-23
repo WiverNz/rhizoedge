@@ -1296,5 +1296,17 @@
   "o_no_plants_of_species": "Todavía no hay plantas de esta especie.",
   "o_cloud_pending": "Pendiente de la nube",
   "o_cloud_synced": "En la nube",
-  "o_cloud_rejected": "Rechazada por la nube"
+  "o_cloud_rejected": "Rechazada por la nube",
+  "o_cloud_title": "Rhizo Cloud",
+  "o_cloud_state": "Conexión",
+  "o_cloud_state_off": "Desactivada",
+  "o_cloud_state_ok": "Sincronizada",
+  "o_cloud_state_syncing": "Enviando",
+  "o_cloud_state_unreachable": "No disponible, se reintentará",
+  "o_cloud_contact": "Último envío",
+  "o_cloud_events": "Eventos del historial",
+  "o_cloud_waiting": "{} en espera, {} rechazados",
+  "o_cloud_photos": "{} en la nube, {} en espera, {} rechazadas",
+  "o_cloud_note": "La nube guarda una copia del historial y de las fotos de plantas. Sin ella el Hub funciona igual y envía lo pendiente cuando vuelve.",
+  "o_cloud_off_note": "El Hub no envía nada a una nube. Todo funciona en local."
 }

@@ -340,6 +340,7 @@ fn HubView(filter: RwSignal<Filter>, ctx: Ctx) -> impl IntoView {
         </h2>
         {live.notice()}
         {body}
+        <crate::owner::CloudStatus ctx/>
         {move || known.get().map(|id| view! {
             <section class="panel block"><h2>{t("h_settings")}</h2><Rename path="/hub" id saved done=renamed/></section>
         })}
