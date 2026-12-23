@@ -13,7 +13,8 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACES = [Path(p) for p in (
-    ".", "firmware/node-app", "firmware/esp32-node", "ui/rhizo-ui", "ui/rhizo-ui/src-tauri"
+    ".", "firmware/node-app", "firmware/esp32-node", "firmware/rp2350-node",
+    "ui/rhizo-ui", "ui/rhizo-ui/src-tauri"
 )]
 
 
