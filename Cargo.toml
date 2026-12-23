@@ -93,6 +93,20 @@ uuid = { version = "1.25.0", default-features = false, features = ["serde"] }
 [profile.release]
 strip = "symbols"
 
+# Development and tests (measured, docs/testing/local-development.md §16).
+# Line tables keep file and line in backtraces and panics and drop the rest of
+# the debug information: half the build folder (9.8 -> 4.2 GB) and a third off
+# relinking after an edit. A debugger shows no local variables; set
+# `CARGO_PROFILE_DEV_DEBUG=true` for a session that needs them.
+[profile.dev]
+debug = "line-tables-only"
+
+# SQLite is C and, unoptimised, the slowest part of the database tests
+# (cargo test of the workspace 31 -> 25 s). It is compiled once, so this costs
+# a clean build about 10 s and an edit nothing.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"

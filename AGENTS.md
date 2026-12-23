@@ -128,6 +128,23 @@ Never test against a broker or database that a real Hub uses. Run broker tests
 through `scripts/test-broker.sh`, which starts a throwaway one. There is no
 default broker address, and tests create their own databases.
 
+Check at the level the change needs, with `python scripts/check.py LEVEL` on
+Windows or in WSL ([levels](docs/testing/local-development.md#16-check-levels-and-build-speed)):
+
+- `quick` while working: tests of the changed packages, seconds. The default.
+- `standard` before a commit: dependents, clippy and doc tests, plus what the
+  change reaches (node-app, an image, Trunk, Compose, the scripts' tests).
+- `full` before a release or an architectural change: everything, with the
+  Docker scenarios and browser tests. Not after each small change.
+- `hardware` only when the task is about the board or the Hub pages; flashing,
+  restore and pump checks stay manual and follow their own safety steps.
+
+A stylesheet or translation needs Trunk, not firmware; a firmware edit does not
+build Tauri. Reuse build output: no `cargo clean`, no new target folders, no
+`--release` where debug answers the question. Run independent checks in
+parallel, as `check.py` does; one build folder at a time. Never skip, retry or
+loosen a test to make a level faster, least of all safety and pump tests.
+
 Do not routinely rerun full suites, mutation campaigns, endurance/HIL matrices
 or power profiling. Broaden only for a relevant change, failure or concrete
 risk. Preserve existing CI and lint constraints; CI coverage is not a command
@@ -143,8 +160,11 @@ pinned and local inventory/instructions untracked. Do not bulk regenerate issues
 Builds once filled 700 GB of the WSL disk, because a 5 GB toolchain folder was part of
 every Docker build. Clean up after yourself as part of the task.
 
-- After a series of builds or tests run `scripts/disk.sh`, and `scripts/disk.sh --clean`
-  when it warns. It keeps running containers, images in use, volumes and evidence.
+- `scripts/check.py` runs `scripts/disk.py --auto` once a day: it removes the `debug` folder of
+  a build folder above 30 GB and trims the Docker build cache to 30 GB, nothing else. After a
+  series of builds run `python scripts/disk.py` (or `scripts/disk.sh`), and `--clean` when it
+  warns. It keeps running containers, images in use, volumes and evidence. Do not clear
+  caches after every task: a cold host build costs a minute, an ESP32 one six.
 - Remove what a task created once it is done: extra image tags such as `before-x`, test
   projects, copies, scratch folders. Keep at most one image to go back to.
 - Before you add a large or generated folder, exclude it in `.dockerignore`. After a change

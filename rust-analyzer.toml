@@ -1,0 +1,6 @@
+# rust-analyzer checks in its own folder, target/rust-analyzer. In the shared
+# target/ its `cargo check` after every save held the build lock, so a test run
+# waited for it, and it kept proc-macro DLLs open that a build had to rewrite
+# ("permission denied" on Windows). Takes effect when rust-analyzer restarts.
+[cargo]
+targetDir = true

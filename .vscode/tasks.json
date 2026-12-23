@@ -7,6 +7,27 @@
   "version": "2.0.0",
   "tasks": [
     {
+      // The components a change touches: scripts/check.py, see
+      // docs/testing/local-development.md. Quick while working, standard
+      // before a commit.
+      "label": "check: quick",
+      "type": "process",
+      "command": "python",
+      "linux": { "command": "python3" },
+      "args": ["scripts/check.py", "quick"],
+      "problemMatcher": ["$rustc"],
+      "group": "test"
+    },
+    {
+      "label": "check: standard",
+      "type": "process",
+      "command": "python",
+      "linux": { "command": "python3" },
+      "args": ["scripts/check.py", "standard"],
+      "problemMatcher": ["$rustc"],
+      "group": "test"
+    },
+    {
       "label": "cargo: build workspace",
       "type": "cargo",
       "command": "build",

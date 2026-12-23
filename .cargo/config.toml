@@ -1,0 +1,9 @@
+# Settings for local builds and CI, Windows and WSL. Docker images do not get
+# this folder (.dockerignore) and keep the defaults.
+
+[env]
+# SQLite then keeps no memory statistics. With them every allocation takes one
+# process-wide lock, and the Hub's 384 unit tests took 9 s on 32 threads instead
+# of 1.5 s. Nothing here reads `sqlite3_memory_used` or sets a heap limit; the
+# SQLite authors recommend the option. An explicit environment variable wins.
+LIBSQLITE3_FLAGS = "SQLITE_DEFAULT_MEMSTATUS=0"

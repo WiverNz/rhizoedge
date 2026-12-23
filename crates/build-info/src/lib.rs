@@ -2,7 +2,9 @@
 //!
 //! A clean checkout at the annotated release tag `vX.Y.Z` builds `X.Y.Z`. Any
 //! other build is `X.Y.Z-dev.<commit>` with `.dirty` when tracked code differs
-//! from that commit, so two builds between releases can be told apart. A Docker
+//! from that commit, so two builds between releases can be told apart. A debug
+//! build only follows the commit and always says `.dirty`, so an edit does not
+//! rebuild every binary (see [`emit`]). A Docker
 //! build has no `.git`: `scripts/version.sh` passes the value as
 //! `RHIZO_BUILD_VERSION`, and without it the build says `X.Y.Z-dev.unknown`
 //! rather than claim a release.
@@ -44,7 +46,19 @@ pub fn emit() {
             );
             given
         }
-        _ => from_git(&base, &manifest, true).unwrap_or_else(|| format!("{base}-dev.unknown")),
+        // A debug build (`cargo build`, `cargo test`, `cargo run`) follows only the
+        // commit. Watching every code file and the Git index rebuilt the Hub, the
+        // simulator, the cloud API and the interface after any edit anywhere, even
+        // a stylesheet, and after every `git status`. So it does not look at the
+        // tree and says `.dirty`: it may differ from the commit. Release builds,
+        // which are what gets deployed or flashed, keep the exact label.
+        _ if std::env::var("PROFILE").as_deref() == Ok("debug") => {
+            from_git(&base, &manifest, Watch::Commit)
+                .unwrap_or_else(|| format!("{base}-dev.unknown"))
+        }
+        _ => {
+            from_git(&base, &manifest, Watch::Tree).unwrap_or_else(|| format!("{base}-dev.unknown"))
+        }
     };
     println!("cargo:rustc-env=RHIZO_BUILD_VERSION={version}");
 }
@@ -65,12 +79,23 @@ pub fn accepts(base: &str, given: &str) -> bool {
 /// or `None` outside a Git checkout. `scripts/version.sh` prints this.
 #[must_use]
 pub fn of_checkout(base: &str, from: &Path) -> Option<String> {
-    from_git(base, from, false)
+    from_git(base, from, Watch::Nothing)
 }
 
-/// The version from the checkout; with `triggers`, also the files whose change
-/// alters it, for Cargo.
-fn from_git(base: &str, from: &Path, triggers: bool) -> Option<String> {
+/// What a build script tells Cargo to watch.
+#[derive(Clone, Copy, PartialEq)]
+enum Watch {
+    /// Nothing: not a build script.
+    Nothing,
+    /// The commit and tags only; the tree is not examined and counts as changed.
+    Commit,
+    /// The commit, tags, the index and every tracked code file.
+    Tree,
+}
+
+/// The version from the checkout, and for a build script the files whose
+/// change alters it.
+fn from_git(base: &str, from: &Path, watch: Watch) -> Option<String> {
     let git = |args: &[&str]| -> Option<String> {
         let out = Command::new("git")
             .arg("-C")
@@ -85,13 +110,24 @@ fn from_git(base: &str, from: &Path, triggers: bool) -> Option<String> {
     let root = PathBuf::from(git(&["rev-parse", "--show-toplevel"])?);
     let git_dir = PathBuf::from(git(&["rev-parse", "--absolute-git-dir"])?);
     let commit = git(&["rev-parse", "--verify", "HEAD"])?;
-    if triggers {
-        for state in ["HEAD", "index", "packed-refs", "refs/tags"] {
-            println!("cargo:rerun-if-changed={}", git_dir.join(state).display());
+    if watch != Watch::Nothing {
+        // Only what exists: Cargo takes a missing file as changed, and a checkout
+        // without `packed-refs` then rebuilt every binary on every build.
+        for state in ["HEAD", "packed-refs", "refs/tags"] {
+            let path = git_dir.join(state);
+            if path.exists() {
+                println!("cargo:rerun-if-changed={}", path.display());
+            }
         }
         if let Some(branch) = git(&["symbolic-ref", "-q", "HEAD"]) {
             println!("cargo:rerun-if-changed={}", git_dir.join(branch).display());
         }
+    }
+    if watch == Watch::Commit {
+        return Some(release_or_dev(base, &commit, true, false));
+    }
+    if watch == Watch::Tree {
+        println!("cargo:rerun-if-changed={}", git_dir.join("index").display());
         // Each tracked code file, not the directories: those hold build output.
         let tracked = Command::new("git")
             .current_dir(&root)
@@ -106,7 +142,9 @@ fn from_git(base: &str, from: &Path, triggers: bool) -> Option<String> {
     }
     let status = Command::new("git")
         .current_dir(&root)
-        .args(["status", "--porcelain", "--untracked-files=normal", "--"])
+        // Without the option `git status` may rewrite the index, which a release
+        // build script watches: every build would then make the next one stale.
+        .args(["--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", "--"])
         .args(CODE_PATHS)
         .output()
         .ok()?;

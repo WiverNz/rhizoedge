@@ -1,22 +1,28 @@
-target/
-.git
-.env
-data/
-*.state.json
-*.sqlite
-*.sqlite-*
-deploy/mosquitto/passwd
-.agents/
-.codex/
-deploy/artifacts/
+# The host images (Hub, simulator, cloud API, scenario runner, wiring sync)
+# need only the workspace. Everything is out unless listed: a change to a file
+# in the context rebuilds every image, and an edit of one document took 30 s.
+# The interface has its own list, ui/rhizo-ui/Dockerfile.dockerignore.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!clippy.toml
+!rustfmt.toml
+# Not .cargo/: its settings are for local builds and CI, images keep the defaults.
+!.sqlx/
+!crates/
+!tools/
+!migrations/
+# Embedded by the Hub (`include_str!`) and by tests of the workspace.
+!docs/hardware/catalog.json
+!test/
+# Copied into the runtime images.
+!deploy/hub/hub.toml
+!deploy/node-simulator-entrypoint.sh
 
-# Local ESP bench credentials/backups and nested firmware build outputs.
-local/
+# Never, even below a listed folder.
 **/target/
 **/.embuild/
-
-# Not part of the host workspace. The interface has its own ignore file.
-# Every changed file in the context makes a new cache layer of the whole context.
-ui/
-docs/assets/
-docs/vendor/
+**/*.state.json
+**/*.sqlite
+**/*.sqlite-*

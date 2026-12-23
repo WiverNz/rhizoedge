@@ -1,0 +1,9 @@
+# cargo-nextest (scripts/check.py uses it when installed): every test is its own
+# process, all of them in parallel.
+
+# Tests that measure real time get the machine to themselves, so they measure
+# the code and not the 31 other test processes. Isolation, not a retry: a
+# failure here is still a failure.
+[[profile.default.overrides]]
+filter = 'test(=runner::tests::a_slow_disk_never_locks_the_control_api_out_of_the_node)'
+threads-required = 'num-test-threads'

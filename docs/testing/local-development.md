@@ -355,6 +355,16 @@ The full catalogue is in
 
 ## 9. Tests
 
+Day to day, let `scripts/check.py` pick the tests for what changed
+([§16](#16-check-levels-and-build-speed)):
+
+```bash
+python scripts/check.py quick       # while working
+python scripts/check.py standard    # before a commit
+```
+
+By hand:
+
 ```bash
 cargo test --workspace --all-features           # everything
 cargo test -p rhizo-domain                      # fast, pure, the common loop
@@ -654,7 +664,7 @@ export RHIZO_ROOT=/mnt/d/Projects/rhizoedge
 [ -f "$RHIZO_ROOT/scripts/wsl-env.sh" ] && . "$RHIZO_ROOT/scripts/wsl-env.sh"
 ```
 
-`scripts/disk.sh` reports and trims that folder with the same 30 GB limit.
+`scripts/disk.py` (or `disk.sh`) reports and trims that folder with the same 30 GB limit.
 
 **Windows** (Git Bash or PowerShell, from the repository root):
 
@@ -698,3 +708,79 @@ took 36 s on Windows and 63 s in WSL with the target folder on `/mnt/d`, a
 no-op rebuild 4.4 s and 49 s, `git status` 0.05 s and 0.55 s. WSL with its
 target folder on its own ext4 disk was fastest for cold builds and tests
 (24 s, test run 29 s against 52 s on Windows), hence `~/.cache/rhizo-target`.
+
+## 16. Check levels and build speed
+
+`scripts/check.py` picks the checks from what Git shows as changed
+(uncommitted, or `--base REF` for a branch) and runs groups with separate build
+folders in parallel. Same commands on Windows (`python`) and in WSL (`python3`):
+
+| Level | When | What |
+|---|---|---|
+| `quick` | while working | fmt and tests of the changed packages; the image or app whose own sources changed; Trunk for interface files; docscheck for docs; the test of a changed script |
+| `standard` | before a commit | as quick, plus dependents, clippy `-D warnings`, doc tests, `--all-features`; node-app with clippy and `no_std`; the ESP32 and RP2350 images when they or a crate they build from changed; Compose config; all script tests |
+| `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios, a disk report |
+| `hardware` | only for board or Hub page work | read-only board status and `hardware.sh`; flashing, restore and pump checks stay manual ([firmware/README.md](../../firmware/README.md)) |
+
+`--dry-run` prints the plan. A missing tool (Trunk, Playwright, nextest,
+Docker) is a SKIP in the summary, not a pass. A stylesheet or a translation
+builds the interface only; a firmware edit never builds Tauri. With
+[cargo-nextest](https://nexte.st) installed, runs of three or more packages use
+it (`.config/nextest.toml`); otherwise `cargo test`.
+
+**What made builds slow, and what changed** (measured 2026-12-23 on Windows,
+i9-13900K, 32 threads, Kaspersky exclusions for the build folders, one run each,
+same fresh target folder for both columns):
+
+| Operation | Before | After | |
+|---|---|---|---|
+| Clean build, all targets | 63.3 s | 49.6 s | −22% |
+| Rebuild without a change | 8.1 s | 0.3 s | −96% |
+| Rebuild after `git status` | 9.4 s | 0.3 s | −97% |
+| Edit in the Hub, rebuild tests | 11.6 s | 2.9 s | −75% |
+| Edit in `domain`, rebuild tests | 11.5 s | 3.1 s | −73% |
+| Edit of `style.css`, host rebuild | 11.6 s | 0.3 s | −97% |
+| Hub edit, `cargo test -p rhizo-hub` | 15.3 s | 6.9 s | −55% |
+| `cargo test --workspace` | 51.9 s | 29.4 s | −43% |
+| The same with nextest | 22.3 s | 11.1 s | −50% |
+| Debug folder after a clean build | 11 GB | 4.3 GB | −61% |
+| `trunk build`, no change / CSS / Rust edit | 6.9 / 6.9 / 7.0 s | 2.5 / 2.4 / 4.6 s | −64 / −65 / −34% |
+| node-app rebuild / tests | 2.1 / 4.1 s | 0.2 / 1.9 s | −90 / −54% |
+| ESP32-C3 image, no change | 4.8 s | 0.3 s | −94% |
+| Docker images, after a doc edit | 30.0 s | 2.6 s | −91% |
+
+- `crates/build-info` watched `.git/index`, which its own `git status`
+  rewrote, and `.git/packed-refs`, which does not exist here: every build
+  rebuilt the Hub, the simulator, the cloud API, the interface and node-app,
+  and any edit anywhere did it again. Debug builds now follow only the commit
+  ([README](../../README.md)); release builds keep the exact label.
+- SQLite counted memory under one process-wide lock: the Hub's 384 unit tests
+  took 9 s on 32 threads and 2.7 s on 4. `.cargo/config.toml` builds it without
+  that (`SQLITE_DEFAULT_MEMSTATUS=0`), and the dev profile optimises it.
+- The dev profile keeps line tables only (file and line in backtraces).
+- The Docker context is an allow-list (`.dockerignore`), so documents, scripts
+  and firmware no longer rebuild the images.
+- rust-analyzer checks in `target/rust-analyzer` (`rust-analyzer.toml`): in
+  `target/` it held the build lock and kept proc-macro DLLs open.
+
+Tried and not adopted: `rust-lld` on Windows (48.1 against 49.6 s clean, 2.8
+against 2.9 s after an edit, within noise); all dependencies at `opt-level = 2`
+(clean build 102 s, tests no faster with nextest). Not tried: sccache (it does
+not cache the incremental workspace crates, and Windows, WSL and Docker build
+for different targets), mold (WSL links with rust-lld already), BuildKit cache
+mounts (cargo-chef layers already keep the dependencies; a Hub edit rebuilds
+only the workspace crates, 29 s for three images).
+
+In WSL (`~/.cache/rhizo-target`) a rebuild without change takes 0.6 s and
+`cargo test --workspace` 17 s. The Docker scenario suite takes about 11 minutes
+(672 s), which is why it belongs to `full`. The slowest single tests are
+real-time ones in the simulator (1025 durable writes, 7–9 s on Windows, 3.8 s
+in Linux; a 3-second latency check that nextest runs alone).
+
+**Caches.** Build folders are limited to 30 GB each and the Docker build cache
+to 30 GB (`builder.gc` in WSL's `/etc/docker/daemon.json`, plus
+`scripts/disk.py`). `check.py` runs `disk.py --auto` once a day; `disk.py
+--clean` also drops incremental data and the compose projects' old images.
+Switching features, profiles or toolchains leaves old artefacts next to the new
+ones: that is what fills `target/`, and `--auto` removes its `debug` folder
+above the limit (a one-minute cold build).
