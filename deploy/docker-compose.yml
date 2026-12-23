@@ -51,6 +51,8 @@ services:
       RHIZO_HUB__STORAGE__PATH: /var/lib/rhizo/hub.sqlite
       RHIZO_HUB__CLOUD__ENABLED: "true"
       RHIZO_HUB__CLOUD__BASE_URL: http://cloud-api:8081
+      # A trusted local setup: plain HTTP inside the Docker network only (ADR-028).
+      RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK: "true"
       RHIZO_HUB__API__BIND: 0.0.0.0:8080
       RHIZO_HUB__TIME_SCALE: ${RHIZO_TIME_SCALE:-1}
       # Which pumps may run (`control.pump_nodes`). Empty by default. For a demo

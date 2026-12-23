@@ -131,7 +131,7 @@ pump_nodes            = []
 
 [cloud]
 enabled  = false
-base_url = "http://localhost:8081"
+base_url = "https://localhost:8081"
 outbox_max_rows = 500000
 request_timeout_seconds = 10
 batch_size = 500
@@ -252,10 +252,29 @@ pub struct CloudConfig {
     /// M8 overlay does; the drain still halves and recovers on its own, so this
     /// sets the ceiling rather than the size.
     pub batch_size: u32,
-    /// Bearer token the Cloud asks for with photos. Settable only through
+    /// Bearer token the Cloud asks for on every route. Settable only through
     /// `RHIZO_HUB__CLOUD__TOKEN`; empty means none.
     #[serde(default)]
     pub token: Secret,
+    /// Allows plain HTTP to a local host (loopback, private address, Docker
+    /// name). Off by default; only a trusted local bench sets it (ADR-028).
+    #[serde(default)]
+    pub plain_http_on_local_network: bool,
+    /// Only the hybrid post-quantum key exchange: no classical fallback. For
+    /// production; needs https:// (ADR-028).
+    #[serde(default)]
+    pub require_post_quantum: bool,
+}
+
+impl CloudConfig {
+    /// The transport policy of the Cloud client.
+    #[must_use]
+    pub const fn transport(&self) -> rhizo_cloud_client::Transport {
+        rhizo_cloud_client::Transport {
+            plain_http_on_local_network: self.plain_http_on_local_network,
+            require_post_quantum: self.require_post_quantum,
+        }
+    }
 }
 
 /// The Hub's own HTTP surface.
@@ -691,12 +710,12 @@ fn validate(c: &HubConfig) -> Result<(), ConfigError> {
 
     if c.cloud.enabled {
         validate_http_url("cloud.base_url", &c.cloud.base_url)?;
-        let private =
-            reqwest_url(&c.cloud.base_url).is_some_and(|u| rhizo_cloud_client::private_ok(&u));
-        if !private {
+        let allowed = reqwest_url(&c.cloud.base_url)
+            .is_some_and(|u| rhizo_cloud_client::allowed(&u, c.cloud.transport()));
+        if !allowed {
             return Err(ConfigError::invalid(
                 "cloud.base_url",
-                "history and photos go to the Cloud over https://, or http:// only inside the local network (ADR-028)".to_owned(),
+                "history, photos and the token go to the Cloud over https://; http:// only to a local host with cloud.plain_http_on_local_network = true, and never with cloud.require_post_quantum (ADR-028)".to_owned(),
             ));
         }
     }

@@ -135,10 +135,12 @@ async fn start() -> Result<(), String> {
     );
     let mut supervisor = Supervisor::new(metrics.clone(), Duration::from_secs(10));
     if c.cloud.enabled {
-        let cloud_client = rhizo_cloud_client::CloudClient::new(
+        let cloud_client = rhizo_cloud_client::CloudClient::with_transport(
             &c.cloud.base_url,
             c.id.clone(),
             Duration::from_secs(c.cloud.request_timeout_seconds),
+            c.cloud.transport(),
+            None,
         )
         .map_err(|e| e.to_string())?
         // History and photos alike: the Cloud asks for it on every route.

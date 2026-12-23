@@ -18,13 +18,28 @@ EdDSA. Two consequences matter here:
 - **Long-lived trust anchors.** A Node in a pot for ten years verifies firmware
   with keys chosen now.
 
-NIST published ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) in
-2024. Per secondary reports of NIST IR 8547 (final, October 2026), quantum-vulnerable
-public-key algorithms are deprecated after 2030 and disallowed after 2035.
-BSI TR-02102-1 (2026) is reported to recommend hybrid use of ML-KEM or ML-DSA
-with a classical scheme, and allows hash-based signatures (SLH-DSA, XMSS, LMS) on their
-own. The exact dates and wording come from secondary sources; check the
-primary documents before quoting them as requirements.
+Checked against the primary documents on 2026-12-23:
+
+- [NIST IR 8547](https://csrc.nist.gov/pubs/ir/8547/final), *Transition to
+  Post-Quantum Cryptography Standards*, final, 27 October 2026. Table 2: ECDSA
+  and RSA at 112 and at 128 bits of security, and EdDSA, are "deprecated after
+  2030" and "disallowed after 2035"; the same for finite-field and elliptic-curve
+  DH, MQV and RSA key establishment. Section 3.2 accepts PQC-classical hybrids
+  as a hedge, expected to be temporary. A composite key exchange can be
+  FIPS 140-validated if one input is approved. Federal systems must support
+  TLS 1.3 by 2 January 2030 (OMB M-26-15).
+- [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final), *Stateless Hash-Based
+  Digital Signature Standard*, 13 August 2024. Table 2: SLH-DSA-SHA2-128s has a
+  32-byte public key, 7,856-byte signatures and security category 1. It defines
+  a pure and a pre-hash form and a context string of up to 255 bytes.
+- [rustls manual, defaults](https://rustls.dev/docs/rustls/manual/_05_defaults/index.html),
+  for 0.24: with aws-lc-rs, `X25519MLKEM768` is "the highest-priority key
+  exchange algorithm by default". In 0.23, which this project uses, the
+  `prefer-post-quantum` feature does that (checked in the 0.23.46 source).
+- BSI TR-02102-1 (2026) could not be read in the primary text here. Secondary
+  reports say it recommends hybrid ML-KEM or ML-DSA with a classical scheme and
+  allows hash-based signatures on their own. Confirm before quoting it as a
+  requirement.
 
 ### What the audit found (2026-12-23)
 
@@ -71,13 +86,24 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
    rustls with aws-lc-rs on hosts, RustCrypto crates (`sha2`, `subtle`, and
    later `ed25519-compact`, `slh-dsa`) on hosts and Nodes, ESP-IDF's mbedTLS for
    Node TLS, and OpenSSL 3.5 or later for offline signing.
-2. **TLS 1.3 only from the Hub to the Cloud, hybrid first.** The client offers
-   `X25519MLKEM768` first (rustls `prefer-post-quantum`, tested) and refuses
-   older TLS. Done.
-3. **Nothing private crosses the internet in clear text.** The Hub refuses a
-   Cloud address that is not HTTPS, or plain HTTP inside the local network
-   (loopback, private address, single-label Docker name), at start and in the
-   client. Done.
+2. **TLS 1.3 only from the Hub to the Cloud, hybrid first, measured.** One TLS
+   configuration (`tls_config`) serves every Cloud request: TLS 1.3 only,
+   aws-lc-rs, the platform's trust store, and `X25519MLKEM768` offered first.
+   - Tests complete real handshakes against a local rustls server and read the
+     group the server negotiated: `X25519MLKEM768` even against a server that
+     prefers X25519.
+   - A handshake with a public server (cloudflare.com, 2026-12-23, ignored
+     test) negotiated `X25519MLKEM768` with the post-quantum-only configuration.
+   - **Production switch:** `cloud.require_post_quantum = true` offers only the
+     hybrid group, so a server without it is refused before anything is sent;
+     the test shows the refusal. The default still falls back to X25519 for a
+     server that lacks the hybrid group. Production turns the switch on once
+     its Cloud endpoint has the hybrid group. Done.
+3. **No plain HTTP unless a trusted local bench says so.** HTTPS is the only
+   default. `cloud.plain_http_on_local_network = true` allows plain HTTP, and
+   then only to loopback, a private address or a Docker service name. It
+   contradicts `require_post_quantum`, and the Hub refuses that combination at
+   start. Only the local Compose files set it. Done.
 4. **One bearer token for every Cloud API route** under `/api/v1`. It is 256
    random bits from the OS generator, compared in constant time with `subtle`,
    kept only in ignored files, and rotated by `scripts/cloud_token.py --rotate`.
@@ -95,15 +121,32 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
    - Signing is offline with OpenSSL; Nodes verify with RustCrypto.
    - M13-025 needs test vectors across both implementations.
    This replaces "Ed25519" in ADR-026 §2.
-6. **Hardware roots stay classical.** ESP32 Secure Boot (RSA-3072 or ECDSA) and
-   the RP2350 boot ROM (ECDSA) cannot run post-quantum algorithms. Against
-   remote attackers, the application-level manifest check of §5 provides the
-   post-quantum guarantee. Against physical attackers, Secure Boot (M14-014)
-   stays classical until hardware offers more.
-7. **MQTT over TLS (M14-011)** uses TLS 1.3 with X25519 now, and the hybrid group
-   as soon as the Node's TLS library supports it; Mosquitto with OpenSSL 3.5
-   already offers it. The Hub needs a rumqttc built on `rustls-webpki` 0.103.16
-   or later; the TLS feature of 0.25.1 is switched off for that reason.
+6. **Post-quantum OTA signatures do not make Secure Boot post-quantum.** ESP32
+   Secure Boot (RSA-3072 or ECDSA) and the RP2350 boot ROM (ECDSA) can only
+   check classical signatures.
+   - The manifest check of §5 protects the path over the network. It runs in
+     the firmware that Secure Boot started.
+   - Someone who can forge the classical boot signature, with a quantum
+     computer or the key, can start other firmware that skips that check.
+   - The chain is therefore only as strong as its classical start: the boot
+     signing key is kept offline like the release keys.
+   - Physical protection (M14-014) stays classical until the chips offer more.
+     Claims say "post-quantum OTA", never "post-quantum boot".
+   - SLH-DSA is used in its pure form with the fixed context string
+     `rhizo-edge/firmware-manifest/v1`, so a signature cannot be reused for
+     another purpose.
+   - Downgrade and key-substitution protection and the performance tests are
+     acceptance criteria of M13-025.
+7. **MQTT over TLS (M14-011) is mandatory before any use outside the trusted
+   local bench**: another network, shared Wi-Fi, remote access, or a Node or Hub
+   that others can reach.
+   - It uses TLS 1.3 with X25519 now, and the hybrid group as soon as the Node's
+     TLS library supports it; Mosquitto with OpenSSL 3.5 already offers it.
+   - It gets the same refuse-classical switch as the Cloud client.
+   - The Hub needs a rumqttc built on `rustls-webpki` 0.103.16 or later; the
+     TLS feature of 0.25.1 is switched off for that reason.
+   - Until then the broker's passwords and messages are readable on the local
+     network.
 8. **Crypto agility.**
    - Every signature, token and hash field names its algorithm (`sha256`,
      `alg`, `key_id`).
@@ -111,11 +154,21 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
    - The required set of algorithms is itself set by a signed manifest.
    - TLS groups follow the library, kept current by dependency updates.
    - Replacing an algorithm is a new entry, never a format change.
-9. **Dependencies are audited.** `cargo audit` runs over every lockfile
-   (workspace, `firmware/*`, `ui/rhizo-ui`) before a release and after each
-   dependency change; a reachable advisory is fixed before the next deployment.
-   Done on 2026-12-23: the workspace is clean; `chrono` is unmaintained without
-   a replacement, and the ESP32 image's build-time `xmas-elf` waits for its parent.
+9. **Dependencies are audited automatically.** `.github/workflows/audit.yml`
+   runs `cargo audit` over every tracked `Cargo.lock`: on each change to a
+   manifest or lockfile, and weekly for new advisories. A vulnerability fails
+   it. An ignore needs a line in `.cargo/audit.toml` with its risk and the
+   condition that ends it. Locally, every lockfile passes on 2026-12-23.
+
+### Remaining advisories (2026-12-23)
+
+| Crate | Where | Kind | Risk here | Ends when |
+|---|---|---|---|---|
+| `xmas-elf` 0.9.1, RUSTSEC-2025-0018 | ESP32 image, build only (`embuild`) | Vulnerability, ignored in `.cargo/audit.toml` | Out-of-bounds read on a malformed ELF; it reads only ELF files our own build produced, on the developer's machine | `embuild` uses `xmas-elf` 0.10 or later |
+| `heapless` 0.8.0, RUSTSEC-2026-0574 to -0582 | ESP32 image, through `embassy-sync` 0.7.2 of `esp-idf-hal` 0.46.2 | Unsound | Use-after-free and ordering bugs in `IndexMap`, `Deque`, `Spsc`, `SortedLinkedList` and the Treiber stack. Our code does not use them; `esp-idf-hal` uses `embassy-sync` channels. Risk low, not zero | `esp-idf-hal` moves to `heapless` 0.9.4 or later (the 0.9 line is updated) |
+| `rustix` 1.1.4, RUSTSEC-2026-0486 | ESP32 build tools | Unsound | Host build only, not on a Node | Its parents update |
+| `chrono` 0.4.x, RUSTSEC-2026-0543 | Workspace, firmware, UI | Unmaintained | No known defect; date formatting at the Hub and UI | A maintained successor is chosen, or maintenance resumes |
+| `paste`, `bare-metal`, `proc-macro-error2` | RP2350 image and UI, compile time | Unmaintained | Macros at compile time only | Their parents drop them |
 
 ## Not now
 
@@ -135,3 +188,5 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
   `X25519MLKEM768`, as current Go and OpenSSL do, gets post-quantum key
   exchange with no change here.
 - Upgrading rumqttc is a precondition of MQTT over TLS.
+- The bench and the test topology set `cloud.plain_http_on_local_network`
+  explicitly. Any other setup needs HTTPS.

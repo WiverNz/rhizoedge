@@ -98,48 +98,131 @@ pub struct PhotoUpload<'a> {
     pub bytes: &'a [u8],
 }
 
-/// Whether private data such as photos may travel to this address.
-///
-/// HTTPS anywhere. Plain HTTP only inside this computer or the local network:
-/// loopback, a private or link-local address, or a name without dots such as a
-/// Docker service. A photo never crosses the internet unencrypted.
+/// How the Hub may reach the Cloud (ADR-028).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Transport {
+    /// Plain HTTP to a local host (loopback, private address, Docker name).
+    /// Only for a trusted local bench, set explicitly; never across the internet.
+    pub plain_http_on_local_network: bool,
+    /// Only the hybrid `X25519MLKEM768` key exchange: no classical fallback.
+    /// A server without it is refused. For production.
+    pub require_post_quantum: bool,
+}
+
+/// Whether a host is on this computer or the local network.
 #[must_use]
-pub fn private_ok(url: &Url) -> bool {
+pub fn local_host(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        Some(url::Host::Ipv6(ip)) => {
+            ip.is_loopback()
+                || (ip.segments()[0] & 0xfe00) == 0xfc00
+                || (ip.segments()[0] & 0xffc0) == 0xfe80
+        }
+        Some(url::Host::Domain(name)) => name == "localhost" || !name.contains('.'),
+        None => false,
+    }
+}
+
+/// Whether this policy lets private data (history, photos, the token) travel
+/// to this address: HTTPS anywhere, plain HTTP only when the bench allowed it
+/// and only to a local host.
+#[must_use]
+pub fn allowed(url: &Url, transport: Transport) -> bool {
     match url.scheme() {
         "https" => true,
-        "http" => match url.host() {
-            Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
-            Some(url::Host::Ipv6(ip)) => {
-                ip.is_loopback()
-                    || (ip.segments()[0] & 0xfe00) == 0xfc00
-                    || (ip.segments()[0] & 0xffc0) == 0xfe80
-            }
-            Some(url::Host::Domain(name)) => name == "localhost" || !name.contains('.'),
-            None => false,
-        },
+        "http" => {
+            transport.plain_http_on_local_network
+                && !transport.require_post_quantum
+                && local_host(url)
+        }
         _ => false,
     }
 }
 
+/// The TLS configuration of every Cloud request: TLS 1.3 only, the aws-lc-rs
+/// provider, the hybrid group first or alone, and the platform's trust store
+/// unless test roots are given.
+///
+/// # Errors
+/// If the library refuses the configuration.
+pub fn tls_config(
+    transport: Transport,
+    roots: Option<rustls::RootCertStore>,
+) -> Result<rustls::ClientConfig, CloudError> {
+    use rustls_platform_verifier::BuilderVerifierExt as _;
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    if transport.require_post_quantum {
+        provider.kx_groups = vec![rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768];
+    }
+    let builder = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| CloudError::Invalid(e.to_string()))?;
+    let config = match roots {
+        Some(roots) => builder.with_root_certificates(roots).with_no_client_auth(),
+        None => builder
+            .with_platform_verifier()
+            .map_err(|e| CloudError::Invalid(e.to_string()))?
+            .with_no_client_auth(),
+    };
+    Ok(config)
+}
+
 impl CloudClient {
-    /// Builds a client with the configured whole-request timeout.
+    /// A client for HTTPS only, with the hybrid key exchange preferred.
+    ///
+    /// # Errors
+    /// For an address that is not HTTPS.
     pub fn new(
         base: &str,
         hub_id: impl Into<String>,
         timeout: Duration,
     ) -> Result<Self, CloudError> {
+        Self::with_transport(base, hub_id, timeout, Transport::default(), None)
+    }
+
+    /// A client that may also use plain HTTP to a local host: the trusted
+    /// local bench and tests only.
+    ///
+    /// # Errors
+    /// As [`CloudClient::with_transport`].
+    pub fn local(
+        base: &str,
+        hub_id: impl Into<String>,
+        timeout: Duration,
+    ) -> Result<Self, CloudError> {
+        let transport = Transport {
+            plain_http_on_local_network: true,
+            require_post_quantum: false,
+        };
+        Self::with_transport(base, hub_id, timeout, transport, None)
+    }
+
+    /// A client with an explicit policy, and test roots instead of the
+    /// platform's trust store where given.
+    ///
+    /// # Errors
+    /// For an address the policy does not allow, or a TLS configuration the
+    /// library refuses.
+    pub fn with_transport(
+        base: &str,
+        hub_id: impl Into<String>,
+        timeout: Duration,
+        transport: Transport,
+        roots: Option<rustls::RootCertStore>,
+    ) -> Result<Self, CloudError> {
         let base = Url::parse(base).map_err(|e| CloudError::Invalid(e.to_string()))?;
         // History, photos and the token are private: never in clear text across
-        // the internet (ADR-028).
-        if !private_ok(&base) {
+        // the internet, and plain HTTP only where the bench said so (ADR-028).
+        if !allowed(&base, transport) {
             return Err(CloudError::Invalid(
-                "the Cloud is reached over HTTPS, or HTTP inside the local network".into(),
+                "the Cloud is reached over HTTPS; plain HTTP only to a local host on a bench that allows it"
+                    .into(),
             ));
         }
-        // TLS 1.3 only, with the hybrid post-quantum key exchange preferred.
         let http = Client::builder()
             .timeout(timeout)
-            .tls_version_min(reqwest::tls::Version::TLS_1_3)
+            .use_preconfigured_tls(tls_config(transport, roots)?)
             .build()?;
         Ok(Self {
             base,
@@ -157,11 +240,6 @@ impl CloudClient {
     }
 
     fn photo_url(&self, photo_id: &str) -> Result<Url, CloudError> {
-        if !private_ok(&self.base) {
-            return Err(CloudError::Invalid(
-                "photos are sent only over HTTPS, or HTTP inside the local network".into(),
-            ));
-        }
         self.base
             .join(&format!("api/v1/hubs/{}/photos/{photo_id}", self.hub_id))
             .map_err(|e| CloudError::Invalid(e.to_string()))
@@ -334,14 +412,44 @@ mod tests {
             )
             .is_ok()
         );
+        // Plain HTTP only where the bench allowed it, and only to a local host.
         assert!(
-            CloudClient::new("http://cloud-api:8081/", "hub-01", Duration::from_secs(1)).is_ok()
+            CloudClient::new("http://cloud-api:8081/", "hub-01", Duration::from_secs(1)).is_err()
+        );
+        assert!(
+            CloudClient::local("http://cloud-api:8081/", "hub-01", Duration::from_secs(1)).is_ok()
+        );
+        assert!(
+            CloudClient::local(
+                "http://cloud.example.org/",
+                "hub-01",
+                Duration::from_secs(1)
+            )
+            .is_err()
         );
     }
 
     #[test]
     fn photos_never_cross_the_internet_unencrypted() {
-        let ok = |u: &str| private_ok(&Url::parse(u).unwrap());
+        let bench = Transport {
+            plain_http_on_local_network: true,
+            require_post_quantum: false,
+        };
+        let ok = |u: &str| allowed(&Url::parse(u).unwrap(), bench);
+        let strict = |u: &str| allowed(&Url::parse(u).unwrap(), Transport::default());
+        assert!(strict("https://cloud.example.org/"));
+        assert!(
+            !strict("http://127.0.0.1:8081/"),
+            "plain HTTP needs the bench's explicit yes"
+        );
+        let pq = Transport {
+            plain_http_on_local_network: true,
+            require_post_quantum: true,
+        };
+        assert!(
+            !allowed(&Url::parse("http://cloud-api:8081/").unwrap(), pq),
+            "post-quantum only means TLS"
+        );
         assert!(ok("https://cloud.example.org/"));
         assert!(ok("http://cloud-api:8081/"));
         assert!(ok("http://localhost:8081/"));

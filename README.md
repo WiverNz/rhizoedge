@@ -556,7 +556,7 @@ the sink switched on:
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --wait postgres cloud-api
 RHIZO_HUB__CLOUD__ENABLED=true RHIZO_HUB__CLOUD__BASE_URL=http://localhost:8081 \
-  cargo run -p rhizo-hub
+  RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK=true cargo run -p rhizo-hub   # local only (ADR-028)
 ```
 
 Stopping `cloud-api` again is the interesting half: events queue in the Hub's

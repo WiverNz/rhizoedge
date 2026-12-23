@@ -50,7 +50,7 @@ pump_nodes            = []
 [cloud]
 # Opt-in. A Hub with the cloud disabled is fully functional (SAFETY-008).
 enabled  = false
-base_url = "http://localhost:8081"
+base_url = "https://localhost:8081"
 
 [api]
 # Loopback by default. V1 has no authentication on this API, so reachability

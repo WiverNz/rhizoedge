@@ -536,7 +536,7 @@ mod tests {
         let (down_tx, down_rx) = tokio::sync::watch::channel(false);
         let down = tokio::spawn(run(
             db.clone(),
-            CloudClient::new(
+            CloudClient::local(
                 "http://127.0.0.1:9/",
                 "recovery-01",
                 Duration::from_millis(100),
@@ -575,7 +575,7 @@ mod tests {
         let (up_tx, up_rx) = tokio::sync::watch::channel(false);
         let up = tokio::spawn(run(
             db.clone(),
-            CloudClient::new(&cloud_url, "recovery-01", Duration::from_secs(5)).unwrap(),
+            CloudClient::local(&cloud_url, "recovery-01", Duration::from_secs(5)).unwrap(),
             clock.clone(),
             metrics,
             DEFAULT_BATCH_SIZE,

@@ -86,9 +86,14 @@ Decisions: [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md).
 - Never implement cryptography, not even a comparison loop. Use rustls with aws-lc-rs,
   RustCrypto (`sha2`, `subtle`, `ed25519-compact`, `slh-dsa`), ESP-IDF mbedTLS, or OpenSSL
   3.5 or later for offline signing.
-- TLS 1.3, with the hybrid `X25519MLKEM768` offered first where the library has it. Private
-  data (history, photos, tokens) never crosses the internet over plain HTTP; plain HTTP is for
-  loopback, private addresses and Docker names only.
+- TLS 1.3, with the hybrid `X25519MLKEM768` offered first where the library has it, and checked
+  as negotiated in a real handshake, not only configured. Production sets
+  `cloud.require_post_quantum` to refuse the classical fallback.
+- Private data (history, photos, tokens) goes over HTTPS. Plain HTTP only where a trusted local
+  bench sets `cloud.plain_http_on_local_network = true`, and then only to loopback, private
+  addresses and Docker names.
+- MQTT over TLS (M14-011) is mandatory before any use outside the trusted local bench.
+- Post-quantum OTA signatures do not make Secure Boot post-quantum; never claim it.
 - Secrets are random from the OS generator, at least 256 bits, compared in constant time,
   rotatable without code changes, and kept in `.env` or `local/secrets/` only.
 - Every signature, key and hash names its algorithm and key id. New algorithms are new
@@ -96,9 +101,9 @@ Decisions: [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md).
 - Do not add RSA, ECDSA, EdDSA or ECDH alone as a new long-lived trust anchor: NIST deprecates
   them after 2030. Classical schemes only in hybrid with a post-quantum one, or where hardware
   allows nothing else (Secure Boot ROMs).
-- After any dependency change and before a release run `cargo audit` in the workspace,
-  `firmware/node-app`, `firmware/esp32-node`, `firmware/rp2350-node` and `ui/rhizo-ui`.
-  Fix a reachable advisory before the next deployment.
+- `.github/workflows/audit.yml` audits every `Cargo.lock` on each dependency change and weekly.
+  Locally: `cargo audit --file <lock>` for each. Fix a reachable advisory before the next
+  deployment; an ignore needs its risk and end condition in `.cargo/audit.toml` and ADR-028.
 
 ## Secrets
 

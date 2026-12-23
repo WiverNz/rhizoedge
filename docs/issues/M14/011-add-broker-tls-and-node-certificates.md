@@ -1,6 +1,6 @@
 # Issue M14-011 - Add broker TLS and a certificate for each Node
 
-> **Execution scope, 2026-12-22:** **DEFERRED. Required before external access.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-23:** **DEFERRED. Mandatory before any use outside the trusted local bench** ([ADR-028](../../adr/028-cryptography-and-post-quantum-readiness.md) §7): another network, a shared Wi-Fi, remote access, or a Node or Hub that others can reach. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M13-002, M14-006
 
@@ -18,6 +18,8 @@ Only known Nodes connect, and nobody can read or change the traffic.
 - Certificate name equals `node_id`, so the ACL stays
 - Provisioning, rotation and revocation with disconnect
 - Cost in flash and RAM on each board
+- TLS 1.3 only. X25519 now; the hybrid `X25519MLKEM768` as soon as the Node's TLS library offers it (ESP-IDF mbedTLS 3.6 does not), with a switch to refuse the classical group, as `cloud.require_post_quantum` does
+- A rumqttc on `rustls-webpki` 0.103.16 or later in the Hub (ADR-028 §7)
 
 ## Non-goals
 
@@ -37,6 +39,7 @@ A Node without a valid clock cannot check certificate dates. Decide this case ex
 - [ ] A revoked Node is disconnected and cannot return.
 - [ ] A Node refuses a wrong broker.
 - [ ] Rotation works without losing the Node.
+- [ ] The negotiated TLS version and key-exchange group are measured on each board and on the broker, not taken from configuration.
 
 ## Verification
 

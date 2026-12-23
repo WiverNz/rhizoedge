@@ -15,6 +15,8 @@ reqwest = { workspace = true }
 # The provider reqwest already uses, told to offer the hybrid X25519MLKEM768
 # key exchange first (ADR-028). No crypto of our own.
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
+# The verifier reqwest uses, for the same trust store under our TLS settings.
+rustls-platform-verifier = "0.7"
 rhizo-telemetry = { path = "../telemetry" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -26,7 +28,10 @@ uuid = { workspace = true }
 [dev-dependencies]
 axum = { workspace = true }
 proptest = { workspace = true }
-tokio = { workspace = true }
+# A throwaway certificate per test run, so no key is ever committed.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+tokio = { workspace = true, features = ["io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 
 [lints]
 workspace = true

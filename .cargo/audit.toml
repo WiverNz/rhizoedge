@@ -1,0 +1,11 @@
+# cargo-audit settings for every Cargo.lock (ADR-028, `.github/workflows/audit.yml`).
+# Each ignore names its risk and the condition that removes it. Review these at
+# every esp-idf or embuild update; an expired condition means delete the line.
+[advisories]
+ignore = [
+    # xmas-elf 0.9.1, out-of-bounds read on a malformed ELF. Only in
+    # firmware/esp32-node, through embuild, which reads ELF files the build itself
+    # produced on the developer's machine; nothing on a Node or Hub parses ELF.
+    # Removed when embuild moves to xmas-elf >= 0.10.
+    "RUSTSEC-2025-0018",
+]

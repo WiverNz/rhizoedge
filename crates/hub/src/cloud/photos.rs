@@ -347,7 +347,7 @@ mod tests {
         let fake = Fake::default();
         *fake.status.lock().unwrap() = 200;
         *fake.fail.lock().unwrap() = 1;
-        let client = CloudClient::new(
+        let client = CloudClient::local(
             &fake_cloud(fake.clone()).await,
             "test-hub",
             Duration::from_secs(5),
@@ -410,7 +410,7 @@ mod tests {
         assert_eq!(status["photos"]["pending"], 1);
         // The Cloud is away: the error is shown, and nothing else stops.
         let away =
-            CloudClient::new("http://127.0.0.1:9/", "test-hub", Duration::from_secs(2)).unwrap();
+            CloudClient::local("http://127.0.0.1:9/", "test-hub", Duration::from_secs(2)).unwrap();
         let now = api.clock.now().timestamp_millis();
         pass(&api.db, &away, now).await.unwrap();
         let (_, status) = api.get("/api/v1/sync/status").await;
@@ -421,7 +421,8 @@ mod tests {
         let fake = Fake::default();
         *fake.status.lock().unwrap() = 200;
         let client =
-            CloudClient::new(&fake_cloud(fake).await, "test-hub", Duration::from_secs(5)).unwrap();
+            CloudClient::local(&fake_cloud(fake).await, "test-hub", Duration::from_secs(5))
+                .unwrap();
         pass(&api.db, &client, now + 10_000).await.unwrap();
         // The event of the new plant, as the event drain would deliver it.
         sqlx::query("UPDATE pending_cloud_events SET status='synced', synced_at=1")
@@ -441,7 +442,7 @@ mod tests {
         api.plant("basil-01").await;
         let fake = Fake::default();
         *fake.status.lock().unwrap() = 422;
-        let client = CloudClient::new(
+        let client = CloudClient::local(
             &fake_cloud(fake.clone()).await,
             "test-hub",
             Duration::from_secs(5),
@@ -455,7 +456,7 @@ mod tests {
 
         // A public address over plain HTTP is refused before anything is sent.
         assert!(
-            CloudClient::new(
+            CloudClient::local(
                 "http://cloud.example.org/",
                 "test-hub",
                 Duration::from_secs(5)

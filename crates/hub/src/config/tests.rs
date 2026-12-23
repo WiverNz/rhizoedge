@@ -583,6 +583,38 @@ fn a_bad_cloud_base_url_is_rejected_only_when_the_cloud_is_enabled() {
         ],
         "cloud.base_url",
     );
+    // Plain HTTP even to the local network needs the bench's explicit yes.
+    assert_rejected(
+        &CliOverrides::default(),
+        &[
+            ("RHIZO_HUB__CLOUD__ENABLED", "true"),
+            ("RHIZO_HUB__CLOUD__BASE_URL", "http://cloud-api:8081"),
+        ],
+        "cloud.base_url",
+    );
+    let bench = load_from_env(
+        &CliOverrides::default(),
+        env(&[
+            ("RHIZO_HUB__CLOUD__ENABLED", "true"),
+            ("RHIZO_HUB__CLOUD__BASE_URL", "http://cloud-api:8081"),
+            ("RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK", "true"),
+        ]),
+    );
+    assert!(
+        bench.is_ok(),
+        "the trusted bench may use the Docker network"
+    );
+    // Post-quantum only and plain HTTP contradict each other.
+    assert_rejected(
+        &CliOverrides::default(),
+        &[
+            ("RHIZO_HUB__CLOUD__ENABLED", "true"),
+            ("RHIZO_HUB__CLOUD__BASE_URL", "http://cloud-api:8081"),
+            ("RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK", "true"),
+            ("RHIZO_HUB__CLOUD__REQUIRE_POST_QUANTUM", "true"),
+        ],
+        "cloud.base_url",
+    );
     // A token and history in clear text across the internet: refused.
     assert_rejected(
         &CliOverrides::default(),

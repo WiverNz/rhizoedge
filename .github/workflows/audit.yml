@@ -1,0 +1,52 @@
+# Known vulnerabilities in every dependency tree (ADR-028).
+#
+# `cargo audit` reads a lockfile only, so no toolchain of the firmware images is
+# needed. It fails on a vulnerability; unmaintained, unsound and yanked crates
+# are reported as warnings and listed with their risk in ADR-028. Ignored IDs
+# are in `.cargo/audit.toml`, each with its reason and its end condition. The
+# weekly run catches advisories published after the last change.
+
+name: Audit
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["**/Cargo.lock", "**/Cargo.toml", ".cargo/audit.toml", ".github/workflows/audit.yml"]
+  pull_request:
+    paths: ["**/Cargo.lock", "**/Cargo.toml", ".cargo/audit.toml", ".github/workflows/audit.yml"]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-audit:
+    name: cargo audit (every Cargo.lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo-audit
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: ${{ runner.os }}-cargo-audit-0.23.0
+
+      - name: Install cargo-audit 0.23.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit every lockfile
+        run: |
+          status=0
+          for lock in $(git ls-files '*Cargo.lock'); do
+            echo "::group::$lock"
+            cargo audit --file "$lock" || status=1
+            echo "::endgroup::"
+          done
+          exit $status

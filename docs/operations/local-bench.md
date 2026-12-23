@@ -28,6 +28,12 @@ python3 scripts/cloud_token.py       # local/secrets/cloud.env and postgres.env,
 
 `.env` and `local/secrets/` are ignored by Git. Never print or copy them.
 
+The bench may use plain HTTP to the Cloud only because the Compose files set
+`RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK=true` and the address is the
+Docker name `cloud-api`. Any other setup needs `https://`; production also sets
+`RHIZO_HUB__CLOUD__REQUIRE_POST_QUANTUM=true` (ADR-028). The broker has no TLS
+yet (M14-011): use the bench only on a trusted network.
+
 ## Start and status
 
 ```bash
