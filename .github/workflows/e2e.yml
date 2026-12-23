@@ -3,19 +3,47 @@ name: End-to-end
 on:
   push:
     paths:
+      # Everything `.dockerignore` lets into the images, and the scripts the
+      # job runs. `scripts/test_check.py` fails if this list falls behind.
       - "crates/**"
       - "deploy/**"
+      - "migrations/**"
+      - "tools/**"
+      - "test/**"
+      - ".sqlx/**"
+      - "docs/hardware/catalog.json"
+      - ".dockerignore"
       - "rust-toolchain.toml"
+      - "clippy.toml"
+      - "rustfmt.toml"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "scripts/run-scenarios.sh"
+      - "scripts/gen-dev-env.sh"
+      - "scripts/gen-mosquitto-passwd.sh"
+      - "scripts/node-accounts.sh"
       - ".github/workflows/e2e.yml"
   pull_request:
     paths:
+      # Everything `.dockerignore` lets into the images, and the scripts the
+      # job runs. `scripts/test_check.py` fails if this list falls behind.
       - "crates/**"
       - "deploy/**"
+      - "migrations/**"
+      - "tools/**"
+      - "test/**"
+      - ".sqlx/**"
+      - "docs/hardware/catalog.json"
+      - ".dockerignore"
       - "rust-toolchain.toml"
+      - "clippy.toml"
+      - "rustfmt.toml"
       - "Cargo.toml"
       - "Cargo.lock"
+      - "scripts/run-scenarios.sh"
+      - "scripts/gen-dev-env.sh"
+      - "scripts/gen-mosquitto-passwd.sh"
+      - "scripts/node-accounts.sh"
       - ".github/workflows/e2e.yml"
 
 concurrency:

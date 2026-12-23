@@ -751,7 +751,7 @@ After: median of three runs, in a separate fresh target folder (Windows) and in
 | Hub edit, `cargo test -p rhizo-hub` | 15.3 s | 7.2 s (−53%) | 6.9 s |
 | `cargo test --workspace` | 51.9 s | 26.1 s (−50%) | 16.4 s |
 | `cargo nextest run --workspace` | 22.3 s | 14.2 s (−36%) | 8.4 s (−49% against `cargo test`) |
-| `check.py quick`, CSS edit | – | 2.6 s | 0.3 s (no Trunk in WSL: SKIP) |
+| `check.py quick`, CSS edit | – | 2.6 s | 5.4 s |
 | `check.py quick`, Hub edit | – | 6.5 s | 8.2 s |
 | `check.py quick`, `domain` edit (Hub tested too) | – | 8.2 s | 7.8 s |
 | Debug folder after a clean build | 11 GB | 4.3 GB (−61%) | – |
@@ -763,6 +763,24 @@ After: median of three runs, in a separate fresh target folder (Windows) and in
 
 The first of three runs is often slower (a test binary or Trunk built once),
 which is why the medians are given.
+
+**Baseline for regressions.** The "After" columns are the baseline. When a loop
+feels slow, measure the same operation three times on a warm folder and compare
+the median: well over 1.5 times the baseline (a noop above 2 s, a Hub edit above
+5 s, `check.py quick` above 15 s, the sharded scenarios above 6 minutes) is a
+regression to find, usually something that rebuilds without a changed input.
+`cargo build -v` names the reason for each rebuilt crate
+(`Dirty ...: the file ... has changed`). Record a new baseline here only when a
+change makes a row deliberately slower or faster.
+
+**CI.** CI runs every job on every push, a superset of `standard`, and selects
+by path in two places only: the End-to-end workflow runs for everything
+`.dockerignore` lets into the images plus the scripts it runs, and the ESP32
+images build when `firmware/` or a host crate they build from (`mqtt-contract`,
+`policy`, `build-info`) changed. `scripts/test_check.py` fails when either list
+falls behind. Script tests are all `scripts/test_*.py` on Linux and Windows,
+shellcheck fails on warnings (`-S warning`, as `check.py`), and the interface
+workspace has its own job (tests and the release Trunk build).
 
 - `crates/build-info` watched `.git/index`, which its own `git status`
   rewrote, and `.git/packed-refs`, which does not exist here: every build

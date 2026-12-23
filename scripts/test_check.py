@@ -89,6 +89,38 @@ class Selection(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class Ci(unittest.TestCase):
+    """CI selects by path in two places; both must see what check.py sees."""
+
+    def test_the_end_to_end_filter_covers_every_image_input(self):
+        e2e = (ROOT / '.github/workflows/e2e.yml').read_text(encoding='utf-8')
+        listed = set(re.findall(r'^\s+- "([^"]+)"$', e2e, re.M))
+        wanted = {'.dockerignore', 'scripts/run-scenarios.sh'}
+        for line in (ROOT / '.dockerignore').read_text(encoding='utf-8').splitlines():
+            if line.startswith('!'):
+                entry = line[1:]
+                wanted.add(entry.rstrip('/') + '/**' if entry.endswith('/') else entry)
+        # deploy/... files are covered by deploy/**.
+        missing = sorted(w for w in wanted if w not in listed and not (
+            w.startswith('deploy/') and 'deploy/**' in listed))
+        self.assertEqual(missing, [])
+
+    def test_the_firmware_image_filter_covers_its_host_crates(self):
+        ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        pattern = re.search(r"grep -qE '(\^\(firmware/[^']+)' /tmp/changed", ci).group(1)
+        dirs, _ = check.workspace()
+        needed = set()
+        for folder in (check.NODE_APP, check.ESP32, check.RP2350):
+            needed |= check.path_uses(folder, dirs, dev=False)
+        # And what those crates build from in turn.
+        crates = {n: dirs[n] for n in needed}
+        for name, d in list(crates.items()):
+            for dep in check.path_uses(d.rstrip('/'), dirs, dev=False):
+                crates[dep] = dirs[dep]
+        missing = sorted(d for d in crates.values() if not re.match(pattern, d + 'src/lib.rs'))
+        self.assertEqual(missing, [])
+
+
 class Changes(unittest.TestCase):
     def test_porcelain_keeps_both_sides_of_a_rename(self):
         out = 'R  crates/new.rs\0crates/hub/old.rs\0 M a.txt\0?? b/c.txt\0D  gone.rs\0'

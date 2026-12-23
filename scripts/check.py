@@ -296,7 +296,8 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
                                         for p in ROOT.glob('scripts/*.sh')]
         files = [f for f in files if (ROOT / f).exists()]
         if files:
-            plan.add('shellcheck', 'shellcheck', ['shellcheck', *files], needs='shellcheck')
+            plan.add('shellcheck', 'shellcheck', ['shellcheck', '-S', 'warning', *files],
+                     needs='shellcheck')
     if level != 'quick' and (touched('.github/') or full):
         plan.add('actionlint', 'actionlint', ['actionlint'], needs='actionlint')
     if level != 'quick' and (touched('deploy/') or full):

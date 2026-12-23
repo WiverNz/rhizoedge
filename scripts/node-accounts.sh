@@ -23,10 +23,10 @@ node_password_var() {
 # Prints the IDs of a comma-separated NODE_IDS value, one per line. Fails on an
 # ID outside the grammar and on a repeated one.
 node_ids_checked() {
-    local -a ids
+    local -a parts
     local id seen=","
-    IFS=',' read -r -a ids <<<"$1"
-    for id in "${ids[@]}"; do
+    IFS=',' read -r -a parts <<<"$1"
+    for id in "${parts[@]}"; do
         id="$(printf '%s' "$id" | tr -d '[:space:]')"
         [ -n "$id" ] || continue
         if ! printf '%s' "$id" | LC_ALL=C grep -Eq '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'; then

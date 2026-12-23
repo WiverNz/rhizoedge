@@ -131,18 +131,22 @@ default broker address, and tests create their own databases.
 Check at the level the change needs, with `python scripts/check.py LEVEL` on
 Windows or in WSL ([levels](docs/testing/local-development.md#16-check-levels-and-build-speed)):
 
-- `quick` while working: tests of the changed packages and of the packages
-  that use them, 3-8 s. The default.
-- `standard` before a commit: also clippy, all features and doc tests, plus
-  what the change reaches (node-app, an image, Trunk, Compose, the scripts' tests).
-- `full` before a release or an architectural change: everything, with the
-  Docker scenarios (three shards, about 4 minutes) and browser tests. Not after
-  each small change.
+- `quick` by default, while working: tests of the changed packages and of the
+  packages that use them, 3-8 s.
+- `standard` before every commit: also clippy, all features and doc tests, plus
+  what the change reaches (node-app, an image, Trunk, Compose, the scripts' tests,
+  shellcheck).
+- `full` only before a release or a substantial architectural change: everything,
+  with the Docker scenarios (three shards, about 4 minutes) and browser tests.
+  Never after each small change.
 - `hardware` only when the task is about the board or the Hub pages; flashing,
   restore and pump checks stay manual and follow their own safety steps.
 
-A stylesheet or translation needs Trunk, not firmware; a firmware edit does not
-build Tauri. `--changed PATH` shows what a change would run. Reuse build output:
+Do not rerun a build or a test whose inputs have not changed since it passed:
+a passed check stays valid until its code, configuration, toolchain or
+dependencies change, and a rebuild with no changed input is a regression to
+find (`cargo build -v`; baseline in the levels section). A stylesheet or
+translation needs Trunk, not firmware; a firmware edit does not build Tauri. `--changed PATH` shows what a change would run. Reuse build output:
 no `cargo clean`, no new target folders, no `--release` where debug answers the
 question. Use nextest for three or more packages, as `check.py` does. Run
 independent checks in parallel, one build folder at a time; Docker scenarios run

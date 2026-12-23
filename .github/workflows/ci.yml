@@ -47,12 +47,16 @@ jobs:
       - name: Check release versions
         run: |
           ./scripts/release.sh --check
-          python3 scripts/test_release.py
-          python3 scripts/test_firmware_size.py
-          python3 scripts/test_assets.py
-          python3 scripts/test_esp_flash.py
-          python3 scripts/test_picoscope_status.py
           ./scripts/test-node-accounts.sh
+      # Every `scripts/test_*.py`, as `check.py standard` runs them, so a new
+      # test cannot be left out of the gate by forgetting to list it here.
+      - name: Script tests
+        run: |
+          set -euo pipefail
+          for test in scripts/test_*.py; do
+            echo "== $test"
+            python3 "$test"
+          done
       # Every graphic file needs a registered source and an allowed licence.
       - name: Check the licences of pictures and fonts
         run: python3 scripts/assets.py
@@ -216,6 +220,11 @@ jobs:
           fi
           echo "all shell, Python and PowerShell scripts are executable"
 
+      # The same severity as `check.py standard`: warnings fail, style notes do
+      # not. shellcheck is preinstalled on the runner.
+      - name: shellcheck
+        run: shellcheck -S warning scripts/*.sh ui/rhizo-ui/tests/*.sh deploy/*.sh
+
   # The firmware application logic, on the host toolchain.
   #
   # Separate from `rust` because `firmware/node-app` is its own workspace
@@ -315,6 +324,49 @@ jobs:
           fi
           grep -q "no board profile selected" out.txt
 
+  # The operator interface is its own workspace (ui/rhizo-ui), so neither
+  # `rust` nor `windows-host` reaches it: its catalogue-parity tests and the
+  # release Trunk build, as `check.py` runs them. Tauri and the browser checks
+  # stay local (`check.py full`).
+  ui:
+    name: interface (Trunk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        working-directory: ui/rhizo-ui
+        run: rustup show active-toolchain
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ui/rhizo-ui/target
+          key: >-
+            ${{ runner.os }}-ui-${{ hashFiles('ui/rhizo-ui/rust-toolchain.toml') }}-${{ hashFiles('ui/rhizo-ui/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-ui-${{ hashFiles('ui/rhizo-ui/rust-toolchain.toml') }}-
+
+      # The release binary of the version the developer machines use.
+      - name: Install Trunk
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz |
+            tar xz -C "$HOME/.cargo/bin" trunk
+          trunk --version
+
+      - name: cargo test
+        working-directory: ui/rhizo-ui
+        run: cargo test --locked
+
+      - name: trunk build
+        working-directory: ui/rhizo-ui
+        run: trunk build --release --locked
+
   # The same host code on native Windows. Linux and Windows are both
   # first-class development hosts (docs/NODE_EXTENSIBILITY.md). Formatting,
   # clippy, SQLx metadata and the broker suite stay on Linux; this job proves
@@ -365,9 +417,9 @@ jobs:
       # espflash (ACL of the backup included), the file lock, the release plan.
       - name: Python script tests (Windows)
         run: |
-          for test in test_esp_flash test_picoscope_status test_dho814_cli test_picoscope_cli \
-                      test_release test_firmware_size test_assets test_sen0601_read test_sleep_cycles; do
-            python "scripts/$test.py"
+          for test in scripts/test_*.py; do
+            echo "== $test"
+            python "$test"
           done
 
   # The ESP32-C3 image itself (M9-002).
@@ -426,7 +478,10 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if grep -qE '^(firmware/|crates/mqtt-contract/|crates/policy/|[.]github/workflows/ci[.]yml)' /tmp/changed; then
+          # The host crates that firmware/ names by path, build-dependencies
+          # included (build-info stamps the version): the same inputs as
+          # `check.py`. `scripts/test_check.py` fails if this list falls behind.
+          if grep -qE '^(firmware/|crates/mqtt-contract/|crates/policy/|crates/build-info/|[.]github/workflows/ci[.]yml)' /tmp/changed; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

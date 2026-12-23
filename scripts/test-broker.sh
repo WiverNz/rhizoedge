@@ -28,7 +28,7 @@ docker run -d --name "$name" -p "$address:1883" \
     -v "$config/aclfile:/mosquitto/config/aclfile:ro" \
     "${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}" >/dev/null
 for _ in $(seq 50); do
-    if docker logs "$name" 2>&1 | grep -q "mosquitto version .* running"; then break; fi
+    if grep -q "mosquitto version .* running" <<<"$(docker logs "$name" 2>&1)"; then break; fi
     sleep 0.1
 done
 export MQTT_HOST=${address%:*} MQTT_PORT=${address##*:}

@@ -91,7 +91,7 @@ expect_denied() {
         echo "  FAIL  $what"
         echo "        expected refusal, but it SUCCEEDED"
         failed=$((failed + 1))
-    elif echo "$out" | grep -qiE "$expect"; then
+    elif grep -qiE "$expect" <<<"$out"; then
         echo "  PASS  $what"
         passed=$((passed + 1))
     else
@@ -119,7 +119,7 @@ publish_as_node() {
 expect_publish_denied() {
     local what="$1" topic="$2" out
     out="$(publish_as_node "$topic")"
-    if echo "$out" | grep -qiE "not authoris|not authorized"; then
+    if grep -qiE "not authoris|not authorized" <<<"$out"; then
         echo "  PASS  $what"
         passed=$((passed + 1))
     else
@@ -153,7 +153,7 @@ echo "2. per-node topic isolation (the %u pattern)"
 expect_publish_allowed() {
     local what="$1" topic="$2" out
     out="$(publish_as_node "$topic")"
-    if echo "$out" | grep -qiE "not authoris|not authorized|Error"; then
+    if grep -qiE "not authoris|not authorized|Error" <<<"$out"; then
         echo "  FAIL  $what"
         echo "        expected acceptance, got: $out"
         failed=$((failed + 1))
