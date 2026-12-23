@@ -84,3 +84,23 @@ CREATE TABLE node_events (
     occurred_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY(hub_id, event_id)
 );
+
+-- Photos of plants from the Hubs (PRD 132). One row per photo; a deletion
+-- keeps the row as a tombstone without the bytes, so a late upload of a
+-- deleted photo cannot bring it back.
+CREATE TABLE plant_photos (
+    hub_id TEXT NOT NULL REFERENCES hub_instances(hub_id),
+    photo_id TEXT NOT NULL,
+    plant_id TEXT,
+    sha256 TEXT,
+    taken_at TIMESTAMPTZ,
+    width INTEGER,
+    height INTEGER,
+    size_bytes INTEGER,
+    bytes BYTEA,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ,
+    PRIMARY KEY (hub_id, photo_id),
+    CHECK ((deleted_at IS NULL) = (bytes IS NOT NULL))
+);
+CREATE INDEX idx_plant_photos_plant ON plant_photos(hub_id, plant_id, taken_at DESC);

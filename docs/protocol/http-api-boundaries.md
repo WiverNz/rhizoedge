@@ -591,6 +591,21 @@ GET /api/v1/hubs/{hub_id}/plants/{plant_id}/watering-events
 GET /health/live   /health/ready   /metrics
 ```
 
+### 3.2a Plant photos (PRD 132)
+
+```text
+PUT    /api/v1/hubs/{hub_id}/photos/{photo_id}     JPEG body, x-rhizo-sha256, -plant-id, -taken-at, -size
+DELETE /api/v1/hubs/{hub_id}/photos/{photo_id}
+GET    /api/v1/hubs/{hub_id}/photos/{photo_id}
+GET    /api/v1/hubs/{hub_id}/plants/{plant_id}/photos
+```
+
+With `RHIZO_CLOUD__API_TOKEN` set, every photo route asks for
+`Authorization: Bearer`. The Cloud stores only a whole JPEG whose SHA-256
+matches. The same photo with the same checksum again is a duplicate. A deletion
+keeps a tombstone, and a later upload of that photo gets 410. The Hub sends
+photos only over HTTPS, or over HTTP inside the local network.
+
 ### 3.3 What the Cloud API MUST NOT have
 
 - **No command endpoints.** The cloud cannot water anything.

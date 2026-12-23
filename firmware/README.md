@@ -325,6 +325,20 @@ with no plant attached.
 The physical image has no runtime serial reader. Reboot to use the pre-network
 window; `provision unlock` is a parser command, not a wired runtime entry point.
 
+### Monitoring peripherals through the Hub
+
+The ESP32 image also takes the SHT45, VEML7700, SEN0641 address and SH1106
+address from the `peripherals` block of `node.config` and lists
+`config.peripherals` in its manifest ([PRD 132](../docs/prd/132-owner-added-plants-and-hardware.md)).
+The page "Change configuration" of a Node sends it. The Node checks it like
+`provision` (a PAR address used by a soil probe is refused), stores it in NVS
+with the configuration version, turns pump and lights off and restarts to build
+its buses again. The status after the restart is the confirmation. A change is
+paid from the settings budget even with the pump off, so restarts cannot loop.
+Pumps, lights, soil probes and contact inversion stay `provision` only. Tried on
+the ESP32-C3 on 2026-12-23: SH1106 on and off through the Hub, settings and
+Node ID kept; the display itself did not answer (wiring unverified).
+
 ### Periodic deep sleep
 
 Continuous operation is the default. In periodic deep sleep the node wakes on a

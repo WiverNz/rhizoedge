@@ -94,6 +94,14 @@ impl HubLimits {
         paid || safe_side
     }
 
+    /// Whether the next [`Self::admit`] is paid from the budget. A change that
+    /// restarts the Node, such as new peripherals, needs that even on the safe
+    /// side, or a faulty Hub could restart it in a loop.
+    #[must_use]
+    pub const fn can_pay(&self) -> bool {
+        self.settings_ms >= SETTING_EVERY_MS
+    }
+
     /// Whether the caller should write the state after the last [`Self::admit`].
     #[must_use]
     pub const fn may_store(&self) -> bool {

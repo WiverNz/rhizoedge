@@ -1092,7 +1092,7 @@
   "o_photos": "Fotos",
   "o_upload": "Foto hochladen",
   "o_uploading": "Bild wird hochgeladen und geprüft...",
-  "o_photos_local": "Fotos bleiben auf dem Hub und funktionieren ohne Internet. Standort- und Kameradaten werden beim Hochladen entfernt. Nichts wird in die Cloud gesendet.",
+  "o_photos_local": "Fotos bleiben auf dem Hub und funktionieren ohne Internet. Standort- und Kameradaten werden beim Hochladen entfernt. Ist die Cloud eingeschaltet, werden Pflanzenfotos über eine geschützte Verbindung dorthin kopiert; hier gelöscht heißt auch dort gelöscht.",
   "o_no_photos": "Noch keine Fotos.",
   "o_cover": "Kartenfoto",
   "o_make_cover": "Als Kartenfoto",
@@ -1291,5 +1291,10 @@
   "o_conn_wireless": "Funk",
   "o_conn_other": "Sonstiges",
   "o_plan_installed": "Installiert",
-  "o_plan_planned": "Geplant"
+  "o_plan_planned": "Geplant",
+  "o_open_species": "Öffnen",
+  "o_no_plants_of_species": "Noch keine Pflanze dieser Art.",
+  "o_cloud_pending": "Wartet auf die Cloud",
+  "o_cloud_synced": "In der Cloud",
+  "o_cloud_rejected": "Von der Cloud abgelehnt"
 }

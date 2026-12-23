@@ -36,6 +36,8 @@ pub enum Route {
     Model(String),
     /// The Component setup of a Node.
     NodeConfig(String),
+    /// One of the owner's own species.
+    Species(String),
 }
 
 impl Route {
@@ -50,6 +52,9 @@ impl Route {
             .then(|| s.to_owned())
         };
         match parts[..] {
+            ["plants", "species", species] if id(species).is_some() => {
+                Self::Species(species.into())
+            }
             ["plants", plant] if id(plant).is_some() => Self::Plant(plant.into()),
             ["plants", ..] => Self::Plants,
             ["settings"] => Self::Settings,
@@ -101,6 +106,7 @@ impl Route {
             Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
             Self::Model(id) => format!("#/hardware/models/{id}"),
             Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
+            Self::Species(id) => format!("#/plants/species/{id}"),
             Self::Node(node) => format!("#/hardware/nodes/{node}"),
             Self::Component(node, part) => format!("#/hardware/nodes/{node}/components/{part}"),
         }
@@ -110,7 +116,7 @@ impl Route {
     /// a page of the devices.
     pub fn menu(&self) -> (Self, Option<Self>) {
         let below = match self {
-            Self::Plant(_) | Self::NewPlant => return (Self::Plants, None),
+            Self::Plant(_) | Self::NewPlant | Self::Species(_) => return (Self::Plants, None),
             Self::Telemetry | Self::Plants | Self::Activity | Self::Settings => {
                 return (self.clone(), None);
             }

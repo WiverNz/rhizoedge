@@ -141,6 +141,17 @@ async fn start() -> Result<(), String> {
             Duration::from_secs(c.cloud.request_timeout_seconds),
         )
         .map_err(|e| e.to_string())?;
+        // Photos of plants: sent automatically in the prototype, with no
+        // consent step yet (M14-017), never across the internet unencrypted.
+        supervisor.spawn(
+            "cloud_photos",
+            rhizo_hub::cloud::photos::run(
+                db.clone(),
+                cloud_client.clone().with_token(c.cloud.token.expose()),
+                clock.clone(),
+                supervisor.shutdown_receiver(),
+            ),
+        );
         supervisor.spawn(
             "cloud_outbox",
             rhizo_hub::cloud::drain::run(

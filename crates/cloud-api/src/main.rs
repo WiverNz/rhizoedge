@@ -16,6 +16,9 @@ struct Cli {
     database_url: String,
     #[arg(long, env = "RHIZO_CLOUD__BIND", default_value = "0.0.0.0:8081")]
     bind: SocketAddr,
+    /// Bearer token the photo routes ask for. Unset: none (local prototype).
+    #[arg(long, env = "RHIZO_CLOUD__API_TOKEN", hide_env_values = true)]
+    photo_token: Option<String>,
 }
 #[derive(Subcommand)]
 enum Command {
@@ -56,6 +59,7 @@ async fn run() -> anyhow::Result<()> {
     let app = cloud_api::router(cloud_api::AppState {
         pool: pool.clone(),
         metrics,
+        photo_token: cli.photo_token.filter(|t| !t.is_empty()),
     });
     let listener = tokio::net::TcpListener::bind(cli.bind).await?;
     tracing::info!(bind=%cli.bind,"cloud API ready");

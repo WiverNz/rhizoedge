@@ -257,6 +257,7 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Equipment => view! { <crate::owner::EquipmentList ctx/> }.into_any(),
         Route::EquipmentItem(id) => view! { <crate::owner::EquipmentEdit id ctx/> }.into_any(),
         Route::Model(id) => view! { <crate::owner::ModelEdit id ctx/> }.into_any(),
+        Route::Species(id) => view! { <crate::owner::SpeciesPage id ctx/> }.into_any(),
         Route::NodeConfig(id) => view! { <crate::owner::NodeConfigPage id ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }

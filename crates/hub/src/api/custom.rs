@@ -557,7 +557,7 @@ pub async fn delete_species(State(state): State<ApiState>, Path(id): Path<String
             .bind(&id)
             .execute(&mut *tx)
             .await?;
-        forget_subject(&mut tx, "species", &id).await?;
+        forget_subject(&mut tx, "species", &id, now).await?;
         tx.commit().await?;
         Ok::<_, sqlx::Error>(gone)
     };
@@ -952,7 +952,7 @@ pub async fn delete_model(State(state): State<ApiState>, Path(id): Path<String>)
         .execute(&mut *tx)
         .await?
         .rows_affected();
-        forget_subject(&mut tx, "hardware_model", &id).await?;
+        forget_subject(&mut tx, "hardware_model", &id, now).await?;
         tx.commit().await?;
         Ok::<_, sqlx::Error>(gone)
     };
@@ -1347,6 +1347,7 @@ pub async fn put_equipment(
 
 /// `DELETE /equipment/{id}`.
 pub async fn delete_equipment(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
+    let now = state.clock.now().timestamp_millis();
     let done = async {
         let mut tx = state.db.pool().begin().await?;
         sqlx::query("DELETE FROM equipment_plants WHERE equipment_id=?")
@@ -1358,7 +1359,7 @@ pub async fn delete_equipment(State(state): State<ApiState>, Path(id): Path<Stri
             .execute(&mut *tx)
             .await?
             .rows_affected();
-        forget_subject(&mut tx, "equipment", &id).await?;
+        forget_subject(&mut tx, "equipment", &id, now).await?;
         tx.commit().await?;
         Ok::<_, sqlx::Error>(gone)
     };

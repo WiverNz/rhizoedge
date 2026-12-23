@@ -75,6 +75,43 @@ pub struct CloudClient {
     base: Url,
     http: Client,
     hub_id: String,
+    /// Sent only with photos, and only where [`private_ok`] allows.
+    token: Option<String>,
+}
+
+/// One photo of a plant on its way to the Cloud.
+#[derive(Clone, Debug)]
+pub struct PhotoUpload<'a> {
+    pub photo_id: &'a str,
+    pub plant_id: &'a str,
+    pub sha256: &'a str,
+    pub taken_at: &'a str,
+    pub width: u32,
+    pub height: u32,
+    pub bytes: &'a [u8],
+}
+
+/// Whether private data such as photos may travel to this address.
+///
+/// HTTPS anywhere. Plain HTTP only inside this computer or the local network:
+/// loopback, a private or link-local address, or a name without dots such as a
+/// Docker service. A photo never crosses the internet unencrypted.
+#[must_use]
+pub fn private_ok(url: &Url) -> bool {
+    match url.scheme() {
+        "https" => true,
+        "http" => match url.host() {
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+            Some(url::Host::Ipv6(ip)) => {
+                ip.is_loopback()
+                    || (ip.segments()[0] & 0xfe00) == 0xfc00
+                    || (ip.segments()[0] & 0xffc0) == 0xfe80
+            }
+            Some(url::Host::Domain(name)) => name == "localhost" || !name.contains('.'),
+            None => false,
+        },
+        _ => false,
+    }
 }
 
 impl CloudClient {
@@ -90,7 +127,55 @@ impl CloudClient {
             base,
             http,
             hub_id: hub_id.into(),
+            token: None,
         })
+    }
+
+    /// The bearer token the Cloud asks for with photos. Empty means none.
+    #[must_use]
+    pub fn with_token(mut self, token: &str) -> Self {
+        self.token = (!token.is_empty()).then(|| token.to_owned());
+        self
+    }
+
+    fn photo_url(&self, photo_id: &str) -> Result<Url, CloudError> {
+        if !private_ok(&self.base) {
+            return Err(CloudError::Invalid(
+                "photos are sent only over HTTPS, or HTTP inside the local network".into(),
+            ));
+        }
+        self.base
+            .join(&format!("api/v1/hubs/{}/photos/{photo_id}", self.hub_id))
+            .map_err(|e| CloudError::Invalid(e.to_string()))
+    }
+
+    fn authorised(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        match &self.token {
+            Some(token) => request.bearer_auth(token),
+            None => request,
+        }
+    }
+
+    /// Stores one photo. The Cloud checks the checksum; the same photo with the
+    /// same checksum again is a duplicate, never a second copy.
+    pub async fn put_photo(&self, photo: &PhotoUpload<'_>) -> Result<(), CloudError> {
+        let url = self.photo_url(photo.photo_id)?;
+        let request = self
+            .http
+            .put(url)
+            .header(reqwest::header::CONTENT_TYPE, "image/jpeg")
+            .header("x-rhizo-sha256", photo.sha256)
+            .header("x-rhizo-plant-id", photo.plant_id)
+            .header("x-rhizo-taken-at", photo.taken_at)
+            .header("x-rhizo-size", format!("{}x{}", photo.width, photo.height))
+            .body(photo.bytes.to_vec());
+        check(self.authorised(request).send().await?).await
+    }
+
+    /// Deletes one photo. A photo the Cloud never had is deleted too.
+    pub async fn delete_photo(&self, photo_id: &str) -> Result<(), CloudError> {
+        let url = self.photo_url(photo_id)?;
+        check(self.authorised(self.http.delete(url)).send().await?).await
     }
 
     /// Sends one already-selected outbox batch.
@@ -127,6 +212,25 @@ impl CloudClient {
         }
         Ok(response.json::<BatchResult>().await?.results)
     }
+}
+
+/// The error of an answer, as for event batches.
+async fn check(response: reqwest::Response) -> Result<(), CloudError> {
+    let status = response.status();
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return Err(CloudError::RateLimited { retry_after: None });
+    }
+    if status.is_server_error() {
+        return Err(CloudError::Server {
+            status: status.as_u16(),
+        });
+    }
+    if status.is_client_error() {
+        return Err(CloudError::BadRequest {
+            status: status.as_u16(),
+        });
+    }
+    Ok(())
 }
 
 fn parse_retry_after(value: &str, now: std::time::SystemTime) -> Option<Duration> {
@@ -179,6 +283,20 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn photos_never_cross_the_internet_unencrypted() {
+        let ok = |u: &str| private_ok(&Url::parse(u).unwrap());
+        assert!(ok("https://cloud.example.org/"));
+        assert!(ok("http://cloud-api:8081/"));
+        assert!(ok("http://localhost:8081/"));
+        assert!(ok("http://127.0.0.1:8081/"));
+        assert!(ok("http://192.168.178.20:8081/"));
+        assert!(ok("http://[::1]:8081/"));
+        assert!(!ok("http://cloud.example.org/"));
+        assert!(!ok("http://8.8.8.8/"));
+        assert!(!ok("ftp://cloud-api/"));
+    }
+
     #[test]
     fn every_error_is_classified() {
         assert_eq!(

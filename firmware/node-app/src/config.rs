@@ -114,6 +114,73 @@ pub fn apply(state: &mut PersistedState, config: &NodeConfig) -> ConfigOutcome {
     }
 }
 
+/// [`apply`] for a Node that lists `config.peripherals` (PRD 132).
+///
+/// The monitoring-only peripherals of the block are checked as USB
+/// provisioning checks them, against the soil probes on the same bus, before
+/// anything changes. A conflict rejects the whole configuration and the
+/// previous one stays. The second value is whether the peripherals changed:
+/// the image must then persist the state and restart, because its buses and
+/// sensors are built once at boot. Pumps, lights and contact inversion are not
+/// in the block and stay as provisioned.
+pub fn apply_with_peripherals(
+    state: &mut PersistedState,
+    config: &NodeConfig,
+) -> (ConfigOutcome, bool) {
+    let next = match config.peripherals {
+        None => None,
+        Some(remote) => {
+            if state
+                .config_version
+                .is_some_and(|applied| config.config_version <= applied)
+            {
+                return (
+                    ConfigOutcome::IgnoredNotNewer {
+                        offered: config.config_version,
+                    },
+                    false,
+                );
+            }
+            let soil: &[u8] = if state.provisioning.soil.kind == "sen0601" {
+                &state.provisioning.soil.addresses
+            } else {
+                &[]
+            };
+            match state.provisioning.peripherals.with_remote(
+                &remote,
+                soil,
+                crate::env::Peripherals::MAX_LIGHTS,
+            ) {
+                Ok(next) => Some(next),
+                Err(_) => return (ConfigOutcome::Rejected(ConfigError::Peripherals), false),
+            }
+        }
+    };
+    // A change restarts the Node: it is paid from the settings budget even with
+    // the pump off, so a faulty Hub cannot restart it in a loop.
+    if next
+        .as_ref()
+        .is_some_and(|n| *n != state.provisioning.peripherals)
+        && !state.hub_limits.can_pay()
+    {
+        return (
+            ConfigOutcome::TooOften {
+                offered: config.config_version,
+            },
+            false,
+        );
+    }
+    let outcome = apply(state, config);
+    let mut changed = false;
+    if let (ConfigOutcome::Applied { .. }, Some(next)) = (outcome, next)
+        && next != state.provisioning.peripherals
+    {
+        state.provisioning.peripherals = next;
+        changed = true;
+    }
+    (outcome, changed)
+}
+
 /// The effective sampling cadence.
 #[must_use]
 pub fn telemetry_interval_seconds(state: &PersistedState) -> u32 {
@@ -277,6 +344,98 @@ mod tests {
     /// SAFETY-007: a configuration cannot reach the hard limits, because the
     /// hard limits are not in the configuration type at all. This test exists
     /// so that a future field named `max_ml_per_run` would have to break it.
+    #[test]
+    fn peripherals_change_only_with_a_newer_valid_configuration() {
+        let mut state = PersistedState::default();
+        state.provisioning.soil.kind = "sen0601".into();
+        state.provisioning.soil.addresses = vec![1];
+        let mut config = rhizo_mqtt_contract::payload::NodeConfig {
+            config_version: 3,
+            telemetry_interval_seconds: 300,
+            pump: rhizo_mqtt_contract::payload::PumpConfig {
+                ml_per_second: 1.0,
+                enabled: false,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
+            },
+            tank: rhizo_mqtt_contract::payload::TankConfig { min_percent: 15.0 },
+            sensors: rhizo_mqtt_contract::payload::SensorConfig::default(),
+            power: None,
+            peripherals: Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+                sht45: Some(true),
+                ..Default::default()
+            }),
+        };
+        // A PAR address of the soil probe: nothing changes, not even the version.
+        config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            par: Some(1),
+            ..Default::default()
+        });
+        assert_eq!(
+            apply_with_peripherals(&mut state, &config),
+            (ConfigOutcome::Rejected(ConfigError::Peripherals), false)
+        );
+        assert_eq!(state.config_version, None);
+        config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            sht45: Some(true),
+            ..Default::default()
+        });
+        assert_eq!(
+            apply_with_peripherals(&mut state, &config),
+            (ConfigOutcome::Applied { config_version: 3 }, true)
+        );
+        assert!(state.provisioning.peripherals.sht45);
+        // The same again is not newer, and the same values need no restart.
+        assert!(!apply_with_peripherals(&mut state, &config).1);
+        config.config_version = 4;
+        assert_eq!(
+            apply_with_peripherals(&mut state, &config),
+            (ConfigOutcome::Applied { config_version: 4 }, false)
+        );
+        // Plain `apply`, as an image without the feature uses it, ignores the block.
+        config.config_version = 5;
+        config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            sht45: Some(false),
+            ..Default::default()
+        });
+        apply(&mut state, &config);
+        assert!(state.provisioning.peripherals.sht45);
+    }
+
+    #[test]
+    fn peripheral_changes_cannot_restart_a_node_in_a_loop() {
+        let mut state = PersistedState::default();
+        let config = |version: u32, on: bool| rhizo_mqtt_contract::payload::NodeConfig {
+            config_version: version,
+            telemetry_interval_seconds: 300,
+            pump: rhizo_mqtt_contract::payload::PumpConfig {
+                ml_per_second: 1.0,
+                enabled: false,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
+            },
+            tank: rhizo_mqtt_contract::payload::TankConfig { min_percent: 15.0 },
+            sensors: rhizo_mqtt_contract::payload::SensorConfig::default(),
+            power: None,
+            peripherals: Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+                sht45: Some(on),
+                ..Default::default()
+            }),
+        };
+        let restarts = (1..=20)
+            .filter(|v| apply_with_peripherals(&mut state, &config(*v, v % 2 == 1)).1)
+            .count();
+        assert_eq!(
+            restarts as u64,
+            rhizo_mqtt_contract::hub_limits::SETTINGS_BURST,
+            "the burst, then nothing until time has passed"
+        );
+        // Configurations that change no peripheral still apply; the refused
+        // ones left the SHT45 as the tenth change set it.
+        assert_eq!(state.config_version, Some(20));
+        assert!(!state.provisioning.peripherals.sht45);
+    }
+
     #[test]
     fn safety_007_no_configuration_field_can_change_a_reported_limit() {
         let mut state = PersistedState::default();

@@ -1092,7 +1092,7 @@
   "o_photos": "Fotos",
   "o_upload": "Subir foto",
   "o_uploading": "Subiendo y comprobando la foto...",
-  "o_photos_local": "Las fotos se quedan en el Hub y funcionan sin internet. La ubicación y los datos de la cámara se eliminan al subirlas. No se envía nada a la nube.",
+  "o_photos_local": "Las fotos se quedan en el Hub y funcionan sin internet. La ubicación y los datos de la cámara se eliminan al subirlas. Con la nube activada, las fotos de plantas se copian allí por una conexión protegida; borrarlas aquí las borra también allí.",
   "o_no_photos": "Todavía no hay fotos.",
   "o_cover": "Foto de la ficha",
   "o_make_cover": "Usar en la ficha",
@@ -1291,5 +1291,10 @@
   "o_conn_wireless": "Inalámbrica",
   "o_conn_other": "Otra",
   "o_plan_installed": "Instalado",
-  "o_plan_planned": "Previsto"
+  "o_plan_planned": "Previsto",
+  "o_open_species": "Abrir",
+  "o_no_plants_of_species": "Todavía no hay plantas de esta especie.",
+  "o_cloud_pending": "Pendiente de la nube",
+  "o_cloud_synced": "En la nube",
+  "o_cloud_rejected": "Rechazada por la nube"
 }

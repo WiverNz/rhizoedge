@@ -8,7 +8,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use chrono::{DateTime, Utc};
 use prometheus::{Histogram, HistogramOpts, IntCounterVec, Opts};
@@ -25,6 +25,8 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/clou
 pub struct AppState {
     pub pool: PgPool,
     pub metrics: CloudMetrics,
+    /// Bearer token for photos; `None` asks for none (local prototype).
+    pub photo_token: Option<String>,
 }
 
 /// Bounded cloud metrics catalogue.
@@ -85,8 +87,247 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/hubs/{hub_id}/plants/{plant_id}/watering-events",
             get(watering_events),
         )
+        .route(
+            "/api/v1/hubs/{hub_id}/photos/{photo_id}",
+            put(put_photo)
+                .delete(delete_photo)
+                .get(get_photo)
+                .layer(DefaultBodyLimit::max(MAX_PHOTO)),
+        )
+        .route(
+            "/api/v1/hubs/{hub_id}/plants/{plant_id}/photos",
+            get(plant_photos),
+        )
         .layer(DefaultBodyLimit::max(5 * 1024 * 1024))
         .with_state(Arc::new(state))
+}
+
+/// The largest photo accepted; the Hub sends at most 2048 px JPEGs.
+const MAX_PHOTO: usize = 15 * 1024 * 1024;
+
+fn refuse(status: StatusCode, code: &str) -> Response {
+    (status, Json(json!({"error": {"code": code}}))).into_response()
+}
+
+/// Photos are private: with a token configured, every photo route needs it.
+fn authorised(s: &AppState, headers: &axum::http::HeaderMap) -> bool {
+    let Some(token) = &s.photo_token else {
+        return true;
+    };
+    let given = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    // Equal length first, then every byte, so the time says little.
+    given.is_some_and(|g| {
+        g.len() == token.len()
+            && g.bytes()
+                .zip(token.bytes())
+                .fold(0u8, |a, (x, y)| a | (x ^ y))
+                == 0
+    })
+}
+
+fn valid_photo_id(v: &str) -> bool {
+    v.strip_prefix("photo-")
+        .is_some_and(|h| (1..=64).contains(&h.len()) && h.bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn valid_plant_id(v: &str) -> bool {
+    (1..=64).contains(&v.len())
+        && v.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+}
+
+/// A whole JPEG: its start and end markers.
+fn looks_like_jpeg(bytes: &[u8]) -> bool {
+    bytes.len() > 4 && bytes.starts_with(&[0xFF, 0xD8, 0xFF]) && bytes.ends_with(&[0xFF, 0xD9])
+}
+
+fn header<'a>(headers: &'a axum::http::HeaderMap, name: &str) -> Option<&'a str> {
+    headers.get(name).and_then(|v| v.to_str().ok())
+}
+
+/// `PUT /hubs/{hub}/photos/{photo}`: one photo, idempotent by its checksum.
+async fn put_photo(
+    State(s): State<Arc<AppState>>,
+    Path((hub_id, photo_id)): Path<(String, String)>,
+    headers: axum::http::HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    use sha2::Digest as _;
+    if !authorised(&s, &headers) {
+        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
+    }
+    let plant = header(&headers, "x-rhizo-plant-id").unwrap_or_default();
+    let sha = header(&headers, "x-rhizo-sha256")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let taken_at =
+        header(&headers, "x-rhizo-taken-at").and_then(|t| DateTime::parse_from_rfc3339(t).ok());
+    let size = header(&headers, "x-rhizo-size")
+        .and_then(|v| v.split_once('x'))
+        .and_then(|(w, h)| Some((w.parse::<i32>().ok()?, h.parse::<i32>().ok()?)));
+    if !valid_hub_id(&hub_id)
+        || !valid_photo_id(&photo_id)
+        || !valid_plant_id(plant)
+        || taken_at.is_none()
+    {
+        return refuse(StatusCode::BAD_REQUEST, "invalid_photo_envelope");
+    }
+    if !looks_like_jpeg(&body) {
+        return refuse(StatusCode::UNSUPPORTED_MEDIA_TYPE, "not_a_jpeg");
+    }
+    let actual: String = sha2::Sha256::digest(&body)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    if actual != sha {
+        return refuse(StatusCode::UNPROCESSABLE_ENTITY, "checksum_mismatch");
+    }
+    let stored = async {
+        let mut tx = s.pool.begin().await?;
+        sqlx::query("INSERT INTO hub_instances(hub_id) VALUES($1) ON CONFLICT(hub_id) DO UPDATE SET last_seen_at=now()")
+            .bind(&hub_id)
+            .execute(&mut *tx)
+            .await?;
+        let before: Option<(Option<String>, Option<DateTime<Utc>>)> = sqlx::query_as(
+            "SELECT sha256, deleted_at FROM plant_photos WHERE hub_id=$1 AND photo_id=$2 FOR UPDATE",
+        )
+        .bind(&hub_id)
+        .bind(&photo_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let outcome = match before {
+            Some((_, Some(_))) => "deleted",
+            Some((Some(old), None)) if old == sha => "duplicate",
+            _ => {
+                sqlx::query(
+                    "INSERT INTO plant_photos(hub_id,photo_id,plant_id,sha256,taken_at,width,height,size_bytes,bytes)
+                     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                     ON CONFLICT(hub_id,photo_id) DO UPDATE SET plant_id=excluded.plant_id, sha256=excluded.sha256,
+                        taken_at=excluded.taken_at, width=excluded.width, height=excluded.height,
+                        size_bytes=excluded.size_bytes, bytes=excluded.bytes, uploaded_at=now()",
+                )
+                .bind(&hub_id)
+                .bind(&photo_id)
+                .bind(plant)
+                .bind(&sha)
+                .bind(taken_at.map(|t| t.with_timezone(&Utc)))
+                .bind(size.map(|s| s.0))
+                .bind(size.map(|s| s.1))
+                .bind(i32::try_from(body.len()).unwrap_or(i32::MAX))
+                .bind(body.as_ref())
+                .execute(&mut *tx)
+                .await?;
+                "stored"
+            }
+        };
+        tx.commit().await?;
+        Ok::<_, sqlx::Error>(outcome)
+    };
+    match stored.await {
+        // A deleted photo stays deleted, whatever arrives late.
+        Ok("deleted") => refuse(StatusCode::GONE, "photo_deleted"),
+        Ok(outcome) => (StatusCode::OK, Json(json!({"status": outcome}))).into_response(),
+        Err(error) => {
+            tracing::error!(%error, "photo not stored");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// `DELETE /hubs/{hub}/photos/{photo}`: the bytes go, a tombstone stays.
+async fn delete_photo(
+    State(s): State<Arc<AppState>>,
+    Path((hub_id, photo_id)): Path<(String, String)>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if !authorised(&s, &headers) {
+        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
+    }
+    if !valid_hub_id(&hub_id) || !valid_photo_id(&photo_id) {
+        return refuse(StatusCode::BAD_REQUEST, "invalid_photo_envelope");
+    }
+    let done = async {
+        let mut tx = s.pool.begin().await?;
+        sqlx::query("INSERT INTO hub_instances(hub_id) VALUES($1) ON CONFLICT(hub_id) DO UPDATE SET last_seen_at=now()")
+            .bind(&hub_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "INSERT INTO plant_photos(hub_id,photo_id,deleted_at,bytes) VALUES($1,$2,now(),NULL)
+             ON CONFLICT(hub_id,photo_id) DO UPDATE SET bytes=NULL,
+                deleted_at=coalesce(plant_photos.deleted_at, now())",
+        )
+        .bind(&hub_id)
+        .bind(&photo_id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await
+    };
+    match done.await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => {
+            tracing::error!(%error, "photo not deleted");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// `GET /hubs/{hub}/photos/{photo}`: the JPEG.
+async fn get_photo(
+    State(s): State<Arc<AppState>>,
+    Path((hub_id, photo_id)): Path<(String, String)>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if !authorised(&s, &headers) {
+        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
+    }
+    let row: Result<Option<(Option<Vec<u8>>,)>, _> =
+        sqlx::query_as("SELECT bytes FROM plant_photos WHERE hub_id=$1 AND photo_id=$2")
+            .bind(&hub_id)
+            .bind(&photo_id)
+            .fetch_optional(&s.pool)
+            .await;
+    match row {
+        Ok(Some((Some(bytes),))) => {
+            ([(axum::http::header::CONTENT_TYPE, "image/jpeg")], bytes).into_response()
+        }
+        Ok(_) => StatusCode::NOT_FOUND.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// One listed photo: id, checksum, when taken, size.
+type PhotoRow = (String, Option<String>, Option<DateTime<Utc>>, Option<i32>);
+
+/// `GET /hubs/{hub}/plants/{plant}/photos`: photos that are not deleted.
+async fn plant_photos(
+    State(s): State<Arc<AppState>>,
+    Path((hub_id, plant_id)): Path<(String, String)>,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if !authorised(&s, &headers) {
+        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
+    }
+    let rows: Result<Vec<PhotoRow>, _> = sqlx::query_as(
+        "SELECT photo_id, sha256, taken_at, size_bytes FROM plant_photos
+         WHERE hub_id=$1 AND plant_id=$2 AND deleted_at IS NULL ORDER BY taken_at DESC",
+    )
+    .bind(&hub_id)
+    .bind(&plant_id)
+    .fetch_all(&s.pool)
+    .await;
+    match rows {
+        Ok(rows) => Json(
+            json!({"photos": rows.iter().map(|(id, sha, at, size)| json!({
+            "photo_id": id, "sha256": sha, "taken_at": at, "size_bytes": size,
+        })).collect::<Vec<_>>()}),
+        )
+        .into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 async fn live() -> Json<Value> {
@@ -580,6 +821,10 @@ pub async fn projections_consistent(pool: &PgPool, hub: &str) -> Result<bool, sq
 /// Static route inventory used to pin the cloud's negative controls.
 pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/v1/hubs/{hub_id}/events"),
+    ("PUT", "/api/v1/hubs/{hub_id}/photos/{photo_id}"),
+    ("DELETE", "/api/v1/hubs/{hub_id}/photos/{photo_id}"),
+    ("GET", "/api/v1/hubs/{hub_id}/photos/{photo_id}"),
+    ("GET", "/api/v1/hubs/{hub_id}/plants/{plant_id}/photos"),
     ("GET", "/api/v1/hubs"),
     ("GET", "/api/v1/hubs/{hub_id}/nodes"),
     ("GET", "/api/v1/hubs/{hub_id}/plants"),
@@ -658,6 +903,153 @@ mod tests {
             assert!(!known_kind(kind), "{kind} must not be a known kind");
         }
     }
+    #[test]
+    fn photo_envelopes_are_checked() {
+        assert!(valid_photo_id("photo-01a2b3"));
+        assert!(!valid_photo_id("photo-"));
+        assert!(!valid_photo_id("../photo-1"));
+        assert!(looks_like_jpeg(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 0xFF, 0xD9]));
+        assert!(!looks_like_jpeg(b"<svg/>"));
+    }
+
+    #[tokio::test]
+    async fn postgres_photos_are_checked_idempotent_and_deletions_stick() {
+        use sha2::Digest as _;
+        use tower::ServiceExt as _;
+        let Ok(url) = std::env::var("RHIZO_TEST_POSTGRES_URL") else {
+            assert!(
+                std::env::var_os("RHIZO_REQUIRE_POSTGRES").is_none(),
+                "RHIZO_REQUIRE_POSTGRES=1 but RHIZO_TEST_POSTGRES_URL is absent"
+            );
+            eprintln!(
+                "SKIPPING real PostgreSQL test; set RHIZO_REQUIRE_POSTGRES=1 to make this fatal"
+            );
+            return;
+        };
+        let pool = connect(&url).await.unwrap();
+        sqlx::query("DELETE FROM plant_photos WHERE hub_id='photo-hub'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let app = router(AppState {
+            pool,
+            metrics: CloudMetrics::new().unwrap(),
+            photo_token: Some("s3cret-token".into()),
+        });
+        let jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
+        let sha: String = sha2::Sha256::digest(&jpeg)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let send = |method: &str, path: &str, body: Vec<u8>, sha: &str, token: &str| {
+            axum::http::Request::builder()
+                .method(method)
+                .uri(path)
+                .header("authorization", format!("Bearer {token}"))
+                .header("x-rhizo-sha256", sha)
+                .header("x-rhizo-plant-id", "basil-01")
+                .header("x-rhizo-taken-at", "2026-12-01T10:00:00.000Z")
+                .header("x-rhizo-size", "8x8")
+                .body(axum::body::Body::from(body))
+                .unwrap()
+        };
+        let path = "/api/v1/hubs/photo-hub/photos/photo-0a1b";
+        let status = |r: Response| r.status().as_u16();
+        let call = |request| app.clone().oneshot(request);
+        assert_eq!(
+            status(
+                call(send("PUT", path, jpeg.clone(), &sha, "wrong"))
+                    .await
+                    .unwrap()
+            ),
+            401
+        );
+        assert_eq!(
+            status(
+                call(send("PUT", path, b"<svg/>".to_vec(), &sha, "s3cret-token"))
+                    .await
+                    .unwrap()
+            ),
+            415
+        );
+        assert_eq!(
+            status(
+                call(send(
+                    "PUT",
+                    path,
+                    jpeg.clone(),
+                    &"0".repeat(64),
+                    "s3cret-token"
+                ))
+                .await
+                .unwrap()
+            ),
+            422
+        );
+        let first = call(send("PUT", path, jpeg.clone(), &sha, "s3cret-token"))
+            .await
+            .unwrap();
+        assert_eq!(first.status().as_u16(), 200);
+        let again = call(send("PUT", path, jpeg.clone(), &sha, "s3cret-token"))
+            .await
+            .unwrap();
+        let body = axum::body::to_bytes(again.into_body(), 1024).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap()["status"],
+            "duplicate"
+        );
+        let list = call(send(
+            "GET",
+            "/api/v1/hubs/photo-hub/plants/basil-01/photos",
+            vec![],
+            "",
+            "s3cret-token",
+        ))
+        .await
+        .unwrap();
+        let body = axum::body::to_bytes(list.into_body(), 4096).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap()["photos"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            status(
+                call(send("DELETE", path, vec![], "", "s3cret-token"))
+                    .await
+                    .unwrap()
+            ),
+            204
+        );
+        assert_eq!(
+            status(
+                call(send("DELETE", path, vec![], "", "s3cret-token"))
+                    .await
+                    .unwrap()
+            ),
+            204
+        );
+        assert_eq!(
+            status(
+                call(send("GET", path, vec![], "", "s3cret-token"))
+                    .await
+                    .unwrap()
+            ),
+            404
+        );
+        // A late upload of a deleted photo does not bring it back.
+        assert_eq!(
+            status(
+                call(send("PUT", path, jpeg, &sha, "s3cret-token"))
+                    .await
+                    .unwrap()
+            ),
+            410
+        );
+    }
+
     #[tokio::test]
     async fn postgres_ingest_idempotency_ordering_unknown_and_reprojection() {
         let url = match std::env::var("RHIZO_TEST_POSTGRES_URL") {
@@ -675,6 +1067,7 @@ mod tests {
         };
         let pool = connect(&url).await.unwrap();
         for table in [
+            "plant_photos",
             "synced_events",
             "measurements",
             "watering_events",

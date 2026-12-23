@@ -1,6 +1,6 @@
 # PRD 132 - Own plants, hardware and Node configuration
 
-**Milestone:** M13 · **Status:** IN PROGRESS, prototype done 2026-12-23 · **Depends on:** PRD 131, M12
+**Milestone:** M13 · **Status:** DONE for the prototype 2026-12-23; consent before release in M14-017 · **Depends on:** PRD 131, M12
 
 What the owner adds by hand: plants and species that are not in the catalog,
 photos, the hardware that stands near a Node or plant, own hardware models,
@@ -30,9 +30,11 @@ Issue: [M13-033](../issues/M13/033-own-plants-hardware-and-node-setup.md).
 |---|---|---|
 | F-132-01 | Own species with name, scientific name and description, offered next to the built-in plant catalog | done |
 | F-132-02 | A plant has a description, an own species and a cover photo that replaces the catalog picture | done |
-| F-132-03 | Photos are uploaded, replaced, deleted, dated and listed by date per plant, species, own model and piece of hardware | done; the species page has no gallery yet |
+| F-132-03 | Photos are uploaded, replaced, deleted, dated and listed by date per plant, species, own model and piece of hardware | done |
 | F-132-04 | Every upload is decoded and encoded again as JPEG: JPEG, PNG and WebP only, at most 15 MB and 12000 px a side, scaled to 2048 px, a 400 px thumbnail, EXIF and GPS removed, turned upright | done |
-| F-132-05 | Photos are stored in the Hub database, so they work offline and a database backup contains them. Nothing sends a photo to the Cloud; `cloud_allowed` stays false until a consent flow exists | done |
+| F-132-05 | Photos are stored in the Hub database, so they work offline and a database backup contains them | done |
+| F-132-15 | With the Cloud on, plant photos are copied there by themselves: retried while the Cloud is away, never twice, deleted there when deleted here. HTTPS, or HTTP only inside the local network; an optional bearer token; the Cloud checks the checksum and the JPEG | done 2026-12-23; asking first is [M14-017](../issues/M14/017-ask-before-photos-leave-the-hub.md), required before a public release |
+| F-132-16 | A piece of hardware can be added from a built-in catalog entry; an own species has its page with photos and its plants | done 2026-12-23 |
 | F-132-06 | Pieces of hardware with name, category, maker and model, built-in catalog entry or own model, characteristics by category plus own ones, notes, location, Hub, Node, plants, connection if known, installed or planned, photo; edit and delete | done |
 | F-132-07 | Own hardware models with characteristics, interfaces, documentation link, picture, an optional link to a built-in driver, and several pieces of one model | done |
 | F-132-08 | The diagram of a Node shows detected and configured Components, hardware added by hand, planned hardware, extra Bench Wiring parts and plants. Boxes can be moved with the mouse or the arrow keys, the arrangement is saved, categories hidden, actual and planned views switched, details opened by a click | done |
@@ -57,16 +59,17 @@ offers USB lines instead.
 | Contract (`PeripheralConfig`) | Done, validated, Copy, optional |
 | Hub | Sends it with the pump off, like every configuration built from storage. Applied when the Node reports that `config_version` |
 | Simulator | Applies it, persists it, and declares `config.peripherals`. Tested |
-| `firmware/node-app` | `Peripherals::with_remote` applies and checks it as `provision` would. Host tests only |
-| ESP32 and RP2350 images | **Not wired.** Needs: persist to NVS, restart the sensors, list `config.peripherals`, a flash over USB |
+| `firmware/node-app` | `config::apply_with_peripherals` checks it as `provision` would, stores it in the provisioning with the version, and counts a change against the settings budget even with the pump off, so restarts cannot loop |
+| ESP32 image | Done 2026-12-23. Stores to NVS, switches pump and lights off, restarts to build the buses again, and lists `config.peripherals`. On the ESP32-C3 (`node-579814`): SH1106 on and off through the Hub, each confirmed by the reported version and manifest; settings and Node ID kept over two USB flashes |
+| RP2350 image | Ignores the block and does not list the feature |
 
 ## Limits of the prototype
 
-- No consent flow for sending photos to the Cloud exists, so none are sent.
-- A species page with its own gallery, and "add a piece" from a built-in
-  catalog entry, are not built. The API takes species photos.
-- No firmware image applies `peripherals` yet. Real Nodes take every Component
-  change over USB, and the plan says so.
+- Plant photos go to the Cloud without asking (owner's decision for the
+  prototype). M14-017 must be done before any public release.
+- On the bench the SH1106 was configured remotely but did not answer: its
+  wiring is unverified, so the display path itself stays unproven.
+- Photos of species and hardware stay on the Hub.
 - Pumps and lights cannot be taken out of service: they would need their own
   stop rules. A manual dose ignores the control moisture reading, so a control
   sensor out of service blocks automatic watering, and a required leak or tank

@@ -327,6 +327,7 @@ fn technical(d: &Details) -> impl IntoView + use<> {
 #[component]
 pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
     load_pictures(ctx);
+    let catalog_id = StoredValue::new(id.clone());
     let path = format!("/hardware/catalog/{}", encode(&id));
     let live = Live::<Page>::new(ctx, Signal::derive(move || path.clone()));
     // The state of a Node changes often, the description hardly ever.
@@ -467,7 +468,21 @@ pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
     view! {
         <p class="crumbs"><a href=Route::Catalog.href()>{t("c_title")}</a>" / "</p>
         <h2 class="page-title">{move || fixed.with(|p| p.as_ref().map(|p| bounded(&p.entry.name)))}
-            " "<small>{move || fixed.with(|p| p.as_ref().map(|p| support(&p.entry)))}</small></h2>
+            " "<small>{move || fixed.with(|p| p.as_ref().map(|p| support(&p.entry)))}</small>
+            {move || fixed.with(|p| p.as_ref().map(|p| {
+                let entry = &p.entry;
+                let body = serde_json::json!({
+                    "catalog_id": catalog_id.get_value(),
+                    "category": crate::owner::category_for(&entry.category),
+                    "name": entry.name,
+                    "manufacturer": entry.manufacturer,
+                });
+                view! {
+                    <a class="button primary details" href=crate::hardware::Route::EquipmentItem("new".into()).href()
+                        on:click=move |_| crate::owner::prefill(body.clone())>{t("o_add_piece")}</a>
+                }
+            }))}
+        </h2>
         {live.notice()}
         {head}
         {move || used.with(|p| p.as_ref().map(uses))}

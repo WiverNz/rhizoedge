@@ -205,6 +205,8 @@ fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
         "sha256": row.get::<String, _>("sha256"),
         "caption": row.get::<Option<String>, _>("caption"),
         "cloud_allowed": row.get::<i64, _>("cloud_allowed") != 0,
+        // pending, synced or rejected; null where nothing is sent (not a plant).
+        "cloud": row.get::<Option<String>, _>("cloud_state"),
         "full": format!("/api/v1/photos/{id}/full"),
         "thumb": format!("/api/v1/photos/{id}/thumb"),
     })
@@ -212,7 +214,7 @@ fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
 
 macro_rules! columns {
     () => {
-        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed"
+        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed,(SELECT state FROM photo_sync s WHERE s.photo_id=photos.photo_id) AS cloud_state"
     };
 }
 
@@ -349,6 +351,9 @@ pub async fn upload(
                 .execute(&mut *tx)
                 .await?;
         }
+        if q.subject_kind == crate::cloud::photos::SUBJECT {
+            crate::cloud::photos::queue_upload(&mut tx, &id, &picture.sha256, now).await?;
+        }
         tx.commit().await
     };
     if stored.await.is_err() {
@@ -375,6 +380,7 @@ pub async fn replace(
         Ok(p) => p,
         Err(r) => return *r,
     };
+    let now = state.clock.now().timestamp_millis();
     let stored = async {
         let mut tx = state.db.pool().begin().await?;
         sqlx::query("UPDATE photos SET width=?,height=?,size_bytes=?,sha256=? WHERE photo_id=?")
@@ -392,6 +398,13 @@ pub async fn replace(
                 .bind(variant)
                 .execute(&mut *tx)
                 .await?;
+        }
+        let kind: String = sqlx::query_scalar("SELECT subject_kind FROM photos WHERE photo_id=?")
+            .bind(&id)
+            .fetch_one(&mut *tx)
+            .await?;
+        if kind == crate::cloud::photos::SUBJECT {
+            crate::cloud::photos::queue_upload(&mut tx, &id, &picture.sha256, now).await?;
         }
         tx.commit().await
     };
@@ -482,7 +495,19 @@ pub async fn patch(
 }
 
 /// Removes every use of a picture that is going away.
-pub(super) async fn forget(tx: &mut sqlx::SqliteConnection, id: &str) -> Result<(), sqlx::Error> {
+pub(super) async fn forget(
+    tx: &mut sqlx::SqliteConnection,
+    id: &str,
+    now: i64,
+) -> Result<(), sqlx::Error> {
+    let kind: Option<String> =
+        sqlx::query_scalar("SELECT subject_kind FROM photos WHERE photo_id=?")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if kind.as_deref() == Some(crate::cloud::photos::SUBJECT) {
+        crate::cloud::photos::queue_delete(tx, id, now).await?;
+    }
     for sql in [
         "UPDATE plant_details SET cover_photo_id=NULL WHERE cover_photo_id=?",
         "UPDATE user_species SET photo_id=NULL WHERE photo_id=?",
@@ -501,6 +526,7 @@ pub(super) async fn forget_subject(
     tx: &mut sqlx::SqliteConnection,
     kind: &str,
     subject: &str,
+    now: i64,
 ) -> Result<(), sqlx::Error> {
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT photo_id FROM photos WHERE subject_kind=? AND subject_id=?")
@@ -509,7 +535,7 @@ pub(super) async fn forget_subject(
             .fetch_all(&mut *tx)
             .await?;
     for id in ids {
-        forget(tx, &id).await?;
+        forget(tx, &id, now).await?;
     }
     Ok(())
 }
@@ -521,9 +547,10 @@ pub async fn delete(State(state): State<ApiState>, Path(id): Path<String>) -> Re
         Ok(None) => return not_found(),
         Err(_) => return storage_error(),
     }
+    let now = state.clock.now().timestamp_millis();
     let done = async {
         let mut tx = state.db.pool().begin().await?;
-        forget(&mut tx, &id).await?;
+        forget(&mut tx, &id, now).await?;
         tx.commit().await
     };
     match done.await {

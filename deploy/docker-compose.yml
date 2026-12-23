@@ -148,6 +148,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      # Asked for with plant photos when set; only this variable, no other secret.
+      RHIZO_CLOUD__API_TOKEN: ${RHIZO_CLOUD__API_TOKEN:-}
       RHIZO_CLOUD__DATABASE_URL: postgres://${POSTGRES_USER:-rhizo}:${POSTGRES_PASSWORD:-rhizo}@postgres:5432/${POSTGRES_DB:-rhizo}
       RHIZO_CLOUD__BIND: 0.0.0.0:8081
     ports:

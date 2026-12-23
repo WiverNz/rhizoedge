@@ -435,7 +435,10 @@ fn dispatch<N: NvsStore, P: Pump>(
         }
         Topic::Config(_) => {
             if let Ok(envelope) = Envelope::<NodeConfig>::from_json(payload) {
-                let outcome = config::apply(context.state, &envelope.data);
+                // Monitoring-only peripherals too (PRD 132): checked like
+                // `provision`, persisted with the version, built at the restart.
+                let (outcome, rebuild) =
+                    config::apply_with_peripherals(context.state, &envelope.data);
                 #[cfg(not(feature = "bench-virtual-actuator"))]
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     crate::hal::pump::ARMING.applied(&envelope.data);
@@ -449,6 +452,20 @@ fn dispatch<N: NvsStore, P: Pump>(
                     let _ = context.nvs.store(context.state);
                 }
                 publish_online_status(context, session, clock, cycle, now_mono);
+                if rebuild {
+                    // Buses and sensors are built once at boot. The pump goes
+                    // off first; the status after the restart carries the new
+                    // manifest and the applied version, which the Hub takes as
+                    // the confirmation. Nothing here can enable a pump or light.
+                    context.pump.off();
+                    context.lights.all_off();
+                    log::info!("peripherals changed; restarting to apply them");
+                    esp_idf_hal::delay::FreeRtos::delay_ms(500);
+                    // SAFETY: after the durable store, with the pump off.
+                    unsafe {
+                        esp_idf_sys::esp_restart();
+                    }
+                }
             }
         }
         Topic::Policy(_) => {
@@ -805,7 +822,11 @@ fn status_for<N: NvsStore, P: Pump>(
             Some(context.state),
         )),
         firmware: Some(Box::new(firmware_info())),
-        commands: Some(rhizo_node_app::accepted_commands(&actuators)),
+        commands: Some({
+            let mut commands = rhizo_node_app::accepted_commands(&actuators);
+            commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+            commands
+        }),
         water_usage: rhizo_node_app::water_usage(context.state, &actuators),
         pump_blocks: rhizo_node_app::pump_blocks(
             context.state,

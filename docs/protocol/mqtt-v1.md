@@ -1721,7 +1721,9 @@ one broker indefinitely. Full process in
 **2026-12-23 - monitoring peripherals in `node.config` (PRD 132).** Additive; no version bump.
 
 *Added:* the optional `peripherals` block (§5.7) and the `commands` entry
-`config.peripherals` (§5.5). The simulator applies it; no firmware image does yet.
+`config.peripherals` (§5.5). The simulator and the ESP32 image apply it. A change
+of peripherals restarts the Node and is paid from the settings budget even with
+the pump off, so a faulty Hub cannot restart it in a loop.
 
 **2026-12-22 - limits of the Node (M14-016, M13-031).** Additive; no version bump.
 

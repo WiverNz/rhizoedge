@@ -252,6 +252,10 @@ pub struct CloudConfig {
     /// M8 overlay does; the drain still halves and recovers on its own, so this
     /// sets the ceiling rather than the size.
     pub batch_size: u32,
+    /// Bearer token the Cloud asks for with photos. Settable only through
+    /// `RHIZO_HUB__CLOUD__TOKEN`; empty means none.
+    #[serde(default)]
+    pub token: Secret,
 }
 
 /// The Hub's own HTTP surface.

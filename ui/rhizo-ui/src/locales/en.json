@@ -1092,7 +1092,7 @@
   "o_photos": "Photos",
   "o_upload": "Upload photo",
   "o_uploading": "Uploading and checking the picture...",
-  "o_photos_local": "Photos stay on the Hub and work without internet. Location and camera data are removed on upload. Nothing is sent to the Cloud.",
+  "o_photos_local": "Photos stay on the Hub and work without internet. Location and camera data are removed on upload. With the Cloud on, plant photos are copied there over a protected connection; deleting one here deletes it there.",
   "o_no_photos": "No photos yet.",
   "o_cover": "Card photo",
   "o_make_cover": "Use on card",
@@ -1291,5 +1291,10 @@
   "o_conn_wireless": "Wireless",
   "o_conn_other": "Other",
   "o_plan_installed": "Installed",
-  "o_plan_planned": "Planned"
+  "o_plan_planned": "Planned",
+  "o_open_species": "Open",
+  "o_no_plants_of_species": "No plant of this species yet.",
+  "o_cloud_pending": "Waiting for the Cloud",
+  "o_cloud_synced": "In the Cloud",
+  "o_cloud_rejected": "Refused by the Cloud"
 }

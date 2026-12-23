@@ -67,6 +67,7 @@ No tool can tell whether a licence is valid or whether the uploader really was t
 ## Pictures the owner uploads
 
 Photos uploaded on a Hub (PRD 132) belong to whoever uploaded them. They stay in that Hub's
-database, are never shipped with Rhizo Edge, never enter `assets.json`, and never go to the
-Cloud without consent. They must not be copied into the repository unless their author says
-so and they are registered like any other picture.
+database, are never shipped with Rhizo Edge and never enter `assets.json`. In the owner's own
+prototype, plant photos are copied to the owner's own Cloud without asking; before any public
+release they may leave a Hub only with consent (M14-017). They must not be copied into the
+repository unless their author says so and they are registered like any other picture.

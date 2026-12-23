@@ -16,6 +16,8 @@ rhizo-telemetry = { path = "../telemetry" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+# Already in the tree through reqwest. Host kinds for `private_ok`.
+url = "2"
 uuid = { workspace = true }
 
 [dev-dependencies]

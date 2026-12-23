@@ -201,6 +201,10 @@ pub fn PhotoGallery(
                                 <figcaption>
                                     {(!caption.is_empty()).then(|| view! { <span>{caption.clone()}</span> })}
                                     {is_cover.then(|| view! { <b class="badge good">{t("o_cover")}</b> })}
+                                    {p["cloud"].as_str().map(|c| {
+                                        let tone = match c { "synced" => "good", "rejected" => "bad", _ => "late" };
+                                        view! { <small class=format!("badge {tone}")>{coded("o_cloud", c)}</small> }
+                                    })}
                                     <span class="snap-actions">
                                         {on_cover.filter(|_| !is_cover).map(|f| view! {
                                             <button type="button" on:click=move |_| f.run(Some(a.clone()))>{t("o_make_cover")}</button>
@@ -403,6 +407,7 @@ pub fn OwnSpecies(#[prop(into)] choose: Callback<Value>) -> impl IntoView {
                                 <small><i>{text(&sp["scientific_name"])}</i></small>
                             </button>
                             <small class="badge">{t("o_mine")}</small>
+                            <a href=Route::Species(sid.clone()).href()>{t("o_open_species")}</a>
                             <button type="button" class="link danger" on:click=move |_| remove(sid.clone())>{t("delete")}</button>
                         </div>
                     }
@@ -412,7 +417,108 @@ pub fn OwnSpecies(#[prop(into)] choose: Callback<Value>) -> impl IntoView {
     }
 }
 
+/// One own species: its details, its photos and the plants of it.
+#[component]
+pub fn SpeciesPage(id: String, ctx: Ctx) -> impl IntoView {
+    let path = format!("/species/{}", encode(&id));
+    let live = Live::<Value>::new(ctx, Signal::derive(move || path.clone()));
+    let plants = Live::<Value>::new(ctx, Signal::derive(|| "/plants?limit=500".into()));
+    let draft = RwSignal::new(None::<Value>);
+    let busy = Busy::new();
+    let id = StoredValue::new(id);
+    let field = move |key: &'static str| {
+        move || {
+            draft
+                .with(|d| d.as_ref().map(|d| text(&d[key])))
+                .unwrap_or_else(|| {
+                    live.data
+                        .with(|s| s.as_ref().map(|s| text(&s[key])).unwrap_or_default())
+                })
+        }
+    };
+    let set = move |key: &'static str| {
+        move |e: leptos::ev::Event| {
+            let v = event_target_value(&e);
+            let mut d = draft.get_untracked().unwrap_or_else(|| json!({}));
+            d[key] = json!(v);
+            draft.set(Some(d));
+        }
+    };
+    let path = move || format!("/species/{}", encode(&id.get_value()));
+    let save = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        let Some(body) = draft.get_untracked() else {
+            return;
+        };
+        busy.run(sj(Method::PATCH, path(), Some(body)), move |v| {
+            draft.set(None);
+            live.data.set(Some(v));
+        });
+    };
+    let cover = Signal::derive(move || {
+        live.data
+            .with(|s| s.as_ref().and_then(|s| opt(&s["photo_id"])))
+    });
+    let set_cover = Callback::new(move |photo: Option<String>| {
+        busy.run(
+            sj(Method::PATCH, path(), Some(json!({"photo_id": photo}))),
+            move |v| live.data.set(Some(v)),
+        );
+    });
+    let mine = move || {
+        plants.data.with(|p| {
+            let list = p.as_ref()?["plants"].as_array()?.clone();
+            let own: Vec<Value> = list
+                .into_iter()
+                .filter(|p| p["user_species_id"] == id.get_value().as_str())
+                .collect();
+            Some(if own.is_empty() {
+                view! { <p class="muted">{t("o_no_plants_of_species")}</p> }.into_any()
+            } else {
+                view! { <ul>{own.into_iter().map(|p| {
+                    let pid = text(&p["plant_id"]);
+                    view! { <li><a href=Route::Plant(pid).href()>{text(&p["name"])}</a></li> }
+                }).collect_view()}</ul> }
+                .into_any()
+            })
+        })
+    };
+    view! {
+        <p class="crumbs"><a href=Route::Plants.href()>{t("h_plants")}</a>" / "<a href=Route::NewPlant.href()>{t("o_my_species")}</a>" / "</p>
+        <h2 class="page-title">{field("name")}" "<small class="badge">{t("o_mine")}</small></h2>
+        {live.notice()}
+        <Show when=move || live.data.with(Option::is_some)>
+            <section class="panel block about identity">
+                {move || cover.get().map(|p| view! { <figure><img class="large" src=photo_src(&p, "full") alt=""/></figure> })}
+                <form class="controls stacked" on:submit=save>
+                    <label>{t("h_name")}<input type="text" required maxlength="80" prop:value=field("name") on:input=set("name")/></label>
+                    <label>{t("o_scientific")}<input type="text" maxlength="120" prop:value=field("scientific_name") on:input=set("scientific_name")/></label>
+                    <label>{t("o_description")}<textarea rows="3" maxlength="4000" prop:value=field("description") on:input=set("description")></textarea></label>
+                    <button type="submit" class="primary" disabled=move || busy.busy.get() || draft.with(Option::is_none)>{t("save")}</button>
+                    {busy.alert()}
+                </form>
+            </section>
+            <PhotoGallery kind="species" subject=id.get_value() cover on_cover=set_cover/>
+            <section class="panel block"><h2>{t("h_plants")}</h2>{mine}</section>
+        </Show>
+    }
+}
+
 // --------------------------------------------------------- equipment
+
+/// The kind of hardware a built-in catalog category stands for.
+pub fn category_for(catalog: &str) -> &'static str {
+    match catalog {
+        "lighting" => "grow_light",
+        "power" => "power_supply",
+        "pumps" => "pump",
+        "soil_sensors" | "air_sensors" | "light_sensors" | "level_sensors" | "leak_sensors" => {
+            "sensor"
+        }
+        "microcontrollers" | "communication" | "drivers" | "displays" => "module",
+        _ => "other",
+    }
+}
 
 fn category_label(c: &str) -> String {
     coded("o_cat", c)

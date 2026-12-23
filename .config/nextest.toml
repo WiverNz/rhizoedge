@@ -7,3 +7,12 @@
 [[profile.default.overrides]]
 filter = 'test(=runner::tests::a_slow_disk_never_locks_the_control_api_out_of_the_node)'
 threads-required = 'num-test-threads'
+
+# The Cloud's PostgreSQL tests share one database and empty its tables, so
+# they run one at a time.
+[test-groups]
+cloud-postgres = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(cloud-api) & test(/^tests::postgres_/)'
+test-group = 'cloud-postgres'

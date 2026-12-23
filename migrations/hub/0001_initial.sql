@@ -490,3 +490,20 @@ CREATE TABLE node_component_plans (
     previous_json TEXT,
     problem TEXT
 );
+-- Photos of plants waiting to reach the Cloud, one row per photo (PRD 132).
+-- `action` is what the Cloud must do next: an upload of the version `sha256`,
+-- or a deletion, which replaces a pending upload. A transient failure moves
+-- `next_attempt_at`; a refusal of the Cloud is kept in `state` 'rejected' and
+-- not retried. Without consent this would need the owner's yes (M14-017).
+CREATE TABLE photo_sync (
+    photo_id TEXT PRIMARY KEY,
+    action TEXT NOT NULL CHECK (action IN ('upload', 'delete')),
+    sha256 TEXT,
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'synced', 'rejected')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL,
+    last_error TEXT,
+    queued_at INTEGER NOT NULL,
+    synced_at INTEGER
+) WITHOUT ROWID;
+CREATE INDEX idx_photo_sync_ready ON photo_sync(state, next_attempt_at);
