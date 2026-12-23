@@ -164,6 +164,34 @@ fn species_name(list: &[Preset], species: &str) -> (Option<String>, String) {
     }
 }
 
+/// A short mark on a card, only where a source says it does no harm.
+fn safe_badge(pets: &Pets) -> Option<impl IntoView + use<>> {
+    let key = match (pets.safe_for_cats(), pets.safe_for_dogs()) {
+        (true, true) => "pl_safe_both",
+        (true, false) => "pl_safe_cats_only",
+        (false, true) => "pl_safe_dogs_only",
+        (false, false) => return None,
+    };
+    Some(view! { <small class="badge good pets">{t(key)}</small> })
+}
+
+/// Cats and dogs, with the source. Unknown says so and is not safe.
+fn pets_view(pets: &Pets) -> impl IntoView + use<> {
+    let source = pets.source_url.clone().map(|url| {
+        let name = pets.source_ref.clone().unwrap_or_default();
+        let date = pets.checked_at.clone().unwrap_or_default();
+        view! { <small class="muted" lang="en"><a href=url target="_blank" rel="noopener noreferrer">{bounded(&name)}</a>" "{date}</small> }
+    });
+    view! {
+        <h3>{t("pl_pets")}</h3>
+        <ul>
+            <li>{t("pl_cats")}": "<b>{coded("pl_tox", &pets.cats)}</b></li>
+            <li>{t("pl_dogs")}": "<b>{coded("pl_tox", &pets.dogs)}</b></li>
+        </ul>
+        {source}
+    }
+}
+
 /// The plant catalog. Choosing an entry shows it first. Adding a plant only
 /// writes down its name and species: no limit is set and nothing is watered.
 #[component]
@@ -171,6 +199,9 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
     let _ = ctx;
     let list = presets();
     let search = RwSignal::new(String::new());
+    // Only entries a source lists as non-toxic; unknown is left out.
+    let for_cats = RwSignal::new(false);
+    let for_dogs = RwSignal::new(false);
     // `None`: nothing yet. An empty id: a plant that is not in the catalog.
     let chosen = RwSignal::new(None::<Option<Preset>>);
     let about = RwSignal::new(None::<Species>);
@@ -267,8 +298,15 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                         let rows = s.climate().into_iter().map(|(kind, range, source)| view! {
                             <li>{kind}": "<b>{range}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
                         }).collect::<Vec<_>>();
-                        (!rows.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{rows}</ul> })
+                        let care = s.care.rows().into_iter().map(|(what, text, source)| view! {
+                            <li>{t(what)}": "<b>{text}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
+                        }).collect::<Vec<_>>();
+                        view! {
+                            {(!rows.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{rows}</ul> })}
+                            {(!care.is_empty()).then(|| view! { <h3>{t("pl_care")}</h3><ul>{care}</ul> })}
+                        }
                     })}
+                    {pets_view(&preset.pets)}
                     <p class="note">{t("pl_no_advice")}</p>
                 </div>
             })
@@ -297,8 +335,16 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
         }
     };
     let cards = move || {
+        let (cats, dogs) = (for_cats.get(), for_dogs.get());
         let found: Vec<_> = list.with(|all| {
-            search.with(|text| all.iter().filter(|p| p.matches(text)).cloned().collect())
+            search.with(|text| {
+                all.iter()
+                    .filter(|p| p.matches(text))
+                    .filter(|p| !cats || p.pets.safe_for_cats())
+                    .filter(|p| !dogs || p.pets.safe_for_dogs())
+                    .cloned()
+                    .collect()
+            })
         });
         let none = found.is_empty() && !list.with(Vec::is_empty);
         view! {
@@ -311,6 +357,7 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                             {portrait(Some(&p.preset_id), "shot")}
                             <strong>{title}</strong>
                             <small><i>{bounded(&p.scientific_name)}</i></small>
+                            {safe_badge(&p.pets)}
                         </button>
                     }
                 }).collect_view()}
@@ -337,7 +384,12 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
         <form class="filters" role="search" on:submit=|e| e.prevent_default()>
             <input type="search" aria-label=t("pl_search") placeholder=t("pl_search")
                 prop:value=search on:input=move |e| search.set(event_target_value(&e))/>
+            <label><input type="checkbox" prop:checked=for_cats on:change=move |e| for_cats.set(event_target_checked(&e))/>" "{t("pl_safe_cats")}</label>
+            <label><input type="checkbox" prop:checked=for_dogs on:change=move |e| for_dogs.set(event_target_checked(&e))/>" "{t("pl_safe_dogs")}</label>
         </form>
+        <Show when=move || for_cats.get() || for_dogs.get()>
+            <p class="note">{t("pl_safe_note")}</p>
+        </Show>
         {cards}
     }
 }

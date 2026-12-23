@@ -234,12 +234,162 @@ pub struct PlantPreset {
     pub license: String,
     /// When the entry was compiled, ISO 8601 date.
     pub retrieved_at: String,
-    /// Suggested dose class.
-    pub dose_class: DoseClass,
-    /// Suggested minimum spacing class.
-    pub cooldown_class: CooldownClass,
+    /// Suggested dose class. `None` where no source supports one: the plant
+    /// then keeps its own profile's dose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_class: Option<DoseClass>,
+    /// Suggested minimum spacing class. `None` as for [`Self::dose_class`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooldown_class: Option<CooldownClass>,
     /// Per-kind preferences.
     pub measurements: Vec<MeasurementPreference>,
+    /// What a source says in words about light, soil and air. Shown to the
+    /// owner; nothing here becomes a threshold or a schedule.
+    #[serde(default)]
+    pub care: Care,
+    /// Whether the species harms cats and dogs, by a cited source.
+    #[serde(default)]
+    pub pets: Pets,
+}
+
+/// The care a source describes, without numbers that no source gave.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Care {
+    /// Light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light: Option<LightNeed>,
+    /// Soil moisture, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soil_moisture: Option<SoilMoistureNeed>,
+    /// Air humidity, in words and where a source gives it, a lowest figure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_humidity: Option<AirHumidityNeed>,
+}
+
+/// How much light, by a source.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LightNeed {
+    /// From brightest to darkest, as the source lists them.
+    pub levels: Vec<LightLevel>,
+    /// What the source says of direct sun, where it says anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direct_sun: Option<DirectSun>,
+    /// What said it.
+    pub source_ref: String,
+}
+
+/// A light level.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LightLevel {
+    /// Direct sun most of the day.
+    FullSun,
+    /// Bright light without direct sun.
+    BrightIndirect,
+    /// Medium light.
+    MediumIndirect,
+    /// Direct sun only part of the day, or dappled.
+    PartialShade,
+    /// Little or no direct sun.
+    Shade,
+}
+
+/// Direct sun.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DirectSun {
+    /// Scorches the leaves.
+    Avoid,
+    /// Early morning or filtered sun only.
+    MorningOnly,
+    /// Wanted.
+    Wanted,
+}
+
+/// Soil moisture in words.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SoilMoistureNeed {
+    /// How moist.
+    pub level: SoilMoistureLevel,
+    /// What said it.
+    pub source_ref: String,
+}
+
+/// How moist the soil should stay.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SoilMoistureLevel {
+    /// Never let it dry out.
+    NeverDry,
+    /// Evenly moist, never soggy.
+    EvenlyMoist,
+    /// Let the top dry between waterings.
+    DryBetween,
+}
+
+/// Air humidity.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AirHumidityNeed {
+    /// How humid.
+    pub level: AirHumidityLevel,
+    /// The lowest relative humidity a source names, in percent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_percent: Option<f64>,
+    /// What said it.
+    pub source_ref: String,
+}
+
+/// How humid the air should be.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AirHumidityLevel {
+    /// High.
+    High,
+    /// Medium.
+    Medium,
+    /// Dry air is fine.
+    Low,
+}
+
+/// Toxicity to one kind of animal.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Toxicity {
+    /// A cited source lists it as non-toxic.
+    NonToxic,
+    /// A cited source lists it as toxic.
+    Toxic,
+    /// Nobody checked, or no source lists it. **Never** read as safe.
+    #[default]
+    Unknown,
+}
+
+/// Cats and dogs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pets {
+    /// Cats.
+    #[serde(default)]
+    pub cats: Toxicity,
+    /// Dogs.
+    #[serde(default)]
+    pub dogs: Toxicity,
+    /// The entry of the source, as it names the plant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
+    /// Where it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    /// When it was checked, ISO 8601 date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_at: Option<String>,
+}
+
+impl Pets {
+    /// Whether anything other than `unknown` is claimed.
+    #[must_use]
+    pub fn claims(&self) -> bool {
+        self.cats != Toxicity::Unknown || self.dogs != Toxicity::Unknown
+    }
 }
 
 impl PlantPreset {

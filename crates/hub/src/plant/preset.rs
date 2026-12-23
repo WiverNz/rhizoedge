@@ -171,11 +171,16 @@ pub fn plan(
     // The dose class resolves against the pot, because millilitres without a pot
     // volume are meaningless. A plant with no recorded pot keeps the profile's
     // dose rather than inventing one.
+    // An entry with no class keeps the plant's own value: no source gave one,
+    // and none is invented (PRD 050).
     let dose_ml = loaded
         .plant
         .pot_volume_ml
-        .map(|volume| preset.dose_class.dose_ml(volume));
-    let cooldown_hours = preset.cooldown_class.hours();
+        .zip(preset.dose_class)
+        .map(|(volume, class)| class.dose_ml(volume));
+    let cooldown_hours = preset
+        .cooldown_class
+        .map_or(loaded.profile.cooldown_hours, |class| class.hours());
     let profile = PlantProfile {
         dose_ml: dose_ml.unwrap_or(loaded.profile.dose_ml),
         cooldown_hours,
@@ -343,6 +348,28 @@ mod tests {
         // And one of them does carry provenance, so the test is not vacuous.
         let (_, plant) = api.get("/api/v1/plants/preset-01").await;
         assert_eq!(plant["applied_preset_id"], "monstera-deliciosa");
+    }
+
+    /// An entry whose sources give no dose or spacing leaves the plant's own
+    /// values as they were, even with a pot volume to resolve against.
+    #[tokio::test]
+    async fn an_entry_without_watering_classes_keeps_the_plant_profile() {
+        let api = TestApi::start().await;
+        api.with_node().await;
+        api.plant("nerve-01").await;
+        // A plant that names no profile has the built-in one.
+        let before = crate::plant::default_profile().cooldown_hours;
+        let (status, applied) = api
+            .json(
+                "POST",
+                "/api/v1/plants/nerve-01/apply-preset",
+                serde_json::json!({ "preset_id": "fittonia-albivenis" }),
+            )
+            .await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{applied}");
+        assert!(applied["dose_ml"].is_null());
+        assert_eq!(applied["cooldown_hours"].as_f64(), Some(before));
+        assert_eq!(applied["auto_watering_enabled"], false);
     }
 
     /// The structural half of the same promise: the provenance column is not

@@ -888,6 +888,39 @@ mod tests {
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
+    /// Only a source's "non-toxic" passes the filter; unknown never does.
+    #[tokio::test]
+    async fn the_catalogue_is_filtered_by_what_is_safe_for_cats_and_dogs() {
+        let api = TestApi::start().await;
+        let ids = |body: &serde_json::Value| -> Vec<String> {
+            body["presets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p["preset_id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let (status, both) = api.get("/api/v1/presets?safe_for=cats,dogs").await;
+        assert_eq!(status, StatusCode::OK);
+        let both = ids(&both);
+        assert!(both.contains(&"fittonia-albivenis".to_owned()));
+        assert!(both.contains(&"nephrolepis-exaltata".to_owned()));
+        assert!(!both.contains(&"monstera-deliciosa".to_owned()), "toxic");
+        assert!(
+            !both.contains(&"ficus-lyrata".to_owned()),
+            "unknown is not safe"
+        );
+        let (_, cats) = api.get("/api/v1/presets?safe_for=cats&q=calathea").await;
+        assert_eq!(ids(&cats), ["calathea-orbifolia", "goeppertia-insignis"]);
+        let (status, _) = api.get("/api/v1/presets?safe_for=horses").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        let (_, detail) = api.get("/api/v1/presets/goeppertia-insignis").await;
+        assert_eq!(detail["pets"]["cats"], "non_toxic");
+        assert_eq!(detail["care"]["air_humidity"]["level"], "high");
+        assert!(detail["dose_class"].is_null(), "no source gives one");
+    }
+
     /// Materialised rows are indistinguishable from hand-configured ones, and
     /// every value stays editable afterwards.
     #[tokio::test]

@@ -212,9 +212,9 @@ pub fn bounded(text: &str) -> String {
 pub fn unit_label(unit: &str) -> String {
     match unit {
         "vwc_percent" | "percent" => "%".into(),
-        "celsius" => "°C".into(),
+        "celsius" | "degC" => "°C".into(),
         "us_cm" => "µS/cm".into(),
-        "ph" => "pH".into(),
+        "ph" | "pH" => "pH".into(),
         "percent_rh" => "% RH".into(),
         "lux" => "lx".into(),
         "gram" => "g".into(),

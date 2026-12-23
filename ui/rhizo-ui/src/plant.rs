@@ -89,12 +89,74 @@ pub struct Preset {
     pub scientific_name: String,
     #[serde(default)]
     pub synonyms: Vec<String>,
+    #[serde(default)]
+    pub pets: Pets,
+}
+/// Whether cats and dogs are harmed, by a source. `unknown` is never safe.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Pets {
+    #[serde(default = "unknown")]
+    pub cats: String,
+    #[serde(default = "unknown")]
+    pub dogs: String,
+    pub source_ref: Option<String>,
+    pub source_url: Option<String>,
+    pub checked_at: Option<String>,
+}
+fn unknown() -> String {
+    "unknown".into()
+}
+impl Default for Pets {
+    fn default() -> Self {
+        Self {
+            cats: unknown(),
+            dogs: unknown(),
+            source_ref: None,
+            source_url: None,
+            checked_at: None,
+        }
+    }
+}
+impl Pets {
+    /// Only a source's "non-toxic" counts.
+    pub fn safe_for_cats(&self) -> bool {
+        self.cats == "non_toxic"
+    }
+    pub fn safe_for_dogs(&self) -> bool {
+        self.dogs == "non_toxic"
+    }
 }
 /// One entry with its values and where they come from.
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Species {
     pub provenance: Provenance,
     pub measurements: Vec<Preference>,
+    #[serde(default)]
+    pub care: Care,
+}
+/// What a source says in words.
+#[derive(Clone, PartialEq, Deserialize, Default)]
+pub struct Care {
+    pub light: Option<Light>,
+    pub soil_moisture: Option<Level>,
+    pub air_humidity: Option<Air>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Light {
+    pub levels: Vec<String>,
+    pub direct_sun: Option<String>,
+    pub source_ref: String,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Level {
+    pub level: String,
+    pub source_ref: String,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Air {
+    pub level: String,
+    pub min_percent: Option<f64>,
+    pub source_ref: String,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Provenance {
@@ -138,6 +200,30 @@ impl Preset {
     pub fn is(&self, species: &str) -> bool {
         let same = |n: &String| n.to_lowercase() == species.trim().to_lowercase();
         same(&self.scientific_name) || same(&self.display_name) || self.names.values().any(same)
+    }
+}
+
+impl Care {
+    /// (what, in words, source) for each thing a source described.
+    pub fn rows(&self) -> Vec<(&'static str, String, String)> {
+        use crate::i18n::{coded, t};
+        let mut rows = Vec::new();
+        if let Some(l) = &self.light {
+            let mut text: Vec<String> = l.levels.iter().map(|v| coded("pl_light", v)).collect();
+            text.extend(l.direct_sun.iter().map(|v| coded("pl_sun", v)));
+            rows.push(("pl_light", text.join(", "), l.source_ref.clone()));
+        }
+        if let Some(s) = &self.soil_moisture {
+            rows.push(("pl_soil", coded("pl_soil", &s.level), s.source_ref.clone()));
+        }
+        if let Some(a) = &self.air_humidity {
+            let mut text = coded("pl_air", &a.level);
+            if let Some(p) = a.min_percent {
+                text = format!("{text}, {} {p} %", t("pl_air_min"));
+            }
+            rows.push(("pl_air", text, a.source_ref.clone()));
+        }
+        rows
     }
 }
 
@@ -335,5 +421,46 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(plant.readings()[0].1.value, Some(Value::Bool(false)));
+    }
+
+    #[test]
+    fn unknown_toxicity_is_never_safe_and_care_is_told_in_words() {
+        let unchecked: Preset = serde_json::from_value(json!({
+            "preset_id": "ficus-lyrata", "display_name": "Fiddle-leaf fig",
+            "scientific_name": "Ficus lyrata", "pets": {"cats": "unknown", "dogs": "unknown"}
+        }))
+        .unwrap();
+        assert!(!unchecked.pets.safe_for_cats() && !unchecked.pets.safe_for_dogs());
+        let old: Preset = serde_json::from_value(json!({
+            "preset_id": "x", "display_name": "X", "scientific_name": "X x"
+        }))
+        .unwrap();
+        assert_eq!(
+            old.pets.cats, "unknown",
+            "a Hub that sends nothing claims nothing"
+        );
+        let care: Care = serde_json::from_value(json!({
+            "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "avoid", "source_ref": "a"},
+            "soil_moisture": {"level": "evenly_moist", "source_ref": "b"},
+            "air_humidity": {"level": "high", "min_percent": 60.0, "source_ref": "c"}
+        }))
+        .unwrap();
+        let rows = care.rows();
+        assert_eq!(rows.len(), 3);
+        for (key, text, _) in &rows {
+            assert_ne!(crate::i18n::t(key), *key);
+            assert!(!text.contains('_'), "a code was left untranslated: {text}");
+        }
+        for file in [
+            include_str!("locales/en.json"),
+            include_str!("locales/ru.json"),
+            include_str!("locales/de.json"),
+            include_str!("locales/es.json"),
+        ] {
+            let words: serde_json::Value = serde_json::from_str(file).unwrap();
+            for code in ["non_toxic", "toxic", "unknown"] {
+                assert!(words[format!("pl_tox_{code}")].is_string(), "{code}");
+            }
+        }
     }
 }

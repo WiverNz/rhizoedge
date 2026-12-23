@@ -10,7 +10,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rhizo_domain::preset::{MeasurementPreference, PlantPreset, ProvenancedValue, catalogue};
+use rhizo_domain::preset::{
+    MeasurementPreference, PlantPreset, ProvenancedValue, Toxicity, catalogue,
+};
 use serde::Deserialize;
 
 use super::ApiState;
@@ -66,6 +68,7 @@ fn summary_json(preset: &PlantPreset) -> serde_json::Value {
         "dose_class": preset.dose_class,
         "cooldown_class": preset.cooldown_class,
         "kinds": preset.measurements.iter().map(|m| m.kind.as_str()).collect::<Vec<_>>(),
+        "pets": preset.pets,
     })
 }
 
@@ -81,6 +84,7 @@ fn detail_json(preset: &PlantPreset) -> serde_json::Value {
                 "retrieved_at": preset.retrieved_at,
             }),
         );
+        object.insert("care".to_owned(), serde_json::json!(preset.care));
         object.insert(
             "measurements".to_owned(),
             serde_json::Value::Array(preset.measurements.iter().map(preference_json).collect()),
@@ -92,10 +96,44 @@ fn detail_json(preset: &PlantPreset) -> serde_json::Value {
 #[derive(Deserialize)]
 pub struct SearchQuery {
     q: Option<String>,
+    /// `cats`, `dogs` or `cats,dogs`: only entries a source lists as non-toxic
+    /// to each. Unknown toxicity is left out, never taken as safe.
+    safe_for: Option<String>,
+}
+
+/// Whether a source lists the entry as non-toxic to every animal asked for.
+fn safe_for(preset: &PlantPreset, animals: &str) -> Result<bool, String> {
+    let mut safe = true;
+    for animal in animals.split(',').map(str::trim).filter(|a| !a.is_empty()) {
+        let toxicity = match animal {
+            "cats" => preset.pets.cats,
+            "dogs" => preset.pets.dogs,
+            other => return Err(other.to_owned()),
+        };
+        safe &= toxicity == Toxicity::NonToxic;
+    }
+    Ok(safe)
 }
 
 pub async fn list(State(_): State<ApiState>, Query(query): Query<SearchQuery>) -> Response {
-    let found = catalogue::search(query.q.as_deref().unwrap_or(""));
+    let mut found = catalogue::search(query.q.as_deref().unwrap_or(""));
+    if let Some(animals) = query.safe_for.as_deref() {
+        let mut kept = Vec::new();
+        for preset in found {
+            match safe_for(preset, animals) {
+                Ok(true) => kept.push(preset),
+                Ok(false) => {}
+                Err(_) => {
+                    return error(
+                        StatusCode::BAD_REQUEST,
+                        "invalid_safe_for",
+                        "safe_for takes cats, dogs or both, separated by a comma",
+                    );
+                }
+            }
+        }
+        found = kept;
+    }
     Json(serde_json::json!({
         "catalogue_version": catalogue::catalogue().catalogue_version,
         "presets": found.iter().map(|p| summary_json(p)).collect::<Vec<_>>(),

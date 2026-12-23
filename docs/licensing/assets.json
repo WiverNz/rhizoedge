@@ -600,6 +600,52 @@
       }
     },
     {
+      "id": "plant-goeppertia-insignis",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Daderot",
+      "path": "ui/rhizo-ui/plants/goeppertia-insignis.jpg",
+      "sha256": "768bbb350e8e66bb95c3397aff63952913ed9ab20bc1706a2d19810acc6f6711",
+      "preset_id": "goeppertia-insignis",
+      "title": "Calathea lancifolia - Flora park - Cologne, Germany - DSC00688.jpg",
+      "species": "Goeppertia insignis",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Calathea_lancifolia_-_Flora_park_-_Cologne,_Germany_-_DSC00688.jpg",
+      "attribution": "\"Calathea lancifolia - Flora park - Cologne, Germany - DSC00688.jpg\" by Daderot, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-23",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG without camera data. Colours unchanged. The cropped part leaves out the garden's name label.",
+      "evidence": "docs/licensing/evidence/plant-goeppertia-insignis.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-23",
+        "basis": "The photographer uploaded the photo as own work and released it under CC0 1.0. One upload, camera data (Sony DSC-RX100M3) and the record of the account fit. No deletion request."
+      }
+    },
+    {
+      "id": "plant-fittonia-albivenis",
+      "kind": "plant_photo",
+      "origin": "third_party",
+      "distribution": "product",
+      "license": "CC0-1.0",
+      "author": "Daderot",
+      "path": "ui/rhizo-ui/plants/fittonia-albivenis.jpg",
+      "sha256": "7842abcb41978a003c8f8feef17420c8b6331746fd5a39ee4c04c7cf99c44a52",
+      "preset_id": "fittonia-albivenis",
+      "title": "Fittonia albivenis (Fittonia verschaffeltii var. argyroneura) - Shinjuku Gyo-en Greenhouse - Tokyo, Japan - DSC05768.jpg",
+      "species": "Fittonia albivenis",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Fittonia_albivenis_(Fittonia_verschaffeltii_var._argyroneura)_-_Shinjuku_Gyo-en_Greenhouse_-_Tokyo,_Japan_-_DSC05768.jpg",
+      "attribution": "\"Fittonia albivenis (Fittonia verschaffeltii var. argyroneura) - Shinjuku Gyo-en Greenhouse - Tokyo, Japan - DSC05768.jpg\" by Daderot, CC0 1.0, cropped and resized",
+      "retrieved": "2026-12-23",
+      "modifications": "Cropped to a square, scaled to 320 x 320 pixels and saved again as JPEG without camera data. Colours unchanged.",
+      "evidence": "docs/licensing/evidence/plant-fittonia-albivenis.json",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-23",
+        "basis": "The photographer uploaded the photo as own work and released it under CC0 1.0. One upload, camera data (Sony DSC-RX100M3) and the record of the account fit. No deletion request."
+      }
+    },
+    {
       "id": "logo",
       "kind": "logo",
       "origin": "generated",

@@ -197,7 +197,9 @@ pub fn detect_manual_watering(prev: &Sample, cur: &Sample, cfg: &DetectCfg)
 ### Preset endpoints (M5-017, M5-018)
 
 ```text
-GET  /presets                      list and search the embedded catalogue
+GET  /presets                      list and search the embedded catalogue;
+                                   `safe_for=cats`, `dogs` or `cats,dogs` keeps
+                                   only entries a source lists as non-toxic
 GET  /presets/{preset_id}          one entry, with provenance per value
 POST /plants                       optional `preset_id` prefills configuration
 POST /plants/{id}/apply-preset     apply to an existing plant; `overwrite`
@@ -269,6 +271,19 @@ holds by construction, since nothing on this path writes to `actuator_bindings`.
 Presets are most useful for exactly these plants.
 
 Each entry carries `source`, `source_ref`, `license`, and `retrieved_at`.
+
+Since 2026-12-23 an entry may also carry, each with its own source:
+
+- `care`: light, soil moisture and air humidity **in words** (`bright_indirect`,
+  `evenly_moist`, `high`), and a lowest air humidity where a source names one.
+  These are shown to the owner. They become no threshold, no schedule and no
+  lighting plan.
+- `pets`: `non_toxic`, `toxic` or `unknown` for cats and for dogs, with the
+  ASPCA entry, its link and the date of the check. `unknown` is the default and
+  is **never** treated as safe: the filter leaves it out.
+- `dose_class` and `cooldown_class` are optional. An entry whose sources give
+  neither keeps the plant's own dose and spacing. No soil moisture band is
+  written for a species whose sources give no figure.
 External catalogues such as Trefle or Perenual may be used as **import and
 research inputs** for building the curated data offline, with human review; they
 are never a runtime dependency, and their licences must be verified to permit

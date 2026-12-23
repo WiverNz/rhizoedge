@@ -94,6 +94,40 @@ pub fn validate(catalogue: &Catalogue) -> Result<(), CatalogueError> {
                 });
             }
         }
+        let pets = &preset.pets;
+        let filled = |v: Option<&String>| v.is_some_and(|v| !v.trim().is_empty());
+        if pets.claims()
+            && !(filled(pets.source_ref.as_ref())
+                && pets
+                    .source_url
+                    .as_ref()
+                    .is_some_and(|u| u.starts_with("https://"))
+                && filled(pets.checked_at.as_ref()))
+        {
+            return Err(CatalogueError::MissingProvenanceMetadata {
+                preset_id: preset.preset_id.clone(),
+                field: "pets",
+            });
+        }
+        let care = &preset.care;
+        let refs = [
+            care.light.as_ref().map(|c| &c.source_ref),
+            care.soil_moisture.as_ref().map(|c| &c.source_ref),
+            care.air_humidity.as_ref().map(|c| &c.source_ref),
+        ];
+        if refs.into_iter().flatten().any(|r| r.trim().is_empty())
+            || care.light.as_ref().is_some_and(|l| l.levels.is_empty())
+            || care
+                .air_humidity
+                .as_ref()
+                .and_then(|h| h.min_percent)
+                .is_some_and(|p| !(0.0..=100.0).contains(&p))
+        {
+            return Err(CatalogueError::MissingProvenanceMetadata {
+                preset_id: preset.preset_id.clone(),
+                field: "care",
+            });
+        }
         for preference in &preset.measurements {
             let kind = preference.kind.as_str().to_owned();
             if !preference.kind.is_known() {
@@ -349,6 +383,7 @@ mod tests {
             }
         }
         assert!(found.contains(&"cooldown_class".to_owned()));
+        assert!(found.contains(&"pets".to_owned()));
     }
 
     /// **No catalogue field names a Node, sensor, point, or capability.** A
@@ -416,6 +451,77 @@ mod tests {
         assert_eq!(search("").len(), list().len());
         assert!(get("monstera-deliciosa").is_some());
         assert_eq!(get("nothing-like-this"), None);
+    }
+
+    /// Old, common and other-language names find one entry each, and no
+    /// species is listed twice under another id.
+    #[test]
+    fn every_name_finds_one_species_and_none_is_listed_twice() {
+        for (query, id) in [
+            ("Green Lady", "nephrolepis-exaltata"),
+            ("нефролепис", "nephrolepis-exaltata"),
+            ("Calathea orbifolia", "calathea-orbifolia"),
+            ("калатея орбифолия", "calathea-orbifolia"),
+            ("Calathea lancifolia", "goeppertia-insignis"),
+            ("калатея лансифолия", "goeppertia-insignis"),
+            ("Klapperschlangenpflanze", "goeppertia-insignis"),
+            ("Fittonia verschaffeltii", "fittonia-albivenis"),
+            ("фиттония", "fittonia-albivenis"),
+            ("Silbernetzblatt", "fittonia-albivenis"),
+            ("planta mosaico", "fittonia-albivenis"),
+        ] {
+            let found: Vec<_> = search(query).iter().map(|p| p.preset_id.as_str()).collect();
+            assert_eq!(found, [id], "{query}");
+        }
+        let mut names: Vec<String> = list()
+            .iter()
+            .map(|p| p.scientific_name.to_lowercase())
+            .collect();
+        names.sort();
+        let all = names.len();
+        names.dedup();
+        assert_eq!(names.len(), all, "a species is listed twice");
+    }
+
+    /// Unknown is the default and never a claim of safety; a claim needs its
+    /// source.
+    #[test]
+    fn toxicity_is_unknown_unless_a_source_says_otherwise() {
+        use super::super::{Pets, Toxicity};
+        assert_eq!(Pets::default().cats, Toxicity::Unknown);
+        assert!(!Pets::default().claims());
+        for preset in list() {
+            if preset.pets.claims() {
+                assert!(
+                    preset
+                        .pets
+                        .source_url
+                        .as_deref()
+                        .is_some_and(|u| u.starts_with("https://www.aspca.org/")),
+                    "{}",
+                    preset.preset_id
+                );
+            }
+        }
+        let fittonia = get("fittonia-albivenis").unwrap();
+        assert_eq!(fittonia.pets.cats, Toxicity::NonToxic);
+        assert_eq!(
+            get("monstera-deliciosa").unwrap().pets.dogs,
+            Toxicity::Toxic
+        );
+        assert_eq!(get("ficus-lyrata").unwrap().pets.cats, Toxicity::Unknown);
+        // No source gives a dose or a spacing for these, so none is set.
+        assert!(fittonia.dose_class.is_none() && fittonia.cooldown_class.is_none());
+
+        let mut broken = catalogue().clone();
+        broken.presets[0].pets = Pets {
+            cats: Toxicity::NonToxic,
+            ..Pets::default()
+        };
+        assert!(matches!(
+            validate(&broken),
+            Err(CatalogueError::MissingProvenanceMetadata { field: "pets", .. })
+        ));
     }
 
     /// A malformed entry fails validation rather than shipping.
