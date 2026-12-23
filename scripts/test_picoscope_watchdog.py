@@ -17,9 +17,13 @@ pos=s.index("$result=[ordered]@{schema_version")
 def wp(p):return str(p) if os.name=='nt' else subprocess.check_output(['wslpath','-w',str(p)],text=True).strip()
 r={'result_file':wp(folder/'result.json'),'output_dir':wp(folder),'process_timeout_s':1}
 (folder/'request.json').write_text(json.dumps(r))
+# A cold Windows runner needs several seconds to start PowerShell and compile
+# the supervisor's C# support code. The property under test is that the worker
+# (which sleeps 30 s) is cut off by the supervisor's 1 s timeout, so the bound
+# stays well below 30 s rather than tight around the start-up time.
 start=time.monotonic()
-p=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',wp(folder/'supervisor-test.ps1'),'-RequestFile',wp(folder/'request.json')],capture_output=True,text=True,timeout=10)
+p=subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',wp(folder/'supervisor-test.ps1'),'-RequestFile',wp(folder/'request.json')],capture_output=True,text=True,timeout=60)
 result=json.loads(p.stdout)
 assert p.returncode==21 and result['exit_code']==21 and result['worker_exited'] is True, (p.returncode,result)
-assert time.monotonic()-start<8
+assert time.monotonic()-start<25, time.monotonic()-start
 print('Native supervisor: timeout -> exit 21, worker terminated; no device API called.')
