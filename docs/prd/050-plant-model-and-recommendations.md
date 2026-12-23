@@ -274,10 +274,15 @@ Each entry carries `source`, `source_ref`, `license`, and `retrieved_at`.
 
 Since 2026-12-23 an entry may also carry, each with its own source:
 
-- `care`: light, soil moisture and air humidity **in words** (`bright_indirect`,
-  `evenly_moist`, `high`), and a lowest air humidity where a source names one.
-  These are shown to the owner. They become no threshold, no schedule and no
-  lighting plan.
+- `care`: care recommendations as codes from `preset::vocabulary()`: light
+  (levels, direct sun, notes), watering (moisture, overwatering, drought),
+  air humidity, soil (texture, drainage, pH class or a cited pH range),
+  fertilizer, seasons, grow lights, and signs of too little or too much water
+  and light. Each block names its source. The interface shows them in four
+  languages under "Care recommendations", in the catalog and on the page of a
+  plant of that species. They are machine-readable on purpose, for a later
+  adaptive lighting and plant-diagnosis model; they set no threshold, schedule
+  or lighting plan.
 - `pets`: for cats and for dogs `non_toxic`, `mild`, `toxic`, `conflicting` or
   `unknown`, combined from the verdict of each listed source (ASPCA, NC State,
   Pet Poison Helpline, Merck Veterinary Manual), with the effects, the harmful

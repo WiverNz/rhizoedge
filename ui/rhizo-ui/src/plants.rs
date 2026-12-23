@@ -175,6 +175,81 @@ fn safe_badge(pets: &Pets) -> Option<impl IntoView + use<>> {
     Some(view! { <small class="badge good pets">{t(key)}</small> })
 }
 
+/// A compact numbered link to one source of the entry.
+fn cite(sources: &[Reference], id: &str, detail: Option<String>) -> Option<impl IntoView + use<>> {
+    let (n, s) = sources.iter().enumerate().find(|(_, s)| s.id == id)?;
+    let title = detail.map_or_else(|| s.name.clone(), |d| format!("{}: {d}", s.name));
+    Some(view! {
+        <sup class="cite"><a href=s.url.clone() target="_blank" rel="noopener noreferrer" title=bounded(&title)>{format!("[{}]", n + 1)}</a></sup>
+    })
+}
+
+/// The id of the first source used for something.
+fn source_for(sources: &[Reference], what: &str) -> String {
+    sources
+        .iter()
+        .find(|s| s.used_for.iter().any(|u| u == what))
+        .map(|s| s.id.clone())
+        .unwrap_or_default()
+}
+
+/// Everything the catalog knows of a species: conditions, care, pets, sources.
+/// `titled`: the care list gets its own heading; off where the section has it.
+fn care_view(s: &Species, titled: bool) -> impl IntoView + use<> {
+    let sources = s.sources.clone();
+    let temperature = source_for(&sources, "temperature");
+    let climate = s.climate().into_iter().map(|(kind, band, range, detail)| view! {
+        <li>{kind}", "{t(band)}": "<b>{range}</b>{cite(&sources, &temperature, Some(detail))}</li>
+    }).collect::<Vec<_>>();
+    let care = s
+        .care
+        .rows()
+        .into_iter()
+        .map(|(what, text, source)| {
+            view! {
+                <li>{t(what)}": "{text}{cite(&sources, &source, None)}</li>
+            }
+        })
+        .collect::<Vec<_>>();
+    let list = sources.iter().enumerate().map(|(n, src)| {
+        let what = src.used_for.iter().map(|u| coded("pl_used", u)).collect::<Vec<_>>().join(", ");
+        view! { <li>{format!("[{}] ", n + 1)}<a href=src.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&src.name)}</a>" "<small class="muted">{what}", "{src.checked_at.clone()}</small></li> }
+    }).collect::<Vec<_>>();
+    view! {
+        {(!climate.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{climate}</ul> })}
+        {(!care.is_empty()).then(|| view! { {titled.then(|| view! { <h3>{t("pl_care")}</h3> })}<ul class="care">{care}</ul> })}
+        {pets_view(&s.pets)}
+        {(!list.is_empty()).then(|| view! { <h3>{t("pl_sources")}</h3><ol class="sources">{list}</ol> })}
+    }
+}
+
+/// The recommendations for the species of a plant, where it is in the catalog.
+#[component]
+fn CareRecommendations(preset: Memo<Option<String>>) -> impl IntoView {
+    let about = RwSignal::new(None::<Species>);
+    Effect::new(move |_| {
+        let Some(id) = preset.get() else {
+            about.set(None);
+            return;
+        };
+        spawn_local(async move {
+            let found = get_path::<Species>(&format!("/presets/{}", encode(&id)), 8000).await;
+            let _ = about.try_set(found.ok());
+        });
+    });
+    move || {
+        about.get().map(|s| {
+            view! {
+                <section class="panel block care-advice">
+                    <h2>{t("pl_care")}</h2>
+                    {care_view(&s, false)}
+                    <p class="note">{t("pl_care_note")}</p>
+                </section>
+            }
+        })
+    }
+}
+
 /// Cats and dogs: the verdict, what it does, which parts, and each source.
 fn pets_view(pets: &Pets) -> impl IntoView + use<> {
     let list = |codes: &[String], prefix: &str| {
@@ -188,10 +263,8 @@ fn pets_view(pets: &Pets) -> impl IntoView + use<> {
     let parts = (!pets.parts.is_empty()).then(|| list(&pets.parts, "pl_part"));
     let principle = pets.principle.clone();
     let sources = pets.sources.iter().map(|s| view! {
-        <li><a href=s.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&s.name)}</a>
-            " "<small class="muted" lang="en">{bounded(&s.entry)}</small>": "
-            {t("pl_cats")}" "{coded("pl_tox", &s.cats)}", "{t("pl_dogs")}" "{coded("pl_tox", &s.dogs)}
-            " "<small class="muted">{s.checked_at.clone()}</small></li>
+        <li><a href=s.url.clone() target="_blank" rel="noopener noreferrer" lang="en" title=bounded(&s.entry)>{bounded(&s.name)}</a>": "
+            {t("pl_cats")}" "{coded("pl_tox", &s.cats)}", "{t("pl_dogs")}" "{coded("pl_tox", &s.dogs)}</li>
     }).collect::<Vec<_>>();
     view! {
         <h3>{t("pl_pets")}</h3>
@@ -308,24 +381,7 @@ pub fn NewPlant(ctx: Ctx) -> impl IntoView {
                 <div>
                     <p><b>{bounded(preset.name(current()))}</b>" "<i>{bounded(&preset.scientific_name)}</i></p>
                     {(!other.is_empty()).then(|| view! { <p class="muted">{t("pl_other_names")}": "<span lang="en">{other.join(", ")}</span></p> })}
-                    {move || about.get().map(|s| {
-                        let rows = s.climate().into_iter().map(|(kind, band, range, source)| view! {
-                            <li>{kind}", "{t(band)}": "<b>{range}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
-                        }).collect::<Vec<_>>();
-                        let sources = s.sources.iter().map(|src| {
-                            let what = src.used_for.iter().map(|u| coded("pl_used", u)).collect::<Vec<_>>().join(", ");
-                            view! { <li><a href=src.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&src.name)}</a>": "{what}" "<small class="muted">{src.checked_at.clone()}</small></li> }
-                        }).collect::<Vec<_>>();
-                        let care = s.care.rows().into_iter().map(|(what, text, source)| view! {
-                            <li>{t(what)}": "<b>{text}</b>" "<small class="muted" lang="en">{bounded(&source)}</small></li>
-                        }).collect::<Vec<_>>();
-                        view! {
-                            {(!rows.is_empty()).then(|| view! { <h3>{t("pl_climate")}</h3><ul>{rows}</ul> })}
-                            {(!care.is_empty()).then(|| view! { <h3>{t("pl_care")}</h3><ul>{care}</ul> })}
-                            {(!sources.is_empty()).then(|| view! { <h3>{t("pl_sources")}</h3><ul>{sources}</ul> })}
-                        }
-                    })}
-                    {pets_view(&preset.pets)}
+                    {move || about.get().map(|s| care_view(&s, true))}
                     <p class="note">{t("pl_no_advice")}</p>
                 </div>
             })
@@ -833,6 +889,7 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
                     </Show>
                 </p>
             </section>
+            <CareRecommendations preset/>
             <crate::owner::PlantExtras id=id.get_value() ctx/>
             <Bindings live nodes base=base.get_value()/>
             <section class="panel block reference">

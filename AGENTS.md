@@ -168,6 +168,18 @@ owner and their own species are separate and never touched by catalog changes.
   `conflicting` never do. A genus entry (`Calathea spp.`, `Ficus spp`) or an old
   name may be used and is written as such. Name the effects, the parts and the
   substance where a source does. Say "non-toxic", never "safe".
+- **Completeness.** Every entry has `care.light` and `care.soil`, and as far
+  as a source gives them: `watering` (moisture, drying out, overwatering),
+  `air_humidity`, temperature bounds, soil texture, drainage and pH,
+  `fertilizer`, `seasons`, `grow_lights` and `signs` (too little or too much
+  water and light, dry air). A block no source supports is left out, never
+  filled with a guess. Each block names its source by the `id` of an entry in
+  `sources` whose `used_for` includes `care`.
+- **Codes, not prose.** Care is written as codes from `preset::vocabulary()`.
+  A new code is added there and translated in all four locales of the
+  interface before it is used; the domain and interface tests refuse an
+  unknown or untranslated code. This keeps entries alike and lets a lighting
+  or diagnosis model read them.
 - **Applying.** A catalog change affects only plants that the owner sets up
   from the catalog afterwards. Never rewrite the settings of existing plants
   (M5-018: an entry is applied once and never re-derived).

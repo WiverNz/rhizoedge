@@ -875,7 +875,9 @@ mod tests {
             moisture["target_low"]["provenance"], "rhizo_default",
             "an interpretation must not be presented as a measured fact"
         );
-        let ph = detail["measurements"]
+        // Only a figure a source states is kept: tomato has one.
+        let (_, tomato) = api.get("/api/v1/presets/solanum-lycopersicum").await;
+        let ph = tomato["measurements"]
             .as_array()
             .unwrap()
             .iter()
@@ -955,7 +957,7 @@ mod tests {
         );
         assert_eq!(
             applied["skipped_unbound_kinds"],
-            serde_json::json!(["ambient_temperature", "soil_ph"]),
+            serde_json::json!(["ambient_temperature"]),
             "a preset kind with no binding creates no policy row and is reported"
         );
         assert_eq!(applied["auto_watering_enabled"], false);

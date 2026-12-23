@@ -260,18 +260,232 @@ pub struct PlantPreset {
     pub sources: Vec<Source>,
 }
 
-/// The care a source describes, without numbers that no source gave.
+/// Care recommendations, each block from one source of the entry.
+///
+/// Everything is a code from [`vocabulary`], so the interface can say it in
+/// every language and a later lighting or diagnosis model can read it. A block
+/// or a code no source supports is left out. Nothing here becomes a threshold,
+/// a schedule or a lighting plan by itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Care {
     /// Light.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub light: Option<LightNeed>,
-    /// Soil moisture, in words.
+    /// Watering.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub soil_moisture: Option<SoilMoistureNeed>,
-    /// Air humidity, in words and where a source gives it, a lowest figure.
+    pub watering: Option<Watering>,
+    /// Air humidity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub air_humidity: Option<AirHumidityNeed>,
+    /// Soil, drainage and pH.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soil: Option<Soil>,
+    /// Fertilizer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fertilizer: Option<Notes>,
+    /// What changes with the seasons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seasons: Option<Notes>,
+    /// Growing under lamps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grow_lights: Option<Notes>,
+    /// What too little or too much water or light looks like.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signs: Option<Signs>,
+}
+
+impl Care {
+    /// The id of the source of every block that is present.
+    #[must_use]
+    pub fn source_ids(&self) -> Vec<&str> {
+        [
+            self.light.as_ref().map(|b| b.source.as_str()),
+            self.watering.as_ref().map(|b| b.source.as_str()),
+            self.air_humidity.as_ref().map(|b| b.source.as_str()),
+            self.soil.as_ref().map(|b| b.source.as_str()),
+            self.fertilizer.as_ref().map(|b| b.source.as_str()),
+            self.seasons.as_ref().map(|b| b.source.as_str()),
+            self.grow_lights.as_ref().map(|b| b.source.as_str()),
+            self.signs.as_ref().map(|b| b.source.as_str()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// Every code used, with the group of [`vocabulary`] it belongs to.
+    #[must_use]
+    pub fn codes<'a>(&'a self) -> Vec<(&'static str, &'a str)> {
+        let mut out: Vec<(&'static str, &'a str)> = Vec::new();
+        let mut add = |group: &'static str, codes: &'a [String]| {
+            out.extend(codes.iter().map(|c| (group, c.as_str())));
+        };
+        if let Some(l) = &self.light {
+            add("light_notes", &l.notes);
+        }
+        if let Some(w) = &self.watering {
+            add("watering_notes", &w.notes);
+        }
+        if let Some(s) = &self.soil {
+            add("soil_textures", &s.textures);
+            add("soil_drainage", &s.drainage);
+            add("soil_ph_classes", &s.ph_classes);
+            add("soil_notes", &s.notes);
+        }
+        if let Some(f) = &self.fertilizer {
+            add("fertilizer", &f.notes);
+        }
+        if let Some(s) = &self.seasons {
+            add("seasons", &s.notes);
+        }
+        if let Some(g) = &self.grow_lights {
+            add("grow_lights", &g.notes);
+        }
+        if let Some(s) = &self.signs {
+            for list in [
+                &s.underwatering,
+                &s.overwatering,
+                &s.low_light,
+                &s.high_light,
+                &s.low_humidity,
+                &s.other,
+            ] {
+                add("signs", list);
+            }
+        }
+        out
+    }
+}
+
+/// The codes each group may use. A new code is added here, translated in the
+/// interface, and only then used in the catalog.
+#[must_use]
+pub const fn vocabulary() -> &'static [(&'static str, &'static [&'static str])] {
+    &[
+        (
+            "light_notes",
+            &[
+                "tolerates_low_light",
+                "variegated_needs_more_light",
+                "avoid_afternoon_sun",
+                "shelter_from_wind",
+            ],
+        ),
+        (
+            "watering_notes",
+            &[
+                "soak_then_top_third_dry",
+                "not_severely_dry",
+                "avoid_tap_water",
+                "water_from_below",
+                "avoid_wetting_leaves",
+                "short_roots_water_often",
+                "plenty_in_growing_season",
+                "even_watering_for_fruit",
+            ],
+        ),
+        (
+            "soil_textures",
+            &[
+                "organic_rich",
+                "loam",
+                "sand",
+                "clay",
+                "rocky",
+                "peaty",
+                "succulent_mix",
+                "soil_based_mix",
+            ],
+        ),
+        (
+            "soil_drainage",
+            &[
+                "good",
+                "moist",
+                "occasionally_dry",
+                "occasionally_wet",
+                "sharp",
+                "no_heavy_clay",
+            ],
+        ),
+        ("soil_ph_classes", &["acid", "neutral", "alkaline"]),
+        (
+            "soil_notes",
+            &[
+                "clay_pot_with_holes",
+                "large_pot_slightly_pot_bound",
+                "dislikes_root_disturbance",
+                "shallow_roots_small_pot",
+            ],
+        ),
+        (
+            "fertilizer",
+            &[
+                "monthly_growing_season",
+                "every_other_month_not_winter",
+                "quarter_strength_flush",
+                "low_controlled_release_spring_to_fall",
+                "once_or_twice_a_year",
+                "not_too_much",
+                "not_too_much_nitrogen",
+                "small_regular_nitrogen",
+            ],
+        ),
+        (
+            "seasons",
+            &[
+                "reduce_water_winter",
+                "water_monthly_winter",
+                "water_every_one_two_months_winter",
+                "reduce_fertilizer_winter",
+                "dormant_winter",
+                "outdoors_summer",
+                "indoors_when_cold",
+                "repot_spring",
+                "repot_late_winter",
+                "plant_after_frost",
+                "pinch_tips_and_flower_buds",
+                "cut_back_after_flowering",
+                "prune_late_winter",
+                "stop_deadheading_late_summer",
+                "hard_to_overwinter_indoors",
+                "remove_first_year_flowers",
+                "replace_every_three_four_years",
+            ],
+        ),
+        (
+            "grow_lights",
+            &["grows_under_fluorescent", "short_days_for_plantlets"],
+        ),
+        (
+            "signs",
+            &[
+                "wilting",
+                "leaf_curl",
+                "brown_tips",
+                "leaf_drop",
+                "yellow_leaves",
+                "root_rot",
+                "black_leaf_edges",
+                "fading_color",
+                "variegation_loss",
+                "leaf_scorch",
+                "brown_spots",
+                "shriveled_leaves",
+                "withering",
+                "spider_mites",
+                "powdery_mildew",
+                "leaf_discoloration",
+                "blossom_end_rot",
+                "fruit_splitting",
+                "leafy_growth_little_fruit",
+                "few_plantlets",
+                "brown_tips_tap_water",
+                "brown_tips_overfeeding",
+                "leaf_drop_cold_drafts",
+            ],
+        ),
+    ]
 }
 
 /// How much light, by a source.
@@ -282,8 +496,11 @@ pub struct LightNeed {
     /// What the source says of direct sun, where it says anything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direct_sun: Option<DirectSun>,
-    /// What said it.
-    pub source_ref: String,
+    /// Further codes from `light_notes`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// The id of the entry's source.
+    pub source: String,
 }
 
 /// A light level.
@@ -314,13 +531,22 @@ pub enum DirectSun {
     Wanted,
 }
 
-/// Soil moisture in words.
+/// Watering.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SoilMoistureNeed {
-    /// How moist.
+pub struct Watering {
+    /// How moist the soil should stay.
     pub level: SoilMoistureLevel,
-    /// What said it.
-    pub source_ref: String,
+    /// The source warns against overwatering.
+    #[serde(default)]
+    pub overwatering_sensitive: bool,
+    /// The source calls it drought tolerant.
+    #[serde(default)]
+    pub drought_tolerant: bool,
+    /// Further codes from `watering_notes`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// The id of the entry's source.
+    pub source: String,
 }
 
 /// How moist the soil should stay.
@@ -333,6 +559,8 @@ pub enum SoilMoistureLevel {
     EvenlyMoist,
     /// Let the top dry between waterings.
     DryBetween,
+    /// Let it dry out completely between waterings.
+    DryCompletely,
 }
 
 /// Air humidity.
@@ -343,8 +571,8 @@ pub struct AirHumidityNeed {
     /// The lowest relative humidity a source names, in percent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_percent: Option<f64>,
-    /// What said it.
-    pub source_ref: String,
+    /// The id of the entry's source.
+    pub source: String,
 }
 
 /// How humid the air should be.
@@ -357,6 +585,65 @@ pub enum AirHumidityLevel {
     Medium,
     /// Dry air is fine.
     Low,
+}
+
+/// Soil.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Soil {
+    /// Codes from `soil_textures`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<String>,
+    /// Codes from `soil_drainage`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub drainage: Vec<String>,
+    /// Codes from `soil_ph_classes`, as the source classes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ph_classes: Vec<String>,
+    /// The lowest preferred pH, where a source gives a figure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ph_low: Option<f64>,
+    /// The highest preferred pH, where a source gives a figure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ph_high: Option<f64>,
+    /// Codes from `soil_notes`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// The id of the entry's source.
+    pub source: String,
+}
+
+/// A list of codes from one source.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Notes {
+    /// The codes.
+    pub notes: Vec<String>,
+    /// The id of the entry's source.
+    pub source: String,
+}
+
+/// Signs a source names, by their cause. Codes from `signs`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Signs {
+    /// Too little water.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub underwatering: Vec<String>,
+    /// Too much water.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overwatering: Vec<String>,
+    /// Too little light.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub low_light: Vec<String>,
+    /// Too much light or direct sun.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub high_light: Vec<String>,
+    /// Dry air.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub low_humidity: Vec<String>,
+    /// Other causes the source names, such as tap water or drafts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other: Vec<String>,
+    /// The id of the entry's source.
+    pub source: String,
 }
 
 /// Toxicity to one kind of animal.
@@ -489,6 +776,8 @@ pub struct Pets {
 /// One source of an entry's recommendations.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Source {
+    /// Short id that care blocks refer to, e.g. `ncsu`.
+    pub id: String,
     /// Its name.
     pub name: String,
     /// Where it is.
