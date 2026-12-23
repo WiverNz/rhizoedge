@@ -201,16 +201,14 @@ fn care_view(s: &Species, titled: bool) -> impl IntoView + use<> {
     let climate = s.climate().into_iter().map(|(kind, band, range, detail)| view! {
         <li>{kind}", "{t(band)}": "<b>{range}</b>{cite(&sources, &temperature, Some(detail))}</li>
     }).collect::<Vec<_>>();
-    let care = s
-        .care
-        .rows()
-        .into_iter()
-        .map(|(what, text, source)| {
-            view! {
-                <li>{t(what)}": "{text}{cite(&sources, &source, None)}</li>
-            }
-        })
-        .collect::<Vec<_>>();
+    let care = s.advice().into_iter().map(|(what, lines)| {
+        let many = lines.len() > 1;
+        let lines = lines.into_iter().map(|(text, source, setting)| {
+            let place = (setting != "indoor").then(|| view! { <small class="badge">{coded("pl_setting", &setting)}</small>" " });
+            view! { <span class="advice">{place}{text}{cite(&sources, &source, None)}</span> }
+        }).collect::<Vec<_>>();
+        view! { <li class:several=many>{t(what)}": "{lines}</li> }
+    }).collect::<Vec<_>>();
     let list = sources.iter().enumerate().map(|(n, src)| {
         let what = src.used_for.iter().map(|u| coded("pl_used", u)).collect::<Vec<_>>().join(", ");
         view! { <li>{format!("[{}] ", n + 1)}<a href=src.url.clone() target="_blank" rel="noopener noreferrer" lang="en">{bounded(&src.name)}</a>" "<small class="muted">{what}", "{src.checked_at.clone()}</small></li> }
@@ -244,6 +242,7 @@ fn CareRecommendations(preset: Memo<Option<String>>) -> impl IntoView {
                     <h2>{t("pl_care")}</h2>
                     {care_view(&s, false)}
                     <p class="note">{t("pl_care_note")}</p>
+                    <p class="note">{t("pl_signs_note")}</p>
                 </section>
             }
         })

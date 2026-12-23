@@ -157,49 +157,74 @@ pub struct Species {
     pub provenance: Provenance,
     pub measurements: Vec<Preference>,
     #[serde(default)]
-    pub care: Care,
+    pub care: Vec<Care>,
     #[serde(default)]
     pub sources: Vec<Reference>,
     #[serde(default)]
     pub pets: Pets,
+    #[serde(default)]
+    pub light_scales: Vec<LightScale>,
 }
-/// Care recommendations: codes from the catalog's vocabulary, each block
-/// with the id of its source.
-#[derive(Clone, PartialEq, Deserialize, Default)]
+/// What one source recommends for one setting: codes from the catalog's
+/// vocabulary and figures the source states.
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Care {
+    pub source: String,
+    pub setting: String,
     pub light: Option<Light>,
     pub watering: Option<Watering>,
     pub air_humidity: Option<Air>,
+    pub temperature: Option<Temperature>,
     pub soil: Option<Soil>,
-    pub fertilizer: Option<Notes>,
-    pub seasons: Option<Notes>,
-    pub grow_lights: Option<Notes>,
+    #[serde(default)]
+    pub fertilizer: Vec<String>,
+    #[serde(default)]
+    pub seasons: Vec<String>,
+    #[serde(default)]
+    pub grow_lights: Vec<String>,
     pub signs: Option<Signs>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Light {
+    #[serde(default)]
     pub levels: Vec<String>,
     pub direct_sun: Option<String>,
+    pub min_direct_sun_hours: Option<f64>,
+    pub category: Option<String>,
+    pub dli: Option<Dli>,
     #[serde(default)]
     pub notes: Vec<String>,
-    pub source: String,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Dli {
+    pub acceptable: Option<[f64; 2]>,
+    pub good: Option<[f64; 2]>,
+    pub high_from: Option<f64>,
+    pub high_to: Option<f64>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Watering {
-    pub level: String,
+    pub level: Option<String>,
     #[serde(default)]
     pub overwatering_sensitive: bool,
     #[serde(default)]
     pub drought_tolerant: bool,
     #[serde(default)]
     pub notes: Vec<String>,
-    pub source: String,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Air {
     pub level: String,
     pub min_percent: Option<f64>,
-    pub source: String,
+}
+#[derive(Clone, PartialEq, Deserialize, Default)]
+pub struct Temperature {
+    pub optimal_low: Option<f64>,
+    pub optimal_high: Option<f64>,
+    pub tolerated_low: Option<f64>,
+    pub tolerated_high: Option<f64>,
+    pub critical_low: Option<f64>,
+    pub night_min: Option<f64>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Soil {
@@ -213,14 +238,8 @@ pub struct Soil {
     pub ph_high: Option<f64>,
     #[serde(default)]
     pub notes: Vec<String>,
-    pub source: String,
 }
-#[derive(Clone, PartialEq, Deserialize)]
-pub struct Notes {
-    pub notes: Vec<String>,
-    pub source: String,
-}
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Deserialize, Default)]
 pub struct Signs {
     #[serde(default)]
     pub underwatering: Vec<String>,
@@ -233,8 +252,24 @@ pub struct Signs {
     #[serde(default)]
     pub low_humidity: Vec<String>,
     #[serde(default)]
+    pub high_humidity: Vec<String>,
+    #[serde(default)]
     pub other: Vec<String>,
-    pub source: String,
+}
+/// A source's light scale, so a category reads as a figure.
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct LightScale {
+    pub id: String,
+    pub categories: Vec<LightCategory>,
+    pub max_light_hours: Option<f64>,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct LightCategory {
+    pub code: String,
+    pub ppfd_low: Option<f64>,
+    pub ppfd_high: Option<f64>,
+    pub fc_low: Option<f64>,
+    pub fc_high: Option<f64>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Provenance {
@@ -285,63 +320,135 @@ impl Preset {
     }
 }
 
+/// A figure as the interface writes numbers.
+fn num(v: f64) -> String {
+    crate::i18n::decimal(v.to_string())
+}
+fn range(low: Option<f64>, high: Option<f64>, unit: &str) -> Option<String> {
+    use crate::i18n::t;
+    match (low, high) {
+        (Some(l), Some(h)) if (l - h).abs() < f64::EPSILON => Some(format!("{} {unit}", num(l))),
+        (Some(l), Some(h)) => Some(format!("{} - {} {unit}", num(l), num(h))),
+        (Some(l), None) => Some(format!("{} {} {unit}", t("pl_from_word"), num(l))),
+        (None, Some(h)) => Some(format!("{} {} {unit}", t("pl_up_to_word"), num(h))),
+        (None, None) => None,
+    }
+}
+
 impl Care {
-    /// (heading key, in words, source id) for each recommendation a source
-    /// gave, in a fixed order.
-    pub fn rows(&self) -> Vec<(&'static str, String, String)> {
+    /// (topic key, in words) for each thing this source recommends. The
+    /// scales give a light category its figures.
+    pub fn rows(&self, scales: &[LightScale]) -> Vec<(&'static str, String)> {
         use crate::i18n::{coded, t};
-        let words = |codes: &[String], prefix: &str| {
-            codes.iter().map(|c| coded(prefix, c)).collect::<Vec<_>>()
-        };
+        let words = |codes: &[String]| codes.iter().map(|c| coded("pl_c", c)).collect::<Vec<_>>();
         let mut rows = Vec::new();
-        let mut push = |key: &'static str, parts: Vec<String>, source: &str| {
+        let mut push = |key: &'static str, parts: Vec<String>| {
             if !parts.is_empty() {
-                rows.push((key, parts.join(", "), source.to_owned()));
+                rows.push((key, parts.join(", ")));
             }
         };
         if let Some(l) = &self.light {
-            let mut parts = words(&l.levels, "pl_light");
+            let mut parts: Vec<String> = l.levels.iter().map(|v| coded("pl_light", v)).collect();
             parts.extend(l.direct_sun.iter().map(|v| coded("pl_sun", v)));
-            parts.extend(words(&l.notes, "pl_c"));
-            push("pl_light", parts, &l.source);
+            parts.extend(
+                l.min_direct_sun_hours
+                    .map(|h| crate::i18n::message("pl_sun_hours", &[&num(h)])),
+            );
+            parts.extend(words(&l.notes));
+            if let Some(code) = &l.category {
+                let scale = scales.iter().find(|s| s.id == self.source);
+                let cat = scale.and_then(|s| s.categories.iter().find(|c| &c.code == code));
+                let mut text = coded("pl_lcat", code);
+                if let Some(c) = cat {
+                    let figures: Vec<String> = [
+                        range(c.ppfd_low, c.ppfd_high, "µmol/m²/s"),
+                        range(c.fc_low, c.fc_high, t("pl_fc")),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                    if !figures.is_empty() {
+                        text = format!("{text} ({})", figures.join("; "));
+                    }
+                }
+                if let Some(h) = scale.and_then(|s| s.max_light_hours) {
+                    text = format!(
+                        "{text}, {}",
+                        crate::i18n::message("pl_max_hours", &[&num(h)])
+                    );
+                }
+                parts.push(text);
+            }
+            push("pl_light", parts);
+            if let Some(d) = &l.dli {
+                let unit = t("pl_dli_unit");
+                let parts: Vec<String> = [
+                    d.acceptable
+                        .and_then(|r| range(Some(r[0]), Some(r[1]), unit))
+                        .map(|r| format!("{} {r}", t("pl_dli_acceptable"))),
+                    d.good
+                        .and_then(|r| range(Some(r[0]), Some(r[1]), unit))
+                        .map(|r| format!("{} {r}", t("pl_dli_good"))),
+                    range(d.high_from, d.high_to, unit)
+                        .map(|r| format!("{} {r}", t("pl_dli_high"))),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                push("pl_dli", parts);
+            }
         }
         if let Some(w) = &self.watering {
-            let mut parts = vec![coded("pl_soil", &w.level)];
+            let mut parts: Vec<String> = w.level.iter().map(|l| coded("pl_soil", l)).collect();
             if w.overwatering_sensitive {
                 parts.push(t("pl_c_overwatering_sensitive").into());
             }
             if w.drought_tolerant {
                 parts.push(t("pl_c_drought_tolerant").into());
             }
-            parts.extend(words(&w.notes, "pl_c"));
-            push("pl_watering_care", parts, &w.source);
+            parts.extend(words(&w.notes));
+            push("pl_watering_care", parts);
         }
         if let Some(a) = &self.air_humidity {
             let mut parts = vec![coded("pl_air", &a.level)];
             parts.extend(a.min_percent.map(|p| format!("{} {p} %", t("pl_air_min"))));
-            push("pl_air", parts, &a.source);
+            push("pl_air", parts);
+        }
+        if let Some(tm) = &self.temperature {
+            let parts: Vec<String> = [
+                range(tm.optimal_low, tm.optimal_high, "°C")
+                    .map(|r| format!("{} {r}", t("pl_optimal"))),
+                range(tm.tolerated_low, tm.tolerated_high, "°C")
+                    .map(|r| format!("{} {r}", t("pl_tolerated"))),
+                tm.critical_low.map(|v| {
+                    format!(
+                        "{} {}",
+                        t("pl_critical"),
+                        msg!("pl_t_below", format!("{} °C", num(v)))
+                    )
+                }),
+                tm.night_min
+                    .map(|v| format!("{} {} °C", t("pl_night_min"), num(v))),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            push("pl_temperature", parts);
         }
         if let Some(s) = &self.soil {
-            let mut parts = words(&s.textures, "pl_c");
-            parts.extend(words(&s.drainage, "pl_c"));
+            let mut parts = words(&s.textures);
+            parts.extend(words(&s.drainage));
             if let (Some(l), Some(h)) = (s.ph_low, s.ph_high) {
-                let n = |v: f64| crate::i18n::decimal(v.to_string());
-                parts.push(format!("pH {} - {}", n(l), n(h)));
+                parts.push(format!("pH {} - {}", num(l), num(h)));
             } else if !s.ph_classes.is_empty() {
-                parts.push(format!("pH: {}", words(&s.ph_classes, "pl_c").join(" / ")));
+                parts.push(format!("pH: {}", words(&s.ph_classes).join(" / ")));
             }
-            parts.extend(words(&s.notes, "pl_c"));
-            push("pl_soil", parts, &s.source);
+            parts.extend(words(&s.notes));
+            push("pl_soil", parts);
         }
-        for (key, block) in [
-            ("pl_fertilizer", &self.fertilizer),
-            ("pl_seasons", &self.seasons),
-            ("pl_grow_lights", &self.grow_lights),
-        ] {
-            if let Some(b) = block {
-                push(key, words(&b.notes, "pl_c"), &b.source);
-            }
-        }
+        push("pl_fertilizer", words(&self.fertilizer));
+        push("pl_seasons", words(&self.seasons));
+        push("pl_grow_lights", words(&self.grow_lights));
         if let Some(g) = &self.signs {
             for (key, list) in [
                 ("pl_signs_underwatering", &g.underwatering),
@@ -349,12 +456,52 @@ impl Care {
                 ("pl_signs_low_light", &g.low_light),
                 ("pl_signs_high_light", &g.high_light),
                 ("pl_signs_low_humidity", &g.low_humidity),
+                ("pl_signs_high_humidity", &g.high_humidity),
                 ("pl_signs_other", &g.other),
             ] {
-                push(key, words(list, "pl_c"), &g.source);
+                push(key, words(list));
             }
         }
         rows
+    }
+}
+
+/// The order topics are shown in.
+pub const TOPICS: [&str; 15] = [
+    "pl_light",
+    "pl_dli",
+    "pl_grow_lights",
+    "pl_watering_care",
+    "pl_air",
+    "pl_temperature",
+    "pl_soil",
+    "pl_fertilizer",
+    "pl_seasons",
+    "pl_signs_underwatering",
+    "pl_signs_overwatering",
+    "pl_signs_low_light",
+    "pl_signs_high_light",
+    "pl_signs_low_humidity",
+    "pl_signs_high_humidity",
+];
+
+impl Species {
+    /// Every recommendation by topic, each with its source id and setting,
+    /// so two sources that disagree stand side by side.
+    pub fn advice(&self) -> Vec<(&'static str, Vec<(String, String, String)>)> {
+        let mut topics: Vec<(&'static str, Vec<(String, String, String)>)> = Vec::new();
+        for care in &self.care {
+            for (key, text) in care.rows(&self.light_scales) {
+                let line = (text, care.source.clone(), care.setting.clone());
+                match topics.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, lines)) => lines.push(line),
+                    None => topics.push((key, vec![line])),
+                }
+            }
+        }
+        let rank = |k: &str| TOPICS.iter().position(|t| *t == k).unwrap_or(TOPICS.len());
+        topics.sort_by_key(|(k, _)| rank(k));
+        topics
     }
 }
 
@@ -628,56 +775,72 @@ mod tests {
         .collect();
         let entries = catalog["presets"].as_array().unwrap();
         assert!(entries.len() >= 24);
+        let scales = catalog["light_scales"].clone();
         for entry in entries {
             let species: Species = serde_json::from_value(json!({
                 "provenance": {"source": "s", "source_ref": "r"},
                 "measurements": [],
-                "care": entry["care"], "sources": entry["sources"], "pets": entry["pets"]
+                "care": entry["care"], "sources": entry["sources"], "pets": entry["pets"],
+                "light_scales": scales
             }))
             .unwrap();
-            let rows = species.care.rows();
-            assert!(rows.len() >= 2, "{}", entry["preset_id"]);
-            for (key, text, source) in &rows {
-                assert!(
-                    !text.contains('_'),
-                    "{}: untranslated {text}",
-                    entry["preset_id"]
-                );
-                assert!(species.sources.iter().any(|s| &s.id == source), "{source}");
+            let advice = species.advice();
+            assert!(advice.len() >= 2, "{}", entry["preset_id"]);
+            for (key, lines) in &advice {
                 for words in &locales {
                     assert!(words[*key].is_string(), "{key}");
                 }
-            }
-            let mut codes = Vec::new();
-            let care = &entry["care"];
-            for (block, prefix) in [
-                ("light", "pl_c"),
-                ("watering", "pl_c"),
-                ("soil", "pl_c"),
-                ("fertilizer", "pl_c"),
-                ("seasons", "pl_c"),
-                ("grow_lights", "pl_c"),
-                ("signs", "pl_c"),
-            ] {
-                if let Some(obj) = care[block].as_object() {
-                    for (field, v) in obj {
-                        if let Some(list) = v.as_array().filter(|_| field != "levels") {
-                            codes.extend(
-                                list.iter()
-                                    .filter_map(Value::as_str)
-                                    .map(|c| format!("{prefix}_{c}")),
-                            );
-                        }
+                for (text, source, setting) in lines {
+                    assert!(
+                        !text.contains('_'),
+                        "{}: untranslated {text}",
+                        entry["preset_id"]
+                    );
+                    assert!(species.sources.iter().any(|s| &s.id == source), "{source}");
+                    for words in &locales {
+                        assert!(
+                            words[format!("pl_setting_{setting}")].is_string(),
+                            "{setting}"
+                        );
                     }
                 }
             }
-            for (block, prefix) in [("light", "pl_light")] {
-                for level in care[block]["levels"].as_array().into_iter().flatten() {
-                    codes.push(format!("{prefix}_{}", level.as_str().unwrap()));
+            // Every code, in every language.
+            let mut codes = Vec::new();
+            for care in entry["care"].as_array().unwrap() {
+                for block in ["light", "watering", "soil", "signs"] {
+                    for (field, v) in care[block].as_object().into_iter().flatten() {
+                        if field == "levels" {
+                            continue;
+                        }
+                        codes.extend(
+                            v.as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(Value::as_str)
+                                .map(|c| format!("pl_c_{c}")),
+                        );
+                    }
                 }
-            }
-            if let Some(level) = care["watering"]["level"].as_str() {
-                codes.push(format!("pl_soil_{level}"));
+                for block in ["fertilizer", "seasons", "grow_lights"] {
+                    codes.extend(
+                        care[block]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_str)
+                            .map(|c| format!("pl_c_{c}")),
+                    );
+                }
+                for level in care["light"]["levels"].as_array().into_iter().flatten() {
+                    codes.push(format!("pl_light_{}", level.as_str().unwrap()));
+                }
+                if let Some(c) = care["light"]["category"].as_str() {
+                    codes.push(format!("pl_lcat_{c}"));
+                }
+                if let Some(level) = care["watering"]["level"].as_str() {
+                    codes.push(format!("pl_soil_{level}"));
+                }
             }
             for code in codes {
                 for words in &locales {
@@ -685,6 +848,28 @@ mod tests {
                 }
             }
         }
+        // Two sources on one topic both stand, and a light category reads as a figure.
+        let pothos = entries
+            .iter()
+            .find(|e| e["preset_id"] == "epipremnum-aureum")
+            .unwrap();
+        let species: Species = serde_json::from_value(json!({
+            "provenance": {"source": "s", "source_ref": "r"}, "measurements": [],
+            "care": pothos["care"], "sources": pothos["sources"], "light_scales": catalog["light_scales"]
+        }))
+        .unwrap();
+        let advice = species.advice();
+        let watering = advice
+            .iter()
+            .find(|(k, _)| *k == "pl_watering_care")
+            .unwrap();
+        assert!(watering.1.len() >= 2, "both sources on watering");
+        let light = advice.iter().find(|(k, _)| *k == "pl_light").unwrap();
+        assert!(
+            light.1.iter().any(|(text, _, _)| text.contains("50 - 150")),
+            "{:?}",
+            light.1
+        );
         for file in [
             include_str!("locales/en.json"),
             include_str!("locales/ru.json"),

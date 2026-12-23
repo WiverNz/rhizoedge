@@ -919,7 +919,27 @@ mod tests {
 
         let (_, detail) = api.get("/api/v1/presets/goeppertia-insignis").await;
         assert_eq!(detail["pets"]["cats"], "non_toxic");
-        assert_eq!(detail["care"]["air_humidity"]["level"], "high");
+        assert_eq!(detail["care"][0]["air_humidity"]["level"], "high");
+        assert!(
+            detail["light_scales"]
+                .as_array()
+                .is_some_and(|s| s.iter().any(|s| s["id"] == "umn") || s.is_empty())
+        );
+        let (_, peace) = api.get("/api/v1/presets/spathiphyllum-wallisii").await;
+        let scales = peace["light_scales"].as_array().unwrap();
+        assert!(
+            scales
+                .iter()
+                .any(|s| s["id"] == "umn" && s["categories"][0]["ppfd_low"] == 50.0)
+        );
+        let dli = peace["care"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["source"] == "purdue")
+            .unwrap();
+        assert_eq!(dli["setting"], "greenhouse");
+        assert_eq!(dli["light"]["dli"]["high_from"], 6.0);
         assert!(detail["dose_class"].is_null(), "no source gives one");
         assert!(detail["sources"].as_array().unwrap().len() >= 2);
         assert_eq!(

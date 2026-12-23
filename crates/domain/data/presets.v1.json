@@ -1,5 +1,10 @@
 {
   "catalogue_version": 1,
+  "light_scales": [
+    {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "categories": [{"code": "low", "ppfd_low": 50.0, "ppfd_high": 150.0, "fc_low": 50.0, "fc_high": 250.0}, {"code": "medium", "ppfd_low": 150.0, "ppfd_high": 250.0, "fc_low": 250.0, "fc_high": 1000.0}, {"code": "high", "ppfd_low": 250.0, "ppfd_high": 450.0, "fc_low": 1000.0}]},
+    {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "categories": [{"code": "low", "fc_low": 75.0, "fc_high": 75.0}, {"code": "medium", "fc_low": 150.0, "fc_high": 150.0}, {"code": "high", "fc_low": 300.0, "fc_high": 300.0}, {"code": "direct", "fc_low": 1500.0, "fc_high": 1500.0}], "max_light_hours": 16.0},
+    {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "categories": [{"code": "low", "fc_low": 25.0, "fc_high": 100.0}, {"code": "medium_bright", "fc_low": 100.0, "fc_high": 500.0}, {"code": "high", "fc_low": 500.0, "fc_high": 1000.0}, {"code": "direct", "fc_low": 1000.0}], "max_light_hours": 16.0}
+  ],
   "presets": [
     {
       "preset_id": "monstera-deliciosa",
@@ -16,7 +21,9 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/monstera-deliciosa/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/swiss-cheese-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b605", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["leaves", "stems", "roots", "flowers", "fruits", "seeds", "bark"], "principle": "needle-like insoluble calcium oxalate crystals",
         "sources": [
@@ -24,13 +31,11 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Monstera deliciosa", "url": "https://plants.ces.ncsu.edu/plants/monstera-deliciosa/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Monstera deliciosa, insoluble calcium oxalates", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["medium_indirect"], "direct_sun": "avoid", "notes": ["variegated_needs_more_light"], "source": "ncsu"},
-        "watering": {"level": "dry_between", "notes": ["soak_then_top_third_dry"], "source": "ncsu"},
-        "air_humidity": {"level": "high", "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"], "source": "ncsu"},
-        "seasons": {"notes": ["repot_spring"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["medium_indirect"], "direct_sun": "avoid", "notes": ["variegated_needs_more_light"]}, "watering": {"level": "dry_between", "notes": ["soak_then_top_third_dry"]}, "air_humidity": {"level": "high"}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"]}, "seasons": ["repot_spring"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid"}, "watering": {"level": "dry_between", "notes": ["regular_in_growing_season"]}, "air_humidity": {"level": "high"}, "soil": {"textures": ["peaty", "soil_based_mix"]}, "seasons": ["reduce_water_winter"]},
+        {"source": "umn", "setting": "indoor", "light": {"category": "medium"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"aroid guidance to let the upper root zone dry, read as volumetric water content"},
@@ -59,7 +64,10 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ficus-lyrata/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
         {"id": "pph", "name": "Pet Poison Helpline", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=282753", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "mild", "dogs": "mild", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["sap", "leaves", "stems", "bark", "roots", "flowers", "fruits"], "principle": "insoluble calcium oxalates (NC State); furocoumarins, psoralens and ficin in the sap (Merck)",
         "sources": [
@@ -67,14 +75,12 @@
           {"name": "Pet Poison Helpline", "entry": "Rubber Tree Plant: Ficus species plants", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Ficus spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["avoid_afternoon_sun"], "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "source": "ncsu"},
-        "air_humidity": {"level": "medium", "source": "ncsu"},
-        "soil": {"textures": ["loam", "sand"], "drainage": ["good", "moist"], "ph_classes": ["acid"], "source": "ncsu"},
-        "seasons": {"notes": ["outdoors_summer", "indoors_when_cold"], "source": "ncsu"},
-        "signs": {"underwatering": ["leaf_drop"], "overwatering": ["leaf_drop"], "high_light": ["leaf_scorch"], "other": ["brown_spots"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["avoid_afternoon_sun"]}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true}, "air_humidity": {"level": "medium"}, "soil": {"textures": ["loam", "sand"], "drainage": ["good", "moist"], "ph_classes": ["acid"]}, "signs": {"underwatering": ["leaf_drop"], "overwatering": ["leaf_drop"], "high_light": ["leaf_scorch"], "other": ["brown_spots"]}, "seasons": ["outdoors_summer", "indoors_when_cold"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["avoid_afternoon_sun"]}, "watering": {"overwatering_sensitive": true, "notes": ["regular_in_growing_season"]}, "soil": {"textures": ["soil_based_mix"]}, "seasons": ["reduce_water_winter"]},
+        {"source": "umn", "setting": "indoor", "light": {"category": "medium"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "medium"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance to water when the top few centimetres are dry, read as volumetric water content"},
@@ -102,21 +108,24 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ficus-elastica/", "checked_at": "2026-12-23", "used_for": ["temperature", "care"]},
         {"id": "pph", "name": "Pet Poison Helpline", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b597", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "mild", "dogs": "mild", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["sap", "leaves", "stems"], "principle": "furocoumarins, psoralens and ficin in the sap (Merck)",
         "sources": [
           {"name": "Pet Poison Helpline", "entry": "Rubber Tree Plant, Ficus elastica", "url": "https://www.petpoisonhelpline.com/poison/rubber-tree-plant/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Ficus spp: rubber tree", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["tolerates_low_light", "avoid_afternoon_sun"], "source": "ncsu"},
-        "watering": {"level": "dry_between", "overwatering_sensitive": true, "source": "ncsu"},
-        "air_humidity": {"level": "medium", "source": "ncsu"},
-        "soil": {"textures": ["soil_based_mix"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"], "source": "ncsu"},
-        "seasons": {"notes": ["dormant_winter", "reduce_water_winter"], "source": "ncsu"},
-        "signs": {"overwatering": ["leaf_drop"], "other": ["leaf_drop_cold_drafts"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["tolerates_low_light", "avoid_afternoon_sun"]}, "watering": {"level": "dry_between", "overwatering_sensitive": true}, "air_humidity": {"level": "medium"}, "soil": {"textures": ["soil_based_mix"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"]}, "signs": {"overwatering": ["leaf_drop"], "other": ["leaf_drop_cold_drafts"]}, "seasons": ["dormant_winter", "reduce_water_winter"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["avoid_afternoon_sun"]}, "watering": {"overwatering_sensitive": true, "notes": ["regular_in_growing_season"]}, "soil": {"textures": ["soil_based_mix"]}, "seasons": ["reduce_water_winter"]},
+        {"source": "umn", "setting": "indoor", "light": {"category": "medium"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "medium"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "medium_bright"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"guidance to let the surface dry between waterings, read as volumetric water content"},
@@ -144,7 +153,10 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/golden-pothos", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b594", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal", "skin_irritation"], "parts": ["whole_plant"], "principle": "calcium oxalate crystals",
         "sources": [
@@ -152,14 +164,12 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Epipremnum aureum", "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "Merck Veterinary Manual", "entry": "Epipremnum aureum", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect"], "notes": ["tolerates_low_light"], "source": "ncsu"},
-        "watering": {"level": "dry_between", "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "occasionally_dry"], "source": "ncsu"},
-        "fertilizer": {"notes": ["every_other_month_not_winter"], "source": "ncsu"},
-        "seasons": {"notes": ["dormant_winter"], "source": "ncsu"},
-        "signs": {"overwatering": ["root_rot", "black_leaf_edges"], "low_light": ["variegation_loss"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect"], "notes": ["tolerates_low_light"]}, "watering": {"level": "dry_between"}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "occasionally_dry"]}, "signs": {"overwatering": ["root_rot", "black_leaf_edges"], "low_light": ["variegation_loss"]}, "fertilizer": ["every_other_month_not_winter"], "seasons": ["dormant_winter"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "morning_only", "notes": ["avoid_afternoon_sun"]}, "watering": {"level": "evenly_moist"}, "soil": {"textures": ["peaty"]}, "seasons": ["reduce_water_winter"], "signs": {"overwatering": ["root_rot"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "medium"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":26.0,"derived_from":"a forgiving vine that tolerates drying, read as volumetric water content"},
@@ -185,7 +195,12 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/snake-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "rhs_sansevieria", "name": "RHS: How to grow sansevierias", "url": "https://www.rhs.org.uk/plants/sansevieria/growing-guide", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_outdoors", "name": "RHS: Moving houseplants outdoors for summer", "url": "https://www.rhs.org.uk/plants/types/houseplants/moving-houseplants-outdoors", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "hemolysis"], "parts": ["leaves", "flowers", "stems", "roots", "sap", "fruits"], "principle": "saponins",
         "sources": [
@@ -193,14 +208,14 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Dracaena trifasciata", "url": "https://plants.ces.ncsu.edu/plants/dracaena-trifasciata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Sansevieria spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["partial_shade"], "notes": ["tolerates_low_light"], "source": "ncsu"},
-        "watering": {"level": "dry_between", "overwatering_sensitive": true, "source": "ncsu"},
-        "air_humidity": {"level": "low", "source": "ncsu"},
-        "soil": {"textures": ["loam", "sand"], "drainage": ["good"], "ph_classes": ["neutral", "alkaline"], "source": "ncsu"},
-        "seasons": {"notes": ["water_every_one_two_months_winter"], "source": "ncsu"},
-        "signs": {"overwatering": ["root_rot"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["partial_shade"], "notes": ["tolerates_low_light"]}, "watering": {"level": "dry_between", "overwatering_sensitive": true}, "air_humidity": {"level": "low"}, "soil": {"textures": ["loam", "sand"], "drainage": ["good"], "ph_classes": ["neutral", "alkaline"]}, "signs": {"overwatering": ["root_rot"]}, "seasons": ["water_every_one_two_months_winter"]},
+        {"source": "rhs_sansevieria", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "notes": ["tolerates_low_light", "avoid_midday_sun_summer"]}, "temperature": {"optimal_low": 15.0, "optimal_high": 24.0}, "watering": {"overwatering_sensitive": true, "drought_tolerant": true}, "soil": {"textures": ["succulent_mix"], "drainage": ["good"], "notes": ["pot_with_drainage_holes"]}, "seasons": ["outdoors_summer", "indoors_when_cold"], "signs": {"overwatering": ["root_rot"], "high_light": ["leaf_scorch"]}},
+        {"source": "rhs_outdoors", "setting": "outdoor", "temperature": {"night_min": 13.0}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "low"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":12.0,"derived_from":"succulent guidance to water only when the mix is thoroughly dry"},
@@ -228,7 +243,13 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/spathiphyllum/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/peace-lily", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b568", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_outdoors", "name": "RHS: Moving houseplants outdoors for summer", "url": "https://www.rhs.org.uk/plants/types/houseplants/moving-houseplants-outdoors", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["oral_irritation", "drooling", "gastrointestinal"], "parts": ["leaves"], "principle": "calcium oxalate crystals",
         "sources": [
@@ -236,14 +257,15 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Spathiphyllum wallisii", "url": "https://plants.ces.ncsu.edu/plants/spathiphyllum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "Merck Veterinary Manual", "entry": "Spathiphyllum spp, insoluble calcium oxalates", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["partial_shade", "shade"], "direct_sun": "avoid", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "notes": ["water_from_below"], "source": "ncsu"},
-        "soil": {"textures": ["organic_rich"], "drainage": ["good", "moist"], "ph_classes": ["acid"], "notes": ["large_pot_slightly_pot_bound"], "source": "ncsu"},
-        "fertilizer": {"notes": ["quarter_strength_flush"], "source": "ncsu"},
-        "seasons": {"notes": ["repot_late_winter"], "source": "ncsu"},
-        "signs": {"underwatering": ["brown_tips"], "high_light": ["brown_tips"], "low_humidity": ["brown_tips"], "other": ["brown_tips_overfeeding"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["partial_shade", "shade"], "direct_sun": "avoid"}, "watering": {"level": "evenly_moist", "notes": ["water_from_below"]}, "soil": {"textures": ["organic_rich"], "drainage": ["good", "moist"], "ph_classes": ["acid"], "notes": ["large_pot_slightly_pot_bound"]}, "signs": {"underwatering": ["brown_tips"], "high_light": ["brown_tips"], "low_humidity": ["brown_tips"], "other": ["brown_tips_overfeeding"]}, "fertilizer": ["quarter_strength_flush"], "seasons": ["repot_late_winter"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"]}, "watering": {"level": "evenly_moist", "notes": ["dry_between_not_wilting", "avoid_tap_water", "water_from_below"]}, "temperature": {"optimal_low": 20.0, "optimal_high": 29.4, "tolerated_low": 12.8, "critical_low": 4.4}, "soil": {"notes": ["large_pot_slightly_pot_bound"]}, "fertilizer": ["quarter_strength"], "seasons": ["repot_late_winter"], "signs": {"other": ["brown_tips_overfeeding"]}},
+        {"source": "rhs_outdoors", "setting": "outdoor", "temperature": {"night_min": 13.0}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [2.0, 2.0], "good": [4.0, 4.0], "high_from": 6.0, "high_to": 10.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":35.0,"derived_from":"guidance to keep the mix consistently moist, read as volumetric water content"},
@@ -274,7 +296,10 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/spider-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b547", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "conflicting", "dogs": "non_toxic", "effects": ["gastrointestinal", "drooling"], "parts": ["leaves"],
         "sources": [
@@ -282,16 +307,12 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Chlorophytum comosum", "url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "Merck Veterinary Manual", "entry": "Chlorophytum spp: signs reported in cats", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "unknown"}
         ]},
-      "care": {
-        "light": {"levels": ["medium_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"], "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "drought_tolerant": true, "notes": ["avoid_tap_water"], "source": "ncsu"},
-        "air_humidity": {"level": "medium", "source": "ncsu"},
-        "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"], "source": "ncsu"},
-        "fertilizer": {"notes": ["not_too_much"], "source": "ncsu"},
-        "seasons": {"notes": ["reduce_water_winter"], "source": "ncsu"},
-        "grow_lights": {"notes": ["short_days_for_plantlets"], "source": "ncsu"},
-        "signs": {"other": ["brown_tips_tap_water", "few_plantlets"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["medium_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"]}, "watering": {"level": "evenly_moist", "drought_tolerant": true, "notes": ["avoid_tap_water"]}, "air_humidity": {"level": "medium"}, "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"]}, "signs": {"other": ["brown_tips_tap_water", "few_plantlets"]}, "fertilizer": ["not_too_much"], "seasons": ["reduce_water_winter"], "grow_lights": ["short_days_for_plantlets"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid"}, "watering": {"level": "evenly_moist"}, "temperature": {"optimal_low": 12.8, "optimal_high": 21.1, "tolerated_low": 7.2}, "fertilizer": ["not_too_much"], "grow_lights": ["short_days_for_plantlets"], "signs": {"underwatering": ["brown_tips"], "overwatering": ["root_rot"], "high_light": ["leaf_scorch"], "low_humidity": ["brown_tips"], "other": ["brown_tips_tap_water", "few_plantlets"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "medium"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "medium"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":28.0,"derived_from":"guidance to let the surface dry, tolerant of both extremes"},
@@ -319,7 +340,12 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/dracaena-marginata/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/madagascar-dragon-tree", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "rhs_dracaena", "name": "RHS: How to grow dracaena", "url": "https://www.rhs.org.uk/plants/dracaena/how-to-grow-dracaena", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "lethargy", "skin_irritation"], "parts": ["leaves", "stems", "roots", "sap", "flowers", "fruits"], "principle": "saponins, alkaloids and resin",
         "sources": [
@@ -327,13 +353,14 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Dracaena marginata", "url": "https://plants.ces.ncsu.edu/plants/dracaena-marginata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Dracaena spp", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect"], "source": "ncsu"},
-        "watering": {"level": "dry_between", "drought_tolerant": true, "notes": ["not_severely_dry", "avoid_tap_water"], "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral"], "source": "ncsu"},
-        "fertilizer": {"notes": ["low_controlled_release_spring_to_fall"], "source": "ncsu"},
-        "signs": {"other": ["leaf_discoloration"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect"]}, "watering": {"level": "dry_between", "drought_tolerant": true, "notes": ["not_severely_dry", "avoid_tap_water"]}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral"]}, "signs": {"other": ["leaf_discoloration"]}, "fertilizer": ["low_controlled_release_spring_to_fall"]},
+        {"source": "rhs_dracaena", "setting": "indoor", "light": {"levels": ["bright_indirect"], "notes": ["avoid_midday_sun_summer"]}, "temperature": {"optimal_low": 18.0, "optimal_high": 30.0}, "air_humidity": {"level": "high"}, "watering": {"level": "dry_between", "overwatering_sensitive": true, "notes": ["water_when_top_dry", "avoid_tap_water"]}, "soil": {"textures": ["ericaceous_mix"], "drainage": ["good"], "ph_classes": ["acid"]}, "fertilizer": ["feed_april_to_october", "not_too_much"], "seasons": ["repot_spring"], "signs": {"overwatering": ["root_rot"], "high_light": ["leaf_scorch"], "other": ["brown_tips_tap_water"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "medium"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "medium_bright"}},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [4.0, 4.0], "good": [6.0, 6.0], "high_from": 8.0, "high_to": 14.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":20.0,"derived_from":"guidance to let the upper half of the mix dry, read as volumetric water content"},
@@ -357,21 +384,21 @@
       "dose_class": "light",
       "cooldown_class": "infrequent",
       "sources": [
-        {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]}
+        {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=d179", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "parts": ["leaves"], "principle": "calcium oxalate",
         "sources": [
           {"name": "NC State Extension Plant Toolbox", "entry": "Zamioculcas zamiifolia", "url": "https://plants.ces.ncsu.edu/plants/zamioculcas-zamiifolia/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"], "source": "ncsu"},
-        "watering": {"level": "dry_completely", "overwatering_sensitive": true, "drought_tolerant": true, "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "sand"], "drainage": ["good"], "source": "ncsu"},
-        "fertilizer": {"notes": ["once_or_twice_a_year"], "source": "ncsu"},
-        "seasons": {"notes": ["water_monthly_winter", "indoors_when_cold"], "source": "ncsu"},
-        "grow_lights": {"notes": ["grows_under_fluorescent"], "source": "ncsu"},
-        "signs": {"high_light": ["leaf_scorch"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"]}, "watering": {"level": "dry_completely", "overwatering_sensitive": true, "drought_tolerant": true}, "soil": {"textures": ["organic_rich", "sand"], "drainage": ["good"]}, "signs": {"high_light": ["leaf_scorch"]}, "fertilizer": ["once_or_twice_a_year"], "seasons": ["water_monthly_winter", "indoors_when_cold"], "grow_lights": ["grows_under_fluorescent"]},
+        {"source": "mobot", "setting": "outdoor", "light": {"levels": ["bright_indirect", "partial_shade", "shade"], "direct_sun": "morning_only"}, "watering": {"level": "dry_between", "overwatering_sensitive": true, "notes": ["regular_in_growing_season"]}, "temperature": {"tolerated_low": 15.6}, "seasons": ["indoors_when_cold"]},
+        {"source": "umn", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "low"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":12.0,"derived_from":"rhizomatous storage organs make thorough drying normal"},
@@ -398,21 +425,20 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "rhs_calathea", "name": "RHS: How to grow calatheas (the genus)", "url": "https://www.rhs.org.uk/plants/calathea/growing-guide", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_outdoors", "name": "RHS: Moving houseplants outdoors for summer", "url": "https://www.rhs.org.uk/plants/types/houseplants/moving-houseplants-outdoors", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Calathea, Calathea spp. (the genus before Goeppertia)", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Goeppertia orbifolia", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-orbifolia/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "avoid", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "notes": ["avoid_tap_water", "avoid_wetting_leaves"], "source": "ncsu"},
-        "air_humidity": {"level": "high", "min_percent": 60.0, "source": "ncsu"},
-        "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"], "source": "ncsu"},
-        "fertilizer": {"notes": ["monthly_growing_season"], "source": "ncsu"},
-        "signs": {"underwatering": ["leaf_curl"], "overwatering": ["root_rot"], "low_light": ["fading_color"], "high_light": ["leaf_scorch"], "low_humidity": ["brown_tips", "leaf_curl"], "other": ["brown_tips_tap_water"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "avoid"}, "watering": {"level": "evenly_moist", "notes": ["avoid_tap_water", "avoid_wetting_leaves"]}, "air_humidity": {"level": "high", "min_percent": 60.0}, "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"]}, "signs": {"underwatering": ["leaf_curl"], "overwatering": ["root_rot"], "low_light": ["fading_color"], "high_light": ["leaf_scorch"], "low_humidity": ["brown_tips", "leaf_curl"], "other": ["brown_tips_tap_water"]}, "fertilizer": ["monthly_growing_season"]},
+        {"source": "rhs_calathea", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid"}, "grow_lights": ["grow_lights_if_too_dark"], "temperature": {"optimal_low": 16.0, "optimal_high": 21.0}, "air_humidity": {"level": "high"}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["avoid_tap_water"]}, "soil": {"drainage": ["good", "moist"]}, "fertilizer": ["slow_release_at_repotting"], "seasons": ["brighter_spot_in_winter", "winter_let_surface_dry"], "signs": {"overwatering": ["oedema"]}},
+        {"source": "rhs_outdoors", "setting": "outdoor", "temperature": {"night_min": 15.0}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":35.0,"derived_from":"guidance to keep the mix evenly moist and never dry out"},
@@ -440,21 +466,22 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=285753", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Boston Fern, Nephrolepis exalta bostoniensis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/boston-fern", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Nephrolepis exaltata", "url": "https://plants.ces.ncsu.edu/plants/nephrolepis-exaltata/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect"], "source": "ncsu"},
-        "watering": {"level": "never_dry", "source": "ncsu"},
-        "air_humidity": {"level": "high", "source": "ncsu"},
-        "soil": {"textures": ["loam"], "drainage": ["good"], "source": "ncsu"},
-        "seasons": {"notes": ["dormant_winter", "reduce_water_winter"], "source": "ncsu"},
-        "signs": {"overwatering": ["root_rot"], "low_humidity": ["spider_mites"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect"]}, "watering": {"level": "never_dry"}, "air_humidity": {"level": "high"}, "soil": {"textures": ["loam"], "drainage": ["good"]}, "signs": {"overwatering": ["root_rot"], "low_humidity": ["spider_mites"]}, "seasons": ["dormant_winter", "reduce_water_winter"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid", "notes": ["tolerates_low_light"]}, "watering": {"level": "never_dry"}, "air_humidity": {"level": "high"}, "soil": {"textures": ["peaty", "soil_based_mix"]}, "fertilizer": ["weak_monthly_spring_to_early_fall"], "seasons": ["reduce_water_slightly_winter"], "signs": {"underwatering": ["frond_drop"], "low_humidity": ["brown_tips"]}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "low"}},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [4.0, 4.0], "good": [6.0, 6.0], "high_from": 8.0, "high_to": 14.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":38.0,"derived_from":"fern guidance to never let the rootball dry out"},
@@ -483,7 +510,9 @@
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/aloe-vera/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
         {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/aloe", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "skin_irritation"], "parts": ["leaves", "sap"], "principle": "anthraquinone glycosides in the latex",
         "sources": [
@@ -491,13 +520,11 @@
           {"name": "NC State Extension Plant Toolbox", "entry": "Aloe vera", "url": "https://plants.ces.ncsu.edu/plants/aloe-vera/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"},
           {"name": "Merck Veterinary Manual", "entry": "Aloe barbadensis", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "dry_completely", "overwatering_sensitive": true, "source": "ncsu"},
-        "soil": {"textures": ["succulent_mix", "loam", "sand"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"], "notes": ["clay_pot_with_holes"], "source": "ncsu"},
-        "seasons": {"notes": ["reduce_water_winter", "outdoors_summer"], "source": "ncsu"},
-        "signs": {"overwatering": ["root_rot"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "dry_completely", "overwatering_sensitive": true}, "soil": {"textures": ["succulent_mix", "loam", "sand"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"], "notes": ["clay_pot_with_holes"]}, "signs": {"overwatering": ["root_rot"]}, "seasons": ["reduce_water_winter", "outdoors_summer"]},
+        {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":10.0,"derived_from":"succulent guidance to water deeply then let the mix dry completely"},
@@ -522,18 +549,20 @@
       "cooldown_class": "infrequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Hens and Chickens, Echeveria elegans", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/hens-and-chickens", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Echeveria elegans", "url": "https://plants.ces.ncsu.edu/plants/echeveria-elegans/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "dry_between", "overwatering_sensitive": true, "source": "ncsu"},
-        "soil": {"textures": ["loam", "sand", "rocky"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "dry_between", "overwatering_sensitive": true}, "soil": {"textures": ["loam", "sand", "rocky"], "drainage": ["good", "occasionally_dry"], "ph_classes": ["acid", "neutral", "alkaline"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":8.0,"derived_from":"rosette succulent guidance to keep the mix nearly dry"},
@@ -558,19 +587,22 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/ocimum-basilicum/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=a689", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_sunlight", "name": "RHS: Light-loving houseplants", "url": "https://www.rhs.org.uk/shows-events/rhs-urban-show/houseplant-profiles/houseplants-for-sunlight", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Basil, Ocimum basilicum", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/basil", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Ocimum basilicum", "url": "https://plants.ces.ncsu.edu/plants/ocimum-basilicum/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "source": "ncsu"},
-        "soil": {"drainage": ["good", "moist"], "source": "ncsu"},
-        "seasons": {"notes": ["plant_after_frost", "pinch_tips_and_flower_buds"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "soil": {"drainage": ["good", "moist"]}, "seasons": ["plant_after_frost", "pinch_tips_and_flower_buds"]},
+        {"source": "mobot", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "soil": {"textures": ["organic_rich"], "drainage": ["good"]}, "seasons": ["plant_after_frost", "pinch_tips_and_flower_buds"]},
+        {"source": "rhs_sunlight", "setting": "indoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "min_direct_sun_hours": 6.0}, "grow_lights": ["grow_lights_if_too_dark"], "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["water_when_top_dry"]}, "temperature": {"optimal_low": 21.0, "optimal_high": 27.0, "night_min": 10.0}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "high"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"herb guidance to keep the mix evenly moist in active growth"},
@@ -602,12 +634,9 @@
           {"name": "ASPCA Animal Poison Control", "entry": "Mint, Mentha sp. (the genus)", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/mint", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Mentha spicata", "url": "https://plants.ces.ncsu.edu/plants/mentha-spicata/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"], "source": "ncsu"},
-        "seasons": {"notes": ["cut_back_after_flowering"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good", "moist"], "ph_classes": ["neutral"]}, "seasons": ["cut_back_after_flowering"]}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":36.0,"derived_from":"a riparian herb that wants consistently damp ground"},
@@ -632,20 +661,18 @@
       "cooldown_class": "infrequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/salvia-rosmarinus/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b968", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Rosemary, Rosmarinus officinalis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rosemary", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Salvia rosmarinus", "url": "https://plants.ces.ncsu.edu/plants/salvia-rosmarinus/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "dry_between", "overwatering_sensitive": true, "drought_tolerant": true, "source": "ncsu"},
-        "soil": {"textures": ["loam", "rocky"], "drainage": ["good", "no_heavy_clay"], "ph_classes": ["acid"], "source": "ncsu"},
-        "seasons": {"notes": ["hard_to_overwinter_indoors", "cut_back_after_flowering"], "source": "ncsu"},
-        "signs": {"other": ["powdery_mildew"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "dry_between", "overwatering_sensitive": true, "drought_tolerant": true}, "soil": {"textures": ["loam", "rocky"], "drainage": ["good", "no_heavy_clay"], "ph_classes": ["acid"]}, "signs": {"other": ["powdery_mildew"]}, "seasons": ["hard_to_overwinter_indoors", "cut_back_after_flowering"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "min_direct_sun_hours": 6.0}, "grow_lights": ["grow_lights_if_under_6h_sun"], "watering": {"level": "dry_between", "overwatering_sensitive": true, "notes": ["water_when_top_dry"]}, "soil": {"drainage": ["good", "no_heavy_clay"], "ph_classes": ["acid"], "notes": ["clay_pot_best"]}, "seasons": ["overwinter_indoors_sunny_cool"], "signs": {"overwatering": ["root_rot"], "high_humidity": ["powdery_mildew"]}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":18.0,"derived_from":"mediterranean sub-shrub guidance for sharply drained, dryish soil"},
@@ -670,21 +697,20 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=a104", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "drooling", "dilated_pupils", "cardiac_respiratory"], "parts": ["leaves", "stems"], "principle": "tomatine and solanine",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Tomato Plant, Lycopersicon spp.", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/tomato-plant", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Solanum lycopersicum", "url": "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "notes": ["even_watering_for_fruit"], "source": "ncsu"},
-        "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"], "ph_low": 5.8, "ph_high": 6.8, "source": "ncsu"},
-        "fertilizer": {"notes": ["not_too_much_nitrogen"], "source": "ncsu"},
-        "seasons": {"notes": ["plant_after_frost"], "source": "ncsu"},
-        "signs": {"other": ["blossom_end_rot", "fruit_splitting", "leafy_growth_little_fruit"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "notes": ["even_watering_for_fruit"]}, "soil": {"textures": ["loam"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"], "ph_low": 5.8, "ph_high": 6.8}, "signs": {"other": ["blossom_end_rot", "fruit_splitting", "leafy_growth_little_fruit"]}, "fertilizer": ["not_too_much_nitrogen"], "seasons": ["plant_after_frost"]},
+        {"source": "mobot", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "notes": ["regular_in_growing_season"]}, "soil": {"textures": ["organic_rich", "loam"], "drainage": ["good"]}, "seasons": ["plant_after_frost"], "signs": {"other": ["blossom_end_rot"]}},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [10.0, 12.0], "good": [14.0, 20.0], "high_from": 22.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"guidance to keep moisture steady, since swings cause blossom end rot and splitting"},
@@ -715,18 +741,19 @@
       "cooldown_class": "frequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/capsicum-annuum/", "checked_at": "2026-12-23", "used_for": ["care"]},
-        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "merck", "name": "Merck Veterinary Manual", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=a685", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "mild", "dogs": "mild", "effects": ["gastrointestinal", "oral_irritation"], "parts": ["fruits", "leaves"], "principle": "capsaicinoids in the ripe fruit; solanine and scopoletin in the leaves",
         "sources": [
           {"name": "Merck Veterinary Manual", "entry": "Capsicum annuum", "url": "https://www.merckvetmanual.com/toxicology/poisonous-plants/houseplants-and-ornamentals-toxic-to-animals", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "drought_tolerant": true, "source": "ncsu"},
-        "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral", "alkaline"], "notes": ["dislikes_root_disturbance"], "source": "ncsu"},
-        "seasons": {"notes": ["plant_after_frost"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "drought_tolerant": true}, "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral", "alkaline"], "notes": ["dislikes_root_disturbance"]}, "seasons": ["plant_after_frost"]},
+        {"source": "mobot", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist"}, "temperature": {"night_min": 12.8}, "soil": {"textures": ["organic_rich"], "drainage": ["good"], "notes": ["dislikes_root_disturbance"]}, "seasons": ["plant_after_frost"]},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [10.0, 12.0], "good": [14.0, 20.0], "high_from": 22.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance for steady moisture with slight drying between waterings"},
@@ -758,12 +785,9 @@
           {"name": "ASPCA Animal Poison Control", "entry": "Strawberry, Fragaria spp.", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/strawberry", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Fragaria x ananassa", "url": "https://plants.ces.ncsu.edu/plants/fragaria-x-ananassa/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "notes": ["short_roots_water_often"], "source": "ncsu"},
-        "soil": {"textures": ["organic_rich", "loam", "clay"], "drainage": ["good", "moist"], "source": "ncsu"},
-        "seasons": {"notes": ["remove_first_year_flowers", "replace_every_three_four_years"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun", "partial_shade"], "direct_sun": "wanted"}, "watering": {"level": "evenly_moist", "notes": ["short_roots_water_often"]}, "soil": {"textures": ["organic_rich", "loam", "clay"], "drainage": ["good", "moist"]}, "seasons": ["remove_first_year_flowers", "replace_every_three_four_years"]}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":32.0,"derived_from":"shallow-rooted fruit guidance for consistently moist soil"},
@@ -794,11 +818,9 @@
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Rose, Rosa species", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/rose", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "source": "ncsu"},
-        "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral"], "source": "ncsu"},
-        "seasons": {"notes": ["prune_late_winter", "stop_deadheading_late_summer"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "soil": {"textures": ["organic_rich"], "drainage": ["good"], "ph_classes": ["acid", "neutral"]}, "seasons": ["prune_late_winter", "stop_deadheading_late_summer"]}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":30.0,"derived_from":"guidance to water deeply and let the surface dry between waterings"},
@@ -823,20 +845,24 @@
       "cooldown_class": "standard",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/citrus-x-limon/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "rhs_sunlight", "name": "RHS: Light-loving houseplants", "url": "https://www.rhs.org.uk/shows-events/rhs-urban-show/houseplant-profiles/houseplants-for-sunlight", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "illinois", "name": "University of Illinois Extension: Lighting for houseplants", "url": "https://extension.illinois.edu/houseplants/lighting", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "umd", "name": "University of Maryland Extension: Lighting for indoor plants", "url": "https://extension.umd.edu/resource/lighting-indoor-plants", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal", "lethargy", "skin_irritation"], "parts": ["peel", "leaves", "stems"], "principle": "essential oils and psoralens, geraniol, citral, d-limonene",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Lemon, Citrus limonia", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lemon", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Citrus x limon", "url": "https://plants.ces.ncsu.edu/plants/citrus-x-limon/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "notes": ["shelter_from_wind"], "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "notes": ["plenty_in_growing_season"], "source": "ncsu"},
-        "soil": {"textures": ["loam", "sand"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral", "alkaline"], "ph_low": 5.0, "ph_high": 6.0, "notes": ["dislikes_root_disturbance"], "source": "ncsu"},
-        "fertilizer": {"notes": ["small_regular_nitrogen"], "source": "ncsu"},
-        "seasons": {"notes": ["outdoors_summer", "indoors_when_cold"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "notes": ["shelter_from_wind"]}, "watering": {"level": "evenly_moist", "notes": ["plenty_in_growing_season"]}, "soil": {"textures": ["loam", "sand"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral", "alkaline"], "ph_low": 5.0, "ph_high": 6.0, "notes": ["dislikes_root_disturbance"]}, "fertilizer": ["small_regular_nitrogen"], "seasons": ["outdoors_summer", "indoors_when_cold"]},
+        {"source": "rhs_sunlight", "setting": "indoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted", "min_direct_sun_hours": 6.0}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["water_when_top_dry"]}, "air_humidity": {"level": "high"}, "temperature": {"optimal_low": 18.0, "optimal_high": 29.0}, "fertilizer": ["high_nitrogen_summer"], "soil": {"notes": ["pot_with_drainage_holes"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
+        {"source": "illinois", "setting": "indoor", "light": {"category": "direct"}},
+        {"source": "umd", "setting": "indoor", "light": {"category": "direct"}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":26.0,"derived_from":"citrus guidance to let the upper mix dry, since they resent constant wet"},
@@ -864,20 +890,22 @@
       "cooldown_class": "infrequent",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/lavandula-angustifolia/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281393", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "umn", "name": "University of Minnesota Extension: Light requirements for houseplants", "url": "https://extension.umn.edu/houseplants/light-requirements-houseplants", "checked_at": "2026-12-23", "used_for": ["light"]},
+        {"id": "purdue", "name": "Purdue Extension HO-238: DLI requirements for greenhouse crops", "url": "https://www.extension.purdue.edu/extmedia/HO/HO-238-B-W.pdf", "checked_at": "2026-12-23", "used_for": ["light"]}
       ],
       "pets": {"cats": "toxic", "dogs": "toxic", "effects": ["gastrointestinal"], "parts": ["flowers", "leaves", "stems"], "principle": "linalool, linalyl acetate",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Lavender, Lavendula angustifolia", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lavender", "checked_at": "2026-12-23", "cats": "toxic", "dogs": "toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Lavandula angustifolia", "url": "https://plants.ces.ncsu.edu/plants/lavandula-angustifolia/", "checked_at": "2026-12-23", "cats": "mild", "dogs": "mild"}
         ]},
-      "care": {
-        "light": {"levels": ["full_sun"], "direct_sun": "wanted", "source": "ncsu"},
-        "watering": {"level": "dry_between", "overwatering_sensitive": true, "source": "ncsu"},
-        "soil": {"textures": ["loam", "sand", "rocky"], "drainage": ["sharp", "no_heavy_clay"], "ph_classes": ["neutral", "alkaline"], "source": "ncsu"},
-        "seasons": {"notes": ["cut_back_after_flowering"], "source": "ncsu"},
-        "signs": {"overwatering": ["root_rot"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "dry_between", "overwatering_sensitive": true}, "soil": {"textures": ["loam", "sand", "rocky"], "drainage": ["sharp", "no_heavy_clay"], "ph_classes": ["neutral", "alkaline"]}, "signs": {"overwatering": ["root_rot"]}, "seasons": ["cut_back_after_flowering"]},
+        {"source": "mobot", "setting": "outdoor", "light": {"levels": ["full_sun"], "direct_sun": "wanted"}, "watering": {"level": "dry_between", "drought_tolerant": true}, "air_humidity": {"level": "low"}, "soil": {"textures": ["sand"], "drainage": ["good"], "ph_classes": ["alkaline"]}, "fertilizer": ["low_fertility"], "signs": {"overwatering": ["root_rot"]}},
+        {"source": "umn", "setting": "indoor", "light": {"category": "high"}},
+        {"source": "purdue", "setting": "greenhouse", "light": {"dli": {"acceptable": [8.0, 10.0], "good": [12.0, 16.0], "high_from": 18.0}}}
+      ],
       "measurements": [
         { "kind": "soil_moisture",
           "target_low": {"provenance":"rhizo_default","value":16.0,"derived_from":"mediterranean sub-shrub guidance for lean, sharply drained soil"},
@@ -900,22 +928,22 @@
       "retrieved_at": "2026-12-23",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-insignis/", "checked_at": "2026-12-23", "used_for": ["temperature", "care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "rhs_calathea", "name": "RHS: How to grow calatheas (the genus)", "url": "https://www.rhs.org.uk/plants/calathea/growing-guide", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_lancifolia", "name": "RHS Plants: Calathea lancifolia", "url": "https://www.rhs.org.uk/plants/2628/i-calathea-lancifolia-i/details", "checked_at": "2026-12-23", "used_for": ["care"]},
+        {"id": "rhs_outdoors", "name": "RHS: Moving houseplants outdoors for summer", "url": "https://www.rhs.org.uk/plants/types/houseplants/moving-houseplants-outdoors", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Calathea Lancifolia, Calathea insignis", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea-lancifolia-3", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Goeppertia insignis", "url": "https://plants.ces.ncsu.edu/plants/goeppertia-insignis/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["partial_shade", "shade"], "direct_sun": "morning_only", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["avoid_wetting_leaves"], "source": "ncsu"},
-        "air_humidity": {"level": "high", "source": "ncsu"},
-        "soil": {"textures": ["peaty", "organic_rich"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"], "source": "ncsu"},
-        "fertilizer": {"notes": ["monthly_growing_season"], "source": "ncsu"},
-        "seasons": {"notes": ["reduce_water_winter", "reduce_fertilizer_winter"], "source": "ncsu"},
-        "signs": {"underwatering": ["yellow_leaves"], "overwatering": ["root_rot", "yellow_leaves"], "low_humidity": ["brown_tips", "leaf_curl"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["partial_shade", "shade"], "direct_sun": "morning_only"}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["avoid_wetting_leaves"]}, "air_humidity": {"level": "high"}, "soil": {"textures": ["peaty", "organic_rich"], "drainage": ["good", "moist"], "ph_classes": ["acid", "neutral"]}, "signs": {"underwatering": ["yellow_leaves"], "overwatering": ["root_rot", "yellow_leaves"], "low_humidity": ["brown_tips", "leaf_curl"]}, "fertilizer": ["monthly_growing_season"], "seasons": ["reduce_water_winter", "reduce_fertilizer_winter"]},
+        {"source": "rhs_calathea", "setting": "indoor", "light": {"levels": ["bright_indirect"], "direct_sun": "avoid"}, "grow_lights": ["grow_lights_if_too_dark"], "temperature": {"optimal_low": 16.0, "optimal_high": 21.0}, "air_humidity": {"level": "high"}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "notes": ["avoid_tap_water"]}, "soil": {"drainage": ["good", "moist"]}, "fertilizer": ["slow_release_at_repotting"], "seasons": ["brighter_spot_in_winter", "winter_let_surface_dry"], "signs": {"overwatering": ["oedema"]}},
+        {"source": "rhs_outdoors", "setting": "outdoor", "temperature": {"night_min": 15.0}},
+        {"source": "rhs_lancifolia", "setting": "greenhouse", "light": {"levels": ["bright_indirect"]}, "air_humidity": {"level": "high"}, "temperature": {"tolerated_low": 16.0}, "watering": {"notes": ["regular_in_growing_season"]}, "seasons": ["keep_just_moist_winter"], "fertilizer": ["monthly_growing_season"]}
+      ],
       "measurements": [
         { "kind": "ambient_temperature",
           "target_low": {"provenance":"source_fact","value":18.3,"units":"degC","source_ref":"NC State Extension: room temperatures from 65 to 75 F (65 F = 18.3 C)"},
@@ -934,21 +962,18 @@
       "retrieved_at": "2026-12-23",
       "sources": [
         {"id": "ncsu", "name": "NC State Extension Plant Toolbox", "url": "https://plants.ces.ncsu.edu/plants/fittonia-albivenis/", "checked_at": "2026-12-23", "used_for": ["care", "toxicity"]},
-        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]}
+        {"id": "aspca", "name": "ASPCA Animal Poison Control", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23", "used_for": ["toxicity"]},
+        {"id": "mobot", "name": "Missouri Botanical Garden Plant Finder", "url": "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?kempercode=b601", "checked_at": "2026-12-23", "used_for": ["care"]}
       ],
       "pets": {"cats": "non_toxic", "dogs": "non_toxic",
         "sources": [
           {"name": "ASPCA Animal Poison Control", "entry": "Nerve Plant, Fittonia verschaffeltii", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/nerve-plant", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"},
           {"name": "NC State Extension Plant Toolbox", "entry": "Fittonia albivenis", "url": "https://plants.ces.ncsu.edu/plants/fittonia-albivenis/", "checked_at": "2026-12-23", "cats": "non_toxic", "dogs": "non_toxic"}
         ]},
-      "care": {
-        "light": {"levels": ["bright_indirect", "medium_indirect"], "direct_sun": "avoid", "source": "ncsu"},
-        "watering": {"level": "evenly_moist", "overwatering_sensitive": true, "source": "ncsu"},
-        "air_humidity": {"level": "medium", "source": "ncsu"},
-        "soil": {"textures": ["loam"], "drainage": ["moist"], "notes": ["shallow_roots_small_pot"], "source": "ncsu"},
-        "grow_lights": {"notes": ["grows_under_fluorescent"], "source": "ncsu"},
-        "signs": {"underwatering": ["wilting"], "overwatering": ["root_rot", "yellow_leaves"], "high_light": ["leaf_scorch", "shriveled_leaves"], "low_humidity": ["shriveled_leaves"], "other": ["withering"], "source": "ncsu"}
-      },
+      "care": [
+        {"source": "ncsu", "setting": "indoor", "light": {"levels": ["bright_indirect", "medium_indirect"], "direct_sun": "avoid"}, "watering": {"level": "evenly_moist", "overwatering_sensitive": true}, "air_humidity": {"level": "medium"}, "soil": {"textures": ["loam"], "drainage": ["moist"], "notes": ["shallow_roots_small_pot"]}, "signs": {"underwatering": ["wilting"], "overwatering": ["root_rot", "yellow_leaves"], "high_light": ["leaf_scorch", "shriveled_leaves"], "low_humidity": ["shriveled_leaves"], "high_humidity": ["withering"]}, "grow_lights": ["grows_under_fluorescent"]},
+        {"source": "mobot", "setting": "indoor", "light": {"levels": ["bright_indirect", "partial_shade"], "direct_sun": "avoid"}, "temperature": {"tolerated_low": 12.8}, "air_humidity": {"level": "high"}, "soil": {"textures": ["peaty", "soil_based_mix"]}, "signs": {"overwatering": ["yellow_leaves", "root_rot"], "high_light": ["leaf_scorch"], "low_humidity": ["withering"]}}
+      ],
       "measurements": []
     }
   ]

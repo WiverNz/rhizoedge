@@ -274,7 +274,14 @@ Each entry carries `source`, `source_ref`, `license`, and `retrieved_at`.
 
 Since 2026-12-23 an entry may also carry, each with its own source:
 
-- `care`: care recommendations as codes from `preset::vocabulary()`: light
+- `care`: a list with one record per source and setting (indoor,
+  greenhouse, outdoor). Sources used since 2026-12-23: NC State Extension,
+  Missouri Botanical Garden, RHS, University of Minnesota, Illinois and
+  Maryland Extension (light categories), Purdue HO-238 (greenhouse DLI).
+  Disagreeing sources are shown side by side. Light categories carry the
+  source's own scale (`light_scales`: PPFD or foot-candles and the longest
+  daily lighting) for the adaptive lighting work. Each record holds care
+  recommendations as codes from `preset::vocabulary()`: light
   (levels, direct sun, notes), watering (moisture, overwatering, drought),
   air humidity, soil (texture, drainage, pH class or a cited pH range),
   fertilizer, seasons, grow lights, and signs of too little or too much water

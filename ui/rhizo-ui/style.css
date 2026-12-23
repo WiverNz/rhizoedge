@@ -645,3 +645,8 @@ table.config tr.off td { opacity: .6 }
 pre.provision { margin: 6px 0 0; padding: 8px 10px; background: var(--note-wash); color: var(--ink); border-radius: 6px; overflow-x: auto; font-size: 12px }
 ul.changes, ul.issues { display: flex; flex-direction: column; gap: 8px; padding-left: 18px }
 ul.changes small { display: block }
+
+/* Care recommendations: several sources of one topic stand one per line. */
+ul.care li.several .advice { display: block; padding-left: 1em; }
+ul.care .advice + .advice { margin-top: 0.15em; }
+sup.cite a { text-decoration: none; }

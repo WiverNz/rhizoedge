@@ -175,6 +175,24 @@ owner and their own species are separate and never touched by catalog changes.
   water and light, dry air). A block no source supports is left out, never
   filled with a guess. Each block names its source by the `id` of an entry in
   `sources` whose `used_for` includes `care`.
+- **One record per source and setting.** `care` is a list: each record
+  names its source and its setting (`indoor`, `greenhouse`, `outdoor`).
+  Sources that disagree are both kept and shown; never merge or pick one.
+  Read the source page itself: a search engine's summary is a pointer, not
+  data. If a site does not answer, try another reliable source rather than
+  filling the gap.
+- **Light for the lighting system.** A light category (`low`, `medium`,
+  `high`, `direct`) is stored with the source's own scale in
+  `light_scales` (PPFD or foot-candles, longest daily lighting), never as a
+  figure of our own. DLI bands come only from a source's chart, with its
+  setting (Purdue HO-238 is greenhouse). Do not convert foot-candles to PPFD
+  or compute DLI from a category.
+- **Signs are not diagnoses.** A sign may stand under several causes, and
+  sources may disagree on its cause (fittonia: withering from dry air, or
+  from too humid air). Never present one sign as proof of one cause.
+- **Group and genus entries** (`Calathea`, `Dracaena`, "cacti and
+  succulents") may be used only where nothing species-specific exists, and
+  their source name says so.
 - **Codes, not prose.** Care is written as codes from `preset::vocabulary()`.
   A new code is added there and translated in all four locales of the
   interface before it is used; the domain and interface tests refuse an

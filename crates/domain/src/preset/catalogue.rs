@@ -118,7 +118,6 @@ pub fn validate(catalogue: &Catalogue) -> Result<(), CatalogueError> {
                 field: "sources",
             });
         }
-        let care = &preset.care;
         let known = |id: &str| preset.sources.iter().any(|s| s.id == id);
         let words = super::vocabulary();
         let in_vocabulary = |(group, code): (&str, &str)| {
@@ -126,23 +125,39 @@ pub fn validate(catalogue: &Catalogue) -> Result<(), CatalogueError> {
                 .iter()
                 .any(|(g, codes)| *g == group && codes.contains(&code))
         };
-        if !care.source_ids().into_iter().all(known)
-            || !care.codes().into_iter().all(in_vocabulary)
-            || care.light.as_ref().is_some_and(|l| l.levels.is_empty())
-            || care
-                .air_humidity
-                .as_ref()
-                .and_then(|h| h.min_percent)
-                .is_some_and(|p| !(0.0..=100.0).contains(&p))
-            || care
-                .soil
-                .as_ref()
-                .is_some_and(|s| matches!((s.ph_low, s.ph_high), (Some(l), Some(h)) if l > h))
-        {
-            return Err(CatalogueError::MissingProvenanceMetadata {
-                preset_id: preset.preset_id.clone(),
-                field: "care",
-            });
+        let scale_has = |source: &str, code: &str| {
+            catalogue
+                .light_scales
+                .iter()
+                .any(|s| s.id == source && s.categories.iter().any(|c| c.code == code))
+        };
+        for care in &preset.care {
+            let bad = !known(&care.source)
+                || care.is_empty()
+                || !care.codes().into_iter().all(in_vocabulary)
+                || care
+                    .light
+                    .as_ref()
+                    .and_then(|l| l.category.as_deref())
+                    .is_some_and(|c| !scale_has(&care.source, c))
+                || care
+                    .air_humidity
+                    .as_ref()
+                    .and_then(|h| h.min_percent)
+                    .is_some_and(|p| !(0.0..=100.0).contains(&p))
+                || care.temperature.as_ref().is_some_and(|t| {
+                    !t.ordered() || t.values().iter().any(|v| !(-40.0..=50.0).contains(v))
+                })
+                || care
+                    .soil
+                    .as_ref()
+                    .is_some_and(|s| matches!((s.ph_low, s.ph_high), (Some(l), Some(h)) if l > h));
+            if bad {
+                return Err(CatalogueError::MissingProvenanceMetadata {
+                    preset_id: preset.preset_id.clone(),
+                    field: "care",
+                });
+            }
         }
         for preference in &preset.measurements {
             let kind = preference.kind.as_str().to_owned();
@@ -558,36 +573,60 @@ mod tests {
         );
     }
 
-    /// Every entry has the same core of care recommendations, each with a
+    /// Every entry has the same core of care recommendations, each from a
     /// source the entry lists; the rest is there where a source gives it.
     #[test]
     fn every_entry_has_sourced_care_recommendations() {
         for preset in list() {
             let id = &preset.preset_id;
-            let care = &preset.care;
-            assert!(care.light.is_some(), "{id}: light");
-            assert!(care.soil.is_some(), "{id}: soil");
+            assert!(preset.care.iter().any(|c| c.light.is_some()), "{id}: light");
+            assert!(preset.care.iter().any(|c| c.soil.is_some()), "{id}: soil");
             let mut ids: Vec<&str> = preset.sources.iter().map(|s| s.id.as_str()).collect();
             ids.sort_unstable();
             let all = ids.len();
             ids.dedup();
             assert_eq!(ids.len(), all, "{id}: two sources share an id");
-            for used in care.source_ids() {
-                let source = preset.sources.iter().find(|s| s.id == used);
+            for care in &preset.care {
+                let source = preset.sources.iter().find(|s| s.id == care.source);
                 assert!(
-                    source.is_some_and(|s| s.used_for.iter().any(|u| u == "care")),
-                    "{id}: {used} is not listed as a source of care"
+                    source.is_some_and(|s| s.used_for.iter().any(|u| u == "care" || u == "light")),
+                    "{id}: {} is not listed as a source of care",
+                    care.source
                 );
             }
         }
         let mut broken = catalogue().clone();
-        if let Some(light) = broken.presets[0].care.light.as_mut() {
+        if let Some(light) = broken.presets[0].care[0].light.as_mut() {
             light.notes.push("made_up".into());
         }
         assert!(matches!(
             validate(&broken),
             Err(CatalogueError::MissingProvenanceMetadata { field: "care", .. })
         ));
+    }
+
+    /// Sources that disagree are kept apart, not merged into one answer.
+    #[test]
+    fn disagreeing_sources_are_both_kept() {
+        use super::super::SoilMoistureLevel;
+        let pothos = get("epipremnum-aureum").unwrap();
+        let levels: Vec<_> = pothos
+            .care
+            .iter()
+            .filter_map(|c| c.watering.as_ref().and_then(|w| w.level))
+            .collect();
+        assert!(levels.contains(&SoilMoistureLevel::DryBetween));
+        assert!(levels.contains(&SoilMoistureLevel::EvenlyMoist));
+        // One sign under two causes, by two sources.
+        let nerve = get("fittonia-albivenis").unwrap();
+        let withering = |pick: fn(&super::super::Signs) -> &Vec<String>| {
+            nerve
+                .care
+                .iter()
+                .filter_map(|c| c.signs.as_ref())
+                .any(|s| pick(s).iter().any(|c| c == "withering"))
+        };
+        assert!(withering(|s| &s.low_humidity) && withering(|s| &s.high_humidity));
     }
 
     /// A malformed entry fails validation rather than shipping.

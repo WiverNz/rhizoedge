@@ -86,6 +86,14 @@ fn detail_json(preset: &PlantPreset) -> serde_json::Value {
         );
         object.insert("care".to_owned(), serde_json::json!(preset.care));
         object.insert("sources".to_owned(), serde_json::json!(preset.sources));
+        // The scales its light categories are read on, so the interface and a
+        // lighting model can turn "low" into a figure.
+        let scales: Vec<_> = catalogue::catalogue()
+            .light_scales
+            .iter()
+            .filter(|scale| preset.care.iter().any(|c| c.source == scale.id))
+            .collect();
+        object.insert("light_scales".to_owned(), serde_json::json!(scales));
         object.insert(
             "measurements".to_owned(),
             serde_json::Value::Array(preset.measurements.iter().map(preference_json).collect()),
