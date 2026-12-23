@@ -1,0 +1,477 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Rhizo Minimal Node: ESP32-C3 and soil sensor",
+    "ru": "Rhizo Minimal Node: ESP32-C3 и датчик почвы"
+  },
+  "verification": {
+    "en": "Proposed only · not checked on the bench",
+    "ru": "Только проект · на стенде не проверено"
+  },
+  "description": {
+    "en": "Controller, isolated RS485 adapter and SEN0601. Pins follow the firmware profile board-devkitm1 of Rhizo Edge.",
+    "ru": "Контроллер, изолированный адаптер RS485 и SEN0601. Выводы соответствуют профилю прошивки board-devkitm1 из Rhizo Edge."
+  },
+  "power": "off",
+  "reviewRequired": true,
+  "warnings": [
+    {
+      "en": "Keep every supply unplugged while wiring.",
+      "ru": "Не подключайте питание во время монтажа."
+    },
+    {
+      "en": "The GND beside the 12 V output of the DFR0845 is isolated. Do not join it to the controller GND.",
+      "ru": "GND рядом с выходом 12 В на DFR0845 изолирован. Не соединяйте его с GND контроллера."
+    },
+    {
+      "en": "The recorded bench state is empty, so the real wiring is unknown. Clear the bench or record it before you start.",
+      "ru": "Записанное состояние стенда пусто, поэтому реальная схема неизвестна. Освободите стенд или запишите его до начала."
+    }
+  ],
+  "devices": [
+    {
+      "id": "bb",
+      "type": "bb830",
+      "x": 0,
+      "y": 0,
+      "label": {
+        "en": "Breadboard BB830",
+        "ru": "Макетная плата BB830"
+      }
+    },
+    {
+      "id": "mcu",
+      "type": "esp",
+      "x": 21,
+      "y": -44,
+      "rotation": 90,
+      "label": {
+        "en": "ESP32-C3-DevKitM-1",
+        "ru": "ESP32-C3-DevKitM-1"
+      },
+      "mount": "bb"
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -40,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "DFR0845 · RS485",
+        "ru": "DFR0845 · RS485"
+      }
+    },
+    {
+      "id": "soil",
+      "type": "sen0601",
+      "x": -83,
+      "y": 1083,
+      "rotation": 270,
+      "label": {
+        "en": "SEN0601 · soil",
+        "ru": "SEN0601 · почва"
+      }
+    },
+    {
+      "id": "usb",
+      "type": "usb",
+      "x": -154,
+      "y": 144,
+      "usbPower": "off",
+      "label": {
+        "en": "USB · unplugged",
+        "ru": "USB · отключён"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "kind": "circuit",
+      "from": "bb:a15",
+      "to": "bb:B-15",
+      "color": "#161c27",
+      "label": {
+        "en": "GND rail",
+        "ru": "Шина GND"
+      },
+      "via": [
+        [
+          312,
+          78
+        ],
+        [
+          312,
+          312
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "kind": "circuit",
+      "from": "bb:a14",
+      "to": "bb:B+15",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V rail",
+        "ru": "Шина 3,3 В"
+      },
+      "via": [
+        [
+          240,
+          54
+        ],
+        [
+          320,
+          54
+        ]
+      ]
+    },
+    {
+      "id": "w3",
+      "kind": "circuit",
+      "from": "iso:T",
+      "to": "bb:j3",
+      "color": "#16a34a",
+      "label": {
+        "en": "Controller TX to T",
+        "ru": "TX контроллера к T"
+      }
+    },
+    {
+      "id": "w4",
+      "kind": "circuit",
+      "from": "iso:R",
+      "to": "bb:j2",
+      "color": "#0891b2",
+      "label": {
+        "en": "Controller RX to R",
+        "ru": "RX контроллера к R"
+      }
+    },
+    {
+      "id": "w5",
+      "kind": "circuit",
+      "from": "iso:+",
+      "to": "bb:B+2",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w6",
+      "kind": "circuit",
+      "from": "iso:-",
+      "to": "bb:B-4",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w7",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "soil:VCC",
+      "color": "#a855f7",
+      "label": {
+        "en": "Isolated 12 V · brown",
+        "ru": "Изолированные 12 В · коричневый"
+      }
+    },
+    {
+      "id": "w8",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "soil:GND",
+      "color": "#475569",
+      "label": {
+        "en": "Isolated GND · black",
+        "ru": "Изолированный GND · чёрный"
+      }
+    },
+    {
+      "id": "w9",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "soil:A",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "RS485 A · yellow",
+        "ru": "RS485 A · жёлтый"
+      }
+    },
+    {
+      "id": "w10",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "soil:B",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "RS485 B · blue",
+        "ru": "RS485 B · синий"
+      }
+    },
+    {
+      "id": "usbw",
+      "kind": "circuit",
+      "from": "usb:USB",
+      "to": "mcu:USB",
+      "color": "#64748b",
+      "label": {
+        "en": "USB cable",
+        "ru": "Кабель USB"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Power off and unplug all supplies",
+        "ru": "Отключите питание и отсоедините все источники"
+      },
+      "instruction": {
+        "en": "Unplug USB at the computer and every adapter at the wall socket.",
+        "ru": "Отсоедините USB от компьютера и все блоки питания от розетки."
+      },
+      "expected": {
+        "en": "No supply is connected. All power LEDs are off.",
+        "ru": "Ни один источник не подключён. Индикаторы питания не горят."
+      },
+      "stop": {
+        "en": "Stop if a supply is connected that this diagram does not show.",
+        "ru": "Остановитесь, если подключён источник, которого нет на схеме."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "mcu",
+            "x": 1233,
+            "y": -118,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) Breadboard BB830. 2) ESP32-C3-DevKitM-1: b15 … i1. 3) DFR0845 · RS485. 4) SEN0601 · soil. 5) USB · unplugged.",
+        "ru": "1) Макетная плата BB830. 2) ESP32-C3-DevKitM-1: b15 … i1. 3) DFR0845 · RS485. 4) SEN0601 · почва. 5) USB · отключён."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) a15 → B-15. 2) DFR0845 · RS485 - → B-4. 3) DFR0845 · RS485 ISO GND [GND] → SEN0601 · soil GND.",
+        "ru": "1) a15 → B-15. 2) DFR0845 · RS485 - → B-4. 3) DFR0845 · RS485 ISO GND [GND] → SEN0601 · почва GND."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DFR0845 · RS485 T → j3. 2) DFR0845 · RS485 R → j2. 3) DFR0845 · RS485 A → SEN0601 · soil A. 4) DFR0845 · RS485 B → SEN0601 · soil B.",
+        "ru": "1) DFR0845 · RS485 T → j3. 2) DFR0845 · RS485 R → j2. 3) DFR0845 · RS485 A → SEN0601 · почва A. 4) DFR0845 · RS485 B → SEN0601 · почва B."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supply rails",
+        "ru": "Подключите линии питания"
+      },
+      "instruction": {
+        "en": "1) a14 → B+15. 2) DFR0845 · RS485 + → B+2. 3) DFR0845 · RS485 12V OUT [12V] → SEN0601 · soil VCC.",
+        "ru": "1) a14 → B+15. 2) DFR0845 · RS485 + → B+2. 3) DFR0845 · RS485 12V OUT [12V] → SEN0601 · почва VCC."
+      },
+      "expected": {
+        "en": "The supply rails are wired but carry no power.",
+        "ru": "Линии питания подключены, но напряжения на них нет."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supplies, still unplugged",
+        "ru": "Подключите источники, не включая их"
+      },
+      "instruction": {
+        "en": "Leave the computer and wall ends unplugged. 1) USB · unplugged USB → ESP32-C3-DevKitM-1 USB.",
+        "ru": "Не подключайте концы к компьютеру и розетке. 1) USB · отключён USB → ESP32-C3-DevKitM-1 USB."
+      },
+      "expected": {
+        "en": "The plugs are in place. The computer and wall ends stay unplugged.",
+        "ru": "Разъёмы на месте. Концы к компьютеру и розетке остаются отсоединёнными."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Settle open points",
+        "ru": "Проверьте открытые вопросы"
+      },
+      "instruction": {
+        "en": "1) mcu:J3.13 (GPIO18) · USB-JTAG uses this pin by default. Firmware must set it up as a normal pin. 2) mcu:J3.14 (GPIO19) · USB-JTAG uses this pin by default. Firmware must set it up as a normal pin. 3) mcu:J3.13 (GPIO18) ↔ iso:T · Firmware must use this GPIO as UART TX. 4) mcu:J3.14 (GPIO19) ↔ iso:R · Firmware must use this GPIO as UART RX.",
+        "ru": "1) mcu:J3.13 (GPIO18) · По умолчанию вывод занят USB-JTAG. Прошивка должна настроить его как обычный. 2) mcu:J3.14 (GPIO19) · По умолчанию вывод занят USB-JTAG. Прошивка должна настроить его как обычный. 3) mcu:J3.13 (GPIO18) ↔ iso:T · Прошивка должна использовать этот GPIO как UART TX. 4) mcu:J3.14 (GPIO19) ↔ iso:R · Прошивка должна использовать этот GPIO как UART RX."
+      },
+      "expected": {
+        "en": "Every point is answered from the board, the firmware or a datasheet.",
+        "ru": "На каждый вопрос есть ответ: по плате, прошивке или документации."
+      },
+      "stop": {
+        "en": "Keep power off while a point is open.",
+        "ru": "Не включайте питание, пока вопрос открыт."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Settle open points",
+        "ru": "Проверьте открытые вопросы"
+      },
+      "instruction": {
+        "en": "1) iso · The 120 Ω switch position is not stored. Check it on the board.",
+        "ru": "1) iso · Положение переключателя 120 Ω не сохранено. Проверьте его на плате."
+      },
+      "expected": {
+        "en": "Every point is answered from the board, the firmware or a datasheet.",
+        "ru": "На каждый вопрос есть ответ: по плате, прошивке или документации."
+      },
+      "stop": {
+        "en": "Keep power off while a point is open.",
+        "ru": "Не включайте питание, пока вопрос открыт."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Compare the bench with the diagram",
+        "ru": "Сверьте стенд со схемой"
+      },
+      "instruction": {
+        "en": "Follow every wire by eye from end to end. Keep power off. Use a separate procedure for resistance checks and the first power-up.",
+        "ru": "Проследите глазами каждый провод от начала до конца. Питание не включайте. Для измерения сопротивления и первого включения используйте отдельную инструкцию."
+      },
+      "expected": {
+        "en": "Every connection matches the diagram. Continuity is not proven yet.",
+        "ru": "Каждое соединение совпадает со схемой. Электрический контакт ещё не проверен."
+      },
+      "stop": {
+        "en": "Stop if any connection differs.",
+        "ru": "Остановитесь, если хоть одно соединение отличается."
+      },
+      "power": "off",
+      "leads": []
+    }
+  ]
+}

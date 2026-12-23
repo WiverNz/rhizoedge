@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Grow light without control",
+    "ru": "Фитолампа без управления"
+  },
+  "verification": {
+    "en": "Proposed only · not checked on the bench",
+    "ru": "Только проект · на стенде не проверено"
+  },
+  "description": {
+    "en": "COM20 supply plugged into one COP20FS lamp, as the maker sells them. On and off at the wall socket or an outlet timer.",
+    "ru": "Блок COM20 подключён к одной лампе COP20FS, как задумано производителем. Включение из розетки или через розеточный таймер."
+  },
+  "power": "off",
+  "reviewRequired": true,
+  "warnings": [
+    {
+      "en": "One supply per lamp. A COM20 gives 20 W, enough for exactly one COP20FS.",
+      "ru": "Один блок на лампу. COM20 даёт 20 Вт, этого хватает ровно на одну COP20FS."
+    },
+    {
+      "en": "Keep the mains adapter dry and off the floor. Do not open it.",
+      "ru": "Держите сетевой блок сухим и не на полу. Не вскрывайте его."
+    },
+    {
+      "en": "The recorded bench state is empty, so the real wiring is unknown. Clear the bench or record it before you start.",
+      "ru": "Записанное состояние стенда пусто, поэтому реальная схема неизвестна. Освободите стенд или запишите его до начала."
+    }
+  ],
+  "devices": [
+    {
+      "id": "psu24",
+      "type": "com20",
+      "x": 0,
+      "y": 0,
+      "label": {
+        "en": "COM20 · lamp 1",
+        "ru": "COM20 · лампа 1"
+      }
+    },
+    {
+      "id": "lamp",
+      "type": "cop20fs",
+      "x": 1100,
+      "y": -26,
+      "label": {
+        "en": "COP20FS · lamp 1",
+        "ru": "COP20FS · лампа 1"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "kind": "circuit",
+      "from": "psu24:plug",
+      "to": "lamp:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "5.5 x 2.1 mm plug",
+        "ru": "Штекер 5,5 x 2,1 мм"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Power off and unplug all supplies",
+        "ru": "Отключите питание и отсоедините все источники"
+      },
+      "instruction": {
+        "en": "Unplug USB at the computer and every adapter at the wall socket.",
+        "ru": "Отсоедините USB от компьютера и все блоки питания от розетки."
+      },
+      "expected": {
+        "en": "No supply is connected. All power LEDs are off.",
+        "ru": "Ни один источник не подключён. Индикаторы питания не горят."
+      },
+      "stop": {
+        "en": "Stop if a supply is connected that this diagram does not show.",
+        "ru": "Остановитесь, если подключён источник, которого нет на схеме."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) COM20 · lamp 1. 2) COP20FS · lamp 1.",
+        "ru": "1) COM20 · лампа 1. 2) COP20FS · лампа 1."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supplies, still unplugged",
+        "ru": "Подключите источники, не включая их"
+      },
+      "instruction": {
+        "en": "Leave the computer and wall ends unplugged. 1) COM20 · lamp 1 plug → COP20FS · lamp 1 jack.",
+        "ru": "Не подключайте концы к компьютеру и розетке. 1) COM20 · лампа 1 plug → COP20FS · лампа 1 jack."
+      },
+      "expected": {
+        "en": "The plugs are in place. The computer and wall ends stay unplugged.",
+        "ru": "Разъёмы на месте. Концы к компьютеру и розетке остаются отсоединёнными."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Compare the bench with the diagram",
+        "ru": "Сверьте стенд со схемой"
+      },
+      "instruction": {
+        "en": "Follow every wire by eye from end to end. Keep power off. Use a separate procedure for resistance checks and the first power-up.",
+        "ru": "Проследите глазами каждый провод от начала до конца. Питание не включайте. Для измерения сопротивления и первого включения используйте отдельную инструкцию."
+      },
+      "expected": {
+        "en": "Every connection matches the diagram. Continuity is not proven yet.",
+        "ru": "Каждое соединение совпадает со схемой. Электрический контакт ещё не проверен."
+      },
+      "stop": {
+        "en": "Stop if any connection differs.",
+        "ru": "Остановитесь, если хоть одно соединение отличается."
+      },
+      "power": "off",
+      "leads": []
+    }
+  ]
+}

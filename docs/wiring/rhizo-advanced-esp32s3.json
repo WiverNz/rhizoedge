@@ -1,0 +1,4134 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Rhizo Advanced Node: ESP32-S3 with everything",
+    "ru": "Rhizo Advanced Node: ESP32-S3 со всеми модулями"
+  },
+  "verification": {
+    "en": "Proposed only · not checked on the bench",
+    "ru": "Только проект · на стенде не проверено"
+  },
+  "description": {
+    "en": "Soil, camera, pump, tank, leak, rain, air, light, display and two measured lamps on one FireBeetle 2 ESP32-S3. Rhizo Edge has no firmware profile for this board yet.",
+    "ru": "Почва, камера, насос, бак, протечка, дождь, воздух, свет, дисплей и две лампы с измерением на одной FireBeetle 2 ESP32-S3. Профиля прошивки для этой платы в Rhizo Edge пока нет."
+  },
+  "power": "off",
+  "reviewRequired": true,
+  "warnings": [
+    {
+      "en": "Keep every supply unplugged while wiring.",
+      "ru": "Не подключайте питание во время монтажа."
+    },
+    {
+      "en": "The GND beside the 12 V output of the DFR0845 is isolated. Do not join it to the controller GND.",
+      "ru": "GND рядом с выходом 12 В на DFR0845 изолирован. Не соединяйте его с GND контроллера."
+    },
+    {
+      "en": "Compare contact 1 of the camera ribbon with the dot at the socket before closing the latch. Remove all power first.",
+      "ru": "Перед закрытием защёлки сверьте контакт 1 шлейфа с точкой у разъёма. Сначала отключите всё питание."
+    },
+    {
+      "en": "Low-voltage side only. Never bring 230 V to the controller, the MOSFET module or the breadboard.",
+      "ru": "Только низковольтная сторона. Никогда не подводите 230 В к контроллеру, модулю MOSFET или макетной плате."
+    },
+    {
+      "en": "The maker does not state the plug polarity. Plus at the center is an assumption: measure at the screws before the lamp is connected.",
+      "ru": "Производитель не указывает полярность штекера. Плюс в центре - предположение: измерьте на винтах до подключения лампы."
+    },
+    {
+      "en": "About 0.8 A per lamp, wires of at least 0.5 mm². Start with full on and off. Dim between 100 Hz and 1 kHz only after a test with this lamp.",
+      "ru": "Около 0,8 А на лампу, провода не менее 0,5 мм². Сначала только включение и выключение. Диммирование от 100 Гц до 1 кГц - после проверки на этой лампе."
+    },
+    {
+      "en": "The INA260 measures against its GND, so the 24 V return meets the controller GND at one point.",
+      "ru": "INA260 измеряет относительно своего GND, поэтому возврат 24 В соединён с GND контроллера в одной точке."
+    },
+    {
+      "en": "Pump current stays off the breadboard. Leave the pump supply unplugged until the signal is proven quiet during reset and boot.",
+      "ru": "Ток насоса не проходит через макетную плату. Не включайте блок насоса, пока не проверено, что при сбросе и запуске на сигнале нет импульсов."
+    },
+    {
+      "en": "Only the gauge of the SEN0575 goes outside, level and with free drainage. Its adapter is not waterproof.",
+      "ru": "На улице стоит только сам дождемер SEN0575, ровно и со свободным стоком. Его адаптер не водонепроницаем."
+    },
+    {
+      "en": "Tank and leak contacts use the pull-ups inside the controller. Closed means water in the tank and a dry floor.",
+      "ru": "Контакты бака и протечки используют подтяжки внутри контроллера. Замкнуто - вода в баке есть, пол сухой."
+    },
+    {
+      "en": "Published relay wire colors of the SEN0454 disagree. Find COM and NC with a meter, dry and wet, before wiring.",
+      "ru": "Опубликованные цвета проводов реле SEN0454 расходятся. Найдите COM и NC мультиметром, в сухом и мокром состоянии, до подключения."
+    },
+    {
+      "en": "Use the OV2640 here. OV3660, OV5640 and GC2145 have address 0x3C, the same as the display.",
+      "ru": "Здесь нужна OV2640. У OV3660, OV5640 и GC2145 адрес 0x3C, как у дисплея."
+    },
+    {
+      "en": "The recorded bench state is empty, so the real wiring is unknown. Clear the bench or record it before you start.",
+      "ru": "Записанное состояние стенда пусто, поэтому реальная схема неизвестна. Освободите стенд или запишите его до начала."
+    }
+  ],
+  "devices": [
+    {
+      "id": "bb",
+      "type": "bb830",
+      "x": 0,
+      "y": 0,
+      "label": {
+        "en": "Breadboard BB830",
+        "ru": "Макетная плата BB830"
+      }
+    },
+    {
+      "id": "mcu",
+      "type": "esp32s3firebeetle",
+      "x": 68,
+      "y": -23,
+      "rotation": 270,
+      "headers": true,
+      "label": {
+        "en": "FireBeetle 2 ESP32-S3",
+        "ru": "FireBeetle 2 ESP32-S3"
+      },
+      "mount": "bb"
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -40,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "DFR0845 · RS485",
+        "ru": "DFR0845 · RS485"
+      }
+    },
+    {
+      "id": "soil",
+      "type": "sen0601",
+      "x": -83,
+      "y": 1083,
+      "rotation": 270,
+      "label": {
+        "en": "SEN0601 · soil",
+        "ru": "SEN0601 · почва"
+      }
+    },
+    {
+      "id": "cam",
+      "type": "dvpOv2640",
+      "x": 394,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "OV2640 on its ribbon, 0x30",
+        "ru": "OV2640 на шлейфе, 0x30"
+      }
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 932,
+      "y": 620,
+      "label": {
+        "en": "SH1106 · display, 0x3C",
+        "ru": "SH1106 · дисплей, 0x3C"
+      }
+    },
+    {
+      "id": "air",
+      "type": "sht45",
+      "x": 1246,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "SHT45 · air, 0x44",
+        "ru": "SHT45 · воздух, 0x44"
+      },
+      "headers": true
+    },
+    {
+      "id": "light",
+      "type": "veml7700",
+      "x": 1520,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "VEML7700 · light, 0x10",
+        "ru": "VEML7700 · свет, 0x10"
+      },
+      "headers": true
+    },
+    {
+      "id": "Rlight1",
+      "type": "resistor",
+      "ohms": 10000,
+      "x": 499,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g29",
+        "g34"
+      ],
+      "label": {
+        "en": "10 kΩ pull-down · light 1",
+        "ru": "10 кОм к земле · свет 1"
+      }
+    },
+    {
+      "id": "psu24",
+      "type": "com20",
+      "x": 1858,
+      "y": 0,
+      "label": {
+        "en": "COM20 · lamp 1",
+        "ru": "COM20 · лампа 1"
+      }
+    },
+    {
+      "id": "jack",
+      "type": "dcJackScrew",
+      "x": 2962,
+      "y": 0,
+      "label": {
+        "en": "DC socket · 24 V",
+        "ru": "Гнездо DC · 24 В"
+      }
+    },
+    {
+      "id": "ina",
+      "type": "ina260",
+      "x": 3322,
+      "y": 0,
+      "rotation": 180,
+      "label": {
+        "en": "INA260 · 0x40",
+        "ru": "INA260 · 0x40"
+      },
+      "address": 64
+    },
+    {
+      "id": "sw",
+      "type": "dfr0457",
+      "x": 3634,
+      "y": 0,
+      "label": {
+        "en": "DFR0457 · lamp 1",
+        "ru": "DFR0457 · лампа 1"
+      }
+    },
+    {
+      "id": "plug",
+      "type": "dcPlugScrew",
+      "x": 4055,
+      "y": 0,
+      "label": {
+        "en": "DC plug · lamp 1",
+        "ru": "Штекер DC · лампа 1"
+      }
+    },
+    {
+      "id": "lamp",
+      "type": "cop20fs",
+      "x": 1858,
+      "y": 340,
+      "label": {
+        "en": "COP20FS · lamp 1",
+        "ru": "COP20FS · лампа 1"
+      }
+    },
+    {
+      "id": "Rlight2",
+      "type": "resistor",
+      "ohms": 10000,
+      "x": 547,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g32",
+        "g37"
+      ],
+      "label": {
+        "en": "10 kΩ pull-down · light 2",
+        "ru": "10 кОм к земле · свет 2"
+      }
+    },
+    {
+      "id": "psu242",
+      "type": "com20",
+      "x": 1858,
+      "y": 652,
+      "label": {
+        "en": "COM20 · lamp 2",
+        "ru": "COM20 · лампа 2"
+      }
+    },
+    {
+      "id": "jack2",
+      "type": "dcJackScrew",
+      "x": 2962,
+      "y": 652,
+      "label": {
+        "en": "DC socket · 24 V",
+        "ru": "Гнездо DC · 24 В"
+      }
+    },
+    {
+      "id": "ina2",
+      "type": "ina260",
+      "x": 3322,
+      "y": 652,
+      "rotation": 180,
+      "label": {
+        "en": "INA260 · 0x41",
+        "ru": "INA260 · 0x41"
+      },
+      "address": 65
+    },
+    {
+      "id": "sw2",
+      "type": "dfr0457",
+      "x": 3634,
+      "y": 652,
+      "label": {
+        "en": "DFR0457 · lamp 2",
+        "ru": "DFR0457 · лампа 2"
+      }
+    },
+    {
+      "id": "plug2",
+      "type": "dcPlugScrew",
+      "x": 4055,
+      "y": 652,
+      "label": {
+        "en": "DC plug · lamp 2",
+        "ru": "Штекер DC · лампа 2"
+      }
+    },
+    {
+      "id": "lamp2",
+      "type": "cop20fs",
+      "x": 1858,
+      "y": 992,
+      "label": {
+        "en": "COP20FS · lamp 2",
+        "ru": "COP20FS · лампа 2"
+      }
+    },
+    {
+      "id": "Rpump",
+      "type": "resistor",
+      "ohms": 10000,
+      "x": 563,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g33",
+        "g38"
+      ],
+      "label": {
+        "en": "10 kΩ pull-down · pump",
+        "ru": "10 кОм к земле · насос"
+      }
+    },
+    {
+      "id": "psu5",
+      "type": "dc595",
+      "x": -16,
+      "y": 2178,
+      "label": {
+        "en": "5.95 V supply · pump only",
+        "ru": "Блок 5,95 В · только насос"
+      }
+    },
+    {
+      "id": "pump",
+      "type": "dfr0523",
+      "x": 1082,
+      "y": 2178,
+      "label": {
+        "en": "DFR0523 · pump",
+        "ru": "DFR0523 · насос"
+      }
+    },
+    {
+      "id": "rain",
+      "type": "sen0575",
+      "x": 1939,
+      "y": 2178,
+      "rotation": 180,
+      "label": {
+        "en": "SEN0575 · rain, switch on I2C",
+        "ru": "SEN0575 · дождь, переключатель на I2C"
+      }
+    },
+    {
+      "id": "raincable",
+      "type": "gravityCable",
+      "x": 2011,
+      "y": 2146,
+      "mount": "rain",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "pin-red",
+      "type": "post",
+      "x": 888,
+      "y": 292,
+      "rotation": 180,
+      "mount": "bb",
+      "label": {
+        "en": "Male jumper pin · B+45",
+        "ru": "Штырь папа-папа · B+45"
+      }
+    },
+    {
+      "id": "pin-black",
+      "type": "post",
+      "x": 792,
+      "y": 308,
+      "rotation": 180,
+      "mount": "bb",
+      "label": {
+        "en": "Male jumper pin · B-40",
+        "ru": "Штырь папа-папа · B-40"
+      }
+    },
+    {
+      "id": "pin-green",
+      "type": "post",
+      "x": 488,
+      "y": 218,
+      "rotation": 180,
+      "mount": "bb",
+      "label": {
+        "en": "Male jumper pin · h30",
+        "ru": "Штырь папа-папа · h30"
+      }
+    },
+    {
+      "id": "pin-blue",
+      "type": "post",
+      "x": 504,
+      "y": 218,
+      "rotation": 180,
+      "mount": "bb",
+      "label": {
+        "en": "Male jumper pin · h31",
+        "ru": "Штырь папа-папа · h31"
+      }
+    },
+    {
+      "id": "tank",
+      "type": "float",
+      "x": -16,
+      "y": 3118,
+      "label": {
+        "en": "Float switch · tank",
+        "ru": "Поплавок · бак"
+      }
+    },
+    {
+      "id": "psu12",
+      "type": "dc12",
+      "x": 762,
+      "y": 3118,
+      "label": {
+        "en": "12 V supply · leak sensor",
+        "ru": "Блок 12 В · датчик протечки"
+      }
+    },
+    {
+      "id": "j12",
+      "type": "dcJackScrew",
+      "x": 1728,
+      "y": 3118,
+      "label": {
+        "en": "DC socket · 12 V",
+        "ru": "Гнездо DC · 12 В"
+      }
+    },
+    {
+      "id": "leak",
+      "type": "sen0454",
+      "x": 2058,
+      "y": 3118,
+      "rotation": 180,
+      "label": {
+        "en": "SEN0454 · leak",
+        "ru": "SEN0454 · протечка"
+      }
+    },
+    {
+      "id": "usb",
+      "type": "usbCCable",
+      "x": -208,
+      "y": 144,
+      "usbPower": "off",
+      "label": {
+        "en": "USB · unplugged",
+        "ru": "USB · отключён"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "kind": "circuit",
+      "from": "bb:j4",
+      "to": "bb:B-18",
+      "color": "#161c27",
+      "label": {
+        "en": "GND rail",
+        "ru": "Шина GND"
+      },
+      "via": [
+        [
+          80,
+          358
+        ],
+        [
+          384,
+          358
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "kind": "circuit",
+      "from": "bb:j2",
+      "to": "bb:B+18",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V rail",
+        "ru": "Шина 3,3 В"
+      },
+      "via": [
+        [
+          48,
+          296
+        ]
+      ]
+    },
+    {
+      "id": "w3",
+      "kind": "circuit",
+      "from": "iso:T",
+      "to": "bb:a9",
+      "color": "#16a34a",
+      "label": {
+        "en": "Controller TX to T",
+        "ru": "TX контроллера к T"
+      }
+    },
+    {
+      "id": "w4",
+      "kind": "circuit",
+      "from": "iso:R",
+      "to": "bb:a10",
+      "color": "#0891b2",
+      "label": {
+        "en": "Controller RX to R",
+        "ru": "RX контроллера к R"
+      }
+    },
+    {
+      "id": "w5",
+      "kind": "circuit",
+      "from": "iso:+",
+      "to": "bb:B+2",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w6",
+      "kind": "circuit",
+      "from": "iso:-",
+      "to": "bb:B-4",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w7",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "soil:VCC",
+      "color": "#a855f7",
+      "label": {
+        "en": "Isolated 12 V · brown",
+        "ru": "Изолированные 12 В · коричневый"
+      }
+    },
+    {
+      "id": "w8",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "soil:GND",
+      "color": "#475569",
+      "label": {
+        "en": "Isolated GND · black",
+        "ru": "Изолированный GND · чёрный"
+      }
+    },
+    {
+      "id": "w9",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "soil:A",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "RS485 A · yellow",
+        "ru": "RS485 A · жёлтый"
+      }
+    },
+    {
+      "id": "w10",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "soil:B",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "RS485 B · blue",
+        "ru": "RS485 B · синий"
+      }
+    },
+    {
+      "id": "ribbon",
+      "kind": "circuit",
+      "from": "cam:FPC",
+      "to": "mcu:CAM",
+      "color": "#c98a3c",
+      "label": {
+        "en": "Camera ribbon, 24 contacts",
+        "ru": "Шлейф камеры, 24 контакта"
+      }
+    },
+    {
+      "id": "w12",
+      "kind": "circuit",
+      "from": "oled:VCC",
+      "to": "bb:B+50",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w13",
+      "kind": "circuit",
+      "from": "oled:GND",
+      "to": "bb:B-50",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w14",
+      "kind": "circuit",
+      "from": "bb:j10",
+      "to": "bb:f27",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "via": [
+        [
+          176,
+          342
+        ],
+        [
+          440,
+          342
+        ],
+        [
+          440,
+          190
+        ]
+      ]
+    },
+    {
+      "id": "w15",
+      "kind": "circuit",
+      "from": "bb:j9",
+      "to": "bb:f28",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "via": [
+        [
+          160,
+          374
+        ],
+        [
+          456,
+          374
+        ],
+        [
+          456,
+          190
+        ]
+      ]
+    },
+    {
+      "id": "w16",
+      "kind": "circuit",
+      "from": "oled:SDA",
+      "to": "bb:j27",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      }
+    },
+    {
+      "id": "w17",
+      "kind": "circuit",
+      "from": "oled:SCL",
+      "to": "bb:j28",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      }
+    },
+    {
+      "id": "w18",
+      "kind": "circuit",
+      "from": "air:VIN",
+      "to": "bb:B+49",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w19",
+      "kind": "circuit",
+      "from": "air:GND",
+      "to": "bb:B-49",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w20",
+      "kind": "circuit",
+      "from": "air:SDA",
+      "to": "bb:i27",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      }
+    },
+    {
+      "id": "w21",
+      "kind": "circuit",
+      "from": "air:SCL",
+      "to": "bb:i28",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      }
+    },
+    {
+      "id": "w22",
+      "kind": "circuit",
+      "from": "light:VIN",
+      "to": "bb:B+48",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w23",
+      "kind": "circuit",
+      "from": "light:GND",
+      "to": "bb:B-48",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w24",
+      "kind": "circuit",
+      "from": "light:SDA",
+      "to": "bb:h27",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      }
+    },
+    {
+      "id": "w25",
+      "kind": "circuit",
+      "from": "light:SCL",
+      "to": "bb:h28",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      }
+    },
+    {
+      "id": "w26",
+      "kind": "circuit",
+      "from": "bb:a17",
+      "to": "bb:f29",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 1 PWM",
+        "ru": "ШИМ света 1"
+      }
+    },
+    {
+      "id": "w27",
+      "kind": "circuit",
+      "from": "bb:j34",
+      "to": "bb:B-27",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w28",
+      "kind": "circuit",
+      "from": "psu24:plug",
+      "to": "jack:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "24 V plug",
+        "ru": "Штекер 24 В"
+      }
+    },
+    {
+      "id": "w29",
+      "kind": "circuit",
+      "from": "ina:VCC",
+      "to": "bb:B+47",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      },
+      "via": [
+        [
+          3450,
+          -42
+        ],
+        [
+          944,
+          -42
+        ]
+      ]
+    },
+    {
+      "id": "w30",
+      "kind": "circuit",
+      "from": "ina:GND",
+      "to": "bb:B-47",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3434,
+          -58
+        ],
+        [
+          936,
+          -58
+        ],
+        [
+          936,
+          312
+        ]
+      ]
+    },
+    {
+      "id": "w31",
+      "kind": "circuit",
+      "from": "bb:g27",
+      "to": "bb:f30",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA continued",
+        "ru": "SDA, продолжение"
+      }
+    },
+    {
+      "id": "w32",
+      "kind": "circuit",
+      "from": "ina:SDA",
+      "to": "bb:j30",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "via": [
+        [
+          3402,
+          -74
+        ],
+        [
+          664,
+          -74
+        ],
+        [
+          664,
+          390
+        ],
+        [
+          496,
+          390
+        ]
+      ]
+    },
+    {
+      "id": "w33",
+      "kind": "circuit",
+      "from": "bb:g28",
+      "to": "bb:f31",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL continued",
+        "ru": "SCL, продолжение"
+      }
+    },
+    {
+      "id": "w34",
+      "kind": "circuit",
+      "from": "ina:SCL",
+      "to": "bb:j31",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "via": [
+        [
+          3418,
+          -90
+        ],
+        [
+          680,
+          -90
+        ],
+        [
+          680,
+          406
+        ],
+        [
+          512,
+          406
+        ]
+      ]
+    },
+    {
+      "id": "w35",
+      "kind": "circuit",
+      "from": "jack:+",
+      "to": "ina:VIN+",
+      "color": "#eab308",
+      "label": {
+        "en": "24 V +",
+        "ru": "24 В +"
+      }
+    },
+    {
+      "id": "w36",
+      "kind": "circuit",
+      "from": "ina:VIN-",
+      "to": "sw:VIN",
+      "color": "#eab308",
+      "label": {
+        "en": "24 V to the switch",
+        "ru": "24 В к ключу"
+      }
+    },
+    {
+      "id": "w37",
+      "kind": "circuit",
+      "from": "jack:-",
+      "to": "sw:GND",
+      "color": "#161c27",
+      "label": {
+        "en": "24 V return",
+        "ru": "Возврат 24 В"
+      },
+      "via": [
+        [
+          3224,
+          60
+        ],
+        [
+          3224,
+          -26
+        ],
+        [
+          3592,
+          -26
+        ],
+        [
+          3592,
+          102
+        ]
+      ]
+    },
+    {
+      "id": "w38",
+      "kind": "circuit",
+      "from": "sw:control",
+      "to": "bb:j29",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 1 PWM",
+        "ru": "ШИМ света 1"
+      },
+      "via": [
+        [
+          3928,
+          86
+        ],
+        [
+          3928,
+          -106
+        ],
+        [
+          424,
+          -106
+        ],
+        [
+          424,
+          294
+        ],
+        [
+          480,
+          294
+        ]
+      ]
+    },
+    {
+      "id": "w39",
+      "kind": "circuit",
+      "from": "sw:signalGND",
+      "to": "bb:B-46",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3928,
+          119
+        ],
+        [
+          3928,
+          278
+        ],
+        [
+          3224,
+          278
+        ],
+        [
+          3224,
+          310
+        ],
+        [
+          1016,
+          310
+        ],
+        [
+          1016,
+          358
+        ],
+        [
+          928,
+          358
+        ]
+      ]
+    },
+    {
+      "id": "w40",
+      "kind": "circuit",
+      "from": "jack:-",
+      "to": "bb:B-45",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3208,
+          60
+        ],
+        [
+          3208,
+          278
+        ],
+        [
+          896,
+          278
+        ]
+      ]
+    },
+    {
+      "id": "w41",
+      "kind": "circuit",
+      "from": "sw:VOUT",
+      "to": "plug:center",
+      "color": "#eab308",
+      "label": {
+        "en": "Lamp +",
+        "ru": "Лампа +"
+      }
+    },
+    {
+      "id": "w42",
+      "kind": "circuit",
+      "from": "sw:GND",
+      "to": "plug:sleeve",
+      "color": "#161c27",
+      "label": {
+        "en": "Lamp return",
+        "ru": "Возврат лампы"
+      }
+    },
+    {
+      "id": "w43",
+      "kind": "circuit",
+      "from": "plug:plug",
+      "to": "lamp:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "Lamp plug",
+        "ru": "Штекер лампы"
+      },
+      "via": [
+        [
+          4360,
+          44
+        ],
+        [
+          4360,
+          294
+        ],
+        [
+          1816,
+          294
+        ],
+        [
+          1816,
+          441
+        ]
+      ]
+    },
+    {
+      "id": "w44",
+      "kind": "circuit",
+      "from": "bb:a18",
+      "to": "bb:f32",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 2 PWM",
+        "ru": "ШИМ света 2"
+      }
+    },
+    {
+      "id": "w45",
+      "kind": "circuit",
+      "from": "bb:j37",
+      "to": "bb:B-30",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w46",
+      "kind": "circuit",
+      "from": "psu242:plug",
+      "to": "jack2:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "24 V plug",
+        "ru": "Штекер 24 В"
+      }
+    },
+    {
+      "id": "w47",
+      "kind": "circuit",
+      "from": "ina2:VCC",
+      "to": "bb:B+46",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      },
+      "via": [
+        [
+          3450,
+          582
+        ],
+        [
+          1560,
+          582
+        ],
+        [
+          1560,
+          246
+        ],
+        [
+          968,
+          246
+        ],
+        [
+          968,
+          296
+        ]
+      ]
+    },
+    {
+      "id": "w48",
+      "kind": "circuit",
+      "from": "ina2:GND",
+      "to": "bb:B-44",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3434,
+          598
+        ],
+        [
+          1592,
+          598
+        ],
+        [
+          1592,
+          230
+        ],
+        [
+          880,
+          230
+        ]
+      ]
+    },
+    {
+      "id": "w49",
+      "kind": "circuit",
+      "from": "ina2:SDA",
+      "to": "bb:i30",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "via": [
+        [
+          3402,
+          614
+        ],
+        [
+          1736,
+          614
+        ],
+        [
+          1736,
+          902
+        ],
+        [
+          872,
+          902
+        ],
+        [
+          872,
+          534
+        ],
+        [
+          496,
+          534
+        ]
+      ]
+    },
+    {
+      "id": "w50",
+      "kind": "circuit",
+      "from": "ina2:SCL",
+      "to": "bb:i31",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "via": [
+        [
+          3418,
+          630
+        ],
+        [
+          3240,
+          630
+        ],
+        [
+          3240,
+          966
+        ],
+        [
+          1752,
+          966
+        ],
+        [
+          1752,
+          918
+        ],
+        [
+          888,
+          918
+        ],
+        [
+          888,
+          550
+        ],
+        [
+          536,
+          550
+        ],
+        [
+          536,
+          262
+        ],
+        [
+          512,
+          262
+        ]
+      ]
+    },
+    {
+      "id": "w51",
+      "kind": "circuit",
+      "from": "jack2:+",
+      "to": "ina2:VIN+",
+      "color": "#eab308",
+      "label": {
+        "en": "24 V +",
+        "ru": "24 В +"
+      }
+    },
+    {
+      "id": "w52",
+      "kind": "circuit",
+      "from": "ina2:VIN-",
+      "to": "sw2:VIN",
+      "color": "#eab308",
+      "label": {
+        "en": "24 V to the switch",
+        "ru": "24 В к ключу"
+      }
+    },
+    {
+      "id": "w53",
+      "kind": "circuit",
+      "from": "jack2:-",
+      "to": "sw2:GND",
+      "color": "#161c27",
+      "label": {
+        "en": "24 V return",
+        "ru": "Возврат 24 В"
+      },
+      "via": [
+        [
+          3208,
+          712
+        ],
+        [
+          3208,
+          822
+        ],
+        [
+          3592,
+          822
+        ],
+        [
+          3592,
+          754
+        ]
+      ]
+    },
+    {
+      "id": "w54",
+      "kind": "circuit",
+      "from": "sw2:control",
+      "to": "bb:j32",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 2 PWM",
+        "ru": "ШИМ света 2"
+      },
+      "via": [
+        [
+          3928,
+          738
+        ],
+        [
+          3928,
+          566
+        ],
+        [
+          4840,
+          566
+        ],
+        [
+          4840,
+          -122
+        ],
+        [
+          648,
+          -122
+        ],
+        [
+          648,
+          278
+        ],
+        [
+          528,
+          278
+        ]
+      ]
+    },
+    {
+      "id": "w55",
+      "kind": "circuit",
+      "from": "sw2:signalGND",
+      "to": "bb:B-43",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3928,
+          771
+        ],
+        [
+          3928,
+          870
+        ],
+        [
+          2840,
+          870
+        ],
+        [
+          2840,
+          630
+        ],
+        [
+          1720,
+          630
+        ],
+        [
+          1720,
+          214
+        ],
+        [
+          864,
+          214
+        ]
+      ]
+    },
+    {
+      "id": "w56",
+      "kind": "circuit",
+      "from": "jack2:-",
+      "to": "bb:B-42",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          3224,
+          712
+        ],
+        [
+          3224,
+          566
+        ],
+        [
+          1528,
+          566
+        ],
+        [
+          1528,
+          262
+        ],
+        [
+          848,
+          262
+        ]
+      ]
+    },
+    {
+      "id": "w57",
+      "kind": "circuit",
+      "from": "sw2:VOUT",
+      "to": "plug2:center",
+      "color": "#eab308",
+      "label": {
+        "en": "Lamp +",
+        "ru": "Лампа +"
+      }
+    },
+    {
+      "id": "w58",
+      "kind": "circuit",
+      "from": "sw2:GND",
+      "to": "plug2:sleeve",
+      "color": "#161c27",
+      "label": {
+        "en": "Lamp return",
+        "ru": "Возврат лампы"
+      }
+    },
+    {
+      "id": "w59",
+      "kind": "circuit",
+      "from": "plug2:plug",
+      "to": "lamp2:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "Lamp plug",
+        "ru": "Штекер лампы"
+      },
+      "via": [
+        [
+          4360,
+          696
+        ],
+        [
+          4360,
+          950
+        ],
+        [
+          1816,
+          950
+        ],
+        [
+          1816,
+          1093
+        ]
+      ]
+    },
+    {
+      "id": "w60",
+      "kind": "circuit",
+      "from": "bb:a16",
+      "to": "bb:f33",
+      "color": "#ec4899",
+      "label": {
+        "en": "Pump signal",
+        "ru": "Сигнал насоса"
+      },
+      "via": [
+        [
+          272,
+          70
+        ],
+        [
+          544,
+          70
+        ]
+      ]
+    },
+    {
+      "id": "w61",
+      "kind": "circuit",
+      "from": "bb:j38",
+      "to": "bb:B-31",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w62",
+      "kind": "circuit",
+      "from": "pump:D",
+      "to": "bb:j33",
+      "color": "#ec4899",
+      "label": {
+        "en": "Pump signal",
+        "ru": "Сигнал насоса"
+      },
+      "via": [
+        [
+          1151,
+          2150
+        ],
+        [
+          1192,
+          2150
+        ],
+        [
+          1192,
+          886
+        ],
+        [
+          856,
+          886
+        ],
+        [
+          856,
+          518
+        ],
+        [
+          544,
+          518
+        ]
+      ]
+    },
+    {
+      "id": "w63",
+      "kind": "circuit",
+      "from": "pump:-",
+      "to": "bb:B-41",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          1205,
+          870
+        ],
+        [
+          832,
+          870
+        ]
+      ]
+    },
+    {
+      "id": "w64",
+      "kind": "circuit",
+      "from": "psu5:+",
+      "to": "pump:+",
+      "color": "#f97316",
+      "label": {
+        "en": "Pump supply, at least 0.75 mm²",
+        "ru": "Питание насоса, не менее 0,75 мм²"
+      }
+    },
+    {
+      "id": "w65",
+      "kind": "circuit",
+      "from": "psu5:-",
+      "to": "pump:-",
+      "color": "#161c27",
+      "label": {
+        "en": "Pump return, at least 0.75 mm²",
+        "ru": "Возврат насоса, не менее 0,75 мм²"
+      }
+    },
+    {
+      "id": "w66",
+      "kind": "circuit",
+      "from": "raincable:red",
+      "to": "pin-red:test",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w67",
+      "kind": "circuit",
+      "from": "raincable:black",
+      "to": "pin-black:test",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w68",
+      "kind": "circuit",
+      "from": "raincable:green",
+      "to": "pin-green:test",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      }
+    },
+    {
+      "id": "w69",
+      "kind": "circuit",
+      "from": "raincable:blue",
+      "to": "pin-blue:test",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      }
+    },
+    {
+      "id": "w70",
+      "kind": "circuit",
+      "from": "tank:1",
+      "to": "bb:j12",
+      "color": "#14b8a6",
+      "label": {
+        "en": "Tank contact",
+        "ru": "Контакт бака"
+      },
+      "via": [
+        [
+          -72,
+          3168
+        ],
+        [
+          -72,
+          390
+        ],
+        [
+          208,
+          390
+        ]
+      ]
+    },
+    {
+      "id": "w71",
+      "kind": "circuit",
+      "from": "tank:2",
+      "to": "bb:B-1",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          -56,
+          3228
+        ],
+        [
+          -56,
+          312
+        ]
+      ]
+    },
+    {
+      "id": "w72",
+      "kind": "circuit",
+      "from": "leak:NC",
+      "to": "bb:j6",
+      "color": "#8b5cf6",
+      "label": {
+        "en": "Leak contact",
+        "ru": "Контакт протечки"
+      },
+      "via": [
+        [
+          2024,
+          3178
+        ],
+        [
+          2024,
+          3030
+        ],
+        [
+          1784,
+          3030
+        ],
+        [
+          1784,
+          1814
+        ],
+        [
+          328,
+          1814
+        ],
+        [
+          328,
+          454
+        ],
+        [
+          136,
+          454
+        ],
+        [
+          136,
+          278
+        ],
+        [
+          112,
+          278
+        ]
+      ]
+    },
+    {
+      "id": "w73",
+      "kind": "circuit",
+      "from": "leak:COM",
+      "to": "bb:B-39",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "via": [
+        [
+          2040,
+          3268
+        ],
+        [
+          2040,
+          3014
+        ],
+        [
+          1800,
+          3014
+        ],
+        [
+          1800,
+          1830
+        ],
+        [
+          1832,
+          1830
+        ],
+        [
+          1832,
+          1222
+        ],
+        [
+          1768,
+          1222
+        ],
+        [
+          1768,
+          198
+        ],
+        [
+          784,
+          198
+        ]
+      ]
+    },
+    {
+      "id": "w74",
+      "kind": "circuit",
+      "from": "psu12:plug",
+      "to": "j12:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "12 V plug",
+        "ru": "Штекер 12 В"
+      }
+    },
+    {
+      "id": "w75",
+      "kind": "circuit",
+      "from": "j12:+",
+      "to": "leak:V+",
+      "color": "#a855f7",
+      "label": {
+        "en": "12 V",
+        "ru": "12 В"
+      }
+    },
+    {
+      "id": "w76",
+      "kind": "circuit",
+      "from": "j12:-",
+      "to": "leak:GND",
+      "color": "#475569",
+      "label": {
+        "en": "12 V return",
+        "ru": "Возврат 12 В"
+      }
+    },
+    {
+      "id": "usbw",
+      "kind": "circuit",
+      "from": "usb:USB",
+      "to": "mcu:USB",
+      "color": "#64748b",
+      "label": {
+        "en": "USB cable",
+        "ru": "Кабель USB"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Power off and unplug all supplies",
+        "ru": "Отключите питание и отсоедините все источники"
+      },
+      "instruction": {
+        "en": "Unplug USB at the computer and every adapter at the wall socket.",
+        "ru": "Отсоедините USB от компьютера и все блоки питания от розетки."
+      },
+      "expected": {
+        "en": "No supply is connected. All power LEDs are off.",
+        "ru": "Ни один источник не подключён. Индикаторы питания не горят."
+      },
+      "stop": {
+        "en": "Stop if a supply is connected that this diagram does not show.",
+        "ru": "Остановитесь, если подключён источник, которого нет на схеме."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "mcu",
+            "x": 5089,
+            "y": -115,
+            "mount": null
+          },
+          {
+            "id": "Rlight1",
+            "x": 5019,
+            "y": 199,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rlight2",
+            "x": 5019,
+            "y": 325,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rpump",
+            "x": 5019,
+            "y": 451,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          },
+          {
+            "id": "pin-red",
+            "x": 4980,
+            "y": 736,
+            "mount": null
+          },
+          {
+            "id": "pin-black",
+            "x": 4980,
+            "y": 828,
+            "mount": null
+          },
+          {
+            "id": "pin-green",
+            "x": 4980,
+            "y": 920,
+            "mount": null
+          },
+          {
+            "id": "pin-blue",
+            "x": 4980,
+            "y": 1012,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) Breadboard BB830. 2) FireBeetle 2 ESP32-S3: i1 … b18. 3) DFR0845 · RS485. 4) SEN0601 · soil. 5) OV2640 on its ribbon, 0x30. 6) SH1106 · display, 0x3C.",
+        "ru": "1) Макетная плата BB830. 2) FireBeetle 2 ESP32-S3: i1 … b18. 3) DFR0845 · RS485. 4) SEN0601 · почва. 5) OV2640 на шлейфе, 0x30. 6) SH1106 · дисплей, 0x3C."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "Rlight1",
+            "x": 5019,
+            "y": 199,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rlight2",
+            "x": 5019,
+            "y": 325,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rpump",
+            "x": 5019,
+            "y": 451,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          },
+          {
+            "id": "pin-red",
+            "x": 4980,
+            "y": 736,
+            "mount": null
+          },
+          {
+            "id": "pin-black",
+            "x": 4980,
+            "y": 828,
+            "mount": null
+          },
+          {
+            "id": "pin-green",
+            "x": 4980,
+            "y": 920,
+            "mount": null
+          },
+          {
+            "id": "pin-blue",
+            "x": 4980,
+            "y": 1012,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) SHT45 · air, 0x44. 2) VEML7700 · light, 0x10. 3) 10 kΩ pull-down · light 1: g29, g34. 4) COM20 · lamp 1. 5) DC socket · 24 V. 6) INA260 · 0x40.",
+        "ru": "1) SHT45 · воздух, 0x44. 2) VEML7700 · свет, 0x10. 3) 10 кОм к земле · свет 1: g29, g34. 4) COM20 · лампа 1. 5) Гнездо DC · 24 В. 6) INA260 · 0x40."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "Rlight2",
+            "x": 5019,
+            "y": 325,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rpump",
+            "x": 5019,
+            "y": 451,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          },
+          {
+            "id": "pin-red",
+            "x": 4980,
+            "y": 736,
+            "mount": null
+          },
+          {
+            "id": "pin-black",
+            "x": 4980,
+            "y": 828,
+            "mount": null
+          },
+          {
+            "id": "pin-green",
+            "x": 4980,
+            "y": 920,
+            "mount": null
+          },
+          {
+            "id": "pin-blue",
+            "x": 4980,
+            "y": 1012,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) DFR0457 · lamp 1. 2) DC plug · lamp 1. 3) COP20FS · lamp 1. 4) 10 kΩ pull-down · light 2: g32, g37. 5) COM20 · lamp 2. 6) DC socket · 24 V.",
+        "ru": "1) DFR0457 · лампа 1. 2) Штекер DC · лампа 1. 3) COP20FS · лампа 1. 4) 10 кОм к земле · свет 2: g32, g37. 5) COM20 · лампа 2. 6) Гнездо DC · 24 В."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "Rpump",
+            "x": 5019,
+            "y": 451,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          },
+          {
+            "id": "pin-red",
+            "x": 4980,
+            "y": 736,
+            "mount": null
+          },
+          {
+            "id": "pin-black",
+            "x": 4980,
+            "y": 828,
+            "mount": null
+          },
+          {
+            "id": "pin-green",
+            "x": 4980,
+            "y": 920,
+            "mount": null
+          },
+          {
+            "id": "pin-blue",
+            "x": 4980,
+            "y": 1012,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) INA260 · 0x41. 2) DFR0457 · lamp 2. 3) DC plug · lamp 2. 4) COP20FS · lamp 2. 5) 10 kΩ pull-down · pump: g33, g38. 6) 5.95 V supply · pump only.",
+        "ru": "1) INA260 · 0x41. 2) DFR0457 · лампа 2. 3) Штекер DC · лампа 2. 4) COP20FS · лампа 2. 5) 10 кОм к земле · насос: g33, g38. 6) Блок 5,95 В · только насос."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          },
+          {
+            "id": "pin-red",
+            "x": 4980,
+            "y": 736,
+            "mount": null
+          },
+          {
+            "id": "pin-black",
+            "x": 4980,
+            "y": 828,
+            "mount": null
+          },
+          {
+            "id": "pin-green",
+            "x": 4980,
+            "y": 920,
+            "mount": null
+          },
+          {
+            "id": "pin-blue",
+            "x": 4980,
+            "y": 1012,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) DFR0523 · pump. 2) SEN0575 · rain, switch on I2C. 3) jumper Male jumper pin · B+45: B+45. 4) jumper Male jumper pin · B-40: B-40. 5) jumper Male jumper pin · h30: h30. 6) jumper Male jumper pin · h31: h31.",
+        "ru": "1) DFR0523 · насос. 2) SEN0575 · дождь, переключатель на I2C. 3) перемычка Штырь папа-папа · B+45: B+45. 4) перемычка Штырь папа-папа · B-40: B-40. 5) перемычка Штырь папа-папа · h30: h30. 6) перемычка Штырь папа-папа · h31: h31."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "raincable",
+            "x": 4980,
+            "y": 616,
+            "mount": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) Float switch · tank. 2) 12 V supply · leak sensor. 3) DC socket · 12 V. 4) SEN0454 · leak. 5) USB · unplugged. 6) Gravity cable: rain:SDA, rain:SCL, rain:GND, rain:VCC.",
+        "ru": "1) Поплавок · бак. 2) Блок 12 В · датчик протечки. 3) Гнездо DC · 12 В. 4) SEN0454 · протечка. 5) USB · отключён. 6) Кабель Gravity: rain:SDA, rain:SCL, rain:GND, rain:VCC."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) j4 → B-18. 2) DFR0845 · RS485 - → B-4. 3) DFR0845 · RS485 ISO GND [GND] → SEN0601 · soil GND. 4) SH1106 · display, 0x3C GND → B-50.",
+        "ru": "1) j4 → B-18. 2) DFR0845 · RS485 - → B-4. 3) DFR0845 · RS485 ISO GND [GND] → SEN0601 · почва GND. 4) SH1106 · дисплей, 0x3C GND → B-50."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "w21",
+          "w22",
+          "w23",
+          "w24",
+          "w25",
+          "w26",
+          "w27",
+          "w28",
+          "w29",
+          "w30",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) SHT45 · air, 0x44 GND → B-49. 2) VEML7700 · light, 0x10 GND → B-48. 3) j34 → B-27. 4) INA260 · 0x40 GND → B-47.",
+        "ru": "1) SHT45 · воздух, 0x44 GND → B-49. 2) VEML7700 · свет, 0x10 GND → B-48. 3) j34 → B-27. 4) INA260 · 0x40 GND → B-47."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w37",
+          "w38",
+          "w39",
+          "w40",
+          "w41",
+          "w42",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) DC socket · 24 V - → DFR0457 · lamp 1 GND. 2) DFR0457 · lamp 1 GND [signalGND] → B-46. 3) DC socket · 24 V - → B-45. 4) DFR0457 · lamp 1 GND → DC plug · lamp 1 sleeve.",
+        "ru": "1) Гнездо DC · 24 В - → DFR0457 · лампа 1 GND. 2) DFR0457 · лампа 1 GND [signalGND] → B-46. 3) Гнездо DC · 24 В - → B-45. 4) DFR0457 · лампа 1 GND → Штекер DC · лампа 1 sleeve."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w45",
+          "w46",
+          "w47",
+          "w48",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w53",
+          "w54",
+          "w55",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) j37 → B-30. 2) INA260 · 0x41 GND → B-44. 3) DC socket · 24 V - → DFR0457 · lamp 2 GND. 4) DFR0457 · lamp 2 GND [signalGND] → B-43.",
+        "ru": "1) j37 → B-30. 2) INA260 · 0x41 GND → B-44. 3) Гнездо DC · 24 В - → DFR0457 · лампа 2 GND. 4) DFR0457 · лампа 2 GND [signalGND] → B-43."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w56",
+          "w57",
+          "w58",
+          "w59",
+          "w60",
+          "w61",
+          "w62",
+          "w63",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) DC socket · 24 V - → B-42. 2) DFR0457 · lamp 2 GND → DC plug · lamp 2 sleeve. 3) j38 → B-31. 4) DFR0523 · pump - → B-41.",
+        "ru": "1) Гнездо DC · 24 В - → B-42. 2) DFR0457 · лампа 2 GND → Штекер DC · лампа 2 sleeve. 3) j38 → B-31. 4) DFR0523 · насос - → B-41."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w67",
+          "w68",
+          "w69",
+          "w70",
+          "w71",
+          "w72",
+          "w73",
+          "w74",
+          "w75",
+          "w76",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) Gravity cable black → jumper Male jumper pin · B-40. 2) Float switch · tank 2 → B-1. 3) SEN0454 · leak COM → B-39. 4) DC socket · 12 V - → SEN0454 · leak GND.",
+        "ru": "1) Кабель Gravity black → перемычка Штырь папа-папа · B-40. 2) Поплавок · бак 2 → B-1. 3) SEN0454 · протечка COM → B-39. 4) Гнездо DC · 12 В - → SEN0454 · протечка GND."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w7",
+          "w9",
+          "w10",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DFR0845 · RS485 T → a9. 2) DFR0845 · RS485 R → a10. 3) DFR0845 · RS485 A → SEN0601 · soil A. 4) DFR0845 · RS485 B → SEN0601 · soil B.",
+        "ru": "1) DFR0845 · RS485 T → a9. 2) DFR0845 · RS485 R → a10. 3) DFR0845 · RS485 A → SEN0601 · почва A. 4) DFR0845 · RS485 B → SEN0601 · почва B."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "ribbon",
+          "w12",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) OV2640 on its ribbon, 0x30 FPC → FireBeetle 2 ESP32-S3 CAM. 2) j10 → f27. 3) j9 → f28. 4) SH1106 · display, 0x3C SDA → j27.",
+        "ru": "1) OV2640 на шлейфе, 0x30 FPC → FireBeetle 2 ESP32-S3 CAM. 2) j10 → f27. 3) j9 → f28. 4) SH1106 · дисплей, 0x3C SDA → j27."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w17",
+          "w18",
+          "w20",
+          "w21",
+          "w22",
+          "w24",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) SH1106 · display, 0x3C SCK [SCL] → j28. 2) SHT45 · air, 0x44 SDA → i27. 3) SHT45 · air, 0x44 SCL → i28. 4) VEML7700 · light, 0x10 SDA → h27.",
+        "ru": "1) SH1106 · дисплей, 0x3C SCK [SCL] → j28. 2) SHT45 · воздух, 0x44 SDA → i27. 3) SHT45 · воздух, 0x44 SCL → i28. 4) VEML7700 · свет, 0x10 SDA → h27."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w25",
+          "w26",
+          "w28",
+          "w29",
+          "w31",
+          "w32",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) VEML7700 · light, 0x10 SCL → h28. 2) a17 → f29. 3) g27 → f30. 4) INA260 · 0x40 SDA → j30.",
+        "ru": "1) VEML7700 · свет, 0x10 SCL → h28. 2) a17 → f29. 3) g27 → f30. 4) INA260 · 0x40 SDA → j30."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w33",
+          "w34",
+          "w35",
+          "w36",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) g28 → f31. 2) INA260 · 0x40 SCL → j31. 3) DC socket · 24 V + → INA260 · 0x40 VIN+. 4) INA260 · 0x40 VIN- → DFR0457 · lamp 1 VIN.",
+        "ru": "1) g28 → f31. 2) INA260 · 0x40 SCL → j31. 3) Гнездо DC · 24 В + → INA260 · 0x40 VIN+. 4) INA260 · 0x40 VIN- → DFR0457 · лампа 1 VIN."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w38",
+          "w41",
+          "w43",
+          "w44",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DFR0457 · lamp 1 control → j29. 2) DFR0457 · lamp 1 VOUT → DC plug · lamp 1 center. 3) DC plug · lamp 1 plug → COP20FS · lamp 1 jack. 4) a18 → f32.",
+        "ru": "1) DFR0457 · лампа 1 control → j29. 2) DFR0457 · лампа 1 VOUT → Штекер DC · лампа 1 center. 3) Штекер DC · лампа 1 plug → COP20FS · лампа 1 jack. 4) a18 → f32."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w49",
+          "w50",
+          "w51",
+          "w52",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) INA260 · 0x41 SDA → i30. 2) INA260 · 0x41 SCL → i31. 3) DC socket · 24 V + → INA260 · 0x41 VIN+. 4) INA260 · 0x41 VIN- → DFR0457 · lamp 2 VIN.",
+        "ru": "1) INA260 · 0x41 SDA → i30. 2) INA260 · 0x41 SCL → i31. 3) Гнездо DC · 24 В + → INA260 · 0x41 VIN+. 4) INA260 · 0x41 VIN- → DFR0457 · лампа 2 VIN."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w54",
+          "w57",
+          "w59",
+          "w60",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DFR0457 · lamp 2 control → j32. 2) DFR0457 · lamp 2 VOUT → DC plug · lamp 2 center. 3) DC plug · lamp 2 plug → COP20FS · lamp 2 jack. 4) a16 → f33.",
+        "ru": "1) DFR0457 · лампа 2 control → j32. 2) DFR0457 · лампа 2 VOUT → Штекер DC · лампа 2 center. 3) Штекер DC · лампа 2 plug → COP20FS · лампа 2 jack. 4) a16 → f33."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w62",
+          "w64",
+          "w65",
+          "w66",
+          "w68",
+          "w69",
+          "w70",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DFR0523 · pump D → j33. 2) Gravity cable green → jumper Male jumper pin · h30. 3) Gravity cable blue → jumper Male jumper pin · h31. 4) Float switch · tank 1 → j12.",
+        "ru": "1) DFR0523 · насос D → j33. 2) Кабель Gravity green → перемычка Штырь папа-папа · h30. 3) Кабель Gravity blue → перемычка Штырь папа-папа · h31. 4) Поплавок · бак 1 → j12."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w64",
+          "w65",
+          "w66",
+          "w72",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) SEN0454 · leak NC → j6.",
+        "ru": "1) SEN0454 · протечка NC → j6."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w5",
+          "w7",
+          "w12",
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w64",
+          "w65",
+          "w66",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supply rails",
+        "ru": "Подключите линии питания"
+      },
+      "instruction": {
+        "en": "1) j2 → B+18. 2) DFR0845 · RS485 + → B+2. 3) DFR0845 · RS485 12V OUT [12V] → SEN0601 · soil VCC. 4) SH1106 · display, 0x3C VCC → B+50.",
+        "ru": "1) j2 → B+18. 2) DFR0845 · RS485 + → B+2. 3) DFR0845 · RS485 12V OUT [12V] → SEN0601 · почва VCC. 4) SH1106 · дисплей, 0x3C VCC → B+50."
+      },
+      "expected": {
+        "en": "The supply rails are wired but carry no power.",
+        "ru": "Линии питания подключены, но напряжения на них нет."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w18",
+          "w22",
+          "w28",
+          "w29",
+          "w46",
+          "w47",
+          "w64",
+          "w65",
+          "w66",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supply rails",
+        "ru": "Подключите линии питания"
+      },
+      "instruction": {
+        "en": "1) SHT45 · air, 0x44 VIN → B+49. 2) VEML7700 · light, 0x10 VIN → B+48. 3) INA260 · 0x40 VCC → B+47. 4) INA260 · 0x41 VCC → B+46.",
+        "ru": "1) SHT45 · воздух, 0x44 VIN → B+49. 2) VEML7700 · свет, 0x10 VIN → B+48. 3) INA260 · 0x40 VCC → B+47. 4) INA260 · 0x41 VCC → B+46."
+      },
+      "expected": {
+        "en": "The supply rails are wired but carry no power.",
+        "ru": "Линии питания подключены, но напряжения на них нет."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w28",
+          "w46",
+          "w64",
+          "w65",
+          "w66",
+          "w74",
+          "w75",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supply rails",
+        "ru": "Подключите линии питания"
+      },
+      "instruction": {
+        "en": "1) Gravity cable red → jumper Male jumper pin · B+45. 2) DC socket · 12 V + → SEN0454 · leak V+.",
+        "ru": "1) Кабель Gravity red → перемычка Штырь папа-папа · B+45. 2) Гнездо DC · 12 В + → SEN0454 · протечка V+."
+      },
+      "expected": {
+        "en": "The supply rails are wired but carry no power.",
+        "ru": "Линии питания подключены, но напряжения на них нет."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w28",
+          "w46",
+          "w64",
+          "w65",
+          "w74",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supplies, still unplugged",
+        "ru": "Подключите источники, не включая их"
+      },
+      "instruction": {
+        "en": "Leave the computer and wall ends unplugged. 1) COM20 · lamp 1 plug → DC socket · 24 V jack. 2) COM20 · lamp 2 plug → DC socket · 24 V jack. 3) 5.95 V supply · pump only + → DFR0523 · pump +. 4) 5.95 V supply · pump only - → DFR0523 · pump -.",
+        "ru": "Не подключайте концы к компьютеру и розетке. 1) COM20 · лампа 1 plug → Гнездо DC · 24 В jack. 2) COM20 · лампа 2 plug → Гнездо DC · 24 В jack. 3) Блок 5,95 В · только насос + → DFR0523 · насос +. 4) Блок 5,95 В · только насос - → DFR0523 · насос -."
+      },
+      "expected": {
+        "en": "The plugs are in place. The computer and wall ends stay unplugged.",
+        "ru": "Разъёмы на месте. Концы к компьютеру и розетке остаются отсоединёнными."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w74",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supplies, still unplugged",
+        "ru": "Подключите источники, не включая их"
+      },
+      "instruction": {
+        "en": "Leave the computer and wall ends unplugged. 1) 12 V supply · leak sensor plug → DC socket · 12 V jack. 2) USB · unplugged USB → FireBeetle 2 ESP32-S3 USB.",
+        "ru": "Не подключайте концы к компьютеру и розетке. 1) Блок 12 В · датчик протечки plug → Гнездо DC · 12 В jack. 2) USB · отключён USB → FireBeetle 2 ESP32-S3 USB."
+      },
+      "expected": {
+        "en": "The plugs are in place. The computer and wall ends stay unplugged.",
+        "ru": "Разъёмы на месте. Концы к компьютеру и розетке остаются отсоединёнными."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Settle open points",
+        "ru": "Проверьте открытые вопросы"
+      },
+      "instruction": {
+        "en": "1) sw:VIN · Supply voltage is not known from the diagram. 2) sw2:VIN · Supply voltage is not known from the diagram. 3) mcu:P3.5 (GPIO11) ↔ iso:T · Firmware must use this GPIO as UART TX. 4) mcu:P3.6 (GPIO10) ↔ iso:R · Firmware must use this GPIO as UART RX.",
+        "ru": "1) sw:VIN · Напряжение питания по схеме неизвестно. 2) sw2:VIN · Напряжение питания по схеме неизвестно. 3) mcu:P3.5 (GPIO11) ↔ iso:T · Прошивка должна использовать этот GPIO как UART TX. 4) mcu:P3.6 (GPIO10) ↔ iso:R · Прошивка должна использовать этот GPIO как UART RX."
+      },
+      "expected": {
+        "en": "Every point is answered from the board, the firmware or a datasheet.",
+        "ru": "На каждый вопрос есть ответ: по плате, прошивке или документации."
+      },
+      "stop": {
+        "en": "Keep power off while a point is open.",
+        "ru": "Не включайте питание, пока вопрос открыт."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Settle open points",
+        "ru": "Проверьте открытые вопросы"
+      },
+      "instruction": {
+        "en": "1) iso · The 120 Ω switch position is not stored. Check it on the board. 2) pump · Current ratings of the supply, wiring and load are not recorded. 3) sw · Current ratings of the supply, wiring and load are not recorded. 4) sw2 · Current ratings of the supply, wiring and load are not recorded.",
+        "ru": "1) iso · Положение переключателя 120 Ω не сохранено. Проверьте его на плате. 2) pump · Допустимые токи источника, проводов и нагрузки не указаны. 3) sw · Допустимые токи источника, проводов и нагрузки не указаны. 4) sw2 · Допустимые токи источника, проводов и нагрузки не указаны."
+      },
+      "expected": {
+        "en": "Every point is answered from the board, the firmware or a datasheet.",
+        "ru": "На каждый вопрос есть ответ: по плате, прошивке или документации."
+      },
+      "stop": {
+        "en": "Keep power off while a point is open.",
+        "ru": "Не включайте питание, пока вопрос открыт."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Compare the bench with the diagram",
+        "ru": "Сверьте стенд со схемой"
+      },
+      "instruction": {
+        "en": "Follow every wire by eye from end to end. Keep power off. Use a separate procedure for resistance checks and the first power-up.",
+        "ru": "Проследите глазами каждый провод от начала до конца. Питание не включайте. Для измерения сопротивления и первого включения используйте отдельную инструкцию."
+      },
+      "expected": {
+        "en": "Every connection matches the diagram. Continuity is not proven yet.",
+        "ru": "Каждое соединение совпадает со схемой. Электрический контакт ещё не проверен."
+      },
+      "stop": {
+        "en": "Stop if any connection differs.",
+        "ru": "Остановитесь, если хоть одно соединение отличается."
+      },
+      "power": "off",
+      "leads": []
+    }
+  ]
+}

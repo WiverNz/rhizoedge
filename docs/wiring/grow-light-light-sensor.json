@@ -1,0 +1,907 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Grow light with a light sensor",
+    "ru": "Фитолампа с датчиком освещённости"
+  },
+  "verification": {
+    "en": "Proposed only · not checked on the bench",
+    "ru": "Только проект · на стенде не проверено"
+  },
+  "description": {
+    "en": "The VEML7700 looks at the plant level, away from direct lamp glare. Pins follow the firmware profile board-devkitm1 of Rhizo Edge.",
+    "ru": "VEML7700 измеряет свет на уровне растения, не под прямым лучом лампы. Выводы соответствуют профилю прошивки board-devkitm1 из Rhizo Edge."
+  },
+  "power": "off",
+  "reviewRequired": true,
+  "warnings": [
+    {
+      "en": "Keep every supply unplugged while wiring.",
+      "ru": "Не подключайте питание во время монтажа."
+    },
+    {
+      "en": "Low-voltage side only. Never bring 230 V to the controller, the MOSFET module or the breadboard.",
+      "ru": "Только низковольтная сторона. Никогда не подводите 230 В к контроллеру, модулю MOSFET или макетной плате."
+    },
+    {
+      "en": "The maker does not state the plug polarity. Plus at the center is an assumption: measure at the screws before the lamp is connected.",
+      "ru": "Производитель не указывает полярность штекера. Плюс в центре - предположение: измерьте на винтах до подключения лампы."
+    },
+    {
+      "en": "About 0.8 A per lamp, wires of at least 0.5 mm². Start with full on and off. Dim between 100 Hz and 1 kHz only after a test with this lamp.",
+      "ru": "Около 0,8 А на лампу, провода не менее 0,5 мм². Сначала только включение и выключение. Диммирование от 100 Гц до 1 кГц - после проверки на этой лампе."
+    },
+    {
+      "en": "The recorded bench state is empty, so the real wiring is unknown. Clear the bench or record it before you start.",
+      "ru": "Записанное состояние стенда пусто, поэтому реальная схема неизвестна. Освободите стенд или запишите его до начала."
+    }
+  ],
+  "devices": [
+    {
+      "id": "bb",
+      "type": "bb830",
+      "x": 0,
+      "y": 0,
+      "label": {
+        "en": "Breadboard BB830",
+        "ru": "Макетная плата BB830"
+      }
+    },
+    {
+      "id": "mcu",
+      "type": "esp",
+      "x": 21,
+      "y": -44,
+      "rotation": 90,
+      "label": {
+        "en": "ESP32-C3-DevKitM-1",
+        "ru": "ESP32-C3-DevKitM-1"
+      },
+      "mount": "bb"
+    },
+    {
+      "id": "light",
+      "type": "veml7700",
+      "x": -40,
+      "y": 620,
+      "rotation": 180,
+      "label": {
+        "en": "VEML7700 · light, 0x10",
+        "ru": "VEML7700 · свет, 0x10"
+      },
+      "headers": true
+    },
+    {
+      "id": "Rsda",
+      "type": "resistor",
+      "ohms": 4700,
+      "x": 339,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g19",
+        "g24"
+      ],
+      "label": {
+        "en": "4.7 kΩ · SDA",
+        "ru": "4,7 кОм · SDA"
+      }
+    },
+    {
+      "id": "Rscl",
+      "type": "resistor",
+      "ohms": 4700,
+      "x": 355,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g20",
+        "g25"
+      ],
+      "label": {
+        "en": "4.7 kΩ · SCL",
+        "ru": "4,7 кОм · SCL"
+      }
+    },
+    {
+      "id": "Rlight1",
+      "type": "resistor",
+      "ohms": 10000,
+      "x": 371,
+      "y": 146,
+      "rotation": 270,
+      "mount": "bb",
+      "leadHoles": [
+        "g21",
+        "g26"
+      ],
+      "label": {
+        "en": "10 kΩ pull-down · light 1",
+        "ru": "10 кОм к земле · свет 1"
+      }
+    },
+    {
+      "id": "psu24",
+      "type": "com20",
+      "x": -16,
+      "y": 862,
+      "label": {
+        "en": "COM20 · lamp 1",
+        "ru": "COM20 · лампа 1"
+      }
+    },
+    {
+      "id": "jack",
+      "type": "dcJackScrew",
+      "x": 1088,
+      "y": 862,
+      "label": {
+        "en": "DC socket · 24 V",
+        "ru": "Гнездо DC · 24 В"
+      }
+    },
+    {
+      "id": "sw",
+      "type": "dfr0457",
+      "x": 1472,
+      "y": 862,
+      "label": {
+        "en": "DFR0457 · lamp 1",
+        "ru": "DFR0457 · лампа 1"
+      }
+    },
+    {
+      "id": "plug",
+      "type": "dcPlugScrew",
+      "x": 1893,
+      "y": 862,
+      "label": {
+        "en": "DC plug · lamp 1",
+        "ru": "Штекер DC · лампа 1"
+      }
+    },
+    {
+      "id": "lamp",
+      "type": "cop20fs",
+      "x": -16,
+      "y": 1202,
+      "label": {
+        "en": "COP20FS · lamp 1",
+        "ru": "COP20FS · лампа 1"
+      }
+    },
+    {
+      "id": "usb",
+      "type": "usb",
+      "x": -154,
+      "y": 144,
+      "usbPower": "off",
+      "label": {
+        "en": "USB · unplugged",
+        "ru": "USB · отключён"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "w1",
+      "kind": "circuit",
+      "from": "bb:a15",
+      "to": "bb:B-15",
+      "color": "#161c27",
+      "label": {
+        "en": "GND rail",
+        "ru": "Шина GND"
+      },
+      "via": [
+        [
+          296,
+          78
+        ],
+        [
+          296,
+          312
+        ]
+      ]
+    },
+    {
+      "id": "w2",
+      "kind": "circuit",
+      "from": "bb:a14",
+      "to": "bb:B+15",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V rail",
+        "ru": "Шина 3,3 В"
+      }
+    },
+    {
+      "id": "w3",
+      "kind": "circuit",
+      "from": "light:VIN",
+      "to": "bb:B+1",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w4",
+      "kind": "circuit",
+      "from": "light:GND",
+      "to": "bb:B-1",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w5",
+      "kind": "circuit",
+      "from": "bb:a11",
+      "to": "bb:f19",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "via": [
+        [
+          192,
+          54
+        ],
+        [
+          320,
+          54
+        ]
+      ]
+    },
+    {
+      "id": "w6",
+      "kind": "circuit",
+      "from": "bb:a12",
+      "to": "bb:f20",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "via": [
+        [
+          208,
+          38
+        ],
+        [
+          336,
+          38
+        ]
+      ]
+    },
+    {
+      "id": "w7",
+      "kind": "circuit",
+      "from": "light:SDA",
+      "to": "bb:j19",
+      "color": "#2b6fd6",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      }
+    },
+    {
+      "id": "w8",
+      "kind": "circuit",
+      "from": "light:SCL",
+      "to": "bb:j20",
+      "color": "#f2cf2c",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      }
+    },
+    {
+      "id": "w9",
+      "kind": "circuit",
+      "from": "bb:j24",
+      "to": "bb:B+19",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w10",
+      "kind": "circuit",
+      "from": "bb:j25",
+      "to": "bb:B+20",
+      "color": "#d73b3b",
+      "label": {
+        "en": "3.3 V",
+        "ru": "3,3 В"
+      }
+    },
+    {
+      "id": "w11",
+      "kind": "circuit",
+      "from": "bb:a5",
+      "to": "bb:f21",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 1 PWM",
+        "ru": "ШИМ света 1"
+      },
+      "via": [
+        [
+          96,
+          -10
+        ],
+        [
+          352,
+          -10
+        ]
+      ]
+    },
+    {
+      "id": "w12",
+      "kind": "circuit",
+      "from": "bb:j26",
+      "to": "bb:B-20",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w13",
+      "kind": "circuit",
+      "from": "psu24:plug",
+      "to": "jack:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "24 V plug",
+        "ru": "Штекер 24 В"
+      }
+    },
+    {
+      "id": "w14",
+      "kind": "circuit",
+      "from": "jack:+",
+      "to": "sw:VIN",
+      "color": "#eab308",
+      "label": {
+        "en": "24 V to the switch",
+        "ru": "24 В к ключу"
+      }
+    },
+    {
+      "id": "w15",
+      "kind": "circuit",
+      "from": "jack:-",
+      "to": "sw:GND",
+      "color": "#161c27",
+      "label": {
+        "en": "24 V return",
+        "ru": "Возврат 24 В"
+      }
+    },
+    {
+      "id": "w16",
+      "kind": "circuit",
+      "from": "sw:control",
+      "to": "bb:j21",
+      "color": "#ec4899",
+      "label": {
+        "en": "Light 1 PWM",
+        "ru": "ШИМ света 1"
+      }
+    },
+    {
+      "id": "w17",
+      "kind": "circuit",
+      "from": "sw:signalGND",
+      "to": "bb:B-50",
+      "color": "#161c27",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    },
+    {
+      "id": "w18",
+      "kind": "circuit",
+      "from": "sw:VOUT",
+      "to": "plug:center",
+      "color": "#eab308",
+      "label": {
+        "en": "Lamp +",
+        "ru": "Лампа +"
+      }
+    },
+    {
+      "id": "w19",
+      "kind": "circuit",
+      "from": "sw:GND",
+      "to": "plug:sleeve",
+      "color": "#161c27",
+      "label": {
+        "en": "Lamp return",
+        "ru": "Возврат лампы"
+      }
+    },
+    {
+      "id": "w20",
+      "kind": "circuit",
+      "from": "plug:plug",
+      "to": "lamp:jack",
+      "color": "#c7cdd2",
+      "label": {
+        "en": "Lamp plug",
+        "ru": "Штекер лампы"
+      },
+      "via": [
+        [
+          2200,
+          906
+        ],
+        [
+          2200,
+          1158
+        ],
+        [
+          -56,
+          1158
+        ],
+        [
+          -56,
+          1303
+        ]
+      ]
+    },
+    {
+      "id": "usbw",
+      "kind": "circuit",
+      "from": "usb:USB",
+      "to": "mcu:USB",
+      "color": "#64748b",
+      "label": {
+        "en": "USB cable",
+        "ru": "Кабель USB"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Power off and unplug all supplies",
+        "ru": "Отключите питание и отсоедините все источники"
+      },
+      "instruction": {
+        "en": "Unplug USB at the computer and every adapter at the wall socket.",
+        "ru": "Отсоедините USB от компьютера и все блоки питания от розетки."
+      },
+      "expected": {
+        "en": "No supply is connected. All power LEDs are off.",
+        "ru": "Ни один источник не подключён. Индикаторы питания не горят."
+      },
+      "stop": {
+        "en": "Stop if a supply is connected that this diagram does not show.",
+        "ru": "Остановитесь, если подключён источник, которого нет на схеме."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "devices": [
+          {
+            "id": "mcu",
+            "x": 3123,
+            "y": -118,
+            "mount": null
+          },
+          {
+            "id": "Rsda",
+            "x": 3145,
+            "y": 195,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rscl",
+            "x": 3145,
+            "y": 321,
+            "mount": null,
+            "leadHoles": null
+          },
+          {
+            "id": "Rlight1",
+            "x": 3145,
+            "y": 447,
+            "mount": null,
+            "leadHoles": null
+          }
+        ],
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) Breadboard BB830. 2) ESP32-C3-DevKitM-1: b15 … i1. 3) VEML7700 · light, 0x10. 4) 4.7 kΩ · SDA: g19, g24. 5) 4.7 kΩ · SCL: g20, g25. 6) 10 kΩ pull-down · light 1: g21, g26.",
+        "ru": "1) Макетная плата BB830. 2) ESP32-C3-DevKitM-1: b15 … i1. 3) VEML7700 · свет, 0x10. 4) 4,7 кОм · SDA: g19, g24. 5) 4,7 кОм · SCL: g20, g25. 6) 10 кОм к земле · свет 1: g21, g26."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Add parts",
+        "ru": "Добавьте детали"
+      },
+      "instruction": {
+        "en": "1) COM20 · lamp 1. 2) DC socket · 24 V. 3) DFR0457 · lamp 1. 4) DC plug · lamp 1. 5) COP20FS · lamp 1. 6) USB · unplugged.",
+        "ru": "1) COM20 · лампа 1. 2) Гнездо DC · 24 В. 3) DFR0457 · лампа 1. 4) Штекер DC · лампа 1. 5) COP20FS · лампа 1. 6) USB · отключён."
+      },
+      "expected": {
+        "en": "Each part is in place. Nothing new is wired yet.",
+        "ru": "Каждая деталь на месте. Новых соединений ещё нет."
+      },
+      "stop": {
+        "en": "Stop if the model or pin labels differ from the diagram.",
+        "ru": "Остановитесь, если модель или подписи выводов отличаются от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w1",
+          "w2",
+          "w3",
+          "w4",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w12",
+          "w13",
+          "w14",
+          "w15",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) a15 → B-15. 2) VEML7700 · light, 0x10 GND → B-1. 3) j26 → B-20. 4) DC socket · 24 V - → DFR0457 · lamp 1 GND.",
+        "ru": "1) a15 → B-15. 2) VEML7700 · свет, 0x10 GND → B-1. 3) j26 → B-20. 4) Гнездо DC · 24 В - → DFR0457 · лампа 1 GND."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w13",
+          "w14",
+          "w16",
+          "w17",
+          "w18",
+          "w19",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect grounds",
+        "ru": "Подключите земли"
+      },
+      "instruction": {
+        "en": "1) DFR0457 · lamp 1 GND [signalGND] → B-50. 2) DFR0457 · lamp 1 GND → DC plug · lamp 1 sleeve.",
+        "ru": "1) DFR0457 · лампа 1 GND [signalGND] → B-50. 2) DFR0457 · лампа 1 GND → Штекер DC · лампа 1 sleeve."
+      },
+      "expected": {
+        "en": "Each listed ground is connected.",
+        "ru": "Каждая указанная земля подключена."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w5",
+          "w6",
+          "w7",
+          "w8",
+          "w9",
+          "w10",
+          "w11",
+          "w13",
+          "w14",
+          "w16",
+          "w18",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) a11 → f19. 2) a12 → f20. 3) VEML7700 · light, 0x10 SDA → j19. 4) VEML7700 · light, 0x10 SCL → j20.",
+        "ru": "1) a11 → f19. 2) a12 → f20. 3) VEML7700 · свет, 0x10 SDA → j19. 4) VEML7700 · свет, 0x10 SCL → j20."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w9",
+          "w10",
+          "w11",
+          "w13",
+          "w14",
+          "w16",
+          "w18",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) a5 → f21. 2) DC socket · 24 V + → DFR0457 · lamp 1 VIN. 3) DFR0457 · lamp 1 control → j21. 4) DFR0457 · lamp 1 VOUT → DC plug · lamp 1 center.",
+        "ru": "1) a5 → f21. 2) Гнездо DC · 24 В + → DFR0457 · лампа 1 VIN. 3) DFR0457 · лампа 1 control → j21. 4) DFR0457 · лампа 1 VOUT → Штекер DC · лампа 1 center."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w9",
+          "w10",
+          "w13",
+          "w20",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect signals",
+        "ru": "Подключите сигналы"
+      },
+      "instruction": {
+        "en": "1) DC plug · lamp 1 plug → COP20FS · lamp 1 jack.",
+        "ru": "1) Штекер DC · лампа 1 plug → COP20FS · лампа 1 jack."
+      },
+      "expected": {
+        "en": "Each listed signal goes to the printed pin label.",
+        "ru": "Каждый указанный сигнал идёт на вывод с этой подписью."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w2",
+          "w3",
+          "w9",
+          "w10",
+          "w13",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supply rails",
+        "ru": "Подключите линии питания"
+      },
+      "instruction": {
+        "en": "1) a14 → B+15. 2) VEML7700 · light, 0x10 VIN → B+1. 3) j24 → B+19. 4) j25 → B+20.",
+        "ru": "1) a14 → B+15. 2) VEML7700 · свет, 0x10 VIN → B+1. 3) j24 → B+19. 4) j25 → B+20."
+      },
+      "expected": {
+        "en": "The supply rails are wired but carry no power.",
+        "ru": "Линии питания подключены, но напряжения на них нет."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": [],
+      "layout": {
+        "removed": [
+          "w13",
+          "usbw"
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "Connect supplies, still unplugged",
+        "ru": "Подключите источники, не включая их"
+      },
+      "instruction": {
+        "en": "Leave the computer and wall ends unplugged. 1) COM20 · lamp 1 plug → DC socket · 24 V jack. 2) USB · unplugged USB → ESP32-C3-DevKitM-1 USB.",
+        "ru": "Не подключайте концы к компьютеру и розетке. 1) COM20 · лампа 1 plug → Гнездо DC · 24 В jack. 2) USB · отключён USB → ESP32-C3-DevKitM-1 USB."
+      },
+      "expected": {
+        "en": "The plugs are in place. The computer and wall ends stay unplugged.",
+        "ru": "Разъёмы на месте. Концы к компьютеру и розетке остаются отсоединёнными."
+      },
+      "stop": {
+        "en": "Stop if a label on the part differs from the diagram.",
+        "ru": "Остановитесь, если подпись на детали отличается от схемы."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Settle open points",
+        "ru": "Проверьте открытые вопросы"
+      },
+      "instruction": {
+        "en": "1) mcu:J1.4 (GPIO2) · Strapping pin has a load. Check its level at reset. 2) sw:VIN · Supply voltage is not known from the diagram. 3) sw · Current ratings of the supply, wiring and load are not recorded.",
+        "ru": "1) mcu:J1.4 (GPIO2) · К загрузочному выводу подключена нагрузка. Проверьте уровень при сбросе. 2) sw:VIN · Напряжение питания по схеме неизвестно. 3) sw · Допустимые токи источника, проводов и нагрузки не указаны."
+      },
+      "expected": {
+        "en": "Every point is answered from the board, the firmware or a datasheet.",
+        "ru": "На каждый вопрос есть ответ: по плате, прошивке или документации."
+      },
+      "stop": {
+        "en": "Keep power off while a point is open.",
+        "ru": "Не включайте питание, пока вопрос открыт."
+      },
+      "power": "off",
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Compare the bench with the diagram",
+        "ru": "Сверьте стенд со схемой"
+      },
+      "instruction": {
+        "en": "Follow every wire by eye from end to end. Keep power off. Use a separate procedure for resistance checks and the first power-up.",
+        "ru": "Проследите глазами каждый провод от начала до конца. Питание не включайте. Для измерения сопротивления и первого включения используйте отдельную инструкцию."
+      },
+      "expected": {
+        "en": "Every connection matches the diagram. Continuity is not proven yet.",
+        "ru": "Каждое соединение совпадает со схемой. Электрический контакт ещё не проверен."
+      },
+      "stop": {
+        "en": "Stop if any connection differs.",
+        "ru": "Остановитесь, если хоть одно соединение отличается."
+      },
+      "power": "off",
+      "leads": []
+    }
+  ]
+}
