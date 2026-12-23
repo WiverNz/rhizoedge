@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Checks at four levels, for the components a change touches. Windows and WSL.
 
-    python scripts/check.py quick      while working: tests of the changed packages
-    python scripts/check.py standard   before a commit: dependents, clippy, doc tests
+    python scripts/check.py quick      while working: tests of the changed packages and their users
+    python scripts/check.py standard   before a commit: also clippy, all features, doc tests, images
     python scripts/check.py full       before a release: everything CI and Docker run
     python scripts/check.py hardware   the board's status and the Hub page checks
 
     --base REF   also count what changed since REF (default: uncommitted changes)
+    --changed P  check as if only these paths changed
     --all        every component, whatever changed
     --dry-run    print the plan only
     -j N         at most N groups at once (default: all)
@@ -37,18 +38,21 @@ LEVELS = ('quick', 'standard', 'full', 'hardware')
 
 # Root files whose change can affect every host package.
 HOST_WIDE = ('Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'clippy.toml',
-             'rustfmt.toml', '.cargo/', '.sqlx/')
+             'rustfmt.toml', '.cargo/', '.sqlx/', '.config/nextest.toml')
 # Files outside crates/ that a host package embeds or reads in its tests.
+# scripts/test_check.py fails when a crate reads a file that is not listed.
 EMBEDDED = {
     'migrations/': ('rhizo-storage', 'cloud-api'),
-    'test/fixtures/': ('rhizo-mqtt-contract', 'node-simulator', 'rhizo-hub'),
-    'docs/hardware/catalog.json': ('rhizo-hub',),
+    'test/fixtures/': ('rhizo-mqtt-contract', 'node-simulator', 'rhizo-hub', 'rhizo-storage'),
+    'docs/hardware/catalog.json': ('rhizo-hub', 'rhizo-wiring'),
+    'docs/hardware/inventory.md': ('rhizo-hub',),
+    'docs/adr/005-cloud-event-model-and-idempotency.md': ('cloud-api', 'rhizo-storage'),
+    'docs/testing/failure-scenarios.md': ('rhizo-scenarios',),
     'deploy/': ('rhizo-hub',),
 }
-# Host packages each other workspace builds from by path (dev dependencies too).
-NODE_APP_USES = ('rhizo-mqtt-contract', 'rhizo-policy', 'node-simulator', 'rhizo-build-info')
-IMAGE_USES = ('rhizo-mqtt-contract', 'rhizo-policy', 'rhizo-build-info')
-UI_USES = ('rhizo-build-info',)
+# The other workspaces, which build host packages by path (see `path_uses`).
+NODE_APP, ESP32, RP2350, UI = ('firmware/node-app', 'firmware/esp32-node',
+                               'firmware/rp2350-node', 'ui/rhizo-ui')
 
 
 def git_changes(base: str | None) -> list[str]:
@@ -56,20 +60,52 @@ def git_changes(base: str | None) -> list[str]:
     out = subprocess.run(['git', '--no-optional-locks', 'status', '--porcelain', '-z',
                           '--untracked-files=all'], cwd=ROOT, capture_output=True,
                          check=True).stdout.decode()
+    paths = porcelain(out)
+    if base:
+        out = subprocess.run(['git', 'diff', '--name-only', f'{base}...HEAD'], cwd=ROOT,
+                             capture_output=True, text=True, check=True).stdout
+        paths.update(p for p in out.splitlines() if p)
+    return sorted(p.replace('\\', '/') for p in paths)
+
+
+def porcelain(out: str) -> set[str]:
+    """Paths of `git status --porcelain -z`: staged, unstaged, untracked and
+    deleted, and both sides of a rename or copy, since the old place lost a file."""
     paths, items = set(), out.split('\0')
     i = 0
     while i < len(items):
         item = items[i]
         if len(item) > 3:
             paths.add(item[3:])
-            if item[0] in 'RC':  # a rename names the old path next
+            if item[0] in 'RC' and i + 1 < len(items):  # the old path follows
                 i += 1
+                paths.add(items[i])
         i += 1
-    if base:
-        out = subprocess.run(['git', 'diff', '--name-only', f'{base}...HEAD'], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout
-        paths.update(p for p in out.splitlines() if p)
-    return sorted(p.replace('\\', '/') for p in paths)
+    return paths
+
+
+def path_uses(folder: str, dirs: dict[str, str], dev: bool = True) -> set[str]:
+    """Host packages that the workspace in `folder` names by path, in any
+    dependency table (normal, build, per target, and dev unless `dev` is off)."""
+    import tomllib
+    data = tomllib.loads((ROOT / folder / 'Cargo.toml').read_text(encoding='utf-8'))
+    tables = [data]
+    tables += list(data.get('target', {}).values())
+    by_dir = {d: name for name, d in dirs.items()}
+    found = set()
+    for table in tables:
+        kinds = ('dependencies', 'build-dependencies') + (('dev-dependencies',) if dev else ())
+        for kind in kinds:
+            for spec in table.get(kind, {}).values():
+                if isinstance(spec, dict) and 'path' in spec:
+                    rel = (ROOT / folder / spec['path']).resolve()
+                    try:
+                        key = rel.relative_to(ROOT).as_posix() + '/'
+                    except ValueError:
+                        continue
+                    if key in by_dir:
+                        found.add(by_dir[key])
+    return found
 
 
 def workspace() -> tuple[dict[str, str], dict[str, set[str]]]:
@@ -159,7 +195,10 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
         if touched(prefix):
             direct.update(names)
     affected = closure(direct, users)
-    host_pkgs = set() if host_wide else (direct if level == 'quick' else affected)
+    # Every level tests what depends on a change, not only the changed package:
+    # a domain edit runs the Hub's tests too. Quick leaves out clippy, all
+    # features and doc tests, not components.
+    host_pkgs = set() if host_wide else affected
     docs = touched('docs/') or any(p.endswith('.md') for p in changed)
     host_steps(plan, level, host_pkgs, host_wide, docs)
 
@@ -177,10 +216,10 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
         return plan, notes
 
     full = level == 'full'
-    uses = lambda names: bool(set(names) & affected) or host_wide
+    uses = lambda folder: bool(path_uses(folder, dirs) & affected) or host_wide
 
     # firmware/node-app: its own workspace and target.
-    if touched('firmware/node-app/') or uses(NODE_APP_USES) or full:
+    if touched('firmware/node-app/') or uses(NODE_APP) or full:
         na = ROOT / 'firmware/node-app'
         if level != 'quick':
             plan.add('node-app', 'node-app fmt', ['cargo', 'fmt', '--all', '--check'], na)
@@ -193,21 +232,32 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
                                                      'thumbv8m.main-none-eabihf'], na)
 
     # Firmware images: only when they or what they build from changed, or full.
-    image_inputs = touched('firmware/node-app/') or uses(IMAGE_USES)
-    if touched('firmware/esp32-node/') or (image_inputs and level == 'standard') or full:
+    # Quick builds an image only when its own folder changed: a shared crate
+    # is tested on the host (node-app above), and the image builds at standard.
+    # node-app is part of both images, so what it builds from is too (not its
+    # dev dependencies: the simulator is only in its tests).
+    node_app = touched('firmware/node-app/') or bool(path_uses(NODE_APP, dirs, dev=False) & affected) \
+        or host_wide
+    esp_inputs = node_app or uses(ESP32)
+    rp_inputs = node_app or uses(RP2350)
+    if touched('firmware/esp32-node/') or (esp_inputs and level == 'standard') or full:
         if level != 'quick' or touched('firmware/esp32-node/'):
             plan.add('esp32', 'ESP32-C3 image', [PY, 'scripts/esp-flash.py', 'build'])
-    if touched('firmware/rp2350-node/') or (image_inputs and level == 'standard') or full:
+    elif esp_inputs and level == 'quick':
+        notes.append('ESP32-C3 image: its inputs changed; it builds at standard.')
+    if touched('firmware/rp2350-node/') or (rp_inputs and level == 'standard') or full:
         if level != 'quick' or touched('firmware/rp2350-node/'):
             plan.add('rp2350', 'RP2350 image', ['cargo', 'build', '-q', '--locked', '--release',
                                                 '--features', 'board-pico2w'],
                      ROOT / 'firmware/rp2350-node')
+    elif rp_inputs and level == 'quick':
+        notes.append('RP2350 image: its inputs changed; it builds at standard.')
 
     # Interface: a stylesheet or a translation needs Trunk, not firmware or Tauri.
     ui = ROOT / 'ui/rhizo-ui'
     ui_rust = any(p.startswith('ui/rhizo-ui/') and (p.endswith('.rs') or p.endswith('.toml')
                   or p.endswith('Cargo.lock')) and not p.startswith('ui/rhizo-ui/src-tauri/')
-                  for p in changed) or uses(UI_USES) or everything
+                  for p in changed) or uses(UI) or everything
     ui_any = touched('ui/rhizo-ui/') and not all(
         p.startswith('ui/rhizo-ui/src-tauri/') or p.startswith('ui/rhizo-ui/tests/')
         for p in changed if p.startswith('ui/rhizo-ui/')) or ui_rust or touched(
@@ -253,9 +303,11 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
         plan.add('docker', 'compose config', ['docker', 'compose', '-f', 'deploy/docker-compose.yml',
                                               'config', '-q'], needs='docker')
     if full:
-        run = ([PY, 'scripts/wsl.py', './scripts/run-scenarios.sh'] if WINDOWS
-               else ['./scripts/run-scenarios.sh'])
-        plan.add('docker', 'Docker scenario suite', run, needs='docker')
+        # Three topologies at once: 4 minutes instead of 11. The longest
+        # scenario (SCEN-115, 3.5 min of virtual-time sleep cycles) sets the floor.
+        suite = ['env', 'RHIZO_SCENARIO_SHARDS=3', './scripts/run-scenarios.sh']
+        run = [PY, 'scripts/wsl.py', *suite] if WINDOWS else suite
+        plan.add('docker', 'Docker scenario suite (3 shards)', run, needs='docker')
         plan.add('disk', 'disk report', [PY, 'scripts/disk.py'])
     return plan, notes
 
@@ -293,12 +345,14 @@ def main() -> int:
     args = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     args.add_argument('level', choices=LEVELS)
     args.add_argument('--base')
+    args.add_argument('--changed', nargs='+', metavar='PATH')
     args.add_argument('--all', action='store_true')
     args.add_argument('--dry-run', action='store_true')
     args.add_argument('-j', type=int, default=0)
     a = args.parse_args()
 
-    changed = git_changes(a.base)
+    changed = (sorted(p.replace('\\', '/') for p in a.changed) if a.changed
+               else git_changes(a.base))
     everything = a.all or a.level == 'full'
     plan, notes = build_plan(a.level, changed, everything)
     print(f'{a.level}: {len(changed)} changed file(s)'

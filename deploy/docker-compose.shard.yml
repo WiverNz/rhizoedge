@@ -1,0 +1,18 @@
+# Overlay for the second and later shards of `scripts/run-scenarios.sh`
+# (RHIZO_SCENARIO_SHARDS). Each shard is a project of its own, rhizo-e2e-N, with
+# its own network, volumes, broker, Hub database and PostgreSQL, so scenarios of
+# different shards share nothing but the images.
+#
+# The images are the ones the first project, rhizo-e2e, built: Compose would
+# otherwise name them after each project and build them again. The simulator's
+# host port exists once, in the first project.
+services:
+  node-simulator:
+    image: rhizo-e2e-node-simulator
+    ports: !reset []
+  cloud-api:
+    image: rhizo-e2e-cloud-api
+  battery-simulator:
+    image: rhizo-e2e-battery-simulator
+  scenario-runner:
+    image: rhizo-e2e-scenario-runner

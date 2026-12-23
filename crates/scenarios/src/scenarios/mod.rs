@@ -1091,15 +1091,17 @@ fn queued_command_expiry<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         tokio::time::sleep(Duration::from_millis(300)).await;
         h.start_service("node-simulator")?;
         h.wait_simulator_ready().await?;
-        for _ in 0..200 {
-            let state = h
-                .get_json(&format!("{}/sim/state", h.simulator_url))
-                .await?;
-            if state["connected"] == true && state["clock_synced"] == true {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(25)).await;
-        }
+        // A precondition, so it must hold, not merely be waited for: a Node
+        // whose clock has not synced rejects the command below as
+        // `clock_unsynced`, never reaching the expiry gate this scenario is
+        // about. Five seconds were not always enough with three topologies
+        // running at once (run-scenarios.sh shards), and the old loop then went
+        // on and failed later with a misleading "publication not captured".
+        wait_simulator_until(h, Duration::from_secs(15), |s| {
+            s["connected"] == true && s["clock_synced"] == true
+        })
+        .await
+        .context("the restarted Node did not connect and sync its clock")?;
         tokio::time::sleep(Duration::from_millis(250)).await;
         let queued_result = h.mqtt().await.into_iter().any(|message| {
             message.topic.ends_with("/commands/result")

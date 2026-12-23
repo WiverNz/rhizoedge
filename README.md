@@ -656,10 +656,12 @@ keep their previous versions until updated.
 
 Every binary reports a build version, computed once by `crates/build-info`:
 `X.Y.Z` only for a clean build of the annotated tag `vX.Y.Z`, otherwise
-`X.Y.Z-dev.<commit>` with `.dirty` when tracked code (`crates`, `firmware`, `ui`,
-`migrations`, `tools`, the root manifests) differs from that commit. Docs-only
-changes do not count. That holds for release builds, which are what gets
-deployed or flashed. A debug build (`cargo build`, `cargo test`, `cargo run`)
+`X.Y.Z-dev.<commit>` with `.dirty` when code (`crates`, `firmware`, `ui`,
+`migrations`, `tools`, the root manifests) differs from that commit, a new
+untracked file included. Docs-only changes do not count. That holds for release
+builds, which are what gets deployed or flashed (checked on 2026-12-23 for a
+tag, another tag, a commit, an edit and its undoing, and an untracked file
+added and removed). A debug build (`cargo build`, `cargo test`, `cargo run`)
 follows only the commit and always says `.dirty`, so an edit does not rebuild
 every binary. Docker builds have no `.git`, so pass the version in;
 without it they report `X.Y.Z-dev.unknown`, never a release:

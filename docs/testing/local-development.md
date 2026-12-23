@@ -717,70 +717,109 @@ folders in parallel. Same commands on Windows (`python`) and in WSL (`python3`):
 
 | Level | When | What |
 |---|---|---|
-| `quick` | while working | fmt and tests of the changed packages; the image or app whose own sources changed; Trunk for interface files; docscheck for docs; the test of a changed script |
-| `standard` | before a commit | as quick, plus dependents, clippy `-D warnings`, doc tests, `--all-features`; node-app with clippy and `no_std`; the ESP32 and RP2350 images when they or a crate they build from changed; Compose config; all script tests |
-| `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios, a disk report |
+| `quick` | while working | fmt and tests of the changed packages and of every package that uses them; node-app when a crate it builds from changed; the image or app whose own sources changed; Trunk for interface files; docscheck for docs; the test of a changed script |
+| `standard` | before a commit | as quick, plus clippy `-D warnings`, doc tests, `--all-features`; node-app with clippy and `no_std`; the ESP32 and RP2350 images when they or a crate they build from changed; Compose config; all script tests |
+| `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios in three shards, a disk report |
 | `hardware` | only for board or Hub page work | read-only board status and `hardware.sh`; flashing, restore and pump checks stay manual ([firmware/README.md](../../firmware/README.md)) |
 
-`--dry-run` prints the plan. A missing tool (Trunk, Playwright, nextest,
-Docker) is a SKIP in the summary, not a pass. A stylesheet or a translation
-builds the interface only; a firmware edit never builds Tauri. With
-[cargo-nextest](https://nexte.st) installed, runs of three or more packages use
-it (`.config/nextest.toml`); otherwise `cargo test`.
+`--dry-run` prints the plan; `--changed PATH...` plans for those paths instead
+of what Git shows. What changed counts staged, unstaged, untracked and deleted
+files and both sides of a rename. Reverse dependencies come from `cargo
+metadata`; the other workspaces' path dependencies from their `Cargo.toml`;
+files a crate reads outside its folder from `EMBEDDED`, which
+`scripts/test_check.py` compares with every `include_str!` and test path.
+Root configuration (`Cargo.toml`, `Cargo.lock`, `.cargo/`, `.sqlx/`, the
+toolchain, `.config/nextest.toml`) selects the whole workspace. A missing tool
+(Trunk, Playwright, nextest, Docker) is a SKIP in the summary, not a pass. A
+stylesheet or a translation builds the interface only; a firmware edit never
+builds Tauri. With [cargo-nextest](https://nexte.st) installed (Windows and
+WSL here), runs of three or more packages use it (`.config/nextest.toml`);
+otherwise `cargo test`.
 
-**What made builds slow, and what changed** (measured 2026-12-23 on Windows,
-i9-13900K, 32 threads, Kaspersky exclusions for the build folders, one run each,
-same fresh target folder for both columns):
+**Measurements** (2026-12-23, i9-13900K, 32 threads, Kaspersky exclusions for
+the build folders). Before: one run each, the state before these changes.
+After: median of three runs, in a separate fresh target folder (Windows) and in
+`~/.cache/rhizo-target` (WSL):
 
-| Operation | Before | After | |
+| Operation | Before | After, Windows | After, WSL |
 |---|---|---|---|
-| Clean build, all targets | 63.3 s | 49.6 s | −22% |
-| Rebuild without a change | 8.1 s | 0.3 s | −96% |
-| Rebuild after `git status` | 9.4 s | 0.3 s | −97% |
-| Edit in the Hub, rebuild tests | 11.6 s | 2.9 s | −75% |
-| Edit in `domain`, rebuild tests | 11.5 s | 3.1 s | −73% |
-| Edit of `style.css`, host rebuild | 11.6 s | 0.3 s | −97% |
-| Hub edit, `cargo test -p rhizo-hub` | 15.3 s | 6.9 s | −55% |
-| `cargo test --workspace` | 51.9 s | 29.4 s | −43% |
-| The same with nextest | 22.3 s | 11.1 s | −50% |
-| Debug folder after a clean build | 11 GB | 4.3 GB | −61% |
-| `trunk build`, no change / CSS / Rust edit | 6.9 / 6.9 / 7.0 s | 2.5 / 2.4 / 4.6 s | −64 / −65 / −34% |
-| node-app rebuild / tests | 2.1 / 4.1 s | 0.2 / 1.9 s | −90 / −54% |
-| ESP32-C3 image, no change | 4.8 s | 0.3 s | −94% |
-| Docker images, after a doc edit | 30.0 s | 2.6 s | −91% |
+| Clean build, all targets | 63.3 s | 49.5 s (−22%) | – |
+| Rebuild without a change | 8.1 s | 0.3 s (−96%) | 0.8 s |
+| Rebuild after `git status` | 9.4 s | 0.3 s (−97%) | – |
+| Edit in the Hub, rebuild | 11.6 s | 2.9 s (−75%) | 2.9 s |
+| Edit in `domain`, rebuild | 11.5 s | 3.1 s (−73%) | 3.2 s |
+| Hub edit, `cargo test -p rhizo-hub` | 15.3 s | 7.2 s (−53%) | 6.9 s |
+| `cargo test --workspace` | 51.9 s | 26.1 s (−50%) | 16.4 s |
+| `cargo nextest run --workspace` | 22.3 s | 14.2 s (−36%) | 8.4 s (−49% against `cargo test`) |
+| `check.py quick`, CSS edit | – | 2.6 s | 0.3 s (no Trunk in WSL: SKIP) |
+| `check.py quick`, Hub edit | – | 6.5 s | 8.2 s |
+| `check.py quick`, `domain` edit (Hub tested too) | – | 8.2 s | 7.8 s |
+| Debug folder after a clean build | 11 GB | 4.3 GB (−61%) | – |
+| `trunk build`, no change / CSS / Rust edit | 6.9 / 6.9 / 7.0 s | 2.5 / 2.4 / 4.6 s | – |
+| node-app rebuild / tests | 2.1 / 4.1 s | 0.2 / 1.9 s | – |
+| ESP32-C3 image, no change | 4.8 s | 0.3 s | – |
+| Docker images, after a doc edit | 30.0 s | 2.6 s (−91%) | – |
+| Docker scenario suite, 42 scenarios | 672 s | – | 236 s (−65%), three runs: 263 (with an image rebuild), 236, 236 |
+
+The first of three runs is often slower (a test binary or Trunk built once),
+which is why the medians are given.
 
 - `crates/build-info` watched `.git/index`, which its own `git status`
   rewrote, and `.git/packed-refs`, which does not exist here: every build
   rebuilt the Hub, the simulator, the cloud API, the interface and node-app,
   and any edit anywhere did it again. Debug builds now follow only the commit
-  ([README](../../README.md)); release builds keep the exact label.
+  ([README](../../README.md)); release builds keep the exact label, including
+  a new untracked file in `crates/`, `migrations/` or `tools/` and its removal.
 - SQLite counted memory under one process-wide lock: the Hub's 384 unit tests
   took 9 s on 32 threads and 2.7 s on 4. `.cargo/config.toml` builds it without
   that (`SQLITE_DEFAULT_MEMSTATUS=0`), and the dev profile optimises it.
 - The dev profile keeps line tables only (file and line in backtraces).
 - The Docker context is an allow-list (`.dockerignore`), so documents, scripts
-  and firmware no longer rebuild the images.
+  and firmware no longer rebuild the images. Its 337 files are exactly the
+  tracked inputs, `docs/hardware/catalog.json` among them (the Hub embeds it;
+  `rhizo-wiring` mounts it at run time).
 - rust-analyzer checks in `target/rust-analyzer` (`rust-analyzer.toml`): in
   `target/` it held the build lock and kept proc-macro DLLs open.
 
+**Docker scenarios.** `RHIZO_SCENARIO_SHARDS=3 ./scripts/run-scenarios.sh`
+(what `check.py full` runs) starts three topologies at once, projects
+`rhizo-e2e`, `rhizo-e2e-2` and `rhizo-e2e-3` with their own network, volumes,
+broker, Hub database and PostgreSQL (`deploy/docker-compose.shard.yml`), and
+gives each scenario to the shard with the least measured time so far. Every
+scenario still resets to its own clean state, all 42 must pass, and nothing is
+retried. The images are built once; with no change that takes 5 s, the three
+topologies start in 17 s. The floor is SCEN-115 (`scenario_sleep_budget_cooldown`,
+214 s alone): 190 sleep cycles of the battery Node in virtual time, so only a
+faster clock would shorten it, and that clock's margins are part of what the
+scenarios check. Without the variable the script runs one topology, as CI does.
+Running in parallel showed one test race, not a product fault:
+`scenario_queued_command_expiry` went on when the restarted Node had not yet
+synced its clock, and the Node then rightly refused the command as
+`clock_unsynced`. The scenario now requires the synced clock before it goes on.
+
 Tried and not adopted: `rust-lld` on Windows (48.1 against 49.6 s clean, 2.8
 against 2.9 s after an edit, within noise); all dependencies at `opt-level = 2`
-(clean build 102 s, tests no faster with nextest). Not tried: sccache (it does
-not cache the incremental workspace crates, and Windows, WSL and Docker build
-for different targets), mold (WSL links with rust-lld already), BuildKit cache
-mounts (cargo-chef layers already keep the dependencies; a Hub edit rebuilds
-only the workspace crates, 29 s for three images).
-
-In WSL (`~/.cache/rhizo-target`) a rebuild without change takes 0.6 s and
-`cargo test --workspace` 17 s. The Docker scenario suite takes about 11 minutes
-(672 s), which is why it belongs to `full`. The slowest single tests are
-real-time ones in the simulator (1025 durable writes, 7–9 s on Windows, 3.8 s
-in Linux; a 3-second latency check that nextest runs alone).
+(clean build 102 s, tests no faster with nextest). Considered and not adopted,
+as none speeds up the edit-test loop, now 3–8 s: sccache (it cannot cache the
+incremental workspace crates that an edit recompiles; it would only help clean
+builds, which the cache limits below no longer force), mold (Linux already links
+with `rust-lld`; a Hub edit takes the same 2.9 s in WSL as on Windows), BuildKit
+cache mounts (only a code change rebuilds the images, cargo-chef layers keep the
+dependencies, and the daemon keeps cache mounts under 1.4 GB, less than one
+release target, so they would be evicted and refilled).
 
 **Caches.** Build folders are limited to 30 GB each and the Docker build cache
 to 30 GB (`builder.gc` in WSL's `/etc/docker/daemon.json`, plus
-`scripts/disk.py`). `check.py` runs `disk.py --auto` once a day; `disk.py
---clean` also drops incremental data and the compose projects' old images.
-Switching features, profiles or toolchains leaves old artefacts next to the new
-ones: that is what fills `target/`, and `--auto` removes its `debug` folder
-above the limit (a one-minute cold build).
+`scripts/disk.py`). `check.py` runs `disk.py --auto` once a day. Above the limit
+it removes, oldest first, the units of abandoned build configurations: a unit
+whose crate has a newer build made another way (compiler, profile, flags,
+Cargo configuration), where that way is the newest for no crate at all. Build
+scripts and proc macros, built another way than the rest, and a crate built
+against two variants of a dependency therefore stay. Then incremental data not
+touched for two days. It stops at three quarters of the limit and never removes
+a current unit: a dependency is built once and looks old for ever, yet the next
+build needs it. Tested: a folder with an abandoned and a current profile lost
+5.7 GB, and afterwards a rebuild took 0.3 s and a Hub edit 2.9 s. When what is in
+use is above the limit, it says so; `disk.py --clean` then also drops
+incremental data and the compose projects' old images. `scripts/test_disk.py`
+covers these rules.

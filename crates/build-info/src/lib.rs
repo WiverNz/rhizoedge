@@ -128,14 +128,34 @@ fn from_git(base: &str, from: &Path, watch: Watch) -> Option<String> {
     }
     if watch == Watch::Tree {
         println!("cargo:rerun-if-changed={}", git_dir.join("index").display());
-        // Each tracked code file, not the directories: those hold build output.
+        // Folders without build output are watched whole, so a new untracked
+        // file there also marks the build dirty (Cargo scans a watched folder).
+        // The others (`firmware`, `ui`) hold target folders: each tracked file
+        // of theirs is watched instead, and a new file counts once it is added.
+        let whole = ["crates", "migrations", "tools"];
+        for folder in whole {
+            println!("cargo:rerun-if-changed={}", root.join(folder).display());
+        }
+        let rest = CODE_PATHS.iter().filter(|path| !whole.contains(path));
         let tracked = Command::new("git")
             .current_dir(&root)
             .args(["ls-files", "-z", "--"])
-            .args(CODE_PATHS)
+            .args(rest)
             .output()
             .ok()?;
-        for file in tracked.stdout.split(|b| *b == 0).filter(|f| !f.is_empty()) {
+        // And each untracked one: when it is deleted, the missing path makes
+        // Cargo ask again, and the build stops saying `.dirty`.
+        let untracked = Command::new("git")
+            .current_dir(&root)
+            .args(["ls-files", "-z", "--others", "--exclude-standard", "--"])
+            .args(whole)
+            .output()
+            .ok()?;
+        for file in [tracked.stdout, untracked.stdout]
+            .iter()
+            .flat_map(|out| out.split(|b| *b == 0))
+            .filter(|f| !f.is_empty())
+        {
             let file = root.join(String::from_utf8_lossy(file).as_ref());
             println!("cargo:rerun-if-changed={}", file.display());
         }
