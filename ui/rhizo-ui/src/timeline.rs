@@ -4,7 +4,7 @@ use crate::model::{Event, event_label, millis};
 use serde::Deserialize;
 
 /// (id, name). The order is also the priority when markers merge.
-pub const CATEGORIES: [(&str, &str); 9] = [
+pub const CATEGORIES: [(&str, &str); 10] = [
     ("automatic_watering", "auto"),
     ("manual_watering", "manual"),
     ("external_watering", "external"),
@@ -13,13 +13,14 @@ pub const CATEGORIES: [(&str, &str); 9] = [
     ("node_lifecycle", "lifecycle"),
     ("recovery", "recovery"),
     ("connectivity", "connectivity"),
+    ("lighting", "g_lighting"),
     ("other", "other_events"),
 ];
 
 /// Filter groups: (id, name, icon, categories). A group chip shows or hides
 /// all of its categories at once; each category keeps its own chip. Only the
 /// categories are saved, so a stored filter stays valid if groups change.
-pub const GROUPS: [(&str, &str, &str, &[&str]); 4] = [
+pub const GROUPS: [(&str, &str, &str, &[&str]); 5] = [
     (
         "watering",
         "group_watering",
@@ -38,7 +39,18 @@ pub const GROUPS: [(&str, &str, &str, &[&str]); 4] = [
         "node_lifecycle",
         &["node_lifecycle", "connectivity", "recovery"],
     ),
+    ("lighting", "g_lighting", "lighting", &["lighting"]),
     ("other", "other_events", "other", &["other"]),
+];
+
+/// The charts a grow-light event belongs on.
+pub const LIGHT_QUANTITIES: [&str; 6] = [
+    "ppfd",
+    "illuminance",
+    "light_output",
+    "load_power",
+    "load_current",
+    "load_voltage",
 ];
 
 /// What the Node and the Hub record about the Node itself.
@@ -147,6 +159,10 @@ pub struct Item {
     /// Set when the event concerns a single quantity.
     #[serde(skip)]
     pub quantity: Option<String>,
+    /// The quantities whose charts show it, such as a lamp's light run on the
+    /// light and power charts. Empty: every chart, or `quantity`.
+    #[serde(default)]
+    pub quantities: Vec<String>,
     /// The start of the restart, reconnection or sleep this Node event
     /// belongs to. Its events share one marker.
     #[serde(skip)]
@@ -189,6 +205,11 @@ impl Item {
             quantity: (e.kind == "sensor_invalid")
                 .then(|| e.detail.as_ref()?["kind"].as_str().map(Into::into))
                 .flatten(),
+            quantities: if category == "lighting" {
+                LIGHT_QUANTITIES.iter().map(|q| (*q).to_owned()).collect()
+            } else {
+                Vec::new()
+            },
             ..Self::default()
         }
     }
@@ -255,6 +276,9 @@ impl Item {
     }
 
     pub fn concerns(&self, quantity: &str) -> bool {
+        if !self.quantities.is_empty() {
+            return self.quantities.iter().any(|q| q == quantity);
+        }
         self.quantity.as_deref().is_none_or(|q| q == quantity)
     }
 

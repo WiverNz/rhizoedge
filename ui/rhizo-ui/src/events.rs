@@ -94,6 +94,14 @@ pub fn icon(name: &str) -> AnyView {
             <path d="M3 7.2a5 5 0 0 1 8.7-2.6M13 8.8a5 5 0 0 1-8.7 2.6" class="hollow dashed"/>
             <path d="M8 5.2v3.2M8 10.6v.2" class="hollow"/>
         }.into_any(),
+        "lighting" | "light" => view! {
+            <path d="M8 1.6a4.4 4.4 0 0 0-2.6 8c.5.4.8 1 .8 1.6h3.6c0-.6.3-1.2.8-1.6a4.4 4.4 0 0 0-2.6-8Z"/>
+            <path d="M6.2 13h3.6M6.8 14.6h2.4" class="hollow"/>
+        }.into_any(),
+        "light_warning" => view! {
+            <path d="M8 1.6a4.4 4.4 0 0 0-2.6 8c.5.4.8 1 .8 1.6h3.6c0-.6.3-1.2.8-1.6a4.4 4.4 0 0 0-2.6-8Z" class="hollow"/>
+            <path d="M8 4.2v3.4M8 9.2v.2M6.2 13h3.6" class="hollow"/>
+        }.into_any(),
         _ => view! { <path d="M8 2.5 13.5 8 8 13.5 2.5 8Z"/> }.into_any(),
     };
     view! { <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">{body}</svg> }.into_any()

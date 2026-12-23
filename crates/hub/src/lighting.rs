@@ -11,6 +11,10 @@
 //!
 //! Schedules use a fixed UTC offset chosen by the operator. Daylight-saving
 //! changes are not followed automatically.
+//!
+//! A channel that drives a lamp set up in [`crate::grow_lights`] can also run
+//! Adaptive Eco, and every level it gets passes that lamp's Hub limits first.
+//! Every change of level (not a renewal) goes to `light_switch_log`.
 
 use chrono::{DateTime, Utc};
 use rhizo_mqtt_contract::payload::{LightCommand, SensorId};
@@ -42,20 +46,27 @@ pub enum Mode {
     Manual,
     /// A daily on/off window.
     Schedule,
+    /// Adaptive Eco: the lamp's level follows its plants' confirmed light
+    /// targets and the light sensors (`grow_lights::adaptive_level`).
+    Adaptive,
 }
 
 impl Mode {
-    fn as_str(self) -> &'static str {
+    /// The stored name.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
         match self {
             Self::Off => "off",
             Self::Manual => "manual",
             Self::Schedule => "schedule",
+            Self::Adaptive => "adaptive",
         }
     }
     fn parse(s: &str) -> Self {
         match s {
             "manual" => Self::Manual,
             "schedule" => Self::Schedule,
+            "adaptive" => Self::Adaptive,
             _ => Self::Off,
         }
     }
@@ -127,11 +138,12 @@ pub struct Channel {
     pub last_sent_at: Option<i64>,
 }
 
-/// The level a channel should have now.
+/// The level a channel should have now. Adaptive Eco needs readings and is
+/// decided by [`apply`]; here it is 0.
 #[must_use]
 pub fn desired(channel: &Channel, now_ms: i64) -> u8 {
     match channel.mode {
-        Mode::Off => 0,
+        Mode::Off | Mode::Adaptive => 0,
         Mode::Manual if channel.manual_until.is_some_and(|until| now_ms >= until) => 0,
         Mode::Manual => channel.manual_output.min(100),
         Mode::Schedule => channel
@@ -301,17 +313,89 @@ pub async fn send(
 /// On a storage or broker failure.
 pub async fn apply(commander: &Commander, c: &Channel, now: DateTime<Utc>) -> Result<u8, HubError> {
     let at = now.timestamp_millis();
-    let level = desired(c, at);
-    if due(c, level, at) {
+    let db = commander.db();
+    let mut c = c.clone();
+    // A lit channel whose lease ran out while nothing renewed it (the Hub was
+    // down) is off on the Node. Say so, so the log and the next command agree.
+    if let (Some(level), Some(sent)) = (c.last_sent_output, c.last_sent_at)
+        && level > 0
+        && at - sent > i64::from(LEASE_SECONDS) * 1000
+    {
+        let ended = sent + i64::from(LEASE_SECONDS) * 1000;
+        crate::grow_lights::log_change(
+            db,
+            &c.node_id,
+            &c.actuator_id,
+            ended,
+            0,
+            "lease_expired",
+            None,
+        )
+        .await?;
+        sqlx::query(
+            "UPDATE light_channels SET last_sent_output=0 WHERE node_id=? AND actuator_id=?",
+        )
+        .bind(&c.node_id)
+        .bind(&c.actuator_id)
+        .execute(db.pool())
+        .await
+        .map_err(storage)?;
+        c.last_sent_output = Some(0);
+    }
+    let lamp = crate::grow_lights::for_channel(db, &c.node_id, &c.actuator_id).await?;
+    let (mut level, mut reason): (u8, Option<String>) = match (c.mode, &lamp) {
+        (Mode::Adaptive, Some(l)) => {
+            let eco = crate::grow_lights::adaptive_level(db, l, at).await?;
+            let reason = serde_json::to_value(eco.decision.reason)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned));
+            (eco.level, reason)
+        }
+        (mode, _) => (desired(&c, at), Some(mode.as_str().to_owned())),
+    };
+    let mut source = c.mode.as_str();
+    if let Some(l) = &lamp {
+        let automatic = matches!(c.mode, Mode::Schedule | Mode::Adaptive);
+        let (allowed, hit) =
+            crate::grow_lights::limit(db, l, &c.node_id, &c.actuator_id, level, automatic, at)
+                .await?;
+        if let Some(hit) = hit {
+            // Off at a limit is news once; holding off for the switch interval is not.
+            if allowed != c.last_sent_output.unwrap_or(0) && hit != "switch_interval" {
+                crate::grow_lights::limit_event(db, l, &c.node_id, hit, at).await?;
+            }
+            // A limit ends a manual level: the owner switches it on again.
+            if c.mode == Mode::Manual && hit != "switch_interval" {
+                c.mode = Mode::Off;
+                save(db, &c, at).await?;
+            }
+            source = "limit";
+            reason = Some(hit.to_owned());
+        }
+        level = allowed;
+    }
+    if due(&c, level, at) {
         send(commander, &c.node_id, &c.actuator_id, level, now).await?;
         sqlx::query("UPDATE light_channels SET last_sent_output=?,last_sent_at=? WHERE node_id=? AND actuator_id=?")
             .bind(i64::from(level))
             .bind(at)
             .bind(&c.node_id)
             .bind(&c.actuator_id)
-            .execute(commander.db().pool())
+            .execute(db.pool())
             .await
             .map_err(storage)?;
+        if c.last_sent_output.unwrap_or(0) != level {
+            crate::grow_lights::log_change(
+                db,
+                &c.node_id,
+                &c.actuator_id,
+                at,
+                level,
+                source,
+                reason.as_deref(),
+            )
+            .await?;
+        }
     }
     Ok(level)
 }
@@ -341,10 +425,20 @@ pub async fn run(
 ) -> Result<(), String> {
     let mut ticker = tokio::time::interval(interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last_check: Option<i64> = None;
     loop {
         tokio::select! {
             changed = shutdown.changed() => if changed.is_err() || *shutdown.borrow() { return Ok(()); },
-            _ = ticker.tick() => pass(&commander, clock.now()).await,
+            _ = ticker.tick() => {
+                let now = clock.now();
+                pass(&commander, now).await;
+                // Verification once a minute: readings arrive no faster.
+                if last_check.is_none_or(|at| now.timestamp_millis().saturating_sub(at) >= 60_000) {
+                    let at = now.timestamp_millis();
+                    last_check = Some(at);
+                    crate::grow_lights::verify_pass(commander.db(), at).await;
+                }
+            }
         }
     }
 }

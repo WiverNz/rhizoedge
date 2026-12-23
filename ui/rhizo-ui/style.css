@@ -29,6 +29,7 @@
   --e-external: #007f9c;
   --e-suspected: #b07400;
   --e-weather: #4a6785;
+  --e-lighting: #a87a00;
   --e-lifecycle: #7d5a28;
   --e-connectivity: #56656e;
   --e-recovery: #3d7a52;
@@ -67,6 +68,7 @@
     --e-external: #12a5b8;
     --e-suspected: #c99212;
     --e-weather: #8fb0d0;
+    --e-lighting: #e2c05a;
     --e-lifecycle: #d2a564;
     --e-connectivity: #a4b3bc;
     --e-recovery: #7fc496;
@@ -102,6 +104,7 @@
   --e-external: #12a5b8;
   --e-suspected: #c99212;
   --e-weather: #8fb0d0;
+  --e-lighting: #e2c05a;
   --e-lifecycle: #d2a564;
   --e-connectivity: #a4b3bc;
   --e-recovery: #7fc496;
@@ -222,6 +225,9 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
 .node_lifecycle { --tone: var(--e-lifecycle); --rule: solid; --weight: 1px }
 .connectivity { --tone: var(--e-connectivity); --rule: dashed; --weight: 1px }
 .recovery { --tone: var(--e-recovery); --rule: dotted; --weight: 2px }
+/* Grow lights: a band while a lamp is on, like a pump run on the moisture chart. */
+.lighting { --tone: var(--e-lighting); --rule: solid; --weight: 2px }
+.span.lighting { opacity: .16 }
 /* How long a node was away: a faint band, so it never hides the readings. */
 .span.connectivity, .span.node_lifecycle { opacity: .1 }
 .other { --tone: var(--muted); --rule: dashed; --weight: 1px }
@@ -629,7 +635,7 @@ svg.arrangement { width: 100%; height: auto; max-height: 70vh; background: var(-
 .arrangement line.wire.planned { stroke-dasharray: 8 5; opacity: .8 }
 .arrangement line.near { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 5 }
 .legend-states .key { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 12px; color: var(--muted) }
-.legend-states .key.wire::before, .legend-states .key.near::before { content: ""; width: 26px; border-top: 3px solid var(--warn) }
+.legend-states .key.wire::before, .legend-states .key.near::before, .legend-states .key.sense::before { content: ""; width: 26px; border-top: 3px solid var(--warn) }
 .legend-states .key.wire.planned::before { border-top-style: dashed }
 .legend-states .key.near::before { border-top: 2px dotted var(--muted) }
 .legend-states .key.box::before { content: ""; width: 14px; height: 10px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--surface) }
@@ -650,3 +656,28 @@ ul.changes small { display: block }
 ul.care li.several .advice { display: block; padding-left: 1em; }
 ul.care .advice + .advice { margin-top: 0.15em; }
 sup.cite a { text-decoration: none; }
+
+/* Grow lights and cameras (PRD 170, 180). */
+.lamps { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) }
+.lamp { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface) }
+.lamp h3 { margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.lamp .states { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 }
+.lamp .states div { border: 1px solid var(--line); border-radius: 8px; padding: 6px }
+.lamp .states dt { font-size: 11px; color: var(--muted) }
+.lamp .states dd { margin: 0; font-weight: 600 }
+.lamp ul.causes { margin: 4px 0 0 18px; padding: 0 }
+.diary { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) }
+.diary figure, figure.timelapse { width: auto; margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface) }
+.diary figure.picked { outline: 3px solid var(--strong) }
+.diary img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block }
+.diary figcaption { padding: 4px 6px; font-size: 12px }
+.diary .event { font-size: 12px; border-left: 3px solid var(--e-lighting); padding: 4px 8px; align-self: center }
+.diary .event.watering { border-color: var(--e-automatic) }
+.diary .event.setting_changed, .diary .event.annotation { border-color: var(--muted) }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.compare img, .timelapse img { width: 100%; border-radius: 8px }
+.timelapse { max-width: 640px }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; border-bottom: 1px solid var(--line); margin: 8px 0 }
+.bars i { flex: 1; background: var(--e-lighting); min-height: 1px; border-radius: 2px 2px 0 0 }
+.arrangement line.sense { stroke: var(--e-lighting); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round }
+.legend-states .key.sense::before { border-top: 2px dotted var(--e-lighting) }

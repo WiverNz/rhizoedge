@@ -1,10 +1,10 @@
 //! Axum assembly with bounded requests and explicit-origin CORS.
 #![allow(missing_docs)]
 use super::{
-    ApiState, activity, annotations, audit, bindings, catalog, components, custom, hardware,
-    health, intents, lights, measurement_policies, moisture_reference, names, node_config, nodes,
-    offline_policy, overview, photos, plants, presets, profiles, recommendation, series, storage,
-    sync, watering, wiring,
+    ApiState, activity, annotations, audit, bindings, cameras, catalog, components, custom,
+    grow_lights, hardware, health, intents, lights, measurement_policies, moisture_reference,
+    names, node_config, nodes, offline_policy, overview, photos, plants, presets, profiles,
+    recommendation, series, storage, sync, watering, wiring,
 };
 use axum::{
     Router,
@@ -179,6 +179,58 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/nodes/{id}/components/{component_id}/service",
             put(components::take_out)
                 .delete(components::put_back)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/cameras",
+            get(cameras::list)
+                .post(cameras::create)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/cameras/{id}",
+            get(cameras::get)
+                .put(cameras::put)
+                .delete(cameras::delete)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/cameras/{id}/capture",
+            post(cameras::capture).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/cameras/{id}/check",
+            post(cameras::check).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/photo-settings",
+            get(cameras::settings_get)
+                .put(cameras::settings_put)
+                .options(annotations::preflight),
+        )
+        .route("/api/v1/plants/{id}/diary", get(cameras::diary))
+        .route("/api/v1/grow-lights", get(grow_lights::list))
+        .route(
+            "/api/v1/grow-lights/{id}",
+            get(grow_lights::get)
+                .put(grow_lights::put)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/grow-lights/{id}/calibration",
+            post(grow_lights::calibrate).options(annotations::preflight),
+        )
+        .route("/api/v1/grow-lights/{id}/stats", get(grow_lights::stats))
+        .route(
+            "/api/v1/plants/{id}/lighting",
+            get(grow_lights::plant_get)
+                .put(grow_lights::plant_put)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/energy/tariff",
+            get(grow_lights::tariff_get)
+                .put(grow_lights::tariff_put)
                 .options(annotations::preflight),
         )
         .route("/api/v1/activity", get(activity::list))

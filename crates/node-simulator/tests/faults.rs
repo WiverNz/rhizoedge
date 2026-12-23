@@ -164,6 +164,94 @@ fn run_to_completion(node: &mut Node) -> Vec<CommandResult> {
     all
 }
 
+// ------------------------------------------------------------- light faults
+
+fn light_on(node: &mut Node, issued: i64) {
+    node.on_message(
+        &Topic::CommandLight(id()),
+        &envelope(
+            "command.light",
+            serde_json::json!({
+                "command_id": rhizo_mqtt_contract::CommandId::from_uuid(Uuid::from_u128(issued as u128 + 900)),
+                "actuator_id": "light-1",
+                "output_percent": 100,
+                "lease_seconds": 600,
+                "issued_at_ms": SYNCED_AT_MS + issued,
+                "expires_at_ms": SYNCED_AT_MS + 3_600_000,
+            }),
+        ),
+    );
+}
+
+fn value(batch: &TelemetryBatch, kind: &str, point: &str) -> Option<f64> {
+    batch
+        .samples
+        .iter()
+        .find(|s| s.kind.as_str() == kind && s.point.as_str() == point)
+        .and_then(|s| match s.value {
+            Some(MeasurementValue::Scalar(v)) => Some(v),
+            _ => None,
+        })
+}
+
+/// Each light fault breaks a different link between the reported level, the
+/// current and the light, which is what the Hub's verification has to tell
+/// apart, and none of them reaches the pump.
+#[test]
+fn light_faults_separate_reported_level_current_and_light() {
+    let args = [
+        "--actuators",
+        "pump-0,light-1:grow_light",
+        "--sensors",
+        "soil,lux,par,power",
+        "--no-noise",
+    ];
+    let mut node = ready(&args);
+    for _ in 0..7 {
+        node.tick(10_000);
+    }
+    light_on(&mut node, 70_000);
+    let lit = one_batch(&mut node);
+    assert_eq!(value(&lit, "light_output", "light-1"), Some(100.0));
+    let ppfd = value(&lit, "ppfd", "canopy").unwrap();
+    assert!(ppfd > 200.0, "{ppfd}");
+    for (fault, name, volts, amps, light) in [
+        (Fault::LampDead, "lamp-dead", 24.0, 0.0, false),
+        (Fault::LampSupplyOff, "lamp-supply-off", 0.0, 0.0, false),
+        (
+            Fault::LightSensorCovered,
+            "light-sensor-covered",
+            24.0,
+            0.78,
+            false,
+        ),
+    ] {
+        node.enable_fault(fault);
+        let b = one_batch(&mut node);
+        assert_eq!(
+            value(&b, "light_output", "light-1"),
+            Some(100.0),
+            "{name}: still reported on"
+        );
+        assert_eq!(value(&b, "load_voltage", "light-1"), Some(volts), "{name}");
+        assert!(
+            (value(&b, "load_current", "light-1").unwrap() - amps).abs() < 1e-9,
+            "{name}"
+        );
+        assert_eq!(
+            value(&b, "ppfd", "canopy").unwrap() > 100.0,
+            light,
+            "{name}"
+        );
+        node.disable_fault(name);
+        assert!(!node.pump_running(), "{name} moved water");
+    }
+    node.enable_fault(Fault::StaleLightSensor);
+    let b = one_batch(&mut node);
+    assert!(value(&b, "ppfd", "canopy").is_none() && value(&b, "illuminance", "canopy").is_none());
+    assert!(value(&b, "light_output", "light-1").is_some());
+}
+
 // ------------------------------------------------------------ sensor faults
 
 #[test]
@@ -645,6 +733,10 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "policy-interrupt",
         "miss-wake",
         "sleep-without-announcing",
+        "lamp-dead",
+        "lamp-supply-off",
+        "light-sensor-covered",
+        "stale-light-sensor",
     ];
     assert_eq!(
         covered.len(),

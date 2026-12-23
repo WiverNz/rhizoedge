@@ -639,7 +639,8 @@ pub(super) async fn recorded_events(
          WHERE node_id=?1 AND occurred_at BETWEEN ?2 AND ?3
          AND kind IN ('online','offline','stale','boot','node_restart','node_slept',
            'node_woke','node_wake_missed','node.isolated','node.reconciled',
-           'history_unavailable','sensor_invalid','power_save_on','power_save_off')
+           'history_unavailable','sensor_invalid','power_save_on','power_save_off',
+           'light_not_confirmed','light_verified','light_limit')
          AND (?5 IS NULL OR NOT CASE kind
            WHEN 'node_slept' THEN
              coalesce(json_extract(detail_json,'$.power.wake_interval_seconds'),0)*1000+?6 >=

@@ -166,11 +166,18 @@ impl Node {
             );
             return Vec::new();
         }
-        self.environment_mut().lights.set(
+        if let Err(refusal) = self.environment_mut().lights.command(
             command.actuator_id.as_str(),
             command.output_percent,
             u64::from(command.lease_seconds) * 1000,
-        );
+            command.issued_at_ms.0,
+        ) {
+            tracing::warn!(
+                actuator = command.actuator_id.as_str(),
+                ?refusal,
+                "light command refused"
+            );
+        }
         Vec::new()
     }
 
@@ -1512,6 +1519,10 @@ mod tests {
             "60",
         ]);
         let topic = Topic::CommandLight(NodeId::parse("node-01").unwrap());
+        // The boot counts as the last switch of every channel.
+        for _ in 0..60 {
+            node.tick(1_000);
+        }
         assert!(
             node.on_message(&topic, &light(1, "light-1", 100, 60))
                 .is_empty()

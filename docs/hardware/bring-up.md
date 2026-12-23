@@ -29,7 +29,7 @@ Console commands are typed in the pre-network serial window
 | I2C addresses | VEML7700 0x10, SHT45 0x44, INA260 0x40 / 0x41 / 0x45. Do **not** bridge A1 alone on an INA260 (0x44 = SHT45); the console refuses it |
 | I2C pull-ups | Adafruit boards pull SDA/SCL to their VIN. Power them from **3.3 V** so the bus never sees 5 V |
 | RS485 | One bus, 9600 8N1. SEN0601 at 1/2/3, SEN0641 at 10. Readdress each device alone with the FIT0737. Terminate the two bus ends only if needed |
-| PWM | DFR0457 ≤1 kHz; firmware 500 Hz. COP20FS dimming is **not** in the maker's datasheet: keep `dim` off until measured |
+| PWM | DFR0457 0-1 kHz; firmware 500 Hz. Secret Jardin's FAQ allows PWM dimming of the COP20FS at 100 Hz-3 kHz between the 24 V supply and the lamp, down to about 1 W, with a dimmer rated about 0.8 A per 20 W lamp; the datasheet says nothing about it. Keep `dim` off until measured on the bench |
 | GPIO at reset | Pump and light pins float until configured. Each needs a **10 kΩ pull-down** at the module input |
 | Sensor outputs | SEN0368 output level is undocumented and may be its 5-12 V supply. SEN0454 contacts must be checked to be dry contacts. Neither may meet a GPIO until measured |
 | Contact sense | Inputs are closed-to-ground = safe, pulled up, so a broken wire is unsafe. `provision invert …` reverses that and **loses broken-wire detection**; prefer inverting at the sensor (SEN0368 IO1) or in the interface |
@@ -208,7 +208,32 @@ Console commands are typed in the pre-network serial window
   INA260 ≈ 0.78 A. Off: lamp off. Stop Hub: lamp off within 3 minutes.
 - Dimming: only after scoping lamp current at 500 Hz and a few duty cycles
   and checking for flicker or noise; then `provision light 1 on dim`.
-- Watch lamp and supply temperature on a first long run.
+- Watch lamp and supply temperature on a first long run. At 0.78 A the
+  DFR0457 needs no heatsink (DFRobot: above 10 A); the COM20 and COP20FS are
+  rated 0-40 °C.
+- **Missing parts, not in the inventory:** two 5.5 x 2.1 mm DC pigtails per
+  lamp (a female socket for the COM20 plug, a male plug for the lamp's
+  socket), or a cut and re-terminated 24 V lead, and wire rated for at least
+  1 A at 24 V. The 22 AWG hook-up wire (ORDER-15) carries 0.78 A over short
+  runs; the 2.54 mm terminals and Dupont leads do not. Do not buy before
+  the owner decides.
+- **Signal margin:** DFR0457 logic is 3.3-10 V and an ESP32 GPIO high is at
+  most 3.3 V. Measure the module's input threshold with the scope: the lamp
+  must turn fully on at the GPIO level and stay off with the pin floating
+  (pull-down fitted).
+- **Reset and boot:** with the scope on DFR0457 VOUT (lamp disconnected
+  first), reset, flash and power-cycle the Node: VOUT must stay at 0 V. Then
+  with the lamp: off at boot, off after a reset, off within 3 minutes of
+  stopping the Hub, off when the Node sleeps.
+- **Node limits** over USB only: `provision light 1 on max-on 960 max-day 960
+  min-dark 480` (minutes). Check that a renewed lamp still goes off after
+  `max-on`, and that an "on" within 60 s of the last switch or boot is
+  refused.
+- **Calibration and verification** (PRD 170): link the SEN0641 (and the
+  VEML7700 if used) on the lamp page, record "off" and "on" within a few
+  minutes or at night, then unplug the lamp's DC lead while it is on: the
+  Hub must show "not confirmed" with several possible causes, and the
+  INA260 must show 0 A. Never switch the 230 V side from a Node.
 
 ## Recommended order
 
@@ -220,5 +245,7 @@ Console commands are typed in the pre-network serial window
 5. Leak detector and level switches, unpowered contacts first.
 6. Pump pre-power captures, then the cup test (M11-009, M11-010).
 7. One lamp with DFR0457 and INA260 on/off; then the second lamp.
-8. Dimming measurements, only if dimming is wanted.
-9. First plant watering (the main milestone), then lighting schedules.
+8. Lamp calibration on the lamp page, then the unplugged-lamp warning test.
+9. Dimming measurements, only if dimming is wanted.
+10. First plant watering (the main milestone), then lighting schedules and,
+    with confirmed plant targets, Adaptive Eco.

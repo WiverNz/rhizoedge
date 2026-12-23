@@ -365,6 +365,15 @@ pub enum Fault {
     /// announcement, so the Last Will fires and the absence is unexplained
     /// (SCEN-112).
     SleepWithoutAnnouncing,
+    /// Every lamp's LEDs are dead: the channel is driven and reports its
+    /// level, the supply holds 24 V, but no current flows and no light comes.
+    LampDead,
+    /// The lamp supply is unplugged: no voltage, no current, no light.
+    LampSupplyOff,
+    /// Something covers the light sensors: they read a few percent.
+    LightSensorCovered,
+    /// Omit PPFD and illuminance while every other stream keeps reporting.
+    StaleLightSensor,
 }
 
 impl Fault {
@@ -395,11 +404,15 @@ impl Fault {
             Self::PolicyInterrupt { .. } => "policy-interrupt",
             Self::MissWake { .. } => "miss-wake",
             Self::SleepWithoutAnnouncing => "sleep-without-announcing",
+            Self::LampDead => "lamp-dead",
+            Self::LampSupplyOff => "lamp-supply-off",
+            Self::LightSensorCovered => "light-sensor-covered",
+            Self::StaleLightSensor => "stale-light-sensor",
         }
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 22] = [
+    pub const NAMES: [&'static str; 26] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -422,6 +435,10 @@ impl Fault {
         "policy-interrupt:<step>",
         "miss-wake:<n>",
         "sleep-without-announcing",
+        "lamp-dead",
+        "lamp-supply-off",
+        "light-sensor-covered",
+        "stale-light-sensor",
     ];
 }
 
@@ -506,6 +523,10 @@ impl FromStr for Fault {
                 count: number(s, name, arg)?,
             }),
             "sleep-without-announcing" => Ok(Self::SleepWithoutAnnouncing),
+            "lamp-dead" => Ok(Self::LampDead),
+            "lamp-supply-off" => Ok(Self::LampSupplyOff),
+            "light-sensor-covered" => Ok(Self::LightSensorCovered),
+            "stale-light-sensor" => Ok(Self::StaleLightSensor),
             other => Err(CliError::UnknownFault(other.to_owned())),
         }
     }
@@ -642,6 +663,12 @@ pub struct Cli {
     /// Drying rate constant, per hour.
     #[arg(long, value_name = "PER_HOUR", default_value_t = 0.06)]
     pub drying_rate: f64,
+
+    /// Peak natural PPFD at the plant at local noon, µmol/m²/s. 0 (default)
+    /// means a room without daylight. A smooth day from 07:00 to 19:00 UTC
+    /// with slow clouds; a simulation, not a measurement.
+    #[arg(long, value_name = "UMOL", default_value_t = 0.0)]
+    pub daylight_ppfd: f64,
 
     /// Pot volume in millilitres.
     #[arg(long, value_name = "ML", default_value_t = 2500.0)]
@@ -857,6 +884,11 @@ impl Cli {
             self.drying_rate.is_finite() && self.drying_rate >= 0.0,
             "drying-rate",
             "finite and not negative",
+        )?;
+        check(
+            self.daylight_ppfd.is_finite() && (0.0..=2500.0).contains(&self.daylight_ppfd),
+            "daylight-ppfd",
+            "between 0 and 2500",
         )?;
         check(
             self.pot_volume_ml.is_finite() && self.pot_volume_ml > 0.0,
@@ -1078,6 +1110,10 @@ mod tests {
                 },
             ),
             ("miss-wake:2", Fault::MissWake { count: 2 }),
+            ("lamp-dead", Fault::LampDead),
+            ("lamp-supply-off", Fault::LampSupplyOff),
+            ("light-sensor-covered", Fault::LightSensorCovered),
+            ("stale-light-sensor", Fault::StaleLightSensor),
             ("sleep-without-announcing", Fault::SleepWithoutAnnouncing),
         ];
         assert_eq!(

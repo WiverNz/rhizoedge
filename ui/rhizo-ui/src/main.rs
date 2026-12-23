@@ -25,6 +25,10 @@ mod diagram;
 #[cfg(target_arch = "wasm32")]
 mod events;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod grow;
+#[cfg(target_arch = "wasm32")]
+mod grow_view;
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod hardware;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod lighting;

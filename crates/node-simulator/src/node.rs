@@ -1099,6 +1099,17 @@ impl Node {
         let stuck = self.stuck_readings.clone();
         let invalid_soil_rate = self.faults.rate("invalid-soil");
         let unplugged = self.faults.is_enabled("unplugged-soil");
+        let wall = self.wall_now().map(|w| w.0);
+        let light_faults = crate::model::light::LightFaults {
+            lamp_dead: self.faults.is_enabled("lamp-dead"),
+            supply_off: self.faults.is_enabled("lamp-supply-off"),
+            sensor_covered: self.faults.is_enabled("light-sensor-covered"),
+        };
+        {
+            let lights = &mut self.environment_mut().lights;
+            lights.wall_ms = wall;
+            lights.faults = light_faults;
+        }
         let batch = telemetry::sample_cycle(
             &self.capabilities,
             &mut self.environment,
@@ -1127,6 +1138,8 @@ impl Node {
             ("stale-tank", MeasurementKind::TankLevel),
             ("stale-leak", MeasurementKind::LeakState),
             ("stale-weight", MeasurementKind::PotWeight),
+            ("stale-light-sensor", MeasurementKind::Ppfd),
+            ("stale-light-sensor", MeasurementKind::Illuminance),
         ] {
             if self.faults.is_enabled(fault) {
                 batch.samples.retain(|sample| sample.kind != kind);

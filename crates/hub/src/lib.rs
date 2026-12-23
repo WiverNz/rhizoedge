@@ -22,6 +22,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod api;
+pub mod camera;
 pub mod clock;
 pub mod cloud;
 pub mod config;
@@ -29,6 +30,7 @@ pub mod control;
 pub mod error;
 pub mod event_types;
 pub mod faults;
+pub mod grow_lights;
 pub mod lighting;
 pub mod metrics;
 pub mod mqtt;

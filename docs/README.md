@@ -118,6 +118,7 @@ normalised out of the project plan.
 | [ADR-026](adr/026-node-firmware-updates.md) | **Accepted.** Signed two-slot updates with rollback |
 | [ADR-027](adr/027-management-authority-and-security.md) | **Accepted.** Cloud requests, Hub authorizes, Node refuses |
 | [ADR-028](adr/028-cryptography-and-post-quantum-readiness.md) | **Accepted.** Standard libraries only, hybrid TLS, Ed25519 + SLH-DSA firmware signatures, crypto agility |
+| [ADR-029](adr/029-adaptive-lighting-and-plant-camera.md) | **Accepted.** Grow light Components, Node and Hub light limits, verification, Adaptive Eco, plant cameras on the Hub only |
 
 ## Product requirements
 
@@ -144,6 +145,8 @@ One PRD per milestone, and one more for Node management.
 | [140](prd/140-field-readiness.md) | M14 | Field readiness architecture |
 | [150](prd/150-per-plant-adaptive-water-model.md) | M15 | Per-plant adaptive water model |
 | [160](prd/160-verified-watering.md) | M16 | Verified watering |
+| [170](prd/170-grow-lights.md) | M13 | Grow lights and adaptive lighting |
+| [180](prd/180-plant-camera-and-vision.md) | M13 | Plant camera, photo diary and AI advice |
 
 ## Operations
 

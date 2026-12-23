@@ -1,0 +1,14 @@
+# Issue M13-038 - Plant camera providers
+
+> **Execution scope, 2026-12-23:** **DONE for the prototype** for the simulated and local snapshot providers; USB and camera Node designed. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+
+**Milestone:** M13 · **PRD:** [PRD 180](../../prd/180-plant-camera-and-vision.md) · **Decision:** [ADR-029](../../adr/029-adaptive-lighting-and-plant-camera.md) · **Depends on:** PRD 132 photos
+
+## Acceptance criteria
+
+- [x] `cameras` and `camera_plants`; providers simulated, http_snapshot, esp32_s3; usb and camera_node refused with 501 (`api::cameras` tests).
+- [x] Only local http/https addresses, no password in the address; a secret only by name from the environment.
+- [x] Picture on demand, check, daily picture at a set time (once, within six hours), latest picture per plant; each plant's region is cut out and re-encoded without metadata.
+- [x] Camera pictures never queued for the Cloud (test).
+- [ ] A real ESP32-S3 camera: firmware and a bench check.
+- [ ] USB capture on a Linux Hub; camera Node over MQTT TLS before use outside the bench.

@@ -59,6 +59,14 @@ const CATEGORIES: &[(&str, &[Spec])] = &[
         ],
     ),
     (
+        "camera",
+        &[
+            ("resolution", Field::Text, ""),
+            ("interface", Field::Text, ""),
+            ("power_w", Field::Number(0.0, 100.0), "W"),
+        ],
+    ),
+    (
         "power_supply",
         &[
             ("output_v", Field::Number(0.0, 400.0), "V"),

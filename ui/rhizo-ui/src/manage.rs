@@ -259,6 +259,9 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::Model(id) => view! { <crate::owner::ModelEdit id ctx/> }.into_any(),
         Route::Species(id) => view! { <crate::owner::SpeciesPage id ctx/> }.into_any(),
         Route::NodeConfig(id) => view! { <crate::owner::NodeConfigPage id ctx/> }.into_any(),
+        Route::GrowLights => view! { <crate::grow_view::GrowLights ctx/> }.into_any(),
+        Route::GrowLight(id) => view! { <crate::grow_view::GrowLightPage id ctx/> }.into_any(),
+        Route::Cameras => view! { <crate::grow_view::Cameras ctx/> }.into_any(),
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }
@@ -853,6 +856,7 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 <a class="button details" href=Route::EquipmentItem("new".into()).href()
                     on:click=move |_| crate::owner::prefill(json!({"node_id": id.get_value()}))>{t("o_add_equipment")}</a>
             </h2>{components}</section>
+            <crate::grow_view::LampCards node=id.get_value() ctx/>
             <section class="panel block settings">
                 <h2>{t("h_settings")}</h2>
                 <Rename path=format!("/nodes/{}", id.get_value()) id=id.get_value() saved done=move |()| live.reload()/>

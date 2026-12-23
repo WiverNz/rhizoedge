@@ -60,8 +60,8 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 |---|---:|---|---|---|---|---|---|
 | DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
 | DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot | build verified, tests passed | awaiting hardware |
-| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | planned | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm; 53 µmol/s | Leased `command.light`, Hub manual and schedule, UI, simulator | tests passed, simulator verified | not ordered. PWM dimming not documented by the maker |
-| Secret Jardin Cosmorrow COM20 24 V supply | 2 | planned | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max; not dimmable | One per lamp, switched on its 24 V side | - | not ordered |
+| Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
+| Secret Jardin Cosmorrow COM20 24 V supply (ordered as COM20R1; the maker lists COM20) | 2 | ordered | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | awaiting hardware. Check the label of the delivered unit against the datasheet |
 
 ## Communication, power and test equipment
 
@@ -124,6 +124,8 @@ No firmware involved. For the soldered carrier described in the
   the address the probe found.
 - **Physical verification** of every item marked so, in the order in
   [bring-up.md](bring-up.md#recommended-order).
-- **PWM dimming** of the COP20FS: measure before enabling `dim` on a channel.
+- **PWM dimming** of the COP20FS: allowed by the maker's FAQ; measure before enabling `dim` on a channel.
+- **Lamp wiring parts**: 5.5 x 2.1 mm DC pigtails and wire rated for 1 A at 24 V are not in the inventory ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
+- **Plant camera and a second PAR sensor**: proposals only, nothing ordered ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)).
 - **VEML7700 resolution** constant against the delivered part's datasheet.
 - **SEN0368 output level** and the interface circuit to a 3.3 V GPIO.

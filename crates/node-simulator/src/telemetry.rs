@@ -233,11 +233,11 @@ fn read(
             MeasurementValue::Scalar(rh.clamp(0.0, 100.0))
         }
         MeasurementKind::Ppfd => {
-            let ppfd = environment.lights.ppfd() + jitter(environment, 4.0);
+            let ppfd = environment.lights.sensed_ppfd() + jitter(environment, 4.0);
             MeasurementValue::Scalar(ppfd.max(0.0).round())
         }
         MeasurementKind::Illuminance => {
-            let lux = environment.lights.ppfd() * crate::model::light::LUX_PER_PPFD;
+            let lux = environment.lights.sensed_ppfd() * crate::model::light::LUX_PER_PPFD;
             MeasurementValue::Scalar((lux + jitter(environment, 50.0)).max(0.0))
         }
         MeasurementKind::TankHigh => MeasurementValue::Boolean(
@@ -247,14 +247,7 @@ fn read(
             MeasurementValue::Scalar(f64::from(environment.lights.output(light)))
         }
         // Power telemetry: recorded, charted, never a decision input.
-        MeasurementKind::LoadVoltage => {
-            let lit = environment.lights.output(light) > 0;
-            MeasurementValue::Scalar(if lit {
-                crate::model::light::SUPPLY_VOLTS
-            } else {
-                0.0
-            })
-        }
+        MeasurementKind::LoadVoltage => MeasurementValue::Scalar(environment.lights.volts(light)),
         MeasurementKind::LoadCurrent => MeasurementValue::Scalar(environment.lights.amps(light)),
         MeasurementKind::LoadPower => MeasurementValue::Scalar(
             environment.lights.amps(light) * crate::model::light::SUPPLY_VOLTS,

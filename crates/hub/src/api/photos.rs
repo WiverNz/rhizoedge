@@ -190,7 +190,7 @@ fn subject_query(kind: &str) -> Option<&'static str> {
     SUBJECTS.iter().find(|(k, _)| *k == kind).map(|(_, q)| *q)
 }
 
-fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
+pub(super) fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
     use sqlx::Row as _;
     let id: String = row.get("photo_id");
     json!({
@@ -205,6 +205,9 @@ fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
         "sha256": row.get::<String, _>("sha256"),
         "caption": row.get::<Option<String>, _>("caption"),
         "cloud_allowed": row.get::<i64, _>("cloud_allowed") != 0,
+        // 'manual' upload or 'camera' capture; camera pictures stay on the Hub.
+        "source": row.get::<String, _>("source"),
+        "camera_id": row.get::<Option<String>, _>("camera_id"),
         // pending, synced or rejected; null where nothing is sent (not a plant).
         "cloud": row.get::<Option<String>, _>("cloud_state"),
         "full": format!("/api/v1/photos/{id}/full"),
@@ -214,9 +217,12 @@ fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
 
 macro_rules! columns {
     () => {
-        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed,(SELECT state FROM photo_sync s WHERE s.photo_id=photos.photo_id) AS cloud_state"
+        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed,source,camera_id,(SELECT state FROM photo_sync s WHERE s.photo_id=photos.photo_id) AS cloud_state"
     };
 }
+
+/// The columns `photo_json` reads, for other modules' queries.
+pub(super) use columns;
 
 async fn one(state: &ApiState, id: &str) -> Result<Option<Value>, sqlx::Error> {
     let row = sqlx::query(concat!(

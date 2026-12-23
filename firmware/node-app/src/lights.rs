@@ -7,6 +7,12 @@
 //!   turns off when the lease ends unless the Hub renews it.
 //! - A channel without dimming treats any level above 0 as fully on: on/off is
 //!   what the lamp datasheet supports, PWM dimming must be checked first.
+//! - Each channel has the Node's own limits (`rhizo_policy::light`):
+//!   continuous and 24-hour on-time, a minimum dark time and a minimum time
+//!   between switches. They come from compiled ceilings and USB provisioning,
+//!   never from the Hub, so no command can lift them.
+//! - A command older than the last one applied to its channel is refused, so
+//!   a replayed or reordered command cannot switch a light back.
 //! - Nothing here touches the pump, the water gate or a policy.
 
 use crate::env::LightChannel;
@@ -32,6 +38,10 @@ pub enum LightRefusal {
     UnknownLight,
     /// The output could not be driven; the channel was turned off.
     DriveFailed,
+    /// Issued no later than the last command applied to this channel.
+    Replayed,
+    /// A local limit refused it; the channel is off.
+    Limit(rhizo_policy::light::GuardRefusal),
 }
 
 struct Slot {
@@ -41,6 +51,9 @@ struct Slot {
     level: u8,
     lease_until_ms: u64,
     faulted: bool,
+    guard: rhizo_policy::light::LightGuard,
+    last_issued_ms: i64,
+    limited: Option<rhizo_policy::light::GuardRefusal>,
 }
 
 /// Every provisioned light channel.
@@ -70,6 +83,11 @@ impl LightBank {
                     level: 0,
                     lease_until_ms: 0,
                     faulted: false,
+                    // Monotonic time starts at boot, and the boot counts as
+                    // the last switch.
+                    guard: rhizo_policy::light::LightGuard::new(c.limits(), 0),
+                    last_issued_ms: i64::MIN,
+                    limited: None,
                 });
             }
         }
@@ -93,12 +111,25 @@ impl LightBank {
             .iter_mut()
             .find(|s| s.actuator_id == command.actuator_id)
             .ok_or(LightRefusal::UnknownLight)?;
+        if command.issued_at_ms.0 <= slot.last_issued_ms {
+            return Err(LightRefusal::Replayed);
+        }
+        slot.last_issued_ms = command.issued_at_ms.0;
         let level = match (slot.config.dimming, command.output_percent) {
             (_, 0) => 0,
             (true, level) => level.min(100),
             (false, _) => 100,
         };
+        if let Err(limit) = slot.guard.request(level > 0, now_ms) {
+            slot.output.off();
+            slot.level = 0;
+            slot.lease_until_ms = 0;
+            slot.limited = Some(limit);
+            return Err(LightRefusal::Limit(limit));
+        }
+        slot.limited = None;
         if slot.output.set_permille(u16::from(level) * 10).is_err() {
+            let _ = slot.guard.request(false, now_ms);
             slot.output.off();
             slot.level = 0;
             slot.faulted = true;
@@ -114,19 +145,36 @@ impl LightBank {
         Ok(level)
     }
 
-    /// Turns off every channel whose lease has ended.
+    /// Turns off every channel whose lease has ended or whose limit is reached.
     pub fn tick(&mut self, now_ms: u64) {
         for slot in &mut self.slots {
-            if slot.level > 0 && now_ms >= slot.lease_until_ms {
+            if let Some(limit) = slot.guard.tick(now_ms) {
+                slot.limited = Some(limit);
+                slot.output.off();
+                slot.level = 0;
+            } else if slot.level > 0 && now_ms >= slot.lease_until_ms {
+                let _ = slot.guard.request(false, now_ms);
                 slot.output.off();
                 slot.level = 0;
             }
         }
     }
 
+    /// The local limit that last turned a channel off or refused it, until
+    /// the next accepted command.
+    #[must_use]
+    pub fn limited(&self, channel: u8) -> Option<rhizo_policy::light::GuardRefusal> {
+        self.slots
+            .iter()
+            .find(|s| s.config.channel == channel)
+            .and_then(|s| s.limited)
+    }
+
     /// Turns everything off, for a shutdown or a fault.
     pub fn all_off(&mut self) {
         for slot in &mut self.slots {
+            // The guard is not told: its clock may be unknown here, and an
+            // unrecorded off only makes the next "on" wait longer.
             slot.output.off();
             slot.level = 0;
             slot.lease_until_ms = 0;
@@ -219,14 +267,25 @@ mod tests {
         }
     }
 
-    fn command(actuator: &str, output: u8, lease: u32, expires: i64) -> LightCommand {
+    /// Monotonic time past the boot's switch interval.
+    const T0: u64 = 60_000;
+
+    fn command(actuator: &str, output: u8, lease: u32, issued: i64, expires: i64) -> LightCommand {
         LightCommand {
             command_id: rhizo_mqtt_contract::CommandId::from_uuid(uuid::Uuid::nil()),
             actuator_id: SensorId::parse(actuator).unwrap(),
             output_percent: output,
             lease_seconds: lease,
-            issued_at_ms: UtcMillis(0),
+            issued_at_ms: UtcMillis(issued),
             expires_at_ms: UtcMillis(expires),
+        }
+    }
+
+    fn channel(channel: u8, dimming: bool) -> LightChannel {
+        LightChannel {
+            channel,
+            dimming,
+            ..LightChannel::default()
         }
     }
 
@@ -237,16 +296,7 @@ mod tests {
             Recorder::default(),
             Recorder::default(),
         );
-        let config = [
-            LightChannel {
-                channel: 1,
-                dimming: false,
-            },
-            LightChannel {
-                channel: 2,
-                dimming: true,
-            },
-        ];
+        let config = [channel(1, false), channel(2, true)];
         let mut bank = LightBank::new(
             &config,
             vec![
@@ -262,40 +312,52 @@ mod tests {
         assert_eq!(bank.actuators().len(), 2);
         let now = Some(UtcMillis(1_000));
         assert_eq!(
-            bank.handle(&command("light-1", 40, 60, 2_000), now, 0),
+            bank.handle(&command("light-1", 40, 60, 1, 2_000), now, T0 - 1),
+            Err(LightRefusal::Limit(
+                rhizo_policy::light::GuardRefusal::TooSoon
+            )),
+            "the boot counts as a switch"
+        );
+        assert_eq!(
+            bank.handle(&command("light-1", 40, 60, 2, 2_000), now, T0),
             Ok(100),
             "no dimming: on"
         );
         assert_eq!(
-            bank.handle(&command("light-2", 40, 120, 2_000), now, 0),
+            bank.handle(&command("light-2", 40, 120, 2, 2_000), now, T0),
             Ok(40)
         );
         assert_eq!(*b.0.borrow(), [-1, 400]);
         assert_eq!(
-            bank.handle(&command("light-3", 40, 60, 2_000), now, 0),
+            bank.handle(&command("light-1", 0, 60, 2, 2_000), now, T0),
+            Err(LightRefusal::Replayed),
+            "not newer than the last one applied"
+        );
+        assert_eq!(
+            bank.handle(&command("light-3", 40, 60, 3, 2_000), now, T0),
             Err(LightRefusal::UnknownLight)
         );
         assert_eq!(
-            bank.handle(&command("light-1", 40, 60, 2_000), None, 0),
+            bank.handle(&command("light-1", 40, 60, 3, 2_000), None, T0),
             Err(LightRefusal::ClockNotSynced)
         );
         assert_eq!(
-            bank.handle(&command("light-1", 40, 60, 1_000), now, 0),
+            bank.handle(&command("light-1", 40, 60, 3, 1_000), now, T0),
             Err(LightRefusal::Expired)
         );
         assert_eq!(
-            bank.handle(&command("light-1", 101, 60, 2_000), now, 0),
+            bank.handle(&command("light-1", 101, 60, 3, 2_000), now, T0),
             Err(LightRefusal::Malformed)
         );
-        bank.tick(59_999);
+        bank.tick(T0 + 59_999);
         assert_eq!((bank.level(1), bank.level(2)), (Some(100), Some(40)));
-        bank.tick(60_000);
+        bank.tick(T0 + 60_000);
         assert_eq!(
             (bank.level(1), bank.level(2)),
             (Some(0), Some(40)),
             "light-1 lease over"
         );
-        bank.tick(120_000);
+        bank.tick(T0 + 120_000);
         assert_eq!(bank.level(2), Some(0));
         let mut batch = TelemetryBatch {
             age_ms: None,
@@ -308,20 +370,48 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_output_turns_the_channel_off_and_reports_it() {
-        let broken = Recorder(Rc::default(), true);
+    fn local_limits_turn_a_light_off_and_the_hub_cannot_lift_them() {
+        let out = Recorder::default();
         let mut bank = LightBank::new(
             &[LightChannel {
-                channel: 1,
-                dimming: true,
+                max_on_minutes: Some(60),
+                ..channel(1, false)
             }],
-            vec![Box::new(broken.clone())],
+            vec![Box::new(out.clone())],
         );
+        let wall = Some(UtcMillis(1_000));
+        let mut issued = 0;
+        let mut renew = |bank: &mut LightBank, at: u64| {
+            issued += 1;
+            bank.handle(&command("light-1", 100, 180, issued, 1_000_000), wall, at)
+        };
+        assert_eq!(renew(&mut bank, T0), Ok(100));
+        // Renewed every minute, the lease never ends, but the hour does.
+        let mut t = T0;
+        while t < T0 + 3_600_000 {
+            t += 60_000;
+            bank.tick(t);
+            if t < T0 + 3_600_000 {
+                assert_eq!(renew(&mut bank, t), Ok(100), "{t}");
+            }
+        }
+        assert_eq!(bank.level(1), Some(0));
+        assert_eq!(
+            bank.limited(1),
+            Some(rhizo_policy::light::GuardRefusal::ContinuousLimit)
+        );
+        assert_eq!(out.0.borrow().last(), Some(&-1));
+    }
+
+    #[test]
+    fn a_failed_output_turns_the_channel_off_and_reports_it() {
+        let broken = Recorder(Rc::default(), true);
+        let mut bank = LightBank::new(&[channel(1, true)], vec![Box::new(broken.clone())]);
         assert_eq!(
             bank.handle(
-                &command("light-1", 50, 60, 2_000),
+                &command("light-1", 50, 60, 1, 2_000),
                 Some(UtcMillis(1_000)),
-                0
+                T0
             ),
             Err(LightRefusal::DriveFailed)
         );

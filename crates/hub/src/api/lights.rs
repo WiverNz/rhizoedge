@@ -193,6 +193,11 @@ pub async fn set(
                 Some(_) => return invalid("minutes must be at most 7 days"),
             };
         }
+        // Adaptive Eco needs a lamp with confirmed plant targets and the
+        // owner's yes: it is set on the grow light, not here.
+        Mode::Adaptive => {
+            return invalid("Adaptive Eco is set on the grow light (PUT /grow-lights/{id})");
+        }
         Mode::Schedule if channel.schedule.is_none() => {
             return invalid("schedule mode needs a schedule");
         }

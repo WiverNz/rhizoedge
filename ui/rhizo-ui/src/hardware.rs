@@ -38,6 +38,11 @@ pub enum Route {
     NodeConfig(String),
     /// One of the owner's own species.
     Species(String),
+    /// Every grow light, and one of them (PRD 170).
+    GrowLights,
+    GrowLight(String),
+    /// Plant cameras and photo settings (PRD 180).
+    Cameras,
 }
 
 impl Route {
@@ -64,6 +69,9 @@ impl Route {
             ["hardware", "firmware"] => Self::Firmware,
             ["hardware", "diagram"] => Self::Diagrams,
             ["hardware", "equipment"] => Self::Equipment,
+            ["hardware", "lights"] => Self::GrowLights,
+            ["hardware", "lights", lamp] if id(lamp).is_some() => Self::GrowLight(lamp.into()),
+            ["hardware", "cameras"] => Self::Cameras,
             ["hardware", "equipment", item] if id(item).is_some() => {
                 Self::EquipmentItem(item.into())
             }
@@ -103,6 +111,9 @@ impl Route {
             Self::Diagrams => "#/hardware/diagram".into(),
             Self::Diagram(node) => format!("#/hardware/nodes/{node}/diagram"),
             Self::Equipment => "#/hardware/equipment".into(),
+            Self::GrowLights => "#/hardware/lights".into(),
+            Self::GrowLight(id) => format!("#/hardware/lights/{id}"),
+            Self::Cameras => "#/hardware/cameras".into(),
             Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
             Self::Model(id) => format!("#/hardware/models/{id}"),
             Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
@@ -123,13 +134,15 @@ impl Route {
             Self::Hardware(_) | Self::Model(_) => Self::Catalog,
             Self::Node(_) | Self::Component(..) | Self::NodeConfig(_) => Self::Nodes,
             Self::EquipmentItem(_) => Self::Equipment,
+            Self::GrowLight(_) | Self::Cameras => Self::GrowLights,
             Self::Diagram(_) => Self::Diagrams,
             Self::Hub
             | Self::Nodes
             | Self::Firmware
             | Self::Diagrams
             | Self::Catalog
-            | Self::Equipment => self.clone(),
+            | Self::Equipment
+            | Self::GrowLights => self.clone(),
         };
         (Self::Hub, Some(below))
     }

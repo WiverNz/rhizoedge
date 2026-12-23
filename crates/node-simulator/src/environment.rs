@@ -75,7 +75,7 @@ impl Environment {
                 crate::model::battery::BatteryParams::default(),
                 100.0,
             ),
-            lights: crate::model::light::LightModel::default(),
+            lights: crate::model::light::LightModel::with_daylight(cli.daylight_ppfd),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }

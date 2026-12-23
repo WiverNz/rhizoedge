@@ -1,0 +1,1295 @@
+{
+  "version": 1,
+  "title": {
+    "en": "Grow light 1: COM20 → INA260 → DFR0457 → COP20FS",
+    "ru": "Фитолампа 1: COM20 → INA260 → DFR0457 → COP20FS"
+  },
+  "verification": {
+    "en": "Proposed · not wired · parts not delivered",
+    "ru": "Предлагаемая схема · не собрано · детали не доставлены"
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "board",
+      "type": "bb830",
+      "x": 0,
+      "y": 360,
+      "label": {
+        "en": "BB830 · 63 → 1",
+        "ru": "BB830 · 63 → 1"
+      },
+      "rotation": 180,
+      "reversedMarkings": true
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 101,
+      "y": 316,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "ESP32-C3 board #1 · USB left",
+        "ru": "ESP32-C3 плата №1 · USB слева"
+      },
+      "description": {
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 792,
+      "y": 444,
+      "label": {
+        "en": "SH1106 OLED on breadboard (visible blue PCB)",
+        "ru": "SH1106 OLED на breadboard (синяя плата)"
+      },
+      "description": {
+        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
+      },
+      "rotation": 0,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 499,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ",
+        "ru": "R1 · 10 кОм"
+      },
+      "description": {
+        "en": "SparkFun COM-10969, axial, g35 to g30.",
+        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "g35",
+        "g30"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": 984,
+      "y": 37,
+      "label": {
+        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
+        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 392,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 · GPIO5",
+        "ru": "CH1 · GPIO5"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        86
+      ]
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": 554,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 · 3V3",
+        "ru": "CH2 · 3V3"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        -30
+      ]
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": -174,
+      "y": 504,
+      "label": {
+        "en": "USB · on",
+        "ru": "USB · включено"
+      },
+      "usbPower": "on"
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": 552,
+      "y": 773,
+      "label": {
+        "en": "Shared GND",
+        "ru": "Общая GND"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
+      }
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
+      }
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
+      }
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
+      }
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      }
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
+    },
+    {
+      "id": "psu1",
+      "type": "com20",
+      "x": 1300,
+      "y": 1000,
+      "label": {
+        "en": "COM20 · lamp 1 supply · mains plug OUT",
+        "ru": "COM20 · блок лампы 1 · вилка НЕ в розетке"
+      },
+      "description": {
+        "en": "Ordered as COM20R1. 100-220 V in, 24 V DC out, 20 W. Mains stays inside the supply.",
+        "ru": "Заказан как COM20R1. Вход 100-220 В, выход 24 В DC, 20 Вт. Сеть остаётся внутри блока."
+      }
+    },
+    {
+      "id": "jin",
+      "type": "dcJackScrew",
+      "x": 1650,
+      "y": 1010,
+      "label": {
+        "en": "DC socket to screws · MISSING PART",
+        "ru": "Гнездо DC на винтах · НЕТ В НАЛИЧИИ"
+      },
+      "description": {
+        "en": "5.5 x 2.1 mm female socket for the COM20 plug. Not in the inventory.",
+        "ru": "Гнездо 5,5 x 2,1 мм под штекер COM20. В инвентаре нет."
+      }
+    },
+    {
+      "id": "ina1",
+      "type": "ina260",
+      "x": 1820,
+      "y": 760,
+      "label": {
+        "en": "INA260 #1 · 0x40 · light-1",
+        "ru": "INA260 №1 · 0x40 · light-1"
+      }
+    },
+    {
+      "id": "sw1",
+      "type": "dfr0457",
+      "x": 2060,
+      "y": 1000,
+      "label": {
+        "en": "DFR0457 · light-1",
+        "ru": "DFR0457 · light-1"
+      },
+      "description": {
+        "en": "High-side switch on the 24 V line. 0.78 A: no heatsink needed.",
+        "ru": "Ключ по линии 24 В. 0,78 А: радиатор не нужен."
+      }
+    },
+    {
+      "id": "R2",
+      "type": "resistor",
+      "ohms": 10000,
+      "x": 1960,
+      "y": 820,
+      "label": {
+        "en": "R2 · 10 kΩ pull-down",
+        "ru": "R2 · 10 кОм к земле"
+      }
+    },
+    {
+      "id": "lamp1",
+      "type": "cop20fs",
+      "x": 1300,
+      "y": 1300,
+      "label": {
+        "en": "COP20FS · lamp 1 · via a male 5.5 x 2.1 mm pigtail (MISSING PART)",
+        "ru": "COP20FS · лампа 1 · через штекер 5,5 x 2,1 мм (НЕТ В НАЛИЧИИ)"
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 2400,
+      "y": 700,
+      "mode": "voltage",
+      "label": {
+        "en": "PeakTech P 4390 · DC V",
+        "ru": "PeakTech P 4390 · DC V"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Check the delivered parts",
+        "ru": "Проверьте поставку"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Compare the COM20 label with the datasheet (24 V DC, 20 W) and the lamp label (24 V, 0.78 A). Photograph both. Get the two missing 5.5 x 2.1 mm pigtails first.",
+        "ru": "Сверьте наклейку COM20 с даташитом (24 В DC, 20 Вт) и наклейку лампы (24 В, 0,78 А). Сфотографируйте обе. Сначала нужны два недостающих переходника 5,5 x 2,1 мм."
+      },
+      "expected": {
+        "en": "Labels match; pigtails at hand.",
+        "ru": "Наклейки совпадают; переходники есть."
+      },
+      "stop": {
+        "en": "Any other voltage or a mains-voltage lamp: stop, do not connect.",
+        "ru": "Другое напряжение или сетевая лампа: стоп, не подключать."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Measure the supply polarity",
+        "ru": "Измерьте полярность блока"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Only the COM20 in the mains, its plug in the socket, nothing on the screws. Meter on DC V across + and -.",
+        "ru": "В розетке только COM20, штекер в гнезде, на винтах ничего. Мультиметр DC V между + и -."
+      },
+      "expected": {
+        "en": "+23.5 to +24.5 V with red on +.",
+        "ru": "От +23,5 до +24,5 В при красном на +."
+      },
+      "stop": {
+        "en": "Negative reading: the socket is reversed, swap the screw labels before wiring. Outside the range: stop.",
+        "ru": "Отрицательное значение: гнездо перевёрнуто, поменяйте метки винтов. Вне диапазона: стоп."
+      },
+      "leads": [
+        "dmm-red",
+        "dmm-black"
+      ],
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 23.5,
+      "max": 24.5,
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "Unplug everything",
+        "ru": "Отключите всё"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Pull the COM20 from the mains. Tell Claude before you unplug the Node: the soil readings pause from here.",
+        "ru": "Выньте COM20 из розетки. Перед отключением Узла сообщите Claude: показания почвы прерываются."
+      },
+      "expected": {
+        "en": "Supply and Node unpowered.",
+        "ru": "Блок и Узел без питания."
+      },
+      "stop": {
+        "en": "Anything still lit: find the other supply first.",
+        "ru": "Что-то светится: сначала найдите другой источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the 24 V path",
+        "ru": "Соберите цепь 24 В"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Socket + → INA260 VIN+ → VIN- → DFR0457 VIN; socket - → DFR0457 GND; DFR0457 VOUT → lamp pigtail centre; GND → lamp sleeve. Wire rated for 1 A; no breadboard, no Dupont leads on this path.",
+        "ru": "Гнездо + → INA260 VIN+ → VIN- → DFR0457 VIN; гнездо - → DFR0457 GND; DFR0457 VOUT → центр штекера лампы; GND → корпус штекера. Провод на 1 А; без макетки и Dupont на этой цепи."
+      },
+      "expected": {
+        "en": "Screws tight, no bare copper outside the terminals.",
+        "ru": "Винты затянуты, медь не торчит из клемм."
+      },
+      "stop": {
+        "en": "A strand touches the next terminal: redo it.",
+        "ru": "Жилка касается соседней клеммы: переделайте."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire control, pull-down and INA260",
+        "ru": "Подключите управление, подтяжку и INA260"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "GPIO10 → DFR0457 control, Node GND → control GND, R2 10 kΩ between them. INA260 VCC to 3V3, GND, SDA GPIO3, SCL GPIO2. Address jumpers open (0x40).",
+        "ru": "GPIO10 → управление DFR0457, GND Узла → GND управления, R2 10 кОм между ними. INA260: VCC на 3V3, GND, SDA GPIO3, SCL GPIO2. Перемычки адреса разомкнуты (0x40)."
+      },
+      "expected": {
+        "en": "Control wires only at signal level; the 24 V side shares no wire with the Node except through the module.",
+        "ru": "Провода управления только сигнальные; сторона 24 В не соединена с Узлом напрямую."
+      },
+      "stop": {
+        "en": "INA260 VCC on 5 V: move it to 3V3.",
+        "ru": "VCC INA260 на 5 В: переставьте на 3V3."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Node on, lamp supply off",
+        "ru": "Узел включён, блок лампы выключен"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Run the status check, then power the Node by USB. Do not flash it. Provision over the console: provision ina260 0x40 light-1, provision light 1 on max-on 960 max-day 960 min-dark 480, provision commit.",
+        "ru": "Выполните проверку статуса и включите Узел по USB. Не перепрошивайте. В консоли: provision ina260 0x40 light-1, provision light 1 on max-on 960 max-day 960 min-dark 480, provision commit."
+      },
+      "expected": {
+        "en": "Node online; light-1 and the INA260 appear in its manifest; light_output 0.",
+        "ru": "Узел онлайн; light-1 и INA260 в манифесте; light_output 0."
+      },
+      "stop": {
+        "en": "The Node does not come back online: unplug and tell Claude.",
+        "ru": "Узел не вернулся онлайн: отключите и сообщите Claude."
+      },
+      "leads": [],
+      "command": "provision light 1 on max-on 960 max-day 960 min-dark 480"
+    },
+    {
+      "title": {
+        "en": "Plug the lamp supply in: lamp stays off",
+        "ru": "Включите блок лампы: лампа не горит"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Plug the COM20 into the mains with the lamp attached. Then reset the Node once with its button.",
+        "ru": "Включите COM20 в сеть с подключённой лампой. Затем один раз сбросьте Узел кнопкой."
+      },
+      "expected": {
+        "en": "Lamp dark at plug-in and through the reset; INA260 about 0 A.",
+        "ru": "Лампа не горит при включении и во время сброса; INA260 около 0 А."
+      },
+      "stop": {
+        "en": "Lamp lights or flickers: pull the COM20 plug at once; check the pull-down and the control wire.",
+        "ru": "Лампа горит или мигает: сразу выньте COM20; проверьте подтяжку и провод управления."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "On and off from the Hub",
+        "ru": "Вкл и выкл с Хаба"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "On the light's page set manual 100 %, then off. Then manual 100 % and stop the Hub.",
+        "ru": "На странице лампы включите вручную 100 %, затем выключите. Снова 100 % и остановите Хаб."
+      },
+      "expected": {
+        "en": "On: lamp lit, light_output 100, about 0.78 A and 18.7 W. Off: dark, 0 A. Hub stopped: dark within 3 minutes.",
+        "ru": "Вкл: лампа горит, light_output 100, около 0,78 А и 18,7 Вт. Выкл: темно, 0 А. Хаб остановлен: темно в течение 3 минут."
+      },
+      "stop": {
+        "en": "Lamp stays lit after 3 minutes without the Hub: pull the COM20 plug and tell Claude.",
+        "ru": "Лампа горит дольше 3 минут без Хаба: выньте COM20 и сообщите Claude."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Calibrate and test the warning",
+        "ru": "Калибровка и проверка предупреждения"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Link the SEN0641 on the lamp page, record off and on within a few minutes. Then, lamp on, unplug the lamp pigtail.",
+        "ru": "Привяжите SEN0641 на странице лампы, запишите выкл и вкл за несколько минут. Затем при включённой лампе выньте штекер лампы."
+      },
+      "expected": {
+        "en": "A lamp contribution is stored. After unplugging: 'not confirmed' with several possible causes, INA260 0 A, a warning event.",
+        "ru": "Вклад лампы сохранён. После отключения: «не подтверждено» с несколькими возможными причинами, INA260 0 А, событие-предупреждение."
+      },
+      "stop": {
+        "en": "No warning after 5 minutes: tell Claude.",
+        "ru": "Нет предупреждения через 5 минут: сообщите Claude."
+      },
+      "leads": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:j53",
+      "to": "board:f35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          207,
+          687
+        ],
+        [
+          286,
+          722
+        ],
+        [
+          494,
+          709
+        ],
+        [
+          491,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Green · GPIO5 → R1",
+        "ru": "Зелёный · GPIO5 → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:j50",
+      "to": "board:f30",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          265,
+          692
+        ],
+        [
+          314,
+          742
+        ],
+        [
+          542,
+          733
+        ],
+        [
+          549,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Blue · GND → R1",
+        "ru": "Синий · GND → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:a45",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          328,
+          404
+        ],
+        [
+          380,
+          404
+        ],
+        [
+          642,
+          521
+        ]
+      ],
+      "label": {
+        "en": "Purple · 3V3 → CH2 tip · CH2 read 3.26 V on 2026-12-19",
+        "ru": "Фиолетовый · 3V3 → наконечник CH2 · CH2 показал 3,26 В 2026-12-19"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:h35",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); not yet checked on CH1",
+        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 ещё не проверено"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": []
+    },
+    {
+      "id": "wire-black",
+      "from": "board:h30",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · shared ground contact",
+        "ru": "Чёрный · общий контакт земли"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:a10",
+      "to": "board:a18",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          880,
+          366
+        ],
+        [
+          865,
+          352
+        ],
+        [
+          790,
+          352
+        ],
+        [
+          776,
+          366
+        ]
+      ],
+      "label": {
+        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:a9",
+      "to": "board:a16",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          896,
+          353
+        ],
+        [
+          881,
+          339
+        ],
+        [
+          770,
+          339
+        ],
+        [
+          756,
+          353
+        ]
+      ],
+      "label": {
+        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:a8",
+      "to": "board:a19",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          912,
+          340
+        ],
+        [
+          897,
+          326
+        ],
+        [
+          750,
+          326
+        ],
+        [
+          736,
+          340
+        ]
+      ],
+      "label": {
+        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
+        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:a7",
+      "to": "board:a20",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          928,
+          327
+        ],
+        [
+          913,
+          313
+        ],
+        [
+          730,
+          313
+        ],
+        [
+          716,
+          327
+        ]
+      ],
+      "label": {
+        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "lead",
+      "via": [
+        [
+          1147.929379638954,
+          932.8976350153371
+        ],
+        [
+          561.4494090951014,
+          1006.4317826275895
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "lead",
+      "via": [
+        [
+          1192.7673450109169,
+          988.4966687274085
+        ],
+        [
+          587,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "ground-1",
+      "kind": "lead",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 ground clip",
+        "ru": "Зажим земли CH1"
+      }
+    },
+    {
+      "id": "ground-2",
+      "kind": "lead",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 ground clip",
+        "ru": "Зажим земли CH2"
+      }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "l1-plug",
+      "from": "psu1:plug",
+      "to": "jin:jack",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "COM20 plug into the socket",
+        "ru": "Штекер COM20 в гнездо"
+      }
+    },
+    {
+      "id": "l1-24v-in",
+      "from": "jin:+",
+      "to": "ina1:VIN+",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "24 V + → INA260 VIN+ (polarity measured first)",
+        "ru": "24 В + → INA260 VIN+ (полярность сначала измерить)"
+      }
+    },
+    {
+      "id": "l1-24v-sw",
+      "from": "ina1:VIN-",
+      "to": "sw1:VIN",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "INA260 VIN- → DFR0457 VIN",
+        "ru": "INA260 VIN- → DFR0457 VIN"
+      }
+    },
+    {
+      "id": "l1-ret",
+      "from": "jin:-",
+      "to": "sw1:GND",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "24 V return → DFR0457 GND",
+        "ru": "Возврат 24 В → DFR0457 GND"
+      }
+    },
+    {
+      "id": "l1-lamp-pos",
+      "from": "sw1:VOUT",
+      "to": "lamp1:center",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "DFR0457 VOUT → lamp + (pigtail centre)",
+        "ru": "DFR0457 VOUT → + лампы (центр штекера)"
+      }
+    },
+    {
+      "id": "l1-lamp-neg",
+      "from": "sw1:GND",
+      "to": "lamp1:sleeve",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "Lamp - → return",
+        "ru": "- лампы → возврат"
+      }
+    },
+    {
+      "id": "l1-ctl",
+      "from": "esp:J1.11",
+      "to": "sw1:control",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "label": {
+        "en": "GPIO10 (light-1) → DFR0457 control",
+        "ru": "GPIO10 (light-1) → вход управления DFR0457"
+      }
+    },
+    {
+      "id": "l1-ctl-gnd",
+      "from": "esp:J1.12",
+      "to": "sw1:signalGND",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "Node GND → control GND",
+        "ru": "GND Узла → GND управления"
+      }
+    },
+    {
+      "id": "l1-pd-a",
+      "from": "R2:1",
+      "to": "sw1:control",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "label": {
+        "en": "Pull-down to control",
+        "ru": "Подтяжка к входу управления"
+      }
+    },
+    {
+      "id": "l1-pd-b",
+      "from": "R2:2",
+      "to": "sw1:signalGND",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "Pull-down to control GND",
+        "ru": "Подтяжка к GND управления"
+      }
+    },
+    {
+      "id": "ina-vcc",
+      "from": "ina1:VCC",
+      "to": "esp:J1.2",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "INA260 VCC from 3V3 (never 5 V: its pull-ups follow VCC)",
+        "ru": "INA260 VCC от 3V3 (не 5 В: подтяжки идут от VCC)"
+      }
+    },
+    {
+      "id": "ina-gnd",
+      "from": "ina1:GND",
+      "to": "esp:J1.1",
+      "color": "#161c27",
+      "kind": "circuit",
+      "label": {
+        "en": "INA260 GND",
+        "ru": "INA260 GND"
+      }
+    },
+    {
+      "id": "ina-sda",
+      "from": "ina1:SDA",
+      "to": "esp:J1.5",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "label": {
+        "en": "SDA · GPIO3 (shared with the OLED)",
+        "ru": "SDA · GPIO3 (общая с OLED)"
+      }
+    },
+    {
+      "id": "ina-scl",
+      "from": "ina1:SCL",
+      "to": "esp:J1.4",
+      "color": "#eab308",
+      "kind": "circuit",
+      "label": {
+        "en": "SCL · GPIO2 (shared with the OLED)",
+        "ru": "SCL · GPIO2 (общая с OLED)"
+      }
+    },
+    {
+      "id": "dmm-red",
+      "from": "DMM:VΩ",
+      "to": "jin:+",
+      "color": "#dc2626",
+      "kind": "lead",
+      "label": {
+        "en": "Meter red",
+        "ru": "Красный щуп"
+      }
+    },
+    {
+      "id": "dmm-black",
+      "from": "DMM:COM",
+      "to": "jin:-",
+      "color": "#161c27",
+      "kind": "lead",
+      "label": {
+        "en": "Meter black",
+        "ru": "Чёрный щуп"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
+      "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
+    },
+    {
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH2 on 3V3 was confirmed by waveform on 2026-12-20.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH2 на 3V3 подтверждён по форме сигнала 2026-12-20."
+    },
+    {
+      "en": "CH1 is on GPIO5 and 5V is not probed. The firmware sends 50 Hz servo pulses for the DFR0523 on GPIO5. R1 10 kΩ pull-down remains. No pump is connected.",
+      "ru": "CH1 на GPIO5, 5V не измеряется. Прошивка выдаёт на GPIO5 сервоимпульсы 50 Гц для DFR0523. Подтяжка R1 10 кОм остаётся. Насос не подключён."
+    },
+    {
+      "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
+      "ru": "Отверстия указаны владельцем. Между GPIO5 и GND стоит R1. Контакт не проверен измерением."
+    },
+    {
+      "en": "OLED VCC/GND/SCK/SDA are visible, with brown/red/orange/yellow wires. Their opposite terminals are close to the breadboard upper area; exact hole contact and actual supply are unknown.",
+      "ru": "На OLED видны VCC/GND/SCK/SDA и коричневый/красный/оранжевый/желтый провода. Другие концы находятся около верхней части макетной платы; точный контакт и подача питания неизвестны."
+    },
+    {
+      "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
+      "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+    },
+    {
+      "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
+      "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
+    },
+    {
+      "en": "Never switch 230 V from a Node. Only the 24 V side is switched.",
+      "ru": "Никогда не коммутируйте 230 В с Узла. Коммутируется только сторона 24 В."
+    },
+    {
+      "en": "Two 5.5 x 2.1 mm pigtails and 1 A wire are not in the inventory.",
+      "ru": "Двух переходников 5,5 x 2,1 мм и провода на 1 А в инвентаре нет."
+    },
+    {
+      "en": "Wiring this pauses the soil readings of the running Node. Do it only when the owner decides.",
+      "ru": "Сборка прерывает показания почвы работающего Узла. Только по решению владельца."
+    },
+    {
+      "en": "Dimming stays off until PWM is measured on this lamp.",
+      "ru": "Регулировка яркости выключена до измерения ШИМ на этой лампе."
+    }
+  ],
+  "kind": "walkthrough",
+  "description": {
+    "en": "Derived from the current bench state of 2026-12-20. Everything added here is proposed and unverified.",
+    "ru": "Основано на текущем состоянии стенда от 2026-12-20. Всё добавленное здесь предлагается и не проверено."
+  },
+  "requiredNets": [],
+  "updatedAt": "2026-12-23T14:37:55.835Z",
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-23T14:37:24.716Z"
+}

@@ -277,7 +277,20 @@ impl Console {
             p.par.map_or("off".into(), |a| a.to_string()),
             p.lights
                 .iter()
-                .map(|l| format!("{}{}", l.channel, if l.dimming { ":dim" } else { "" }))
+                .map(|l| {
+                    let mut text = format!("{}{}", l.channel, if l.dimming { ":dim" } else { "" });
+                    for (name, value) in [
+                        ("max-on", l.max_on_minutes),
+                        ("max-day", l.max_day_minutes),
+                        ("min-dark", l.min_dark_minutes),
+                        ("min-switch", l.min_switch_seconds),
+                    ] {
+                        if let Some(v) = value {
+                            text.push_str(&format!(":{name}={v}"));
+                        }
+                    }
+                    text
+                })
                 .collect::<Vec<_>>()
                 .join(","),
             if p.tank_high { "fitted" } else { "none" },
@@ -460,20 +473,43 @@ fn peripheral(
             }
         }
         "light" => {
-            const USAGE: &str = "light <channel> on|off [dim]";
+            const USAGE: &str = "light <channel> on|off [dim] [max-on <min>] [max-day <min>] [min-dark <min>] [min-switch <s>]";
             let channel = args
                 .first()
                 .and_then(|c| c.parse::<u8>().ok())
                 .ok_or(USAGE)?;
-            p.lights.retain(|l| l.channel != channel);
             if flag(args.get(1), USAGE)? {
-                let dimming = match args.get(2).copied() {
-                    None => false,
-                    Some("dim") => true,
-                    Some(_) => return Err(USAGE),
+                let mut light = crate::env::LightChannel {
+                    channel,
+                    ..crate::env::LightChannel::default()
                 };
-                p.lights.push(crate::env::LightChannel { channel, dimming });
+                let mut rest = args.iter().skip(2).copied();
+                while let Some(word) = rest.next() {
+                    if word == "dim" {
+                        light.dimming = true;
+                        continue;
+                    }
+                    let value = rest
+                        .next()
+                        .and_then(|v| v.parse::<u16>().ok())
+                        .ok_or(USAGE)?;
+                    match word {
+                        "max-on" if (1..=1440).contains(&value) => {
+                            light.max_on_minutes = Some(value)
+                        }
+                        "max-day" if (1..=1440).contains(&value) => {
+                            light.max_day_minutes = Some(value)
+                        }
+                        "min-dark" if value <= 1440 => light.min_dark_minutes = Some(value),
+                        "min-switch" => light.min_switch_seconds = Some(value),
+                        _ => return Err(USAGE),
+                    }
+                }
+                p.lights.retain(|l| l.channel != channel);
+                p.lights.push(light);
                 p.lights.sort_by_key(|l| l.channel);
+            } else {
+                p.lights.retain(|l| l.channel != channel);
             }
         }
         _ => return Err("unknown peripheral"),
@@ -685,7 +721,7 @@ mod tests {
             "provision ina260 41 light-2",
             "provision par 10",
             "provision light 1 on",
-            "provision light 2 on dim",
+            "provision light 2 on dim max-on 720 max-day 960 min-dark 480",
             "provision tank-high fitted",
             "provision invert tank-high on",
             "provision oled 0x3c",
@@ -701,6 +737,9 @@ mod tests {
             "provision par 2",               // a soil sensor's address
             "provision light 5 on",          // no such channel
             "provision light 1 maybe",
+            "provision light 1 on max-on 0",
+            "provision light 1 on max-day",
+            "provision light 1 on bright 5",
             "provision invert pump on",
             "provision sht45",
             "provision oled 0x44",
@@ -715,7 +754,8 @@ mod tests {
         }
         let shown = console.redacted();
         assert!(
-            shown.contains("par 10") && shown.contains("lights 1,2:dim"),
+            shown.contains("par 10")
+                && shown.contains("lights 1,2:dim:max-on=720:max-day=960:min-dark=480"),
             "{shown}"
         );
         console.handle("provision commit", &mut state);

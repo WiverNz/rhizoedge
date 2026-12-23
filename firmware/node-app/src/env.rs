@@ -201,7 +201,7 @@ pub struct PowerMonitor {
 }
 
 /// One light channel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightChannel {
     /// Board channel, 1-based. Its actuator id is `light-<channel>`.
     pub channel: u8,
@@ -209,6 +209,38 @@ pub struct LightChannel {
     /// the safe choice until PWM has been checked on the bench.
     #[serde(default)]
     pub dimming: bool,
+    /// Longest continuous on-time, minutes. Absent: the compiled 18 h.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_on_minutes: Option<u16>,
+    /// Most on-time in any 24 hours, minutes. Absent: the compiled 18 h.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_day_minutes: Option<u16>,
+    /// Least dark time in any 24 hours, minutes. Absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_dark_minutes: Option<u16>,
+    /// Least time between two switches, seconds. Never below the compiled 60 s.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_switch_seconds: Option<u16>,
+}
+
+impl LightChannel {
+    /// The Node's own limits for this channel, never looser than compiled
+    /// (`rhizo_policy::light`). Only USB provisioning sets them.
+    #[must_use]
+    pub fn limits(&self) -> rhizo_policy::light::LightLimits {
+        use rhizo_policy::light::LightLimits;
+        let c = LightLimits::COMPILED;
+        let minutes = |m: Option<u16>, d: u64| m.map_or(d, |m| u64::from(m) * 60_000);
+        LightLimits {
+            max_continuous_ms: minutes(self.max_on_minutes, c.max_continuous_ms),
+            max_per_day_ms: minutes(self.max_day_minutes, c.max_per_day_ms),
+            min_dark_per_day_ms: minutes(self.min_dark_minutes, 0),
+            min_switch_interval_ms: self
+                .min_switch_seconds
+                .map_or(c.min_switch_interval_ms, |s| u64::from(s) * 1000),
+        }
+        .clamped()
+    }
 }
 
 /// Optional peripherals, all absent until provisioned. Old NVS records have
@@ -599,7 +631,7 @@ mod tests {
         let provisioned = Peripherals {
             lights: vec![LightChannel {
                 channel: 1,
-                dimming: false,
+                ..LightChannel::default()
             }],
             invert_leak: true,
             ..Peripherals::default()
@@ -755,11 +787,12 @@ mod tests {
             lights: vec![
                 LightChannel {
                     channel: 1,
-                    dimming: false,
+                    ..LightChannel::default()
                 },
                 LightChannel {
                     channel: 2,
                     dimming: true,
+                    ..LightChannel::default()
                 },
             ],
             ..Peripherals::default()

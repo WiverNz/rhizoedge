@@ -510,6 +510,7 @@ pub fn SpeciesPage(id: String, ctx: Ctx) -> impl IntoView {
 pub fn category_for(catalog: &str) -> &'static str {
     match catalog {
         "lighting" => "grow_light",
+        "cameras" => "camera",
         "power" => "power_supply",
         "pumps" => "pump",
         "soil_sensors" | "air_sensors" | "light_sensors" | "level_sensors" | "leak_sensors" => {
@@ -975,6 +976,9 @@ pub fn EquipmentEdit(id: String, ctx: Ctx) -> impl IntoView {
     view! {
         <p class="crumbs"><a href=Route::Equipment.href()>{t("o_equipment")}</a>" / "</p>
         <h2 class="page-title">{move || if new { t("o_add_equipment").to_owned() } else { draft.with(|d| text(&d["name"])) }}</h2>
+        {move || (!new && draft.with(|d| d["category"] == "grow_light")).then(|| view! {
+            <p class="note">{t("g_lamp_entry_note")}" "<a class="button" href=Route::GrowLight(id.get_value()).href()>{t("g_setup")}</a></p>
+        })}
         <Show when=move || loaded.get() fallback=|| view! { <p class="muted">{t("h_loading")}</p> }>{form}</Show>
         {(!new).then(|| view! { <PhotoGallery kind="equipment" subject=id.get_value() cover on_cover=set_cover/> })}
     }
@@ -1226,16 +1230,19 @@ struct Thing {
     at: (f64, f64),
 }
 
-/// A line: electrical where something says it is wired, else only belonging.
+/// A line: electrical where something says it is wired, a sensing line from a
+/// lamp to the light or power sensor that watches it (a logical link, not a
+/// wire), else only belonging, such as a lamp placed by a plant.
 #[derive(Clone, PartialEq)]
 struct Link {
     from: String,
     to: String,
     electrical: bool,
     planned: bool,
+    sensing: bool,
 }
 
-fn things(node: &NodeInfo, equipment: &[Value]) -> (Vec<Thing>, Vec<Link>) {
+fn things(node: &NodeInfo, equipment: &[Value], lamps: &[Value]) -> (Vec<Thing>, Vec<Link>) {
     let mut out = vec![Thing {
         key: "node".into(),
         label: node.title(),
@@ -1266,6 +1273,7 @@ fn things(node: &NodeInfo, equipment: &[Value]) -> (Vec<Thing>, Vec<Link>) {
             to: "node".into(),
             electrical: true,
             planned: false,
+            sensing: false,
         });
         for plant in &p.plants {
             plants.insert(plant.plant_id.clone(), plant.name.clone());
@@ -1274,6 +1282,7 @@ fn things(node: &NodeInfo, equipment: &[Value]) -> (Vec<Thing>, Vec<Link>) {
                 to: format!("p:{}", plant.plant_id),
                 electrical: false,
                 planned: false,
+                sensing: false,
             });
         }
     }
@@ -1301,6 +1310,7 @@ fn things(node: &NodeInfo, equipment: &[Value]) -> (Vec<Thing>, Vec<Link>) {
                 to,
                 electrical: true,
                 planned,
+                sensing: false,
             });
         }
         for plant in e["plant_ids"]
@@ -1317,7 +1327,45 @@ fn things(node: &NodeInfo, equipment: &[Value]) -> (Vec<Thing>, Vec<Link>) {
                 to: format!("p:{plant}"),
                 electrical: false,
                 planned,
+                sensing: false,
             });
+        }
+    }
+    // A lamp: switched by a channel (a wire), seen by its sensors (a logical link).
+    for lamp in lamps {
+        let key = format!("e:{}", lamp["equipment_id"].as_str().unwrap_or_default());
+        if !out.iter().any(|t| t.key == key) {
+            continue;
+        }
+        let here = |n: &Value| n.as_str() == Some(node.node_id.as_str());
+        if lamp["integration"] == "controlled"
+            && here(&lamp["node_id"])
+            && let Some(channel) = lamp["actuator_id"].as_str()
+            && !links.iter().any(|l| l.from == key && l.electrical)
+        {
+            links.push(Link {
+                from: key.clone(),
+                to: format!("c:{channel}"),
+                electrical: true,
+                planned: false,
+                sensing: false,
+            });
+        }
+        for sensor in lamp["sensors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| here(&s["node_id"]))
+        {
+            if let Some(id) = sensor["sensor_id"].as_str() {
+                links.push(Link {
+                    from: key.clone(),
+                    to: format!("c:{id}"),
+                    electrical: false,
+                    planned: false,
+                    sensing: true,
+                });
+            }
         }
     }
     if let Some(w) = &node.wiring {
@@ -1371,6 +1419,8 @@ pub fn Surroundings(id: String, ctx: Ctx) -> impl IntoView {
     let node = Live::<NodeInfo>::new(ctx, Signal::derive(move || path.clone()));
     let eq_path = format!("/equipment?node_id={}", encode(&id));
     let equipment = Live::<Value>::new(ctx, Signal::derive(move || eq_path.clone()));
+    let lamp_path = format!("/grow-lights?node_id={}", encode(&id));
+    let lamps = Live::<Value>::new(ctx, Signal::derive(move || lamp_path.clone()));
     let id = StoredValue::new(id);
     let moved = RwSignal::new(BTreeMap::<String, (f64, f64)>::new());
     let hidden = RwSignal::new(BTreeSet::<String>::new());
@@ -1410,7 +1460,12 @@ pub fn Surroundings(id: String, ctx: Ctx) -> impl IntoView {
                 .and_then(|e| e["equipment"].as_array().cloned())
                 .unwrap_or_default()
         });
-        Some(things(&n, &e))
+        let l = lamps.data.with(|l| {
+            l.as_ref()
+                .and_then(|l| l["grow_lights"].as_array().cloned())
+                .unwrap_or_default()
+        });
+        Some(things(&n, &e, &l))
     });
     let shown = Memo::new(move |_| {
         let (things, links) = all.get()?;
@@ -1481,10 +1536,11 @@ pub fn Surroundings(id: String, ctx: Ctx) -> impl IntoView {
         let find = |k: &str| things.iter().find(|t| t.key == k);
         let lines = links.iter().filter_map(|l| {
             let (a, b) = (find(&l.from)?, find(&l.to)?);
-            let class = match (l.electrical, l.planned) {
-                (true, false) => "wire",
-                (true, true) => "wire planned",
-                (false, _) => "near",
+            let class = match (l.electrical, l.planned, l.sensing) {
+                (_, _, true) => "sense",
+                (true, false, _) => "wire",
+                (true, true, _) => "wire planned",
+                (false, ..) => "near",
             };
             Some(view! { <line class=class x1=a.at.0 + 70.0 y1=a.at.1 + 25.0 x2=b.at.0 + 70.0 y2=b.at.1 + 25.0/> })
         }).collect_view();
@@ -1588,6 +1644,7 @@ pub fn Surroundings(id: String, ctx: Ctx) -> impl IntoView {
                 <span class="key wire">{t("o_leg_wire")}</span>
                 <span class="key wire planned">{t("o_leg_planned")}</span>
                 <span class="key near">{t("o_leg_near")}</span>
+                <span class="key sense">{t("o_leg_sense")}</span>
                 {["detected", "configured", "manual", "planned", "bench", "plant"].map(|k| view! { <span class=format!("key box {k}")>{coded("o_kind", k)}</span> }).collect_view()}
             </p>
             {details}

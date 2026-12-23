@@ -19,12 +19,14 @@ pub const LIFECYCLE: &str = "node_lifecycle";
 pub const CONNECTIVITY: &str = "connectivity";
 /// The Hub catching up on what the Node did while out of reach.
 pub const RECOVERY: &str = "recovery";
+/// What the grow lights did and whether sensors confirmed it.
+pub const LIGHTING: &str = "lighting";
 /// Categories of what Nodes and the Hub record. Never a person.
-pub const RECORDED: [&str; 3] = [LIFECYCLE, CONNECTIVITY, RECOVERY];
+pub const RECORDED: [&str; 4] = [LIFECYCLE, CONNECTIVITY, RECOVERY, LIGHTING];
 
 /// (group, label, categories): a coarser filter over the categories. The
 /// dashboard's filter bar mirrors this in `ui/rhizo-ui/src/timeline.rs`.
-pub const GROUPS: [(&str, &str, &[&str]); 4] = [
+pub const GROUPS: [(&str, &str, &[&str]); 5] = [
     (
         "watering",
         "Watering",
@@ -36,6 +38,7 @@ pub const GROUPS: [(&str, &str, &[&str]); 4] = [
         ],
     ),
     ("weather", "Weather", &["weather"]),
+    ("lighting", "Lighting", &[LIGHTING]),
     ("node", "Node", &[LIFECYCLE, CONNECTIVITY, RECOVERY]),
     ("other", "Other", &["other"]),
 ];
@@ -277,6 +280,21 @@ pub const TYPES: &[EventType] = &[
         "history_gap",
     ),
     recorded("sensor_invalid", "Reading rejected", "other", "marker"),
+    // A lamp's light run: the Hub's switch log, shown as a band.
+    recorded("light_run", "Grow light on", LIGHTING, "light"),
+    recorded(
+        "light_not_confirmed",
+        "Grow light not confirmed",
+        LIGHTING,
+        "light_warning",
+    ),
+    recorded("light_verified", "Grow light confirmed", LIGHTING, "light"),
+    recorded(
+        "light_limit",
+        "Grow light limit reached",
+        LIGHTING,
+        "light_warning",
+    ),
 ];
 
 /// The type of a stored Node event, or `None` for a kind that is not

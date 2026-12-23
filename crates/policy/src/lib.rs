@@ -9,6 +9,7 @@
 extern crate alloc;
 pub mod evaluate;
 pub mod gate;
+pub mod light;
 pub mod types;
 pub mod validate;
 pub mod window;

@@ -154,7 +154,7 @@ CREATE TABLE idempotency_keys (key TEXT PRIMARY KEY, path TEXT NOT NULL, body BL
 CREATE TABLE light_channels (
     node_id TEXT NOT NULL REFERENCES nodes(node_id),
     actuator_id TEXT NOT NULL,
-    mode TEXT NOT NULL DEFAULT 'off' CHECK(mode IN ('off','manual','schedule')),
+    mode TEXT NOT NULL DEFAULT 'off' CHECK(mode IN ('off','manual','schedule','adaptive')),
     manual_output INTEGER NOT NULL DEFAULT 0 CHECK(manual_output BETWEEN 0 AND 100),
     manual_until INTEGER,
     schedule_on_minute INTEGER CHECK(schedule_on_minute BETWEEN 0 AND 1439),
@@ -382,7 +382,10 @@ CREATE TABLE photos (
     size_bytes INTEGER NOT NULL,
     sha256 TEXT NOT NULL,
     caption TEXT,
-    cloud_allowed INTEGER NOT NULL DEFAULT 0 CHECK (cloud_allowed IN (0, 1))
+    cloud_allowed INTEGER NOT NULL DEFAULT 0 CHECK (cloud_allowed IN (0, 1)),
+    -- 'manual' upload or 'camera' capture, and the camera that took it.
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'camera')),
+    camera_id TEXT
 );
 CREATE INDEX idx_photos_subject ON photos(subject_kind, subject_id, taken_at DESC);
 CREATE TABLE photo_data (
@@ -507,3 +510,142 @@ CREATE TABLE photo_sync (
     synced_at INTEGER
 ) WITHOUT ROWID;
 CREATE INDEX idx_photo_sync_ready ON photo_sync(state, next_attempt_at);
+
+-- Grow lights (ADR-029, PRD 170). A lamp is a piece of hardware of category
+-- grow_light; this row says how it is integrated and lit. `integration` is
+-- manual (a person switches it), monitored (sensors watch it) or controlled
+-- (a Node channel `node_id`/`actuator_id` switches it). `strategy` is how it
+-- is lit; only a controlled lamp is ever commanded. The limits are the Hub's
+-- own, applied before a command; the Node keeps its own limits as well.
+-- `adaptive_confirmed_at` is the owner's yes to Adaptive Eco: without it the
+-- Hub never runs it.
+CREATE TABLE grow_lights (
+    equipment_id TEXT PRIMARY KEY REFERENCES equipment(equipment_id) ON DELETE CASCADE,
+    integration TEXT NOT NULL DEFAULT 'manual' CHECK (integration IN ('manual', 'monitored', 'controlled')),
+    lamp_type TEXT,
+    control_methods_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(control_methods_json) = 'array'),
+    supply_equipment_id TEXT REFERENCES equipment(equipment_id) ON DELETE SET NULL,
+    controller_equipment_id TEXT REFERENCES equipment(equipment_id) ON DELETE SET NULL,
+    node_id TEXT,
+    actuator_id TEXT,
+    strategy TEXT NOT NULL DEFAULT 'manual' CHECK (strategy IN ('manual', 'scheduled', 'adaptive_eco', 'monitoring_only')),
+    schedule_on_minute INTEGER CHECK (schedule_on_minute BETWEEN 0 AND 1439),
+    schedule_off_minute INTEGER CHECK (schedule_off_minute BETWEEN 0 AND 1439),
+    schedule_output INTEGER NOT NULL DEFAULT 100 CHECK (schedule_output BETWEEN 1 AND 100),
+    day_start_minute INTEGER NOT NULL DEFAULT 360 CHECK (day_start_minute BETWEEN 0 AND 1439),
+    utc_offset_minutes INTEGER NOT NULL DEFAULT 0 CHECK (utc_offset_minutes BETWEEN -720 AND 840),
+    max_on_minutes INTEGER CHECK (max_on_minutes BETWEEN 1 AND 1440),
+    max_day_minutes INTEGER CHECK (max_day_minutes BETWEEN 1 AND 1440),
+    min_dark_minutes INTEGER CHECK (min_dark_minutes BETWEEN 0 AND 1440),
+    min_switch_seconds INTEGER NOT NULL DEFAULT 900 CHECK (min_switch_seconds BETWEEN 60 AND 86400),
+    hysteresis_percent INTEGER NOT NULL DEFAULT 20 CHECK (hysteresis_percent BETWEEN 0 AND 100),
+    adaptive_confirmed_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    CHECK ((node_id IS NULL) = (actuator_id IS NULL)),
+    CHECK (integration <> 'controlled' OR node_id IS NOT NULL)
+);
+CREATE UNIQUE INDEX uq_grow_light_channel ON grow_lights(node_id, actuator_id) WHERE node_id IS NOT NULL;
+-- The sensors that see a lamp: light sensors and a power monitor. `on_delta`
+-- is the lamp's calibrated contribution at full output in the sensor's unit,
+-- from `off_reading` and `on_reading`. `ppfd_per_klux` is the owner's factor
+-- for a lux sensor; without it lux is never turned into PPFD or DLI.
+CREATE TABLE grow_light_sensors (
+    equipment_id TEXT NOT NULL REFERENCES grow_lights(equipment_id) ON DELETE CASCADE,
+    node_id TEXT NOT NULL,
+    sensor_id TEXT NOT NULL,
+    point TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('ppfd', 'illuminance', 'load_power')),
+    off_reading REAL,
+    on_reading REAL,
+    on_delta REAL,
+    calibrated_at INTEGER,
+    ppfd_per_klux REAL CHECK (ppfd_per_klux IS NULL OR ppfd_per_klux > 0),
+    PRIMARY KEY (equipment_id, node_id, sensor_id, point, kind)
+) WITHOUT ROWID;
+-- Every change of a commanded level (renewals are not changes) and why.
+-- The history of a lamp, its statistics and the light bands on the charts.
+CREATE TABLE light_switch_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    node_id TEXT NOT NULL,
+    actuator_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    level INTEGER NOT NULL CHECK (level BETWEEN 0 AND 100),
+    source TEXT NOT NULL,
+    reason TEXT
+);
+CREATE INDEX idx_light_switch_log ON light_switch_log(node_id, actuator_id, at);
+-- The latest verification of each lamp and when it last warned.
+CREATE TABLE grow_light_status (
+    equipment_id TEXT PRIMARY KEY REFERENCES grow_lights(equipment_id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    verification_json TEXT NOT NULL,
+    checked_at INTEGER NOT NULL,
+    warned_at INTEGER
+);
+-- Light targets of one plant: a copy of the catalog's figures with their
+-- sources, changed by the owner as they like. Nothing in the catalog writes
+-- here after the copy, and Adaptive Eco uses only a row the owner confirmed.
+CREATE TABLE plant_lighting (
+    plant_id TEXT PRIMARY KEY REFERENCES plants(plant_id) ON DELETE CASCADE,
+    targets_json TEXT NOT NULL CHECK (json_type(targets_json) = 'object'),
+    confidence TEXT NOT NULL CHECK (confidence IN ('source', 'group', 'owner')),
+    sources_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(sources_json) = 'array'),
+    confirmed_at INTEGER,
+    updated_at INTEGER NOT NULL
+);
+-- Electricity price for the energy statistics, per kWh in `currency`.
+CREATE TABLE energy_tariff (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    price_per_kwh REAL NOT NULL CHECK (price_per_kwh >= 0),
+    currency TEXT NOT NULL CHECK (length(currency) BETWEEN 1 AND 8),
+    updated_at INTEGER NOT NULL
+);
+
+-- Plant cameras (ADR-029, PRD 180). `provider` says how a picture is taken;
+-- `endpoint` is a local address for a network camera, never a password: a
+-- secret is named by `secret_ref`, a key in local/secrets. Pictures land in
+-- `photos` like any other, on the Hub only. No video and no sound, ever.
+CREATE TABLE cameras (
+    camera_id TEXT PRIMARY KEY,
+    equipment_id TEXT REFERENCES equipment(equipment_id) ON DELETE SET NULL,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+    provider TEXT NOT NULL CHECK (provider IN ('simulated', 'http_snapshot', 'usb', 'esp32_s3', 'camera_node')),
+    endpoint TEXT,
+    secret_ref TEXT,
+    node_id TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    capture_minute INTEGER CHECK (capture_minute BETWEEN 0 AND 1439),
+    utc_offset_minutes INTEGER NOT NULL DEFAULT 0 CHECK (utc_offset_minutes BETWEEN -720 AND 840),
+    last_check_at INTEGER,
+    last_check_ok INTEGER,
+    last_error TEXT,
+    last_capture_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+-- Which plants a camera sees and the part of its picture each takes, as
+-- fractions 0-1 of width and height. A picture is cut to this region before it
+-- is stored, which also keeps the rest of the room out of it.
+CREATE TABLE camera_plants (
+    camera_id TEXT NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE,
+    x REAL NOT NULL DEFAULT 0 CHECK (x BETWEEN 0 AND 1),
+    y REAL NOT NULL DEFAULT 0 CHECK (y BETWEEN 0 AND 1),
+    w REAL NOT NULL DEFAULT 1 CHECK (w > 0 AND w <= 1),
+    h REAL NOT NULL DEFAULT 1 CHECK (h > 0 AND h <= 1),
+    PRIMARY KEY (camera_id, plant_id),
+    CHECK (x + w <= 1.000001 AND y + h <= 1.000001)
+) WITHOUT ROWID;
+-- How long pictures are kept and how much space they may take. Manual photos
+-- are kept unless `retain_manual` is 0. `in_backup` 0 leaves photo bytes out
+-- of a backup. `external_ai_allowed` stays 0 until the owner agrees; nothing
+-- sends a picture to an outside service before that.
+CREATE TABLE photo_settings (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    camera_retention_days INTEGER NOT NULL DEFAULT 365 CHECK (camera_retention_days BETWEEN 1 AND 3650),
+    retain_manual INTEGER NOT NULL DEFAULT 1 CHECK (retain_manual IN (0, 1)),
+    max_storage_mb INTEGER NOT NULL DEFAULT 2048 CHECK (max_storage_mb BETWEEN 16 AND 1048576),
+    in_backup INTEGER NOT NULL DEFAULT 1 CHECK (in_backup IN (0, 1)),
+    external_ai_allowed INTEGER NOT NULL DEFAULT 0 CHECK (external_ai_allowed IN (0, 1)),
+    updated_at INTEGER NOT NULL
+);

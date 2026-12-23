@@ -35,12 +35,12 @@ features remain supported directions, not prerequisites for this prototype.
 | M10 | Real soil sensor | SEN0601 over RS485 through ESP32-C3, MQTT, SQLite and API | Existing M9 sensor/config/telemetry interfaces; not M9-022 | 13 | DONE (prototype) |
 | M11 | Real pump and essential safety | Bounded DFR0523 watering and first supervised plant experiment | Existing firmware interfaces; real M10 readings before closed-loop watering | 18 | IN PROGRESS |
 | M12 | Minimal Rust interface | Measurements, thresholds, manual water/stop and fault display | Existing M6 REST API; not M11 completion | 19 | READY |
-| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 33 | DEFERRED |
+| M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 40 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 17 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
 | M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
 
-**313 issues**, no new milestones. On 2026-12-22 the owner asked for Node
+**320 issues**, no new milestones. On 2026-12-23 grow lights, adaptive lighting and plant cameras added M13-034 to M13-040 ([PRD 170](docs/prd/170-grow-lights.md), [PRD 180](docs/prd/180-plant-camera-and-vision.md), [ADR-029](docs/adr/029-adaptive-lighting-and-plant-camera.md)). On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 21 issues (see
 [Node management](#Node-management-updates-and-security-2026-12-22)).
 READY means implementation can start, not that wiring is verified or watering
@@ -192,6 +192,9 @@ accepted.
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |
 | Switch a Component off for a while | M13-032 | Done 2026-12-23 for sensors |
 | Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud. The local bench runs its own Cloud ([local development](docs/testing/local-development.md#the-local-bench-with-its-cloud)) |
+| Grow lights as Components, verification, statistics, Adaptive Eco, Node light limits | [M13-034](docs/issues/M13/034-grow-light-component.md) to [M13-036](docs/issues/M13/036-adaptive-eco-and-plant-light-targets.md), [PRD 170](docs/prd/170-grow-lights.md) | Done 2026-12-23 in software and with the simulator. Bring-up of the ordered COP20FS lamps is [M13-037](docs/issues/M13/037-grow-light-bench-bring-up.md) |
+| Plant cameras, photo diary, photo storage | [M13-038](docs/issues/M13/038-plant-camera.md), [M13-039](docs/issues/M13/039-photo-diary-and-storage.md), [PRD 180](docs/prd/180-plant-camera-and-vision.md) | Done 2026-12-23 for simulated and local snapshot cameras; camera pictures stay on the Hub. No camera bought |
+| AI plant health advice | [M13-040](docs/issues/M13/040-ai-plant-health-advice.md) | Designed only; advisory, never acts, external services only with consent |
 | Cryptography and post-quantum readiness | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md) | Done 2026-12-23: hybrid TLS 1.3 to the Cloud, measured in real handshakes, a switch to refuse the classical fallback, plain HTTP only on an explicitly trusted bench, token on every Cloud route, advisories fixed, `cargo audit` in CI. Firmware signatures Ed25519 + SLH-DSA with downgrade, key and performance tests in M13-025. **MQTT TLS (M14-011) is mandatory before any use outside the trusted local bench** |
 | Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | **Required [before any public release](#before-any-public-release-2026-12-23).** The prototype sends plant photos without asking |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
@@ -235,8 +238,10 @@ until bring-up evidence exists:
 
 - SHT45, VEML7700, INA260 and SEN0641 drivers, provisioning, telemetry, Hub
   and UI; the simulator produces all of them.
-- Leased grow-light control on DFR0457 channels with Hub manual and schedule
-  modes, off at boot and after a lost Hub.
+- Leased grow-light control on DFR0457 channels with Hub manual, schedule and
+  Adaptive Eco modes, Hub and Node light limits, lamp verification and
+  statistics, off at boot, after a lost Hub and before sleep (ADR-029). The
+  two COP20FS lamps and COM20 supplies are ordered (2026-12-23).
 - Reservoir minimum and high-level switches and leak contacts with optional
   inversion.
 - `command.calibrate` executed by the firmware through the water gate

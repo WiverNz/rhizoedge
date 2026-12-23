@@ -2102,6 +2102,7 @@ dependencies = [
  "image",
  "node-simulator",
  "prometheus",
+ "reqwest",
  "rhizo-build-info",
  "rhizo-cloud-client",
  "rhizo-domain",

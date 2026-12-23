@@ -233,6 +233,11 @@ async fn start() -> Result<(), String> {
             supervisor.shutdown_receiver(),
         ),
     );
+    // Plant cameras: the daily picture, kept on the Hub only (camera.rs).
+    supervisor.spawn(
+        "cameras",
+        rhizo_hub::camera::run(db.clone(), clock.clone(), supervisor.shutdown_receiver()),
+    );
     supervisor.spawn(
         "plant_control",
         rhizo_hub::control::tick::run_control(

@@ -44,6 +44,9 @@ futures-util = { version = "0.3.34", default-features = false }
 # drops EXIF and GPS. Only these formats, no SIMD or threads.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 prometheus = { workspace = true }
+# Already in the tree through the Cloud and Bench Wiring clients. Snapshots of
+# local network cameras (camera.rs).
+reqwest = { workspace = true }
 rhizo-domain = { path = "../domain" }
 rhizo-cloud-client = { path = "../cloud-client" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }

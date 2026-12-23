@@ -57,6 +57,10 @@ reach the pump.
 
 - A Hub built before this ADR rejects batches with the new units; update the
   Hub with the firmware.
+- Superseded in part on 2026-12-23 by [ADR-029](029-adaptive-lighting-and-plant-camera.md):
+  Node-side light limits, Adaptive Eco (on/off, not intensity), lamp
+  verification and statistics now exist. The maker's FAQ documents PWM
+  dimming of the COP20FS at 100 Hz-3 kHz; dimming stays off until measured.
 - Automatic light-intensity regulation is not built. The pieces it would use
   exist: `ppfd` feedback, per-channel levels and a scheduler that could
   adjust them. It should be added only after PWM dimming and PPFD response are

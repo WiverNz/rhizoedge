@@ -169,7 +169,87 @@ async fn known(state: &ApiState, id: &str) -> Result<(), Refusal> {
     }
 }
 
-/// Annotations and pump runs, oldest first, and whether any were left out.
+/// Kinds a light run belongs on: light, lamp output and lamp power charts.
+const LIGHT_QUANTITIES: [&str; 6] = [
+    "ppfd",
+    "illuminance",
+    "light_output",
+    "load_power",
+    "load_current",
+    "load_voltage",
+];
+
+/// The grow-light runs of a Node from the Hub's switch log, as timeline
+/// items: one band per run at its commanded level.
+async fn light_runs(
+    state: &ApiState,
+    node: &str,
+    (start, end): (i64, i64),
+    limit: i64,
+) -> Result<Vec<Value>, sqlx::Error> {
+    let now = state.clock.now().timestamp_millis();
+    let channels: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT actuator_id FROM light_switch_log WHERE node_id=? AND at<=? ORDER BY actuator_id",
+    )
+    .bind(node)
+    .bind(end)
+    .fetch_all(state.db.pool())
+    .await?;
+    let mut items = Vec::new();
+    for actuator in channels {
+        let name: Option<String> = sqlx::query_scalar(
+            "SELECT e.name FROM grow_lights g JOIN equipment e ON e.equipment_id=g.equipment_id WHERE g.node_id=? AND g.actuator_id=?",
+        )
+        .bind(node)
+        .bind(&actuator)
+        .fetch_optional(state.db.pool())
+        .await?;
+        let Ok(changes) = crate::grow_lights::changes(&state.db, node, &actuator, start).await
+        else {
+            continue;
+        };
+        let sources: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT at, source FROM light_switch_log WHERE node_id=? AND actuator_id=? AND at>=? AND at<=? ORDER BY at",
+        )
+        .bind(node)
+        .bind(&actuator)
+        .bind(start)
+        .bind(end)
+        .fetch_all(state.db.pool())
+        .await?;
+        for run in rhizo_domain::lighting::intervals(&changes, end.min(now)) {
+            let source = sources
+                .iter()
+                .find(|(at, _)| *at == run.start_ms)
+                .map_or("schedule", |(_, s)| s.as_str());
+            let origin = if source == "manual" {
+                "user"
+            } else {
+                "hub_automation"
+            };
+            let open = run.end_ms >= now;
+            items.push(json!({
+                "id": format!("light-{node}-{actuator}-{}", run.start_ms), "source": "light_run",
+                "category": crate::event_types::LIGHTING, "type": "light_run",
+                "label": "Grow light on", "icon": "light",
+                "start": text(run.start_ms), "end": (!open).then(|| text(run.end_ms)),
+                "duration_ms": run.end_ms - run.start_ms,
+                "time_basis": "command_sent", "origin": origin, "verification": "recorded",
+                "quantities": LIGHT_QUANTITIES,
+                "detail": format!("{} · {} %", name.as_deref().unwrap_or(&actuator), run.level),
+                "details": {"actuator_id": actuator, "level": run.level, "source": source, "name": name},
+                "editable": false, "reviewable": false,
+            }));
+            if items.len() as i64 >= limit {
+                return Ok(items);
+            }
+        }
+    }
+    Ok(items)
+}
+
+/// Annotations, pump runs and light runs, oldest first, and whether any were
+/// left out.
 async fn collect(
     state: &ApiState,
     id: &str,
@@ -178,10 +258,14 @@ async fn collect(
 ) -> Result<(Vec<Value>, bool), rhizo_storage::StorageError> {
     let notes = annotation::in_window(&state.db, id, window, limit + 1).await?;
     let runs = annotation::pump_runs(&state.db, id, window, limit + 1).await?;
-    let cut = notes.len().max(runs.len()) as i64 > limit;
+    let lights = light_runs(state, id, window, limit + 1)
+        .await
+        .map_err(|e| rhizo_storage::StorageError::Database(e.to_string()))?;
+    let cut = notes.len().max(runs.len()).max(lights.len()) as i64 > limit;
     let keep = limit as usize;
     let mut items: Vec<_> = notes.iter().take(keep).map(annotation_item).collect();
     items.extend(runs.iter().take(keep).map(pump_item));
+    items.extend(lights.into_iter().take(keep));
     // One timestamp format with a fixed width, so text order is time order.
     items.sort_by(|a, b| a["start"].as_str().cmp(&b["start"].as_str()));
     Ok((items, cut))

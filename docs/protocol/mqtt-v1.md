@@ -1585,8 +1585,16 @@ Node behaviour:
 - Every light channel is **off at boot** and after any reset.
 - The applied level is reported as `light_output` telemetry at the light's
   point; there is no `command.result` for a light command.
-- A newer command replaces the level and lease; duplicates are harmless
-  because a light command sets a state rather than performing an action.
+- A newer command replaces the level and lease. A command whose
+  `issued_at_ms` is not later than the last one applied to its channel is
+  ignored, so a replayed or reordered command cannot switch a light back.
+- The Node keeps **its own limits** per channel (ADR-029), from compiled
+  ceilings and USB provisioning only, never from a message: continuous and
+  24-hour on-time (compiled ceiling 18 h each), a minimum dark time, and a
+  minimum time between switches (at least 60 s; a boot counts as a switch).
+  A command that would cross one is ignored and the channel is off; the Hub
+  sees it as `light_output` 0 against its desired level.
+- A Node that sleeps turns every light off first.
 
 The Hub renews a lit channel's lease well before it ends (Rhizo Edge sends a
 180 s lease every 60 s), so a lost Hub, broker or network turns lights off
