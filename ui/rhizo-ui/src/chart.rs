@@ -382,7 +382,7 @@ pub fn Chart(key: Key, ctx: Ctx) -> impl IntoView {
                         <path class="line" d=move || path(|p| &p.line)/>
                         <path class="dots" d=move || path(|p| &p.dots)/>
                     </svg>
-                    <Markers kind=kind.get_value() ctx/>
+                    <Markers kind=kind.get_value() point=key.with_value(|k| k.point.clone()) ctx/>
                     {selected}
                     {move || Some(view! { <i class="crosshair" style:left=format!("{}%", percent(ctx.cursor.get()?, ctx.range.get()?))></i> })}
                     {dot}

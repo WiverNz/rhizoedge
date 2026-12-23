@@ -21,7 +21,7 @@
 | F-180-03 | Daily picture at a set time, a picture on demand, an availability check, the latest picture per plant | done |
 | F-180-04 | Manual and camera photos in one history, with events between them, for a week, month or year; compare two; timelapse | done (timelapse plays in the page; a file export is open) |
 | F-180-05 | Pictures stay on the Hub; camera pictures never go to the Cloud or another service; no video, no sound | done |
-| F-180-06 | Retention in days, a storage limit, thumbnails and JPEG re-encoding, backup inclusion setting, space in use | done (backup inclusion is stored; the backup procedure must read it, M13-039) |
+| F-180-06 | Retention in days, a storage limit, thumbnails and JPEG re-encoding, backup inclusion setting, space in use | done (`scripts/hub-backup.py` leaves photo bytes out when the setting is off) |
 | F-180-07 | Consent for outside AI services is a separate setting, off by default | done (setting only) |
 | F-180-08 | AI health report: daily observations, warnings and confidence from photos and sensor history; advisory only; interchangeable providers | designed (M13-040) |
 | F-180-09 | Same time, angle and light for comparable pictures | partly: fixed time and region; angle and light are the owner's setup |

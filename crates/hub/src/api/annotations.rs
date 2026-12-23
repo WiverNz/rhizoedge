@@ -236,6 +236,8 @@ async fn light_runs(
                 "duration_ms": run.end_ms - run.start_ms,
                 "time_basis": "command_sent", "origin": origin, "verification": "recorded",
                 "quantities": LIGHT_QUANTITIES,
+                // Output and power charts are per lamp: only this lamp's runs.
+                "point": actuator,
                 "detail": format!("{} · {} %", name.as_deref().unwrap_or(&actuator), run.level),
                 "details": {"actuator_id": actuator, "level": run.level, "source": source, "name": name},
                 "editable": false, "reviewable": false,

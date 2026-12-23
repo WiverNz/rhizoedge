@@ -275,9 +275,20 @@ impl Item {
         self.verification == "dismissed"
     }
 
-    pub fn concerns(&self, quantity: &str) -> bool {
+    /// Whether it belongs on a chart of this quantity and, if known, point. A
+    /// lamp's run belongs on every light chart, but on an output or power chart
+    /// only on its own.
+    pub fn concerns_at(&self, quantity: &str, point: Option<&str>) -> bool {
         if !self.quantities.is_empty() {
-            return self.quantities.iter().any(|q| q == quantity);
+            let per_lamp = matches!(
+                quantity,
+                "light_output" | "load_power" | "load_current" | "load_voltage"
+            );
+            let here = match (per_lamp, self.point.as_deref(), point) {
+                (true, Some(mine), Some(chart)) => mine == chart,
+                _ => true,
+            };
+            return here && self.quantities.iter().any(|q| q == quantity);
         }
         self.quantity.as_deref().is_none_or(|q| q == quantity)
     }
@@ -689,6 +700,20 @@ mod tests {
         );
         assert_eq!(all[6].title(), "Shut down by the Node");
         assert_eq!(all[6].detail, None, "a shutdown is not a lost connection");
+    }
+
+    #[test]
+    fn a_lamp_run_shows_on_every_light_chart_but_only_its_own_output_chart() {
+        let run = Item {
+            quantities: LIGHT_QUANTITIES.iter().map(|q| (*q).to_owned()).collect(),
+            point: Some("light-1".into()),
+            ..Item::default()
+        };
+        assert!(run.concerns_at("ppfd", Some("canopy")));
+        assert!(run.concerns_at("light_output", Some("light-1")));
+        assert!(!run.concerns_at("light_output", Some("light-2")));
+        assert!(!run.concerns_at("load_power", Some("light-2")));
+        assert!(!run.concerns_at("soil_moisture", None));
     }
 
     #[test]

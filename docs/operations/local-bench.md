@@ -83,9 +83,10 @@ The pump and lights stay off across a Hub restart; the Node keeps its limits.
 
 ```bash
 mkdir -p local/backups; TS=$(date -u +%Y%m%dT%H%M%SZ)
-# Hub: a consistent copy while it runs, kept in the same volume.
-docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db python:3-alpine python -I -c \
-  "import sqlite3; s=sqlite3.connect('/db/hub.sqlite'); d=sqlite3.connect('/db/hub.sqlite.$TS.bak'); s.backup(d); d.close()"
+# Hub: a consistent copy while it runs, kept in the same volume. Photo bytes
+# stay out when "photos in backups" is off (Plant cameras page).
+docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db -v "$PWD/scripts:/s:ro" python:3-alpine \
+  python -I /s/hub-backup.py /db/hub.sqlite /db/hub.sqlite.$TS.bak
 # Cloud: a dump on this computer.
 docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > local/backups/cloud-$TS.dump
 ```

@@ -613,14 +613,14 @@ fn episode_of(c: &Cluster) -> Option<i64> {
 
 /// Markers, runtime bands and their tooltip, for one chart.
 #[component]
-pub fn Markers(kind: String, ctx: Ctx) -> impl IntoView {
+pub fn Markers(kind: String, #[prop(optional)] point: Option<String>, ctx: Ctx) -> impl IntoView {
     let hint = RwSignal::new(None::<Cluster>);
     // The episode whose every event is listed, pinned by a click.
     let pinned = RwSignal::new(None::<i64>);
     let own = Memo::new(move |_| {
         ctx.shown.with(|all| {
             all.iter()
-                .filter(|i| i.concerns(&kind))
+                .filter(|i| i.concerns_at(&kind, point.as_deref()))
                 .cloned()
                 .collect::<Vec<_>>()
         })

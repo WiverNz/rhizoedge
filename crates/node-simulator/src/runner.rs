@@ -367,9 +367,17 @@ mod tests {
             node.store().writes() > 10,
             "the slow disk was actually exercised"
         );
+        // One step holds the lock at most for its own work: a write or two,
+        // and the sampling. The stall this guards against held it for the
+        // whole, growing interval: minutes. A real fsync on a Windows runner
+        // alone can take hundreds of milliseconds, so the bound is the longest
+        // write seen, twice for a step that writes twice, plus a fixed margin
+        // for the CPU work of one step. It is not loosened by a slow write: a
+        // lock held across several writes still fails it.
+        let bound = node.store().longest_write() * 2 + Duration::from_millis(300);
         assert!(
-            worst < Duration::from_millis(500),
-            "the control API waited {worst:?} for the Node"
+            worst < bound,
+            "the control API waited {worst:?} for the Node, more than one step ({bound:?})"
         );
     }
 }

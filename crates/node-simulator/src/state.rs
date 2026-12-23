@@ -382,6 +382,10 @@ pub struct StateStore {
     /// Added to every write, so a test can stand in for a slow disk.
     #[cfg(any(test, feature = "test-hooks"))]
     write_delay: std::time::Duration,
+    /// The longest write so far, delay included, for the lock-out test: a real
+    /// fsync and rename can take hundreds of milliseconds on Windows.
+    #[cfg(any(test, feature = "test-hooks"))]
+    longest_write: std::time::Duration,
 }
 
 impl StateStore {
@@ -453,6 +457,8 @@ impl StateStore {
             writes: 0,
             #[cfg(any(test, feature = "test-hooks"))]
             write_delay: std::time::Duration::ZERO,
+            #[cfg(any(test, feature = "test-hooks"))]
+            longest_write: std::time::Duration::ZERO,
         };
         store.state.boot_count = store.state.boot_count.saturating_add(1);
         // Persist the incremented boot count - and, after a corrupt load, the
@@ -550,6 +556,13 @@ impl StateStore {
         self.writes
     }
 
+    /// The longest single write so far, delay included.
+    #[cfg(any(test, feature = "test-hooks"))]
+    #[must_use]
+    pub const fn longest_write(&self) -> std::time::Duration {
+        self.longest_write
+    }
+
     /// Makes every write take at least `delay` longer, standing in for a slow
     /// disk (WSL2's measured ~16 ms `fsync`).
     #[cfg(any(test, feature = "test-hooks"))]
@@ -608,6 +621,8 @@ impl StateStore {
             std::fs::rename(&temp, &self.path)
         };
         #[cfg(any(test, feature = "test-hooks"))]
+        let started = std::time::Instant::now();
+        #[cfg(any(test, feature = "test-hooks"))]
         if !self.write_delay.is_zero() {
             std::thread::sleep(self.write_delay);
         }
@@ -615,6 +630,10 @@ impl StateStore {
             path: self.path.clone(),
             source,
         })?;
+        #[cfg(any(test, feature = "test-hooks"))]
+        {
+            self.longest_write = self.longest_write.max(started.elapsed());
+        }
         self.writes = self.writes.saturating_add(1);
         self.dirty = false;
         Ok(())

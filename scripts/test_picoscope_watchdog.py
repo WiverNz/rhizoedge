@@ -1,5 +1,11 @@
 from pathlib import Path
-import json,os,subprocess,tempfile,time
+import json,os,shutil,subprocess,sys,tempfile,time
+# The supervisor is Windows PowerShell: it runs natively on Windows and from
+# WSL. A plain Linux host (the Linux CI runner) has neither; the Windows CI job
+# runs this test for real.
+if os.name!='nt' and not (shutil.which('wslpath') and shutil.which('powershell.exe')):
+    print('skipped: needs Windows PowerShell (Windows or WSL); the Windows CI job runs it')
+    sys.exit(0)
 root=Path(__file__).resolve().parent.parent
 base=root/'local/evidence/picoscope'
 base.mkdir(parents=True,exist_ok=True)
