@@ -16,12 +16,15 @@ use esp_idf_hal::ledc::{
     config::TimerConfig, LedcDriver, LedcTimerDriver, Resolution, CHANNEL0, CHANNEL1, CHANNEL2,
     TIMER0, TIMER1,
 };
+use esp_idf_hal::spi::SPI2;
 use esp_idf_hal::uart::UART1;
 use esp_idf_hal::units::FromValueType;
 use rhizo_node_app::inputs::{Contacts, CONTACT_SENSE};
 use rhizo_node_app::ports::LightOutput;
 
-use crate::board::{I2cFactory, SoilBusFactory};
+#[cfg(feature = "spi-camera")]
+use crate::board::OutputUse;
+use crate::board::{I2cFactory, Outputs, OutputsFactory, SoilBusFactory};
 use crate::hal::light::{PwmLight, PWM_HZ};
 use crate::hal::pump::{ServoPump, PULSE_HZ};
 
@@ -30,7 +33,9 @@ pub struct PinPlan {
     /// DFR0523 servo-pulse output. Needs an external pull-down.
     pub pump: AnyOutputPin<'static>,
     /// DFR0457 PWM outputs, channel 1 and 2. Each needs an external pull-down.
-    pub lights: [AnyOutputPin<'static>; 2],
+    pub lights: [AnyIOPin<'static>; 2],
+    /// The camera group, on a board whose table offers one.
+    pub camera: Option<CameraPins>,
     /// Reservoir minimum contact, closed to ground when safe.
     pub tank: AnyInputPin<'static>,
     /// Leak contact, closed to ground when dry.
@@ -47,6 +52,18 @@ pub struct PinPlan {
     pub scl: AnyIOPin<'static>,
 }
 
+#[cfg_attr(not(feature = "spi-camera"), allow(dead_code))]
+/// The two pins a camera adds to the light pins, and which role each light pin
+/// takes. Roles follow the board's resource table.
+pub struct CameraPins {
+    /// SPI host.
+    pub spi2: SPI2<'static>,
+    /// Extra pins, in the order the board's `map` expects.
+    pub extra: [AnyIOPin<'static>; 2],
+    /// Orders `[light1, light2, extra0, extra1]` as `[sck, mosi, miso, cs]`.
+    pub map: [usize; 4],
+}
+
 /// The peripherals [`assemble`] consumes.
 pub struct Units {
     pub timer0: TIMER0<'static>,
@@ -61,7 +78,7 @@ pub struct Units {
 /// Everything a C6 profile hands up, apart from the radio.
 pub struct Assembled {
     pub pump: ServoPump,
-    pub lights: Vec<Box<dyn LightOutput>>,
+    pub outputs: OutputsFactory,
     pub contacts: Rc<dyn Fn() -> Contacts>,
     pub soil_bus: SoilBusFactory,
     pub i2c: I2cFactory,
@@ -75,7 +92,7 @@ pub fn lights(
     timer1: TIMER1<'static>,
     channel1: CHANNEL1<'static>,
     channel2: CHANNEL2<'static>,
-    pins: [AnyOutputPin<'static>; 2],
+    pins: [AnyIOPin<'static>; 2],
 ) -> Result<Vec<Box<dyn LightOutput>>, esp_idf_sys::EspError> {
     let timer = Rc::new(LedcTimerDriver::new(
         timer1,
@@ -90,6 +107,70 @@ pub fn lights(
         Box::new(PwmLight::new(one, timer.clone())?),
         Box::new(PwmLight::new(two, timer)?),
     ])
+}
+
+/// The camera's SPI device from four pins in `[sck, mosi, miso, cs]` order.
+///
+/// # Errors
+/// If the SPI host or a pin cannot be claimed.
+#[cfg(feature = "spi-camera")]
+pub fn camera_spi(
+    spi2: SPI2<'static>,
+    [sck, mosi, miso, cs]: [AnyIOPin<'static>; 4],
+) -> Result<Box<dyn rhizo_node_app::camera::arducam::SpiBus + Send>, esp_idf_sys::EspError> {
+    use esp_idf_hal::spi::{config, SpiDeviceDriver};
+    let device = SpiDeviceDriver::new_single(
+        spi2,
+        sck,
+        mosi,
+        Some(miso),
+        None::<AnyIOPin<'static>>,
+        &config::DriverConfig::new(),
+        &config::Config::new()
+            .baudrate(crate::hal::spi_camera::CAMERA_SPI_HZ.Hz())
+            .data_mode(esp_idf_hal::spi::config::MODE_0),
+    )?;
+    Ok(Box::new(crate::hal::spi_camera::EspCameraSpi::new(
+        device, cs,
+    )?))
+}
+
+/// The deferred light pins: lights, or the camera where the board offers one.
+pub fn outputs(
+    timer1: TIMER1<'static>,
+    channel1: CHANNEL1<'static>,
+    channel2: CHANNEL2<'static>,
+    pins: [AnyIOPin<'static>; 2],
+    camera: Option<CameraPins>,
+) -> OutputsFactory {
+    Box::new(move |use_| match (use_, camera) {
+        #[cfg(feature = "spi-camera")]
+        (OutputUse::Camera, Some(cam)) => {
+            let [l1, l2] = pins;
+            let [e0, e1] = cam.extra;
+            let mut all = [Some(l1), Some(l2), Some(e0), Some(e1)];
+            let mut take = |i: usize| all[i].take();
+            let (Some(sck), Some(mosi), Some(miso), Some(cs)) = (
+                take(cam.map[0]),
+                take(cam.map[1]),
+                take(cam.map[2]),
+                take(cam.map[3]),
+            ) else {
+                return Ok(Outputs {
+                    lights: Vec::new(),
+                    camera: None,
+                });
+            };
+            Ok(Outputs {
+                lights: Vec::new(),
+                camera: Some(camera_spi(cam.spi2, [sck, mosi, miso, cs])?),
+            })
+        }
+        _ => Ok(Outputs {
+            lights: lights(timer1, channel1, channel2, pins)?,
+            camera: None,
+        }),
+    })
 }
 
 /// Debounced contacts with the provisioned inversion applied.
@@ -165,12 +246,18 @@ pub fn assemble(units: Units, pins: PinPlan) -> Result<Assembled, esp_idf_sys::E
     )?;
     let pump_pin = esp_idf_hal::gpio::Pin::pin(&pins.pump);
     let pulses = LedcDriver::new(units.channel0, &timer, pins.pump)?;
-    let lights = lights(units.timer1, units.channel1, units.channel2, pins.lights)?;
+    let outputs = outputs(
+        units.timer1,
+        units.channel1,
+        units.channel2,
+        pins.lights,
+        pins.camera,
+    );
     let contacts = contacts(pins.tank, pins.leak, pins.tank_high)?;
     let pump = ServoPump::new(pulses, pump_pin, timer, contacts.clone())?;
     Ok(Assembled {
         pump,
-        lights,
+        outputs,
         contacts,
         soil_bus: soil_bus(units.uart1, pins.uart_tx, pins.uart_rx),
         i2c: i2c(units.i2c0, pins.sda, pins.scl),

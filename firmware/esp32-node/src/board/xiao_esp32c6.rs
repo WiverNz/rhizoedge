@@ -54,7 +54,11 @@ impl BoardProfile for XiaoEsp32c6 {
             },
             PinPlan {
                 pump: pins.gpio2.degrade_output(),
-                lights: [pins.gpio0.degrade_output(), pins.gpio1.degrade_output()],
+                lights: [
+                    pins.gpio0.degrade_input_output(),
+                    pins.gpio1.degrade_input_output(),
+                ],
+                camera: None,
                 tank: pins.gpio18.degrade_input(),
                 leak: pins.gpio21.degrade_input(),
                 tank_high: Some(pins.gpio17.degrade_input()),
@@ -72,12 +76,12 @@ impl BoardProfile for XiaoEsp32c6 {
         antenna.set_low()?;
         core::mem::forget(rf_enable);
         core::mem::forget(antenna);
-        log::info!("xiao-esp32c6: pump GPIO2 stopped and disarmed, lights off, built-in antenna");
+        log::info!("xiao-esp32c6: pump GPIO2 stopped and disarmed, light pins wait for the provisioning, built-in antenna");
         Ok(Board {
             contacts: built.contacts,
             soil_bus: Some(built.soil_bus),
             i2c: Some(built.i2c),
-            lights: built.lights,
+            outputs: built.outputs,
             pump: built.pump,
             sensor_rail: None,
             rs485_rail: None,

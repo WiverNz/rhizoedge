@@ -278,12 +278,16 @@ impl Connection {
         match parsed {
             Topic::Config(_) | Topic::Policy(_) | Topic::Time(_) => {}
             Topic::CommandWater(_) | Topic::CommandTare(_) | Topic::CommandCalibrate(_) => {}
-            Topic::CommandLight(_) => {}
+            Topic::CommandLight(_)
+            | Topic::CommandCamera(_)
+            | Topic::CameraGrant(_)
+            | Topic::CameraConfig(_) => {}
             Topic::EventsAck(_) | Topic::CommandResultAck(_) => {}
             Topic::CommandResult(_)
             | Topic::Telemetry(_)
             | Topic::Actuator(_)
             | Topic::Events(_)
+            | Topic::CameraCaptured(_)
             | Topic::Status(_) => {
                 // Not subscribed to, so reaching here means an over-broad
                 // subscription somewhere - worth saying so loudly.

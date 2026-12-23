@@ -32,7 +32,7 @@ pub fn before_network(
         state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
     let deadline = super::clock::monotonic_ms().saturating_add(5000);
     let mut editing = false;
-    let mut console = Console::open(state);
+    let mut console = Console::open(state).with_board(&crate::board::RESOURCES);
     let mut line = LineBuffer::default();
     log::info!("serial provisioning ready; input is not echoed; commit persists and reboots");
     loop {

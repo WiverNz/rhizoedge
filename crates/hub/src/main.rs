@@ -122,6 +122,21 @@ async fn start() -> Result<(), String> {
     )
     .with_pump_nodes(c.control.pump_nodes.clone());
     tracing::info!(pump_nodes = ?c.control.pump_nodes, "pumps that may run");
+    // Node camera pictures (PRD 200): a separate listener, loopback unless the
+    // owner states a trusted bench.
+    let ingest = if c.ingest.enabled {
+        Some(
+            rhizo_hub::ingest::Ingest::new(db.clone(), clock.clone(), c.ingest.clone())
+                .await
+                .map_err(|e| e.to_string())?,
+        )
+    } else {
+        None
+    };
+    let commander = match &ingest {
+        Some(i) => commander.with_ingest(i.clone()),
+        None => commander,
+    };
     // SAFETY-010's recovery procedure, before anything can issue a new command:
     // expire what has timed out, await what has not, and re-publish **nothing**.
     let recovery = commander.reconcile().await.map_err(|e| e.to_string())?;
@@ -134,6 +149,28 @@ async fn start() -> Result<(), String> {
         "reconciled the command ledger at startup"
     );
     let mut supervisor = Supervisor::new(metrics.clone(), Duration::from_secs(10));
+    if let Some(i) = ingest.clone() {
+        if c.ingest.trusted_lan {
+            tracing::warn!(bind = %c.ingest.bind, "camera pictures over plain HTTP on a trusted bench: not ready for use (ADR-031)");
+        }
+        let bind = c.ingest.bind;
+        let mut shutdown = supervisor.shutdown_receiver();
+        supervisor.spawn("ingest", async move {
+            let listener = tokio::net::TcpListener::bind(bind)
+                .await
+                .map_err(|e| e.to_string())?;
+            axum::serve(listener, rhizo_hub::ingest::router(i))
+                .with_graceful_shutdown(async move {
+                    while shutdown.changed().await.is_ok() {
+                        if *shutdown.borrow() {
+                            break;
+                        }
+                    }
+                })
+                .await
+                .map_err(|e| e.to_string())
+        });
+    }
     if c.cloud.enabled {
         let cloud_client = rhizo_cloud_client::CloudClient::with_transport(
             &c.cloud.base_url,
@@ -236,7 +273,12 @@ async fn start() -> Result<(), String> {
     // Plant cameras: the daily picture, kept on the Hub only (camera.rs).
     supervisor.spawn(
         "cameras",
-        rhizo_hub::camera::run(db.clone(), clock.clone(), supervisor.shutdown_receiver()),
+        rhizo_hub::camera::run(
+            db.clone(),
+            clock.clone(),
+            Some(commander.transport().clone()),
+            supervisor.shutdown_receiver(),
+        ),
     );
     // Rain gauges: events on rain and on postponed watering (rain.rs).
     supervisor.spawn(

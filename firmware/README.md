@@ -394,6 +394,24 @@ they were taken. The ring does not survive a reboot.
 
 ---
 
+### An image with an SPI camera (PRD 200)
+
+The Arducam Mega on the board's camera group is the opt-in feature
+`spi-camera`. It adds about 150 KB, so on the 4 MB boards the image is built
+for size to keep 5 % of the firmware slot free:
+
+```sh
+CARGO_PROFILE_RELEASE_OPT_LEVEL=z python scripts/esp-flash.py build --features spi-camera
+python scripts/firmware-size.py <the built ELF>      # must not warn
+```
+
+Then `provision camera arducam-mega` and `provision commit`. On the ESP32-C3
+DevKitM-1 and the FireBeetle 2 ESP32-C6 the camera takes the two light
+channels' pins: the allocator refuses lights and camera together. The
+ESP32-S3 profiles (`board-xiao-esp32s3`, `board-xiao-esp32s3-sense`,
+`board-firebeetle2-esp32s3`) are prepared and refuse to build until an
+Xtensa Rust release meets the MSRV (M13-046).
+
 ## Board profiles
 
 Exactly one per build, selected by a Cargo feature:

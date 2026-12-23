@@ -46,7 +46,9 @@ macro_rules! available {
          `board-xiao-esp32c3` (Seeed XIAO ESP32-C3, reserved), \
          `board-firebeetle2-esp32c6` (DFRobot FireBeetle 2 ESP32-C6), \
          `board-xiao-esp32c6` (Seeed XIAO ESP32-C6), \
-         `board-olimex-esp32c6-devkit-lipo` (Olimex ESP32-C6-DevKit-Lipo). \
+         `board-olimex-esp32c6-devkit-lipo` (Olimex ESP32-C6-DevKit-Lipo), \
+         `board-xiao-esp32s3`, `board-xiao-esp32s3-sense`, \
+         `board-firebeetle2-esp32s3` (ESP32-S3, prepared, blocked on the Xtensa compiler). \
          The ESP32-C6 pin maps are documentation-derived, not physically verified."
     };
 }
@@ -83,7 +85,13 @@ exactly_one!(
     "board-firebeetle2-esp32c6",
     "board-xiao-esp32c6",
     "board-olimex-esp32c6-devkit-lipo",
+    "board-xiao-esp32s3",
+    "board-xiao-esp32s3-sense",
+    "board-firebeetle2-esp32s3",
 );
+
+#[cfg(all(feature = "spi-camera", feature = "bench-virtual-actuator"))]
+compile_error!("`spi-camera` needs real pins; the virtual-actuator bench has none.");
 
 #[cfg(all(feature = "board-devkitm1", not(rhizo_mcu = "esp32c3")))]
 compile_error!(
@@ -111,6 +119,31 @@ compile_error!(
 compile_error!(
     "`board-olimex-esp32c6-devkit-lipo` is an ESP32-C6 board. Build it with \
      --target riscv32imac-esp-espidf and MCU=esp32c6."
+);
+
+#[cfg(feature = "board-xiao-esp32s3")]
+compile_error!(
+    "`board-xiao-esp32s3` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
+     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     and --ignore-rust-version is not used. The profile source, resource table, \
+     partition layouts and sdkconfig are in this tree; see M13-046."
+);
+#[cfg(feature = "board-xiao-esp32s3-sense")]
+compile_error!(
+    "`board-xiao-esp32s3-sense` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
+     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     and --ignore-rust-version is not used. The profile source, resource table, \
+     partition layouts and sdkconfig are in this tree; see M13-046."
+);
+#[cfg(feature = "board-firebeetle2-esp32s3")]
+compile_error!(
+    "`board-firebeetle2-esp32s3` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
+     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     and --ignore-rust-version is not used. The profile source, resource table, \
+     partition layouts and sdkconfig are in this tree; see M13-046."
 );
 
 #[cfg(feature = "board-xiao-esp32c3")]
@@ -168,6 +201,26 @@ use rhizo_node_app::ports::{PowerRail, Pump};
 /// be asked which pin map it is running.
 pub const PROFILE: &str = ActiveBoard::PROFILE;
 
+// The active board's resource table (ADR-031 §2): pure data, also checked on
+// the host by `firmware/node-app/tests/board_resources.rs`.
+#[cfg(feature = "board-devkitm1")]
+#[path = "resources/devkitm1.rs"]
+mod resources;
+#[cfg(feature = "board-firebeetle2-esp32c6")]
+#[path = "resources/firebeetle2_esp32c6.rs"]
+mod resources;
+#[cfg(feature = "board-xiao-esp32c6")]
+#[path = "resources/xiao_esp32c6.rs"]
+mod resources;
+#[cfg(feature = "board-olimex-esp32c6-devkit-lipo")]
+#[path = "resources/olimex_esp32c6_devkit_lipo.rs"]
+mod resources;
+#[cfg(feature = "board-xiao-esp32c3")]
+#[path = "resources/devkitm1.rs"]
+mod resources;
+/// What this board offers, for the allocator.
+pub use resources::RESOURCES;
+
 /// What every board profile must supply.
 ///
 /// The trait carries no pin, port, or polarity in any signature: a trait that
@@ -196,6 +249,29 @@ pub trait BoardProfile: Sized {
 pub type SoilBusFactory =
     Box<dyn FnOnce() -> Result<Box<rhizo_node_app::sensors::Exchange>, esp_idf_sys::EspError>>;
 
+/// What the light pins become, decided after the stored provisioning is read
+/// and the allocator has checked it (ADR-031 §2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OutputUse {
+    /// The grow-light channels, off.
+    Lights,
+    /// The camera's SPI bus, on a board whose camera group takes them.
+    Camera,
+}
+
+/// The light channels or the camera bus.
+pub struct Outputs {
+    /// Light outputs, off. Index 0 is channel 1. Empty with the camera.
+    pub lights: Vec<Box<dyn rhizo_node_app::ports::LightOutput>>,
+    /// The camera's SPI bus, when chosen and offered by the board.
+    pub camera: Option<Box<dyn rhizo_node_app::camera::arducam::SpiBus + Send>>,
+}
+
+/// Deferred construction of the light pins. Until it runs they are inputs,
+/// held off by their required external pull-downs; it runs right after the
+/// provisioning is read, before the network starts.
+pub type OutputsFactory = Box<dyn FnOnce(OutputUse) -> Result<Outputs, esp_idf_sys::EspError>>;
+
 /// Deferred I2C construction: pins stay untouched unless a sensor needs the bus.
 pub type I2cFactory =
     Box<dyn FnOnce() -> Result<Box<dyn rhizo_node_app::ports::I2cBus>, esp_idf_sys::EspError>>;
@@ -209,8 +285,9 @@ pub struct Board<P: BoardProfile> {
     pub soil_bus: Option<SoilBusFactory>,
     /// Board-owned I2C construction, invoked only for a provisioned I2C sensor.
     pub i2c: Option<I2cFactory>,
-    /// Light outputs, constructed at boot and off. Index 0 is channel 1.
-    pub lights: Vec<Box<dyn rhizo_node_app::ports::LightOutput>>,
+    /// The light pins, built as lights or as the camera bus once the
+    /// provisioning is known.
+    pub outputs: OutputsFactory,
     /// The pump, de-energised.
     pub pump: P::Pump,
     /// The sensor supply, where this board has one.

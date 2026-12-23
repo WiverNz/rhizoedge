@@ -1,0 +1,25 @@
+# ESP32-S3 additions to sdkconfig.defaults (ADR-031 §3). PREPARED, NOT BUILT.
+# Selected together with sdkconfig.defaults through ESP_IDF_SDKCONFIG_DEFAULTS
+# ("sdkconfig.defaults;sdkconfig.defaults.esp32s3"). build.rs keeps asserting
+# the watchdog, panic and rollback settings from the shared file.
+
+# Octal PSRAM in the ESP32-S3R8 and the WROOM-1 N16R8: GPIO33-37 are taken.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Large buffers go to PSRAM; anything under 16 KB stays in internal RAM, which
+# keeps Wi-Fi, MQTT and the task stacks off the slower memory.
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=49152
+
+# Console on USB Serial/JTAG (GPIO19/20); UART0 (GPIO43/44) carries RS485.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# 8 MB layout; the 16 MB board overrides both lines in its own file.
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-8mb.csv"
+
+# esp32-camera: frame buffers in PSRAM, PSRAM DMA where the driver offers it.
+CONFIG_CAMERA_PSRAM_DMA=y

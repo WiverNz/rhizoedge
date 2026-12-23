@@ -221,6 +221,7 @@ mod tests {
             water_usage: None,
             pump_blocks: None,
             memory: None,
+            cameras: None,
         }
     }
 

@@ -1,8 +1,10 @@
 # ADR-031 - Modular universal Node, ESP32-S3 boards and the Node camera
 
-**Status:** Accepted 2026-12-23 at the owner's request (sections 1 to 9).
-Section 10, ESP32-S3 as the main platform, is **proposed** and decided after
-the boards have run on the bench.
+**Status:** Accepted 2026-12-23 at the owner's request (sections 1 to 9),
+**amended the same day after the owner's review** (section 11). Section 10,
+ESP32-S3 as the main platform, is **proposed** and decided after the boards
+have run on the bench. **The ESP32-S3 itself is blocked:** no Xtensa Rust
+release meets MSRV 1.100.1 (section 11.1).
 **PRD:** [PRD 200](../prd/200-universal-esp32-s3-node-and-node-camera.md) ·
 **Hardware analysis:** [ESP32-S3 universal Node](../hardware/esp32-s3-universal-node.md) ·
 **Protocol proposal:** [Node camera messages and photo ingest](../protocol/node-camera-proposal.md) ·
@@ -71,10 +73,15 @@ publishes a **resource table**, and each Component **claims** resources:
 | Budgets | PSRAM and internal RAM, peak current of a power rail |
 
 A profile may list **alternative groups** for the same pins, for example the
-camera group or an SD group or extra contacts on the DFR0975. The pump and
-light outputs are never in an alternative group: their pins are fixed and
-always driven off at boot. Choosing an alternative group is a provisioning
-choice that the allocator checks; it never comes from the Hub.
+camera group or an SD group. **The pump is never in one**: its pin is fixed,
+claimed by every configuration and driven off first at boot. Light pins may
+be: on the ESP32-C3 and C6 boards the SPI camera can only replace both light
+channels, so those pins are built after the provisioning is read, as lights
+at zero duty or as the camera bus; until then their required external
+pull-downs keep the light drivers off. Leak and tank contacts are never
+dropped to make room: the camera or card that needs their pins is refused.
+Choosing an alternative group is a provisioning choice that the allocator
+checks; it never comes from the Hub.
 
 The allocator lives in `firmware/node-app` (host-tested). It is run by
 `provision` before anything is saved, and again at boot before any
@@ -98,14 +105,26 @@ The ESP32-S3 adds:
 - `sdkconfig.defaults.esp32s3`: octal PSRAM at 80 MHz, 8 MB flash, the
   console on USB Serial/JTAG, and the same watchdog, brownout and rollback
   settings, which `build.rs` keeps asserting;
-- `partitions-8mb.csv`, two firmware slots of 3.5 MB each and the NVS
-  partition, used by every ESP32-S3 board with 8 MB or more (the 16 MB
-  DFR0975 leaves the rest unused). The slots are fixed at the first USB
-  flash and never move. Photos are never stored in internal flash.
+- `partitions-8mb.csv` (two 3.5 MB slots, NVS, core dump) for the XIAO
+  boards and `partitions-16mb.csv` (two 6 MB slots, NVS, core dump, a 3.7 MB
+  `spare` partition kept for a recovery image) for the DFR0975. The slots are
+  fixed at the first USB flash and never move. Photos are never stored in
+  internal flash.
 
-### 4. The camera is a compile-time feature and a provisioned Component
+### 4. Cameras are compile-time features and a provisioned Component
 
-- Cargo feature `camera` links `espressif/esp32-camera` (ESP Component
+The camera logic is generic and the same on every Node: the shared policy
+(`rhizo_policy::camera`), the service and its backends
+(`rhizo_node_app::camera`) and the whole flow without I/O
+(`rhizo_node_app::camera_task`). A backend is a transport: an SPI
+frame-memory module (Arducam Mega; Mini 2MP Plus) or a DVP sensor through
+esp32-camera. Adding the DVP backend later is one `CameraBackend` impl.
+
+- Cargo feature `spi-camera` (ESP32-C3/C6): the Arducam Mega on the board's
+  camera group. It adds about 150 KB; on the 4 MB boards that image is built
+  with `opt-level = "z"` to keep the 5 % slot margin.
+
+- Cargo feature `camera` (ESP32-S3, prepared) links `espressif/esp32-camera` (ESP Component
   Registry, exact version) through `esp-idf-sys` extra components, with a
   bindings header guarded by `ESP_IDF_COMP_ESPRESSIF__ESP32_CAMERA_ENABLED`.
   The feature is allowed only with a profile that declares a camera group;
@@ -120,19 +139,18 @@ The ESP32-S3 adds:
 
 ### 5. Watering and safety come first
 
-- The camera runs on its own FreeRTOS task, on the application core, at a
-  lower priority than the pump run guard and the main loop. The main loop
-  never waits for a capture; it sends a request and reads a result.
-- A capture never starts while a dose is in flight, during the settling time
-  after a dose, or while a pump command is pending. A dose request waits for
-  a running capture only up to its timeout and then the capture is abandoned
-  (camera powered down), never the dose.
-- A capture is refused when free internal RAM is below a compiled floor or
-  PSRAM cannot hold its frame. A capture or upload that exceeds its compiled
-  timeout marks the camera faulted, powers it down and retries later with a
-  growing pause. After a compiled number of failures the camera is disabled
-  until the owner re-enables it or the Node restarts. A camera fault never
-  resets the Node, never stops telemetry and never touches the pump.
+- The camera runs on its own FreeRTOS task, far below the pump run guard
+  (an ESP timer) and never above the main loop (priority 1, the same). The
+  main loop never waits for a capture; it exchanges messages with the task.
+- A capture never starts while a dose is in flight, during the 30 s after a
+  dose, or while a pump command is pending. A dose never waits for a picture:
+  a dose starting during an exposure stops the picture.
+- A capture or upload that exceeds its deadline marks the camera faulted,
+  puts it to sleep and retries later with a growing pause; after six failures
+  in a row the camera stays off until the owner turns it on again or the Node
+  restarts. A camera fault never resets the Node, stops telemetry or touches
+  the pump. SPI cameras need no frame RAM on the Node; the RAM floor and PSRAM
+  check belong to the DVP backend (prepared, M13-048).
 - The XCLK uses its own LEDC timer and channel, never the pump's or the
   lights'. The pump keeps LEDC timer 0, the lights timer 1.
 - Peak current: the camera and Wi-Fi can draw about 350 mA at 5 V on the
@@ -144,6 +162,9 @@ The ESP32-S3 adds:
   refuse it; the picture is then taken without the lamp.
 
 ### 6. Pictures travel over HTTP, everything else over MQTT
+
+Camera settings have their own retained `camera/config` topic and version,
+never `node.config` (section 11.6).
 
 Large images never go over telemetry topics. MQTT carries the capture
 metadata, the upload grant, commands and status. The JPEG goes in one HTTP
@@ -234,3 +255,94 @@ choice. The owner decides after the bring-up (M13-054, M13-055).
   and a new listener, additive in MQTT v1.
 - The pin plans of the three ESP32-S3 profiles are documentation-derived
   until bring-up. Nothing is marked hardware verified before then.
+
+## 11. Review findings and how they are resolved (2026-12-23)
+
+### 11.1 Toolchain gate
+
+Checked first, as asked: the newest Xtensa Rust release is `v1.100.0.0`
+(esp-rs/rust-build, 2026-11-10); the project MSRV is 1.100.1, declared by the
+root workspace and `firmware/node-app`, both linked into every image. The
+installed `esp` toolchain is 1.97.0. No ESP32-S3 image can be built without
+lowering the MSRV or `--ignore-rust-version`, and neither is done. Everything
+that does not need the Xtensa compiler is implemented; the ESP32-S3 profiles,
+tables, partition layouts and sdkconfig are in the tree, and selecting one
+fails with this explanation. Unblocked by an Xtensa release at or above
+1.100.1 (M13-046).
+
+### 11.2 SPI frame-memory cameras on the existing boards
+
+- Arducam Mega (B0400, B0401): SPI only; register facts from its MIT
+  library, no code copied. Implemented, host-tested against a fake bus. Its
+  frame cannot be read twice, so it sends no hash and a failed upload loses
+  the picture.
+- Arducam Mini 2MP Plus (B0067): the ArduChip frame-memory protocol and the
+  OV2640 check are implemented; capture is refused (`camera_support_incomplete`)
+  because the OV2640 register tables in Arducam's library are LGPL-2.1 and do
+  not go into this proprietary image. A licence-clean set (ported from
+  Espressif's Apache-2.0 `esp32-camera`) must be checked on the module. The
+  B006701 variant is not documented in the sources read; clones are not
+  assumed compatible.
+- Boards: the Pico 2 W has a free SPI0 (GP18-21). The ESP32-C3 DevKitM-1 and
+  the FireBeetle 2 ESP32-C6 can only replace both light channels. The XIAO
+  ESP32-C6 and the Olimex C6 would also need the high-level contact pin, which
+  is built at boot with the pump interlocks; no camera group is offered there.
+- Bounded streaming: the JPEG stays in the module's memory and is read in
+  1 KB chunks; no board holds it whole.
+
+### 11.3 Resource allocation, verified
+
+The allocator is `rhizo_node_app::resources`; each board's table sits next to
+its profile and is checked on the host (`tests/board_resources.rs`): the pump
+pin is shared with nothing, and the five example configurations give the
+results in the hardware analysis. DFR0975: microSD exists only on a GDI
+display board, whose pins (3, 4, 7, 9, 12, 13, 15-18, 21, 38) include the
+contact pins; no configuration has SD, RS485 and every safety contact at once,
+and none is claimed. The camera SCCB shares I2C0 with the sensors, so its
+addresses (0x30, 0x3C) and the AXP313A (0x36) are checked before the camera
+starts. XIAO Sense: the SD card takes the leak and high-level contact pins,
+refused together. GPIO3 (XIAO) is a JTAG strapping pin that matters only with
+a burnt eFuse; it is used as an input contact only. The ROM log on U0TXD
+(GPIO43) reaches the RS485 transceiver at every reset; Modbus sensors ignore
+it as a malformed frame, to be confirmed with a scope (M13-054). LEDC: pump
+timer 0 / channel 0, lights timer 1 / channels 1-2, DVP XCLK timer 2 /
+channel 3. Shared I2C ownership stays with the main loop; a camera that needs
+I2C (Mini) is not run off the main loop on the ESP32 image.
+
+### 11.4 Fault isolation
+
+- The pump guard is an ESP timer, far above application tasks. The camera
+  thread runs at the main task's priority (1), never above it; on the Pico the
+  camera belongs on the second core (not built yet).
+- The camera flow is a step machine: no call waits for the camera or the
+  network; each SPI access is a bounded register transfer; the upload has a
+  30 s deadline; a frame without a grant is given up after five notices.
+- A blocking C call cannot be cancelled. The DVP backend therefore runs on
+  its own task and, on overrun, the camera is marked disabled and the call is
+  abandoned with its frame buffer, never waited for by watering code.
+- A dose starting during an exposure stops the picture; a picture never
+  starts during a dose or within 30 s after it.
+- Failures back off (1 min doubling to 6 h) and disable the camera after six
+  in a row, until the owner turns it on again or the Node restarts.
+- Failure injection: host tests (timeouts, a missing camera, a non-JPEG
+  frame, a failed or interrupted upload, refusals) and simulator faults
+  `camera-fault`, `upload-interrupted`, `camera-storage-full`.
+
+### 11.5 Power states
+
+`PowerControl` says what sleeping achieves: `SensorStandby` (Arducam Mega
+low-power register, Mini sensor power-down), `DriverOnly` (DVP deinit on the
+XIAO Sense, where no supply switch is on a GPIO: the sensor keeps drawing its
+standby current) and `SupplySwitched` (DFR0975 V1.1, AXP313A rails). A camera
+that is not provisioned is never initialised and its pins are not built.
+
+### 11.6 Protocol and privacy
+
+Resolved in [the protocol document](../protocol/node-camera-proposal.md):
+idempotent grants, a lost answer, concurrent uploads, atomic storage, no
+temporary files, decode limits, light readings with their own times, the
+master switch reaching offline Nodes, acknowledged settings, daylight-saving
+time, duplicate slots after a reboot or a clock correction, one budget for
+manual and scheduled pictures, and no picture without a synchronised clock.
+Plain HTTP and MQTT stay limited to a trusted bench; the admin API is not
+exposed.

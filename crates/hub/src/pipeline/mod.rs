@@ -161,11 +161,42 @@ async fn process(
             | Topic::Events(_)
             | Topic::Status(_)
             | Topic::CommandResult(_)
+            | Topic::CameraCaptured(_)
     ) {
         m.decode.with_label_values(&["topic_direction"]).inc();
         return Ok(());
     }
     let at = clock.now().timestamp_millis();
+    if let Topic::CameraCaptured(node) = &topic {
+        // A picture notice is answered, not stored: the grant is the record.
+        let Some(commander) = commander else {
+            return Ok(());
+        };
+        let Some(ingest) = commander.ingest() else {
+            return Ok(());
+        };
+        let notice =
+            match decode::<rhizo_mqtt_contract::payload::CameraCaptured>(&topic, &item.payload) {
+                Ok(e) => e,
+                Err(e) => {
+                    m.decode.with_label_values(&[e.metric_reason()]).inc();
+                    return Ok(());
+                }
+            };
+        let node = node.to_string();
+        match crate::ingest::grant(ingest, &node, &notice.data).await {
+            Ok(grant) => {
+                if let Err(e) =
+                    crate::ingest::publish_grant(commander.transport().as_ref(), &node, &grant)
+                        .await
+                {
+                    tracing::warn!(node = %node, error = %e, "camera grant not sent");
+                }
+            }
+            Err(e) => tracing::warn!(node = %node, error = %e, "camera notice not answered"),
+        }
+        return Ok(());
+    }
     let started = std::time::Instant::now();
     let result = match &topic {
         Topic::Telemetry(_) => decode::<TelemetryBatch>(&topic, &item.payload).map(Msg::Telemetry),
@@ -221,6 +252,12 @@ async fn process(
         Msg::Status(e) => {
             let result =
                 retry_transient(m, || ingest::persist_status_with_transitions(db, &e, at)).await?;
+            if !e.data.capabilities.cameras.is_empty() || e.data.cameras.is_some() {
+                let node = e.node_id.to_string();
+                if let Err(error) = crate::ingest::record_status(db, &e.data, &node, at).await {
+                    tracing::warn!(node = %node, %error, "camera status not recorded");
+                }
+            }
             publish_hub_time(client, &e.node_id, at).await?;
             if result.dedup == Dedup::New {
                 let node_id = e.node_id.to_string();

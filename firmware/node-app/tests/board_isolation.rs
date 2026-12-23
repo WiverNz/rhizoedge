@@ -278,7 +278,10 @@ fn every_real_board_hands_up_an_i2c_bus() {
         let Some(name) = path.strip_prefix("board/") else {
             continue;
         };
-        if matches!(name, "mod.rs" | "common.rs") || name.starts_with("virtual_") {
+        if matches!(name, "mod.rs" | "common.rs")
+            || name.starts_with("virtual_")
+            || name.starts_with("resources/")
+        {
             continue;
         }
         real += 1;

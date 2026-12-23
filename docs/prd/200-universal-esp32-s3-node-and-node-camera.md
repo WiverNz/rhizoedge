@@ -1,10 +1,45 @@
 # PRD 200 - Universal ESP32-S3 Node and the Node camera
 
-**Milestone:** M13 · **Status:** specified 2026-12-23; implementation next, in one pass · **Depends on:** PRD 090, PRD 132, PRD 170, PRD 180, PRD 190
+**Milestone:** M13 · **Status:** 2026-12-23: everything that does not need the Xtensa compiler is implemented and tested; the ESP32-S3 is prepared and **blocked** (no Xtensa Rust release meets MSRV 1.100.1) · **Depends on:** PRD 090, PRD 132, PRD 170, PRD 180, PRD 190
 **Decision:** [ADR-031](../adr/031-modular-universal-node-and-esp32-s3.md) ·
 **Hardware:** [ESP32-S3 universal Node](../hardware/esp32-s3-universal-node.md) ·
 **Protocol:** [Node camera proposal](../protocol/node-camera-proposal.md) ·
 **Issues:** [M13-046](../issues/M13/046-esp32-s3-chip-and-toolchain.md) to [M13-055](../issues/M13/055-dfr0975-bench-bring-up.md)
+
+## Status 2026-12-23
+
+Implemented and tested means code with host or integration tests and, where
+stated, a run against a real Hub and broker. Prepared means source or data in
+the tree that no compiler has built. Nothing ran on real hardware.
+
+| Requirement | State | Evidence |
+|---|---|---|
+| F-200-01, 02 ESP32-S3 chip, toolchain, partitions | **Blocked** on the compiler; prepared: `build.rs` chip entry, `sdkconfig.defaults.esp32s3`, `partitions-8mb.csv`, `partitions-16mb.csv` | Selecting an S3 profile fails with the blocker message |
+| F-200-03 S3 board profiles | Prepared, not compiled: `board/xiao_esp32s3.rs`, `board/firebeetle2_esp32s3.rs` | Resource tables host-tested |
+| F-200-04 existing drivers on S3 | Blocked with F-200-01 | - |
+| F-200-05 allocator | **Implemented, tested**: `node-app/src/resources.rs`, tables for 8 boards, `provision` and boot checks on ESP32 and Pico | `resources` unit tests, `tests/board_resources.rs` (five examples per board) |
+| F-200-06 camera features | `spi-camera` implemented (ESP32-C3/C6; built with `opt-level = "z"`: C3 7.3 %, FireBeetle C6 5.1 % of the slot free); DVP `camera` prepared | Image builds; default C3 image 9.6 % free |
+| F-200-07 camera driver | Arducam Mega implemented; Mini 2MP Plus protocol and check implemented, capture blocked on licence-clean OV2640 tables; DVP mapping written, not compiled | `camera` unit tests against fake buses |
+| F-200-08 no audio | Holds: no microphone code, mic pins in no group | - |
+| F-200-09 to 12 Camera Component | **Implemented, tested** as `camera_task` (sans-IO) on ESP32-C3/C6 (`spi-camera` thread); Pico 2 W: allocator and provisioning only, runtime on core 1 not built; microSD buffer not built (no board offers SD with every safety contact) | `camera_task`, `rhizo_policy::camera` tests |
+| F-200-13 to 15 transfer, ingest, `camera_node` | **Implemented, tested** | 8 ingest tests; isolated stack run (below) |
+| F-200-16 timeline | Implemented: latest picture, history, calendar strip, compare, timelapse, two-step delete, notes (existing), events | Dashboard build; screenshots |
+| F-200-17 quality | Implemented: dark, overexposed, blurred, view change (hint), missed picture, corrupt JPEG refused | `ingest` tests |
+| F-200-18 light context | Lamps on and light readings stored with each picture; "light for the picture" stored as a setting, **not acted on yet** | - |
+| F-200-19 VisionProvider | Implemented: trait, local mock, report API and card, consent gate for external providers | `vision` tests; run on the demo |
+| F-200-20 privacy | Holds; master switch implemented and reaching offline Nodes | `ingest` tests |
+| F-200-21 simulator | **Implemented, tested**: `--camera`, faults `camera-fault`, `upload-interrupted`, `camera-storage-full` | `tests/faults.rs`; isolated stack run |
+| F-200-22 catalog | Entries for the three S3 boards, the Sense camera, Arducam Mega and Mini | Catalog tests |
+| F-200-23, 24 bring-up, checks | Bring-up in M13-054/055; `standard` check below | - |
+
+**End to end, 2026-12-23,** on an isolated stack (own broker on port 19894,
+the Hub on 18290 with ingest on 18291, the simulator with `--camera`): the
+Hub created the Node camera from its manifest; the Node acknowledged settings
+version 1; a manual picture and the 18:41 scheduled one were granted,
+uploaded and stored once per plant region; an interrupted upload stored
+nothing and the retry a minute later stored it once; the master switch went
+to the Node as version 2 and the Hub refused a capture; the advisory report
+ran on the stored pictures.
 
 ## Goal
 

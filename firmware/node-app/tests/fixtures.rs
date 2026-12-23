@@ -68,6 +68,10 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<ActuatorState>("actuator-running.json");
     decodes::<rhizo_mqtt_contract::payload::CalibrateCommand>("command-calibrate.json");
     decodes::<rhizo_mqtt_contract::payload::LightCommand>("command-light.json");
+    decodes::<rhizo_mqtt_contract::payload::CameraCommand>("command-camera.json");
+    decodes::<rhizo_mqtt_contract::payload::CameraCaptured>("camera-captured.json");
+    decodes::<rhizo_mqtt_contract::payload::CameraGrant>("camera-grant.json");
+    decodes::<rhizo_mqtt_contract::payload::CameraConfig>("camera-config.json");
     decodes::<CommandResultAck>("command-result-ack.json");
     decodes::<CommandResult>("command-result-interrupted.json");
     decodes::<CommandResult>("command-result.json");
@@ -110,8 +114,8 @@ fn the_named_list_covers_the_whole_corpus() {
         .collect();
     assert_eq!(
         present.len(),
-        30,
-        "the corpus has {} fixtures and this test names 30; add the new one to \
+        34,
+        "the corpus has {} fixtures and this test names 34; add the new one to \
          `every_valid_fixture_decodes_as_its_concrete_payload_type`: {present:?}",
         present.len()
     );

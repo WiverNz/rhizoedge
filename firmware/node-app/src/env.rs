@@ -281,6 +281,9 @@ pub struct Peripherals {
     /// SEN0575 rain gauge at 0x1D (PRD 190). Never a reason to water.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rain: Option<crate::rain::RainConfig>,
+    /// A camera (PRD 200). Absent claims nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<crate::camera::CameraProvision>,
 }
 
 impl Peripherals {

@@ -254,6 +254,9 @@ pub struct NodeCapabilities {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     /** Displays. */
     pub displays: Vec<DisplayCapability>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /** Cameras (PRD 200). */
+    pub cameras: Vec<crate::payload::CameraCapability>,
 }
 /// The controller board, as the firmware knows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -425,6 +428,9 @@ pub struct NodeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Memory headroom. */
     pub memory: Option<MemoryInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Cameras, on a Node that has one. */
+    pub cameras: Option<Vec<crate::payload::CameraStatus>>,
 }
 /// Semantic status validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -771,6 +777,7 @@ mod tests {
             water_usage: None,
             pump_blocks: None,
             memory: None,
+            cameras: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
@@ -815,6 +822,7 @@ mod tests {
             water_usage: None,
             pump_blocks: None,
             memory: None,
+            cameras: None,
         };
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -862,6 +870,7 @@ mod tests {
             water_usage: None,
             pump_blocks: None,
             memory: None,
+            cameras: None,
         };
         assert!(status.announces_sleep());
         assert_eq!(status.announced_sleep_interval_seconds(), None);

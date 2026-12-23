@@ -1191,6 +1191,7 @@ name = "rhizo-policy"
 version = "0.1.5"
 dependencies = [
  "rhizo-mqtt-contract",
+ "serde",
 ]
 
 [[package]]

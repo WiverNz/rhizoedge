@@ -116,6 +116,10 @@ pub const fn file_stem(kind: MessageKind) -> &'static str {
         MessageKind::CommandResult => "command-result",
         MessageKind::CommandResultAck => "command-result-ack",
         MessageKind::EventAck => "event-ack",
+        MessageKind::CommandCamera => "command-camera",
+        MessageKind::CameraCaptured => "camera-captured",
+        MessageKind::CameraGrant => "camera-grant",
+        MessageKind::CameraConfig => "camera-config",
     }
 }
 

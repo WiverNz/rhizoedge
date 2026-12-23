@@ -382,6 +382,12 @@ pub enum Fault {
     RainGaugeUnplugged,
     /// Omit the rain gauge's samples while every other stream keeps reporting.
     StaleRain,
+    /// The camera does not answer: every capture fails.
+    CameraFault,
+    /// Uploads send half the body and close the connection.
+    UploadInterrupted,
+    /// The camera's card is full: a picture the Hub cannot take now is lost.
+    CameraStorageFull,
 }
 
 impl Fault {
@@ -418,11 +424,14 @@ impl Fault {
             Self::StaleLightSensor => "stale-light-sensor",
             Self::RainGaugeUnplugged => "rain-gauge-unplugged",
             Self::StaleRain => "stale-rain",
+            Self::CameraFault => "camera-fault",
+            Self::UploadInterrupted => "upload-interrupted",
+            Self::CameraStorageFull => "camera-storage-full",
         }
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 28] = [
+    pub const NAMES: [&'static str; 31] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -451,6 +460,9 @@ impl Fault {
         "stale-light-sensor",
         "rain-gauge-unplugged",
         "stale-rain",
+        "camera-fault",
+        "upload-interrupted",
+        "camera-storage-full",
     ];
 }
 
@@ -541,6 +553,9 @@ impl FromStr for Fault {
             "stale-light-sensor" => Ok(Self::StaleLightSensor),
             "rain-gauge-unplugged" => Ok(Self::RainGaugeUnplugged),
             "stale-rain" => Ok(Self::StaleRain),
+            "camera-fault" => Ok(Self::CameraFault),
+            "upload-interrupted" => Ok(Self::UploadInterrupted),
+            "camera-storage-full" => Ok(Self::CameraStorageFull),
             other => Err(CliError::UnknownFault(other.to_owned())),
         }
     }
@@ -693,6 +708,11 @@ pub struct Cli {
     /// (default) is a plant under a roof, whatever the gauge measures.
     #[arg(long, value_name = "ML", default_value_t = 0.0)]
     pub rain_catch_ml_per_mm: f64,
+
+    /// Declares a simulated camera `camera-0` (PRD 200). It takes no picture
+    /// until the Hub's settings switch it on.
+    #[arg(long)]
+    pub camera: bool,
 
     /// Pot volume in millilitres.
     #[arg(long, value_name = "ML", default_value_t = 2500.0)]
@@ -1152,6 +1172,9 @@ mod tests {
             ("sleep-without-announcing", Fault::SleepWithoutAnnouncing),
             ("rain-gauge-unplugged", Fault::RainGaugeUnplugged),
             ("stale-rain", Fault::StaleRain),
+            ("camera-fault", Fault::CameraFault),
+            ("upload-interrupted", Fault::UploadInterrupted),
+            ("camera-storage-full", Fault::CameraStorageFull),
         ];
         assert_eq!(
             cases.len(),

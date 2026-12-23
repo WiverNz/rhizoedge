@@ -812,6 +812,9 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "stale-light-sensor",
         "rain-gauge-unplugged",
         "stale-rain",
+        "camera-fault",
+        "upload-interrupted",
+        "camera-storage-full",
     ];
     assert_eq!(
         covered.len(),
@@ -1099,4 +1102,166 @@ fn a_configuration_with_no_power_block_does_not_retire_battery_mode() {
     );
     assert!(!node.power_state().is_battery());
     assert!(!node.is_sleeping());
+}
+
+/// `SYNCED_AT_MS` is 11:30 UTC; the slot is a minute later.
+const CAMERA_SLOT: u16 = 691;
+
+fn camera_config(enabled: bool) -> Vec<u8> {
+    camera_config_v(enabled, 2, &[CAMERA_SLOT])
+}
+
+fn camera_config_v(enabled: bool, version: u32, slots: &[u16]) -> Vec<u8> {
+    envelope(
+        "camera.config",
+        serde_json::json!({
+            "config_version": version,
+            "camera_id": "camera-0",
+            "enabled": enabled,
+            "schedule_utc_minutes": slots,
+        }),
+    )
+}
+
+fn captured(published: &[Publication]) -> Vec<rhizo_mqtt_contract::payload::CameraCaptured> {
+    published
+        .iter()
+        .filter(|p| matches!(p.topic, Topic::CameraCaptured(_)))
+        .map(|p| {
+            Envelope::<rhizo_mqtt_contract::payload::CameraCaptured>::from_json(
+                p.payload.as_bytes(),
+            )
+            .unwrap()
+            .data
+        })
+        .collect()
+}
+
+fn camera_command(n: u128) -> Vec<u8> {
+    camera_command_at(n, 0)
+}
+
+/// A command issued `after_ms` after the Node's clock was set.
+fn camera_command_at(n: u128, after_ms: i64) -> Vec<u8> {
+    envelope(
+        "command.camera",
+        serde_json::json!({
+            "command_id": rhizo_mqtt_contract::CommandId::from_uuid(Uuid::from_u128(n)),
+            "camera_id": "camera-0",
+            "action": "capture",
+            "issued_at_ms": SYNCED_AT_MS + after_ms,
+            "expires_at_ms": SYNCED_AT_MS + after_ms + 120_000,
+        }),
+    )
+}
+
+fn grant(capture: &rhizo_mqtt_contract::payload::CameraCaptured) -> Vec<u8> {
+    envelope(
+        "camera.grant",
+        serde_json::json!({
+            "capture_id": capture.capture_id,
+            "result": "granted",
+            "url": "http://127.0.0.1:9/ingest/v1/captures/x",
+            "token": "t",
+            "expires_at_ms": SYNCED_AT_MS + 300_000,
+        }),
+    )
+}
+
+fn camera_status(node: &Node) -> rhizo_mqtt_contract::payload::CameraStatus {
+    node.status_now().cameras.unwrap().remove(0)
+}
+
+#[test]
+fn a_simulated_camera_takes_its_slot_once_and_a_fault_fails_visibly() {
+    let mut node = ready(&["--camera"]);
+    let mut seen = Vec::new();
+    for _ in 0..12 {
+        seen.extend(captured(&node.tick(10_000)));
+    }
+    assert!(seen.is_empty(), "off until the Hub's settings turn it on");
+    node.on_message(&Topic::CameraConfig(id()), &camera_config(true));
+    for _ in 0..12 {
+        seen.extend(captured(&node.tick(10_000)));
+    }
+    // Without a grant the notice repeats every minute, always for the same
+    // capture: one picture for one slot.
+    assert!(!seen.is_empty());
+    assert!(seen.iter().all(|c| c.capture_id == seen[0].capture_id));
+    let picture = seen.remove(0);
+    assert!(picture.validate().is_ok() && picture.sha256.is_some());
+    node.on_message(&Topic::CameraGrant(id()), &grant(&picture));
+    node.on_message(&Topic::CameraGrant(id()), &grant(&picture));
+    let jobs = node.take_camera_uploads();
+    assert_eq!(jobs.len(), 1, "a repeated grant starts no second upload");
+    assert!(!jobs[0].interrupt);
+    assert_eq!(jobs[0].jpeg.len() as u32, picture.bytes);
+    node.camera_upload_done(
+        picture.capture_id,
+        node_simulator::camera::UploadOutcome::Status(201),
+    );
+    let status = camera_status(&node);
+    assert_eq!(status.buffered, 0);
+    assert!(status.last_ok_ms.is_some());
+    assert_eq!(status.taken_24h, 1);
+
+    node.enable_fault(Fault::CameraFault);
+    node.on_message(&Topic::CommandCamera(id()), &camera_command_at(10, 240_000));
+    let after: Vec<_> = (0..3).flat_map(|_| captured(&node.tick(10_000))).collect();
+    assert!(after.is_empty());
+    let status = camera_status(&node);
+    assert_eq!(status.failures_in_row, 1);
+    assert_eq!(
+        status.state,
+        rhizo_mqtt_contract::payload::CameraState::Faulted
+    );
+    assert!(!node.status_now().capabilities.cameras[0].healthy);
+}
+
+#[test]
+fn an_interrupted_upload_keeps_the_picture_for_another_try() {
+    let mut node = ready(&["--camera"]);
+    node.on_message(&Topic::CameraConfig(id()), &camera_config_v(true, 2, &[]));
+    node.enable_fault(Fault::UploadInterrupted);
+    node.on_message(&Topic::CommandCamera(id()), &camera_command(20));
+    let picture = (0..3)
+        .flat_map(|_| captured(&node.tick(10_000)))
+        .next()
+        .expect("a manual picture");
+    node.on_message(&Topic::CameraGrant(id()), &grant(&picture));
+    let jobs = node.take_camera_uploads();
+    assert!(jobs[0].interrupt, "the fault reaches the upload");
+    node.camera_upload_done(
+        picture.capture_id,
+        node_simulator::camera::UploadOutcome::Failed,
+    );
+    assert_eq!(camera_status(&node).buffered, 1);
+    // Announced again after a minute, as a retry of the same capture.
+    let again: Vec<_> = (0..8).flat_map(|_| captured(&node.tick(10_000))).collect();
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0].capture_id, picture.capture_id);
+    assert_eq!(
+        again[0].trigger,
+        rhizo_mqtt_contract::payload::CaptureTrigger::Retry
+    );
+}
+
+#[test]
+fn a_full_card_loses_an_offline_picture_and_says_so() {
+    let mut node = ready(&["--camera"]);
+    node.on_message(&Topic::CameraConfig(id()), &camera_config_v(true, 2, &[]));
+    node.enable_fault(Fault::CameraStorageFull);
+    node.on_disconnected();
+    node.on_message(&Topic::CommandCamera(id()), &camera_command(30));
+    node.tick(10_000);
+    let status = camera_status(&node);
+    assert_eq!(status.buffered, 0);
+    assert_eq!(status.missed_today, 1);
+    assert_eq!(status.last_error.as_deref(), Some("card_full"));
+    // Turning cameras off clears what waits on the card.
+    node.on_message(&Topic::CameraConfig(id()), &camera_config_v(false, 3, &[]));
+    assert_eq!(
+        camera_status(&node).state,
+        rhizo_mqtt_contract::payload::CameraState::Off
+    );
 }

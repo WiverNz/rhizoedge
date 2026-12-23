@@ -178,6 +178,12 @@ pub struct Node {
     zero_credit_resets: u64,
     /// Explicit RTC checksum failures that conservatively credited no time.
     zero_credit_checksum_failures: u64,
+    /// The camera Component, with `--camera` (PRD 200).
+    pub(crate) camera: Option<crate::camera::SimCamera>,
+    /// When the last dose ended, monotonic, for the camera's settling time.
+    last_dose_end_ms: Option<u64>,
+    /// Whether the pump ran at the previous camera step.
+    pump_was_running: bool,
 }
 
 impl Node {
@@ -312,6 +318,9 @@ impl Node {
             credited_timer_wakes: 0,
             zero_credit_resets: 0,
             zero_credit_checksum_failures: 0,
+            camera: cli.camera.then(crate::camera::SimCamera::new),
+            last_dose_end_ms: None,
+            pump_was_running: false,
             power: if cli.power_mode.is_battery() {
                 crate::power::PowerState::battery(
                     cli.wake_interval_seconds,
@@ -711,7 +720,7 @@ impl Node {
     /// Exact topics from the contract, never a wildcard: `commands/+` would
     /// also match `commands/result`, which this Node publishes.
     #[must_use]
-    pub fn subscriptions(&self) -> [String; 9] {
+    pub fn subscriptions(&self) -> [String; 12] {
         Topic::node_subscriptions(self.node_id())
     }
 
@@ -760,6 +769,7 @@ impl Node {
         // Offline autonomy (M6-019). Isolation-only, opt-in, and bounded by the
         // shared evaluator; see `offline.rs` for why it is exactly one call.
         publications.extend(self.evaluate_offline_autonomy(elapsed_ms));
+        publications.extend(self.step_camera());
 
         // Sampling, buffering, and physical evolution continue whether or not
         // the broker is reachable: an isolated Node is still a fully
@@ -1247,6 +1257,97 @@ impl Node {
         }
     }
 
+    /// Monotonic time for the camera.
+    pub(crate) fn monotonic_ms(&self) -> u64 {
+        self.monotonic.elapsed_ms()
+    }
+
+    /// Whether a dose runs or is pending: the camera waits (PRD 200).
+    pub(crate) fn dose_in_progress(&mut self) -> bool {
+        let running = self.pump.is_running();
+        if self.pump_was_running && !running {
+            self.last_dose_end_ms = Some(self.monotonic.elapsed_ms());
+        }
+        self.pump_was_running = running;
+        running
+    }
+
+    /// When the last dose ended.
+    pub(crate) fn dose_ended_mono_ms(&self) -> Option<u64> {
+        self.last_dose_end_ms
+    }
+
+    /// Whether a fault is injected, for modules outside this one.
+    pub(crate) fn fault_on(&self, name: &str) -> bool {
+        self.faults.is_enabled(name)
+    }
+
+    /// A fresh identifier.
+    pub(crate) fn new_uuid(&mut self) -> uuid::Uuid {
+        let wall = self.wall_now();
+        self.identity.next_uuid(wall)
+    }
+
+    /// Seals a publication at the current time.
+    pub(crate) fn seal_now<T: serde::Serialize>(
+        &mut self,
+        topic: Topic,
+        data: T,
+    ) -> Option<Publication> {
+        let wall = self.wall_now();
+        let synced = wall.is_some();
+        self.identity.seal(topic, data, wall, synced).ok()
+    }
+
+    /// Light channels on now.
+    pub(crate) fn lit_channels(&self) -> Vec<String> {
+        self.capabilities
+            .declaration(|_| (true, 0))
+            .actuators
+            .iter()
+            .filter(|a| a.kind == ActuatorKind::GrowLight)
+            .map(|a| a.actuator_id.as_str().to_owned())
+            .filter(|id| self.environment.lights.output(id) > 0)
+            .collect()
+    }
+
+    /// The latest light readings, each with the wall time it was taken.
+    pub(crate) fn recent_light(&self) -> Vec<rhizo_mqtt_contract::payload::CaptureLight> {
+        let Some(now) = self.wall_now() else {
+            return Vec::new();
+        };
+        let mono = self.monotonic.elapsed_ms();
+        let mut out = Vec::new();
+        for (kind, id, name) in [
+            (
+                rhizo_mqtt_contract::payload::MeasurementKind::Illuminance,
+                "lux-0",
+                "illuminance",
+            ),
+            (
+                rhizo_mqtt_contract::payload::MeasurementKind::Ppfd,
+                "par-0",
+                "ppfd",
+            ),
+        ] {
+            if let Some(sample) = self.recent_samples.get(&kind)
+                && let Some(rhizo_mqtt_contract::payload::MeasurementValue::Scalar(v)) =
+                    sample.value
+                && let Ok(sensor_id) = rhizo_mqtt_contract::payload::SensorId::parse(id)
+            {
+                let age =
+                    i64::try_from(mono.saturating_sub(sample.taken_at_ms)).unwrap_or(i64::MAX);
+                out.push(rhizo_mqtt_contract::payload::CaptureLight {
+                    sensor_id,
+                    kind: name.to_owned(),
+                    value: v as f32,
+                    at_ms: rhizo_mqtt_contract::UtcMillis(now.0.saturating_sub(age)),
+                });
+            }
+        }
+        out
+    }
+
     /// The Node's wall time, present only while synchronised.
     pub(crate) fn wall_now(&self) -> Option<rhizo_mqtt_contract::UtcMillis> {
         if !self.clock_synced() {
@@ -1278,6 +1379,9 @@ impl Node {
             Topic::Policy(_) => self.on_policy(payload),
             Topic::EventsAck(_) => self.on_event_ack(payload),
             Topic::CommandResultAck(_) => self.on_command_result_ack(payload),
+            Topic::CommandCamera(_) => self.on_camera_command(payload),
+            Topic::CameraGrant(_) => self.on_camera_grant(payload),
+            Topic::CameraConfig(_) => self.on_camera_config(payload),
             // Never subscribed to: the Node publishes all of these. Since the
             // subscriptions became exact topics, the broker cannot deliver one
             // here at all - refusing again is belt and braces, so no future call
@@ -1286,6 +1390,7 @@ impl Node {
             | Topic::Telemetry(_)
             | Topic::Actuator(_)
             | Topic::Events(_)
+            | Topic::CameraCaptured(_)
             | Topic::Status(_) => Vec::new(),
         }
     }
@@ -1988,6 +2093,15 @@ impl Node {
             }
         }
         let delivered = self.delivered_today_ml();
+        let camera_fault = self.faults.is_enabled("camera-fault");
+        if let Some(cam) = &self.camera {
+            capabilities.cameras.push(cam.capability(camera_fault));
+            commands.push("camera".to_owned());
+        }
+        let cameras = self
+            .camera
+            .as_ref()
+            .map(|c| vec![c.status(self.wall_now().map(|w| w.0))]);
         NodeStatus {
             boot_generation: self.store.state().boot_count,
             status: NodeStatusValue::Online,
@@ -2055,6 +2169,7 @@ impl Node {
             }),
             pump_blocks: if manifest { self.pump_blocks() } else { None },
             memory: None,
+            cameras,
         }
     }
 }
@@ -2243,6 +2358,9 @@ mod tests {
                 "rhizo/v1/nodes/node-01/commands/light",
                 "rhizo/v1/nodes/node-01/commands/result/ack",
                 "rhizo/v1/nodes/node-01/events/ack",
+                "rhizo/v1/nodes/node-01/commands/camera",
+                "rhizo/v1/nodes/node-01/camera/grant",
+                "rhizo/v1/nodes/node-01/camera/config",
             ]
             .map(String::from)
         );

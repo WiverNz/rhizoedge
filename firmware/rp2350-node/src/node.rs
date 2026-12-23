@@ -273,6 +273,7 @@ impl Node {
                 },
                 displays: self.display.capabilities(),
                 actuators: actuators.clone(),
+                cameras: Vec::new(),
             },
             limits: Some(rhizo_node_app::reported_limits()),
             hardware: Some(rhizo_node_app::hardware_info(
@@ -295,6 +296,7 @@ impl Node {
                 &actuators,
             ),
             memory: None,
+            cameras: None,
         }
     }
 
@@ -708,10 +710,14 @@ async fn dispatch(
                 }
             }
         }
+        // The camera runtime for this family is not built yet (PRD 200): a
+        // camera is never declared here, so the Hub sends nothing that needs it.
+        Topic::CameraConfig(_) | Topic::CommandCamera(_) | Topic::CameraGrant(_) => {}
         Topic::Telemetry(_)
         | Topic::Actuator(_)
         | Topic::Events(_)
         | Topic::Status(_)
+        | Topic::CameraCaptured(_)
         | Topic::CommandResult(_) => {}
     }
     Ok(())

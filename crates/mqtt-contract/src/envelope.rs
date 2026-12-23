@@ -35,6 +35,14 @@ pub enum MessageKind {
     CommandResultAck,
     #[serde(rename = "event.ack")]
     EventAck,
+    #[serde(rename = "command.camera")]
+    CommandCamera,
+    #[serde(rename = "camera.captured")]
+    CameraCaptured,
+    #[serde(rename = "camera.grant")]
+    CameraGrant,
+    #[serde(rename = "camera.config")]
+    CameraConfig,
 }
 impl MessageKind {
     /// Expected discriminator for a topic.
@@ -54,6 +62,10 @@ impl MessageKind {
             Topic::CommandResult(_) => Self::CommandResult,
             Topic::CommandResultAck(_) => Self::CommandResultAck,
             Topic::EventsAck(_) => Self::EventAck,
+            Topic::CommandCamera(_) => Self::CommandCamera,
+            Topic::CameraCaptured(_) => Self::CameraCaptured,
+            Topic::CameraGrant(_) => Self::CameraGrant,
+            Topic::CameraConfig(_) => Self::CameraConfig,
         }
     }
 }

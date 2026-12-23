@@ -56,6 +56,9 @@ pub enum ConsoleResponse {
 pub struct Console {
     state: ConsoleState,
     staged: crate::persist::Provisioning,
+    /// The board's resource table, when the firmware gives one: every
+    /// peripheral change is then checked against it before it is staged.
+    board: Option<&'static crate::resources::BoardResources>,
 }
 
 impl Console {
@@ -86,7 +89,31 @@ impl Console {
         Self {
             state: ConsoleState::Open,
             staged: existing.provisioning.clone(),
+            board: None,
         }
+    }
+
+    /// Checks every staged peripheral change against this board's resources.
+    #[must_use]
+    pub fn with_board(mut self, board: &'static crate::resources::BoardResources) -> Self {
+        self.board = Some(board);
+        self
+    }
+
+    /// The allocator's verdict on a staged configuration.
+    fn fits(
+        &self,
+        p: &crate::env::Peripherals,
+        inputs: &crate::inputs::WaterInputs,
+    ) -> Result<(), String> {
+        let Some(board) = self.board else {
+            return Ok(());
+        };
+        let rs485 = self.staged.soil.kind == "sen0601";
+        let wanted = crate::resources::wanted(p, rs485, inputs.tank, inputs.leak);
+        crate::resources::allocate(board, &wanted)
+            .map(|_| ())
+            .map_err(|c| c.describe())
     }
 
     /// Closes the console, as the network comes up.
@@ -233,9 +260,10 @@ impl Console {
             // provision tank-high fitted|none
             // provision invert tank|leak|tank-high on|off
             // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
+            // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
             Some(
                 item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"
-                | "oled" | "rain"),
+                | "oled" | "rain" | "camera"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -249,6 +277,9 @@ impl Console {
                 };
                 if let Err(error) = next.validate(soil, crate::env::Peripherals::MAX_LIGHTS) {
                     return ConsoleResponse::Unknown(error.into());
+                }
+                if let Err(error) = self.fits(&next, &self.staged.water_inputs) {
+                    return ConsoleResponse::Unknown(error);
                 }
                 self.staged.peripherals = next;
                 ConsoleResponse::Staged(format!("{item} (takes effect on reboot)"))
@@ -267,7 +298,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}",
+            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\ncamera {}",
             onoff(p.sht45),
             onoff(p.veml7700),
             p.ina260
@@ -308,6 +339,12 @@ impl Console {
                 onoff(r.defer_offline),
                 r.pause_minutes
                     .unwrap_or(crate::rain::RainConfig::PAUSE_MINUTES),
+            )),
+            p.camera.map_or("off".into(), |c| format!(
+                "{}{}{}",
+                c.kind.as_str(),
+                if c.vflip { " vflip" } else { "" },
+                if c.hmirror { " hmirror" } else { "" }
             )),
         )
     }
@@ -487,6 +524,28 @@ fn peripheral(
                     p.rain = Some(rain);
                 }
                 _ => return Err(USAGE),
+            }
+        }
+        "camera" => {
+            const USAGE: &str = "camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off";
+            match args {
+                ["off"] => p.camera = None,
+                [kind, rest @ ..] => {
+                    let kind = crate::resources::CameraKind::parse(kind).ok_or(USAGE)?;
+                    let (vflip, hmirror) = match rest {
+                        [] => (false, false),
+                        ["flip", "v"] => (true, false),
+                        ["flip", "h"] => (false, true),
+                        ["flip", "vh"] => (true, true),
+                        _ => return Err(USAGE),
+                    };
+                    p.camera = Some(crate::camera::CameraProvision {
+                        kind,
+                        vflip,
+                        hmirror,
+                    });
+                }
+                [] => return Err(USAGE),
             }
         }
         "par" => {

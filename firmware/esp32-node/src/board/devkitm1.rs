@@ -129,13 +129,28 @@ impl BoardProfile for Devkitm1 {
 
         // Tank on GPIO1, leak on GPIO0: each contact closes to ground when safe,
         // so a broken wire reads high. Any high sample out of five is unsafe.
-        // Lights next, at zero duty, before anything else is constructed.
-        let lights = crate::board::common::lights(
+        // The light pins (GPIO10, GPIO4) are built once the provisioning is
+        // read: as lights at zero duty, or as the camera's SPI bus with GPIO9
+        // (MISO, BOOT button pull-up) and GPIO8 (CS, held high) - ADR-031 §2.
+        // Until then their external pull-downs keep the DFR0457s off.
+        let outputs = crate::board::common::outputs(
             peripherals.ledc.timer1,
             peripherals.ledc.channel1,
             peripherals.ledc.channel2,
-            [pins.gpio10.degrade_output(), pins.gpio4.degrade_output()],
-        )?;
+            [
+                pins.gpio10.degrade_input_output(),
+                pins.gpio4.degrade_input_output(),
+            ],
+            Some(crate::board::common::CameraPins {
+                spi2: peripherals.spi2,
+                extra: [
+                    pins.gpio9.degrade_input_output(),
+                    pins.gpio8.degrade_input_output(),
+                ],
+                // sck GPIO4 (light 2), mosi GPIO10 (light 1), miso GPIO9, cs GPIO8.
+                map: [1, 0, 2, 3],
+            }),
+        );
         let tank = PinDriver::input(pins.gpio1, Pull::Up)?;
         let leak = PinDriver::input(pins.gpio0, Pull::Up)?;
         let contacts: std::rc::Rc<dyn Fn() -> Contacts> = std::rc::Rc::new(move || {
@@ -194,7 +209,7 @@ impl BoardProfile for Devkitm1 {
             contacts,
             soil_bus: Some(soil_bus),
             i2c: Some(i2c),
-            lights,
+            outputs,
             pump,
             sensor_rail: Some(sensor_rail),
             rs485_rail: Some(rs485_rail),

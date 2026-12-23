@@ -86,6 +86,10 @@ Base namespace: `rhizo/v1/`
 | `rhizo/v1/nodes/{id}/commands/result` | Node | Hub | 1 | no |
 | `rhizo/v1/nodes/{id}/commands/result/ack` | Hub | Node | 1 | **no - never** |
 | `rhizo/v1/nodes/{id}/events/ack` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/nodes/{id}/camera/config` | Hub | Node | 1 | **yes** |
+| `rhizo/v1/nodes/{id}/commands/camera` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/camera/captured` | Node | Hub | 1 | no |
+| `rhizo/v1/nodes/{id}/camera/grant` | Hub | Node | 1 | **no - never** |
 
 **`telemetry` carries a batch**, not one measurement kind. One message per
 sampling cycle, so the sample set shares one envelope and one deduplication key
@@ -150,8 +154,8 @@ stated twice: here, and in the retention rules below.
 ### Subscriptions
 
 - The Hub subscribes to `rhizo/v1/nodes/+/#`.
-- A Node MUST subscribe to exactly these **nine exact topics**, and to no
-  wildcard:
+- A Node MUST subscribe to exactly these **twelve exact topics**, and to no
+  wildcard (a Node without a camera ignores the three camera topics):
 
   | | |
   |---|---|
@@ -159,10 +163,11 @@ stated twice: here, and in the retention rules below.
   | `rhizo/v1/nodes/{own_id}/policy` | `rhizo/v1/nodes/{own_id}/commands/tare` |
   | `rhizo/v1/nodes/{own_id}/time` | `rhizo/v1/nodes/{own_id}/commands/calibrate` |
   | `rhizo/v1/nodes/{own_id}/events/ack` | `rhizo/v1/nodes/{own_id}/commands/result/ack` |
-  | | `rhizo/v1/nodes/{own_id}/commands/light` |
+  | `rhizo/v1/nodes/{own_id}/camera/config` | `rhizo/v1/nodes/{own_id}/commands/light` |
+  | `rhizo/v1/nodes/{own_id}/camera/grant` | `rhizo/v1/nodes/{own_id}/commands/camera` |
 
-- A Node MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`, or
-  `commands/result`, all of which it publishes.
+- A Node MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`,
+  `camera/captured` or `commands/result`, all of which it publishes.
 
   `commands/result/ack` and `commands/result` are distinct exact topics, so
   subscribing to the first does not deliver the second. This is precisely the
@@ -838,7 +843,7 @@ part**. The correct value is a measured property of the hardware (M10-011), and 
 guess baked into firmware is how a Node reads a probe that has not settled.
 
 A Node in `battery` mode changes nothing about the protocol: it subscribes to
-the same nine exact topics (§3), publishes the same messages, and validates
+the same twelve exact topics (§3), publishes the same messages, and validates
 command TTL by the same rules. It is simply connected less often.
 
 Node behaviour:
@@ -1624,6 +1629,33 @@ telemetry batches, normally as sensor `rain-0` at point `rain`:
   gate or the Node's hard limits.
 - Additive: a Hub that does not know these kinds stores them as unknown.
 
+### 5.17 Node cameras: `camera/config`, `commands/camera`, `camera/captured`, `camera/grant`
+
+Normative since 2026-12-23 (PRD 200, ADR-031 §6). Field tables, examples and
+the ingest answers are in [Node camera messages and photo ingest](node-camera-proposal.md);
+fixtures in `test/fixtures/protocol/valid/camera-*.json` and `command-camera.json`.
+
+- **Pictures never travel over MQTT.** A Node announces a picture on
+  `camera/captured` (Capture ID, size, optional SHA-256, frame size, lamps
+  on, light readings with their own times). The Hub answers on
+  `camera/grant` with a single-use token or a refusal, and the JPEG goes in
+  one HTTP PUT to the Hub's separate ingest listener.
+- **`camera/config` is retained and separate from `node.config`**, with its own
+  `config_version`, so a camera setting never travels with anything that
+  concerns the pump. Picture times are UTC minutes; the Hub converts local
+  times and republishes at a daylight-saving change. The Node reports the
+  version it applied, or the refusal, in the `cameras` block of its status.
+  `enabled: false` is the owner's master switch and also reaches a Node that
+  was offline, because it is retained.
+- **`commands/camera`** (`capture`, `check`) lives at most two minutes, is
+  refused without a synchronised clock, after expiry, from the future,
+  repeated, during a dose or within the camera's compiled limits; no
+  `command.result` is published for it.
+- **Grants are idempotent.** The same notice repeated gets the same token
+  while the grant lasts. A notice for a stored picture gets `duplicate`.
+- The manifest declares a camera in `capabilities.cameras`; a Node with no
+  camera publishes none of these and ignores the three it subscribes to.
+
 ## 6. Deduplication - normative
 
 Receivers MUST use `message_id` as the transport deduplication key. Because
@@ -1688,7 +1720,7 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 
 1. Configure LWT before connecting.
 2. Connect with `clean_session = true`.
-3. Subscribe to the nine exact topics of §3 - `config`, `policy`, `time`,
+3. Subscribe to the twelve exact topics of §3 - `config`, `policy`, `time`,
    `events/ack`, `commands/result/ack`, and the four `commands/*` topics. No
    wildcard: a Node MUST NOT subscribe to a filter that matches a topic it
    publishes, and `commands/result/ack` is a distinct exact topic from
@@ -1768,6 +1800,15 @@ comes too often (§5.7), and a repeated LWT after a newer status is a new loss (
 *Added:* `hardware`, `firmware`, `commands`, `water_usage` and
 `capabilities.displays` in `node.status`, and `model`, `bus` and `evidence` for each
 Component (§5.5). Old Hubs ignore them.
+
+**2026-12-23 - Node cameras (PRD 200, ADR-031).** Additive; no version bump.
+
+*Added:* §5.17, the topics `camera/config` (retained), `commands/camera`,
+`camera/captured` and `camera/grant`, the message kinds `camera.config`,
+`command.camera`, `camera.captured` and `camera.grant`, `capabilities.cameras`
+and the status block `cameras`. The Node subscription set is twelve exact
+topics. *Compatibility:* a Node from before this entry never declares a camera
+and the Hub sends it nothing; a Hub from before it ignores `camera/captured`.
 
 **2026-12-22 - lighting, environment and power (ADR-023).** Additive except as
 noted; no version bump.
@@ -1906,7 +1947,7 @@ writes per minute per Node.
 An implementation is conformant when:
 
 - [ ] `clean_session = true`; LWT configured before connect
-- [ ] the nine Node subscriptions are established on **every** connect
+- [ ] the twelve Node subscriptions are established on **every** connect
 - [ ] messages arriving on `commands/result` are ignored, never acted on
 - [ ] retained on `status`, `config`, and `policy` only; never on `commands/*`, telemetry, events, actuator, or time
 - [ ] QoS 1 everywhere
@@ -1934,7 +1975,7 @@ An implementation is conformant when:
 - [ ] `policy` is validated, staged, verified, then activated atomically
 - [ ] a policy with `policy_version` ≤ applied is ignored
 - [ ] an invalid or interrupted policy update leaves the previous policy active
-- [ ] the Node subscribes to nine **exact** topics and to no wildcard
+- [ ] the Node subscribes to twelve **exact** topics and to no wildcard
 - [ ] no subscription matches a topic the Node publishes, `commands/result`
       included - checked as a subscription-set property, not as "ignored on
       receipt"

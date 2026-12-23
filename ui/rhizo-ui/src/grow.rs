@@ -236,6 +236,69 @@ pub fn bars(values: &[Option<f64>]) -> Vec<f64> {
         .collect()
 }
 
+/// Plant regions as typed: `fern: 0, 0, 0.5, 1; basil: 0.5, 0, 0.5, 1`. A plant
+/// without numbers gets the whole picture.
+pub fn parse_regions(text: &str) -> Result<Vec<Value>, &'static str> {
+    let mut out = Vec::new();
+    for part in text.split(';').map(str::trim).filter(|p| !p.is_empty()) {
+        let (plant, nums) = part.split_once(':').unwrap_or((part, ""));
+        let plant = plant.trim();
+        if plant.is_empty() {
+            return Err("plant");
+        }
+        let n: Vec<f64> = nums
+            .split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(|n| n.parse::<f64>().map_err(|_| "number"))
+            .collect::<Result<_, _>>()?;
+        let [x, y, w, h] = match n.as_slice() {
+            [] => [0.0, 0.0, 1.0, 1.0],
+            [x, y, w, h] => [*x, *y, *w, *h],
+            _ => return Err("four_numbers"),
+        };
+        out.push(serde_json::json!({"plant_id": plant, "x": x, "y": y, "w": w, "h": h}));
+    }
+    Ok(out)
+}
+
+/// The regions of a camera as [`parse_regions`] reads them.
+pub fn regions_text(plants: &[Value]) -> String {
+    plants
+        .iter()
+        .map(|p| {
+            let r = &p["region"];
+            let f = |k: &str| r[k].as_f64().unwrap_or(0.0);
+            format!(
+                "{}: {}, {}, {}, {}",
+                s(&p["plant_id"]),
+                f("x"),
+                f("y"),
+                f("w"),
+                f("h")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// Days that have pictures, newest first, with how many each.
+pub fn picture_days(photos: &[Value]) -> Vec<(String, usize)> {
+    let mut days: Vec<(String, usize)> = Vec::new();
+    for p in photos {
+        let day: String = s(&p["taken_at"]).chars().take(10).collect();
+        if day.len() < 10 {
+            continue;
+        }
+        match days.iter_mut().find(|(d, _)| *d == day) {
+            Some((_, n)) => *n += 1,
+            None => days.push((day, 1)),
+        }
+    }
+    days.sort_by(|a, b| b.0.cmp(&a.0));
+    days
+}
+
 /// A photo or an event of the diary, in time order, newest first.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Entry {
@@ -320,5 +383,27 @@ mod tests {
         let d = diary(&photos, &events);
         assert!(matches!(&d[1], Entry::Event(_)));
         assert!(matches!(&d[0], Entry::Photo(p) if p["taken_at"] == "2026-12-22T10:00:00Z"));
+    }
+
+    #[test]
+    fn regions_and_picture_days() {
+        let r = parse_regions("fern: 0, 0, 0.5, 1; basil").unwrap();
+        assert_eq!(r[0]["w"], 0.5);
+        assert_eq!(r[1]["w"], 1.0);
+        assert_eq!(parse_regions("fern: 0, 1"), Err("four_numbers"));
+        assert_eq!(parse_regions("x: a, b, c, d"), Err("number"));
+        let shown = regions_text(&[
+            json!({"plant_id": "fern", "region": {"x": 0.0, "y": 0.0, "w": 0.5, "h": 1.0}}),
+        ]);
+        assert_eq!(parse_regions(&shown).unwrap()[0]["w"], 0.5);
+        let days = picture_days(&[
+            json!({"taken_at": "2026-12-20T10:00:00Z"}),
+            json!({"taken_at": "2026-12-22T09:00:00Z"}),
+            json!({"taken_at": "2026-12-22T18:00:00Z"}),
+        ]);
+        assert_eq!(
+            days,
+            [("2026-12-22".to_owned(), 2), ("2026-12-20".to_owned(), 1)]
+        );
     }
 }

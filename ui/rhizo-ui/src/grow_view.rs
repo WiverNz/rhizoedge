@@ -678,7 +678,9 @@ pub fn PlantDiary(plant: String, ctx: Ctx) -> impl IntoView {
                         <figure class:picked=move || picked.with(|x| x.contains(&a))
                             on:click=move |_| picked.update(|x| { if let Some(i) = x.iter().position(|y| *y == b) { x.remove(i); } else { x.push(b.clone()); if x.len() > 2 { x.remove(0); } } })>
                             <img src=crate::owner::photo_src(&pid, "thumb") alt="" loading="lazy"/>
-                            <figcaption>{stamp(ctx, p["taken_at"].as_str())}" "{badge("", if camera { t("g_camera_photo") } else { t("g_manual_photo") }.into())}</figcaption>
+                            <figcaption>{stamp(ctx, p["taken_at"].as_str())}" "{badge("", if camera { t("g_camera_photo") } else { t("g_manual_photo") }.into())}
+                                {p["quality"]["flags"].as_array().cloned().unwrap_or_default().into_iter().map(|f| badge("warn", coded("cam_flag", f.as_str().unwrap_or_default()))).collect_view()}
+                                {p["quality"]["lights_on"].as_array().filter(|l| !l.is_empty()).map(|_| badge("", t("cam_lamp_on").into()))}</figcaption>
                         </figure>
                     }.into_any()
                 }
@@ -695,11 +697,37 @@ pub fn PlantDiary(plant: String, ctx: Ctx) -> impl IntoView {
             }).collect_view()}</div> }.into_any())
         })
     };
+    let confirm = RwSignal::new(false);
     let compare = move || {
         let p = picked.get();
         (p.len() == 2).then(|| view! {
             <h3>{t("g_compare")}</h3>
             <div class="compare">{p.into_iter().map(|id| view! { <img src=crate::owner::photo_src(&id, "full") alt=""/> }).collect_view()}</div>
+        })
+    };
+    let remove = move |_| {
+        if !confirm.get_untracked() {
+            confirm.set(true);
+            return;
+        }
+        confirm.set(false);
+        let ids = picked.get_untracked();
+        picked.set(Vec::new());
+        spawn_local(async move {
+            for id in ids {
+                let _ = send_json(Method::DELETE, &format!("/photos/{}", encode(&id)), None).await;
+            }
+            live.reload();
+        });
+    };
+    let calendar = move || {
+        photos.with(|all| {
+            let days = crate::grow::picture_days(all);
+            (!days.is_empty()).then(|| view! {
+                <p class="calendar" aria-label=t("cam_calendar")>
+                    {days.into_iter().map(|(d, n)| view! { <span class="day" title=format!("{d}: {n}")>{d[5..].to_owned()}<sup>{n}</sup></span> }).collect_view()}
+                </p>
+            })
         })
     };
     let lapse = move || {
@@ -722,12 +750,16 @@ pub fn PlantDiary(plant: String, ctx: Ctx) -> impl IntoView {
                     <button type="button" aria-pressed=move || (days.get() == *n).to_string() on:click=move |_| days.set(*n)>{t(key)}</button>
                 }).collect_view()}
                 <button type="button" on:click=play disabled=move || photos.with(|p| p.len() < 2)>{move || if playing.get() { t("g_stop") } else { t("g_timelapse") }}</button>
+                <button type="button" class:danger=move || confirm.get() on:click=remove disabled=move || picked.with(Vec::is_empty)>
+                    {move || if confirm.get() { t("cam_delete_confirm") } else { t("cam_delete") }}</button>
                 <a class="details" href=Route::Cameras.href()>{t("cam_title")}</a>
             </p>
             {live.notice()}
+            {calendar}
             {lapse}
             {compare}
             {entries}
+            <PlantAdvice plant=plant.get_value()/>
         </section>
     }
 }
@@ -792,10 +824,11 @@ pub fn Cameras(ctx: Ctx) -> impl IntoView {
                     <article class="lamp">
                         <h3>{text(&c["name"])}{badge("", coded("cam_provider", c["provider"].as_str().unwrap_or_default()))}
                             {match ok { Some(true) => badge("good", t("cam_ok").into()).into_any(), Some(false) => badge("bad", t("cam_failed").into()).into_any(), None => ().into_any() }}</h3>
-                        <p class="muted">{t("cam_daily")}" "{c["capture_time"].as_str().map_or_else(|| t("cam_no_daily").into(), bounded)}
+                        <p class="muted">{t("cam_daily")}" "{c["capture_times"].as_array().filter(|a| !a.is_empty()).map(|a| a.iter().map(text).collect::<Vec<_>>().join(", ")).or_else(|| c["capture_time"].as_str().map(bounded)).unwrap_or_else(|| t("cam_no_daily").into())}
                             " · "{t("cam_last")}" "{stamp(ctx, c["last_capture_at"].as_str())}</p>
                         {c["last_error"].as_str().map(|e| view! { <p class="note bad">{bounded(e)}</p> })}
                         {(c["supported"] == false).then(|| view! { <p class="note">{t("cam_unsupported")}</p> })}
+                        {(c["provider"] == "camera_node").then(|| view! { <NodeCamera camera=c.clone() reload=live/> })}
                         <p class="controls">
                             <button type="button" on:click=move |_| act(format!("/cameras/{}/capture", encode(&a)))>{t("cam_capture")}</button>
                             <button type="button" on:click=move |_| act(format!("/cameras/{}/check", encode(&b)))>{t("cam_check")}</button>
@@ -831,6 +864,99 @@ pub fn Cameras(ctx: Ctx) -> impl IntoView {
     }
 }
 
+/// A camera on a Node: picture times, time zone, size, plant regions, and
+/// whether the Node applied the settings (PRD 200).
+#[component]
+fn NodeCamera(camera: Value, reload: Live<Value>) -> impl IntoView {
+    let id = text(&camera["camera_id"]);
+    let times = RwSignal::new(
+        camera["capture_times"]
+            .as_array()
+            .map(|a| a.iter().map(text).collect::<Vec<_>>().join(", "))
+            .unwrap_or_default(),
+    );
+    let browser_zone =
+        js_sys::Intl::DateTimeFormat::new(&js_sys::Array::new(), &js_sys::Object::new())
+            .resolved_options();
+    let zone = js_sys::Reflect::get(&browser_zone, &"timeZone".into())
+        .ok()
+        .and_then(|v| v.as_string())
+        .unwrap_or_default();
+    let tz = RwSignal::new(camera["timezone"].as_str().map_or(zone, str::to_owned));
+    let size = RwSignal::new(camera["frame_size"].as_str().unwrap_or("").to_owned());
+    let regions = RwSignal::new(crate::grow::regions_text(
+        camera["plants"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default(),
+    ));
+    let problem = RwSignal::new(None::<String>);
+    let base = StoredValue::new(camera.clone());
+    let save = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        let plants = match crate::grow::parse_regions(&regions.get_untracked()) {
+            Ok(p) => p,
+            Err(_) => {
+                problem.set(Some(t("cam_regions_bad").into()));
+                return;
+            }
+        };
+        let list: Vec<String> = times
+            .get_untracked()
+            .split(',')
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let c = base.get_value();
+        let body = json!({
+            "name": c["name"], "provider": "camera_node", "node_id": c["node_id"],
+            "component_id": c["component_id"], "enabled": c["enabled"],
+            "capture_times": list, "timezone": Some(tz.get_untracked()).filter(|z| !z.is_empty()),
+            "utc_offset_minutes": offset(),
+            "frame_size": Some(size.get_untracked()).filter(|s| !s.is_empty()),
+            "plants": plants,
+        });
+        let path = format!("/cameras/{}", encode(&text(&c["camera_id"])));
+        spawn_local(async move {
+            let r = send_json(Method::PUT, &path, Some(body)).await;
+            let _ = problem.try_set(r.err());
+            reload.reload();
+        });
+    };
+    let state = if camera["settings_refused"].is_string() {
+        badge(
+            "bad",
+            format!(
+                "{} {}",
+                t("cam_settings_refused"),
+                bounded(&text(&camera["settings_refused"]))
+            ),
+        )
+    } else if camera["settings_applied"] == true {
+        badge("good", t("cam_settings_applied").into())
+    } else if camera["config_version"].as_i64().unwrap_or(0) > 0 {
+        badge("warn", t("cam_settings_pending").into())
+    } else {
+        badge("", t("cam_no_times").into())
+    };
+    view! {
+        <p class="muted">{t("cam_on_node")}" "
+            <a href=Route::Node(text(&camera["node_id"])).href()>{text(&camera["node_id"])}</a>
+            " · "{text(&camera["component_id"])}" "{state}</p>
+        <form class="controls" on:submit=save data-camera=id>
+            <label>{t("cam_times")}" "<input type="text" placeholder="08:00, 18:00" prop:value=times on:input=move |e| times.set(event_target_value(&e))/></label>
+            <label>{t("cam_timezone")}" "<input type="text" placeholder="Europe/Berlin" prop:value=tz on:input=move |e| tz.set(event_target_value(&e))/></label>
+            <label>{t("cam_size")}" "<select on:change=move |e| size.set(event_target_value(&e))>
+                {["", "vga", "svga", "hd", "uxga", "qxga", "qsxga"].map(|f| view! { <option value=f selected=move || size.get() == f>{if f.is_empty() { t("cam_size_default").to_owned() } else { f.to_uppercase() }}</option> }).collect_view()}
+            </select></label>
+            <label class="wide">{t("cam_regions")}" "<input type="text" placeholder="fern: 0, 0, 0.5, 1; basil: 0.5, 0, 0.5, 1" prop:value=regions on:input=move |e| regions.set(event_target_value(&e))/></label>
+            <button type="submit">{t("save")}</button>
+            {move || problem.get().map(|m| view! { <span class="alert" role="alert">{m}</span> })}
+        </form>
+        <p class="note">{t("cam_node_note")}</p>
+    }
+}
+
 #[component]
 fn PhotoSettings(ctx: Ctx) -> impl IntoView {
     let live = Live::<Value>::new(ctx, Signal::derive(|| "/photo-settings".to_owned()));
@@ -838,6 +964,7 @@ fn PhotoSettings(ctx: Ctx) -> impl IntoView {
     let limit = RwSignal::new(String::new());
     let keep = RwSignal::new(true);
     let backup = RwSignal::new(true);
+    let cameras_on = RwSignal::new(true);
     let loaded = RwSignal::new(false);
     let problem = RwSignal::new(None::<String>);
     Effect::new(move |_| {
@@ -848,6 +975,7 @@ fn PhotoSettings(ctx: Ctx) -> impl IntoView {
             limit.set(v["max_storage_mb"].to_string());
             keep.set(v["retain_manual"] == true);
             backup.set(v["in_backup"] == true);
+            cameras_on.set(v["cameras_enabled"] != false);
             loaded.set(true);
         }
     });
@@ -860,7 +988,7 @@ fn PhotoSettings(ctx: Ctx) -> impl IntoView {
             problem.set(Some(t("g_bad_number").into()));
             return;
         };
-        let body = json!({"camera_retention_days": d, "max_storage_mb": l, "retain_manual": keep.get_untracked(), "in_backup": backup.get_untracked(), "external_ai_allowed": false});
+        let body = json!({"camera_retention_days": d, "max_storage_mb": l, "retain_manual": keep.get_untracked(), "in_backup": backup.get_untracked(), "external_ai_allowed": false, "cameras_enabled": cameras_on.get_untracked()});
         spawn_local(async move {
             let r = send_json(Method::PUT, "/photo-settings", Some(body)).await;
             let _ = problem.try_set(r.err());
@@ -887,10 +1015,52 @@ fn PhotoSettings(ctx: Ctx) -> impl IntoView {
                 <label>{t("cam_limit")}" "<input type="number" min="16" prop:value=limit on:input=move |e| limit.set(event_target_value(&e))/></label>
                 <label class="check"><input type="checkbox" prop:checked=keep on:change=move |e| keep.set(event_target_checked(&e))/>{t("cam_keep_manual")}</label>
                 <label class="check"><input type="checkbox" prop:checked=backup on:change=move |e| backup.set(event_target_checked(&e))/>{t("cam_in_backup")}</label>
+                <label class="check"><input type="checkbox" prop:checked=cameras_on on:change=move |e| cameras_on.set(event_target_checked(&e))/>{t("cam_master")}</label>
                 <button type="submit">{t("save")}</button>
                 {move || problem.get().map(|m| view! { <span class="alert" role="alert">{m}</span> })}
             </form>
             <p class="note">{t("cam_ai_note")}</p>
         </section>
+    }
+}
+
+/// Advice from the plant's recent pictures (PRD 200 F-200-19): on request,
+/// shown as advice and never acted on.
+#[component]
+fn PlantAdvice(plant: String) -> impl IntoView {
+    let report = RwSignal::new(None::<Value>);
+    let problem = RwSignal::new(None::<String>);
+    let plant = StoredValue::new(plant);
+    let ask = move |_| {
+        let path = format!("/plants/{}/vision-report", encode(&plant.get_value()));
+        spawn_local(async move {
+            match send_json(Method::POST, &path, Some(json!({}))).await {
+                Ok(v) => {
+                    let _ = report.try_set(Some(v));
+                    let _ = problem.try_set(None);
+                }
+                Err(e) => {
+                    let _ = problem.try_set(Some(e));
+                }
+            }
+        });
+    };
+    view! {
+        <div class="advice">
+            <h3>{t("cam_advice")}</h3>
+            <p class="note">{t("cam_advice_note")}</p>
+            <button type="button" on:click=ask>{t("cam_advice_ask")}</button>
+            {move || problem.get().map(|m| view! { <p class="muted">{m}</p> })}
+            {move || report.get().map(|v| {
+                let r = &v["report"];
+                view! {
+                    <ul>{r["observations"].as_array().cloned().unwrap_or_default().into_iter().map(|o| view! {
+                        <li>{text(&o["text"])}" "<small class="muted">{format!("{} {:.0} %", t("cam_confidence"), o["confidence"].as_f64().unwrap_or(0.0) * 100.0)}</small></li>
+                    }).collect_view()}</ul>
+                    {r["warnings"].as_array().cloned().unwrap_or_default().into_iter().map(|w| view! { <p class="note">{text(&w)}</p> }).collect_view()}
+                    <p class="muted">{format!("{}: {} · {} {}", t("cam_provider"), text(&r["provider"]), r["pictures"], t("cam_pictures"))}</p>
+                }
+            })}
+        </div>
     }
 }

@@ -17,7 +17,7 @@ pub struct TopicMetadata {
     /** Required retain flag. */
     pub retained: bool,
 }
-/// Every MQTT v1 topic (fourteen concrete topic forms).
+/// Every MQTT v1 topic (eighteen concrete topic forms).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Topic {
     Telemetry(NodeId),
@@ -35,6 +35,14 @@ pub enum Topic {
     CommandResult(NodeId),
     CommandResultAck(NodeId),
     EventsAck(NodeId),
+    /** Take or check a picture (PRD 200). */
+    CommandCamera(NodeId),
+    /** A Node announces a picture. */
+    CameraCaptured(NodeId),
+    /** The Hub's upload grant. */
+    CameraGrant(NodeId),
+    /** Camera settings, retained, with their own version. */
+    CameraConfig(NodeId),
 }
 /// Topic parse failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,14 +59,15 @@ impl Topic {
     ///
     /// These are equivalent to the normative subtree subscription for all v1
     /// Node-originated forms, while excluding every Hub-to-Node topic.
-    pub const HUB_SUBSCRIPTIONS: [&'static str; 5] = [
+    pub const HUB_SUBSCRIPTIONS: [&'static str; 6] = [
+        "rhizo/v1/nodes/+/camera/captured",
         "rhizo/v1/nodes/+/telemetry",
         "rhizo/v1/nodes/+/actuator",
         "rhizo/v1/nodes/+/events",
         "rhizo/v1/nodes/+/status",
         "rhizo/v1/nodes/+/commands/result",
     ];
-    /// The nine subscriptions a Node MUST establish, in protocol §3 order.
+    /// The twelve subscriptions a Node MUST establish, in protocol §3 order.
     ///
     /// **Exact topics, never a wildcard.** `commands/+` would also match
     /// `commands/result`, which the Node itself publishes, and MQTT 3.1.1 has
@@ -81,7 +90,7 @@ impl Topic {
     /// failure: an unreceived command is a command not executed, whereas a
     /// wildcard that silently delivered the Node its own output is a live
     /// seam in the one topic tree that carries actuation.
-    pub fn node_subscriptions(node_id: &NodeId) -> [String; 9] {
+    pub fn node_subscriptions(node_id: &NodeId) -> [String; 12] {
         [
             Self::Config(node_id.clone()).as_string(),
             Self::Policy(node_id.clone()).as_string(),
@@ -92,6 +101,9 @@ impl Topic {
             Self::CommandLight(node_id.clone()).as_string(),
             Self::CommandResultAck(node_id.clone()).as_string(),
             Self::EventsAck(node_id.clone()).as_string(),
+            Self::CommandCamera(node_id.clone()).as_string(),
+            Self::CameraGrant(node_id.clone()).as_string(),
+            Self::CameraConfig(node_id.clone()).as_string(),
         ]
     }
     /// Builds the exact wire topic.
@@ -111,6 +123,10 @@ impl Topic {
             Self::CommandResult(i) => (i, "commands/result"),
             Self::CommandResultAck(i) => (i, "commands/result/ack"),
             Self::EventsAck(i) => (i, "events/ack"),
+            Self::CommandCamera(i) => (i, "commands/camera"),
+            Self::CameraCaptured(i) => (i, "camera/captured"),
+            Self::CameraGrant(i) => (i, "camera/grant"),
+            Self::CameraConfig(i) => (i, "camera/config"),
         };
         alloc::format!("rhizo/v1/nodes/{id}/{suffix}")
     }
@@ -139,6 +155,10 @@ impl Topic {
             ["commands", "result"] => Ok(Self::CommandResult(id)),
             ["commands", "result", "ack"] => Ok(Self::CommandResultAck(id)),
             ["events", "ack"] => Ok(Self::EventsAck(id)),
+            ["commands", "camera"] => Ok(Self::CommandCamera(id)),
+            ["camera", "captured"] => Ok(Self::CameraCaptured(id)),
+            ["camera", "grant"] => Ok(Self::CameraGrant(id)),
+            ["camera", "config"] => Ok(Self::CameraConfig(id)),
             _ => Err(TopicError::UnknownSuffix),
         }
     }
@@ -158,14 +178,21 @@ impl Topic {
             | Self::CommandLight(i)
             | Self::CommandResult(i)
             | Self::CommandResultAck(i)
-            | Self::EventsAck(i) => i,
+            | Self::EventsAck(i)
+            | Self::CommandCamera(i)
+            | Self::CameraCaptured(i)
+            | Self::CameraGrant(i)
+            | Self::CameraConfig(i) => i,
         }
     }
     /// Returns required QoS and retention.
     pub const fn metadata(&self) -> TopicMetadata {
         TopicMetadata {
             qos: Qos::One,
-            retained: matches!(self, Self::Status(_) | Self::Config(_) | Self::Policy(_)),
+            retained: matches!(
+                self,
+                Self::Status(_) | Self::Config(_) | Self::Policy(_) | Self::CameraConfig(_)
+            ),
         }
     }
 }
@@ -266,7 +293,7 @@ mod tests {
         assert!(!subs.contains(&result));
     }
 
-    /// Protocol §3 "Subscriptions": exactly nine **exact** topics, and no
+    /// Protocol §3 "Subscriptions": exactly twelve **exact** topics, and no
     /// wildcard that could reach the Node's own output.
     #[test]
     fn node_subscribes_to_exactly_the_normative_topics() {
@@ -284,6 +311,9 @@ mod tests {
                 "rhizo/v1/nodes/node-01/commands/light",
                 "rhizo/v1/nodes/node-01/commands/result/ack",
                 "rhizo/v1/nodes/node-01/events/ack",
+                "rhizo/v1/nodes/node-01/commands/camera",
+                "rhizo/v1/nodes/node-01/camera/grant",
+                "rhizo/v1/nodes/node-01/camera/config",
             ]
             .map(String::from)
         );
@@ -292,6 +322,7 @@ mod tests {
             Topic::Telemetry(id.clone()),
             Topic::Actuator(id.clone()),
             Topic::Events(id.clone()),
+            Topic::CameraCaptured(id.clone()),
             Topic::Status(id),
         ] {
             assert!(
@@ -316,6 +347,7 @@ mod tests {
             Topic::Events(id.clone()),
             Topic::Status(id.clone()),
             Topic::CommandResult(id.clone()),
+            Topic::CameraCaptured(id.clone()),
         ];
         for filter in Topic::node_subscriptions(&id) {
             assert!(

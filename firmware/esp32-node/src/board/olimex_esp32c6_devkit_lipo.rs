@@ -50,7 +50,11 @@ impl BoardProfile for OlimexEsp32c6DevkitLipo {
             },
             PinPlan {
                 pump: pins.gpio1.degrade_output(),
-                lights: [pins.gpio18.degrade_output(), pins.gpio19.degrade_output()],
+                lights: [
+                    pins.gpio18.degrade_input_output(),
+                    pins.gpio19.degrade_input_output(),
+                ],
+                camera: None,
                 tank: pins.gpio20.degrade_input(),
                 leak: pins.gpio21.degrade_input(),
                 tank_high: Some(pins.gpio0.degrade_input()),
@@ -60,12 +64,12 @@ impl BoardProfile for OlimexEsp32c6DevkitLipo {
                 scl: pins.gpio7.degrade_input_output(),
             },
         )?;
-        log::info!("olimex-esp32c6-devkit-lipo: pump GPIO1 stopped and disarmed, lights off");
+        log::info!("olimex-esp32c6-devkit-lipo: pump GPIO1 stopped and disarmed, light pins wait for the provisioning");
         Ok(Board {
             contacts: built.contacts,
             soil_bus: Some(built.soil_bus),
             i2c: Some(built.i2c),
-            lights: built.lights,
+            outputs: built.outputs,
             pump: built.pump,
             sensor_rail: None,
             rs485_rail: None,

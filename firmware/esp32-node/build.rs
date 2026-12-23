@@ -12,11 +12,16 @@
 const CHIPS: &[(&str, &str)] = &[
     ("esp32c3", "riscv32imc-esp-espidf"),
     ("esp32c6", "riscv32imac-esp-espidf"),
+    // Prepared (ADR-031): every ESP32-S3 profile is reserved until an Xtensa
+    // Rust release meets MSRV 1.100.1.
+    ("esp32s3", "xtensa-esp32s3-espidf"),
 ];
 
 fn main() {
     println!("cargo::rerun-if-env-changed=MCU");
-    println!("cargo::rustc-check-cfg=cfg(rhizo_mcu, values(\"esp32c3\", \"esp32c6\"))");
+    println!(
+        "cargo::rustc-check-cfg=cfg(rhizo_mcu, values(\"esp32c3\", \"esp32c6\", \"esp32s3\"))"
+    );
     let mcu = std::env::var("MCU").unwrap_or_default();
     let target = std::env::var("TARGET").unwrap_or_default();
     match CHIPS.iter().find(|(chip, _)| *chip == mcu) {
@@ -26,7 +31,7 @@ fn main() {
         Some((_, required)) => {
             panic!("MCU={mcu} needs --target {required}, but the target is {target}");
         }
-        None => panic!("MCU={mcu:?} is not a supported chip; use esp32c3 or esp32c6"),
+        None => panic!("MCU={mcu:?} is not a supported chip; use esp32c3, esp32c6 or esp32s3"),
     }
 
     embuild::espidf::sysenv::output();

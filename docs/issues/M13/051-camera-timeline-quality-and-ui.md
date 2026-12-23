@@ -1,16 +1,16 @@
 # Issue M13-051 - Camera timeline, picture quality and UI
 
-> **Execution scope, 2026-12-23:** **OPEN, specified 2026-12-23; implemented in one pass with M13-046 to M13-053.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-23:** **DONE 2026-12-23** in software. Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 200](../../prd/200-universal-esp32-s3-node-and-node-camera.md) (F-200-16 to F-200-18, F-200-20) · **Decision:** [ADR-031](../../adr/031-modular-universal-node-and-esp32-s3.md) · **Depends on:** M13-050
 
-See the [hardware analysis](../../hardware/esp32-s3-universal-node.md) and the [protocol proposal](../../protocol/node-camera-proposal.md).
+See the [hardware analysis](../../hardware/esp32-s3-universal-node.md) and the [protocol](../../protocol/node-camera-proposal.md).
 
 ## Acceptance criteria
 
-- [ ] Plant page: latest picture, history, calendar of days with pictures, compare two, week/month/year, notes, timelapse, delete one photo, watering and light events (reuse the diary; add what is missing)
-- [ ] Quality per stored picture: dark, overexposed, blurred, view changed against the reference (hint only above a high threshold); a missed picture after its time plus grace; each with an event
-- [ ] Light context: lamp state and latest light reading stored with the picture; "light for the picture" off by default and only through the light command and the Node's limits
-- [ ] Node page: camera status, last good picture, failures, buffered pictures; master switch that stops every camera
-- [ ] Retention, storage limit, backup setting unchanged and applied to Node pictures (test)
-- [ ] en, ru, de, es texts
+- [x] Plant page: calendar strip, quality badges, lamp badge, two-step delete, comparison, timelapse, advice card
+- [x] Quality per picture (dark, overexposed, blurred, view change hint) and missed pictures, as events
+- [x] Node camera editor: picture times, time zone, size, plant regions, applied or refused settings
+- [x] Master switch in the photo settings; retention and limits apply to Node pictures
+- [x] en, ru, de, es texts
+- [ ] "Light for the picture" acted on through the light command (stored only)

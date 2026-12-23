@@ -209,6 +209,12 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 .options(annotations::preflight),
         )
         .route("/api/v1/plants/{id}/diary", get(cameras::diary))
+        .route(
+            "/api/v1/plants/{id}/vision-report",
+            get(cameras::vision_report_get)
+                .post(cameras::vision_report)
+                .options(annotations::preflight),
+        )
         .route("/api/v1/grow-lights", get(grow_lights::list))
         .route(
             "/api/v1/grow-lights/{id}",

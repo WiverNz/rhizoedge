@@ -86,6 +86,9 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     pub display: &'a mut rhizo_node_app::display::StatusDisplay,
     /// The last valid batch, for the display.
     pub last_batch: &'a mut Option<TelemetryBatch>,
+    /// The camera thread, when a camera is provisioned and runs on this image.
+    #[cfg(feature = "spi-camera")]
+    pub camera: Option<&'a crate::camera::Link>,
 }
 
 /// Why [`serve`] returned.
@@ -126,6 +129,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
             .daily_clock
             .tick(context.state, context.nvs, now_mono);
         context.lights.tick(now_mono);
+        camera_exchange(context, session, clock, connected, now_mono);
         refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
         keep_awake(context, cycle, now_mono);
@@ -302,6 +306,7 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
             .tick(context.state, context.nvs, now_mono);
         // A lease ends whether or not the Hub is reachable.
         context.lights.tick(now_mono);
+        camera_offline(context, clock, now_mono);
         refresh_display(context, false, clock.is_synced(now_mono), now_mono);
         if now_mono.saturating_sub(started) >= for_ms {
             return;
@@ -572,6 +577,27 @@ fn dispatch<N: NvsStore, P: Pump>(
                 }
             }
         }
+        // Cameras (PRD 200): handed to the camera thread, never handled here.
+        Topic::CameraConfig(_) | Topic::CommandCamera(_) | Topic::CameraGrant(_) => {
+            #[cfg(feature = "spi-camera")]
+            if let Some(link) = context.camera {
+                use rhizo_mqtt_contract::payload::{CameraCommand, CameraConfig, CameraGrant};
+                let message = match topic {
+                    Topic::CameraConfig(_) => Envelope::<CameraConfig>::from_json(payload)
+                        .ok()
+                        .map(|e| crate::camera::In::Config(e.data)),
+                    Topic::CommandCamera(_) => Envelope::<CameraCommand>::from_json(payload)
+                        .ok()
+                        .map(|e| crate::camera::In::Command(e.data)),
+                    _ => Envelope::<CameraGrant>::from_json(payload)
+                        .ok()
+                        .map(|e| crate::camera::In::Grant(e.data)),
+                };
+                if let Some(m) = message {
+                    link.send(m);
+                }
+            }
+        }
         // Never subscribed to: the Node publishes all of these. Since the
         // subscriptions became exact topics the broker cannot deliver one here
         // at all, and refusing again costs nothing.
@@ -579,6 +605,7 @@ fn dispatch<N: NvsStore, P: Pump>(
         | Topic::Actuator(_)
         | Topic::Events(_)
         | Topic::Status(_)
+        | Topic::CameraCaptured(_)
         | Topic::CommandResult(_) => {}
     }
 }
@@ -608,7 +635,16 @@ fn run_water<N: NvsStore, P: Pump>(
         context.state.boot_generation,
         command.command_id
     );
+    // Watering first: the camera takes no picture while this runs.
+    #[cfg(feature = "spi-camera")]
+    if let Some(link) = context.camera {
+        link.dose(true);
+    }
     let handled = handle_water(context.state, context.nvs, context.pump, command, &inputs);
+    #[cfg(feature = "spi-camera")]
+    if let Some(link) = context.camera {
+        link.dose(false);
+    }
     #[cfg(feature = "bench-virtual-actuator")]
     {
         log::warn!(
@@ -823,6 +859,9 @@ fn status_for<N: NvsStore, P: Pump>(
             },
             displays: context.display.capabilities(),
             actuators: actuators.clone(),
+            cameras: camera_snapshot(context)
+                .map(|(c, _)| vec![c])
+                .unwrap_or_default(),
         },
         limits: Some(rhizo_node_app::reported_limits()),
         hardware: Some(rhizo_node_app::hardware_info(
@@ -836,6 +875,9 @@ fn status_for<N: NvsStore, P: Pump>(
         commands: Some({
             let mut commands = rhizo_node_app::accepted_commands(&actuators);
             commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+            if camera_snapshot(context).is_some() {
+                commands.push("camera".to_owned());
+            }
             commands
         }),
         water_usage: rhizo_node_app::water_usage(context.state, &actuators),
@@ -849,6 +891,7 @@ fn status_for<N: NvsStore, P: Pump>(
             min_free_heap_bytes: Some(unsafe { esp_idf_sys::esp_get_minimum_free_heap_size() }),
             min_free_stack_bytes: Some(stack_never_used_bytes()),
         }),
+        cameras: camera_snapshot(context).map(|(_, s)| vec![s]),
     }
 }
 
@@ -1341,4 +1384,106 @@ pub fn settings<'a>(
 #[must_use]
 pub fn wake_cycle(state: &PersistedState, wake_reason: WakeReason) -> WakeCycle {
     WakeCycle::new(config::power_mode(state), wake_reason, 0)
+}
+
+/// The camera's manifest entry and status, when one runs.
+fn camera_snapshot<N: NvsStore, P: Pump>(
+    context: &Context<'_, N, P>,
+) -> Option<(
+    rhizo_mqtt_contract::payload::CameraCapability,
+    rhizo_mqtt_contract::payload::CameraStatus,
+)> {
+    #[cfg(feature = "spi-camera")]
+    return context.camera.and_then(crate::camera::Link::snapshot);
+    #[cfg(not(feature = "spi-camera"))]
+    {
+        let _ = context;
+        None
+    }
+}
+
+/// Lamp state for the camera's pictures.
+#[cfg(feature = "spi-camera")]
+fn camera_lights<N: NvsStore, P: Pump>(
+    context: &Context<'_, N, P>,
+) -> Vec<rhizo_mqtt_contract::payload::SensorId> {
+    (1..=rhizo_node_app::env::Peripherals::MAX_LIGHTS)
+        .filter(|c| context.lights.level(*c).is_some_and(|l| l > 0))
+        .filter_map(|c| rhizo_mqtt_contract::payload::SensorId::parse(&format!("light-{c}")).ok())
+        .collect()
+}
+
+/// Feeds the camera thread the clock, the connection and the lamps, and
+/// publishes or persists what it hands back. Never waits.
+fn camera_exchange<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    session: &mut Session,
+    clock: &HubClock,
+    connected: bool,
+    now_mono: u64,
+) {
+    #[cfg(feature = "spi-camera")]
+    {
+        let Some(link) = context.camera else {
+            return;
+        };
+        let at = ClockAt::capture(clock, now_mono);
+        link.clock(rhizo_node_app::ports::Clock::now_ms(&at));
+        link.shared
+            .connected
+            .store(connected, std::sync::atomic::Ordering::Relaxed);
+        link.send(crate::camera::In::Light(camera_lights(context), Vec::new()));
+        while let Some(out) = link.poll() {
+            match out {
+                crate::camera::Out::Publish(notice) => {
+                    if connected {
+                        let topic = Topic::CameraCaptured(context.node_id.clone());
+                        let envelope = envelope_for(
+                            context,
+                            clock,
+                            MessageKind::CameraCaptured,
+                            now_mono,
+                            *notice,
+                        );
+                        publish(session.client(), &topic, &envelope);
+                    }
+                }
+                crate::camera::Out::Ledger(ledger) => {
+                    context.state.camera_ledger = Some(ledger);
+                    if context.nvs.store(context.state).is_err() {
+                        log::warn!("camera ledger not stored");
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(not(feature = "spi-camera"))]
+    let _ = (context, session, clock, connected, now_mono);
+}
+
+/// Offline: the camera keeps its clock and persists its ledger; notices wait.
+fn camera_offline<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    clock: &HubClock,
+    now_mono: u64,
+) {
+    #[cfg(feature = "spi-camera")]
+    {
+        let Some(link) = context.camera else {
+            return;
+        };
+        let at = ClockAt::capture(clock, now_mono);
+        link.clock(rhizo_node_app::ports::Clock::now_ms(&at));
+        link.shared
+            .connected
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        while let Some(out) = link.poll() {
+            if let crate::camera::Out::Ledger(ledger) = out {
+                context.state.camera_ledger = Some(ledger);
+                let _ = context.nvs.store(context.state);
+            }
+        }
+    }
+    #[cfg(not(feature = "spi-camera"))]
+    let _ = (context, clock, now_mono);
 }

@@ -50,7 +50,19 @@ impl BoardProfile for Firebeetle2Esp32c6 {
             },
             PinPlan {
                 pump: pins.gpio2.degrade_output(),
-                lights: [pins.gpio3.degrade_output(), pins.gpio14.degrade_output()],
+                lights: [
+                    pins.gpio3.degrade_input_output(),
+                    pins.gpio14.degrade_input_output(),
+                ],
+                camera: Some(crate::board::common::CameraPins {
+                    spi2: peripherals.spi2,
+                    extra: [
+                        pins.gpio6.degrade_input_output(),
+                        pins.gpio7.degrade_input_output(),
+                    ],
+                    // sck GPIO6, mosi GPIO7, miso GPIO3 (light 1), cs GPIO14 (light 2).
+                    map: [2, 3, 0, 1],
+                }),
                 tank: pins.gpio1.degrade_input(),
                 leak: pins.gpio18.degrade_input(),
                 tank_high: Some(pins.gpio21.degrade_input()),
@@ -60,12 +72,12 @@ impl BoardProfile for Firebeetle2Esp32c6 {
                 scl: pins.gpio20.degrade_input_output(),
             },
         )?;
-        log::info!("firebeetle2-esp32c6: pump GPIO2 stopped and disarmed, lights off");
+        log::info!("firebeetle2-esp32c6: pump GPIO2 stopped and disarmed, light pins wait for the provisioning");
         Ok(Board {
             contacts: built.contacts,
             soil_bus: Some(built.soil_bus),
             i2c: Some(built.i2c),
-            lights: built.lights,
+            outputs: built.outputs,
             pump: built.pump,
             sensor_rail: None,
             rs485_rail: None,

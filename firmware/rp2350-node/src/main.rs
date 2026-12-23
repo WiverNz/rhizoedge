@@ -22,6 +22,7 @@ mod board;
 mod console;
 mod hw;
 mod node;
+mod resources;
 
 use alloc::boxed::Box;
 use core::mem::MaybeUninit;
@@ -233,13 +234,38 @@ async fn main(spawner: Spawner) {
             &[]
         };
         let board_lights = u8::try_from(board.lights.len()).unwrap_or(0);
-        match wanted.validate(soil_addresses, board_lights) {
+        let mut checked = match wanted.validate(soil_addresses, board_lights) {
             Ok(()) => wanted,
             Err(error) => {
                 log::error!("peripherals: {error}; optional peripherals disabled");
                 rhizo_node_app::env::Peripherals::default()
             }
+        };
+        // The allocator again at boot (ADR-031 §2). The camera runtime is not
+        // built for this family yet, so a provisioned camera is reported and
+        // kept off; its pins stay untouched.
+        let inputs = &state.provisioning.water_inputs;
+        if let Err(conflict) = rhizo_node_app::resources::allocate(
+            &resources::RESOURCES,
+            &rhizo_node_app::resources::wanted(
+                &checked,
+                soil_config.kind == "sen0601",
+                inputs.tank,
+                inputs.leak,
+            ),
+        ) {
+            log::error!(
+                "resources: {}; optional peripherals disabled",
+                conflict.describe()
+            );
+            checked = rhizo_node_app::env::Peripherals::default();
         }
+        if checked.camera.take().is_some() {
+            log::warn!(
+                "camera provisioned; its runtime is not built for the Pico yet, it stays off"
+            );
+        }
+        checked
     };
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
@@ -356,7 +382,7 @@ async fn main(spawner: Spawner) {
 async fn provision(state: &mut rhizo_node_app::persist::PersistedState, nvs: &mut impl NvsStore) {
     let provisioned =
         state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
-    let mut console = Console::open(state);
+    let mut console = Console::open(state).with_board(&resources::RESOURCES);
     let mut editing = false;
     log::info!("serial provisioning ready; input is not echoed; commit persists and reboots");
     let deadline = hw::monotonic_ms().saturating_add(5000);

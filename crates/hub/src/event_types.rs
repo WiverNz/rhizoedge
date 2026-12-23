@@ -318,6 +318,38 @@ pub const TYPES: &[EventType] = &[
         "rain",
     ),
     recorded("watering_resumed", "Watering resumed", "weather", "rain"),
+    // Node cameras (PRD 200): what the picture checks found.
+    recorded(
+        "camera_picture_missed",
+        "Picture missed",
+        "other",
+        "camera_warning",
+    ),
+    recorded(
+        "camera_picture_dark",
+        "Picture too dark",
+        "other",
+        "camera_warning",
+    ),
+    recorded(
+        "camera_picture_overexposed",
+        "Picture overexposed",
+        "other",
+        "camera_warning",
+    ),
+    recorded(
+        "camera_picture_blurred",
+        "Picture blurred",
+        "other",
+        "camera_warning",
+    ),
+    recorded(
+        "camera_view_changed",
+        "Camera view changed",
+        "other",
+        "camera_warning",
+    ),
+    recorded("camera_fault", "Camera fault", "other", "camera_warning"),
 ];
 
 /// The type of a stored Node event, or `None` for a kind that is not

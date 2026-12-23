@@ -78,8 +78,18 @@ pub async fn run(cli: Cli) -> Result<shutdown::Signal, MqttError> {
     let stopping = Box::pin(stop_signal(cli.duration));
     tokio::pin!(stopping);
 
+    // Camera uploads run beside the loop; their outcome comes back here, so
+    // the Node itself never waits on the network (PRD 200).
+    let (upload_tx, mut upload_rx) = tokio::sync::mpsc::channel::<(
+        rhizo_mqtt_contract::CommandId,
+        crate::camera::UploadOutcome,
+    )>(16);
+
     let signal = loop {
         tokio::select! {
+            Some((capture_id, outcome)) = upload_rx.recv() => {
+                crate::mqtt::lock(&node).camera_upload_done(capture_id, outcome);
+            }
             step = connection.step() => {
                 if let Step::Disconnected { retry_in } = step {
                     tokio::time::sleep(retry_in).await;
@@ -95,6 +105,14 @@ pub async fn run(cli: Cli) -> Result<shutdown::Signal, MqttError> {
             _ = ticker.tick() => {
                 let (publications, restarted_by_fault) = advance(&node, &mut clock);
                 connection.publish_all(&publications).await;
+                for job in crate::mqtt::lock(&node).take_camera_uploads() {
+                    let tx = upload_tx.clone();
+                    tokio::spawn(async move {
+                        let id = job.capture_id;
+                        let outcome = crate::camera::upload(job).await;
+                        let _ = tx.send((id, outcome)).await;
+                    });
+                }
                 if restarted_by_fault {
                     rebuild(&cli, &node, &mut connection);
                 }

@@ -454,7 +454,7 @@ mod tests {
         assert!(one["details"].is_null());
         assert_eq!(one["uses"], json!([]));
         let boards = one["partners"].as_array().unwrap();
-        assert_eq!(boards.len(), 5);
+        assert_eq!(boards.len(), 8);
         let tried: Vec<_> = boards.iter().filter(|b| b["verified"] == true).collect();
         assert_eq!((tried.len(), &tried[0]["id"]), (1, &json!("devkitm1")));
 

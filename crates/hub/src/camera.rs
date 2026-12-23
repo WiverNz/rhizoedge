@@ -225,6 +225,14 @@ pub struct Region {
 /// When the picture cannot be decoded.
 pub fn cut(bytes: &[u8], region: Region) -> Result<Processed, CameraError> {
     let image = image::load_from_memory(bytes).map_err(|_| CameraError::NotAPicture)?;
+    cut_image(&image, region)
+}
+
+/// Cuts a region out of a decoded picture and processes it like an upload.
+///
+/// # Errors
+/// When the region cannot be encoded.
+pub fn cut_image(image: &image::DynamicImage, region: Region) -> Result<Processed, CameraError> {
     let (iw, ih) = (f64::from(image.width()), f64::from(image.height()));
     let x = (region.x.clamp(0.0, 1.0) * iw) as u32;
     let y = (region.y.clamp(0.0, 1.0) * ih) as u32;
@@ -477,6 +485,7 @@ pub fn due(camera: &Camera, now_ms: i64) -> bool {
 pub async fn run(
     db: rhizo_storage::HubDb,
     clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    transport: Option<std::sync::Arc<dyn crate::control::transport::Transport>>,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) -> Result<(), String> {
     let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
@@ -486,7 +495,18 @@ pub async fn run(
             changed = shutdown.changed() => if changed.is_err() || *shutdown.borrow() { return Ok(()); },
             _ = ticker.tick() => {
                 let now = clock.now().timestamp_millis();
-                let cameras = match sqlx::query("SELECT * FROM cameras WHERE enabled=1").fetch_all(db.pool()).await {
+                // Node cameras take their own pictures; the Hub keeps their
+                // settings current (a daylight-saving change moves the UTC
+                // times) and notices a missed picture.
+                if let Some(t) = &transport
+                    && let Err(error) = crate::ingest::sync_all(&db, t.as_ref(), clock.now()).await
+                {
+                    tracing::warn!(%error, "camera settings not synced");
+                }
+                if let Err(error) = crate::ingest::missed(&db, clock.now()).await {
+                    tracing::warn!(%error, "missed pictures not checked");
+                }
+                let cameras = match sqlx::query("SELECT * FROM cameras WHERE enabled=1 AND provider<>'camera_node'").fetch_all(db.pool()).await {
                     Ok(rows) => rows.iter().map(Camera::from_row).collect::<Vec<_>>(),
                     Err(error) => { tracing::warn!(%error, "could not read cameras"); continue; }
                 };

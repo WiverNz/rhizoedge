@@ -36,6 +36,8 @@ e2e-faults = []
 [dependencies]
 axum = { workspace = true }
 chrono = { workspace = true }
+# Daylight-saving changes of Node camera picture times (PRD 200).
+chrono-tz = "0.10"
 clap = { workspace = true }
 figment = { workspace = true }
 # Already in the tree through axum. Streams the CSV export page by page.

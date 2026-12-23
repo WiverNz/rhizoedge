@@ -210,6 +210,13 @@ pub(super) fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
         "camera_id": row.get::<Option<String>, _>("camera_id"),
         // pending, synced or rejected; null where nothing is sent (not a plant).
         "cloud": row.get::<Option<String>, _>("cloud_state"),
+        // Automatic checks of a Node camera picture (PRD 200): flags, lamps on,
+        // and the light readings with their own times.
+        "quality": row.try_get::<Option<String>, _>("quality_flags").ok().flatten().map(|f| json!({
+            "flags": f.split(',').filter(|s| !s.is_empty()).collect::<Vec<_>>(),
+            "lights_on": row.try_get::<Option<String>, _>("quality_lights").ok().flatten().and_then(|j| serde_json::from_str::<Value>(&j).ok()),
+            "light": row.try_get::<Option<String>, _>("quality_light").ok().flatten().and_then(|j| serde_json::from_str::<Value>(&j).ok()),
+        })),
         "full": format!("/api/v1/photos/{id}/full"),
         "thumb": format!("/api/v1/photos/{id}/thumb"),
     })
@@ -217,7 +224,7 @@ pub(super) fn photo_json(row: &sqlx::sqlite::SqliteRow) -> Value {
 
 macro_rules! columns {
     () => {
-        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed,source,camera_id,(SELECT state FROM photo_sync s WHERE s.photo_id=photos.photo_id) AS cloud_state"
+        "photo_id,subject_kind,subject_id,taken_at,created_at,width,height,size_bytes,sha256,caption,cloud_allowed,source,camera_id,(SELECT state FROM photo_sync s WHERE s.photo_id=photos.photo_id) AS cloud_state,(SELECT flags FROM photo_quality q WHERE q.photo_id=photos.photo_id) AS quality_flags,(SELECT lights_on FROM photo_quality q WHERE q.photo_id=photos.photo_id) AS quality_lights,(SELECT light FROM photo_quality q WHERE q.photo_id=photos.photo_id) AS quality_light"
     };
 }
 

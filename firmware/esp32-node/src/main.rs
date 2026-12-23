@@ -30,6 +30,8 @@ use rhizo_node_app::ports::{NvsStore, Pump, Watchdog};
 #[cfg(feature = "bench-virtual-actuator")]
 mod bench;
 mod board;
+#[cfg(feature = "spi-camera")]
+mod camera;
 mod hal;
 mod net;
 mod run;
@@ -180,13 +182,59 @@ fn main() {
         } else {
             &[]
         };
-        let board_lights = u8::try_from(board.lights.len()).unwrap_or(0);
-        match wanted.validate(soil_addresses, board_lights) {
+        let board_lights = rhizo_node_app::env::Peripherals::MAX_LIGHTS;
+        let mut checked = match wanted.validate(soil_addresses, board_lights) {
             Ok(()) => wanted,
             Err(error) => {
                 log::error!("peripherals: {error}; optional peripherals disabled");
                 rhizo_node_app::env::Peripherals::default()
             }
+        };
+        // The allocator again at boot (ADR-031 §2): a stored set that no
+        // longer fits this image loses its camera first, then everything
+        // optional. Safety contacts are never dropped to make room.
+        let inputs = &state.provisioning.water_inputs;
+        let fits = |p: &rhizo_node_app::env::Peripherals| {
+            rhizo_node_app::resources::allocate(
+                &board::RESOURCES,
+                &rhizo_node_app::resources::wanted(
+                    p,
+                    soil_config.kind == "sen0601",
+                    inputs.tank,
+                    inputs.leak,
+                ),
+            )
+        };
+        if let Err(conflict) = fits(&checked) {
+            log::error!("resources: {}", conflict.describe());
+            checked.camera = None;
+            if fits(&checked).is_err() {
+                log::error!("resources: optional peripherals disabled");
+                checked = rhizo_node_app::env::Peripherals::default();
+            }
+        }
+        checked
+    };
+    let camera_wanted = peripherals.camera.is_some()
+        && rhizo_node_app::resources::allocate(
+            &board::RESOURCES,
+            &rhizo_node_app::resources::wanted(
+                &peripherals,
+                soil_config.kind == "sen0601",
+                state.provisioning.water_inputs.tank,
+                state.provisioning.water_inputs.leak,
+            ),
+        )
+        .is_ok_and(|a| a.has("camera.spi"));
+    let outputs = match (board.outputs)(if camera_wanted {
+        board::OutputUse::Camera
+    } else {
+        board::OutputUse::Lights
+    }) {
+        Ok(outputs) => outputs,
+        Err(error) => {
+            log::error!("light pins: {error}");
+            halt();
         }
     };
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
@@ -221,10 +269,18 @@ fn main() {
         None
     };
     let mut env = rhizo_node_app::env::EnvSensors::new(peripherals.clone());
-    let mut lights = rhizo_node_app::lights::LightBank::new(
-        &peripherals.lights,
-        std::mem::take(&mut board.lights),
-    );
+    let mut lights = rhizo_node_app::lights::LightBank::new(&peripherals.lights, outputs.lights);
+    #[cfg(feature = "spi-camera")]
+    let camera_link = match (outputs.camera, peripherals.camera) {
+        (Some(bus), Some(provision)) => camera::spawn(
+            bus,
+            provision,
+            state.camera_ledger.clone().unwrap_or_default(),
+        ),
+        _ => None,
+    };
+    #[cfg(not(feature = "spi-camera"))]
+    let _ = outputs.camera;
     let mut soil = match rhizo_node_app::sensors::SoilAdapters::new_shared(soil_config, bus.clone())
     {
         Ok(soil) => soil,
@@ -351,6 +407,8 @@ fn main() {
             wake: &mut wake,
             display: &mut display,
             last_batch: &mut last_batch,
+            #[cfg(feature = "spi-camera")]
+            camera: camera_link.as_ref(),
         };
         // A battery Node stops trying when its time to reach the Hub is
         // spent; a backoff must not outlast that.

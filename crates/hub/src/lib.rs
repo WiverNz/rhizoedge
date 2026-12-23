@@ -31,6 +31,9 @@ pub mod error;
 pub mod event_types;
 pub mod faults;
 pub mod grow_lights;
+pub mod ingest;
+#[cfg(test)]
+mod ingest_tests;
 pub mod lighting;
 pub mod metrics;
 pub mod mqtt;
@@ -41,4 +44,5 @@ pub mod rain;
 pub mod retention;
 pub mod state;
 pub mod supervisor;
+pub mod vision;
 pub mod watering_detector;

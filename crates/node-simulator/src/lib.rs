@@ -36,6 +36,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod buffer;
+pub mod camera;
 pub mod capabilities;
 pub mod capture;
 pub mod cli;

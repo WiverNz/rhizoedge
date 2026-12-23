@@ -129,6 +129,7 @@ pub struct Commander {
     transport: Arc<dyn Transport>,
     metrics: Metrics,
     pump_nodes: Arc<[String]>,
+    ingest: Option<Arc<crate::ingest::Ingest>>,
 }
 
 impl Commander {
@@ -146,7 +147,22 @@ impl Commander {
             transport,
             metrics,
             pump_nodes: Arc::new([]),
+            ingest: None,
         }
+    }
+
+    /// Lets Node cameras upload pictures (PRD 200). Without it every capture
+    /// notice is ignored.
+    #[must_use]
+    pub fn with_ingest(mut self, ingest: Arc<crate::ingest::Ingest>) -> Self {
+        self.ingest = Some(ingest);
+        self
+    }
+
+    /// The photo ingest state, when cameras can upload.
+    #[must_use]
+    pub fn ingest(&self) -> Option<&Arc<crate::ingest::Ingest>> {
+        self.ingest.as_ref()
     }
 
     /// Releases the pumps of these Nodes (`control.pump_nodes`). Without this

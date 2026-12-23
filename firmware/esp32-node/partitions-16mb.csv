@@ -1,0 +1,15 @@
+# ESP32-S3 boards with 16 MB of flash (FireBeetle 2 ESP32-S3 N16R8), ADR-031 §3.
+# PREPARED, NOT FLASHED. Fixed at the first USB flash.
+# Two 6 MB slots use most of the flash for what can grow: the image with the
+# camera driver, TLS and later post-quantum code. NVS and a core dump area as
+# on the 8 MB layout. The last 3.7 MB are a `spare` data partition, reserved
+# for a recovery image; nothing writes there, and pictures never go to
+# internal flash.
+# Name, Type, SubType, Offset, Size
+otadata, data, ota, 0xd000, 0x2000
+phy_init, data, phy, 0xf000, 0x1000
+ota_0, app, ota_0, 0x10000, 0x600000
+ota_1, app, ota_1, 0x610000, 0x600000
+nvs, data, nvs, 0xc10000, 0x30000
+coredump, data, coredump, 0xc40000, 0x10000
+spare, data, 0x40, 0xc50000, 0x3b0000

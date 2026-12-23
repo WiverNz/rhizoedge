@@ -1,0 +1,1 @@
+{"v":1,"kind":"camera.config","message_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6a73","node_id":"node-01","data":{"config_version":3,"camera_id":"camera-0","enabled":true,"schedule_utc_minutes":[480,1080],"frame_size":"uxga","quality":12,"vflip":false,"hmirror":false}}

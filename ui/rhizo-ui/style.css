@@ -682,6 +682,12 @@ sup.cite a { text-decoration: none; }
 .diary .event { font-size: 12px; border-left: 3px solid var(--e-lighting); padding: 4px 8px; align-self: center }
 .diary .event.watering { border-color: var(--e-automatic) }
 .diary .event.setting_changed, .diary .event.annotation { border-color: var(--muted) }
+.calendar { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px }
+.calendar .day { border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; background: var(--surface) }
+.calendar sup { color: var(--muted); margin-left: 2px }
+.plant-diary .advice { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px }
+button.danger { border-color: var(--bad, #b3261e); color: var(--bad, #b3261e) }
+label.wide input { min-width: 22em }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .compare img, .timelapse img { width: 100%; border-radius: 8px }
 .timelapse { max-width: 640px }

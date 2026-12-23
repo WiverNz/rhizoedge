@@ -7,6 +7,7 @@
 // unhandled failure (workspace lint policy, root Cargo.toml).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 extern crate alloc;
+pub mod camera;
 pub mod evaluate;
 pub mod gate;
 pub mod light;

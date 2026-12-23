@@ -75,8 +75,24 @@ async fn camera_json(
         "last_check_ok": row.get::<Option<i64>, _>("last_check_ok").map(|v| v != 0),
         "last_error": row.get::<Option<String>, _>("last_error"),
         "last_capture_at": c.last_capture_at.map(timestamp),
-        "supported": !matches!(c.provider.as_str(), "usb" | "camera_node"),
+        "supported": c.provider != "usb",
         "stores": "hub_only",
+        // Node cameras (PRD 200).
+        "component_id": row.get::<Option<String>, _>("component_id"),
+        "capture_times": row
+            .get::<Option<String>, _>("capture_minutes")
+            .and_then(|j| serde_json::from_str::<Vec<u16>>(&j).ok())
+            .map(|v| v.into_iter().map(hhmm).collect::<Vec<_>>()),
+        "timezone": row.get::<Option<String>, _>("timezone"),
+        "frame_size": row.get::<Option<String>, _>("frame_size"),
+        "quality": row.get::<Option<i64>, _>("quality"),
+        "vflip": row.get::<i64, _>("vflip") == 1,
+        "hmirror": row.get::<i64, _>("hmirror") == 1,
+        "light_for_picture": row.get::<i64, _>("light_for_picture") == 1,
+        "config_version": row.get::<i64, _>("config_version"),
+        "applied_config_version": row.get::<Option<i64>, _>("applied_config_version"),
+        "settings_applied": row.get::<Option<i64>, _>("applied_config_version") == Some(row.get::<i64, _>("config_version")),
+        "settings_refused": row.get::<Option<String>, _>("settings_refused"),
     }))
 }
 
@@ -161,6 +177,33 @@ pub struct CameraBody {
     utc_offset_minutes: i16,
     #[serde(default)]
     plants: Vec<PlantRegion>,
+    /// A Node camera: its Component on `node_id`.
+    #[serde(default)]
+    component_id: Option<String>,
+    /// Several local `HH:MM` picture times, at least 10 minutes apart; when
+    /// given it replaces `capture_time`.
+    #[serde(default)]
+    capture_times: Option<Vec<String>>,
+    /// IANA zone; decides the offset through daylight-saving changes.
+    #[serde(default)]
+    timezone: Option<String>,
+    #[serde(default)]
+    frame_size: Option<String>,
+    #[serde(default)]
+    quality: Option<u8>,
+    #[serde(default)]
+    vflip: bool,
+    #[serde(default)]
+    hmirror: bool,
+    /// Ask for a grow light during a picture, within the Node's light limits.
+    #[serde(default)]
+    light_for_picture: bool,
+}
+
+fn parse_hhmm(t: &str) -> Option<u16> {
+    let (h, m) = t.split_once(':')?;
+    let (h, m) = (h.parse::<u16>().ok()?, m.parse::<u16>().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
 }
 
 const fn yes() -> bool {
@@ -207,6 +250,51 @@ async fn store(state: &ApiState, id: &str, body: CameraBody, create: bool) -> Re
     };
     if !(-720..=840).contains(&body.utc_offset_minutes) {
         return invalid("utc_offset_minutes must be -720..=840");
+    }
+    let times: Option<Vec<u16>> = match &body.capture_times {
+        None => None,
+        Some(list) => {
+            let mut v = Vec::new();
+            for t in list {
+                match parse_hhmm(t) {
+                    Some(m) => v.push(m),
+                    None => return invalid("capture_times are HH:MM"),
+                }
+            }
+            v.sort_unstable();
+            v.dedup();
+            let s = rhizo_mqtt_contract::payload::CameraSettings {
+                enabled: true,
+                schedule_utc_minutes: match rhizo_mqtt_contract::payload::Slots::from_slice(&v) {
+                    Some(s) => s,
+                    None => return invalid("at most 48 picture times a day"),
+                },
+                ..Default::default()
+            };
+            if s.validate().is_err() {
+                return invalid("picture times must be at least 10 minutes apart");
+            }
+            Some(v)
+        }
+    };
+    if body
+        .timezone
+        .as_deref()
+        .is_some_and(|z| z.parse::<chrono_tz::Tz>().is_err())
+    {
+        return invalid("timezone is an IANA name such as Europe/Berlin");
+    }
+    if body.frame_size.as_deref().is_some_and(|f| {
+        serde_json::from_value::<rhizo_mqtt_contract::payload::FrameSize>(Value::String(f.into()))
+            .is_err()
+    }) {
+        return invalid("frame_size is qvga, vga, svga, hd, uxga, fhd, qxga or qsxga");
+    }
+    if body.quality.is_some_and(|q| !(4..=63).contains(&q)) {
+        return invalid("quality is 4 (best) to 63");
+    }
+    if body.provider == "camera_node" && (body.node_id.is_none() || body.component_id.is_none()) {
+        return invalid("a Node camera names its Node and its Component");
     }
     if body.plants.len() > 20 {
         return invalid("at most 20 plants per camera");
@@ -262,11 +350,35 @@ async fn store(state: &ApiState, id: &str, body: CameraBody, create: bool) -> Re
                 .bind(id).bind(&p.plant_id).bind(p.x).bind(p.y).bind(p.w.min(1.0 - p.x)).bind(p.h.min(1.0 - p.y))
                 .execute(&mut *tx).await?;
         }
+        sqlx::query("UPDATE cameras SET component_id=?,capture_minutes=?,timezone=?,frame_size=?,quality=?,vflip=?,hmirror=?,light_for_picture=? WHERE camera_id=?")
+            .bind(&body.component_id)
+            .bind(times.as_ref().map(|t| serde_json::to_string(t).unwrap_or_default()))
+            .bind(&body.timezone)
+            .bind(&body.frame_size)
+            .bind(body.quality.map(i64::from))
+            .bind(i64::from(body.vflip))
+            .bind(i64::from(body.hmirror))
+            .bind(i64::from(body.light_for_picture))
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(true)
     };
     match done.await {
         Ok(true) => {
+            if body.provider == "camera_node"
+                && let Err(e) = crate::ingest::sync_camera(
+                    &state.db,
+                    state.commander.transport().as_ref(),
+                    id,
+                    state.clock.now(),
+                    false,
+                )
+                .await
+            {
+                tracing::warn!(camera = id, error = %e, "camera settings not sent");
+            }
             let response = one(state, id).await;
             if create {
                 (StatusCode::CREATED, response).into_response()
@@ -352,12 +464,99 @@ fn refused(e: &CameraError) -> Response {
     error(status, code, &e.to_string())
 }
 
+/// Sends a Node camera a command. The picture arrives through the grant and
+/// upload path; the answer says only that the request went out.
+async fn node_command(
+    state: &ApiState,
+    c: &Camera,
+    action: rhizo_mqtt_contract::payload::CameraAction,
+) -> Response {
+    let row = sqlx::query("SELECT node_id, component_id FROM cameras WHERE camera_id=?")
+        .bind(&c.camera_id)
+        .fetch_one(state.db.pool())
+        .await;
+    let Ok(row) = row else {
+        return storage_error();
+    };
+    let Some(node) = row.get::<Option<String>, _>("node_id") else {
+        return invalid("this camera names no Node");
+    };
+    let node = node.as_str();
+    let Some(component) = row.get::<Option<String>, _>("component_id") else {
+        return invalid("this camera names no Component");
+    };
+    if !c.enabled
+        || !crate::ingest::cameras_enabled(&state.db)
+            .await
+            .unwrap_or(false)
+    {
+        return error(
+            StatusCode::CONFLICT,
+            "cameras_off",
+            "cameras are switched off",
+        );
+    }
+    let (Ok(node_id), Ok(camera_id)) = (
+        rhizo_mqtt_contract::NodeId::parse(node),
+        rhizo_mqtt_contract::payload::SensorId::parse(&component),
+    ) else {
+        return invalid("the Node or Component id is malformed");
+    };
+    let now = state.clock.now().timestamp_millis();
+    let command = rhizo_mqtt_contract::payload::CameraCommand {
+        command_id: rhizo_mqtt_contract::CommandId::from_uuid(uuid::Uuid::now_v7()),
+        camera_id,
+        action,
+        issued_at_ms: rhizo_mqtt_contract::UtcMillis(now),
+        expires_at_ms: rhizo_mqtt_contract::UtcMillis(now + 60_000),
+    };
+    let envelope = rhizo_mqtt_contract::Envelope {
+        v: rhizo_mqtt_contract::PROTOCOL_VERSION,
+        kind: rhizo_mqtt_contract::MessageKind::CommandCamera,
+        message_id: rhizo_mqtt_contract::MessageId::from_uuid(uuid::Uuid::now_v7()),
+        node_id: node_id.clone(),
+        boot_id: None,
+        sequence: None,
+        node_time_ms: None,
+        clock_synced: None,
+        data: &command,
+    };
+    let Ok(payload) = envelope.to_json() else {
+        return storage_error();
+    };
+    match state
+        .commander
+        .transport()
+        .publish(
+            rhizo_mqtt_contract::Topic::CommandCamera(node_id).as_string(),
+            payload.into_bytes(),
+            false,
+        )
+        .await
+    {
+        Ok(()) => (
+            StatusCode::ACCEPTED,
+            Json(json!({"camera_id": c.camera_id, "requested": true, "command_id": command.command_id.to_string()})),
+        )
+            .into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "broker_unavailable", "the broker did not take the command"),
+    }
+}
+
 /// `POST /cameras/{id}/capture`.
 pub async fn capture(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     let c = match load(&state, &id).await {
         Ok(c) => c,
         Err(r) => return r,
     };
+    if c.provider == "camera_node" {
+        return node_command(
+            &state,
+            &c,
+            rhizo_mqtt_contract::payload::CameraAction::Capture,
+        )
+        .await;
+    }
     let now = state.clock.now().timestamp_millis();
     match camera::capture_and_store(&state.db, &c, now).await {
         Ok(Ok(ids)) => {
@@ -392,6 +591,14 @@ pub async fn check(State(state): State<ApiState>, Path(id): Path<String>) -> Res
         Ok(c) => c,
         Err(r) => return r,
     };
+    if c.provider == "camera_node" {
+        return node_command(
+            &state,
+            &c,
+            rhizo_mqtt_contract::payload::CameraAction::Check,
+        )
+        .await;
+    }
     let now = state.clock.now().timestamp_millis();
     let outcome = camera::capture(&c, now).await;
     let problem = outcome.as_ref().err().map(ToString::to_string);
@@ -432,6 +639,7 @@ async fn settings_json(state: &ApiState) -> Response {
         "max_storage_mb": s.max_storage_mb,
         "in_backup": s.in_backup,
         "external_ai_allowed": s.external_ai_allowed,
+        "cameras_enabled": crate::ingest::cameras_enabled(&state.db).await.unwrap_or(true),
         "usage": {"by_source": by, "bytes": total, "percent_of_limit": total as f64 / (s.max_storage_mb as f64 * 1024.0 * 1024.0) * 100.0},
         "privacy": "pictures stay on the Hub; camera pictures are never sent anywhere; no video or sound is recorded",
     }))
@@ -454,6 +662,9 @@ pub struct SettingsBody {
     /// analysis service. Nothing uses it yet; it stays off until they agree.
     #[serde(default)]
     external_ai_allowed: bool,
+    /// The master switch for every camera; absent keeps the current one.
+    #[serde(default)]
+    cameras_enabled: Option<bool>,
 }
 
 /// `PUT /photo-settings`.
@@ -475,6 +686,26 @@ pub async fn settings_put(State(state): State<ApiState>, Json(b): Json<SettingsB
         .execute(state.db.pool()).await.is_err()
     {
         return storage_error();
+    }
+    if let Some(on) = b.cameras_enabled {
+        if sqlx::query("UPDATE photo_settings SET cameras_enabled=? WHERE singleton=1")
+            .bind(i64::from(on))
+            .execute(state.db.pool())
+            .await
+            .is_err()
+        {
+            return storage_error();
+        }
+        // Retained, so a Node that is away gets it when it returns.
+        if let Err(e) = crate::ingest::sync_all(
+            &state.db,
+            state.commander.transport().as_ref(),
+            state.clock.now(),
+        )
+        .await
+        {
+            tracing::warn!(error = %e, "camera master switch not sent to every Node");
+        }
     }
     if camera::enforce_retention(&state.db, now).await.is_err() {
         return storage_error();
@@ -561,7 +792,8 @@ pub async fn diary(
     // Settings changed through the API: the request path names the plant.
     for r in sqlx::query(
         "SELECT at, method, path FROM audit_log WHERE at>=? AND status BETWEEN 200 AND 299 AND method IN ('PUT','PATCH','POST')
-         AND (path LIKE '/api/v1/plants/' || ?2 || '/%' OR path = '/api/v1/plants/' || ?2) ORDER BY at DESC LIMIT 500",
+         AND (path LIKE '/api/v1/plants/' || ?2 || '/%' OR path = '/api/v1/plants/' || ?2)
+         AND path NOT LIKE '%/vision-report' ORDER BY at DESC LIMIT 500",
     )
     .bind(from).bind(&id).fetch_all(pool).await.unwrap_or_default()
     {
@@ -574,6 +806,36 @@ pub async fn diary(
     }
     events.sort_by(|a, b| b["at"].as_str().cmp(&a["at"].as_str()));
     Json(json!({"plant_id": id, "days": days, "photos": photos, "events": events})).into_response()
+}
+
+/// `POST /plants/{id}/vision-report`: advice from the last 14 days of
+/// pictures, made now by the local provider and kept for the day.
+pub async fn vision_report(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
+    let now = state.clock.now().timestamp_millis();
+    match crate::vision::report_for(&state.db, &id, now, 14).await {
+        Ok(Some(v)) => Json(v).into_response(),
+        Ok(None) => error(
+            StatusCode::NOT_FOUND,
+            "no_pictures",
+            "no pictures of this plant in 14 days",
+        ),
+        Err(_) => storage_error(),
+    }
+}
+
+/// `GET /plants/{id}/vision-report`: the latest stored report.
+pub async fn vision_report_get(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
+    match sqlx::query_scalar::<_, String>(
+        "SELECT report FROM vision_reports WHERE plant_id=? ORDER BY day DESC, created_at DESC LIMIT 1",
+    )
+    .bind(&id)
+    .fetch_optional(state.db.pool())
+    .await
+    {
+        Ok(Some(r)) => Json(serde_json::from_str::<Value>(&r).unwrap_or(Value::Null)).into_response(),
+        Ok(None) => error(StatusCode::NOT_FOUND, "no_report", "no report yet"),
+        Err(_) => storage_error(),
+    }
 }
 
 #[cfg(test)]

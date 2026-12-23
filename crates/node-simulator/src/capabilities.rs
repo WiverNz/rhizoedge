@@ -381,6 +381,7 @@ impl Capabilities {
                 .collect(),
             actuators: self.actuators.clone(),
             displays: Vec::new(),
+            cameras: Vec::new(),
         }
     }
 }

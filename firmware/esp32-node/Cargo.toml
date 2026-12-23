@@ -26,6 +26,10 @@ default = ["board-devkitm1"]
 # Exactly one board profile per build. Zero or two is a `compile_error!` in
 # `src/board/mod.rs` naming the available profiles (F-090-46).
 board-devkitm1 = []
+# An SPI frame-memory camera (Arducam Mega) on the board's camera group
+# (PRD 200). Opt in: it adds about 150 KB, and the ESP32-C3 slot keeps its 5 %
+# margin only without it. A camera provisioned on an image without it stays off.
+spi-camera = []
 # Explicit advisory fake measurements for M9 bare-board verification only.
 bench-sensors = []
 # Compile-time only: no actuator or peripheral GPIO construction.
@@ -44,6 +48,17 @@ board-xiao-esp32c3 = []
 board-firebeetle2-esp32c6 = []
 board-xiao-esp32c6 = []
 board-olimex-esp32c6-devkit-lipo = []
+# ESP32-S3 boards (ADR-031, PRD 200). Prepared, not buildable: the Xtensa Rust
+# toolchain has no release that meets MSRV 1.100.1 yet, so selecting one fails
+# with that explanation. Sources: src/board/xiao_esp32s3.rs,
+# src/board/firebeetle2_esp32s3.rs, src/board/resources/, partitions-8mb.csv,
+# partitions-16mb.csv, sdkconfig.defaults.esp32s3.
+board-xiao-esp32s3 = []
+board-xiao-esp32s3-sense = []
+board-firebeetle2-esp32s3 = []
+# A DVP camera through espressif/esp32-camera, ESP32-S3 only (prepared,
+# src/hal/dvp_camera.rs, not compiled).
+camera = []
 
 [dependencies]
 # By path, default features off (F-090-04). One source of truth on disk, so the

@@ -621,7 +621,83 @@ CREATE TABLE cameras (
     last_error TEXT,
     last_capture_at INTEGER,
     created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    -- A Node camera (provider camera_node, PRD 200): its Component on the Node.
+    component_id TEXT,
+    -- Picture times as local minutes, JSON array, ascending; overrides
+    -- capture_minute when set. Several a day are allowed, at least 10 min apart.
+    capture_minutes TEXT,
+    -- IANA zone, e.g. Europe/Berlin. When set it decides the UTC offset at
+    -- each daylight-saving change; utc_offset_minutes is used otherwise.
+    timezone TEXT,
+    -- The camera/config version last sent and the one the Node reports.
+    config_version INTEGER NOT NULL DEFAULT 0,
+    applied_config_version INTEGER,
+    -- UTC minutes last sent, to notice a daylight-saving change.
+    published_schedule TEXT,
+    settings_refused TEXT,
+    frame_size TEXT,
+    quality INTEGER CHECK (quality BETWEEN 4 AND 63),
+    vflip INTEGER NOT NULL DEFAULT 0 CHECK (vflip IN (0, 1)),
+    hmirror INTEGER NOT NULL DEFAULT 0 CHECK (hmirror IN (0, 1)),
+    -- Ask for a grow light during a picture, through the light command and the
+    -- Node's limits only. Off by default.
+    light_for_picture INTEGER NOT NULL DEFAULT 0 CHECK (light_for_picture IN (0, 1))
+);
+CREATE UNIQUE INDEX idx_cameras_component ON cameras(node_id, component_id) WHERE component_id IS NOT NULL;
+-- A Node camera's pictures from notice to storage (PRD 200). One row per
+-- Capture ID for ever, so a repeated notice, a lost answer or a replayed
+-- upload is recognised. The token itself is never stored: it is an HMAC of
+-- the row's fields with the Hub's key, so a repeated notice gets the same one.
+CREATE TABLE camera_captures (
+    capture_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    camera_id TEXT NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    taken_at INTEGER NOT NULL,
+    bytes INTEGER NOT NULL CHECK (bytes > 0),
+    node_sha256 TEXT,
+    stored_sha256 TEXT,
+    trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual', 'retry')),
+    lights_on TEXT,
+    light TEXT,
+    state TEXT NOT NULL CHECK (state IN ('granted', 'stored')),
+    grant_expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    stored_at INTEGER
+);
+CREATE INDEX idx_camera_captures_node ON camera_captures(node_id, created_at);
+-- Automatic checks of each stored camera picture (PRD 200 F-200-17).
+CREATE TABLE photo_quality (
+    photo_id TEXT PRIMARY KEY REFERENCES photos(photo_id) ON DELETE CASCADE,
+    capture_id TEXT,
+    mean_luma REAL NOT NULL,
+    dark_fraction REAL NOT NULL,
+    clipped_fraction REAL NOT NULL,
+    sharpness REAL NOT NULL,
+    view_change REAL,
+    -- Comma list: dark, overexposed, blurred, view_changed.
+    flags TEXT NOT NULL DEFAULT '',
+    lights_on TEXT,
+    light TEXT,
+    -- 32x24 grey copy, to compare the view with the camera's first picture.
+    signature BLOB
+) WITHOUT ROWID;
+-- Keys the Hub makes for itself. Never sent anywhere, never in an API answer.
+CREATE TABLE hub_secrets (
+    name TEXT PRIMARY KEY,
+    value BLOB NOT NULL,
+    created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+-- Advisory plant reports from a vision provider (PRD 200 F-200-19). Advice,
+-- never a diagnosis and never an action.
+CREATE TABLE vision_reports (
+    report_id TEXT PRIMARY KEY,
+    plant_id TEXT NOT NULL REFERENCES plants(plant_id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    report TEXT NOT NULL,
+    UNIQUE (plant_id, day, provider)
 );
 -- Which plants a camera sees and the part of its picture each takes, as
 -- fractions 0-1 of width and height. A picture is cut to this region before it
@@ -647,7 +723,10 @@ CREATE TABLE photo_settings (
     max_storage_mb INTEGER NOT NULL DEFAULT 2048 CHECK (max_storage_mb BETWEEN 16 AND 1048576),
     in_backup INTEGER NOT NULL DEFAULT 1 CHECK (in_backup IN (0, 1)),
     external_ai_allowed INTEGER NOT NULL DEFAULT 0 CHECK (external_ai_allowed IN (0, 1)),
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    -- The master switch: 0 stops every scheduled and manual picture of every
+    -- camera, sent to Node cameras as camera/config enabled=false.
+    cameras_enabled INTEGER NOT NULL DEFAULT 1 CHECK (cameras_enabled IN (0, 1))
 );
 -- Where a plant stands, whether rain reaches it, and the gauge that tells
 -- (PRD 190). Rain only ever postpones an automatic dose; the bounds below

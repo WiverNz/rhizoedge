@@ -154,6 +154,16 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         // property of the bytes - so that check lives in the simulator
         // (`buffer::acknowledge`), not here.
         MessageKind::EventAck => typed!(EventAck, _d => {}),
+        MessageKind::CommandCamera => typed!(CameraCommand, cmd => {
+            cmd.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }),
+        MessageKind::CameraCaptured => typed!(CameraCaptured, c => {
+            c.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }),
+        MessageKind::CameraGrant => typed!(CameraGrant, _d => {}),
+        MessageKind::CameraConfig => typed!(CameraConfig, c => {
+            c.settings.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }),
     }
     probe.kind
 }

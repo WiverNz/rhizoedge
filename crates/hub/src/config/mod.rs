@@ -143,6 +143,13 @@ cors_allowed_origins = []
 [annotations]
 detect_watering = false
 
+[ingest]
+enabled = true
+bind = "127.0.0.1:8091"
+public_url = "http://127.0.0.1:8091"
+trusted_lan = false
+per_node_per_minute = 6
+
 [retention]
 raw_days = 30
 minute_days = 365
@@ -183,6 +190,8 @@ pub struct HubConfig {
     pub api: ApiConfig,
     /// Timeline annotations.
     pub annotations: AnnotationsConfig,
+    /// The photo ingest listener for Node cameras (PRD 200).
+    pub ingest: IngestConfig,
     /// How long telemetry is kept. Not a Node setting.
     pub retention: RetentionConfig,
     /// Logging.
@@ -287,6 +296,25 @@ pub struct ApiConfig {
     /// Exact origins allowed to use the browser API. Wildcards are forbidden.
     #[serde(default)]
     pub cors_allowed_origins: Vec<String>,
+}
+
+/// The separate listener that takes camera pictures from Nodes (PRD 200,
+/// ADR-031 §6). It serves one upload route and nothing of the admin API.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct IngestConfig {
+    /// Off: no listener, and every capture notice is refused.
+    pub enabled: bool,
+    /// Address to bind. Loopback unless `trusted_lan`.
+    pub bind: SocketAddr,
+    /// The address Nodes use, as written into each grant.
+    pub public_url: String,
+    /// The owner states that the network is a trusted bench. Required for a
+    /// non-loopback `bind` and for plain `http://`; the Hub then reports the
+    /// setup as not ready for use (no TLS yet).
+    pub trusted_lan: bool,
+    /// Uploads per Node per minute.
+    pub per_node_per_minute: u32,
 }
 
 /// How long telemetry is kept, and when to keep less of it.
@@ -745,6 +773,28 @@ fn validate(c: &HubConfig) -> Result<(), ConfigError> {
         return Err(ConfigError::invalid(
             "api.cors_allowed_origins",
             "wildcard origins are not permitted",
+        ));
+    }
+
+    if !c.ingest.bind.ip().is_loopback() && !c.ingest.trusted_lan {
+        return Err(ConfigError::invalid(
+            "ingest.bind",
+            "a non-loopback address needs ingest.trusted_lan = true: pictures travel as plain HTTP until TLS exists (ADR-031)",
+        ));
+    }
+    match c.ingest.public_url.strip_prefix("http://") {
+        Some(rest) if !rest.is_empty() && !rest.contains('@') => {}
+        _ => {
+            return Err(ConfigError::invalid(
+                "ingest.public_url",
+                "must be http://host:port; https is not built yet",
+            ));
+        }
+    }
+    if !(1..=60).contains(&c.ingest.per_node_per_minute) {
+        return Err(ConfigError::invalid(
+            "ingest.per_node_per_minute",
+            "must be between 1 and 60",
         ));
     }
 

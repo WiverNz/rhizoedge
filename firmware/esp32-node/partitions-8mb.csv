@@ -1,0 +1,14 @@
+# ESP32-S3 boards with 8 MB of flash (XIAO ESP32-S3 and Sense), ADR-031 §3.
+# PREPARED, NOT FLASHED. Fixed at the first USB flash: no slot may move or
+# shrink later, because a partition table cannot be updated over the air.
+# Two 3.5 MB slots: the camera image is expected near 2 MB, which leaves the
+# same kind of margin the 4 MB boards keep, plus room for TLS (M14-011).
+# NVS as on the other boards; a core dump area for field diagnosis; the rest
+# (about 700 KB) is deliberately unassigned. Pictures never go to internal flash.
+# Name, Type, SubType, Offset, Size
+otadata, data, ota, 0xd000, 0x2000
+phy_init, data, phy, 0xf000, 0x1000
+ota_0, app, ota_0, 0x10000, 0x380000
+ota_1, app, ota_1, 0x390000, 0x380000
+nvs, data, nvs, 0x710000, 0x30000
+coredump, data, coredump, 0x740000, 0x10000

@@ -21,16 +21,20 @@ that the implementation must confirm: an ESP32-S3 with octal PSRAM (R8)
 reserves GPIO33 to GPIO37 for it; GPIO19 and GPIO20 are USB D- and D+;
 GPIO0, GPIO3, GPIO45 and GPIO46 are strapping pins.
 
-## 1. Existing support (checked 2026-12-23)
+## 1. Support in this tree (2026-12-23)
+
+Before this work none of the three boards had a profile, a chip entry or a
+catalog entry. Now, **prepared and not compiled** (the Xtensa compiler is
+blocked, ADR-031 §11.1):
 
 | Item | XIAO ESP32-S3 | XIAO ESP32-S3 Sense | FireBeetle 2 ESP32-S3 (DFR0975) |
 |---|---|---|---|
-| Firmware profile | none | none | none |
-| Chip in `build.rs` | ESP32-S3 not in the chip table | same | same |
-| Hardware Catalog (`docs/hardware/catalog.json`) | none | none | none |
-| Bench Wiring part | not checked here; Bench Wiring is being extended separately and is **not changed by this work** | same | same |
-| Hub camera provider | `esp32_s3` exists as a pull of a local URL; no firmware for it | same | same |
-| Docs | ADR-007 fallback, ADR-029 §8a, PRD 180, M13-038 | same | none |
+| Firmware profile | `board/xiao_esp32s3.rs` | same file, feature `board-xiao-esp32s3-sense` | `board/firebeetle2_esp32s3.rs` |
+| Resource table (host-tested) | `board/resources/xiao_esp32s3.rs` | `.../xiao_esp32s3_sense.rs` | `.../firebeetle2_esp32s3.rs` |
+| Chip, sdkconfig, partitions | `build.rs`, `sdkconfig.defaults.esp32s3`, `partitions-8mb.csv` | same | same, `partitions-16mb.csv` |
+| Hardware Catalog | `planned` | `planned`, with the camera board | `planned` |
+| Camera | none | DVP backend mapping written (`hal/dvp_camera.rs`), not code | same |
+| Bench Wiring | not changed by this work (drawn separately) | same | same |
 
 ## 2. The boards
 
@@ -116,20 +120,27 @@ GPIOs left after camera, PSRAM (33-37) and USB (19/20): 3, 9 to 18, 21
 (LED), 38, 43, 44, 47 (button). Which of them are on the header must be read
 from the schematic in the implementation.
 
-### Proposed pin plan (to confirm on the schematic)
+### Pin plan, recalculated 2026-12-23 (to confirm on the V1.3 schematic)
+
+The first draft put RS485 on GPIO17/16 and contacts on GPIO15/9: those are
+the GDI connector's SPI clock, MISO, MOSI and SD chip select. The microSD
+slot exists only on a GDI display board, and the GDI connector also uses
+GPIO3, 4, 7, 12, 13, 18, 21 and 38. The plan now:
 
 | GPIO | Role | Notes |
 |---|---|---|
-| 12 | pump pulses | 10 kΩ pull-down |
-| 13 / 14 | light 1 / light 2 | 10 kΩ pull-downs |
-| 1 / 2 | I2C SDA / SCL, shared with the camera SCCB | address table below |
-| 17 / 16 | UART1 TX / RX to the DFR0845 | |
-| 9 / 38 / 15 | tank minimum / leak / tank high contacts | internal pull-ups |
-| 10, 11, 18 | spare; with the camera off, GPIO 4-8 and 39-42 are also free as an alternative contact group | |
+| 14 | pump pulses | 10 kΩ pull-down; not on GDI or camera |
+| 10 / 11 | light 1 / light 2 | 10 kΩ pull-downs |
+| 12 / 13 / 18 | tank / leak / tank-high contacts | GDI pins: no GDI display with them |
+| 1 / 2 | I2C, shared with the camera SCCB and the AXP313A | addresses below |
+| 43 / 44 | UART1 TX / RX to the DFR0845 | ROM log on 43 at reset |
 
-With the camera off, the camera group's pins are not built and may be used
-by an alternative group the profile declares. The pump and light pins never
-change.
+**No configuration has microSD, RS485 and every safety contact at once on
+this board.** The only pins outside the GDI connector and the camera are 10,
+11, 14, 43, 44, the user LED (21, itself a GDI pin), the button (47) and
+GPIO0. GPIO0 pulled to ground at reset enters download mode, and the button
+on 47 pressed would read as "water present": neither may carry a safety
+contact. The allocator therefore refuses SD together with the contacts.
 
 ### Shared I2C addresses on the DFR0975
 
@@ -138,7 +149,7 @@ change.
 | 0x10 | VEML7700 |
 | 0x1D | SEN0575 |
 | 0x30 | OV2640 (SCCB) |
-| 0x34 or 0x36 | AXP313A (to read from the DFRobot library; not stated on the wiki) |
+| 0x36 | AXP313A (DFRobot_AXP313A library default) |
 | 0x3C | GC2145 (SCCB) and the SH1106 OLED: **conflict**, the OLED is refused with a GC2145 |
 | 0x40-0x45 | INA260 |
 | 0x44 | SHT45 (also an INA260 option: the allocator refuses the pair) |
@@ -190,6 +201,16 @@ their peaks never add. A battery Node with the XIAO Sense loses about 3 mA
 in sleep to the expansion board; that is about 72 mAh a day, documented for
 the owner, not hidden.
 
+### Power states of a camera
+
+Deinitialising the driver does not make the camera's current zero. What each
+board can do: XIAO Sense, no camera supply switch on a GPIO, so after deinit
+the sensor still draws its standby current (not measured; M13-054); DFR0975
+V1.1, the AXP313A cuts the camera rails; V1.2, separate supplies whose control
+is not documented in text (M13-055); Arducam Mega, its low-power register;
+Mini 2MP Plus, the sensor's power-down bit. A camera that is not provisioned
+is never initialised.
+
 ### Power saving
 
 - Always-on Node: the camera task sleeps; the camera is off between
@@ -214,8 +235,11 @@ the owner, not hidden.
 | SH1106 OLED (0x3C) | yes (bus apart from the camera) | yes | not with a GC2145 |
 | Microphone | never enabled | never enabled | none |
 
-The XIAO Sense is just enough. If the owner needs SD and every contact, the
-DFR0975 is the better universal board. Other ESP32-S3 boards with a camera
+The XIAO Sense is just enough without SD. No board offers SD with every
+safety contact: on the XIAO Sense the card takes the leak and high-level
+contact pins, and on the DFR0975 the card needs a GDI display board whose
+pins the contacts use. Offline pictures are therefore dropped and counted as
+missed on every board until a board with spare pins is chosen. Other ESP32-S3 boards with a camera
 and PSRAM worth a look, not analysed here: Espressif ESP32-S3-EYE (end of
 life per Espressif), Freenove ESP32-S3-WROOM CAM. None is proposed for
 purchase.
@@ -226,14 +250,41 @@ These are provisioning examples on one image, not firmware variants or
 products. Bench Wiring diagrams for them are drawn separately in the Bench
 Wiring repository and are not part of this work.
 
-| Example | Components | XIAO Sense | DFR0975 |
-|---|---|---|---|
-| Minimal | soil probe | yes | yes |
-| Watering | soil probe, pump, tank minimum, leak | yes | yes |
-| Indoor | Watering + two lights, VEML7700, camera | yes | yes |
-| Outdoor | Watering + SEN0575, SHT45, VEML7700 | yes | yes |
-| Full | everything in section 6 that fits | no SD, no OLED conflict | everything but the OLED with a GC2145 |
+The allocator's verdict on every board, from
+`firmware/node-app/tests/board_resources.rs` (Indoor and Full take the
+board's camera: Arducam Mega on SPI, DVP on the ESP32-S3 Sense and DFR0975;
+Full adds the tank-high contact, INA260 and the OLED at 0x3C):
 
-The implementation adds each example as a `provision` script in
-`docs/hardware/examples/` and a host test that runs the allocator on it for
-each profile.
+| Board | Minimal | Watering | Indoor | Outdoor | Full |
+|---|---|---|---|---|---|
+| ESP32-C3-DevKitM-1 | ok | ok | camera refused (needs the light pins) | ok | no high-level contact pin |
+| FireBeetle 2 ESP32-C6 | ok | ok | camera refused (light pins) | ok | camera refused |
+| XIAO ESP32-C6, Olimex C6 | ok | ok | no camera group | ok | no camera group |
+| XIAO ESP32-S3 | ok | ok | no camera | ok | no camera |
+| XIAO ESP32-S3 Sense | ok | ok | ok | ok | ok |
+| FireBeetle 2 ESP32-S3 | ok | ok | ok | ok | OLED refused (camera at 0x3C) |
+| Pico 2 W | ok | ok | ok | ok | ok |
+
+Indoor without lights works on the C3 and the FireBeetle C6: the camera
+replaces the lights, which is the owner's choice at provisioning.
+
+## 8. SPI frame-memory cameras on the existing boards
+
+An SPI camera module (Arducam Mega) needs four pins (clock, MOSI, MISO, chip
+select) and an SPI host, and no frame RAM: the JPEG stays in the module and
+is read in 1 KB chunks.
+
+| Board | Camera pins | Gives up |
+|---|---|---|
+| ESP32-C3-DevKitM-1 | SCK 4, MOSI 10, MISO 9 (BOOT button pull-up), CS 8 (RGB LED data, held high) | both light channels |
+| FireBeetle 2 ESP32-C6 | SCK 6, MOSI 7 (free), MISO 3, CS 14 | both light channels |
+| XIAO ESP32-C6, Olimex C6 | would need the high-level contact pin, built at boot with the pump interlocks | not offered |
+| Pico 2 W | SPI0 on GP18-21, free | nothing |
+
+Image size on the 4 MB ESP32 boards: the camera adds about 150 KB; built with
+`opt-level = "z"` the C3 image leaves 7.3 % of its slot and the FireBeetle C6
+5.1 % (the rule is 5 %). The Pico image runs the allocator and provisioning;
+its camera runtime (second core) is the next step.
+
+Not assumed compatible without a check on the module: Arducam Mini 2MP Plus
+variants and generic OV2640 SPI modules.

@@ -1,0 +1,223 @@
+//! Every real board's resource table, checked on the host (ADR-031 §2,
+//! PRD 200 F-200-05): the pump shares nothing, and the five example
+//! configurations come out as the hardware analysis says.
+#![allow(clippy::unwrap_used, missing_docs)]
+
+use rhizo_node_app::resources::{BoardResources, CameraKind, Conflict, Unit, Wanted, allocate};
+
+macro_rules! table {
+    ($m:ident, $path:literal) => {
+        mod $m {
+            include!($path);
+        }
+    };
+}
+table!(devkitm1, "../../esp32-node/src/board/resources/devkitm1.rs");
+table!(
+    firebeetle2_esp32c6,
+    "../../esp32-node/src/board/resources/firebeetle2_esp32c6.rs"
+);
+table!(
+    xiao_esp32c6,
+    "../../esp32-node/src/board/resources/xiao_esp32c6.rs"
+);
+table!(
+    olimex,
+    "../../esp32-node/src/board/resources/olimex_esp32c6_devkit_lipo.rs"
+);
+table!(
+    xiao_esp32s3,
+    "../../esp32-node/src/board/resources/xiao_esp32s3.rs"
+);
+table!(
+    xiao_esp32s3_sense,
+    "../../esp32-node/src/board/resources/xiao_esp32s3_sense.rs"
+);
+table!(
+    firebeetle2_esp32s3,
+    "../../esp32-node/src/board/resources/firebeetle2_esp32s3.rs"
+);
+table!(pico2w, "../../rp2350-node/src/resources.rs");
+
+fn boards() -> [(&'static BoardResources, Option<CameraKind>); 8] {
+    [
+        (&devkitm1::RESOURCES, Some(CameraKind::ArducamMega)),
+        (
+            &firebeetle2_esp32c6::RESOURCES,
+            Some(CameraKind::ArducamMega),
+        ),
+        (&xiao_esp32c6::RESOURCES, Some(CameraKind::ArducamMega)),
+        (&olimex::RESOURCES, Some(CameraKind::ArducamMega)),
+        (&xiao_esp32s3::RESOURCES, None),
+        (&xiao_esp32s3_sense::RESOURCES, Some(CameraKind::Dvp)),
+        (&firebeetle2_esp32s3::RESOURCES, Some(CameraKind::Dvp)),
+        (&pico2w::RESOURCES, Some(CameraKind::ArducamMega)),
+    ]
+}
+
+#[test]
+fn the_pump_pin_belongs_to_the_pump_alone() {
+    for (b, _) in boards() {
+        let pump = b.always.iter().find(|g| g.name == "pump").unwrap();
+        let Unit::Pin(pin) = pump.units[0] else {
+            panic!("{}: pump first", b.board)
+        };
+        for g in b
+            .always
+            .iter()
+            .chain(b.optional)
+            .filter(|g| g.name != "pump")
+        {
+            assert!(
+                !g.units.contains(&Unit::Pin(pin)),
+                "{}: {} uses the pump pin",
+                b.board,
+                g.name
+            );
+        }
+    }
+}
+
+fn minimal() -> Wanted {
+    Wanted {
+        rs485: true,
+        ..Wanted::default()
+    }
+}
+fn watering() -> Wanted {
+    Wanted {
+        tank: true,
+        leak: true,
+        ..minimal()
+    }
+}
+fn indoor(camera: Option<CameraKind>) -> Wanted {
+    Wanted {
+        lights: vec![1, 2],
+        i2c: vec![("veml7700", 0x10)],
+        camera: camera.or(Some(CameraKind::ArducamMega)),
+        ..watering()
+    }
+}
+fn outdoor() -> Wanted {
+    Wanted {
+        i2c: vec![("sen0575", 0x1D), ("sht45", 0x44), ("veml7700", 0x10)],
+        ..watering()
+    }
+}
+fn full(camera: Option<CameraKind>) -> Wanted {
+    Wanted {
+        tank_high: true,
+        i2c: vec![
+            ("sen0575", 0x1D),
+            ("sht45", 0x44),
+            ("veml7700", 0x10),
+            ("ina260", 0x40),
+            ("oled", 0x3C),
+        ],
+        ..indoor(camera)
+    }
+}
+
+fn verdict(b: &BoardResources, w: &Wanted) -> String {
+    match allocate(b, w) {
+        Ok(_) => "ok".into(),
+        Err(Conflict::Missing { group, .. }) => format!("no {group}"),
+        Err(c) => format!("refused {}", c.refused()),
+    }
+}
+
+/// The examples in docs/hardware/esp32-s3-universal-node.md §7, per board.
+#[test]
+fn the_five_examples_on_every_board() {
+    let expected: [(&str, [&str; 5]); 8] = [
+        (
+            "devkitm1",
+            [
+                "ok",
+                "ok",
+                "refused arducam-mega",
+                "ok",
+                "no contact.tank_high",
+            ],
+        ),
+        (
+            "firebeetle2-esp32c6",
+            [
+                "ok",
+                "ok",
+                "refused arducam-mega",
+                "ok",
+                "refused arducam-mega",
+            ],
+        ),
+        (
+            "xiao-esp32c6",
+            ["ok", "ok", "no camera.spi", "ok", "no camera.spi"],
+        ),
+        (
+            "olimex-esp32c6-devkit-lipo",
+            ["ok", "ok", "no camera.spi", "ok", "no camera.spi"],
+        ),
+        (
+            "xiao-esp32s3",
+            ["ok", "ok", "no camera.spi", "ok", "no camera.spi"],
+        ),
+        ("xiao-esp32s3-sense", ["ok", "ok", "ok", "ok", "ok"]),
+        (
+            "firebeetle2-esp32s3",
+            ["ok", "ok", "ok", "ok", "refused oled"],
+        ),
+        ("board-pico2w", ["ok", "ok", "ok", "ok", "ok"]),
+    ];
+    for ((b, cam), (name, want)) in boards().into_iter().zip(expected) {
+        assert_eq!(b.board, name);
+        let got = [
+            verdict(b, &minimal()),
+            verdict(b, &watering()),
+            verdict(b, &indoor(cam)),
+            verdict(b, &outdoor()),
+            verdict(b, &full(cam)),
+        ];
+        assert_eq!(got, want.map(String::from), "{name}");
+    }
+}
+
+/// Safety contacts are never dropped to make room: the camera or the card is
+/// refused instead.
+#[test]
+fn a_card_or_camera_never_pushes_out_a_safety_contact() {
+    let sense = &xiao_esp32s3_sense::RESOURCES;
+    let mut w = full(Some(CameraKind::Dvp));
+    w.i2c.retain(|(n, _)| *n != "oled");
+    assert!(allocate(sense, &w).is_ok());
+    // The XIAO's camera runs on its own SCCB bus, so its OLED is fine; on the
+    // FireBeetle the camera shares the sensors' bus and the OLED's 0x3C.
+    assert!(allocate(sense, &full(Some(CameraKind::Dvp))).is_ok());
+    let leak_only = Wanted {
+        leak: true,
+        ..Wanted::default()
+    };
+    // An SD group exists on these boards; claiming it with the contacts fails.
+    for b in [sense, &firebeetle2_esp32s3::RESOURCES] {
+        let sd = b.optional.iter().find(|g| g.name == "sd").unwrap();
+        let leak = b
+            .optional
+            .iter()
+            .find(|g| g.name == "contact.leak")
+            .unwrap();
+        let tank_high = b
+            .optional
+            .iter()
+            .find(|g| g.name == "contact.tank_high")
+            .unwrap();
+        let overlaps =
+            |g: &rhizo_node_app::resources::Group| g.units.iter().any(|u| sd.units.contains(u));
+        assert!(
+            overlaps(leak) || overlaps(tank_high),
+            "{}: the card's pins",
+            b.board
+        );
+        assert!(allocate(b, &leak_only).is_ok());
+    }
+}
