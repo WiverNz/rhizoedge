@@ -1,6 +1,6 @@
 # Issue M14-012 - Add API accounts, roles and protected actions
 
-> **Execution scope, 2026-12-22:** **DEFERRED. Required before external access.** Does not gate the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-22:** **DEFERRED. Required before external access.** Does not gate the first supervised watering. **Required before any public release** ([ROADMAP](../../../ROADMAP.md#before-any-public-release-2026-12-23)). See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M14 · **PRD:** [PRD 140](../../prd/140-field-readiness.md) · **Depends on:** M13-024, M14-006
 

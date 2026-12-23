@@ -193,12 +193,34 @@ accepted.
 | Switch a Component off for a while | M13-032 | Done 2026-12-23 for sensors |
 | Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud. The local bench runs its own Cloud ([local development](docs/testing/local-development.md#the-local-bench-with-its-cloud)) |
 | Cryptography and post-quantum readiness | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md) | Done 2026-12-23: hybrid TLS 1.3 to the Cloud, measured in real handshakes, a switch to refuse the classical fallback, plain HTTP only on an explicitly trusted bench, token on every Cloud route, advisories fixed, `cargo audit` in CI. Firmware signatures Ed25519 + SLH-DSA with downgrade, key and performance tests in M13-025. **MQTT TLS (M14-011) is mandatory before any use outside the trusted local bench** |
-| Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | **Required before any public release.** The prototype sends plant photos without asking |
+| Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | **Required [before any public release](#before-any-public-release-2026-12-23).** The prototype sends plant photos without asking |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
-| Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use |
+| Signed updates for one Node | M13-025, M13-027, M13-028 | Early once several Nodes are in use, and [before any public release](#before-any-public-release-2026-12-23) |
 | Limits against a Node kept asleep | M14-016 | Done 2026-12-22 in code and with simulated Nodes. The ESP32-C3 runs it, sleep not tried there |
-| TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside |
-| Staged rollout, Hub update, Secure Boot, several Hubs | M13-029, M13-030, M14-014, M14-015 | Later |
+| TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside, and [before any public release](#before-any-public-release-2026-12-23) |
+| Staged rollout, Hub update, several Hubs | M13-029, M13-030, M14-015 | Later |
+| Secure Boot and flash encryption | M14-014 | [Before any public release](#before-any-public-release-2026-12-23) |
+
+### Before any public release (2026-12-23)
+
+The owner's prototype runs on a trusted local bench and may skip these. **A
+public release needs every row done**, or the row's limit removed with a
+recorded decision. Nothing here gates the first supervised watering.
+
+| Condition | Issue or record | Limit today |
+|---|---|---|
+| Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | Plant photos go to the Cloud without asking |
+| MQTT over TLS with Node certificates | [M14-011](docs/issues/M14/011-add-broker-tls-and-node-certificates.md) | The broker takes plain MQTT; anyone on the network can read and send |
+| Accounts and protected actions in the Hub API and UI | [M14-012](docs/issues/M14/012-add-api-accounts-and-protected-actions.md) | No login; whoever reaches the Hub can configure Nodes |
+| Separate broker accounts and limits | [M14-013](docs/issues/M14/013-separate-broker-accounts-and-limits.md) | Accounts and topic rights are shared more widely than needed |
+| Secure Boot and flash encryption on Nodes | [M14-014](docs/issues/M14/014-enable-secure-boot.md) | Physical access reads the Wi-Fi and MQTT secrets and can flash any image. Secure Boot stays classical even then ([ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md) §6) |
+| Every update path signed with Ed25519 and SLH-DSA, with the downgrade, key and performance tests | [M13-025](docs/issues/M13/025-add-firmware-registry-and-signing.md), and [M13-027](docs/issues/M13/027-implement-esp32-ota.md) / [M13-028](docs/issues/M13/028-implement-rp2350-ota.md) if updates go over the network | Images are unsigned; updates only by USB |
+| Cloud over HTTPS only, post-quantum key exchange required | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md) §2, §3 | The bench sets `cloud.plain_http_on_local_network`; a release sets it off and `cloud.require_post_quantum` on |
+| Generated secrets everywhere | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md), [local bench](docs/operations/local-bench.md) | The base Compose file still falls back to the PostgreSQL password `rhizo`; only the bench generates it |
+| Remaining dependency advisories fixed or accepted again | [ADR-028, Remaining advisories](docs/adr/028-cryptography-and-post-quantum-readiness.md#remaining-advisories-2026-12-23) | `heapless` 0.8 in the ESP32 image and others, each with its end condition |
+| Hub data at rest protected | [ADR-028, Not now](docs/adr/028-cryptography-and-post-quantum-readiness.md#not-now) | The Hub database is not encrypted; the host disk must be |
+| Pause counted from every watering | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Needed already before automatic watering of a real plant |
+| Unattended operation approved | [Prototype exit criteria](#prototype-exit-criteria) | "Prototype tested" is not "production validated"; the existing pump and light limits stay as they are |
 
 ### Hardware preparation before delivery (2026-12-22)
 
