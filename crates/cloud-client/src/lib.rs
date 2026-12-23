@@ -4,7 +4,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use reqwest::{Client, StatusCode, Url};
+pub use reqwest::Url;
+use reqwest::{Client, StatusCode};
 use rhizo_telemetry::{Classify, FailureKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -52,6 +53,10 @@ pub enum CloudError {
     Server { status: u16 },
     #[error("cloud rejected the batch envelope with {status}")]
     BadRequest { status: u16 },
+    /// The token is missing or wrong. Fixing it is a configuration step, so
+    /// nothing is set aside meanwhile: the data waits and is retried.
+    #[error("cloud refused the token ({status})")]
+    Unauthorized { status: u16 },
     #[error("cloud rate limited the Hub")]
     RateLimited { retry_after: Option<Duration> },
     #[error("invalid cloud value: {0}")]
@@ -61,9 +66,10 @@ pub enum CloudError {
 impl Classify for CloudError {
     fn classify(&self) -> FailureKind {
         match self {
-            Self::Transport(_) | Self::Server { .. } | Self::RateLimited { .. } => {
-                FailureKind::Transient
-            }
+            Self::Transport(_)
+            | Self::Server { .. }
+            | Self::RateLimited { .. }
+            | Self::Unauthorized { .. } => FailureKind::Transient,
             Self::BadRequest { .. } | Self::Invalid(_) => FailureKind::Permanent,
         }
     }
@@ -75,7 +81,8 @@ pub struct CloudClient {
     base: Url,
     http: Client,
     hub_id: String,
-    /// Sent only with photos, and only where [`private_ok`] allows.
+    /// Sent with every request; [`CloudClient::new`] refuses an address where
+    /// it could travel in clear text across the internet.
     token: Option<String>,
 }
 
@@ -122,7 +129,18 @@ impl CloudClient {
         timeout: Duration,
     ) -> Result<Self, CloudError> {
         let base = Url::parse(base).map_err(|e| CloudError::Invalid(e.to_string()))?;
-        let http = Client::builder().timeout(timeout).build()?;
+        // History, photos and the token are private: never in clear text across
+        // the internet (ADR-028).
+        if !private_ok(&base) {
+            return Err(CloudError::Invalid(
+                "the Cloud is reached over HTTPS, or HTTP inside the local network".into(),
+            ));
+        }
+        // TLS 1.3 only, with the hybrid post-quantum key exchange preferred.
+        let http = Client::builder()
+            .timeout(timeout)
+            .tls_version_min(reqwest::tls::Version::TLS_1_3)
+            .build()?;
         Ok(Self {
             base,
             http,
@@ -184,7 +202,10 @@ impl CloudClient {
             .base
             .join(&format!("api/v1/hubs/{}/events", self.hub_id))
             .map_err(|e| CloudError::Invalid(e.to_string()))?;
-        let response = self.http.post(url).json(&Batch { events }).send().await?;
+        let response = self
+            .authorised(self.http.post(url).json(&Batch { events }))
+            .send()
+            .await?;
         let status = response.status();
         if status == StatusCode::TOO_MANY_REQUESTS {
             let retry_after = response
@@ -205,6 +226,11 @@ impl CloudClient {
                 status: status.as_u16(),
             });
         }
+        if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+            return Err(CloudError::Unauthorized {
+                status: status.as_u16(),
+            });
+        }
         if status.is_client_error() {
             return Err(CloudError::BadRequest {
                 status: status.as_u16(),
@@ -222,6 +248,11 @@ async fn check(response: reqwest::Response) -> Result<(), CloudError> {
     }
     if status.is_server_error() {
         return Err(CloudError::Server {
+            status: status.as_u16(),
+        });
+    }
+    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+        return Err(CloudError::Unauthorized {
             status: status.as_u16(),
         });
     }
@@ -284,6 +315,31 @@ mod tests {
         }
     }
     #[test]
+    fn the_hybrid_post_quantum_key_exchange_is_offered_first() {
+        let first = rustls::crypto::aws_lc_rs::DEFAULT_KX_GROUPS[0].name();
+        assert_eq!(first, rustls::NamedGroup::X25519MLKEM768);
+        assert!(
+            CloudClient::new(
+                "http://cloud.example.org/",
+                "hub-01",
+                Duration::from_secs(1)
+            )
+            .is_err()
+        );
+        assert!(
+            CloudClient::new(
+                "https://cloud.example.org/",
+                "hub-01",
+                Duration::from_secs(1)
+            )
+            .is_ok()
+        );
+        assert!(
+            CloudClient::new("http://cloud-api:8081/", "hub-01", Duration::from_secs(1)).is_ok()
+        );
+    }
+
+    #[test]
     fn photos_never_cross_the_internet_unencrypted() {
         let ok = |u: &str| private_ok(&Url::parse(u).unwrap());
         assert!(ok("https://cloud.example.org/"));
@@ -309,6 +365,11 @@ mod tests {
             }
             .classify(),
             FailureKind::Transient
+        );
+        assert_eq!(
+            CloudError::Unauthorized { status: 401 }.classify(),
+            FailureKind::Transient,
+            "a wrong token never sets history aside"
         );
         assert_eq!(
             CloudError::BadRequest { status: 400 }.classify(),

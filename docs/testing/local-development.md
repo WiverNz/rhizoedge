@@ -104,38 +104,19 @@ curl -s localhost:8080/metrics | grep -E 'nodes_online|pending_cloud_events'
 ### The local bench with its Cloud
 
 The bench Hub that serves a real Node runs with its own Rhizo Cloud on the same
-computer ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)). Once:
+computer. Start, stop, update, back up and restore it with
+[the bench runbook](../operations/local-bench.md); in short:
 
 ```bash
-python scripts/cloud_token.py      # random token in local/secrets/cloud.env, never printed
-```
-
-Then, from WSL:
-
-```bash
+python scripts/cloud_token.py      # once: token and database password, never printed
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml up -d hub
 ```
 
-`up hub` starts the broker, PostgreSQL and the Cloud API with it, and Docker
-brings all of them back after a restart (`restart: unless-stopped`). Do not add
-`--no-deps`, or the Cloud stays down. The Hub waits only for the broker: a Cloud
-that does not start delays history and photos, never the Hub. The token file
-reaches the Hub and the Cloud API only, as `RHIZO_HUB__CLOUD__TOKEN` and
-`RHIZO_CLOUD__API_TOKEN`; the Cloud asks for it with every photo request. The
-Cloud API (8081) and PostgreSQL (5432) listen on 127.0.0.1 only and are not for
-access from outside. After `cloud_token.py --rotate`, recreate both with
-`up -d --force-recreate hub cloud-api`.
-
-The Hub page shows the state under "Rhizo Cloud", the same as
-`GET /api/v1/sync/status`. Stopping the Cloud (`docker stop rhizo-edge-cloud-api-1`)
-turns it to "not reachable"; history and photos wait in the Hub, and both are
-sent by themselves once it is started again, within about two minutes of
-back-off. Plant photos go without asking the owner in this prototype; asking
-first is [M14-017](../issues/M14/017-ask-before-photos-leave-the-hub.md), required
-before a public release. The Cloud schema is one baseline,
-`migrations/cloud/0001_initial.sql`; after a change to it, recreate the volume:
-`docker compose ... rm -sf postgres cloud-api`, `docker volume rm
-rhizo-edge_postgres-data`, then `up -d hub` again.
+The Hub page shows the Cloud state under "Rhizo Cloud", as
+`GET /api/v1/sync/status` does. Plant photos go without asking the owner in
+this prototype; asking first is
+[M14-017](../issues/M14/017-ask-before-photos-leave-the-hub.md), required before
+a public release.
 
 ---
 

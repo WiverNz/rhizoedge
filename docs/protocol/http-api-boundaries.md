@@ -603,8 +603,9 @@ GET    /api/v1/hubs/{hub_id}/photos/{photo_id}
 GET    /api/v1/hubs/{hub_id}/plants/{plant_id}/photos
 ```
 
-With `RHIZO_CLOUD__API_TOKEN` set, every photo route asks for
-`Authorization: Bearer`. The Cloud stores only a whole JPEG whose SHA-256
+With `RHIZO_CLOUD__API_TOKEN` set, every route under `/api/v1` (events,
+reads and photos) asks for `Authorization: Bearer`; only `/health/*` and
+`/metrics` do not ([ADR-028](../adr/028-cryptography-and-post-quantum-readiness.md)). The Cloud stores only a whole JPEG whose SHA-256
 matches. The same photo with the same checksum again is a duplicate. A deletion
 keeps a tombstone, and a later upload of that photo gets 410. The Hub sends
 photos only over HTTPS, or over HTTP inside the local network.

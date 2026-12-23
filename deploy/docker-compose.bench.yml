@@ -1,4 +1,5 @@
-# The local bench: the Hub with its own Cloud on this computer (PRD 132).
+# The local bench: the Hub with its own Cloud on this computer (PRD 132, ADR-028).
+# Start, stop, update and restore: docs/operations/local-bench.md.
 #
 #   python scripts/cloud_token.py
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml up -d hub
@@ -6,14 +7,32 @@
 # `up hub` starts the broker, PostgreSQL and the Cloud API with it, and all of
 # them come back with Docker (`restart: unless-stopped`). The Hub waits for the
 # broker only: a Cloud that does not start or answer delays history and photos,
-# never the Hub (SAFETY-008). The Cloud API and PostgreSQL stay on 127.0.0.1.
+# never the Hub (SAFETY-008). The Cloud API listens on 127.0.0.1 only;
+# PostgreSQL has no port outside the Docker network.
 services:
   hub:
     environment:
       RHIZO_HUB__CLOUD__ENABLED: "true"
+    # No login on this API: this computer only, on 8089 (8080 is often taken).
+    ports: !override
+      - "127.0.0.1:8089:8080"
     depends_on: !override
       mosquitto:
         condition: service_healthy
       cloud-api:
         condition: service_started
         required: false
+  postgres:
+    # A random password from local/secrets/postgres.env instead of the default.
+    environment:
+      POSTGRES_PASSWORD: !reset null
+    env_file:
+      - path: ../local/secrets/postgres.env
+        required: true
+    ports: !reset []
+  cloud-api:
+    environment:
+      RHIZO_CLOUD__DATABASE_URL: !reset null
+    env_file:
+      - path: ../local/secrets/postgres.env
+        required: true

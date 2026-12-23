@@ -74,6 +74,8 @@ AGENTS.override.md
 
 # Local waveform data, driver diagnostics and capture metadata
 /local/evidence/
+# Database dumps of the bench (docs/operations/local-bench.md): private data.
+/local/backups/
 # Instrument Python venv and machine-specific instrument address (LAN IP etc.)
 /local/venv-scope/
 /local/dho814.env

@@ -546,6 +546,9 @@ takes about half a minute. Nothing in the system reads a wall clock to decide
 anything, which is why accelerating time is honest rather than a shortcut
 ([time-model.md](docs/architecture/time-model.md) §8).
 
+The bench with the real Node and its own Cloud has one command and a runbook:
+[docs/operations/local-bench.md](docs/operations/local-bench.md).
+
 Nothing above starts the cloud, and nothing above needs it. To watch history
 sync as well, bring up PostgreSQL and the cloud API and restart the Hub with
 the sink switched on:

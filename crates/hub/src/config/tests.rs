@@ -583,6 +583,18 @@ fn a_bad_cloud_base_url_is_rejected_only_when_the_cloud_is_enabled() {
         ],
         "cloud.base_url",
     );
+    // A token and history in clear text across the internet: refused.
+    assert_rejected(
+        &CliOverrides::default(),
+        &[
+            ("RHIZO_HUB__CLOUD__ENABLED", "true"),
+            (
+                "RHIZO_HUB__CLOUD__BASE_URL",
+                "http://cloud.example.org:8081",
+            ),
+        ],
+        "cloud.base_url",
+    );
 }
 
 #[test]
@@ -656,7 +668,7 @@ fn only_the_broker_is_published_to_the_network() {
             let item = line.trim();
             if item.starts_with("ports:") {
                 assert!(
-                    matches!(item, "ports:" | "ports: !reset []"),
+                    matches!(item, "ports:" | "ports: !reset []" | "ports: !override"),
                     "{}: use one line for a port",
                     path.display()
                 );

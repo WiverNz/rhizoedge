@@ -12,6 +12,9 @@ publish.workspace = true
 chrono = { workspace = true }
 httpdate = { workspace = true }
 reqwest = { workspace = true }
+# The provider reqwest already uses, told to offer the hybrid X25519MLKEM768
+# key exchange first (ADR-028). No crypto of our own.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
 rhizo-telemetry = { path = "../telemetry" }
 serde = { workspace = true }
 serde_json = { workspace = true }

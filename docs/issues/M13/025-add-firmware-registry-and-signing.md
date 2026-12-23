@@ -14,7 +14,7 @@ The Hub keeps signed images for each board.
 
 ## Scope
 
-- Signing tool in Rust with an offline key
+- Offline signing with OpenSSL 3.5 or later: Ed25519 and SLH-DSA-SHA2-128s, both required ([ADR-028](../../adr/028-cryptography-and-post-quantum-readiness.md))
 - Manifest check in shared code
 - Import, list, keep and delete at the Hub
 - Read-only download port
@@ -34,6 +34,8 @@ The Hub never holds the private key. Write down how the key is made, stored and 
 ## Acceptance criteria
 
 - [ ] A changed byte in the manifest or image is refused.
+- [ ] A manifest with only one of the two required signatures is refused.
+- [ ] Test vectors signed by OpenSSL verify with the RustCrypto code on the host and on each board, with the verify time and stack measured.
 - [ ] Import works without internet.
 - [ ] An image in use cannot be deleted.
 

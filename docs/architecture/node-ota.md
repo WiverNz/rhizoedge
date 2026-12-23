@@ -117,14 +117,18 @@ host-tested code. Each firmware family implements only the slot access.
   "sha256": "9f2c...",
   "min_hub_protocol": 1,
   "state_schema": 5,
-  "key_id": "release-2027a"
+  "signatures_required": ["ed25519", "slh-dsa-sha2-128s"]
 }
 ```
 
-The signature is Ed25519 over the exact manifest bytes. The manifest contains
-the image hash, so one small signature covers everything on both chip families.
-The firmware holds the current and the next public key. The private key is
-never on the Hub, a Node, or in the Cloud.
+The manifest travels with a list of signatures over its exact bytes, each
+`{"alg": ..., "key_id": ..., "value": ...}`. A Node accepts it only if every
+algorithm in its required set verifies ([ADR-028](../adr/028-cryptography-and-post-quantum-readiness.md)):
+Ed25519 and SLH-DSA-SHA2-128s today, about 8 KB together. The manifest contains
+the image hash, so the signatures cover everything on both chip families. The
+firmware holds the current and the next public key of each algorithm. The
+private keys are never on the Hub, a Node, or in the Cloud; they are made and
+used offline with OpenSSL 3.5 or later.
 
 ### Registry on the Hub
 

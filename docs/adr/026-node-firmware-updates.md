@@ -15,8 +15,10 @@ compromised, so it cannot be the one who vouches for firmware.
 ## Decision
 
 1. Two application slots with automatic rollback on every platform.
-2. One signed manifest format, checked by shared `node-app` code. The Ed25519 key
-   stays offline. The Hub stores and forwards.
+2. One signed manifest format, checked by shared `node-app` code. The keys stay
+   offline. The Hub stores and forwards. *Amended 2026-12-23 by
+   [ADR-028](028-cryptography-and-post-quantum-readiness.md): two signatures,
+   Ed25519 and SLH-DSA-SHA2-128s, both required.*
 3. One trait for slot access. ESP32 uses ESP-IDF OTA. RP2350 uses
    `embassy-boot-rp` or the boot ROM, decided by a test on the board.
 4. The command travels over MQTT, the image over local read-only HTTP.

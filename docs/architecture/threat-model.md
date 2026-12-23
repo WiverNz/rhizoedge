@@ -188,6 +188,8 @@ a release signed by it can remove the first. Staged rollout limits the damage.
 | Provisioning | Over USB | Over USB with `rhizo-provision` (M13-002). No enrolment over the air |
 | Revocation | Remove the account and reload. Existing connections stay until they are cut | Disable the account **and** disconnect it, then mark it retired |
 | Hub broker account | One, may write everything | Separate accounts for control and monitoring |
+| Hub to Cloud | One random bearer token (`local/secrets/cloud.env`) on every `/api/v1` route, TLS 1.3 or local network | Per-Hub credentials or mutual TLS (M14-015) |
+| Cloud database | Random password (`local/secrets/postgres.env`), no port outside Docker | The same |
 | Rotation | By hand | New credential accepted next to the old one until the Node confirms |
 
 Mosquitto can map a certificate name to the username ([manual][mosq]). Its dynamic
@@ -210,6 +212,18 @@ log. Copies in the Cloud or a file on another machine make that visible.
 | Hub replaced or restored | See [scenarios](connectivity-modes.md#8-hub-and-node-scenarios) |
 | Signing key stolen | Stop rollouts, sign a release with the second key that removes the first, raise `security_epoch` |
 | Bad release | Automatic rollback, else a recovery permit or USB |
+
+## Cryptography and quantum computers
+
+Decisions and the audit of 2026-12-23: [ADR-028](../adr/028-cryptography-and-post-quantum-readiness.md).
+
+| Threat | Exposure | Answer |
+|---|---|---|
+| Recorded traffic decrypted later | Only what leaves the local network: Hub to Cloud | TLS 1.3 with hybrid `X25519MLKEM768` first; no plain HTTP beyond the local network |
+| Forged firmware with a future quantum computer | Every Node with OTA | Ed25519 and SLH-DSA both required on every manifest |
+| Physical access to a Node | Its NVS secrets and boot chain | Flash encryption and Secure Boot (M14-014), classical by hardware |
+| Stolen Cloud token | Read and write of this Hub's Cloud data | Token on every route, ignored files only, rotation by script |
+| Vulnerable dependency | Parsing untrusted MQTT and API input | `cargo audit` on every lockfile before release and after dependency changes |
 
 ## Order of work
 

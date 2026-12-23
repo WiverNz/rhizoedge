@@ -691,6 +691,14 @@ fn validate(c: &HubConfig) -> Result<(), ConfigError> {
 
     if c.cloud.enabled {
         validate_http_url("cloud.base_url", &c.cloud.base_url)?;
+        let private =
+            reqwest_url(&c.cloud.base_url).is_some_and(|u| rhizo_cloud_client::private_ok(&u));
+        if !private {
+            return Err(ConfigError::invalid(
+                "cloud.base_url",
+                "history and photos go to the Cloud over https://, or http:// only inside the local network (ADR-028)".to_owned(),
+            ));
+        }
     }
     if c.cloud.outbox_max_rows == 0 {
         return Err(ConfigError::invalid(
@@ -798,6 +806,10 @@ fn validate_broker_url(value: &str) -> Result<(), ConfigError> {
 }
 
 /// Validates an HTTP(S) URL's scheme and authority.
+fn reqwest_url(value: &str) -> Option<rhizo_cloud_client::Url> {
+    rhizo_cloud_client::Url::parse(value).ok()
+}
+
 fn validate_http_url(key: &str, value: &str) -> Result<(), ConfigError> {
     let Some((scheme, rest)) = value.split_once("://") else {
         return Err(ConfigError::invalid(

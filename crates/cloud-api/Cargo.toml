@@ -23,6 +23,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 # Already in the tree through sqlx. Checks the checksum of a photo.
 sha2 = "0.10"
+# Already in the tree. Constant-time comparison of the API token.
+subtle = "2.6"
 sqlx = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }

@@ -453,19 +453,15 @@ mod tests {
         assert_eq!(state(&api, &id).await.1, "rejected");
         assert_eq!(pass(&api.db, &client, now + 10_000_000).await.unwrap(), 0);
 
-        let other = upload(&api, "basil-01").await;
-        let public = CloudClient::new(
-            "http://cloud.example.org/",
-            "test-hub",
-            Duration::from_secs(5),
-        )
-        .unwrap();
-        pass(&api.db, &public, now).await.unwrap();
-        assert_eq!(state(&api, &other).await.1, "rejected");
-        assert_eq!(
-            fake.seen.lock().unwrap().len(),
-            1,
-            "nothing went to the public address"
+        // A public address over plain HTTP is refused before anything is sent.
+        assert!(
+            CloudClient::new(
+                "http://cloud.example.org/",
+                "test-hub",
+                Duration::from_secs(5)
+            )
+            .is_err()
         );
+        assert_eq!(fake.seen.lock().unwrap().len(), 1);
     }
 }

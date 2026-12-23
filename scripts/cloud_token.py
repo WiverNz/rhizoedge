@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Create the token Hub and Cloud share for plant photos (PRD 132).
+"""Create the secrets of the local bench's Cloud (PRD 132, ADR-028).
 
-    python scripts/cloud_token.py            create local/secrets/cloud.env once
-    python scripts/cloud_token.py --rotate   replace the token
+    python scripts/cloud_token.py            create both files once
+    python scripts/cloud_token.py --rotate   replace the Hub-Cloud token
 
-The file holds the same random value twice, as RHIZO_CLOUD__API_TOKEN for the
-Cloud API and RHIZO_HUB__CLOUD__TOKEN for the Hub; Compose gives it to those two
-services only. The token is never printed. After --rotate, recreate both:
+local/secrets/cloud.env holds one random token twice, as RHIZO_CLOUD__API_TOKEN
+for the Cloud API and RHIZO_HUB__CLOUD__TOKEN for the Hub; Compose gives it to
+those two services only. local/secrets/postgres.env holds a random PostgreSQL
+password and the matching RHIZO_CLOUD__DATABASE_URL, for PostgreSQL and the
+Cloud API only. Nothing is printed. After --rotate, recreate both services:
 docker compose ... up -d --force-recreate hub cloud-api
+A new database password for an existing volume also needs ALTER USER; see
+docs/operations/local-bench.md.
 """
 import argparse
 import os
@@ -18,6 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT = ROOT / 'local' / 'secrets' / 'cloud.env'
 KEYS = ('RHIZO_CLOUD__API_TOKEN', 'RHIZO_HUB__CLOUD__TOKEN')
+DATABASE = 'postgres.env'
+DB_USER = DB_NAME = "rhizo"
+HEADER = '# Created by scripts/cloud_token.py. A secret: never print or commit it.\n'
 
 
 def complete(path: Path) -> bool:
@@ -32,14 +39,26 @@ def complete(path: Path) -> bool:
     return bool(first) and all(values.get(k) == first for k in KEYS)
 
 
-def write(path: Path) -> None:
-    token = secrets.token_urlsafe(32)
+def secret_file(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = '# Created by scripts/cloud_token.py. A secret: never print or commit it.\n'
-    text += ''.join(f'{k}={token}\n' for k in KEYS)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
+        f.write(HEADER + text)
+
+
+def write(path: Path) -> None:
+    token = secrets.token_urlsafe(32)
+    secret_file(path, ''.join(f'{k}={token}\n' for k in KEYS))
+
+
+def database(path: Path) -> bool:
+    """Writes the database password once. Returns whether it was created."""
+    if path.exists():
+        return False
+    password = secrets.token_urlsafe(32)
+    url = f'postgres://{DB_USER}:{password}@postgres:5432/{DB_NAME}'
+    secret_file(path, f'POSTGRES_PASSWORD={password}\nRHIZO_CLOUD__DATABASE_URL={url}\n')
+    return True
 
 
 def main(argv=None) -> int:
@@ -47,6 +66,8 @@ def main(argv=None) -> int:
     parser.add_argument('--rotate', action='store_true', help='replace an existing token')
     parser.add_argument('--path', type=Path, default=DEFAULT, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    db = args.path.with_name(DATABASE)
+    print(f'{"created" if database(db) else "kept"}: {db} (password not shown)')
     if complete(args.path) and not args.rotate:
         print(f'kept: {args.path} already holds a token')
         return 0

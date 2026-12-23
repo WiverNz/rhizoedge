@@ -34,6 +34,20 @@ class CloudToken(unittest.TestCase):
             self.assertNotEqual(path.read_text(encoding='utf-8'), text)
             self.assertNotIn('\r', path.read_text(encoding='utf-8'))
 
+    def test_the_database_password_is_made_once_and_matches_its_url(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'cloud.env'
+            said = self.run_it('--path', str(path))
+            db = path.with_name('postgres.env')
+            lines = dict(l.split('=', 1) for l in db.read_text(encoding='utf-8').splitlines() if '=' in l)
+            password = lines['POSTGRES_PASSWORD']
+            self.assertGreaterEqual(len(password), 40)
+            self.assertEqual(lines['RHIZO_CLOUD__DATABASE_URL'], f'postgres://rhizo:{password}@postgres:5432/rhizo')
+            self.assertNotIn(password, said)
+            before = db.read_text(encoding='utf-8')
+            self.run_it('--path', str(path), '--rotate')
+            self.assertEqual(db.read_text(encoding='utf-8'), before, 'rotation keeps the database password')
+
     def test_a_half_written_file_is_replaced(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / 'cloud.env'

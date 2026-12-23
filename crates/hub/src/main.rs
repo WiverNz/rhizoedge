@@ -140,14 +140,16 @@ async fn start() -> Result<(), String> {
             c.id.clone(),
             Duration::from_secs(c.cloud.request_timeout_seconds),
         )
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?
+        // History and photos alike: the Cloud asks for it on every route.
+        .with_token(c.cloud.token.expose());
         // Photos of plants: sent automatically in the prototype, with no
         // consent step yet (M14-017), never across the internet unencrypted.
         supervisor.spawn(
             "cloud_photos",
             rhizo_hub::cloud::photos::run(
                 db.clone(),
-                cloud_client.clone().with_token(c.cloud.token.expose()),
+                cloud_client.clone(),
                 clock.clone(),
                 supervisor.shutdown_receiver(),
             ),

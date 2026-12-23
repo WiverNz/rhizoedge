@@ -1,0 +1,119 @@
+# The local bench: start, stop, update, restore
+
+The bench is the Hub that serves the real Node, its own Rhizo Cloud and the
+dashboard, all on one computer in Docker inside WSL2. Commands run from the
+repository root in WSL (`wsl`, `cd "$(wslpath 'D:\Projects\rhizoedge')"`).
+Security decisions: [ADR-028](../adr/028-cryptography-and-post-quantum-readiness.md).
+
+```bash
+C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml"
+T="docker compose -f deploy/docker-compose.telemetry.yml"
+```
+
+| Service | Reached at | Data |
+|---|---|---|
+| Hub (`hub`) | 127.0.0.1:8089, no login | volume `rhizo-edge_hub-data` (`hub.sqlite`) |
+| Broker (`mosquitto`) | port 1883 on the local network, for the Node | volume `rhizo-edge_mosquitto-data` |
+| Cloud API (`cloud-api`) | 127.0.0.1:8081, token on every `/api/v1` route | none |
+| PostgreSQL (`postgres`) | inside the Docker network only | volume `rhizo-edge_postgres-data` |
+| Dashboard (project `rhizo-telemetry`) | 127.0.0.1:18081 | none |
+
+## First setup
+
+```bash
+cp .env.example .env                 # fill every change-me-* value, or ./scripts/gen-dev-env.sh
+./scripts/gen-mosquitto-passwd.sh    # broker accounts from .env
+python3 scripts/cloud_token.py       # local/secrets/cloud.env and postgres.env, nothing printed
+```
+
+`.env` and `local/secrets/` are ignored by Git. Never print or copy them.
+
+## Start and status
+
+```bash
+$C up -d hub        # broker, PostgreSQL, Cloud API and Hub; never with --no-deps
+$T up -d dashboard
+$C ps               # all (healthy); postgres shows no host port
+curl -s 127.0.0.1:8089/health/ready
+curl -s 127.0.0.1:8089/api/v1/sync/status    # "state": "ok" when the Cloud is in step
+```
+
+Everything has `restart: unless-stopped` and comes back with Docker. The Hub
+waits for the broker only; without the Cloud it works as before and sends
+history and photos once the Cloud is back.
+
+## Stop
+
+```bash
+$C stop cloud-api              # the Cloud only; the Hub queues meanwhile
+$C stop                        # everything; volumes stay
+$T stop dashboard
+```
+
+Never `down -v`: it deletes the databases.
+
+## Update
+
+```bash
+export RHIZO_BUILD_VERSION=$(./scripts/version.sh)
+docker tag rhizo-edge-hub:latest rhizo-edge-hub:before-update          # one image to go back to
+$C build hub cloud-api && $T build dashboard
+$C up -d --no-build hub && $T up -d --no-build dashboard
+```
+
+The pump and lights stay off across a Hub restart; the Node keeps its limits.
+
+- **Hub schema** (`migrations/hub/0001_initial.sql`, one baseline in the
+  prototype): back up first (below), rehearse on a copy, then add the new
+  objects with the `addobjects.py` procedure in the local deployment record,
+  with the Hub stopped.
+- **Cloud schema** (`migrations/cloud/0001_initial.sql`): back up, then
+  `$C rm -sf postgres cloud-api`, `docker volume rm rhizo-edge_postgres-data`,
+  `$C up -d hub`. Restore the dump if the data is wanted.
+- **Firmware**: `firmware/README.md`, "Flashing and monitoring". Status check
+  first, `esp-flash.py backup`, then `flash`; the script keeps the settings.
+
+## Back up
+
+```bash
+mkdir -p local/backups; TS=$(date -u +%Y%m%dT%H%M%SZ)
+# Hub: a consistent copy while it runs, kept in the same volume.
+docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db python:3-alpine python -I -c \
+  "import sqlite3; s=sqlite3.connect('/db/hub.sqlite'); d=sqlite3.connect('/db/hub.sqlite.$TS.bak'); s.backup(d); d.close()"
+# Cloud: a dump on this computer.
+docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > local/backups/cloud-$TS.dump
+```
+
+`local/backups/` is ignored by Git and holds private data such as photos.
+
+## Restore
+
+```bash
+# Hub, with the Hub stopped:
+$C stop hub
+docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db alpine \
+  sh -c 'cp /db/hub.sqlite.TS.bak /db/hub.sqlite && rm -f /db/hub.sqlite-wal /db/hub.sqlite-shm'
+$C up -d hub
+# Cloud, into an empty database:
+docker exec -i rhizo-edge-postgres-1 pg_restore -U rhizo -d rhizo --clean --if-exists --no-owner < local/backups/cloud-TS.dump
+# Images: docker tag rhizo-edge-hub:before-update rhizo-edge-hub:latest, then $C up -d --no-build hub
+```
+
+Do not water for 24 hours after restoring an older Hub database: it brings back
+an older record of the daily limit.
+
+## Secrets
+
+| Secret | Where | Change |
+|---|---|---|
+| Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
+| PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
+| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB |
+| Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
+
+## What was checked
+
+On 2026-12-23: start with one command; a stopped Cloud while the Hub and the
+real Node went on; recovery of history and photos; the token on every Cloud
+route; the random database password; a Cloud dump restored into a scratch
+database. A full Hub restore and an image rollback were not repeated here.

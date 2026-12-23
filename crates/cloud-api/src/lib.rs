@@ -25,8 +25,9 @@ static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations/clou
 pub struct AppState {
     pub pool: PgPool,
     pub metrics: CloudMetrics,
-    /// Bearer token for photos; `None` asks for none (local prototype).
-    pub photo_token: Option<String>,
+    /// Bearer token for every `/api/v1` route; `None` asks for none, which only
+    /// a Cloud reachable from one computer may run with.
+    pub api_token: Option<String>,
 }
 
 /// Bounded cloud metrics catalogue.
@@ -71,10 +72,9 @@ pub async fn connect(database_url: &str) -> Result<PgPool, sqlx::Error> {
 
 /// Builds the complete cloud route set. It contains one append-only write route.
 pub fn router(state: AppState) -> Router {
-    Router::new()
-        .route("/health/live", get(live))
-        .route("/health/ready", get(ready))
-        .route("/metrics", get(metrics))
+    let state = Arc::new(state);
+    // Everything under /api/v1 holds history or photos: one token for all of it.
+    let api = Router::new()
         .route("/api/v1/hubs/{hub_id}/events", post(ingest))
         .route("/api/v1/hubs", get(hubs))
         .route("/api/v1/hubs/{hub_id}/nodes", get(nodes))
@@ -98,8 +98,30 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/hubs/{hub_id}/plants/{plant_id}/photos",
             get(plant_photos),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            require_token,
+        ));
+    Router::new()
+        .route("/health/live", get(live))
+        .route("/health/ready", get(ready))
+        .route("/metrics", get(metrics))
+        .merge(api)
         .layer(DefaultBodyLimit::max(5 * 1024 * 1024))
-        .with_state(Arc::new(state))
+        .with_state(state)
+}
+
+/// Refuses every `/api/v1` request without the configured token (ADR-028).
+async fn require_token(
+    State(s): State<Arc<AppState>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    if authorised(&s, request.headers()) {
+        next.run(request).await
+    } else {
+        refuse(StatusCode::UNAUTHORIZED, "unauthorised")
+    }
 }
 
 /// The largest photo accepted; the Hub sends at most 2048 px JPEGs.
@@ -109,23 +131,20 @@ fn refuse(status: StatusCode, code: &str) -> Response {
     (status, Json(json!({"error": {"code": code}}))).into_response()
 }
 
-/// Photos are private: with a token configured, every photo route needs it.
+/// Whether a request carries the token. Without a configured token every
+/// request passes, which only a Cloud on one computer may do (`main` warns).
 fn authorised(s: &AppState, headers: &axum::http::HeaderMap) -> bool {
-    let Some(token) = &s.photo_token else {
+    use subtle::ConstantTimeEq as _;
+    let Some(token) = &s.api_token else {
         return true;
     };
     let given = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "));
-    // Equal length first, then every byte, so the time says little.
-    given.is_some_and(|g| {
-        g.len() == token.len()
-            && g.bytes()
-                .zip(token.bytes())
-                .fold(0u8, |a, (x, y)| a | (x ^ y))
-                == 0
-    })
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or_default();
+    // A constant-time comparison from a vetted library, not our own.
+    bool::from(given.as_bytes().ct_eq(token.as_bytes()))
 }
 
 fn valid_photo_id(v: &str) -> bool {
@@ -156,9 +175,6 @@ async fn put_photo(
     body: axum::body::Bytes,
 ) -> Response {
     use sha2::Digest as _;
-    if !authorised(&s, &headers) {
-        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
-    }
     let plant = header(&headers, "x-rhizo-plant-id").unwrap_or_default();
     let sha = header(&headers, "x-rhizo-sha256")
         .unwrap_or_default()
@@ -241,11 +257,7 @@ async fn put_photo(
 async fn delete_photo(
     State(s): State<Arc<AppState>>,
     Path((hub_id, photo_id)): Path<(String, String)>,
-    headers: axum::http::HeaderMap,
 ) -> Response {
-    if !authorised(&s, &headers) {
-        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
-    }
     if !valid_hub_id(&hub_id) || !valid_photo_id(&photo_id) {
         return refuse(StatusCode::BAD_REQUEST, "invalid_photo_envelope");
     }
@@ -279,11 +291,7 @@ async fn delete_photo(
 async fn get_photo(
     State(s): State<Arc<AppState>>,
     Path((hub_id, photo_id)): Path<(String, String)>,
-    headers: axum::http::HeaderMap,
 ) -> Response {
-    if !authorised(&s, &headers) {
-        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
-    }
     let row: Result<Option<(Option<Vec<u8>>,)>, _> =
         sqlx::query_as("SELECT bytes FROM plant_photos WHERE hub_id=$1 AND photo_id=$2")
             .bind(&hub_id)
@@ -306,11 +314,7 @@ type PhotoRow = (String, Option<String>, Option<DateTime<Utc>>, Option<i32>);
 async fn plant_photos(
     State(s): State<Arc<AppState>>,
     Path((hub_id, plant_id)): Path<(String, String)>,
-    headers: axum::http::HeaderMap,
 ) -> Response {
-    if !authorised(&s, &headers) {
-        return refuse(StatusCode::UNAUTHORIZED, "unauthorised");
-    }
     let rows: Result<Vec<PhotoRow>, _> = sqlx::query_as(
         "SELECT photo_id, sha256, taken_at, size_bytes FROM plant_photos
          WHERE hub_id=$1 AND plant_id=$2 AND deleted_at IS NULL ORDER BY taken_at DESC",
@@ -903,6 +907,46 @@ mod tests {
             assert!(!known_kind(kind), "{kind} must not be a known kind");
         }
     }
+    #[tokio::test]
+    async fn every_api_route_needs_the_token_and_health_does_not() {
+        use tower::ServiceExt as _;
+        // A pool that never connects: the token is checked before any query.
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://nobody:none@127.0.0.1:1/none")
+            .unwrap();
+        let app = router(AppState {
+            pool,
+            metrics: CloudMetrics::new().unwrap(),
+            api_token: Some("right-token".into()),
+        });
+        let call = |method: &str, path: &str, token: Option<&str>| {
+            let mut b = axum::http::Request::builder().method(method).uri(path);
+            if let Some(t) = token {
+                b = b.header("authorization", format!("Bearer {t}"));
+            }
+            app.clone()
+                .oneshot(b.body(axum::body::Body::empty()).unwrap())
+        };
+        for (method, path) in ROUTES {
+            let path = path
+                .replace("{hub_id}", "hub-01")
+                .replace("{plant_id}", "basil-01")
+                .replace("{photo_id}", "photo-0a");
+            for token in [None, Some("wrong-token"), Some("right-toke")] {
+                let status = call(method, &path, token).await.unwrap().status();
+                assert_eq!(
+                    status,
+                    StatusCode::UNAUTHORIZED,
+                    "{method} {path} {token:?}"
+                );
+            }
+        }
+        assert_eq!(
+            call("GET", "/health/live", None).await.unwrap().status(),
+            StatusCode::OK
+        );
+    }
+
     #[test]
     fn photo_envelopes_are_checked() {
         assert!(valid_photo_id("photo-01a2b3"));
@@ -934,7 +978,7 @@ mod tests {
         let app = router(AppState {
             pool,
             metrics: CloudMetrics::new().unwrap(),
-            photo_token: Some("s3cret-token".into()),
+            api_token: Some("s3cret-token".into()),
         });
         let jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 0xFF, 0xD9];
         let sha: String = sha2::Sha256::digest(&jpeg)

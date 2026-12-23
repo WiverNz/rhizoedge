@@ -117,6 +117,7 @@ normalised out of the project plan.
 | [ADR-025](adr/025-hardware-manifest.md) | **Accepted.** Manifest inside `node.status`, one hardware catalog |
 | [ADR-026](adr/026-node-firmware-updates.md) | **Accepted.** Signed two-slot updates with rollback |
 | [ADR-027](adr/027-management-authority-and-security.md) | **Accepted.** Cloud requests, Hub authorizes, Node refuses |
+| [ADR-028](adr/028-cryptography-and-post-quantum-readiness.md) | **Accepted.** Standard libraries only, hybrid TLS, Ed25519 + SLH-DSA firmware signatures, crypto agility |
 
 ## Product requirements
 
@@ -143,6 +144,12 @@ One PRD per milestone, and one more for Node management.
 | [140](prd/140-field-readiness.md) | M14 | Field readiness architecture |
 | [150](prd/150-per-plant-adaptive-water-model.md) | M15 | Per-plant adaptive water model |
 | [160](prd/160-verified-watering.md) | M16 | Verified watering |
+
+## Operations
+
+| Document | Contents |
+|---|---|
+| [local-bench.md](operations/local-bench.md) | The bench with the real Node and its Cloud: start, stop, update, back up, restore, secrets |
 
 ## Protocol and interfaces
 
