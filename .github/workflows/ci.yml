@@ -50,6 +50,8 @@ jobs:
           python3 scripts/test_release.py
           python3 scripts/test_firmware_size.py
           python3 scripts/test_assets.py
+          python3 scripts/test_esp_flash.py
+          python3 scripts/test_picoscope_status.py
           ./scripts/test-node-accounts.sh
       # Every graphic file needs a registered source and an allowed licence.
       - name: Check the licences of pictures and fonts
@@ -358,6 +360,15 @@ jobs:
         run: |
           rustup show active-toolchain
           cargo build --locked --release --features board-pico2w
+
+      # The scripts a Windows developer runs natively: flashing against a stub
+      # espflash (ACL of the backup included), the file lock, the release plan.
+      - name: Python script tests (Windows)
+        run: |
+          for test in test_esp_flash test_picoscope_status test_dho814_cli test_picoscope_cli \
+                      test_release test_firmware_size test_assets test_sen0601_read test_sleep_cycles; do
+            python "scripts/$test.py"
+          done
 
   # The ESP32-C3 image itself (M9-002).
   #

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """WSL orchestrator for the Windows x64 ps2000 backend. No Linux SDK calls."""
 import argparse
-import fcntl
 import json
 import math
 import os
@@ -10,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rhizo_lock import try_lock  # noqa: E402  (next to this script)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -120,9 +122,7 @@ def main(argv=None):
     lockpath = Path.home() / '.cache/rhizoedge/picoscope-ps2000.lock'
     lockpath.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with lockpath.open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not try_lock(lock):
             print(json.dumps(dict(backend='windows-ps2000', ready=False, status='LINUX WORKER ACTIVE', exit_code=21)))
             return 21
         base = ROOT / 'local/evidence/picoscope'

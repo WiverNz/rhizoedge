@@ -453,7 +453,7 @@ python -X utf8 ui/rhizo-ui/tests/windows_languages.py
 
 The hardware pages have their own test. It starts a broker, a Hub, the proxy and simulated
 Nodes on other ports, so it touches no real Hub or Node, and takes about 3.5 minutes.
-Run it from WSL:
+Run it from WSL, or from Windows with `python scripts/wsl.py ui/rhizo-ui/tests/hardware.sh`:
 
 ```bash
 bash ui/rhizo-ui/tests/hardware.sh

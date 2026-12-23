@@ -1,5 +1,5 @@
 from pathlib import Path
-import json,subprocess,tempfile,time
+import json,os,subprocess,tempfile,time
 root=Path(__file__).resolve().parent.parent
 base=root/'local/evidence/picoscope'
 base.mkdir(parents=True,exist_ok=True)
@@ -8,7 +8,7 @@ s=(root/'scripts/picoscope-windows.ps1').read_text()
 pos=s.index("$result=[ordered]@{schema_version")
 # Test a copy of the exact supervisor with a sleeping worker; no USB imports.
 (folder/'supervisor-test.ps1').write_text(s[:pos]+"Start-Sleep -Seconds 30\n",newline='\n')
-def wp(p):return subprocess.check_output(['wslpath','-w',str(p)],text=True).strip()
+def wp(p):return str(p) if os.name=='nt' else subprocess.check_output(['wslpath','-w',str(p)],text=True).strip()
 r={'result_file':wp(folder/'result.json'),'output_dir':wp(folder),'process_timeout_s':1}
 (folder/'request.json').write_text(json.dumps(r))
 start=time.monotonic()

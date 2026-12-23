@@ -632,3 +632,55 @@ grep -cE 'PASSED$' /tmp/scen.log        # expect 41
 **Do not run the scenario suite and `cargo test --workspace` at the same time.**
 Both drive the same broker on the same ports, and the result is a scatter of
 failures in whichever one you were not thinking about.
+
+---
+
+## 15. Windows and WSL
+
+The same checkout serves both. Everyday work runs from a Windows terminal; the
+Docker daemon stays in WSL.
+
+**Set-up.** Windows: the toolchains of the `rust-toolchain.toml` files, Trunk,
+`espup` (`--targets all --std`), `ldproxy`, `espflash`, Python with `pyserial`
+and Playwright, Git Bash, PowerShell 7, and `docker` as a wrapper that runs
+`wsl.exe -d Ubuntu --exec docker`. WSL: add one line to `~/.profile`, so cargo
+there builds in `target/wsl` and never shares a folder with Windows, which
+builds in `target/`:
+
+```bash
+if [ -n "$BASH_VERSION" ] && [ -f /mnt/d/Projects/rhizoedge/scripts/wsl-env.sh ]; then . /mnt/d/Projects/rhizoedge/scripts/wsl-env.sh; fi
+```
+
+**Windows** (Git Bash or PowerShell, from the repository root):
+
+```bash
+cargo test --workspace --all-features --locked
+(cd firmware/node-app && cargo test --all-features --locked)
+(cd ui/rhizo-ui && trunk build --release)      # browser checks: README "Windows Chrome regression"
+cargo run -p rhizo-docscheck
+python scripts/assets.py
+python scripts/esp-flash.py build             # ESP32-C3 image in D:\rzt-fw, tools in %USERPROFILE%\.espressif
+python scripts/esp-flash.py backup NAME       # flash, restore, restore-nvs: as esp-flash.sh
+python scripts/wsl.py scripts/test-broker.sh cargo test -p rhizo-hub --test integration
+```
+
+Use `python`, not `python3` or `py`, which may start another Python. `bash` in
+the Windows `PATH` can be WSL's; Git Bash is `C:\Program Files\Git\bin\bash.exe`.
+
+**WSL** works as before: `./scripts/esp-flash.sh`, `./scripts/esp-status.sh`,
+cargo, docscheck. Linux only, started from Windows with `scripts/wsl.py`: the
+Docker scenarios and broker tests (`run-scenarios.sh`, `test-broker.sh`,
+`verify-mosquitto-acls.sh`, `telemetry.sh`), `disk.sh`, the credential scripts,
+`ui/rhizo-ui/tests/hardware.sh`, and the PicoScope and DHO814 tools.
+Windows only: `esp-wsl-attach.ps1` and `-detach.ps1`, `picoscope-windows.ps1`,
+the WebView2 checks of the desktop build.
+
+The board belongs to one side at a time. After Windows has opened its COM port,
+replug it before `esp-wsl-attach.ps1` (see [firmware/README.md](../../firmware/README.md)).
+
+Measured on 2026-12-23 (i9-13900K, 32 threads, Defender real-time scanning off;
+one run each, warm crate cache, sources on NTFS `D:`): a cold workspace build
+took 36 s on Windows and 63 s in WSL with the target folder on `/mnt/d`, a
+no-op rebuild 4.4 s and 49 s, `git status` 0.05 s and 0.55 s. WSL with its
+target folder on its own ext4 disk was fastest for cold builds and tests
+(24 s, test run 29 s against 52 s on Windows).

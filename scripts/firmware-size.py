@@ -30,7 +30,12 @@ def image_size(elf):
     chip = next((c for t, c in CHIPS.items() if t in os.path.abspath(elf)), None)
     if chip is None:
         sys.exit("cannot tell the chip: the path must contain the Rust target")
-    pythons = glob.glob(os.path.join(ROOT, ".embuild/espressif/python_env/*/bin/python"))
+    if os.name == "nt":
+        # esp-flash.py builds on Windows with ESP_IDF_TOOLS_INSTALL_DIR=global.
+        homes = [os.path.join(os.path.expanduser("~"), ".espressif"), os.path.join(ROOT, ".embuild/espressif")]
+        pythons = [p for home in homes for p in glob.glob(os.path.join(home, "python_env/*/Scripts/python.exe"))]
+    else:
+        pythons = glob.glob(os.path.join(ROOT, ".embuild/espressif/python_env/*/bin/python"))
     if not pythons:
         sys.exit("no esptool found: build the firmware first")
     with tempfile.TemporaryDirectory() as folder:

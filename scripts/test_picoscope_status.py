@@ -1,6 +1,6 @@
 """Focused status/timeout tests; no real USB access."""
-import fcntl
 import importlib.util
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -36,7 +36,7 @@ class StatusTests(unittest.TestCase):
 
     def test_live_lock_refuses_spawn(self):
         with self.lock.open('w') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertTrue(status.try_lock(lock))
             with patch.object(status.subprocess, 'Popen') as popen:
                 data, error = status.run_bounded(['unused'], 1, self.lock)
                 popen.assert_not_called()
@@ -57,11 +57,12 @@ class StatusTests(unittest.TestCase):
         child.stderr.close.assert_called_once()
         self.assertIn('PID 123', error)
 
+    @unittest.skipUnless(os.name == 'posix', 'flock inheritance exists only on Linux')
     def test_child_inherits_lock_until_exit(self):
         # A separate process owns the inherited flock even after the parent's
         # descriptor closes. Reopening must fail until that child exits.
         fd = status.os.open(self.lock, status.os.O_CREAT | status.os.O_RDWR, 0o600)
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.assertTrue(status.try_lock(fd))
         child = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'], stdin=subprocess.PIPE, pass_fds=(fd,))
         status.os.close(fd)
         try:

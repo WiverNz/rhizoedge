@@ -12,11 +12,13 @@ import argparse
 import ctypes as c
 import ctypes.util
 import json
-import fcntl
 import os
 from pathlib import Path
 import subprocess
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rhizo_lock import try_lock  # noqa: E402  (next to this script)
 
 
 def usb_nodes(base=Path('/sys/bus/usb/devices')):
@@ -85,14 +87,12 @@ def run_bounded(command, timeout, lock_path):
     for an uninterruptible child after the timeout.
     """
     lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not try_lock(fd):
             return None, 'Another ps2000 worker still holds the device lock. Do not retry; inspect that worker or disconnect the scope.'
         child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                 text=True, pass_fds=(fd,))
+                                 text=True, pass_fds=(fd,) if os.name == 'posix' else ())
         try:
             stdout, _stderr = child.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:

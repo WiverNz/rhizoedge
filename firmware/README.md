@@ -242,6 +242,10 @@ sandbox before concluding anything about the hardware.
 espflash monitor
 ```
 
+On Windows, `python scripts/esp-flash.py` does the same with the same checks, also
+`build`; it finds the CP210x COM port itself. See
+[Windows and WSL](../docs/testing/local-development.md#15-windows-and-wsl).
+
 Every ESP32 board gets two firmware slots ([layout](../docs/architecture/node-ota.md)).
 Use the script and not plain `espflash flash`, which writes its own bootloader without
 rollback. The script also gives the partition table and its offset, writes the first slot

@@ -9,7 +9,6 @@ of PicoScopeWindows.cs MathUtil.Analyze so results are comparable.
 import argparse
 import array
 import csv
-import fcntl
 import json
 import math
 import os
@@ -19,6 +18,9 @@ import sys
 import tempfile
 import time
 from datetime import datetime, timezone
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rhizo_lock import try_lock  # noqa: E402  (next to this script)
 
 ROOT = Path(__file__).resolve().parent.parent
 VIDPID = '1ab1:044d'
@@ -570,9 +572,7 @@ def main(argv=None):
     lockpath = Path.home() / '.cache/rhizoedge/dho814.lock'
     lockpath.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with lockpath.open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not try_lock(lock):
             return report(dict(backend=BACKEND, status='BUSY', exit_code=FAIL, message=f'{lockpath} held by another run'), a.json)
         return report(capture(a) if a.action == 'capture' else status(a), a.json)
 
