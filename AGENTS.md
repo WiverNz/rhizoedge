@@ -152,11 +152,22 @@ every Docker build. Clean up after yourself as part of the task.
 - Docker keeps up to 75% of the disk as build cache by default. `builder.gc` in
   `/etc/docker/daemon.json` must limit it to 30 GB; `docker buildx inspect default` shows the
   rules in force.
-- Build in `target/` only. Do not start a second target folder elsewhere for one task.
+- Build in `target/` on Windows and in `~/.cache/rhizo-target` in WSL, where `scripts/wsl-bin/cargo`
+  puts it ([Windows and WSL](docs/testing/local-development.md#15-windows-and-wsl)). The ESP32 image
+  builds in `firmware/esp32-node/target` in WSL and in `D:\rzt-fw` on Windows, because of the path
+  limit. Do not start another target folder for one task.
 - Never delete volumes, databases and their backups, `local/`, provisioning or measurements
   to gain space. Ask before you delete anything of another project.
 - Space freed inside WSL does not shrink `ext4.vhdx`. The owner compacts it with
   WSL shut down.
+
+## Servers and processes
+
+- Before you start a server, check that its port is free: `netstat -ano` on Windows, `ss -ltn`
+  in WSL. Report a port in use; never take it over.
+- Stop only processes you started, by the PID you recorded when you started them, never by
+  port. On Windows a port of WSL belongs to `wslrelay.exe`; stopping it cuts every forwarded
+  port, the Node's path to the broker included.
 
 ## Git rules
 

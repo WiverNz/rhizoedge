@@ -1,0 +1,23 @@
+#!/bin/sh
+# cargo for WSL, put first in PATH by scripts/wsl-env.sh. Inside this checkout it
+# builds in ~/.cache/rhizo-target on the ext4 disk of WSL: faster than /mnt/d,
+# and never the target/ folder that Windows builds in. The ESP32 image keeps
+# firmware/esp32-node/target, which esp-flash.sh flashes. A CARGO_TARGET_DIR
+# that is already set wins. Everything else goes to the next cargo in PATH.
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+case "$PWD/" in
+    "$root"/firmware/esp32-node/*) ;;
+    "$root"/*)
+        CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/rhizo-target}
+        export CARGO_TARGET_DIR
+        ;;
+esac
+IFS=:
+for dir in $PATH; do
+    if [ -n "$dir" ] && ! [ "$dir" -ef "$here" ] && [ -x "$dir/cargo" ]; then
+        exec "$dir/cargo" "$@"
+    fi
+done
+echo "cargo: no cargo in PATH after $here" >&2
+exit 127

@@ -1,22 +1,17 @@
-#!/usr/bin/env bash
-# Sourced in WSL, from ~/.profile and by scripts/wsl.py; does nothing on its own.
+#!/bin/sh
+# Sourced in WSL by bash, zsh or sh, from ~/.profile, ~/.zshenv and
+# scripts/wsl.py; does nothing on its own. Needs RHIZO_ROOT, the checkout:
 #
-# Windows and WSL share this checkout but not their builds: cargo in WSL builds
-# in target/wsl of the repository, Windows in target/. Otherwise each side would
-# rebuild everything after the other. The ESP32 image keeps
-# firmware/esp32-node/target, which esp-flash.sh flashes; Windows builds it in a
-# short folder outside the repository (esp-flash.py). A CARGO_TARGET_DIR that is
-# already set wins.
+#     export RHIZO_ROOT=/mnt/d/Projects/rhizoedge
+#     [ -f "$RHIZO_ROOT/scripts/wsl-env.sh" ] && . "$RHIZO_ROOT/scripts/wsl-env.sh"
 #
-#     . /mnt/d/Projects/rhizoedge/scripts/wsl-env.sh
-RHIZO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export RHIZO_ROOT
-cargo() {
-    if [[ -z ${CARGO_TARGET_DIR:-} && $PWD/ == "$RHIZO_ROOT"/* && $PWD/ != "$RHIZO_ROOT"/firmware/esp32-node/* ]]; then
-        CARGO_TARGET_DIR=$RHIZO_ROOT/target/wsl command cargo "$@"
-    else
-        command cargo "$@"
-    fi
-}
-# Scripts started from this shell call cargo through the same function.
-export -f cargo
+# Puts scripts/wsl-bin first in PATH. Its cargo builds this checkout in
+# ~/.cache/rhizo-target, so WSL never shares a target folder with Windows and
+# builds on the faster ext4 disk.
+if [ -n "${RHIZO_ROOT:-}" ] && [ -d "$RHIZO_ROOT/scripts/wsl-bin" ]; then
+    case ":$PATH:" in
+        *":$RHIZO_ROOT/scripts/wsl-bin:"*) ;;
+        *) PATH="$RHIZO_ROOT/scripts/wsl-bin:$PATH" ;;
+    esac
+    export RHIZO_ROOT PATH
+fi

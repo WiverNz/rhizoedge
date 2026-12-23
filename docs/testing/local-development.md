@@ -643,13 +643,18 @@ Docker daemon stays in WSL.
 **Set-up.** Windows: the toolchains of the `rust-toolchain.toml` files, Trunk,
 `espup` (`--targets all --std`), `ldproxy`, `espflash`, Python with `pyserial`
 and Playwright, Git Bash, PowerShell 7, and `docker` as a wrapper that runs
-`wsl.exe -d Ubuntu --exec docker`. WSL: add one line to `~/.profile`, so cargo
-there builds in `target/wsl` and never shares a folder with Windows, which
-builds in `target/`:
+`wsl.exe -d Ubuntu --exec docker`. WSL: add these lines to `~/.zshenv` (zsh) and
+`~/.profile` (bash, and `scripts/wsl.py`). They put `scripts/wsl-bin` first in
+`PATH`, whose `cargo` builds this checkout in `~/.cache/rhizo-target` on the ext4
+disk of WSL, never in `target/`, where Windows builds. The ESP32 image keeps
+`firmware/esp32-node/target`, which `esp-flash.sh` flashes.
 
-```bash
-if [ -n "$BASH_VERSION" ] && [ -f /mnt/d/Projects/rhizoedge/scripts/wsl-env.sh ]; then . /mnt/d/Projects/rhizoedge/scripts/wsl-env.sh; fi
+```sh
+export RHIZO_ROOT=/mnt/d/Projects/rhizoedge
+[ -f "$RHIZO_ROOT/scripts/wsl-env.sh" ] && . "$RHIZO_ROOT/scripts/wsl-env.sh"
 ```
+
+`scripts/disk.sh` reports and trims that folder with the same 30 GB limit.
 
 **Windows** (Git Bash or PowerShell, from the repository root):
 
@@ -675,6 +680,15 @@ Docker scenarios and broker tests (`run-scenarios.sh`, `test-broker.sh`,
 Windows only: `esp-wsl-attach.ps1` and `-detach.ps1`, `picoscope-windows.ps1`,
 the WebView2 checks of the desktop build.
 
+Windows reaches the ports of WSL (Hub 8089, Bench Wiring 8765, and the broker
+that the Node reaches through `netsh portproxy`) through `wslrelay.exe`, which
+`wslservice` starts together with the WSL virtual machine. With no WSL terminal
+connected, WSL may stop that machine even while Docker runs in it. Then those
+ports and the Node's connection to the broker are gone, and Bench Wiring
+(`restart: no`) does not come back by itself. Keep a WSL terminal open, or set
+`instanceIdleTimeout=-1` under `[general]` and `vmIdleTimeout=-1` under `[wsl2]`
+in `%USERPROFILE%\.wslconfig`; these settings are not yet verified here.
+
 The board belongs to one side at a time. After Windows has opened its COM port,
 replug it before `esp-wsl-attach.ps1` (see [firmware/README.md](../../firmware/README.md)).
 
@@ -683,4 +697,4 @@ one run each, warm crate cache, sources on NTFS `D:`): a cold workspace build
 took 36 s on Windows and 63 s in WSL with the target folder on `/mnt/d`, a
 no-op rebuild 4.4 s and 49 s, `git status` 0.05 s and 0.55 s. WSL with its
 target folder on its own ext4 disk was fastest for cold builds and tests
-(24 s, test run 29 s against 52 s on Windows).
+(24 s, test run 29 s against 52 s on Windows), hence `~/.cache/rhizo-target`.

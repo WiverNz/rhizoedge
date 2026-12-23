@@ -6,10 +6,10 @@
     python scripts/wsl.py scripts/disk.sh
 
 The command starts in the repository root inside WSL, in a login shell, so the
-Rust, Docker and Python set-up of WSL applies, and cargo builds in target/wsl
-(scripts/wsl-env.sh). Arguments that are Windows paths (C:\\..., D:/...) are
-translated with wslpath. Distribution: RHIZO_WSL_DISTRO, default Ubuntu, like
-the docker wrapper. On Linux the command simply runs here.
+Rust, Docker and Python set-up of WSL applies, and cargo builds in
+~/.cache/rhizo-target (scripts/wsl-env.sh). Arguments that are Windows paths
+(C:\\..., D:/...) are translated with wslpath. Distribution: RHIZO_WSL_DISTRO,
+default Ubuntu, like the docker wrapper. On Linux the command simply runs here.
 """
 import os
 import re
@@ -33,7 +33,7 @@ def main(argv):
                               check=True).stdout.strip()
 
     args = [linux(a) if re.match(r'[A-Za-z]:[\\/]', a) else a for a in argv]
-    script = '. scripts/wsl-env.sh && "$@"'
+    script = 'export RHIZO_ROOT="$PWD" && . scripts/wsl-env.sh && "$@"'
     return subprocess.run([*wsl, '--cd', linux(str(ROOT)), '-e', 'bash', '-lc', script, 'bash', *args]).returncode
 
 

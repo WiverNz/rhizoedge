@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 export PATH="$HOME/.cargo/bin:$PATH:$PWD/ui/rhizo-ui/target/tools"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target/wsl}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/rhizo-target}"
 unset NO_COLOR
 shots=${1:-$PWD/ui/rhizo-ui/target/screenshots}
 mkdir -p "$shots"
