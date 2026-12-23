@@ -45,6 +45,9 @@ pub enum MeasurementKind {
     RainfallTotal,
     /** Bucket tips the gauge has counted since its counter started. */
     RainTips,
+    /** The rain gauge's own working time, minutes, a 16-bit counter that
+    restarts with the gauge. Tells a gauge restart from rain (§5.16). */
+    RainGaugeUptime,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -77,6 +80,7 @@ impl MeasurementKind {
             Self::LightOutput => "light_output",
             Self::RainfallTotal => "rainfall_total",
             Self::RainTips => "rain_tips",
+            Self::RainGaugeUptime => "rain_gauge_uptime",
             Self::Unknown(v) => v,
         }
     }
@@ -119,6 +123,7 @@ impl MeasurementKind {
             // SEN0575: a u32 of 1/10000 mm and a u32 tip counter.
             Self::RainfallTotal => Some(KindSpec::scalar(Unit::Millimetre, 0.0, 429_497.0)),
             Self::RainTips => Some(KindSpec::scalar(Unit::Count, 0.0, 4_294_967_295.0)),
+            Self::RainGaugeUptime => Some(KindSpec::scalar(Unit::Minute, 0.0, 65_535.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -149,7 +154,10 @@ impl MeasurementKind {
         }
         // Rain in a gauge is not water in a pot (§5.16): it may defer an
         // automatic dose, never request one.
-        if matches!(self, Self::RainfallTotal | Self::RainTips) {
+        if matches!(
+            self,
+            Self::RainfallTotal | Self::RainTips | Self::RainGaugeUptime
+        ) {
             return false;
         }
         matches!(
@@ -199,6 +207,7 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "light_output" => Self::LightOutput,
             "rainfall_total" => Self::RainfallTotal,
             "rain_tips" => Self::RainTips,
+            "rain_gauge_uptime" => Self::RainGaugeUptime,
             _ => Self::Unknown(s),
         })
     }
@@ -230,6 +239,8 @@ pub enum Unit {
     Millimetre,
     /** A dimensionless count, such as bucket tips. */
     Count,
+    /** Minutes. */
+    Minute,
     /** A unit this contract version does not know. Never sent. */
     #[serde(other)]
     Unknown,

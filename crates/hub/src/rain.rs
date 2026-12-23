@@ -84,6 +84,7 @@ impl PlantRain {
                 row.get("max_defer_minutes"),
                 row.get("min_tips"),
                 row.get("stale_minutes"),
+                row.get("max_rate_mm_h"),
             ),
             postponed_at: row.get("postponed_at"),
         }
@@ -103,6 +104,7 @@ impl PlantRain {
             "max_defer_minutes": m(self.settings.max_defer_ms),
             "min_tips": self.settings.min_tips,
             "stale_minutes": m(self.settings.stale_ms),
+            "max_rate_mm_h": self.settings.max_rate_mm_h,
         })
     }
 }
@@ -154,7 +156,7 @@ pub async fn readings(
 ) -> Result<Vec<GaugeReading>, sqlx::Error> {
     let rows = sqlx::query(
         "SELECT received_at, batch_id, kind, value_num, quality FROM measurements
-         WHERE node_id=?1 AND point=?2 AND kind IN ('rainfall_total','rain_tips') AND sensor_id=?3
+         WHERE node_id=?1 AND point=?2 AND kind IN ('rainfall_total','rain_tips','rain_gauge_uptime') AND sensor_id=?3
            AND received_at>=?4
          ORDER BY received_at, id",
     )
@@ -178,6 +180,7 @@ pub async fn readings(
                     at_ms: at,
                     total_mm: None,
                     tips: None,
+                    uptime_min: None,
                 },
             ));
         }
@@ -186,6 +189,7 @@ pub async fn readings(
         };
         match row.get::<String, _>("kind").as_str() {
             "rainfall_total" => reading.total_mm = value,
+            "rain_gauge_uptime" => reading.uptime_min = value,
             _ => reading.tips = value,
         }
     }

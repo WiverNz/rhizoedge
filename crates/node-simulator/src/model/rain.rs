@@ -23,6 +23,10 @@ pub struct RainModel {
     pub catch_ml_per_mm: f64,
     /// Rain that has fallen into the pot and not been handed to the soil, mm.
     pending_pot_mm: f64,
+    /// Time since the gauge was powered, ms; its working-time register.
+    powered_ms: u64,
+    /// The gauge has no power: it neither counts nor answers.
+    pub unpowered: bool,
 }
 
 impl RainModel {
@@ -39,8 +43,13 @@ impl RainModel {
     /// Lets `dt_ms` of rain fall.
     pub fn step(&mut self, dt_ms: u64) {
         let mm = self.rate_mm_h * dt_ms as f64 / 3_600_000.0;
-        self.bucket_mm += mm;
         self.pending_pot_mm += mm;
+        if self.unpowered {
+            // Rain still falls on the pot; the gauge counts nothing.
+            return;
+        }
+        self.powered_ms += dt_ms;
+        self.bucket_mm += mm;
         while self.bucket_mm >= MM_PER_TIP {
             self.bucket_mm -= MM_PER_TIP;
             self.tips = self.tips.wrapping_add(1);
@@ -53,10 +62,25 @@ impl RainModel {
         (f64::from(self.tips) * MM_PER_TIP * 10_000.0).round() / 10_000.0
     }
 
-    /// Restarts the gauge: counters and bucket clear.
+    /// Restarts the gauge: counters, bucket and working time clear.
     pub fn restart_counter(&mut self) {
         self.tips = 0;
         self.bucket_mm = 0.0;
+        self.powered_ms = 0;
+    }
+
+    /// Cuts or restores the gauge's power. Restoring it is a restart.
+    pub fn set_powered(&mut self, on: bool) {
+        if on && self.unpowered {
+            self.restart_counter();
+        }
+        self.unpowered = !on;
+    }
+
+    /// The working-time register, minutes, a 16-bit counter.
+    #[must_use]
+    pub fn uptime_minutes(&self) -> u16 {
+        ((self.powered_ms / 60_000) % 65_536) as u16
     }
 
     /// Rain water for the pot since the last call, ml.

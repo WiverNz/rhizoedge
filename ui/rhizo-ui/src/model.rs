@@ -41,7 +41,7 @@ const fn quantity(
 
 /// Every numeric quantity with a name of its own. Another one needs no entry: it
 /// gets a card and a chart under the name and unit the Node sends.
-pub const QUANTITIES: [Quantity; 19] = [
+pub const QUANTITIES: [Quantity; 20] = [
     quantity("soil_moisture", "moisture", "%", "moisture", 1., true, 1),
     quantity(
         "soil_temperature",
@@ -142,6 +142,15 @@ pub const QUANTITIES: [Quantity; 19] = [
         1,
     ),
     quantity("rain_tips", "q_rain_tips", "", "q-other", 2., true, 0),
+    quantity(
+        "rain_gauge_uptime",
+        "q_rain_gauge_uptime",
+        "min",
+        "q-other",
+        10.,
+        true,
+        0,
+    ),
 ];
 
 /// Yes-or-no kinds have no line to draw.

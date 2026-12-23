@@ -1610,10 +1610,14 @@ telemetry batches, normally as sensor `rain-0` at point `rain`:
 |---|---|---|---|
 | `rainfall_total` | `millimetre` | 0-429497 | Rainfall since the gauge's counter started |
 | `rain_tips` | `count` | 0-4294967295 | Bucket tips since the counter started |
+| `rain_gauge_uptime` | `minute` | 0-65535 | The gauge's own working time, wrapping at 65536; it restarts with the gauge |
 
 - They are not rates. Rain is the positive difference between two readings of
   the same sensor. A smaller value means the counter restarted; the Node then
-  marks both samples `suspect` and the Hub counts no rain across it.
+  marks the samples `suspect`. The working time going back (other than its
+  wrap) is a restart too, even when the tips grew: the Hub then counts the
+  tips since the restart only when the working time places it after the
+  previous reading, and nothing otherwise.
 - A failed read is `value: null, quality: "fault"` for both kinds.
 - Neither kind is control-eligible (§5.11). Rain may postpone an automatic
   dose on the Hub (ADR-030), never request one, and never reaches the water

@@ -12,4 +12,6 @@
 - [x] `provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off`
 - [x] Images build for ESP32-C3-DevKitM-1, FireBeetle 2 ESP32-C6, XIAO ESP32-C6, Olimex ESP32-C6-DevKit-Lipo, Pico 2 W
 - [x] UART Modbus frames tested; no board wires the gauge's UART
+- [x] The gauge's working time published as `rain_gauge_uptime`, so a power loss is told from rain
+- [x] Every real board hands up an I2C bus (`board_isolation.rs`); new ESP32-S3 profiles get SEN0575 with it (M13-038)
 - [ ] Identity, register map and delays confirmed on a delivered gauge ([M13-044](044-sen0575-bench-bring-up.md))

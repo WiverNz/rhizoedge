@@ -355,10 +355,20 @@ fn isolated_cycle<N: NvsStore, P: Pump>(
         pump_ml_per_second(context.state),
         Some(!context.pump.is_faulted() && pump_armed()),
     );
-    inputs.rain_defer = context.env.rain_defers_offline(now_mono);
 
     let at = ClockAt::capture(clock, now_mono);
     let node_time_ms = rhizo_node_app::ports::Clock::now_ms(&at).map(UtcMillis);
+    let (rain_defer, rain_changed) = context.env.rain_defers_offline(
+        &mut context.state.rain_hold_since_ms,
+        now_mono,
+        node_time_ms.map(|t| t.0),
+    );
+    inputs.rain_defer = rain_defer;
+    if rain_changed && context.nvs.store(context.state).is_err() {
+        // Not stored: a reboot could restart the limit, so do not postpone.
+        inputs.rain_defer = false;
+        log::warn!("rain postponement not stored; offline watering is not postponed");
+    }
 
     // The hold keeps a battery Node awake across its own dose, exactly as the
     // commanded path does, and releases on drop so no error path below can

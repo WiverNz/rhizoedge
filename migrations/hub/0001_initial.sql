@@ -665,6 +665,8 @@ CREATE TABLE plant_rain (
     max_defer_minutes INTEGER NOT NULL DEFAULT 1440 CHECK (max_defer_minutes BETWEEN 60 AND 2880),
     min_tips INTEGER NOT NULL DEFAULT 2 CHECK (min_tips BETWEEN 1 AND 20),
     stale_minutes INTEGER NOT NULL DEFAULT 30 CHECK (stale_minutes BETWEEN 1 AND 240),
+    -- Several tips faster than this between two readings are not rain.
+    max_rate_mm_h INTEGER NOT NULL DEFAULT 150 CHECK (max_rate_mm_h BETWEEN 20 AND 500),
     -- When rain first postponed a pending automatic dose; cleared when the
     -- postponement ends with watering resumed or skipped.
     postponed_at INTEGER,

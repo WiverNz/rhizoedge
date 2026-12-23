@@ -245,6 +245,9 @@ pub struct SetStateRequest {
     /// Restart the gauge's counters, as a power cycle of the gauge does.
     #[serde(default)]
     pub rain_counter_reset: bool,
+    /// Cut (`false`) or restore (`true`) the gauge's power. While cut it
+    /// counts nothing and reads as a fault; restoring it restarts it.
+    pub rain_gauge_powered: Option<bool>,
 }
 
 /// `GET /sim/scale`.
@@ -340,6 +343,9 @@ async fn set_state(
     }
     if request.rain_counter_reset {
         node.environment_mut().rain.restart_counter();
+    }
+    if let Some(on) = request.rain_gauge_powered {
+        node.environment_mut().rain.set_powered(on);
     }
     Json(snapshot(&node)).into_response()
 }

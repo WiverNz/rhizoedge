@@ -479,7 +479,11 @@ impl EnvSensors {
                 "i2c",
                 "rain-0".into(),
                 "rain",
-                vec![MeasurementKind::RainfallTotal, MeasurementKind::RainTips],
+                vec![
+                    MeasurementKind::RainfallTotal,
+                    MeasurementKind::RainTips,
+                    MeasurementKind::RainGaugeUptime,
+                ],
             );
         }
         let rain = config.rain.map(crate::rain::RainGauge::new);
@@ -490,10 +494,27 @@ impl EnvSensors {
         }
     }
 
-    /// Whether this Node's own offline watering waits after rain on its gauge.
-    #[must_use]
-    pub fn rain_defers_offline(&self, now_ms: u64) -> bool {
-        self.rain.as_ref().is_some_and(|g| g.defers_offline(now_ms))
+    /// Whether this Node's own offline watering waits after rain on its gauge,
+    /// keeping the start in `since` across reboots ([`crate::rain::offline_hold`]).
+    /// Returns whether to wait and whether `since` changed.
+    pub fn rain_defers_offline(
+        &self,
+        since: &mut Option<i64>,
+        now_ms: u64,
+        wall_ms: Option<i64>,
+    ) -> (bool, bool) {
+        match &self.rain {
+            Some(g) if self.config.rain.is_some_and(|r| r.defer_offline) => {
+                crate::rain::offline_hold(
+                    since,
+                    g.defers_offline(now_ms),
+                    g.dry_for_a_pause(now_ms),
+                    wall_ms,
+                )
+            }
+            // No gauge, or deferral off: forget any old start.
+            _ => (false, since.take().is_some()),
+        }
     }
 
     /// Status declarations.
@@ -616,6 +637,11 @@ impl EnvSensors {
                                     quality,
                                 ),
                                 (MeasurementKind::RainTips, f64::from(s.tips), quality),
+                                (
+                                    MeasurementKind::RainGaugeUptime,
+                                    f64::from(s.uptime_minutes),
+                                    quality,
+                                ),
                             ])
                         })
                 } else {
@@ -808,7 +834,8 @@ mod tests {
             kinds,
             [
                 ("rainfall_total".to_owned(), Quality::Ok),
-                ("rain_tips".to_owned(), Quality::Ok)
+                ("rain_tips".to_owned(), Quality::Ok),
+                ("rain_gauge_uptime".to_owned(), Quality::Ok)
             ]
         );
         assert!(

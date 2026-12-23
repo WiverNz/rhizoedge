@@ -255,6 +255,8 @@ impl RainConfig {
 pub struct RainSample {
     /// Cumulative rainfall, mm.
     pub total_mm: f64,
+    /// The gauge's working time, minutes.
+    pub uptime_minutes: u16,
     /// Bucket tips.
     pub tips: u32,
     /// The counter is smaller than last time: the gauge restarted.
@@ -271,6 +273,7 @@ pub struct RainGauge {
     last_tips: Option<u32>,
     last_tip_ms: Option<u64>,
     episode_start_ms: Option<u64>,
+    first_reading_ms: Option<u64>,
     restarts: u32,
 }
 
@@ -300,6 +303,7 @@ impl RainGauge {
 
     /// Folds one reading into the state. Pure, for the simulator and tests.
     pub fn observe(&mut self, c: sen0575::Counters, now_ms: u64) -> RainSample {
+        self.first_reading_ms.get_or_insert(now_ms);
         let restarted = self.last_tips.is_some_and(|last| c.tips < last);
         if restarted {
             self.restarts = self.restarts.saturating_add(1);
@@ -316,6 +320,7 @@ impl RainGauge {
         self.last_tips = Some(c.tips);
         RainSample {
             total_mm: c.total_mm(),
+            uptime_minutes: c.uptime_minutes,
             tips: c.tips,
             restarted,
         }
@@ -345,6 +350,15 @@ impl RainGauge {
             && now_ms.saturating_sub(start) < RainConfig::MAX_DEFER_MS
     }
 
+    /// Whether this boot has watched the gauge for a whole pause without a
+    /// tip. Only then may a persisted postponement be forgotten: a reboot in
+    /// the middle of rain must not start the 24-hour limit again.
+    #[must_use]
+    pub fn dry_for_a_pause(&self, now_ms: u64) -> bool {
+        let since = self.last_tip_ms.or(self.first_reading_ms);
+        since.is_some_and(|t| now_ms.saturating_sub(t) >= self.pause_ms())
+    }
+
     /// The firmware version read at identification.
     #[must_use]
     pub const fn version(&self) -> Option<u16> {
@@ -355,6 +369,41 @@ impl RainGauge {
     #[must_use]
     pub const fn restarts(&self) -> u32 {
         self.restarts
+    }
+}
+
+/// Whether offline watering waits now, across reboots (PRD 190 F-190-09).
+///
+/// `defers` is the gauge's own answer for this boot, `dry` whether this boot
+/// has seen a whole pause without a tip, `wall_ms` the synchronised clock.
+/// The start of the postponement is kept in `since` (persisted state), so a
+/// reboot cannot restart the 24-hour limit, and it is forgotten only after a
+/// pause without rain. Without a synchronised clock nothing is postponed.
+/// Returns whether to wait and whether `since` changed (store it).
+pub fn offline_hold(
+    since: &mut Option<i64>,
+    defers: bool,
+    dry: bool,
+    wall_ms: Option<i64>,
+) -> (bool, bool) {
+    let limit = RainConfig::MAX_DEFER_MS as i64;
+    if dry && !defers {
+        return (false, since.take().is_some());
+    }
+    let Some(now) = wall_ms else {
+        return (false, false);
+    };
+    if !defers {
+        return (false, false);
+    }
+    match *since {
+        None => {
+            *since = Some(now);
+            (true, true)
+        }
+        // A clock that went backwards past the start: keep the start, wait
+        // no longer than the limit from it.
+        Some(start) => (now >= start && now - start < limit, false),
     }
 }
 
@@ -476,6 +525,45 @@ mod tests {
         gauge.observe(c(0), 0);
         gauge.observe(c(1), 1);
         assert!(!gauge.defers_offline(2));
+    }
+
+    #[test]
+    fn a_reboot_does_not_restart_the_offline_limit() {
+        let day = RainConfig::MAX_DEFER_MS as i64;
+        let mut since = None;
+        assert_eq!(
+            offline_hold(&mut since, true, false, Some(1_000)),
+            (true, true)
+        );
+        // Reboot: RAM is gone, the persisted start is not. No tip seen yet and
+        // no whole dry pause either: the start stays.
+        assert_eq!(
+            offline_hold(&mut since, false, false, Some(2_000)),
+            (false, false)
+        );
+        assert_eq!(since, Some(1_000));
+        // Rain goes on after the reboot, past the day: watering decides again.
+        assert_eq!(
+            offline_hold(&mut since, true, false, Some(1_000 + day - 1)),
+            (true, false)
+        );
+        assert_eq!(
+            offline_hold(&mut since, true, false, Some(1_000 + day)),
+            (false, false)
+        );
+        // No clock: nothing postponed, start kept.
+        assert_eq!(offline_hold(&mut since, true, false, None), (false, false));
+        // A clock jump backwards cannot extend it.
+        assert_eq!(
+            offline_hold(&mut since, true, false, Some(0)),
+            (false, false)
+        );
+        // A whole dry pause watched by this boot forgets it.
+        assert_eq!(
+            offline_hold(&mut since, false, true, Some(1_000 + 2 * day)),
+            (false, true)
+        );
+        assert_eq!(since, None);
     }
 
     #[test]

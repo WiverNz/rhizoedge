@@ -28,6 +28,15 @@ OBJECTS = ("SELECT name,type,tbl_name,sql FROM sqlite_master "
 ORDER = {"table": 0, "index": 1, "trigger": 2, "view": 3}
 
 
+def same_sql(name, have, wanted):
+    """Whether two CREATE statements are equal, ignoring the quotes SQLite
+    puts around a table's name after `ALTER TABLE ... RENAME`."""
+    quoted = f'CREATE TABLE "{name}"'
+    if have.startswith(quoted):
+        have = f"CREATE TABLE {name}" + have[len(quoted):]
+    return have == wanted
+
+
 def columns(db, table):
     return [c[1] for c in db.execute(f'PRAGMA table_xinfo("{table}")')]
 
@@ -56,7 +65,7 @@ def upgrade(path, baseline, dry_run=False):
         assert not extra, f"tables the baseline no longer has: {extra}"
         # Tables whose definition changed: rebuild, keeping every row.
         for name in sorted(n for n in have if n in wanted and have[n][1] == "table"
-                           and have[n][3] != wanted[n][3]):
+                           and not same_sql(n, have[n][3], wanted[n][3])):
             old, new = columns(db, name), columns(fresh, name)
             lost = [c for c in old if c not in new]
             assert not lost, f"{name}: columns would be lost: {lost}"

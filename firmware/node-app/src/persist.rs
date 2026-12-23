@@ -144,6 +144,11 @@ pub struct PersistedState {
     /// Bounded tiered event buffer, gap marker, and replay progress.
     #[serde(default)]
     pub buffer: BufferState,
+    /// When this Node's own rain gauge began postponing offline watering,
+    /// wall-clock ms (PRD 190). Persisted so that a reboot cannot restart the
+    /// 24-hour limit; old records have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rain_hold_since_ms: Option<i64>,
 }
 
 impl PersistedState {

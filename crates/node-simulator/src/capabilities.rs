@@ -96,7 +96,11 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
         SensorGroup::Rain => (
             "rain-0",
             "rain",
-            vec![MeasurementKind::RainfallTotal, MeasurementKind::RainTips],
+            vec![
+                MeasurementKind::RainfallTotal,
+                MeasurementKind::RainTips,
+                MeasurementKind::RainGaugeUptime,
+            ],
         ),
         _ => return None,
     };

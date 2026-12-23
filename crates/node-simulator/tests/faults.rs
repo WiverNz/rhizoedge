@@ -288,6 +288,25 @@ fn rain_gauge_counts_tips_and_its_faults_are_visible() {
     // A restarted gauge reports a smaller counter, never negative rain.
     node.environment_mut().rain.restart_counter();
     assert_eq!(value(&one_batch(&mut node), "rain_tips", "rain"), Some(0.0));
+    // Power loss: no answer, nothing counted while out; back on, the working
+    // time restarts at 0 so a Hub can tell the restart from rain.
+    for _ in 0..12 {
+        node.tick(10_000);
+    }
+    let before_up = value(&one_batch(&mut node), "rain_gauge_uptime", "rain").unwrap();
+    assert!(before_up >= 1.0, "{before_up}");
+    node.environment_mut().rain.rate_mm_h = 10.0;
+    node.environment_mut().rain.set_powered(false);
+    let out = one_batch(&mut node);
+    assert!(value(&out, "rain_tips", "rain").is_none());
+    for _ in 0..30 {
+        node.tick(10_000);
+    }
+    node.environment_mut().rain.set_powered(true);
+    let back = one_batch(&mut node);
+    assert_eq!(value(&back, "rain_gauge_uptime", "rain"), Some(0.0));
+    assert!(value(&back, "rain_tips", "rain").unwrap() <= 1.0);
+    node.environment_mut().rain.rate_mm_h = 0.0;
     node.enable_fault(Fault::RainGaugeUnplugged);
     let b = one_batch(&mut node);
     let rain: Vec<_> = b
@@ -295,7 +314,7 @@ fn rain_gauge_counts_tips_and_its_faults_are_visible() {
         .iter()
         .filter(|s| s.point.as_str() == "rain")
         .collect();
-    assert_eq!(rain.len(), 2);
+    assert_eq!(rain.len(), 3);
     assert!(rain.iter().all(|s| s.value.is_none() && s.quality == rhizo_mqtt_contract::payload::Quality::Fault));
     node.disable_fault("rain-gauge-unplugged");
     node.enable_fault(Fault::StaleRain);

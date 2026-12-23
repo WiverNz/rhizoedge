@@ -105,6 +105,9 @@ pub struct RainSettings {
     pub min_tips: u32,
     /// A reading older than this makes the gauge unknown, ms.
     pub stale_ms: i64,
+    /// More than one tip between two readings at a higher rate than this is
+    /// not rain (a bumped, cleaned or hand-tipped gauge), mm/h.
+    pub max_rate_mm_h: u32,
 }
 
 impl Default for RainSettings {
@@ -115,6 +118,7 @@ impl Default for RainSettings {
             max_defer_ms: 24 * 3_600_000,
             min_tips: 2,
             stale_ms: 30 * 60_000,
+            max_rate_mm_h: 150,
         }
     }
 }
@@ -144,6 +148,9 @@ impl RainSettings {
         if !(1..=240).contains(&minutes(self.stale_ms)) {
             return Err("stale_minutes must be 1..=240");
         }
+        if !(20..=500).contains(&self.max_rate_mm_h) {
+            return Err("max_rate_mm_h must be 20..=500");
+        }
         Ok(())
     }
 }
@@ -157,6 +164,9 @@ pub struct GaugeReading {
     pub total_mm: Option<f64>,
     /// Tips; `None` for a failed read.
     pub tips: Option<f64>,
+    /// The gauge's own working time, minutes, a 16-bit counter. `None` from
+    /// firmware that does not report it.
+    pub uptime_min: Option<f64>,
 }
 
 /// Rain counted between two readings.
@@ -170,12 +180,35 @@ pub struct Increment {
     pub mm: f64,
 }
 
-/// Increments from readings in time order, and the number of restarts seen.
+/// What the readings add up to.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Counted {
+    /// Rain between consecutive readings.
+    pub increments: Vec<Increment>,
+    /// Counter restarts seen.
+    pub restarts: u32,
+    /// Jumps of several tips faster than `max_rate_mm_h`, not counted.
+    pub implausible: u32,
+}
+
+/// Whether `after` is `before` advanced by `elapsed_ms` past the 16-bit wrap.
+fn wrapped(before: f64, after: f64, elapsed_ms: i64) -> bool {
+    let minutes = elapsed_ms as f64 / 60_000.0;
+    let expected = (before + minutes) % 65_536.0;
+    (after - expected).abs() <= 2.0 + minutes * 0.02
+}
+
+/// Rain from readings in time order.
+///
+/// A restart is a smaller counter, or the gauge's working time going back
+/// (other than its 16-bit wrap). After a restart the tips since it count only
+/// when the working time shows that it happened after the earlier reading;
+/// otherwise nothing counts. So old water is never new rain, and rain that
+/// fell after a power loss is not lost when the gauge says when it restarted.
 #[must_use]
-pub fn increments(readings: &[GaugeReading]) -> (Vec<Increment>, u32) {
-    let mut out = Vec::new();
-    let mut restarts = 0;
-    let mut previous: Option<(f64, f64)> = None;
+pub fn increments(readings: &[GaugeReading], max_rate_mm_h: f64) -> Counted {
+    let mut out = Counted::default();
+    let mut previous: Option<(i64, f64, f64, Option<f64>)> = None;
     for r in readings {
         let (Some(total), Some(tips)) = (r.total_mm, r.tips) else {
             continue;
@@ -183,25 +216,44 @@ pub fn increments(readings: &[GaugeReading]) -> (Vec<Increment>, u32) {
         if !total.is_finite() || !tips.is_finite() || total < 0.0 || tips < 0.0 {
             continue;
         }
-        if let Some((prev_total, prev_tips)) = previous {
-            if tips < prev_tips || total < prev_total - 1e-6 {
-                restarts += 1;
-            } else if tips > prev_tips {
-                let n = (tips - prev_tips).round();
-                out.push(Increment {
-                    at_ms: r.at_ms,
-                    tips: if n > f64::from(u32::MAX) {
-                        u32::MAX
-                    } else {
-                        n as u32
-                    },
-                    mm: (total - prev_total).max(0.0),
-                });
+        let uptime = r.uptime_min.filter(|u| u.is_finite() && *u >= 0.0);
+        if let Some((at, prev_total, prev_tips, prev_uptime)) = previous {
+            let elapsed = (r.at_ms - at).max(0);
+            let counter_back = tips < prev_tips || total < prev_total - 1e-6;
+            let uptime_back = match (prev_uptime, uptime) {
+                (Some(a), Some(b)) => b + 1.0 < a && !wrapped(a, b, elapsed),
+                _ => false,
+            };
+            let (new_tips, new_mm) = if counter_back || uptime_back {
+                out.restarts += 1;
+                match uptime {
+                    Some(up) if up * 60_000.0 <= elapsed as f64 + 120_000.0 => (tips, total),
+                    _ => (0.0, 0.0),
+                }
+            } else {
+                (tips - prev_tips, (total - prev_total).max(0.0))
+            };
+            if new_tips >= 1.0 {
+                let hours = elapsed.max(60_000) as f64 / 3_600_000.0;
+                if new_tips > 1.0 && new_mm / hours > max_rate_mm_h {
+                    out.implausible += 1;
+                } else {
+                    let n = new_tips.round();
+                    out.increments.push(Increment {
+                        at_ms: r.at_ms,
+                        tips: if n > f64::from(u32::MAX) {
+                            u32::MAX
+                        } else {
+                            n as u32
+                        },
+                        mm: new_mm,
+                    });
+                }
             }
         }
-        previous = Some((total, tips));
+        previous = Some((r.at_ms, total, tips, uptime));
     }
-    (out, restarts)
+    out
 }
 
 /// One rain: consecutive tips no more than the gap apart.
@@ -283,6 +335,8 @@ pub struct RainStatus {
     pub last_reading_ms: Option<i64>,
     /// Counter restarts seen in the readings.
     pub restarts: u32,
+    /// Jumps too fast for rain, not counted.
+    pub implausible: u32,
 }
 
 /// An episode for display.
@@ -296,13 +350,20 @@ pub struct EpisodeView {
     pub ends_ms: i64,
     /// Millimetres.
     pub mm: f64,
+    /// The pause after it, ms.
+    pub pause_ms: i64,
+    /// The first rain of the postponement this one belongs to, ms. The
+    /// longest postponement counts from here, so neither a restart nor a new
+    /// shower before the pause ends can start it again.
+    pub postponement_start_ms: i64,
 }
 
 /// The gauge's state at `now_ms` from its readings in time order. The
 /// readings should reach back at least 24 hours.
 #[must_use]
 pub fn status(readings: &[GaugeReading], now_ms: i64, settings: &RainSettings) -> RainStatus {
-    let (inc, restarts) = increments(readings);
+    let counted = increments(readings, f64::from(settings.max_rate_mm_h));
+    let (inc, restarts) = (&counted.increments, counted.restarts);
     let sum = |since: i64| {
         inc.iter()
             .filter(|i| i.at_ms > since && i.at_ms <= now_ms)
@@ -312,15 +373,28 @@ pub fn status(readings: &[GaugeReading], now_ms: i64, settings: &RainSettings) -
     let mm_last_hour = sum(now_ms - 3_600_000);
     let mm_last_24h = sum(now_ms - 86_400_000);
     let latest = readings.last();
-    let rain = episodes(&inc, settings)
+    // Rains that follow each other before the pause after the last one ends
+    // are one postponement: its limit counts from the first of them.
+    let mut chain_start = None::<i64>;
+    let mut chain_end = i64::MIN;
+    let mut rain = None;
+    for e in episodes(inc, settings)
         .into_iter()
-        .rev()
-        .find(|e| e.is_rain(settings));
+        .filter(|e| e.is_rain(settings))
+    {
+        if e.start_ms > chain_end {
+            chain_start = Some(e.start_ms);
+        }
+        chain_end = e.last_tip_ms + settings.rain_gap_ms + pause_after(&e, settings);
+        rain = Some(e);
+    }
     let episode = rain.map(|e| EpisodeView {
         start_ms: e.start_ms,
         last_tip_ms: e.last_tip_ms,
         ends_ms: e.last_tip_ms + settings.rain_gap_ms,
         mm: e.mm,
+        pause_ms: pause_after(&e, settings),
+        postponement_start_ms: chain_start.unwrap_or(e.start_ms),
     });
     let state = match latest {
         None => RainState::Unknown,
@@ -328,7 +402,7 @@ pub fn status(readings: &[GaugeReading], now_ms: i64, settings: &RainSettings) -
         Some(r) if r.total_mm.is_none() || r.tips.is_none() => RainState::SensorFault,
         Some(_) => match episode {
             Some(e) if now_ms <= e.ends_ms => RainState::Raining,
-            Some(e) if now_ms <= e.ends_ms + settings.pause_after_ms => RainState::RecentlyEnded,
+            Some(e) if now_ms <= e.ends_ms + e.pause_ms => RainState::RecentlyEnded,
             _ => RainState::NoRecentRain,
         },
     };
@@ -345,6 +419,18 @@ pub fn status(readings: &[GaugeReading], now_ms: i64, settings: &RainSettings) -
         last_tip_ms: inc.last().map(|i| i.at_ms),
         last_reading_ms: latest.map(|r| r.at_ms),
         restarts,
+        implausible: counted.implausible,
+    }
+}
+
+/// The pause after a rain. A rain of a single tip, possible with
+/// `min_tips` 1, gets none: one tip from a bumped gauge postpones watering at
+/// most for the rain gap.
+fn pause_after(e: &Episode, settings: &RainSettings) -> i64 {
+    if e.tips >= 2 {
+        settings.pause_after_ms
+    } else {
+        0
     }
 }
 
@@ -408,14 +494,14 @@ pub fn deferral(
     let Some(e) = status.episode else {
         return Deferral::None;
     };
-    let limit = e.start_ms
+    let limit = e.postponement_start_ms
         + settings
             .max_defer_ms
             .min(RainSettings::MAX_DEFER_CEILING_MS);
     if now_ms >= limit {
         return Deferral::LimitReached;
     }
-    let pause_end = (e.ends_ms + settings.pause_after_ms).min(limit);
+    let pause_end = (e.ends_ms + e.pause_ms).min(limit);
     if status.state == RainState::Raining {
         // Decided again at the latest when the gap would end the rain.
         Deferral::Raining {
@@ -434,7 +520,7 @@ pub fn deferral(
 /// tip to last, widened by nothing. The gauge cannot say more.
 #[must_use]
 pub fn periods(readings: &[GaugeReading], settings: &RainSettings) -> Vec<(i64, i64, f64)> {
-    let (inc, _) = increments(readings);
+    let inc = increments(readings, f64::from(settings.max_rate_mm_h)).increments;
     episodes(&inc, settings)
         .into_iter()
         .filter(|e| e.is_rain(settings))
@@ -447,7 +533,7 @@ pub fn periods(readings: &[GaugeReading], settings: &RainSettings) -> Vec<(i64, 
 pub fn buckets(readings: &[GaugeReading], from_ms: i64, to_ms: i64, bucket_ms: i64) -> Vec<f64> {
     let n = ((to_ms - from_ms).max(0) / bucket_ms.max(1) + 1).min(10_000) as usize;
     let mut out = vec![0.0; n];
-    for i in increments(readings).0 {
+    for i in increments(readings, f64::from(RainSettings::default().max_rate_mm_h)).increments {
         if i.at_ms >= from_ms && i.at_ms <= to_ms {
             let k = ((i.at_ms - from_ms) / bucket_ms.max(1)) as usize;
             if let Some(slot) = out.get_mut(k) {
@@ -466,6 +552,7 @@ pub fn settings_from_minutes(
     max_defer: i64,
     min_tips: i64,
     stale: i64,
+    max_rate_mm_h: i64,
 ) -> RainSettings {
     let m = |v: i64| Duration::minutes(v).num_milliseconds();
     RainSettings {
@@ -474,6 +561,7 @@ pub fn settings_from_minutes(
         max_defer_ms: m(max_defer),
         min_tips: u32::try_from(min_tips).unwrap_or(2),
         stale_ms: m(stale),
+        max_rate_mm_h: u32::try_from(max_rate_mm_h).unwrap_or(150),
     }
 }
 
@@ -494,6 +582,7 @@ mod tests {
                     at_ms: t * MIN,
                     total_mm: Some(f64::from(n) * TIP),
                     tips: Some(f64::from(n)),
+                    uptime_min: None,
                 }
             })
             .collect()
@@ -618,11 +707,13 @@ mod tests {
             at_ms: 31 * MIN,
             total_mm: Some(0.0),
             tips: Some(0.0),
+            uptime_min: None,
         });
         r.push(GaugeReading {
             at_ms: 32 * MIN,
             total_mm: Some(TIP),
             tips: Some(1.0),
+            uptime_min: None,
         });
         let st = status(&r, 32 * MIN, &s());
         assert_eq!(st.restarts, 1);
@@ -644,6 +735,7 @@ mod tests {
             at_ms: 61 * MIN,
             total_mm: None,
             tips: None,
+            uptime_min: None,
         });
         let st = status(&faulty, 61 * MIN, &s());
         assert_eq!(st.state, RainState::SensorFault);
@@ -673,6 +765,85 @@ mod tests {
         assert_eq!(b[0], 0.0);
     }
 
+    fn reading(at_min: i64, tips: u32, uptime: Option<f64>) -> GaugeReading {
+        GaugeReading {
+            at_ms: at_min * MIN,
+            total_mm: Some(f64::from(tips) * TIP),
+            tips: Some(f64::from(tips)),
+            uptime_min: uptime,
+        }
+    }
+
+    #[test]
+    fn one_tip_can_count_as_rain_but_a_jump_cannot() {
+        let one = RainSettings { min_tips: 1, ..s() };
+        let r = series(30, 1, |t| u32::from(t >= 10));
+        let st = status(&r, 30 * MIN, &one);
+        assert_eq!(st.state, RainState::Raining);
+        // A single tip gets no pause after it: it postpones at most the gap.
+        let r = series(80, 1, |t| u32::from(t >= 10));
+        let after = status(&r, 80 * MIN, &one);
+        assert_eq!(after.state, RainState::NoRecentRain);
+        assert_eq!(deferral(&after, true, 80 * MIN, &one), Deferral::None);
+        // Twenty tips within one 10 s reading: a bumped or cleaned gauge.
+        let r = vec![
+            reading(0, 0, None),
+            GaugeReading {
+                at_ms: 10_000,
+                ..reading(0, 20, None)
+            },
+        ];
+        let st = status(&r, 60_000, &one);
+        assert_eq!(
+            (st.state, st.implausible, st.mm_last_hour),
+            (RainState::NoRecentRain, 1, 0.0)
+        );
+    }
+
+    #[test]
+    fn showers_in_a_row_cannot_start_the_limit_again() {
+        // One shower every 90 minutes, each three tips, for a day: separate
+        // rains by the 60-minute gap, but each starts before the pause after
+        // the last one ends, so the limit counts from the first.
+        let settings = RainSettings {
+            max_defer_ms: 6 * 60 * MIN,
+            ..s()
+        };
+        let r = series(24 * 60, 1, |t| (t / 90 * 3 + (t % 90).min(2)) as u32);
+        let st = status(&r, 24 * 60 * MIN, &settings);
+        let e = st.episode.expect("rain");
+        assert!(
+            e.start_ms > 20 * 60 * MIN && e.postponement_start_ms <= MIN,
+            "{e:?}"
+        );
+        assert_eq!(
+            deferral(&st, true, 24 * 60 * MIN, &settings),
+            Deferral::LimitReached
+        );
+    }
+
+    #[test]
+    fn the_working_time_tells_a_restart_and_its_new_rain() {
+        // 50 tips, the gauge loses power for a while, then counts 60 tips in
+        // the 30 minutes since: more than before, yet a restart by its clock.
+        let r = vec![reading(0, 50, Some(1000.0)), reading(40, 60, Some(30.0))];
+        let c = increments(&r, 150.0);
+        assert_eq!((c.restarts, c.increments.len()), (1, 1));
+        assert_eq!(c.increments[0].tips, 60);
+        // A working time that says it restarted before the earlier reading
+        // contradicts the counters: nothing counts.
+        let r = vec![reading(0, 50, Some(1000.0)), reading(10, 60, Some(500.0))];
+        let c = increments(&r, 150.0);
+        assert_eq!((c.restarts, c.increments.len()), (1, 0));
+        // Its 16-bit wrap is not a restart.
+        let r = vec![reading(0, 50, Some(65_530.0)), reading(10, 51, Some(4.0))];
+        let c = increments(&r, 150.0);
+        assert_eq!((c.restarts, c.increments[0].tips), (0, 1));
+        // A Node that slept 6 hours with the gauge powered: the difference is rain.
+        let r = vec![reading(0, 50, Some(100.0)), reading(360, 80, Some(460.0))];
+        assert_eq!(increments(&r, 150.0).increments[0].tips, 30);
+    }
+
     #[test]
     fn settings_are_bounded() {
         assert!(s().validate().is_ok());
@@ -682,6 +853,11 @@ mod tests {
         };
         assert!(bad.validate().is_err());
         let bad = RainSettings { min_tips: 0, ..s() };
+        assert!(bad.validate().is_err());
+        let bad = RainSettings {
+            max_rate_mm_h: 5,
+            ..s()
+        };
         assert!(bad.validate().is_err());
         assert!(PlantLocation::BalconyExposed.rain_by_default());
         assert!(!PlantLocation::BalconyProtected.rain_by_default());

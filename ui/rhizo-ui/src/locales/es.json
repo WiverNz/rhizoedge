@@ -1808,5 +1808,8 @@
   "q_rainfall_total": "Total del pluviómetro",
   "q_rain_tips": "Vuelcos de cubeta",
   "rain_period": "Lluvia",
-  "c_cat_weather_sensors": "Sensores meteorológicos"
+  "c_cat_weather_sensors": "Sensores meteorológicos",
+  "rain_f_max_rate_mm_h": "Salto de varios vuelcos más rápido que, mm/h, no es lluvia",
+  "rain_single_tip_note": "Con 1, un solo vuelco cuenta como lluvia: un pluviómetro golpeado aplaza el riego como mucho el intervalo sin vuelcos, nunca la pausa tras la lluvia.",
+  "q_rain_gauge_uptime": "Tiempo de funcionamiento del pluviómetro"
 }

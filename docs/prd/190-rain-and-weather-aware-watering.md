@@ -34,7 +34,8 @@ counters across its own power loss.
 ## Functional requirements
 
 - **F-190-01** Rain Sensor is a standard Component: model `sen0575`, kinds
-  `rainfall_total` (mm, a counter) and `rain_tips` (count), sensor `rain-0`,
+  `rainfall_total` (mm, a counter), `rain_tips` (count) and
+  `rain_gauge_uptime` (the gauge's working minutes), sensor `rain-0`,
   point `rain`, evidence `detected` after the identity check. Neither kind is
   control-eligible.
 - **F-190-02** Firmware driver shared by every board through `I2cBus`
@@ -48,16 +49,32 @@ counters across its own power loss.
 - **F-190-04** Hub rain from differences of consecutive readings of one gauge;
   a smaller counter counts as nothing. States: no recent rain, rain detected,
   rain recently ended, unknown (no reading or older than the stale limit),
-  sensor fault. A rain ends only after `rain_gap_minutes` without a tip; one
-  isolated tip is not rain until `min_tips` tips fall within the gap.
-  Intensity is the last hour's rainfall in mm/h.
+  sensor fault. A rain ends only after `rain_gap_minutes` without a tip.
+  The threshold `min_tips` is configurable from 1 to 20 (default 2); with 1 a
+  single tip is rain. Protection against false tips: several tips between two
+  readings faster than `max_rate_mm_h` (default 150) are not rain (a bumped,
+  cleaned or hand-tipped gauge); a rain of a single tip gets no pause after
+  it, so it postpones at most the gap; restarts and the first reading are
+  never rain. Intensity is the rain since it began over 10 to 60 minutes.
+- **F-190-04a** Counters across sleep, power loss and reconnection: a Node
+  that sleeps with the gauge powered loses nothing, the difference at wake is
+  rain. A gauge that lost power restarts its counter and its working time;
+  the Hub sees the working time go back (the 16-bit wrap excepted) and counts
+  the tips since the restart only when that working time places the restart
+  after the previous reading, otherwise nothing. Buffered readings replayed
+  after a reconnection keep their own times. The gauge must be powered from
+  the always-on 3V3, never from a switched sensor rail, or it counts nothing
+  while the Node sleeps (about 3 mA, some 72 mAh a day on battery).
 - **F-190-05** Plant location: indoor, outdoor, balcony exposed, balcony
   protected, greenhouse, custom; the owner says explicitly whether rain
   reaches the plant (outdoor and exposed balcony suggest yes). One gauge may
   serve plants on any Nodes.
 - **F-190-06** Rain postpones only the **automatic** dose of a plant that
   receives rain: while raining, then `pause_after_minutes` after the rain,
-  never past `max_defer_minutes` (at most 48 h) from the start of the rain.
+  never past `max_defer_minutes` (at most 48 h) from the start of the first
+  of the rains that follow each other before the previous pause ends. The
+  limit is computed from stored readings, so neither a Hub restart nor a Node
+  or gauge restart, nor a new shower, starts it again.
   When it ends, the soil reading decides again: wet soil skips the dose, dry
   soil waters. Manual and recommended doses are never affected.
 - **F-190-07** A missing, stale, faulty or unreadable gauge postpones
@@ -66,7 +83,11 @@ counters across its own power loss.
   gate, cooldown (and M11-018), daily limits, the Node's own limits all stay.
 - **F-190-09** A Node with its own gauge and `defer-offline on` postpones its
   offline doses after a tip it saw this boot, for its pause, never more than
-  24 h from the start of the rain.
+  24 h from the start of the postponement. The start is kept in its persisted
+  state (written when a postponement starts or ends), so a reboot does not
+  restart the 24 h; it is forgotten only after the Node watched a whole pause
+  without a tip. Without a synchronised clock, or when the start cannot be
+  stored, nothing is postponed.
 - **F-190-10** UI: Rain gauges page (state, last hour, 24 h, intensity, last
   tip, rain periods, rainfall per hour); plant card "Location and rain" with
   the postponement and its reason; translucent blue rain bands on moisture

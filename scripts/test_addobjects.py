@@ -51,6 +51,10 @@ class AddObjects(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM sqlite_master WHERE name='idx_lights'").fetchone()[0], 1)
             self.assertEqual(db.execute("SELECT checksum FROM _sqlx_migrations").fetchone()[0], hashlib.sha384(NEW).digest())
             db.close()
+            # A second run finds nothing to do: the quoted name a rebuild
+            # leaves behind is not a change.
+            steps, rows, _ = addobjects.upgrade(path, NEW)
+            self.assertFalse([x for x in steps if x.startswith('rebuilt')], steps)
 
     def test_a_column_that_would_be_lost_is_refused_and_nothing_changes(self):
         with tempfile.TemporaryDirectory() as tmp:

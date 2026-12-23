@@ -1099,7 +1099,8 @@ impl Node {
         let stuck = self.stuck_readings.clone();
         let invalid_soil_rate = self.faults.rate("invalid-soil");
         let unplugged = self.faults.is_enabled("unplugged-soil");
-        let rain_unplugged = self.faults.is_enabled("rain-gauge-unplugged");
+        let rain_unplugged =
+            self.faults.is_enabled("rain-gauge-unplugged") || self.environment.rain.unpowered;
         let wall = self.wall_now().map(|w| w.0);
         let light_faults = crate::model::light::LightFaults {
             lamp_dead: self.faults.is_enabled("lamp-dead"),

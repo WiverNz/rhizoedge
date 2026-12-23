@@ -300,6 +300,11 @@ toolchain without the ESP nightly. Flash it as UF2 in BOOTSEL mode, or with
 its own MQTT client and flash-storage layout, but it must produce the same
 MQTT v1 messages, identity and configuration meaning as the ESP image.
 
+Every real board must hand an I2C bus upward (`i2c: Some(..)`, checked by
+`board_isolation.rs`). That is all the SEN0575 rain gauge and the other I2C
+sensors need, so the planned ESP32-S3 boards (XIAO ESP32-S3 Sense, ADR-029
+§8a) get them with their profile. Keep the gauge on an always-on 3V3 pin.
+
 ### Safety for every new board
 
 A new board or carrier changes the pump's electrical path, so it repeats the

@@ -131,6 +131,8 @@ verified on hardware. Walkthrough: `docs/wiring/rain-gauge-sen0575.json`.
   ESP32-C3-DevKitM-1 GPIO3/GPIO2, FireBeetle 2 ESP32-C6 GPIO19/GPIO20,
   XIAO ESP32-C6 GPIO22/GPIO23 (D4/D5), Olimex ESP32-C6-DevKit-Lipo GPIO6/GPIO7,
   Pico 2 W GP4/GP5. The UART pins stay with the RS485 soil bus.
+- Power the gauge from the always-on 3V3, never from the switched sensor
+  rail (DevKitM-1 GPIO6): on the rail it would lose its count at every sleep.
 - Mechanics: gauge level (spirit level on the rim), free drainage under the
   outlet, away from walls, drips and sprinklers; the adapter board in a closed
   box, cable leaving downwards through a gland.

@@ -1808,5 +1808,8 @@
   "q_rainfall_total": "Regensumme des Messers",
   "q_rain_tips": "Kippungen",
   "rain_period": "Regen",
-  "c_cat_weather_sensors": "Wettersensoren"
+  "c_cat_weather_sensors": "Wettersensoren",
+  "rain_f_max_rate_mm_h": "Sprung mehrerer Kippungen schneller als, mm/h, ist kein Regen",
+  "rain_single_tip_note": "Bei 1 zählt eine einzelne Kippung als Regen: ein angestoßener Messer verschiebt das Gießen dann höchstens um die Regenpause, nie um die Pause nach Regen.",
+  "q_rain_gauge_uptime": "Laufzeit des Regenmessers"
 }

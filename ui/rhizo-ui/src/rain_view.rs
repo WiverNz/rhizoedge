@@ -124,12 +124,13 @@ pub fn RainGauges(ctx: Ctx) -> impl IntoView {
     }
 }
 
-const NUMBERS: [&str; 5] = [
+const NUMBERS: [&str; 6] = [
     "rain_gap_minutes",
     "pause_after_minutes",
     "max_defer_minutes",
     "min_tips",
     "stale_minutes",
+    "max_rate_mm_h",
 ];
 
 /// Where a plant stands, whether rain reaches it and what that does to watering.
@@ -141,7 +142,7 @@ pub fn PlantRain(plant: String, ctx: Ctx) -> impl IntoView {
     let location = RwSignal::new("indoor".to_owned());
     let receives = RwSignal::new(false);
     let gauge = RwSignal::new(String::new());
-    let numbers = RwSignal::new(<[String; 5]>::default());
+    let numbers = RwSignal::new(<[String; 6]>::default());
     let loaded = RwSignal::new(false);
     Effect::new(move |_| {
         if !loaded.get_untracked()
@@ -226,7 +227,7 @@ pub fn PlantRain(plant: String, ctx: Ctx) -> impl IntoView {
     view! {
         <section class="panel block plant-rain">
             <h2>{t("rain_plant")}</h2>
-            <p class="note">{t("rain_plant_note")}</p>
+            <p class="note">{t("rain_plant_note")}" "{t("rain_single_tip_note")}</p>
             {live.notice()}
             {status}
             <form class="stack" on:submit=save>

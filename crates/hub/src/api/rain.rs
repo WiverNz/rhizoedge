@@ -33,6 +33,8 @@ fn status_json(st: &r::RainStatus) -> Value {
         "last_tip": st.last_tip_ms.map(timestamp),
         "last_reading": st.last_reading_ms.map(timestamp),
         "restarts": st.restarts,
+        "implausible": st.implausible,
+        "postponement_start": st.episode.map(|e| timestamp(e.postponement_start_ms)),
         "source": r::RainSource::Measured,
     })
 }
@@ -191,6 +193,8 @@ pub struct PlantRainBody {
     min_tips: Option<i64>,
     #[serde(default)]
     stale_minutes: Option<i64>,
+    #[serde(default)]
+    max_rate_mm_h: Option<i64>,
 }
 
 /// The gauge a plant follows.
@@ -221,6 +225,7 @@ pub async fn plant_put(
     };
     let d = RainSettings::default();
     let m = |v: Option<i64>, ms: i64| v.unwrap_or(ms / 60_000);
+    let rate = body.max_rate_mm_h.unwrap_or(i64::from(d.max_rate_mm_h));
     let (gap, pause, max_defer, tips, stale) = (
         m(body.rain_gap_minutes, d.rain_gap_ms),
         m(body.pause_after_minutes, d.pause_after_ms),
@@ -228,7 +233,7 @@ pub async fn plant_put(
         body.min_tips.unwrap_or(i64::from(d.min_tips)),
         m(body.stale_minutes, d.stale_ms),
     );
-    let settings = r::settings_from_minutes(gap, pause, max_defer, tips, stale);
+    let settings = r::settings_from_minutes(gap, pause, max_defer, tips, stale, rate);
     if let Err(message) = settings.validate() {
         return error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -269,13 +274,14 @@ pub async fn plant_put(
     }
     let done = sqlx::query(
         "INSERT INTO plant_rain(plant_id,location,location_note,receives_rain,gauge_node_id,gauge_sensor_id,gauge_point,
-            rain_gap_minutes,pause_after_minutes,max_defer_minutes,min_tips,stale_minutes,updated_at)
-         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+            rain_gap_minutes,pause_after_minutes,max_defer_minutes,min_tips,stale_minutes,max_rate_mm_h,updated_at)
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
          ON CONFLICT(plant_id) DO UPDATE SET location=excluded.location, location_note=excluded.location_note,
             receives_rain=excluded.receives_rain, gauge_node_id=excluded.gauge_node_id, gauge_sensor_id=excluded.gauge_sensor_id,
             gauge_point=excluded.gauge_point, rain_gap_minutes=excluded.rain_gap_minutes,
             pause_after_minutes=excluded.pause_after_minutes, max_defer_minutes=excluded.max_defer_minutes,
-            min_tips=excluded.min_tips, stale_minutes=excluded.stale_minutes, updated_at=excluded.updated_at",
+            min_tips=excluded.min_tips, stale_minutes=excluded.stale_minutes, max_rate_mm_h=excluded.max_rate_mm_h,
+            updated_at=excluded.updated_at",
     )
     .bind(&id)
     .bind(location.as_str())
@@ -289,6 +295,7 @@ pub async fn plant_put(
     .bind(max_defer)
     .bind(tips)
     .bind(stale)
+    .bind(rate)
     .bind(now)
     .execute(state.db.pool())
     .await;
@@ -458,6 +465,40 @@ mod tests {
             api.irrigate("monstera-01").await;
         }
         assert_eq!(api.transport.commands().len(), 1, "under a roof it waters");
+    }
+
+    /// 30 hours of rain, with the Node and its gauge restarting halfway
+    /// (the counter drops), and the Hub restarting at the end: the longest
+    /// postponement still counts from the first tip.
+    #[tokio::test]
+    async fn no_restart_starts_the_longest_postponement_again() {
+        let api = TestApi::start().await;
+        api.with_node().await;
+        api.plant("balcony").await;
+        let now = base().timestamp_millis();
+        let start = now - 30 * 60 * MIN;
+        for k in 0..=(30 * 60 / 5) {
+            let t = k * 5;
+            // The gauge restarts at hour 15: its counter starts again from 0.
+            let tips = if t < 15 * 60 {
+                t / 5
+            } else {
+                (t - 15 * 60) / 5
+            };
+            gauge_reading(&api, start + t * MIN, Some(tips as u32)).await;
+        }
+        let (_, body) = put(&api, "balcony", json!({"location": "outdoor", "receives_rain": true, "gauge": gauge(), "max_defer_minutes": 1440})).await;
+        assert_eq!(body["status"]["state"], "raining");
+        assert_eq!(body["status"]["restarts"], 1);
+        assert_eq!(body["deferral"]["reason"], "limit_reached", "{body}");
+        let restarted = TestApi::start_on(api.db.clone()).await;
+        let (_, body) = restarted.get("/api/v1/plants/balcony/rain").await;
+        assert_eq!(body["deferral"]["reason"], "limit_reached");
+        assert!(
+            crate::rain::defer_until(&restarted.db, "balcony", now)
+                .await
+                .is_none()
+        );
     }
 
     #[tokio::test]

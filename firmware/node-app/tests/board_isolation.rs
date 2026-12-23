@@ -266,6 +266,38 @@ fn zero_or_two_board_profiles_is_a_compile_error_naming_the_profiles() {
     );
 }
 
+/// Every real board hands an I2C bus upward (PRD 190 F-190-02). The SEN0575
+/// rain gauge and the other I2C sensors need nothing else from a board, so a
+/// new profile, such as the planned ESP32-S3 boards, gets them by passing this.
+/// The virtual board has no hardware and is exempt; the RP2350 board must
+/// construct its bus too.
+#[test]
+fn every_real_board_hands_up_an_i2c_bus() {
+    let mut real = 0;
+    for (path, text) in firmware_sources() {
+        let Some(name) = path.strip_prefix("board/") else {
+            continue;
+        };
+        if matches!(name, "mod.rs" | "common.rs") || name.starts_with("virtual_") {
+            continue;
+        }
+        real += 1;
+        assert!(
+            text.contains("i2c: Some("),
+            "board/{name} hands up no I2C bus"
+        );
+    }
+    assert!(real >= 4, "the board profiles were not found");
+    let rp = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../rp2350-node/src/board.rs"),
+    )
+    .expect("rp2350 board");
+    assert!(
+        rp.contains("pub sda:") && rp.contains("pub scl:"),
+        "the Pico 2 W hands up no I2C pins"
+    );
+}
+
 /// F-090-51. Exactly one `esp_deep_sleep` call site, and it is in `hal/sleep.rs`.
 #[test]
 fn exactly_one_deep_sleep_call_site() {

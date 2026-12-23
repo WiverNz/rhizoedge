@@ -255,6 +255,9 @@ fn read(
         // A counter, not a rate: the Hub turns differences into rain.
         MeasurementKind::RainfallTotal => MeasurementValue::Scalar(environment.rain.total_mm()),
         MeasurementKind::RainTips => MeasurementValue::Scalar(f64::from(environment.rain.tips)),
+        MeasurementKind::RainGaugeUptime => {
+            MeasurementValue::Scalar(f64::from(environment.rain.uptime_minutes()))
+        }
         // The part a later firmware might have.
         MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh

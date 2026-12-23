@@ -1808,5 +1808,8 @@
   "q_rainfall_total": "Rain gauge total",
   "q_rain_tips": "Bucket tips",
   "rain_period": "Rain",
-  "c_cat_weather_sensors": "Weather sensors"
+  "c_cat_weather_sensors": "Weather sensors",
+  "rain_f_max_rate_mm_h": "Jump of several tips faster than, mm/h, is not rain",
+  "rain_single_tip_note": "With 1 tip a single tip counts as rain: a bumped gauge then postpones watering at most for the rain gap, never for the pause after rain.",
+  "q_rain_gauge_uptime": "Rain gauge working time"
 }
