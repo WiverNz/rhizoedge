@@ -67,7 +67,7 @@ simulator with the faults `ota-interrupt`, `ota-corrupt`, `ota-trial-fail` and
 Physical test: Bench Wiring walkthrough `esp32c3-ota-experimental-node`.
 
 | Criterion | State |
-|---|---|
+| --- | --- |
 | Every failure in the design ends on a working image, on a real board | **Shown on ESP32-C3 board #1, 2026-12-24**: reset during the download, cancel, failed self-test (trial timeout), reset during the trial, requested rollback; each ended on a working image with the soil sensor reporting. A Wi-Fi outage during an update and a corrupt image on the board are not shown (corrupt and wrong images are refused before anything is written, host and simulator tests) |
 | Wrong board, signature, hash and older release refused | Software-verified, also in the simulator through the Node |
 | The pump output stays at stop during the whole update, measured | Logic verified, and on the board the pump stayed disabled on every trial (log). **Measurement open**: the pump is disconnected |

@@ -9,7 +9,7 @@ First physical test: the Bench Wiring walkthrough
 ## State on 2026-12-24
 
 | Part | State |
-|---|---|
+| --- | --- |
 | Signed manifest, both signatures, install rules (`crates/firmware`) | Implemented and software-verified, including OpenSSL test vectors |
 | Update state machine, rollback, self-test (`rhizo_firmware::update`) | Implemented, software-verified, and **verified on ESP32-C3 board #1** |
 | Hub registry, update and restart commands, download listener, history, diagnostics | Implemented, software-verified, used with board #1 |
@@ -185,7 +185,7 @@ powered from the computer's USB port. Release 514560 was flashed over USB once
 (stored settings unchanged); everything after it went over Wi-Fi.
 
 | Test | Result |
-|---|---|
+| --- | --- |
 | Consecutive updates | 7 confirmed (514563 to 514592), alternating `ota_0` and `ota_1`; download 10 to 17 s for 1.69 MB, confirmed 10 to 26 s after the restart |
 | Signature check | 177 to 233 ms; 40 KB of the 48 KB thread stack used (9,112 B never used); lowest free heap during an update 38 to 50 KB; at rest 161 KB free, lowest 152 KB |
 | Requested rollback | Back to the previous image, which ran its own self-test with the pump disabled, then confirmed |

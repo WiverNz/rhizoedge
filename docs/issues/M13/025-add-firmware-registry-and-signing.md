@@ -73,7 +73,7 @@ Implemented and software-verified ([operation](../../operations/firmware-updates
 Node-facing listener. Development keys were made on 2026-12-24 in `local/secrets/firmware/`.
 
 | Criterion | State |
-|---|---|
+| --- | --- |
 | A changed byte in the manifest or image is refused | Software-verified (`rhizo-firmware` tests, Hub import tests) |
 | One of the two required signatures is refused | Software-verified |
 | OpenSSL vectors verify with RustCrypto on the host and on each board | Host: verified (`tests/vectors/openssl.json`, and a real package signed with the development keys). ESP32-C3: 9 packages signed by OpenSSL through `firmware-release.py` verified on board #1 (2026-12-24); the vector file itself was not run there. RP2350: open |
