@@ -199,7 +199,7 @@ async fn in_use(db: &rhizo_storage::HubDb) -> Result<Vec<User>, Refusal> {
                 .firmware
                 .as_ref()
                 .and_then(|f| f.release)
-                .and_then(|n| i64::try_from(n).ok());
+                .map(i64::from);
             Some((r.get("node_id"), board, status.firmware_version?, release))
         })
         .collect())
