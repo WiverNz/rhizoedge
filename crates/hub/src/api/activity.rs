@@ -93,6 +93,8 @@ fn request(method: &str, path: &str, body: &Value) -> (&'static str, [Option<Str
     match (method, parts.as_slice()) {
         (_, ["hub"]) => ("rename_hub", [None, None, None]),
         (_, ["hardware", "nodes", node, "wiring"]) => ("wiring", [own(node), None, None]),
+        ("DELETE", ["firmware", _]) => ("firmware_delete", [None, None, None]),
+        (_, ["firmware"]) => ("firmware_import", [None, None, None]),
         ("PATCH", ["nodes", node]) => ("rename_node", [own(node), None, None]),
         (_, ["nodes", node, "components", part]) => {
             ("rename_component", [own(node), own(part), None])
@@ -106,6 +108,13 @@ fn request(method: &str, path: &str, body: &Value) -> (&'static str, [Option<Str
                 ["pump", "stop"] => "stop",
                 ["commands", "tare"] => "tare",
                 ["commands", "calibrate"] => "calibrate",
+                ["firmware", "update"] => "firmware_update",
+                ["firmware", "rollback"] => "firmware_rollback",
+                ["firmware", "cancel"] => "firmware_cancel",
+                ["restart"] => "restart",
+                ["diagnostics"] => "diagnostics",
+                ["log-level"] => "log_level",
+                ["experimental"] => "experimental",
                 _ => "other",
             };
             let part = field("sensor_id").or_else(|| field("actuator_id"));
@@ -172,6 +181,10 @@ fn group(operation: &str) -> &'static str {
         | "plant_state_changed"
         | "ec_high" => "plants",
         "wiring" => "wiring",
+        "firmware_import" | "firmware_delete" | "firmware_update" | "firmware_rollback"
+        | "firmware_cancel" | "restart" | "diagnostics" | "log_level" | "experimental" => {
+            "firmware"
+        }
         "online"
         | "offline"
         | "stale"
@@ -617,6 +630,11 @@ mod tests {
                 "/api/v1/plants/p/offline-policy/enable",
                 "offline_policy",
             ),
+            ("POST", "/api/v1/nodes/n/firmware/update", "firmware_update"),
+            ("POST", "/api/v1/nodes/n/restart", "restart"),
+            ("PUT", "/api/v1/nodes/n/log-level", "log_level"),
+            ("POST", "/api/v1/firmware", "firmware_import"),
+            ("DELETE", "/api/v1/firmware/devkitm1-r10", "firmware_delete"),
             ("POST", "/api/v1/brand-new", "other"),
         ] {
             assert_eq!(request(method, path, &Value::Null).0, operation, "{path}");

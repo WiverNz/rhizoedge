@@ -287,6 +287,12 @@ every Docker build. Clean up after yourself as part of the task.
 - Stop only processes you started, by the PID you recorded when you started them, never by
   port. On Windows a port of WSL belongs to `wslrelay.exe`; stopping it cuts every forwarded
   port, the Node's path to the broker included.
+- A change to the Hub, the Cloud API or the interface is finished only when it runs on the
+  bench: `python scripts/bench-deploy.py deploy` rebuilds and restarts exactly the images whose
+  source changed (the interface is the `dashboard` image, not part of the Hub), and
+  `python scripts/bench-deploy.py check` must then report every image `ok`. Check the result
+  in the running dashboard on http://127.0.0.1:18081, not only in tests. A schema change still
+  follows [local bench](docs/operations/local-bench.md#update).
 
 ## Git rules
 

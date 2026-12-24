@@ -78,6 +78,8 @@ AGENTS.override.md
 /local/backups/
 # Signed firmware packages built by scripts/firmware-release.py.
 /local/firmware/
+# What scripts/bench-deploy.py last put on the bench.
+/local/bench/
 # Instrument Python venv and machine-specific instrument address (LAN IP etc.)
 /local/venv-scope/
 /local/dho814.env

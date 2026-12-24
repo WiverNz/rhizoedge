@@ -651,7 +651,7 @@ mod tests {
             lines,
             [
                 "Offline for 9 min 1 s",
-                "Restart reason: power-on or reset",
+                "Restart reason: power-on, reset or restart",
                 "3 buffered events reconciled",
                 "Disconnected",
                 "Isolated",

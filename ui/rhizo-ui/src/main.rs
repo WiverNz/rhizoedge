@@ -19,13 +19,13 @@ mod catalog_view;
 #[cfg(target_arch = "wasm32")]
 mod chart;
 #[cfg(target_arch = "wasm32")]
-mod firmware_view;
-#[cfg(target_arch = "wasm32")]
 mod dashboard;
 #[cfg(target_arch = "wasm32")]
 mod diagram;
 #[cfg(target_arch = "wasm32")]
 mod events;
+#[cfg(target_arch = "wasm32")]
+mod firmware_view;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod grow;
 #[cfg(target_arch = "wasm32")]

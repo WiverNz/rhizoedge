@@ -556,15 +556,6 @@ fn slot_table(n: &NodeInfo) -> AnyView {
     .into_any()
 }
 
-/// Whether the memory of a Node is ready for updates over the air.
-fn readiness(n: &NodeInfo) -> (&'static str, &'static str) {
-    match n.firmware.slots.as_deref() {
-        Some("two_slot") => ("check", "h_ota_ready"),
-        Some("none") => ("bad", "h_ota_one_slot"),
-        _ => ("unknown", "h_ota_unknown"),
-    }
-}
-
 /// Firmware management: the registry and, per Node, what runs and its update.
 #[component]
 fn FirmwareList(ctx: Ctx) -> impl IntoView {
@@ -600,19 +591,16 @@ fn FirmwareList(ctx: Ctx) -> impl IntoView {
                 return view! { <p class="panel block muted">{t("h_no_nodes")}</p> }.into_any();
             }
             let cards = nodes.iter().map(|n| {
-                let (tone, ready) = readiness(n);
                 let flash = n.board.as_ref().and_then(|b| b.flash_bytes).map(bytes);
                 view! {
                     <section class="panel block firmware">
                         <h2><a href=Route::Node(n.node_id.clone()).href()>{n.title()}</a>" "
                             {n.name.is_some().then(|| view! { <small class="muted">{n.node_id.clone()}</small> })}" "{node_badge(n)}</h2>
                         {facts(vec![
+                            // Version, release, slot and update support: in the update card.
                             ("h_board", n.board_label().into_any()),
-                            ("h_running_version", or_missing(n.firmware.version.as_deref().map(bounded)).into_any()),
-                            ("h_active_slot", or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any()),
                             ("h_slots", slots(n).into_any()),
                             ("h_flash", or_missing(flash).into_any()),
-                            ("h_ota_support", view! { <b class=format!("badge state {tone}")>{t(ready)}</b> }.into_any()),
                         ])}
                         {slot_table(n)}
                         <crate::firmware_view::NodeUpdate id=n.node_id.clone() ctx/>
@@ -796,31 +784,13 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
     };
     let firmware = move || {
         let n = live.data.get()?;
+        // Version, release, slot and the update state: in the update card below.
         let rows = facts(vec![
-            (
-                "h_version",
-                or_missing(n.firmware.version.as_deref().map(bounded)).into_any(),
-            ),
             (
                 "h_protocol",
                 or_missing(n.firmware.protocol_version.map(|v| v.to_string())).into_any(),
             ),
             ("h_slots", slots(&n).into_any()),
-            (
-                "h_active_slot",
-                or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
-            ),
-            (
-                "h_a_update",
-                n.firmware
-                    .update
-                    .as_ref()
-                    .map_or_else(
-                        || t("fw_none_running").to_owned(),
-                        |u| coded("fw_state", u["state"].as_str().unwrap_or("unknown")),
-                    )
-                    .into_any(),
-            ),
         ]);
         Some(view! { {rows}{slot_table(&n)} })
     };

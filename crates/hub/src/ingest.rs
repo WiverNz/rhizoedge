@@ -138,7 +138,9 @@ pub fn local_network(ip: std::net::IpAddr) -> bool {
             v6.is_loopback()
                 || (v6.segments()[0] & 0xfe00) == 0xfc00
                 || (v6.segments()[0] & 0xffc0) == 0xfe80
-                || v6.to_ipv4_mapped().is_some_and(|v4| local_network(v4.into()))
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| local_network(v4.into()))
         }
     }
 }

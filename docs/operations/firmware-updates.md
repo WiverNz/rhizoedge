@@ -13,7 +13,7 @@ First physical test: the Bench Wiring walkthrough
 | Signed manifest, both signatures, install rules (`crates/firmware`) | Implemented and software-verified, including OpenSSL test vectors |
 | Update state machine, rollback, self-test (`rhizo_firmware::update`) | Implemented, software-verified, and **verified on ESP32-C3 board #1** |
 | Hub registry, update and restart commands, download listener, history, diagnostics | Implemented, software-verified, used with board #1 |
-| Admin UI: registry, update, progress, rollback, restart, history, diagnostics | Implemented, builds; the board tests used the same API through the script, not the browser |
+| Admin UI: registry, update, progress, rollback, restart, history, diagnostics | Deployed on the bench and checked in the running dashboard with board #1 in all four languages (2026-12-24); restart, rollback, cancel, diagnostics and the experimental mark sent through the dashboard |
 | ESP32-C3 adapter (`firmware/esp32-node/src/ota.rs`) | **Verified on board #1**: [results](#results-on-board-1-2026-12-24). 13.9 % of a slot free |
 | ESP32-C6 | Builds with the update client and is signed: 1,763,360 bytes, 10.3 % of a slot free (release 514596). No C6 board yet: not run |
 | ESP32-S3 | Two-slot layout (`partitions-8mb.csv`) and the generic adapter are ready; not built, the Xtensa toolchain is open (M13-046) |
@@ -83,8 +83,9 @@ python scripts/firmware-release.py release --experimental --notes "what changed"
   minute, so every build is newer than the last and a Node accepts it. A Node refuses a release that is
   not newer than the one it runs.
 - The firmware is built on this computer (`D:\rzt-fw`), not in a Docker image.
-  The Hub keeps at most six releases per board, plus any that a Node runs or an
-  update uses, in its database.
+  The Hub keeps at most six releases per board, plus any that a Node runs (by release
+  number) or an update uses, in its database; older ones go at the next import. The
+  packages stay in `local/firmware/` and can be imported again.
 - The build uses `std` without backtraces and whole-program optimisation, so the
   image fits a slot with room to spare. A panic still prints its message.
 
@@ -128,7 +129,9 @@ To check a package against the keys an image trusts:
    restarting → on trial → confirmed*. *Cancel download* works until the new slot
    is selected.
 5. **Roll back** returns to the image the Node confirmed before, once. It is
-   refused (`no_previous_image`) when a later download overwrote that slot.
+   offered when the newest update that changed a slot was confirmed (a restart
+   does not count), and refused by the Node (`no_previous_image`) when a later
+   download overwrote that slot.
 6. **Restart** restarts the Node with pump and lights off. Refused while a dose
    or an update runs, and within 2 minutes of the last restart.
 7. The history lists every update, rollback and restart with its reason.

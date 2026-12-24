@@ -75,6 +75,9 @@ pub struct NodeFirmware {
     pub built_at: Option<String>,
     pub active_slot: Option<String>,
     pub update_client: Option<String>,
+    /// `two_slot`, `none` or another layout; absent before the first report.
+    #[serde(default)]
+    pub slot_layout: Option<String>,
     pub pending_verify: bool,
     pub rollback_possible: bool,
     pub releases: Vec<Release>,
@@ -83,9 +86,26 @@ pub struct NodeFirmware {
     pub download_available: bool,
 }
 
+/// What an update went from and to. Development builds share one version
+/// string, so the release number tells them apart.
+fn history_version(u: &Update) -> String {
+    let to = u.target_version.as_deref().map(bounded).unwrap_or_default();
+    let to = match u.target_release {
+        Some(r) => format!("{to} r{r}").trim().to_owned(),
+        None => to,
+    };
+    match u.from_version.as_deref() {
+        Some(from) if to.is_empty() => bounded(from),
+        Some(from) if Some(from) != u.target_version.as_deref() => {
+            format!("{} → {to}", bounded(from))
+        }
+        _ => to,
+    }
+}
+
 fn tone(state: &str) -> &'static str {
     match state {
-        "confirmed" | "completed" => "check",
+        "confirmed" | "completed" => "good",
         "rolled_back" | "cancelled" | "expired" => "warn",
         "refused" | "failed" | "unknown" | "publish_failed" => "bad",
         _ => "unknown",
@@ -116,7 +136,14 @@ pub fn Registry(ctx: Ctx) -> impl IntoView {
         spawn_local(async move {
             let answer = upload(Method::POST, "/firmware", file).await;
             let text = match &answer {
-                Ok(v) => (true, msg!("fw_imported", v["version"].as_str().unwrap_or("?"), v["release"])),
+                Ok(v) => (
+                    true,
+                    msg!(
+                        "fw_imported",
+                        v["version"].as_str().unwrap_or("?"),
+                        v["release"]
+                    ),
+                ),
                 Err(e) => (false, e.clone()),
             };
             let _ = message.try_set(Some(text));
@@ -125,7 +152,10 @@ pub fn Registry(ctx: Ctx) -> impl IntoView {
         });
     };
     let remove = move |id: String| {
-        if !window().confirm_with_message(t("fw_delete_confirm")).unwrap_or(false) {
+        if !window()
+            .confirm_with_message(t("fw_delete_confirm"))
+            .unwrap_or(false)
+        {
             return;
         }
         spawn_local(async move {
@@ -170,7 +200,7 @@ pub fn Registry(ctx: Ctx) -> impl IntoView {
                 }
             }).collect_view();
             view! {
-                <table class="list">
+                <table class="list registry">
                     <thead><tr><th>{t("fw_version")}</th><th>{t("fw_release")}</th><th>{t("h_board")}</th><th>{t("fw_size")}</th><th>{t("fw_built")}</th><th>{t("fw_sha")}</th><th>{t("fw_notes")}</th><th>{t("fw_running_on")}</th><th></th></tr></thead>
                     <tbody>{list}</tbody>
                 </table>
@@ -199,10 +229,15 @@ pub fn Registry(ctx: Ctx) -> impl IntoView {
 #[component]
 pub fn NodeUpdate(id: String, ctx: Ctx) -> impl IntoView {
     let node = StoredValue::new(id.clone());
-    let live = Live::<NodeFirmware>::new(ctx, Signal::derive(move || format!("/nodes/{}/firmware", encode(&id))));
+    let live = Live::<NodeFirmware>::new(
+        ctx,
+        Signal::derive(move || format!("/nodes/{}/firmware", encode(&id))),
+    );
     let chosen = RwSignal::new(String::new());
     let message = RwSignal::new(None::<(bool, String)>);
-    let act = move |path: &'static str, body: Option<serde_json::Value>, confirm: Option<&'static str>| {
+    let act = move |path: &'static str,
+                    body: Option<serde_json::Value>,
+                    confirm: Option<&'static str>| {
         if let Some(question) = confirm
             && !window().confirm_with_message(t(question)).unwrap_or(false)
         {
@@ -229,10 +264,12 @@ pub fn NodeUpdate(id: String, ctx: Ctx) -> impl IntoView {
     };
     let body = move || {
         live.data.get().map(|n| {
-            let support = match n.update_client.as_deref() {
-                Some("signed_v1") => ("check", "fw_client_ready"),
-                Some("no_trust_store") => ("bad", "fw_client_no_keys"),
-                _ => ("unknown", "fw_client_missing"),
+            let support = match (n.update_client.as_deref(), n.slot_layout.as_deref()) {
+                (Some("signed_v1"), _) => ("good", "fw_client_ready"),
+                (Some("no_trust_store"), _) => ("bad", "fw_client_no_keys"),
+                (_, Some("none")) => ("bad", "h_ota_one_slot"),
+                _ if n.version.is_none() => ("unknown", "h_ota_unknown"),
+                _ => ("bad", "fw_client_missing"),
             };
             let progress = n.current.clone().map(|u| {
                 let percent = match (u.bytes_done, u.bytes_total) {
@@ -268,7 +305,7 @@ pub fn NodeUpdate(id: String, ctx: Ctx) -> impl IntoView {
                 <tr>
                     <td data-label=t("h_time")>{stamp(ctx, u.requested_at.as_deref())}</td>
                     <td data-label=t("h_command")>{coded("fw_action", &u.action)}</td>
-                    <td data-label=t("fw_version")>{u.from_version.as_deref().map(bounded)}" → "{u.target_version.as_deref().map(bounded)}</td>
+                    <td data-label=t("fw_version")>{history_version(u)}</td>
                     <td data-label=t("status")><b class=format!("badge state {}", tone(&u.state))>{coded("fw_state", &u.state)}</b></td>
                     <td data-label=t("h_reason")>{u.reason.as_deref().map(|r| coded("fw_why", r))}</td>
                     <td data-label=t("fw_finished")>{stamp(ctx, u.finished_at.as_deref())}</td>
@@ -380,20 +417,42 @@ pub struct DiagAnswer {
 #[component]
 pub fn Diagnostics(id: String, ctx: Ctx) -> impl IntoView {
     let node = StoredValue::new(id.clone());
-    let live = Live::<DiagAnswer>::new(ctx, Signal::derive(move || format!("/nodes/{}/diagnostics", encode(&id))));
+    let live = Live::<DiagAnswer>::new(
+        ctx,
+        Signal::derive(move || format!("/nodes/{}/diagnostics", encode(&id))),
+    );
     let message = RwSignal::new(None::<(bool, String)>);
     let level = RwSignal::new("debug".to_owned());
     let minutes = RwSignal::new("15".to_owned());
     let post = move |path: &'static str, body: Option<serde_json::Value>| {
         message.set(None);
         spawn_local(async move {
+            let before = live
+                .data
+                .with_untracked(|a| a.as_ref().and_then(|a| a.received_at.clone()));
             let path = format!("/nodes/{}/{path}", encode(&node.get_value()));
             let answer = send_json(Method::POST, &path, body).await;
+            let sent = answer.is_ok();
             let _ = message.try_set(Some(match answer {
                 Ok(_) => (true, t("diag_sent").to_owned()),
                 Err(e) => (false, e),
             }));
             live.reload();
+            // The Node answers over MQTT a few seconds later: look again until
+            // the answer is new, for at most 16 s.
+            for _ in 0..8 {
+                if !sent {
+                    break;
+                }
+                gloo_timers::future::TimeoutFuture::new(2000).await;
+                live.reload();
+                let now = live
+                    .data
+                    .with_untracked(|a| a.as_ref().and_then(|a| a.received_at.clone()));
+                if now.is_some() && now != before {
+                    break;
+                }
+            }
         });
     };
     let shown = move || {
@@ -417,9 +476,15 @@ pub fn Diagnostics(id: String, ctx: Ctx) -> impl IntoView {
                     ("diag_clock", (if d.clock_synced { t("fw_pending_yes") } else { t("fw_pending_no") }).into_any()),
                     ("diag_level", d.log_level.clone().into_any()),
                     ("diag_components", (if components.is_empty() { t("diag_components_ok").to_owned() } else { components }).into_any()),
-                    ("diag_update", or_missing(d.update.map(|u| format!("{} {}", u["state"].as_str().unwrap_or(""), u["reason"].as_str().unwrap_or("")))).into_any()),
+                    ("diag_update", or_missing(d.update.map(|u| {
+                        let state = coded("fw_state", u["state"].as_str().unwrap_or("unknown"));
+                        match u["reason"].as_str() {
+                            Some(reason) => format!("{state} · {}", coded("fw_why", reason)),
+                            None => state,
+                        }
+                    })).into_any()),
                 ])}
-                <details open><summary>{t("diag_logs")}" ("{d.logs.len()}{(d.logs_dropped > 0.0).then(|| format!(", {} dropped", d.logs_dropped))}")"</summary>
+                <details open><summary>{t("diag_logs")}" ("{d.logs.len()}{(d.logs_dropped > 0.0).then(|| format!(", {} {}", d.logs_dropped, t("diag_dropped")))}")"</summary>
                     <pre class="logs">{logs}</pre>
                 </details>
             }

@@ -3,7 +3,7 @@ use super::*;
 use crate::api::testsupport::{TestApi, base};
 use crate::control::transport::RecordingTransport;
 use rhizo_firmware::testing;
-use rhizo_mqtt_contract::payload::{ManageCommand, NodeStatus};
+use rhizo_mqtt_contract::payload::{ManageCommand, NodeStatus, UpdateState};
 use serde_json::json;
 
 fn image(n: u8) -> Vec<u8> {
@@ -179,9 +179,10 @@ async fn an_update_is_persisted_published_and_downloaded_with_its_token_only() {
         .await
         .unwrap();
     assert_eq!(img, image(10));
+    // A different last character, whatever the real one is.
     let mut forged = d.token.clone();
-    forged.pop();
-    forged.push('0');
+    let last = forged.pop().unwrap();
+    forged.push(if last == '0' { '1' } else { '0' });
     assert_eq!(
         download(&h.ingest, "devkitm1-r10", "image", &forged)
             .await
@@ -628,7 +629,17 @@ async fn a_simulated_node_downloads_installs_and_confirms_through_the_hub() {
 #[test]
 fn downloads_are_served_to_the_local_network_only() {
     use crate::ingest::local_network;
-    for ok in ["127.0.0.1", "192.168.178.40", "10.1.2.3", "172.18.0.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.2"] {
+    for ok in [
+        "127.0.0.1",
+        "192.168.178.40",
+        "10.1.2.3",
+        "172.18.0.1",
+        "100.64.0.1",
+        "::1",
+        "fd00::1",
+        "fe80::1",
+        "::ffff:192.168.1.2",
+    ] {
         assert!(local_network(ok.parse().unwrap()), "{ok}");
     }
     for no in ["8.8.8.8", "2001:db8::1", "::ffff:1.1.1.1", "100.128.0.1"] {
@@ -655,10 +666,123 @@ async fn a_restart_is_recorded_and_completed_by_the_nodes_report() {
         reason: Some("requested".into()),
         at_ms: None,
     };
-    apply_status(&h.api.db, "node-02", &done, now()).await.unwrap();
+    apply_status(&h.api.db, "node-02", &done, now())
+        .await
+        .unwrap();
     let v = node_view(&h.api.db, "node-02", now()).await.unwrap();
-    assert_eq!((v["history"][0]["action"].clone(), v["history"][0]["state"].clone()), (json!("restart"), json!("completed")));
+    assert_eq!(
+        (
+            v["history"][0]["action"].clone(),
+            v["history"][0]["state"].clone()
+        ),
+        (json!("restart"), json!("completed"))
+    );
     done.state = UpdateState::Failed;
-    apply_status(&h.api.db, "node-02", &done, now()).await.unwrap();
-    assert_eq!(node_view(&h.api.db, "node-02", now()).await.unwrap()["history"][0]["state"], "completed");
+    apply_status(&h.api.db, "node-02", &done, now())
+        .await
+        .unwrap();
+    assert_eq!(
+        node_view(&h.api.db, "node-02", now()).await.unwrap()["history"][0]["state"],
+        "completed"
+    );
+}
+
+/// Development builds of one commit share a version string: the release
+/// number says which one a Node runs (found on the bench, 2026-12-24).
+#[tokio::test]
+async fn builds_with_one_version_are_told_apart_by_release_number() {
+    let h = hub().await;
+    node(&h.api, "node-02", true, 3).await;
+    for release in 1..=8 {
+        let img = image(release as u8);
+        let mut m = testing::manifest("devkitm1", release, &img);
+        m.version = "rhizo-node-test-r3".into();
+        h.import(&testing::package(&m, &img)).await.unwrap();
+    }
+    let listed = list(&h.api.db).await.unwrap();
+    let releases = listed["releases"].as_array().unwrap();
+    let running: Vec<_> = releases
+        .iter()
+        .filter(|r| !r["running_on"].as_array().unwrap().is_empty())
+        .map(|r| r["release"].as_i64().unwrap())
+        .collect();
+    assert_eq!(running, [3]);
+    // The six newest stay, and the one the Node runs.
+    let mut kept: Vec<_> = releases
+        .iter()
+        .map(|r| r["release"].as_i64().unwrap())
+        .collect();
+    kept.sort_unstable();
+    assert_eq!(kept, [3, 4, 5, 6, 7, 8]);
+}
+
+/// A restart after a confirmed update keeps the rollback; a download that
+/// wrote the other slot ends it (found on the bench, 2026-12-24).
+#[tokio::test]
+async fn a_restart_keeps_the_rollback_and_an_overwriting_download_ends_it() {
+    let h = hub().await;
+    node(&h.api, "node-02", true, 5).await;
+    h.import(&package("devkitm1", 10, false)).await.unwrap();
+    h.import(&package("devkitm1", 11, false)).await.unwrap();
+    let report = |id, action, state, bytes| UpdateReport {
+        command_id: Some(id),
+        action,
+        state,
+        target_version: None,
+        target_release: Some(10),
+        from_version: None,
+        bytes_done: bytes,
+        bytes_total: Some(50_000),
+        reason: None,
+        at_ms: None,
+    };
+    let possible = || async {
+        node_view(&h.api.db, "node-02", now()).await.unwrap()["rollback_possible"].clone()
+    };
+    h.send("node-02", Request::Update("devkitm1-r10".into()))
+        .await
+        .unwrap();
+    let id = h.commands().last().unwrap().command_id;
+    apply_status(
+        &h.api.db,
+        "node-02",
+        &report(id, ManageAction::Update, UpdateState::Confirmed, None),
+        now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(possible().await, json!(true));
+    h.send("node-02", Request::Restart).await.unwrap();
+    let id = h.commands().last().unwrap().command_id;
+    apply_status(
+        &h.api.db,
+        "node-02",
+        &report(id, ManageAction::Restart, UpdateState::Completed, None),
+        now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(possible().await, json!(true), "a restart changes no slot");
+    h.send("node-02", Request::Update("devkitm1-r11".into()))
+        .await
+        .unwrap();
+    let id = h.commands().last().unwrap().command_id;
+    apply_status(
+        &h.api.db,
+        "node-02",
+        &report(
+            id,
+            ManageAction::Update,
+            UpdateState::Cancelled,
+            Some(12_000),
+        ),
+        now(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        possible().await,
+        json!(false),
+        "the cancelled download wrote the old slot"
+    );
 }

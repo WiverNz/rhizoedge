@@ -62,8 +62,21 @@ Never `down -v`: it deletes the databases.
 ## Update
 
 ```bash
+python scripts/bench-deploy.py check     # which images are older than this working tree
+python scripts/bench-deploy.py deploy    # rebuild and restart those, nothing else
+```
+
+The script hashes the files each image is built from (the Hub and the Cloud API: their
+own crates and those they build with; the dashboard: `ui/rhizo-ui`) and keeps the hash
+of the last deploy in `local/bench/deployed.json`. It tags the running image
+`before-deploy` first; to go back: `docker tag rhizo-edge-hub:before-deploy
+rhizo-edge-hub:latest && $C up -d --no-build hub`. The interface is the `dashboard`
+image: a change to `ui/` is not on the bench until it is rebuilt, whatever the Hub
+runs. A dashboard tab that stayed open shows *A new version of the dashboard was
+deployed* within a minute and reloads on request. By hand, the same is:
+
+```bash
 export RHIZO_BUILD_VERSION=$(./scripts/version.sh)
-docker tag rhizo-edge-hub:latest rhizo-edge-hub:before-update          # one image to go back to
 $C build hub cloud-api && $T build dashboard
 $C up -d --no-build hub && $T up -d --no-build dashboard
 ```

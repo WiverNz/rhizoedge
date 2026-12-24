@@ -21,7 +21,7 @@ use chrono::{DateTime, Utc};
 use rhizo_firmware::{Manifest, Package, TrustStore};
 use rhizo_mqtt_contract::payload::{
     FirmwareDownload, LogLevelRequest, ManageAction, ManageCommand, NodeDiagnostics, NodeStatus,
-    UpdateReport, UpdateState, UpdateSupport,
+    UpdateReport, UpdateSupport,
 };
 use rhizo_mqtt_contract::{CommandId, Envelope, MessageId, MessageKind, NodeId, Topic, UtcMillis};
 use serde_json::{Value, json};
@@ -181,7 +181,11 @@ pub async fn import(
 }
 
 /// Versions that Nodes run now, by board.
-async fn in_use(db: &rhizo_storage::HubDb) -> Result<Vec<(String, String, String)>, Refusal> {
+/// What one Node runs: Node, board, version and, from a Node that reports it,
+/// the release number.
+type User = (String, String, String, Option<i64>);
+
+async fn in_use(db: &rhizo_storage::HubDb) -> Result<Vec<User>, Refusal> {
     let rows = sqlx::query("SELECT node_id, status_json FROM nodes WHERE status_json IS NOT NULL")
         .fetch_all(db.pool())
         .await
@@ -191,16 +195,31 @@ async fn in_use(db: &rhizo_storage::HubDb) -> Result<Vec<(String, String, String
         .filter_map(|r| {
             let status: NodeStatus = serde_json::from_str(r.get::<&str, _>("status_json")).ok()?;
             let board = status.hardware.as_ref()?.board.clone();
-            Some((r.get("node_id"), board, status.firmware_version?))
+            let release = status
+                .firmware
+                .as_ref()
+                .and_then(|f| f.release)
+                .and_then(|n| i64::try_from(n).ok());
+            Some((r.get("node_id"), board, status.firmware_version?, release))
         })
         .collect())
+}
+
+/// Whether a Node runs this release. Development builds share one version
+/// string, so the release number decides where the Node reports it.
+fn runs(user: &User, board: &str, version: &str, release: i64) -> bool {
+    user.1 == board
+        && match user.3 {
+            Some(running) => running == release,
+            None => user.2 == version,
+        }
 }
 
 /// Removes old releases of a board that no Node runs and no update uses.
 async fn prune(db: &rhizo_storage::HubDb, board: &str) -> Result<(), Refusal> {
     let used = in_use(db).await?;
     let rows = sqlx::query(
-        "SELECT release_id, version FROM firmware_releases WHERE board=? ORDER BY release DESC LIMIT -1 OFFSET ?",
+        "SELECT release_id, version, release FROM firmware_releases WHERE board=? ORDER BY release DESC LIMIT -1 OFFSET ?",
     )
     .bind(board)
     .bind(KEPT_PER_BOARD)
@@ -210,7 +229,8 @@ async fn prune(db: &rhizo_storage::HubDb, board: &str) -> Result<(), Refusal> {
     for r in rows {
         let id: String = r.get("release_id");
         let version: String = r.get("version");
-        if used.iter().any(|(_, b, v)| b == board && *v == version) || active_use(db, &id).await? {
+        let number: i64 = r.get("release");
+        if used.iter().any(|u| runs(u, board, &version, number)) || active_use(db, &id).await? {
             continue;
         }
         delete_row(db, &id).await?;
@@ -249,17 +269,19 @@ async fn delete_row(db: &rhizo_storage::HubDb, id: &str) -> Result<(), Refusal> 
 /// # Errors
 /// 404 for an unknown release, 409 for one in use.
 pub async fn delete(db: &rhizo_storage::HubDb, id: &str) -> Result<(), Refusal> {
-    let row = sqlx::query("SELECT board, version FROM firmware_releases WHERE release_id=?")
-        .bind(id)
-        .fetch_optional(db.pool())
-        .await
-        .map_err(storage)?
-        .ok_or_else(|| refuse(404, "release_not_found", "unknown release"))?;
+    let row =
+        sqlx::query("SELECT board, version, release FROM firmware_releases WHERE release_id=?")
+            .bind(id)
+            .fetch_optional(db.pool())
+            .await
+            .map_err(storage)?
+            .ok_or_else(|| refuse(404, "release_not_found", "unknown release"))?;
     let (board, version): (String, String) = (row.get("board"), row.get("version"));
+    let number: i64 = row.get("release");
     let users: Vec<String> = in_use(db)
         .await?
         .into_iter()
-        .filter(|(_, b, v)| *b == board && *v == version)
+        .filter(|u| runs(u, &board, &version, number))
         .map(|(n, ..)| n)
         .collect();
     if !users.is_empty() {
@@ -275,12 +297,13 @@ pub async fn delete(db: &rhizo_storage::HubDb, id: &str) -> Result<(), Refusal> 
     delete_row(db, id).await
 }
 
-fn release_json(r: &sqlx::sqlite::SqliteRow, users: &[(String, String, String)]) -> Value {
+fn release_json(r: &sqlx::sqlite::SqliteRow, users: &[User]) -> Value {
     let board: String = r.get("board");
     let version: String = r.get("version");
+    let number: i64 = r.get("release");
     let running_on: Vec<&String> = users
         .iter()
-        .filter(|(_, b, v)| *b == board && *v == version)
+        .filter(|u| runs(u, &board, &version, number))
         .map(|(n, ..)| n)
         .collect();
     json!({
@@ -430,6 +453,28 @@ async fn settle(db: &rhizo_storage::HubDb, node: &str, now: i64) -> Result<(), R
     Ok(())
 }
 
+/// Whether the Node still holds the image it confirmed before: the newest
+/// update or rollback that changed a slot is a confirmed update. Restarts and
+/// commands the Node refused change no slot; neither does a download that
+/// ended before its first byte. The Node checks again and refuses with
+/// `no_previous_image`; this only decides whether the button is offered.
+fn rollback_possible(history: &[sqlx::sqlite::SqliteRow]) -> bool {
+    history
+        .iter()
+        .find(|r| {
+            let (action, state) = (r.get::<&str, _>("action"), r.get::<&str, _>("state"));
+            let untouched = matches!(state, "failed" | "cancelled")
+                && r.get::<Option<i64>, _>("bytes_done").unwrap_or(0) == 0
+                && r.get::<Option<&str>, _>("reason") != Some("interrupted");
+            matches!(action, "update" | "rollback")
+                && !matches!(state, "refused" | "expired" | "publish_failed")
+                && !untouched
+        })
+        .is_some_and(|r| {
+            r.get::<&str, _>("action") == "update" && r.get::<&str, _>("state") == "confirmed"
+        })
+}
+
 fn update_json(r: &sqlx::sqlite::SqliteRow) -> Value {
     json!({
         "command_id": r.get::<String, _>("command_id"),
@@ -493,7 +538,7 @@ pub async fn node_view(db: &rhizo_storage::HubDb, node: &str, now: i64) -> Resul
         })
         .collect();
     let history = sqlx::query(
-        "SELECT * FROM firmware_updates WHERE node_id=? ORDER BY requested_at DESC LIMIT ?",
+        "SELECT * FROM firmware_updates WHERE node_id=? ORDER BY requested_at DESC, command_id DESC LIMIT ?",
     )
     .bind(node)
     .bind(KEPT_HISTORY)
@@ -527,7 +572,7 @@ pub async fn node_view(db: &rhizo_storage::HubDb, node: &str, now: i64) -> Resul
         "slot_layout": fw.map(|f| f.update),
         "update_client": fw.and_then(|f| f.update_client),
         "pending_verify": fw.is_some_and(|f| f.pending_verify),
-        "rollback_possible": update.is_some_and(|u| u.state == UpdateState::Confirmed),
+        "rollback_possible": rollback_possible(&history),
         "reported_update": update,
         "releases": releases,
         "current": current,
@@ -626,7 +671,7 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
     }
     settle(s.db, node, now).await?;
     let open: Option<String> = sqlx::query_scalar(
-        "SELECT command_id FROM firmware_updates WHERE node_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','expired','unknown','publish_failed') ORDER BY requested_at DESC LIMIT 1",
+        "SELECT command_id FROM firmware_updates WHERE node_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','expired','unknown','publish_failed') ORDER BY requested_at DESC, command_id DESC LIMIT 1",
     )
     .bind(node)
     .fetch_optional(s.db.pool())
@@ -719,7 +764,11 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
         Request::Diagnostics => command.action = ManageAction::Diagnostics,
         Request::Restart => {
             if open.is_some() {
-                return Err(refuse(409, "update_running", "an update of this Node is not finished"));
+                return Err(refuse(
+                    409,
+                    "update_running",
+                    "an update of this Node is not finished",
+                ));
             }
             refuse_while_watering(s.db, node).await?;
             command.action = ManageAction::Restart;
@@ -794,7 +843,7 @@ async fn refuse_while_watering(db: &rhizo_storage::HubDb, node: &str) -> Result<
 
 async fn trim_history(db: &rhizo_storage::HubDb, node: &str) -> Result<(), Refusal> {
     sqlx::query(
-        "DELETE FROM firmware_updates WHERE node_id=?1 AND command_id NOT IN (SELECT command_id FROM firmware_updates WHERE node_id=?1 ORDER BY requested_at DESC LIMIT ?2)",
+        "DELETE FROM firmware_updates WHERE node_id=?1 AND command_id NOT IN (SELECT command_id FROM firmware_updates WHERE node_id=?1 ORDER BY requested_at DESC, command_id DESC LIMIT ?2)",
     )
     .bind(node)
     .bind(KEPT_HISTORY)

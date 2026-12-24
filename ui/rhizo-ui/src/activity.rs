@@ -6,12 +6,13 @@ use serde::Deserialize;
 use serde_json::Value;
 
 pub const KINDS: [&str; 4] = ["user", "hub", "node", "error"];
-pub const GROUPS: [&str; 8] = [
+pub const GROUPS: [&str; 9] = [
     "watering",
     "names",
     "settings",
     "plants",
     "wiring",
+    "firmware",
     "connection",
     "data",
     "other",

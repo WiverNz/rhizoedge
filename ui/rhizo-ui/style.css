@@ -168,6 +168,7 @@ button[aria-pressed=true], .primary { color: var(--on-strong); background: var(-
 .badge.bad { color: var(--bad); background: var(--bad-wash) }
 .badge.late, .badge.check, .badge.warn, .badge.simulator { color: var(--warn); background: var(--warn-wash) }
 .banner { margin: 0 0 12px; padding: 9px 14px; border-radius: 8px; color: var(--bad); background: var(--bad-wash); font-weight: 600 }
+.banner.info { color: var(--ink); background: var(--note-wash) }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px }
@@ -384,6 +385,8 @@ a { color: var(--strong) }
 .list, .plain { width: 100%; border-collapse: collapse; font-size: 13px }
 .list th { padding: 4px 14px 6px 0; text-align: left; color: var(--muted); font-weight: 600 }
 .list td, .plain td { padding: 8px 14px 8px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere }
+/* Numbers, board names and the button of the firmware registry stay on one line. */
+.registry td:nth-child(2), .registry td:nth-child(3), .registry td:nth-child(4), .registry td:last-child { white-space: nowrap; overflow-wrap: normal }
 .list td small { display: block }
 .list td a { font-weight: 600 }
 .reading { display: block }

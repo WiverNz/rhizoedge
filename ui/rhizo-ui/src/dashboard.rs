@@ -688,12 +688,53 @@ fn context(shared: Option<(Ctx, String)>) -> Ctx {
     }
 }
 
+/// The bundle a page names, such as `rhizo-ui-1a2b3c`: Trunk names it by content.
+fn bundle(html: &str) -> Option<&str> {
+    let end = html.find("_bg.wasm")?;
+    let start = html[..end].rfind("rhizo-ui-")?;
+    Some(&html[start..end])
+}
+
+/// A tab left open across a deploy keeps running the old interface. Once a
+/// minute the page is asked for again; when it names another bundle, a banner
+/// offers a reload. Only where the Hub serves this page.
+fn watch_for_new_version() -> RwSignal<bool> {
+    let newer = RwSignal::new(false);
+    if !crate::browser::HUB.is_empty() {
+        return newer;
+    }
+    let page = leptos::prelude::document()
+        .document_element()
+        .map(|e| e.outer_html())
+        .unwrap_or_default();
+    let Some(running) = bundle(&page).map(str::to_owned) else {
+        return newer;
+    };
+    spawn_local(async move {
+        loop {
+            TimeoutFuture::new(60_000).await;
+            let Ok(answer) = gloo_net::http::Request::get("/").send().await else {
+                continue;
+            };
+            let Ok(text) = answer.text().await else {
+                continue;
+            };
+            if bundle(&text).is_some_and(|served| served != running) {
+                let _ = newer.try_set(true);
+                break;
+            }
+        }
+    });
+    newer
+}
+
 #[component]
 pub fn Dashboard() -> impl IntoView {
     let ctx = context(None);
     let (language, series) = (ctx.language, ctx.series);
     let route = RwSignal::new(address());
     let filter = RwSignal::new(Filter::default());
+    let newer = watch_for_new_version();
     let moved = window_event_listener(leptos::ev::hashchange, move |_| {
         route.set(address());
         leptos::prelude::window().scroll_to_with_x_and_y(0., 0.);
@@ -768,6 +809,10 @@ pub fn Dashboard() -> impl IntoView {
         view! {
             <main>
                 <Header ctx route/>
+                {move || newer.get().then(|| view! {
+                    <p class="banner info" role="status">{t("ui_newer")}" "
+                        <button on:click=|_| { let _ = leptos::prelude::window().location().reload(); }>{t("ui_reload")}</button></p>
+                })}
                 {move || match route.get() {
                     Route::Telemetry => telemetry().into_any(),
                     other => crate::manage::page(other, filter, ctx),

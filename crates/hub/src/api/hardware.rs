@@ -374,15 +374,27 @@ fn component_actions(
 }
 
 fn node_actions(status: Option<&NodeStatus>) -> Vec<Value> {
+    use rhizo_mqtt_contract::payload::UpdateClient;
+    // Restart, diagnostics and updates go through `commands/manage`, which
+    // carries the Node's own limits (M13-023, M13-027).
+    let manage = (!accepts(status, "manage")).then_some("not_supported");
+    let client = status
+        .and_then(|s| s.firmware.as_ref())
+        .and_then(|f| f.update_client);
+    let update = match client {
+        Some(UpdateClient::SignedV1) => manage,
+        Some(UpdateClient::NoTrustStore) => Some("no_trust_store"),
+        _ => Some("no_update_client"),
+    };
     vec![
         action("rename", None),
         action("telemetry_interval", None),
         action("battery_mode", sleep_refusal(status)),
-        // These need limits on the Node itself first (M13-023, M14-016).
-        action("restart", Some("needs_node_limits")),
-        action("diagnostics", Some("needs_node_limits")),
+        action("restart", manage),
+        action("diagnostics", manage),
+        // A bus scan needs limits on the Node itself first (M14-016).
         action("scan", Some("needs_node_limits")),
-        action("update", Some("no_update_client")),
+        action("update", update),
     ]
 }
 
@@ -1089,10 +1101,10 @@ mod tests {
         assert_eq!(offers(pump, "water").as_deref(), Some("no_plant"));
         assert_eq!(offers(pump, "enable_pump"), None);
         assert!(node["components"].to_string().contains(r#""blocked":[]"#));
-        assert_eq!(
-            offers(&node, "restart").as_deref(),
-            Some("needs_node_limits")
-        );
+        // A Node without `commands/manage` cannot be restarted or updated from here.
+        assert_eq!(offers(&node, "restart").as_deref(), Some("not_supported"));
+        assert_eq!(offers(&node, "update").as_deref(), Some("no_update_client"));
+        assert_eq!(offers(&node, "scan").as_deref(), Some("needs_node_limits"));
     }
 
     /// M11-001: a pump that is not released cannot be started by any request, by
@@ -1191,6 +1203,30 @@ mod tests {
         }
         assert_eq!(offers(pump, "stop"), None);
         assert_eq!(pump["blocked"][0]["code"], "pump_check_pending");
+    }
+
+    #[tokio::test]
+    async fn a_node_with_an_update_client_offers_restart_diagnostics_and_update() {
+        let api = TestApi::start().await;
+        status(&api, "node-01", |data| {
+            data["firmware"] =
+                json!({"update": "two_slot", "active_slot": "ota_1", "update_client": "signed_v1"});
+            data["commands"] = json!(["manage"]);
+        })
+        .await;
+        let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+        for name in ["restart", "diagnostics", "update"] {
+            assert_eq!(offers(&node, name), None, "{name}");
+        }
+        assert_eq!(node["firmware"]["update_client"], "signed_v1");
+        status(&api, "node-01", |data| {
+            data["firmware"] = json!({"update": "two_slot", "update_client": "no_trust_store"});
+            data["commands"] = json!(["manage"]);
+        })
+        .await;
+        let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+        assert_eq!(offers(&node, "update").as_deref(), Some("no_trust_store"));
+        assert_eq!(offers(&node, "restart"), None);
     }
 
     #[tokio::test]

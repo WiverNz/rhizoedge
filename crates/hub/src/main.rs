@@ -164,15 +164,15 @@ async fn start() -> Result<(), String> {
                 rhizo_hub::ingest::router(i)
                     .into_make_service_with_connect_info::<std::net::SocketAddr>(),
             )
-                .with_graceful_shutdown(async move {
-                    while shutdown.changed().await.is_ok() {
-                        if *shutdown.borrow() {
-                            break;
-                        }
+            .with_graceful_shutdown(async move {
+                while shutdown.changed().await.is_ok() {
+                    if *shutdown.borrow() {
+                        break;
                     }
-                })
-                .await
-                .map_err(|e| e.to_string())
+                }
+            })
+            .await
+            .map_err(|e| e.to_string())
         });
     }
     if c.cloud.enabled {
