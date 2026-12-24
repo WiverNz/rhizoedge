@@ -1,7 +1,7 @@
 # Rhizo Edge - hardware inventory
 
 **The source of truth for what hardware the project owns, has ordered or plans
-to use, and how far each item is integrated.** Updated 2026-12-22.
+to use, and how far each item is integrated.** Updated 2026-12-24.
 
 - **Pinouts, contact functions and electrical limits** live in the Bench Wiring
   catalog (`GET http://localhost:8765/api/catalog`, see [AGENTS.md](../../AGENTS.md)
@@ -36,6 +36,8 @@ A compilation, a simulator run or a diagram is **never** physical verification.
 | DFRobot FireBeetle 2 ESP32-C6, DFR1075 (4 MB) | 1 | ordered | `esp32c6firebeetle` ORDER-17 | Profile `board-firebeetle2-esp32c6`, pin map from the vendor schematic | build verified (C6 image, clippy clean) | awaiting hardware |
 | Seeed Studio XIAO ESP32-C6, 113991254 | 1 | ordered | `esp32c6xiao` ORDER-19 | Profile `board-xiao-esp32c6`, RF switch GPIO3/14 driven low | build verified | awaiting hardware; headers must be soldered |
 | Olimex ESP32-C6-DevKit-Lipo (rev B) | 1 | ordered | `esp32c6devkitlipo` ORDER-18 | Profile `board-olimex-esp32c6-devkit-lipo` | build verified | awaiting hardware |
+| DFRobot FireBeetle 2 ESP32-S3 N16R8 with camera, DFR0975 | 1 | ordered | - ORDER-20 | ESP32-S3 (Xtensa), 16 MB flash, 8 MB PSRAM, camera connector; resource plan and two-slot layout in [ADR-031](../adr/031-modular-universal-node-and-esp32-s3.md) | Allocator, camera driver and photo ingest in software; **no ESP32-S3 image**: no Xtensa Rust toolchain at MSRV 1.100.1 ([M13-046](../issues/M13/046-esp32-s3-chip-and-toolchain.md)) | awaiting hardware; bring-up [M13-055](../issues/M13/055-dfr0975-bench-bring-up.md) |
+| Seeed Studio XIAO ESP32-S3 Sense, 113991115 | 1 | ordered (backordered) | - ORDER-21 | ESP32-S3 (Xtensa), 8 MB PSRAM, camera on board; pins are exactly enough without the SD card (ADR-031) | As the DFR0975 | awaiting hardware; bring-up M13-054 |
 
 All ESP32-C6 pin maps are documentation-derived. ESP32-C6 support is a
 proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
@@ -61,7 +63,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
 | DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot | build verified, tests passed | awaiting hardware |
 | Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
-| DFRobot Gravity SEN0575 tipping-bucket rain gauge | 0 | planned (owner buys later) | `sen0575` | I2C 0x1D fixed or UART; 3.3-5.5 V, <3 mA; about 0.28 mm per tip; adapter not waterproof | Rain Sensor Component (PRD 190): driver, provisioning, Hub rain state, plant location, rain-aware watering, UI, simulator | tests passed, simulator verified, build verified | not bought; nothing physical |
+| DFRobot Gravity SEN0575 tipping-bucket rain gauge | 1 | ordered | `sen0575` ORDER-22 | I2C 0x1D fixed or UART; 3.3-5.5 V, <3 mA; about 0.28 mm per tip; adapter not waterproof | Rain Sensor Component (PRD 190): driver, provisioning, Hub rain state, plant location, rain-aware watering, UI, simulator | tests passed, simulator verified, build verified | awaiting hardware |
 | Secret Jardin Cosmorrow COM20 24 V supply (ordered as COM20R1; the maker lists COM20) | 2 | ordered | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | awaiting hardware. Check the label of the delivered unit against the datasheet |
 
 ## Communication, power and test equipment
@@ -127,6 +129,6 @@ No firmware involved. For the soldered carrier described in the
   [bring-up.md](bring-up.md#recommended-order).
 - **PWM dimming** of the COP20FS: allowed by the maker's FAQ; measure before enabling `dim` on a channel.
 - **Lamp wiring parts**: 5.5 x 2.1 mm DC pigtails and wire rated for 1 A at 24 V are not in the inventory ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
-- **Plant camera and a second PAR sensor**: proposals only, nothing ordered ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)).
+- **Plant camera**: an Arducam Mega 3MP SPI camera (B0400, ORDER-23) is ordered and backordered, for the SPI camera driver of [M13-048](../issues/M13/048-esp32-camera-driver.md), besides the cameras of the two ESP32-S3 boards ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)). A second PAR sensor: proposal only.
 - **VEML7700 resolution** constant against the delivered part's datasheet.
 - **SEN0368 output level** and the interface circuit to a 3.3 V GPIO.
