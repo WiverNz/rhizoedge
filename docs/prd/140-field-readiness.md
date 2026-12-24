@@ -4,7 +4,6 @@
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
 > validation work is requested here. See [ROADMAP](../../ROADMAP.md).
 
-
 **Milestone:** M14 · **Status:** DEFERRED (architecture only) · **Depends on:** M13
 
 > **Revised 2026-08-26.** Two planning items were added: **optional Helm

@@ -5,7 +5,6 @@
 > Follow [ROADMAP](../../ROADMAP.md) for prototype work and run the required
 > hardware status/physical checks before use. This planning change moved no wires.
 
-
 **FROZEN by user instruction (2026-11-02): no further hardware experiments,
 sleep campaigns or GPIO/HIL work in this phase.** Resume only on a new request.
 See the [acceptance freeze](../reports/M9-acceptance-freeze.md).
@@ -67,7 +66,6 @@ No physical changes during block investigation. B remained unwired; dual-channel
 software captures were capacity/structure diagnostics only. Existing block AWG
 evidence is reused. See the runbook block-window table before any probe request.
 
-
 Current phase: independent M9 acceptance work. No probe/wiring/load changes.
 Scope transient investigation is deferred; no HIL counts change. The ESP attach
 helper restored WSL ownership after discovery; status check confirmed READY.
@@ -120,7 +118,6 @@ broker save requested, but physical application is not verified. All campaign
 workers and serial monitor stopped. On resume verify current power mode first;
 do not assume the interrupted 20-cycle criterion passed.
 
-
 Latest checkpoint supersedes STOPPED above: config 14 verified on resume.
 Sleep-campaign-02 then failed its observation deadline after ten qualifying
 wakes. The next timer wake occurred, but Wi-Fi recovery delayed online status
@@ -129,7 +126,6 @@ Cleanup verified config 16 always-on, online, pump disabled, generation 441.
 Campaign and serial monitor exited. Same production GpioPump/advisory-sensors
 image, unchanged probe/pull-down and disconnected display/pump/MOSFET/load.
 No HIL count change. See report for complete evidence and limitations.
-
 
 Wi-Fi investigation checkpoint: offline reconstruction only; no hardware access,
 reset, flash, probe or wiring changes. Last verified state remains config 16

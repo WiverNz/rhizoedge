@@ -13,7 +13,6 @@ remain the broader M9 closure specification, not a prerequisite for new features
 
 See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 
-
 **Milestone:** M9 · **Status:** IN PROGRESS · **Depends on:** M8
 
 > **Revised 2026-08-26.** The firmware now also implements **offline autonomy**

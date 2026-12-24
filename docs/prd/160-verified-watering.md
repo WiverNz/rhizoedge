@@ -4,7 +4,6 @@
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
 > validation work is requested here. See [ROADMAP](../../ROADMAP.md).
 
-
 **Milestone:** M16 · **Status:** DEFERRED · **Depends on:** M11
 
 > **Added 2026-09-01.** Governed by

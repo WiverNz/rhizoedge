@@ -2,7 +2,6 @@
 
 > **Execution scope, 2026-11-22:** **Status: DONE - prototype slice; deferred work listed below.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
-
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-001, M10-002, M10-003, M10-004, M10-006, M10-007, M10-008, M10-009
 
 ## Context
@@ -182,4 +181,3 @@ to the broker are lost, because the Hub keeps a clean session by design (§5, AD
 the broker refuses connections the node reads only in the about 2 s of each
 attempt, so readings are 11 to 14 s apart instead of 10. Losing Wi-Fi in the
 middle of a session was not tested; it needs the access point switched off.
-

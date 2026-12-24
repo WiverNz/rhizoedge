@@ -39,7 +39,6 @@ actually done to it.
 
 ---
 
-
 **M9 freeze checkpoint (2026-11-02):** see the [complete acceptance inventory](../reports/M9-acceptance-freeze.md).
 Real-board virtual-actuator NVS/dedup/ledger proofs and static GPIO5 LOW do not
 establish physical boot/reset/hard-limit safety. HIL-1 remains 0/20 resets,
@@ -90,7 +89,6 @@ and name the milestone that completes them:
   simulator's single call site. M9 adds the firmware NVS path.
 - **SAFETY-016** is enforced on the Hub - replay is idempotent on `event_id`
   and no dose is issued to a reconciling plant. The Node half shipped in M2.
-
 
 Milestone M8 re-verifies SAFETY-001 … SAFETY-010 and SAFETY-012 end-to-end in
 the full Docker environment, SAFETY-013 … SAFETY-020 in its network-isolation
@@ -1399,7 +1397,6 @@ half, re-verified physically in M16-015.
 3. When an invariant moves to `ENFORCED`, the status column here and the
    milestone exit criteria in [ROADMAP.md](../../ROADMAP.md) are updated in the
    same change as the test.
-
 
 October 16-17 M9 evidence: real ESP32-C3 with compile-time virtual actuator
 verified single logical execution across USB power loss, full durable ledger

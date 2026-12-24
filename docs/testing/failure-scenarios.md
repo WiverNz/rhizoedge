@@ -8,7 +8,6 @@
 > Historical repetition counts and week/month observation periods do not gate
 > the first supervised experiment. Record only the coverage actually observed.
 
-
 Each scenario below is an executable test. Every one names its setup, its
 actions, its assertions, the invariants it proves, and the milestone that
 delivers it.

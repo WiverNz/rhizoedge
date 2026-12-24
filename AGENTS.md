@@ -10,6 +10,7 @@ M10/M11/M12 may proceed on available interfaces without full historical M9 closu
 
 - Never write an em dash (U+2014) or an en dash (U+2013). Use the short ASCII hyphen (-) instead, also in ranges such as `5-30 V` and `a-e`. This applies to code, comments, UI strings, documentation, examples and generated references in every language. Preserve mathematical symbols, identifiers and imported user data.
 - In Markdown tables put a space on both sides of every pipe, also in the separator row: `| --- | --- |`, never `|---|---|` (markdownlint MD060). When you edit a Markdown file, fix every such row in the whole file, not only in the tables you touch.
+- Markdown follows the default markdownlint rules: at most one blank line in a row (MD012), URLs in `<...>` or as links, never bare (MD034), and no full stop or colon at the end of a heading (MD026).
 
 ## Terminology
 
@@ -292,7 +293,7 @@ every Docker build. Clean up after yourself as part of the task.
   bench: `python scripts/bench-deploy.py deploy` rebuilds and restarts exactly the images whose
   source changed (the interface is the `dashboard` image, not part of the Hub), and
   `python scripts/bench-deploy.py check` must then report every image `ok`. Check the result
-  in the running dashboard on http://127.0.0.1:18081, not only in tests. A schema change still
+  in the running dashboard on <http://127.0.0.1:18081>, not only in tests. A schema change still
   follows [local bench](docs/operations/local-bench.md#update).
 
 ## Git rules

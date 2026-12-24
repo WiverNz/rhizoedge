@@ -21,7 +21,6 @@ is retained for later scope; this section and current acceptance take precedence
 
 See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 
-
 **Milestone:** M10 · **Status:** READY · **Depends on:** Existing M9 sensor/config/telemetry interfaces; not full M9 closure
 
 ## Summary

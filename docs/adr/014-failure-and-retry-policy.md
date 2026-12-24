@@ -392,7 +392,6 @@ Negative, accepted:
   M9-022 verifies it. Until then the requirement is stated and unimplemented,
   which is the honest position: no firmware exists yet.
 
-
 ### M9 physical verification corrections (2026-10-16)
 
 An unacknowledged terminal result is authoritative duplicate evidence even when

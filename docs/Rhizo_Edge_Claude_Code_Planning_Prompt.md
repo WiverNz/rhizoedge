@@ -5,7 +5,6 @@
 > [agent instructions](../AGENTS.md). Preserve this document as provenance;
 > do not follow its old sequencing or exhaustive verification mandates.
 
-
 You are working on a new project called **Rhizo Edge**.
 
 This is **PLANNING PHASE ONLY**.

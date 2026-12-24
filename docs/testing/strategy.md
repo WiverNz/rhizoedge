@@ -5,7 +5,6 @@
 > shared validator and all required tank/leak, duration, budget and cooldown checks;
 > it is not a force/bypass path. Do not silently change the protocol safety contract.
 
-
 Permanent policy, 2026-11-22: testing supports delivery of working features and
 essential safety. It is proportional to changed behavior and actual risk.
 [ROADMAP](../../ROADMAP.md) defines prototype scope and deferred hardening.

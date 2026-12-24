@@ -40,7 +40,6 @@ Baseline 21 simulated ml. Hub stopped, MQTT remained running. Each command was i
 
 Exactly 15 virtual executions. Sixteenth refusal occupies reserved slot; seventeenth refusal is unledgered. All first 16 IDs preserved, total 36 ml, pending delivered amount 15 ml. Two user-confirmed >=10-second USB power cycles preserved the exact first 16 IDs, total 36 ml and pending amount 15 ml. The second cycle used the corrected retry/dedup image. No virtual execution occurred after either saturated reboot. A further command `0165fa23-e3d4-41fe-8810-fcbad8ae3b91` was refused without changing the full ledger.
 
-
 ## ACK recovery and final database reconciliation (October 17)
 
 Real Hub ACKs removed the 16 table entries in order, one matching ID per ACK:

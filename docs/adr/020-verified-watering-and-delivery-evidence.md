@@ -231,7 +231,7 @@ partition during actuation produces, and what an unreconcilable replay produces.
 It is never resolved to `NoFlow` by timeout and never to zero delivery by
 convenience. **This is SAFETY-023.**
 
-### 6. Budget arithmetic is not loosened. One rule is tightened.
+### 6. Budget arithmetic is not loosened; one rule is tightened
 
 `budget::credited_ml` keeps every rule it has: `completed` charges what was
 delivered or, failing that, the request; `rejected` charges nothing;

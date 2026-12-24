@@ -17,7 +17,6 @@ do not gate the minimal exit.
 
 See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 
-
 **Milestone:** M12 · **Status:** READY · **Depends on:** Existing M6 REST API
 
 > **Revised 2026-08-26.** The UI must now let an operator understand and edit
@@ -195,8 +194,6 @@ catalogue does not know the pot, the room, the window, or the season.
 
 Nothing in this flow waters anything, and the no-override prohibition is
 unchanged by it.
-
-
 
 ## Interfaces
 

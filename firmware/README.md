@@ -2,7 +2,6 @@
 
 > **Prototype priority (2026-11-22):** [ROADMAP](../ROADMAP.md) defines current scope. Reuse existing functionality; M10 starts without full M9 closure. Run focused tests and one relevant smoke, not every command in this reference. Preserve essential pre-power and watering safety.
 
-
 Two workspaces, deliberately.
 
 ```text
@@ -496,7 +495,6 @@ one.
 domain, deep sleep, or a GPIO measured with a meter is in the second category.
 A compile is not a board.
 
-
 ## Explicit M9 bare-board verification features
 
 Use `--features bench-sensors` only for the M9 fake-sensor path. Configured
@@ -528,7 +526,6 @@ python3 scripts/m9-check-accounting-log.py invalid <corrupt-timer-wake.log>
 These checks make no GPIO or HIL-1 assertion. External GPIO5 pull-down and
 transient capture remain separate physical prerequisites.
 
-
 ### Real-board virtual actuator (M9 only)
 
 `--features bench-virtual-actuator,bench-sensors` selects a compile-time-only
@@ -547,13 +544,11 @@ continuous UART capture across the planned power-cycle segments. No credentials
 are logged. Broker capture and Hub database queries provide independent result
 and accounting counts. Do not describe simulated delivered amounts as water.
 
-
 **Partition table:** always flash with `scripts/esp-flash.sh`, as in
 [Flashing and monitoring](#flashing-and-monitoring).
 The 192 KiB NVS partition is required for the durable ledger. Previously flashed
 boards using the default 24 KiB NVS require a preserved-state migration first;
 see M9 report §13. Never erase NVS to make saturation pass.
-
 
 ## SEN0601 prototype configuration (M10-001)
 

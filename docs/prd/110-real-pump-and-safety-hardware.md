@@ -25,7 +25,6 @@ without a delivery witness; M16 is deferred and is not needed for this experimen
 
 See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 
-
 **Milestone:** M11 · **Status:** READY · **Depends on:** Existing M9 interfaces; M10 readings before closed-loop watering
 
 ## Summary

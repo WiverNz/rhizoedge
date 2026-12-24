@@ -8,7 +8,6 @@
 > Historical repetition counts and week/month observation periods do not gate
 > the first supervised experiment. Record only the coverage actually observed.
 
-
 **Milestone:** M8 · **PRD:** [PRD 080](../prd/080-end-to-end-test-environment.md)
 §Testing strategy · **Issues:** [M8-013](../issues/M8/013-add-mutation-verification.md),
 [M8-017](../issues/M8/017-implement-battery-and-sleep-scenarios.md)

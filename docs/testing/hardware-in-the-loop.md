@@ -8,7 +8,6 @@
 > Historical repetition counts and week/month observation periods do not gate
 > the first supervised experiment. Record only the coverage actually observed.
 
-
 Applies from M9 onward. These tests are manual, checklist-driven, and performed
 in the order needed for the current operation. Sensor telemetry can precede
 pump checks while pump power is disconnected; essential pump checks precede

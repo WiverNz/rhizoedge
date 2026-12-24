@@ -4,7 +4,6 @@
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
 > validation work is requested here. See [ROADMAP](../../ROADMAP.md).
 
-
 **Milestone:** M15 · **Status:** DEFERRED · **Depends on:** M13
 
 > **Added 2026-09-01.** The first milestone whose subject is *inference* rather

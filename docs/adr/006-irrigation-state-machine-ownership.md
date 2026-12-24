@@ -45,8 +45,6 @@ survives a restart, and how a decision becomes explainable.
 
 ### The Hub owns decisions. The Node owns the veto - and, when isolated, a bounded fallback.
 
-
-
 ```text
 Hub                          Node
 ───────────────                          ──────

@@ -685,7 +685,6 @@ Negative, accepted:
 - Seeed XIAO ESP32-C3 (candidate battery board, unpurchased):
   <https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/>
 
-
 ### 2026-10-16 physical storage correction
 
 The M9 saturation bench demonstrated that espflash's default 24 KiB NVS

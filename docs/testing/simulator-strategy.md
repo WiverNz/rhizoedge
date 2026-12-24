@@ -8,7 +8,6 @@
 > Historical repetition counts and week/month observation periods do not gate
 > the first supervised experiment. Record only the coverage actually observed.
 
-
 > **Battery mode, added by M5-021 on 2026-08-29.** `--power-mode battery` makes
 > the simulator sleep between sampling cycles on the accelerated clock, so a
 > 900-second wake interval is sub-second at `--time-scale 600`. It announces each
@@ -19,7 +18,6 @@
 > drops the socket so the will fires instead. The Node stays awake for the
 > whole of an active watering cycle even when `--awake-budget-seconds` is shorter
 > than the dose.
-
 
 The Node Simulator is not a testing convenience. It is the component that
 makes M0-M8 possible without hardware, and it is the reference implementation of

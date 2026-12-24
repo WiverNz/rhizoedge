@@ -2,7 +2,6 @@
 
 > **Execution scope, 2026-11-22:** **Status: PLANNED - prototype slice.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
-
 **Milestone:** M11 · **PRD:** [PRD 110](../../prd/110-real-pump-and-safety-hardware.md) · **Depends on:** M11-001, M11-002, M11-003, M11-004, M11-005, M11-006, M11-007, M11-008, M11-009, M11-010, M11-011, M11-012, M11-013, M12-019
 
 ## Context

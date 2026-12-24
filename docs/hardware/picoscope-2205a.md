@@ -640,13 +640,11 @@ that probe move as if it would prove cold-boot safety.
 | Flash/boot transitions | Independently logged flash-start/end plus reset/power reference | Entire flash operation and subsequent reboot; multi-second operation, no measured worst-case bound. Short blocks separated by transfer/rearm gaps cannot establish absence throughout flashing. |
 | Accepted dose / hard-limit / duplicate-no-pulse | Independent command/execution reference, not A HIGH alone for refusal/absence | Whole authorized/refused operation and result/reboot interval, with adequate pulse resolution. Duration/safe-input fixture not established here; no actuation requested. |
 
-
 **Stop before physical changes:** block mode is functional, but no current
 window/resolution combination has been justified for the full next cold-boot
 criterion. A deeper memory instrument or another independently justified
 complete-window method is required; do not stitch gapped blocks or use an
 A-trigger timeout as a pass. Keep Channel A on GPIO5 and preserve all HIL counts.
-
 
 ## Deferred M9 transient proof (2026-11-01)
 

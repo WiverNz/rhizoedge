@@ -5,7 +5,6 @@
 > [agent instructions](../AGENTS.md). Preserve this document as provenance;
 > do not follow its old sequencing or exhaustive verification mandates.
 
-
 You are implementing **Rhizo Edge**, an edge-first plant monitoring and automated irrigation platform.
 
 The repository contains (or will contain) the project specification:

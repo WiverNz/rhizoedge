@@ -7,7 +7,6 @@
 > power domains. Battery, solar, extra delivery witnesses and field hardware
 > are deferred; old generic MOSFET descriptions are not a DFR0523 wiring recipe.
 
-
 **Status:** practical procurement and assembly guide. What is owned, ordered
 or planned, and how far each item is integrated, is recorded only in the
 [hardware inventory](inventory.md); per-component checks are in
