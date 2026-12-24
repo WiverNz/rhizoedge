@@ -1,6 +1,6 @@
 # Accept both PowerShell switches and the same arguments as release.sh.
 $ErrorActionPreference = 'Stop'
-$options = @{ '-DryRun' = '--dry-run'; '-Yes' = '--yes'; '-Push' = '--push'; '-Check' = '--check'; '-Help' = '--help' }
+$options = @{ '-DryRun' = '--dry-run'; '-Yes' = '--yes'; '-Push' = '--push'; '-Check' = '--check'; '-Firmware' = '--firmware'; '-Help' = '--help' }
 $arguments = @(foreach ($arg in $args) {
     if ($options.ContainsKey("$arg")) { $options["$arg"] } else { "$arg" }
 })

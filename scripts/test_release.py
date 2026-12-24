@@ -54,15 +54,22 @@ class ReleaseTests(unittest.TestCase):
                     return "before"
                 return ""
 
+            order = []
             with (patch.object(release, "git", side_effect=fake_git) as git,
                   patch.object(release, "ROOT", Path.cwd()),
-                  patch("sys.argv", ["release", "minor", "--yes", "--push"]),
+                  patch.object(release, "firmware_preflight", return_value=[]),
+                  patch.object(release, "publish_firmware",
+                               side_effect=lambda *a: order.append(git.call_args.args[0])) as firmware,
+                  patch("sys.argv", ["release", "minor", "--yes", "--push", "--firmware"]),
                   redirect_stdout(io.StringIO())):
                 release.main()
             tag = f"v{target}"
             git.assert_any_call("commit", "--only", "-m", f"Release {tag}", "--", *plan)
             git.assert_any_call("tag", "-a", tag, "-m", f"Rhizo Edge {tag}", "after")
             git.assert_called_with("push", "--atomic", "origin", "after:refs/heads/main", f"refs/tags/{tag}")
+            # The firmware is built from the tag, after everything else.
+            firmware.assert_called_once_with(target, tag)
+            self.assertEqual(order, ["push"])
             release.metadata(target, target)
             path = Path("firmware/node-app/Cargo.lock")
             path.write_bytes((release.ROOT / path).read_bytes())
@@ -113,6 +120,14 @@ class ReleaseTests(unittest.TestCase):
                 error, written, _ = run(argv, answers)
                 self.assertIn(message, error or "", argv)
                 self.assertEqual(written, [], argv)
+            # Missing keys or an absent Hub stop --firmware before the commit.
+            with patch.object(release, "firmware_preflight", return_value=["the Hub does not answer"]):
+                error, written, _ = run(["patch", "--yes", "--firmware"], {})
+                self.assertIn("--firmware cannot run", error or "")
+                self.assertEqual(written, [])
+                error, written, out = run(["patch", "--dry-run", "--firmware"], {})
+                self.assertIsNone(error)
+                self.assertIn("--firmware would fail", out)
             # Offline is a warning for a local release, not a reason to stop.
             error, _, out = run(["patch", "--dry-run"], {("ls-remote",): failed})
             self.assertIsNone(error)

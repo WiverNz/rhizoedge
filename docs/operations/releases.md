@@ -33,6 +33,27 @@ inspect Git status and history before retrying. Build and deploy from the tag
 separately ([local bench](local-bench.md#update)). Existing processes and
 flashed Nodes keep their previous versions until updated.
 
+### Firmware with the release
+
+```powershell
+.\scripts\release.ps1 minor -Push -Firmware
+```
+
+`--firmware` (`-Firmware`) adds one step after the tag (and after `--push`): it
+builds the ESP32-C3 image (`devkitm1`) on the tag commit, signs it and imports it
+into the bench Hub (`RHIZO_HUB_URL`, default `http://127.0.0.1:8089`). The tree is
+clean there, so the image and the Firmware page show the clean version, for
+example `rhizo-node-0.1.9`, as an ordinary release that operational and
+experimental Nodes may install. Without this step a release adds nothing to the
+firmware registry.
+
+Before anything is written, the script checks that the signing keys are in
+`local/secrets/firmware/` and that the Hub answers; a dry run reports what would
+fail. If the build or the import fails, the release stays as it is and the script
+prints the command that repeats only the firmware step, to be run from the tag
+with a clean tree. Building needs the ESP toolchain of the
+[firmware README](../../firmware/README.md); it is checked on Windows.
+
 ## Build versions
 
 Every binary reports a build version, computed once by `crates/build-info`:

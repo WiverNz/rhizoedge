@@ -73,6 +73,10 @@ One command builds, checks the size, signs and imports into the bench Hub:
 python scripts/firmware-release.py release --experimental --notes "what changed"
 ```
 
+For a tagged release with a clean version, use the release script instead:
+`.\scripts\release.ps1 -Push -Firmware` builds and publishes the firmware from the
+new tag ([releases](releases.md#firmware-with-the-release)).
+
 - `--experimental` marks the release for Nodes the owner marked experimental only.
   Leave it out for releases meant for operational Nodes.
 - `build` does everything except the import and leaves the package in

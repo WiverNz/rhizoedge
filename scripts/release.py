@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.request
 
 if sys.version_info < (3, 11):
     sys.exit("Release requires Python 3.11 or newer")
@@ -111,6 +112,52 @@ def check_origin(branch, tag, start, push):
             raise ValueError(f"origin/{branch} has commits that are missing here. Pull first") from None
 
 
+FIRMWARE_KEYS = ("ed25519.pem", "slh-dsa-sha2-128s.pem")
+
+
+def hub_url():
+    return os.environ.get("RHIZO_HUB_URL", "http://127.0.0.1:8089").rstrip("/")
+
+
+def firmware_preflight():
+    """What would stop --firmware, found before anything is written."""
+    problems = []
+    keys = ROOT / "local" / "secrets" / "firmware"
+    missing = [name for name in FIRMWARE_KEYS if not (keys / name).exists()]
+    if missing:
+        problems.append(f"signing keys missing in local/secrets/firmware ({', '.join(missing)}); "
+                        "make them with scripts/firmware-release.py keygen")
+    try:
+        with urllib.request.urlopen(f"{hub_url()}/api/v1/firmware", timeout=5):
+            pass
+    except OSError as error:
+        problems.append(f"the Hub at {hub_url()} does not answer ({error}); start the bench or set RHIZO_HUB_URL")
+    return problems
+
+
+def firmware_command(tag):
+    return [sys.executable, str(ROOT / "scripts" / "firmware-release.py"), "release",
+            "--notes", f"Rhizo Edge {tag}", "--hub", hub_url()]
+
+
+def build_version():
+    return subprocess.run(["cargo", "run", "--quiet", "--locked", "--package", "rhizo-build-info",
+                           "--bin", "rhizo-version"], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def publish_firmware(target, tag):
+    """Builds, signs and imports the ESP32-C3 image of the release into the Hub.
+
+    Runs on the tag commit with a clean tree, so the image reports the clean
+    version. The release itself is already done when this runs."""
+    version = build_version()
+    if version != target:
+        raise ValueError(f"the checkout builds as {version}, not {target}")
+    print(f"Building, signing and publishing the {tag} firmware to {hub_url()}")
+    subprocess.run(firmware_command(tag), cwd=ROOT, check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Prepare a local release commit and annotated tag.",
                                      allow_abbrev=False)
@@ -120,13 +167,15 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="preview without writing anything")
     parser.add_argument("--yes", action="store_true", help="skip confirmation")
     parser.add_argument("--push", action="store_true", help="atomically push branch and tag to origin")
+    parser.add_argument("--firmware", action="store_true",
+                        help="after the tag, build, sign and publish the ESP32-C3 firmware to the bench Hub")
     args = parser.parse_args()
     os.chdir(ROOT)
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
     current = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
     numbers(current)
     if args.check:
-        if args.bump or args.push or args.yes:
+        if args.bump or args.push or args.yes or args.firmware:
             parser.error("--check runs alone")
         metadata(current, current)
         print(f"Rhizo Edge {current} across {len(WORKSPACES)} workspaces")
@@ -149,15 +198,22 @@ def main():
     check_origin(branch, tag, start, args.push)
     print(f"Rhizo Edge {current} -> {target} on {branch}, tag {tag}")
     print("Atomic push to origin" if args.push else "Local release only")
+    problems = firmware_preflight() if args.firmware else []
+    if args.firmware:
+        print(f"Then firmware rhizo-node-{target} for devkitm1, published to {hub_url()}")
     print(*changes, sep="\n")
     dirty = git("status", "--porcelain", "--untracked-files=all")
     if args.dry_run:
         if dirty:
             print("Working tree is dirty. A real release requires a clean checkout.")
+        for problem in problems:
+            print(f"--firmware would fail: {problem}")
         print("Dry run complete. Nothing changed.")
         return
     if dirty:
         raise ValueError("Working tree and index must be clean")
+    if problems:
+        raise ValueError("--firmware cannot run: " + "; ".join(problems))
     if not args.yes and input("Proceed with this release? [y/N] ").lower() != "y":
         raise ValueError("Cancelled")
     if (git("rev-parse", "HEAD") != start or git("symbolic-ref", "--short", "HEAD") != branch
@@ -182,6 +238,13 @@ def main():
     if args.push:
         git("push", "--atomic", "origin", f"{commit}:refs/heads/{branch}", f"refs/tags/{tag}")
         print(f"Pushed {branch} and {tag}.")
+    if args.firmware:
+        try:
+            publish_firmware(target, tag)
+        except (ValueError, OSError, subprocess.CalledProcessError) as error:
+            retry = " ".join(firmware_command(tag)[1:])
+            sys.exit(f"{tag} is released, but its firmware was not published: {error}. "
+                     f"Retry from the tag with a clean tree: python {retry}")
 
 
 if __name__ == "__main__":
