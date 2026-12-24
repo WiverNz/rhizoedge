@@ -458,7 +458,7 @@ checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "cloud-api"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "axum",
@@ -1547,7 +1547,7 @@ dependencies = [
 
 [[package]]
 name = "node-simulator"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "axum",
  "clap",
@@ -2118,11 +2118,11 @@ dependencies = [
 
 [[package]]
 name = "rhizo-build-info"
-version = "0.1.7"
+version = "0.1.8"
 
 [[package]]
 name = "rhizo-cloud-client"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "axum",
  "chrono",
@@ -2144,7 +2144,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-devctl"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "clap",
@@ -2154,11 +2154,11 @@ dependencies = [
 
 [[package]]
 name = "rhizo-docscheck"
-version = "0.1.7"
+version = "0.1.8"
 
 [[package]]
 name = "rhizo-domain"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "chrono",
  "proptest",
@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-firmware"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "ed25519-compact",
  "rhizo-mqtt-contract",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-hub"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "axum",
  "chrono",
@@ -2222,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-mqtt-contract"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "proptest",
  "serde",
@@ -2232,7 +2232,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-policy"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "proptest",
  "rhizo-mqtt-contract",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-scenarios"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2260,7 +2260,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-storage"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "rhizo-mqtt-contract",
  "rhizo-telemetry",
@@ -2275,7 +2275,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-telemetry"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "chrono",
  "prometheus",
@@ -2289,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-testkit"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "chrono",
  "rhizo-domain",
@@ -2297,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-wiring"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "clap",
  "reqwest",

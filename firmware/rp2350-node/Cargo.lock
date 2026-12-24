@@ -1360,11 +1360,11 @@ checksum = "47b34b781b31e5d73e9fbc8689c70551fd1ade9a19e3e28cfec8580a79290cc4"
 
 [[package]]
 name = "rhizo-build-info"
-version = "0.1.7"
+version = "0.1.8"
 
 [[package]]
 name = "rhizo-mqtt-contract"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "serde",
  "serde_json",
@@ -1373,7 +1373,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-node-app"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "embedded-graphics",
  "rhizo-build-info",
@@ -1386,7 +1386,7 @@ dependencies = [
 
 [[package]]
 name = "rhizo-policy"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "rhizo-mqtt-contract",
  "serde",
@@ -1425,7 +1425,7 @@ dependencies = [
 
 [[package]]
 name = "rp2350-node"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
