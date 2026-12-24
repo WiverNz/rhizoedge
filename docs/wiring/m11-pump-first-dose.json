@@ -1,0 +1,1302 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "M11 · first supervised DFR0523 pump operation",
+    "ru": "M11 · первая работа насоса DFR0523 под наблюдением"
+  },
+  "verification": {
+    "en": "New parts not connected · not verified",
+    "ru": "Новые компоненты не подключены · не проверено"
+  },
+  "description": {
+    "en": "Permanent M11 guide. Starts from the canonical bench state of 2026-12-20 (unchanged). New parts are drawn without wires until the owner confirms each connection. Source of truth for the M11 assembly.",
+    "ru": "Постоянный путеводитель M11. Основа: каноническое состояние стенда от 2026-12-20 (без изменений). Новые компоненты нарисованы без проводов, пока владелец не подтвердит каждое подключение. Источник истины для сборки M11."
+  },
+  "power": "on",
+  "devices": [
+    {
+      "id": "board",
+      "type": "bb830",
+      "x": 0,
+      "y": 360,
+      "label": {
+        "en": "BB830 · 63 → 1",
+        "ru": "BB830 · 63 → 1"
+      },
+      "rotation": 180,
+      "reversedMarkings": true
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 101,
+      "y": 316,
+      "rotation": 90,
+      "mount": "board",
+      "label": {
+        "en": "ESP32-C3 board #1 · USB left",
+        "ru": "ESP32-C3 плата №1 · USB слева"
+      },
+      "description": {
+        "en": "B/I 58-44. Estimated antenna obstruction D-G 43-41. Board #1 refitted 2026-12-19: identity confirmed by its MAC address, runs esp32_node (ELF a18466586, flashed 2026-12-20, soil sen0601 address 1). Same holes assumed, no new photo.",
+        "ru": "B/I 58-44. Выступ антенны перекрывает примерно D-G 43-41. Плата №1 возвращена 2026-12-19: подтверждена по MAC-адресу, прошивка esp32_node (ELF a18466586, записана 2026-12-20, soil sen0601 адрес 1). Отверстия считаются прежними, нового фото нет."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "oled",
+      "type": "sh1106",
+      "x": 792,
+      "y": 444,
+      "label": {
+        "en": "SH1106 OLED on breadboard (visible blue PCB)",
+        "ru": "SH1106 OLED на breadboard (синяя плата)"
+      },
+      "description": {
+        "en": "VCC, GND, SCK (SCL), SDA in B10-B7. Jumpers in A10-A7.",
+        "ru": "VCC, GND, SCK (SCL), SDA в B10-B7. Перемычки в A10-A7."
+      },
+      "rotation": 0,
+      "mount": "board",
+      "evidence": "observed"
+    },
+    {
+      "id": "R1",
+      "type": "resistor",
+      "x": 499,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "label": {
+        "en": "R1 · 10 kΩ",
+        "ru": "R1 · 10 кОм"
+      },
+      "description": {
+        "en": "SparkFun COM-10969, axial, g35 to g30.",
+        "ru": "Осевой резистор SparkFun COM-10969, g35 и g30."
+      },
+      "mount": "board",
+      "leadHoles": [
+        "g35",
+        "g30"
+      ],
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol",
+      "type": "scope",
+      "x": 984,
+      "y": 37,
+      "label": {
+        "en": "RIGOL DHO814 - CH1 and CH2 plugged",
+        "ru": "RIGOL DHO814 - CH1 и CH2 подключены"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 392,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH1 · GPIO5",
+        "ru": "CH1 · GPIO5"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        86
+      ]
+    },
+    {
+      "id": "P2",
+      "type": "probe",
+      "x": 554,
+      "y": 852,
+      "ratio": 10,
+      "label": {
+        "en": "CH2 · 3V3",
+        "ru": "CH2 · 3V3"
+      },
+      "rotation": 270,
+      "clipPosition": [
+        136,
+        -30
+      ]
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": -174,
+      "y": 504,
+      "label": {
+        "en": "USB · on",
+        "ru": "USB · включено"
+      },
+      "usbPower": "on"
+    },
+    {
+      "id": "black-free",
+      "type": "post",
+      "x": 552,
+      "y": 773,
+      "label": {
+        "en": "Shared GND",
+        "ru": "Общая GND"
+      },
+      "rotation": 180
+    },
+    {
+      "id": "tx",
+      "type": "post",
+      "x": 136,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j56",
+        "ru": "Перемычка папа-папа · j56"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "rx",
+      "type": "post",
+      "x": 120,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j57",
+        "ru": "Перемычка папа-папа · j57"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "gnd",
+      "type": "post",
+      "x": 104,
+      "y": 610,
+      "rotation": 180,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · j58",
+        "ru": "Перемычка папа-папа · j58"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "v33",
+      "type": "post",
+      "x": 296,
+      "y": 410,
+      "rotation": 0,
+      "mount": "board",
+      "label": {
+        "en": "Male-to-male jumper · a46",
+        "ru": "Перемычка папа-папа · a46"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "iso",
+      "type": "dfr0845",
+      "x": -60,
+      "y": 940,
+      "label": {
+        "en": "DFR0845 · 120 Ω switch OFF",
+        "ru": "DFR0845 · переключатель 120 Ω OFF"
+      }
+    },
+    {
+      "id": "cable",
+      "type": "gravityCable",
+      "x": 50,
+      "y": 1170,
+      "mount": "iso",
+      "label": {
+        "en": "Gravity cable",
+        "ru": "Кабель Gravity"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "SOIL1",
+      "type": "sen0601",
+      "x": -720,
+      "y": 860,
+      "label": {
+        "en": "SEN0601 #1 · address 1",
+        "ru": "SEN0601 №1 · адрес 1"
+      }
+    },
+    {
+      "id": "pump",
+      "type": "dfr0523",
+      "x": 1400,
+      "y": 560,
+      "label": {
+        "en": "DFR0523 pump + driver · NOT CONNECTED",
+        "ru": "DFR0523 насос + драйвер · НЕ ПОДКЛЮЧЁН"
+      },
+      "description": {
+        "en": "ACT-01. Driver sits on the motor terminals (DFRobot wiki pictures). Connector, cable and labels on the owned unit not yet seen. Behaviour without pulses unknown.",
+        "ru": "ACT-01. Драйвер сидит на выводах мотора (фото DFRobot wiki). Разъём, кабель и надписи на имеющемся экземпляре ещё не видены. Поведение без импульсов неизвестно."
+      }
+    },
+    {
+      "id": "psu595",
+      "type": "dc595",
+      "x": 1400,
+      "y": 900,
+      "label": {
+        "en": "GlobTek 5.95 V · pump supply · UNPLUGGED",
+        "ru": "GlobTek 5,95 В · питание насоса · НЕ В СЕТИ"
+      },
+      "description": {
+        "en": "POWER-03. Plug 5.5 × 2.5 mm per catalog; polarity, voltage and a mating socket not verified. Mating socket with screw terminals and 2.5 A wire: not in stock per signal-loss plan.",
+        "ru": "POWER-03. Штекер 5,5 × 2,5 мм по каталогу; полярность, напряжение и ответная часть не проверены. Гнезда с винтовыми клеммами и провода на 2,5 А, по плану signal-loss, нет в наличии."
+      }
+    },
+    {
+      "id": "float",
+      "type": "float",
+      "x": 1900,
+      "y": 560,
+      "label": {
+        "en": "LS03 float switch (tank) · NOT CONNECTED",
+        "ru": "Поплавок LS03 (бак) · НЕ ПОДКЛЮЧЁН"
+      },
+      "description": {
+        "en": "LEVEL-01. Planned to GPIO1 and GND (closes to GND when safe). Contact state per orientation not measured.",
+        "ru": "LEVEL-01. План: GPIO1 и GND (замкнут на GND в безопасном состоянии). Состояние контакта в зависимости от положения не измерено."
+      }
+    },
+    {
+      "id": "leak",
+      "type": "sen0454",
+      "x": 1900,
+      "y": 760,
+      "label": {
+        "en": "SEN0454 leak detector · NOT CONNECTED",
+        "ru": "SEN0454 датчик протечки · НЕ ПОДКЛЮЧЁН"
+      },
+      "description": {
+        "en": "LEAK-01. Planned relay contact to GPIO0 and GND (closes to GND when safe). Wire colours differ between DFRobot sources; isolation of the relay contacts not measured.",
+        "ru": "LEAK-01. План: контакт реле на GPIO0 и GND (замкнут на GND в безопасном состоянии). Цвета проводов в источниках DFRobot различаются; изоляция контактов реле не измерена."
+      }
+    },
+    {
+      "id": "psu12",
+      "type": "dc12",
+      "x": 2400,
+      "y": 900,
+      "label": {
+        "en": "Seeed 12 V · leak detector only · UNPLUGGED",
+        "ru": "Seeed 12 В · только датчик протечки · НЕ В СЕТИ"
+      },
+      "description": {
+        "en": "POWER-04. Never to DFR0523, ESP32 or any GPIO. Plug 5.5 × 2.1 mm per catalog; polarity and mating socket not verified.",
+        "ru": "POWER-04. Никогда не к DFR0523, ESP32 или GPIO. Штекер 5,5 × 2,1 мм по каталогу; полярность и ответная часть не проверены."
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": -460,
+      "y": 60,
+      "label": {
+        "en": "PeakTech P 4390 · not connected",
+        "ru": "PeakTech P 4390 · не подключён"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-green-io5",
+      "from": "board:j53",
+      "to": "board:f35",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "via": [
+        [
+          207,
+          687
+        ],
+        [
+          286,
+          722
+        ],
+        [
+          494,
+          709
+        ],
+        [
+          491,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Green · GPIO5 → R1",
+        "ru": "Зелёный · GPIO5 → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-blue-gnd",
+      "from": "board:j50",
+      "to": "board:f30",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "via": [
+        [
+          265,
+          692
+        ],
+        [
+          314,
+          742
+        ],
+        [
+          542,
+          733
+        ],
+        [
+          549,
+          568
+        ]
+      ],
+      "label": {
+        "en": "Blue · GND → R1",
+        "ru": "Синий · GND → R1"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-purple",
+      "from": "board:a45",
+      "to": "P2:tip",
+      "color": "#8b5cf6",
+      "kind": "circuit",
+      "via": [
+        [
+          328,
+          404
+        ],
+        [
+          380,
+          404
+        ],
+        [
+          642,
+          521
+        ]
+      ],
+      "label": {
+        "en": "Purple · 3V3 → CH2 tip · CH2 read 3.26 V on 2026-12-19",
+        "ru": "Фиолетовый · 3V3 → наконечник CH2 · CH2 показал 3,26 В 2026-12-19"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "wire-white",
+      "from": "board:h35",
+      "to": "P1:tip",
+      "color": "#dbe4ec",
+      "kind": "circuit",
+      "label": {
+        "en": "White · GPIO5 (h35) → CH1 tip · moved from a57 with USB out on 2026-12-20 (user-reported); not yet checked on CH1",
+        "ru": "Белый · GPIO5 (h35) → наконечник CH1 · перенесён с a57 при вынутом USB 2026-12-20 (со слов пользователя); на CH1 ещё не проверено"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin",
+      "via": []
+    },
+    {
+      "id": "wire-black",
+      "from": "board:h30",
+      "to": "black-free:leg",
+      "color": "#1f2937",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · shared ground contact",
+        "ru": "Чёрный · общий контакт земли"
+      },
+      "evidence": "observed",
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-brown-vcc",
+      "from": "board:a10",
+      "to": "board:a18",
+      "color": "#a56a45",
+      "kind": "circuit",
+      "via": [
+        [
+          880,
+          366
+        ],
+        [
+          865,
+          352
+        ],
+        [
+          790,
+          352
+        ],
+        [
+          776,
+          366
+        ]
+      ],
+      "label": {
+        "en": "OLED VCC brown, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED VCC коричневый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-red-gnd",
+      "from": "board:a9",
+      "to": "board:a16",
+      "color": "#e04553",
+      "kind": "circuit",
+      "via": [
+        [
+          896,
+          353
+        ],
+        [
+          881,
+          339
+        ],
+        [
+          770,
+          339
+        ],
+        [
+          756,
+          353
+        ]
+      ],
+      "label": {
+        "en": "OLED GND red, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED GND красный; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-orange-sck",
+      "from": "board:a8",
+      "to": "board:a19",
+      "color": "#f59e0b",
+      "kind": "circuit",
+      "via": [
+        [
+          912,
+          340
+        ],
+        [
+          897,
+          326
+        ],
+        [
+          750,
+          326
+        ],
+        [
+          736,
+          340
+        ]
+      ],
+      "label": {
+        "en": "OLED SCK orange (catalog SCL); far end not verified; visible wire, not electrically verified",
+        "ru": "OLED SCK оранжевый (SCL в каталоге); второй конец не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "oled-yellow-sda",
+      "from": "board:a7",
+      "to": "board:a20",
+      "color": "#eab308",
+      "kind": "circuit",
+      "via": [
+        [
+          928,
+          327
+        ],
+        [
+          913,
+          313
+        ],
+        [
+          730,
+          313
+        ],
+        [
+          716,
+          327
+        ]
+      ],
+      "label": {
+        "en": "OLED SDA yellow, far connector not verified electrically; visible wire, not electrically verified",
+        "ru": "OLED SDA желтый; второй разъем электрически не подтвержден; провод виден, контакт не проверен"
+      },
+      "evidence": "inferred",
+      "placementConfirmed": true,
+      "fromConnector": "pin",
+      "toConnector": "pin"
+    },
+    {
+      "id": "rigol-ch1-bnc",
+      "from": "rigol:CH1",
+      "to": "P1:BNC",
+      "color": "#ffcd3c",
+      "kind": "lead",
+      "via": [
+        [
+          1147.929379638954,
+          932.8976350153371
+        ],
+        [
+          561.4494090951014,
+          1006.4317826275895
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH1 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "rigol-ch2-bnc",
+      "from": "rigol:CH2",
+      "to": "P2:BNC",
+      "color": "#33cdf2",
+      "kind": "lead",
+      "via": [
+        [
+          1192.7673450109169,
+          988.4966687274085
+        ],
+        [
+          587,
+          1030
+        ]
+      ],
+      "label": {
+        "en": "RIGOL CH2 BNC plugged",
+        "ru": "BNC щупа вставлен в Rigol CH2"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "esp-micro-usb",
+      "from": "usb-cable:USB",
+      "to": "esp:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Single Delock 83901 2 m cable, no extension (user-reported), PC USB → board #1",
+        "ru": "Один кабель Delock 83901 2 м без удлинителя (со слов пользователя), USB ПК → плата №1"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "ground-1",
+      "kind": "lead",
+      "from": "P1:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH1 ground clip",
+        "ru": "Зажим земли CH1"
+      }
+    },
+    {
+      "id": "ground-2",
+      "kind": "lead",
+      "from": "P2:clip",
+      "to": "black-free:test",
+      "color": "#8997a8",
+      "evidence": "observed",
+      "label": {
+        "en": "CH2 ground clip",
+        "ru": "Зажим земли CH2"
+      }
+    },
+    {
+      "id": "dfr-t",
+      "kind": "circuit",
+      "from": "cable:green",
+      "to": "tx:test",
+      "color": "#1c9b5e",
+      "via": [
+        [
+          66,
+          1240
+        ],
+        [
+          -84,
+          1240
+        ],
+        [
+          -84,
+          790
+        ],
+        [
+          144,
+          790
+        ]
+      ],
+      "label": {
+        "en": "Green · T ← GPIO18 TX (j56)",
+        "ru": "Зелёный · T ← GPIO18 TX (j56)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-r",
+      "kind": "circuit",
+      "from": "cable:blue",
+      "to": "rx:test",
+      "color": "#2450a4",
+      "via": [
+        [
+          90,
+          1254
+        ],
+        [
+          -98,
+          1254
+        ],
+        [
+          -98,
+          776
+        ],
+        [
+          128,
+          776
+        ]
+      ],
+      "label": {
+        "en": "Blue · R → GPIO19 RX (j57)",
+        "ru": "Синий · R → GPIO19 RX (j57)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-gnd",
+      "kind": "circuit",
+      "from": "cable:black",
+      "to": "gnd:test",
+      "color": "#161c27",
+      "via": [
+        [
+          114,
+          1268
+        ],
+        [
+          -112,
+          1268
+        ],
+        [
+          -112,
+          762
+        ],
+        [
+          112,
+          762
+        ]
+      ],
+      "label": {
+        "en": "Black · − → GND (j58)",
+        "ru": "Чёрный · − → GND (j58)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "dfr-3v3",
+      "kind": "circuit",
+      "from": "cable:red",
+      "to": "v33:test",
+      "color": "#d9302c",
+      "via": [
+        [
+          138,
+          1282
+        ],
+        [
+          -210,
+          1282
+        ],
+        [
+          -210,
+          290
+        ],
+        [
+          304,
+          290
+        ]
+      ],
+      "label": {
+        "en": "Red · + → 3V3 (a46)",
+        "ru": "Красный · + → 3V3 (a46)"
+      },
+      "toConnector": "socket",
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-brown",
+      "kind": "circuit",
+      "from": "iso:12V",
+      "to": "SOIL1:VCC",
+      "color": "#8b5a2b",
+      "via": [
+        [
+          190,
+          830
+        ],
+        [
+          -240,
+          830
+        ],
+        [
+          -240,
+          883
+        ]
+      ],
+      "label": {
+        "en": "Brown · VCC → RS485 12V",
+        "ru": "Коричневый · VCC → 12V RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-black",
+      "kind": "circuit",
+      "from": "iso:GND",
+      "to": "SOIL1:GND",
+      "color": "#1f2937",
+      "via": [
+        [
+          154,
+          844
+        ],
+        [
+          -252,
+          844
+        ],
+        [
+          -252,
+          913
+        ]
+      ],
+      "label": {
+        "en": "Black · GND → RS485 GND (isolated)",
+        "ru": "Чёрный · GND → GND RS485 (изолирована)"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-yellow",
+      "kind": "circuit",
+      "from": "iso:A",
+      "to": "SOIL1:A",
+      "color": "#eab308",
+      "via": [
+        [
+          118,
+          858
+        ],
+        [
+          -264,
+          858
+        ],
+        [
+          -264,
+          943
+        ]
+      ],
+      "label": {
+        "en": "Yellow · A → RS485 A",
+        "ru": "Жёлтый · A → A RS485"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "sen-blue",
+      "kind": "circuit",
+      "from": "iso:B",
+      "to": "SOIL1:B",
+      "color": "#2563eb",
+      "via": [
+        [
+          82,
+          872
+        ],
+        [
+          -276,
+          872
+        ],
+        [
+          -276,
+          973
+        ]
+      ],
+      "label": {
+        "en": "Blue · B → RS485 B",
+        "ru": "Синий · B → B RS485"
+      },
+      "evidence": "observed"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "A1 · Photograph the DFR0523 pump and driver",
+        "ru": "A1 · Сфотографируйте насос DFR0523 и драйвер"
+      },
+      "instruction": {
+        "en": "Nothing is connected or powered. Pump and driver stay unplugged on the table. ESP32 board #1 stays powered over USB and keeps sending telemetry; do not touch its USB cable or the breadboard.",
+        "ru": "Ничего не подключено и не под напряжением. Насос и драйвер лежат отдельно, не подключены. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
+      },
+      "expected": {
+        "en": "Readable photos of both driver sides, its connector, the motor terminals and every supplied cable.",
+        "ru": "Читаемые фото обеих сторон драйвера, его разъёма, выводов мотора и всех кабелей из комплекта."
+      },
+      "stop": {
+        "en": "Do not plug anything in. Do not unsolder anything.",
+        "ru": "Ничего не подключать. Ничего не отпаивать."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false,
+      "actions": [
+        {
+          "title": {
+            "en": "Driver, side 1",
+            "ru": "Драйвер, сторона 1"
+          },
+          "instruction": {
+            "en": "Component side, labels D, + and − readable.",
+            "ru": "Сторона с компонентами, надписи D, + и − читаются."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "pump"
+          ]
+        },
+        {
+          "title": {
+            "en": "Driver, side 2",
+            "ru": "Драйвер, сторона 2"
+          },
+          "instruction": {
+            "en": "The other side, with solder joints to the motor.",
+            "ru": "Обратная сторона с пайкой к мотору."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "pump"
+          ]
+        },
+        {
+          "title": {
+            "en": "Connector close-up",
+            "ru": "Разъём крупно"
+          },
+          "instruction": {
+            "en": "Gravity 3-pin connector from the front, with its markings.",
+            "ru": "3-контактный разъём Gravity спереди, с маркировкой."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "pump:D",
+            "pump:+",
+            "pump:-"
+          ]
+        },
+        {
+          "title": {
+            "en": "Pump, tubes and cables",
+            "ru": "Насос, трубки и кабели"
+          },
+          "instruction": {
+            "en": "Whole pump and every supplied cable laid out.",
+            "ru": "Весь насос и все кабели из комплекта, разложенные рядом."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "pump"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "A2 · Photograph the GlobTek 5.95 V adapter",
+        "ru": "A2 · Сфотографируйте адаптер GlobTek 5,95 В"
+      },
+      "instruction": {
+        "en": "Adapter not in the mains. ESP32 board #1 stays powered over USB and keeps sending telemetry; do not touch its USB cable or the breadboard.",
+        "ru": "Адаптер не в розетке. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
+      },
+      "expected": {
+        "en": "Label readable (model, output, polarity symbol); plug seen from the front and from the side.",
+        "ru": "Этикетка читается (модель, выход, символ полярности); штекер виден спереди и сбоку."
+      },
+      "stop": {
+        "en": "Do not plug the adapter into the mains.",
+        "ru": "Адаптер в розетку не включать."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false,
+      "actions": [
+        {
+          "title": {
+            "en": "Label",
+            "ru": "Этикетка"
+          },
+          "instruction": {
+            "en": "Whole label, sharp.",
+            "ru": "Вся этикетка, резко."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "psu595"
+          ]
+        },
+        {
+          "title": {
+            "en": "Plug front and side",
+            "ru": "Штекер спереди и сбоку"
+          },
+          "instruction": {
+            "en": "Front: the opening and centre. Side: plug length next to a ruler if possible.",
+            "ru": "Спереди: отверстие и центр. Сбоку: длина штекера, по возможности рядом с линейкой."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "psu595:plug"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "A3 · Photograph interlock parts and connectors",
+        "ru": "A3 · Сфотографируйте датчики блокировок и разъёмы"
+      },
+      "instruction": {
+        "en": "Float switch, leak detector, 12 V adapter and every DC socket, terminal, lever connector and wire that could be used. All unpowered. ESP32 board #1 stays powered over USB and keeps sending telemetry; do not touch its USB cable or the breadboard.",
+        "ru": "Поплавок, датчик протечки, адаптер 12 В и все DC-гнёзда, клеммы, рычажные зажимы и провода, которые можно использовать. Всё без питания. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
+      },
+      "expected": {
+        "en": "We know what connectors and wire are actually available.",
+        "ru": "Понятно, какие разъёмы и провода реально есть."
+      },
+      "stop": {
+        "en": "Do not power anything.",
+        "ru": "Ничего не включать."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false,
+      "actions": [
+        {
+          "title": {
+            "en": "Float switch",
+            "ru": "Поплавок"
+          },
+          "instruction": {
+            "en": "Body, markings, cable end.",
+            "ru": "Корпус, маркировка, конец кабеля."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "float"
+          ]
+        },
+        {
+          "title": {
+            "en": "Leak detector",
+            "ru": "Датчик протечки"
+          },
+          "instruction": {
+            "en": "Label and all five wire ends with colours.",
+            "ru": "Этикетка и все пять концов проводов с цветами."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "leak"
+          ]
+        },
+        {
+          "title": {
+            "en": "12 V adapter",
+            "ru": "Адаптер 12 В"
+          },
+          "instruction": {
+            "en": "Label and plug.",
+            "ru": "Этикетка и штекер."
+          },
+          "expected": {
+            "en": "Photo received",
+            "ru": "Фото получено"
+          },
+          "targets": [
+            "psu12"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "B1 · GlobTek voltage and polarity (planned)",
+        "ru": "B1 · Напряжение и полярность GlobTek (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "Unloaded voltage within 5-6 V, centre positive.",
+        "ru": "Напряжение без нагрузки в пределах 5-6 В, центр плюс."
+      },
+      "stop": {
+        "en": "Outside 5-6 V or centre negative: unplug, stop.",
+        "ru": "Вне 5-6 В или центр минус: вынуть из розетки, стоп."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "B2 · Float switch contacts (planned)",
+        "ru": "B2 · Контакты поплавка (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "Closed in the safe (water present) position, open otherwise.",
+        "ru": "Замкнут в безопасном положении (вода есть), разомкнут в другом."
+      },
+      "stop": {
+        "en": "Contact behaves otherwise: stop.",
+        "ru": "Контакт ведёт себя иначе: стоп."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "B3 · Leak relay: dry, wet, unpowered (planned)",
+        "ru": "B3 · Реле протечки: сухо, мокро, без питания (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "A contact pair closed only when dry and powered; isolated from 12 V.",
+        "ru": "Пара контактов замкнута только при сухом датчике и наличии питания; изолирована от 12 В."
+      },
+      "stop": {
+        "en": "Any voltage between a relay wire and 12 V or GND: stop.",
+        "ru": "Любое напряжение между проводом реле и 12 В или GND: стоп."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "B4 · Interlocks to GPIO1/GPIO0 and provisioning (planned)",
+        "ru": "B4 · Блокировки на GPIO1/GPIO0 и provisioning (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "tank and leak report safe in the Hub; unsafe when a contact opens.",
+        "ru": "tank и leak безопасны в Hub; небезопасны при размыкании контакта."
+      },
+      "stop": {
+        "en": "Wrong state in the Hub: do not provision as fitted.",
+        "ru": "Неверное состояние в Hub: не провизионировать как fitted."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "C1 · Driver control wiring, motor supply off (planned)",
+        "ru": "C1 · Управление драйвером, питание мотора отключено (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "Stop pulses ~1500 µs at the driver input on CH1.",
+        "ru": "Стоп-импульсы ~1500 мкс на входе драйвера на CH1."
+      },
+      "stop": {
+        "en": "Any forward-width pulse: stop.",
+        "ru": "Любой импульс ширины «вперёд»: стоп."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "D1 · First powered test, motor without water (planned)",
+        "ru": "D1 · Первое включение, мотор без воды (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "Motor stays still with stop pulses and with no pulses.",
+        "ru": "Мотор стоит при стоп-импульсах и без импульсов."
+      },
+      "stop": {
+        "en": "Motor turns unexpectedly: pull the 5.95 V plug at once, stop the experiment.",
+        "ru": "Мотор неожиданно вращается: немедленно вынуть штекер 5,95 В, эксперимент остановить."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "E1 · First measured dose into a cup (planned)",
+        "ru": "E1 · Первая отмеренная доза в мерный стакан (план)"
+      },
+      "instruction": {
+        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
+        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+      },
+      "expected": {
+        "en": "Measured volume and runtime; pump stops on command, limit and interlock.",
+        "ru": "Измерены объём и время; насос останавливается по команде, лимиту и блокировке."
+      },
+      "stop": {
+        "en": "Pump does not stop: pull the 5.95 V plug.",
+        "ru": "Насос не останавливается: вынуть штекер 5,95 В."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    }
+  ],
+  "warnings": [
+    {
+      "en": "DFR0845 and SEN0601 wiring confirmed by valid Modbus replies on 2026-12-20, not by photo. User measured 13.18 V on the isolated 12 V output before fitting the sensor. RS485 GND stays isolated from ESP32 GND; 12V-IN empty.",
+      "ru": "Проводка DFR0845 и SEN0601 подтверждена верными ответами Modbus 2026-12-20, не по фото. До подключения датчика пользователь измерил 13,18 В на изолированном выходе 12 В. GND RS485 изолирована от GND ESP32; 12V-IN пустые."
+    },
+    {
+      "en": "After refitting board #1, R1, OLED wiring and ground clip placement are carried over and not re-verified by photo or continuity check. CH2 on 3V3 was confirmed by waveform on 2026-12-20.",
+      "ru": "После возврата платы №1 R1, проводка OLED и положение зажимов земли перенесены без проверки по фото или прозвонкой. CH2 на 3V3 подтверждён по форме сигнала 2026-12-20."
+    },
+    {
+      "en": "CH1 is on GPIO5 and 5V is not probed. The firmware sends 50 Hz servo pulses for the DFR0523 on GPIO5. R1 10 kΩ pull-down remains. No pump is connected.",
+      "ru": "CH1 на GPIO5, 5V не измеряется. Прошивка выдаёт на GPIO5 сервоимпульсы 50 Гц для DFR0523. Подтяжка R1 10 кОм остаётся. Насос не подключён."
+    },
+    {
+      "en": "Hole assignments are reported placements only. GPIO5 and GND are separated by R1.",
+      "ru": "Отверстия указаны владельцем. Между GPIO5 и GND стоит R1. Контакт не проверен измерением."
+    },
+    {
+      "en": "OLED VCC/GND/SCK/SDA are visible, with brown/red/orange/yellow wires. Their opposite terminals are close to the breadboard upper area; exact hole contact and actual supply are unknown.",
+      "ru": "На OLED видны VCC/GND/SCK/SDA и коричневый/красный/оранжевый/желтый провода. Другие концы находятся около верхней части макетной платы; точный контакт и подача питания неизвестны."
+    },
+    {
+      "en": "Both ground clips share the black jumper. Scope earth and continuity have not been checked.",
+      "ru": "Оба зажима земли на общей чёрной перемычке. Соединение с защитным заземлением и непрерывность цепей не проверены."
+    },
+    {
+      "en": "KNOWN ISSUE - RISK ACCEPTED (PROTOTYPE), 2026-12-20: 3V3 briefly exceeds 3.6 V at USB power-up. Details: docs/hardware/rigol-dho814.md.",
+      "ru": "ИЗВЕСТНАЯ ПРОБЛЕМА - РИСК ПРИНЯТ (ПРОТОТИП), 2026-12-20: при подаче USB 3V3 кратко превышает 3,6 В. Подробности: docs/hardware/rigol-dho814.md."
+    },
+    {
+      "en": "NEW PARTS ARE NOT CONNECTED. Wires appear here only after the owner confirms them.",
+      "ru": "НОВЫЕ КОМПОНЕНТЫ НЕ ПОДКЛЮЧЕНЫ. Провода появятся здесь только после подтверждения владельцем."
+    },
+    {
+      "en": "Never connect the 12 V adapter to the DFR0523, ESP32 or a GPIO. No pump current through the breadboard or Dupont wires.",
+      "ru": "Никогда не подключать адаптер 12 В к DFR0523, ESP32 или GPIO. Ток насоса не через breadboard и не через Dupont-провода."
+    },
+    {
+      "en": "An EN reset can cut a stop pulse to 531-1339 µs (forward width). Driver behaviour without pulses is unknown. No water before that is tested.",
+      "ru": "Сброс EN может укоротить стоп-импульс до 531-1339 мкс (ширина «вперёд»). Поведение драйвера без импульсов неизвестно. Без этой проверки воды нет."
+    },
+    {
+      "en": "Scope ground clips only on ESP32 GND; never on the isolated RS485 side.",
+      "ru": "Зажимы земли осциллографа только на GND ESP32; никогда на изолированную сторону RS485."
+    }
+  ],
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-23T22:37:47.000Z",
+  "updatedAt": "2026-12-23T22:37:47.000Z"
+}

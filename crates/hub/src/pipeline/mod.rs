@@ -162,11 +162,28 @@ async fn process(
             | Topic::Status(_)
             | Topic::CommandResult(_)
             | Topic::CameraCaptured(_)
+            | Topic::Diagnostics(_)
     ) {
         m.decode.with_label_values(&["topic_direction"]).inc();
         return Ok(());
     }
     let at = clock.now().timestamp_millis();
+    if let Topic::Diagnostics(node) = &topic {
+        // The newest answer replaces the last one; nothing else is kept.
+        match decode::<rhizo_mqtt_contract::payload::NodeDiagnostics>(&topic, &item.payload) {
+            Ok(e) => {
+                if let Err(error) =
+                    crate::firmware::store_diagnostics(db, node.as_ref(), &e, at).await
+                {
+                    tracing::warn!(node = %node, %error, "diagnostics not stored");
+                }
+            }
+            Err(e) => {
+                m.decode.with_label_values(&[e.metric_reason()]).inc();
+            }
+        }
+        return Ok(());
+    }
     if let Topic::CameraCaptured(node) = &topic {
         // A picture notice is answered, not stored: the grant is the record.
         let Some(commander) = commander else {
@@ -252,6 +269,12 @@ async fn process(
         Msg::Status(e) => {
             let result =
                 retry_transient(m, || ingest::persist_status_with_transitions(db, &e, at)).await?;
+            if let Some(update) = e.data.update.as_deref() {
+                let node = e.node_id.to_string();
+                if let Err(error) = crate::firmware::apply_status(db, &node, update, at).await {
+                    tracing::warn!(node = %node, %error, "firmware update state not recorded");
+                }
+            }
             if !e.data.capabilities.cameras.is_empty() || e.data.cameras.is_some() {
                 let node = e.node_id.to_string();
                 if let Err(error) = crate::ingest::record_status(db, &e.data, &node, at).await {

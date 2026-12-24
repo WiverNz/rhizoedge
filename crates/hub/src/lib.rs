@@ -30,6 +30,7 @@ pub mod control;
 pub mod error;
 pub mod event_types;
 pub mod faults;
+pub mod firmware;
 pub mod grow_lights;
 pub mod ingest;
 #[cfg(test)]

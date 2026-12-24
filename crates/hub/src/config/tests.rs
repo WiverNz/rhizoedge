@@ -683,7 +683,10 @@ fn the_default_log_format_is_json() {
 }
 
 /// The API has no login and no encryption (M14-011 to M14-013), so the Compose
-/// files publish only the broker beyond this computer.
+/// files publish only the broker beyond this computer, and on the bench the
+/// Node-facing listener (`ingest`, port 8091): it serves no admin route, every
+/// download needs the token of its update command, and every Node checks the
+/// signatures of what it downloads (M13-027).
 #[test]
 fn only_the_broker_is_published_to_the_network() {
     let deploy = concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy");
@@ -708,8 +711,11 @@ fn only_the_broker_is_published_to_the_network() {
             } else if let Some(port) = item.strip_prefix("- ").filter(|_| ports.is_some()) {
                 seen += 1;
                 let port = port.trim_matches('"');
+                let bench = path.ends_with("docker-compose.bench.yml");
                 assert!(
-                    port.starts_with("127.0.0.1:") || port == "1883:1883",
+                    port.starts_with("127.0.0.1:")
+                        || port == "1883:1883"
+                        || (bench && port == "8091:8091"),
                     "{} publishes {port} to the network",
                     path.display()
                 );

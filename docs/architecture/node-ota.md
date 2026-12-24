@@ -1,8 +1,10 @@
 # Secure firmware updates for Nodes
 
 **Status:** accepted ([ADR-026](../adr/026-node-firmware-updates.md)). The two slots are
-built and run on the ESP32-C3 since 2026-12-22 (M13-026). No OTA code exists.
-Sources were read on 2026-12-22.
+built and run on the ESP32-C3 since 2026-12-22 (M13-026). The update client, the Hub
+registry and the UI exist since 2026-12-24, verified in software and in the simulator,
+not on a board ([implementation](../adr/026-node-firmware-updates.md#implementation-2026-12-24),
+[operation](../operations/firmware-updates.md)). Sources were read on 2026-12-22.
 
 ## What our boards allow
 
@@ -68,6 +70,15 @@ builds, none of it is in the firmware:
   reserve to use, at the cost of less detail after a panic. After that, fewer ESP-IDF
   features or a board with 8 MB.
 - CI fails when an image leaves less than 5 % free (`scripts/firmware-size.py`).
+
+Measured on 2026-12-24 with the update client in the image (HTTP client, ESP-IDF
+OTA, Ed25519 and SLH-DSA-SHA2-128s, the update state machine, diagnostics):
+
+| Build | Image | Free in a slot |
+|---|---|---|
+| Release profile as before | 1,985,696 bytes | -1.0 %, does not fit |
+| `std` without backtraces | 1,844,336 bytes | 6.2 % |
+| Also LTO and one codegen unit (**adopted**) | 1,685,376 bytes | 14.3 % |
 
 ### Raspberry Pi Pico 2 W
 

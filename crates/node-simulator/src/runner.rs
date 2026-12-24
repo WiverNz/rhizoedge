@@ -85,10 +85,18 @@ pub async fn run(cli: Cli) -> Result<shutdown::Signal, MqttError> {
         crate::camera::UploadOutcome,
     )>(16);
 
+    // Firmware downloads too (M13-027).
+    let (firmware_tx, mut firmware_rx) =
+        tokio::sync::mpsc::channel::<crate::ota::DownloadOutcome>(4);
+
     let signal = loop {
         tokio::select! {
             Some((capture_id, outcome)) = upload_rx.recv() => {
                 crate::mqtt::lock(&node).camera_upload_done(capture_id, outcome);
+            }
+            Some(outcome) = firmware_rx.recv() => {
+                let publications = crate::mqtt::lock(&node).firmware_download_done(outcome);
+                connection.publish_all(&publications).await;
             }
             step = connection.step() => {
                 if let Step::Disconnected { retry_in } = step {
@@ -105,6 +113,12 @@ pub async fn run(cli: Cli) -> Result<shutdown::Signal, MqttError> {
             _ = ticker.tick() => {
                 let (publications, restarted_by_fault) = advance(&node, &mut clock);
                 connection.publish_all(&publications).await;
+                for job in crate::mqtt::lock(&node).take_firmware_downloads() {
+                    let tx = firmware_tx.clone();
+                    tokio::spawn(async move {
+                        let _ = tx.send(crate::ota::download(job).await).await;
+                    });
+                }
                 for job in crate::mqtt::lock(&node).take_camera_uploads() {
                     let tx = upload_tx.clone();
                     tokio::spawn(async move {

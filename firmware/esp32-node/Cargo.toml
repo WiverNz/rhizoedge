@@ -66,6 +66,9 @@ camera = []
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
 rhizo-policy = { path = "../../crates/policy", default-features = false }
 rhizo-node-app = { path = "../node-app", default-features = false, features = ["std"] }
+# Signed manifests and the update state machine, shared with the Hub and the
+# simulator (ADR-026). Verification only; no signing code.
+rhizo-firmware = { path = "../../crates/firmware", default-features = false }
 
 # Pinned exactly. M9-001 verified this set builds for `riscv32imc-esp-espidf`.
 esp-idf-svc = "=0.52.1"
@@ -88,6 +91,11 @@ embuild = { version = "=0.33.7", features = ["espidf", "elf"] }
 
 [profile.release]
 opt-level = "s"
+# Whole-program optimisation (ADR-026, M13-027): with the signed update client
+# the image left 6 % of a slot free without it and 14 % with it, measured on
+# 2026-12-24. Costs about a minute per release build.
+lto = "fat"
+codegen-units = 1
 
 [profile.dev]
 debug = true

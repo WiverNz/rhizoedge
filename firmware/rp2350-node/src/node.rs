@@ -289,6 +289,12 @@ impl Node {
                 update: rhizo_mqtt_contract::payload::UpdateSupport::None,
                 active_slot: None,
                 slots: Vec::new(),
+                release: None,
+                security_epoch: None,
+                git_commit: None,
+                built_at: None,
+                update_client: None,
+                pending_verify: false,
             })),
             commands: Some({
                 let mut commands = rhizo_node_app::accepted_commands(&actuators);
@@ -305,6 +311,7 @@ impl Node {
             ),
             memory: None,
             cameras: crate::camera::snapshot().map(|(_, s)| alloc::vec![s]),
+            update: None,
         }
     }
 
@@ -740,11 +747,15 @@ async fn dispatch(
                 crate::camera::inbound(m);
             }
         }
+        // No update client on this board yet (M13-028): it does not list
+        // `manage` in its commands, so the Hub sends none.
+        Topic::CommandManage(_) => log::info!("manage command ignored: no update client"),
         Topic::Telemetry(_)
         | Topic::Actuator(_)
         | Topic::Events(_)
         | Topic::Status(_)
         | Topic::CameraCaptured(_)
+        | Topic::Diagnostics(_)
         | Topic::CommandResult(_) => {}
     }
     Ok(())

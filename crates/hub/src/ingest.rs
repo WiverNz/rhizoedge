@@ -124,6 +124,12 @@ fn token(
     hex(&hmac(key, message.as_bytes()))
 }
 
+/// Compares two tokens in constant time.
+#[must_use]
+pub fn same_token(a: &str, b: &str) -> bool {
+    same(a, b)
+}
+
 /// Compares in constant time.
 fn same(a: &str, b: &str) -> bool {
     a.len() == b.len()
@@ -172,6 +178,64 @@ impl Ingest {
 
     fn now(&self) -> i64 {
         self.clock.now().timestamp_millis()
+    }
+
+    /// The port Nodes download firmware from: the one of `public_url`, else
+    /// the bound one. Nodes use it with the host of their own broker.
+    #[must_use]
+    pub fn firmware_port(&self) -> u16 {
+        self.config
+            .public_url
+            .rsplit_once(':')
+            .and_then(|(_, p)| p.trim_end_matches('/').parse().ok())
+            .unwrap_or_else(|| self.config.bind.port())
+    }
+
+    /// The download token of one update: `<command_id>.<hmac>`, bound to the
+    /// command, the Node, the release and the end of the download window.
+    #[must_use]
+    pub fn firmware_token(
+        &self,
+        command_id: &str,
+        node: &str,
+        release_id: &str,
+        until: i64,
+    ) -> String {
+        let message = format!("firmware|{command_id}|{node}|{release_id}|{until}");
+        format!("{command_id}.{}", hex(&hmac(&self.key, message.as_bytes())))
+    }
+}
+
+/// `GET /ingest/v1/firmware/{release_id}/{manifest|image}` with
+/// `Authorization: Bearer <token>` from the update command.
+async fn get_firmware(
+    State(ingest): State<Arc<Ingest>>,
+    Path((release_id, part)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let token = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or("");
+    match crate::firmware::download(&ingest, &release_id, &part, token).await {
+        Ok(bytes) => {
+            tracing::info!(release = %release_id, part = %part, bytes = bytes.len(), "firmware download");
+            (
+                StatusCode::OK,
+                [(axum::http::header::CONTENT_TYPE, "application/octet-stream")],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(r) => {
+            tracing::warn!(release = %release_id, part = %part, code = r.code, "firmware download refused");
+            (
+                StatusCode::from_u16(r.status).unwrap_or(StatusCode::FORBIDDEN),
+                r.code,
+            )
+                .into_response()
+        }
     }
 }
 
@@ -804,6 +868,10 @@ pub fn router(ingest: Arc<Ingest>) -> axum::Router {
     axum::Router::new()
         .route("/ingest/v1/captures/{id}", axum::routing::put(put_capture))
         .route("/ingest/v1/health", axum::routing::get(health))
+        .route(
+            "/ingest/v1/firmware/{release_id}/{part}",
+            axum::routing::get(get_firmware),
+        )
         // Hard cap above the largest grant; the handler checks the grant.
         .layer(axum::extract::DefaultBodyLimit::max(
             CameraCaptured::MAX_BYTES as usize + 1,

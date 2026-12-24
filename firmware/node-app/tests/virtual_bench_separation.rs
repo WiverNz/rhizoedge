@@ -44,7 +44,10 @@ fn safe_fixtures_are_compile_time_only_and_production_remains_unknown() {
             "#[cfg(feature = \"bench-virtual-actuator\")]\n        {field}"
         )));
     }
-    assert!(run.contains("pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed(),"));
+    // Also off for the whole of a firmware update (ADR-026 §5).
+    assert!(run.contains(
+        "pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed() && !updating(context),"
+    ));
 }
 #[test]
 fn command_lifecycle_and_dedup_are_shared_without_bench_branches() {

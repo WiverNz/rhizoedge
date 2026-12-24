@@ -15,7 +15,7 @@ use support::{RECEIVE_TIMEOUT, Received, SimulatedNode, clear_retained, publish}
 
 const NODE: &str = "node-01";
 
-fn topics(node_id: &str) -> [String; 12] {
+fn topics(node_id: &str) -> [String; 13] {
     let id = NodeId::parse(node_id).unwrap();
     Topic::node_subscriptions(&id)
 }

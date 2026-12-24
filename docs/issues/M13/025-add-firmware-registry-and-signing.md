@@ -64,6 +64,29 @@ crates/
 deploy/docker-compose.yml
 ```
 
+## Progress, 2026-12-24
+
+Implemented and software-verified ([operation](../../operations/firmware-updates.md)):
+`crates/firmware` (manifest, both signatures, install rules), `scripts/firmware-release.py`
+(OpenSSL keys and signing, build, package, import), the Hub registry (`crates/hub/src/firmware.rs`,
+`POST/GET /api/v1/firmware`, `DELETE /api/v1/firmware/{id}`) and the download on the
+Node-facing listener. Development keys were made on 2026-12-24 in `local/secrets/firmware/`.
+
+| Criterion | State |
+|---|---|
+| A changed byte in the manifest or image is refused | Software-verified (`rhizo-firmware` tests, Hub import tests) |
+| One of the two required signatures is refused | Software-verified |
+| OpenSSL vectors verify with RustCrypto on the host and on each board | Host: verified (`tests/vectors/openssl.json`, and a real package signed with the development keys). Boards: open |
+| Time, stack and heap of the check per board | Open, needs the board. The ESP32 image logs `manifest checked in N ms ... free heap` |
+| Downgrade: lower epoch, lower release, missing or unknown algorithm, empty list refused; the required set only grows | Software-verified, except the signed permit, which is not built |
+| Key substitution: only the Node's own keys, by `key_id`; unknown id, same key twice, key of another algorithm refused | Software-verified. Rotation through a signed manifest: not built (rotation by a new image, documented) |
+| SLH-DSA pure with context `rhizo-edge/firmware-manifest/v1`; another context refused | Software-verified, also with an OpenSSL signature |
+| Import works without internet | Software-verified (local package, local keys) |
+| An image in use cannot be deleted | Software-verified |
+
+Still required before any public release: keys made and kept off the development
+machine, rotation through a signed manifest, the recovery permit, and the board criteria.
+
 ## Progress, 2026-12-22
 
 Only the page is prepared. It shows board, version, slots and the reason why there is no

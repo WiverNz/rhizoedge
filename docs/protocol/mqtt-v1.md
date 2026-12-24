@@ -90,6 +90,8 @@ Base namespace: `rhizo/v1/`
 | `rhizo/v1/nodes/{id}/commands/camera` | Hub | Node | 1 | no |
 | `rhizo/v1/nodes/{id}/camera/captured` | Node | Hub | 1 | no |
 | `rhizo/v1/nodes/{id}/camera/grant` | Hub | Node | 1 | **no - never** |
+| `rhizo/v1/nodes/{id}/commands/manage` | Hub | Node | 1 | no |
+| `rhizo/v1/nodes/{id}/diagnostics` | Node | Hub | 1 | no |
 
 **`telemetry` carries a batch**, not one measurement kind. One message per
 sampling cycle, so the sample set shares one envelope and one deduplication key
@@ -154,8 +156,9 @@ stated twice: here, and in the retention rules below.
 ### Subscriptions
 
 - The Hub subscribes to `rhizo/v1/nodes/+/#`.
-- A Node MUST subscribe to exactly these **twelve exact topics**, and to no
-  wildcard (a Node without a camera ignores the three camera topics):
+- A Node MUST subscribe to exactly these **thirteen exact topics**, and to no
+  wildcard (a Node without a camera ignores the three camera topics; a Node
+  without an update client refuses `commands/manage` as `unsupported`):
 
   | | |
   |---|---|
@@ -165,9 +168,10 @@ stated twice: here, and in the retention rules below.
   | `rhizo/v1/nodes/{own_id}/events/ack` | `rhizo/v1/nodes/{own_id}/commands/result/ack` |
   | `rhizo/v1/nodes/{own_id}/camera/config` | `rhizo/v1/nodes/{own_id}/commands/light` |
   | `rhizo/v1/nodes/{own_id}/camera/grant` | `rhizo/v1/nodes/{own_id}/commands/camera` |
+  | | `rhizo/v1/nodes/{own_id}/commands/manage` |
 
 - A Node MUST NOT subscribe to `telemetry`, `actuator`, `events`, `status`,
-  `camera/captured` or `commands/result`, all of which it publishes.
+  `camera/captured`, `diagnostics` or `commands/result`, all of which it publishes.
 
   `commands/result/ack` and `commands/result` are distinct exact topics, so
   subscribing to the first does not deliver the second. This is precisely the
@@ -843,7 +847,7 @@ part**. The correct value is a measured property of the hardware (M10-011), and 
 guess baked into firmware is how a Node reads a probe that has not settled.
 
 A Node in `battery` mode changes nothing about the protocol: it subscribes to
-the same twelve exact topics (§3), publishes the same messages, and validates
+the same thirteen exact topics (§3), publishes the same messages, and validates
 command TTL by the same rules. It is simply connected less often.
 
 Node behaviour:
@@ -931,6 +935,9 @@ The Node MUST evaluate these checks in this order and MUST publish a
 13b. less than max(pump.cooldown_seconds, FIRMWARE_MIN_PAUSE_SECONDS)
     of observed time since the last pump run
         → reject(cooldown_active)       [SAFETY-007]
+13c. a firmware update runs, from its acceptance to the confirmation
+    of the new image (§5.18)
+        → reject(updating)              [ADR-026 §5]
 13. persist (command_id, started_at, requested_ml) and the full
     charge to the daily limit in one NVS write              [SAFETY-011]
 14. actuate
@@ -1078,10 +1085,10 @@ prove something about only one of them.
 ```text
 clock_unsynced   expired          malformed_command   leak_detected
 leak_unknown     tank_unknown     tank_low            pump_unavailable
-over_daily_max   result_ledger_full  cooldown_active
+over_daily_max   result_ledger_full  cooldown_active  updating
 ```
 
-`result_ledger_full` and `cooldown_active` were **added within v1** and are the
+`result_ledger_full`, `cooldown_active` and `updating` were **added within v1** and are the
 only ones that are not steps of the shared gate - see §5.8 step 13a and §9's change log. A Hub that
 predates it decodes it to `unknown`, which is the conservative reading: a
 refusal is still a refusal.
@@ -1656,6 +1663,68 @@ fixtures in `test/fixtures/protocol/valid/camera-*.json` and `command-camera.jso
 - The manifest declares a camera in `capabilities.cameras`; a Node with no
   camera publishes none of these and ignores the three it subscribes to.
 
+### 5.18 Node management: `commands/manage` and `diagnostics`
+
+Normative since 2026-12-24 (ADR-026, M13-025, M13-027; proposal:
+[Node management](node-management-proposals.md#management-command)). Fixtures:
+`command-manage-*.json`, `diagnostics.json`, `status-updating.json`. Reference
+implementation: `crates/firmware` (`rhizo_firmware::update`), shared by the ESP32
+image and the simulator. Operation: [firmware updates](../operations/firmware-updates.md).
+
+**`command.manage` → `commands/manage`** (Hub → Node, never retained):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `command_id` | UUID | Idempotency key. The Node keeps the last 8 across restarts and does nothing for a repeat |
+| `action` | `update`, `cancel_update`, `rollback`, `diagnostics`, `log_level` | An unknown action is refused as `unsupported` |
+| `update` | object | For `update`: `release_id`, `version`, `release`, `size`, `manifest_sha256`, `port`, `manifest_path`, `image_path`, `token` |
+| `log_level` | object | For `log_level`: `level` (`error` to `trace`) and `minutes` (1-120) |
+| `issued_at_ms`, `expires_at_ms` | UTC ms | 120 s. Refused after expiry and while the clock is unsynchronised |
+
+- **Images never travel over MQTT.** The Node fetches the signed manifest and
+  then the image with HTTP GET from `http://<host of its broker>:<port><path>`
+  with `Authorization: Bearer <token>`. The token is bound to the command, the
+  Node, the release and a 15-minute window; the Hub answers `401` otherwise.
+- The SHA-256 of the downloaded signed manifest MUST equal `manifest_sha256`.
+  Then the Node MUST verify every required signature (Ed25519 and
+  SLH-DSA-SHA2-128s with the context `rhizo-edge/firmware-manifest/v1`) against
+  its **own** trust store, and check board, chip, layout, size, a strictly higher
+  `release`, a security epoch not lower than it confirmed, and the state format,
+  **before** it writes anything.
+- A Node MUST refuse an update while its pump runs, a dose is open or another
+  update runs. From acceptance to confirmation it MUST keep the pump disabled,
+  refuse watering with `updating` (§5.10), skip offline watering and not sleep.
+- The new image confirms itself only when its stored state was readable, the
+  broker is connected and a `hub.time` arrived. Without that within 5 minutes,
+  or on any restart before it, the previous image starts again.
+- `rollback` selects the image the Node confirmed before, once. Any other
+  downgrade needs a USB cable (the signed permit of ADR-026 §6 is not built).
+- `diagnostics` is answered at most once a minute; `cancel_update` works until
+  the new slot is selected.
+
+**Progress and results** travel in the retained `node.status` as `update`, so a
+Hub that restarts reads the newest state from the broker:
+
+| Field | Meaning |
+|---|---|
+| `command_id` | The command; absent for a trial the Node found without a record |
+| `action` | `update` or `rollback` |
+| `state` | `accepted`, `downloading`, `verified`, `restarting`, `trial`; final: `confirmed`, `rolled_back`, `refused`, `failed`, `cancelled` |
+| `target_version`, `target_release`, `from_version` | Versions |
+| `bytes_done`, `bytes_total` | Progress; a status at most every tenth |
+| `reason` | Code of a refusal, failure or rollback, for example `signature_invalid`, `wrong_board`, `pump_running`, `trial_timeout`, `new_image_did_not_start`, `requested` |
+
+`firmware` in the status adds `release`, `security_epoch`, `git_commit`,
+`built_at`, `update_client` (`signed_v1` or `no_trust_store`) and `pending_verify`.
+A Node that accepts `commands/manage` lists `manage` in `commands`.
+
+**`node.diagnostics` → `diagnostics`** (Node → Hub, never retained), only in
+answer to `diagnostics`: version, release, commit, build time, slot, uptime,
+reset reason, free and lowest heap, RSSI, broker connections, clock state, log
+level, Components with errors, the newest `update`, and at most 40 log lines of
+at most 160 bytes. A line that may name a credential MUST be replaced before it
+is stored; the Hub replaces such lines again and keeps only the newest answer.
+
 ## 6. Deduplication - normative
 
 Receivers MUST use `message_id` as the transport deduplication key. Because
@@ -1720,8 +1789,9 @@ Receivers MUST NOT assume ordered delivery. Specifically:
 
 1. Configure LWT before connecting.
 2. Connect with `clean_session = true`.
-3. Subscribe to the twelve exact topics of §3 - `config`, `policy`, `time`,
-   `events/ack`, `commands/result/ack`, and the four `commands/*` topics. No
+3. Subscribe to the thirteen exact topics of §3 - `config`, `policy`, `time`,
+   `events/ack`, `commands/result/ack`, the camera topics and the `commands/*`
+   topics. No
    wildcard: a Node MUST NOT subscribe to a filter that matches a topic it
    publishes, and `commands/result/ack` is a distinct exact topic from
    `commands/result`.
@@ -1780,6 +1850,17 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-24 - Node management and firmware updates (ADR-026, M13-025, M13-027).**
+Additive; no version bump.
+
+*Added:* §5.18, the topics `commands/manage` and `diagnostics`, the message kinds
+`command.manage` and `node.diagnostics`, `update` and new `firmware` fields in
+`node.status`, and the refusal `updating` (§5.8 step 13c). The Node subscription
+set is thirteen exact topics. *Compatibility:* a Node from before this entry does
+not list `manage` in `commands`, and the Hub sends it none; a Hub from before it
+ignores `diagnostics` and the new status fields, and reads `updating` as `unknown`,
+which is a refusal.
 
 **2026-12-23 - monitoring peripherals in `node.config` (PRD 132).** Additive; no version bump.
 
@@ -1947,7 +2028,7 @@ writes per minute per Node.
 An implementation is conformant when:
 
 - [ ] `clean_session = true`; LWT configured before connect
-- [ ] the twelve Node subscriptions are established on **every** connect
+- [ ] the thirteen Node subscriptions are established on **every** connect
 - [ ] messages arriving on `commands/result` are ignored, never acted on
 - [ ] retained on `status`, `config`, and `policy` only; never on `commands/*`, telemetry, events, actuator, or time
 - [ ] QoS 1 everywhere
@@ -1975,7 +2056,10 @@ An implementation is conformant when:
 - [ ] `policy` is validated, staged, verified, then activated atomically
 - [ ] a policy with `policy_version` ≤ applied is ignored
 - [ ] an invalid or interrupted policy update leaves the previous policy active
-- [ ] the Node subscribes to twelve **exact** topics and to no wildcard
+- [ ] the Node subscribes to thirteen **exact** topics and to no wildcard
+- [ ] an update is checked (manifest hash, both signatures with the Node's own
+      keys, board, release, epoch) before anything is written, and the pump stays
+      disabled from acceptance to confirmation
 - [ ] no subscription matches a topic the Node publishes, `commands/result`
       included - checked as a subscription-set property, not as "ignored on
       receipt"

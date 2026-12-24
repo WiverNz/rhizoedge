@@ -28,6 +28,10 @@ rustflags = ["--cfg", "espidf_time64"]
 # Tier-3 target: no `std` is distributed, so it is built from source. See
 # rust-toolchain.toml.
 build-std = ["std", "panic_abort"]
+# Without the `backtrace` feature of `std` (ADR-026, M13-027): about 150 KB
+# less, which the signed update client needs to keep 5 % of a slot free. A panic
+# still prints its message and location; it no longer prints a backtrace.
+build-std-features = []
 
 [env]
 # The default. An `MCU` already set in the environment wins, which is how

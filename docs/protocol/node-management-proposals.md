@@ -16,6 +16,12 @@ commands `restart`, `diagnostics` and `update` in `commands`.
 
 ## Management command
 
+> **Implemented 2026-12-24** for `update`, `cancel_update`, `rollback`, `diagnostics`
+> and `log_level`; normative in [MQTT v1 §5.18](mqtt-v1.md#518-node-management-commandsmanage-and-diagnostics),
+> which differs from this proposal in two points: results and progress travel in the
+> retained `node.status` (`update`), not on `commands/result`, and diagnostics answer on
+> their own topic `diagnostics`. `restart` and `scan` are not built (M13-023).
+
 One new exact topic, `commands/manage`, never retained:
 
 ```json
@@ -122,8 +128,9 @@ sequenceDiagram
 | `GET /api/v1/nodes/{id}/commands` | Command history | exists |
 | `POST /api/v1/nodes/{id}/commands/manage` | Restart, diagnostics, scan | M13-023 |
 | `GET /api/v1/commands/{id}`, `GET /api/v1/intents/{id}` | State of an action | exists for watering |
-| `GET /api/v1/firmware`, `POST /api/v1/firmware` | List and import signed artifacts | M13-025 |
-| `POST /api/v1/nodes/{id}/update` | Update one Node | M13-027 |
+| `GET /api/v1/firmware`, `POST /api/v1/firmware`, `DELETE /api/v1/firmware/{id}` | List, import and delete signed releases | exists (M13-025) |
+| `GET /api/v1/nodes/{id}/firmware`, `POST .../firmware/update`, `.../firmware/rollback`, `.../firmware/cancel` | Releases that fit, update, rollback, history | exists (M13-027) |
+| `GET`, `POST /api/v1/nodes/{id}/diagnostics`, `POST .../log-level`, `PUT .../experimental` | Remote diagnostics, log level, experimental Node | exists |
 | `POST /api/v1/rollouts`, `POST /api/v1/rollouts/{id}/stop` | Staged rollout | M13-029 |
 | `GET /api/v1/audit` | Which changes were asked for | exists, without accounts |
 

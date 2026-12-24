@@ -222,6 +222,7 @@ mod tests {
             pump_blocks: None,
             memory: None,
             cameras: None,
+            update: None,
         }
     }
 

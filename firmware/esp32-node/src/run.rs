@@ -89,6 +89,130 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
     /// The camera thread, when a camera is provisioned and runs on this image.
     #[cfg(feature = "spi-camera")]
     pub camera: Option<&'a crate::camera::Link>,
+    /// Firmware updates and diagnostics. `None` only while a management
+    /// command has it (see [`manage`]).
+    pub ota: &'a mut Option<crate::ota::Ota>,
+}
+
+/// Whether a firmware update keeps the pump, lights and sleep off now.
+fn updating<N: NvsStore, P: Pump>(context: &Context<'_, N, P>) -> bool {
+    context.ota.as_ref().is_some_and(crate::ota::Ota::blocks_pump)
+}
+
+/// Restarts with the pump and lights off, after the record is stored.
+fn restart_now<N: NvsStore, P: Pump>(context: &mut Context<'_, N, P>) -> ! {
+    context.pump.off();
+    context.lights.all_off();
+    log::warn!("restarting for a firmware update or rollback");
+    FreeRtos::delay_ms(500);
+    // SAFETY: the pump is off and every record is stored.
+    unsafe { esp_idf_sys::esp_restart() }
+}
+
+/// The self-test and the download limit of an update, on every tick.
+fn ota_tick<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    clock: &HubClock,
+    connected: bool,
+    now_mono: u64,
+) -> bool {
+    let now = clock.now_ms_at(now_mono).map(UtcMillis);
+    let Some(ota) = context.ota.as_mut() else {
+        return false;
+    };
+    let (changed, restart) = ota.tick(now, connected, clock.is_synced(now_mono));
+    if restart {
+        restart_now(context);
+    }
+    changed
+}
+
+/// The loop's side of an update: status, safe outputs, the watchdog.
+struct Hooks<'x, 'a, N: NvsStore, P: Pump> {
+    context: &'x mut Context<'a, N, P>,
+    session: &'x mut Session,
+    clock: &'x HubClock,
+    cycle: &'x WakeCycle,
+    feed: &'x mut dyn FnMut(),
+}
+
+impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
+    fn safe(&mut self) {
+        self.context.pump.off();
+        self.context.lights.all_off();
+    }
+
+    fn status(&mut self, ota: &crate::ota::Ota) {
+        let now_mono = monotonic_ms();
+        let mut status = status_for(self.context, self.clock, self.cycle, now_mono, NodeStatusValue::Online, None);
+        if let Some(fw) = status.firmware.as_mut() {
+            ota.fill(fw);
+        }
+        status.update = ota.report().map(Box::new);
+        let envelope = envelope_for(self.context, self.clock, MessageKind::NodeStatus, now_mono, status);
+        publish(self.session.client(), &Topic::Status(self.context.node_id.clone()), &envelope);
+    }
+
+    fn diagnostics(&mut self, ota: &mut crate::ota::Ota, cmd: &rhizo_mqtt_contract::payload::ManageCommand) {
+        let now_mono = monotonic_ms();
+        let mut data = ota.diagnostics(cmd, self.clock.is_synced(now_mono), crate::net::wifi::rssi_dbm());
+        data.components = self
+            .context
+            .soil
+            .capabilities()
+            .into_iter()
+            .chain(self.context.env.capabilities())
+            .filter(|s| !s.healthy || s.errors > 0)
+            .map(|s| rhizo_mqtt_contract::payload::ComponentHealth {
+                id: s.sensor_id.as_str().to_owned(),
+                healthy: s.healthy,
+                errors: s.errors,
+            })
+            .collect();
+        let envelope = envelope_for(self.context, self.clock, MessageKind::NodeDiagnostics, now_mono, data);
+        publish(self.session.client(), &Topic::Diagnostics(self.context.node_id.clone()), &envelope);
+    }
+
+    fn feed(&mut self) {
+        (self.feed)();
+    }
+}
+
+/// `command.manage`: updates, rollback, diagnostics, log level (§5.17).
+fn manage<N: NvsStore, P: Pump>(
+    context: &mut Context<'_, N, P>,
+    session: &mut Session,
+    clock: &HubClock,
+    cycle: &WakeCycle,
+    payload: &[u8],
+    now_mono: u64,
+    feed: &mut dyn FnMut(),
+) {
+    let Ok(envelope) = Envelope::<rhizo_mqtt_contract::payload::ManageCommand>::from_json(payload)
+    else {
+        return;
+    };
+    let Some(mut ota) = context.ota.take() else {
+        return;
+    };
+    let activity = rhizo_firmware::update::Activity {
+        // A dose runs inside `run_water`, so the pump is never on here.
+        pump_on: false,
+        dose_open: context.state.in_flight_dose.is_some(),
+    };
+    let host = context.state.provisioning.mqtt_host.clone().unwrap_or_default();
+    let revision = chip_revision();
+    let (slot_size, epoch) = (ota.slot_size(), ota.epoch());
+    let hardware = crate::ota::running(crate::board::PROFILE, CHIP, revision.as_deref(), slot_size, epoch);
+    let now = clock.now_ms_at(now_mono).map(UtcMillis);
+    let restart = {
+        let mut hooks = Hooks { context: &mut *context, session, clock, cycle, feed };
+        ota.command(&envelope.data, now, activity, &host, &hardware, &mut hooks)
+    };
+    *context.ota = Some(ota);
+    if restart {
+        restart_now(context);
+    }
 }
 
 /// Why [`serve`] returned.
@@ -133,6 +257,9 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         refresh_display(context, connected, clock.is_synced(now_mono), now_mono);
         cycle.sync_holds();
         keep_awake(context, cycle, now_mono);
+        if ota_tick(context, clock, connected, now_mono) && connected {
+            publish_online_status(context, session, clock, cycle, now_mono);
+        }
 
         for event in session.drain() {
             match event {
@@ -142,6 +269,9 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                         return SessionEnd::Dropped;
                     }
                     connected = true;
+                    if let Some(ota) = context.ota.as_mut() {
+                        ota.mqtt_connects = ota.mqtt_connects.saturating_add(1);
+                    }
                     context.wake.session_up(now_mono);
                     // On the existing cadence: the publish also flushes what
                     // was buffered while the broker was out of reach.
@@ -174,6 +304,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
                             &payload,
                             now_mono,
                             &mut replays,
+                            &mut || watchdog.feed(),
                         );
                     }
                 }
@@ -239,7 +370,7 @@ pub fn serve<N: NvsStore, P: Pump, W: Watchdog>(
         // Battery mode: announce and sleep once the reading is delivered and
         // the Hub has had its say, or when the budget is spent without that.
         // The hold is what makes an active watering cycle immune to this.
-        if battery && !cycle.must_stay_awake(now_mono) {
+        if battery && !cycle.must_stay_awake(now_mono) && !updating(context) {
             let owes_hub =
                 !context.state.pending_results.is_empty() || !context.state.buffer.is_empty();
             let finished = context
@@ -314,7 +445,10 @@ pub fn serve_isolated<N: NvsStore, P: Pump, W: Watchdog>(
         // The cadence belongs to the driver, not to this call: a full-jitter
         // backoff re-enters here every second or two while the radio flaps, and
         // a deadline local to one call would evaluate on every one of them.
-        if driver.due(now_mono, interval_ms) {
+        // An update on trial without the Hub returns after its time limit.
+        ota_tick(context, clock, false, now_mono);
+        // No offline watering while an update runs (ADR-026 §5).
+        if driver.due(now_mono, interval_ms) && !updating(context) {
             isolated_cycle(context, clock, cycle, ring, driver, now_mono);
         }
         FreeRtos::delay_ms(TICK_MS);
@@ -428,8 +562,10 @@ fn dispatch<N: NvsStore, P: Pump>(
     payload: &[u8],
     now_mono: u64,
     replays: &mut rhizo_node_app::buffer::ReplayPacer,
+    feed: &mut dyn FnMut(),
 ) {
     match topic {
+        Topic::CommandManage(_) => manage(context, session, clock, cycle, payload, now_mono, feed),
         Topic::Time(_) => {
             if let Ok(envelope) = Envelope::<HubTime>::from_json(payload) {
                 let was_synced = clock.is_synced(now_mono);
@@ -562,6 +698,9 @@ fn dispatch<N: NvsStore, P: Pump>(
             log::info!("received {topic:?}; no scale fitted");
         }
         // Lights are not irrigation: no gate, no pump, no ledger.
+        Topic::CommandLight(_) if updating(context) => {
+            log::info!("light command ignored: a firmware update runs");
+        }
         Topic::CommandLight(_) => {
             if let Ok(envelope) = Envelope::<LightCommand>::from_json(payload) {
                 let at = ClockAt::capture(clock, now_mono);
@@ -606,6 +745,7 @@ fn dispatch<N: NvsStore, P: Pump>(
         | Topic::Events(_)
         | Topic::Status(_)
         | Topic::CameraCaptured(_)
+        | Topic::Diagnostics(_)
         | Topic::CommandResult(_) => {}
     }
 }
@@ -626,6 +766,17 @@ fn run_water<N: NvsStore, P: Pump>(
     // The hold is acquired before actuation and released when the
     // guard drops, so no error path can leave a battery Node
     // awake for ever - or asleep mid-dose.
+    if updating(context) {
+        let handled = rhizo_node_app::command::refuse_water(
+            context.state,
+            context.nvs,
+            command,
+            rhizo_mqtt_contract::payload::RejectReason::Updating,
+        );
+        log::info!("water: refused, a firmware update runs");
+        publish_result(context, session, clock, &handled.result, now_mono);
+        return;
+    }
     let hold = cycle.acquire_hold();
     let inputs = gate_inputs(context, clock, now_mono);
     let started_mono = monotonic_ms();
@@ -719,7 +870,8 @@ fn gate_inputs<N: NvsStore, P: Pump>(
         #[cfg(feature = "bench-virtual-actuator")]
         tank_percent: Some(75.0),
         tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
-        pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed(),
+        // Disabled for the whole of an update (ADR-026 §5).
+        pump_enabled: config.is_some_and(|c| c.pump.enabled) && pump_armed() && !updating(context),
         pump_faulted: context.pump.is_faulted(),
         pump_ml_per_second: pump_ml_per_second(context.state),
     }
@@ -871,10 +1023,19 @@ fn status_for<N: NvsStore, P: Pump>(
             [flash_bytes(), Some(heap_bytes())],
             Some(context.state),
         )),
-        firmware: Some(Box::new(firmware_info())),
+        firmware: Some(Box::new({
+            let mut info = firmware_info();
+            if let Some(ota) = context.ota.as_ref() {
+                ota.fill(&mut info);
+            }
+            info
+        })),
         commands: Some({
             let mut commands = rhizo_node_app::accepted_commands(&actuators);
             commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+            if context.ota.is_some() {
+                commands.push("manage".to_owned());
+            }
             if camera_snapshot(context).is_some() {
                 commands.push("camera".to_owned());
             }
@@ -892,6 +1053,11 @@ fn status_for<N: NvsStore, P: Pump>(
             min_free_stack_bytes: Some(stack_never_used_bytes()),
         }),
         cameras: camera_snapshot(context).map(|(_, s)| vec![s]),
+        update: context
+            .ota
+            .as_ref()
+            .and_then(crate::ota::Ota::report)
+            .map(Box::new),
     }
 }
 
@@ -1330,6 +1496,12 @@ fn firmware_info() -> rhizo_mqtt_contract::payload::FirmwareInfo {
         },
         active_slot,
         slots,
+        release: None,
+        security_epoch: None,
+        git_commit: None,
+        built_at: None,
+        update_client: None,
+        pending_verify: false,
     }
 }
 

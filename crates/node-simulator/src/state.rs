@@ -268,6 +268,10 @@ pub struct PersistentState {
     pub offline_events: EventBufferState,
     /// Set when the stored state could not be trusted.
     pub persistent_state_fault: Option<PersistentStateFault>,
+    /// The two firmware slots and the bootloader's next choice (M13-027).
+    pub firmware_slots: crate::ota::SimSlots,
+    /// The update record, which the firmware keeps apart from its state.
+    pub ota_record: Option<rhizo_firmware::update::OtaRecord>,
 }
 
 impl PersistentState {

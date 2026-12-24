@@ -1,0 +1,35 @@
+[package]
+name = "rhizo-firmware"
+description = "Signed Node firmware manifests: format, signature check and install rules (ADR-026, ADR-028)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# `no_std` + `alloc`: the Hub, the simulator and the Node firmware (by path,
+# from `firmware/node-app`) run the same check. Verification only: no signing
+# code is linked anywhere. Signing happens offline with OpenSSL
+# (scripts/firmware-release.py).
+[features]
+default = ["std"]
+std = ["serde_json/std", "rhizo-mqtt-contract/std"]
+# Fixed test keys and a signer, for tests of other crates only.
+test-signer = ["slh-dsa/alloc", "slh-dsa/default"]
+
+[dependencies]
+rhizo-mqtt-contract = { path = "../mqtt-contract", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = { version = "0.10.9", default-features = false }
+ed25519-compact = { version = "2.6.1", default-features = false, features = ["opt_size"] }
+slh-dsa = { version = "0.2.0", default-features = false }
+
+[dev-dependencies]
+uuid.workspace = true
+ed25519-compact = { version = "2.6.1", default-features = false }
+slh-dsa = { version = "0.2.0" }
+
+[lints]
+workspace = true

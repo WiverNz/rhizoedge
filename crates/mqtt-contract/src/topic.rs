@@ -17,7 +17,7 @@ pub struct TopicMetadata {
     /** Required retain flag. */
     pub retained: bool,
 }
-/// Every MQTT v1 topic (eighteen concrete topic forms).
+/// Every MQTT v1 topic (twenty concrete topic forms).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Topic {
     Telemetry(NodeId),
@@ -43,6 +43,10 @@ pub enum Topic {
     CameraGrant(NodeId),
     /** Camera settings, retained, with their own version. */
     CameraConfig(NodeId),
+    /** Firmware update, rollback and diagnostics (§5.17). */
+    CommandManage(NodeId),
+    /** A Node's answer to a `diagnostics` command. */
+    Diagnostics(NodeId),
 }
 /// Topic parse failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -59,7 +63,8 @@ impl Topic {
     ///
     /// These are equivalent to the normative subtree subscription for all v1
     /// Node-originated forms, while excluding every Hub-to-Node topic.
-    pub const HUB_SUBSCRIPTIONS: [&'static str; 6] = [
+    pub const HUB_SUBSCRIPTIONS: [&'static str; 7] = [
+        "rhizo/v1/nodes/+/diagnostics",
         "rhizo/v1/nodes/+/camera/captured",
         "rhizo/v1/nodes/+/telemetry",
         "rhizo/v1/nodes/+/actuator",
@@ -67,7 +72,7 @@ impl Topic {
         "rhizo/v1/nodes/+/status",
         "rhizo/v1/nodes/+/commands/result",
     ];
-    /// The twelve subscriptions a Node MUST establish, in protocol §3 order.
+    /// The thirteen subscriptions a Node MUST establish, in protocol §3 order.
     ///
     /// **Exact topics, never a wildcard.** `commands/+` would also match
     /// `commands/result`, which the Node itself publishes, and MQTT 3.1.1 has
@@ -90,7 +95,7 @@ impl Topic {
     /// failure: an unreceived command is a command not executed, whereas a
     /// wildcard that silently delivered the Node its own output is a live
     /// seam in the one topic tree that carries actuation.
-    pub fn node_subscriptions(node_id: &NodeId) -> [String; 12] {
+    pub fn node_subscriptions(node_id: &NodeId) -> [String; 13] {
         [
             Self::Config(node_id.clone()).as_string(),
             Self::Policy(node_id.clone()).as_string(),
@@ -104,6 +109,7 @@ impl Topic {
             Self::CommandCamera(node_id.clone()).as_string(),
             Self::CameraGrant(node_id.clone()).as_string(),
             Self::CameraConfig(node_id.clone()).as_string(),
+            Self::CommandManage(node_id.clone()).as_string(),
         ]
     }
     /// Builds the exact wire topic.
@@ -127,6 +133,8 @@ impl Topic {
             Self::CameraCaptured(i) => (i, "camera/captured"),
             Self::CameraGrant(i) => (i, "camera/grant"),
             Self::CameraConfig(i) => (i, "camera/config"),
+            Self::CommandManage(i) => (i, "commands/manage"),
+            Self::Diagnostics(i) => (i, "diagnostics"),
         };
         alloc::format!("rhizo/v1/nodes/{id}/{suffix}")
     }
@@ -159,6 +167,8 @@ impl Topic {
             ["camera", "captured"] => Ok(Self::CameraCaptured(id)),
             ["camera", "grant"] => Ok(Self::CameraGrant(id)),
             ["camera", "config"] => Ok(Self::CameraConfig(id)),
+            ["commands", "manage"] => Ok(Self::CommandManage(id)),
+            ["diagnostics"] => Ok(Self::Diagnostics(id)),
             _ => Err(TopicError::UnknownSuffix),
         }
     }
@@ -182,7 +192,9 @@ impl Topic {
             | Self::CommandCamera(i)
             | Self::CameraCaptured(i)
             | Self::CameraGrant(i)
-            | Self::CameraConfig(i) => i,
+            | Self::CameraConfig(i)
+            | Self::CommandManage(i)
+            | Self::Diagnostics(i) => i,
         }
     }
     /// Returns required QoS and retention.
@@ -243,7 +255,9 @@ mod tests {
                 "commands/result/ack",
                 false,
             ),
-            (Topic::EventsAck(id), "events/ack", false),
+            (Topic::EventsAck(id.clone()), "events/ack", false),
+            (Topic::CommandManage(id.clone()), "commands/manage", false),
+            (Topic::Diagnostics(id), "diagnostics", false),
         ];
         for (topic, suffix, retained) in cases {
             assert_eq!(
@@ -293,7 +307,7 @@ mod tests {
         assert!(!subs.contains(&result));
     }
 
-    /// Protocol §3 "Subscriptions": exactly twelve **exact** topics, and no
+    /// Protocol §3 "Subscriptions": exactly thirteen **exact** topics, and no
     /// wildcard that could reach the Node's own output.
     #[test]
     fn node_subscribes_to_exactly_the_normative_topics() {
@@ -314,6 +328,7 @@ mod tests {
                 "rhizo/v1/nodes/node-01/commands/camera",
                 "rhizo/v1/nodes/node-01/camera/grant",
                 "rhizo/v1/nodes/node-01/camera/config",
+                "rhizo/v1/nodes/node-01/commands/manage",
             ]
             .map(String::from)
         );

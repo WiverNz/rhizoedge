@@ -120,6 +120,8 @@ pub const fn file_stem(kind: MessageKind) -> &'static str {
         MessageKind::CameraCaptured => "camera-captured",
         MessageKind::CameraGrant => "camera-grant",
         MessageKind::CameraConfig => "camera-config",
+        MessageKind::CommandManage => "command-manage",
+        MessageKind::NodeDiagnostics => "diagnostics",
     }
 }
 

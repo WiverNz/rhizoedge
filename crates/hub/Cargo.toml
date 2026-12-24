@@ -50,6 +50,7 @@ prometheus = { workspace = true }
 # local network cameras (camera.rs).
 reqwest = { workspace = true }
 rhizo-domain = { path = "../domain" }
+rhizo-firmware = { path = "../firmware" }
 rhizo-cloud-client = { path = "../cloud-client" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }
 rhizo-policy = { path = "../policy" }
@@ -72,7 +73,8 @@ uuid = { workspace = true, features = ["v4", "v7"] }
 rustix = { version = "1.1.4", default-features = false, features = ["fs", "std"] }
 
 [dev-dependencies]
-node-simulator = { path = "../node-simulator" }
+rhizo-firmware = { path = "../firmware", features = ["test-signer"] }
+node-simulator = { path = "../node-simulator", features = ["test-hooks"] }
 rhizo-testkit = { path = "../testkit" }
 tempfile = "3.27.0"
 tower = { workspace = true }

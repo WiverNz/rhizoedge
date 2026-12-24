@@ -61,7 +61,7 @@ struct Raw {
 /// Loads one Node, or all of them ordered by id.
 async fn load(db: &rhizo_storage::HubDb, id: Option<&str>) -> Result<Vec<Raw>, sqlx::Error> {
     let pool = db.pool();
-    let rows = sqlx::query("SELECT * FROM nodes WHERE ?1 IS NULL OR node_id=?1 ORDER BY node_id")
+    let rows = sqlx::query("SELECT n.*, coalesce(r.experimental,0) AS experimental FROM nodes n LEFT JOIN node_roles r ON r.node_id=n.node_id WHERE ?1 IS NULL OR n.node_id=?1 ORDER BY n.node_id")
         .bind(id)
         .fetch_all(pool)
         .await?;
@@ -512,6 +512,7 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
         "registered_at": timestamp(row.get("created_at")),
         "expected_wake_at": connection.expected_wake_at().and_then(timestamp),
         "manifest": hardware.is_some(),
+        "experimental": row.get::<i64, _>("experimental") == 1,
         "board": hardware.map(|h| json!({
             "id": h.board, "name": board.map(|b| &b["name"]), "bench_type": board.map(|b| &b["bench_type"]), "revision": h.board_revision,
             "chip": h.chip, "chip_revision": h.chip_revision,
@@ -522,6 +523,10 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
             "protocol_version": row.get::<Option<i64>, _>("protocol_version"),
             "slots": firmware.map(|f| f.update), "active_slot": firmware.and_then(|f| f.active_slot.as_ref()),
             "slot_list": firmware.map(|f| &f.slots),
+            "release": firmware.and_then(|f| f.release),
+            "update_client": firmware.and_then(|f| f.update_client),
+            "pending_verify": firmware.is_some_and(|f| f.pending_verify),
+            "update": status.and_then(|s| s.update.as_deref()),
         },
         // As of the last status. A Node that is still connected ran on since.
         "uptime_ms": row.get::<Option<i64>, _>("uptime_ms").map(|ms| match reported_at {
@@ -879,6 +884,12 @@ pub async fn hub_status(State(state): State<ApiState>) -> Response {
             problems.push(problem);
         }
     }
+    let running_updates: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM firmware_updates WHERE state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','expired','unknown','publish_failed')",
+    )
+    .fetch_one(state.db.pool())
+    .await
+    .unwrap_or(0);
     let all = problems.len();
     problems.sort_by_key(|p| p["severity"] != "error");
     problems.truncate(50);
@@ -889,8 +900,8 @@ pub async fn hub_status(State(state): State<ApiState>) -> Response {
         "disk": {"free_bytes": disk.map(|d| d.0), "total_bytes": disk.map(|d| d.1), "ok": disk_ok},
         "nodes": counts(&nodes),
         "problems": problems, "problem_count": all,
-        // No update client exists, so no number is given (M13-027).
-        "firmware_updates": null,
+        // Updates and rollbacks that are not finished (M13-027).
+        "firmware_updates": running_updates,
     }))
     .into_response()
 }
@@ -1049,7 +1060,7 @@ mod tests {
             (&hub["state"], &hub["nodes"]["total"]),
             (&json!("ok"), &json!(0))
         );
-        assert!(hub["firmware_updates"].is_null());
+        assert_eq!(hub["firmware_updates"], 0);
         api.state.metrics.connection.set(0);
         let (_, hub) = api.get("/api/v1/hub/status").await;
         assert_eq!(hub["state"], "degraded");

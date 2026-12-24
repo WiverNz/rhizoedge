@@ -8,6 +8,7 @@
 resolver = "2"
 members = [
     "crates/mqtt-contract",
+    "crates/firmware",
     "crates/policy",
     "crates/domain",
     "crates/storage",
@@ -108,6 +109,12 @@ debug = "line-tables-only"
 # (cargo test of the workspace 31 -> 25 s). It is compiled once, so this costs
 # a clean build about 10 s and an edit nothing.
 [profile.dev.package.libsqlite3-sys]
+opt-level = 3
+
+# SLH-DSA signing in the firmware tests takes seconds unoptimised.
+[profile.dev.package.slh-dsa]
+opt-level = 3
+[profile.dev.package.sha2]
 opt-level = 3
 
 [workspace.lints.rust]

@@ -111,9 +111,23 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(grow-lights/[A-Za-z0-9_.-]+(/calibration)?|plants/[A-Za-z0-9_.-]+/(lighting|rain|vision-report)|energy/tariff|cameras(/[A-Za-z0-9_.-]+(/(capture|check))?)?|photo-settings)$
 	}
+	# Node firmware (M13-025, M13-027): the registry, an update, rollback and
+	# diagnostics of one Node. The Hub checks every signature again, and each Node
+	# checks them itself.
+	@firmware_read {
+		method GET
+		path_regexp ^/api/v1/(firmware|nodes/[a-z0-9-]+/(firmware|diagnostics))$
+	}
+	@firmware_write {
+		method POST PUT DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/(firmware(/[A-Za-z0-9_.-]+)?|nodes/[a-z0-9-]+/(firmware/(update|rollback|cancel)|diagnostics|log-level|experimental))$
+	}
 	# A picture is checked, scaled and stripped of its metadata by the Hub.
 	@picture path /api/v1/photos /api/v1/photos/*/image
-	@not_picture not path /api/v1/photos /api/v1/photos/*/image
+	@not_picture not path /api/v1/photos /api/v1/photos/*/image /api/v1/firmware
+	@package path /api/v1/firmware
 	@write not method GET HEAD
 	route {
 		request_body @picture {
@@ -121,6 +135,9 @@
 		}
 		request_body @not_picture {
 			max_size 64KB
+		}
+		request_body @package {
+			max_size 4MB
 		}
 		import hub @add
 		import hub @edit
@@ -133,10 +150,12 @@
 		import hub @plant_forget
 		import hub @owner_write
 		import hub @lighting_write
+		import hub @firmware_write
 		respond @write 405
 		import hub @read
 		import hub @owner_read
 		import hub @lighting_read
+		import hub @firmware_read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a
 		# browser can keep running an old dashboard after an update.

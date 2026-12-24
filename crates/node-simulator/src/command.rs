@@ -236,6 +236,16 @@ impl Node {
         // truthful reason - this Node cannot operate its pump - and the
         // specifics travel in `detail` (protocol §5.10 fixes the reason
         // vocabulary, so a new variant is not available).
+        // A firmware update runs: from acceptance to confirmation the pump
+        // stays disabled (ADR-026 §5).
+        if self.firmware_update_blocks_pump() {
+            return self.reject(
+                command.command_id,
+                command.requested_ml,
+                RejectReason::Updating,
+                Some(String::from("firmware update")),
+            );
+        }
         if !self.actuation_permitted() {
             let detail = self
                 .persistent_state_fault()
@@ -311,7 +321,7 @@ impl Node {
     /// SAFETY-002 governs the commanded one; applying the TTL here would mean an
     /// isolated Node could never water, which is the whole feature.
     pub(crate) fn autonomous_dose(&mut self, ml: f32) -> Vec<Publication> {
-        if !self.actuation_permitted() {
+        if !self.actuation_permitted() || self.firmware_update_blocks_pump() {
             return Vec::new();
         }
         if self.store().state().in_flight_dose.is_some() {

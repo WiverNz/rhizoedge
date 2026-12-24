@@ -282,12 +282,13 @@ impl Connection {
             | Topic::CommandCamera(_)
             | Topic::CameraGrant(_)
             | Topic::CameraConfig(_) => {}
-            Topic::EventsAck(_) | Topic::CommandResultAck(_) => {}
+            Topic::EventsAck(_) | Topic::CommandResultAck(_) | Topic::CommandManage(_) => {}
             Topic::CommandResult(_)
             | Topic::Telemetry(_)
             | Topic::Actuator(_)
             | Topic::Events(_)
             | Topic::CameraCaptured(_)
+            | Topic::Diagnostics(_)
             | Topic::Status(_) => {
                 // Not subscribed to, so reaching here means an over-broad
                 // subscription somewhere - worth saying so loudly.

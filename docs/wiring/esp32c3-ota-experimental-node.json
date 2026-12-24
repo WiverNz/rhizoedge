@@ -1,0 +1,400 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "ESP32-C3 board #2 · first firmware update over Wi-Fi",
+    "ru": "ESP32-C3 плата №2 · первое обновление прошивки по Wi-Fi"
+  },
+  "verification": {
+    "en": "Nothing done yet · software verified only, not on this board",
+    "ru": "Ещё ничего не сделано · проверено только программно, не на этой плате"
+  },
+  "description": {
+    "en": "Permanent guide for the first physical over-the-air update (M13-025, M13-027). Board #2 is used alone, with nothing on its pins. The canonical bench state with board #1 is not changed and board #1 is not touched. After one USB flash and provisioning the board runs from its own USB supply and is updated, checked and rolled back through the Hub only.",
+    "ru": "Постоянное руководство для первого физического обновления по воздуху (M13-025, M13-027). Плата №2 используется отдельно, к её выводам ничего не подключено. Каноническое состояние стенда с платой №1 не меняется, плату №1 не трогать. После одной прошивки по USB и настройки плата работает от своего USB-питания и обновляется, проверяется и откатывается только через Hub."
+  },
+  "power": "on",
+  "devices": [
+    {
+      "id": "esp2",
+      "type": "esp",
+      "x": 420,
+      "y": 60,
+      "rotation": 0,
+      "label": {
+        "en": "ESP32-C3 board #2 · experimental Node, loose on the table",
+        "ru": "ESP32-C3 плата №2 · экспериментальный Node, лежит отдельно"
+      },
+      "description": {
+        "en": "Second ESP32-C3-DevKitM-1-N4X (MCU-01). Not on the breadboard and not part of the canonical bench state. Nothing is connected to its pins: no pump, no sensor, no display. Its firmware and settings are unknown until step 1.",
+        "ru": "Вторая ESP32-C3-DevKitM-1-N4X (MCU-01). Не на макетной плате и не входит в каноническое состояние стенда. К её выводам ничего не подключено: ни насоса, ни датчика, ни дисплея. Прошивка и настройки неизвестны до шага 1."
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "usb-pc",
+      "type": "usb",
+      "x": 40,
+      "y": 420,
+      "usbPower": "on",
+      "usbData": "data",
+      "label": {
+        "en": "USB-03 · to the PC (provisioning and recovery only)",
+        "ru": "USB-03 · к ПК (только прошивка, настройка и восстановление)"
+      }
+    },
+    {
+      "id": "usb-charger",
+      "type": "usb",
+      "x": 40,
+      "y": 560,
+      "usbPower": "off",
+      "usbData": "charge",
+      "label": {
+        "en": "USB-03 (second cable) · 5 V USB charger, owner's own, not in the inventory",
+        "ru": "USB-03 (второй кабель) · USB-зарядка 5 В, своя, нет в инвентаре"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "esp2-usb",
+      "from": "usb-pc:USB",
+      "to": "esp2:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "Steps 1-3 and 10: PC USB → board #2. From step 4 the charger cable takes this place.",
+        "ru": "Шаги 1-3 и 10: USB ПК → плата №2. С шага 4 вместо него кабель от зарядки."
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "0 · Before anything: board #1 stays as it is",
+        "ru": "0 · Сначала: плата №1 остаётся как есть"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Board #1 (the working Node on the breadboard) keeps its USB cable, firmware and settings. Do not unplug, reset, flash or reprovision it. Check the board status from Windows: `pwsh -File scripts/esp-status.ps1 -Json`, and note its state (ATTACHED TO WSL, code 13, is not a fault). List the serial ports before board #2 is plugged in: `python -m serial.tools.list_ports -v`.",
+        "ru": "Плата №1 (рабочий Node на макетной плате) остаётся со своим USB-кабелем, прошивкой и настройками. Не отключать, не сбрасывать, не прошивать и не перенастраивать. Проверьте статус из Windows: `pwsh -File scripts/esp-status.ps1 -Json` и запишите состояние (ATTACHED TO WSL, код 13, не ошибка). Перечень последовательных портов до подключения платы №2: `python -m serial.tools.list_ports -v`."
+      },
+      "expected": {
+        "en": "Board #1 online in the Hub. The list of ports before board #2 is noted.",
+        "ru": "Плата №1 в сети в Hub. Перечень портов до подключения платы №2 записан."
+      },
+      "stop": {
+        "en": "If board #1 is offline or the status check fails: stop and sort that out first. Never retry a refused usbipd attach.",
+        "ru": "Если плата №1 не в сети или проверка статуса не проходит: остановиться и сначала разобраться. Никогда не повторять отклонённый usbipd attach."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "1 · First and only USB flash of board #2",
+        "ru": "1 · Первая и единственная прошивка платы №2 по USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Plug board #2 into the PC with a USB-03 cable. Run the port list again: the one new port with 10C4:EA60 is board #2. Use exactly that port for every command (`$env:ESPFLASH_PORT = 'COMn'` in PowerShell, or the /dev/ttyUSBn that appears in WSL). Back up the whole flash, then flash this build with its own rollback bootloader. The build must contain crates/firmware/keys/trust.json (it does after `firmware-release.py keygen`).",
+        "ru": "Подключите плату №2 к ПК кабелем USB-03. Снова перечень портов: единственный новый порт с 10C4:EA60 и есть плата №2. Используйте именно его во всех командах (`$env:ESPFLASH_PORT = 'COMn'` в PowerShell или появившийся /dev/ttyUSBn в WSL). Сделайте резервную копию всей флеш-памяти, затем прошейте эту сборку с её собственным загрузчиком с откатом. В сборке должен быть crates/firmware/keys/trust.json (он есть после `firmware-release.py keygen`)."
+      },
+      "expected": {
+        "en": "Backup in local/secrets/board2-before-ota.bin. Flash ends with 'OK: stored settings are unchanged'.",
+        "ru": "Копия в local/secrets/board2-before-ota.bin. Прошивка заканчивается 'OK: stored settings are unchanged'."
+      },
+      "stop": {
+        "en": "If more than one new port appears, or you are not sure which port is board #2: unplug board #2 and start again. Never flash a port you did not identify this way.",
+        "ru": "Если появилось больше одного нового порта или неясно, какой порт у платы №2: отключите плату №2 и начните заново. Никогда не прошивать порт, не опознанный этим способом."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": [
+        {
+          "title": {
+            "en": "Build the image",
+            "ru": "Собрать образ"
+          },
+          "instruction": {
+            "en": "`python scripts/firmware-release.py build --experimental --notes \"board #2 first USB image\"`",
+            "ru": "`python scripts/firmware-release.py build --experimental --notes \"board #2 first USB image\"`"
+          },
+          "expected": {
+            "en": "A .rhzfw package in local/firmware/ and the ELF in D:\\rzt-fw",
+            "ru": "Пакет .rhzfw в local/firmware/ и ELF в D:\\rzt-fw"
+          },
+          "targets": [
+            "esp2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Back up board #2",
+            "ru": "Резервная копия платы №2"
+          },
+          "instruction": {
+            "en": "`python scripts/esp-flash.py backup board2-before-ota` (about 4 minutes; holds Wi-Fi and MQTT passwords if any)",
+            "ru": "`python scripts/esp-flash.py backup board2-before-ota` (около 4 минут; содержит пароли Wi-Fi и MQTT, если они были)"
+          },
+          "expected": {
+            "en": "OK: chip equals the backup",
+            "ru": "OK: chip equals the backup"
+          },
+          "targets": [
+            "esp2"
+          ]
+        },
+        {
+          "title": {
+            "en": "Flash",
+            "ru": "Прошить"
+          },
+          "instruction": {
+            "en": "`python scripts/esp-flash.py flash`",
+            "ru": "`python scripts/esp-flash.py flash`"
+          },
+          "expected": {
+            "en": "OK: stored settings are unchanged",
+            "ru": "OK: stored settings are unchanged"
+          },
+          "targets": [
+            "esp2",
+            "esp2:USB"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "2 · Own identity and MQTT account, then provisioning",
+        "ru": "2 · Свой идентификатор и учётная запись MQTT, затем настройка"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Board #2 gets its own Node ID, for example node-lab-01, and its own broker account. Add node-lab-01 to NODE_IDS in .env with a new random RHIZO_NODE_LAB_01_PASSWORD, run `./scripts/gen-mosquitto-passwd.sh` in WSL and restart only the broker (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Board #1 reconnects by itself within seconds. Open the serial console of board #2 (`espflash monitor --port <board #2 port>`), press RST and type within the provisioning window: `provision wifi <ssid> <psk>`, `provision mqtt <broker host> node-lab-01 <password>`, `provision node-id node-lab-01`, `provision commit`. Do not provision a pump, sensors or a display.",
+        "ru": "Плата №2 получает свой Node ID, например node-lab-01, и свою учётную запись брокера. Добавьте node-lab-01 в NODE_IDS в .env с новым случайным RHIZO_NODE_LAB_01_PASSWORD, выполните `./scripts/gen-mosquitto-passwd.sh` в WSL и перезапустите только брокер (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml restart mosquitto`). Плата №1 сама переподключится за секунды. Откройте консоль платы №2 (`espflash monitor --port <порт платы №2>`), нажмите RST и в окне настройки введите: `provision wifi <ssid> <psk>`, `provision mqtt <адрес брокера> node-lab-01 <пароль>`, `provision node-id node-lab-01`, `provision commit`. Насос, датчики и дисплей не настраивать."
+      },
+      "expected": {
+        "en": "The console shows Wi-Fi up, the broker session and 'firmware ... release ... in ota_0'. Passwords are never echoed.",
+        "ru": "В консоли: Wi-Fi подключён, сессия брокера и 'firmware ... release ... in ota_0'. Пароли не выводятся."
+      },
+      "stop": {
+        "en": "Do not paste the console output anywhere: it names the network. If board #1 stays offline after the broker restart, stop.",
+        "ru": "Не копировать вывод консоли: в нём имя сети. Если плата №1 после перезапуска брокера не вернулась в сеть, остановиться."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "3 · Register as experimental and check Wi-Fi and MQTT",
+        "ru": "3 · Отметить как экспериментальный и проверить Wi-Fi и MQTT"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Dashboard (http://127.0.0.1:18081) → Hardware → Nodes: node-lab-01 is online. Give it a name, for example 'OTA board #2'. Hardware → Firmware: in its card press 'Mark as experimental'. On its Node page press 'Request diagnostics'.",
+        "ru": "Панель (http://127.0.0.1:18081) → Оборудование → Nodes: node-lab-01 в сети. Дайте имя, например 'OTA плата №2'. Оборудование → Прошивка: в его карточке 'Отметить как экспериментальный'. На странице Node 'Запросить диагностику'."
+      },
+      "expected": {
+        "en": "Badge 'Experimental Node'. OTA support 'Ready for signed updates', active slot ota_0. Diagnostics arrive within seconds: RSSI, heap, broker connections 1, recent log lines without any password.",
+        "ru": "Значок 'Экспериментальный Node'. OTA: 'Готов к подписанным обновлениям', активный слот ota_0. Диагностика за секунды: RSSI, куча, подключения к брокеру 1, свежие строки журнала без паролей."
+      },
+      "stop": {
+        "en": "'This image holds no trusted keys': the build in step 1 had no trust.json, rebuild and reflash. 'No diagnostics': check that the Hub runs the build of this change.",
+        "ru": "'В образе нет доверенных ключей': сборка шага 1 была без trust.json, пересобрать и перепрошить. 'Нет диагностики': проверить, что Hub запущен со сборкой этого изменения."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "4 · Disconnect board #2 from the computer",
+        "ru": "4 · Отключить плату №2 от компьютера"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Close the serial monitor. Unplug the USB-03 cable of board #2 from the PC. Leave board #1 alone.",
+        "ru": "Закройте монитор порта. Отключите кабель USB-03 платы №2 от ПК. Плату №1 не трогать."
+      },
+      "expected": {
+        "en": "node-lab-01 goes offline (its Last Will). Board #1 stays online.",
+        "ru": "node-lab-01 уходит в офлайн (Last Will). Плата №1 остаётся в сети."
+      },
+      "stop": {
+        "en": "If board #1 goes offline, you unplugged the wrong cable: plug it back in at once.",
+        "ru": "Если плата №1 ушла в офлайн, отключён не тот кабель: сразу подключить обратно."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "5 · Power from its own supply",
+        "ru": "5 · Питание от своего источника"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Plug board #2 into a 5 V USB charger with a USB-03 cable. A USB charger is not in the inventory: use one you own, 5 V, at least 0.5 A. Without one, a free PC USB port with no serial monitor open is a fallback: no data is used, but it is not independent of the PC. Place the board on a non-conductive surface; nothing is connected to its pins.",
+        "ru": "Подключите плату №2 к USB-зарядке 5 В кабелем USB-03. USB-зарядки нет в инвентаре: возьмите свою, 5 В, не менее 0,5 А. Если её нет, запасной вариант: свободный USB-порт ПК без открытого монитора порта; данные не используются, но питание не независимо от ПК. Положите плату на непроводящую поверхность; к выводам ничего не подключено."
+      },
+      "expected": {
+        "en": "node-lab-01 online again within a minute, same version and slot.",
+        "ru": "node-lab-01 снова в сети в течение минуты, та же версия и слот."
+      },
+      "stop": {
+        "en": "Not online after 3 minutes: back to the PC, step 10.",
+        "ru": "Нет в сети через 3 минуты: обратно к ПК, шаг 10."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "6 · Build and publish a new version",
+        "ru": "6 · Собрать и опубликовать новую версию"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "On the PC: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. One command builds, checks the slot size, signs with both offline keys and imports into the Hub (http://127.0.0.1:8089). The Hub's download listener must be reachable from the network on port 8091 (bench Compose file of this change), like the broker on 1883.",
+        "ru": "На ПК: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. Одна команда собирает, проверяет размер слота, подписывает обоими офлайн-ключами и импортирует в Hub (http://127.0.0.1:8089). Приёмник загрузок Hub должен быть доступен из сети на порту 8091 (файл Compose стенда из этого изменения), как брокер на 1883."
+      },
+      "expected": {
+        "en": "'published ... release N'. The release appears in Firmware → Firmware registry, marked experimental, with a higher release number than node-lab-01 runs.",
+        "ru": "'published ... release N'. Версия появляется в Прошивка → Реестр прошивок, отмечена экспериментальной, с номером выше, чем у node-lab-01."
+      },
+      "stop": {
+        "en": "'slot ... less than 5 % free': do not publish; report it.",
+        "ru": "'less than 5 % free': не публиковать, сообщить."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "7 · Update through the Hub",
+        "ru": "7 · Обновить через Hub"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Firmware → card of node-lab-01: choose the new release, 'Start update', confirm. Watch the progress.",
+        "ru": "Прошивка → карточка node-lab-01: выберите новую версию, 'Начать обновление', подтвердите. Следите за ходом."
+      },
+      "expected": {
+        "en": "accepted → downloading 0-100 % → verified → restarting → on trial → confirmed, within about 2 minutes. History: update confirmed.",
+        "ru": "принято → загружается 0-100 % → проверено → перезапуск → на проверке → подтверждено, примерно за 2 минуты. История: обновление подтверждено."
+      },
+      "stop": {
+        "en": "Refused or failed: read the reason in the card; the old firmware keeps running. Nothing after 10 minutes: step 10.",
+        "ru": "Отклонено или ошибка: причина в карточке; старая прошивка продолжает работать. Ничего за 10 минут: шаг 10."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "8 · Check the new version and the remote diagnostics",
+        "ru": "8 · Проверить новую версию и удалённую диагностику"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Node page of node-lab-01: version and release are the new ones, active slot ota_1, 'New image on trial: no'. Request diagnostics, set the log level to debug for 15 minutes, request again a minute later.",
+        "ru": "Страница node-lab-01: новые версия и релиз, активный слот ota_1, 'Новый образ на проверке: нет'. Запросите диагностику, задайте уровень журнала debug на 15 минут, через минуту запросите снова."
+      },
+      "expected": {
+        "en": "Reset reason 'software restart'. The log has the line 'manifest checked in N ms ... free heap'. Write N and the free heap into M13-025 (verification time and memory on the board). Debug lines appear; after 15 minutes the level returns to info by itself.",
+        "ru": "Причина сброса 'программный перезапуск'. В журнале строка 'manifest checked in N ms ... free heap'. Запишите N и свободную кучу в M13-025 (время проверки и память на плате). Появляются строки debug; через 15 минут уровень сам возвращается к info."
+      },
+      "stop": {
+        "en": "Any password or token in a log line: stop and report it at once.",
+        "ru": "Пароль или токен в строке журнала: остановиться и сразу сообщить."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "9 · Controlled rollback",
+        "ru": "9 · Контролируемый откат"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "a) Requested: press 'Roll back', confirm. b) Power loss during the trial: publish one more release (step 6), start the update and pull the charger cable as soon as the progress shows 'restarting'; plug it back after 5 seconds. If it already showed 'confirmed', repeat b) with a new release.",
+        "ru": "a) По запросу: 'Откатить', подтвердить. б) Потеря питания на проверке: опубликуйте ещё одну версию (шаг 6), запустите обновление и выньте кабель зарядки, как только появится 'перезапуск'; через 5 секунд вставьте обратно. Если уже было 'подтверждено', повторите б) с новой версией."
+      },
+      "expected": {
+        "en": "a) The Node restarts into ota_0 with the previous version; history 'rolled back · requested'. b) The bootloader returns to the previous image; history 'rolled back · new image did not start'. In both cases the Node is online again and its settings are unchanged.",
+        "ru": "а) Node перезапускается в ota_0 с предыдущей версией; история 'откачено · по запросу'. б) Загрузчик возвращает предыдущий образ; история 'откачено · новый образ не запустился'. В обоих случаях Node снова в сети, настройки не изменились."
+      },
+      "stop": {
+        "en": "The board does not come back within 5 minutes: step 10.",
+        "ru": "Плата не вернулась за 5 минут: шаг 10."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    },
+    {
+      "title": {
+        "en": "10 · Recovery over USB if over-the-air recovery fails",
+        "ru": "10 · Восстановление по USB, если не помог откат по воздуху"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Unplug the charger, connect board #2 to the PC with USB-03 and identify its port again as in step 1. Read the log: `espflash monitor --port <port>` and press RST. To reinstall: `python scripts/esp-flash.py flash` (settings stay). If the settings are damaged: `python scripts/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. If nothing answers: hold BOOT, press and release RST, release BOOT, then repeat.",
+        "ru": "Отключите зарядку, подключите плату №2 к ПК кабелем USB-03 и снова опознайте порт, как в шаге 1. Журнал: `espflash monitor --port <порт>` и RST. Переустановка: `python scripts/esp-flash.py flash` (настройки сохраняются). Если настройки повреждены: `python scripts/esp-flash.py restore-nvs local/secrets/board2-before-ota.bin`. Если ничего не отвечает: держите BOOT, нажмите и отпустите RST, отпустите BOOT, повторите."
+      },
+      "expected": {
+        "en": "The board starts and is online again. Note in M13-027 what failed and how it was recovered.",
+        "ru": "Плата запускается и снова в сети. Запишите в M13-027, что не сработало и как восстановлено."
+      },
+      "stop": {
+        "en": "Never use board #1's port. Do not erase the whole flash without asking.",
+        "ru": "Никогда не использовать порт платы №1. Не стирать всю флеш-память без согласования."
+      },
+      "leads": [],
+      "completed": false,
+      "actions": []
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Board #1 is the working Node: do not unplug, reset, flash or reprovision it. Restarting the broker in step 2 only drops its connection for seconds.",
+      "ru": "Плата №1 - рабочий Node: не отключать, не сбрасывать, не прошивать, не перенастраивать. Перезапуск брокера в шаге 2 лишь на секунды прерывает её соединение."
+    },
+    {
+      "en": "With two boards on USB, identify board #2's port by plugging it in and comparing the port lists. A flash command on the wrong port would replace board #1's firmware.",
+      "ru": "При двух платах на USB порт платы №2 определяйте подключением и сравнением перечней портов. Команда прошивки не на том порту заменит прошивку платы №1."
+    },
+    {
+      "en": "Nothing is connected to board #2's pins in this guide: no pump, no sensors, no mains. The update keeps the pump disabled anyway.",
+      "ru": "В этом руководстве к выводам платы №2 ничего не подключено: ни насоса, ни датчиков, ни сети 230 В. Обновление в любом случае держит насос выключенным."
+    },
+    {
+      "en": "The over-the-air code is tested on the PC and in the simulator only. The bootloader rollback, the trial and the memory during the signature check are first seen on this board here.",
+      "ru": "Код обновления по воздуху проверен только на ПК и в симуляторе. Откат загрузчиком, проверка нового образа и память при проверке подписи впервые наблюдаются здесь, на этой плате."
+    },
+    {
+      "en": "Images travel as plain HTTP on the trusted local network until M14-011; the signatures decide what is installed. Use only on the bench network.",
+      "ru": "Образы передаются по обычному HTTP в доверенной локальной сети до M14-011; что устанавливать, решают подписи. Только в сети стенда."
+    },
+    {
+      "en": "A USB 5 V charger is not in the inventory. Use your own, or the PC fallback named in step 5.",
+      "ru": "USB-зарядки 5 В нет в инвентаре. Используйте свою или запасной вариант с ПК из шага 5."
+    }
+  ],
+  "requiredNets": [],
+  "reviewRequired": true,
+  "createdAt": "2026-12-24T01:25:07.000Z",
+  "updatedAt": "2026-12-24T01:25:07.000Z"
+}

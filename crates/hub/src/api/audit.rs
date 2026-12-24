@@ -139,7 +139,7 @@ pub async fn record(State(state): State<ApiState>, request: Request, next: Next)
 
 /// A picture upload: its bytes are never buffered here or kept in the record.
 fn is_upload(method: &Method, path: &str) -> bool {
-    (*method == Method::POST && path == "/api/v1/photos")
+    (*method == Method::POST && (path == "/api/v1/photos" || path == "/api/v1/firmware"))
         || (*method == Method::PUT
             && path.starts_with("/api/v1/photos/")
             && path.ends_with("/image"))

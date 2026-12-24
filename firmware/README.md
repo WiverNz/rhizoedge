@@ -283,6 +283,30 @@ On Linux, `espflash` needs `libudev-dev`.
 
 ---
 
+## Updates over Wi-Fi (M13-027)
+
+After one USB flash with this build and provisioning, a Node is updated through
+the Hub. Full procedure, keys and the UI: [firmware updates](../docs/operations/firmware-updates.md).
+First test on board #2: Bench Wiring walkthrough
+[`esp32c3-ota-experimental-node`](http://localhost:8765/diagrams/esp32c3-ota-experimental-node).
+
+```bash
+python scripts/firmware-release.py keygen                     # once; keys stay in local/secrets/firmware/
+python scripts/firmware-release.py release --experimental --notes "what changed"
+```
+
+`release` builds this crate with `RHIZO_FIRMWARE_RELEASE` set, checks the slot size,
+makes the application image with the build's esptool, signs it with OpenSSL and
+imports it into the bench Hub. Then choose it for the Node on the Firmware page.
+
+- The image needs `crates/firmware/keys/trust.json`; without keys it reports
+  `update_client: no_trust_store` and refuses every update.
+- `std` is built without backtraces and the release profile uses LTO with one
+  codegen unit (`.cargo/config.toml`, `Cargo.toml`): with the update client the image
+  otherwise does not fit a slot. A panic still prints its message and location.
+- The update client is compiled and tested in software only. It has not run on a
+  board yet; until it has, keep USB recovery at hand.
+
 ## Provisioning
 
 One firmware image serves every Node: no binary contains a Node name and no

@@ -53,6 +53,7 @@ pub mod mqtt;
 pub mod node;
 pub mod offline;
 pub mod offline_state;
+pub mod ota;
 pub mod policy;
 pub mod power;
 pub mod pump;

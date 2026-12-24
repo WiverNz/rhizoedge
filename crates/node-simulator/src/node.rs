@@ -180,6 +180,8 @@ pub struct Node {
     zero_credit_checksum_failures: u64,
     /// The camera Component, with `--camera` (PRD 200).
     pub(crate) camera: Option<crate::camera::SimCamera>,
+    /// Firmware slots, the update in progress and diagnostics (M13-027).
+    pub(crate) ota: crate::ota::SimOta,
     /// When the last dose ended, monotonic, for the camera's settling time.
     last_dose_end_ms: Option<u64>,
     /// Whether the pump ran at the previous camera step.
@@ -276,6 +278,16 @@ impl Node {
             );
             fault.reason.clone()
         });
+        // The bootloader's choice first: which image runs decides the version.
+        let ota = crate::ota::SimOta::boot(
+            store.state().firmware_slots.clone(),
+            store.state().ota_record.clone(),
+        );
+        let (slots, record) = ota.persisted();
+        let _ = store.mutate(|state| {
+            state.firmware_slots = slots;
+            state.ota_record = record;
+        });
         let mut node = Self {
             identity: Identity::new(cli.node_id.clone()),
             monotonic: MonotonicClock::start(),
@@ -319,6 +331,7 @@ impl Node {
             zero_credit_resets: 0,
             zero_credit_checksum_failures: 0,
             camera: cli.camera.then(crate::camera::SimCamera::new),
+            ota,
             last_dose_end_ms: None,
             pump_was_running: false,
             power: if cli.power_mode.is_battery() {
@@ -720,7 +733,7 @@ impl Node {
     /// Exact topics from the contract, never a wildcard: `commands/+` would
     /// also match `commands/result`, which this Node publishes.
     #[must_use]
-    pub fn subscriptions(&self) -> [String; 12] {
+    pub fn subscriptions(&self) -> [String; 13] {
         Topic::node_subscriptions(self.node_id())
     }
 
@@ -763,6 +776,9 @@ impl Node {
                 tracing::info!("the injected isolation has elapsed; reconnecting");
                 self.faults.disable("disconnect");
             }
+        }
+        if let Some(publications) = self.step_ota() {
+            return publications;
         }
         self.advance_offline_runtime(elapsed_ms);
         let mut publications = self.step_pump(elapsed_ms);
@@ -1382,6 +1398,7 @@ impl Node {
             Topic::CommandCamera(_) => self.on_camera_command(payload),
             Topic::CameraGrant(_) => self.on_camera_grant(payload),
             Topic::CameraConfig(_) => self.on_camera_config(payload),
+            Topic::CommandManage(_) => self.on_manage(payload),
             // Never subscribed to: the Node publishes all of these. Since the
             // subscriptions became exact topics, the broker cannot deliver one
             // here at all - refusing again is belt and braces, so no future call
@@ -1391,6 +1408,7 @@ impl Node {
             | Topic::Actuator(_)
             | Topic::Events(_)
             | Topic::CameraCaptured(_)
+            | Topic::Diagnostics(_)
             | Topic::Status(_) => Vec::new(),
         }
     }
@@ -1705,6 +1723,7 @@ impl Node {
     /// Returns a serialisation failure, which cannot happen for this payload.
     pub fn on_connected(&mut self) -> Result<Vec<Publication>, serde_json::Error> {
         self.connected = true;
+        self.ota.mqtt_connects = self.ota.mqtt_connects.saturating_add(1);
         let isolated_ms = self.isolation.on_connected(self.monotonic.elapsed_ms());
         if isolated_ms > 0 {
             tracing::info!(isolated_ms, "reconnected after running alone");
@@ -2083,6 +2102,10 @@ impl Node {
         }
         // Monitoring-only peripherals can be switched by `node.config`.
         commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+        // Updates, rollback and diagnostics, where the board has two slots.
+        if !matches!(self.board.as_str(), "pico2w" | "simulator") {
+            commands.push("manage".to_owned());
+        }
         let manifest = !self.no_manifest;
         if !manifest {
             for sensor in &mut capabilities.sensors {
@@ -2106,7 +2129,7 @@ impl Node {
             boot_generation: self.store.state().boot_count,
             status: NodeStatusValue::Online,
             reason: None,
-            firmware_version: Some(String::from(FIRMWARE_VERSION)),
+            firmware_version: Some(self.ota.image().version),
             protocol_version: Some(PROTOCOL_VERSION),
             applied_config_version: self.config.applied_version,
             uptime_ms: Some(self.monotonic.elapsed_ms()),
@@ -2131,7 +2154,7 @@ impl Node {
                     manifest_version: MANIFEST_VERSION,
                     board: self.board.clone(),
                     board_revision: None,
-                    chip: "simulator".to_owned(),
+                    chip: sim_chip(&self.board).to_owned(),
                     chip_revision: None,
                     // Like the real boards: the Pico firmware cannot sleep.
                     power_modes: Some(if self.board == "pico2w" {
@@ -2156,8 +2179,15 @@ impl Node {
                     } else {
                         UpdateSupport::None
                     },
-                    active_slot: two.then(|| "ota_0".to_owned()),
+                    active_slot: two.then(|| self.ota.active_slot().to_owned()),
                     slots: Vec::new(),
+                    release: Some(self.ota.release()),
+                    security_epoch: Some(self.ota.security_epoch()),
+                    git_commit: None,
+                    built_at: None,
+                    update_client: two
+                        .then_some(rhizo_mqtt_contract::payload::UpdateClient::SignedV1),
+                    pending_verify: self.ota.pending_verify(),
                 })
             }),
             commands: manifest.then_some(commands),
@@ -2170,6 +2200,7 @@ impl Node {
             pump_blocks: if manifest { self.pump_blocks() } else { None },
             memory: None,
             cameras,
+            update: self.ota.report(),
         }
     }
 }
@@ -2179,6 +2210,203 @@ impl Node {
 #[must_use]
 pub fn decode_reason(error: &DecodeError) -> &'static str {
     error.metric_reason()
+}
+
+/// The chip a simulated board stands for, as its firmware would report it.
+fn sim_chip(board: &str) -> &'static str {
+    match board {
+        "devkitm1" => "esp32c3",
+        "pico2w" => "rp2350",
+        b if b.contains("esp32c6") => "esp32c6",
+        b if b.contains("esp32s3") => "esp32s3",
+        _ => "simulator",
+    }
+}
+
+/// Firmware updates, rollback and diagnostics (M13-027, `ota.rs`).
+impl Node {
+    fn persist_ota(&mut self) {
+        let (slots, record) = self.ota.persisted();
+        if let Err(e) = self.store.mutate(|state| {
+            state.firmware_slots = slots;
+            state.ota_record = record;
+        }) {
+            tracing::error!(error = %e, "the update record could not be written");
+        }
+    }
+
+    fn online_status(&mut self) -> Vec<Publication> {
+        if !self.connected {
+            return Vec::new();
+        }
+        self.status_publication(NodeStatusValue::Online, None)
+            .map(|p| vec![p])
+            .unwrap_or_default()
+    }
+
+    /// Restarts for an update, a rollback or a failed self-test, and lets the
+    /// trial run its course otherwise. `None` means carry on with the tick.
+    fn step_ota(&mut self) -> Option<Vec<Publication>> {
+        if self.ota.restart_due {
+            tracing::warn!("restarting into the selected firmware image");
+            self.persist_ota();
+            self.restart();
+            return Some(Vec::new());
+        }
+        if self.ota.on_trial() && self.faults.is_enabled("ota-crash") {
+            tracing::warn!("ota-crash: the new image stops before it confirms");
+            self.restart();
+            return Some(Vec::new());
+        }
+        let health = rhizo_firmware::update::Health {
+            state_ok: self.store.fault().is_none(),
+            mqtt_connected: self.connected,
+            hub_time: self.clock_synced() && !self.faults.is_enabled("ota-trial-fail"),
+        };
+        let (changed, restart) =
+            self.ota
+                .tick(self.wall_now(), self.monotonic.elapsed_ms(), health);
+        if changed {
+            self.persist_ota();
+        }
+        if restart {
+            self.restart();
+            return Some(Vec::new());
+        }
+        changed
+            .then(|| self.online_status())
+            .filter(|p| !p.is_empty())
+    }
+
+    /// Handles `command.manage`: the decision is the shared updater's.
+    pub(crate) fn on_manage(&mut self, payload: &[u8]) -> Vec<Publication> {
+        let Ok(envelope) = rhizo_mqtt_contract::Envelope::<
+            rhizo_mqtt_contract::payload::ManageCommand,
+        >::from_json(payload) else {
+            return Vec::new();
+        };
+        let activity = rhizo_firmware::update::Activity {
+            pump_on: self.pump.is_running(),
+            dose_open: self.store.state().in_flight_dose.is_some(),
+        };
+        let faults = (
+            self.faults.is_enabled("ota-interrupt"),
+            self.faults.is_enabled("ota-corrupt"),
+        );
+        let authority = self.download_authority(&envelope.data);
+        let decision = self.ota.command(
+            &envelope.data,
+            self.wall_now(),
+            self.monotonic.elapsed_ms(),
+            activity,
+            authority,
+            faults,
+        );
+        self.persist_ota();
+        tracing::info!(action = ?envelope.data.action, ?decision, "management command");
+        match decision {
+            rhizo_firmware::update::Decision::Diagnostics => {
+                let mut out = self.online_status();
+                out.extend(self.diagnostics_publication(envelope.data.command_id));
+                out
+            }
+            _ => self.online_status(),
+        }
+    }
+
+    /// `host:port` of the Hub's download listener: the broker's host, unless
+    /// `--download-host` names another (the Hub and the broker are separate
+    /// containers in Compose).
+    fn download_authority(&self, cmd: &rhizo_mqtt_contract::payload::ManageCommand) -> String {
+        let port = cmd.update.as_ref().map_or(0, |d| d.port);
+        let host = self.settings.download_host.clone().unwrap_or_else(|| {
+            let rest = self
+                .settings
+                .broker
+                .split("://")
+                .nth(1)
+                .unwrap_or("localhost");
+            rest.rsplit_once(':').map_or(rest, |(h, _)| h).to_owned()
+        });
+        format!("{host}:{port}")
+    }
+
+    /// The downloads queued since the last call, for the run loop.
+    pub fn take_firmware_downloads(&mut self) -> Vec<crate::ota::DownloadJob> {
+        self.ota.take_jobs()
+    }
+
+    /// The run loop reports how a download ended.
+    pub fn firmware_download_done(
+        &mut self,
+        outcome: crate::ota::DownloadOutcome,
+    ) -> Vec<Publication> {
+        let board = self.board.clone();
+        self.ota.download_done(
+            outcome,
+            &board,
+            sim_chip(&board),
+            self.monotonic.elapsed_ms(),
+        );
+        self.persist_ota();
+        self.online_status()
+    }
+
+    fn diagnostics_publication(
+        &mut self,
+        command_id: rhizo_mqtt_contract::CommandId,
+    ) -> Option<Publication> {
+        let mono = self.monotonic.elapsed_ms();
+        let (logs, logs_dropped) = self.ota.log.take();
+        let image = self.ota.image();
+        let components = self
+            .capabilities
+            .declaration(|_| (true, 0))
+            .sensors
+            .iter()
+            .filter(|s| !s.healthy || s.errors > 0)
+            .map(|s| rhizo_mqtt_contract::payload::ComponentHealth {
+                id: s.sensor_id.as_str().to_owned(),
+                healthy: s.healthy,
+                errors: s.errors,
+            })
+            .collect();
+        let data = rhizo_mqtt_contract::payload::NodeDiagnostics {
+            command_id,
+            firmware_version: image.version,
+            release: image.release,
+            git_commit: None,
+            built_at: None,
+            active_slot: Some(self.ota.active_slot()),
+            uptime_ms: mono,
+            reset_reason: Some(
+                if self.store.state().boot_count > 1 {
+                    "software"
+                } else {
+                    "power_on"
+                }
+                .to_owned(),
+            ),
+            free_heap_bytes: Some(SIMULATED_FREE_HEAP_BYTES),
+            min_free_heap_bytes: Some(SIMULATED_FREE_HEAP_BYTES),
+            rssi_dbm: Some(SIMULATED_RSSI_DBM),
+            mqtt_connects: Some(self.ota.mqtt_connects),
+            clock_synced: self.clock_synced(),
+            log_level: self.ota.level.level(mono),
+            components,
+            update: self.ota.report().map(|r| *r),
+            logs,
+            logs_dropped,
+        };
+        let topic = Topic::Diagnostics(self.node_id().clone());
+        self.seal_now(topic, data)
+    }
+
+    /// Whether an update keeps the pump disabled now.
+    #[must_use]
+    pub fn firmware_update_blocks_pump(&self) -> bool {
+        self.ota.blocks_pump()
+    }
 }
 
 #[cfg(test)]
@@ -2361,6 +2589,7 @@ mod tests {
                 "rhizo/v1/nodes/node-01/commands/camera",
                 "rhizo/v1/nodes/node-01/camera/grant",
                 "rhizo/v1/nodes/node-01/camera/config",
+                "rhizo/v1/nodes/node-01/commands/manage",
             ]
             .map(String::from)
         );

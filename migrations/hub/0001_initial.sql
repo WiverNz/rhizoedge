@@ -761,3 +761,67 @@ CREATE TABLE rain_gauge_state (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, sensor_id)
 );
+-- Signed Node firmware (ADR-026, M13-025, firmware.rs). The Hub checks the
+-- signatures on import only to catch mistakes early; every Node checks again.
+-- No private key is ever here. Old releases are pruned per board unless a Node
+-- runs them or an update uses them.
+CREATE TABLE firmware_releases (
+    release_id TEXT PRIMARY KEY,
+    board TEXT NOT NULL,
+    chip TEXT NOT NULL,
+    version TEXT NOT NULL,
+    release INTEGER NOT NULL,
+    security_epoch INTEGER NOT NULL,
+    layout INTEGER NOT NULL,
+    size INTEGER NOT NULL,
+    sha256 TEXT NOT NULL UNIQUE,
+    experimental INTEGER NOT NULL DEFAULT 0,
+    build_id TEXT,
+    git_commit TEXT,
+    built_at TEXT,
+    notes TEXT,
+    -- The manifest exactly as signed, and the signed file Nodes download.
+    manifest_json TEXT NOT NULL,
+    signed BLOB NOT NULL,
+    -- Algorithm and key id of each signature, without the values.
+    signatures_json TEXT NOT NULL,
+    imported_at INTEGER NOT NULL,
+    UNIQUE (board, release)
+);
+CREATE TABLE firmware_images (
+    release_id TEXT PRIMARY KEY REFERENCES firmware_releases(release_id) ON DELETE CASCADE,
+    image BLOB NOT NULL
+) WITHOUT ROWID;
+-- One row per update or rollback command: the history and the current state,
+-- which the Node reports in its retained status. 50 rows per Node are kept.
+CREATE TABLE firmware_updates (
+    command_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    release_id TEXT,
+    target_version TEXT,
+    target_release INTEGER,
+    from_version TEXT,
+    state TEXT NOT NULL,
+    bytes_done INTEGER,
+    bytes_total INTEGER,
+    reason TEXT,
+    requested_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    download_until INTEGER,
+    updated_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    source TEXT
+);
+CREATE INDEX idx_firmware_updates_node ON firmware_updates(node_id, requested_at DESC);
+-- The newest diagnostics answer of each Node, replaced by the next (protocol §5.17).
+CREATE TABLE node_diagnostics (
+    node_id TEXT PRIMARY KEY,
+    received_at INTEGER NOT NULL,
+    payload_json TEXT NOT NULL
+);
+-- Nodes the owner marked as experimental: only they take experimental releases.
+CREATE TABLE node_roles (
+    node_id TEXT PRIMARY KEY,
+    experimental INTEGER NOT NULL DEFAULT 0
+);

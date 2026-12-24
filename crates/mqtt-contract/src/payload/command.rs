@@ -158,6 +158,9 @@ pub enum RejectReason {
     /// The configured pause since the Node's last pump run has not passed.
     /// Node-local step 13b: like 13a, it can only refuse.
     CooldownActive,
+    /// A firmware update runs: from its acceptance to the confirmation of the
+    /// new image the pump stays disabled (ADR-026 §5). Node-local, refuse only.
+    Updating,
     #[serde(other)]
     Unknown,
 }

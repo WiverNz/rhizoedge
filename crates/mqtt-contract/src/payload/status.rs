@@ -342,6 +342,36 @@ pub struct FirmwareInfo {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     /** The slots, when the Node can name them. */
     pub slots: Vec<FirmwareSlot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Release number of the running image (ADR-026). 0 for a build without one. */
+    pub release: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Highest security epoch this Node has confirmed. */
+    pub security_epoch: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Git commit of the running image. */
+    pub git_commit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Build time of the running image. */
+    pub built_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Whether this image installs signed updates over the air, and if not why. */
+    pub update_client: Option<UpdateClient>,
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    /** The running image has not confirmed itself yet. */
+    pub pending_verify: bool,
+}
+/// Whether a Node can install a signed update.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateClient {
+    /// Installs releases signed by the keys it holds (manifest schema 1).
+    SignedV1,
+    /// The image holds no complete trust store, so it refuses every update.
+    NoTrustStore,
+    /// A future value, treated as unable.
+    #[serde(other)]
+    Unknown,
 }
 /// What the Node's own 24-hour water limit has left. Volumes are calculated from
 /// run time, not measured. A report, never an input to a watering decision.
@@ -431,6 +461,9 @@ pub struct NodeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** Cameras, on a Node that has one. */
     pub cameras: Option<Vec<crate::payload::CameraStatus>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The newest firmware update or rollback and where it is (§5.17). */
+    pub update: Option<Box<crate::payload::UpdateReport>>,
 }
 /// Semantic status validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -778,6 +811,7 @@ mod tests {
             pump_blocks: None,
             memory: None,
             cameras: None,
+            update: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
@@ -823,6 +857,7 @@ mod tests {
             pump_blocks: None,
             memory: None,
             cameras: None,
+            update: None,
         };
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -871,6 +906,7 @@ mod tests {
             pump_blocks: None,
             memory: None,
             cameras: None,
+            update: None,
         };
         assert!(status.announces_sleep());
         assert_eq!(status.announced_sleep_interval_seconds(), None);

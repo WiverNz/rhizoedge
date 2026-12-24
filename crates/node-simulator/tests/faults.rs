@@ -815,6 +815,11 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "camera-fault",
         "upload-interrupted",
         "camera-storage-full",
+        // Tested in tests/ota.rs, with the update they break.
+        "ota-interrupt",
+        "ota-corrupt",
+        "ota-trial-fail",
+        "ota-crash",
     ];
     assert_eq!(
         covered.len(),

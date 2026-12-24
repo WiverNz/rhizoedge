@@ -7,6 +7,7 @@ pub mod cameras;
 pub mod catalog;
 pub mod components;
 pub mod custom;
+pub mod firmware;
 pub mod grow_lights;
 pub mod hardware;
 pub mod health;

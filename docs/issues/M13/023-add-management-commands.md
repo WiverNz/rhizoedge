@@ -51,6 +51,13 @@ cargo test -p node-simulator -p rhizo-hub
 
 - Move the accepted part of the proposal into the normative document.
 
+## Progress, 2026-12-24
+
+The topic `commands/manage` exists (MQTT v1 §5.18) with `update`, `cancel_update`,
+`rollback`, `diagnostics` and `log_level` (M13-027). Repeated and late commands do
+nothing, an unknown action is refused as `unsupported`, and nothing is restarted
+while a dose is open. `restart` and `scan` are not built, so the criteria stay open.
+
 ## Files likely affected
 
 ```text

@@ -388,6 +388,14 @@ pub enum Fault {
     UploadInterrupted,
     /// The camera's card is full: a picture the Hub cannot take now is lost.
     CameraStorageFull,
+    /// A firmware download stops half way through the image.
+    OtaInterrupt,
+    /// One byte of a downloaded image is wrong.
+    OtaCorrupt,
+    /// A new image never hears the Hub, so it returns after five minutes.
+    OtaTrialFail,
+    /// A new image stops before it confirms; the bootloader returns at once.
+    OtaCrash,
 }
 
 impl Fault {
@@ -427,11 +435,15 @@ impl Fault {
             Self::CameraFault => "camera-fault",
             Self::UploadInterrupted => "upload-interrupted",
             Self::CameraStorageFull => "camera-storage-full",
+            Self::OtaInterrupt => "ota-interrupt",
+            Self::OtaCorrupt => "ota-corrupt",
+            Self::OtaTrialFail => "ota-trial-fail",
+            Self::OtaCrash => "ota-crash",
         }
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 31] = [
+    pub const NAMES: [&'static str; 35] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -463,6 +475,10 @@ impl Fault {
         "camera-fault",
         "upload-interrupted",
         "camera-storage-full",
+        "ota-interrupt",
+        "ota-corrupt",
+        "ota-trial-fail",
+        "ota-crash",
     ];
 }
 
@@ -556,6 +572,10 @@ impl FromStr for Fault {
             "camera-fault" => Ok(Self::CameraFault),
             "upload-interrupted" => Ok(Self::UploadInterrupted),
             "camera-storage-full" => Ok(Self::CameraStorageFull),
+            "ota-interrupt" => Ok(Self::OtaInterrupt),
+            "ota-corrupt" => Ok(Self::OtaCorrupt),
+            "ota-trial-fail" => Ok(Self::OtaTrialFail),
+            "ota-crash" => Ok(Self::OtaCrash),
             other => Err(CliError::UnknownFault(other.to_owned())),
         }
     }
@@ -713,6 +733,11 @@ pub struct Cli {
     /// until the Hub's settings switch it on.
     #[arg(long)]
     pub camera: bool,
+
+    /// Host of the Hub's firmware download listener. Default: the broker's
+    /// host, as on a real Node. In Compose the Hub is another container.
+    #[arg(long, value_name = "HOST", env = "RHIZO_SIM_DOWNLOAD_HOST")]
+    pub download_host: Option<String>,
 
     /// Pot volume in millilitres.
     #[arg(long, value_name = "ML", default_value_t = 2500.0)]
@@ -1175,6 +1200,10 @@ mod tests {
             ("camera-fault", Fault::CameraFault),
             ("upload-interrupted", Fault::UploadInterrupted),
             ("camera-storage-full", Fault::CameraStorageFull),
+            ("ota-interrupt", Fault::OtaInterrupt),
+            ("ota-corrupt", Fault::OtaCorrupt),
+            ("ota-trial-fail", Fault::OtaTrialFail),
+            ("ota-crash", Fault::OtaCrash),
         ];
         assert_eq!(
             cases.len(),

@@ -1,0 +1,20 @@
+{
+ "required": [
+  "ed25519",
+  "slh-dsa-sha2-128s"
+ ],
+ "keys": [
+  {
+   "alg": "ed25519",
+   "key_id": "698594b8a33ac4b2",
+   "public": "b5f27c595ebb3144caa45c6e4fd69ddaa3df2744e9d424f3c3b23abfe023c1b5",
+   "label": "made 2026-12-24 with OpenSSL, private key in local/secrets/firmware/ed25519.pem"
+  },
+  {
+   "alg": "slh-dsa-sha2-128s",
+   "key_id": "eda9772f03a71fd9",
+   "public": "59a09cc390f36a8dac18809ecf59b5a0cbf7faa3ef6d3cd061a1117a010e2691",
+   "label": "made 2026-12-24 with OpenSSL, private key in local/secrets/firmware/slh-dsa-sha2-128s.pem"
+  }
+ ]
+}

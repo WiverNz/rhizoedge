@@ -164,6 +164,13 @@ fn check_valid(path: &PathBuf) -> MessageKind {
         MessageKind::CameraConfig => typed!(CameraConfig, c => {
             c.settings.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
         }),
+        MessageKind::CommandManage => typed!(ManageCommand, cmd => {
+            cmd.validate().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }),
+        MessageKind::NodeDiagnostics => typed!(NodeDiagnostics, d => {
+            assert!(d.logs.len() <= MAX_LOG_LINES, "{name}: too many log lines");
+            assert!(d.logs.iter().all(|l| l.text.len() <= MAX_LOG_TEXT), "{name}: log line too long");
+        }),
     }
     probe.kind
 }
@@ -199,6 +206,8 @@ fn valid_fixtures_cover_every_message_kind() {
         MessageKind::CommandResult,
         MessageKind::CommandResultAck,
         MessageKind::EventAck,
+        MessageKind::CommandManage,
+        MessageKind::NodeDiagnostics,
     ] {
         assert!(covered.contains(&kind), "no valid fixture for {kind:?}");
     }

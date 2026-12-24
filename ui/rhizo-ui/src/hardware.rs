@@ -254,6 +254,9 @@ pub struct NodeInfo {
     pub reported_at: Option<String>,
     pub expected_wake_at: Option<String>,
     pub manifest: bool,
+    /// Marked by the owner to take experimental firmware.
+    #[serde(default)]
+    pub experimental: bool,
     pub board: Option<Board>,
     pub firmware: Firmware,
     pub uptime_ms: Option<i64>,
@@ -298,6 +301,9 @@ pub struct Firmware {
     /// Absent for a firmware that cannot name them.
     #[serde(default)]
     pub slot_list: Option<Vec<Slot>>,
+    /// The newest update or rollback the Node reports.
+    #[serde(default)]
+    pub update: Option<serde_json::Value>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Slot {

@@ -28,6 +28,7 @@ axum = { workspace = true }
 clap = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 rand = { workspace = true }
+rhizo-firmware = { path = "../firmware" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }
 rhizo-policy = { path = "../policy" }
 rhizo-telemetry = { path = "../telemetry" }
@@ -45,6 +46,7 @@ uuid = { workspace = true }
 # hook for the integration tests without the shipped binary ever carrying it.
 node-simulator = { path = ".", features = ["test-hooks"] }
 proptest = { workspace = true }
+rhizo-firmware = { path = "../firmware", features = ["test-signer"] }
 tower = { workspace = true }
 
 [lints]

@@ -43,6 +43,10 @@ pub enum MessageKind {
     CameraGrant,
     #[serde(rename = "camera.config")]
     CameraConfig,
+    #[serde(rename = "command.manage")]
+    CommandManage,
+    #[serde(rename = "node.diagnostics")]
+    NodeDiagnostics,
 }
 impl MessageKind {
     /// Expected discriminator for a topic.
@@ -66,6 +70,8 @@ impl MessageKind {
             Topic::CameraCaptured(_) => Self::CameraCaptured,
             Topic::CameraGrant(_) => Self::CameraGrant,
             Topic::CameraConfig(_) => Self::CameraConfig,
+            Topic::CommandManage(_) => Self::CommandManage,
+            Topic::Diagnostics(_) => Self::NodeDiagnostics,
         }
     }
 }

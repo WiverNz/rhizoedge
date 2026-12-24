@@ -76,6 +76,8 @@ AGENTS.override.md
 /local/evidence/
 # Database dumps of the bench (docs/operations/local-bench.md): private data.
 /local/backups/
+# Signed firmware packages built by scripts/firmware-release.py.
+/local/firmware/
 # Instrument Python venv and machine-specific instrument address (LAN IP etc.)
 /local/venv-scope/
 /local/dho814.env

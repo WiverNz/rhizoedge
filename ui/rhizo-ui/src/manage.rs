@@ -119,6 +119,7 @@ fn node_badge(node: &NodeInfo) -> impl IntoView + use<> {
     view! {
         <b class=format!("badge state {}", node_tone(&node.state))>{coded("h_state", &node.state)}</b>
         {node.faulted.then(|| view! { <b class="badge state bad">{t("h_state_faulted")}</b> })}
+        {node.experimental.then(|| view! { <b class="badge state warn">{t("fw_experimental_node")}</b> })}
     }
 }
 
@@ -328,7 +329,7 @@ fn HubView(filter: RwSignal<Filter>, ctx: Ctx) -> impl IntoView {
                     ("h_disk", view! { {disk}" "{(!h.disk.ok).then(|| yes(false, "", "h_disk_low"))} }.into_any()),
                     ("h_sensors", n.sensors.into_any()),
                     ("h_actuators", n.actuators.into_any()),
-                    ("h_updates", h.firmware_updates.map_or_else(|| t("h_why_no_update_client").into(), |n| n.to_string()).into_any()),
+                    ("h_updates", h.firmware_updates.map_or_else(|| t("h_not_reported").into(), |n| n.to_string()).into_any()),
                 ])}
             </section>
             <section class="panel block">
@@ -564,18 +565,7 @@ fn readiness(n: &NodeInfo) -> (&'static str, &'static str) {
     }
 }
 
-/// Steps of an update, none of which exists yet. When they do, each gets its
-/// control here (M13-025, M13-027 to M13-030).
-const UPDATE_STEPS: [&str; 5] = [
-    "h_step_registry",
-    "h_step_choose",
-    "h_step_start",
-    "h_step_progress",
-    "h_step_rollback",
-];
-
-/// The start of update management: what runs where, and why nothing can be
-/// updated from here yet.
+/// Firmware management: the registry and, per Node, what runs and its update.
 #[component]
 fn FirmwareList(ctx: Ctx) -> impl IntoView {
     let offset = RwSignal::new(0usize);
@@ -625,7 +615,7 @@ fn FirmwareList(ctx: Ctx) -> impl IntoView {
                             ("h_ota_support", view! { <b class=format!("badge state {tone}")>{t(ready)}</b> }.into_any()),
                         ])}
                         {slot_table(n)}
-                        <p class="muted">{t("h_no_update")}": "{t("h_why_no_update_client")}</p>
+                        <crate::firmware_view::NodeUpdate id=n.node_id.clone() ctx/>
                     </section>
                 }
             }).collect_view();
@@ -640,20 +630,12 @@ fn FirmwareList(ctx: Ctx) -> impl IntoView {
             }.into_any()
         })
     };
-    let steps = UPDATE_STEPS
-        .map(|s| {
-            view! { <li><b class="badge">{t("c_sup_planned")}</b>" "{t(s)}</li> }
-        })
-        .collect_view();
     view! {
         <h2 class="page-title">{t("firmware")}</h2>
         <p class="note">{t("h_ota_note")}</p>
+        <crate::firmware_view::Registry ctx/>
         {live.notice()}
         {rows}
-        <section class="panel block"><h2>{t("h_ota")}</h2>
-            <p>{t("h_ota_missing")}</p>
-            <ol class="plain-list">{steps}</ol>
-        </section>
     }
 }
 
@@ -828,7 +810,17 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 "h_active_slot",
                 or_missing(n.firmware.active_slot.as_deref().map(bounded)).into_any(),
             ),
-            ("h_a_update", t("h_why_no_update_client").into_any()),
+            (
+                "h_a_update",
+                n.firmware
+                    .update
+                    .as_ref()
+                    .map_or_else(
+                        || t("fw_none_running").to_owned(),
+                        |u| coded("fw_state", u["state"].as_str().unwrap_or("unknown")),
+                    )
+                    .into_any(),
+            ),
         ]);
         Some(view! { {rows}{slot_table(&n)} })
     };
@@ -863,7 +855,10 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                 <Rename path=format!("/nodes/{}", id.get_value()) id=id.get_value() saved done=move |()| live.reload()/>
                 <NodeSettings id=id.get_value() live/>
             </section>
-            <section class="panel block"><h2>{t("firmware")}" "<a class="details" href=Route::Firmware.href()>{t("h_all_firmware")}</a></h2>{firmware}</section>
+            <section class="panel block"><h2>{t("firmware")}" "<a class="details" href=Route::Firmware.href()>{t("h_all_firmware")}</a></h2>{firmware}
+                <crate::firmware_view::NodeUpdate id=id.get_value() ctx/>
+            </section>
+            <crate::firmware_view::Diagnostics id=id.get_value() ctx/>
             {move || actions.get().map(|a| unavailable(&a))}
             <Show when=move || command.get()><History node=id.get_value() ctx/></Show>
             <crate::activity_view::Recent sieve=Sieve { node: id.get_value(), ..Sieve::default() } ctx/>

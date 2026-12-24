@@ -34,13 +34,15 @@ mod board;
 mod camera;
 mod hal;
 mod net;
+mod ota;
 mod run;
 
 fn main() {
     // ESP-IDF's `main` is called from a C runtime that has not run the linker
     // patches Rust's `std` needs.
     esp_idf_svc::sys::link_patches();
-    esp_idf_svc::log::EspLogger::initialize_default();
+    // The console as before, plus the newest lines for remote diagnostics.
+    ota::install_logger();
 
     // ---------------------------------------------------------------- STEP 1
     // The pump, de-energised, before anything that can fail or block.
@@ -114,7 +116,17 @@ fn main() {
     log::info!("nvs active slot {}", nvs.active_slot());
     let mut rng = hal::rng::EspRng;
 
+    let blank = nvs.is_blank();
     let (mut state, fresh) = rhizo_node_app::persist::PersistedState::load_or_fresh(&nvs);
+    // An image that cannot read the stored state fails its self-test and the
+    // bootloader returns to the previous one (ADR-026 §7).
+    let mut ota = match ota::Ota::boot(partition.clone(), !fresh || blank) {
+        Ok(ota) => Some(ota),
+        Err(error) => {
+            log::error!("update record unavailable: {error}");
+            halt();
+        }
+    };
     if fresh {
         // Not a clean slate: an empty dedup ring is *no evidence* about past
         // commands, and the caller treats it as a reason to refuse autonomous
@@ -414,6 +426,7 @@ fn main() {
             last_batch: &mut last_batch,
             #[cfg(feature = "spi-camera")]
             camera: camera_link.as_ref(),
+            ota: &mut ota,
         };
         // A battery Node stops trying when its time to reach the Hub is
         // spent; a backoff must not outlast that.
@@ -484,10 +497,14 @@ fn main() {
 
         // The only way into deep sleep: announced by `serve`, or refused for as
         // long as time is left when the Hub could not be reached.
-        if end == run::SessionEnd::Sleep
-            || cycle
-                .request_unannounced_sleep(hal::clock::monotonic_ms(), budget)
-                .is_ok()
+        // Never while an update runs: a wake is a start, and an unconfirmed
+        // image would be rolled back by it (ADR-026 §5).
+        let updating = context.ota.as_ref().is_some_and(ota::Ota::blocks_pump);
+        if !updating
+            && (end == run::SessionEnd::Sleep
+                || cycle
+                    .request_unannounced_sleep(hal::clock::monotonic_ms(), budget)
+                    .is_ok())
         {
             run::sleep(&mut context, &mut cycle, || station.stop());
         }

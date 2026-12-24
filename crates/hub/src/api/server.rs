@@ -2,9 +2,9 @@
 #![allow(missing_docs)]
 use super::{
     ApiState, activity, annotations, audit, bindings, cameras, catalog, components, custom,
-    grow_lights, hardware, health, intents, lights, measurement_policies, moisture_reference,
-    names, node_config, nodes, offline_policy, overview, photos, plants, presets, profiles, rain,
-    recommendation, series, storage, sync, watering, wiring,
+    firmware, grow_lights, hardware, health, intents, lights, measurement_policies,
+    moisture_reference, names, node_config, nodes, offline_policy, overview, photos, plants,
+    presets, profiles, rain, recommendation, series, storage, sync, watering, wiring,
 };
 use axum::{
     Router,
@@ -86,6 +86,41 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
                 .layer(DefaultBodyLimit::max(wiring::MAX_PICTURE)),
         )
         .route("/api/v1/nodes/{id}/commands", get(hardware::commands))
+        // ------------------------------------------- firmware (M13-025, M13-027)
+        .route(
+            "/api/v1/firmware",
+            get(firmware::list)
+                .post(firmware::import)
+                .layer(DefaultBodyLimit::max(crate::firmware::MAX_PACKAGE_BYTES + 1)),
+        )
+        .route("/api/v1/firmware/{id}", delete(firmware::delete))
+        .route("/api/v1/nodes/{id}/firmware", get(firmware::node))
+        .route(
+            "/api/v1/nodes/{id}/firmware/update",
+            post(firmware::update).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/firmware/rollback",
+            post(firmware::rollback).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/firmware/cancel",
+            post(firmware::cancel).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/diagnostics",
+            get(firmware::diagnostics)
+                .post(firmware::request_diagnostics)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/log-level",
+            post(firmware::log_level).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/experimental",
+            put(firmware::experimental).options(annotations::preflight),
+        )
         // ------------------------------------------- owner's own (PRD 132)
         .route(
             "/api/v1/photos",
@@ -524,6 +559,18 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/nodes/{id}/power"
     } else if path.ends_with("/pump/stop") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/pump/stop"
+    } else if path == "/api/v1/firmware" {
+        "/api/v1/firmware"
+    } else if path.starts_with("/api/v1/firmware/") {
+        "/api/v1/firmware/{id}"
+    } else if path.contains("/firmware") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/firmware"
+    } else if path.ends_with("/diagnostics") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/diagnostics"
+    } else if path.ends_with("/log-level") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/log-level"
+    } else if path.ends_with("/experimental") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/experimental"
     } else if path.ends_with("/commands/tare") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/commands/tare"
     } else if path.ends_with("/commands/calibrate") && path.starts_with("/api/v1/nodes/") {

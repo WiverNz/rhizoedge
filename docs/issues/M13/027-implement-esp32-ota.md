@@ -56,6 +56,28 @@ cargo test --manifest-path firmware/node-app/Cargo.toml
 
 - Move the accepted part of the proposal into the normative document.
 
+## Progress, 2026-12-24
+
+Implemented: the update state machine and `FirmwareSlot` in `crates/firmware`
+(shared, not in `node-app`: [ADR-026](../../adr/026-node-firmware-updates.md#implementation-2026-12-24)),
+the ESP32 adapter `firmware/esp32-node/src/ota.rs`, Hub commands, history and
+progress, the UI on the Firmware and Node pages, remote diagnostics, and the
+simulator with the faults `ota-interrupt`, `ota-corrupt`, `ota-trial-fail` and
+`ota-crash`. Operation: [firmware updates](../../operations/firmware-updates.md).
+Physical test: Bench Wiring walkthrough `esp32c3-ota-experimental-node`.
+
+| Criterion | State |
+|---|---|
+| Every failure in the design ends on a working image, on a real board | Simulator and host tests: interrupted download, corrupt image, failed self-test, crash on trial, requested rollback. **Board: open** |
+| Wrong board, signature, hash and older release refused | Software-verified, also in the simulator through the Node |
+| The pump output stays at stop during the whole update, measured | Logic verified (watering refused with `updating`, pump disabled in the gate, no offline watering, lights off). **Measurement: open** |
+| No open dose or total is lost | Software-verified in the simulator (daily record and settings survive the update) |
+
+The ESP32-C3 image compiles with the update client: 1,685,376 bytes, 14.3 % of a slot
+free. It has not run on a board. Deferred: battery Nodes (an update is refused for no
+sleeping Node, but only an awake one is reached), the recovery permit, ESP32-C6 and
+ESP32-S3 builds with the client.
+
 ## Files likely affected
 
 ```text

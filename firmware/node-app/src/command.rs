@@ -448,6 +448,39 @@ pub fn handle_water(
     }
 }
 
+/// Refuses a dose for a Node-local reason outside the shared gate, such as a
+/// running firmware update (`updating`, ADR-026 §5). It can only refuse, and
+/// is recorded like every refusal. A command already executed gets its stored
+/// result again.
+pub fn refuse_water(
+    state: &mut PersistedState,
+    nvs: &mut impl NvsStore,
+    command: &WaterCommand,
+    reason: RejectReason,
+) -> Handled {
+    if let Some(previous) = state
+        .dedup_ring
+        .iter()
+        .find(|e| e.command_id == command.command_id)
+        .map(|e| e.result.clone())
+    {
+        return Handled {
+            result: previous,
+            actuated: false,
+            unledgered: false,
+            saturation_raised: false,
+        };
+    }
+    let result = result_for(
+        command.command_id,
+        command.requested_ml,
+        state.daily_usage.delivered_ml(),
+        CommandOrigin::HubCommand,
+        ResultOutcome::Rejected(reason),
+    );
+    settle(state, nvs, result, false)
+}
+
 /// Records a result in the dedup ring and the ledger, and commits.
 fn settle(
     state: &mut PersistedState,

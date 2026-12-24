@@ -14,6 +14,7 @@ T="docker compose -f deploy/docker-compose.telemetry.yml"
 |---|---|---|
 | Hub (`hub`) | 127.0.0.1:8089, no login | volume `rhizo-edge_hub-data` (`hub.sqlite`) |
 | Broker (`mosquitto`) | port 1883 on the local network, for the Node | volume `rhizo-edge_mosquitto-data` |
+| Hub download listener (`ingest`) | port 8091 on the local network, for firmware updates and camera pictures of Nodes; no admin route | with the Hub |
 | Cloud API (`cloud-api`) | 127.0.0.1:8081, token on every `/api/v1` route | none |
 | PostgreSQL (`postgres`) | inside the Docker network only | volume `rhizo-edge_postgres-data` |
 | Dashboard (project `rhizo-telemetry`) | 127.0.0.1:18081 | none |
@@ -82,6 +83,8 @@ The pump and lights stay off across a Hub restart; the Node keeps its limits.
   `$C up -d hub`. Restore the dump if the data is wanted.
 - **Firmware**: `firmware/README.md`, "Flashing and monitoring". Status check
   first, `esp-flash.py backup`, then `flash`; the script keeps the settings.
+  Over Wi-Fi: [firmware updates](firmware-updates.md); Windows must let the local
+  network reach port 8091 as it does 1883.
 
 ## Back up
 

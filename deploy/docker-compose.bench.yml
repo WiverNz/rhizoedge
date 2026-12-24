@@ -13,9 +13,18 @@ services:
   hub:
     environment:
       RHIZO_HUB__CLOUD__ENABLED: "true"
+      # The Node-facing listener (ingest.rs): firmware downloads (M13-027) and
+      # camera pictures. Nodes reach it on the broker's host, port 8091. Plain
+      # HTTP on the trusted bench network only (ADR-031, M14-011); every
+      # download needs the token of its update command, and every Node checks
+      # the signatures itself. Nothing of the admin API is on this port.
+      RHIZO_HUB__INGEST__BIND: 0.0.0.0:8091
+      RHIZO_HUB__INGEST__TRUSTED_LAN: "true"
+      RHIZO_HUB__INGEST__PUBLIC_URL: http://${RHIZO_BENCH_HOST:-127.0.0.1}:8091
     # No login on this API: this computer only, on 8089 (8080 is often taken).
     ports: !override
       - "127.0.0.1:8089:8080"
+      - "8091:8091"
     depends_on: !override
       mosquitto:
         condition: service_healthy
