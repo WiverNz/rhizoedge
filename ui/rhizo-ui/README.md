@@ -1,8 +1,9 @@
-# Soil telemetry for M10
+# Rhizo Edge dashboard
 
-This early M12 slice implements a Leptos CSR monitor with event annotations and a
-[desktop feasibility spike](TAURI-SPIKE.md). M12 remains open. This is
-the whole interface: dashboard, [plants](#plants), [devices](#devices), activity and settings
+The Leptos (CSR) interface of Rhizo Edge, with a
+[desktop window](TAURI-SPIKE.md) around the same page. M12 remains open. This is
+the whole interface: telemetry, [plants](#plants), [devices](#devices) (Nodes,
+equipment, lights, rain gauges, catalog and firmware), activity and settings
 at one address, <http://127.0.0.1:18081/>. The desktop window opens the same address,
 so both always do the same. The page of the Hub itself (port 8089) only
 stops all pumps, in case this one is down.

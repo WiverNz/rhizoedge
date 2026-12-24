@@ -404,6 +404,14 @@ with the repository's accounts and ACLs, runs the command and removes it:
 enforced?". It should be reflexive before pushing anything that touches the
 domain crate.
 
+Tests that need a broker, PostgreSQL or a live Cloud print a loud skip and pass
+when the service is missing, so a fresh clone is green. CI sets
+`RHIZO_REQUIRE_BROKER=1`, `RHIZO_REQUIRE_POSTGRES=1` and `RHIZO_REQUIRE_CLOUD=1`
+(with `RHIZO_TEST_BROKER`, `RHIZO_TEST_POSTGRES_URL` and `RHIZO_TEST_CLOUD_URL`),
+and then a missing service fails. So a bare test total is not evidence: it is the
+same with the services stopped and running. Quote the environment and the
+per-suite counts.
+
 ---
 
 ## 9. Working with `sqlx` offline mode

@@ -47,7 +47,7 @@ M9 evidence remains intact and deferred work is not marked passed.
 ## Start here
 
 | Document | What it answers |
-|---|---|
+| --- | --- |
 | [../README.md](../README.md) | What is this project? |
 | [../ROADMAP.md](../ROADMAP.md) | What is built when, and what "done" means |
 | [architecture/system-overview.md](architecture/system-overview.md) | How does it fit together? |
@@ -61,7 +61,7 @@ below, **the decisions win** - superseded implementation alternatives have been
 normalised out of the project plan.
 
 | Document | Role |
-|---|---|
+| --- | --- |
 | [Rhizo_Edge_PROJECT_PLAN.md](Rhizo_Edge_PROJECT_PLAN.md) | Original product specification and intent |
 | [Rhizo_Edge_Claude_Code_Planning_Prompt.md](Rhizo_Edge_Claude_Code_Planning_Prompt.md) | Brief for the planning phase |
 | [Rhizo_Edge_Claude_Code_Implementation_Prompt.md](Rhizo_Edge_Claude_Code_Implementation_Prompt.md) | Brief for the implementation phase |
@@ -69,7 +69,7 @@ normalised out of the project plan.
 ## Architecture
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [system-overview.md](architecture/system-overview.md) | Components, trust and authority, why Hub-first |
 | [component-model.md](architecture/component-model.md) | Per-component responsibilities, interfaces, and prohibitions |
 | [data-flow.md](architecture/data-flow.md) | Ingestion, control, and cloud pipelines with transaction boundaries |
@@ -89,7 +89,7 @@ normalised out of the project plan.
 ## Architecture Decision Records
 
 | ADR | Decision |
-|---|---|
+| --- | --- |
 | [ADR-001](adr/001-rust-workspace-and-crate-boundaries.md) | Three workspaces, crate boundaries, Rust 1.100.1 |
 | [ADR-002](adr/002-mqtt-topic-versioning-and-qos.md) | Topic hierarchy, QoS 1, retention, clean sessions |
 | [ADR-003](adr/003-hub-first-ownership-model.md) | Hub owns truth; cloud is an append-only replica |
@@ -127,7 +127,7 @@ normalised out of the project plan.
 One PRD per milestone, and one more for Node management.
 
 | PRD | Milestone | Subject |
-|---|---|---|
+| --- | --- | --- |
 | [000](prd/000-platform-foundation.md) | M0 | Platform foundation |
 | [010](prd/010-domain-and-mqtt-protocol.md) | M1 | Domain model and MQTT protocol |
 | [020](prd/020-node-simulator.md) | M2 | Node simulator |
@@ -155,13 +155,15 @@ One PRD per milestone, and one more for Node management.
 ## Operations
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [local-bench.md](operations/local-bench.md) | The bench with the real Node and its Cloud: start, stop, update, back up, restore, secrets |
+| [firmware-updates.md](operations/firmware-updates.md) | Build, sign, publish and install Node firmware over Wi-Fi; remote diagnostics; results on the board |
+| [releases.md](operations/releases.md) | Making a release, build versions, and which version runs where |
 
 ## Protocol and interfaces
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [mqtt-v1.md](protocol/mqtt-v1.md) | **Normative** wire specification - topics, envelope, payloads, dedup, the ordered command validation |
 | [http-api-boundaries.md](protocol/http-api-boundaries.md) | Hub and Cloud REST APIs, and what neither may do |
 | [node-management-proposals.md](protocol/node-management-proposals.md) | **Proposal, not normative.** Manifest fields, management command, lifecycle, REST routes |
@@ -170,7 +172,7 @@ One PRD per milestone, and one more for Node management.
 ## Testing
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [strategy.md](testing/strategy.md) | The test pyramid, naming, CI gates, what is deliberately not tested |
 | [failure-scenarios.md](testing/failure-scenarios.md) | **SCEN-001…117** - the executable scenario catalogue and its invariant coverage matrix |
 | [simulator-strategy.md](testing/simulator-strategy.md) | Physical model, fault catalogue, the permissiveness rule |
@@ -181,13 +183,13 @@ One PRD per milestone, and one more for Node management.
 ## Firmware
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [firmware/README.md](../firmware/README.md) | Building, flashing, provisioning, and board profiles. The safety suite in `firmware/node-app` runs with no board, no ESP-IDF, and no nightly toolchain |
 
 ## Hardware
 
 | Document | Contents |
-|---|---|
+| --- | --- |
 | [inventory.md](hardware/inventory.md) | **Source of truth** for owned, ordered and planned hardware and its integration and verification status |
 | [cheap-cameras-and-gpio-expanders.md](hardware/cheap-cameras-and-gpio-expanders.md) | Investigation: cameras under EUR 15, licence-clean OV2640 tables, I2C GPIO expanders for non-safety parts, image size, the Windows test executable |
 | [esp32-s3-universal-node.md](hardware/esp32-s3-universal-node.md) | ESP32-S3 boards (XIAO S3, XIAO S3 Sense, DFR0975): pins, resources, power, example configurations. Documentation-derived |
@@ -211,7 +213,7 @@ the board is a compile-time profile.
 acceptance criteria, and verification commands.
 
 | Milestone | Issues | Subject |
-|---|---|---|
+| --- | --- | --- |
 | [M0](issues/M0/) | 13 | Foundation and engineering baseline |
 | [M1](issues/M1/) | 19 | Domain model and MQTT protocol |
 | [M2](issues/M2/) | 19 | Node simulator |
@@ -254,7 +256,7 @@ is why the command above is `-p rhizo-docscheck` rather than a `--manifest-path`
 ## Conventions
 
 | Kind | Form | Example |
-|---|---|---|
+| --- | --- | --- |
 | Milestone | `M<n>` | `M6` |
 | Issue | `M<n>-NNN` | `M6-009` |
 | ADR | `ADR-NNN` | `ADR-006` |

@@ -188,7 +188,7 @@ accepted.
 | Plant catalog and plant page | M12-017, M12-004 in part | Done 2026-12-22. The review of every starting value before saving stays open |
 | Licences of pictures, fonts and drawings | [docs/licensing](docs/licensing/README.md) | Done 2026-12-22. The owner still has to check the logo for trademarks |
 | Command states, change log | M13-024 | Done 2026-12-22, without accounts |
-| Restart, diagnostics, scan | M13-023 | Diagnostics and log level done 2026-12-24 (`commands/manage`); restart and scan any time after M14-016, with a minimum time between restarts |
+| Restart, diagnostics, scan | M13-023 | Diagnostics, log level and restart done 2026-12-24 (`commands/manage`, at least 2 minutes between restarts), on the ESP32-C3; scan any time after M14-016 |
 | Every lost connection is noticed | M13-031 | Done 2026-12-22 in the Hub |
 | Switch a Component off for a while | M13-032 | Done 2026-12-23 for sensors |
 | Own plants, photos, hardware, arrangement, Node setup | [M13-033](docs/issues/M13/033-own-plants-hardware-and-node-setup.md), [PRD 132](docs/prd/132-owner-added-plants-and-hardware.md) | Done 2026-12-23, with monitoring peripherals through the Hub on the ESP32-C3 and plant photos synced to the Cloud. The local bench runs its own Cloud ([local development](docs/testing/local-development.md#the-local-bench-with-its-cloud)) |

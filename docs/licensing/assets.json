@@ -742,10 +742,10 @@
       "license": "LicenseRef-Rhizo-Edge-Proprietary",
       "author": "Rhizo Edge",
       "path": "docs/assets/prototype/history.png",
-      "sha256": "7457537ee5bcd2c32b520c984e21f3f499df824d63ea942ef2d7ee46760471b3",
+      "sha256": "dc1200fae35dd7d6d37ff6dabc09f49f34d6078825ba6cb2f7c0a77e8bd87c50",
       "verification": {
         "status": "verified",
-        "date": "2026-12-22",
+        "date": "2026-12-24",
         "basis": "Screenshot of our own program."
       }
     },
@@ -757,10 +757,25 @@
       "license": "LicenseRef-Rhizo-Edge-Proprietary",
       "author": "Rhizo Edge",
       "path": "docs/assets/prototype/readings.png",
-      "sha256": "0367e10d40e7a262c95ffe7152ccf7be9b863745235d978f9edb8443793fcb6e",
+      "sha256": "300345c43582019ccb794b1fa6c58cb8974094c9e784e2fa2145b52bd842cc08",
       "verification": {
         "status": "verified",
-        "date": "2026-12-22",
+        "date": "2026-12-24",
+        "basis": "Screenshot of our own program."
+      }
+    },
+    {
+      "id": "screenshot-firmware",
+      "kind": "screenshot",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/firmware.png",
+      "sha256": "c73066b4fba4a348343ca85b40185221d7e57c84a35418dc3d12568f7a9658a5",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-24",
         "basis": "Screenshot of our own program."
       }
     },
