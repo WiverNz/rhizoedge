@@ -48,6 +48,11 @@ pub enum MeasurementKind {
     /** The rain gauge's own working time, minutes, a 16-bit counter that
     restarts with the gauge. Tells a gauge restart from rain (§5.16). */
     RainGaugeUptime,
+    /** Voltage of the USB Power Delivery contract a PD sink reports, volts:
+    what was agreed, not what was measured. Telemetry only (ADR-018 §7). */
+    PdVoltage,
+    /** Current limit of that contract, amperes. Telemetry only. */
+    PdCurrent,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -81,6 +86,8 @@ impl MeasurementKind {
             Self::RainfallTotal => "rainfall_total",
             Self::RainTips => "rain_tips",
             Self::RainGaugeUptime => "rain_gauge_uptime",
+            Self::PdVoltage => "pd_voltage",
+            Self::PdCurrent => "pd_current",
             Self::Unknown(v) => v,
         }
     }
@@ -124,6 +131,9 @@ impl MeasurementKind {
             Self::RainfallTotal => Some(KindSpec::scalar(Unit::Millimetre, 0.0, 429_497.0)),
             Self::RainTips => Some(KindSpec::scalar(Unit::Count, 0.0, 4_294_967_295.0)),
             Self::RainGaugeUptime => Some(KindSpec::scalar(Unit::Minute, 0.0, 65_535.0)),
+            // HUSB238: fixed PDOs 5-20 V, contract current 0.5-5 A.
+            Self::PdVoltage => Some(KindSpec::scalar(Unit::Volt, 0.0, 20.0)),
+            Self::PdCurrent => Some(KindSpec::scalar(Unit::Ampere, 0.0, 5.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -179,6 +189,8 @@ impl MeasurementKind {
                 | Self::LoadVoltage
                 | Self::LoadCurrent
                 | Self::LoadPower
+                | Self::PdVoltage
+                | Self::PdCurrent
         )
     }
 }
@@ -208,6 +220,8 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "rainfall_total" => Self::RainfallTotal,
             "rain_tips" => Self::RainTips,
             "rain_gauge_uptime" => Self::RainGaugeUptime,
+            "pd_voltage" => Self::PdVoltage,
+            "pd_current" => Self::PdCurrent,
             _ => Self::Unknown(s),
         })
     }
@@ -523,6 +537,8 @@ mod tests {
             ("load_current", "ampere", 0.78),
             ("load_power", "watt", 18.7),
             ("light_output", "percent", 60.0),
+            ("pd_voltage", "volt", 15.0),
+            ("pd_current", "ampere", 3.0),
         ] {
             let raw = alloc::format!(
                 r#"{{"kind":"{kind}","value":{value},"unit":"{unit}","quality":"ok"}}"#

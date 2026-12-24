@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Power · battery and solar Sense Node (planned)",
+    "ru": "Питание · узел Sense от аккумулятора и солнца (план)"
+  },
+  "verification": {
+    "en": "Blocked · no cell · not verified",
+    "ru": "Заблокировано · нет аккумулятора · не проверено"
+  },
+  "description": {
+    "en": "Sense profile only: panel → bq25185 → 1S cell, LOAD → TPS63070 5 V → Node. No pump on this supply. ADR-018, ADR-032.",
+    "ru": "Только профиль Sense: панель → bq25185 → аккумулятор 1S, LOAD → TPS63070 5 В → узел. Насос от этого питания не работает. ADR-018, ADR-032."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "pv",
+      "type": "solar",
+      "x": 0,
+      "y": 40,
+      "label": {
+        "en": "Voltaic P126 6 V / 2 W",
+        "ru": "Voltaic P126 6 В / 2 Вт"
+      },
+      "description": {
+        "en": "POWER-05 (owned). About 8.5 V open circuit. 3.5 × 1.1 mm plug: no adapter to the charger in the inventory.",
+        "ru": "POWER-05 (есть). Около 8,5 В холостого хода. Штекер 3,5 × 1,1 мм: переходника на зарядное в инвентаре нет."
+      }
+    },
+    {
+      "id": "chg",
+      "type": "bq25185",
+      "x": 500,
+      "y": 0,
+      "label": {
+        "en": "bq25185 charger",
+        "ru": "Зарядное bq25185"
+      },
+      "description": {
+        "en": "POWER-01 (owned). LOAD is 3.0-4.5 V, not regulated. Not MPPT. Charge current and voltage settings to verify.",
+        "ru": "POWER-01 (есть). LOAD 3,0-4,5 В, не стабилизирован. Не MPPT. Ток и напряжение заряда проверить."
+      }
+    },
+    {
+      "id": "cell",
+      "type": "unknown",
+      "x": 500,
+      "y": 520,
+      "label": {
+        "en": "1S cell · NOT IN INVENTORY · BLOCKED",
+        "ru": "Аккумулятор 1S · НЕТ В ИНВЕНТАРЕ · ЗАБЛОКИРОВАНО"
+      },
+      "description": {
+        "en": "No battery purchase or charging test is approved. Chosen with the charger's chemistry and protection.",
+        "ru": "Покупка аккумулятора и проверки заряда не согласованы. Выбирается под химию и защиту зарядного."
+      },
+      "part": "Protected 1S Li-ion/LiPo cell, chemistry and capacity to be chosen",
+      "ports": [
+        "+",
+        "−"
+      ]
+    },
+    {
+      "id": "tps",
+      "type": "tps63070",
+      "x": 1000,
+      "y": 0,
+      "label": {
+        "en": "TPS63070 · 5 V",
+        "ru": "TPS63070 · 5 В"
+      }
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 1500,
+      "y": 0,
+      "label": {
+        "en": "Sense Node (ESP32-C3 #2 or C6)",
+        "ru": "Узел Sense (ESP32-C3 №2 или C6)"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "pv1",
+      "kind": "circuit",
+      "from": "pv:+",
+      "to": "chg:DCIN",
+      "color": "#d62728",
+      "label": {
+        "en": "Panel + → DCIN (adapter missing)",
+        "ru": "+ панели → DCIN (нет переходника)"
+      }
+    },
+    {
+      "id": "pv2",
+      "kind": "circuit",
+      "from": "pv:-",
+      "to": "chg:GND",
+      "color": "#111111",
+      "label": {
+        "en": "Panel − → GND",
+        "ru": "− панели → GND"
+      }
+    },
+    {
+      "id": "b1",
+      "kind": "circuit",
+      "from": "cell:+",
+      "to": "chg:BATT",
+      "color": "#d62728",
+      "label": {
+        "en": "Cell + → BATT",
+        "ru": "+ аккумулятора → BATT"
+      }
+    },
+    {
+      "id": "b2",
+      "kind": "circuit",
+      "from": "cell:−",
+      "to": "chg:BATT-",
+      "color": "#111111",
+      "label": {
+        "en": "Cell − → BATT−",
+        "ru": "− аккумулятора → BATT−"
+      }
+    },
+    {
+      "id": "o1",
+      "kind": "circuit",
+      "from": "chg:LOAD",
+      "to": "tps:IN",
+      "color": "#d62728",
+      "label": {
+        "en": "LOAD (3.0-4.5 V) → TPS63070 IN",
+        "ru": "LOAD (3,0-4,5 В) → TPS63070 IN"
+      }
+    },
+    {
+      "id": "o2",
+      "kind": "circuit",
+      "from": "chg:LOAD-",
+      "to": "tps:GND",
+      "color": "#111111",
+      "label": {
+        "en": "LOAD− → GND",
+        "ru": "LOAD− → GND"
+      }
+    },
+    {
+      "id": "o3",
+      "kind": "circuit",
+      "from": "tps:OUT",
+      "to": "esp:J1.13",
+      "color": "#d62728",
+      "label": {
+        "en": "5 V → 5V (J1.13), USB unplugged",
+        "ru": "5 В → 5V (J1.13), USB отключён"
+      }
+    },
+    {
+      "id": "o4",
+      "kind": "circuit",
+      "from": "tps:GND2",
+      "to": "esp:J1.15",
+      "color": "#111111",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "S0 · Blocked: no cell",
+        "ru": "S0 · Заблокировано: нет аккумулятора"
+      },
+      "instruction": {
+        "en": "Nothing to build until a cell is chosen and its purchase approved. The energy model (Wh/day) is estimated from the Sense Node's measured currents first.",
+        "ru": "Собирать нечего, пока не выбран аккумулятор и не согласована покупка. Сначала энергомодель (Вт·ч/сутки) по измеренным токам узла Sense."
+      },
+      "expected": {
+        "en": "A measured idle, sampling and Wi-Fi current of the Sense Node (INA260 on the logic bench).",
+        "ru": "Измеренные токи узла Sense в простое, при опросе и с Wi-Fi (INA260 на стенде логики)."
+      },
+      "stop": {
+        "en": "Do not connect a cell or the panel to anything yet.",
+        "ru": "Пока ничего не подключать к аккумулятору и панели."
+      },
+      "power": "off",
+      "leads": [],
+      "completed": false
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Planned configuration. Nothing here is connected or verified. Ordered parts are not received.",
+      "ru": "Планируемая конфигурация. Ничего не подключено и не проверено. Заказанные детали не получены."
+    },
+    {
+      "en": "Separate bench with board #2. Board #1 and its SEN0601 telemetry stay as they are.",
+      "ru": "Отдельный стенд с платой №2. Плата №1 и её телеметрия SEN0601 остаются как есть."
+    },
+    {
+      "en": "Measure every converter and trigger output with no load before it feeds anything.",
+      "ru": "Каждый выход преобразователя и триггера измерять без нагрузки, прежде чем что-то к нему подключать."
+    },
+    {
+      "en": "The 2 W panel and the bq25185 are not a pump supply.",
+      "ru": "Панель 2 Вт и bq25185 не являются питанием для насоса."
+    },
+    {
+      "en": "Battery voltage is telemetry, never a watering permission (ADR-018 §7).",
+      "ru": "Напряжение аккумулятора — телеметрия, никогда не разрешение на полив (ADR-018 §7)."
+    }
+  ],
+  "requiredNets": [],
+  "createdAt": "2026-12-24T20:15:15.000Z",
+  "updatedAt": "2026-12-24T20:15:15.000Z"
+}

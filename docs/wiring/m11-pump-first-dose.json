@@ -6,8 +6,8 @@
     "ru": "M11 · первая работа насоса DFR0523 под наблюдением"
   },
   "verification": {
-    "en": "New parts not connected · not verified",
-    "ru": "Новые компоненты не подключены · не проверено"
+    "en": "Planned DFR0457 wiring · nothing new connected or verified",
+    "ru": "План с DFR0457 · ничего нового не подключено и не проверено"
   },
   "description": {
     "en": "Permanent M11 guide. Starts from the canonical bench state of 2026-12-20 (unchanged). New parts are drawn without wires until the owner confirms each connection. Source of truth for the M11 assembly.",
@@ -241,8 +241,8 @@
         "ru": "DFR0523 насос + драйвер · НЕ ПОДКЛЮЧЁН"
       },
       "description": {
-        "en": "ACT-01. Driver sits on the motor terminals (DFRobot wiki pictures). Connector, cable and labels on the owned unit not yet seen. Behaviour without pulses unknown.",
-        "ru": "ACT-01. Драйвер сидит на выводах мотора (фото DFRobot wiki). Разъём, кабель и надписи на имеющемся экземпляре ещё не видены. Поведение без импульсов неизвестно."
+        "en": "ACT-01. Owner reports (2026-12-24 photos): driver board V1.0 on motor NKP-DE-B08D (6 V), Gravity connector D / + / -, supplied green/red/black harness. Harness colour to pin mapping and harness rating not verified. Behaviour without pulses unknown; with the DFR0457 the driver has no supply outside a dose.",
+        "ru": "ACT-01. Со слов владельца (фото 2026-12-24): плата драйвера V1.0 на моторе NKP-DE-B08D (6 В), разъём Gravity D / + / -, в комплекте жгут зелёный/красный/чёрный. Соответствие цветов и выводов и допустимый ток жгута не проверены. Поведение без импульсов неизвестно; с DFR0457 вне дозы у драйвера нет питания."
       }
     },
     {
@@ -255,8 +255,8 @@
         "ru": "GlobTek 5,95 В · питание насоса · НЕ В СЕТИ"
       },
       "description": {
-        "en": "POWER-03. Plug 5.5 × 2.5 mm per catalog; polarity, voltage and a mating socket not verified. Mating socket with screw terminals and 2.5 A wire: not in stock per signal-loss plan.",
-        "ru": "POWER-03. Штекер 5,5 × 2,5 мм по каталогу; полярность, напряжение и ответная часть не проверены. Гнезда с винтовыми клеммами и провода на 2,5 А, по плану signal-loss, нет в наличии."
+        "en": "POWER-03. Label (owner-reported): 5.95 V / 3 A / 18 W, centre positive; plug expected 5.5 × 2.5 × 11 mm. Voltage and polarity not yet measured. Mates with the Tensility 10-03671 pigtail (ordered).",
+        "ru": "POWER-03. Этикетка (со слов владельца): 5,95 В / 3 А / 18 Вт, центр плюс; штекер ожидается 5,5 × 2,5 × 11 мм. Напряжение и полярность ещё не измерены. Ответная часть: пигтейл Tensility 10-03671 (заказан)."
       }
     },
     {
@@ -297,8 +297,8 @@
         "ru": "Seeed 12 В · только датчик протечки · НЕ В СЕТИ"
       },
       "description": {
-        "en": "POWER-04. Never to DFR0523, ESP32 or any GPIO. Plug 5.5 × 2.1 mm per catalog; polarity and mating socket not verified.",
-        "ru": "POWER-04. Никогда не к DFR0523, ESP32 или GPIO. Штекер 5,5 × 2,1 мм по каталогу; полярность и ответная часть не проверены."
+        "en": "POWER-04. Label (owner-reported): 110061506 / ASSA67E-120200, 12 V / 2 A, centre positive, plug expected 5.5 × 2.1 mm. Mating socket: Delock 65421 screw-terminal socket, ordered at Reichelt, not received. Never to DFR0523, ESP32 or a GPIO.",
+        "ru": "POWER-04. Этикетка (со слов владельца): 110061506 / ASSA67E-120200, 12 В / 2 А, центр плюс, штекер ожидается 5,5 × 2,1 мм. Ответная часть: гнездо Delock 65421 под винт, заказано в Reichelt, не получено. Никогда к DFR0523, ESP32 или GPIO."
       }
     },
     {
@@ -309,6 +309,118 @@
       "label": {
         "en": "PeakTech P 4390 · not connected",
         "ru": "PeakTech P 4390 · не подключён"
+      }
+    },
+    {
+      "id": "sw",
+      "type": "dfr0457",
+      "x": 1400,
+      "y": 1180,
+      "label": {
+        "en": "DFR0457 · pump supply switch · NOT CONNECTED",
+        "ru": "DFR0457 · ключ питания насоса · НЕ ПОДКЛЮЧЁН"
+      },
+      "description": {
+        "en": "ACT-02 (owned). V1.0 schematic: high-side P-MOSFET, gate pulled to VIN by R3 33 kΩ, EL357N optocoupler pulls it on through R2 3.3 kΩ; control input 470 Ω to the opto LED plus 2 kΩ indicator LED, no pull-down of its own. The opto transistor returns to the power GND terminal: that terminal must be wired. Off-state on this unit not yet measured. Same MCU as the pulses: not an independent stop.",
+        "ru": "ACT-02 (есть). Схема V1.0: P-MOSFET на плюсе, затвор подтянут к VIN через R3 33 кОм, оптопара EL357N открывает его через R2 3,3 кОм; вход управления: 470 Ом на светодиод оптопары и индикатор через 2 кОм, своей подтяжки к земле нет. Транзистор оптопары возвращается на силовую клемму GND: её обязательно подключить. Выключенное состояние на этом экземпляре ещё не измерено. Тот же MCU, что и импульсы: не независимая защита."
+      }
+    },
+    {
+      "id": "fuse",
+      "type": "fuse",
+      "x": 1700,
+      "y": 1180,
+      "label": {
+        "en": "IMAXX H7120 + FK1 3 A · ORDERED",
+        "ru": "IMAXX H7120 + FK1 3 А · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "ORDER-37/38. Drawn with the generic 5 × 20 mm holder. Protects the wiring against a short; it does not stop a pump that keeps running.",
+        "ru": "ORDER-37/38. Нарисован общий держатель 5 × 20 мм. Защищает провода от КЗ; насос, который продолжает работать, он не остановит."
+      }
+    },
+    {
+      "id": "wagoG",
+      "type": "leverSplice",
+      "x": 1950,
+      "y": 1180,
+      "label": {
+        "en": "WAGO 221-413 · pump return · ORDERED",
+        "ru": "WAGO 221-413 · минус насоса · ЗАКАЗАН"
+      }
+    },
+    {
+      "id": "wagoR",
+      "type": "leverSplice",
+      "x": 1950,
+      "y": 1380,
+      "label": {
+        "en": "WAGO 221-413 · signal reference · ORDERED",
+        "ru": "WAGO 221-413 · опорная земля сигнала · ЗАКАЗАН"
+      }
+    },
+    {
+      "id": "RD",
+      "type": "resistor",
+      "x": 540,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 1000,
+      "mount": "board",
+      "leadHoles": [
+        "i35",
+        "i40"
+      ],
+      "label": {
+        "en": "RD · 1 kΩ in D (candidate)",
+        "ru": "RD · 1 кОм в линии D (кандидат)"
+      },
+      "description": {
+        "en": "Candidate limit for back-powering the unpowered driver through D. Not proven: step C2 measures it.",
+        "ru": "Кандидат для ограничения обратного питания обесточенного драйвера через D. Не доказано: проверяется в шаге C2."
+      }
+    },
+    {
+      "id": "RG",
+      "type": "resistor",
+      "x": 900,
+      "y": 506,
+      "rotation": 270,
+      "ohms": 10000,
+      "mount": "board",
+      "leadHoles": [
+        "g60",
+        "g62"
+      ],
+      "label": {
+        "en": "RG · 10 kΩ GPIO4 pull-down",
+        "ru": "RG · 10 кОм подтяжка GPIO4 к земле"
+      },
+      "description": {
+        "en": "Required: the DFR0457 has no pull-down, and GPIO4 floats from reset until the firmware drives it.",
+        "ru": "Обязательна: у DFR0457 нет подтяжки, а GPIO4 висит в воздухе от сброса до того, как прошивка начнёт им управлять."
+      }
+    },
+    {
+      "id": "P3",
+      "type": "probe",
+      "x": 1040,
+      "y": 880,
+      "ratio": 10,
+      "label": {
+        "en": "CH3 · GPIO4 enable (if a third probe exists)",
+        "ru": "CH3 · разрешение GPIO4 (если есть третий щуп)"
+      }
+    },
+    {
+      "id": "P4",
+      "type": "probe",
+      "x": 1200,
+      "y": 880,
+      "ratio": 10,
+      "label": {
+        "en": "CH4 · driver + (if a fourth probe exists)",
+        "ru": "CH4 · + драйвера (если есть четвёртый щуп)"
       }
     }
   ],
@@ -873,6 +985,259 @@
         "ru": "Синий · B → B RS485"
       },
       "evidence": "observed"
+    },
+    {
+      "id": "m11-pos-fuse",
+      "kind": "circuit",
+      "from": "psu595:+",
+      "to": "fuse:1",
+      "color": "#d62728",
+      "label": {
+        "en": "+ (plug centre) via the Tensility 10-03671 pigtail lead → fuse",
+        "ru": "+ (центр штекера) через провод пигтейла Tensility 10-03671 → предохранитель"
+      }
+    },
+    {
+      "id": "m11-fuse-vin",
+      "kind": "circuit",
+      "from": "fuse:2",
+      "to": "sw:VIN",
+      "color": "#d62728",
+      "label": {
+        "en": "Fuse → DFR0457 VIN, 0.5 mm²",
+        "ru": "Предохранитель → DFR0457 VIN, 0,5 мм²"
+      }
+    },
+    {
+      "id": "m11-vout-pump",
+      "kind": "circuit",
+      "from": "sw:VOUT",
+      "to": "pump:+",
+      "color": "#d62728",
+      "label": {
+        "en": "DFR0457 VOUT → DFR0523 + (red harness wire, to confirm)",
+        "ru": "DFR0457 VOUT → DFR0523 + (красный провод жгута, уточнить)"
+      }
+    },
+    {
+      "id": "m11-neg",
+      "kind": "circuit",
+      "from": "psu595:-",
+      "to": "wagoG:1",
+      "color": "#111111",
+      "label": {
+        "en": "− (plug sleeve) via the pigtail lead → WAGO",
+        "ru": "− (гильза штекера) через провод пигтейла → WAGO"
+      }
+    },
+    {
+      "id": "m11-pump-neg",
+      "kind": "circuit",
+      "from": "pump:-",
+      "to": "wagoG:2",
+      "color": "#111111",
+      "label": {
+        "en": "DFR0523 − (black harness wire, to confirm) → WAGO",
+        "ru": "DFR0523 − (чёрный провод жгута, уточнить) → WAGO"
+      }
+    },
+    {
+      "id": "m11-link",
+      "kind": "circuit",
+      "from": "wagoG:3",
+      "to": "wagoR:1",
+      "color": "#111111",
+      "label": {
+        "en": "WAGO link, 0.5 mm² (motor current stays on the first WAGO)",
+        "ru": "Перемычка WAGO, 0,5 мм² (ток мотора остаётся на первом WAGO)"
+      }
+    },
+    {
+      "id": "m11-sw-gnd",
+      "kind": "circuit",
+      "from": "wagoR:2",
+      "to": "sw:GND",
+      "color": "#111111",
+      "label": {
+        "en": "DFR0457 power GND: needed for the opto to switch it on",
+        "ru": "Силовой GND DFR0457: без него оптопара его не включит"
+      }
+    },
+    {
+      "id": "m11-ref",
+      "kind": "circuit",
+      "from": "board:j30",
+      "to": "wagoR:3",
+      "color": "#1f4e9e",
+      "label": {
+        "en": "ESP32 GND (strip 30) → signal reference, thin wire, no motor current",
+        "ru": "GND ESP32 (полоса 30) → опорная земля сигнала, тонкий провод, без тока мотора"
+      }
+    },
+    {
+      "id": "m11-d",
+      "kind": "circuit",
+      "from": "board:j40",
+      "to": "pump:D",
+      "color": "#2ca02c",
+      "label": {
+        "en": "D (green harness wire, to confirm) from RD",
+        "ru": "D (зелёный провод жгута, уточнить) от RD"
+      }
+    },
+    {
+      "id": "m11-gpio4",
+      "kind": "circuit",
+      "from": "board:j54",
+      "to": "board:f60",
+      "color": "#ff7f0e",
+      "label": {
+        "en": "GPIO4 (j54, the only free hole of strip 54) → strip 60",
+        "ru": "GPIO4 (j54, единственное свободное отверстие полосы 54) → полоса 60"
+      }
+    },
+    {
+      "id": "m11-gnd62",
+      "kind": "circuit",
+      "from": "board:j55",
+      "to": "board:f62",
+      "color": "#111111",
+      "label": {
+        "en": "GND (j55, J3 pin 12) → strip 62",
+        "ru": "GND (j55, вывод 12 J3) → полоса 62"
+      }
+    },
+    {
+      "id": "m11-en",
+      "kind": "circuit",
+      "from": "board:j60",
+      "to": "sw:control",
+      "color": "#ff7f0e",
+      "label": {
+        "en": "Strip 60 (GPIO4) → DFR0457 control",
+        "ru": "Полоса 60 (GPIO4) → управление DFR0457"
+      }
+    },
+    {
+      "id": "m11-en-gnd",
+      "kind": "circuit",
+      "from": "board:j62",
+      "to": "sw:signalGND",
+      "color": "#111111",
+      "label": {
+        "en": "Strip 62 (GND) → DFR0457 control GND",
+        "ru": "Полоса 62 (GND) → GND управления DFR0457"
+      }
+    },
+    {
+      "id": "m11-ch4",
+      "kind": "lead",
+      "from": "sw:VOUT",
+      "to": "P4:tip",
+      "color": "#9467bd",
+      "label": {
+        "en": "CH4 tip → driver + (DFR0457 VOUT)",
+        "ru": "Щуп CH4 → + драйвера (VOUT DFR0457)"
+      }
+    },
+    {
+      "id": "m11-ch4-gnd",
+      "kind": "lead",
+      "from": "P4:clip",
+      "to": "black-free:test",
+      "color": "#111111",
+      "label": {
+        "en": "CH4 clip → shared GND",
+        "ru": "Земля CH4 → общая GND"
+      }
+    },
+    {
+      "id": "m11-ch4-bnc",
+      "kind": "lead",
+      "from": "rigol:CH4",
+      "to": "P4:BNC",
+      "color": "#555555",
+      "label": {
+        "en": "RIGOL CH4",
+        "ru": "RIGOL CH4"
+      }
+    },
+    {
+      "id": "m11-ch3",
+      "kind": "lead",
+      "from": "board:i60",
+      "to": "P3:tip",
+      "color": "#8c564b",
+      "label": {
+        "en": "CH3 tip → GPIO4 (i60)",
+        "ru": "Щуп CH3 → GPIO4 (i60)"
+      }
+    },
+    {
+      "id": "m11-ch3-gnd",
+      "kind": "lead",
+      "from": "P3:clip",
+      "to": "black-free:test",
+      "color": "#111111",
+      "label": {
+        "en": "CH3 clip → shared GND",
+        "ru": "Земля CH3 → общая GND"
+      }
+    },
+    {
+      "id": "m11-ch3-bnc",
+      "kind": "lead",
+      "from": "rigol:CH3",
+      "to": "P3:BNC",
+      "color": "#555555",
+      "label": {
+        "en": "RIGOL CH3",
+        "ru": "RIGOL CH3"
+      }
+    },
+    {
+      "id": "m11-dmm-red",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "psu595:+",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → pigtail lead thought to be +",
+        "ru": "Красный щуп → провод пигтейла, который считаем +"
+      }
+    },
+    {
+      "id": "m11-dmm-black",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "psu595:-",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → the other pigtail lead",
+        "ru": "Чёрный щуп → другой провод пигтейла"
+      }
+    },
+    {
+      "id": "m11-dmm-vout",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "sw:VOUT",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → DFR0457 VOUT",
+        "ru": "Красный щуп → DFR0457 VOUT"
+      }
+    },
+    {
+      "id": "m11-dmm-gnd",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "wagoG:3",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → pump return",
+        "ru": "Чёрный щуп → минус насоса"
+      }
     }
   ],
   "steps": [
@@ -1102,24 +1467,32 @@
     },
     {
       "title": {
-        "en": "B1 · GlobTek voltage and polarity (planned)",
-        "ru": "B1 · Напряжение и полярность GlobTek (план)"
+        "en": "B1 · GlobTek voltage and polarity at the pigtail",
+        "ru": "B1 · Напряжение и полярность GlobTek на пигтейле"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Pigtail ends apart, nothing else connected. Plug the GlobTek into the pigtail, then into the mains. DMM DC V: red on the lead you think is +, black on the other.",
+        "ru": "Концы пигтейла разведены, больше ничего не подключено. Вставьте штекер GlobTek в пигтейл, затем адаптер в сеть. Мультиметр DC V: красный на провод, который считаем +, чёрный на другой."
       },
       "expected": {
-        "en": "Unloaded voltage within 5-6 V, centre positive.",
-        "ru": "Напряжение без нагрузки в пределах 5-6 В, центр плюс."
+        "en": "+5.6…+6.0 V unloaded (label 5.95 V). The sign tells which lead is the centre.",
+        "ru": "+5,6…+6,0 В без нагрузки (по этикетке 5,95 В). Знак показывает, какой провод от центра."
       },
       "stop": {
-        "en": "Outside 5-6 V or centre negative: unplug, stop.",
-        "ru": "Вне 5-6 В или центр минус: вынуть из розетки, стоп."
+        "en": "Above 6.0 V or no reading: unplug from the mains, stop.",
+        "ru": "Выше 6,0 В или нет показаний: выньте из сети, стоп."
       },
       "power": "on",
-      "leads": [],
-      "completed": false
+      "leads": [
+        "m11-dmm-red",
+        "m11-dmm-black"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 5.6,
+      "max": 6.0,
+      "unit": "V"
     },
     {
       "title": {
@@ -1186,23 +1559,134 @@
     },
     {
       "title": {
-        "en": "C1 · Driver control wiring, motor supply off (planned)",
-        "ru": "C1 · Управление драйвером, питание мотора отключено (план)"
+        "en": "B5 · DFR0457 off-state without a load",
+        "ru": "B5 · Выключенное состояние DFR0457 без нагрузки"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Mains off. Pigtail + → fuse → DFR0457 VIN, − → WAGO → DFR0457 GND. VOUT and the control connector stay empty. Mains on. DMM: VOUT against the WAGO.",
+        "ru": "Адаптер вне сети. + пигтейла → предохранитель → VIN DFR0457, − → WAGO → GND DFR0457. VOUT и разъём управления пустые. Включите адаптер. Мультиметр: VOUT относительно WAGO."
       },
       "expected": {
-        "en": "Stop pulses ~1500 µs at the driver input on CH1.",
-        "ru": "Стоп-импульсы ~1500 мкс на входе драйвера на CH1."
+        "en": "Below 0.2 V with the control input open; the board LED is dark.",
+        "ru": "Ниже 0,2 В при открытом входе управления; светодиод на плате не горит."
       },
       "stop": {
-        "en": "Any forward-width pulse: stop.",
-        "ru": "Любой импульс ширины «вперёд»: стоп."
+        "en": "VOUT near VIN with nothing on the control: unplug, stop. The part cannot be the pump stop.",
+        "ru": "VOUT около VIN без сигнала управления: выньте из сети, стоп. Эта плата не может быть отключением насоса."
+      },
+      "power": "on",
+      "leads": [
+        "m11-dmm-vout",
+        "m11-dmm-gnd"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 0,
+      "max": 0.2,
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "C0 · Firmware with the pump switch (separate approval)",
+        "ru": "C0 · Прошивка с ключом насоса (отдельное согласие)"
+      },
+      "instruction": {
+        "en": "Needs the owner's explicit go-ahead: flash the image with M11-019 to board #1, then over serial `provision pump-switch dfr0457`, `provision commit`. Light 2 is then unavailable. Not done yet.",
+        "ru": "Нужно явное согласие владельца: прошить плату №1 сборкой с M11-019, затем по serial `provision pump-switch dfr0457`, `provision commit`. Свет 2 после этого недоступен. Пока не выполнено."
+      },
+      "expected": {
+        "en": "Boot log: `pump supply switch on GPIO 4 (active high), off`. The Hub shows the pump supply as switched.",
+        "ru": "В логе загрузки: `pump supply switch on GPIO 4 (active high), off`. Hub показывает питание насоса как отключаемое."
+      },
+      "stop": {
+        "en": "Any other boot log line about the pump switch, or the pump reported faulted: stop.",
+        "ru": "Другая строка о ключе в логе загрузки или насос в состоянии fault: стоп."
       },
       "power": "on",
       "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "C1 · Control wiring, adapter unplugged",
+        "ru": "C1 · Провода управления, адаптер вне сети"
+      },
+      "instruction": {
+        "en": "GlobTek out of the mains. RD 1 kΩ i35-i40, RG 10 kΩ g60-g62. Wires: j54 → f60 (GPIO4), j55 → f62 (GND), j60 → DFR0457 control, j62 → its control GND, j40 → DFR0523 D, j30 → WAGO reference, WAGO reference → DFR0457 GND, DFR0457 VOUT → DFR0523 +, DFR0523 − → pump WAGO.",
+        "ru": "GlobTek вне сети. RD 1 кОм i35-i40, RG 10 кОм g60-g62. Провода: j54 → f60 (GPIO4), j55 → f62 (GND), j60 → управление DFR0457, j62 → его GND управления, j40 → D DFR0523, j30 → опорный WAGO, опорный WAGO → GND DFR0457, VOUT DFR0457 → + DFR0523, − DFR0523 → WAGO насоса."
+      },
+      "expected": {
+        "en": "No motor current through the breadboard: only D, the enable and the thin reference wire touch it.",
+        "ru": "Ток мотора не идёт через breadboard: к нему подходят только D, разрешение и тонкий опорный провод."
+      },
+      "stop": {
+        "en": "A harness colour does not match D / + / − on the connector: stop and send a photo.",
+        "ru": "Цвет провода жгута не совпадает с D / + / − на разъёме: стоп, пришлите фото."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "C2 · Back-powering through D, switch off",
+        "ru": "C2 · Обратное питание через D при выключенном ключе"
+      },
+      "instruction": {
+        "en": "Adapter in the mains, pump disarmed, stop pulses on D, DFR0457 off. DMM: DFR0523 + against the pump WAGO.",
+        "ru": "Адаптер в сети, насос не взведён, на D стоп-импульсы, DFR0457 выключен. Мультиметр: + DFR0523 относительно WAGO насоса."
+      },
+      "expected": {
+        "en": "Below 0.5 V. Note the value: it is the measured effect of RD.",
+        "ru": "Ниже 0,5 В. Запишите значение: это измеренный эффект RD."
+      },
+      "stop": {
+        "en": "Above 0.5 V or the motor twitches: unplug, stop.",
+        "ru": "Выше 0,5 В или мотор дёргается: выньте из сети, стоп."
+      },
+      "power": "on",
+      "leads": [
+        "m11-dmm-vout",
+        "m11-dmm-gnd"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 0,
+      "max": 0.5,
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "C3 · One EN reset on the scope: D, enable, driver +",
+        "ru": "C3 · Один сброс EN на осциллографе: D, разрешение, + драйвера"
+      },
+      "instruction": {
+        "en": "Tubes empty, no water. CH1 GPIO5 (existing h35), CH2 3V3 (existing a45), CH3 GPIO4 (i60), CH4 driver + (DFR0457 VOUT). With fewer probes: CH3 and CH4 first. Single trigger on CH1, 10 s record. Press EN once.",
+        "ru": "Трубки пустые, воды нет. CH1 GPIO5 (существующая h35), CH2 3V3 (существующая a45), CH3 GPIO4 (i60), CH4 + драйвера (VOUT DFR0457). Если щупов меньше, сначала CH3 и CH4. Однократный запуск по CH1, запись 10 с. Нажмите EN один раз."
+      },
+      "expected": {
+        "en": "CH3 and CH4 stay low through the reset and the boot. A truncated pulse on CH1 is harmless then: the driver has no supply.",
+        "ru": "CH3 и CH4 остаются низкими весь сброс и загрузку. Укороченный импульс на CH1 тогда безвреден: у драйвера нет питания."
+      },
+      "stop": {
+        "en": "CH3 or CH4 rises, or the motor moves: pull the GlobTek plug, stop.",
+        "ru": "CH3 или CH4 поднимается, или мотор шевелится: выдерните штекер GlobTek, стоп."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
       "completed": false
     },
     {
@@ -1211,8 +1695,8 @@
         "ru": "D1 · Первое включение, мотор без воды (план)"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Details are filled in after C3. Hand on the GlobTek plug during every run.",
+        "ru": "Детали после C3. Во время каждого запуска рука на штекере GlobTek."
       },
       "expected": {
         "en": "Motor stays still with stop pulses and with no pulses.",
@@ -1232,8 +1716,8 @@
         "ru": "E1 · Первая отмеренная доза в мерный стакан (план)"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Details are filled in after C3. Hand on the GlobTek plug during every run.",
+        "ru": "Детали после C3. Во время каждого запуска рука на штекере GlobTek."
       },
       "expected": {
         "en": "Measured volume and runtime; pump stops on command, limit and interlock.",
@@ -1286,17 +1770,25 @@
       "ru": "Никогда не подключать адаптер 12 В к DFR0523, ESP32 или GPIO. Ток насоса не через breadboard и не через Dupont-провода."
     },
     {
-      "en": "An EN reset can cut a stop pulse to 531-1339 µs (forward width). Driver behaviour without pulses is unknown. No water before that is tested.",
-      "ru": "Сброс EN может укоротить стоп-импульс до 531-1339 мкс (ширина «вперёд»). Поведение драйвера без импульсов неизвестно. Без этой проверки воды нет."
-    },
-    {
       "en": "Scope ground clips only on ESP32 GND; never on the isolated RS485 side.",
       "ru": "Зажимы земли осциллографа только на GND ESP32; никогда на изолированную сторону RS485."
+    },
+    {
+      "en": "An EN reset can cut a stop pulse to 531-1339 µs (forward width). With the DFR0457 off the driver has no supply then; C3 checks that. Without the switch: no water.",
+      "ru": "Сброс EN может укоротить стоп-импульс до 531-1339 мкс (ширина «вперёд»). При выключенном DFR0457 у драйвера в этот момент нет питания; это проверяет C3. Без ключа воды нет."
+    },
+    {
+      "en": "The DFR0457 is driven by the same ESP32: it is not an independent hardware watchdog. A firmware hang with GPIO4 high is limited only by the run guard.",
+      "ru": "DFR0457 управляется тем же ESP32: это не независимый аппаратный watchdog. Зависание прошивки с GPIO4 в высоком уровне ограничивает только программный run guard."
+    },
+    {
+      "en": "New wires in this guide are planned, not connected. Ordered parts (pigtail, fuse holder, WAGO, 0.5 mm² wire) are not received yet.",
+      "ru": "Новые провода в путеводителе запланированы, а не подключены. Заказанные детали (пигтейл, держатель предохранителя, WAGO, провод 0,5 мм²) ещё не получены."
     }
   ],
   "requiredNets": [],
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-23T22:37:47.000Z"
+  "updatedAt": "2026-12-24T20:12:15.000Z"
 }

@@ -1020,6 +1020,9 @@ fn PartView(node: String, id: String, ctx: Ctx) -> impl IntoView {
         if let Some(point) = &p.point {
             rows.push(("m_point", bounded(point).into_any()));
         }
+        if let Some(supply) = p.supply() {
+            rows.push(("h_supply", supply.into_any()));
+        }
         if p.class == "sensor" {
             rows.push(("calibration", calibration.into_any()));
             rows.push(("h_errors", p.errors.into_any()));

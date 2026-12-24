@@ -6,6 +6,9 @@
 
 **2026-12-20:** DFR0523 servo-pulse driver implemented. No motor has been powered.
 
+**2026-12-24:** the driver supply can be switched by a DFR0457 so that it is on only during a
+dose ([M11-019](019-switch-the-pump-driver-supply.md)); this contains the truncated pulse.
+
 **2026-12-22:** the stop pulse is measured, 1499 µs at 50 Hz. An EN reset inside a pulse cuts it to
 531-1339 µs, which reads as forward ([measurement](../../hardware/rigol-dho814.md#gpio5-pump-signal-no-pump-connected)).
 

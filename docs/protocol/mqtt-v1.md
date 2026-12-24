@@ -295,6 +295,8 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 | `load_power` | `watt` | scalar | 0.0 - 540.0 |
 | `tank_high` | `boolean` | boolean | - |
 | `light_output` | `percent` | scalar | 0.0 - 100.0 |
+| `pd_voltage` | `volt` | scalar | 0.0 - 20.0 |
+| `pd_current` | `ampere` | scalar | 0.0 - 5.0 |
 
 Rules:
 
@@ -304,7 +306,10 @@ Rules:
   before then reject the whole batch, so update the Hub with the Nodes).
 - `ppfd`, `illuminance` and `light_output` are never a policy's control
   measurement. `load_voltage`, `load_current` and `load_power` are advisory
-  power telemetry like `battery_voltage`. `tank_high` is reported only; the
+  power telemetry like `battery_voltage`. `pd_voltage` and `pd_current` are
+  the contract a USB Power Delivery sink reports (HUSB238): what the source
+  agreed to, not a measurement, and like all power telemetry never a policy
+  input. Without a PD contract the sample is `suspect`. `tank_high` is reported only; the
   pump's reservoir veto remains `tank_level` against `tank.min_percent`.
 - `ppfd` and `illuminance` are different quantities: PPFD counts photons in
   400-700 nm, lux is weighted for the human eye. Neither is converted into the
@@ -630,6 +635,7 @@ alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 | `pump_blocks` | Why the Node would refuse a dose now, as codes. Empty means no reason; absent means not reported. Informative: the Hub MUST NOT read an empty list as a permission |
 | `memory` | `min_free_heap_bytes` and `min_free_stack_bytes`, the least since the start |
 | `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
+| `actuators[].supply_switch` | Catalog key of a switch in the actuator's supply line that the Node turns on only while it runs, for example `dfr0457` (M11-019). Absent: the supply is always on. A claim of the operator, never a permission; driven by the same MCU, so not an independent stop |
 
 `evidence` is `detected` (the part gave its own identity), `responding`,
 `configured` (does not answer now) or `not_verifiable` (no return signal). A
@@ -1902,6 +1908,14 @@ as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
 control measurement (it never was meaningful for watering). *Compatibility:* a
 Hub built before this entry rejects a whole batch containing one of the new
 units, so the Hub must be updated before or with Nodes that send them.
+
+**2026-12-24 - pump supply switch and USB PD contract (M11-019, ADR-032).** Additive; no
+version bump.
+
+*Added:* `actuators[].supply_switch` in `node.status` (§5); the kinds `pd_voltage` and
+`pd_current` (§5.1). *Compatibility:* a Hub from before this entry ignores the field
+and stores the new kinds as unknown, advisory samples; a Node from before it sends
+neither.
 
 **2026-12-22 - local pump limits (M11-016).** No change on the wire; no version bump.
 

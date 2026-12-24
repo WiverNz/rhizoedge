@@ -332,6 +332,8 @@ provision ina260 <0x40..0x4f> <point>  # INA260 power monitor; `clear` removes i
 provision par <address>|off            # SEN0641 on the RS485 bus (9600 baud)
 provision light <1|2> on|off [dim]     # DFR0457 channel; `dim` passes levels, else on/off
 provision pump-rate 45 85|none         # range of the fitted pump in ml/min, at most 90; without it no pumping
+provision pump-switch dfr0457|none     # DFR0457 in the pump driver's supply, on only during a dose (DevKitM-1: GPIO4, takes light 2)
+provision husb238 on|off               # HUSB238 USB PD sink at 0x08, read only: pd_voltage, pd_current
 provision tank-high fitted|none        # reservoir high-level switch (C6 boards)
 provision invert tank|leak|tank-high on|off   # loses broken-wire detection
 ```

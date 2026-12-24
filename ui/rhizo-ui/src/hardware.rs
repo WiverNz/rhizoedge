@@ -365,6 +365,11 @@ pub struct Part {
     pub evidence: String,
     pub calibrated: Option<bool>,
     pub errors: u64,
+    /// A switch the Node turns on only while the actuator runs (M11-019).
+    #[serde(default)]
+    pub supply_switch: Option<String>,
+    #[serde(default)]
+    pub supply_switch_product: Option<String>,
     pub actions: Vec<Action>,
     #[serde(default)]
     pub plants: Vec<Plant>,
@@ -472,6 +477,19 @@ impl Part {
             (None, Some(model)) => format!("{} · {}", bounded(model), t("h_not_in_catalog")),
             _ => t("h_not_reported").into(),
         }
+    }
+    /// How the actuator gets its power, as the Node declares it.
+    pub fn supply(&self) -> Option<String> {
+        if self.class != "actuator" {
+            return None;
+        }
+        Some(
+            match (&self.supply_switch_product, &self.supply_switch) {
+                (Some(name), _) => format!("{} · {}", t("h_supply_switched"), bounded(name)),
+                (None, Some(model)) => format!("{} · {}", t("h_supply_switched"), bounded(model)),
+                _ => t("h_supply_direct").into(),
+            },
+        )
     }
     pub fn kind_names(&self) -> String {
         self.kinds

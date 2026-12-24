@@ -110,7 +110,7 @@ impl Console {
             return Ok(());
         };
         let rs485 = self.staged.soil.kind == "sen0601";
-        let wanted = crate::resources::wanted(p, rs485, inputs.tank, inputs.leak);
+        let wanted = crate::resources::wanted(p, rs485, *inputs);
         crate::resources::allocate(board, &wanted)
             .map(|_| ())
             .map_err(|c| c.describe())
@@ -219,6 +219,21 @@ impl Console {
                 }
                 ConsoleResponse::Staged(format!("{input} input (takes effect on reboot)"))
             }
+            // provision pump-switch dfr0457|none
+            Some("pump-switch") => {
+                let fitted = match parts.next() {
+                    Some("dfr0457") => true,
+                    Some("none") => false,
+                    _ => return ConsoleResponse::Unknown("pump-switch dfr0457|none".into()),
+                };
+                let mut next = self.staged.water_inputs;
+                next.pump_switch = fitted;
+                if let Err(error) = self.fits(&self.staged.peripherals, &next) {
+                    return ConsoleResponse::Unknown(error);
+                }
+                self.staged.water_inputs = next;
+                ConsoleResponse::Staged("pump-switch (takes effect on reboot)".into())
+            }
             // provision pump-rate <min ml/min> <max ml/min>|none
             Some("pump-rate") => {
                 let args: Vec<&str> = parts.collect();
@@ -253,7 +268,7 @@ impl Console {
                 };
                 ConsoleResponse::Staged("service-window".into())
             }
-            // provision sht45|veml7700 on|off
+            // provision sht45|veml7700|husb238 on|off
             // provision ina260 <hex address> <point>|clear
             // provision par <modbus address>|off
             // provision light <channel> on|off [dim]
@@ -262,7 +277,7 @@ impl Console {
             // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
             // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
             Some(
-                item @ ("sht45" | "veml7700" | "ina260" | "par" | "light" | "tank-high" | "invert"
+                item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high" | "invert"
                 | "oled" | "rain" | "camera"),
             ) => {
                 let args: Vec<&str> = parts.collect();
@@ -298,9 +313,10 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}{}",
+            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}{}",
             onoff(p.sht45),
             onoff(p.veml7700),
+            onoff(p.husb238),
             p.ina260
                 .iter()
                 .map(|m| format!("{:#04x}:{}", m.address, m.point))
@@ -380,6 +396,11 @@ impl Console {
                 "none"
             },
         );
+        shown.push_str(if self.staged.water_inputs.pump_switch {
+            "\npump-switch dfr0457"
+        } else {
+            "\npump-switch none"
+        });
         shown.push_str(&self.staged.pump_rate.map_or_else(
             || "\npump-rate <unset>, the pump cannot run".to_owned(),
             |r| {
@@ -471,6 +492,7 @@ fn peripheral(
     match item {
         "sht45" => p.sht45 = flag(args.first(), "sht45 on|off")?,
         "veml7700" => p.veml7700 = flag(args.first(), "veml7700 on|off")?,
+        "husb238" => p.husb238 = flag(args.first(), "husb238 on|off")?,
         "tank-high" => p.tank_high = flag(args.first(), "tank-high fitted|none")?,
         "invert" => {
             const USAGE: &str = "invert tank|leak|tank-high on|off";
@@ -726,6 +748,93 @@ mod tests {
         assert_eq!(state.provisioning.wifi_ssid.as_deref(), Some("homenet"));
         assert_eq!(state.provisioning.mqtt_pass.as_deref(), Some("secret"));
         assert_eq!(state.provisioning.node_id.as_deref(), Some("balcony-basil"));
+    }
+
+    /// A board with the DevKitM-1's shape: light 2 and the switch share a pin.
+    const SWITCHED: crate::resources::BoardResources = crate::resources::BoardResources {
+        board: "switched",
+        always: &[crate::resources::Group {
+            name: "pump",
+            units: &[crate::resources::Unit::Pin(5)],
+            i2c_addresses: &[],
+        }],
+        optional: &[
+            crate::resources::Group {
+                name: "light.1",
+                units: &[crate::resources::Unit::Pin(10)],
+                i2c_addresses: &[],
+            },
+            crate::resources::Group {
+                name: "light.2",
+                units: &[crate::resources::Unit::Pin(4)],
+                i2c_addresses: &[],
+            },
+            crate::resources::Group {
+                name: "pump.switch",
+                units: &[crate::resources::Unit::Pin(4)],
+                i2c_addresses: &[],
+            },
+        ],
+        psram_kib: 0,
+    };
+    /// The same board without a switch pin.
+    const UNSWITCHED: crate::resources::BoardResources = crate::resources::BoardResources {
+        board: "unswitched",
+        always: SWITCHED.always,
+        optional: &[],
+        psram_kib: 0,
+    };
+
+    #[test]
+    fn the_pump_switch_is_staged_shown_and_keeps_light_two_off_its_pin() {
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state).with_board(&SWITCHED);
+        assert!(matches!(
+            console.handle("provision pump-switch dfr0457", &mut state),
+            ConsoleResponse::Staged(_)
+        ));
+        assert!(matches!(
+            console.handle("provision pump-switch maybe", &mut state),
+            ConsoleResponse::Unknown(_)
+        ));
+        assert!(matches!(
+            console.handle("provision light 2 on", &mut state),
+            ConsoleResponse::Unknown(_)
+        ));
+        assert!(matches!(
+            console.handle("provision light 1 on", &mut state),
+            ConsoleResponse::Staged(_)
+        ));
+        let ConsoleResponse::Shown(shown) = console.handle("provision show", &mut state) else {
+            panic!("show answers");
+        };
+        assert!(shown.contains("pump-switch dfr0457"));
+        console.handle("provision commit", &mut state);
+        let back: PersistedState =
+            serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        assert!(back.provisioning.water_inputs.pump_switch);
+
+        // A board without the group refuses it, and nothing is staged.
+        let mut other = PersistedState::default();
+        let mut console = Console::open(&other).with_board(&UNSWITCHED);
+        assert!(matches!(
+            console.handle("provision pump-switch dfr0457", &mut other),
+            ConsoleResponse::Unknown(_)
+        ));
+        console.handle("provision commit", &mut other);
+        assert!(!other.provisioning.water_inputs.pump_switch);
+    }
+
+    #[test]
+    fn an_old_record_has_no_pump_switch() {
+        let old: crate::inputs::WaterInputs =
+            serde_json::from_str(r#"{"tank":true,"leak":true}"#).unwrap();
+        assert!(!old.pump_switch);
+        assert_eq!(
+            serde_json::to_string(&old).unwrap(),
+            r#"{"tank":true,"leak":true}"#,
+            "an unswitched record is written as before"
+        );
     }
 
     #[test]

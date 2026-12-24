@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Power · USB-C PD 15 V distribution",
+    "ru": "Питание · распределение USB-C PD 15 В"
+  },
+  "verification": {
+    "en": "Planned · not connected · not verified",
+    "ru": "План · не подключено · не проверено"
+  },
+  "description": {
+    "en": "15 V from a USB-C PD source through a HUSB238 sink, a 3 A fuse and an INA260 to WAGO distribution. ADR-032.",
+    "ru": "15 В от источника USB-C PD через HUSB238, предохранитель 3 А и INA260 на распределение WAGO. ADR-032."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "chg",
+      "type": "unknown",
+      "x": 0,
+      "y": 40,
+      "label": {
+        "en": "USB-C PD source · NOT IN INVENTORY",
+        "ru": "Источник USB-C PD · НЕТ В ИНВЕНТАРЕ"
+      },
+      "description": {
+        "en": "No USB PD charger or power bank is recorded in the inventory. Check its label for a 15 V PDO. A power bank may switch off at low load.",
+        "ru": "В инвентаре нет USB PD зарядки или пауэрбанка. На этикетке должен быть профиль 15 В. Пауэрбанк может отключаться при малой нагрузке."
+      },
+      "part": "USB-C PD charger or power bank, at least 30 W with a 15 V / 2 A PDO",
+      "ports": [
+        "USB-C"
+      ]
+    },
+    {
+      "id": "pd",
+      "type": "unknown",
+      "x": 380,
+      "y": 40,
+      "label": {
+        "en": "HUSB238 PD sink · ORDERED · pad names to verify",
+        "ru": "HUSB238 PD sink · ЗАКАЗАН · названия площадок проверить"
+      },
+      "description": {
+        "en": "ORDER-42/43. 5807 defaults to 5 V / 1 A; the fixed 15 V needs its solder jumpers (Adafruit guide). The 5991 selects by switch and can be moved to 20 V by hand. A PD trigger is not a regulator or a current limit. Firmware only reads it (`provision husb238 on`, I2C 0x08).",
+        "ru": "ORDER-42/43. 5807 по умолчанию 5 В / 1 А; постоянные 15 В задаются паяными перемычками (руководство Adafruit). 5991 выбирает напряжение переключателем, его можно случайно перевести на 20 В. PD-триггер не стабилизатор и не ограничитель тока. Прошивка его только читает (`provision husb238 on`, I2C 0x08)."
+      },
+      "part": "Adafruit 5807 HUSB238 USB-C PD sink (5991 for experiments)",
+      "ports": [
+        "USB-C",
+        "VOUT",
+        "GND",
+        "SDA",
+        "SCL"
+      ]
+    },
+    {
+      "id": "fuse",
+      "type": "fuse",
+      "x": 800,
+      "y": 60,
+      "label": {
+        "en": "IMAXX H7120 + FK1 3 A · ORDERED",
+        "ru": "IMAXX H7120 + FK1 3 А · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "ORDER-37/38. Drawn as the generic 5 × 20 mm holder. Wiring protection only; it does not stop a running pump.",
+        "ru": "ORDER-37/38. Нарисован общий держатель 5 × 20 мм. Только защита проводов; работающий насос он не остановит."
+      }
+    },
+    {
+      "id": "ina",
+      "type": "ina260",
+      "x": 1300,
+      "y": 0,
+      "label": {
+        "en": "INA260 · input monitor",
+        "ru": "INA260 · монитор входа"
+      },
+      "description": {
+        "en": "MON-01 (owned). Input monitor: voltage, current, power as telemetry only (`provision ina260 0x40 supply`). 2 mΩ shunt; too slow for motor start transients, use the scope for those.",
+        "ru": "MON-01 (есть). Монитор входа: напряжение, ток, мощность, только телеметрия (`provision ina260 0x40 supply`). Шунт 2 мОм; для пусковых бросков мотора слишком медленный, их смотреть осциллографом."
+      }
+    },
+    {
+      "id": "wP",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 40,
+      "label": {
+        "en": "WAGO 221-413 · 15 V distribution · ORDERED",
+        "ru": "WAGO 221-413 · распределение 15 В · ЗАКАЗАН"
+      }
+    },
+    {
+      "id": "wG",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 300,
+      "label": {
+        "en": "WAGO 221-413 · return · ORDERED",
+        "ru": "WAGO 221-413 · минус · ЗАКАЗАН"
+      }
+    },
+    {
+      "id": "toPump",
+      "type": "loose",
+      "x": 2100,
+      "y": 0,
+      "label": {
+        "en": "→ pump branch (buck)",
+        "ru": "→ ветка насоса (понижающий)"
+      }
+    },
+    {
+      "id": "toLogic",
+      "type": "loose",
+      "x": 2100,
+      "y": 120,
+      "label": {
+        "en": "→ logic branch (buck)",
+        "ru": "→ ветка логики (понижающий)"
+      }
+    },
+    {
+      "id": "gndOut",
+      "type": "loose",
+      "x": 2100,
+      "y": 380,
+      "label": {
+        "en": "→ returns of all branches",
+        "ru": "→ минусы всех веток"
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 380,
+      "y": 520,
+      "label": {
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "pd-cable",
+      "kind": "lead",
+      "from": "chg:USB-C",
+      "to": "pd:USB-C",
+      "color": "#555555",
+      "label": {
+        "en": "Delock 83043 USB-C cable, 5 A (ordered)",
+        "ru": "Кабель USB-C Delock 83043, 5 А (заказан)"
+      }
+    },
+    {
+      "id": "pd-out",
+      "kind": "circuit",
+      "from": "pd:VOUT",
+      "to": "fuse:1",
+      "color": "#d62728",
+      "label": {
+        "en": "VOUT → fuse, 0.5 mm² red",
+        "ru": "VOUT → предохранитель, 0,5 мм² красный"
+      }
+    },
+    {
+      "id": "fuse-ina",
+      "kind": "circuit",
+      "from": "fuse:2",
+      "to": "ina:VIN+",
+      "color": "#d62728",
+      "label": {
+        "en": "Fuse → INA260 VIN+",
+        "ru": "Предохранитель → INA260 VIN+"
+      }
+    },
+    {
+      "id": "ina-wago",
+      "kind": "circuit",
+      "from": "ina:VIN-",
+      "to": "wP:1",
+      "color": "#d62728",
+      "label": {
+        "en": "INA260 VIN- → WAGO +",
+        "ru": "INA260 VIN- → WAGO +"
+      }
+    },
+    {
+      "id": "w-pump",
+      "kind": "circuit",
+      "from": "wP:2",
+      "to": "toPump:test",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V to the pump buck",
+        "ru": "15 В на понижающий насоса"
+      }
+    },
+    {
+      "id": "w-logic",
+      "kind": "circuit",
+      "from": "wP:3",
+      "to": "toLogic:test",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V to the logic buck (a second WAGO for SEN0454)",
+        "ru": "15 В на понижающий логики (второй WAGO для SEN0454)"
+      }
+    },
+    {
+      "id": "pd-gnd",
+      "kind": "circuit",
+      "from": "pd:GND",
+      "to": "wG:1",
+      "color": "#111111",
+      "label": {
+        "en": "GND → WAGO −, 0.5 mm² black",
+        "ru": "GND → WAGO −, 0,5 мм² чёрный"
+      }
+    },
+    {
+      "id": "w-gnd",
+      "kind": "circuit",
+      "from": "wG:2",
+      "to": "gndOut:test",
+      "color": "#111111",
+      "label": {
+        "en": "Returns",
+        "ru": "Минусы"
+      }
+    },
+    {
+      "id": "dmm-v",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "pd:VOUT",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → VOUT",
+        "ru": "Красный щуп → VOUT"
+      }
+    },
+    {
+      "id": "dmm-g",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "pd:GND",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → GND",
+        "ru": "Чёрный щуп → GND"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "P1 · Check the PD board settings",
+        "ru": "P1 · Проверьте настройки платы PD"
+      },
+      "instruction": {
+        "en": "Unpowered. Photograph the 5807 jumpers (or the 5991 switch) and the output pads.",
+        "ru": "Без питания. Сфотографируйте перемычки 5807 (или переключатель 5991) и выходные площадки."
+      },
+      "expected": {
+        "en": "Jumpers for 15 V and the wanted current are readable.",
+        "ru": "Перемычки 15 В и нужного тока читаются."
+      },
+      "stop": {
+        "en": "Default 5 V / 1 A jumpers: do not continue until they are changed.",
+        "ru": "Перемычки по умолчанию 5 В / 1 А: дальше не идти, пока не изменены."
+      },
+      "power": "off",
+      "leads": [],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "P2 · Output with no load",
+        "ru": "P2 · Выход без нагрузки"
+      },
+      "instruction": {
+        "en": "Nothing on VOUT except the DMM. Plug the cable into the charger, then into the board.",
+        "ru": "На VOUT только мультиметр. Кабель в зарядку, затем в плату."
+      },
+      "expected": {
+        "en": "14.25-15.75 V (15 V ±5 %). Record it and the charger model.",
+        "ru": "14,25-15,75 В (15 В ±5 %). Запишите значение и модель зарядки."
+      },
+      "stop": {
+        "en": "Above 15.75 V or 20 V: unplug at once.",
+        "ru": "Выше 15,75 В или 20 В: сразу отключить."
+      },
+      "power": "on",
+      "leads": [
+        "pd-cable",
+        "dmm-v",
+        "dmm-g"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 14.25,
+      "max": 15.75,
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "P3 · Source without 15 V",
+        "ru": "P3 · Источник без 15 В"
+      },
+      "instruction": {
+        "en": "Repeat P2 with a charger that offers no 15 V (or a USB-A cable). Record what the board gives.",
+        "ru": "Повторите P2 с зарядкой без 15 В (или через кабель USB-A). Запишите, что выдаёт плата."
+      },
+      "expected": {
+        "en": "A value you record: 5 V is expected, not assumed.",
+        "ru": "Записанное значение: ожидается 5 В, но это не предположение."
+      },
+      "stop": {
+        "en": "Anything above 15.75 V: unplug.",
+        "ru": "Что-то выше 15,75 В: отключить."
+      },
+      "power": "on",
+      "leads": [
+        "pd-cable",
+        "dmm-v",
+        "dmm-g"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "P4 · Compare the 5991 and Joy-IT PD3/PD4",
+        "ru": "P4 · Сравните 5991 и Joy-IT PD3/PD4"
+      },
+      "instruction": {
+        "en": "Same as P2 for each trigger, no load. Note the setting method and what a re-plug does.",
+        "ru": "Как P2 для каждого триггера, без нагрузки. Отметьте способ настройки и что происходит при переподключении."
+      },
+      "expected": {
+        "en": "A short table: trigger, setting, voltage, after re-plug.",
+        "ru": "Короткая таблица: триггер, настройка, напряжение, после переподключения."
+      },
+      "stop": {
+        "en": "A trigger that changes voltage on its own: not for the Node.",
+        "ru": "Триггер, который сам меняет напряжение: не для узла."
+      },
+      "power": "on",
+      "leads": [
+        "pd-cable",
+        "dmm-v",
+        "dmm-g"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "unit": "V"
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Planned configuration. Nothing here is connected or verified. Ordered parts are not received.",
+      "ru": "Планируемая конфигурация. Ничего не подключено и не проверено. Заказанные детали не получены."
+    },
+    {
+      "en": "Separate bench with board #2. Board #1 and its SEN0601 telemetry stay as they are.",
+      "ru": "Отдельный стенд с платой №2. Плата №1 и её телеметрия SEN0601 остаются как есть."
+    },
+    {
+      "en": "Measure every converter and trigger output with no load before it feeds anything.",
+      "ru": "Каждый выход преобразователя и триггера измерять без нагрузки, прежде чем что-то к нему подключать."
+    },
+    {
+      "en": "SEN0454 is rated 7-18 V: only from a fixed 15 V, never from a sink that can give 20 V.",
+      "ru": "SEN0454 рассчитан на 7-18 В: только от фиксированных 15 В, никогда от триггера, который может дать 20 В."
+    },
+    {
+      "en": "TPS63070 takes at most 16 V: not on this 15 V rail.",
+      "ru": "TPS63070 выдерживает не больше 16 В: не на эту шину 15 В."
+    }
+  ],
+  "requiredNets": [],
+  "createdAt": "2026-12-24T20:15:15.000Z",
+  "updatedAt": "2026-12-24T20:15:15.000Z"
+}

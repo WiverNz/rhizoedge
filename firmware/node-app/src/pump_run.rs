@@ -19,12 +19,79 @@ pub trait PumpOutput {
     fn stop(&mut self) -> Result<(), PumpError>;
 }
 
+/// Time the driver gets on a freshly switched supply, hearing only stop
+/// pulses, before the first forward pulse: 15 stop pulses at 50 Hz. DFRobot
+/// publishes no start-up time for the DFR0523; this is a conservative guess to
+/// be checked on the oscilloscope (M11-019), not a measured figure.
+pub const SUPPLY_SETTLE_MS: u32 = 300;
+/// Stop pulses the driver hears after a dose before its supply goes off, so
+/// that the pulse stop and the supply cut are two separate stops.
+pub const STOP_BEFORE_CUT_MS: u32 = 60;
+
+/// The motor supply of a pump driver (M11-019).
+///
+/// Implemented for a supply switch such as the DFR0457 high-side MOSFET in the
+/// driver's power line. It is driven by **the same MCU** as the pulses, so it
+/// covers a reset, a crash into the bootloader, deep sleep and a lost signal,
+/// but not firmware that hangs with the enable high: the run guard and the
+/// watchdog limit that case in software. It is not an independent hardware
+/// timer.
+pub trait PumpSupply {
+    /// Switches the driver supply on.
+    fn on(&mut self) -> Result<(), PumpError>;
+    /// Switches it off. Must be safe to repeat and to call before `on`.
+    fn off(&mut self);
+    /// Whether the enable is driven on, as far as the MCU knows.
+    fn is_on(&self) -> bool;
+    /// How long the driver waits on stop pulses after `on`.
+    fn settle_ms(&self) -> u32 {
+        SUPPLY_SETTLE_MS
+    }
+}
+
+/// A driver whose supply is always on: the wiring of every Node without a
+/// supply switch. Nothing to switch, nothing to wait for.
+#[derive(Debug, Default)]
+pub struct AlwaysPowered;
+
+impl PumpSupply for AlwaysPowered {
+    fn on(&mut self) -> Result<(), PumpError> {
+        Ok(())
+    }
+    fn off(&mut self) {}
+    fn is_on(&self) -> bool {
+        true
+    }
+    fn settle_ms(&self) -> u32 {
+        0
+    }
+}
+
 /// Runs for at most `ms`, returning the time the pump was actually driven.
 ///
 /// `permitted` is checked before starting and on every poll, so a stop, a leak
 /// or an empty tank ends the dose early. The output is stopped on every path.
+/// For a driver whose supply is always on; see [`drive_supplied`].
 pub fn drive(
     output: &mut impl PumpOutput,
+    ms: u32,
+    now_ms: impl FnMut() -> u64,
+    sleep_ms: impl FnMut(u32),
+    permitted: impl FnMut() -> bool,
+) -> Result<u32, PumpError> {
+    drive_supplied(output, &mut AlwaysPowered, ms, now_ms, sleep_ms, permitted)
+}
+
+/// [`drive`] with a switched driver supply.
+///
+/// The order is: stop pulses, supply on, [`PumpSupply::settle_ms`] of stop
+/// pulses, forward, stop, [`STOP_BEFORE_CUT_MS`] of stop pulses, supply off.
+/// The supply goes off on **every** path: a refusal, a lost permission during
+/// settling or pumping, a failed forward, a failed stop (at once, without the
+/// wait) and a failed switch-on. Only the forward time is returned.
+pub fn drive_supplied(
+    output: &mut impl PumpOutput,
+    supply: &mut impl PumpSupply,
     ms: u32,
     mut now_ms: impl FnMut() -> u64,
     mut sleep_ms: impl FnMut(u32),
@@ -32,12 +99,42 @@ pub fn drive(
 ) -> Result<u32, PumpError> {
     let ms = ms.min(FIRMWARE_MAX_RUN_SECONDS * 1000);
     if !permitted() {
-        output.stop()?;
+        cut(output, supply)?;
         return Ok(0);
+    }
+    let settle = supply.settle_ms();
+    // Stop pulses are present before the driver gets power. An always-powered
+    // driver hears them already, and keeps the old sequence.
+    if settle > 0
+        && let Err(error) = output.stop()
+    {
+        supply.off();
+        return Err(error);
+    }
+    if let Err(error) = supply.on() {
+        supply.off();
+        let _ = output.stop();
+        return Err(error);
+    }
+    if settle > 0 {
+        let since = now_ms();
+        let mut waited = 0;
+        while waited < settle {
+            if !permitted() {
+                cut(output, supply)?;
+                return Ok(0);
+            }
+            sleep_ms(POLL_MS.min(settle - waited));
+            waited = u32::try_from(now_ms().saturating_sub(since)).unwrap_or(u32::MAX);
+        }
+        if !permitted() {
+            cut(output, supply)?;
+            return Ok(0);
+        }
     }
     let started = now_ms();
     if let Err(error) = output.forward() {
-        let _ = output.stop();
+        let _ = cut(output, supply);
         return Err(error);
     }
     let mut elapsed = 0;
@@ -45,8 +142,32 @@ pub fn drive(
         sleep_ms(POLL_MS.min(ms - elapsed));
         elapsed = u32::try_from(now_ms().saturating_sub(started)).unwrap_or(u32::MAX);
     }
-    output.stop()?;
+    if let Err(error) = output.stop() {
+        // The pulses would not stop: the supply is the only stop left.
+        supply.off();
+        return Err(error);
+    }
+    if settle > 0 {
+        sleep_ms(STOP_BEFORE_CUT_MS);
+    }
+    supply.off();
     Ok(elapsed)
+}
+
+/// Stop pulses and supply off, in that order; the stop's error is kept.
+fn cut(output: &mut impl PumpOutput, supply: &mut impl PumpSupply) -> Result<(), PumpError> {
+    let stopped = output.stop();
+    supply.off();
+    stopped
+}
+
+/// The longest a supplied run may take from its start: the dose, the settling
+/// and the final stop pulses. The independent run guard is set from this.
+#[must_use]
+pub fn supplied_run_bound_ms(ms: u32, settle_ms: u32) -> u32 {
+    let ms = ms.min(FIRMWARE_MAX_RUN_SECONDS * 1000);
+    let tail = if settle_ms > 0 { STOP_BEFORE_CUT_MS } else { 0 };
+    ms + settle_ms + tail
 }
 
 /// Whether the pump may run at all. **False after every boot.**
@@ -184,6 +305,153 @@ mod tests {
             ..Output::default()
         };
         assert_eq!(run(&mut output, 100, |_| true), Err(PumpError::DriveFailed));
+    }
+
+    /// Records every supply edge next to the output's state at that moment.
+    #[derive(Default)]
+    struct Supply {
+        on: bool,
+        ons: u32,
+        offs: u32,
+        fails: bool,
+    }
+    impl PumpSupply for Supply {
+        fn on(&mut self) -> Result<(), PumpError> {
+            if self.fails {
+                return Err(PumpError::DriveFailed);
+            }
+            self.on = true;
+            self.ons += 1;
+            Ok(())
+        }
+        fn off(&mut self) {
+            self.on = false;
+            self.offs += 1;
+        }
+        fn is_on(&self) -> bool {
+            self.on
+        }
+    }
+
+    /// A supplied run; `permitted` sees the clock. Returns the end time too.
+    fn run_supplied(
+        output: &mut Output,
+        supply: &mut Supply,
+        ms: u32,
+        permitted: impl Fn(u64) -> bool,
+    ) -> (Result<u32, PumpError>, u64) {
+        let clock = Cell::new(0u64);
+        let result = drive_supplied(
+            output,
+            supply,
+            ms,
+            || clock.get(),
+            |ms| clock.set(clock.get() + u64::from(ms)),
+            || permitted(clock.get()),
+        );
+        (result, clock.get())
+    }
+
+    #[test]
+    fn a_supplied_run_settles_on_stop_pulses_and_cuts_the_supply_after() {
+        let mut output = Output::default();
+        let mut supply = Supply::default();
+        let (result, total) = run_supplied(&mut output, &mut supply, 1_000, |_| true);
+        // Only forward time counts as runtime.
+        assert_eq!(result, Ok(1_000));
+        assert_eq!(
+            total,
+            u64::from(SUPPLY_SETTLE_MS + 1_000 + STOP_BEFORE_CUT_MS)
+        );
+        assert!(!supply.on && !output.running);
+        assert_eq!((supply.ons, output.starts), (1, 1));
+        // A stop before power, a stop after the dose.
+        assert!(output.stops >= 2);
+        assert_eq!(
+            supplied_run_bound_ms(1_000, SUPPLY_SETTLE_MS),
+            SUPPLY_SETTLE_MS + 1_000 + STOP_BEFORE_CUT_MS
+        );
+    }
+
+    #[test]
+    fn no_permission_never_powers_the_driver() {
+        let mut output = Output::default();
+        let mut supply = Supply::default();
+        let (result, _) = run_supplied(&mut output, &mut supply, 1_000, |_| false);
+        assert_eq!(result, Ok(0));
+        assert_eq!((supply.ons, output.starts), (0, 0));
+        assert!(supply.offs >= 1, "a refusal still drives the supply off");
+    }
+
+    #[test]
+    fn a_stop_while_settling_cuts_the_supply_before_any_forward_pulse() {
+        let mut output = Output::default();
+        let mut supply = Supply::default();
+        let (result, _) = run_supplied(&mut output, &mut supply, 5_000, |now| now < 100);
+        assert_eq!(result, Ok(0));
+        assert_eq!(output.starts, 0);
+        assert!(!supply.on);
+    }
+
+    #[test]
+    fn an_interlock_during_the_dose_cuts_the_supply() {
+        let mut output = Output::default();
+        let mut supply = Supply::default();
+        let stop_at = u64::from(SUPPLY_SETTLE_MS) + 700;
+        let (result, _) = run_supplied(&mut output, &mut supply, 5_000, |now| now < stop_at);
+        assert_eq!(result, Ok(700));
+        assert!(!supply.on && !output.running);
+    }
+
+    #[test]
+    fn the_firmware_maximum_holds_with_a_supply() {
+        let mut output = Output::default();
+        let mut supply = Supply::default();
+        let (result, _) = run_supplied(&mut output, &mut supply, u32::MAX, |_| true);
+        assert_eq!(result, Ok(FIRMWARE_MAX_RUN_SECONDS * 1000));
+        assert!(!supply.on);
+    }
+
+    #[test]
+    fn a_supply_that_will_not_switch_on_is_an_error_without_forward() {
+        let mut output = Output::default();
+        let mut supply = Supply {
+            fails: true,
+            ..Supply::default()
+        };
+        let (result, _) = run_supplied(&mut output, &mut supply, 1_000, |_| true);
+        assert_eq!(result, Err(PumpError::DriveFailed));
+        assert_eq!(output.starts, 0);
+        assert!(!supply.on);
+    }
+
+    #[test]
+    fn a_failed_stop_cuts_the_supply_at_once() {
+        let mut output = Output {
+            stop_fails: true,
+            ..Output::default()
+        };
+        let mut supply = Supply::default();
+        let (result, _) = run_supplied(&mut output, &mut supply, 1_000, |_| true);
+        assert_eq!(result, Err(PumpError::DriveFailed));
+        assert!(!supply.on);
+        assert_eq!(output.starts, 0, "the first stop already failed");
+    }
+
+    #[test]
+    fn the_always_powered_driver_keeps_the_old_timing() {
+        let mut output = Output::default();
+        let clock = Cell::new(0u64);
+        let result = drive(
+            &mut output,
+            1_000,
+            || clock.get(),
+            |ms| clock.set(clock.get() + u64::from(ms)),
+            || true,
+        );
+        assert_eq!(result, Ok(1_000));
+        assert_eq!(clock.get(), 1_000, "no settling, no stop hold");
+        assert_eq!(supplied_run_bound_ms(1_000, 0), 1_000);
     }
 
     fn config(version: u32, enabled: bool) -> NodeConfig {

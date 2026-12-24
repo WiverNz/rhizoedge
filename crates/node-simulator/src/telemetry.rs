@@ -258,6 +258,10 @@ fn read(
         MeasurementKind::RainGaugeUptime => {
             MeasurementValue::Scalar(f64::from(environment.rain.uptime_minutes()))
         }
+        // A USB PD contract as a 15 V / 3 A charger would agree to it: what
+        // was negotiated, never measured, and an input to no decision.
+        MeasurementKind::PdVoltage => MeasurementValue::Scalar(15.0),
+        MeasurementKind::PdCurrent => MeasurementValue::Scalar(3.0),
         // The part a later firmware might have.
         MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh

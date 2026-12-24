@@ -28,7 +28,7 @@
 //! | 2 | I2C SCL - strapping pin | od | floating | 4.7 kΩ to 3V3, **required** |
 //! | 0 | leak contact, closed to GND = dry (constructed) | in | floating | internal pull-up |
 //! | 1 | tank contact, closed to GND = water (constructed) | in | floating | internal pull-up |
-//! | 4 | **light 2**, DFR0457 PWM (constructed, zero duty); was the analogue probe allocation, which has no hardware | out | input, no pull | **10 kΩ pull-down** |
+//! | 4 | **light 2**, DFR0457 PWM (constructed, zero duty); **or**, with `provision pump-switch dfr0457`, the enable of the DFR0457 in the pump driver's supply (M11-019), driven low except during a dose | out | input, no pull | **10 kΩ pull-down** |
 //! | 8 | on-board RGB LED, strapping pin | out | - | fitted on board |
 //! | 9 | BOOT button, strapping pin | in | weak pull-up | fitted on board |
 //! | 20, 21 | UART0 console via CP2102N | - | - | fitted on board |
@@ -45,6 +45,13 @@
 //!   SDA low through a reset. SCL on GPIO2 is safe because only the master
 //!   drives SCL, neither the INA260 nor the SH1106 stretches the clock, and the
 //!   required pull-up holds GPIO2 at the level the datasheet recommends.
+//! - **The pump supply switch takes light 2.** GPIO4 is not a strapping pin
+//!   and the profile drives nothing on it before the provisioning is read;
+//!   the 10 kΩ pull-down holds the DFR0457 off until then. Its input is a
+//!   470 Ω resistor into the EL357N optocoupler LED and a 2 kΩ indicator LED,
+//!   both to the control GND, with no pull-down of its own (DFR0457 V1.0
+//!   schematic), so an undriven pin is off only through the external
+//!   pull-down. High draws about 5 mA from the pin.
 //! - **No GPIO is left**: GPIO10 and GPIO4 drive the two light channels
 //!   since 2026-12-22, so this board has no reservoir high-level input. The
 //!   DFR0845 RS485 module needs UART TX/RX only, with no DE or /RE pin.

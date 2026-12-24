@@ -228,6 +228,12 @@ pub struct ActuatorCapability {
     /** Which hardware it is. */
     #[serde(flatten)]
     pub hardware: ComponentHardware,
+    /// Catalog key of a switch in the actuator's supply line that the Node
+    /// turns on only while it runs, for example `dfr0457` (M11-019). Absent:
+    /// the supply is always on. An operator's claim, like `model`, and never a
+    /// permission. Driven by the same MCU, so not an independent stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supply_switch: Option<String>,
 }
 /// One declared display. It only shows; nothing can be sent to it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

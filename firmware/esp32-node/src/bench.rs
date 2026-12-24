@@ -20,6 +20,10 @@ impl Pump for VirtualPump {
     }
 }
 
+impl crate::board::AttachSupply for VirtualPump {
+    fn attach_supply(&mut self, _supply: Option<crate::board::SupplySwitch>, _provisioned: bool) {}
+}
+
 /// Emits only accounting and result state, never provisioning secrets.
 pub fn snapshot(label: &str, state: &PersistedState) {
     let value = serde_json::json!({

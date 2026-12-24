@@ -221,3 +221,63 @@ fn a_card_or_camera_never_pushes_out_a_safety_contact() {
         assert!(allocate(b, &leak_only).is_ok());
     }
 }
+
+/// M11-019: the DFR0457 in the pump supply takes the light 2 pin on the
+/// DevKitM-1, before any light or camera, and exists on no other board yet.
+#[test]
+fn the_pump_supply_switch_takes_light_two_and_only_on_the_devkitm1() {
+    let switched = Wanted {
+        pump_switch: true,
+        ..watering()
+    };
+    let allocation = allocate(&devkitm1::RESOURCES, &switched).unwrap();
+    assert!(allocation.has("pump.switch"));
+
+    // Light 1 still fits; light 2 and the SPI camera share its pin.
+    let light_one = Wanted {
+        lights: vec![1],
+        ..switched.clone()
+    };
+    assert!(allocate(&devkitm1::RESOURCES, &light_one).is_ok());
+    for refused in [
+        Wanted {
+            lights: vec![1, 2],
+            ..switched.clone()
+        },
+        Wanted {
+            camera: Some(CameraKind::ArducamMega),
+            ..switched.clone()
+        },
+    ] {
+        match allocate(&devkitm1::RESOURCES, &refused) {
+            Err(Conflict::Shared { first, .. }) => assert_eq!(first, "pump supply switch"),
+            other => panic!("expected the switch to keep its pin, got {other:?}"),
+        }
+    }
+
+    // The switch's pin is not the pump pin.
+    let pins = |name: &str| {
+        devkitm1::RESOURCES
+            .always
+            .iter()
+            .chain(devkitm1::RESOURCES.optional.iter())
+            .find(|g| g.name == name)
+            .map(|g| g.units.to_vec())
+            .unwrap()
+    };
+    assert!(pins("pump.switch").iter().all(|u| !pins("pump").contains(u)));
+
+    for (b, _) in boards().into_iter().skip(1) {
+        assert!(
+            matches!(
+                allocate(b, &switched),
+                Err(Conflict::Missing {
+                    group: "pump.switch",
+                    ..
+                })
+            ),
+            "{} offers no pump.switch yet",
+            b.board
+        );
+    }
+}

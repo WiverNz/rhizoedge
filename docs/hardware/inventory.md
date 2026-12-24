@@ -12,8 +12,11 @@ to use, and how far each item is integrated.** Updated 2026-12-24.
   [home-node-hardware-guide.md](home-node-hardware-guide.md).
 - No personal, payment, shipping or order data is recorded here.
 
-Status: **owned** (on hand), **ordered** (paid, not yet delivered), **planned**
-(intended, not ordered). Verification columns use these terms only:
+Status: **owned** (on hand), **received** (delivered, not yet checked against
+the order), **ordered** (paid, not yet delivered), **planned** (intended, not
+ordered). The owner's five stages map to the columns: ordered and received in
+*Status*; driver implemented and simulator verified in *Software*; hardware
+verified in *Physical*. Verification columns use these terms only:
 
 | Term | Meaning |
 | --- | --- |
@@ -60,8 +63,8 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
 | --- | ---: | --- | --- | --- | --- | --- | --- |
-| DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
-| DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot | build verified, tests passed | awaiting hardware |
+| DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator; optional switched supply (M11-019) | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010). Owner-reported photos 2026-12-24: driver V1.0, motor NKP-DE-B08D, D / + / - connector, green/red/black harness; mapping and harness rating unverified |
+| DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot. Pump driver supply switch: `provision pump-switch dfr0457`, GPIO4 on the DevKitM-1, on only during a dose (M11-019, ADR-032). V1.0 schematic: no input pull-down, the power GND terminal must be wired | build verified, tests passed | awaiting hardware; off-state and back-feed through D not measured |
 | Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
 | DFRobot Gravity SEN0575 tipping-bucket rain gauge | 1 | ordered | `sen0575` ORDER-22 | I2C 0x1D fixed or UART; 3.3-5.5 V, <3 mA; about 0.28 mm per tip; adapter not waterproof | Rain Sensor Component (PRD 190): driver, provisioning, Hub rain state, plant location, rain-aware watering, UI, simulator | tests passed, simulator verified, build verified | awaiting hardware |
 | Secret Jardin Cosmorrow COM20 24 V supply (ordered as COM20R1; the maker lists COM20) | 2 | ordered | `com20` PLAN-02 | 100-220 V in, 24 V DC out, 20 W max, plug 5.5x2.1x10 mm, 0-40 °C; not dimmable | One per lamp, switched on its 24 V side; recorded as the lamp's supply | - | awaiting hardware. Check the label of the delivered unit against the datasheet |
@@ -77,6 +80,14 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | Adafruit 6091 bq25185 charger, SparkFun COM-15208 TPS63070, Adafruit 5366 solar panel | 1 each | owned | POWER-01/02/05 | Deferred battery and solar experiments (ADR-018) | - | - |
 | RIGOL DHO814, PicoScope 2205A, PeakTech P 4390, P6100 probes | 1 each | owned | TEST-01..04 | Pre-power and boot-pulse measurements | - | DHO814 verified ([runbook](rigol-dho814.md)) |
 | ReSpeaker XVF3800 | 1 | owned | `xvf3800` AUDIO-01 | Separate audio experiment | - | - |
+| Joy-IT DEBO USB-PD 4 / DEBO USB-PD 3 USB-PD trigger modules | 1 each | ordered | ORDER-26, ORDER-27 | Fixed supply voltage from a USB-PD charger | - | measure output unloaded before use |
+| Adafruit 5991 USB Type C Power Delivery board (exact variant to confirm), Adafruit 5807 HUSB238 sink | 2 / 1 | ordered | ORDER-42, ORDER-43 | USB-PD power input; 5807 is I2C configurable | HUSB238 PD status read only over I2C 0x08 (`provision husb238 on`, `pd_voltage`, `pd_current`), never written: tests passed | awaiting hardware; measure output unloaded before use |
+| Adafruit 4090 USB C breakout | 2 | ordered | ORDER-44 | USB-C 5 V and data breakout | - | - |
+| Joy-IT DEBO BREAD POWER breadboard supply | 2 | ordered | ORDER-28 | 3.3 V / 5 V breadboard rails | - | - |
+| Joy-IT DEBO DCDC DOWN 6, Joy-IT SBC-BUCK4 (10-40 V in, IP64) step-down | 1 each | ordered | ORDER-29, ORDER-30 | Logic rail from the 12 V or 24 V supply | - | set and measure output unloaded before use |
+| SparkFun COM-15208 TPS63070 buck-boost (second unit) | 1 | ordered | ORDER-49 | 2 in total with POWER-02 | - | - |
+| IMAXX H7120 inline mini blade fuse holder, 32 V | 2 | ordered | ORDER-37 | Fusing pump and lamp supplies | - | - |
+| FK1 mini blade fuse 3 A / Littelfuse 0297003.WXT standard (ATO) blade fuse 3 A | 5 / 5 | ordered | ORDER-38, ORDER-48 | Fuses; **only the mini FK1 fit the H7120 holders** | - | - |
 
 ## Prototyping material
 
@@ -103,7 +114,19 @@ No firmware involved. For the soldered carrier described in the
 | Amphenol LTW VENT-PS1NBK-N8002 vent, M12x1.5 | 1 | owned | CASE-02 | Enclosure pressure equalisation; no sensor |
 | Schurter 6004.0225 EU mains to angled IEC C13 cord, 2.5 m | 1 | owned | MAINS-01 | For an adapter with an IEC C14 inlet; check before use |
 | ELL STA 2,5 Solder-Ex desoldering braid, 2.5 mm x 1.6 m | 1 | owned | SOLDER-01 | Rework |
-| ELP METALL metal desoldering pump | 1 | owned | SOLDER-02 | Rework. No soldering iron or solder is in the inventory |
+| ELP METALL metal desoldering pump | 1 | owned | SOLDER-02 | Rework |
+| Weller WE1010 soldering station 70 W, ESD, with T0054104699 ET tip set | 1 + 1 set | ordered | ORDER-24, ORDER-25 | Soldering headers, terminals and the carrier |
+| Chip Quik SMDSWLF.020 lead-free solder 0.5 mm, CQ4LF flux pen | 1 each | ordered | ORDER-51, ORDER-50 | Soldering |
+| Adafruit 3718 PCB holder, DigiKey DKS-SLDCLN tip cleaner, Adafruit 3536 silicone mat, ZD-153 fume extractor | 1 each | ordered | ORDER-52, -53, -54, -40 | Soldering workplace |
+| Delock 86278 heat-shrink assortment, 230 pieces | 1 | ordered | ORDER-39 | Insulating joints |
+| WAGO 221-412 / 221-413 / 221-415 lever connectors, 2/3/5 conductors | 15 / 10 / 2 | ordered | ORDER-33, ORDER-45, ORDER-34 | Splicing supply and load wires |
+| DG381 3,5-2 / Phoenix Contact 5442248 PCB terminals, 2 pin, 3.5 mm | 4 / 4 | ordered | ORDER-32, ORDER-46 | Power wiring on the carrier; check the current rating before pump or lamp current |
+| Stranded wire 4 x 0.50 mm², black/green/red/blue, 10 m | 1 | ordered | ORDER-35 | Supply and load wiring |
+| Cliff FC681493 panel DC socket 5.5 x 2.5 mm, 5 A / 12 V | 2 | ordered | ORDER-31 | Enclosure power inlet. Does not mate with 5.5 x 2.1 mm plugs (COP20FS) |
+| Tensility 10-03671 2.5 mm DC jack cable | 2 | ordered | ORDER-41 | DC pigtail for the GlobTek 5.95 V plug (M11 pump supply); confirm gender, size, gauge and which lead is the centre on delivery |
+| Delock 65421 DC socket 5.5 x 2.1 mm to screw terminal | 1 | ordered (Reichelt, owner-reported 2026-12-24; not received) | `dcJackScrew` | Seeed 12 V adapter to the SEN0454 supply; not for the 2.5 mm GlobTek plug |
+| Delock 83043 USB 2.0 C to C cable, 5 A, 0.5 m | 1 | ordered | ORDER-36 | USB-PD charger to trigger boards |
+| Adafruit 4210 JST SH 4-pin cable (STEMMA QT / Qwiic) | 4 | ordered | ORDER-47 | I2C sensor wiring |
 
 ## I2C and RS485 address plan
 
@@ -128,6 +151,11 @@ No firmware involved. For the soldered carrier described in the
 - **Physical verification** of every item marked so, in the order in
   [bring-up.md](bring-up.md#recommended-order).
 - **PWM dimming** of the COP20FS: allowed by the maker's FAQ; measure before enabling `dim` on a channel.
+- **USB PD source**: no USB-C PD charger or power bank with a 15 V PDO is in the
+  inventory. The single-USB-C Water Node (ADR-032, M13-056) needs one of at least 30 W.
+- **Independent pump stop**: the DFR0457 is driven by the same MCU. A stop the firmware
+  cannot hold on (retriggerable timer in the enable line) is not in stock; needed before
+  unattended watering, not for the supervised dose.
 - **Lamp wiring parts**: 5.5 x 2.1 mm DC pigtails and wire rated for 1 A at 24 V are not in the inventory ([bring-up](bring-up.md#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20)).
 - **Plant camera**: an Arducam Mega 3MP SPI camera (B0400, ORDER-23) is ordered and backordered, for the SPI camera driver of [M13-048](../issues/M13/048-esp32-camera-driver.md), besides the cameras of the two ESP32-S3 boards ([PRD 180](../prd/180-plant-camera-and-vision.md#hardware-proposals)). A second PAR sensor: proposal only.
 - **VEML7700 resolution** constant against the delivered part's datasheet.

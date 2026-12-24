@@ -9,17 +9,30 @@
 //! before motor power is connected.
 //!
 //! The pin arrives from the board profile. This file names none.
+//!
+//! # Switched supply (M11-019)
+//!
+//! A Node provisioned with `pump-switch dfr0457` also owns a DFR0457 in the
+//! driver's supply line. The driver then gets power only for a dose: stop
+//! pulses, supply on, settle, forward, stop, supply off
+//! ([`rhizo_node_app::pump_run::drive_supplied`]). The run guard cuts the
+//! supply as well as the pulses. The DFR0457 is driven by this same MCU, so
+//! it covers a reset, a lost signal and deep sleep, not a hang with the enable
+//! high; it is not an independent hardware stop.
 
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use esp_idf_hal::gpio::{Output, PinDriver};
 use esp_idf_hal::ledc::{LedcDriver, LedcTimerDriver, LowSpeed};
 use esp_idf_svc::timer::{EspTaskTimerService, EspTimer};
 use rhizo_node_app::inputs::Contacts;
 use rhizo_node_app::ports::{Pump, PumpError};
-use rhizo_node_app::pump_run::{drive, PumpArming, PumpOutput};
+use rhizo_node_app::pump_run::{
+    drive, drive_supplied, supplied_run_bound_ms, PumpArming, PumpOutput, PumpSupply,
+};
 
 /// Pulse repetition, as DFRobot's library uses.
 pub const PULSE_HZ: u32 = 50;
@@ -66,9 +79,58 @@ impl PumpOutput for ServoOutput {
     }
 }
 
+/// The DFR0457 enable of the driver supply: high switches the supply on.
+pub struct SwitchedSupply {
+    pin: PinDriver<'static, Output>,
+    gpio: i32,
+    on: bool,
+}
+
+impl SwitchedSupply {
+    /// Takes the enable pin, **driving it low before returning**, then
+    /// releases a hold that deep sleep may have left on it.
+    ///
+    /// # Errors
+    /// If the pin cannot be driven.
+    pub fn new(mut pin: PinDriver<'static, Output>, gpio: u8) -> Result<Self, esp_idf_sys::EspError> {
+        pin.set_low()?;
+        // SAFETY: the pin belongs to the driver above; releasing an output
+        // that is not held does nothing.
+        esp_idf_sys::esp!(unsafe { esp_idf_sys::gpio_hold_dis(i32::from(gpio)) })?;
+        log::info!("pump supply switch on GPIO {gpio} (active high), off");
+        Ok(Self {
+            pin,
+            gpio: i32::from(gpio),
+            on: false,
+        })
+    }
+}
+
+impl PumpSupply for SwitchedSupply {
+    fn on(&mut self) -> Result<(), PumpError> {
+        self.pin.set_high().map_err(|_| PumpError::DriveFailed)?;
+        self.on = true;
+        Ok(())
+    }
+    fn off(&mut self) {
+        if self.pin.set_low().is_err() {
+            log::error!("the pump supply switch on GPIO {} would not go off", self.gpio);
+        } else {
+            self.on = false;
+        }
+    }
+    fn is_on(&self) -> bool {
+        self.on
+    }
+}
+
 /// A DFR0523 on one servo-pulse output, with a run guard on another task.
 pub struct ServoPump {
     output: ServoOutput,
+    /// The switched driver supply, when one is provisioned and fitted.
+    supply: Option<SwitchedSupply>,
+    /// Its GPIO for the guard task, or -1.
+    supply_gpio: Arc<AtomicI32>,
     contacts: Rc<dyn Fn() -> Contacts>,
     /// Fires on the ESP timer task, which keeps running if the main task hangs.
     guard: EspTimer<'static>,
@@ -102,6 +164,8 @@ impl ServoPump {
 
         let faulted = Arc::new(AtomicBool::new(false));
         let overrun = faulted.clone();
+        let supply_gpio = Arc::new(AtomicI32::new(-1));
+        let guard_supply = supply_gpio.clone();
         let channel = output.driver.channel();
         let guard = EspTaskTimerService::new()?.timer(move || {
             // The main task should have stopped the pump already. Latch first:
@@ -114,9 +178,19 @@ impl ServoPump {
                 esp_idf_sys::ledc_set_duty(mode, channel, stop);
                 esp_idf_sys::ledc_update_duty(mode, channel);
             }
+            // And the driver loses its supply, if it has a switch.
+            let gpio = guard_supply.load(Ordering::SeqCst);
+            if gpio >= 0 {
+                // SAFETY: a level write on an output the supply switch owns.
+                unsafe {
+                    esp_idf_sys::gpio_set_level(gpio, 0);
+                }
+            }
         })?;
         Ok(Self {
             output,
+            supply: None,
+            supply_gpio,
             contacts,
             guard,
             faulted,
@@ -125,36 +199,79 @@ impl ServoPump {
     }
 }
 
+impl ServoPump {
+    /// Hands the pump its switched supply (M11-019). Called once at boot,
+    /// before any dose.
+    pub fn set_supply(&mut self, mut supply: SwitchedSupply) {
+        supply.off();
+        self.supply_gpio.store(supply.gpio, Ordering::SeqCst);
+        self.supply = Some(supply);
+    }
+
+    /// Latches a fault so that no dose can start: a supply switch was
+    /// provisioned and this board could not build it. The driver then has no
+    /// supply anyway; the fault says why nothing pumps.
+    pub fn refuse(&self, why: &str) {
+        log::error!("pump refused: {why}");
+        self.faulted.store(true, Ordering::SeqCst);
+    }
+}
+
+impl crate::board::AttachSupply for ServoPump {
+    fn attach_supply(&mut self, supply: Option<SwitchedSupply>, provisioned: bool) {
+        match (supply, provisioned) {
+            (Some(supply), _) => self.set_supply(supply),
+            (None, true) => self.refuse("pump-switch is provisioned but this board built none"),
+            (None, false) => {}
+        }
+    }
+}
+
 impl Pump for ServoPump {
     fn run_for(&mut self, ms: u32) -> Result<u32, PumpError> {
         if self.is_faulted() {
             return Err(PumpError::Faulted);
         }
-        let hard = rhizo_mqtt_contract::safety::FIRMWARE_MAX_RUN_SECONDS * 1000;
-        // No guard, no run.
+        let settle = self.supply.as_ref().map_or(0, PumpSupply::settle_ms);
+        // No guard, no run. It covers the settling and the final stop pulses.
         self.guard
             .after(Duration::from_millis(u64::from(
-                ms.min(hard) + GUARD_MARGIN_MS,
+                supplied_run_bound_ms(ms, settle) + GUARD_MARGIN_MS,
             )))
             .map_err(|_| PumpError::DriveFailed)?;
         let contacts = self.contacts.clone();
         let faulted = self.faulted.clone();
         let mut unsafe_polls = 0u8;
-        let outcome = drive(
-            &mut self.output,
-            ms,
-            crate::hal::clock::monotonic_ms,
-            esp_idf_hal::delay::FreeRtos::delay_ms,
-            || {
-                let now = contacts();
-                unsafe_polls = if now.tank_closed && now.leak_closed {
-                    0
-                } else {
-                    unsafe_polls.saturating_add(1)
-                };
-                ARMING.is_armed() && !faulted.load(Ordering::SeqCst) && unsafe_polls < UNSAFE_POLLS
-            },
-        );
+        let permitted = || {
+            let now = contacts();
+            unsafe_polls = if now.tank_closed && now.leak_closed {
+                0
+            } else {
+                unsafe_polls.saturating_add(1)
+            };
+            ARMING.is_armed() && !faulted.load(Ordering::SeqCst) && unsafe_polls < UNSAFE_POLLS
+        };
+        let outcome = match self.supply.as_mut() {
+            Some(supply) => drive_supplied(
+                &mut self.output,
+                supply,
+                ms,
+                crate::hal::clock::monotonic_ms,
+                esp_idf_hal::delay::FreeRtos::delay_ms,
+                permitted,
+            ),
+            None => drive(
+                &mut self.output,
+                ms,
+                crate::hal::clock::monotonic_ms,
+                esp_idf_hal::delay::FreeRtos::delay_ms,
+                permitted,
+            ),
+        };
+        // Whatever the path, the supply ends off.
+        if let Some(supply) = self.supply.as_mut() {
+            supply.off();
+        }
         let _ = self.guard.cancel();
         if outcome.is_err() {
             self.faulted.store(true, Ordering::SeqCst);
@@ -171,6 +288,9 @@ impl Pump for ServoPump {
             log::error!("the pump output would not accept a stop");
             self.faulted.store(true, Ordering::SeqCst);
         }
+        if let Some(supply) = self.supply.as_mut() {
+            supply.off();
+        }
     }
 
     /// Stops the pulses and holds the output low. The LEDC peripheral loses
@@ -183,6 +303,11 @@ impl Pump for ServoPump {
         let result = unsafe {
             esp_idf_sys::ledc_stop(mode, self.output.driver.channel(), 0);
             esp_idf_hal::delay::FreeRtos::delay_ms(1000 / PULSE_HZ + 1);
+            let gpio = self.supply_gpio.load(Ordering::SeqCst);
+            if gpio >= 0 {
+                // Low already (off above); held so it stays low in sleep.
+                esp_idf_sys::gpio_hold_en(gpio);
+            }
             esp_idf_sys::gpio_hold_en(self.output.pin)
         };
         if result != esp_idf_sys::ESP_OK {

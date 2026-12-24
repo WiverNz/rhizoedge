@@ -201,6 +201,7 @@ impl LightBank {
                 present: true,
                 healthy: !s.faulted,
                 hardware: rhizo_mqtt_contract::payload::ComponentHardware::unverifiable("pwm"),
+                supply_switch: None,
             })
             .collect()
     }

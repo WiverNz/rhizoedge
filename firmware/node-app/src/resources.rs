@@ -126,6 +126,8 @@ pub struct Wanted {
     pub tank: bool,
     /// Leak contact fitted.
     pub leak: bool,
+    /// Pump driver supply switch fitted (M11-019).
+    pub pump_switch: bool,
     /// Tank high contact fitted.
     pub tank_high: bool,
     /// Light channels provisioned, 1-based.
@@ -166,6 +168,11 @@ pub fn claims(wanted: &Wanted) -> Vec<Claim> {
     }
     if wanted.leak {
         add("leak contact", "contact.leak");
+    }
+    // Before every light and the camera: a light may never take the pin that
+    // powers the pump driver.
+    if wanted.pump_switch {
+        add("pump supply switch", "pump.switch");
     }
     if wanted.tank_high {
         add("tank-high contact", "contact.tank_high");
@@ -333,7 +340,11 @@ pub fn allocate(board: &BoardResources, wanted: &Wanted) -> Result<Allocation, C
 
 /// The configuration a [`crate::env::Peripherals`] and the contact settings
 /// describe.
-pub fn wanted(p: &crate::env::Peripherals, rs485_soil: bool, tank: bool, leak: bool) -> Wanted {
+pub fn wanted(
+    p: &crate::env::Peripherals,
+    rs485_soil: bool,
+    inputs: crate::inputs::WaterInputs,
+) -> Wanted {
     let mut i2c: Vec<(&'static str, u8)> = Vec::new();
     if p.sht45 {
         i2c.push(("sht45", crate::env::sht45::ADDRESS));
@@ -344,6 +355,9 @@ pub fn wanted(p: &crate::env::Peripherals, rs485_soil: bool, tank: bool, leak: b
     for m in &p.ina260 {
         i2c.push(("ina260", m.address));
     }
+    if p.husb238 {
+        i2c.push(("husb238", crate::env::husb238::ADDRESS));
+    }
     if let Some(address) = p.oled {
         i2c.push(("oled", address));
     }
@@ -352,8 +366,9 @@ pub fn wanted(p: &crate::env::Peripherals, rs485_soil: bool, tank: bool, leak: b
     }
     Wanted {
         rs485: rs485_soil || p.par.is_some(),
-        tank,
-        leak,
+        tank: inputs.tank,
+        leak: inputs.leak,
+        pump_switch: inputs.pump_switch,
         tank_high: p.tank_high,
         lights: p.lights.iter().map(|l| l.channel).collect(),
         i2c,

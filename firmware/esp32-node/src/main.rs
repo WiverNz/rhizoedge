@@ -206,16 +206,11 @@ fn main() {
         // The allocator again at boot (ADR-031 §2): a stored set that no
         // longer fits this image loses its camera first, then everything
         // optional. Safety contacts are never dropped to make room.
-        let inputs = &state.provisioning.water_inputs;
+        let inputs = state.provisioning.water_inputs;
         let fits = |p: &rhizo_node_app::env::Peripherals| {
             rhizo_node_app::resources::allocate(
                 &board::RESOURCES,
-                &rhizo_node_app::resources::wanted(
-                    p,
-                    soil_config.kind == "sen0601",
-                    inputs.tank,
-                    inputs.leak,
-                ),
+                &rhizo_node_app::resources::wanted(p, soil_config.kind == "sen0601", inputs),
             )
         };
         if let Err(conflict) = fits(&checked) {
@@ -238,14 +233,29 @@ fn main() {
             &rhizo_node_app::resources::wanted(
                 &peripherals,
                 soil_config.kind == "sen0601",
-                state.provisioning.water_inputs.tank,
-                state.provisioning.water_inputs.leak,
+                state.provisioning.water_inputs,
             ),
         )
         .is_ok_and(|a| a.has("camera.spi"));
     #[cfg(not(feature = "spi-camera"))]
     let camera_wanted = false;
-    let outputs = match (board.outputs)(if camera_wanted {
+    // The pump supply switch (M11-019) comes before lights and the camera: the
+    // allocator refuses either on its pin. Provisioned on a board without the
+    // group, it is not built, and the pump refuses every dose.
+    let switch_provisioned = state.provisioning.water_inputs.pump_switch;
+    let switch_wanted = switch_provisioned
+        && rhizo_node_app::resources::allocate(
+            &board::RESOURCES,
+            &rhizo_node_app::resources::wanted(
+                &peripherals,
+                soil_config.kind == "sen0601",
+                state.provisioning.water_inputs,
+            ),
+        )
+        .is_ok_and(|a| a.has("pump.switch"));
+    let mut outputs = match (board.outputs)(if switch_wanted {
+        board::OutputUse::PumpSwitch
+    } else if camera_wanted {
         board::OutputUse::Camera
     } else {
         board::OutputUse::Lights
@@ -256,6 +266,12 @@ fn main() {
             halt();
         }
     };
+    {
+        use board::AttachSupply as _;
+        board
+            .pump
+            .attach_supply(outputs.pump_switch.take(), switch_provisioned);
+    }
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
     let bus = if soil_needs_bus || peripherals.par.is_some() {

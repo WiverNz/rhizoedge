@@ -147,6 +147,8 @@ struct Claim {
     model: Option<String>,
     bus: Option<String>,
     evidence: Option<Evidence>,
+    /// Catalog key of a switch in an actuator's supply line (M11-019).
+    supply_switch: Option<String>,
 }
 
 fn claim(status: Option<&NodeStatus>, id: &str) -> Option<Claim> {
@@ -164,6 +166,7 @@ fn claim(status: Option<&NodeStatus>, id: &str) -> Option<Claim> {
             model: h.model.clone(),
             bus: h.bus.clone(),
             evidence: h.evidence,
+            supply_switch: None,
         }
     };
     if let Some(s) = parts.sensors.iter().find(|s| s.sensor_id.as_str() == id) {
@@ -180,7 +183,10 @@ fn claim(status: Option<&NodeStatus>, id: &str) -> Option<Claim> {
         .iter()
         .find(|a| a.actuator_id.as_str() == id)
     {
-        return Some(of(a.present, a.healthy, 0, None, &a.hardware));
+        return Some(Claim {
+            supply_switch: a.supply_switch.clone(),
+            ..of(a.present, a.healthy, 0, None, &a.hardware)
+        });
     }
     let d = parts
         .displays
@@ -480,6 +486,10 @@ fn describe(raw: &Raw, now: i64, commander: &crate::control::command::Commander)
                 "state": if state == "offline" { "unknown" } else { known },
                 "last_state": known, "evidence": evidence,
                 "calibrated": claim.calibrated, "errors": claim.errors,
+                // What the Node says powers the actuator: a claim, not a reading.
+                "supply_switch": claim.supply_switch,
+                "supply_switch_product": catalog("part", claim.supply_switch.as_deref())
+                    .map(|p| &p["name"]),
                 "actions": component_actions(part, status, !plants.is_empty(), released),
                 "plants": plants,
             })
@@ -1241,12 +1251,22 @@ mod tests {
                     {"sensor_id":"soil-1","point":"soil-1","kinds":["soil_moisture"],"present":true,"healthy":true,"errors":0,"model":"sen0601","bus":"rs485_modbus","evidence":"responding"},
                     {"sensor_id":"co2-0","point":"air","kinds":["co2"],"present":true,"healthy":true,"errors":0,"model":"scd99","bus":"i2c","evidence":"telepathy"}
                 ],
-                "actuators": [{"actuator_id":"fan-0","kind":"fan","present":true,"healthy":true}],
+                "actuators": [
+                    {"actuator_id":"fan-0","kind":"fan","present":true,"healthy":true},
+                    {"actuator_id":"pump-0","kind":"irrigation_pump","present":true,"healthy":true,"model":"dfr0523","bus":"servo_pwm","evidence":"not_verifiable","supply_switch":"dfr0457"}
+                ],
                 "displays": [{"display_id":"display-0","present":false,"healthy":false,"model":"sh1106","bus":"i2c","evidence":"configured"}]
             });
         })
         .await;
         let (_, node) = api.get(&format!("{LIST}/node-01")).await;
+        // M11-019: the switched pump supply is shown as the Node declares it.
+        let pump = part(&node, "pump-0");
+        assert_eq!(
+            (&pump["supply_switch"], &pump["supply_switch_product"]),
+            (&json!("dfr0457"), &json!("DFRobot DFR0457"))
+        );
+        assert_eq!(part(&node, "fan-0")["supply_switch"], json!(null));
         assert_eq!(node["board"]["name"], "Espressif ESP32-C3-DevKitM-1");
         assert_eq!(node["board"]["bench_type"], "esp");
         assert_eq!(node["firmware"]["slots"], "two_slot");

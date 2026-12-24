@@ -41,7 +41,7 @@ const fn quantity(
 
 /// Every numeric quantity with a name of its own. Another one needs no entry: it
 /// gets a card and a chart under the name and unit the Node sends.
-pub const QUANTITIES: [Quantity; 20] = [
+pub const QUANTITIES: [Quantity; 22] = [
     quantity("soil_moisture", "moisture", "%", "moisture", 1., true, 1),
     quantity(
         "soil_temperature",
@@ -131,6 +131,9 @@ pub const QUANTITIES: [Quantity; 20] = [
         2,
     ),
     quantity("load_power", "q_load_power", "W", "q-other", 1., true, 1),
+    // A USB PD sink's contract: what the charger agreed to, not a measurement.
+    quantity("pd_voltage", "q_pd_voltage", "V", "q-other", 0.5, true, 0),
+    quantity("pd_current", "q_pd_current", "A", "q-other", 0.25, true, 2),
     // A gauge's counters: steps, not a rate. The rain chart shows mm per hour.
     quantity(
         "rainfall_total",

@@ -121,6 +121,7 @@ normalised out of the project plan.
 | [ADR-029](adr/029-adaptive-lighting-and-plant-camera.md) | **Accepted.** Grow light Components, Node and Hub light limits, verification, Adaptive Eco, plant cameras on the Hub only |
 | [ADR-030](adr/030-rain-aware-watering.md) | **Accepted.** Rain from gauge counters only postpones automatic watering, bounded, and a broken gauge postpones nothing |
 | [ADR-031](adr/031-modular-universal-node-and-esp32-s3.md) | **Accepted** (main platform proposed). Modular universal Node, resource claims, ESP32-S3 boards, the camera as a Component, photo ingest over HTTP with an MQTT grant |
+| [ADR-032](adr/032-pump-supply-switch-and-usb-c-pd-power.md) | **Accepted**. DFR0457 switch in the pump driver supply, single USB-C PD 15 V power for the Water Node, profiles as capability sets |
 
 ## Product requirements
 

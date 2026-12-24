@@ -22,11 +22,9 @@ use esp_idf_hal::units::FromValueType;
 use rhizo_node_app::inputs::{Contacts, CONTACT_SENSE};
 use rhizo_node_app::ports::LightOutput;
 
-#[cfg(feature = "spi-camera")]
-use crate::board::OutputUse;
-use crate::board::{I2cFactory, Outputs, OutputsFactory, SoilBusFactory};
+use crate::board::{I2cFactory, OutputUse, Outputs, OutputsFactory, SoilBusFactory};
 use crate::hal::light::{PwmLight, PWM_HZ};
-use crate::hal::pump::{ServoPump, PULSE_HZ};
+use crate::hal::pump::{ServoPump, SwitchedSupply, PULSE_HZ};
 
 /// The pins a profile hands to [`assemble`].
 pub struct PinPlan {
@@ -159,17 +157,41 @@ pub fn outputs(
                 return Ok(Outputs {
                     lights: Vec::new(),
                     camera: None,
+                    pump_switch: None,
                 });
             };
             Ok(Outputs {
                 lights: Vec::new(),
                 camera: Some(camera_spi(cam.spi2, [sck, mosi, miso, cs])?),
+                pump_switch: None,
+            })
+        }
+        (OutputUse::PumpSwitch, _) => {
+            // Light 1 as usual; the light 2 pin drives the DFR0457 enable of
+            // the pump supply, low from here on. Channel 2 stays unused.
+            let [first, second] = pins;
+            let gpio = esp_idf_hal::gpio::Pin::pin(&second);
+            let switch = SwitchedSupply::new(PinDriver::output(second)?, gpio)?;
+            let timer = Rc::new(LedcTimerDriver::new(
+                timer1,
+                &TimerConfig::default()
+                    .frequency(PWM_HZ.Hz())
+                    .resolution(Resolution::Bits10),
+            )?);
+            let one = LedcDriver::new(channel1, timer.as_ref(), first)?;
+            let _unused = channel2;
+            Ok(Outputs {
+                lights: vec![Box::new(PwmLight::new(one, timer)?)],
+                #[cfg(feature = "spi-camera")]
+                camera: None,
+                pump_switch: Some(switch),
             })
         }
         _ => Ok(Outputs {
             lights: lights(timer1, channel1, channel2, pins)?,
             #[cfg(feature = "spi-camera")]
             camera: None,
+            pump_switch: None,
         }),
     })
 }

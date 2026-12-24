@@ -233,10 +233,26 @@ Checklist:
 - Then with pump power, empty tubes and a hand on the plug: one 600 µs pulse and
   silence. The motor must stop by itself. No water before that
   ([test plan](dfr0523-signal-loss-test.md)).
+- **With a switched supply (M11-019, ADR-032):** GlobTek → Tensility 10-03671 pigtail →
+  FK1 3 A fuse → DFR0457 VIN; DFR0457 VOUT → DFR0523 +; DFR0523 − and the DFR0457 power GND
+  to a WAGO on the adapter −; one thin wire from ESP32 GND to that WAGO as the signal
+  reference. GPIO4 to the DFR0457 control with 10 kΩ to GND, D through 1 kΩ (candidate).
+  `provision pump-switch dfr0457`. Checks, one at a time
+  ([guide](../wiring/m11-pump-first-dose.json), steps B5, C2, C3): VOUT below 0.2 V with the
+  control open; DFR0523 + below 0.5 V with stop pulses and the switch off; one EN reset with
+  GPIO4 and DFR0523 + staying low. Then the truncated pulse finds no supply.
 - Then into a cup: `POST /nodes/{id}/commands/calibrate` for a few seconds,
   measure the volume, set `pump.ml_per_second`.
 - Verify: stop (`POST /nodes/{id}/pump/stop`), maximum run, cooldown, leak
   and tank vetoes, stale and expired commands, MQTT loss mid-dose.
+
+### HUSB238 USB PD sink (Adafruit 5807 / 5991, ordered)
+
+- Set the 5807 jumpers to 15 V before use; the 5991's switch can reach 20 V.
+- Measure VOUT with no load from a source with and without a 15 V PDO
+  ([guide](../wiring/power-usb-pd-15v.json)).
+- `provision husb238 on` reads `pd_voltage` and `pd_current` over I2C 0x08 (3.3 V
+  pull-ups on the bus, none on the board). The driver never writes to the chip.
 
 ### DFR0457 and COP20FS with COM20 (`dfr0457`, `cop20fs`, `com20`)
 

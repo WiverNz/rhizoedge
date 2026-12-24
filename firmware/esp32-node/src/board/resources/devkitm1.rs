@@ -31,6 +31,13 @@ pub const RESOURCES: BoardResources = BoardResources {
             units: &[Pin(4), LedcChannel(2)],
             i2c_addresses: &[],
         },
+        // The DFR0457 in the pump driver's supply line (M11-019). Takes the
+        // pin of light 2, so light 2 and the SPI camera are then refused.
+        Group {
+            name: "pump.switch",
+            units: &[Pin(4)],
+            i2c_addresses: &[],
+        },
         Group {
             name: "contact.tank",
             units: &[Pin(1)],

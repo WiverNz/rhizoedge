@@ -229,7 +229,7 @@ pub use resources::RESOURCES;
 /// information needed to build one.
 pub trait BoardProfile: Sized {
     /// The pump driver, already constructed and already de-energised.
-    type Pump: Pump;
+    type Pump: Pump + AttachSupply;
     /// A switched supply.
     type Rail: PowerRail;
 
@@ -257,6 +257,24 @@ pub enum OutputUse {
     Lights,
     /// The camera's SPI bus, on a board whose camera group takes them.
     Camera,
+    /// Light 1, and on the light 2 pin the enable of the DFR0457 in the pump
+    /// driver's supply (M11-019), on a board whose `pump.switch` group is that
+    /// pin.
+    PumpSwitch,
+}
+
+/// The pump driver's supply switch, as the outputs build it.
+#[cfg(not(feature = "bench-virtual-actuator"))]
+pub type SupplySwitch = crate::hal::pump::SwitchedSupply;
+/// No pins on the virtual bench.
+#[cfg(feature = "bench-virtual-actuator")]
+pub type SupplySwitch = ();
+
+/// A pump that can take the supply switch built after the provisioning is read.
+pub trait AttachSupply {
+    /// `supply` is what the outputs built; `provisioned` whether the operator
+    /// declared a switch. Declared and not built latches a fault: no dose runs.
+    fn attach_supply(&mut self, supply: Option<SupplySwitch>, provisioned: bool);
 }
 
 /// The light channels or the camera bus.
@@ -266,6 +284,8 @@ pub struct Outputs {
     /// The camera's SPI bus, when chosen and offered by the board.
     #[cfg(feature = "spi-camera")]
     pub camera: Option<Box<dyn rhizo_node_app::camera::arducam::SpiBus + Send>>,
+    /// The pump supply switch, with [`OutputUse::PumpSwitch`] only.
+    pub pump_switch: Option<SupplySwitch>,
 }
 
 /// Deferred construction of the light pins. Until it runs they are inputs,

@@ -245,15 +245,12 @@ async fn main(spawner: Spawner) {
         // The allocator again at boot (ADR-031 §2). The camera runtime is not
         // built for this family yet, so a provisioned camera is reported and
         // kept off; its pins stay untouched.
-        let inputs = &state.provisioning.water_inputs;
+        // No `pump.switch` group on this board: the console refuses
+        // `pump-switch`, so a stored record never asks for one.
+        let inputs = state.provisioning.water_inputs;
         if let Err(conflict) = rhizo_node_app::resources::allocate(
             &resources::RESOURCES,
-            &rhizo_node_app::resources::wanted(
-                &checked,
-                soil_config.kind == "sen0601",
-                inputs.tank,
-                inputs.leak,
-            ),
+            &rhizo_node_app::resources::wanted(&checked, soil_config.kind == "sen0601", inputs),
         ) {
             log::error!(
                 "resources: {}; optional peripherals disabled",
@@ -264,10 +261,9 @@ async fn main(spawner: Spawner) {
         checked
     };
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
-    let (state_soil_rs485, state_tank, state_leak) = (
+    let (state_soil_rs485, state_inputs) = (
         soil_config.kind == "sen0601",
-        state.provisioning.water_inputs.tank,
-        state.provisioning.water_inputs.leak,
+        state.provisioning.water_inputs,
     );
     let camera_ledger = state.camera_ledger.clone();
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
@@ -324,12 +320,7 @@ async fn main(spawner: Spawner) {
     let camera_fits = peripherals.camera.is_some()
         && rhizo_node_app::resources::allocate(
             &resources::RESOURCES,
-            &rhizo_node_app::resources::wanted(
-                &peripherals,
-                state_soil_rs485,
-                state_tank,
-                state_leak,
-            ),
+            &rhizo_node_app::resources::wanted(&peripherals, state_soil_rs485, state_inputs),
         )
         .is_ok_and(|a| a.has("camera.spi"));
     if let (true, Some(provision)) = (camera_fits, peripherals.camera) {

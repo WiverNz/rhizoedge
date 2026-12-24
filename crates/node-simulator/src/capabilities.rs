@@ -262,6 +262,9 @@ impl Capabilities {
                     }
                     _ => ComponentHardware::unverifiable("pwm"),
                 },
+                supply_switch: (spec.kind == ActuatorKind::IrrigationPump
+                    && cli.pump_supply_switch)
+                    .then(|| "dfr0457".to_owned()),
             })
             .collect();
         // Every light reports the level it is driven at, and with `power` one

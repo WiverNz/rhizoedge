@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Power · TPS63070 regulated logic supply",
+    "ru": "Питание · стабилизированная логика на TPS63070"
+  },
+  "verification": {
+    "en": "Planned · not connected · not verified",
+    "ru": "План · не подключено · не проверено"
+  },
+  "description": {
+    "en": "A logic-only bench: USB-C 5 V, TPS63070 at 5 V, INA260, ESP32-C3 board #2 on its 5V pin. No pump. The 3V3 overshoot is accepted and not investigated here.",
+    "ru": "Стенд только для логики: USB-C 5 В, TPS63070 на 5 В, INA260, плата ESP32-C3 №2 через вывод 5V. Без насоса. Выброс 3V3 принят как риск и здесь не исследуется."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "usb",
+      "type": "unknown",
+      "x": 0,
+      "y": 40,
+      "label": {
+        "en": "5 V USB source",
+        "ru": "Источник USB 5 В"
+      },
+      "part": "USB-C charger or PC USB port, 5 V",
+      "ports": [
+        "USB-C"
+      ]
+    },
+    {
+      "id": "brk",
+      "type": "usbC",
+      "x": 380,
+      "y": 40,
+      "label": {
+        "en": "Adafruit 4090 USB-C breakout · ORDERED",
+        "ru": "Adafruit 4090 USB-C breakout · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "ORDER-44. Downstream breakout: verify on delivery that it carries the 5.1 kΩ CC resistors, otherwise a USB-C source gives no 5 V.",
+        "ru": "ORDER-44. Проверить при получении, что на плате есть резисторы 5,1 кОм на CC, иначе источник USB-C не даст 5 В."
+      }
+    },
+    {
+      "id": "tps",
+      "type": "tps63070",
+      "x": 800,
+      "y": 0,
+      "label": {
+        "en": "TPS63070 · set to 5 V",
+        "ru": "TPS63070 · выставлен на 5 В"
+      },
+      "description": {
+        "en": "POWER-02 (owned) or ORDER-49. Buck-boost, 3-16 V in. Set the switch to 5 V and measure with no load first.",
+        "ru": "POWER-02 (есть) или ORDER-49. Повышающе-понижающий, вход 3-16 В. Переключатель на 5 В, сначала измерить без нагрузки."
+      }
+    },
+    {
+      "id": "ina",
+      "type": "ina260",
+      "x": 1300,
+      "y": 0,
+      "label": {
+        "en": "INA260 · logic monitor",
+        "ru": "INA260 · монитор логики"
+      },
+      "description": {
+        "en": "MON-01 (owned). Input monitor: voltage, current, power as telemetry only (`provision ina260 0x40 supply`). 2 mΩ shunt; too slow for motor start transients, use the scope for those.",
+        "ru": "MON-01 (есть). Монитор входа: напряжение, ток, мощность, только телеметрия (`provision ina260 0x40 supply`). Шунт 2 мОм; для пусковых бросков мотора слишком медленный, их смотреть осциллографом."
+      }
+    },
+    {
+      "id": "esp2",
+      "type": "esp",
+      "x": 1800,
+      "y": 0,
+      "label": {
+        "en": "ESP32-C3 board #2 · NO USB CABLE",
+        "ru": "ESP32-C3 плата №2 · БЕЗ USB-КАБЕЛЯ"
+      },
+      "description": {
+        "en": "Fed on its 5V pin. Its own USB must stay unplugged: external 5 V and USB VBUS on one board must not be joined. No serial console then; logs over MQTT diagnostics.",
+        "ru": "Питание на вывод 5V. Свой USB не подключать: внешние 5 В и USB VBUS на одной плате нельзя соединять. Консоли serial тогда нет; логи через диагностику MQTT."
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 380,
+      "y": 520,
+      "label": {
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "usb-in",
+      "kind": "lead",
+      "from": "usb:USB-C",
+      "to": "brk:VBUS",
+      "color": "#555555",
+      "label": {
+        "en": "USB-C cable (data not used)",
+        "ru": "Кабель USB-C (данные не используются)"
+      }
+    },
+    {
+      "id": "brk-in",
+      "kind": "circuit",
+      "from": "brk:VBUS",
+      "to": "tps:IN",
+      "color": "#d62728",
+      "label": {
+        "en": "VBUS → TPS63070 IN",
+        "ru": "VBUS → TPS63070 IN"
+      }
+    },
+    {
+      "id": "brk-gnd",
+      "kind": "circuit",
+      "from": "brk:GND",
+      "to": "tps:GND",
+      "color": "#111111",
+      "label": {
+        "en": "GND → TPS63070 GND",
+        "ru": "GND → TPS63070 GND"
+      }
+    },
+    {
+      "id": "tps-ina",
+      "kind": "circuit",
+      "from": "tps:OUT",
+      "to": "ina:VIN+",
+      "color": "#d62728",
+      "label": {
+        "en": "OUT (5 V) → INA260 VIN+",
+        "ru": "OUT (5 В) → INA260 VIN+"
+      }
+    },
+    {
+      "id": "ina-esp",
+      "kind": "circuit",
+      "from": "ina:VIN-",
+      "to": "esp2:J1.13",
+      "color": "#d62728",
+      "label": {
+        "en": "INA260 VIN- → board #2 5V (J1.13)",
+        "ru": "INA260 VIN- → 5V платы №2 (J1.13)"
+      }
+    },
+    {
+      "id": "tps-gnd",
+      "kind": "circuit",
+      "from": "tps:GND2",
+      "to": "esp2:J1.15",
+      "color": "#111111",
+      "label": {
+        "en": "GND → board #2 GND (J1.15)",
+        "ru": "GND → GND платы №2 (J1.15)"
+      }
+    },
+    {
+      "id": "dmm-v",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "tps:OUT",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → OUT",
+        "ru": "Красный щуп → OUT"
+      }
+    },
+    {
+      "id": "dmm-g",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "tps:GND2",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → GND",
+        "ru": "Чёрный щуп → GND"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "T1 · TPS63070 output with no load",
+        "ru": "T1 · Выход TPS63070 без нагрузки"
+      },
+      "instruction": {
+        "en": "INA260 and board #2 not connected. Switch on 5 V. Power from the breakout.",
+        "ru": "INA260 и плата №2 не подключены. Переключатель на 5 В. Питание от breakout."
+      },
+      "expected": {
+        "en": "4.9-5.1 V.",
+        "ru": "4,9-5,1 В."
+      },
+      "stop": {
+        "en": "Outside 4.9-5.1 V: unplug, check the switch.",
+        "ru": "Вне 4,9-5,1 В: отключить, проверить переключатель."
+      },
+      "power": "on",
+      "leads": [
+        "usb-in",
+        "dmm-v",
+        "dmm-g"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 4.9,
+      "max": 5.1,
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "T2 · Board #2 on external 5 V",
+        "ru": "T2 · Плата №2 от внешних 5 В"
+      },
+      "instruction": {
+        "en": "USB of board #2 unplugged. Connect OUT through the INA260 to J1.13 and GND to J1.15, then power.",
+        "ru": "USB платы №2 отключён. OUT через INA260 на J1.13, GND на J1.15, затем подать питание."
+      },
+      "expected": {
+        "en": "Board #2 boots; 3V3 on J1.2 is 3.2-3.4 V.",
+        "ru": "Плата №2 загружается; 3V3 на J1.2 3,2-3,4 В."
+      },
+      "stop": {
+        "en": "Board warm, 3V3 outside 3.2-3.4 V or no boot: unplug.",
+        "ru": "Плата греется, 3V3 вне 3,2-3,4 В или не загружается: отключить."
+      },
+      "power": "on",
+      "leads": [
+        "usb-in"
+      ],
+      "completed": false
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Planned configuration. Nothing here is connected or verified. Ordered parts are not received.",
+      "ru": "Планируемая конфигурация. Ничего не подключено и не проверено. Заказанные детали не получены."
+    },
+    {
+      "en": "Separate bench with board #2. Board #1 and its SEN0601 telemetry stay as they are.",
+      "ru": "Отдельный стенд с платой №2. Плата №1 и её телеметрия SEN0601 остаются как есть."
+    },
+    {
+      "en": "Measure every converter and trigger output with no load before it feeds anything.",
+      "ru": "Каждый выход преобразователя и триггера измерять без нагрузки, прежде чем что-то к нему подключать."
+    },
+    {
+      "en": "Never connect USB to board #2 while it is fed on 5V: the two supplies would be joined.",
+      "ru": "Никогда не подключать USB к плате №2, пока она питается через 5V: два источника окажутся соединены."
+    },
+    {
+      "en": "Do not feed the 3V3 pin from outside: the on-board regulator and USB would back-feed.",
+      "ru": "Не подавать питание на вывод 3V3 снаружи: возникнет обратное питание через встроенный стабилизатор и USB."
+    }
+  ],
+  "requiredNets": [],
+  "createdAt": "2026-12-24T20:15:15.000Z",
+  "updatedAt": "2026-12-24T20:15:15.000Z"
+}

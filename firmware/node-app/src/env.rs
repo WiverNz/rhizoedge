@@ -160,6 +160,87 @@ pub mod ina260 {
     }
 }
 
+/// HUSB238 USB Power Delivery sink (Adafruit 5807, 5991), read only.
+///
+/// Register map and fields as the Adafruit_HUSB238 library reads them
+/// (`PD_STATUS0` 0x00: source voltage bits 7-4, current bits 3-0;
+/// `PD_STATUS1` 0x01: attach bit 6, 5 V contract voltage bit 2 and current
+/// bits 1-0). This driver **never writes**: it sends no request, selection or
+/// reset, so the contract stays whatever the board's own jumpers or switch
+/// chose. What it reports is the agreed contract, not a measured voltage, and
+/// power is no input to any watering decision (ADR-018 §7).
+pub mod husb238 {
+    use crate::ports::{I2cBus, SensorError};
+
+    /// Fixed 7-bit address.
+    pub const ADDRESS: u8 = 0x08;
+
+    /// Contract volts for the `PD_SRC_VOLTAGE` codes 1-6.
+    const VOLTS: [f64; 6] = [5.0, 9.0, 12.0, 15.0, 18.0, 20.0];
+    /// Amps for the `PD_SRC_CURRENT` codes 0-15.
+    const AMPS: [f64; 16] = [
+        0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5, 5.0,
+    ];
+    /// Amps for the 5 V Type-C current codes; 0 is USB default power.
+    const TYPE_C_AMPS: [f64; 4] = [0.5, 1.5, 2.4, 3.0];
+
+    /// What the sink agreed with its source.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Contract {
+        /// A source is attached.
+        pub attached: bool,
+        /// A PD contract exists; false means plain 5 V Type-C or nothing.
+        pub pd: bool,
+        /// Contract voltage, 0 when nothing is attached.
+        pub volts: f64,
+        /// Contract current limit, 0 when nothing is attached.
+        pub amps: f64,
+    }
+
+    /// Decodes the two status registers.
+    #[must_use]
+    pub fn decode(status0: u8, status1: u8) -> Contract {
+        let attached = status1 & 0x40 != 0;
+        let code = usize::from(status0 >> 4);
+        if (1..=6).contains(&code) {
+            return Contract {
+                attached,
+                pd: true,
+                volts: VOLTS[code - 1],
+                amps: AMPS[usize::from(status0 & 0x0F)],
+            };
+        }
+        if attached {
+            // No PD contract: 5 V at the Type-C current the source offers.
+            return Contract {
+                attached,
+                pd: false,
+                volts: 5.0,
+                amps: TYPE_C_AMPS[usize::from(status1 & 0x03)],
+            };
+        }
+        Contract {
+            attached: false,
+            pd: false,
+            volts: 0.0,
+            amps: 0.0,
+        }
+    }
+
+    fn register(bus: &mut dyn I2cBus, reg: u8) -> Result<u8, SensorError> {
+        let mut out = [0u8; 1];
+        bus.write_read(ADDRESS, &[reg], &mut out)?;
+        Ok(out[0])
+    }
+
+    /// Reads the contract. Writes only the register pointer.
+    pub fn read(bus: &mut dyn I2cBus) -> Result<Contract, SensorError> {
+        let status0 = register(bus, 0x00)?;
+        let status1 = register(bus, 0x01)?;
+        Ok(decode(status0, status1))
+    }
+}
+
 /// SEN0641 PAR sensor over the shared Modbus exchange.
 pub mod sen0641 {
     use crate::ports::SensorError;
@@ -256,6 +337,9 @@ pub struct Peripherals {
     /// INA260 power monitors.
     #[serde(default)]
     pub ina260: Vec<PowerMonitor>,
+    /// HUSB238 USB PD sink at 0x08, read only. Serial provisioning only.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub husb238: bool,
     /// SEN0641 Modbus address on the shared RS485 bus.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub par: Option<u8>,
@@ -384,6 +468,7 @@ impl Peripherals {
         self.sht45
             || self.veml7700
             || !self.ina260.is_empty()
+            || self.husb238
             || self.oled.is_some()
             || self.rain.is_some()
     }
@@ -475,6 +560,15 @@ impl EnvSensors {
                     MeasurementKind::LoadCurrent,
                     MeasurementKind::LoadPower,
                 ],
+            );
+        }
+        if config.husb238 {
+            declare(
+                "husb238",
+                "i2c",
+                "usb-pd-0".into(),
+                "supply",
+                vec![MeasurementKind::PdVoltage, MeasurementKind::PdCurrent],
             );
         }
         if config.rain.is_some() {
@@ -618,6 +712,19 @@ impl EnvSensors {
                                     Quality::Ok,
                                 ),
                                 (MeasurementKind::LoadPower, w.min(540.0), Quality::Ok),
+                            ])
+                        })
+                } else if sensor == "usb-pd-0" {
+                    i2c.as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|bus| {
+                            let c = husb238::read(bus)?;
+                            // Without a PD contract the value is the plain
+                            // Type-C 5 V, or nothing attached: suspect.
+                            let quality = if c.pd { Quality::Ok } else { Quality::Suspect };
+                            Ok(vec![
+                                (MeasurementKind::PdVoltage, c.volts, quality),
+                                (MeasurementKind::PdCurrent, c.amps, quality),
                             ])
                         })
                 } else if sensor == "rain-0" {
@@ -891,6 +998,72 @@ mod tests {
         assert!(lux > 537.6 && lux < 565.0, "{lux}");
         assert_eq!(veml7700::lux(u16::MAX), None);
         assert_eq!(veml7700::CONFIG.to_le_bytes(), [0x00, 0x10]);
+    }
+
+    #[test]
+    fn husb238_status_decodes_as_the_adafruit_library_reads_it() {
+        // 15 V (code 4), 3 A (code 10), attached.
+        let c = husb238::decode(0x4A, 0x40);
+        assert_eq!((c.attached, c.pd, c.volts, c.amps), (true, true, 15.0, 3.0));
+        // 20 V, 5 A.
+        assert_eq!(husb238::decode(0x6F, 0x40).volts, 20.0);
+        // Attached without PD: Type-C 5 V at 1.5 A.
+        let c = husb238::decode(0x00, 0x45);
+        assert_eq!((c.pd, c.volts, c.amps), (false, 5.0, 1.5));
+        // Nothing attached.
+        let c = husb238::decode(0x00, 0x00);
+        assert_eq!((c.attached, c.volts, c.amps), (false, 0.0, 0.0));
+    }
+
+    #[test]
+    fn husb238_is_sampled_read_only_and_marks_a_missing_contract() {
+        /// Answers register reads and records every write.
+        struct Sink {
+            status: [u8; 2],
+            writes: Vec<Vec<u8>>,
+        }
+        impl crate::ports::I2cBus for Sink {
+            fn write(&mut self, _: u8, bytes: &[u8]) -> Result<(), SensorError> {
+                self.writes.push(bytes.to_vec());
+                Ok(())
+            }
+            fn write_read(
+                &mut self,
+                address: u8,
+                bytes: &[u8],
+                out: &mut [u8],
+            ) -> Result<(), SensorError> {
+                assert_eq!(address, husb238::ADDRESS);
+                assert_eq!(bytes.len(), 1, "only a register pointer");
+                out[0] = self.status[usize::from(bytes[0])];
+                Ok(())
+            }
+            fn read(&mut self, _: u8, _: &mut [u8]) -> Result<(), SensorError> {
+                Ok(())
+            }
+            fn delay_ms(&mut self, _: u32) {}
+        }
+        let mut env = EnvSensors::new(Peripherals {
+            husb238: true,
+            ..Peripherals::default()
+        });
+        for (status, quality) in [([0x4A, 0x40], Quality::Ok), ([0x00, 0x40], Quality::Suspect)] {
+            let mut bus = Sink {
+                status,
+                writes: Vec::new(),
+            };
+            let mut batch = TelemetryBatch {
+                age_ms: None,
+                batch_id: uuid::Uuid::nil(),
+                samples: Vec::new(),
+            };
+            env.sample(0, Some(&mut bus), None, &mut batch);
+            assert!(bus.writes.is_empty(), "the driver never writes");
+            assert!(batch.samples.iter().all(|s| s.validate().is_valid()));
+            assert_eq!(batch.samples.len(), 2);
+            assert!(batch.samples.iter().all(|s| s.quality == quality));
+            assert!(batch.samples.iter().all(|s| !s.kind.control_eligible()));
+        }
     }
 
     #[test]

@@ -1,0 +1,747 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Node · single USB-C powered Water Node",
+    "ru": "Узел · узел полива с одним USB-C"
+  },
+  "verification": {
+    "en": "Planned target · not connected · not verified",
+    "ru": "Целевой план · не подключено · не проверено"
+  },
+  "description": {
+    "en": "Target Water Node: USB-C PD 15 V → HUSB238 → fuse → INA260 → separate pump and logic bucks → DFR0457 → DFR0523; SEN0454 on 15 V. ADR-032.",
+    "ru": "Целевой узел полива: USB-C PD 15 В → HUSB238 → предохранитель → INA260 → отдельные понижающие насоса и логики → DFR0457 → DFR0523; SEN0454 от 15 В. ADR-032."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "chg",
+      "type": "unknown",
+      "x": 0,
+      "y": 40,
+      "label": {
+        "en": "USB-C PD source · NOT IN INVENTORY",
+        "ru": "Источник USB-C PD · НЕТ В ИНВЕНТАРЕ"
+      },
+      "description": {
+        "en": "No USB PD charger or power bank is recorded in the inventory. Check its label for a 15 V PDO. A power bank may switch off at low load.",
+        "ru": "В инвентаре нет USB PD зарядки или пауэрбанка. На этикетке должен быть профиль 15 В. Пауэрбанк может отключаться при малой нагрузке."
+      },
+      "part": "USB-C PD charger or power bank, at least 30 W with a 15 V / 2 A PDO",
+      "ports": [
+        "USB-C"
+      ]
+    },
+    {
+      "id": "pd",
+      "type": "unknown",
+      "x": 380,
+      "y": 40,
+      "label": {
+        "en": "HUSB238 PD sink · ORDERED · pad names to verify",
+        "ru": "HUSB238 PD sink · ЗАКАЗАН · названия площадок проверить"
+      },
+      "description": {
+        "en": "ORDER-42/43. 5807 defaults to 5 V / 1 A; the fixed 15 V needs its solder jumpers (Adafruit guide). The 5991 selects by switch and can be moved to 20 V by hand. A PD trigger is not a regulator or a current limit. Firmware only reads it (`provision husb238 on`, I2C 0x08).",
+        "ru": "ORDER-42/43. 5807 по умолчанию 5 В / 1 А; постоянные 15 В задаются паяными перемычками (руководство Adafruit). 5991 выбирает напряжение переключателем, его можно случайно перевести на 20 В. PD-триггер не стабилизатор и не ограничитель тока. Прошивка его только читает (`provision husb238 on`, I2C 0x08)."
+      },
+      "part": "Adafruit 5807 HUSB238 USB-C PD sink (5991 for experiments)",
+      "ports": [
+        "USB-C",
+        "VOUT",
+        "GND",
+        "SDA",
+        "SCL"
+      ]
+    },
+    {
+      "id": "fuse",
+      "type": "fuse",
+      "x": 800,
+      "y": 60,
+      "label": {
+        "en": "IMAXX H7120 + FK1 3 A · ORDERED",
+        "ru": "IMAXX H7120 + FK1 3 А · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "ORDER-37/38. Drawn as the generic 5 × 20 mm holder. Wiring protection only; it does not stop a running pump.",
+        "ru": "ORDER-37/38. Нарисован общий держатель 5 × 20 мм. Только защита проводов; работающий насос он не остановит."
+      }
+    },
+    {
+      "id": "ina",
+      "type": "ina260",
+      "x": 1300,
+      "y": 0,
+      "label": {
+        "en": "INA260 · Node input",
+        "ru": "INA260 · вход узла"
+      },
+      "description": {
+        "en": "MON-01 (owned). Input monitor: voltage, current, power as telemetry only (`provision ina260 0x40 supply`). 2 mΩ shunt; too slow for motor start transients, use the scope for those.",
+        "ru": "MON-01 (есть). Монитор входа: напряжение, ток, мощность, только телеметрия (`provision ina260 0x40 supply`). Шунт 2 мОм; для пусковых бросков мотора слишком медленный, их смотреть осциллографом."
+      }
+    },
+    {
+      "id": "wP",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 0,
+      "label": {
+        "en": "WAGO · 15 V a",
+        "ru": "WAGO · 15 В a"
+      }
+    },
+    {
+      "id": "wP2",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 200,
+      "label": {
+        "en": "WAGO · 15 V b",
+        "ru": "WAGO · 15 В b"
+      }
+    },
+    {
+      "id": "wG",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 420,
+      "label": {
+        "en": "WAGO · return a",
+        "ru": "WAGO · минус a"
+      }
+    },
+    {
+      "id": "wG2",
+      "type": "leverSplice",
+      "x": 1750,
+      "y": 620,
+      "label": {
+        "en": "WAGO · return b",
+        "ru": "WAGO · минус b"
+      }
+    },
+    {
+      "id": "bp",
+      "type": "unknown",
+      "x": 2150,
+      "y": 0,
+      "label": {
+        "en": "SBC-Buck02 · pump branch · ORDERED",
+        "ru": "SBC-Buck02 · ветка насоса · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "Joy-IT SBC-Buck02 (datasheet: 9-35 V in, fixed 5 V, 5 A). ORDERED. Terminal names to verify. Not adjusted: measure the voltage at the pump at start and while running first.",
+        "ru": "Joy-IT SBC-Buck02 (даташит: вход 9-35 В, фиксированные 5 В, 5 А). ЗАКАЗАН. Названия клемм проверить. Не регулируется: сначала измерить напряжение на насосе при пуске и в работе."
+      },
+      "part": "Joy-IT SBC-Buck02 · pump 5 V",
+      "ports": [
+        "VIN",
+        "GND",
+        "VOUT"
+      ]
+    },
+    {
+      "id": "bl",
+      "type": "unknown",
+      "x": 2150,
+      "y": 420,
+      "label": {
+        "en": "SBC-Buck04-5V · logic branch · ORDERED",
+        "ru": "SBC-Buck04-5V · ветка логики · ЗАКАЗАН"
+      },
+      "description": {
+        "en": "Joy-IT SBC-Buck04-5V (10-40 V in, 5 V, 30 W). ORDERED. Terminal names to verify. Needs at least 10 V: a 9 V or 5 V contract leaves it off.",
+        "ru": "Joy-IT SBC-Buck04-5V (вход 10-40 В, 5 В, 30 Вт). ЗАКАЗАН. Названия клемм проверить. Нужно не меньше 10 В: при контракте 9 В или 5 В он не запускается."
+      },
+      "part": "Joy-IT SBC-Buck04-5V · logic 5 V",
+      "ports": [
+        "VIN",
+        "GND",
+        "VOUT"
+      ]
+    },
+    {
+      "id": "sw",
+      "type": "dfr0457",
+      "x": 2650,
+      "y": 0,
+      "label": {
+        "en": "DFR0457 · pump supply switch",
+        "ru": "DFR0457 · ключ питания насоса"
+      }
+    },
+    {
+      "id": "wPG",
+      "type": "leverSplice",
+      "x": 2650,
+      "y": 300,
+      "label": {
+        "en": "WAGO · pump return",
+        "ru": "WAGO · минус насоса"
+      }
+    },
+    {
+      "id": "pump",
+      "type": "dfr0523",
+      "x": 3100,
+      "y": 0,
+      "label": {
+        "en": "DFR0523 pump",
+        "ru": "Насос DFR0523"
+      }
+    },
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 2650,
+      "y": 520,
+      "label": {
+        "en": "ESP32-C3 Node (C6 later)",
+        "ru": "Узел ESP32-C3 (позже C6)"
+      }
+    },
+    {
+      "id": "RD",
+      "type": "resistor",
+      "x": 3100,
+      "y": 520,
+      "label": {
+        "en": "RD · 1 kΩ in D (candidate)",
+        "ru": "RD · 1 кОм в D (кандидат)"
+      },
+      "ohms": 1000
+    },
+    {
+      "id": "RG",
+      "type": "resistor",
+      "x": 3300,
+      "y": 520,
+      "label": {
+        "en": "RG · 10 kΩ enable pull-down",
+        "ru": "RG · 10 кОм подтяжка разрешения"
+      },
+      "ohms": 10000
+    },
+    {
+      "id": "RP",
+      "type": "resistor",
+      "x": 3100,
+      "y": 800,
+      "label": {
+        "en": "RP · 10 kΩ GPIO5 pull-down",
+        "ru": "RP · 10 кОм подтяжка GPIO5"
+      },
+      "ohms": 10000
+    },
+    {
+      "id": "leak",
+      "type": "sen0454",
+      "x": 3600,
+      "y": 500,
+      "label": {
+        "en": "SEN0454 on 15 V",
+        "ru": "SEN0454 от 15 В"
+      }
+    },
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 380,
+      "y": 600,
+      "label": {
+        "en": "PeakTech P 4390",
+        "ru": "PeakTech P 4390"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "cab",
+      "kind": "lead",
+      "from": "chg:USB-C",
+      "to": "pd:USB-C",
+      "color": "#555555",
+      "label": {
+        "en": "Delock 83043, 5 A",
+        "ru": "Delock 83043, 5 А"
+      }
+    },
+    {
+      "id": "v1",
+      "kind": "circuit",
+      "from": "pd:VOUT",
+      "to": "fuse:1",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V, 0.5 mm²",
+        "ru": "15 В, 0,5 мм²"
+      }
+    },
+    {
+      "id": "v2",
+      "kind": "circuit",
+      "from": "fuse:2",
+      "to": "ina:VIN+",
+      "color": "#d62728",
+      "label": {
+        "en": "Fuse → INA260",
+        "ru": "Предохранитель → INA260"
+      }
+    },
+    {
+      "id": "v3",
+      "kind": "circuit",
+      "from": "ina:VIN-",
+      "to": "wP:1",
+      "color": "#d62728",
+      "label": {
+        "en": "INA260 → WAGO",
+        "ru": "INA260 → WAGO"
+      }
+    },
+    {
+      "id": "v4",
+      "kind": "circuit",
+      "from": "wP:2",
+      "to": "bp:VIN",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V → pump buck",
+        "ru": "15 В → понижающий насоса"
+      }
+    },
+    {
+      "id": "v5",
+      "kind": "circuit",
+      "from": "wP:3",
+      "to": "wP2:1",
+      "color": "#d62728",
+      "label": {
+        "en": "WAGO link",
+        "ru": "Перемычка WAGO"
+      }
+    },
+    {
+      "id": "v6",
+      "kind": "circuit",
+      "from": "wP2:2",
+      "to": "bl:VIN",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V → logic buck",
+        "ru": "15 В → понижающий логики"
+      }
+    },
+    {
+      "id": "v7",
+      "kind": "circuit",
+      "from": "wP2:3",
+      "to": "leak:V+",
+      "color": "#d62728",
+      "label": {
+        "en": "15 V → SEN0454 red (7-18 V)",
+        "ru": "15 В → красный SEN0454 (7-18 В)"
+      }
+    },
+    {
+      "id": "g1",
+      "kind": "circuit",
+      "from": "pd:GND",
+      "to": "wG:1",
+      "color": "#111111",
+      "label": {
+        "en": "Return, 0.5 mm²",
+        "ru": "Минус, 0,5 мм²"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "circuit",
+      "from": "wG:2",
+      "to": "bp:GND",
+      "color": "#111111",
+      "label": {
+        "en": "Pump buck GND",
+        "ru": "GND понижающего насоса"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "circuit",
+      "from": "wG:3",
+      "to": "wG2:1",
+      "color": "#111111",
+      "label": {
+        "en": "WAGO link",
+        "ru": "Перемычка WAGO"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "circuit",
+      "from": "wG2:2",
+      "to": "bl:GND",
+      "color": "#111111",
+      "label": {
+        "en": "Logic buck GND",
+        "ru": "GND понижающего логики"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "circuit",
+      "from": "wG2:3",
+      "to": "leak:GND",
+      "color": "#111111",
+      "label": {
+        "en": "SEN0454 black",
+        "ru": "Чёрный SEN0454"
+      }
+    },
+    {
+      "id": "p1",
+      "kind": "circuit",
+      "from": "bp:VOUT",
+      "to": "sw:VIN",
+      "color": "#d62728",
+      "label": {
+        "en": "5 V → DFR0457 VIN",
+        "ru": "5 В → DFR0457 VIN"
+      }
+    },
+    {
+      "id": "p2",
+      "kind": "circuit",
+      "from": "sw:VOUT",
+      "to": "pump:+",
+      "color": "#d62728",
+      "label": {
+        "en": "DFR0457 VOUT → DFR0523 +",
+        "ru": "DFR0457 VOUT → DFR0523 +"
+      }
+    },
+    {
+      "id": "p3",
+      "kind": "circuit",
+      "from": "pump:-",
+      "to": "wPG:1",
+      "color": "#111111",
+      "label": {
+        "en": "DFR0523 −",
+        "ru": "DFR0523 −"
+      }
+    },
+    {
+      "id": "p4",
+      "kind": "circuit",
+      "from": "wPG:2",
+      "to": "bp:GND",
+      "color": "#111111",
+      "label": {
+        "en": "Pump return to its own buck",
+        "ru": "Минус насоса на свой понижающий"
+      }
+    },
+    {
+      "id": "p5",
+      "kind": "circuit",
+      "from": "wPG:3",
+      "to": "sw:GND",
+      "color": "#111111",
+      "label": {
+        "en": "DFR0457 power GND (opto return)",
+        "ru": "Силовой GND DFR0457 (возврат оптопары)"
+      }
+    },
+    {
+      "id": "l1",
+      "kind": "circuit",
+      "from": "bl:VOUT",
+      "to": "esp:J1.13",
+      "color": "#d62728",
+      "label": {
+        "en": "5 V → ESP32 5V (J1.13); its USB unplugged",
+        "ru": "5 В → 5V ESP32 (J1.13); его USB отключён"
+      }
+    },
+    {
+      "id": "l2",
+      "kind": "circuit",
+      "from": "bl:GND",
+      "to": "esp:J1.15",
+      "color": "#111111",
+      "label": {
+        "en": "Logic GND",
+        "ru": "GND логики"
+      }
+    },
+    {
+      "id": "s1",
+      "kind": "circuit",
+      "from": "esp:J3.10",
+      "to": "RD:1",
+      "color": "#2ca02c",
+      "label": {
+        "en": "GPIO5 → RD",
+        "ru": "GPIO5 → RD"
+      }
+    },
+    {
+      "id": "s2",
+      "kind": "circuit",
+      "from": "RD:2",
+      "to": "pump:D",
+      "color": "#2ca02c",
+      "label": {
+        "en": "RD → D",
+        "ru": "RD → D"
+      }
+    },
+    {
+      "id": "s7",
+      "kind": "circuit",
+      "from": "esp:J3.10",
+      "to": "RP:1",
+      "color": "#2ca02c",
+      "label": {
+        "en": "GPIO5 → RP",
+        "ru": "GPIO5 → RP"
+      }
+    },
+    {
+      "id": "s8",
+      "kind": "circuit",
+      "from": "RP:2",
+      "to": "esp:J3.12",
+      "color": "#111111",
+      "label": {
+        "en": "RP → GND",
+        "ru": "RP → GND"
+      }
+    },
+    {
+      "id": "s3",
+      "kind": "circuit",
+      "from": "esp:J3.11",
+      "to": "sw:control",
+      "color": "#ff7f0e",
+      "label": {
+        "en": "GPIO4 → DFR0457 control",
+        "ru": "GPIO4 → управление DFR0457"
+      }
+    },
+    {
+      "id": "s4",
+      "kind": "circuit",
+      "from": "esp:J3.11",
+      "to": "RG:1",
+      "color": "#ff7f0e",
+      "label": {
+        "en": "GPIO4 → RG",
+        "ru": "GPIO4 → RG"
+      }
+    },
+    {
+      "id": "s5",
+      "kind": "circuit",
+      "from": "RG:2",
+      "to": "esp:J3.12",
+      "color": "#111111",
+      "label": {
+        "en": "RG → GND",
+        "ru": "RG → GND"
+      }
+    },
+    {
+      "id": "s6",
+      "kind": "circuit",
+      "from": "esp:J3.12",
+      "to": "sw:signalGND",
+      "color": "#111111",
+      "label": {
+        "en": "Control GND",
+        "ru": "GND управления"
+      }
+    },
+    {
+      "id": "dmm-v",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "pump:+",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → DFR0523 +",
+        "ru": "Красный щуп → DFR0523 +"
+      }
+    },
+    {
+      "id": "dmm-g",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "pump:-",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → DFR0523 −",
+        "ru": "Чёрный щуп → DFR0523 −"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "N1 · Converters with no load",
+        "ru": "N1 · Преобразователи без нагрузки"
+      },
+      "instruction": {
+        "en": "15 V rail as in the PD guide. Both bucks connected on the input only. Measure each VOUT.",
+        "ru": "Шина 15 В как в путеводителе PD. Оба понижающих подключены только по входу. Измерить каждый VOUT."
+      },
+      "expected": {
+        "en": "Each 4.9-5.1 V with no load.",
+        "ru": "Каждый 4,9-5,1 В без нагрузки."
+      },
+      "stop": {
+        "en": "Outside: unplug, stop.",
+        "ru": "Вне диапазона: отключить, стоп."
+      },
+      "power": "on",
+      "leads": [
+        "cab"
+      ],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "N2 · Logic only",
+        "ru": "N2 · Только логика"
+      },
+      "instruction": {
+        "en": "Connect the logic buck to the ESP32 5V and GND. Pump branch and SEN0454 not connected.",
+        "ru": "Подключить понижающий логики к 5V и GND ESP32. Ветка насоса и SEN0454 не подключены."
+      },
+      "expected": {
+        "en": "The Node boots, reports to the Hub; INA260 input current recorded.",
+        "ru": "Узел загружается, видится в Hub; ток входа INA260 записан."
+      },
+      "stop": {
+        "en": "No boot or brownout resets in the log: stop.",
+        "ru": "Не загружается или в логе сбросы по brownout: стоп."
+      },
+      "power": "on",
+      "leads": [
+        "cab"
+      ],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "N3 · Pump branch, tubes empty: voltage at the pump",
+        "ru": "N3 · Ветка насоса, трубки пустые: напряжение на насосе"
+      },
+      "instruction": {
+        "en": "With approval only. Scope or DMM on DFR0523 + / − during the start and a short run of the motor without water.",
+        "ru": "Только с согласия. Осциллограф или мультиметр на DFR0523 + / − во время пуска и короткой работы мотора без воды."
+      },
+      "expected": {
+        "en": "Minimum at start and running value recorded. The DFR0523 needs 5-6 V: below 5 V is a finding, not a pass.",
+        "ru": "Записаны минимум при пуске и значение в работе. DFR0523 нужно 5-6 В: ниже 5 В — это результат, а не «прошло»."
+      },
+      "stop": {
+        "en": "Motor runs on with the stop, or the Node resets: pull the USB-C plug.",
+        "ru": "Мотор не останавливается по стопу или узел перезагружается: выдернуть USB-C."
+      },
+      "power": "on",
+      "leads": [
+        "cab",
+        "dmm-v",
+        "dmm-g"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "unit": "V"
+    },
+    {
+      "title": {
+        "en": "N4 · Loss and return of power",
+        "ru": "N4 · Пропадание и возврат питания"
+      },
+      "instruction": {
+        "en": "Pump disarmed. Pull the USB-C plug, wait 10 s, plug in again. Repeat with the charger switched off at the mains.",
+        "ru": "Насос не взведён. Выдернуть USB-C, подождать 10 с, вставить снова. Повторить с выключением зарядки из сети."
+      },
+      "expected": {
+        "en": "The pump does not move at any time; the Node comes back disarmed.",
+        "ru": "Насос ни разу не шевелится; узел возвращается невзведённым."
+      },
+      "stop": {
+        "en": "Any motor movement: stop.",
+        "ru": "Любое движение мотора: стоп."
+      },
+      "power": "on",
+      "leads": [
+        "cab"
+      ],
+      "completed": false
+    },
+    {
+      "title": {
+        "en": "N5 · Weak or wrong source",
+        "ru": "N5 · Слабый или неподходящий источник"
+      },
+      "instruction": {
+        "en": "Repeat N2 with a source without 15 V, and with a 20 W charger. Record what happens; do not assume a safe result.",
+        "ru": "Повторить N2 с источником без 15 В и с зарядкой 20 Вт. Записать результат; безопасный исход не предполагать."
+      },
+      "expected": {
+        "en": "Recorded per source: bucks on or off, Node boots or not, pump stays still.",
+        "ru": "Для каждого источника записано: понижающие включились или нет, узел загрузился или нет, насос стоит."
+      },
+      "stop": {
+        "en": "A buck runs out of its range or the pump moves: stop.",
+        "ru": "Понижающий работает вне диапазона или насос шевелится: стоп."
+      },
+      "power": "on",
+      "leads": [
+        "cab"
+      ],
+      "completed": false
+    }
+  ],
+  "warnings": [
+    {
+      "en": "Planned configuration. Nothing here is connected or verified. Ordered parts are not received.",
+      "ru": "Планируемая конфигурация. Ничего не подключено и не проверено. Заказанные детали не получены."
+    },
+    {
+      "en": "Separate bench with board #2. Board #1 and its SEN0601 telemetry stay as they are.",
+      "ru": "Отдельный стенд с платой №2. Плата №1 и её телеметрия SEN0601 остаются как есть."
+    },
+    {
+      "en": "Measure every converter and trigger output with no load before it feeds anything.",
+      "ru": "Каждый выход преобразователя и триггера измерять без нагрузки, прежде чем что-то к нему подключать."
+    },
+    {
+      "en": "The pump return goes to its own buck, not through the ESP32. The ESP32 GND meets it only at the buck returns.",
+      "ru": "Минус насоса идёт на свой понижающий, а не через ESP32. GND ESP32 соединяется с ним только на минусах понижающих."
+    },
+    {
+      "en": "A 5 V contract keeps both bucks off: that is the expected state, to be confirmed in N5, not assumed for every part.",
+      "ru": "При контракте 5 В оба понижающих выключены: это ожидаемое состояние, его надо подтвердить в N5, а не считать верным для всех деталей."
+    },
+    {
+      "en": "SEN0454 relay contacts to GPIO0 are not drawn: COM/NO/NC and isolation are not verified (M11 B3).",
+      "ru": "Контакты реле SEN0454 на GPIO0 не нарисованы: COM/NO/NC и изоляция не проверены (M11 B3)."
+    },
+    {
+      "en": "The DFR0457 is driven by the same MCU: not an independent stop.",
+      "ru": "DFR0457 управляется тем же MCU: это не независимая защита."
+    }
+  ],
+  "requiredNets": [],
+  "createdAt": "2026-12-24T20:15:15.000Z",
+  "updatedAt": "2026-12-24T20:15:15.000Z"
+}

@@ -105,6 +105,11 @@ pub struct WaterInputs {
     pub tank: bool,
     /// A leak detector is fitted.
     pub leak: bool,
+    /// A supply switch (DFR0457) is fitted in the pump driver's power line and
+    /// takes the board's `pump.switch` pin (M11-019). Old NVS records have none,
+    /// so an existing Node keeps its always-powered driver.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub pump_switch: bool,
 }
 
 /// The rates the fitted pump can really have, in ml/min, set only over serial.
@@ -248,6 +253,8 @@ impl WaterInputs {
                 "servo_pwm",
                 rhizo_mqtt_contract::payload::Evidence::NotVerifiable,
             ),
+            // A claim of the operator, like the model: nobody can read it back.
+            supply_switch: self.pump_switch.then(|| "dfr0457".to_owned()),
         }]
     }
 }
@@ -259,7 +266,27 @@ mod tests {
     const BOTH: WaterInputs = WaterInputs {
         tank: true,
         leak: true,
+        pump_switch: false,
     };
+
+    #[test]
+    fn the_pump_declares_its_supply_switch() {
+        let plain = BOTH.actuators(true);
+        assert_eq!(plain[0].supply_switch, None);
+        let switched = WaterInputs {
+            pump_switch: true,
+            ..BOTH
+        }
+        .actuators(true);
+        assert_eq!(switched[0].supply_switch.as_deref(), Some("dfr0457"));
+        // No vetoes, no pump, switch or not.
+        assert!(WaterInputs {
+            pump_switch: true,
+            ..WaterInputs::default()
+        }
+        .actuators(true)
+        .is_empty());
+    }
 
     #[test]
     fn unfitted_inputs_are_unknown_and_offer_no_pump() {

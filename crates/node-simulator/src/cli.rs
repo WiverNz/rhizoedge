@@ -831,6 +831,12 @@ pub struct Cli {
     #[arg(long)]
     pub no_noise: bool,
 
+    /// Declare the pump's driver supply as switched by a DFR0457 (M11-019), as
+    /// a Node provisioned with `pump-switch dfr0457` does. Only the declaration
+    /// changes: the simulator has no supply to switch.
+    #[arg(long)]
+    pub pump_supply_switch: bool,
+
     /// Power mode. `battery` sleeps between sampling cycles and announces each
     /// sleep before disconnecting (ADR-018).
     #[arg(long, value_name = "MODE", default_value = "always_on")]

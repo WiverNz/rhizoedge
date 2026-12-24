@@ -6,6 +6,11 @@ water**, so nothing is unsoldered. Gate for the first water in
 `docs/wiring/m11-dfr0523-signal-loss.json`, in Bench Wiring under
 `/diagrams/m11-dfr0523-signal-loss`.
 
+> **2026-12-24:** the switched supply of [ADR-032](../adr/032-pump-supply-switch-and-usb-c-pd-power.md)
+> §1 (M11-019) contains the reset case: outside a dose the driver has no supply. The series
+> below remain useful for the case the switch does not cover, a firmware hang with the enable
+> high, and for unattended watering.
+
 ## Question
 
 An EN reset can cut the stop pulse to 0.5-1.3 ms, which reads as forward, and 0.76 s of silence
