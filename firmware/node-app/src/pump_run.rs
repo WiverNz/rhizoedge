@@ -25,7 +25,10 @@ pub trait PumpOutput {
 /// be checked on the oscilloscope (M11-019), not a measured figure.
 pub const SUPPLY_SETTLE_MS: u32 = 300;
 /// Stop pulses the driver hears after a dose before its supply goes off, so
-/// that the pulse stop and the supply cut are two separate stops.
+/// that the pulse stop and the supply cut are two separate stops. Only at the
+/// planned end of a dose: a lost permission (emergency stop, interlock,
+/// disarm) cuts the supply at once. Preliminary, like [`SUPPLY_SETTLE_MS`]:
+/// to be confirmed on the real driver (M11-019).
 pub const STOP_BEFORE_CUT_MS: u32 = 60;
 
 /// The motor supply of a pump driver (M11-019).
@@ -86,6 +89,8 @@ pub fn drive(
 ///
 /// The order is: stop pulses, supply on, [`PumpSupply::settle_ms`] of stop
 /// pulses, forward, stop, [`STOP_BEFORE_CUT_MS`] of stop pulses, supply off.
+/// When permission is lost at any point the supply goes off first and at once,
+/// with no hold, then the stop pulses follow.
 /// The supply goes off on **every** path: a refusal, a lost permission during
 /// settling or pumping, a failed forward, a failed stop (at once, without the
 /// wait) and a failed switch-on. Only the forward time is returned.
@@ -138,7 +143,12 @@ pub fn drive_supplied(
         return Err(error);
     }
     let mut elapsed = 0;
-    while elapsed < ms && permitted() {
+    while elapsed < ms {
+        if !permitted() {
+            // Emergency stop, interlock or disarm: no hold before the cut.
+            cut(output, supply)?;
+            return Ok(elapsed);
+        }
         sleep_ms(POLL_MS.min(ms - elapsed));
         elapsed = u32::try_from(now_ms().saturating_sub(started)).unwrap_or(u32::MAX);
     }
@@ -154,11 +164,10 @@ pub fn drive_supplied(
     Ok(elapsed)
 }
 
-/// Stop pulses and supply off, in that order; the stop's error is kept.
+/// Supply off at once, then stop pulses; the stop's error is kept.
 fn cut(output: &mut impl PumpOutput, supply: &mut impl PumpSupply) -> Result<(), PumpError> {
-    let stopped = output.stop();
     supply.off();
-    stopped
+    output.stop()
 }
 
 /// The longest a supplied run may take from its start: the dose, the settling
@@ -398,9 +407,55 @@ mod tests {
         let mut output = Output::default();
         let mut supply = Supply::default();
         let stop_at = u64::from(SUPPLY_SETTLE_MS) + 700;
-        let (result, _) = run_supplied(&mut output, &mut supply, 5_000, |now| now < stop_at);
+        let (result, end) = run_supplied(&mut output, &mut supply, 5_000, |now| now < stop_at);
         assert_eq!(result, Ok(700));
         assert!(!supply.on && !output.running);
+        // No stop hold: the supply went off in the same poll.
+        assert_eq!(end, stop_at);
+    }
+
+    #[test]
+    fn a_lost_permission_cuts_the_supply_before_the_stop_pulses() {
+        use std::{cell::RefCell, rc::Rc};
+        let log = Rc::new(RefCell::new(Vec::new()));
+        struct Out(Rc<RefCell<Vec<&'static str>>>);
+        impl PumpOutput for Out {
+            fn forward(&mut self) -> Result<(), PumpError> {
+                self.0.borrow_mut().push("forward");
+                Ok(())
+            }
+            fn stop(&mut self) -> Result<(), PumpError> {
+                self.0.borrow_mut().push("stop");
+                Ok(())
+            }
+        }
+        struct Sup(Rc<RefCell<Vec<&'static str>>>);
+        impl PumpSupply for Sup {
+            fn on(&mut self) -> Result<(), PumpError> {
+                self.0.borrow_mut().push("on");
+                Ok(())
+            }
+            fn off(&mut self) {
+                self.0.borrow_mut().push("off");
+            }
+            fn is_on(&self) -> bool {
+                false
+            }
+        }
+        let clock = Cell::new(0u64);
+        let stop_at = u64::from(SUPPLY_SETTLE_MS) + 500;
+        let result = drive_supplied(
+            &mut Out(log.clone()),
+            &mut Sup(log.clone()),
+            5_000,
+            || clock.get(),
+            |ms| clock.set(clock.get() + u64::from(ms)),
+            || clock.get() < stop_at,
+        );
+        assert_eq!(result, Ok(500));
+        let log = log.borrow();
+        let tail = &log[log.iter().rposition(|e| *e == "forward").unwrap()..];
+        assert_eq!(tail, ["forward", "off", "stop"]);
     }
 
     #[test]

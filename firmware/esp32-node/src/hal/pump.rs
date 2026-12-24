@@ -114,7 +114,13 @@ impl PumpSupply for SwitchedSupply {
     }
     fn off(&mut self) {
         if self.pin.set_low().is_err() {
+            // Last resort on the same pin; the state stays "on" so that it is
+            // not reported off when it may not be.
             log::error!("the pump supply switch on GPIO {} would not go off", self.gpio);
+            // SAFETY: a level write on the output this switch owns.
+            unsafe {
+                esp_idf_sys::gpio_set_level(self.gpio, 0);
+            }
         } else {
             self.on = false;
         }
@@ -171,20 +177,20 @@ impl ServoPump {
             // The main task should have stopped the pump already. Latch first:
             // whatever the output does next, nothing may start another run.
             overrun.store(true, Ordering::SeqCst);
-            let mode = esp_idf_sys::ledc_mode_t_LEDC_LOW_SPEED_MODE;
-            // SAFETY: duty updates on a channel configured above and never
-            // released. A racing main-task update can only be the same stop.
-            unsafe {
-                esp_idf_sys::ledc_set_duty(mode, channel, stop);
-                esp_idf_sys::ledc_update_duty(mode, channel);
-            }
-            // And the driver loses its supply, if it has a switch.
+            // The driver loses its supply first, if it has a switch.
             let gpio = guard_supply.load(Ordering::SeqCst);
             if gpio >= 0 {
                 // SAFETY: a level write on an output the supply switch owns.
                 unsafe {
                     esp_idf_sys::gpio_set_level(gpio, 0);
                 }
+            }
+            let mode = esp_idf_sys::ledc_mode_t_LEDC_LOW_SPEED_MODE;
+            // SAFETY: duty updates on a channel configured above and never
+            // released. A racing main-task update can only be the same stop.
+            unsafe {
+                esp_idf_sys::ledc_set_duty(mode, channel, stop);
+                esp_idf_sys::ledc_update_duty(mode, channel);
             }
         })?;
         Ok(Self {
@@ -283,13 +289,14 @@ impl Pump for ServoPump {
         outcome
     }
 
+    /// Emergency stop: the supply goes off first and at once, then the pulses.
     fn off(&mut self) {
+        if let Some(supply) = self.supply.as_mut() {
+            supply.off();
+        }
         if self.output.stop().is_err() {
             log::error!("the pump output would not accept a stop");
             self.faulted.store(true, Ordering::SeqCst);
-        }
-        if let Some(supply) = self.supply.as_mut() {
-            supply.off();
         }
     }
 

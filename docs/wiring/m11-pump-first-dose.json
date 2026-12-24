@@ -241,8 +241,8 @@
         "ru": "DFR0523 насос + драйвер · НЕ ПОДКЛЮЧЁН"
       },
       "description": {
-        "en": "ACT-01. Owner reports (2026-12-24 photos): driver board V1.0 on motor NKP-DE-B08D (6 V), Gravity connector D / + / -, supplied green/red/black harness. Harness colour to pin mapping and harness rating not verified. Behaviour without pulses unknown; with the DFR0457 the driver has no supply outside a dose.",
-        "ru": "ACT-01. Со слов владельца (фото 2026-12-24): плата драйвера V1.0 на моторе NKP-DE-B08D (6 В), разъём Gravity D / + / -, в комплекте жгут зелёный/красный/чёрный. Соответствие цветов и выводов и допустимый ток жгута не проверены. Поведение без импульсов неизвестно; с DFR0457 вне дозы у драйвера нет питания."
+        "en": "ACT-01. Seen in photos 2026-12-24: driver board \"Gravity Peristaltic Pump V1.0\" on motor NKP-DE-B08D (U: 6 V), Gravity connector D / + / −; supplied harness green/red/black ending in a 3-way female Dupont housing. Motor current flows through this harness and its PH2.0 connector by design; the Dupont end is not used for power. Colour to pin mapping not yet checked with the meter. Behaviour without pulses unknown; with the DFR0457 the driver has no supply outside a dose.",
+        "ru": "ACT-01. Видно на фото 2026-12-24: плата драйвера «Gravity Peristaltic Pump V1.0» на моторе NKP-DE-B08D (U: 6 В), разъём Gravity D / + / −; в комплекте жгут зелёный/красный/чёрный с 3-контактной колодкой Dupont «мама». Ток мотора по конструкции идёт через этот жгут и разъём PH2.0; конец Dupont для силовой цепи не используется. Соответствие цветов и выводов мультиметром ещё не проверено. Поведение без импульсов неизвестно; с DFR0457 вне дозы у драйвера нет питания."
       }
     },
     {
@@ -255,8 +255,8 @@
         "ru": "GlobTek 5,95 В · питание насоса · НЕ В СЕТИ"
       },
       "description": {
-        "en": "POWER-03. Label (owner-reported): 5.95 V / 3 A / 18 W, centre positive; plug expected 5.5 × 2.5 × 11 mm. Voltage and polarity not yet measured. Mates with the Tensility 10-03671 pigtail (ordered).",
-        "ru": "POWER-03. Этикетка (со слов владельца): 5,95 В / 3 А / 18 Вт, центр плюс; штекер ожидается 5,5 × 2,5 × 11 мм. Напряжение и полярность ещё не измерены. Ответная часть: пигтейл Tensility 10-03671 (заказан)."
+        "en": "POWER-03. Label seen in photo 2026-12-24: TR9CB3000LCP-N(R6B), model GT-46200-1806-0.5-T3, 5.95 V / 3 A / 18 W. Polarity symbol not legible in the photo; centre positive is owner-reported. Plug size not measured (5.5 × 2.5 mm expected). Voltage and polarity not yet measured. Mates with the Tensility 10-03671 pigtail (ordered, not received).",
+        "ru": "POWER-03. Этикетка на фото 2026-12-24: TR9CB3000LCP-N(R6B), модель GT-46200-1806-0.5-T3, 5,95 В / 3 А / 18 Вт. Символ полярности на фото не читается; «центр плюс» — со слов владельца. Размер штекера не измерен (ожидается 5,5 × 2,5 мм). Напряжение и полярность ещё не измерены. Ответная часть: пигтейл Tensility 10-03671 (заказан, не получен)."
       }
     },
     {
@@ -269,8 +269,8 @@
         "ru": "Поплавок LS03 (бак) · НЕ ПОДКЛЮЧЁН"
       },
       "description": {
-        "en": "LEVEL-01. Planned to GPIO1 and GND (closes to GND when safe). Contact state per orientation not measured.",
-        "ru": "LEVEL-01. План: GPIO1 и GND (замкнут на GND в безопасном состоянии). Состояние контакта в зависимости от положения не измерено."
+        "en": "LEVEL-01. Planned to GPIO1 and GND (closes to GND when safe). Contact state per orientation not measured. Seen in photo 2026-12-24: side-mount body with hinged float, threaded gland with nut and O-ring, grey cable with two tinned wires (white, violet). Body moulding: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND \"SPST NC/NO\": open or closed depends on mounting orientation, settled by B2.",
+        "ru": "LEVEL-01. План: GPIO1 и GND (замкнут на GND в безопасном состоянии). Состояние контакта в зависимости от положения не измерено. На фото 2026-12-24: корпус для бокового монтажа с откидным поплавком, резьба с гайкой и уплотнительным кольцом, серый кабель с двумя лужёными проводами (белый, фиолетовый). На корпусе: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND «SPST NC/NO»: разомкнут или замкнут — зависит от ориентации монтажа, это решает B2."
       }
     },
     {
@@ -283,8 +283,8 @@
         "ru": "SEN0454 датчик протечки · НЕ ПОДКЛЮЧЁН"
       },
       "description": {
-        "en": "LEAK-01. Planned relay contact to GPIO0 and GND (closes to GND when safe). Wire colours differ between DFRobot sources; isolation of the relay contacts not measured.",
-        "ru": "LEAK-01. План: контакт реле на GPIO0 и GND (замкнут на GND в безопасном состоянии). Цвета проводов в источниках DFRobot различаются; изоляция контактов реле не измерена."
+        "en": "LEAK-01. Seen in photos 2026-12-24: SEN0454 (DigiKey 1738-SEN0454-ND, date code 260327), white body with two electrodes, black cable with five tinned wires red, black, blue, green, yellow. Colours match the documented set (red +7-18 V, black 0 V, blue COM, green NO, yellow NC), but no marking on the unit confirms them: B3 checks every wire with the meter. Planned relay contact to GPIO0 and GND (closes to GND when safe). Isolation of the relay contacts and the unpowered state not measured.",
+        "ru": "LEAK-01. На фото 2026-12-24: SEN0454 (DigiKey 1738-SEN0454-ND, код даты 260327), белый корпус с двумя электродами, чёрный кабель с пятью лужёными проводами: красный, чёрный, синий, зелёный, жёлтый. Цвета совпадают с документированными (красный +7-18 В, чёрный 0 В, синий COM, зелёный NO, жёлтый NC), но маркировки на самом датчике нет: B3 проверяет каждый провод мультиметром. План: контакт реле на GPIO0 и GND (замкнут на GND в безопасном состоянии). Изоляция контактов реле и состояние без питания не измерены."
       }
     },
     {
@@ -297,8 +297,8 @@
         "ru": "Seeed 12 В · только датчик протечки · НЕ В СЕТИ"
       },
       "description": {
-        "en": "POWER-04. Label (owner-reported): 110061506 / ASSA67E-120200, 12 V / 2 A, centre positive, plug expected 5.5 × 2.1 mm. Mating socket: Delock 65421 screw-terminal socket, ordered at Reichelt, not received. Never to DFR0523, ESP32 or a GPIO.",
-        "ru": "POWER-04. Этикетка (со слов владельца): 110061506 / ASSA67E-120200, 12 В / 2 А, центр плюс, штекер ожидается 5,5 × 2,1 мм. Ответная часть: гнездо Delock 65421 под винт, заказано в Reichelt, не получено. Никогда к DFR0523, ESP32 или GPIO."
+        "en": "POWER-04. Label seen in photo 2026-12-24: ASSA67E-120200 (Seeed 110061506), 12.0 V / 2.0 A / 24 W, centre-positive symbol. Plug size not measured (5.5 × 2.1 mm expected). Mating socket: Delock 65421 screw-terminal socket, ordered at Reichelt, not received. Never to DFR0523, ESP32 or a GPIO.",
+        "ru": "POWER-04. Этикетка на фото 2026-12-24: ASSA67E-120200 (Seeed 110061506), 12,0 В / 2,0 А / 24 Вт, символ «центр плюс». Размер штекера не измерен (ожидается 5,5 × 2,1 мм). Ответная часть: гнездо Delock 65421 под винт, заказано в Reichelt, не получено. Никогда к DFR0523, ESP32 или GPIO."
       }
     },
     {
@@ -321,8 +321,8 @@
         "ru": "DFR0457 · ключ питания насоса · НЕ ПОДКЛЮЧЁН"
       },
       "description": {
-        "en": "ACT-02 (owned). V1.0 schematic: high-side P-MOSFET, gate pulled to VIN by R3 33 kΩ, EL357N optocoupler pulls it on through R2 3.3 kΩ; control input 470 Ω to the opto LED plus 2 kΩ indicator LED, no pull-down of its own. The opto transistor returns to the power GND terminal: that terminal must be wired. Off-state on this unit not yet measured. Same MCU as the pulses: not an independent stop.",
-        "ru": "ACT-02 (есть). Схема V1.0: P-MOSFET на плюсе, затвор подтянут к VIN через R3 33 кОм, оптопара EL357N открывает его через R2 3,3 кОм; вход управления: 470 Ом на светодиод оптопары и индикатор через 2 кОм, своей подтяжки к земле нет. Транзистор оптопары возвращается на силовую клемму GND: её обязательно подключить. Выключенное состояние на этом экземпляре ещё не измерено. Тот же MCU, что и импульсы: не независимая защита."
+        "en": "ACT-02 (owned). V1.0 schematic: high-side P-MOSFET, gate pulled to VIN by R3 33 kΩ, EL357N optocoupler pulls it on through R2 3.3 kΩ; control input 470 Ω to the opto LED plus 2 kΩ indicator LED, no pull-down of its own. The opto transistor returns to the power GND terminal: that terminal must be wired. Off-state on this unit not yet measured. Same MCU as the pulses: not an independent stop. Seen in photos 2026-12-24: board marked \"MOSFET Power Controller (V1.0)\", HM70P04K, screw terminals VIN / GND / VOUT, input resistors marked 471 (470 Ω) and 202 (2 kΩ) as in the schematic; Gravity harness green/red/black supplied.",
+        "ru": "ACT-02 (есть). Схема V1.0: P-MOSFET на плюсе, затвор подтянут к VIN через R3 33 кОм, оптопара EL357N открывает его через R2 3,3 кОм; вход управления: 470 Ом на светодиод оптопары и индикатор через 2 кОм, своей подтяжки к земле нет. Транзистор оптопары возвращается на силовую клемму GND: её обязательно подключить. Выключенное состояние на этом экземпляре ещё не измерено. Тот же MCU, что и импульсы: не независимая защита. На фото 2026-12-24: плата «MOSFET Power Controller (V1.0)», HM70P04K, винтовые клеммы VIN / GND / VOUT, на входе резисторы 471 (470 Ом) и 202 (2 кОм), как на схеме; в комплекте жгут Gravity зелёный/красный/чёрный."
       }
     },
     {
@@ -1238,6 +1238,127 @@
         "en": "DMM black → pump return",
         "ru": "Чёрный щуп → минус насоса"
       }
+    },
+    {
+      "id": "m11-dmm-float1",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "float:1",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → float white wire",
+        "ru": "Красный щуп → белый провод поплавка"
+      }
+    },
+    {
+      "id": "m11-dmm-float2",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "float:2",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → float violet wire",
+        "ru": "Чёрный щуп → фиолетовый провод поплавка"
+      }
+    },
+    {
+      "id": "m11-float-gpio1",
+      "kind": "circuit",
+      "from": "float:1",
+      "to": "board:a53",
+      "color": "#dddddd",
+      "label": {
+        "en": "Planned · float white → a53 (J1.10 GPIO1)",
+        "ru": "План · поплавок белый → a53 (J1.10 GPIO1)"
+      }
+    },
+    {
+      "id": "m11-float-gnd",
+      "kind": "circuit",
+      "from": "float:2",
+      "to": "board:a51",
+      "color": "#7b3fa0",
+      "label": {
+        "en": "Planned · float violet → a51 (J1.8 GND)",
+        "ru": "План · поплавок фиолетовый → a51 (J1.8 GND)"
+      }
+    },
+    {
+      "id": "m11-leak-com",
+      "kind": "circuit",
+      "from": "leak:COM",
+      "to": "board:a52",
+      "color": "#2450a4",
+      "label": {
+        "en": "Planned · leak COM (blue, unverified) → a52 (J1.9 GPIO0)",
+        "ru": "План · протечка COM (синий, не проверен) → a52 (J1.9 GPIO0)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-com",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "leak:COM",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → leak blue (COM?)",
+        "ru": "Красный щуп → синий провод протечки (COM?)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-no",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "leak:NO",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → leak green (NO?)",
+        "ru": "Чёрный щуп → зелёный провод протечки (NO?)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-nc",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "leak:NC",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → leak yellow (NC?)",
+        "ru": "Чёрный щуп → жёлтый провод протечки (NC?)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-no-r",
+      "kind": "lead",
+      "from": "DMM:VΩ",
+      "to": "leak:NO",
+      "color": "#d62728",
+      "label": {
+        "en": "DMM red → leak green (NO?)",
+        "ru": "Красный щуп → зелёный провод протечки (NO?)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-vplus",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "leak:V+",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → leak red (+12 V wire)",
+        "ru": "Чёрный щуп → красный провод протечки (+12 В)"
+      }
+    },
+    {
+      "id": "m11-dmm-leak-gnd",
+      "kind": "lead",
+      "from": "DMM:COM",
+      "to": "leak:GND",
+      "color": "#111111",
+      "label": {
+        "en": "DMM black → leak black (0 V wire)",
+        "ru": "Чёрный щуп → чёрный провод протечки (0 В)"
+      }
     }
   ],
   "steps": [
@@ -1251,8 +1372,8 @@
         "ru": "Ничего не подключено и не под напряжением. Насос и драйвер лежат отдельно, не подключены. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
       },
       "expected": {
-        "en": "Readable photos of both driver sides, its connector, the motor terminals and every supplied cable.",
-        "ru": "Читаемые фото обеих сторон драйвера, его разъёма, выводов мотора и всех кабелей из комплекта."
+        "en": "Readable photos of both driver sides, its connector, the motor terminals and every supplied cable. Received 2026-12-24: driver V1.0 with D / + / − silkscreen, motor NKP-DE-B08D 6 V, 3-pin harness green/red/black ending in a 3-way female Dupont housing.",
+        "ru": "Читаемые фото обеих сторон драйвера, его разъёма, выводов мотора и всех кабелей из комплекта. Получено 2026-12-24: драйвер V1.0 с надписями D / + / −, мотор NKP-DE-B08D 6 В, 3-проводный жгут зелёный/красный/чёрный с 3-контактной колодкой Dupont «мама» на конце."
       },
       "stop": {
         "en": "Do not plug anything in. Do not unsolder anything.",
@@ -1260,7 +1381,7 @@
       },
       "power": "on",
       "leads": [],
-      "completed": false,
+      "completed": true,
       "actions": [
         {
           "title": {
@@ -1344,8 +1465,8 @@
         "ru": "Адаптер не в розетке. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
       },
       "expected": {
-        "en": "Label readable (model, output, polarity symbol); plug seen from the front and from the side.",
-        "ru": "Этикетка читается (модель, выход, символ полярности); штекер виден спереди и сбоку."
+        "en": "Label readable (model, output, polarity symbol); plug seen from the front and from the side. Received 2026-12-24: label TR9CB3000LCP-N(R6B), GT-46200-1806-0.5-T3, 5.95 V 3 A 18 W. The polarity symbol is not legible in the photo and the plug size is not measured: B1 settles both.",
+        "ru": "Этикетка читается (модель, выход, символ полярности); штекер виден спереди и сбоку. Получено 2026-12-24: этикетка TR9CB3000LCP-N(R6B), GT-46200-1806-0.5-T3, 5,95 В 3 А 18 Вт. Символ полярности на фото не читается, размер штекера не измерен: это решает B1."
       },
       "stop": {
         "en": "Do not plug the adapter into the mains.",
@@ -1353,7 +1474,7 @@
       },
       "power": "on",
       "leads": [],
-      "completed": false,
+      "completed": true,
       "actions": [
         {
           "title": {
@@ -1401,8 +1522,8 @@
         "ru": "Поплавок, датчик протечки, адаптер 12 В и все DC-гнёзда, клеммы, рычажные зажимы и провода, которые можно использовать. Всё без питания. Плата ESP32 №1 остаётся под питанием от USB и продолжает слать телеметрию; её USB-кабель и breadboard не трогать."
       },
       "expected": {
-        "en": "We know what connectors and wire are actually available.",
-        "ru": "Понятно, какие разъёмы и провода реально есть."
+        "en": "We know what connectors and wire are actually available. Partly received 2026-12-24: float switch (two tinned wires, white and violet) and Seeed 12 V adapter (ASSA67E-120200, 12 V 2 A, centre-positive symbol). Leak detector received 2026-12-24 (later photos): five tinned wires red, black, blue, green, yellow. DC sockets, WAGO, fuse holder and wire are ordered, not received.",
+        "ru": "Понятно, какие разъёмы и провода реально есть. Частично получено 2026-12-24: поплавок (два лужёных провода, белый и фиолетовый) и адаптер Seeed 12 В (ASSA67E-120200, 12 В 2 А, символ «центр плюс»). Датчик протечки получен 2026-12-24 (поздние фото): пять лужёных проводов красный, чёрный, синий, зелёный, жёлтый. DC-гнёзда, WAGO, держатель предохранителя и провод заказаны, не получены."
       },
       "stop": {
         "en": "Do not power anything.",
@@ -1410,7 +1531,7 @@
       },
       "power": "on",
       "leads": [],
-      "completed": false,
+      "completed": true,
       "actions": [
         {
           "title": {
@@ -1496,66 +1617,415 @@
     },
     {
       "title": {
-        "en": "B2 · Float switch contacts (planned)",
-        "ru": "B2 · Контакты поплавка (план)"
+        "en": "B2 · Float switch contacts",
+        "ru": "B2 · Контакты поплавка"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Float free on the table, both wires loose. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading in each position.",
+        "ru": "Поплавок лежит отдельно, оба провода свободны. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание в каждом положении."
       },
       "expected": {
-        "en": "Closed in the safe (water present) position, open otherwise.",
-        "ru": "Замкнут в безопасном положении (вода есть), разомкнут в другом."
+        "en": "One position reads about 0 Ω (beep), the other OL. The firmware needs the contact closed when water is present (float up). If it is closed when the float is down, the float is turned 180° in its mount (LS03 SPST NC/NO by orientation); repeat to confirm.",
+        "ru": "В одном положении около 0 Ом (писк), в другом OL. Прошивке нужен контакт, замкнутый при наличии воды (поплавок вверху). Если он замкнут при поплавке внизу, поплавок разворачивается на 180° в креплении (LS03 SPST NC/NO в зависимости от ориентации); повторить для подтверждения."
       },
       "stop": {
-        "en": "Contact behaves otherwise: stop.",
-        "ru": "Контакт ведёт себя иначе: стоп."
+        "en": "Closed or open in both positions, or a value between 1 Ω and 1 MΩ: stop.",
+        "ru": "Замкнут или разомкнут в обоих положениях, или значение между 1 Ом и 1 МОм: стоп."
       },
       "power": "on",
-      "leads": [],
-      "completed": false
+      "leads": [
+        "m11-dmm-float1",
+        "m11-dmm-float2"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity"
     },
     {
       "title": {
-        "en": "B3 · Leak relay: dry, wet, unpowered (planned)",
-        "ru": "B3 · Реле протечки: сухо, мокро, без питания (план)"
+        "en": "B3a · Leak relay wires, no supply",
+        "ru": "B3a · Провода реле протечки, без питания"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "SEN0454 not powered, all five wires loose with the ends apart. DMM continuity. One pair per action.",
+        "ru": "SEN0454 без питания, все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие."
       },
       "expected": {
-        "en": "A contact pair closed only when dry and powered; isolated from 12 V.",
-        "ru": "Пара контактов замкнута только при сухом датчике и наличии питания; изолирована от 12 В."
+        "en": "Blue is COM; exactly one of green/yellow is closed to it without supply; no relay wire touches red or black.",
+        "ru": "Синий — COM; без питания с ним замкнут ровно один из зелёного/жёлтого; ни один провод реле не соединён с красным или чёрным."
       },
       "stop": {
-        "en": "Any voltage between a relay wire and 12 V or GND: stop.",
-        "ru": "Любое напряжение между проводом реле и 12 В или GND: стоп."
+        "en": "A relay wire connected to red or black, both or neither of green/yellow closed to blue: stop.",
+        "ru": "Провод реле соединён с красным или чёрным, или с синим замкнуты оба / ни одного из зелёного и жёлтого: стоп."
       },
       "power": "on",
       "leads": [],
-      "completed": false
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity",
+      "actions": [
+        {
+          "title": {
+            "en": "Blue – green",
+            "ru": "Синий – зелёный"
+          },
+          "instruction": {
+            "en": "Red probe on blue, black probe on green.",
+            "ru": "Красный щуп на синий, чёрный на зелёный."
+          },
+          "expected": {
+            "en": "Beep or OL: note it.",
+            "ru": "Писк или OL: записать."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-no"
+          ]
+        },
+        {
+          "title": {
+            "en": "Blue – yellow",
+            "ru": "Синий – жёлтый"
+          },
+          "instruction": {
+            "en": "Red probe on blue, black probe on yellow.",
+            "ru": "Красный щуп на синий, чёрный на жёлтый."
+          },
+          "expected": {
+            "en": "The opposite of blue – green.",
+            "ru": "Противоположно паре синий – зелёный."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-nc"
+          ]
+        },
+        {
+          "title": {
+            "en": "Green – yellow",
+            "ru": "Зелёный – жёлтый"
+          },
+          "instruction": {
+            "en": "Red probe on green, black probe on yellow.",
+            "ru": "Красный щуп на зелёный, чёрный на жёлтый."
+          },
+          "expected": {
+            "en": "OL (open)",
+            "ru": "OL (разомкнуто)"
+          },
+          "leads": [
+            "m11-dmm-leak-no-r",
+            "m11-dmm-leak-nc"
+          ]
+        },
+        {
+          "title": {
+            "en": "Blue – red",
+            "ru": "Синий – красный"
+          },
+          "instruction": {
+            "en": "Red probe on blue, black probe on the red wire.",
+            "ru": "Красный щуп на синий, чёрный на красный провод."
+          },
+          "expected": {
+            "en": "OL (open)",
+            "ru": "OL (разомкнуто)"
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-vplus"
+          ]
+        },
+        {
+          "title": {
+            "en": "Blue – black",
+            "ru": "Синий – чёрный"
+          },
+          "instruction": {
+            "en": "Red probe on blue, black probe on the black wire.",
+            "ru": "Красный щуп на синий, чёрный на чёрный провод."
+          },
+          "expected": {
+            "en": "OL (open)",
+            "ru": "OL (разомкнуто)"
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Green and yellow – red and black",
+            "ru": "Зелёный и жёлтый – красный и чёрный"
+          },
+          "instruction": {
+            "en": "Four checks: green–red, green–black, yellow–red, yellow–black.",
+            "ru": "Четыре проверки: зелёный–красный, зелёный–чёрный, жёлтый–красный, жёлтый–чёрный."
+          },
+          "expected": {
+            "en": "OL in all four.",
+            "ru": "OL во всех четырёх."
+          },
+          "targets": [
+            "leak:NO",
+            "leak:NC",
+            "leak:V+",
+            "leak:GND"
+          ]
+        }
+      ]
     },
     {
       "title": {
-        "en": "B4 · Interlocks to GPIO1/GPIO0 and provisioning (planned)",
-        "ru": "B4 · Блокировки на GPIO1/GPIO0 и provisioning (план)"
+        "en": "B3b · No voltage on the relay wires, 12 V on (after Delock 65421)",
+        "ru": "B3b · Нет напряжения на проводах реле, 12 В включено (после Delock 65421)"
       },
       "instruction": {
-        "en": "Details are filled in after Phase A from photos and manufacturer documents. Do not do this step yet.",
-        "ru": "Детали заполняются после фазы A по фото и документации производителя. Этот шаг пока не выполнять."
+        "en": "Only once the Delock 65421 has arrived. Seeed 12 V out of the mains: red → Delock +, black → Delock −. Relay wires loose, ends apart. Mains on, detector dry. DMM DC V, black probe on the black wire; red probe on blue, then green, then yellow.",
+        "ru": "Только после получения Delock 65421. Seeed 12 В вне сети: красный → + Delock, чёрный → − Delock. Провода реле свободны, концы разведены. Адаптер в сеть, датчик сухой. Мультиметр DC V, чёрный щуп на чёрный провод; красный щуп на синий, затем зелёный, затем жёлтый."
       },
       "expected": {
-        "en": "tank and leak report safe in the Hub; unsafe when a contact opens.",
-        "ru": "tank и leak безопасны в Hub; небезопасны при размыкании контакта."
+        "en": "Below 0.1 V on all three: the relay contacts are dry contacts.",
+        "ru": "Ниже 0,1 В на всех трёх: контакты реле «сухие»."
       },
       "stop": {
-        "en": "Wrong state in the Hub: do not provision as fitted.",
-        "ru": "Неверное состояние в Hub: не провизионировать как fitted."
+        "en": "Any voltage on a relay wire: unplug the 12 V, stop. Nothing of it goes near the ESP32.",
+        "ru": "Любое напряжение на проводе реле: выньте 12 В из сети, стоп. Ничего из этого не подводить к ESP32."
       },
       "power": "on",
       "leads": [],
-      "completed": false
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "min": 0,
+      "max": 0.1,
+      "unit": "V",
+      "actions": [
+        {
+          "title": {
+            "en": "Blue",
+            "ru": "Синий"
+          },
+          "instruction": {
+            "en": "Red probe on blue.",
+            "ru": "Красный щуп на синий."
+          },
+          "expected": {
+            "en": "Below 0.1 V",
+            "ru": "Ниже 0,1 В"
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Green and yellow",
+            "ru": "Зелёный и жёлтый"
+          },
+          "instruction": {
+            "en": "Red probe on green, then on yellow.",
+            "ru": "Красный щуп на зелёный, затем на жёлтый."
+          },
+          "expected": {
+            "en": "Below 0.1 V on both",
+            "ru": "Ниже 0,1 В на обоих"
+          },
+          "targets": [
+            "leak:NO",
+            "leak:NC",
+            "leak:GND"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "B3c · Leak relay dry and wet, 12 V on",
+        "ru": "B3c · Реле протечки сухо и мокро, 12 В включено"
+      },
+      "instruction": {
+        "en": "Only after B3b passed. Detector still powered through the Delock 65421, relay wires loose. DMM continuity.",
+        "ru": "Только после успешного B3b. Датчик по-прежнему под питанием через Delock 65421, провода реле свободны. Мультиметр в прозвонке."
+      },
+      "expected": {
+        "en": "The pair closed only when dry and powered goes to GPIO0 (open when wet and when unpowered). Note its colour.",
+        "ru": "Пара, замкнутая только при сухом датчике с питанием, идёт на GPIO0 (разомкнута при воде и без питания). Записать её цвет."
+      },
+      "stop": {
+        "en": "No pair is closed only when dry and powered: stop, the detector cannot fail safe in this wiring.",
+        "ru": "Нет пары, замкнутой только при сухом датчике с питанием: стоп, в такой схеме датчик не отказывает безопасно."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity",
+      "actions": [
+        {
+          "title": {
+            "en": "Dry: blue – green",
+            "ru": "Сухо: синий – зелёный"
+          },
+          "instruction": {
+            "en": "Electrodes dry.",
+            "ru": "Электроды сухие."
+          },
+          "expected": {
+            "en": "Beep or OL: note it.",
+            "ru": "Писк или OL: записать."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-no"
+          ]
+        },
+        {
+          "title": {
+            "en": "Dry: blue – yellow",
+            "ru": "Сухо: синий – жёлтый"
+          },
+          "instruction": {
+            "en": "Electrodes dry.",
+            "ru": "Электроды сухие."
+          },
+          "expected": {
+            "en": "The opposite of blue – green.",
+            "ru": "Противоположно паре синий – зелёный."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-nc"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet: blue – green",
+            "ru": "Мокро: синий – зелёный"
+          },
+          "instruction": {
+            "en": "A drop of water across both electrodes.",
+            "ru": "Капля воды на оба электрода."
+          },
+          "expected": {
+            "en": "Changed compared with dry.",
+            "ru": "Изменилось по сравнению с сухим."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-no"
+          ]
+        },
+        {
+          "title": {
+            "en": "Wet: blue – yellow",
+            "ru": "Мокро: синий – жёлтый"
+          },
+          "instruction": {
+            "en": "Electrodes still wet.",
+            "ru": "Электроды ещё мокрые."
+          },
+          "expected": {
+            "en": "Changed compared with dry.",
+            "ru": "Изменилось по сравнению с сухим."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-nc"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "B4 · Interlocks to GPIO1/GPIO0, then provisioning (separate approval)",
+        "ru": "B4 · Блокировки на GPIO1/GPIO0, затем provisioning (отдельное согласие)"
+      },
+      "instruction": {
+        "en": "Only after B2 and B3 passed. Board #1 stays on USB: the inputs are pull-up inputs and the contacts are passive. Use only column a; rows 45-46 are 3V3 and 56-57 are 5V, keep away from them. Float: one wire → a53 (J1.10 GPIO1), the other → a51 (J1.8 GND). Leak: COM (blue) → a52 (J1.9 GPIO0), the contact found in B3c → a49 (J1.6 GND). Red/black of the SEN0454 never go to the breadboard. Tape both cables to the desk. Then, only with separate approval (it changes NVS and needs a reboot; can be done together with C0): provision tank fitted, provision leak fitted, provision commit, one reboot.",
+        "ru": "Только после успешных B2 и B3. Плата №1 остаётся на USB: входы с подтяжкой вверх, контакты пассивные. Только столбец a; ряды 45-46 — 3V3, 56-57 — 5V, держаться от них подальше. Поплавок: один провод → a53 (J1.10 GPIO1), другой → a51 (J1.8 GND). Протечка: COM (синий) → a52 (J1.9 GPIO0), контакт, найденный в B3c → a49 (J1.6 GND). Красный/чёрный SEN0454 на breadboard не идут никогда. Оба кабеля закрепить скотчем к столу. Затем, только с отдельного согласия (меняет NVS и требует перезагрузки; можно совместить с C0): provision tank fitted, provision leak fitted, provision commit, одна перезагрузка."
+      },
+      "expected": {
+        "en": "In the Hub: tank safe with the float up, unsafe with it down; leak dry with the sensor dry and powered, leak with it wet, with its 12 V unplugged and with the COM wire pulled out of a52. SEN0601 telemetry continues.",
+        "ru": "В Hub: tank безопасен при поднятом поплавке, небезопасен при опущенном; leak сухо при сухом датчике с питанием, протечка — при мокром, при отключённых 12 В и при вынутом из a52 проводе COM. Телеметрия SEN0601 продолжается."
+      },
+      "stop": {
+        "en": "Any wrong state in the Hub, or a reset when inserting a wire: pull the wires, do not provision as fitted.",
+        "ru": "Любое неверное состояние в Hub или перезагрузка при вставке провода: вынуть провода, не провизионировать как fitted."
+      },
+      "power": "on",
+      "leads": [],
+      "completed": false,
+      "actions": [
+        {
+          "title": {
+            "en": "Float white → a53",
+            "ru": "Поплавок белый → a53"
+          },
+          "instruction": {
+            "en": "White float wire into a53 (J1.10 GPIO1).",
+            "ru": "Белый провод поплавка в a53 (J1.10 GPIO1)."
+          },
+          "targets": [
+            "m11-float-gpio1"
+          ]
+        },
+        {
+          "title": {
+            "en": "Float violet → a51",
+            "ru": "Поплавок фиолетовый → a51"
+          },
+          "instruction": {
+            "en": "Violet float wire into a51 (J1.8 GND).",
+            "ru": "Фиолетовый провод поплавка в a51 (J1.8 GND)."
+          },
+          "targets": [
+            "m11-float-gnd"
+          ]
+        },
+        {
+          "title": {
+            "en": "Leak COM → a52",
+            "ru": "Протечка COM → a52"
+          },
+          "instruction": {
+            "en": "Blue (COM, as found in B3a) into a52 (J1.9 GPIO0).",
+            "ru": "Синий (COM, по B3a) в a52 (J1.9 GPIO0)."
+          },
+          "targets": [
+            "m11-leak-com"
+          ]
+        },
+        {
+          "title": {
+            "en": "Leak contact → a49",
+            "ru": "Контакт протечки → a49"
+          },
+          "instruction": {
+            "en": "The wire found in B3c into a49 (J1.6 GND).",
+            "ru": "Провод, найденный в B3c, в a49 (J1.6 GND)."
+          },
+          "targets": [
+            "leak",
+            "board:a49"
+          ]
+        },
+        {
+          "title": {
+            "en": "Provisioning (separate approval)",
+            "ru": "Provisioning (отдельное согласие)"
+          },
+          "instruction": {
+            "en": "provision tank fitted, provision leak fitted, provision commit, one reboot. Then check every state in the Hub.",
+            "ru": "provision tank fitted, provision leak fitted, provision commit, одна перезагрузка. Затем проверить все состояния в Hub."
+          },
+          "targets": [
+            "esp"
+          ]
+        }
+      ]
     },
     {
       "title": {
@@ -1712,6 +2182,38 @@
     },
     {
       "title": {
+        "en": "D2 · One EN reset during a dry run, supply on",
+        "ru": "D2 · Один сброс EN во время сухого запуска, питание включено"
+      },
+      "instruction": {
+        "en": "Only after D1 passed, with the owner's explicit go for the pump start. Tubes empty, no water, outlet into the empty cup. Hand on the GlobTek plug. CH3 GPIO4 (i60), CH4 driver + (DFR0457 VOUT), CH1 GPIO5 (h35) if a probe is free. Single trigger on CH3 falling edge, 2 s record. Start the shortest manual dose from the Hub UI (3 s). About 1 s into it, while the motor turns and CH3/CH4 are high, press EN once.",
+        "ru": "Только после успешного D1 и с явного разрешения владельца на запуск насоса. Трубки пустые, воды нет, выход в пустой стакан. Рука на штекере GlobTek. CH3 GPIO4 (i60), CH4 + драйвера (VOUT DFR0457), CH1 GPIO5 (h35), если есть свободный щуп. Однократный запуск по спаду CH3, запись 2 с. Запустите самую короткую ручную дозу из UI Hub (3 с). Примерно через 1 с, пока мотор крутится и CH3/CH4 высокие, нажмите EN один раз."
+      },
+      "expected": {
+        "en": "CH3 falls with the reset; CH4 follows within a few ms; the motor stops. Through the boot CH3 and CH4 stay low and the motor stays still; after the boot the pump is disarmed and does not resume the dose. Record the CH4 fall time.",
+        "ru": "CH3 падает вместе со сбросом; CH4 следует за ним за несколько мс; мотор останавливается. Всю загрузку CH3 и CH4 остаются низкими, мотор стоит; после загрузки насос разоружён и дозу не продолжает. Записать время спада CH4."
+      },
+      "stop": {
+        "en": "CH4 stays up, the motor keeps turning after the reset, or it restarts after the boot: pull the GlobTek plug at once, stop. The DFR0457 then does not cut the driver on reset.",
+        "ru": "CH4 остаётся высоким, мотор крутится после сброса или снова запускается после загрузки: сразу выдернуть штекер GlobTek, стоп. Тогда DFR0457 не отключает драйвер при сбросе."
+      },
+      "power": "on",
+      "leads": [
+        "m11-ch4",
+        "m11-ch4-gnd",
+        "m11-ch4-bnc",
+        "m11-ch3",
+        "m11-ch3-gnd",
+        "m11-ch3-bnc",
+        "rigol-ch1-bnc",
+        "rigol-ch2-bnc",
+        "ground-1",
+        "ground-2"
+      ],
+      "completed": false
+    },
+    {
+      "title": {
         "en": "E1 · First measured dose into a cup (planned)",
         "ru": "E1 · Первая отмеренная доза в мерный стакан (план)"
       },
@@ -1790,5 +2292,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-24T20:12:15.000Z"
+  "updatedAt": "2026-12-24T22:49:17.000Z"
 }

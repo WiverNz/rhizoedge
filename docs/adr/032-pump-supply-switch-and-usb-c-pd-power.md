@@ -38,7 +38,10 @@ opto transistor returns to the power GND terminal, which must be wired.
   stop pulses, supply on, 300 ms of stop pulses, forward, stop, 60 ms of stop
   pulses, supply off. The supply goes off on every path: a refusal, a lost
   permission, an interlock, a failed stop, a failed switch-on, the run guard.
-  300 ms is a guess, to be checked on the scope.
+  The 60 ms hold belongs only to the planned end of a dose: an emergency stop,
+  an interlock, a disarm and the run guard drive the enable low first and at
+  once, then the stop pulses. 300 ms and 60 ms are preliminary, to be confirmed
+  on the real driver.
 - Off at boot and reset: the enable pin is not driven until the provisioning
   is read, and an external 10 kΩ pull-down holds it low. Deep sleep holds it low.
 - Serial provisioning only: `provision pump-switch dfr0457|none`. Without it a
