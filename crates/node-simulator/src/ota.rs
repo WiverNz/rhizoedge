@@ -370,7 +370,9 @@ impl SimOta {
             LogLevel::Info,
             &match &decision {
                 // Not the download itself: it carries the bearer token.
-                Decision::Download(d) => format!("manage {:?}: download {}", cmd.action, d.release_id),
+                Decision::Download(d) => {
+                    format!("manage {:?}: download {}", cmd.action, d.release_id)
+                }
                 other => format!("manage {:?}: {other:?}", cmd.action),
             },
         );

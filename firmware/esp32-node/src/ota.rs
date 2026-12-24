@@ -71,7 +71,9 @@ impl EspSlot {
         unsafe { esp_idf_sys::esp_ota_get_next_update_partition(core::ptr::null()) }
     }
 
-    fn state_of(p: *const esp_idf_sys::esp_partition_t) -> Option<esp_idf_sys::esp_ota_img_states_t> {
+    fn state_of(
+        p: *const esp_idf_sys::esp_partition_t,
+    ) -> Option<esp_idf_sys::esp_ota_img_states_t> {
         if p.is_null() {
             return None;
         }
@@ -125,7 +127,8 @@ impl FirmwareSlot for EspSlot {
     fn write(&mut self, bytes: &[u8]) -> Result<(), SlotError> {
         let handle = self.handle.ok_or(SlotError("slot_not_open"))?;
         // SAFETY: the handle is open; the slice is valid for its length.
-        let code = unsafe { esp_idf_sys::esp_ota_write(handle, bytes.as_ptr().cast(), bytes.len()) };
+        let code =
+            unsafe { esp_idf_sys::esp_ota_write(handle, bytes.as_ptr().cast(), bytes.len()) };
         Self::check(code, "slot_write_failed")
     }
 
@@ -162,7 +165,8 @@ impl FirmwareSlot for EspSlot {
     }
 
     fn pending_verify(&self) -> bool {
-        Self::state_of(Self::running()) == Some(esp_idf_sys::esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY)
+        Self::state_of(Self::running())
+            == Some(esp_idf_sys::esp_ota_img_states_t_ESP_OTA_IMG_PENDING_VERIFY)
     }
 
     fn other_valid(&self) -> bool {
@@ -172,8 +176,9 @@ impl FirmwareSlot for EspSlot {
         }
         let mut description = esp_idf_sys::esp_app_desc_t::default();
         // SAFETY: reads the image description of a partition of the table.
-        let readable = unsafe { esp_idf_sys::esp_ota_get_partition_description(next, &mut description) }
-            == esp_idf_sys::ESP_OK;
+        let readable =
+            unsafe { esp_idf_sys::esp_ota_get_partition_description(next, &mut description) }
+                == esp_idf_sys::ESP_OK;
         let bad = matches!(
             Self::state_of(next),
             Some(esp_idf_sys::esp_ota_img_states_t_ESP_OTA_IMG_INVALID)
@@ -274,8 +279,11 @@ impl log::Log for RingLogger {
         };
         if let Ok(mut ring) = RING.try_lock() {
             let text = format!("{}", record.args());
-            ring.get_or_insert_with(LogRing::default)
-                .push(crate::hal::clock::monotonic_ms(), level, &text);
+            ring.get_or_insert_with(LogRing::default).push(
+                crate::hal::clock::monotonic_ms(),
+                level,
+                &text,
+            );
         }
     }
 
@@ -407,20 +415,33 @@ impl Ota {
     ///
     /// # Errors
     /// If the NVS namespace cannot be opened.
-    pub fn boot(partition: EspDefaultNvsPartition, state_ok: bool) -> Result<Self, esp_idf_sys::EspError> {
+    pub fn boot(
+        partition: EspDefaultNvsPartition,
+        state_ok: bool,
+    ) -> Result<Self, esp_idf_sys::EspError> {
         let mut record = NvsRecord::new(partition)?;
         let slot = EspSlot::new();
         let trust = TrustStore::built_in();
         if !trust.is_usable() {
             log::warn!("no complete trust store in this image: every update is refused");
         }
-        let updater = Updater::boot(&mut record, &slot, image(), trust, crate::hal::clock::monotonic_ms());
+        let updater = Updater::boot(
+            &mut record,
+            &slot,
+            image(),
+            trust,
+            crate::hal::clock::monotonic_ms(),
+        );
         log::info!(
             "firmware {} release {} in {}{}",
             rhizo_node_app::FIRMWARE_VERSION,
             rhizo_firmware::update::FIRMWARE_RELEASE,
             slot.running_slot(),
-            if updater.on_trial() { ", on trial: pump disabled until the self-test passes" } else { "" }
+            if updater.on_trial() {
+                ", on trial: pump disabled until the self-test passes"
+            } else {
+                ""
+            }
         );
         Ok(Self {
             updater,
@@ -528,7 +549,12 @@ impl Ota {
         hooks: &mut impl Hooks,
     ) -> bool {
         let base = format!("http://{host}:{}", d.port);
-        let manifest = match get_all(&format!("{base}{}", d.manifest_path), &d.token, rhizo_firmware::MAX_SIGNED_BYTES, hooks) {
+        let manifest = match get_all(
+            &format!("{base}{}", d.manifest_path),
+            &d.token,
+            rhizo_firmware::MAX_SIGNED_BYTES,
+            hooks,
+        ) {
             Ok(bytes) => bytes,
             Err(code) => {
                 log::warn!("update failed: manifest download: {code}");
@@ -581,7 +607,9 @@ impl Ota {
             hooks.status(self);
             return false;
         }
-        let done = self.updater.image_done(image(), &mut self.record, &mut self.slot);
+        let done = self
+            .updater
+            .image_done(image(), &mut self.record, &mut self.slot);
         match done {
             Ok(()) => log::info!("image verified and selected; restarting into it"),
             Err(code) => log::warn!("update failed: {code}"),
@@ -590,7 +618,12 @@ impl Ota {
         done.is_ok()
     }
 
-    fn stream_image(&mut self, url: &str, token: &str, hooks: &mut impl Hooks) -> Result<(), &'static str> {
+    fn stream_image(
+        &mut self,
+        url: &str,
+        token: &str,
+        hooks: &mut impl Hooks,
+    ) -> Result<(), &'static str> {
         let mut connection = open(url, token)?;
         let mut buffer = vec![0u8; CHUNK];
         loop {
@@ -600,7 +633,10 @@ impl Ota {
             if n == 0 {
                 return Ok(());
             }
-            match self.updater.chunk(&buffer[..n], &mut self.record, &mut self.slot) {
+            match self
+                .updater
+                .chunk(&buffer[..n], &mut self.record, &mut self.slot)
+            {
                 Ok(true) => hooks.status(self),
                 Ok(false) => {}
                 Err(code) => return Err(code),
@@ -610,7 +646,10 @@ impl Ota {
                     &cmd,
                     now,
                     crate::hal::clock::monotonic_ms(),
-                    Activity { pump_on: false, dose_open: false },
+                    Activity {
+                        pump_on: false,
+                        dose_open: false,
+                    },
                     image(),
                     &mut self.record,
                     &mut self.slot,
@@ -626,7 +665,12 @@ impl Ota {
     /// Time passes: the self-test, the download limit and the end of a
     /// temporary log level. Returns whether the status changed and whether
     /// to restart.
-    pub fn tick(&mut self, now: Option<UtcMillis>, mqtt_connected: bool, hub_time: bool) -> (bool, bool) {
+    pub fn tick(
+        &mut self,
+        now: Option<UtcMillis>,
+        mqtt_connected: bool,
+        hub_time: bool,
+    ) -> (bool, bool) {
         let mono = crate::hal::clock::monotonic_ms();
         log::set_max_level(filter(self.level.level(mono)));
         let health = Health {
@@ -634,7 +678,10 @@ impl Ota {
             mqtt_connected,
             hub_time,
         };
-        match self.updater.tick(now, mono, health, &mut self.record, &mut self.slot) {
+        match self
+            .updater
+            .tick(now, mono, health, &mut self.record, &mut self.slot)
+        {
             Tick::Nothing => (false, false),
             Tick::Changed => {
                 log::info!("update confirmed after the self-test");
@@ -648,7 +695,12 @@ impl Ota {
     }
 
     /// The diagnostics answer.
-    pub fn diagnostics(&mut self, cmd: &ManageCommand, clock_synced: bool, rssi: Option<i16>) -> NodeDiagnostics {
+    pub fn diagnostics(
+        &mut self,
+        cmd: &ManageCommand,
+        clock_synced: bool,
+        rssi: Option<i16>,
+    ) -> NodeDiagnostics {
         let mono = crate::hal::clock::monotonic_ms();
         let (logs, logs_dropped) = RING
             .lock()
@@ -707,7 +759,13 @@ fn image() -> Image<'static> {
 
 /// What this Node is, for the install rules.
 #[must_use]
-pub fn running<'a>(board: &'a str, chip: &'a str, chip_revision: Option<&'a str>, slot_size: u32, epoch: u32) -> rhizo_firmware::Running<'a> {
+pub fn running<'a>(
+    board: &'a str,
+    chip: &'a str,
+    chip_revision: Option<&'a str>,
+    slot_size: u32,
+    epoch: u32,
+) -> rhizo_firmware::Running<'a> {
     rhizo_firmware::Running {
         board,
         board_revision: None,
@@ -747,7 +805,9 @@ fn open(url: &str, token: &str) -> Result<EspHttpConnection, &'static str> {
     connection
         .initiate_request(Method::Get, url, &[("Authorization", &auth)])
         .map_err(|_| "hub_unreachable")?;
-    connection.initiate_response().map_err(|_| "hub_unreachable")?;
+    connection
+        .initiate_response()
+        .map_err(|_| "hub_unreachable")?;
     match connection.status() {
         200 => Ok(connection),
         401 => Err("download_token_refused"),
@@ -756,13 +816,19 @@ fn open(url: &str, token: &str) -> Result<EspHttpConnection, &'static str> {
     }
 }
 
-fn get_all(url: &str, token: &str, limit: usize, hooks: &mut impl Hooks) -> Result<Vec<u8>, &'static str> {
+fn get_all(
+    url: &str,
+    token: &str,
+    limit: usize,
+    hooks: &mut impl Hooks,
+) -> Result<Vec<u8>, &'static str> {
     let mut connection = open(url, token)?;
     let mut out = Vec::new();
     let mut buffer = vec![0u8; CHUNK];
     loop {
         hooks.feed();
-        let n = embedded_svc::io::Read::read(&mut connection, &mut buffer).map_err(|_| "connection_lost")?;
+        let n = embedded_svc::io::Read::read(&mut connection, &mut buffer)
+            .map_err(|_| "connection_lost")?;
         if n == 0 {
             return Ok(out);
         }

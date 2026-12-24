@@ -164,7 +164,13 @@ fn from_git(base: &str, from: &Path, watch: Watch) -> Option<String> {
         .current_dir(&root)
         // Without the option `git status` may rewrite the index, which a release
         // build script watches: every build would then make the next one stale.
-        .args(["--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", "--"])
+        .args([
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+            "--",
+        ])
         .args(CODE_PATHS)
         .output()
         .ok()?;

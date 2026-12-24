@@ -96,7 +96,10 @@ pub struct Context<'a, N: NvsStore, P: Pump> {
 
 /// Whether a firmware update keeps the pump, lights and sleep off now.
 fn updating<N: NvsStore, P: Pump>(context: &Context<'_, N, P>) -> bool {
-    context.ota.as_ref().is_some_and(crate::ota::Ota::blocks_pump)
+    context
+        .ota
+        .as_ref()
+        .is_some_and(crate::ota::Ota::blocks_pump)
 }
 
 /// Restarts with the pump and lights off, after the record is stored.
@@ -144,7 +147,14 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
 
     fn status(&mut self, ota: &crate::ota::Ota) {
         let now_mono = monotonic_ms();
-        let mut status = status_for(self.context, self.clock, self.cycle, now_mono, NodeStatusValue::Online, None);
+        let mut status = status_for(
+            self.context,
+            self.clock,
+            self.cycle,
+            now_mono,
+            NodeStatusValue::Online,
+            None,
+        );
         if let Some(fw) = status.firmware.as_mut() {
             ota.fill(fw);
         }
@@ -157,13 +167,31 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
             }
         }
         status.update = ota.report().map(Box::new);
-        let envelope = envelope_for(self.context, self.clock, MessageKind::NodeStatus, now_mono, status);
-        publish(self.session.client(), &Topic::Status(self.context.node_id.clone()), &envelope);
+        let envelope = envelope_for(
+            self.context,
+            self.clock,
+            MessageKind::NodeStatus,
+            now_mono,
+            status,
+        );
+        publish(
+            self.session.client(),
+            &Topic::Status(self.context.node_id.clone()),
+            &envelope,
+        );
     }
 
-    fn diagnostics(&mut self, ota: &mut crate::ota::Ota, cmd: &rhizo_mqtt_contract::payload::ManageCommand) {
+    fn diagnostics(
+        &mut self,
+        ota: &mut crate::ota::Ota,
+        cmd: &rhizo_mqtt_contract::payload::ManageCommand,
+    ) {
         let now_mono = monotonic_ms();
-        let mut data = ota.diagnostics(cmd, self.clock.is_synced(now_mono), crate::net::wifi::rssi_dbm());
+        let mut data = ota.diagnostics(
+            cmd,
+            self.clock.is_synced(now_mono),
+            crate::net::wifi::rssi_dbm(),
+        );
         data.boot_generation = Some(self.context.identity.boot_generation);
         data.components = self
             .context
@@ -178,8 +206,18 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
                 errors: s.errors,
             })
             .collect();
-        let envelope = envelope_for(self.context, self.clock, MessageKind::NodeDiagnostics, now_mono, data);
-        publish(self.session.client(), &Topic::Diagnostics(self.context.node_id.clone()), &envelope);
+        let envelope = envelope_for(
+            self.context,
+            self.clock,
+            MessageKind::NodeDiagnostics,
+            now_mono,
+            data,
+        );
+        publish(
+            self.session.client(),
+            &Topic::Diagnostics(self.context.node_id.clone()),
+            &envelope,
+        );
     }
 
     fn feed(&mut self) {
@@ -188,13 +226,20 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
 
     fn cancel_requested(
         &mut self,
-    ) -> Option<(rhizo_mqtt_contract::payload::ManageCommand, Option<UtcMillis>)> {
+    ) -> Option<(
+        rhizo_mqtt_contract::payload::ManageCommand,
+        Option<UtcMillis>,
+    )> {
         use rhizo_mqtt_contract::payload::{ManageAction, ManageCommand};
         let mut found = None;
         let mut keep = Vec::new();
         for event in self.session.drain() {
             if found.is_none() {
-                if let Inbound::Message { topic: Some(Topic::CommandManage(_)), payload } = &event {
+                if let Inbound::Message {
+                    topic: Some(Topic::CommandManage(_)),
+                    payload,
+                } = &event
+                {
                     if let Ok(e) = Envelope::<ManageCommand>::from_json(payload) {
                         if e.data.action == ManageAction::CancelUpdate {
                             found = Some(e.data);
@@ -233,13 +278,30 @@ fn manage<N: NvsStore, P: Pump>(
         pump_on: false,
         dose_open: context.state.in_flight_dose.is_some(),
     };
-    let host = context.state.provisioning.mqtt_host.clone().unwrap_or_default();
+    let host = context
+        .state
+        .provisioning
+        .mqtt_host
+        .clone()
+        .unwrap_or_default();
     let revision = chip_revision();
     let (slot_size, epoch) = (ota.slot_size(), ota.epoch());
-    let hardware = crate::ota::running(crate::board::PROFILE, CHIP, revision.as_deref(), slot_size, epoch);
+    let hardware = crate::ota::running(
+        crate::board::PROFILE,
+        CHIP,
+        revision.as_deref(),
+        slot_size,
+        epoch,
+    );
     let now = clock.now_ms_at(now_mono).map(UtcMillis);
     let restart = {
-        let mut hooks = Hooks { context: &mut *context, session, clock, cycle, feed };
+        let mut hooks = Hooks {
+            context: &mut *context,
+            session,
+            clock,
+            cycle,
+            feed,
+        };
         ota.command(
             &envelope.data,
             now,

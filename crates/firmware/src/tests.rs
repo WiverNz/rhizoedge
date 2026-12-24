@@ -908,10 +908,27 @@ mod update_flow {
         u.tick(Some(NOW), 1, HEALTHY, &mut store, &mut slot);
         assert!(store.record.as_ref().unwrap().previous.is_some());
         let newer = signed_bytes(&release_manifest(11, "devkitm1"));
-        let _ = u.command(&command(5, ManageAction::Update, &newer, 11), Some(NOW), 0, IDLE, NEW, &mut store, &mut slot);
-        u.manifest(&newer, &running_r10(), &mut store, &mut slot).unwrap();
+        let _ = u.command(
+            &command(5, ManageAction::Update, &newer, 11),
+            Some(NOW),
+            0,
+            IDLE,
+            NEW,
+            &mut store,
+            &mut slot,
+        );
+        u.manifest(&newer, &running_r10(), &mut store, &mut slot)
+            .unwrap();
         u.fail("connection_lost", &mut store, &mut slot);
-        let d = u.command(&command(6, ManageAction::Rollback, &[], 0), Some(NOW), 0, IDLE, NEW, &mut store, &mut slot);
+        let d = u.command(
+            &command(6, ManageAction::Rollback, &[], 0),
+            Some(NOW),
+            0,
+            IDLE,
+            NEW,
+            &mut store,
+            &mut slot,
+        );
         assert_eq!(d, Decision::Refused("no_previous_image"));
     }
 
@@ -1078,20 +1095,45 @@ mod restart_flow {
     #[derive(Default)]
     struct Slot;
     impl FirmwareSlot for Slot {
-        fn inactive_size(&self) -> u32 { 0x1e_0000 }
-        fn begin(&mut self, _: u32) -> Result<(), SlotError> { Ok(()) }
-        fn write(&mut self, _: &[u8]) -> Result<(), SlotError> { Ok(()) }
-        fn finish(&mut self) -> Result<(), SlotError> { Ok(()) }
+        fn inactive_size(&self) -> u32 {
+            0x1e_0000
+        }
+        fn begin(&mut self, _: u32) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn write(&mut self, _: &[u8]) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn finish(&mut self) -> Result<(), SlotError> {
+            Ok(())
+        }
         fn abort(&mut self) {}
-        fn activate(&mut self) -> Result<(), SlotError> { Ok(()) }
-        fn confirm(&mut self) -> Result<(), SlotError> { Ok(()) }
-        fn reject(&mut self) -> Result<(), SlotError> { Ok(()) }
-        fn pending_verify(&self) -> bool { false }
-        fn other_valid(&self) -> bool { false }
-        fn select_other(&mut self) -> Result<(), SlotError> { Ok(()) }
-        fn running_slot(&self) -> String { "ota_0".into() }
+        fn activate(&mut self) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn confirm(&mut self) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn reject(&mut self) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn pending_verify(&self) -> bool {
+            false
+        }
+        fn other_valid(&self) -> bool {
+            false
+        }
+        fn select_other(&mut self) -> Result<(), SlotError> {
+            Ok(())
+        }
+        fn running_slot(&self) -> String {
+            "ota_0".into()
+        }
     }
-    const IMG: Image<'static> = Image { version: "v", release: 1 };
+    const IMG: Image<'static> = Image {
+        version: "v",
+        release: 1,
+    };
     fn cmd(n: u8, at: i64) -> ManageCommand {
         ManageCommand {
             command_id: CommandId::from_uuid(uuid::Uuid::from_bytes([n; 16])),
@@ -1102,24 +1144,91 @@ mod restart_flow {
             expires_at_ms: UtcMillis(at + 120_000),
         }
     }
-    const IDLE: Activity = Activity { pump_on: false, dose_open: false };
+    const IDLE: Activity = Activity {
+        pump_on: false,
+        dose_open: false,
+    };
 
     #[test]
     fn a_restart_is_acknowledged_before_and_completed_after_and_rate_limited() {
         let (mut store, mut slot) = (Store::default(), Slot);
         let mut u = Updater::boot(&mut store, &slot, IMG, trust(), 0);
-        let open = Activity { pump_on: false, dose_open: true };
-        assert_eq!(u.command(&cmd(1, 1_000), Some(UtcMillis(1_000)), 0, open, IMG, &mut store, &mut slot), Decision::Refused("dose_open"));
-        assert_eq!(u.command(&cmd(2, 1_000), Some(UtcMillis(1_000)), 0, IDLE, IMG, &mut store, &mut slot), Decision::Restart);
-        assert_eq!(store.0.as_ref().unwrap().report.as_ref().unwrap().state, UpdateState::Restarting);
+        let open = Activity {
+            pump_on: false,
+            dose_open: true,
+        };
+        assert_eq!(
+            u.command(
+                &cmd(1, 1_000),
+                Some(UtcMillis(1_000)),
+                0,
+                open,
+                IMG,
+                &mut store,
+                &mut slot
+            ),
+            Decision::Refused("dose_open")
+        );
+        assert_eq!(
+            u.command(
+                &cmd(2, 1_000),
+                Some(UtcMillis(1_000)),
+                0,
+                IDLE,
+                IMG,
+                &mut store,
+                &mut slot
+            ),
+            Decision::Restart
+        );
+        assert_eq!(
+            store.0.as_ref().unwrap().report.as_ref().unwrap().state,
+            UpdateState::Restarting
+        );
         // After the restart the same record says it happened.
         let mut u = Updater::boot(&mut store, &slot, IMG, trust(), 0);
         let r = u.report().unwrap();
-        assert_eq!((r.action, r.state), (ManageAction::Restart, UpdateState::Completed));
+        assert_eq!(
+            (r.action, r.state),
+            (ManageAction::Restart, UpdateState::Completed)
+        );
         // A repeat does nothing; a new one within two minutes is refused.
-        assert_eq!(u.command(&cmd(2, 1_000), Some(UtcMillis(1_000)), 0, IDLE, IMG, &mut store, &mut slot), Decision::Repeat);
-        assert_eq!(u.command(&cmd(3, 60_000), Some(UtcMillis(60_000)), 0, IDLE, IMG, &mut store, &mut slot), Decision::Refused("restart_too_soon"));
-        assert_eq!(u.command(&cmd(4, 200_000), Some(UtcMillis(200_000)), 0, IDLE, IMG, &mut store, &mut slot), Decision::Restart);
+        assert_eq!(
+            u.command(
+                &cmd(2, 1_000),
+                Some(UtcMillis(1_000)),
+                0,
+                IDLE,
+                IMG,
+                &mut store,
+                &mut slot
+            ),
+            Decision::Repeat
+        );
+        assert_eq!(
+            u.command(
+                &cmd(3, 60_000),
+                Some(UtcMillis(60_000)),
+                0,
+                IDLE,
+                IMG,
+                &mut store,
+                &mut slot
+            ),
+            Decision::Refused("restart_too_soon")
+        );
+        assert_eq!(
+            u.command(
+                &cmd(4, 200_000),
+                Some(UtcMillis(200_000)),
+                0,
+                IDLE,
+                IMG,
+                &mut store,
+                &mut slot
+            ),
+            Decision::Restart
+        );
     }
 }
 

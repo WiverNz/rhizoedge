@@ -91,7 +91,9 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/firmware",
             get(firmware::list)
                 .post(firmware::import)
-                .layer(DefaultBodyLimit::max(crate::firmware::MAX_PACKAGE_BYTES + 1)),
+                .layer(DefaultBodyLimit::max(
+                    crate::firmware::MAX_PACKAGE_BYTES + 1,
+                )),
         )
         .route("/api/v1/firmware/{id}", delete(firmware::delete))
         .route("/api/v1/nodes/{id}/firmware", get(firmware::node))
@@ -306,19 +308,13 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route("/api/v1/nodes", get(nodes::list))
         .route("/api/v1/nodes/{id}/events", get(nodes::events))
         .route("/api/v1/nodes/{id}/config", put(node_config::put))
-        .route(
-            "/api/v1/nodes/{id}/pump/stop",
-            post(node_config::stop_pump),
-        )
+        .route("/api/v1/nodes/{id}/pump/stop", post(node_config::stop_pump))
         .route("/api/v1/nodes/{id}/lights", get(lights::list))
         .route(
             "/api/v1/nodes/{id}/lights/{actuator_id}",
             put(lights::set).options(annotations::preflight),
         )
-        .route(
-            "/api/v1/nodes/{id}/environment",
-            get(lights::environment),
-        )
+        .route("/api/v1/nodes/{id}/environment", get(lights::environment))
         .route(
             "/api/v1/nodes/{id}/commands/tare",
             post(watering::tare)
@@ -354,9 +350,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route("/api/v1/plants", get(plants::list).post(plants::create))
         .route(
             "/api/v1/plants/{id}",
-            get(plants::get)
-                .patch(plants::patch)
-                .delete(plants::delete),
+            get(plants::get).patch(plants::patch).delete(plants::delete),
         )
         .route(
             "/api/v1/plants/{id}/measurements",
@@ -444,7 +438,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/profiles",
             get(profiles::list).post(profiles::create),
         )
-        .route("/api/v1/profiles/{id}", get(profiles::get).put(profiles::put))
+        .route(
+            "/api/v1/profiles/{id}",
+            get(profiles::get).put(profiles::put),
+        )
         // ----------------------------------------------------------- presets
         .route("/api/v1/presets", get(presets::list))
         .route("/api/v1/presets/{id}", get(presets::get))
@@ -454,10 +451,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             cors_origins.clone(),
             annotations::guard_origin,
         ))
-        .layer(middleware::from_fn_with_state(
-            state.clone(),
-            audit::record,
-        ))
+        .layer(middleware::from_fn_with_state(state.clone(), audit::record))
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn(
             move |request: axum::extract::Request, next: middleware::Next| {

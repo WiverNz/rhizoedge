@@ -326,9 +326,11 @@ mod tests {
         // What this actually guards against is a *fleet-sized* label - a plant
         // or Node id - which would produce thousands rather than tens. The
         // companion assertion below is the one that names that failure directly.
+        // M13-027 added the firmware, diagnostics and restart routes, each a
+        // fixed name in `bounded_route`: 260.
         assert!(
-            series < 240,
-            "exported series count {series} exceeded 240; a new label was probably added; check ADR-010's cardinality rules"
+            series < 260,
+            "exported series count {series} exceeded 260; a new label was probably added; check ADR-010's cardinality rules"
         );
         assert!(
             series > 60,

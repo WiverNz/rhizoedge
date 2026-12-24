@@ -13,7 +13,12 @@ fn a_local_package_verifies_with_the_built_in_keys() {
     let trust = rhizo_firmware::TrustStore::built_in();
     let started = std::time::Instant::now();
     let manifest = rhizo_firmware::verify(package.signed, &trust).expect("signatures verify");
-    println!("verified in {:?}: {} release {}", started.elapsed(), manifest.version, manifest.release);
+    println!(
+        "verified in {:?}: {} release {}",
+        started.elapsed(),
+        manifest.version,
+        manifest.release
+    );
     rhizo_firmware::check_image(&manifest, package.image).expect("image matches");
     let mut tampered = package.image.to_vec();
     tampered[1000] ^= 1;
