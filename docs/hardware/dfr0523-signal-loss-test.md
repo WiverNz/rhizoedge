@@ -15,7 +15,7 @@ switch its output off by itself, and how fast?
 ## What the maker says
 
 | Fact | Source |
-|---|---|
+| --- | --- |
 | 500-1400 µs forward, 1400-1600 µs stop, 1600-2500 µs reverse, 50 Hz | [datasheet](https://www.farnell.com/datasheets/3176150.pdf), [reference](https://wiki.dfrobot.com/dfr0523/docs/19702) |
 | 5-6 V, 1.8 A continuous, 2.5 A peak, below 1 mA without a signal | datasheet |
 | The driver board sits on the motor terminals. No connector between them | [wiki](https://wiki.dfrobot.com/dfr0523/) pictures |
@@ -74,7 +74,7 @@ CH3 (M+) minus CH4 (M-). The isolated RS485 GND stays free.
 Output on means a 2 ms mean of |M+ - M-| above 0.3 V. 10 s records, 10 µs per sample.
 
 | # | Case | How | Records |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Driver on, no signal yet | Node unplugged | 1 |
 | 2 | Stop pulses | Node running | 1 |
 | 3 | EN reset | `run.py NAME reset` | 5 |
@@ -99,7 +99,7 @@ Series 1-10 use the unchanged Node firmware. Scripts and records:
 ## Decision
 
 | Result | Consequence |
-|---|---|
+| --- | --- |
 | The output is never on in 3-10, and goes off in 11 within 100 ms | Passed. Next is the cup test. Variant B first repeats 5 and 11 at 5.95 V |
 | The output goes off later | The extra volume counts against the limits. The owner decides |
 | The output stays on until the next stop pulse, or without end | No water before the power gate below |

@@ -73,7 +73,7 @@ guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
 ### Contract crate
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-010-01 | `#![no_std]` with `extern crate alloc`; a `std` feature adds only `std::error::Error` impls |
 | F-010-02 | No `chrono` dependency; time is `UtcMillis(i64)` |
 | F-010-03 | `NodeId` newtype with the §2 grammar; no constructor bypasses validation |
@@ -91,7 +91,7 @@ guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
 ### Domain crate
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-010-20 | `PlantId`, `CommandId`, `EventId` newtypes |
 | F-010-21 | `PlantState`, `IrrigationState`, `LockoutReason`, `WateringMode` enums |
 | F-010-22 | `Clock` trait with `SystemClock`; `TestClock` lives in testkit |
@@ -102,7 +102,7 @@ guard a command  → validate_water_command(&cmd, &guard_state) → Verdict
 ### Guards
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-010-30 | CI builds the contract crate `--no-default-features` for a bare-metal target |
 | F-010-31 | `clippy.toml` disallows `Utc::now` and `SystemTime::now` in `rhizo-domain` |
 | F-010-32 | Fixture corpus in `test/fixtures/protocol/{valid,invalid}/` |
@@ -170,7 +170,7 @@ pub enum LockoutReason { Leak, TankLow, StaleData, SensorFault, DailyLimit,
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Malformed JSON | `DecodeError::Json` - caller quarantines |
 | `v` != 1 | `DecodeError::UnsupportedVersion` |
 | topic/payload `node_id` mismatch | `DecodeError::NodeMismatch` |

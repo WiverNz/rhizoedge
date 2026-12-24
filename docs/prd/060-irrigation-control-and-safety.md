@@ -127,7 +127,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 ### The safety gate
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-01 | The gate runs **before** any irrigation logic, in `evaluate`, at the single entry point |
 | F-060-02 | Resolve the plant's `SensorBinding[]`, optional `ActuatorBinding`, and `MeasurementPolicy[]`; then run ordered veto checks for required leak/tank/control inputs, validity, freshness, and durable rolling budget |
 | F-060-03 | Every safety match is **exhaustive with no `_ =>` arm**; a new enum variant fails to compile until classified |
@@ -138,7 +138,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 ### State machine
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-10 | `evaluate` is pure: no I/O, no clock access, no mutation |
 | F-060-11 | The function is **total** - every (state, input) pair yields a defined decision |
 | F-060-12 | `Locked` is reachable from every state on every tick |
@@ -148,7 +148,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 ### Command lifecycle
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-20 | The command row is committed with status `issued` **before** the MQTT publish |
 | F-060-21 | `command_id` is the primary key; a duplicate insert fails at the storage layer |
 | F-060-22 | `expires_at = issued_at + profile.command_ttl` (default 120 s) |
@@ -162,7 +162,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 ### Multi-dose cycle
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-30 | Up to `max_doses_per_cycle` doses of `dose_ml` per cycle |
 | F-060-31 | `absorption_wait_minutes` between doses, enforced by `wait_until` persisted in SQLite |
 | F-060-32 | Recovery judged by moisture rising `recovery_delta_vwc` above the pre-dose reading |
@@ -172,7 +172,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 ### Lockouts
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-40 | Auto-clearing lockouts: `StaleData`, `SensorFault`, `TankLow`, `DailyLimit`, `Uncertain` - when the condition demonstrably resolves |
 | F-060-41 | Explicit-clear lockouts: `Leak`, `PumpFault`, `NoDeliveryDetected`, `MaxDosesReached`, `UnconfirmedDose` |
 | F-060-42 | `POST /plants/{id}/lockout/clear` returns 409 if the condition is still active |
@@ -218,7 +218,7 @@ out:
 ### Clock handling
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-50 | Rolling 24-hour window computed by summing `watering_events`, never a counter |
 | F-060-51 | Forward clock step > 10 min → all plants `Lock(Uncertain)` for one cooldown |
 
@@ -233,7 +233,7 @@ refusing until its deadline (`safety_003_a_clock_step_hold_expiring_leaves_the_l
 ### Offline evaluator activation
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-060-60 | `rhizo_policy::evaluate_offline` is the single implementation of restricted offline decisions |
 | F-060-61 | M6-019 installs exactly one simulator call site using the persistence/isolation seam prepared by M2-017 |
 | F-060-62 | The simulator contains no duplicated policy rules; firmware later calls the same evaluator in M9-016 |
@@ -350,7 +350,7 @@ Derived from rows rather than a counter, so a restart cannot reset it.
 ## State model - normative transition table
 
 | From | Condition | To | Side effect |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | any | gate returns a reason | `Locked(r)` | latch `r` if it is latch-class and not yet recorded; update the summary; event, metric |
 | `Locked(r)` | r derived and no longer derived, no record remains | `Normal` | summary cleared, event |
 | `Locked(r)` | a hold's deadline passes, no record remains | `Normal` | summary cleared, event |
@@ -378,7 +378,7 @@ asserted by `prop_state_machine_total`.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Crash between commit and publish | recovery finds `issued` with no result; awaits or expires it. **Never re-publishes.** |
 | Crash between publish and result | same; a late result matches the existing `command_id` |
 | Crash during `WaitForAbsorption` | state and `wait_until` restored from SQLite; cycle continues |
@@ -396,7 +396,7 @@ asserted by `prop_state_machine_total`.
 M6 is where nine invariants become enforced. Each maps to a requirement and a test:
 
 | Invariant | Mechanism | Test |
-|---|---|---|
+| --- | --- | --- |
 | SAFETY-001 | `command_id` PK + Node dedup ring | `safety_001_duplicate_command_single_actuation` |
 | SAFETY-002 | Node TTL check via shared validator | `safety_002_expired_command_rejected` |
 | SAFETY-003 | gate check 1, applies to manual too | `safety_003_leak_blocks_manual_api` |

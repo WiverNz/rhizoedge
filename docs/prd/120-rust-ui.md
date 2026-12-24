@@ -111,7 +111,7 @@ a pump to a program, and the limits should be visible at that moment.
 ### Stack
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-120-01 | Tauri 2, Cargo workflow (`cargo tauri dev` / `build`) - **no `npm`, no `package.json`** |
 | F-120-02 | Leptos CSR compiled to `wasm32-unknown-unknown`, bundled by Trunk |
 | F-120-03 | No SSR - there is no server to render on |
@@ -122,7 +122,7 @@ a pump to a program, and the limits should be visible at that moment.
 ### Views
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-120-10 | Overview: plants, states, latest moisture, lockouts, Node online count, cloud sync |
 | F-120-11 | Plant detail: current values, state, recommendation with reasons, water budget, last watering |
 | F-120-12 | Charts: moisture, EC, weight over selectable ranges, with the target band shaded and watering events marked |
@@ -137,7 +137,7 @@ a pump to a program, and the limits should be visible at that moment.
 ### Safety presentation
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-120-20 | An active lockout is the **most prominent element** on the plant view |
 | F-120-21 | The reason is rendered in plain language plus what will clear it |
 | F-120-22 | `clearable: false` renders **no** clear button |
@@ -157,7 +157,7 @@ a pump to a program, and the limits should be visible at that moment.
 ### Technical
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-120-30 | Polling every 5 s for the open view; no WebSockets |
 | F-120-31 | Charts are inline SVG generated in Leptos - **no JS charting library** |
 | F-120-32 | Hub base URL configurable and persisted |
@@ -236,7 +236,7 @@ them would teach the operator to distrust correct behaviour.
 ## Failure modes
 
 | Failure | UI behaviour |
-|---|---|
+| --- | --- |
 | Hub unreachable | banner "Cannot reach controller at {url}"; last-known data greyed with its age; **never a blank screen** |
 | 409 on an action | specific lockout reason and what clears it |
 | 422 on a profile save | the violated rule inline on the field |

@@ -16,7 +16,7 @@ Status: **owned** (on hand), **ordered** (paid, not yet delivered), **planned**
 (intended, not ordered). Verification columns use these terms only:
 
 | Term | Meaning |
-|---|---|
+| --- | --- |
 | implemented | Code exists on the path named |
 | build verified | The firmware image or crate compiles for that target |
 | tests passed | Focused automated tests pass (host, simulator or the Hub) |
@@ -30,7 +30,7 @@ A compilation, a simulator run or a diagram is **never** physical verification.
 ## Controllers
 
 | Item | Qty | Status | BW | Firmware support | Software | Physical |
-|---|---:|---|---|---|---|---|
+| --- | ---: | --- | --- | --- | --- | --- |
 | Espressif ESP32-C3-DevKitM-1-N4X (ESP32-C3-MINI-1, 4 MB) | 2 | owned | `esp` MCU-01 | Reference profile `board-devkitm1`: pump, 2 light channels (GPIO10, GPIO4), tank and leak contacts, I2C (SDA 3, SCL 2), RS485 UART1 (18/19), rails 6/7. No pin left for a high-level switch | build verified, tests passed | Board #1 flashed and running with SEN0601 (M10). Pump output boot behavior: **not verified** (M11-009) |
 | Raspberry Pi Pico 2 WH, SC1634 (RP2350, CYW43439, headers fitted) | 2 | ordered | `rp2350w` ORDER-16 | Image `firmware/rp2350-node`, profile `board-pico2w` (Embassy, [ADR-022](../adr/022-rp2350-firmware-family.md), Proposed): pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, RS485 UART0 GP0/GP1, USB serial console, state in the last 64 KiB of flash. Always-on only: no offline policy, no deep sleep | build verified, clippy clean; shared logic tests passed | awaiting hardware. Pin map from the datasheet. Pre-power checks in ADR-022 apply |
 | DFRobot FireBeetle 2 ESP32-C6, DFR1075 (4 MB) | 1 | ordered | `esp32c6firebeetle` ORDER-17 | Profile `board-firebeetle2-esp32c6`, pin map from the vendor schematic | build verified (C6 image, clippy clean) | awaiting hardware |
@@ -45,7 +45,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 ## Sensors
 
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
-|---|---:|---|---|---|---|---|---|
+| --- | ---: | --- | --- | --- | --- | --- | --- |
 | DFRobot SEN0601 soil moisture, temperature, EC | 3 | owned | `sen0601` SENSOR-01 | RS485 Modbus RTU via DFR0845, 9600 8N1, addr 1 factory; 5-30 V | Adapter table entry `sen0601`, up to 3 addresses, calibration, Hub, UI charts | tests passed | **physically verified** for one sensor (M10, 2026-12-20). Multi-sensor bus: not verified |
 | DFRobot SEN0641 PAR (PPFD 0-2500 µmol/m²/s) | 1 | ordered | `sen0641` ORDER-01 | RS485 Modbus RTU, **4800 baud addr 1 factory**; 5-30 V, <10 mA | Driver `env::sen0641`, shared RS485 bus, kind `ppfd`, Hub DLI, UI panel, simulator | tests passed, simulator verified | awaiting hardware. Must be set to 9600 baud and a free address first |
 | Adafruit 4162 VEML7700 lux | 1 | ordered | `veml7700` ORDER-03 | I2C 0x10 fixed; 3-5 V | Driver `env::veml7700`, kind `illuminance`, Hub, UI, simulator | tests passed, simulator verified | awaiting hardware. Resolution constant to confirm |
@@ -59,7 +59,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 ## Actuators and lighting
 
 | Item | Qty | Status | BW | Interface, supply | Integration | Software | Physical |
-|---|---:|---|---|---|---|---|---|
+| --- | ---: | --- | --- | --- | --- | --- | --- |
 | DFRobot DFR0523 peristaltic pump with driver | 1 | owned | `dfr0523` ACT-01 | Servo pulses on D, 50 Hz, stop 1500 µs, forward 600 µs; 5-6 V, 1.8 A, 2.5 A peak | Full watering path: gate, run guard, arming, cooldown, budgets, leak/tank veto, calibrate, Hub manual and automatic, simulator | tests passed, simulator verified | **not verified**: boot/reset pulse capture (M11-009), dose calibration (M11-010) |
 | DFRobot DFR0457 MOSFET power controller | 3 (1 owned + 2 ordered) | owned + ordered | `dfr0457` ACT-02, ORDER-05 | High-side P-MOSFET via optocoupler, control 3.3-10 V high = on, PWM ≤1 kHz; 5-36 V, ≤20 A | Light channels (`LightOutput`), 500 Hz PWM, off at boot | build verified, tests passed | awaiting hardware |
 | Secret Jardin Cosmorrow COP20FS 20 W full spectrum | 2 | ordered | `cop20fs` PLAN-01 | 24 V DC, 0.78 A, 5.5x2.1 mm, IP65, 47 cm; 53 µmol/s, 2.85 µmol/J (datasheet 2024-01-08) | Grow Light Component (PRD 170): leased `command.light`, Hub manual, schedule and Adaptive Eco, Hub and Node limits, verification, statistics, UI, simulator with lamp faults | tests passed, simulator verified | awaiting hardware. PWM dimming allowed by the maker's FAQ (100 Hz-3 kHz), not yet measured |
@@ -69,7 +69,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 ## Communication, power and test equipment
 
 | Item | Qty | Status | BW | Role | Software | Physical |
-|---|---:|---|---|---|---|---|
+| --- | ---: | --- | --- | --- | --- | --- |
 | DFRobot DFR0845 isolated RS485-UART | 1 | owned | `dfr0845` COMM-01 | Shared RS485 bus for SEN0601 and SEN0641 | tests passed | physically verified with one SEN0601 (M10) |
 | DFRobot FIT0737 USB-RS485 | 1 | owned | `fit0737` COMM-02 | PC-side readdressing of SEN0601/SEN0641 | - | - |
 | GlobTek TR9CB3000LCP-N(R6B) 5.95 V 18 W | 1 | owned | `dc595` POWER-03 | Pump supply | - | connector and polarity unverified |
@@ -84,7 +84,7 @@ No firmware involved. For the soldered carrier described in the
 [hardware guide](home-node-hardware-guide.md#board-expansion-and-prototype-assembly).
 
 | Item | Qty | Status | BW | Use |
-|---|---:|---|---|---|
+| --- | ---: | --- | --- | --- |
 | BusBoard BB830 breadboard | 1 | owned | `bb830` PROTO-01 | 3.3 V signal prototyping only |
 | SparkFun PRT-12615 full-size breadboard | 2 | ordered | `prt12615` ORDER-08 | Second bench; Pico 2 WH breadboard trial |
 | Adafruit 1606 Perma-Proto full-size PCB | 2 | ordered | `permaProtoFull` ORDER-09 | Soldered carrier with socketed controller |
@@ -108,7 +108,7 @@ No firmware involved. For the soldered carrier described in the
 ## I2C and RS485 address plan
 
 | Bus | Device | Address | Conflict |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | I2C | VEML7700 | 0x10 fixed | none |
 | I2C | SHT45 | 0x44 fixed | an INA260 with A1 bridged is also 0x44: firmware refuses that combination |
 | I2C | INA260 #1 / #2 / #3 | 0x40 / 0x41 (A0) / 0x45 (A0+A1) | use these three; 0x44 is the SHT45 |

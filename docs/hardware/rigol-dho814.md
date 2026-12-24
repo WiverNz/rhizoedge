@@ -9,7 +9,7 @@ closes a HIL or safety criterion by itself (see
 ## Instrument
 
 | Item | Value |
-|---|---|
+| --- | --- |
 | Model | RIGOL DHO814, 4 channels, 12-bit ADC |
 | USB VID:PID | `1ab1:044d` (USBTMC; Windows shows "USB Test and Measurement Device (IVI)") |
 | Serial | `DHO8A283109007` |
@@ -19,7 +19,7 @@ closes a HIL or safety criterion by itself (see
 ## Connectivity status
 
 | Path | Status |
-|---|---|
+| --- | --- |
 | Windows 11, RIGOL VISA/IVI driver + UltraSigma SCPI panel `*IDN?` | VERIFIED by operator before 2026-12-15 |
 | WSL2 Ubuntu, usbipd attach + pyvisa-py/pyusb (USBTMC) | VERIFIED 2026-12-15: `*IDN?`, settings, 2 × 10 M-point RAW download |
 | LAN (`TCPIP::<host>::INSTR`, VXI-11) | **Preferred/default transport.** VERIFIED 2026-12-15 from WSL by DNS hostname: `*IDN?`, `status`, triggered 1 M-point known-signal captures; 2026-12-18 triggered 2 × 10 M-point boot capture |
@@ -152,7 +152,7 @@ the instrument. Store the PDF under `docs/vendor/` when obtained.
 `local/evidence/dho814/<UTC>-<id>/` (ignored), or a new `--output` directory:
 
 | File | Content |
-|---|---|
+| --- | --- |
 | `request.json` | Parsed CLI arguments |
 | `metadata.json` | PicoScope-compatible `captures[]` (`sample_count`, `sample_interval_s`, `analysis`, `raw_csv`, `valid`, ...), plus `idn`, `transport`, `resource`, `settings_before/after`, per-channel `preamble`, `scale_check`, coverage |
 | `capture-0001-CHn.u16le` | Lossless raw WORD samples (little-endian uint16) |
@@ -296,7 +296,7 @@ was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio
 #1, same 2 m cable, DFR0845 and SEN0601 connected, one cold start, 160 ns/sample):
 
 | Source, same load and cable | 3V3 peak | 1 µs mean | ≥ 3.6 V | ≥ 3.4 V | 5V peak |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | PC, 14:38 UTC | 3.77 V | 3.76 V | 70 µs | 386 µs | not probed |
 | Power bank, 15:43 UTC | 3.79 V | 3.71 V | 29 µs | 346 µs | 5.07 V |
 
@@ -315,7 +315,7 @@ burst, identical on both channels, before power came on. For a floating source u
 Board #1, firmware `a18466586`, R1 10 kΩ pull-down, CH1 on h35, 2026-12-20:
 
 | Event | GPIO5 |
-|---|---|
+| --- | --- |
 | Cold USB plug-in | at most 0.16 V until the first pulse at 0.627 s; nothing above 0.2 V |
 | EN reset | at most 0.08 V for 725 ms, then pulses again |
 | Running, pump disabled | 1499 µs every 20.0 ms, about 3.4 V: the stop pulse |
@@ -328,7 +328,7 @@ does during 0.7 s without pulses. Evidence: `board1-dfr0845-gpio5-cold-plug-01/`
 `e23b9089c0b6.dirty`, same probes, LAN, 400 ns/sample, 25 EN resets fully recorded):
 
 | | Before, 1 reset | Two slots, 25 resets |
-|---|---|---|
+| --- | --- | --- |
 | GPIO5 from the reset to the first pulse | at most 0.08 V | at most 0.09 V, never 0.4 V |
 | Time without pulses | 725 ms | 760-778 ms, depends on the phase of the reset |
 | Pulses after the start | 1499 µs | 1499 µs |
@@ -356,7 +356,7 @@ reset inside a pulse not covered. Evidence: `windows-89f926c-gpio5-01/`.
 2026-12-15, WSL2 Ubuntu, USB transport, scope firmware 00.01.05:
 
 | Check | Result | Evidence (`local/evidence/dho814/`) |
-|---|---|---|
+| --- | --- | --- |
 | WSL USB access | usbipd BUSID 5-1 attached; node `root:plugdev 0660` after re-enumeration | - |
 | `*IDN?` from WSL | `RIGOL TECHNOLOGIES,DHO814,DHO8A283109007,00.01.05` | - |
 | Settings readback | all queries accepted, error queue empty | - |
@@ -373,7 +373,7 @@ probe at ×10 on the front-panel compensation output, ground clip on its
 adjacent GND terminal. Nothing connected to the ESP32.
 
 | Check | Result | Evidence (`local/evidence/dho814/`) |
-|---|---|---|
+| --- | --- | --- |
 | Amplitude (untriggered, 100 k pts, 80 ns) | plateaus −0.020 / 3.002 V (3.022 V); decoded on-screen max/min 3.0841/−0.1024 V vs scope 3.0815/−0.0971 V (PASS) | `known-signal-amplitude-01/` |
 | Threshold chosen from data | 50 % of measured amplitude: trigger and pulse threshold **1.49 V** | - |
 | Rising trigger, 1 M pts, 6.4 ns, −1.2…+5.2 ms | triggered; samples cross 1.49 V upward at the trigger index; a pulse starts at t = 0 | `known-signal-rising-01/` |
@@ -395,7 +395,7 @@ continuous to GND, 3V3 not shorted). CH1 GPIO5, CH2 3V3, both ×10, grounds on
 board GND, BW limit OFF. Firmware image on the board was not recorded.
 
 | Check | Result | Evidence (`local/evidence/dho814/gpio5-boot-01/`) |
-|---|---|---|
+| --- | --- | --- |
 | LAN 10 M-point download | 2 × 10,000,000 points, 160 ns, −0.4…+1.2 s (t = 0 at CH2 1.5 V); ~4.7 s per channel | `metadata.json`, raw `.u16le` |
 | 3V3 ramp (CH2) | leaves 0 V at −0.088 ms, 1.5 V at 0, 3.0 V at +0.028 ms; peak 4.03 V at +0.050 ms (hot-plug overshoot/ringing, also includes probe ground-lead pickup); last 160 ms mean 3.281 V (3.18-3.38 V) | `hysteresis-analysis.txt` |
 | GPIO5 before 3V3 rise | mean −0.009 V, −0.068…+0.052 V (noise) | same |
@@ -417,7 +417,7 @@ compiled Oct 14 2026 22:10:07, ELF SHA256 `091d3744d…`; log shows
 ±~20 ms): EN low −0.987…−0.886 s relative to the forced trigger.
 
 | Check | Result | Evidence (`local/evidence/dho814/gpio5-en-reset-03/`) |
-|---|---|---|
+| --- | --- | --- |
 | Record | 2 × 10,000,000 points, 400 ns, −1.5…+2.5 s; CH2 3.6 V trigger did not fire, forced at +2.0 s after ARMED | `metadata.json` |
 | Reset inside record | ROM log `rst:0x1 (POWERON)`, app boot to console ready; CH1 blip −0.15/+0.07 V at −893 ms = EN release | `serial-boot.log`, `hysteresis-analysis.txt` |
 | GPIO5 | −0.075…+0.069 V throughout (before, during EN low, boot, app); 0 regions ≥ 0.15/0.25/0.5/0.8 V with 50 mV hysteresis | `hysteresis-analysis.txt` |
@@ -445,7 +445,7 @@ trigger 1.49 V; 6 rising and 6 falling edges averaged per window, deviation from
 the 420-490 µs plateau. Compared with the CH1 capture `known-signal-rising-01/`.
 
 | Probe | 10-90 % rise | Peak deviation 10-50 µs | Settled (< 2 mV) | Verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CH2 (`ch2-compensation-02/`) | 3.15 µs | +7.9 mV (+0.26 %) | ~200 µs | correctly compensated (marginally over) |
 | CH1 (2026-12-15) | 2.98 µs | +48.5 mV (+1.6 %) | ~300 µs | slightly overcompensated, acceptable |
 
@@ -465,7 +465,7 @@ rising 1.5 V, ESP32 USB plugged in by hand after `ARMED`. Scale check PASS on
 both channels (scope VMAX 5.6852/3.9295 V vs decoded 5.6859/3.9310 V).
 
 | t (µs) | −85 | −80 | −50 | 0 | +27 | +43 | +50 | +100 | +200 | +400 | +940 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5V (V) | 2.38 | 5.52 | 4.48 | 4.00 | 3.95 | 4.53 | 4.92 | 4.84 | 4.82 | 4.80 | 4.80 |
 | 3V3 (V) | 0.30 | 0.20 | 0.30 | 1.47 | 2.99 | **3.88** | 3.78 | 3.65 | 3.58 | 3.49 | 3.30 |
 

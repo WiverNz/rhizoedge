@@ -98,7 +98,7 @@ a failed probe is editing one binding; no threshold, policy, or history changes.
 Three roles, and the distinction is safety-relevant:
 
 | Role | Meaning | Missing/stale ⇒ |
-|---|---|---|
+| --- | --- | --- |
 | `Control` | drives the automation decision | **refuse to actuate** |
 | `Required` | must be healthy for actuation to be safe (e.g. leak, tank) | **refuse to actuate** |
 | `Advisory` | recorded, charted, may raise alerts | actuation unaffected |

@@ -36,7 +36,7 @@ the long intervals leave the node alone and ask afterwards:
 ```
 
 | Interval | `set` | Cycles | Takes about | Move on when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 30 s | `30` | 5, then 20 | 4 min, 15 min | 20 of 20 pass |
 | 2 min | `120` | 10 | 25 min | all pass |
 | 10 min | `600` | 6 | 65 min | all pass |
@@ -54,7 +54,7 @@ A node counts its wakes in RTC memory, which survives deep sleep and nothing
 else. That is what separates the causes:
 
 | Seen | Meaning |
-|---|---|
+| --- | --- |
 | wake number +1, `ok` | a good cycle |
 | wake number jumps | the timer worked; those wakes did not reach the Hub. `last failure` says how far they got |
 | `RESET ... cold_boot`, count back at 0 | power was lost or the board was reset. Check the power bank or cable, not the firmware |
@@ -68,7 +68,7 @@ wake therefore raises no alarm, but the report still counts it.
 ## Results
 
 | Date | Interval | Cycles | Passed | Missed | Resets | Wake to the Hub, median | Awake, median | Evidence |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | 30 s | 5 | 5 | 0 | 0 | 5.1 s | 6.8 s | `local/evidence/deep-sleep-30s-02/` (untracked) |
 | 2026-12-22 | 30 s | 20 | 20 | 0 | 0 | 5.1 s | 6.7 s | `local/evidence/deep-sleep-long-01/` (untracked) |
 | 2026-12-22 | 2 min | 10 | 10 | 0 | 0 | 4.6 s | 6.8 s | same folder |

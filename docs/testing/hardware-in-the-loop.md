@@ -236,7 +236,7 @@ history is plausible, and no unexplained lockout occurred.
 ## 3. Recurring checks
 
 | Check | Frequency |
-|---|---|
+| --- | --- |
 | Pump calibration re-verification | quarterly, or after tubing replacement |
 | Leak sensor function test | monthly |
 | Tank sensor accuracy | monthly |
@@ -285,7 +285,7 @@ recorded alongside HIL runs in `docs/testing/hil-runs/`. They are deliberately
 these gate a *claim*:
 
 | Measurement | Issue | Gates |
-|---|---|---|
+| --- | --- | --- |
 | Sensor power-on → time until stable usable reading | M10-011 | the configured `sensor_warmup_ms`, and an input to the energy budget |
 | Complete-system sleep current and wake-cycle energy | M10-012 | **every autonomy figure in the repository** - until it exists, all of them stay labelled targets ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §8) |
 

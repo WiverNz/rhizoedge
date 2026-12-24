@@ -51,7 +51,7 @@ Node-side ordering - so it is retained as advisory data.
 ### Representation: `INTEGER` Unix epoch milliseconds, UTC
 
 | Layer | Form |
-|---|---|
+| --- | --- |
 | SQLite / PostgreSQL storage | `INTEGER` ms (SQLite) / `TIMESTAMPTZ` (Postgres) |
 | `rhizo-mqtt-contract` | `UtcMillis(i64)` |
 | `rhizo-domain`, host code | `chrono::DateTime<Utc>` |
@@ -167,7 +167,7 @@ offline-autonomy capability useless in exactly the scenario it exists for.
 The resolution is that **every offline rule is a duration**:
 
 | Rule | Clock needed |
-|---|---|
+| --- | --- |
 | dry confirmation | monotonic |
 | hysteresis dwell | monotonic |
 | cooldown between cycles | monotonic |

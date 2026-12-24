@@ -275,7 +275,7 @@ Run on 2026-09-02 against the M8 topology at `RHIZO_TIME_SCALE=3600`, one
 mutation at a time, each in a throwaway copy of the tree.
 
 | # | Mutation | Scenario that went red | Outcome |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Leak check removed from the gate | `scenario_leak` | **RED** - `expected lockout Some("leak"), observed None` |
 | 2 | `node_time_ms` used for staleness | `scenario_stale_sensor` | **RED** - `expected lockout Some("stale_data"), observed None` |
 | 3 | Outbox drain made blocking | startup check | **RED** - the Hub never binds its API; `/api/v1/overview` refused |

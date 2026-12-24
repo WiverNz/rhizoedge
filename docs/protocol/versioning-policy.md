@@ -274,7 +274,7 @@ guarantee, expressed as tests rather than as intentions.
 ## 7. Summary table
 
 | Change | MQTT | HTTP | Config | DB |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Add optional field | v1 ok | v1 ok | ok | additive migration |
 | Add endpoint / topic / kind | v1 ok | v1 ok | - | - |
 | Add enum variant | v1 ok, if `Unknown` is conservative | v1 ok | ok | ok |

@@ -15,7 +15,7 @@ Read 2026-12-23 from DFRobot's product page, wiki and the MIT-licensed
 tested in `firmware/node-app/src/rain.rs`):
 
 | Fact | Value | Consequence |
-|---|---|---|
+| --- | --- | --- |
 | Supply | 3.3-5.5 V DC, below 3 mA | Runs from the Node's 3V3; I2C level follows the supply |
 | Principle | Tipping bucket, about 0.28 mm per tip (wiki); library default 0.2794 mm | Counts whole tips: drizzle shows late |
 | Interfaces | I2C at **0x1D, fixed**, or UART (Modbus RTU, device 0xC0); switch on the adapter | One gauge per I2C bus; I2C preferred, the RS485 UART stays for soil sensors |

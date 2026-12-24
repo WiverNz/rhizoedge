@@ -41,7 +41,7 @@ CI job.
 ### Root workspace crates
 
 | Crate | Kind | Depends on | Purpose |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `rhizo-mqtt-contract` | lib, `no_std`+`alloc` | - | wire format, topic grammar, measurement kinds, shared validators |
 | `rhizo-policy` | lib, `no_std`+`alloc`, pure | mqtt-contract | offline policy types and `evaluate_offline` ([ADR-015](015-node-offline-autonomy.md)) |
 | `rhizo-domain` | lib, std, pure | mqtt-contract, policy | plant/irrigation logic, safety gate |

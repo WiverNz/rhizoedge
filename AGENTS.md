@@ -9,7 +9,7 @@ M10/M11/M12 may proceed on available interfaces without full historical M9 closu
 ## Writing style
 
 - Never write an em dash (U+2014) or an en dash (U+2013). Use the short ASCII hyphen (-) instead, also in ranges such as `5-30 V` and `a-e`. This applies to code, comments, UI strings, documentation, examples and generated references in every language. Preserve mathematical symbols, identifiers and imported user data.
-- In Markdown tables put a space on both sides of every pipe, also in the separator row: `| --- | --- |`, never `|---|---|` (markdownlint MD060).
+- In Markdown tables put a space on both sides of every pipe, also in the separator row: `| --- | --- |`, never `|---|---|` (markdownlint MD060). When you edit a Markdown file, fix every such row in the whole file, not only in the tables you touch.
 
 ## Terminology
 

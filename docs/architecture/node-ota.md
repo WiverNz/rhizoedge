@@ -12,7 +12,7 @@ All five boards have 4 MB of flash ([DFRobot][df], [Olimex][olimex],
 [Seeed][seeed]; the C3-DevKitM-1 and Pico 2 WH from our inventory).
 
 | Board | Mechanism | Automatic rollback | Secure Boot | USB recovery |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | ESP32-C3-DevKitM-1 | ESP-IDF, two app slots | Yes, with bootloader rollback enabled | v2, RSA-3072, chip v0.3 or newer. Ours is v1.1 | Yes |
 | FireBeetle 2 ESP32-C6 | the same | Yes | v2, RSA-3072 or ECDSA | Yes |
 | XIAO ESP32-C6 | the same | Yes | the same | Yes |
@@ -40,7 +40,7 @@ with one slot, so identity, daily total and calibration survive. With NVS there,
 pair of slots fits:
 
 | Partition | Offset | Size |
-|---|---|---|
+| --- | --- | --- |
 | `otadata` | `0xd000` | `0x2000` |
 | `phy_init` | `0xf000` | `0x1000` |
 | `ota_0` | `0x10000` | `0x1e0000` (1,966,080 bytes) |
@@ -48,7 +48,7 @@ pair of slots fits:
 | `nvs` | `0x3d0000` | `0x30000` |
 
 | Image today | Size | Free in a slot |
-|---|---|---|
+| --- | --- | --- |
 | ESP32-C3 | 1,705,984 bytes | 13.2 % |
 | ESP32-C6 | 1,751,056 bytes | 10.9 % |
 
@@ -56,7 +56,7 @@ pair of slots fits:
 builds, none of it is in the firmware:
 
 | Build | Image | Free in a slot |
-|---|---|---|
+| --- | --- | --- |
 | Today | 1,705,984 bytes | 13.2 % |
 | With HTTPS client, OTA calls and Ed25519 (`ed25519-compact`, `opt_size`) | 1,783,552 bytes | 9.3 % |
 | The same, `std` built without backtraces | 1,625,200 bytes | 17.3 % |
@@ -75,7 +75,7 @@ Measured on 2026-12-24 with the update client in the image (HTTP client, ESP-IDF
 OTA, Ed25519 and SLH-DSA-SHA2-128s, the update state machine, diagnostics):
 
 | Build | Image | Free in a slot |
-|---|---|---|
+| --- | --- | --- |
 | Release profile as before | 1,985,696 bytes | -1.0 %, does not fit |
 | `std` without backtraces | 1,844,336 bytes | 6.2 % |
 | Also LTO and one codegen unit (**adopted**) | 1,685,376 bytes | 14.3 % |
@@ -86,7 +86,7 @@ The image is about 700 KB, so two slots fit easily. The state region at the end
 of flash stays outside both slots.
 
 | Variant | For | Against |
-|---|---|---|
+| --- | --- | --- |
 | Boot ROM A/B with "try before you buy" | No extra bootloader. Same method as the [official example][pico-ota] | The new image must confirm within 16.7 s. Wi-Fi, MQTT and a Hub answer may take longer. The example also uses two partitions for the radio firmware |
 | [`embassy-boot-rp`][eboot] | Rust. Supports Ed25519 checks and `mark_booted` at a time we choose | An additional bootloader of our own |
 
@@ -213,7 +213,7 @@ during the trial, the Node goes back after five minutes. That is harmless.
 ### Failures
 
 | Failure | Result |
-|---|---|
+| --- | --- |
 | Download interrupted | The running image is untouched. The next try starts from zero, which is acceptable for 2 MB on a local network |
 | Power lost while downloading | The same |
 | Power lost while selecting the slot | Old or new image. Must be tested on the board |
@@ -264,7 +264,7 @@ Separate mechanism, separate artifacts, separate approval (M13-030).
 ## Alternatives considered
 
 | Option | Decision |
-|---|---|
+| --- | --- |
 | Firmware in MQTT messages | No. It loads the broker, needs its own ordering and would share the path of commands |
 | ESP-IDF signed apps instead of our own manifest | Not alone. It does not cover the RP2350 or our board and release checks. Can be added with Secure Boot |
 | Small recovery image plus one large slot | Not now. More space, but no return to the previous version |

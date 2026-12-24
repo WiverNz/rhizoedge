@@ -19,7 +19,7 @@ Pre/post Hub query results were identical:
 Baseline 21 simulated ml. Hub stopped, MQTT remained running. Each command was issued once only after the previous expected response and durable commit were verified.
 
 | # | Command ID | Outcome | Durable slot |
-|---:|---|---|---|
+| ---: | --- | --- | --- |
 | 1 | `07e3e70f-8b4e-4e2b-95d1-d5c311b69d83` | completed, 1 ml | yes |
 | 2 | `e2b0e803-f2a5-4b86-aaf4-bf5e03b14dae` | completed, 1 ml | yes |
 | 3 | `2c4465b8-7a7f-4be5-ab9f-b56ec1b108a8` | completed, 1 ml | yes |

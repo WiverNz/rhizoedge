@@ -38,7 +38,7 @@ One new exact topic, `commands/manage`, never retained:
 ```
 
 | Action | Parameters | The Node refuses it when |
-|---|---|---|
+| --- | --- | --- |
 | `restart` | none | the pump runs, a dose is open, or a restart happened less than 10 min ago |
 | `diagnostics` | none | an answer was sent less than 1 min ago |
 | `scan` | `bus` | the pump runs |
@@ -56,7 +56,7 @@ topics. No management action can start an actuator.
 Existing paths stay as they are:
 
 | Wish | Path today |
-|---|---|
+| --- | --- |
 | Stop the pump | `POST /nodes/{id}/pump/stop` publishes a configuration with the pump disabled |
 | Telemetry interval, power mode | Versioned retained `config`. The newest version wins, so nothing old is replayed |
 | Calibration | `command.calibrate`, through the full water gate |
@@ -83,7 +83,7 @@ stateDiagram-v2
 ```
 
 | Rule | How |
-|---|---|
+| --- | --- |
 | Command ID | UUIDv7, created once by the Hub. A retry reuses it |
 | Expiry | 120 s, as today. The Node checks it. An unsynchronised clock means refusal |
 | Idempotency | The Node keeps recent IDs and results over a restart and repeats the stored result |
@@ -119,7 +119,7 @@ sequenceDiagram
 ## REST API
 
 | Route | Purpose | State |
-|---|---|---|
+| --- | --- | --- |
 | `GET`, `PATCH /api/v1/hub` | Hub ID, name, version | exists |
 | `PATCH /api/v1/nodes/{id}` | Node name | exists |
 | `PATCH /api/v1/nodes/{id}/components/{component_id}` | Component name | exists |

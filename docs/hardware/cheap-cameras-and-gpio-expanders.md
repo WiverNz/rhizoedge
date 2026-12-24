@@ -14,7 +14,7 @@ JPEG in its own memory and hands it over SPI (or a serial line), so the Node
 keeps no frame in RAM.
 
 | Option | Interface | JPEG | Price | Fits our Nodes? | Source |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Arducam Mini 2MP Plus (B0067), OV2640 | SPI (8 MHz, mode 0) + I2C for the sensor | yes, 8 MB frame buffer | not confirmed (store page refused); the owner's figure is EUR 30-45 | yes, driver protocol in the tree | docs.arducam.com, "Arducam-Shield-Mini-2MP-Plus" |
 | SKU B006701 | - | - | - | not documented on the pages read | - |
 | "ArduCAM Mini 2MP" clones | not confirmed | not confirmed | not confirmed | **not assumed**: no evidence of the same frame-memory chip or register map | no listing read |
@@ -31,7 +31,7 @@ Unbranded "Mini 2MP" boards stay unsupported until one is measured.
 ### Licence-compatible OV2640 configuration (Arducam Mini)
 
 | Source | Licence | Usable in this proprietary image? |
-|---|---|---|
+| --- | --- | --- |
 | ArduCAM library `ov2640_regs.h` | the folder's LICENSE is LGPL-2.1 (repository root says MIT) | **no** without a lawyer's reading; not copied |
 | Espressif `esp32-camera` `sensors/ov2640.c`, `private_include/ov2640_settings.h`, `ov2640_regs.h` | Apache-2.0 (LICENSE file read) | **yes**, with the licence text and a notice of changes |
 | Linux `drivers/media/i2c/ov2640.c` | GPL-2.0 | no |
@@ -52,7 +52,7 @@ channels (no dimming), status LEDs, a door or button input, a camera chip
 select.
 
 | | MCP23017 | TCA9535 | PCF8575 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Supply | 2.7-5.5 V | 1.65-5.5 V | 2.5-5.5 V |
 | I/O | 16 | 16 | 16 |
 | Address | 0x20-0x27 | 3 address pins, 8 devices | 3 address pins, 8 devices |
@@ -86,7 +86,7 @@ owner's choice of part.
 Measured with `riscv32-esp-elf-nm` against the image from before PRD 200:
 
 | Image | Bytes | Slot free |
-|---|---|---|
+| --- | --- | --- |
 | Before PRD 200 | 1 752 976 | 10.8 % |
 | PRD 200, first pass (camera code linked in) | 1 776 880 | 9.6 % |
 | Now (node-app `camera` feature off unless `spi-camera`) | 1 764 352 | 10.3 % |

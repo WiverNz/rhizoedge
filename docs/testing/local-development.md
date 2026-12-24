@@ -11,7 +11,7 @@ required for anything in this document.
 ## 1. Prerequisites
 
 | Tool | Version | Needed for |
-|---|---|---|
+| --- | --- | --- |
 | Rust | **1.100.1**, pinned by `rust-toolchain.toml` | everything |
 | Docker + Compose v2 | current | the full topology |
 | `sqlx-cli` | `cargo install sqlx-cli --no-default-features --features sqlite,postgres` | migrations, offline query cache |
@@ -484,7 +484,7 @@ immutable and neither error can arise.
 The VS Code profiles correspond to these `RUST_LOG` filters:
 
 | Profile | Filter |
-|---|---|
+| --- | --- |
 | Dev (normal F5) | `warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=info` |
 | MQTT debug | `warn,rhizo_hub=debug,node_simulator=debug,rumqttc=debug` |
 | Storage debug | `warn,rhizo_hub=debug,node_simulator=debug,rhizo_storage=debug,sqlx=debug` |
@@ -503,7 +503,7 @@ sample and 30-second Hub evaluation tick, change-only logging behaves as
 follows:
 
 | Scenario | Immediate feedback | Expected Hub application log |
-|---|---|---|
+| --- | --- | --- |
 | `dry plant` | devctl confirms the read-back moisture | `recommendation changed` and `plant state changed` at INFO, only if the configured plant's decision/state actually changes |
 | `leak while dry` | Simulator warns about fault injection; devctl confirms moisture and leak | the same dry-plant transitions if dryness changes the M5 result; **no leak lockout log before M6**, because M5 does not interpret a detected leak as an irrigation lockout |
 | `recover normal` | devctl confirms moisture, leak, tank, connectivity, and remaining faults | recommendation/state recovery at INFO, only if those M5 values change |
@@ -538,7 +538,7 @@ logging a per-message event at the wrong level
 ## 11. Common problems
 
 | Symptom | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | Hub starts, no telemetry | broker auth failure | check `.env`; `docker compose logs mosquitto` |
 | `SQLITE_BUSY` under load | two writers | all writes go through the pipeline task ([ADR-004](../adr/004-sqlite-hub-persistence-model.md)) |
 | `sqlx` compile errors after a schema change | stale offline cache | `cargo sqlx prepare` (§9) |
@@ -741,7 +741,7 @@ target folder on its own ext4 disk was fastest for cold builds and tests
 folders in parallel. Same commands on Windows (`python`) and in WSL (`python3`):
 
 | Level | When | What |
-|---|---|---|
+| --- | --- | --- |
 | `quick` | while working | fmt and tests of the changed packages and of every package that uses them; node-app when a crate it builds from changed; the image or app whose own sources changed; Trunk for interface files; docscheck for docs; the test of a changed script |
 | `standard` | before a commit | as quick, plus clippy `-D warnings`, doc tests, `--all-features`; node-app with clippy and `no_std`; the ESP32 and RP2350 images when they or a crate they build from changed; Compose config; all script tests |
 | `full` | before a release or an architectural change | every component: the above for everything, release Trunk build, browser checks against a local server (`scripts/serve_dist.py`), Tauri, shellcheck, actionlint, the Docker scenarios in three shards, a disk report |
@@ -767,7 +767,7 @@ After: median of three runs, in a separate fresh target folder (Windows) and in
 `~/.cache/rhizo-target` (WSL):
 
 | Operation | Before | After, Windows | After, WSL |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Clean build, all targets | 63.3 s | 49.5 s (−22%) | – |
 | Rebuild without a change | 8.1 s | 0.3 s (−96%) | 0.8 s |
 | Rebuild after `git status` | 9.4 s | 0.3 s (−97%) | – |

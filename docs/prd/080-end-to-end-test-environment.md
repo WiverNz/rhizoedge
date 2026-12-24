@@ -57,7 +57,7 @@ developer / CI
 ### Environment
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-080-01 | One command starts the full topology; health checks gate startup order |
 | F-080-02 | Named volumes for SQLite and PostgreSQL; a documented reset procedure |
 | F-080-03 | The test overlay sets `time-scale`, shortens tick and TTLs consistently, and **disables restart policies** so a crash fails the test rather than being papered over |
@@ -70,7 +70,7 @@ developer / CI
 ### Scenario runner
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-080-10 | A Rust binary (or `rhizo-testkit` integration test) - **not** a shell script, so assertions are typed and failures are legible |
 | F-080-11 | Drives the system through the Hub REST API and the simulator control API |
 | F-080-12 | Asserts on **observable state**: API responses, database rows, and MQTT messages captured by a spy subscriber. **Never on log strings.** |
@@ -81,7 +81,7 @@ developer / CI
 ### Coverage
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-080-20 | All `e2e` scenarios: SCEN-002, -011, -012, -022, -023, -025, -031, -040, -042, -044, -051, -060, -061, -062 |
 | F-080-21 | The project-plan §46 demo implemented as `scenario_first_demo` |
 | F-080-22 | Each scenario names the invariants it proves in its test name or metadata |
@@ -147,7 +147,7 @@ and removes an entire class of flaky, order-dependent failure.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | A container fails to become healthy | suite aborts with which container and its logs |
 | A scenario times out | fails with the last known state dumped, not a bare timeout |
 | Docker unavailable | clear message; the suite is skipped in environments without Docker rather than reported as passing |
@@ -199,7 +199,7 @@ Specifically, the following mutations must each turn the suite red, and are run
 once during M8 acceptance:
 
 | Mutation | Expected failing scenario |
-|---|---|
+| --- | --- |
 | remove the leak check from the gate | SCEN-040 |
 | use `node_time_ms` for staleness | SCEN-022 / SCEN-070 |
 | make the outbox drain blocking | SCEN-060 |

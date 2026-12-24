@@ -27,7 +27,7 @@ Issue: [M13-033](../issues/M13/033-own-plants-hardware-and-node-setup.md).
 ## Functional requirements
 
 | ID | Requirement | State |
-|---|---|---|
+| --- | --- | --- |
 | F-132-01 | Own species with name, scientific name and description, offered next to the built-in plant catalog | done |
 | F-132-02 | A plant has a description, an own species and a cover photo that replaces the catalog picture | done |
 | F-132-03 | Photos are uploaded, replaced, deleted, dated and listed by date per plant, species, own model and piece of hardware | done |
@@ -56,7 +56,7 @@ SH1106 display. A Node applies it only if its manifest lists
 offers USB lines instead.
 
 | Where | State |
-|---|---|
+| --- | --- |
 | Contract (`PeripheralConfig`) | Done, validated, Copy, optional |
 | Hub | Sends it with the pump off, like every configuration built from storage. Applied when the Node reports that `config_version` |
 | Simulator | Applies it, persists it, and declares `config.peripherals`. Tested |

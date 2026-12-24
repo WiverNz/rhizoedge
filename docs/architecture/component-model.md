@@ -9,7 +9,7 @@ firmware interchangeable.
 ## 1. Crate and component inventory
 
 | Component | Path | Kind | Milestone introduced |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `rhizo-mqtt-contract` | `crates/mqtt-contract` | lib (`no_std` + `alloc`) | M1 |
 | `rhizo-policy` | `crates/policy` | lib (`no_std` + `alloc`, pure) | M1 |
 | `rhizo-domain` | `crates/domain` | lib (std, pure) | M1 |
@@ -233,7 +233,7 @@ Node's hardware safety veto. The controller is structured as cooperating
 Tokio tasks, delivered by milestone:
 
 | Task | Responsibility |
-|---|---|
+| --- | --- |
 | `mqtt_ingress` | M3: rumqttc event loop, decode, hand off to pipeline |
 | `pipeline` | M3: validate → layered dedup/order → transactional persistence |
 | `retention` | M3: bounded pruning of transport markers and raw measurements |

@@ -93,12 +93,12 @@ outcome is the picture or the status.
 Its own port (`[ingest]`, default `127.0.0.1:8091`), its own router:
 
 | Method and path | Purpose |
-|---|---|
+| --- | --- |
 | `PUT /ingest/v1/captures/{capture_id}` | One granted JPEG |
 | `GET /ingest/v1/health` | 204 |
 
 | Answer | When |
-|---|---|
+| --- | --- |
 | 201 | Stored. |
 | 200 | Already stored with the same bytes: the answer to the first upload was lost. |
 | 401 | No token, unknown capture, wrong or expired token. |

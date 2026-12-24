@@ -81,7 +81,7 @@ operator changes config → hub bumps config_version → publishes retained
 ## Functional requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-040-01 | Retained `node.status` with `status: "online"` marks the Node online |
 | F-040-02 | A logically new LWT payload (`status: "offline"`) marks it offline; replay of that current boot's fixed LWT identity is a no-op even after transport-marker pruning |
 | F-040-03 | Unknown `node_id` is auto-registered with `status` from the message and **no plant attached** |
@@ -215,7 +215,7 @@ What M4 already got right, and why nothing here is a correction:
 Delivered by the dated post-M4 battery-compatibility correction:
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-040-20 | `power_mode` and `wake_interval_seconds` persisted per Node. M5-019 defined the `node.config.power` block, but no config publisher exists yet (M6), so the source remains the Node's own `power` declaration on `node.status`: an absent block declares nothing and changes nothing, any explicit non-battery mode retires the battery state, and a Last Will never redeclares either |
 | F-040-21 | `connectivity` gains `sleeping`, **derived at read time** alongside `connected`, `isolated`, and `reconciling`. The `connectivity_mode` column is the raw material the timer maintains for events and metrics; the reported value re-checks `overdue_at` against the Hub clock on every read, so an overdue sleeper reads `isolated` even if the timer never ran |
 | F-040-22 | `expected_wake_at = received_at(announcement) + wake_interval_seconds`, and `overdue_at = expected_wake_at + max(wake_interval_seconds, 300 s)`, both on the **Hub** clock |
@@ -232,7 +232,7 @@ only ever *defer* the offline indication, never suppress it.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Status/LWT from an older boot arrives after reconnect | M3's persisted `boot_generation` order rejects it; the registry and `last_seen_at` stay unchanged, while the valid receipt still gets `hub.time` |
 | Node publishes status with an unparseable body | quarantined per M3; Node state unchanged |
 | Two Nodes claim the same `node_id` | broker ACLs prevent it ([ADR-012](../adr/012-node-identity-and-provisioning.md)); if seen, `boot_id` thrashing is evented |

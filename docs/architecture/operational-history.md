@@ -39,7 +39,7 @@ not recorded is gone.
 ### Identities and relationships
 
 | Fact | Where | Durable? |
-|---|---|---|
+| --- | --- | --- |
 | Node identity, firmware, protocol version | `nodes` | ✅ current state |
 | Node capabilities as declared | `node_capabilities` | ✅ current state |
 | Plant identity, species, pot volume, soil | `plants`, **soft-deleted** (`deleted_at`) | ✅ - a deleted plant's history stays attributable |
@@ -58,7 +58,7 @@ the binding table's history. See §3 for what this does not cover.
 ### Watering, dose, and outcome
 
 | Fact | Where |
-|---|---|
+| --- | --- |
 | Requested dose | `commands.requested_ml`, `watering_events.requested_ml` |
 | Safety-authorised dose | the same value - the Hub gate refuses rather than reducing, so today authorised == commanded (Verified Watering, PRD 160, splits the ladder into six) |
 | Commanded dose, issue time, TTL | `commands` (`requested_ml`, `issued_at`, `expires_at`, `published_at`) |
@@ -78,7 +78,7 @@ them, and `ledger_tables_are_not_in_retention_source` fails if anyone tries.
 ### Safety blocks
 
 | Fact | Where |
-|---|---|
+| --- | --- |
 | Current block and reason, for display | `plants.lockout_reason`, `lockout_since` - a summary of the best-ranked reason the last pass decided; `lockout_until` is no longer written |
 | Every recorded block (latches, holds) | `plant_lockouts` - the authority the gate reads (ADR-021) |
 | Who cleared it and when | `plants.lockout_cleared_by`, `lockout_cleared_at` |
@@ -95,7 +95,7 @@ them already existed.
 ### Node health, faults, and connectivity
 
 | Fact | Where |
-|---|---|
+| --- | --- |
 | Node faults and their category | `node_events` (`kind`, `severity`, `detail_json`) |
 | Leak, tank, pump faults reported by a Node | `node_events`, plus the refusal reason on the command |
 | No-delivery detection | `LockoutReason::NoDeliveryDetected`, now in `plant_events` |
@@ -112,7 +112,7 @@ them already existed.
 ### Decisions and their reasons
 
 | Fact | Where |
-|---|---|
+| --- | --- |
 | Recommendation, dose, confidence, structured reasons, blocking lockout | `plant_recommendations` (`decision`, `recommended_ml`, `confidence`, `reasons_json`, `blocked_by`, `evaluated_at`) |
 | Held doses for a sleeping Node | `command_intents`, including `refusal_reason` |
 | Reconciliation progress | `replay_progress` |
@@ -163,7 +163,7 @@ this document does not already list.
 Derivable **now**, from the tables above, with no schema change:
 
 | Question | Derived from |
-|---|---|
+| --- | --- |
 | Number of watering operations, by mode | `watering_events.mode`, `commands.mode` |
 | Automatic vs manual vs detected split | the same |
 | Watering failures and their kind | `commands.status` + `reason`, `command_results.result_json` |
@@ -180,7 +180,7 @@ Derivable **now**, from the tables above, with no schema change:
 Derivable **after Verified Watering** ([PRD 160](../prd/160-verified-watering.md)):
 
 | Question | Needs |
-|---|---|
+| --- | --- |
 | Verified water usage, as opposed to commanded | `watering_deliveries.measured_ml` |
 | Share of operations physically verified | `watering_deliveries.evidence_level` |
 | Requested-versus-delivered error | the six-dose ladder |

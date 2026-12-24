@@ -45,7 +45,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/001-verify-esp32-toolchain.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-001.01** Every command in ADR-007 has been executed. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-001.02** ADR-007 is corrected to match reality, including on Windows. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-001.03** A hello-world builds for `riscv32imc-esp-espidf`. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -60,7 +60,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/002-add-firmware-ci-job.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-002.01** The job builds the firmware for `riscv32imc-esp-espidf`. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-002.02** It builds every declared board profile, from the same application code. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-002.03** Adding a board profile is a one-line matrix change. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -74,7 +74,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/003-create-firmware-workspace.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-003.01** `cargo build --release` succeeds with no board attached. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-003.02** The contract crate is a path dependency with default features off. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-003.03** `cargo test` runs host tests in the firmware workspace. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -91,7 +91,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/004-implement-nvs-and-identity.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-004.01** `device_id` is derived from MAC on first boot and persisted. | BLOCKED | identity::resolve derives from MAC without mutating persisted provisioning; main stores before resolve. Missing derived-identity persistence implementation/regression and first-boot evidence; do not erase existing NVS. |
 | **M9-004.02** An NVS override wins over the derived value. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-004.03** `boot_id` changes each boot. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -104,7 +104,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/005-implement-hardware-traits-and-fakes.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-005.01** All seven traits are defined. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-005.02** `Clock::now_ms` returns `Option`. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-005.03** Fakes exist for every trait and are configurable. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -118,7 +118,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/006-add-serial-provisioning.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-006.01** All provisioning commands work and persist to NVS. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-006.02** `show` redacts secrets. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-006.03** Settings take effect after reboot. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
@@ -131,7 +131,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/007-implement-boot-safe-pump-state.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-007.01** `pump_off()` is the first statement in `main`. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-007.02** A host test asserts the call ordering. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-007.03** The watchdog is enabled. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -144,7 +144,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/008-implement-wifi-connection.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-008.01** The device connects with NVS credentials. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-008.02** Reconnect uses the documented backoff, with jitter, capped at 300 s. | VERIFIED | Backoff source/host checks: base 2 s, full jitter, cap 300 s; generation 440 observed 1690/3114/1726/3019 ms requests within the respective ceilings. Ten-minute HIL outage is separately deferred. |
 | **M9-008.03** Retry is unlimited - the device never stops trying. | VERIFIED | Production outer loop has no retry cutoff; counter saturates. Four failed attempts then recovery observed in generation 440. This is source plus finite recovery evidence, not a claim to physically test infinity. |
@@ -157,7 +157,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/009-implement-mqtt-client-and-lwt.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-009.01** The device connects with per-device credentials. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-009.02** The LWT is set **before** connect, asserted by a host test. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-009.03** `clean_session` is true. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -176,7 +176,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/010-implement-firmware-telemetry.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-010.01** All configured telemetry kinds publish with valid envelopes. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-010.02** `retain` is false on every telemetry publish. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-010.03** `sequence` is monotonic within a boot. | BLOCKED | run::envelope_for uses now_mono as sequence; multiple messages share it. Missing proof/implementation of the protocol-required ordering across all message kinds (not telemetry alone). |
@@ -190,7 +190,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/011-implement-command-handling-and-dedup.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-011.01** A valid command actuates and reports `completed`. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-011.02** A duplicate `command_id` republishes the stored result and does **not** actuate. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-011.03** The ring survives a power cycle. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
@@ -213,7 +213,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/012-implement-firmware-config-handling.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-012.01** A valid config is applied and persisted. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-012.02** `applied_config_version` is echoed in status. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
 | **M9-012.03** A config with a lower version is ignored. | VERIFIED | Existing host tests plus recorded ESP32-C3 provisioning/config or virtual-actuator NVS/ledger evidence in M9 report; no physical pump/GPIO claim. |
@@ -226,7 +226,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/013-implement-interrupted-dose-reporting.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-013.01** An unfinished NVS record on boot produces an `interrupted` result. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-013.02** `delivered_ml` is **null**, not 0. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-013.03** The pump is off before the check runs. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -239,7 +239,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/014-add-conformance-test.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-014.01** The scenario runs against both implementations. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-014.02** Published sequences match modulo ids and timestamps. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-014.03** Command reject reasons are identical for every refusal case. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -251,7 +251,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/015-implement-nvs-policy-store.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-015.01** A valid policy is staged, verified, activated, and acknowledged. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-015.02** Interruption at every step leaves exactly one valid active policy. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-015.03** A lower or equal `policy_version` is ignored. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -265,7 +265,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/016-integrate-offline-evaluator.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-016.01** An isolated device with a valid enabled policy waters within bounds. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-016.02** An isolated device with no policy never waters. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-016.03** Elapsed time comes from the monotonic timer, not the wall clock. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -279,7 +279,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/017-implement-firmware-event-buffer.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-017.01** Events buffer while isolated and replay on reconnection. | DEFERRED PHYSICAL/HIL | Wire replay of offline.refused event de7c624f-9185-4a60-8f15-f193832fcd02 is recorded; missing complete Edge durable ingestion plus event.ack retirement evidence for the physical buffer. |
 | **M9-017.02** `event_id` is identical across repeated replays. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-017.03** Audit events survive a telemetry flood. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -294,7 +294,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/018-implement-monotonic-budget.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-018.01** A reboot does not replenish `budget_used_ml`. | VERIFIED | Host budget tests plus physical timer, cold USB power loss and invalid-RTC evidence; only those measured reset classes are claimed. |
 | **M9-018.02** A reboot does not shorten a cooldown. | VERIFIED | Host budget tests plus physical timer, cold USB power loss and invalid-RTC evidence; only those measured reset classes are claimed. |
 | **M9-018.03** The budget replenishes as the window genuinely advances. | VERIFIED | Host budget tests plus physical timer, cold USB power loss and invalid-RTC evidence; only those measured reset classes are claimed. |
@@ -308,7 +308,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/019-implement-power-mode-and-deep-sleep.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-019.01** One image serves both power modes, selected by configuration. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-019.02** An absent or unrecognised `power.mode` yields `AlwaysOn`. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-019.03** Always-on behaviour is unchanged; M9-001…M9-018 tests stay green. | BLOCKED | Checkpoint host regression is separate evidence; full unchanged always-on behavior cannot close while production rail enable/warmup integration (M9-020) is incomplete. |
@@ -325,7 +325,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/020-implement-peripheral-power-gating.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-020.01** Both rails are off during deep sleep, verified by GPIO state before the sleep call. | DEFERRED PHYSICAL/HIL | Missing GPIO6/GPIO7 static levels before sleep and retained sleep-state measurements, plus validated switched-rail fixture. GPIO5 measurement does not prove either rail. |
 | **M9-020.02** A read attempted before `sensor_warmup_ms` has elapsed raises `sensor_warmup_incomplete` and does not publish a sample. | BLOCKED | Pure warmup state tests exist; production read_batch path has no demonstrated configured rail/warmup integration with sensor_warmup_incomplete and suppressed early samples. |
 | **M9-020.03** An error during sampling still disables both rails. | BLOCKED | Guard error cleanup is host-tested, but physical runtime sampling does not demonstrate owning/enabling rails through that guard. Missing integration plus error-path rail evidence. |
@@ -340,7 +340,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/021-implement-awake-watering-and-battery-telemetry.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-021.01** The device does not sleep while a dose is in progress, including when `awake_budget_seconds` is shorter than the dose. | DEFERRED PHYSICAL/HIL | Host hold/state-machine proof exists. Missing real production benign-actuator active-dose wake test with awake budget shorter than dose and complete sleep/output observation. |
 | **M9-021.02** The hold is released on every path, including a refused command, a failed publish, and a panic-free error return. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-021.03** `command.result` is acknowledged before the sleep announcement. | BLOCKED | Hold drops after publish; sleep announcement does not gate on pending durable results. Missing runtime result-ACK/sleep ordering. Clarify broker PUBACK (PRD F-090-57) versus application ACK/durable work, then regress and physically prove canonical behavior. |
@@ -356,7 +356,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source issue](../issues/M9/022-m9-verification.md).
 
 | Criterion | Classification | Evidence / exact missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **M9-022.01** `cargo build --release` succeeds for the ESP target with no board. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
 | **M9-022.02** The CI firmware job passes. | VERIFIED | Hosted CI run 41410668212, firmware job 125162737430 actually built the image; this historical job pass is not a claim of hosted CI for the current uncommitted diagnostics. |
 | **M9-022.03** ADR-007's toolchain section has been executed and corrected. | VERIFIED | Verified at host/source scope by the issue implementation and existing board-free tests; see M9 report. Physical extension, if required, is listed separately below. |
@@ -381,7 +381,7 @@ this inventory; detailed evidence/gaps live here to avoid duplicating them.
 [Source PRD](../prd/090-esp32-rust-firmware.md).
 
 | Criterion | Classification | Evidence / missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **PRD090.01** `cargo build --release` succeeds for `riscv32imc-esp-espidf` with no board. | VERIFIED | See matching M9 issue rows above and report; board-independent proofs remain scoped to host/source, executed dose proof to real ESP32-C3 virtual actuator. |
 | **PRD090.02** The CI firmware job passes. | VERIFIED | See matching M9 issue rows above and report; board-independent proofs remain scoped to host/source, executed dose proof to real ESP32-C3 virtual actuator. |
 | **PRD090.03** The official Espressif ESP32-C3-DEVKITM-1-N4X is the initial development/reference board, and `board-devkitm1` builds. | BLOCKED | Chip/revision/flash and devkitm1 mapping are verified; missing exact official DEVKITM-1-N4X model/provenance confirmation. USB bridge/chip ID alone cannot prove board manufacturer/model. |
@@ -418,7 +418,7 @@ belong to M10; pump/cup stages HIL-3 onward belong to later hardware stages.
 ### HIL-1
 
 | Check | Classification | Evidence / missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **HIL-1.1** Power on while capturing the pump driver input. **The pump line never goes active during boot**, including the bootloader window before `main` runs. | DEFERRED PHYSICAL/HIL | Full cold power-on/bootloader GPIO5 transient capture missing. |
 | **HIL-1.2** Flash while powered. The pump does not pulse during flashing. | DEFERRED PHYSICAL/HIL | Complete flashing/boot transition GPIO5 capture missing. |
 | **HIL-1.3** Press reset repeatedly, 20 times. The pump never actuates. | DEFERRED PHYSICAL/HIL | Literal required count: 0/20 measured resets. |
@@ -428,7 +428,7 @@ belong to M10; pump/cup stages HIL-3 onward belong to later hardware stages.
 ### HIL-2
 
 | Check | Classification | Evidence / missing evidence |
-|---|---|---|
+| --- | --- | --- |
 | **HIL-2.1** Device connects to Wi-Fi and appears online in the edge API. | VERIFIED | Real ESP32-C3 Wi-Fi/MQTT online/API evidence. |
 | **HIL-2.2** Edge time sync applies; status reports `clock_synced: true`. Record how long this takes after connect. | VERIFIED | Physical fresh edge.time and synced status; connection/sync timing in retained November logs. |
 | **HIL-2.3** Soil readings appear and are physically plausible: probe in dry air reads low, in a glass of water reads high, in damp soil reads between. | NOT APPLICABLE | Real soil probe integration is explicitly outside M9-022; required in M10, not waived. |
@@ -441,7 +441,7 @@ belong to M10; pump/cup stages HIL-3 onward belong to later hardware stages.
 ## Additional requirement gaps that checklist aggregation must not hide
 
 | Requirement | Classification | Exact remaining work |
-|---|---|---|
+| --- | --- | --- |
 | M9-019 scope: learned BSSID/channel RTC fast reconnect with scan fallback | BLOCKED | No retained AP hint in production Station/RTC state. Implement/verify learned, validity-checked hints and fallback without hard-coded AP/security changes, if retained as canonical scope. Not demonstrated cause of the delayed wake. |
 | F-090-60: NVS on change/watering, not every wake | BLOCKED | main persists boot state and announce_and_sleep persists state per cycle. Reconcile boot-generation/durability and flash-wear requirement, implement the canonical policy and regress; current timer tests do not prove write endurance. |
 | Physical executed GPIO duplicate and hard-limit interval | DEFERRED PHYSICAL/HIL | Virtual-actuator dose dedup is complete, but production safe-input/benign electrical fixture and complete output capture are still missing. No water-moving load authorized. |

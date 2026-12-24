@@ -31,7 +31,7 @@ explicit operator reset") depends on not losing either of them. Tracing every
 writer found six ways a latched alarm could disappear with no operator:
 
 | Path | How the latch was lost |
-|---|---|
+| --- | --- |
 | A | A forward clock step (F-060-51) wrote a held `uncertain` over every plant; when the hold expired the latch was gone |
 | B | A detected leak overwrote `pump_fault` / `no_delivery_detected` / `max_doses_reached`; the operator's leak reset then lifted a fault nobody reset |
 | C | A silent leak sensor (`LeakState::Unknown → Uncertain`) was answered before the sticky lockout and persisted over `leak` (the CI failure in End-to-end run 39663877363; fixed first, §14) |
@@ -51,7 +51,7 @@ the decision and the MQTT publish.
 `LockoutReason` does not compile until it is classified:
 
 | Class | Reasons | Ends | Stored |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Latch** | `leak`, `pump_fault`, `no_delivery_detected`, `max_doses_reached`, `unknown` | only by an operator clearing that one reason (F-060-41) | yes |
 | **Hold** | `uncertain` (forward clock step, F-060-51), `clock_unsynced` (a Node refused a command for its clock) | only when `hold_until` passes on the Hub clock; never by a request | yes |
 | **Derived** | `stale_data`, `sensor_fault`, `tank_low`, `daily_limit`, `no_actuator`, and the `uncertain` of an unknown leak, tank, or reconciliation | when the next evaluation no longer derives it (F-060-40) | **never** |
@@ -128,7 +128,7 @@ single write lock from its first statement; no transaction waits on MQTT, so
 none can deadlock.
 
 | Operation | Inside the transaction |
-|---|---|
+| --- | --- |
 | `clear_latch` | for `leak`, re-read the bound leak stream and require an `ok`, positively dry, fresh reading; delete the one row; write `lockout_cleared` + outbox `lockout.cleared` |
 | `command_repo::issue` | refuse (`IssueOutcome::Blocked`, nothing written) if the plant has any latch or active hold at `issued_at`; otherwise insert the command |
 | `command_repo::authorize_publish` | before **every** publish attempt, retries included: the command must still be `issued` and its plant unlocked; otherwise settle it `failed` / `blocked_by_lockout` and move the plant to `recheck` in the same transaction |

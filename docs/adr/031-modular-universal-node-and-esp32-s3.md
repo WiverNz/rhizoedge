@@ -66,7 +66,7 @@ message can choose which pin energises the pump. On top of it, each profile
 publishes a **resource table**, and each Component **claims** resources:
 
 | Resource | Examples |
-|---|---|
+| --- | --- |
 | GPIO roles | `pump`, `light.1`, `light.2`, `contact.tank`, `contact.leak`, `contact.tank_high`, `uart.tx`, `uart.rx`, `i2c.sda`, `i2c.scl`, `camera.*`, `sd.*`, `rail.sensor` |
 | Peripheral units | LEDC timers and channels, UART ports, I2C ports, the camera interface (LCD_CAM on the ESP32-S3), GDMA channels, SPI hosts |
 | Shared buses | I2C addresses on a bus, Modbus addresses on RS485 |
@@ -217,7 +217,7 @@ owner's consent (`external_ai_allowed`) and receive only plant regions.
 ### 10. ESP32-S3 as the main platform (proposed)
 
 | | ESP32-C3 / C6 | ESP32-S3 (XIAO Sense, DFR0975) |
-|---|---|---|
+| --- | --- | --- |
 | Camera | No camera interface or PSRAM | Camera interface, 8 MB PSRAM |
 | Free pins with everything fitted | C3 DevKitM-1: enough without a camera | XIAO Sense: exactly enough without SD; DFR0975: spare pins |
 | RAM for TLS and buffers | 400 KB (C3), 512 KB (C6) | 512 KB + 8 MB PSRAM |

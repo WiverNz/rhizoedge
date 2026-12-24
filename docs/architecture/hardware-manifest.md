@@ -6,7 +6,7 @@ except a scan on request (M13-023). The ESP32-C3 sends it since 2026-12-22. Term
 ## The model
 
 | Part | Question | Owner | Today |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Hardware catalog | What is a SEN0601? | Repository file | Exists: `docs/hardware/catalog.json` |
 | Node registry | Which Nodes do I know? | Hub, table `nodes` | Exists |
 | Node manifest | What does this Node have? | Node | Exists in `node.status` |
@@ -37,7 +37,7 @@ and the Bench Wiring part catalog. They answer different questions, so they
 should be linked by one key rather than merged.
 
 | Fact | Source |
-|---|---|
+| --- | --- |
 | Model key, class, bus, kinds, how presence can be checked | `docs/hardware/catalog.json` |
 | How to talk to it | Firmware adapter |
 | Owned, ordered, verified | `inventory.md` |
@@ -75,7 +75,7 @@ built. An unknown model key is shown as text and stays monitoring-only.
 It is the same file and the same Bench Wiring key as for the diagram, not a second catalog.
 
 | Support | Needs |
-|---|---|
+| --- | --- |
 | `known` | An entry |
 | `planned` | An issue or a plan to use it |
 | `implemented` | A driver or board profile, named in `driver` |
@@ -86,7 +86,7 @@ A firmware image that compiles is `implemented` and no more. A test refuses
 `hardware_verified` without evidence and a driver path that does not exist.
 
 | On the page | Source |
-|---|---|
+| --- | --- |
 | Category, support, driver, evidence, known limits | `catalog.json` |
 | Description, specifications, pins, limits, addresses, documents, example wiring, drawings | Bench Wiring, copied to the Hub by `rhizo-wiring-sync` into `part_details` |
 | Set up, detected | Manifests of the Nodes |
@@ -99,7 +99,7 @@ unconfirmed keep that mark.
 ## What a Node can really know
 
 | Evidence | Meaning | Examples |
-|---|---|---|
+| --- | --- | --- |
 | `detected` | The part returned an identity of its own | INA260 manufacturer and die ID |
 | `responding` | It answers as the configured model would | SEN0601 Modbus answer, SHT45, VEML7700 |
 | `configured` | Set up, but no answer now | A probe that was unplugged |
@@ -132,7 +132,7 @@ revision of a board is never guessed.
 ## Everyday changes
 
 | Change | What a person does |
-|---|---|
+| --- | --- |
 | New Node | Flash and provision it over USB with its own broker account. It then appears by itself |
 | New sensor | `provision` it over USB. It appears after the restart. On the plant page choose it and its role |
 | Another model | The same. "Replace" on the plant page keeps the role and offers only sensors of the same kind |
@@ -145,7 +145,7 @@ revision of a board is never guessed.
 ## Versions and compatibility
 
 | Case | Behaviour |
-|---|---|
+| --- | --- |
 | Old firmware, new Hub | No manifest. The Hub uses the existing `capabilities`, shows "board not reported", offers only today's actions |
 | New firmware, old Hub | The old Hub ignores the unknown fields (MQTT v1 §9) |
 | Unknown model, kind or command | Shown as text, no control offered |
@@ -170,7 +170,7 @@ pump appears, but automatic watering needs a binding. A fan appears as
 are two levels, and the first never depends on the second.
 
 | Level | Shows | Source |
-|---|---|---|
+| --- | --- | --- |
 | Simple, always | The Node, its board, each Component with picture, name, ID, kinds, model, bus and state | `GET /hardware/nodes/{id}`: manifest, catalog, names, state |
 | Detailed, if there is a drawing | All drawn parts with their pictures, wires in their drawn colors between the real contacts, zoom | The last drawing that the Hub got from Bench Wiring |
 | Drawing and reality | Per part: drawn, set up on the Node, checked by the Node, difference | Both |
@@ -198,7 +198,7 @@ flowchart LR
   [`docs/wiring/links/nodes.json`](../wiring/links/nodes.json). It is never guessed.
 
 | Case | The page |
-|---|---|
+| --- | --- |
 | No drawing for the Node | Simple diagram and a note |
 | Another board is drawn, or the Node does not report its board | Simple diagram, a note and the comparison, no wires |
 | Another model, a Component that is not drawn, a drawn one the Node does not report | Marked on the drawing and in the comparison |
@@ -210,7 +210,7 @@ A drawing shows intended wiring. The page says so, and a state always comes from
 the Node, never from the drawing.
 
 | State | Mark |
-|---|---|
+| --- | --- |
 | Works | Green |
 | Fault, no answer, Node offline | Red |
 | Cannot be checked, such as a pump; waiting for the first reading | Yellow, dashed line, different signs |
@@ -237,7 +237,7 @@ was not compared.
 ## Alternatives considered
 
 | Option | Why not |
-|---|---|
+| --- | --- |
 | A new retained `manifest` topic | A second retained document has to be ordered against status. Reconsider if status outgrows a safe message size |
 | JSON Schema sent by each Node | Large for a microcontroller, and an untrusted Node would describe its own controls |
 | Bench Wiring as the source | It shows intended wiring and is an external tool that a Hub must not need |

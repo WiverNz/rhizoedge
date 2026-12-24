@@ -41,7 +41,7 @@ pub enum FailureKind {
 ```
 
 | Failure | Kind |
-|---|---|
+| --- | --- |
 | MQTT connection refused / dropped | Transient |
 | MQTT publish buffer full | Transient (bounded, then Permanent for that command) |
 | `SQLITE_BUSY` | Transient |
@@ -73,7 +73,7 @@ very short delay - is irrelevant here and the benefit is real once there is more
 than one client.
 
 | Site | base | cap | max attempts |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | MQTT connection (Hub) | 1 s | 60 s | unlimited |
 | MQTT connection (Node) | 2 s | 300 s | unlimited |
 | MQTT publish (command) | 200 ms | 2 s | **3, then fail the command** |
@@ -167,7 +167,7 @@ fails silently in the field. The buffer is a bounded NVS ring with **tiered
 retention**, mirroring the Hub outbox's `value_tier`:
 
 | Tier | Kinds | Overflow behaviour |
-|---|---|---|
+| --- | --- | --- |
 | **audit** | autonomous dose, refusal + reason, lockout set/cleared, policy activation, pump fault, leak | evict oldest audit event **and record a gap marker** |
 | **telemetry** | measurement samples | evict oldest silently |
 

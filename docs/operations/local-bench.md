@@ -11,7 +11,7 @@ T="docker compose -f deploy/docker-compose.telemetry.yml"
 ```
 
 | Service | Reached at | Data |
-|---|---|---|
+| --- | --- | --- |
 | Hub (`hub`) | 127.0.0.1:8089, no login | volume `rhizo-edge_hub-data` (`hub.sqlite`) |
 | Broker (`mosquitto`) | port 1883 on the local network, for the Node | volume `rhizo-edge_mosquitto-data` |
 | Hub download listener (`ingest`) | port 8091 on the local network, for firmware updates and camera pictures of Nodes; no admin route | with the Hub |
@@ -132,7 +132,7 @@ an older record of the daily limit.
 ## Secrets
 
 | Secret | Where | Change |
-|---|---|---|
+| --- | --- | --- |
 | Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
 | Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB |

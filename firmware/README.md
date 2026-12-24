@@ -218,7 +218,7 @@ binds, attaches, or detaches, but `board-info` does pulse the reset line, so
 running firmware restarts. The JSON output leaves out the MAC address.
 
 | Exit | State | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | 0 | `READY` | verified, usable from this environment now |
 | 2 | `UNSUPPORTED` | `.ps1` run outside Windows (use the `.sh`); also the `.sh`'s usage error |
 | 10 | `ESPFLASH MISSING` | `espflash` not found |
@@ -255,7 +255,7 @@ board with native USB set `ESPFLASH_PORT=/dev/ttyACM0`.
 ### Recovery over USB
 
 | Problem | Step |
-|---|---|
+| --- | --- |
 | New firmware does not start or misbehaves | Build the older version and `esp-flash.sh flash <ELF>`. Settings stay |
 | Settings are damaged | `esp-flash.sh restore-nvs local/secrets/NAME.bin` |
 | Nothing works, or back to the old layout | `esp-flash.sh restore local/secrets/NAME.bin`: firmware, layout and settings as they were |
@@ -446,7 +446,7 @@ cargo build --locked --release --no-default-features --features board-devkitm1
 ```
 
 | Profile | Board | State |
-|---|---|---|
+| --- | --- | --- |
 | `board-devkitm1` | Espressif ESP32-C3-DEVKITM-1-N4X | the reference board; the default |
 | `board-xiao-esp32c3` | Seeed XIAO ESP32-C3 | **reserved name, no pin map** |
 | `board-firebeetle2-esp32c6` | DFRobot FireBeetle 2 ESP32-C6 | pin map from vendor documentation, **not physically verified**; builds in CI |

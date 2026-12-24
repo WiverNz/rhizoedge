@@ -61,7 +61,7 @@ cloud returns → batches drain → every event lands exactly once
 ### Cloud API
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-070-01 | `POST /api/v1/hubs/{hub_id}/events` accepts a batch of ≤ 500 events, ≤ 5 MiB |
 | F-070-02 | Returns **HTTP 200 with per-event results** even on partial failure |
 | F-070-03 | `duplicate` is a **success** result; the Hub marks it synced |
@@ -79,7 +79,7 @@ cloud returns → batches drain → every event lands exactly once
 ### Hub outbox
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-070-20 | Outbox rows written in the same transaction as the change they describe |
 | F-070-21 | `event_id` generated once, at write time; **stable across every retry** |
 | F-070-22 | The drain task never blocks the control loop; no shared lock, no awaited call |
@@ -163,7 +163,7 @@ The cloud itself is stateless per request; all state is in PostgreSQL.
 Per [failure-model.md](../architecture/failure-model.md) §4:
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Cloud unreachable / DNS / timeout | Transient; backoff; **local operation untouched** |
 | Cloud 5xx | Transient; same |
 | Cloud 429 | Transient; honour `Retry-After` |

@@ -44,7 +44,7 @@ The Rust-on-ESP ecosystem offers two distinct paths:
 ### Chip: ESP32-C3 (RISC-V), primary target
 
 | | ESP32-C3 | ESP32 / S3 (Xtensa) |
-|---|---|---|
+| --- | --- | --- |
 | Architecture | RISC-V | Xtensa |
 | Rust compiler | **upstream Rust** - RISC-V targets are supported by the standard toolchain | requires the Espressif Rust fork, installed via `espup` |
 | CI cost | low | higher (fork install per job) |
@@ -415,7 +415,7 @@ the path limit further.
 #### Versions that actually build
 
 | Component | Version |
-|---|---|
+| --- | --- |
 | Firmware toolchain | `nightly-2026-10-19` (rustc 1.101.0-nightly, b6eeb93c9); was `nightly-2026-07-01` at M9-001 |
 | Host toolchain | 1.100.1 (was 1.98.0 at M9-001) |
 | Target | `riscv32imc-esp-espidf` |
@@ -446,7 +446,7 @@ ESP_IDF_VERSION    v5.5.1           } are not a per-shell concern
 #### Build times, measured
 
 | | |
-|---|---|
+| --- | --- |
 | espup + ldproxy install | ~2 min |
 | ESP-IDF clone, tool install, and C build (first time) | **341 s**, ~5.4 GB in `.embuild` |
 | Rust compile after that, first time | ~30 s |

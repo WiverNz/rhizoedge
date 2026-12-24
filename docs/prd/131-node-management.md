@@ -38,7 +38,7 @@ Designs: [hardware manifest](../architecture/hardware-manifest.md),
 ### 2. Partially implemented
 
 | Item | Missing |
-|---|---|
+| --- | --- |
 | Node details | Boards flashed before the manifest do not report board, models, slots or commands |
 | Battery | `battery_mv` is in the protocol. No current board measures it |
 | Node list | No grouping by room, because rooms do not exist yet |
@@ -66,7 +66,7 @@ Nothing more. The first watering does not depend on this document.
 ## Functional requirements
 
 | ID | Requirement | Issue |
-|---|---|---|
+| --- | --- | --- |
 | F-131-01 | The Hub page shows Hub state, versions, services, and counts of Nodes by state and of Components by class | M13-019 |
 | F-131-02 | The Node list can be searched, filtered by state, board, firmware and warning, and grouped by room, state or board | M13-019 |
 | F-131-03 | Each Node shows ID, custom name, board, revision, firmware, connection, last seen, expected wake, power, link quality, Component count, update state and warnings | M13-018, M13-019 |
@@ -97,7 +97,7 @@ count, so the numbers may add up to more than the total.
 ## Scale
 
 | Nodes | What must hold |
-|---|---|
+| --- | --- |
 | 1 | The same list with one row |
 | 10 | One screen, warnings first |
 | 100+ | Pages of 50, filters on the Hub, counts from one query, no request per Node |

@@ -46,7 +46,7 @@ Content type `application/json`. Timestamps are RFC 3339 with `Z`.
 ```
 
 | Status | Meaning |
-|---|---|
+| --- | --- |
 | 200 | success |
 | 201 | resource created |
 | 202 | command accepted and published; the result is asynchronous |
@@ -162,7 +162,7 @@ irrigation gate uses (SAFETY-005).
 #### Hardware management
 
 | Route | Purpose |
-|---|---|
+| --- | --- |
 | `GET /hub/status` | Hub state, uptime, broker, database, disk, counts and problems |
 | `GET /hardware/nodes?q=&state=&board=&sort=&offset=&limit=` | Every registered Node, filtered on the Hub, in pages |
 | `GET /hardware/nodes/{id}` | One Node with its Components, readings, problems and actions |
@@ -212,7 +212,7 @@ of all quantities together and is now 30,000, enough for a day of one sensor at 
 seconds. A longer answer is cut at a whole reading and `complete_from` gives its start.
 
 | Route | Purpose |
-|---|---|
+| --- | --- |
 | `GET /nodes/{id}/measurements/series` | Reduced series of every numeric quantity with gaps, faults and Node events |
 | `GET /nodes/{id}/measurements/export` | Every stored numeric sample as CSV |
 | `GET /nodes/{id}/timeline` | Annotations and reported pump runs, at most 500 of each |

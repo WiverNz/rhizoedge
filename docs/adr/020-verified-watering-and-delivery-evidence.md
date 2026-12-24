@@ -126,7 +126,7 @@ The single most useful thing this ADR does is refuse to let one number mean six
 things. Each is recorded, and each has a different author:
 
 | Value | Author | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `requested_ml` | policy (static `dose_ml`, or M15's clamped proposal) | what the plant is thought to need |
 | `authorized_ml` | Hub safety gate and rolling cap | what the Hub is willing to command |
 | `commanded_ml` | the wire | what `command.water.requested_ml` carried |
@@ -193,7 +193,7 @@ subtraction, and does so better here:
 What it can prove, and what it cannot, stated plainly:
 
 | Signal | Proves | Does not prove |
-|---|---|---|
+| --- | --- | --- |
 | Reservoir scale | a measured volume left the reservoir | that it reached the pot |
 | Pot scale (exists) | a measured mass arrived in the pot | which line it came from |
 | Both together | volume left *and* arrived - the strongest evidence available | that it reached the root zone rather than running down the inside of the pot |

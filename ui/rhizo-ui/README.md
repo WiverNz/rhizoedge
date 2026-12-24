@@ -34,7 +34,7 @@ The timeline under the charts and the markers on them combine three records.
 Each entry shows its type, origin and verification separately.
 
 | Category | Origin | Verification | Comes from |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Automatic watering | Hub automation, or the Node while offline | Confirmed by the Node, or interrupted | `watering_events`, `command_results` |
 | Manual Node watering | User, through the water action | Confirmed by the Node, or interrupted | `watering_events`, `command_results` |
 | Manual external watering | User, or a classified suspicion | Reported by you, or confirmed by you | `annotations` |

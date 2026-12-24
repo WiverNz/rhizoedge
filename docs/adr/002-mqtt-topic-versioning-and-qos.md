@@ -80,7 +80,7 @@ vulnerability.
 ### QoS per topic
 
 | Topic | QoS | Reasoning |
-|---|---|---|
+| --- | --- | --- |
 | `telemetry/*` | 1 | loss is tolerable but should be rare; QoS 2 costs a round trip for no benefit given consumers are idempotent |
 | `status` | 1 | must not be lost - it drives online/offline state |
 | `config` | 1 | must not be lost - it is desired state |
@@ -96,7 +96,7 @@ persist-and-dedup transaction) and take QoS 1's lower overhead.
 ### Retention
 
 | Topic | Retained | Reasoning |
-|---|---|---|
+| --- | --- | --- |
 | `status` | **yes** | a subscriber must learn Node state without waiting for the next heartbeat |
 | `config` | **yes** | a Node booting days later must receive current desired state with no Hub-side liveness tracking |
 | `telemetry/*` | **no** | a retained sample would be served as if current to every new subscriber - an actively dangerous stale reading |

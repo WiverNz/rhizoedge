@@ -95,7 +95,7 @@ operator/CI  → cargo run -p node-simulator -- --node-id … --time-scale 600
 ### Protocol conformance
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-020-01 | LWT configured before connect; `clean_session = true` |
 | F-020-02 | Retained `status: online` on connect; `offline` LWT on unclean disconnect |
 | F-020-03 | Subscribes to exactly the eight exact topics of protocol §3, built from `Topic::node_subscriptions`; no wildcard, and no filter matching a topic it publishes |
@@ -117,7 +117,7 @@ operator/CI  → cargo run -p node-simulator -- --node-id … --time-scale 600
 ### Safety parity - the critical requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-020-20 | **The only actuation path calls `rhizo_mqtt_contract::validate_water_command`.** No second implementation, no bypass flag. |
 | F-020-21 | Maintains a 16-entry `command_id` dedup ring with outcomes, persisted to disk |
 | F-020-22 | Persists `(command_id, started_at, requested_ml)` **before** actuating |
@@ -129,7 +129,7 @@ operator/CI  → cargo run -p node-simulator -- --node-id … --time-scale 600
 ### Physical model
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-020-30 | Exponential drying toward a floor, temperature-scaled |
 | F-020-31 | Watering enters a pending-absorption pool with time constant `absorption_tau` |
 | F-020-32 | Surface probe overshoots by up to 15 % of ΔVWC, decaying over ~2 min |
@@ -141,14 +141,14 @@ operator/CI  → cargo run -p node-simulator -- --node-id … --time-scale 600
 ### Fault injection
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-020-40 | All faults in [simulator-strategy.md](../testing/simulator-strategy.md) §6 available via CLI and a runtime control API |
 | F-020-41 | Control API is simulator-only and clearly separated from protocol code |
 
 ### Time
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-020-50 | `--time-scale` accelerates virtual time; reported at startup |
 | F-020-51 | One clock per process; no mixing of accelerated and system time |
 
@@ -239,7 +239,7 @@ The pump model never re-enters `Running` for a `command_id` already in the ring.
 ## Failure modes
 
 | Failure | Simulator behaviour |
-|---|---|
+| --- | --- |
 | Broker unavailable | reconnect with full jitter, unlimited |
 | Command with unknown fields | ignored, command still processed |
 | Command failing validation | rejected with the exact reason; no state change |

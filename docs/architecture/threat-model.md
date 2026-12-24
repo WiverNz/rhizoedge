@@ -44,7 +44,7 @@ flowchart TB
 ```
 
 | Boundary | Today | Target |
-|---|---|---|
+| --- | --- | --- |
 | Cloud to Hub | The Hub only sends history. The Cloud has no command path | Requests, checked at the Hub like any local request |
 | UI to Hub | No login. Published only on loopback in the local setup. Writes from a browser need an allowed origin | TLS, accounts, roles, audit |
 | Hub to Node | Password per Node, no TLS | TLS and a certificate per Node |
@@ -58,7 +58,7 @@ The Hub owns the clock, the configuration and all command topics. A Node cannot
 tell a compromised Hub from a healthy one.
 
 | Guarantee | Holds? | Why |
-|---|---|---|
+| --- | --- | --- |
 | One run at most 20 s and 80 ml | **Seconds: yes. Millilitres: only with a true pump rate** | Compiled into the Node, but the Hub sets `pump.ml_per_second` |
 | At most 500 ml and 360 s of pump time in 24 hours per Node | **Seconds: yes. Millilitres: only with a true pump rate** | Compiled. Counted by the Node from its own timer, stored before each run, no way to clear it ([SAFETY-007](safety-invariants.md#safety-007---node-hard-maximum-cannot-be-bypassed)). 360 s of the project's pump is about 500 ml |
 | A detected or unknown leak, or an empty or unknown tank, blocks the pump | **Yes** | Checked in the Node, also during a run. Which inputs are fitted is set over USB only. The Hub sets the minimum tank level, but the float switch reports only 0 or 100 %, and 0 % is always refused. A sensor with a real level would be exposed |
@@ -88,7 +88,7 @@ The ESP32-C3 runs this firmware. The Hub refuses to put an older one to sleep, b
 compromised Hub would not:
 
 | Limit | Value | Why |
-|---|---|---|
+| --- | --- | --- |
 | Longest sleep the Hub can set | 1 hour | Longer needs `provision power deep-sleep` over USB, so a person at the board |
 | Service window | 10 minutes awake **in total** in every 24 observed hours. Normal wakes count, and only the missing part is added, once 23 hours were observed | A guaranteed time to reach, stop or reconfigure the Node. At most about 15 mAh a day at an assumed 90 mA, to be measured |
 | After power-on or reset | 10 minutes awake before the first sleep | Pressing reset is always a way in. A wake from sleep is not a reset |
@@ -172,7 +172,7 @@ a release signed by it can remove the first. Staged rollout limits the damage.
 ## The five things one compromise must not do
 
 | Must not | One user account | One Node | The Hub |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Disable all Nodes | Planned: M14-012 | Prevented by the ACL | **Possible.** Nodes with an offline policy keep watering only while the Hub is absent |
 | Sleep all Nodes forever | Planned: M14-012. Bounded in the Node | Prevented | Bounded in the Node: 1 h at a time, awake 10 minutes a day (M14-016) |
 | Run all pumps at once | Planned: limit at the Hub | Prevented, except through bindings to its sensors | **Possible** within compiled limits |
@@ -182,7 +182,7 @@ a release signed by it can remove the first. Staged rollout limits the damage.
 ## Credentials
 
 | Item | Today | Target |
-|---|---|---|
+| --- | --- | --- |
 | Node identity | `node_id` from the MAC or set at provisioning | The same, as certificate name. The ACL does not change |
 | Node secret | Random password, in NVS and hashed at the broker | Private key per Node |
 | Provisioning | Over USB | Over USB with `rhizo-provision` (M13-002). No enrolment over the air |
@@ -205,7 +205,7 @@ log. Copies in the Cloud or a file on another machine make that visible.
 ## Recovery
 
 | Event | Steps |
-|---|---|
+| --- | --- |
 | Lost or stolen Node | Revoke it, change the Wi-Fi password of the Node network, review bindings |
 | Account abused | Stop pumps, end all sessions, disable the account, read the audit log |
 | Hub compromised | **Cut pump power first.** New Hub from clean images, database from a backup older than the incident, new broker credentials for every Node over USB |
@@ -218,7 +218,7 @@ log. Copies in the Cloud or a file on another machine make that visible.
 Decisions and the audit of 2026-12-23: [ADR-028](../adr/028-cryptography-and-post-quantum-readiness.md).
 
 | Threat | Exposure | Answer |
-|---|---|---|
+| --- | --- | --- |
 | Recorded traffic decrypted later | Only what leaves the local network: Hub to Cloud | TLS 1.3 with hybrid `X25519MLKEM768` first, measured; `cloud.require_post_quantum` refuses classical servers; plain HTTP only on an explicitly trusted bench |
 | Eavesdropping on the broker | Node passwords and messages on the local network | Trusted network only; MQTT TLS (M14-011) before any other use |
 | Forged boot image | Classical Secure Boot of the chips | Post-quantum OTA checks run inside the booted firmware and cannot protect the boot step itself |

@@ -82,7 +82,7 @@ probe in known soil → optional two-point check
 ### Sensor abstraction
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-100-01 | Real adapters implement the **existing** `SoilSensor` trait; the trait does not change |
 | F-100-02 | Sensor type selected by configuration, not by a separate firmware build |
 | F-100-03 | A generic Modbus RTU client: read holding/input registers, configurable slave address, register map, and scaling |
@@ -93,7 +93,7 @@ probe in known soil → optional two-point check
 ### Calibration
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-100-10 | Two-point calibration (`raw_dry`, `raw_wet`) → linear VWC mapping |
 | F-100-11 | Calibration stored in Node config, versioned like any other config |
 | F-100-12 | Readings outside the calibrated range are clamped **and flagged**, never silently extrapolated |
@@ -103,7 +103,7 @@ probe in known soil → optional two-point check
 ### Error handling
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-100-20 | Modbus timeout, CRC error, and exception response handled distinctly and counted separately |
 | F-100-21 | Read failure publishes `null` for the affected field, never a stale or default value |
 | F-100-22 | 3 consecutive failures mark the sensor unhealthy in status |
@@ -114,7 +114,7 @@ probe in known soil → optional two-point check
 ### Validation
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-100-30 | Readings compared against a gravimetric reference at three moisture levels; error bounds documented |
 | F-100-31 | Drift observed over ≥ 4 weeks and recorded |
 | F-100-32 | Documented error bounds feed the recommendation `confidence` |
@@ -122,7 +122,7 @@ probe in known soil → optional two-point check
 ### Power and stabilization (M10-011, M10-012)
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-100-40 | **Sensor power-on → time until stable usable reading** measured per supported sensor, over ≥ 20 power-on cycles, reported as a distribution rather than a single number |
 | F-100-41 | The definition of "stable" written down **before** data collection and recorded with the results |
 | F-100-42 | Measured in dry and saturated soil and at cold as well as room temperature - a bench figure at 22 °C is not a balcony figure in February |
@@ -206,7 +206,7 @@ the Hub locks out. That division is unchanged from M6.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Probe unplugged | Modbus timeout / ADC rail reading → `null` → unhealthy → `SensorFault` lockout |
 | RS485 wires swapped | persistent timeouts; documented as the first thing to check |
 | Wrong slave address | Modbus exception; distinct counter and log |

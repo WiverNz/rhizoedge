@@ -267,7 +267,7 @@ cannot be changed by config, cloud, or UI (SAFETY-007). See
 ## 5. What crosses which boundary
 
 | Boundary | Carries | Never carries |
-|---|---|---|
+| --- | --- | --- |
 | Node → Hub via broker | telemetry, actuator state, status, offline events, command results | connected-mode plant decisions |
 | Hub → Node via broker | config, policy, live time, water/tare/calibrate commands, event ack, command-result ack | unbounded doses; retained time/commands/acks |
 | Hub → cloud | historical events | requests for permission |

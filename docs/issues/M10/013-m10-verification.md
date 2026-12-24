@@ -100,7 +100,7 @@ deployed; pump not offered (no tank or leak declared), `pump armed: false` on
 every boot and reconnect.
 
 | Measure | Before (hour to 22:34Z) | After (30 min, 22:50-23:20Z) |
-|---|---|---|
+| --- | --- | --- |
 | `node.events` replays | 10,050 /h, none acknowledged | 0 /h; one per boot with buffered events, then acknowledged |
 | All inbound messages from the node | 10,533 /h | 431 /h (telemetry 359, status 72) |
 | Hub event rows | 5 /h | 0 /h |
@@ -147,7 +147,7 @@ rest of a fixed 15 s wait, because the driver does not retry by itself. An
 attempt now ends when the driver reports the disconnect; backoff is unchanged.
 
 | Boot with | Before (old firmware) | After (6 reboots) |
-|---|---|---|
+| --- | --- | --- |
 | no failed association | 9.0 s to IP | 9.0 s |
 | one | 27 s | 11.8 to 13.4 s |
 | two | about 45 s | 16.3 to 17.8 s |

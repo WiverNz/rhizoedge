@@ -53,7 +53,7 @@ async fn handle_message(&self, node_id: NodeId, payload: &[u8]) -> Result<()>
 **Levels, used consistently:**
 
 | Level | Meaning | Examples |
-|---|---|---|
+| --- | --- | --- |
 | ERROR | needs a human; the system is degraded | disk full, task panic, cloud 4xx quarantine |
 | WARN | self-healing but notable | MQTT reconnect, sensor invalid, SQLITE_BUSY retry |
 | INFO | significant state change | dose issued, lockout set/cleared, Node online/offline, startup recovery |
@@ -195,7 +195,7 @@ There are two kinds of time series in this system, and conflating them is the
 mistake that makes Prometheus fall over:
 
 | | Operational metrics | Plant history |
-|---|---|---|
+| --- | --- | --- |
 | Examples | `mqtt_messages_received_total`, `plants_locked_out`, tick duration | soil moisture, EC, weight, watering events, threshold crossings |
 | Question answered | "is the software healthy?" | "is the plant healthy?" |
 | Store | Prometheus | SQLite (Hub) / PostgreSQL (cloud) |

@@ -132,7 +132,7 @@ V1 threat model: trusted home LAN, one operator, no multi-tenancy, no Internet
 exposure.
 
 | Secret | Development | Home deployment |
-|---|---|---|
+| --- | --- | --- |
 | MQTT password (Hub) | `.env`, gitignored | systemd `EnvironmentFile=`, mode 0600 |
 | MQTT per-Node credentials | generated `deploy/mosquitto/passwd` | same, one per Node at provisioning |
 | PostgreSQL password | `.env` / compose env | environment variable |

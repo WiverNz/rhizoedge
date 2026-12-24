@@ -63,7 +63,7 @@ point may the simulator or firmware contain its own copy of the rules.
 ### What is shared
 
 | Shared | Not shared |
-|---|---|
+| --- | --- |
 | Envelope and payload types | MQTT client (rumqttc vs esp-idf-svc) |
 | Topic grammar (build + parse) | Sensor drivers |
 | `NodeId` validation | Pump drivers |

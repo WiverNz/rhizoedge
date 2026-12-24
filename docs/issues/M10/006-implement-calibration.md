@@ -28,7 +28,7 @@ Comparison points only. They are not stored in the Hub as calibration references
 sensor stays `uncalibrated`.
 
 | Label | Window, UTC | n | Moisture | Temperature | EC |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Wet soil (watered, per owner) | 2026-12-20 17:01:02-17:10:56 | 60 | **19.1 %** (19.1-19.2) | **22.8 °C** (22.8-22.8) | **184 µS/cm** (183-184) |
 | Original watered area, approximately 1.5 days later | 2026-12-22 08:41:37-08:50:17 | 6 | **18.4 %** (18.4-18.4) | **21.6 °C** (21.5-21.6) | **164 µS/cm** (164-165) |
 | Previously unwatered area - before watering | 2026-12-22 09:11:06-09:20:59 | 57 | **14.6 %** (14.6-14.7) | **21.9 °C** (21.8-22.0) | **105 µS/cm** (105-106) |

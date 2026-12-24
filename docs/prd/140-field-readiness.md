@@ -88,7 +88,7 @@ short list of reserved seams.
 ### Already reserved in V1 (no further work needed)
 
 | Concern | Reservation | Where |
-|---|---|---|
+| --- | --- | --- |
 | Multiple measurement points per Node | `measurements.point` column, defaulted to `'default'` | [ADR-004](../adr/004-sqlite-hub-persistence-model.md) |
 | Multiple plants per Node, and multiple Nodes per plant | many-to-many `sensor_bindings`; optional `actuator_bindings` | [ADR-016](../adr/016-plant-binding-and-policy-model.md) |
 | Multiple Hub instances | `hub_id` partitioning throughout the cloud schema | [ADR-005](../adr/005-cloud-event-model-and-idempotency.md) |
@@ -102,7 +102,7 @@ version is an extension rather than a rewrite.
 ### V1 assumptions that break - the honest list
 
 | Assumption | Breaks because | Severity |
-|---|---|---|
+| --- | --- | --- |
 | ~~Nodes are always connected~~ | ~~Last Will and online/offline become meaningless~~ | **resolved in v1** |
 | ~~Command TTL of 120 s~~ | ~~a sleeping Node may not wake for an hour~~ | **resolved in v1** |
 | ~~Mains power~~ | ~~battery Nodes must sleep and cannot hold a TCP session~~ | **resolved in v1** |
@@ -210,7 +210,7 @@ M10-012 has measured complete-system sleep current and wake-cycle energy on
 assembled hardware.
 
 | Target | Value | Status |
-|---|---|---|
+| --- | --- | --- |
 | Normal wake interval | ~15 min, configurable | design input |
 | Battery-only endurance | **≥ 6 months** under the defined reference workload | **target - requires M10-012** |
 | Outdoor/balcony solar | energy-neutral operation under documented assumptions | **target - requires M10-012 and M14-009** |
@@ -235,7 +235,7 @@ overcast winter days - with battery days-of-autonomy covering it.
 The two currents that must never be conflated:
 
 | | |
-|---|---|
+| --- | --- |
 | **ESP32-C3 chip deep-sleep current** | a datasheet figure for the die alone |
 | **complete board/system sleep current** | regulator quiescent current, load-switch and level-shifter leakage, the RS485 transceiver, the sensor rail, pull-ups, and any indicator LED |
 
@@ -286,7 +286,7 @@ stated in [PRD 100](100-real-soil-sensor.md) as well.
 ### Recommended V1 additions - deliberately almost none
 
 | Addition | Recommendation |
-|---|---|
+| --- | --- |
 | `point` column | **already present** |
 | `hub_id` partitioning | **already present** |
 | Trait-based adapters | **already present** |
@@ -320,7 +320,7 @@ over inputs returning a volume - happens to be actuator-agnostic.
 Field-specific failures, documented for future design rather than handled:
 
 | Failure | Note |
-|---|---|
+| --- | --- |
 | Radio link down for days | telemetry gaps are normal, not a fault; staleness thresholds must scale with the duty cycle |
 | Node battery depleted | predicted from the voltage trend **where the trend supports one** - a LiFePO4 curve is flat across most of its range, so a projection is reported where defensible and absent where not, never fabricated (M13-016). It grants and refuses nothing: a depleted Node stops reporting and its plants lock out on staleness. |
 | Solar production below consumption for a season | the battery covers it or it does not; this is why days-of-autonomy sizing exists and why energy-neutrality is stated with a period, a location, and a reserve margin |

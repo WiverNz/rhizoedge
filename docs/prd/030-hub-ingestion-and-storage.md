@@ -73,7 +73,7 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 ### Ingestion
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-030-01 | `rumqttc` event loop with reconnect using the M0 backoff (base 1 s, cap 60 s, unlimited) |
 | F-030-02 | **All subscriptions re-established on every reconnect**; never assumed to survive |
 | F-030-03 | Topic parsed before payload; unknown topics dropped with a metric |
@@ -88,7 +88,7 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 ### Deduplication and persistence
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-030-20 | `processed_messages(message_id)` is the bounded transport fast path; a conflict is a transport duplicate |
 | F-030-21 | **The transport marker and every effect share one transaction.** Rollback applies nothing. |
 | F-030-22 | Durable effects remain idempotent after marker pruning: telemetry uses `(node_id, batch_id, sample_index)`, actuator state its persisted message identity, command results `command_id`, offline events/gaps `event_id`, and status the per-Node boot/sequence/LWT projection |
@@ -101,7 +101,7 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 ### Schema and migrations
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-030-30 | Migrations from `migrations/hub/`, embedded, forward-only |
 | F-030-31 | Migrations run before any other subsystem; failure is **Fatal** |
 | F-030-32 | Automatic backup taken when the schema version changes |
@@ -111,7 +111,7 @@ start → run migrations (Fatal on failure) → open pool (WAL)
 ### Lifecycle
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-030-40 | Graceful shutdown: stop accepting, finish the in-flight transaction, close the pool, exit 0 |
 | F-030-41 | Retention prunes all transport markers older than 7 d. Durable effects have independent stable uniqueness/order; `node.status` uses a bounded per-Node boot-generation/sequence/LWT high-water projection, so retained/LWT redelivery cannot refresh state after marker pruning. Synced outbox rows older than 24 h and quarantine beyond 1000 rows are pruned. |
 | F-030-42 | Every long-running task is supervised; a panic logs, increments `task_panics_total`, and **exits the process non-zero** |
@@ -187,7 +187,7 @@ Per [failure-model.md](../architecture/failure-model.md) §1 and §3. The ones M
 must demonstrate:
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Broker down at startup | Hub starts; `/health/ready` not ready (endpoint lands in M4); reconnect loop runs |
 | Broker restart | reconnect **and re-subscribe**; retained messages redelivered |
 | Duplicate QoS 1 | transport duplicate is counted; stable effect identity/order also makes a late replay a no-op after marker pruning |

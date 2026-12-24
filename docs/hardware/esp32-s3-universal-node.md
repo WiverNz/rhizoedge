@@ -28,7 +28,7 @@ catalog entry. Now, **prepared and not compiled** (the Xtensa compiler is
 blocked, ADR-031 §11.1):
 
 | Item | XIAO ESP32-S3 | XIAO ESP32-S3 Sense | FireBeetle 2 ESP32-S3 (DFR0975) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Firmware profile | `board/xiao_esp32s3.rs` | same file, feature `board-xiao-esp32s3-sense` | `board/firebeetle2_esp32s3.rs` |
 | Resource table (host-tested) | `board/resources/xiao_esp32s3.rs` | `.../xiao_esp32s3_sense.rs` | `.../firebeetle2_esp32s3.rs` |
 | Chip, sdkconfig, partitions | `build.rs`, `sdkconfig.defaults.esp32s3`, `partitions-8mb.csv` | same | same, `partitions-16mb.csv` |
@@ -39,7 +39,7 @@ blocked, ADR-031 §11.1):
 ## 2. The boards
 
 | | XIAO ESP32-S3 | XIAO ESP32-S3 Sense | DFR0975 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Module or chip | ESP32-S3R8 | ESP32-S3R8 + camera/SD/mic expansion board | ESP32-S3-WROOM-1(U)-N16R8 |
 | Flash / PSRAM | 8 MB / 8 MB | 8 MB / 8 MB | 16 MB / 8 MB |
 | Camera | none | OV5640 or OV3660 (older: OV2640) on the B2B expansion | DVP connector; OV2640, OV7725, GC2145 (ships with a GC2145) |
@@ -52,7 +52,7 @@ blocked, ADR-031 §11.1):
 ## 3. XIAO ESP32-S3 and Sense: pins
 
 | Header | GPIO | Free with camera? | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | D0 | 1 | yes | ADC, touch |
 | D1 | 2 | yes | ADC, touch |
 | D2 | 3 | yes | **strapping** (JTAG source, only with an eFuse); input use only |
@@ -76,7 +76,7 @@ the console is USB Serial/JTAG over GPIO19/20, which still works.
 ### Proposed pin plan (both XIAO ESP32-S3 profiles)
 
 | GPIO | Pin | Role | External part |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 4 | D3 | pump pulses (DFR0523) | 10 kΩ pull-down |
 | 1 | D0 | light 1 (DFR0457) | 10 kΩ pull-down |
 | 2 | D1 | light 2 (DFR0457) | 10 kΩ pull-down |
@@ -128,7 +128,7 @@ slot exists only on a GDI display board, and the GDI connector also uses
 GPIO3, 4, 7, 12, 13, 18, 21 and 38. The plan now:
 
 | GPIO | Role | Notes |
-|---|---|---|
+| --- | --- | --- |
 | 14 | pump pulses | 10 kΩ pull-down; not on GDI or camera |
 | 10 / 11 | light 1 / light 2 | 10 kΩ pull-downs |
 | 12 / 13 / 18 | tank / leak / tank-high contacts | GDI pins: no GDI display with them |
@@ -145,7 +145,7 @@ contact. The allocator therefore refuses SD together with the contacts.
 ### Shared I2C addresses on the DFR0975
 
 | Address | Device |
-|---|---|
+| --- | --- |
 | 0x10 | VEML7700 |
 | 0x1D | SEN0575 |
 | 0x30 | OV2640 (SCCB) |
@@ -157,7 +157,7 @@ contact. The allocator therefore refuses SD together with the contacts.
 ## 5. Peripheral resources with everything fitted
 
 | Resource | ESP32-S3 has | Pump | Lights | Camera | Soil RS485 | I2C sensors | SD |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | LEDC timers / channels | 4 / 8 | timer 0 / ch 0 | timer 1 / ch 1, 2 | timer 2 / ch 3 (XCLK 20 MHz) | - | - | - |
 | UART | 3 | - | - | - | UART1 | - | - |
 | I2C | 2 | - | - | SCCB on I2C1 (XIAO) or shared I2C0 (DFR0975) | - | I2C0 | - |
@@ -187,7 +187,7 @@ task; the guard needs no DMA.
 ### Power
 
 | Case | Figure | Source |
-|---|---|---|
+| --- | --- | --- |
 | XIAO Sense, webcam running | 5 V about 140 mA average, 347 mA peak | Seeed |
 | Camera sensor at 640x480 | OV2640 up to 0.65 A, OV3660 up to 0.6 A peaks | Seeed |
 | Wi-Fi active | 100-110 mA | Seeed |
@@ -222,7 +222,7 @@ is never initialised.
 ## 6. Can one board run everything?
 
 | Component | XIAO Sense, no SD | XIAO Sense, SD | DFR0975 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Camera | yes | yes | yes |
 | SEN0601 soil probe (RS485) | yes | yes | yes |
 | SEN0641 PAR (same RS485) | yes | yes | yes |
@@ -256,7 +256,7 @@ board's camera: Arducam Mega on SPI, DVP on the ESP32-S3 Sense and DFR0975;
 Full adds the tank-high contact, INA260 and the OLED at 0x3C):
 
 | Board | Minimal | Watering | Indoor | Outdoor | Full |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | ESP32-C3-DevKitM-1 | ok | ok | camera refused (needs the light pins) | ok | no high-level contact pin |
 | FireBeetle 2 ESP32-C6 | ok | ok | camera refused (light pins) | ok | camera refused |
 | XIAO ESP32-C6, Olimex C6 | ok | ok | no camera group | ok | no camera group |
@@ -275,7 +275,7 @@ select) and an SPI host, and no frame RAM: the JPEG stays in the module and
 is read in 1 KB chunks.
 
 | Board | Camera pins | Gives up |
-|---|---|---|
+| --- | --- | --- |
 | ESP32-C3-DevKitM-1 | SCK 4, MOSI 10, MISO 9 (BOOT button pull-up), CS 8 (RGB LED data, held high) | both light channels |
 | FireBeetle 2 ESP32-C6 | SCK 6, MOSI 7 (free), MISO 3, CS 14 | both light channels |
 | XIAO ESP32-C6, Olimex C6 | would need the high-level contact pin, built at boot with the pump interlocks | not offered |

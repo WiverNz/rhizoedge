@@ -26,7 +26,7 @@ direction authority flows.
 ### The Hub is the source of truth. The cloud is an append-only replica.
 
 | State | Owner | Cloud's role |
-|---|---|---|
+| --- | --- | --- |
 | Measurements | Hub SQLite | receives copies |
 | Node registry, health | Hub | receives copies |
 | Plant profiles, plant config | Hub | receives copies (read-only) |
@@ -84,7 +84,7 @@ three, defined in
 [connectivity-modes.md](../architecture/connectivity-modes.md):
 
 | Mode | Meaning | Who decides irrigation |
-|---|---|---|
+| --- | --- | --- |
 | A - cloud offline | cloud unreachable, LAN fine | **Hub**, unchanged |
 | B - site offline | no internet, LAN fine | **Hub**, unchanged - Nodes take wall time from the Hub over MQTT, so no internet is needed for clocks |
 | C - Node isolated | Node cannot reach the Hub | **Node**, from a persisted validated policy, or not at all |
@@ -105,7 +105,7 @@ protect.
 ### What "offline" is allowed to degrade
 
 | Capability | Cloud down | Broker down | Node down |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Telemetry ingestion | ✅ works | ❌ stops | ❌ stops for that Node |
 | Local storage | ✅ works | ✅ works | ✅ works |
 | Recommendations | ✅ works | ⚠️ data ages out | ⚠️ ages out |

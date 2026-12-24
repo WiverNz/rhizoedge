@@ -98,7 +98,7 @@ static policy, or turn the feature off.
 \- rather than the mechanism. Considered and rejected:
 
 | Candidate | Rejected because |
-|---|---|
+| --- | --- |
 | `PlantWaterModel` | "water model" reads as plumbing, and `plant_*` prefixes in this codebase name tables, not physics |
 | `AdaptivePlantModel` | names the mechanism (adapting), not the subject; and it is not a model *of the plant*, it is a model of one pot's water behaviour |
 | `WaterResponseModel` | one of the model's two halves; survives as `DoseResponse` |

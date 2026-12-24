@@ -139,7 +139,7 @@ system could never answer.
 ## Functional requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-150-01 | `HydrationModel` lives in `rhizo_domain::hydration`, is pure, reads no clock, and performs no I/O |
 | F-150-02 | Every observation, estimate, and model row is scoped to a `(plant_id, epoch)` pair; no estimator ever reads two epochs |
 | F-150-03 | A drying segment is a run of validated `soil_moisture` samples containing no watering event of any mode, no active lockout, no sampling gap wider than the plant's `max_sample_age`, and at least `MIN_SEGMENT_SAMPLES` samples spanning at least `MIN_SEGMENT_HOURS` |
@@ -362,7 +362,7 @@ is F-150-13, and it is the cold-start safety property.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | No observations yet | `cold_start`; static policy answers; no proposal |
 | Too few observations | Confidence `Low`; no proposal |
 | Residual spread too wide | Estimator answers `None`; no proposal |

@@ -49,7 +49,7 @@ remaining runtime rail/result-sleep ordering gaps are also mandatory closure wor
 ## Summary table
 
 | ID | Invariant | Primary enforcer | Enforced at | Status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | SAFETY-001 | A duplicate watering command never causes duplicate physical watering | Node + Hub | M6 (Hub), M9 (Node) | ENFORCED (Hub, simulator); firmware logic host-tested, hardware pending |
 | SAFETY-002 | An expired watering command never executes | Node | M6 (sim), M9 (fw) | ENFORCED (simulator); firmware logic host-tested, hardware pending |
 | SAFETY-003 | Leak detected disables all watering | Hub + Node | M6 | ENFORCED (Hub, independent lockout records since 2026-10-22, ADR-021); publish-race window F narrowed, not closed; real sensor M11 |
@@ -114,7 +114,7 @@ SAFETY-012 are the original twelve and are unchanged. Everything above them was
 appended, in four dated batches:
 
 | Added | Invariants | Why |
-|---|---|---|
+| --- | --- | --- |
 | 2026-08-26 | SAFETY-013 … SAFETY-020 | Node offline autonomy became a requirement ([ADR-015](../adr/015-node-offline-autonomy.md)) |
 | 2026-08-28 | SAFETY-021 | A Node that sleeps between samples is not an offline Node ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md)) |
 | 2026-09-01 | SAFETY-022 | A per-plant learned model may narrow a dose and never widen one ([ADR-019](../adr/019-per-plant-adaptive-water-model.md)) |
@@ -523,7 +523,7 @@ simulator).
 **How the 24 hours are counted** (M11-015, 2026-12-22):
 
 | Option | Verdict |
-|---|---|
+| --- | --- |
 | Calendar day | Rejected. Two allowances fit around midnight, and the Hub sets the clock |
 | Fixed 24-hour window from the first dose | Rejected. Two allowances fit around its end |
 | Sliding window, one bucket per hour | **Chosen.** A dose is released 24 to 25 observed hours later |
@@ -551,7 +551,7 @@ simulator).
 **Limits the Hub cannot loosen** (M11-016, 2026-12-22):
 
 | Limit | Value | Set by | What the Hub can do |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | One run | 20 s | Firmware | Shorten it with `pump.run_limit_seconds` |
 | Run time in 24 hours | 360 s | Firmware | Ask for less |
 | Pause between runs | 60 s | Firmware | Lengthen it with `pump.cooldown_seconds` |

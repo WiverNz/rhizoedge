@@ -18,7 +18,7 @@ local evidence. Label its target VERIFIED, NEEDS REPEAT COUNT or PENDING.
 Do not request actions for VERIFIED items without a recorded invalidation.
 
 | Item | Current state |
-|---|---|
+| --- | --- |
 | ESP32 | Powered over USB after overnight restart; `devkitm1` + advisory `bench-sensors` / production GpioPump |
 | Runtime config | Config 18 always_on, pump disabled; cleanup verified after three timer wakes |
 | Firmware | ELF SHA-256 091d3744d1dbc78e1427315bf7d8999aa087871883d648655a884f9c9cf0f9b5 |
@@ -35,7 +35,7 @@ Do not request actions for VERIFIED items without a recorded invalidation.
 ## Evidence disposition
 
 | Category | Item | Evidence / remaining requirement |
-|---|---|---|
+| --- | --- | --- |
 | VERIFIED | x10 voltage scaling, trigger directions, pulse counting and ~500 µs widths | AWG rising/falling captures and signal-validation-summary.json in local/evidence/picoscope/20261101T093926Z-i0m4k0af/; falling directory 20261101T093944Z-91kgh7jw |
 | VERIFIED | Above-signal trigger timeout and generator zero cleanup | 20261101T094020Z-mxrmkdku/ and 20261101T094044Z-q954xszx/ |
 | VERIFIED | GND and unpowered GPIO5 baselines | 50 blocks each; 20261031T232620Z-_ld1lxgx/ and 20261031T232717Z-ex63cxc4/ |

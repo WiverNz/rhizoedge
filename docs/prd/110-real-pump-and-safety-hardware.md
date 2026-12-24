@@ -80,7 +80,7 @@ use, and the extended campaign is deferred. See
 ### Pump
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-110-01 | Real adapter implements the **existing** `Pump` trait unchanged |
 | F-110-02 | DFR0523 integrated driver receives verified control pulses; pump supply is separate from the ESP32 rail |
 | F-110-03 | The actual driver must remain off with un-driven/absent control during startup/reset; verify electrical off-state rather than assuming a GPIO pull-down proves it |
@@ -93,7 +93,7 @@ use, and the extended campaign is deferred. See
 ### Calibration
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-110-10 | `command.calibrate` maps duration to requested/effective volume and runs only after the same full shared Node actuation gate used by watering; it has no bypass or subset validator |
 | F-110-11 | Five runs, mean and standard deviation recorded |
 | F-110-12 | `ml_per_second` stored in Node config, versioned |
@@ -103,7 +103,7 @@ use, and the extended campaign is deferred. See
 ### Tank level
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-110-20 | `TankSensor` adapter (float switch, ultrasonic, or resistive) |
 | F-110-21 | Level published as a percentage; **absent or failed reads publish `null`** |
 | F-110-22 | Node refuses commands at or below `tank.min_percent` independently of the Hub |
@@ -113,7 +113,7 @@ use, and the extended campaign is deferred. See
 ### Leak sensor
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-110-30 | `LeakSensor` adapter (conductive pad or optical) |
 | F-110-31 | A leak transition is published **immediately**, not at the next telemetry interval |
 | F-110-32 | The Node refuses all water commands while a leak is asserted |
@@ -124,7 +124,7 @@ use, and the extended campaign is deferred. See
 ### Verification
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-110-40 | Every HIL stage completed and recorded in `docs/testing/hil-runs/` |
 | F-110-41 | Delivered volume measured physically for every hard-limit test |
 | F-110-42 | A physical pump power cut-off switch is present during all testing |
@@ -172,7 +172,7 @@ silently re-enable watering - SAFETY-003 requires a human to look at the floor.
 ## Failure modes
 
 | Failure | Detection | Behaviour |
-|---|---|---|
+| --- | --- | --- |
 | Pump runs, no water (air lock, kink, dry line) | no moisture and no weight response after 2 doses | `Lock(NoDeliveryDetected)`, explicit clear required |
 | Relay welded / MOSFET shorted | run timer exceeded | de-energise, `Faulted`, refuse until reboot |
 | Reservoir empty mid-dose | tank telemetry | dose completes (already short), next refused |
@@ -196,7 +196,7 @@ software feature.
 M11 is where SAFETY-003, -004, -007, and -011 are verified against physics.
 
 | Invariant | Verified by |
-|---|---|
+| --- | --- |
 | SAFETY-003 | HIL-5: wet the sensor, confirm automatic **and** manual refusal, confirm reset requires a dry sensor |
 | SAFETY-004 | HIL-5: drain the reservoir, confirm Node-side refusal; disconnect the sensor, confirm refusal |
 | SAFETY-007 | HIL-4: publish `requested_ml: 10000` directly to the broker and **measure the cup** |

@@ -38,7 +38,7 @@ machine procedure below is for initial setup, not a checklist to repeat per turn
 ## Hardware and connections
 
 | Item | Verified setup |
-|---|---|
+| --- | --- |
 | Instrument | PicoScope **2205A**, USB VID:PID **0ce9:1007** |
 | Input | Channel **A**, DC coupling; B disabled |
 | Probe | Physical switch **10×**; software also describes a physical x10 probe |
@@ -91,7 +91,7 @@ needed for these automated checks; keep it closed to avoid device contention.
 These are observed versions, not claims about the latest available release.
 
 | Component | Observed value |
-|---|---|
+| --- | --- |
 | Manual GUI | PicoScope 7 T&M **7.2.30.10560 x64** |
 | Windows API driver | **3.0.152.6217**, real open/query/close verified |
 | Windows USB kernel driver | **2.0.11.2**, Pico Technology Ltd; queried 2026-11-01 |
@@ -154,7 +154,7 @@ VID:PID. Neither historical Pico BUSID `5-1` nor ESP BUSIDs are permanent.
 ## Scripts, ownership and readiness
 
 | Script | Role |
-|---|---|
+| --- | --- |
 | [`picoscope-status.sh`](../../scripts/picoscope-status.sh) | Preferred WSL readiness check through Windows API |
 | [`picoscope-capture.sh`](../../scripts/picoscope-capture.sh) | WSL capture entry point |
 | [`picoscope_cli.py`](../../scripts/picoscope_cli.py) | Arguments, stale Linux worker/lock checks, evidence paths, native invocation |
@@ -191,7 +191,7 @@ mean the probe is connected correctly or the measurement is calibrated.
 Inspect both status and exit code; `backend` must be `windows-ps2000`.
 
 | Status/code | Meaning/action |
-|---|---|
+| --- | --- |
 | NOT CONNECTED / 11 | Check scope USB cable; no API success is claimed |
 | ATTACHED TO WSL / 13 | Detach this scope using its helper before Windows capture |
 | MULTIPLE DEVICES / 16 | Discovery refuses to guess; isolate the intended scope |
@@ -278,7 +278,7 @@ After confirming the corresponding physical setup:
 ```
 
 | Verified setup | Blocks | Observed extrema | >0.8 V pulses |
-|---|---:|---|---:|
+| --- | ---: | --- | ---: |
 | Unpowered board, GND-to-GND | 50 × 10 ms | −68.514 to +68.514 mV | 0 |
 | Unpowered GPIO5 + 10 kΩ | 50 × 10 ms | −68.514 to +68.514 mV | 0 |
 
@@ -599,7 +599,7 @@ Reuse the existing AWG qualification: it was already block mode, timebase 6,
 B-reference triggering and minimum-pulse sensitivity remain unverified.
 
 | Interval | Rate | A-only window (16,256) | A+B window (8,064/ch) | Two-sample width* |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 5 ns | 200000 kS/s | 0.081280 ms | unsupported | 0.01 µs |
 | 10 ns | 100000 kS/s | 0.162560 ms | 0.080640 ms | 0.02 µs |
 | 320 ns | 3125 kS/s | 5.201920 ms | 2.580480 ms | 0.64 µs |
@@ -631,7 +631,7 @@ a 50 µs glitch and still do not establish worst-case coverage. Do not request
 that probe move as if it would prove cold-boot safety.
 
 | Criterion | Candidate independent reference | Required coverage / current limitation |
-|---|---|---|
+| --- | --- | --- |
 | Cold power-on | B on board 3V3, rising edge, with pretrigger covering the supply rise before the threshold | Entire rise + ROM/bootloader + startup to established safe operation. Existing log reaches GPIO initialization at ~575-585 ms; a worst-case power-to-safe bound is not yet measured. Fast 5.161 ms dual block is insufficient. |
 | Normal reset, 20 trials | B on EN/reset, falling edge for assertion and rising for release | Entire assertion/hold/release + reboot. A manual hold has no established maximum; release-only triggering misses assertion. No bounded fast block covers the whole event yet. |
 | Software restart | A dedicated independent reset marker, or UART boot traffic with a separately established pretrigger bound | 3V3/EN may not transition during an internal restart. A late UART message alone cannot locate the start of reset or prove pre-reset coverage. No validated reference/window yet. |

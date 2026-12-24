@@ -195,7 +195,7 @@ SAFETY-010 and is why the state machine can afford to be time-based.
 ### Modes and what each may bypass
 
 | Mode | Trigger | Gate applied | May bypass |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `automatic` | state machine | full gate | nothing |
 | `recommended` | operator accepts a recommendation | full gate | nothing |
 | `manual` | operator explicit dose | gate minus `SensorFault`/`StaleData` | sensor freshness only |

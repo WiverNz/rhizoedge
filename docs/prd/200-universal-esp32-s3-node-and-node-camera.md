@@ -13,7 +13,7 @@ stated, a run against a real Hub and broker. Prepared means source or data in
 the tree that no compiler has built. Nothing ran on real hardware.
 
 | Requirement | State | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | F-200-01, 02 ESP32-S3 chip, toolchain, partitions | **Blocked** on the compiler; prepared: `build.rs` chip entry, `sdkconfig.defaults.esp32s3`, `partitions-8mb.csv`, `partitions-16mb.csv` | Selecting an S3 profile fails with the blocker message |
 | F-200-03 S3 board profiles | Prepared, not compiled: `board/xiao_esp32s3.rs`, `board/firebeetle2_esp32s3.rs` | Resource tables host-tested |
 | F-200-04 existing drivers on S3 | Blocked with F-200-01 | - |
@@ -44,7 +44,7 @@ ran on the stored pictures.
 ## Unfinished, on purpose for now
 
 | What | Why | Where it is tracked |
-|---|---|---|
+| --- | --- | --- |
 | ESP32-S3 (all three boards) and the DVP camera driver | No Xtensa Rust release meets MSRV 1.100.1; the MSRV is not lowered | M13-046, M13-048 |
 | Arducam Mini 2MP Plus pictures | Its register tables in Arducam's library are LGPL-2.1; an Apache-2.0 port from esp32-camera needs checking on a module | M13-048, [investigation](../hardware/cheap-cameras-and-gpio-expanders.md) |
 | A camera under EUR 15 | None with SPI JPEG is documented; the cheap route is a DVP sensor on an ESP32-S3 | same |
@@ -80,7 +80,7 @@ probe, the pump, the lights and the other sensors, as optional Components.
 ## Functional requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-200-01 | ESP32-S3 chip in `firmware/esp32-node`: target `xtensa-esp32s3-espidf`, `MCU=esp32s3`, `build.rs` chip table, pinned Xtensa toolchain meeting MSRV 1.100.1, `sdkconfig.defaults.esp32s3` (octal PSRAM, 8 MB flash, USB Serial/JTAG console, the asserted watchdog, brownout and rollback settings) |
 | F-200-02 | `partitions-8mb.csv` with two 3.5 MB slots and NVS for every ESP32-S3 board; rollback bootloader written by `scripts/esp-flash.sh` / `esp-flash.py` for the ESP32-S3 |
 | F-200-03 | Board profiles `board-xiao-esp32s3`, `board-xiao-esp32s3-sense` and `board-firebeetle2-esp32s3`, with the pin plans of the hardware document, chip guards, the exclusivity checks and `board_isolation.rs` coverage (I2C handed up) |

@@ -44,7 +44,7 @@ Checked against the primary documents on 2026-12-23:
 ### What the audit found (2026-12-23)
 
 | Area | Before | Finding |
-|---|---|---|
+| --- | --- | --- |
 | Hub to Cloud | reqwest, rustls 0.23.43 on aws-lc-rs, TLS 1.2 and 1.3 | Hybrid `X25519MLKEM768` offered last, so handshakes stayed classical; four rustls advisories, one a downgrade to classical key exchange (RUSTSEC-2026-0349) |
 | Cloud API token | Only on photo routes; hand-written constant-time compare | History, nodes and plants readable and writable without it |
 | Cloud address | Plain HTTP to any host accepted | A token and history could cross the internet in clear text |
@@ -63,7 +63,7 @@ Verify-only code size with the RustCrypto crates (`opt-level = "s"`, LTO),
 2026-12-23:
 
 | Verifier | RP2350 (Thumb) | ESP32-C3 (RISC-V) |
-|---|---|---|
+| --- | --- | --- |
 | Ed25519 (`ed25519-compact`, `opt_size`) | ~18 KB | ~25 KB |
 | SLH-DSA-SHA2-128s (`slh-dsa` 0.2) | ~16 KB | ~24 KB |
 | ML-DSA-65 (`ml-dsa` 0.1) | ~17 KB | ~18 KB |
@@ -163,7 +163,7 @@ image has no TLS yet. Hybrid TLS on the Nodes waits for their libraries.
 ### Remaining advisories (2026-12-23)
 
 | Crate | Where | Kind | Risk here | Ends when |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `xmas-elf` 0.9.1, RUSTSEC-2025-0018 | ESP32 image, build only (`embuild`) | Vulnerability, ignored in `.cargo/audit.toml` | Out-of-bounds read on a malformed ELF; it reads only ELF files our own build produced, on the developer's machine | `embuild` uses `xmas-elf` 0.10 or later |
 | `heapless` 0.8.0, RUSTSEC-2026-0574 to -0582 | ESP32 image, through `embassy-sync` 0.7.2 of `esp-idf-hal` 0.46.2 | Unsound | Use-after-free and ordering bugs in `IndexMap`, `Deque`, `Spsc`, `SortedLinkedList` and the Treiber stack. Our code does not use them; `esp-idf-hal` uses `embassy-sync` channels. Risk low, not zero | `esp-idf-hal` moves to `heapless` 0.9.4 or later (the 0.9 line is updated) |
 | `rustix` 1.1.4, RUSTSEC-2026-0486 | ESP32 build tools | Unsound | Host build only, not on a Node | Its parents update |

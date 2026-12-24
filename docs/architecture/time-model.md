@@ -11,7 +11,7 @@ Decision record: [ADR-013](../adr/013-clock-and-time-semantics.md).
 ## 1. Three clocks, one authority
 
 | Clock | Source | Trustworthy? | Used for |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Hub clock** | host system time, NTP-synced | Yes - authoritative | staleness, daily cap, command issue/expiry, all storage |
 | **Node wall clock** | **synchronised from the Hub over MQTT**, may be unset or aged out | Only when `clock_synced == true` | evaluating command TTL on-Node; advisory telemetry timestamp |
 | **Node monotonic** | uptime since boot | Yes, but relative | ordering within a boot session, pump run duration |

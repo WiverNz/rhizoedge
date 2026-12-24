@@ -25,7 +25,7 @@ Console commands are typed in the pre-network serial window
 ## Cross-cutting checks
 
 | Topic | Rule |
-|---|---|
+| --- | --- |
 | I2C addresses | VEML7700 0x10, SHT45 0x44, INA260 0x40 / 0x41 / 0x45. Do **not** bridge A1 alone on an INA260 (0x44 = SHT45); the console refuses it |
 | I2C pull-ups | Adafruit boards pull SDA/SCL to their VIN. Power them from **3.3 V** so the bus never sees 5 V |
 | RS485 | One bus, 9600 8N1. SEN0601 at 1/2/3, SEN0641 at 10. Readdress each device alone with the FIT0737. Terminate the two bus ends only if needed |

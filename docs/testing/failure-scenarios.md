@@ -726,7 +726,7 @@ mode with no hardware.
 ## Coverage matrix
 
 | Invariant | Scenarios |
-|---|---|
+| --- | --- |
 | SAFETY-001 | SCEN-010, SCEN-011, SCEN-113, SCEN-117 |
 | SAFETY-002 | SCEN-025, SCEN-030, SCEN-031, SCEN-073, SCEN-074, SCEN-075, SCEN-076, SCEN-077, SCEN-078, SCEN-079, SCEN-116 |
 | SAFETY-003 | SCEN-040, SCEN-041, SCEN-046, SCEN-114 |

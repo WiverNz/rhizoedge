@@ -88,7 +88,7 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 ### Scale
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-01 | ≥ 10 Nodes and ≥ 20 plants without architectural change |
 | F-130-02 | One Node may serve several plants and one plant may bind sensor capabilities from several Nodes (ADR-016) |
 | F-130-03 | Per-plant irrigation state is fully independent |
@@ -99,7 +99,7 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 ### Provisioning
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-10 | `rhizo-provision` generates a `node_id` and a 32-byte random password |
 | F-130-11 | Updates the Mosquitto password file and triggers a reload |
 | F-130-12 | Emits ready-to-paste serial provisioning commands |
@@ -110,7 +110,7 @@ plant 7 leak detected → Lock(Leak) → notification dispatched
 ### Shared reservoir
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-20 | A reservoir entity that several Nodes may reference |
 | F-130-21 | Tank level from any Node on that reservoir applies to all of them |
 | F-130-22 | A low reservoir locks out **every** plant drawing from it |
@@ -122,7 +122,7 @@ belief is the one that prevents pumping.
 ### Notifications
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-30 | Dispatch on: lockout set, Node offline > threshold, pump fault, no-delivery, cloud sync broken > threshold |
 | F-130-31 | Channels: ntfy, generic webhook, SMTP |
 | F-130-32 | Rate-limited and deduplicated - one leak produces one notification, not one per tick |
@@ -141,7 +141,7 @@ a notification channel must not add a way for the control loop to block.
 ### Deployment
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-40 | systemd units for `mosquitto` and `rhizo-hub` with restart policies |
 | F-130-41 | Documented Raspberry Pi installation |
 | F-130-42 | Automated SQLite backup with a verified restore procedure |
@@ -154,7 +154,7 @@ a notification channel must not add a way for the control loop to block.
 ### UI
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-50 | Multi-plant overview that stays legible at 20 plants |
 | F-130-51 | Grouping by room or reservoir |
 | F-130-52 | Bulk automation enable/disable with a confirmation listing affected plants |
@@ -165,7 +165,7 @@ a notification channel must not add a way for the control loop to block.
 ### Release and operations
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-130-60 | A `v*` tag runs release CI and publishes checksummed archives whose binaries report the tagged version |
 | F-130-61 | CI builds on the MSRV 1.100.1 and current stable so an accidental MSRV increase fails visibly |
 | F-130-62 | An opt-in `observability` Compose profile adds Prometheus/Grafana; no normal service or test depends on it and plant history remains in SQL storage |
@@ -245,7 +245,7 @@ unknown - which is a lockout.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | One Node offline | only its plants lock out |
 | Two Nodes on one reservoir disagree | lowest value wins |
 | Reservoir sensor unknown | every plant on it locks out |

@@ -11,7 +11,7 @@ right of use that somebody checked at the source. This is a technical record, no
 ## What may be used
 
 | Terms | Rule |
-|---|---|
+| --- | --- |
 | Own work, CC0, public domain by the author, CC BY, free font licences | Allowed when confirmed |
 | CC BY-SA, CERN-OHL-S and other share-alike terms | Not in the product without a decision of the owner. A changed picture must be passed on under the same licence |
 | NonCommercial, NoDerivatives, unknown | Never |
@@ -32,7 +32,7 @@ picture are a separate question.
 ## Fields of an asset
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `id`, `path`, `sha256` | What it is. Drawings that a running Bench Wiring delivers have `bench_types` instead of a path |
 | `origin` | `own`, `generated` or `third_party` |
 | `distribution` | `product` is delivered with the interface or firmware, `runtime` comes from Bench Wiring, `repository` is documentation |

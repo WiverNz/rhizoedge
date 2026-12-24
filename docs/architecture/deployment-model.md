@@ -37,7 +37,7 @@ Host (not containerised):
 ### Compose services
 
 | Service | Image / build | Depends on | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `mosquitto` | `eclipse-mosquitto:2` | - | config + passwd from `deploy/mosquitto/` |
 | `rhizo-hub` | built from workspace | mosquitto (healthy) | named volume for SQLite |
 | `node-simulator` | built from workspace | mosquitto (healthy) | scalable; one Node id per instance |
@@ -186,7 +186,7 @@ The Hub keeps telemetry in three tiers. Summaries are written within about a min
 of the sample, and a sample is deleted only after both summaries contain it.
 
 | Tier | Kept | Setting in `[retention]` |
-|---|---|---|
+| --- | --- | --- |
 | Every sample (`measurements`) | 30 days | `raw_days` |
 | 1 minute summaries | 365 days | `minute_days`, 0 for ever |
 | 15 minute summaries | for ever | `quarter_hour_days`, 0 for ever |
@@ -199,7 +199,7 @@ Estimates for one sensor with three quantities every 10 seconds, about 25,920 sa
 day, at about 530 bytes per sample and 75 per summary with indexes:
 
 | | Size |
-|---|---|
+| --- | --- |
 | 30 days of samples | ~410 MB |
 | 1 year of 1 minute summaries | ~120 MB |
 | 15 minute summaries | ~8 MB a year |
@@ -237,7 +237,7 @@ The cloud has no retention limit in V1.
 ## 5. Resource expectations
 
 | Component | RAM | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `rhizo-hub` | < 64 MB | dominated by the SQLite page cache |
 | `node-simulator` | < 16 MB each | |
 | `mosquitto` | < 32 MB | |

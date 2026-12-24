@@ -51,7 +51,7 @@ clone → cargo test --workspace → green
 ## Functional requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-000-01 | Root workspace with `exclude = ["firmware", "ui"]` and `[workspace.dependencies]` for all shared deps |
 | F-000-02 | `rust-toolchain.toml` pins **Rust 1.100.1** with `rustfmt` and `clippy` |
 | F-000-03 | `clippy.toml` with `disallowed-methods` reserved (populated in M1-013) |
@@ -106,7 +106,7 @@ None. M0 delivers no stateful component.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Invalid configuration at startup | Fatal - log the specific key and exit non-zero |
 | Missing config file | fall back to defaults + env; do not fail |
 | Password-shaped key found in the TOML file | WARN and ignore (secrets belong in env, [ADR-011](../adr/011-configuration-and-secrets-model.md)) |

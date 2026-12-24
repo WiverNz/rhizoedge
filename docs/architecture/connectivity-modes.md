@@ -78,7 +78,7 @@ Two directions of interpretation carry the safety weight, and both resolve the
 same way:
 
 | Input | Interpretation |
-|---|---|
+| --- | --- |
 | Node's announced `expected_wake_ms` | advisory only; never extends the Hub's window |
 | Last Will (`connection_lost`) | `Isolated` - a will is not an announcement |
 | offline status with an unrecognised `reason` | `Isolated` (SAFETY-012) |
@@ -111,7 +111,7 @@ earn budget (SAFETY-015).
 ## 2. What each mode degrades
 
 | Capability | Mode 0 | A - cloud offline | B - site offline | C - Node isolated |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Node telemetry → Hub | ✅ | ✅ | ✅ | ❌ buffered on Node |
 | Hub storage, API, metrics | ✅ | ✅ | ✅ | ✅ (minus that Node) |
 | Recommendations | ✅ | ✅ | ✅ | ❌ Hub has no fresh data |
@@ -172,7 +172,7 @@ this would disable autonomy for the same reason it disables commands.
 **The resolution: offline autonomy needs elapsed time, not wall time.**
 
 | Rule | Clock needed |
-|---|---|
+| --- | --- |
 | dry confirmation duration | monotonic |
 | hysteresis | none - value comparison |
 | cooldown between cycles | monotonic |
@@ -271,7 +271,7 @@ mode with relaxed rules.
 Connectivity mode is surfaced, never inferred by the operator from silence:
 
 | Node state | UI presentation |
-|---|---|
+| --- | --- |
 | connected | normal |
 | sleeping, inside its window | "Sleeping - next wake expected around 14:45" - a normal state, **never** an error treatment |
 | sleeping, overdue past `overdue_at` | "Offline unexpectedly" with the missed-wake count and how long it has been overdue |
@@ -290,7 +290,7 @@ A plant that was watered autonomously shows that dose in its history with
 What still works, and how the parts agree afterwards. Rows marked "planned" have no code.
 
 | Scenario | Still works | Afterwards |
-|---|---|---|
+| --- | --- | --- |
 | Cloud unavailable | Everything local | The Hub sends its queued history. Duplicates are ignored by `(hub_id, event_id)` |
 | Hub off | Nodes measure and keep local limits. A running dose ends by its own timer. Watering continues only with a valid offline policy. Lamps go off within 3 min. No UI | Nodes reconnect, get the time, replay events and results. Retained configuration applies if it is newer |
 | Broker unavailable | The Hub's API and history. No commands. Nodes act as with the Hub off | The same. Expired commands stay expired |
@@ -316,7 +316,7 @@ Use these terms consistently across all documents; `rhizo-docscheck` does not
 check prose, so this is a review responsibility.
 
 | Term | Means |
-|---|---|
+| --- | --- |
 | **cloud offline** | mode A - the cloud endpoint is unreachable |
 | **site offline** | mode B - no internet route; LAN intact |
 | **Node isolated** / **offline autonomous mode** | mode C |

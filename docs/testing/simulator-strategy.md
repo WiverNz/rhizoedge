@@ -193,7 +193,7 @@ Every fault in [failure-model.md](../architecture/failure-model.md) that
 originates at the Node must be reproducible on demand.
 
 | Flag / control command | Effect |
-|---|---|
+| --- | --- |
 | `--fault disconnect:<sec>` | drop the MQTT connection for N seconds |
 | `--fault duplicate:<rate>` | publish a fraction of messages twice |
 | `--fault reorder:<rate>` | delay a fraction of messages past the next |

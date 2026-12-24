@@ -14,7 +14,7 @@ as COM20R1; the maker's pages list COM20). Read from the maker's datasheets
 (COP bulbs 2024-01-08, power supplies 2024-01-09), FAQ and DFRobot's wiki:
 
 | Part | Facts | Consequence |
-|---|---|---|
+| --- | --- | --- |
 | COP20FS | 24 V DC, 0.78 A, 47 cm (sold as 50 cm), IP65, 0-40 °C; 53 µmol/s, 2.85 µmol/J; 2700 K, 4000 K, 6500 K 23 % each, 660 nm 31 %; average 238 µmol/m²/s at 15 cm over 60 x 40 cm; 5.5 x 2.1 mm socket | One lamp per channel; nominal 18.7 W |
 | COM20 | 100-220 V in, 24 V DC out, 20 W max, one 20 W lamp, 5.5 x 2.1 x 10 mm plug, 0-40 °C; "not dimmable themselves" | Mains stays inside the supply. Switch the 24 V side only |
 | Dimming | FAQ: PWM dimmer for 24 V LED strips between supply and lamp, 100 Hz-3 kHz, down to about 1 W, about 0.8 A per 20 W lamp; never lower the voltage | DFR0457 at 500 Hz fits both; off until measured |
@@ -29,7 +29,7 @@ Walkthrough: `docs/wiring/grow-light-1-dfr0457.json`.
 ## Functional requirements
 
 | ID | Requirement | State |
-|---|---|---|
+| --- | --- | --- |
 | F-170-01 | A lamp is a piece of hardware of category grow light with power, type, model, spectrum, distance, plants; integration manual, monitored or controlled; control methods; supply and switching module; Node channel | done |
 | F-170-02 | Several lamps, each for one or more plants, each with its own sensors; lamps on the plant page, Node page, diagram, catalog and inventory | done |
 | F-170-03 | The diagram tells an electrical connection (solid), a lamp's sensor (dotted, logical) and placement next to a plant apart | done |

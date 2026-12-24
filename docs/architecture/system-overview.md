@@ -71,7 +71,7 @@ flowchart TB
 ### Does the code match this model?
 
 | Goal | State |
-|---|---|
+| --- | --- |
 | One Hub, many Nodes | Yes. Registry, topics, ACL and commands are per Node |
 | Independent of the Hub's hardware | Mostly. Linux containers and one data volume. Installation as a service is M13-009, backup is M13-008 |
 | Move from WSL without new firmware | Yes, if the broker keeps its name, or each Node gets the new address over USB |
@@ -84,7 +84,7 @@ Node management is specified in [PRD 131](../prd/131-node-management.md).
 ## 4. Trust and authority
 
 | Concern | Authoritative component | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Irrigation decision while isolated | Node, from a persisted validated policy | bounded subset only; ADR-015 |
 | Node capabilities | Node declares; Hub never assumes | ADR-016 |
 | Raw measurement truth | Node | Hub may reject, never invent |
@@ -145,7 +145,7 @@ Milestones M0-M8 must therefore pass with **no hardware attached**.
 ## 8. Technology summary
 
 | Layer | Choice | ADR |
-|---|---|---|
+| --- | --- | --- |
 | All software and firmware | Rust **1.100.1** (host); see ADR-007 for firmware | [ADR-001](../adr/001-rust-workspace-and-crate-boundaries.md) |
 | Async runtime (host) | Tokio | ADR-001 |
 | Broker | Eclipse Mosquitto | [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) |

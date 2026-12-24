@@ -28,7 +28,7 @@ Earlier versions of this plan said the Node contains no irrigation
 intelligence. That is now too strong. The accurate statement is:
 
 | Concern | Owner |
-|---|---|
+| --- | --- |
 | Recommendations, trends, explanations | **Hub only** |
 | Manual-watering detection, EC correlation | **Hub only** |
 | Plant profiles, policy authoring and validation | **Hub only** |
@@ -269,7 +269,7 @@ credit_elapsed(wake_reason, rtc_state) -> Duration
 The split of storage follows from what each medium survives:
 
 | Medium | Holds | Survives |
-|---|---|---|
+| --- | --- | --- |
 | NVS | policy, dedup ring, `in_flight_dose`, the budget floor | power loss |
 | RTC memory (checksummed) | sleep-cycle accounting, `slept_at`, cooldown remainder | deep sleep, **not** power loss |
 
@@ -294,7 +294,7 @@ design that fails quietly in the field.
 **Bounded ring buffer in NVS, with tiered retention:**
 
 | Tier | Kinds | Capacity | Overflow |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **audit** | autonomous dose, refuse-with-reason, lockout set/cleared, policy activation, pump fault, leak | 64 events, never evicted by telemetry | oldest audit event evicted, `gap` recorded |
 | **telemetry** | measurement samples | remaining space, target ~256 samples | oldest evicted silently |
 
@@ -447,7 +447,7 @@ Thus M8 can test full autonomy because it follows M6; no M8 autonomy claim rests
 on M2 alone.
 
 | Crate | Contents | `no_std` |
-|---|---|---|
+| --- | --- | --- |
 | `rhizo-mqtt-contract` | wire types, capabilities, policy payload, hard limits, `validate_water_command` | ✅ |
 | **`rhizo-policy`** *(new)* | `OfflinePolicy`, `evaluate_offline`, offline state machine, budget accounting | ✅ |
 | `rhizo-domain` | recommendations, connected irrigation machine, plant model; **links `rhizo-policy`** to validate and predict | ❌ std |

@@ -6,7 +6,7 @@ The PDF is stored verbatim, with all vendor copyright/license notices retained.
 It has not been re-rendered, stripped, annotated, recompressed or edited.
 
 | Field | Recorded value |
-|---|---|
+| --- | --- |
 | Vendor | Pico Technology Ltd. |
 | Title | PicoScope® 2000 Series PC Oscilloscopes - Programmer's Guide |
 | Identifier/version | **ps2000pg.en-12**, confirmed from the downloaded cover/footer |

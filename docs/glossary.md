@@ -6,7 +6,7 @@ the interface use these words. If another document disagrees, this one wins.
 ## Product terms
 
 | Term | Meaning | Русский | Deutsch | Español |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **Rhizo Edge** | The whole product | Rhizo Edge | Rhizo Edge | Rhizo Edge |
 | **Rhizo Hub**, Hub | The central local device. It runs the Hub program (`rhizo-hub`), the MQTT broker, the database and the management API | Хаб | Hub | Hub |
 | **Rhizo Node**, Node | A connected microcontroller | Узел | Node | Nodo |
@@ -19,7 +19,7 @@ interface texts.
 ## Related terms
 
 | Term | Meaning |
-|---|---|
+| --- | --- |
 | Hub API | The REST API of the Hub, `/api/v1` |
 | Hub-first, offline-first | Principles: local decisions, no dependency on the Cloud |
 | Technical ID | Permanent machine identifier: `hub_id`, `node_id`, `sensor_id`, `actuator_id` |
@@ -38,7 +38,7 @@ interface texts.
 ## Names in code and on the wire
 
 | Place | Form |
-|---|---|
+| --- | --- |
 | Crates and images | `rhizo-hub`, `node-simulator`, `rhizo-node-app` |
 | Types and fields | `NodeId`, `HubDb`, `node_id`, `hub_id`, `node_time_ms` |
 | MQTT | `rhizo/v1/nodes/{node_id}/...`, `node.status`, `node.config`, `hub.time` |

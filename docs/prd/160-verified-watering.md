@@ -176,7 +176,7 @@ rather than told it succeeded.
 ## Functional requirements
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-160-01 | `rhizo_domain::delivery` holds `DeliveryOutcome`, `EvidenceLevel`, `HydraulicEvidence`, `FlowObservation`, and `DeliveryRecord`; it is pure and reads no clock |
 | F-160-02 | `EvidenceLevel` is ordered: `Commanded` < `Actuated` < `FlowObserved` < `FlowMeasured` < `ResponseCorroborated`, and a record carries the highest level actually reached |
 | F-160-03 | A missing, failed, or implausible witness yields `Actuated`, never `FlowMeasured` with an inferred number |
@@ -394,7 +394,7 @@ repeated partials or one `NoFlow`; `Locked` on `UnexpectedFlow`,
 ## Failure modes
 
 | Failure | Immediate action | Outcome | Budget |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | No flow at startup | Node stops the pump | `NoFlow` | full `effective_ml` |
 | Partial delivery | dose completes | `PartialDelivery` | `max(estimated, measured)` |
 | Over-delivery | Node stops at the ceiling and latches | `OverDelivery` | `max(estimated, measured)` |

@@ -238,7 +238,7 @@ Two numbers are routinely confused, and are kept separate throughout this
 project's documentation:
 
 | | |
-|---|---|
+| --- | --- |
 | **chip deep-sleep current** | an ESP32-C3 datasheet figure for the die alone |
 | **complete-system sleep current** | what the assembled board actually draws: regulator quiescent current, load-switch and level-shifter leakage, the RS485 transceiver, the sensor rail, pull-ups, and the LED somebody left fitted |
 

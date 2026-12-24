@@ -31,7 +31,7 @@ Related: [ADR-002](../adr/002-mqtt-topic-versioning-and-qos.md) (rationale),
 ## 1. Transport
 
 | Property | Value |
-|---|---|
+| --- | --- |
 | Protocol | MQTT 3.1.1 |
 | Broker | Eclipse Mosquitto 2.x |
 | Default port | 1883 (plaintext; TLS deferred to M13) |
@@ -71,7 +71,7 @@ A receiver MUST reject any message whose topic contains an invalid `node_id`.
 Base namespace: `rhizo/v1/`
 
 | Topic | Publisher | Subscriber | QoS | Retained |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `rhizo/v1/nodes/{id}/telemetry` | Node | Hub | 1 | no |
 | `rhizo/v1/nodes/{id}/actuator` | Node | Hub | 1 | no |
 | `rhizo/v1/nodes/{id}/events` | Node | Hub | 1 | no |
@@ -161,7 +161,7 @@ stated twice: here, and in the retention rules below.
   without an update client refuses `commands/manage` as `unsupported`):
 
   | | |
-  |---|---|
+  | --- | --- |
   | `rhizo/v1/nodes/{own_id}/config` | `rhizo/v1/nodes/{own_id}/commands/water` |
   | `rhizo/v1/nodes/{own_id}/policy` | `rhizo/v1/nodes/{own_id}/commands/tare` |
   | `rhizo/v1/nodes/{own_id}/time` | `rhizo/v1/nodes/{own_id}/commands/calibrate` |
@@ -228,7 +228,7 @@ Every payload on every topic is a JSON object with this envelope:
 ### Envelope fields
 
 | Field | Type | Required | Rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `v` | integer | yes | MUST be `1`. A receiver MUST reject any other value. |
 | `kind` | string | yes | see §5; MUST match the topic |
 | `message_id` | UUID string | yes | **UUIDv7**; globally unique transport identity |
@@ -275,7 +275,7 @@ physical plausibility range, defined once in `rhizo-mqtt-contract` as compile-ti
 data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)).
 
 | `kind` | Unit | Class | Valid range |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `soil_moisture` | `vwc_percent` | scalar | 0.0 - 100.0 |
 | `soil_temperature` | `celsius` | scalar | −20.0 - 80.0 |
 | `soil_ec` | `us_cm` | scalar | 0 - 20000 |
@@ -365,7 +365,7 @@ One message per sampling cycle, carrying every sample taken in that cycle.
 ```
 
 | Field | Type | Required | Rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `batch_id` | UUID | yes | groups the cycle; stored so charts can align samples |
 | `samples` | array | yes | 1-64 entries; an empty batch MUST NOT be published |
 | `samples[].point` | string | no, default `"default"` | node_id grammar; e.g. `depth_30cm`, `ambient` |
@@ -447,7 +447,7 @@ reconnection, oldest first.
 ```
 
 | Field | Type | Rules |
-|---|---|---|
+| --- | --- | --- |
 | `replay` | boolean | `true` for buffered history, `false` for live events |
 | `complete` | boolean | `true` on the final batch of this replay attempt; sender framing only, not proof of a contiguous committed prefix or safe reconciliation |
 | `events[].event_id` | UUID | generated **once** at buffering time; MUST be stable across every replay |
@@ -605,7 +605,7 @@ an assumption this protocol permits
 ([ADR-016](../adr/016-plant-binding-and-policy-model.md)).
 
 | Field | Rules |
-|---|---|
+| --- | --- |
 | `sensors[].sensor_id` | node_id grammar; stable across reboots; unique per Node |
 | `sensors[].kinds` | the measurement kinds this sensor can produce (§5.1) |
 | `sensors[].point` | default measurement point for its samples |
@@ -622,7 +622,7 @@ All fields are optional. A Node without them is described by its `capabilities`
 alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision`, `power_modes`, `flash_bytes`, `heap_bytes` and `sleep_limits` |
 | `firmware` | `update`: `two_slot` or `none`, and `active_slot`. Two slots do not mean that an update client exists. `slots[]` lists each with `size_bytes` and `has_image` |
 | `commands` | Commands the Node accepts, by the last topic part. The Hub MUST refuse any other. Absent means only the commands that existed before this field |
@@ -663,7 +663,7 @@ mode, all of it **advisory** in the same sense as `connectivity`
 ([ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §2).
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `mode` | `always_on` or `battery`, as actually applied |
 | `wake_interval_seconds` | the interval the Node is actually using |
 | `expected_wake_ms` | **diagnostic only** - see below |
@@ -676,7 +676,7 @@ mode, all of it **advisory** in the same sense as `connectivity`
 safety or watering. Times are milliseconds since the firmware started.
 
 | `cycle` field | Meaning |
-|---|---|
+| --- | --- |
 | `wake_count` | timer wakes since the last cold boot; a gap is wakes the Hub never heard from |
 | `failed_wakes`, `failed_streak` | earlier wakes that delivered no telemetry: all, and directly before this one |
 | `last_failure` | `wifi`, `mqtt` or `publish`: how far the last failed wake got |
@@ -800,7 +800,7 @@ hiding in the sleep state indefinitely.
 ```
 
 | Field | Type | Range |
-|---|---|---|
+| --- | --- | --- |
 | `config_version` | integer | monotonically increasing, Hub-owned |
 | `telemetry_interval_seconds` | integer | 10 - 3600 |
 | `pump.ml_per_second` | float | 0.1 - 100.0; firmware treats a rate outside the range set over USB as no pump |
@@ -888,7 +888,7 @@ does not recognise, so an attempt to smuggle `max_ml_per_run` has no effect.
 ```
 
 | Field | Type | Rules |
-|---|---|---|
+| --- | --- | --- |
 | `command_id` | UUIDv7 | idempotency key; the Node dedups on this |
 | `requested_ml` | float | > 0.0 |
 | `issued_at_ms` | integer | Hub clock, Unix epoch ms UTC |
@@ -1074,7 +1074,7 @@ prove something about only one of them.
 ```
 
 | `status` | Meaning | Credits volume? |
-|---|---|---|
+| --- | --- | --- |
 | `completed` | pump ran to completion | yes, `delivered_ml` |
 | `rejected` | refused by a validation step; pump never ran | no |
 | `interrupted` | Node restarted mid-dose; volume unknown | **conservatively, the full `requested_ml`** |
@@ -1200,7 +1200,7 @@ policies for every plant this Node serves.
 ```
 
 | Field | Rules |
-|---|---|
+| --- | --- |
 | `policy_version` | `u32`, Hub-owned, strictly monotonic per plant |
 | `enabled` | **default `false`**; offline autonomy is opted into per plant |
 | `actuator.dose_ml` | a **value**, never a formula; the only dose the Node may deliver |
@@ -1263,7 +1263,7 @@ already has. There is no NTP client on the Node and no NTP daemon on the Hub
 ```
 
 | Field | Type | Required | Rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `hub_time_ms` | integer | yes | the Hub's wall clock, Unix epoch ms UTC, sampled at publish time |
 
 #### Triggering - normative
@@ -1332,7 +1332,7 @@ clock_synced  ==  (monotonic_now − synced_at_monotonic) < TIME_SYNC_MAX_AGE_SE
 not "an SNTP transaction succeeded".
 
 | Constant | Value | Reason |
-|---|---|---|
+| --- | --- | --- |
 | `TIME_SYNC_INTERVAL_SECONDS` | 300 | Hub push cadence while a Node is online |
 | `TIME_SYNC_MAX_AGE_SECONDS` | 1800 | tolerates five consecutive missed syncs before commands are refused |
 
@@ -1375,7 +1375,7 @@ buffer can be emptied.
 ```
 
 | Field | Type | Required | Rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `boot_id` | UUID | yes | the Node boot this acknowledgement is addressed to |
 | `through_node_seq` | integer | yes | every event at or below this `node_seq` is durably committed on the Hub |
 
@@ -1505,7 +1505,7 @@ a Node the broker's acknowledgement, not the Hub's.**
 ```
 
 | Field | Type | Required | Rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `command_id` | UUID | yes | the result the Hub has durably committed |
 
 #### Per `command_id`, not cumulative - normative
@@ -1586,7 +1586,7 @@ gate, the pump, a policy or the dose budget, and grants no watering authority.
 ```
 
 | Field | Rule |
-|---|---|
+| --- | --- |
 | `actuator_id` | A declared actuator of kind `grow_light`. Anything else is ignored. |
 | `output_percent` | 0 (off) to 100. A channel without dimming treats any value above 0 as 100. |
 | `lease_seconds` | 1 to 86400. The Node turns the channel off when the lease ends unless a newer command renews it. |
@@ -1619,7 +1619,7 @@ A tipping-bucket gauge (PRD 190) publishes two **counters** in ordinary
 telemetry batches, normally as sensor `rain-0` at point `rain`:
 
 | Kind | Unit | Range | Meaning |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `rainfall_total` | `millimetre` | 0-429497 | Rainfall since the gauge's counter started |
 | `rain_tips` | `count` | 0-4294967295 | Bucket tips since the counter started |
 | `rain_gauge_uptime` | `minute` | 0-65535 | The gauge's own working time, wrapping at 65536; it restarts with the gauge |
@@ -1674,7 +1674,7 @@ image and the simulator. Operation: [firmware updates](../operations/firmware-up
 **`command.manage` → `commands/manage`** (Hub → Node, never retained):
 
 | Field | Type | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `command_id` | UUID | Idempotency key. The Node keeps the last 8 across restarts and does nothing for a repeat |
 | `action` | `update`, `cancel_update`, `rollback`, `diagnostics`, `log_level` | An unknown action is refused as `unsupported` |
 | `update` | object | For `update`: `release_id`, `version`, `release`, `size`, `manifest_sha256`, `port`, `manifest_path`, `image_path`, `token` |
@@ -1706,7 +1706,7 @@ image and the simulator. Operation: [firmware updates](../operations/firmware-up
 Hub that restarts reads the newest state from the broker:
 
 | Field | Meaning |
-|---|---|
+| --- | --- |
 | `command_id` | The command; absent for a trial the Node found without a record |
 | `action` | `update` or `rollback` |
 | `state` | `accepted`, `downloading`, `verified`, `restarting`, `trial`; final: `confirmed`, `rolled_back`, `refused`, `failed`, `cancelled` |
@@ -1998,7 +1998,7 @@ assume a silent Node is merely asleep).
 ## 10. Malformed message handling
 
 | Condition | Receiver behaviour |
-|---|---|
+| --- | --- |
 | Not valid JSON | quarantine, `mqtt_decode_errors_total{reason="json"}` |
 | `v` != 1 | reject, `reason="version"` |
 | `kind` inconsistent with topic | reject, `reason="kind_mismatch"` |

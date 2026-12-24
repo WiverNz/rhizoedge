@@ -123,7 +123,7 @@ Secrets are never written to the TOML file. See §5.
 ### Intervals: which setting does what
 
 | What | Where it lives | Default | Range | Change it with |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Measuring and publishing | Node config, L3, stored in the Node's NVS | 300 s in firmware, 10 s set on the M10 bench | 10 to 3600 s | `PUT /api/v1/nodes/{id}/config` |
 | Periodic sleep | Node config, L3 | always on | 30 to 3600 s between wakes, up to 86,400 s over USB | **Power** in the dashboard, or `PUT /api/v1/nodes/{id}/power` |
 | Simulator | `--telemetry-interval`, then the same Node config | 300 s | 10 to 3600 s | the option, or the same `PUT` |
@@ -273,7 +273,7 @@ in to automation is an explicit act (SAFETY-012).
 ## 3. Change matrix
 
 | Setting | UI/API | Hub config file | Retained MQTT | Cloud | Requires reflash |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Firmware hard limits | ✗ | ✗ | ✗ | ✗ | ✓ |
 | Pump calibration | ✓ | ✗ | ✓ (delivery) | ✗ | ✗ |
 | Telemetry interval | ✓ | ✗ | ✓ (delivery) | ✗ | ✗ |
@@ -312,7 +312,7 @@ Two guards prevent configuration from becoming a safety bypass:
 V1 threat model: a trusted home LAN, one operator, no multi-tenancy.
 
 | Secret | Storage (dev) | Storage (home deployment) |
-|---|---|---|
+| --- | --- | --- |
 | MQTT broker password (Hub) | `.env`, gitignored | environment variable from a systemd unit with `EnvironmentFile=` mode 0600 |
 | MQTT per-Node credentials | `deploy/mosquitto/passwd` (gitignored, generated) | same, generated per Node at provisioning |
 | PostgreSQL password | `.env` / compose env | environment variable |

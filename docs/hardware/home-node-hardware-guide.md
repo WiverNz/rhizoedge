@@ -29,7 +29,7 @@ All concrete GPIO assignments, polarity, and peripheral construction stay in `bo
 ## Cost summary
 
 | Build point | Approximate total |
-|---|---:|
+| --- | ---: |
 | M9 development bench, including measuring instruments | **€152-316** |
 | M9 + M10 sensor bench | **€224-461** |
 | Complete M11 watering prototype | **€304-641** |
@@ -43,7 +43,7 @@ Bench totals assume the DMM and current/energy profiler must be bought. Final-no
 M9 establishes trustworthy behavior on real silicon. A real ESP32 board is required to honestly complete M9 hardware verification; compilation and simulation do not prove flashing, boot safety, radio behavior, NVS, sleep, or wake cycles.
 
 | Purpose | Recommended development item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
-|---|---|---:|---|---:|---|---|
+| --- | --- | ---: | --- | ---: | --- | --- |
 | Primary MCU and radio | **Official Espressif ESP32-C3-DEVKITM-1-N4X**, headers fitted | 1 | about 60 × 25 mm | €10-18 | Bench | M10-M12 |
 | Flashing, serial and power | Known-good USB **data** cable matching the board; not charge-only | 1 | 1-2 m | €4-10 | Bench | M10-M12 |
 | Accessible temporary wiring | 830-point solderless breadboard | 1 | about 165 × 55 mm | €5-10 | Bench | M10-M11 |
@@ -79,7 +79,7 @@ Board facts that decide the plan:
 - **ADC:** ADC1 is GPIO0-4. GPIO5 is ADC2, which ESP-IDF refuses on the C3 ("not stable") unless forced, so it is worthless as an analogue input.
 
 | GPIO | Current (before 2026-10-23) | Permanent | Dir | From reset until firmware configures it | External pull expected | Safety-critical | Why this pin |
-|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | 5 | pump | **pump driver input**, active high | out | input, no pull, no glitch | **10 kΩ pull-down, mandatory** (SAFETY-011, F-110-03) | **yes** | The only boot-quiet pin whose sole analogue function (ADC2) is unusable anyway. It shares nothing. HIL-1 and the docs already name it. |
 | 6 | sensor rail EN | sensor rail EN (unchanged) | out | input **with weak pull-up** | 10 kΩ pull-down (beats ~45 kΩ, leaving ≈0.6 V) | no (power) | Already wired. The pull-down keeps the rail off through boot and sleep. |
 | 7 | RS485 rail EN | RS485 rail EN (unchanged) | out | input, no pull | 10 kΩ pull-down | no (power) | Already wired. |
@@ -101,7 +101,7 @@ Board facts that decide the plan:
 **Expansion is on the I2C bus, not on pins.** Addresses in use or reserved:
 
 | Address | Node | Role |
-|---|---|---|
+| --- | --- | --- |
 | 0x3C | SH1106 OLED | bench accessory only (below) |
 | 0x40 | INA260 with A1 = A0 = GND (0x40-0x4F selectable) | power telemetry, including battery voltage (0-36 V bus input), which replaces an ADC divider and its pin |
 | 0x2A | NAU7802 (proposal) | the M16 reservoir load cell. An HX711 needs two GPIOs this board does not have. |
@@ -146,7 +146,7 @@ Verified on the official DEVKITM-1-N4X (chip rev v1.1) with `firmware/esp32-node
 M10 adds the selected physical soil path and proves calibration, stabilization, failure handling, and complete-system energy.
 
 | Purpose | Recommended development item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
-|---|---|---:|---|---:|---|---|
+| --- | --- | ---: | --- | ---: | --- | --- |
 | Moisture/temperature/EC input | **DFRobot SEN0601** or selected RS485 Modbus soil probe | 1 | probe roughly 140-150 mm long; verify revision | €35-55 | Both | M11-M14 |
 | UART/RS485 interface | **DFRobot DFR0845** Gravity: Active Isolated RS485 to UART (selected for the reference build) | 1, a spare optional | verify on the product page | verify current listing | Both | M11-M14 |
 | Sensor supply independent of USB | Current-limited bench supply or certified 12 V / 2 A adapter | 1 | external | €12-30 | Bench | M11 |
@@ -181,7 +181,7 @@ Only the latter supports battery sizing.
 M11 proves calibrated physical delivery and fail-off behavior through reset, faults, and lockouts.
 
 | Purpose | Recommended development item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
-|---|---|---:|---|---:|---|---|
+| --- | --- | ---: | --- | ---: | --- | --- |
 | Water delivery | 12 V-class peristaltic pump with replaceable tube and published rating | 1 | commonly 65-100 × 35-60 × 35-60 mm | €12-30 | Both | M12-M14 |
 | Pump-only source | Certified DC supply sized from pump startup/run measurements | 1 | external | €15-35 | Bench | HIL |
 | Inductive-load control | Logic-level MOSFET/driver verified at 3.3 V, with voltage/current headroom and flyback protection | 2, one spare | small module/PCB | €6-16 | Both | M12-M14 |
@@ -214,7 +214,7 @@ M12 requires **no new Node hardware**. Reuse the M9-M11 prototype to demonstrate
 ## M13 - multi-plant/home deployment
 
 | Purpose | Recommended item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
-|---|---|---:|---|---:|---|---|
+| --- | --- | ---: | --- | ---: | --- | --- |
 | Additional nodes | Verified ESP32-C3 board profile; official DEVKITM-1-N4X for development, verified XIAO/Super Mini/custom board for compact installation | 1 per plant/zone | board dependent | €5-18 each | Final | M14 |
 | Always-on Hub | Raspberry Pi 4/5-class or reliable small x86 host with supported storage | 1 | Pi about 90 × 60 mm | €70-180 | Home infrastructure | M14 |
 | Reliable Hub power | Reputable correctly sized PSU; UPS optional | 1 | external | €12-35 | Home infrastructure | M14 |
@@ -229,7 +229,7 @@ Replace Dupont wires and breadboards with crimped/soldered assemblies, pluggable
 Battery and solar are future field-readiness work, not an M9 promise. Size them from measured M9/M10/M11 consumption and real wake cycles.
 
 | Purpose | Recommended item/type | Qty | Approx. dimensions | EUR | Bench or final | Reused by |
-|---|---|---:|---|---:|---|---|
+| --- | --- | ---: | --- | ---: | --- | --- |
 | Compact controller | Verified XIAO ESP32-C3, specific Super Mini, or custom ESP32-C3 PCB | 1 | XIAO about 21 × 18 mm; Super Mini varies | €5-12 | Final | Field use |
 | Stored energy | Traceable 12.8 V LiFePO4 battery with BMS and temperature strategy | 1 | 6 Ah class about 151 × 65 × 94 mm | €35-55 | Final | Solar |
 | Wall charging | Certified 4S LiFePO4 charger matched to battery limits | 1 | external | €15-30 | Service bench | Solar backup |
@@ -252,7 +252,7 @@ LiFePO4 + ─ main fuse ─┬─ low-Iq regulator ─ controller
 ### Optional solar add-on
 
 | Purpose | Recommended item/type | Qty | Approx. dimensions | EUR | Location |
-|---|---|---:|---|---:|---|
+| --- | --- | ---: | --- | ---: | --- |
 | Generation | 20 W-class monocrystalline 12 V-nominal panel as initial candidate | 1 | commonly about 450 × 350 mm; verify | €25-50 | Installation |
 | LiFePO4 charging | Controller explicitly supporting 4S LiFePO4, correct limits, low self-consumption, temperature strategy | 1 | model dependent | €30-60 | Final enclosure/adjacent |
 | Outdoor connection | UV-resistant cable, glands/connectors, fuse and mounting bracket | 1 set | site dependent | €10-20 | Installation |

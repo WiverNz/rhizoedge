@@ -155,7 +155,7 @@ hub publishes command.water
 ### Build and toolchain
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-01 | Own Cargo workspace, own `rust-toolchain.toml`, excluded from the root workspace. Pins **`nightly-2026-10-19`** (since 2026-12-09; `nightly-2026-07-01` at M9-001), the ESP-compatible toolchain, recorded in [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md). The host workspace is never downgraded to match. |
 | F-090-02 | Target `riscv32imc-esp-espidf`; `esp-idf-svc` / `esp-idf-hal` pinned to exact versions |
 | F-090-03 | `cargo build --release` succeeds **with no board attached** |
@@ -166,7 +166,7 @@ hub publishes command.water
 ### Connectivity
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-10 | Wi-Fi with reconnect, full-jitter backoff base 2 s cap 300 s, unlimited |
 | F-090-11 | MQTT with `clean_session = true` and LWT configured **before** connect |
 | F-090-12 | Retained `status: online` on connect; heartbeat every `5 × telemetry_interval` |
@@ -181,7 +181,7 @@ hub publishes command.water
 ### Identity and configuration
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-20 | `node_id` read from NVS; derived as `node-<3-byte MAC hex>` on first boot |
 | F-090-21 | Serial provisioning writes credentials to NVS - **one firmware image for all Nodes** |
 | F-090-22 | `boot_id` fresh each boot; `sequence` monotonic within a boot |
@@ -192,7 +192,7 @@ hub publishes command.water
 ### Safety
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-30 | **The pump GPIO is driven inactive as the first statement in `main`**, before Wi-Fi, before MQTT |
 | F-090-31 | The driver is chosen so an un-driven pin is electrically pump-off (gate pull-down), covering the bootloader window |
 | F-090-32 | `validate_water_command` is the **only** actuation gate; no second implementation |
@@ -207,7 +207,7 @@ hub publishes command.water
 ### Power (M9-019…M9-021)
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-50 | `PowerMode` read from retained config and persisted to NVS; absent or unrecognised yields `AlwaysOn` |
 | F-090-51 | Deep sleep with a timer wake source at `wake_interval_seconds`; **exactly one `deep_sleep` call site**, reachable only from the top of the wake loop |
 | F-090-52 | The sleep announcement - retained status, `reason: "sleeping"`, `power` block - published and its PUBACK observed **before** sleep is entered |
@@ -224,7 +224,7 @@ hub publishes command.water
 ### Architecture
 
 | ID | Requirement |
-|---|---|
+| --- | --- |
 | F-090-40 | Hardware behind traits: `Pump`, `SoilSensor`, `TankSensor`, `LeakSensor`, `Scale`, `Clock`, `NvsStore`, `PowerRail`, `BatterySensor` |
 | F-090-41 | Fake adapters for all of them, usable on the host |
 | F-090-42 | `src/app/` contains **no `esp_idf_*` imports** and is host-testable |
@@ -339,7 +339,7 @@ degraded sensor.
 ## Failure modes
 
 | Failure | Behaviour |
-|---|---|
+| --- | --- |
 | Wi-Fi unavailable | keep sampling and buffering; retry with backoff; a validated enabled persisted policy may drive only the restricted shared offline evaluator, otherwise no autonomous actuation |
 | `hub.time` never received | telemetry continues; **every** water command refused with `clock_unsynced`; status republished at a bounded rate so the Hub retries |
 | `hub.time` stops arriving | `clock_synced` ages out after `TIME_SYNC_MAX_AGE_SECONDS`; commands refused from that point; monitoring unaffected |
