@@ -780,6 +780,36 @@
       }
     },
     {
+      "id": "screenshot-interface",
+      "kind": "screenshot",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/interface.png",
+      "sha256": "be5a6f9add11eb74966d1bca6a7f37f5eea03eabe22518ac4caecddb169dc2c8",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-24",
+        "basis": "Screenshot of our own program."
+      }
+    },
+    {
+      "id": "screenshot-catalog",
+      "kind": "screenshot",
+      "origin": "own",
+      "distribution": "repository",
+      "license": "LicenseRef-Rhizo-Edge-Proprietary",
+      "author": "Rhizo Edge",
+      "path": "docs/assets/prototype/catalog.png",
+      "sha256": "3c0332aba29da6283fc692a14057c6d4a1cb95e026a0679cdf4a80e336c40b33",
+      "verification": {
+        "status": "verified",
+        "date": "2026-12-24",
+        "basis": "Screenshot of our own program. It shows only board drawings of our own (ESP32-C3-DevKitM-1, FireBeetle 2 ESP32-C6, XIAO ESP32-C6), none after a share-alike file."
+      }
+    },
+    {
       "id": "drawing-wiring",
       "kind": "drawing",
       "origin": "own",

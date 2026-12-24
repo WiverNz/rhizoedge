@@ -2,26 +2,52 @@
 
 ![Rhizo Edge - a seedling with soil sensor, drip emitter and wireless link, beside the Rhizo Edge wordmark](preview.png)
 
-Rhizo Edge is a plant care system written entirely in Rust: small **Nodes**
-measure soil and drive pumps or lights, a **Hub** near the plants stores the
-data and makes the decisions, and a dashboard, the optional Cloud or another
-system works with it through MQTT and a REST API. The decisions stay with the
-Hub and the Nodes, so it keeps working when the Internet or any outside system
-is gone, and a lost connection never turns into a flooded floor.
+Rhizo Edge is a modular plant care platform built in Rust. It watches the
+conditions of every plant, is built to water and light them by rules you can
+read, and is designed to prevent unsafe watering even when a connection is lost. Small
+**Nodes** measure and act, a **Hub** near the plants decides, and the
+dashboard, the optional Cloud or any other system connects through MQTT and a
+REST API. The Internet is optional.
 
-Real soil readings flow from an ESP32-C3 to the dashboard today, and Nodes take
-new firmware over Wi-Fi. **Pump control has not yet been run on hardware**: the
-pump stays disconnected until its signal-loss check
-([M11-001](docs/hardware/dfr0523-signal-loss-test.md)) has passed.
+Soil telemetry and firmware updates run on real hardware today. Watering and
+lighting are implemented and tested in the simulator; **the pump goes on
+hardware only after its signal-loss check**
+([M11-001](docs/hardware/dfr0523-signal-loss-test.md)).
 
 [Run locally](#run-it-locally) · [Dashboard guide](ui/rhizo-ui/README.md) · [Roadmap](ROADMAP.md) · [Documentation](docs/README.md)
 
+![Node page of the dashboard: the menu, a connection diagram from node-579814 (ESP32-C3) to the soil sensor soil-1, the Node's status, memory and Wi-Fi signal, and the latest moisture, temperature and EC](docs/assets/prototype/interface.png)
+
+## Key features
+
+| Feature | Status |
+| --- | --- |
+| Soil moisture, temperature and EC history with events, gaps and CSV export | **Real hardware** (SEN0601, ESP32-C3) |
+| Signed firmware updates over Wi-Fi with automatic rollback, remote diagnostics and restart | **Real hardware** ([results](docs/operations/firmware-updates.md#results-on-board-1-2026-12-24)) |
+| Hardware catalog of 55 boards, models and parts, each with its support level; connection diagrams drawn in Bench Wiring, our wiring tool | **In use** with the bench |
+| Plant catalog of 24 species with care ranges and pet-toxicity notes; one sensor can serve several plants, a plant needs no pump | **In the dashboard**; plant bindings tested in software |
+| Automatic and manual watering through a safety gate, with limits compiled into the Node | **Software and simulator**; pump not yet on hardware |
+| Watering by a Node cut off from the Hub, within the same daily budget | **Software and simulator** |
+| Grow lights, rain-aware watering, plant cameras and a photo diary | **Software and simulator**; no lamp, gauge or camera connected yet |
+| A full simulator of Nodes, and an optional Cloud that keeps history | **Software**; the Cloud runs on the bench |
+
+"Software" means covered by tests and the end-to-end simulator, not tried on a
+board. The [roadmap](ROADMAP.md) has the status of every milestone.
+
+### Platforms
+
+| Node board | Status |
+| --- | --- |
+| ESP32-C3 (Espressif DevKitM-1) | Runs on the bench, updated over Wi-Fi |
+| ESP32-C6 (FireBeetle 2, XIAO, Olimex DevKit-Lipo) | Firmware and update client build; not yet run on a board |
+| RP2350 (Raspberry Pi Pico 2 W) | Firmware builds in CI; not yet run on a board, no updates over Wi-Fi |
+| ESP32-S3 | Waiting for an Xtensa Rust toolchain that meets the project's Rust version |
+
 ## On the bench
 
-A DFRobot SEN0601 probe sits in a pot and measures soil moisture, temperature
-and electrical conductivity (EC) every 10 seconds. An ESP32-C3 reads it over
-RS485 and publishes the samples over MQTT; the Hub stores them in SQLite and
-serves them to the dashboard.
+A DFRobot SEN0601 probe in a pot measures soil moisture, temperature and
+electrical conductivity every 10 seconds. An ESP32-C3 reads it over RS485 and
+publishes the samples over MQTT; the Hub stores them in SQLite.
 
 <!-- An HTML table is the only way to size the two pictures side by side. -->
 <!-- markdownlint-disable MD033 -->
@@ -37,45 +63,14 @@ serves them to the dashboard.
 </table>
 <!-- markdownlint-enable MD033 -->
 
-### Live readings
-
-![Telemetry page of the dashboard: Node node-579814 online with a real sensor, and the latest moisture, temperature and EC from soil-1, each marked fresh and uncalibrated](docs/assets/prototype/readings.png)
-
-Every value says how old it is, where it comes from and whether it is
-calibrated. **None of these three is calibrated yet**: the moisture percentage
-is a relative index for this pot, not volumetric water content.
-
-### History, with the gaps left visible
-
 ![Moisture, temperature and EC from 23 December 14:00 to 24 December 11:00, with markers for Node restarts, connection changes and recoveries, and a hatched span without valid samples](docs/assets/prototype/history.png)
 
-Twenty-one hours of the real probe, during a day of firmware-update testing.
-Lines are 2-minute means with a min-max band; markers show restarts,
-reconnections and recoveries; hatching marks time without valid samples. A gap
-is shown as a gap, never filled in.
+Twenty-one hours of the real probe during a day of firmware-update testing:
+2-minute means with a min-max band, markers for restarts and reconnections, and
+hatching where no valid sample exists. A gap stays a gap. The readings are not
+calibrated yet, so moisture is a relative index for this pot.
 
-### Firmware over Wi-Fi
-
-![Firmware card of node-579814: board ESP32-C3-DevKitM-1 with two update slots, release 514589 running in ota_1, ready for signed updates, and a history of updates, a cancel, a rollback and restarts](docs/assets/prototype/firmware.png)
-
-After one USB flash, the board is updated from the dashboard: signed images,
-two slots, a self-test with the pump disabled, and automatic return to the
-previous image if the new one fails. On 24 December this was
-[run on the real board](docs/operations/firmware-updates.md#results-on-board-1-2026-12-24):
-seven updates in a row, rollbacks, a cancelled and an interrupted download,
-remote restart and diagnostics.
-
-## What works today
-
-| Status | What |
-| --- | --- |
-| **On real hardware** | SEN0601 soil readings through ESP32-C3, MQTT, SQLite and the API ([M10](docs/issues/M10/013-m10-verification.md)) · signed firmware updates over Wi-Fi with rollback · remote diagnostics and restart · the dashboard against the live Node |
-| **In software and the simulator** | Plants, bindings and thresholds · recommendations · the irrigation state machine and safety gate · offline watering by an isolated Node · sleeping battery Nodes · optional Cloud history · grow lights, rain-aware watering and plant cameras |
-| **Next** | The DFR0523 pump: its signal-loss check, then a cup of water, then the first supervised plant ([M11](docs/issues/M11/014-m11-verification.md)) |
-| **Blocked or later** | ESP32-S3 Nodes (no Xtensa Rust toolchain for the project's MSRV yet) · RP2350 updates over the air · lamps, rain gauge and cameras on real hardware · TLS, accounts and Secure Boot ([before any public release](ROADMAP.md#before-any-public-release-2026-12-23)) |
-
-"In software" means covered by tests and the end-to-end simulator, not tried on
-a board. The [roadmap](ROADMAP.md) has the status of every milestone.
+![Hardware catalog in the dashboard: three microcontroller cards, the ESP32-C3-DevKitM-1 marked checked on real hardware and two ESP32-C6 boards marked driver written](docs/assets/prototype/catalog.png)
 
 ## How it is built
 

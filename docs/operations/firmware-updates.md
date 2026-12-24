@@ -124,6 +124,8 @@ To check a package against the keys an image trusts:
 
 **Hardware → Firmware** shows the registry and one card per Node:
 
+![Firmware card of node-579814: board ESP32-C3-DevKitM-1 with two update slots, release 514589 running in ota_1, ready for signed updates, and a history of updates, a cancel, a rollback and restarts](../assets/prototype/firmware.png)
+
 1. Import a package with **Import package** if it was built with `build` only.
 2. **Mark as experimental** on the Node that may take experimental releases.
    Operational Nodes show *Operational Node*; experimental releases are refused for them.

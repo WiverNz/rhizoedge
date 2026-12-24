@@ -117,6 +117,8 @@ accounts or roles.
 
 ## Using the dashboard
 
+![Telemetry page: Node node-579814 online with a real sensor, and the latest moisture, temperature and EC from soil-1, each marked fresh and uncalibrated](../../docs/assets/prototype/readings.png)
+
 - **Nodes.** All registered nodes stay selectable. The dashboard remembers
   the selected ID in `rhizo-ui-node`. An explicit sleep announcement shows
   Sleeping and the expected wake time when available. Last contact refers to

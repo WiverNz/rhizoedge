@@ -69,6 +69,8 @@ Documents. Never part of a build.
 | screenshot-history | docs/assets/prototype/history.png | Screenshot of our own program. | verified |
 | screenshot-readings | docs/assets/prototype/readings.png | Screenshot of our own program. | verified |
 | screenshot-firmware | docs/assets/prototype/firmware.png | Screenshot of our own program. | verified |
+| screenshot-interface | docs/assets/prototype/interface.png | Screenshot of our own program. | verified |
+| screenshot-catalog | docs/assets/prototype/catalog.png | Screenshot of our own program. It shows only board drawings of our own (ESP32-C3-DevKitM-1, FireBeetle 2 ESP32-C6, XIAO ESP32-C6), none after a share-alike file. | verified |
 | drawing-wiring | docs/assets/prototype/wiring.svg | Exported from our own Bench Wiring. It holds no part drawn after a share-alike board file. | verified |
 | icons-interface | ui/rhizo-ui/src/events.rs, ui/rhizo-ui/src/plants.rs, ui/rhizo-ui/src/chart.rs, ui/rhizo-ui/src/diagram.rs | Drawn in the code for this project (first commits aac618c, 9ea3b64, 2b7210a). No icon library is used. | verified |
 | hardware-drawings | <https://github.com/WiverNz/benchwiring> | Vector drawings made for our own Bench Wiring from published dimensions. No photo and no drawing of a maker was copied. The Hub reads them from a running Bench Wiring, they are not part of the release. | verified |
