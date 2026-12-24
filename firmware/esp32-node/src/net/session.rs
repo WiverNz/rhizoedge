@@ -117,6 +117,12 @@ impl Session {
     ///
     /// Non-blocking: the wake loop has telemetry to sample and a watchdog to
     /// feed, and must not park on the broker.
+    /// Puts events back, ahead of newer ones, for the main loop to handle.
+    pub fn requeue(&mut self, mut events: Vec<Inbound>) {
+        events.append(&mut self.pending);
+        self.pending = events;
+    }
+
     pub fn drain(&mut self) -> Vec<Inbound> {
         let mut out = core::mem::take(&mut self.pending);
         loop {

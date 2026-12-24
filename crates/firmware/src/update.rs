@@ -43,6 +43,8 @@ pub const DOWNLOAD_LIMIT_MS: u64 = 10 * 60_000;
 pub const RECENT_COMMANDS: usize = 8;
 /// Diagnostics are answered at most this often.
 pub const DIAGNOSTICS_INTERVAL_MS: u64 = 60_000;
+/// Requested restarts are at least this far apart, by the Hub's clock.
+pub const RESTART_INTERVAL_MS: i64 = 120_000;
 
 pub(crate) const fn parse_release(text: Option<&str>) -> u32 {
     let Some(text) = text else { return 0 };
@@ -172,6 +174,9 @@ pub struct OtaRecord {
     /// Recent management commands, newest last.
     #[serde(default)]
     pub recent: Vec<CommandId>,
+    /// When the last requested restart was accepted, by the Hub's clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_restart_at: Option<UtcMillis>,
 }
 
 /// The running image.
@@ -334,6 +339,29 @@ impl Updater {
             }
             None => {}
         }
+        // A download that a reset, a crash or a power cut stopped has no
+        // trial: it ends here, and the running image stays.
+        if record.trial.is_none()
+            && let Some(r) = record.report.as_mut()
+            && r.action == ManageAction::Update
+            && matches!(
+                r.state,
+                UpdateState::Accepted
+                    | UpdateState::Downloading
+                    | UpdateState::Verified
+                    | UpdateState::Restarting
+            )
+        {
+            r.state = UpdateState::Failed;
+            r.reason = Some("interrupted".to_string());
+        }
+        // A requested restart is complete once this start reads its record.
+        if let Some(r) = record.report.as_mut()
+            && r.action == ManageAction::Restart
+            && r.state == UpdateState::Restarting
+        {
+            r.state = UpdateState::Completed;
+        }
         if record != before {
             let _ = store.store_record(&record);
         }
@@ -412,6 +440,43 @@ impl Updater {
             return self.refusal(cmd, running, store, "expired");
         }
         match cmd.action {
+            ManageAction::Restart => {
+                if self.blocks_pump() {
+                    return self.refusal(cmd, running, store, "update_running");
+                }
+                if activity.pump_on {
+                    return self.refusal(cmd, running, store, "pump_running");
+                }
+                if activity.dose_open {
+                    return self.refusal(cmd, running, store, "dose_open");
+                }
+                if self
+                    .record
+                    .last_restart_at
+                    .is_some_and(|t| now.0.saturating_sub(t.0) < RESTART_INTERVAL_MS && now >= t)
+                {
+                    return self.refusal(cmd, running, store, "restart_too_soon");
+                }
+                self.record.report = Some(UpdateReport {
+                    command_id: Some(cmd.command_id),
+                    action: ManageAction::Restart,
+                    state: UpdateState::Restarting,
+                    target_version: Some(running.version.to_string()),
+                    target_release: Some(running.release),
+                    from_version: Some(running.version.to_string()),
+                    bytes_done: None,
+                    bytes_total: None,
+                    reason: Some("requested".to_string()),
+                    at_ms: self.now,
+                });
+                self.record.last_restart_at = Some(now);
+                self.remember(cmd.command_id);
+                // Stored before the restart: the next start reports it done.
+                if store.store_record(&self.record).is_err() {
+                    return self.refusal(cmd, running, store, "record_not_stored");
+                }
+                Decision::Restart
+            }
             ManageAction::Diagnostics => {
                 if self
                     .last_diagnostics_ms
@@ -578,6 +643,8 @@ impl Updater {
         if let Err(e) = slot.begin(manifest.size) {
             return self.end(command_id, UpdateState::Refused, store, e.0);
         }
+        // The inactive slot is being overwritten: no rollback to it any more.
+        self.record.previous = None;
         let size = manifest.size;
         self.phase = Phase::Writing {
             download,
@@ -780,7 +847,10 @@ impl Updater {
     ) -> Decision {
         let about_an_update = matches!(
             cmd.action,
-            ManageAction::Update | ManageAction::Rollback | ManageAction::CancelUpdate
+            ManageAction::Update
+                | ManageAction::Rollback
+                | ManageAction::CancelUpdate
+                | ManageAction::Restart
         );
         // A refusal while an update runs must not hide that update's report.
         if about_an_update && !self.blocks_pump() {

@@ -1933,5 +1933,17 @@
   "diag_reset_interrupt_watchdog": "сторожевой таймер прерываний",
   "diag_reset_brownout": "просадка питания",
   "diag_reset_deep_sleep": "пробуждение из сна",
-  "diag_reset_external": "кнопка сброса"
+  "diag_reset_external": "кнопка сброса",
+  "fw_restart": "Перезапустить",
+  "fw_restart_confirm": "Перезапустить этот Node сейчас? Насос остаётся выключенным; Node отказывает во время дозы и в течение двух минут после последнего перезапуска.",
+  "fw_action_restart": "перезапуск",
+  "fw_state_completed": "выполнено",
+  "fw_why_restart_too_soon": "меньше двух минут после последнего перезапуска",
+  "fw_why_update_running": "идёт другое обновление",
+  "fw_why_clock_unsynced": "часы не синхронизированы",
+  "fw_why_expired": "команда опоздала",
+  "fw_why_unsupported": "эта прошивка не поддерживает",
+  "diag_panic": "Последняя паника",
+  "diag_no_panic": "нет с запуска этой прошивки",
+  "diag_boots": "Счётчик запусков"
 }

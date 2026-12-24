@@ -76,8 +76,8 @@ Node-facing listener. Development keys were made on 2026-12-24 in `local/secrets
 |---|---|
 | A changed byte in the manifest or image is refused | Software-verified (`rhizo-firmware` tests, Hub import tests) |
 | One of the two required signatures is refused | Software-verified |
-| OpenSSL vectors verify with RustCrypto on the host and on each board | Host: verified (`tests/vectors/openssl.json`, and a real package signed with the development keys). Boards: open |
-| Time, stack and heap of the check per board | Open, needs the board. The ESP32 image logs `manifest checked in N ms ... free heap` |
+| OpenSSL vectors verify with RustCrypto on the host and on each board | Host: verified (`tests/vectors/openssl.json`, and a real package signed with the development keys). ESP32-C3: 9 packages signed by OpenSSL through `firmware-release.py` verified on board #1 (2026-12-24); the vector file itself was not run there. RP2350: open |
+| Time, stack and heap of the check per board | ESP32-C3 board #1, 2026-12-24, Ed25519 and SLH-DSA together, 9 runs: 177 to 233 ms, median 204 ms; 40,040 B of the 48 KB verify stack used, 9,112 B left (32 KB overflowed and was raised); free heap 76 to 85 KB before the check, lowest since boot 38 to 51 KB; image 1,693,568 B, 13.9 % of the slot free. Within the limits. Each algorithm alone, 20 runs, and RP2350: open |
 | Downgrade: lower epoch, lower release, missing or unknown algorithm, empty list refused; the required set only grows | Software-verified, except the signed permit, which is not built |
 | Key substitution: only the Node's own keys, by `key_id`; unknown id, same key twice, key of another algorithm refused | Software-verified. Rotation through a signed manifest: not built (rotation by a new image, documented) |
 | SLH-DSA pure with context `rhizo-edge/firmware-manifest/v1`; another context refused | Software-verified, also with an OpenSSL signature |

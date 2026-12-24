@@ -10,6 +10,15 @@
                                                build and publish in one step
     firmware-release.py show FILE              the manifest of a package
 
+Everyday work with one Node (the Hub API, default the bench at 127.0.0.1:8089):
+
+    firmware-release.py ota NODE [build options] [--release-id ID]
+                                               build, publish, update NODE and follow it
+    firmware-release.py status NODE            version, slot and the newest update
+    firmware-release.py diag NODE [--logs]     ask for diagnostics and print them
+    firmware-release.py restart NODE | rollback NODE | cancel NODE
+    firmware-release.py log-level NODE LEVEL MINUTES
+
 Build options: --board devkitm1, --notes TEXT, --experimental, --security-epoch N,
 and cargo arguments after "--". The Hub defaults to http://127.0.0.1:8089, the bench.
 
@@ -20,8 +29,9 @@ sent to the Hub or put on a Node. Firmware and packages are built on this comput
 not in a Docker image. Images and packages hold no secret: Wi-Fi and MQTT
 credentials are in the Node's NVS.
 
-The release number is the build time in minutes since 2026-01-01 UTC, so every
-build is newer than the last one and a Node accepts it (only newer releases are
+The release number is the build time in minutes since 2026-01-01 UTC, or one more
+than the last package of the board in local/firmware/, so every build is newer
+than the last one and a Node accepts it (only newer releases are
 accepted). The image learns it through RHIZO_FIRMWARE_RELEASE at build time.
 """
 import argparse
@@ -51,7 +61,16 @@ ALGORITHMS = {  # wire name -> (OpenSSL name, key file)
 # What the firmware reports and the manifest names. Only boards with a pin map build.
 BOARDS = {
     'devkitm1': {'chip': 'esp32c3', 'target': 'riscv32imc-esp-espidf', 'features': []},
+    'firebeetle2-esp32c6': {'chip': 'esp32c6', 'target': 'riscv32imac-esp-espidf', 'mcu': 'esp32c6',
+                            'features': ['--no-default-features', '--features', 'board-firebeetle2-esp32c6']},
+    'xiao-esp32c6': {'chip': 'esp32c6', 'target': 'riscv32imac-esp-espidf', 'mcu': 'esp32c6',
+                     'features': ['--no-default-features', '--features', 'board-xiao-esp32c6']},
+    'olimex-esp32c6-devkit-lipo': {'chip': 'esp32c6', 'target': 'riscv32imac-esp-espidf', 'mcu': 'esp32c6',
+                                   'features': ['--no-default-features', '--features',
+                                                'board-olimex-esp32c6-devkit-lipo']},
 }
+# What a binary is made of: the same list as rhizo-build-info's CODE_PATHS.
+CODE_PATHS = ['Cargo.toml', 'Cargo.lock', 'crates', 'firmware', 'ui', 'migrations', 'tools']
 LAYOUT_TWO_SLOT = 2
 STATE_SCHEMA = 1
 HUB_PROTOCOL = 1
@@ -125,11 +144,24 @@ def keygen(_args):
 
 
 def git_commit():
-    commit = subprocess.run(['git', 'rev-parse', '--short=12', 'HEAD'], cwd=ROOT,
-                            capture_output=True, text=True).stdout.strip()
-    dirty = subprocess.run(['git', 'status', '--porcelain', '--', 'crates', 'firmware', 'Cargo.lock'],
-                           cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    return commit + ('-dirty' if dirty else '') if commit else None
+    """The commit, and for uncommitted code `-dirty.<hash of the changes>`, so two
+    builds from different uncommitted states never look alike."""
+    git = lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True).stdout
+    commit = git('rev-parse', '--short=12', 'HEAD').decode().strip()
+    if not commit:
+        return None
+    status = git('status', '--porcelain', '--untracked-files=all', '--', *CODE_PATHS).decode()
+    if not status.strip():
+        return commit
+    digest = hashlib.sha256(git('diff', 'HEAD', '--binary', '--', *CODE_PATHS))
+    for line in sorted(status.splitlines()):
+        if line.startswith('??'):
+            path = ROOT / line[3:].strip()
+            digest.update(line.encode())
+            if path.is_file():
+                digest.update(path.read_bytes())
+    return f'{commit}-dirty.{digest.hexdigest()[:8]}'
+
 
 
 def build_version():
@@ -185,17 +217,26 @@ def build(args):
     flash = esp_flash()
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     release = int((now - EPOCH).total_seconds() // 60)
+    # Two builds in one minute: the second takes the next number.
+    built = [int(f.stem.rsplit('-r', 1)[1]) for f in OUT.glob(f'{args.board}-r*.rhzfw')
+             if f.stem.rsplit('-r', 1)[1].isdigit()]
+    release = max([release, *(r + 1 for r in built)])
     version = build_version()
     env = flash.build_env()
     env['RHIZO_FIRMWARE_RELEASE'] = str(release)
+    if board.get('mcu'):
+        env['MCU'] = board['mcu']
     env['RHIZO_BUILD_VERSION'] = version
     commit = git_commit()
     if commit:
         env['RHIZO_FIRMWARE_COMMIT'] = commit
     env['RHIZO_FIRMWARE_BUILT_AT'] = now.isoformat().replace('+00:00', 'Z')
-    features = board['features'] + (['--features', ','.join(args.features)] if args.features else [])
+    features = list(board['features'])
+    if args.features:
+        features += ['--features', ','.join(args.features)]
     print(f'building {args.board} release {release} ({version})')
-    result = subprocess.run(['cargo', 'build', '--locked', '--release', *features, *args.cargo],
+    target = ['--target', board['target']]
+    result = subprocess.run(['cargo', 'build', '--locked', '--release', *target, *features, *args.cargo],
                             cwd=flash.FIRMWARE, env=env)
     if result.returncode:
         sys.exit(result.returncode)
@@ -221,8 +262,107 @@ def build(args):
     OUT.mkdir(parents=True, exist_ok=True)
     package = OUT / f'{args.board}-r{release}.rhzfw'
     package.write_bytes(MAGIC + len(signed).to_bytes(4, 'little') + signed + image)
-    print(f'{package.relative_to(ROOT)}: {len(image)} bytes, sha256 {manifest["sha256"]}')
+    print(f'{package.relative_to(ROOT)}: {len(image)} bytes, sha256 {manifest["sha256"]}, '
+          f'commit {commit or "unknown"}')
     return package
+
+
+def api(hub, method, path, body=None, quiet=False):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(f'{hub.rstrip("/")}/api/v1{path}', data=data, method=method,
+                                     headers={'Content-Type': 'application/json',
+                                              'X-Rhizo-Client': 'firmware-release'})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as answer:
+            raw = answer.read()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as e:
+        if quiet:
+            return None
+        try:
+            error = json.loads(e.read())['error']
+            fail(f'{e.code} {error["code"]}: {error["message"]}')
+        except (ValueError, KeyError):
+            fail(f'the Hub answered {e.code}')
+    except urllib.error.URLError as e:
+        if quiet:
+            return None
+        fail(f'the Hub at {hub} cannot be reached: {e.reason}')
+    except OSError as e:  # a timeout or a dropped connection
+        if quiet:
+            return None
+        fail(f'the Hub at {hub} did not answer: {e}')
+
+
+def line(u):
+    done, total = u.get('bytes_done'), u.get('bytes_total')
+    progress = f' {100 * done // total} %' if done is not None and total else ''
+    reason = f' ({u["reason"]})' if u.get('reason') else ''
+    return f'{u["action"]} {u.get("target_version") or ""} {u["state"]}{progress}{reason}'
+
+
+def follow(hub, node, command_id, limit_s=600):
+    """Prints every change of the update until it is final."""
+    import time
+    last, started = None, time.time()
+    while time.time() - started < limit_s:
+        view = api(hub, 'GET', f'/nodes/{node}/firmware', quiet=True)
+        if view is None:
+            # The Hub restarts or is stopped: the Node goes on alone; wait.
+            if last != 'unreachable':
+                print(f'{time.strftime("%H:%M:%S")} the Hub does not answer; waiting', flush=True)
+                last = 'unreachable'
+            time.sleep(5)
+            continue
+        row = next((u for u in view['history'] if u['command_id'] == command_id), None)
+        if row:
+            text = line(row)
+            if text != last:
+                print(f'{time.strftime("%H:%M:%S")} {text}', flush=True)
+                last = text
+            if row['final']:
+                print(f'running {view["version"]} release {view["release"]} in {view["active_slot"]}')
+                return row['state']
+        time.sleep(2)
+    fail('no final state within the time limit; see the Firmware page')
+
+
+def status(hub, node):
+    v = api(hub, 'GET', f'/nodes/{node}/firmware')
+    print(f'{node}: {"online" if v["online"] else "offline"}{", experimental" if v["experimental"] else ""}')
+    print(f'  {v["version"]} release {v["release"]} commit {v["git_commit"]} built {v["built_at"]}')
+    print(f'  slot {v["active_slot"]}, update client {v["update_client"]}, on trial {v["pending_verify"]}')
+    latest = (api(hub, 'GET', f'/nodes/{node}/measurements/latest', quiet=True) or {}).get('measurements', [])
+    if latest:
+        print('  readings: ' + ', '.join(f'{m["sensor_id"]} {m["kind"]} {m["value"]:.1f} ({m["age_seconds"]:.0f} s ago)'
+                                       for m in latest))
+    for u in v['history'][:5]:
+        print(f'  {u["requested_at"]} {line(u)}')
+    usable = [r for r in v['releases'] if not r['why_not']]
+    print(f'  {len(usable)} release(s) can be installed' + (f', newest {usable[0]["release_id"]}' if usable else ''))
+
+
+def diag(hub, node, logs):
+    import time
+    before = (api(hub, 'GET', f'/nodes/{node}/diagnostics', quiet=True) or {}).get('received_at')
+    api(hub, 'POST', f'/nodes/{node}/diagnostics')
+    for _ in range(15):
+        time.sleep(1)
+        answer = api(hub, 'GET', f'/nodes/{node}/diagnostics', quiet=True)
+        if answer and answer['received_at'] != before:
+            break
+    else:
+        fail('no answer within 15 s (at most one answer a minute)')
+    d = answer['diagnostics']
+    for key in ('firmware_version', 'release', 'git_commit', 'active_slot', 'uptime_ms', 'reset_reason',
+                'last_panic', 'boot_generation', 'free_heap_bytes', 'min_free_heap_bytes', 'rssi_dbm',
+                'mqtt_connects', 'clock_synced', 'log_level', 'components', 'update'):
+        if d.get(key) not in (None, []):
+            print(f'{key}: {d[key]}')
+    print(f'log lines: {len(d.get("logs", []))}, dropped {d.get("logs_dropped", 0)}')
+    if logs:
+        for l in d.get('logs', []):
+            print(f'{l["uptime_ms"] / 1000:9.1f} {l["level"]:<5} {l["text"]}')
 
 
 def publish(path, hub):
@@ -238,6 +378,7 @@ def publish(path, hub):
     except urllib.error.URLError as e:
         fail(f'the Hub at {hub} cannot be reached: {e.reason}')
     print(f"published {reply.get('version')} release {reply.get('release')} as {reply.get('release_id')}")
+    return reply.get('release_id')
 
 
 def show(path):
@@ -268,6 +409,26 @@ def main(argv):
         if name == 'release':
             p.add_argument('--hub', default=os.environ.get('RHIZO_HUB_URL', 'http://127.0.0.1:8089'))
         p.add_argument('cargo', nargs='*')
+    p = sub.add_parser('ota')
+    p.add_argument('node')
+    p.add_argument('--release-id')
+    p.add_argument('--board', default='devkitm1')
+    p.add_argument('--notes')
+    p.add_argument('--experimental', action='store_true')
+    p.add_argument('--security-epoch', type=int, default=1)
+    p.add_argument('--features', action='append', default=[])
+    p.add_argument('cargo', nargs='*')
+    for name in ('status', 'diag', 'restart', 'rollback', 'cancel', 'log-level'):
+        p = sub.add_parser(name)
+        p.add_argument('node')
+        if name == 'diag':
+            p.add_argument('--logs', action='store_true')
+        if name == 'log-level':
+            p.add_argument('level', choices=['error', 'warn', 'info', 'debug', 'trace'])
+            p.add_argument('minutes', type=int)
+    for p in sub.choices.values():
+        if not any(a.dest == 'hub' for a in p._actions):
+            p.add_argument('--hub', default=os.environ.get('RHIZO_HUB_URL', 'http://127.0.0.1:8089'))
     p = sub.add_parser('publish')
     p.add_argument('file')
     p.add_argument('--hub', default=os.environ.get('RHIZO_HUB_URL', 'http://127.0.0.1:8089'))
@@ -284,6 +445,25 @@ def main(argv):
         publish(args.file, args.hub)
     elif args.command == 'show':
         show(args.file)
+    elif args.command == 'ota':
+        release_id = args.release_id or publish(build(args), args.hub)
+        sent = api(args.hub, 'POST', f'/nodes/{args.node}/firmware/update', {'release_id': release_id})
+        print(f'update of {args.node} to {release_id} sent')
+        if follow(args.hub, args.node, sent['command_id']) != 'confirmed':
+            sys.exit(1)
+    elif args.command == 'status':
+        status(args.hub, args.node)
+    elif args.command == 'diag':
+        diag(args.hub, args.node, args.logs)
+    elif args.command in ('restart', 'rollback', 'cancel'):
+        path = {'restart': 'restart', 'rollback': 'firmware/rollback', 'cancel': 'firmware/cancel'}[args.command]
+        sent = api(args.hub, 'POST', f'/nodes/{args.node}/{path}')
+        print(f'{args.command} of {args.node} sent')
+        if args.command != 'cancel':
+            follow(args.hub, args.node, sent['command_id'], 300)
+    elif args.command == 'log-level':
+        api(args.hub, 'POST', f'/nodes/{args.node}/log-level', {'level': args.level, 'minutes': args.minutes})
+        print(f'log level of {args.node}: {args.level} for {args.minutes} minutes')
 
 
 if __name__ == '__main__':

@@ -1933,5 +1933,17 @@
   "diag_reset_interrupt_watchdog": "Interrupt-Watchdog",
   "diag_reset_brownout": "Unterspannung",
   "diag_reset_deep_sleep": "Aufwachen aus dem Schlaf",
-  "diag_reset_external": "Reset-Taste"
+  "diag_reset_external": "Reset-Taste",
+  "fw_restart": "Neu starten",
+  "fw_restart_confirm": "Diesen Node jetzt neu starten? Die Pumpe bleibt aus; der Node lehnt während einer Dosis und innerhalb von zwei Minuten nach dem letzten Neustart ab.",
+  "fw_action_restart": "Neustart",
+  "fw_state_completed": "erledigt",
+  "fw_why_restart_too_soon": "weniger als zwei Minuten seit dem letzten Neustart",
+  "fw_why_update_running": "ein anderes Update läuft",
+  "fw_why_clock_unsynced": "Uhr nicht synchronisiert",
+  "fw_why_expired": "Befehl zu spät",
+  "fw_why_unsupported": "von dieser Firmware nicht unterstützt",
+  "diag_panic": "Letzte Panik",
+  "diag_no_panic": "keine seit dem Start dieser Firmware",
+  "diag_boots": "Gezählte Starts"
 }

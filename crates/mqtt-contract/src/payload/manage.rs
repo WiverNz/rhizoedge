@@ -25,6 +25,9 @@ pub enum ManageAction {
     Diagnostics,
     /// Change how much the Node logs, for a bounded time.
     LogLevel,
+    /// Restart now, with the pump off. Refused during a dose, an update, or
+    /// within two minutes of the last requested restart.
+    Restart,
     /// An action this Node does not know: refused as `unsupported`.
     #[serde(other)]
     Unknown,
@@ -175,6 +178,8 @@ pub enum UpdateState {
     Failed,
     /// Stopped on request. Final.
     Cancelled,
+    /// A requested restart happened. Final.
+    Completed,
     /// A state this Hub does not know.
     #[serde(other)]
     Unknown,
@@ -186,7 +191,12 @@ impl UpdateState {
     pub const fn is_final(self) -> bool {
         matches!(
             self,
-            Self::Confirmed | Self::RolledBack | Self::Refused | Self::Failed | Self::Cancelled
+            Self::Confirmed
+                | Self::RolledBack
+                | Self::Refused
+                | Self::Failed
+                | Self::Cancelled
+                | Self::Completed
         )
     }
 
@@ -204,6 +214,7 @@ impl UpdateState {
             Self::Refused => "refused",
             Self::Failed => "failed",
             Self::Cancelled => "cancelled",
+            Self::Completed => "completed",
             Self::Unknown => "unknown",
         }
     }
@@ -216,7 +227,7 @@ pub struct UpdateReport {
     /// did by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_id: Option<CommandId>,
-    /// `update` or `rollback`.
+    /// `update`, `rollback` or `restart`.
     pub action: ManageAction,
     /// Where it is.
     pub state: UpdateState,
@@ -296,6 +307,13 @@ pub struct NodeDiagnostics {
     /// Why the chip last started, for example `power_on`, `panic`, `task_watchdog`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reset_reason: Option<String>,
+    /// The message and place of the last panic, kept across the restart it
+    /// caused; at most [`MAX_LOG_TEXT`] bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_panic: Option<String>,
+    /// Stored start counter of the Node, to spot a restart loop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boot_generation: Option<u64>,
     /// Free heap now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub free_heap_bytes: Option<u32>,

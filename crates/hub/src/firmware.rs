@@ -220,7 +220,7 @@ async fn prune(db: &rhizo_storage::HubDb, board: &str) -> Result<(), Refusal> {
 
 async fn active_use(db: &rhizo_storage::HubDb, id: &str) -> Result<bool, Refusal> {
     let n: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM firmware_updates WHERE release_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','expired','unknown','publish_failed')",
+        "SELECT count(*) FROM firmware_updates WHERE release_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','expired','unknown','publish_failed')",
     )
     .bind(id)
     .fetch_one(db.pool())
@@ -459,6 +459,7 @@ pub fn is_final(state: &str) -> bool {
             | "refused"
             | "failed"
             | "cancelled"
+            | "completed"
             | "expired"
             | "unknown"
             | "publish_failed"
@@ -568,6 +569,8 @@ pub enum Request {
     Cancel,
     /// Diagnostics once.
     Diagnostics,
+    /// Restart the Node, pump off.
+    Restart,
     /// A temporary log level.
     LogLevel(LogLevelRequest),
 }
@@ -623,7 +626,7 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
     }
     settle(s.db, node, now).await?;
     let open: Option<String> = sqlx::query_scalar(
-        "SELECT command_id FROM firmware_updates WHERE node_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','expired','unknown','publish_failed') ORDER BY requested_at DESC LIMIT 1",
+        "SELECT command_id FROM firmware_updates WHERE node_id=? AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','expired','unknown','publish_failed') ORDER BY requested_at DESC LIMIT 1",
     )
     .bind(node)
     .fetch_optional(s.db.pool())
@@ -714,6 +717,14 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
             command.action = ManageAction::CancelUpdate;
         }
         Request::Diagnostics => command.action = ManageAction::Diagnostics,
+        Request::Restart => {
+            if open.is_some() {
+                return Err(refuse(409, "update_running", "an update of this Node is not finished"));
+            }
+            refuse_while_watering(s.db, node).await?;
+            command.action = ManageAction::Restart;
+            row = Some(("restart", None, None, None));
+        }
         Request::LogLevel(level) => {
             command.action = ManageAction::LogLevel;
             command.log_level = Some(*level);
@@ -842,8 +853,8 @@ pub async fn apply_status(
     let state = report.state.name();
     let done = report.state.is_final();
     sqlx::query(
-        "UPDATE firmware_updates SET state=?1, bytes_done=coalesce(?2,bytes_done), bytes_total=coalesce(?3,bytes_total), reason=?4, target_version=coalesce(target_version,?5), target_release=coalesce(target_release,?6), updated_at=?7, finished_at=CASE WHEN ?8 THEN coalesce(finished_at,?7) ELSE NULL END
-         WHERE command_id=?9 AND node_id=?10 AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','publish_failed')",
+        "UPDATE firmware_updates SET state=?1, bytes_done=CASE WHEN ?1 IN ('verified','restarting','trial','confirmed') THEN coalesce(?3,bytes_total,?2,bytes_done) ELSE coalesce(?2,bytes_done) END, bytes_total=coalesce(?3,bytes_total), reason=?4, target_version=coalesce(target_version,?5), target_release=coalesce(target_release,?6), updated_at=?7, finished_at=CASE WHEN ?8 THEN coalesce(finished_at,?7) ELSE NULL END
+         WHERE command_id=?9 AND node_id=?10 AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','publish_failed')",
     )
     .bind(state)
     .bind(report.bytes_done.map(i64::from))

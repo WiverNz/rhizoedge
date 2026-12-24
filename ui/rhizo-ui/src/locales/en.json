@@ -1933,5 +1933,17 @@
   "diag_reset_interrupt_watchdog": "interrupt watchdog",
   "diag_reset_brownout": "brownout",
   "diag_reset_deep_sleep": "wake from sleep",
-  "diag_reset_external": "reset button"
+  "diag_reset_external": "reset button",
+  "fw_restart": "Restart",
+  "fw_restart_confirm": "Restart this Node now? The pump stays off; the Node refuses during a dose and within two minutes of the last restart.",
+  "fw_action_restart": "restart",
+  "fw_state_completed": "done",
+  "fw_why_restart_too_soon": "less than two minutes since the last restart",
+  "fw_why_update_running": "another update runs",
+  "fw_why_clock_unsynced": "clock not synchronised",
+  "fw_why_expired": "command too late",
+  "fw_why_unsupported": "not supported by this firmware",
+  "diag_panic": "Last panic",
+  "diag_no_panic": "none since this firmware started",
+  "diag_boots": "Starts counted"
 }

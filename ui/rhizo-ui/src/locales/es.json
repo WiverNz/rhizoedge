@@ -1933,5 +1933,17 @@
   "diag_reset_interrupt_watchdog": "watchdog de interrupciones",
   "diag_reset_brownout": "caída de tensión",
   "diag_reset_deep_sleep": "despertar del sueño",
-  "diag_reset_external": "botón de reinicio"
+  "diag_reset_external": "botón de reinicio",
+  "fw_restart": "Reiniciar",
+  "fw_restart_confirm": "¿Reiniciar este Node ahora? La bomba sigue apagada; el Node lo rechaza durante una dosis y en los dos minutos siguientes al último reinicio.",
+  "fw_action_restart": "reinicio",
+  "fw_state_completed": "hecho",
+  "fw_why_restart_too_soon": "menos de dos minutos desde el último reinicio",
+  "fw_why_update_running": "hay otra actualización en curso",
+  "fw_why_clock_unsynced": "reloj no sincronizado",
+  "fw_why_expired": "orden demasiado tarde",
+  "fw_why_unsupported": "este firmware no lo admite",
+  "diag_panic": "Último pánico",
+  "diag_no_panic": "ninguno desde que arrancó este firmware",
+  "diag_boots": "Arranques contados"
 }

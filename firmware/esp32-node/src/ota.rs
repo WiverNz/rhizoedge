@@ -38,8 +38,10 @@ const RECORD_KEY: &str = "ota_record";
 const MAX_RECORD: usize = 2048;
 /// Bytes read per HTTP call.
 const CHUNK: usize = 4096;
-/// Stack of the thread that checks the signatures.
-const VERIFY_STACK: usize = 32 * 1024;
+/// Stack of the thread that checks the signatures. On an ESP32-C3 the check
+/// used 40 KB (32 KB overflowed while decoding the SLH-DSA signature); the
+/// thread lives only for the check. The log line after it gives the margin.
+const VERIFY_STACK: usize = 48 * 1024;
 
 /// Git commit and build time, set by `scripts/firmware-release.py`.
 pub const GIT_COMMIT: Option<&str> = option_env!("RHIZO_FIRMWARE_COMMIT");
@@ -302,6 +304,74 @@ fn filter(level: LogLevel) -> log::LevelFilter {
     }
 }
 
+/// The last panic, kept in RTC memory that a reset does not clear.
+#[repr(C)]
+struct PanicNote {
+    magic: u32,
+    len: u32,
+    text: [u8; rhizo_mqtt_contract::payload::MAX_LOG_TEXT],
+}
+
+const PANIC_MAGIC: u32 = 0x5250_4e43;
+
+#[link_section = ".rtc_noinit"]
+static mut PANIC_NOTE: core::mem::MaybeUninit<PanicNote> = core::mem::MaybeUninit::uninit();
+
+static LAST_PANIC: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Keeps the message and place of a panic for the next start, then lets the
+/// default handler print it and abort as before. Costs 168 bytes of RTC RAM.
+pub fn install_panic_hook() {
+    // Read and clear what the previous start left, before anything can panic.
+    // SAFETY: called once from `main` before any other task runs; the memory
+    // is plain bytes and is only trusted with its magic and a bounded length.
+    let note = unsafe {
+        let p = core::ptr::addr_of_mut!(PANIC_NOTE).cast::<PanicNote>();
+        let magic = core::ptr::read_volatile(core::ptr::addr_of!((*p).magic));
+        let len = core::ptr::read_volatile(core::ptr::addr_of!((*p).len)) as usize;
+        core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).magic), 0);
+        (magic == PANIC_MAGIC && len <= rhizo_mqtt_contract::payload::MAX_LOG_TEXT).then(|| {
+            let bytes = core::ptr::read_volatile(core::ptr::addr_of!((*p).text));
+            String::from_utf8_lossy(&bytes[..len]).into_owned()
+        })
+    };
+    if let Some(text) = &note {
+        log::error!("the last start ended in a panic: {text}");
+    }
+    let _ = LAST_PANIC.set(note);
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let place = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default();
+        let message = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_default();
+        let text = rhizo_firmware::diag::clean(&format!("{place} {message}"));
+        let bytes = text.as_bytes();
+        let len = bytes.len().min(rhizo_mqtt_contract::payload::MAX_LOG_TEXT);
+        // SAFETY: the panicking task is the only writer, and the abort follows.
+        unsafe {
+            let p = core::ptr::addr_of_mut!(PANIC_NOTE).cast::<PanicNote>();
+            let text_ptr = core::ptr::addr_of_mut!((*p).text).cast::<u8>();
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), text_ptr, len);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).len), len as u32);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!((*p).magic), PANIC_MAGIC);
+        }
+        previous(info);
+    }));
+}
+
+/// The panic that ended the previous start, if any.
+#[must_use]
+pub fn last_panic() -> Option<String> {
+    LAST_PANIC.get().cloned().flatten()
+}
+
 /// Why the chip started.
 #[must_use]
 pub fn reset_reason() -> &'static str {
@@ -410,7 +480,17 @@ impl Ota {
             &mut self.record,
             &mut self.slot,
         );
-        log::info!("manage {:?}: {decision:?}", cmd.action);
+        // Never the download itself: it holds the bearer token.
+        match &decision {
+            Decision::Download(d) => log::info!(
+                "manage {:?}: download {} ({} bytes) from port {}",
+                cmd.action,
+                d.release_id,
+                d.size,
+                d.port
+            ),
+            other => log::info!("manage {:?}: {other:?}", cmd.action),
+        }
         match decision {
             Decision::Download(download) => {
                 hooks.safe();
@@ -451,6 +531,7 @@ impl Ota {
         let manifest = match get_all(&format!("{base}{}", d.manifest_path), &d.token, rhizo_firmware::MAX_SIGNED_BYTES, hooks) {
             Ok(bytes) => bytes,
             Err(code) => {
+                log::warn!("update failed: manifest download: {code}");
                 self.updater.fail(code, &mut self.record, &mut self.slot);
                 hooks.status(self);
                 return false;
@@ -465,13 +546,21 @@ impl Ota {
                     .stack_size(VERIFY_STACK)
                     .spawn_scoped(scope, || {
                         let started = crate::hal::clock::monotonic_ms();
+                        // SAFETY: allocator counters and the calling task's own
+                        // stack mark; no preconditions.
+                        let heap_before = unsafe { esp_idf_sys::esp_get_free_heap_size() };
                         let result = updater.manifest(&manifest, hardware, record, slot);
+                        let elapsed = crate::hal::clock::monotonic_ms().saturating_sub(started);
+                        // SAFETY: as above.
+                        let (heap_after, heap_min, stack_left) = unsafe {
+                            (
+                                esp_idf_sys::esp_get_free_heap_size(),
+                                esp_idf_sys::esp_get_minimum_free_heap_size(),
+                                esp_idf_sys::uxTaskGetStackHighWaterMark(core::ptr::null_mut()),
+                            )
+                        };
                         log::info!(
-                            "manifest checked in {} ms: {:?}; free heap {}",
-                            crate::hal::clock::monotonic_ms().saturating_sub(started),
-                            result,
-                            // SAFETY: reads an allocator counter.
-                            unsafe { esp_idf_sys::esp_get_free_heap_size() }
+                            "manifest checked in {elapsed} ms: {result:?}; heap free {heap_before} before, {heap_after} after, lowest ever {heap_min}; verify stack {VERIFY_STACK} B, never used {stack_left} B"
                         );
                         result
                     })
@@ -479,22 +568,26 @@ impl Ota {
                     .unwrap_or(Err("verify_thread_failed"))
             })
         };
-        if verified.is_err() {
+        if let Err(code) = verified {
+            log::warn!("update refused: {code}");
             hooks.status(self);
             return false;
         }
         hooks.status(self);
         if let Err(code) = self.stream_image(&format!("{base}{}", d.image_path), &d.token, hooks) {
+            log::warn!("update stopped: image download: {code}");
+            // After a cancel the update is already over; `fail` does nothing then.
             self.updater.fail(code, &mut self.record, &mut self.slot);
             hooks.status(self);
             return false;
         }
-        let ok = self
-            .updater
-            .image_done(image(), &mut self.record, &mut self.slot)
-            .is_ok();
+        let done = self.updater.image_done(image(), &mut self.record, &mut self.slot);
+        match done {
+            Ok(()) => log::info!("image verified and selected; restarting into it"),
+            Err(code) => log::warn!("update failed: {code}"),
+        }
         hooks.status(self);
-        ok
+        done.is_ok()
     }
 
     fn stream_image(&mut self, url: &str, token: &str, hooks: &mut impl Hooks) -> Result<(), &'static str> {
@@ -511,6 +604,21 @@ impl Ota {
                 Ok(true) => hooks.status(self),
                 Ok(false) => {}
                 Err(code) => return Err(code),
+            }
+            if let Some((cmd, now)) = hooks.cancel_requested() {
+                let decision = self.updater.command(
+                    &cmd,
+                    now,
+                    crate::hal::clock::monotonic_ms(),
+                    Activity { pump_on: false, dose_open: false },
+                    image(),
+                    &mut self.record,
+                    &mut self.slot,
+                );
+                log::warn!("download: cancel_update {decision:?}");
+                if decision == Decision::Cancelled {
+                    return Err("cancelled");
+                }
             }
         }
     }
@@ -556,6 +664,8 @@ impl Ota {
             active_slot: Some(self.slot.running_slot()),
             uptime_ms: mono,
             reset_reason: Some(reset_reason().to_owned()),
+            last_panic: last_panic(),
+            boot_generation: None,
             // SAFETY: allocator counters; no preconditions.
             free_heap_bytes: Some(unsafe { esp_idf_sys::esp_get_free_heap_size() }),
             // SAFETY: as above.
@@ -582,6 +692,9 @@ pub trait Hooks {
     fn diagnostics(&mut self, ota: &mut Ota, cmd: &ManageCommand);
     /// Feed the watchdog.
     fn feed(&mut self);
+    /// A `cancel_update` that arrived during the download, with the time now;
+    /// everything else stays queued for the main loop.
+    fn cancel_requested(&mut self) -> Option<(ManageCommand, Option<UtcMillis>)>;
 }
 
 /// The running image.

@@ -623,5 +623,21 @@ pub fn unhex(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
+/// The bare host of a provisioned broker setting, which may be a host
+/// (`192.168.1.5`) or a full URL (`mqtt://192.168.1.5:1883`). The download
+/// comes from the same host on the Hub's Node-facing port, so the scheme, the
+/// broker port and any path are dropped. IPv6 literals keep their brackets.
+#[must_use]
+pub fn broker_host(setting: &str) -> &str {
+    let rest = setting.trim();
+    let rest = rest.split_once("://").map_or(rest, |(_, r)| r);
+    let rest = rest.split(['/', '?']).next().unwrap_or_default();
+    let rest = rest.rsplit_once('@').map_or(rest, |(_, r)| r);
+    if rest.starts_with('[') {
+        return rest.find(']').map_or(rest, |end| &rest[..=end]);
+    }
+    rest.split(':').next().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests;

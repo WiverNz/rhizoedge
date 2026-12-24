@@ -159,7 +159,11 @@ async fn start() -> Result<(), String> {
             let listener = tokio::net::TcpListener::bind(bind)
                 .await
                 .map_err(|e| e.to_string())?;
-            axum::serve(listener, rhizo_hub::ingest::router(i))
+            axum::serve(
+                listener,
+                rhizo_hub::ingest::router(i)
+                    .into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
                 .with_graceful_shutdown(async move {
                     while shutdown.changed().await.is_ok() {
                         if *shutdown.borrow() {

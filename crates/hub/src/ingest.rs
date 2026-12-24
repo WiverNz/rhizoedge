@@ -124,6 +124,25 @@ fn token(
     hex(&hmac(key, message.as_bytes()))
 }
 
+/// Loopback, private (RFC 1918, RFC 4193), link-local and CGNAT addresses.
+#[must_use]
+pub fn local_network(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || (v4.octets()[0] == 100 && (v4.octets()[1] & 0xc0) == 64)
+        }
+        std::net::IpAddr::V6(v6) => {
+            v6.is_loopback()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
+                || v6.to_ipv4_mapped().is_some_and(|v4| local_network(v4.into()))
+        }
+    }
+}
+
 /// Compares two tokens in constant time.
 #[must_use]
 pub fn same_token(a: &str, b: &str) -> bool {
@@ -211,8 +230,19 @@ impl Ingest {
 async fn get_firmware(
     State(ingest): State<Arc<Ingest>>,
     Path((release_id, part)): Path<(String, String)>,
-    headers: HeaderMap,
+    parts: axum::http::request::Parts,
 ) -> Response {
+    // Plain HTTP for the prototype (M14-011): firmware goes only to the
+    // trusted local network, never to a public address.
+    if let Some(peer) = parts
+        .extensions
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        && !local_network(peer.0.ip())
+    {
+        tracing::warn!(peer = %peer.0, "firmware download from outside the local network refused");
+        return (StatusCode::FORBIDDEN, "local_network_only").into_response();
+    }
+    let headers = parts.headers;
     let token = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())

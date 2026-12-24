@@ -6,12 +6,12 @@
     "ru": "ESP32-C3 плата №2 · первое обновление прошивки по Wi-Fi"
   },
   "verification": {
-    "en": "Nothing done yet · software verified only, not on this board",
-    "ru": "Ещё ничего не сделано · проверено только программно, не на этой плате"
+    "en": "Board #2: nothing done yet · the same workflow verified on board #1 on 2026-12-24 (7 updates, rollbacks, cancel, restart)",
+    "ru": "Плата №2: ещё ничего не сделано · тот же процесс проверен на плате №1 24.12.2026 (7 обновлений, откаты, отмена, перезапуск)"
   },
   "description": {
-    "en": "Permanent guide for the first physical over-the-air update (M13-025, M13-027). Board #2 is used alone, with nothing on its pins. The canonical bench state with board #1 is not changed and board #1 is not touched. After one USB flash and provisioning the board runs from its own USB supply and is updated, checked and rolled back through the Hub only.",
-    "ru": "Постоянное руководство для первого физического обновления по воздуху (M13-025, M13-027). Плата №2 используется отдельно, к её выводам ничего не подключено. Каноническое состояние стенда с платой №1 не меняется, плату №1 не трогать. После одной прошивки по USB и настройки плата работает от своего USB-питания и обновляется, проверяется и откатывается только через Hub."
+    "en": "Permanent guide for the first physical over-the-air update (M13-025, M13-027). Board #2 is used alone, with nothing on its pins. The canonical bench state with board #1 is not changed and board #1 is not touched. After one USB flash and provisioning the board runs from its own USB supply and is updated, checked and rolled back through the Hub only. The workflow was verified on board #1 on 2026-12-24: docs/operations/firmware-updates.md, section 'Results on board #1'.",
+    "ru": "Постоянное руководство для первого физического обновления по воздуху (M13-025, M13-027). Плата №2 используется отдельно, к её выводам ничего не подключено. Каноническое состояние стенда с платой №1 не меняется, плату №1 не трогать. После одной прошивки по USB и настройки плата работает от своего USB-питания и обновляется, проверяется и откатывается только через Hub. Процесс проверен на плате №1 24.12.2026: docs/operations/firmware-updates.md, раздел «Results on board #1»."
   },
   "power": "on",
   "devices": [
@@ -263,16 +263,16 @@
       },
       "power": "on",
       "instruction": {
-        "en": "On the PC: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. One command builds, checks the slot size, signs with both offline keys and imports into the Hub (http://127.0.0.1:8089). The Hub's download listener must be reachable from the network on port 8091 (bench Compose file of this change), like the broker on 1883.",
-        "ru": "На ПК: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. Одна команда собирает, проверяет размер слота, подписывает обоими офлайн-ключами и импортирует в Hub (http://127.0.0.1:8089). Приёмник загрузок Hub должен быть доступен из сети на порту 8091 (файл Compose стенда из этого изменения), как брокер на 1883."
+        "en": "On the PC: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. One command builds, checks the slot size, signs with both offline keys and imports into the Hub (http://127.0.0.1:8089). The Node downloads from port 8091 of this computer: on Windows the port proxy and firewall rule must exist once (elevated: `pwsh -File scripts/ota-lan-port.ps1 -Address <LAN address>`, done on the bench computer on 2026-12-24). Shortcut for steps 6 and 7 together: `python scripts/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`.",
+        "ru": "На ПК: `python scripts/firmware-release.py release --experimental --notes \"OTA test 1\"`. Одна команда собирает, проверяет размер слота, подписывает обоими офлайн-ключами и импортирует в Hub (http://127.0.0.1:8089). Узел скачивает с порта 8091 этого компьютера: в Windows один раз нужны проброс порта и правило брандмауэра (с правами администратора: `pwsh -File scripts/ota-lan-port.ps1 -Address <LAN-адрес>`, на компьютере стенда сделано 24.12.2026). Шаги 6 и 7 одной командой: `python scripts/firmware-release.py ota node-lab-01 --experimental --notes \"OTA test 1\"`."
       },
       "expected": {
         "en": "'published ... release N'. The release appears in Firmware → Firmware registry, marked experimental, with a higher release number than node-lab-01 runs.",
         "ru": "'published ... release N'. Версия появляется в Прошивка → Реестр прошивок, отмечена экспериментальной, с номером выше, чем у node-lab-01."
       },
       "stop": {
-        "en": "'slot ... less than 5 % free': do not publish; report it.",
-        "ru": "'less than 5 % free': не публиковать, сообщить."
+        "en": "'slot ... less than 5 % free': do not publish; report it. 'release_exists': update this repository; the script takes the next number.",
+        "ru": "«slot ... less than 5 % free»: не публиковать, сообщить. «release_exists»: обновить репозиторий, скрипт берёт следующий номер."
       },
       "leads": [],
       "completed": false,
@@ -289,12 +289,12 @@
         "ru": "Прошивка → карточка node-lab-01: выберите новую версию, 'Начать обновление', подтвердите. Следите за ходом."
       },
       "expected": {
-        "en": "accepted → downloading 0-100 % → verified → restarting → on trial → confirmed, within about 2 minutes. History: update confirmed.",
-        "ru": "принято → загружается 0-100 % → проверено → перезапуск → на проверке → подтверждено, примерно за 2 минуты. История: обновление подтверждено."
+        "en": "accepted → downloading 0-100 % → verified → restarting → on trial → confirmed, within about a minute (board #1: 10 to 17 s download, confirmed 10 to 26 s after the restart). History: update confirmed.",
+        "ru": "принято → загрузка 0-100 % → проверено → перезапуск → на испытании → подтверждено, примерно за минуту (плата №1: загрузка 10-17 с, подтверждение через 10-26 с после перезапуска). История: обновление подтверждено."
       },
       "stop": {
-        "en": "Refused or failed: read the reason in the card; the old firmware keeps running. Nothing after 10 minutes: step 10.",
-        "ru": "Отклонено или ошибка: причина в карточке; старая прошивка продолжает работать. Ничего за 10 минут: шаг 10."
+        "en": "Refused or failed: read the reason in the card; the old firmware keeps running. 'hub_unreachable': port 8091 is not reachable from the network (step 6). Nothing after 10 minutes: step 10.",
+        "ru": "Отказ или ошибка: причина в карточке, старая прошивка продолжает работать. «hub_unreachable»: порт 8091 недоступен из сети (шаг 6). Ничего через 10 минут: шаг 10."
       },
       "leads": [],
       "completed": false,
@@ -307,12 +307,12 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Node page of node-lab-01: version and release are the new ones, active slot ota_1, 'New image on trial: no'. Request diagnostics, set the log level to debug for 15 minutes, request again a minute later.",
-        "ru": "Страница node-lab-01: новые версия и релиз, активный слот ota_1, 'Новый образ на проверке: нет'. Запросите диагностику, задайте уровень журнала debug на 15 минут, через минуту запросите снова."
+        "en": "Node page of node-lab-01: version and release are the new ones, active slot ota_1, 'New image on trial: no'. Request diagnostics, set the log level to debug for 15 minutes, request again a minute later. Or: `python scripts/firmware-release.py diag node-lab-01 --logs`.",
+        "ru": "Страница узла node-lab-01: версия и релиз новые, активный слот ota_1, «Новый образ на испытании: нет». Запросить диагностику, включить уровень журнала debug на 15 минут, через минуту запросить снова. Или: `python scripts/firmware-release.py diag node-lab-01 --logs`."
       },
       "expected": {
-        "en": "Reset reason 'software restart'. The log has the line 'manifest checked in N ms ... free heap'. Write N and the free heap into M13-025 (verification time and memory on the board). Debug lines appear; after 15 minutes the level returns to info by itself.",
-        "ru": "Причина сброса 'программный перезапуск'. В журнале строка 'manifest checked in N ms ... free heap'. Запишите N и свободную кучу в M13-025 (время проверки и память на плате). Появляются строки debug; через 15 минут уровень сам возвращается к info."
+        "en": "Reset reason 'software restart'. Debug lines appear; after 15 minutes the level returns to info by itself. The verification time was measured on board #1 (177 to 233 ms); the line 'manifest checked in N ms' belongs to the old image and is not in the new image's log.",
+        "ru": "Причина сброса «программный перезапуск». Появляются строки debug; через 15 минут уровень сам возвращается к info. Время проверки измерено на плате №1 (177-233 мс); строка «manifest checked in N ms» пишется старым образом и в журнале нового образа её нет."
       },
       "stop": {
         "en": "Any password or token in a log line: stop and report it at once.",
@@ -329,8 +329,8 @@
       },
       "power": "on",
       "instruction": {
-        "en": "a) Requested: press 'Roll back', confirm. b) Power loss during the trial: publish one more release (step 6), start the update and pull the charger cable as soon as the progress shows 'restarting'; plug it back after 5 seconds. If it already showed 'confirmed', repeat b) with a new release.",
-        "ru": "a) По запросу: 'Откатить', подтвердить. б) Потеря питания на проверке: опубликуйте ещё одну версию (шаг 6), запустите обновление и выньте кабель зарядки, как только появится 'перезапуск'; через 5 секунд вставьте обратно. Если уже было 'подтверждено', повторите б) с новой версией."
+        "en": "a) Requested: press 'Roll back', confirm. b) Power loss during the trial: publish one more release (step 6), start the update and pull the charger cable as soon as the progress shows 'restarting'; plug it back after 5 seconds. The trial can end after 10 s: be quick. If it already showed 'confirmed', repeat b) with a new release.",
+        "ru": "а) По запросу: нажать «Откатить», подтвердить. б) Потеря питания на испытании: опубликовать ещё один релиз (шаг 6), начать обновление и выдернуть кабель зарядки, как только прогресс покажет «перезапуск»; вставить обратно через 5 секунд. Испытание может закончиться уже через 10 с: действовать быстро. Если уже показано «подтверждено», повторить б) с новым релизом."
       },
       "expected": {
         "en": "a) The Node restarts into ota_0 with the previous version; history 'rolled back · requested'. b) The bootloader returns to the previous image; history 'rolled back · new image did not start'. In both cases the Node is online again and its settings are unchanged.",
@@ -396,5 +396,5 @@
   "requiredNets": [],
   "reviewRequired": true,
   "createdAt": "2026-12-24T01:25:07.000Z",
-  "updatedAt": "2026-12-24T01:25:07.000Z"
+  "updatedAt": "2026-12-24T08:38:39.000Z"
 }

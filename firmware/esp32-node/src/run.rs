@@ -103,7 +103,7 @@ fn updating<N: NvsStore, P: Pump>(context: &Context<'_, N, P>) -> bool {
 fn restart_now<N: NvsStore, P: Pump>(context: &mut Context<'_, N, P>) -> ! {
     context.pump.off();
     context.lights.all_off();
-    log::warn!("restarting for a firmware update or rollback");
+    log::warn!("restarting on request or for an update: pump and lights off");
     FreeRtos::delay_ms(500);
     // SAFETY: the pump is off and every record is stored.
     unsafe { esp_idf_sys::esp_restart() }
@@ -148,6 +148,14 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
         if let Some(fw) = status.firmware.as_mut() {
             ota.fill(fw);
         }
+        // The update client is out of the context while it runs, so
+        // `status_for` cannot see it: without this the Hub refused the next
+        // command as unsupported (found on board #1, 2026-12-24).
+        if let Some(commands) = status.commands.as_mut() {
+            if !commands.iter().any(|c| c == "manage") {
+                commands.push("manage".to_owned());
+            }
+        }
         status.update = ota.report().map(Box::new);
         let envelope = envelope_for(self.context, self.clock, MessageKind::NodeStatus, now_mono, status);
         publish(self.session.client(), &Topic::Status(self.context.node_id.clone()), &envelope);
@@ -156,6 +164,7 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
     fn diagnostics(&mut self, ota: &mut crate::ota::Ota, cmd: &rhizo_mqtt_contract::payload::ManageCommand) {
         let now_mono = monotonic_ms();
         let mut data = ota.diagnostics(cmd, self.clock.is_synced(now_mono), crate::net::wifi::rssi_dbm());
+        data.boot_generation = Some(self.context.identity.boot_generation);
         data.components = self
             .context
             .soil
@@ -175,6 +184,30 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
 
     fn feed(&mut self) {
         (self.feed)();
+    }
+
+    fn cancel_requested(
+        &mut self,
+    ) -> Option<(rhizo_mqtt_contract::payload::ManageCommand, Option<UtcMillis>)> {
+        use rhizo_mqtt_contract::payload::{ManageAction, ManageCommand};
+        let mut found = None;
+        let mut keep = Vec::new();
+        for event in self.session.drain() {
+            if found.is_none() {
+                if let Inbound::Message { topic: Some(Topic::CommandManage(_)), payload } = &event {
+                    if let Ok(e) = Envelope::<ManageCommand>::from_json(payload) {
+                        if e.data.action == ManageAction::CancelUpdate {
+                            found = Some(e.data);
+                            continue;
+                        }
+                    }
+                }
+            }
+            keep.push(event);
+        }
+        self.session.requeue(keep);
+        let now_mono = monotonic_ms();
+        found.map(|c| (c, self.clock.now_ms_at(now_mono).map(UtcMillis)))
     }
 }
 
@@ -207,7 +240,14 @@ fn manage<N: NvsStore, P: Pump>(
     let now = clock.now_ms_at(now_mono).map(UtcMillis);
     let restart = {
         let mut hooks = Hooks { context: &mut *context, session, clock, cycle, feed };
-        ota.command(&envelope.data, now, activity, &host, &hardware, &mut hooks)
+        ota.command(
+            &envelope.data,
+            now,
+            activity,
+            rhizo_firmware::broker_host(&host),
+            &hardware,
+            &mut hooks,
+        )
     };
     *context.ota = Some(ota);
     if restart {

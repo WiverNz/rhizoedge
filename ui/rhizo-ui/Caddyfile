@@ -122,7 +122,7 @@
 		method POST PUT DELETE
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/(firmware(/[A-Za-z0-9_.-]+)?|nodes/[a-z0-9-]+/(firmware/(update|rollback|cancel)|diagnostics|log-level|experimental))$
+		path_regexp ^/api/v1/(firmware(/[A-Za-z0-9_.-]+)?|nodes/[a-z0-9-]+/(firmware/(update|rollback|cancel)|diagnostics|log-level|experimental|restart))$
 	}
 	# A picture is checked, scaled and stripped of its metadata by the Hub.
 	@picture path /api/v1/photos /api/v1/photos/*/image

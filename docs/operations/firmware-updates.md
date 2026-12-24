@@ -11,12 +11,35 @@ First physical test: the Bench Wiring walkthrough
 | Part | State |
 |---|---|
 | Signed manifest, both signatures, install rules (`crates/firmware`) | Implemented and software-verified, including OpenSSL test vectors |
-| Update state machine, rollback, self-test (`rhizo_firmware::update`) | Implemented and software-verified, host tests and simulator |
-| Hub registry, update commands, download listener, history, diagnostics | Implemented and software-verified |
-| Admin UI: registry, update, progress, rollback, history, diagnostics | Implemented, builds; not yet used in a browser against a real Node |
-| ESP32-C3 adapter (`firmware/esp32-node/src/ota.rs`) | Compiled, 14.3 % of a slot free. **Not run on a board** |
-| ESP32-C6, ESP32-S3 | Same adapter; not built with it, size not measured |
+| Update state machine, rollback, self-test (`rhizo_firmware::update`) | Implemented, software-verified, and **verified on ESP32-C3 board #1** |
+| Hub registry, update and restart commands, download listener, history, diagnostics | Implemented, software-verified, used with board #1 |
+| Admin UI: registry, update, progress, rollback, restart, history, diagnostics | Implemented, builds; the board tests used the same API through the script, not the browser |
+| ESP32-C3 adapter (`firmware/esp32-node/src/ota.rs`) | **Verified on board #1**: [results](#results-on-board-1-2026-12-24). 13.9 % of a slot free |
+| ESP32-C6 | Builds with the update client and is signed: 1,763,360 bytes, 10.3 % of a slot free (release 514596). No C6 board yet: not run |
+| ESP32-S3 | Two-slot layout (`partitions-8mb.csv`) and the generic adapter are ready; not built, the Xtensa toolchain is open (M13-046) |
 | RP2350 | Deferred to M13-028; the shared logic is ready for a second `FirmwareSlot` |
+
+## Every day
+
+```bash
+python scripts/firmware-release.py ota NODE --experimental --notes "what changed"
+python scripts/firmware-release.py status NODE        # version, slot, readings, history
+python scripts/firmware-release.py diag NODE --logs   # diagnostics and the last 40 log lines
+python scripts/firmware-release.py log-level NODE debug 30
+python scripts/firmware-release.py restart NODE
+python scripts/firmware-release.py rollback NODE
+python scripts/firmware-release.py cancel NODE
+```
+
+`ota` builds, checks the size, signs, publishes, sends the update and follows it
+to its end (about a minute: 10 to 20 s download, restart, self-test). It waits
+when the Hub does not answer. `ota NODE --release-id ID` installs a published
+release again without building. `--hub` or `RHIZO_HUB_URL` choose another Hub
+than `http://127.0.0.1:8089`.
+
+A build from a working tree with changes gets the commit
+`<commit>-dirty.<hash of the changes>`, so two different dirty builds can be told
+apart in `status` and the diagnostics.
 
 ## Keys
 
@@ -55,8 +78,9 @@ python scripts/firmware-release.py release --experimental --notes "what changed"
 - `build` does everything except the import and leaves the package in
   `local/firmware/<board>-r<release>.rhzfw` (ignored by Git). `publish FILE` imports
   one; `show FILE` prints its manifest and checks the image hash.
-- The release number is the build time in minutes since 2026-01-01, so every build
-  is newer than the last and a Node accepts it. A Node refuses a release that is
+- The release number is the build time in minutes since 2026-01-01, or one more
+  than the board's last package in `local/firmware/` when two builds fall in one
+  minute, so every build is newer than the last and a Node accepts it. A Node refuses a release that is
   not newer than the one it runs.
 - The firmware is built on this computer (`D:\rzt-fw`), not in a Docker image.
   The Hub keeps at most six releases per board, plus any that a Node runs or an
@@ -75,8 +99,17 @@ To check a package against the keys an image trusts:
   own broker on that port.
 - Each download needs the bearer token of its update command: bound to the Node,
   the release and the command, valid 15 minutes, made with the Hub's own key.
-- Plain HTTP on the trusted bench network only (M14-011). The signatures, which
-  every Node checks itself, decide what is installed; the channel does not.
+- Plain HTTP on the trusted bench network only; TLS follows with M14-011. The
+  signatures, which every Node checks itself, decide what is installed; the
+  channel does not.
+- The listener serves firmware only to loopback and private addresses (RFC 1918,
+  link-local, 100.64/10, fc00::/7); anything else gets 403 `local_network_only`.
+  A token is valid for one Node, one release and one command, and ends with the
+  command (15 minutes); a token for another release or Node gets 401.
+- On Windows the Node reaches the WSL2 Hub through a port proxy and a firewall rule
+  for the local subnet only, like the broker on 1883. Once, in an elevated shell:
+  `pwsh -File scripts/ota-lan-port.ps1 -Address <the computer's LAN address>`
+  (`-Remove` undoes it). Without it every download ends in `hub_unreachable`.
 - Schema: the tables `firmware_releases`, `firmware_images`, `firmware_updates`,
   `node_diagnostics` and `node_roles` are in `migrations/hub/0001_initial.sql`.
   Bring an existing bench database in line with `scripts/addobjects.py`
@@ -94,8 +127,11 @@ To check a package against the keys an image trusts:
 4. **Start update**. Progress: *sent → accepted → downloading % → verified →
    restarting → on trial → confirmed*. *Cancel download* works until the new slot
    is selected.
-5. **Roll back** returns to the image the Node confirmed before, once.
-6. The history lists every update and rollback with its reason.
+5. **Roll back** returns to the image the Node confirmed before, once. It is
+   refused (`no_previous_image`) when a later download overwrote that slot.
+6. **Restart** restarts the Node with pump and lights off. Refused while a dose
+   or an update runs, and within 2 minutes of the last restart.
+7. The history lists every update, rollback and restart with its reason.
 
 The Node page has the same card and **Remote diagnostics**: request an answer
 (at most once a minute), and set a log level for 1 to 120 minutes.
@@ -115,8 +151,17 @@ The Node page has the same card and **Remote diagnostics**: request an answer
   readable, the broker is connected and the Hub sent the time. A missing or broken
   sensor does not fail it. Five minutes without that, or any restart before it, and
   the bootloader starts the previous image.
+- A reset, crash or power cut during the download leaves the running image; the
+  next start reports `failed (interrupted)`.
 - Identity, Wi-Fi, MQTT credentials, Components, calibration, limits, the daily
-  record and command ids are in NVS, which an update does not touch.
+  record and command ids are in NVS, which an update does not touch. The stored
+  state is JSON with defaults for missing fields and no refusal of unknown ones,
+  so an older image reads what a newer one wrote, and the reverse; checked on
+  board #1 across 7 updates and 3 rollbacks. Each manifest names its state format
+  (`state_schema`, 1 today): a Node refuses a release with an older format than
+  its own (`state_schema_older`). A change that an older image could not read needs
+  a new format number and an image that keeps the old format until it is
+  confirmed.
 
 ## Remote diagnostics
 
@@ -125,7 +170,38 @@ reset reason, free and lowest heap, Wi-Fi signal, broker connections, clock
 state, log level, Components with errors, the newest update with its reason and
 up to 40 recent log lines of at most 160 bytes. A line that may name a credential
 is replaced on the Node and again at the Hub. Only the newest answer per Node is
-stored. Logs stay in RAM on the Node; nothing is written to flash.
+stored. Logs stay in RAM on the Node; nothing is written to flash. When the ring
+is full, routine lines go before warnings and errors. A panic message survives
+the restart in RTC memory and appears once as `last_panic`; a CPU fault (Guru
+Meditation) shows only as reset reason `panic`.
+
+## Results on board #1, 2026-12-24
+
+ESP32-C3 rev 1.1, profile `devkitm1`, soil sensor connected, pump disconnected,
+powered from the computer's USB port. Release 514560 was flashed over USB once
+(stored settings unchanged); everything after it went over Wi-Fi.
+
+| Test | Result |
+|---|---|
+| Consecutive updates | 7 confirmed (514563 to 514592), alternating `ota_0` and `ota_1`; download 10 to 17 s for 1.69 MB, confirmed 10 to 26 s after the restart |
+| Signature check | 177 to 233 ms; 40 KB of the 48 KB thread stack used (9,112 B never used); lowest free heap during an update 38 to 50 KB; at rest 161 KB free, lowest 152 KB |
+| Requested rollback | Back to the previous image, which ran its own self-test with the pump disabled, then confirmed |
+| Self-test fails (broker stopped during the trial) | Rolled back after 304 s; `rolled_back (trial_timeout)` once the broker returned |
+| Reset during the trial | `rolled_back (new_image_did_not_start)` 20 s later |
+| Reset during the download | `failed (interrupted)`; the next rollback was refused with `no_previous_image` |
+| Cancel at 25 % | `cancelled` within about 1 s; the next update was confirmed |
+| Hub stopped or frozen during the download | The download still finished: the Windows port proxy had buffered the whole image. The self-test waited for the Hub's time and confirmed 51 s after the restart |
+| Broker stopped 90 s, Hub stopped 90 s, outside an update | Reconnected by itself, no restart, readings resumed |
+| Remote restart | Completed in 10 to 14 s; a second one within 2 minutes refused |
+| Soil sensor | Reported after every update, rollback and restart |
+| Not tested | A Wi-Fi outage (the access point has to go off), a panic note, the pump output during an update (pump disconnected), a power supply other than USB, board #2 |
+
+Found on the board and fixed: the download address was built from the full broker
+URL; the 32 KB check stack overflowed; a reset during the download left the
+Hub at `accepted`; a status sent during an update lacked `manage`, so the Hub
+refused the next command; a confirmed update showed the last progress
+percentage; two builds in one minute got the same release number; the update
+token was printed on the serial console.
 
 ## Recovery
 

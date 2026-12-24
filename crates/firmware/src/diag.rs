@@ -34,10 +34,19 @@ pub struct LogRing {
 }
 
 impl LogRing {
-    /// Adds a line, dropping the oldest when full.
+    /// Adds a line. When full, the oldest info, debug or trace line goes
+    /// first, so warnings and errors outlive start-up chatter.
     pub fn push(&mut self, uptime_ms: u64, level: LogLevel, text: &str) {
         if self.lines.len() >= MAX_LOG_LINES {
-            self.lines.pop_front();
+            let routine = self.lines.iter().position(|l| l.level >= LogLevel::Info);
+            match routine {
+                Some(i) => {
+                    self.lines.remove(i);
+                }
+                None => {
+                    self.lines.pop_front();
+                }
+            }
             self.dropped = self.dropped.saturating_add(1);
         }
         self.lines.push_back(LogLine {
@@ -134,6 +143,18 @@ mod tests {
         assert_eq!((lines.len(), dropped), (MAX_LOG_LINES, 5));
         assert_eq!(lines[0].uptime_ms, 5);
         assert_eq!(ring.take().1, 0);
+    }
+
+    #[test]
+    fn warnings_outlive_routine_lines() {
+        let mut ring = LogRing::default();
+        ring.push(0, LogLevel::Warn, "download failed");
+        for i in 1..(MAX_LOG_LINES as u64 * 2) {
+            ring.push(i, LogLevel::Info, "chatter");
+        }
+        let (lines, _) = ring.take();
+        assert_eq!(lines[0].text, "download failed");
+        assert_eq!(lines.len(), MAX_LOG_LINES);
     }
 
     #[test]

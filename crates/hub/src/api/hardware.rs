@@ -885,7 +885,7 @@ pub async fn hub_status(State(state): State<ApiState>) -> Response {
         }
     }
     let running_updates: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM firmware_updates WHERE state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','expired','unknown','publish_failed')",
+        "SELECT count(*) FROM firmware_updates WHERE state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','expired','unknown','publish_failed')",
     )
     .fetch_one(state.db.pool())
     .await

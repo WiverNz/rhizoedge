@@ -43,6 +43,7 @@ fn main() {
     esp_idf_svc::sys::link_patches();
     // The console as before, plus the newest lines for remote diagnostics.
     ota::install_logger();
+    ota::install_panic_hook();
 
     // ---------------------------------------------------------------- STEP 1
     // The pump, de-energised, before anything that can fail or block.

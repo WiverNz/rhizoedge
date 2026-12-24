@@ -264,6 +264,8 @@ async fn the_nodes_report_moves_the_update_to_its_end_and_a_final_state_stays() 
     .unwrap();
     let v = node_view(&h.api.db, "node-02", now()).await.unwrap();
     assert_eq!(v["history"][0]["state"], "confirmed");
+    // Progress reports that were lost do not leave a confirmed image half done.
+    assert_eq!(v["history"][0]["bytes_done"], 50_000);
     assert_eq!(v["current"], Value::Null);
     // A report about a command this Hub never sent changes nothing.
     let mut stranger = report(UpdateState::Failed, None);
@@ -621,4 +623,42 @@ async fn a_simulated_node_downloads_installs_and_confirms_through_the_hub() {
     let v = node_view(&h.api.db, "node-02", now()).await.unwrap();
     assert_eq!(v["history"][0]["state"], "confirmed", "{v}");
     let _ = std::fs::remove_file(file);
+}
+
+#[test]
+fn downloads_are_served_to_the_local_network_only() {
+    use crate::ingest::local_network;
+    for ok in ["127.0.0.1", "192.168.178.40", "10.1.2.3", "172.18.0.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.2"] {
+        assert!(local_network(ok.parse().unwrap()), "{ok}");
+    }
+    for no in ["8.8.8.8", "2001:db8::1", "::ffff:1.1.1.1", "100.128.0.1"] {
+        assert!(!local_network(no.parse().unwrap()), "{no}");
+    }
+}
+
+#[tokio::test]
+async fn a_restart_is_recorded_and_completed_by_the_nodes_report() {
+    let h = hub().await;
+    node(&h.api, "node-02", true, 5).await;
+    h.send("node-02", Request::Restart).await.unwrap();
+    let c = h.commands();
+    assert_eq!(c[0].action, ManageAction::Restart);
+    let mut done = UpdateReport {
+        command_id: Some(c[0].command_id),
+        action: ManageAction::Restart,
+        state: UpdateState::Completed,
+        target_version: None,
+        target_release: None,
+        from_version: None,
+        bytes_done: None,
+        bytes_total: None,
+        reason: Some("requested".into()),
+        at_ms: None,
+    };
+    apply_status(&h.api.db, "node-02", &done, now()).await.unwrap();
+    let v = node_view(&h.api.db, "node-02", now()).await.unwrap();
+    assert_eq!((v["history"][0]["action"].clone(), v["history"][0]["state"].clone()), (json!("restart"), json!("completed")));
+    done.state = UpdateState::Failed;
+    apply_status(&h.api.db, "node-02", &done, now()).await.unwrap();
+    assert_eq!(node_view(&h.api.db, "node-02", now()).await.unwrap()["history"][0]["state"], "completed");
 }

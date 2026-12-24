@@ -135,6 +135,17 @@ pub async fn request_diagnostics(
     send(&state, &headers, &id, Request::Diagnostics).await
 }
 
+/// `POST /nodes/{id}/restart`: restart with the pump off. The Node refuses it
+/// during a dose or an update and within two minutes of the last one, and
+/// reports it done after the restart.
+pub async fn restart(
+    State(state): State<ApiState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    send(&state, &headers, &id, Request::Restart).await
+}
+
 /// `GET /nodes/{id}/diagnostics`.
 pub async fn diagnostics(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     answer(firmware::diagnostics(&state.db, &id).await, StatusCode::OK)

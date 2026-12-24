@@ -85,7 +85,7 @@ pub struct NodeFirmware {
 
 fn tone(state: &str) -> &'static str {
     match state {
-        "confirmed" => "check",
+        "confirmed" | "completed" => "check",
         "rolled_back" | "cancelled" | "expired" => "warn",
         "refused" | "failed" | "unknown" | "publish_failed" => "bad",
         _ => "unknown",
@@ -305,6 +305,8 @@ pub fn NodeUpdate(id: String, ctx: Ctx) -> impl IntoView {
                         {t("fw_start")}</button>
                     <button disabled=!(n.online && n.rollback_possible && n.current.is_none())
                         on:click=move |_| act("firmware/rollback", None, Some("fw_rollback_confirm"))>{t("fw_rollback")}</button>
+                    <button disabled=!(n.online && n.current.is_none())
+                        on:click=move |_| act("restart", None, Some("fw_restart_confirm"))>{t("fw_restart")}</button>
                 </p>
                 <p class="muted"><small>{t("fw_safety_note")}</small></p>
                 {(!n.history.is_empty()).then(|| view! {
@@ -349,6 +351,10 @@ pub struct Diag {
     pub active_slot: Option<String>,
     pub uptime_ms: f64,
     pub reset_reason: Option<String>,
+    #[serde(default)]
+    pub last_panic: Option<String>,
+    #[serde(default)]
+    pub boot_generation: Option<i64>,
     pub free_heap_bytes: Option<f64>,
     pub min_free_heap_bytes: Option<f64>,
     pub rssi_dbm: Option<i64>,
@@ -403,6 +409,8 @@ pub fn Diagnostics(id: String, ctx: Ctx) -> impl IntoView {
                     ("h_active_slot", or_missing(d.active_slot.as_deref().map(bounded)).into_any()),
                     ("diag_uptime", uptime.into_any()),
                     ("diag_reset", or_missing(d.reset_reason.as_deref().map(|r| coded("diag_reset", r))).into_any()),
+                    ("diag_panic", d.last_panic.as_deref().map_or_else(|| t("diag_no_panic").to_owned(), bounded).into_any()),
+                    ("diag_boots", or_missing(d.boot_generation.map(|n| n.to_string())).into_any()),
                     ("diag_heap", format!("{} / {}", d.free_heap_bytes.map(bytes).unwrap_or_default(), d.min_free_heap_bytes.map(bytes).unwrap_or_default()).into_any()),
                     ("diag_rssi", or_missing(d.rssi_dbm.map(|r| format!("{r} dBm"))).into_any()),
                     ("diag_mqtt", or_missing(d.mqtt_connects.map(|n| n.to_string())).into_any()),

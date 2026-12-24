@@ -37,7 +37,7 @@ Confirm the image before the first sleep. The old image must be able to read the
 
 ## Acceptance criteria
 
-- [ ] Every failure in the design ends on a working image, shown on a real board.
+- [x] Every failure in the design ends on a working image, shown on a real board (2026-12-24, Wi-Fi outage not shown).
 - [ ] Wrong board, signature, hash and older release are refused.
 - [ ] The pump output stays at stop during the whole update, measured.
 - [ ] No open dose or total is lost.
@@ -68,19 +68,15 @@ Physical test: Bench Wiring walkthrough `esp32c3-ota-experimental-node`.
 
 | Criterion | State |
 |---|---|
-| Every failure in the design ends on a working image, on a real board | Simulator and host tests: interrupted download, corrupt image, failed self-test, crash on trial, requested rollback. **Board: open** |
+| Every failure in the design ends on a working image, on a real board | **Shown on ESP32-C3 board #1, 2026-12-24**: reset during the download, cancel, failed self-test (trial timeout), reset during the trial, requested rollback; each ended on a working image with the soil sensor reporting. A Wi-Fi outage during an update and a corrupt image on the board are not shown (corrupt and wrong images are refused before anything is written, host and simulator tests) |
 | Wrong board, signature, hash and older release refused | Software-verified, also in the simulator through the Node |
-| The pump output stays at stop during the whole update, measured | Logic verified (watering refused with `updating`, pump disabled in the gate, no offline watering, lights off). **Measurement: open** |
-| No open dose or total is lost | Software-verified in the simulator (daily record and settings survive the update) |
+| The pump output stays at stop during the whole update, measured | Logic verified, and on the board the pump stayed disabled on every trial (log). **Measurement open**: the pump is disconnected |
+| No open dose or total is lost | Software-verified in the simulator; on the board the stored settings and limits survived 7 updates and 3 rollbacks |
 
-The ESP32-C3 image compiles with the update client: 1,685,376 bytes, 14.3 % of a slot
-free. It has not run on a board. Deferred: battery Nodes (an update is refused for no
-sleeping Node, but only an awake one is reached), the recovery permit, ESP32-C6 and
-ESP32-S3 builds with the client.
-
-## Files likely affected
-
-```text
-firmware/node-app/src/
-firmware/esp32-node/src/
-```
+Results and measurements: [firmware updates, board #1](../../operations/firmware-updates.md#results-on-board-1-2026-12-24).
+Seven bugs found on the board are fixed there. The ESP32-C3 image is 1,693,568
+bytes (13.9 % of a slot free); the ESP32-C6 image builds with the client (10.3 %
+free) and has not run. Remote restart added (refused during a dose or an update,
+2 minutes apart). Open: the pump measurement, a Wi-Fi outage, the recovery
+permit, battery Nodes (only an awake Node is reached), ESP32-S3 (toolchain,
+M13-046).

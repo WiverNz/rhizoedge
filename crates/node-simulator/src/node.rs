@@ -2303,7 +2303,8 @@ impl Node {
             faults,
         );
         self.persist_ota();
-        tracing::info!(action = ?envelope.data.action, ?decision, "management command");
+        // Not the decision itself: a download carries the bearer token.
+        tracing::info!(action = ?envelope.data.action, "management command");
         match decision {
             rhizo_firmware::update::Decision::Diagnostics => {
                 let mut out = self.online_status();
@@ -2387,6 +2388,8 @@ impl Node {
                 }
                 .to_owned(),
             ),
+            last_panic: None,
+            boot_generation: Some(self.store.state().boot_count),
             free_heap_bytes: Some(SIMULATED_FREE_HEAP_BYTES),
             min_free_heap_bytes: Some(SIMULATED_FREE_HEAP_BYTES),
             rssi_dbm: Some(SIMULATED_RSSI_DBM),

@@ -368,7 +368,11 @@ impl SimOta {
         self.log.push(
             mono_ms,
             LogLevel::Info,
-            &format!("manage {:?}: {decision:?}", cmd.action),
+            &match &decision {
+                // Not the download itself: it carries the bearer token.
+                Decision::Download(d) => format!("manage {:?}: download {}", cmd.action, d.release_id),
+                other => format!("manage {:?}: {other:?}", cmd.action),
+            },
         );
         match &decision {
             Decision::Download(download) => self.jobs.push(DownloadJob {

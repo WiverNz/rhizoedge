@@ -20,6 +20,11 @@ Only known Nodes connect, and nobody can read or change the traffic.
 - Cost in flash and RAM on each board
 - TLS 1.3 only. X25519 now; the hybrid `X25519MLKEM768` as soon as the Node's TLS library offers it (ESP-IDF mbedTLS 3.6 does not), with a switch to refuse the classical group, as `cloud.require_post_quantum` does
 - A rumqttc on `rustls-webpki` 0.103.16 or later in the Hub (ADR-028 §7)
+- The firmware download listener (port 8091 on the bench) behind the same TLS and
+  Node certificates. Today it is plain HTTP, limited to local-network addresses,
+  with a 15-minute token per command, Node and release (2026-12-24, M13-027); the
+  signatures decide what is installed, TLS adds confidentiality and stops a
+  stranger on the network from using a leaked token
 
 ## Non-goals
 
