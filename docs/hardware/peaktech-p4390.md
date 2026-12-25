@@ -191,7 +191,7 @@ Served by Bench Wiring on `http://localhost:8765` while `bench-dmm bridge` runs:
 | `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power` (bench), `probed` (voltage at the probed contacts: `unpowered`, `powered`, `unknown`), `criterion`, `note` |
 | `POST /api/instruments/p4390/series/{id}/stop` | Stop it; returns min/max/avg, counts and problems |
 | `GET /api/instruments/p4390/series/{id}` | JSON with all frames; `?format=csv` for CSV |
-| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step; once per series (409 after) |
+| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step; once per series (409 after). Save before anyone marks a step of that walkthrough: a mark changes the file revision and the save is then refused (412) |
 
 A saved series carries a value (the average) or the state `overload` only when
 it is clean: status `complete`, one function, no invalid frame, no
@@ -233,7 +233,7 @@ on these contacts".
 ## M11 checks prepared for automatic recording
 
 Steps of [`m11-pump-first-dose`](../wiring/m11-pump-first-dose.json) and
-[`power-tps63070-logic`](../wiring/power-tps63070-logic.json). Each is one
+[`power-tps63070-logic`](../wiring/archive/power-tps63070-logic.json). Each is one
 series with the walkthrough step; open the step in Bench Wiring and use
 "Record a series", or use `bench-dmm record` with the arguments below.
 Contacts are the ones the person confirms at the bench.

@@ -3,7 +3,7 @@
 **Status:** prepared 2026-12-22, not run. The owner prefers **variant A, with the motor and without
 water**, so nothing is unsoldered. Gate for the first water in
 [M11-001](../issues/M11/001-implement-pump-driver-adapter.md). Wiring and steps:
-`docs/wiring/m11-dfr0523-signal-loss.json`, in Bench Wiring under
+`docs/wiring/archive/m11-dfr0523-signal-loss.json`, in Bench Wiring under
 `/diagrams/m11-dfr0523-signal-loss`.
 
 > **2026-12-24:** the switched supply of [ADR-032](../adr/032-pump-supply-switch-and-usb-c-pd-power.md)

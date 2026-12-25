@@ -10,8 +10,8 @@
     "ru": "Только процедура · показания снимает прибор"
   },
   "description": {
-    "en": "Physical check of the bench-dmm decoder. Nothing on the bench is rewired: only the meter, one loose resistor and one AA cell. The ESP32 bench stays as it is. Display symbols follow the PeakTech 4390 manual 09/2021, LCD display legend (English part, p. 61).",
-    "ru": "Физическая проверка декодера bench-dmm. На стенде ничего не перекоммутируется: только мультиметр, один отдельный резистор и одна батарейка AA. ESP32-стенд не трогаем. Значки экрана по руководству PeakTech 4390 09/2021, легенда LCD (английская часть, с. 61)."
+    "en": "Physical check of the bench-dmm decoder. Nothing on the bench is rewired: only the meter, one loose resistor and one AA cell (BT1). The ESP32 bench stays as it is. Display symbols follow the PeakTech 4390 manual 09/2021, LCD display legend (English part, p. 61).",
+    "ru": "Физическая проверка декодера bench-dmm. На стенде ничего не перекоммутируется: только мультиметр, один отдельный резистор и одна батарейка AA (BT1). ESP32-стенд не трогаем. Значки экрана по руководству PeakTech 4390 09/2021, легенда LCD (английская часть, с. 61)."
   },
   "warnings": [
     {
@@ -54,23 +54,16 @@
       }
     },
     {
-      "id": "BATP",
-      "type": "loose",
+      "id": "BT1",
+      "type": "battery",
       "x": 700,
       "y": 620,
+      "variant": {
+        "size": "AA"
+      },
       "label": {
-        "en": "AA cell +",
-        "ru": "Батарейка AA +"
-      }
-    },
-    {
-      "id": "BATN",
-      "type": "loose",
-      "x": 780,
-      "y": 620,
-      "label": {
-        "en": "AA cell −",
-        "ru": "Батарейка AA −"
+        "en": "AA cell",
+        "ru": "Батарейка AA"
       }
     }
   ],
@@ -106,28 +99,28 @@
     {
       "id": "red-batp",
       "from": "DMM:VΩ",
-      "to": "BATP:test",
+      "to": "BT1:+",
       "color": "#ff4e59",
       "kind": "lead"
     },
     {
       "id": "black-batn",
       "from": "DMM:COM",
-      "to": "BATN:test",
+      "to": "BT1:-",
       "color": "#161c27",
       "kind": "lead"
     },
     {
       "id": "red-batn",
       "from": "DMM:VΩ",
-      "to": "BATN:test",
+      "to": "BT1:-",
       "color": "#ff4e59",
       "kind": "lead"
     },
     {
       "id": "black-batp",
       "from": "DMM:COM",
-      "to": "BATP:test",
+      "to": "BT1:+",
       "color": "#161c27",
       "kind": "lead"
     }
@@ -152,13 +145,16 @@
       },
       "power": "off",
       "leads": [],
-      "completed": false,
       "meter": "DMM",
       "mode": "continuity",
       "preview": {
         "kind": "meter",
         "dial": "continuity",
-        "state": "OL"
+        "function": "diode",
+        "state": "OL",
+        "annunciators": [
+          "USB"
+        ]
       },
       "actions": [
         {
@@ -167,7 +163,8 @@
           "instruction": {
             "en": "Selector on •))) ▷│.",
             "ru": "Переключатель на •))) ▷│."
-          }
+          },
+          "completed": true
         },
         {
           "device": "DMM",
@@ -175,7 +172,8 @@
           "instruction": {
             "en": "SELECT until the diode symbol shows.",
             "ru": "SELECT, пока не появится значок диода."
-          }
+          },
+          "completed": true
         },
         {
           "device": "DMM",
@@ -183,9 +181,11 @@
           "instruction": {
             "en": "Read the display.",
             "ru": "Прочитайте экран."
-          }
+          },
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -206,13 +206,15 @@
       },
       "power": "off",
       "leads": [],
-      "completed": false,
       "meter": "DMM",
       "mode": "continuity",
       "preview": {
         "kind": "meter",
         "dial": "continuity",
-        "state": "OL"
+        "state": "OL",
+        "annunciators": [
+          "USB"
+        ]
       },
       "actions": [
         {
@@ -221,7 +223,8 @@
           "instruction": {
             "en": "SELECT once.",
             "ru": "SELECT один раз."
-          }
+          },
+          "completed": true
         },
         {
           "device": "DMM",
@@ -229,9 +232,11 @@
           "instruction": {
             "en": "Read the display.",
             "ru": "Прочитайте экран."
-          }
+          },
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -255,7 +260,6 @@
         "red-tip",
         "black-tip"
       ],
-      "completed": false,
       "meter": "DMM",
       "mode": "continuity",
       "preview": {
@@ -267,8 +271,12 @@
         "range": [
           0,
           2
+        ],
+        "annunciators": [
+          "USB"
         ]
-      }
+      },
+      "completed": true
     },
     {
       "title": {
@@ -292,18 +300,20 @@
         "red-r1",
         "black-r2"
       ],
-      "completed": false,
       "meter": "DMM",
       "mode": "resistance",
       "preview": {
         "kind": "meter",
         "dial": "ohms",
-        "value": 10.0,
+        "value": 10,
         "unit": "kΩ",
         "precision": 2,
         "range": [
           9.5,
           10.5
+        ],
+        "annunciators": [
+          "USB"
         ]
       },
       "actions": [
@@ -313,7 +323,8 @@
           "instruction": {
             "en": "Selector on Ω.",
             "ru": "Переключатель на Ω."
-          }
+          },
+          "completed": true
         },
         {
           "device": "DMM",
@@ -322,7 +333,8 @@
             "en": "Black tip on one leg.",
             "ru": "Чёрный щуп на один вывод."
           },
-          "wire": "black-r2"
+          "wire": "black-r2",
+          "completed": true
         },
         {
           "device": "DMM",
@@ -331,7 +343,8 @@
             "en": "Red tip on the other leg.",
             "ru": "Красный щуп на другой вывод."
           },
-          "wire": "red-r1"
+          "wire": "red-r1",
+          "completed": true
         },
         {
           "device": "DMM",
@@ -339,9 +352,11 @@
           "instruction": {
             "en": "Read the display.",
             "ru": "Прочитайте экран."
-          }
+          },
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -365,7 +380,6 @@
         "red-batp",
         "black-batn"
       ],
-      "completed": false,
       "meter": "DMM",
       "mode": "voltage",
       "preview": {
@@ -375,8 +389,11 @@
         "unit": "V",
         "precision": 3,
         "range": [
-          1.0,
+          1,
           1.7
+        ],
+        "annunciators": [
+          "USB"
         ]
       },
       "actions": [
@@ -386,7 +403,8 @@
           "instruction": {
             "en": "Selector on V⎓.",
             "ru": "Переключатель на V⎓."
-          }
+          },
+          "completed": true
         },
         {
           "device": "DMM",
@@ -395,7 +413,8 @@
             "en": "Black tip on the − end.",
             "ru": "Чёрный щуп на «−»."
           },
-          "wire": "black-batn"
+          "wire": "black-batn",
+          "completed": true
         },
         {
           "device": "DMM",
@@ -404,7 +423,8 @@
             "en": "Red tip on the + end.",
             "ru": "Красный щуп на «+»."
           },
-          "wire": "red-batp"
+          "wire": "red-batp",
+          "completed": true
         },
         {
           "device": "DMM",
@@ -412,9 +432,11 @@
           "instruction": {
             "en": "Read the display.",
             "ru": "Прочитайте экран."
-          }
+          },
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -438,7 +460,6 @@
         "red-batn",
         "black-batp"
       ],
-      "completed": false,
       "meter": "DMM",
       "mode": "voltage",
       "preview": {
@@ -449,11 +470,15 @@
         "precision": 3,
         "range": [
           -1.7,
-          -1.0
+          -1
+        ],
+        "annunciators": [
+          "USB"
         ]
-      }
+      },
+      "completed": true
     }
   ],
   "createdAt": "2026-12-25T12:41:46.000Z",
-  "updatedAt": "2026-12-25T12:49:49.000Z"
+  "updatedAt": "2026-12-25T17:31:15.257Z"
 }

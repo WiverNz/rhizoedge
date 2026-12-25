@@ -24,7 +24,7 @@ as COM20R1; the maker's pages list COM20). Read from the maker's datasheets
 Light sensors on hand or ordered: SEN0641 PAR (PPFD, RS485) and VEML7700
 (lux, I2C); INA260 power monitors for energy and electrical confirmation.
 Missing for wiring: 5.5 x 2.1 mm pigtails and 1 A wire ([bring-up](../hardware/bring-up.md)).
-Walkthrough: `docs/wiring/grow-light-1-dfr0457.json`.
+Walkthrough: `docs/wiring/archive/grow-light-1-dfr0457.json`.
 
 ## Functional requirements
 

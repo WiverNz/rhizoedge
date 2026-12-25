@@ -358,6 +358,13 @@ so and continue with the docs; do not invent catalog types.
    the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
    the revised changes before retrying.
 
+Step and action marks ("done"): mark one through `POST /api/files/<slug>/progress`
+only after the person reported it or an instrument showed it; never a step or
+action with `completableBy: "person"`. Physical connections, flashing, pump runs
+and scope checks carry `completableBy: "person"` in our walkthroughs. A mark
+changes the file revision, so save a running instrument series of that
+walkthrough first.
+
 The connection diagram of the UI follows a saved bench state by itself while
 `deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or
 Component needs a link in `docs/wiring/links/nodes.json`

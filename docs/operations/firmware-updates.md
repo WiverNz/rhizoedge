@@ -4,7 +4,7 @@ How to build, sign, publish and install Node firmware without a cable, and how
 to diagnose a Node from afar. Design: [ADR-026](../adr/026-node-firmware-updates.md),
 [Node OTA](../architecture/node-ota.md). Protocol: [MQTT v1 §5.18](../protocol/mqtt-v1.md#518-node-management-commandsmanage-and-diagnostics).
 First physical test: the Bench Wiring walkthrough
-[`esp32c3-ota-experimental-node`](http://localhost:8765/diagrams/esp32c3-ota-experimental-node).
+[`esp32c3-ota-experimental-node`](../wiring/archive/esp32c3-ota-experimental-node.json).
 
 ## State on 2026-12-24
 

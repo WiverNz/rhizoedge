@@ -295,7 +295,8 @@
           "targets": [
             "esp",
             "usb-cable"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -313,7 +314,8 @@
           "targets": [
             "iso:IN+",
             "iso:IN-"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -330,7 +332,8 @@
           },
           "device": "DMM",
           "control": "dial",
-          "value": "dc"
+          "value": "dc",
+          "completed": true
         },
         {
           "title": {
@@ -362,7 +365,8 @@
               -0.1,
               0.1
             ]
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -394,11 +398,13 @@
               -0.1,
               0.1
             ]
-          }
+          },
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -460,7 +466,8 @@
           },
           "targets": [
             "usb-cable"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -478,7 +485,8 @@
           "targets": [
             "esp",
             "usb-cable"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -496,9 +504,11 @@
           "targets": [
             "iso",
             "SOIL1"
-          ]
+          ],
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -548,7 +558,8 @@
           },
           "targets": [
             "iso"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -566,7 +577,8 @@
           "targets": [
             "tx",
             "tx:leg"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -584,7 +596,8 @@
           "targets": [
             "rx",
             "rx:leg"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -602,7 +615,8 @@
           "targets": [
             "gnd",
             "gnd:leg"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -620,7 +634,8 @@
           "targets": [
             "v33",
             "v33:leg"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -638,7 +653,8 @@
           "targets": [
             "cable",
             "iso"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -656,7 +672,8 @@
           "targets": [
             "dfr-t",
             "tx"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -674,7 +691,8 @@
           "targets": [
             "dfr-r",
             "rx"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -692,7 +710,8 @@
           "targets": [
             "dfr-gnd",
             "gnd"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -710,7 +729,8 @@
           "targets": [
             "dfr-3v3",
             "v33"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -730,7 +750,8 @@
             "dfr-r",
             "dfr-gnd",
             "dfr-3v3"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -747,9 +768,11 @@
           },
           "targets": [
             "iso"
-          ]
+          ],
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -799,7 +822,8 @@
           },
           "device": "DMM",
           "control": "dial",
-          "value": "continuity"
+          "value": "continuity",
+          "completed": true
         },
         {
           "title": {
@@ -815,7 +839,8 @@
             "ru": "На дисплее •)))."
           },
           "device": "DMM",
-          "control": "select"
+          "control": "select",
+          "completed": true
         },
         {
           "title": {
@@ -838,7 +863,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "continuity"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -869,7 +895,8 @@
           "stop": {
             "en": "No tone: the common ground is missing. Do not continue.",
             "ru": "Нет сигнала: общей земли нет. Не продолжайте."
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -896,7 +923,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -923,7 +951,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -950,7 +979,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -977,7 +1007,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -1004,11 +1035,13 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "continuity"
+      "mode": "continuity",
+      "completed": true
     },
     {
       "title": {
@@ -1058,7 +1091,8 @@
           },
           "device": "DMM",
           "control": "dial",
-          "value": "dc"
+          "value": "dc",
+          "completed": true
         },
         {
           "title": {
@@ -1090,11 +1124,13 @@
               -0.1,
               1
             ]
-          }
+          },
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -1144,7 +1180,8 @@
           },
           "device": "DMM",
           "control": "dial",
-          "value": "continuity"
+          "value": "continuity",
+          "completed": true
         },
         {
           "title": {
@@ -1160,7 +1197,8 @@
             "ru": "На дисплее •)))."
           },
           "device": "DMM",
-          "control": "select"
+          "control": "select",
+          "completed": true
         },
         {
           "title": {
@@ -1183,7 +1221,8 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "continuity"
-          }
+          },
+          "completed": true
         },
         {
           "title": {
@@ -1210,11 +1249,13 @@
             "kind": "meter",
             "dial": "continuity",
             "state": "noTone"
-          }
+          },
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "continuity"
+      "mode": "continuity",
+      "completed": true
     },
     {
       "title": {
@@ -1264,11 +1305,13 @@
           },
           "device": "DMM",
           "control": "dial",
-          "value": "dc"
+          "value": "dc",
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -1325,7 +1368,8 @@
           },
           "targets": [
             "esp-micro-usb"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1358,14 +1402,16 @@
               3.2,
               3.4
             ]
-          }
+          },
+          "completed": true
         }
       ],
       "min": 3.2,
       "max": 3.4,
       "unit": "V",
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -1438,14 +1484,16 @@
               10.5,
               14
             ]
-          }
+          },
+          "completed": true
         }
       ],
       "min": 10.5,
       "max": 14,
       "unit": "V",
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -1496,7 +1544,8 @@
           "targets": [
             "esp",
             "usb-cable"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1528,11 +1577,13 @@
               -0.1,
               1
             ]
-          }
+          },
+          "completed": true
         }
       ],
       "meter": "DMM",
-      "mode": "voltage"
+      "mode": "voltage",
+      "completed": true
     },
     {
       "title": {
@@ -1574,7 +1625,8 @@
           },
           "targets": [
             "DMM"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1592,7 +1644,8 @@
           "targets": [
             "sen-brown",
             "iso:12V"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1610,7 +1663,8 @@
           "targets": [
             "sen-black",
             "iso:GND"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1628,7 +1682,8 @@
           "targets": [
             "sen-yellow",
             "iso:A"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1646,7 +1701,8 @@
           "targets": [
             "sen-blue",
             "iso:B"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1664,7 +1720,8 @@
           "targets": [
             "iso:IN+",
             "iso:IN-"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1684,7 +1741,8 @@
             "sen-black",
             "sen-yellow",
             "sen-blue"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1701,9 +1759,11 @@
           },
           "targets": [
             "SOIL1"
-          ]
+          ],
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     },
     {
       "title": {
@@ -1754,7 +1814,8 @@
           },
           "targets": [
             "esp-micro-usb"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1771,7 +1832,8 @@
           },
           "targets": [
             "esp"
-          ]
+          ],
+          "completed": true
         },
         {
           "title": {
@@ -1789,9 +1851,11 @@
           "targets": [
             "SOIL1",
             "esp"
-          ]
+          ],
+          "completed": true
         }
-      ]
+      ],
+      "completed": true
     }
   ],
   "wires": [
@@ -2714,5 +2778,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-18T23:03:18.000Z",
-  "updatedAt": "2026-12-20T15:51:23.000Z"
+  "updatedAt": "2026-12-25T17:31:15.688Z"
 }

@@ -13,9 +13,9 @@ with board #2. Board #1 keeps its supply and its SEN0601 telemetry.
 
 ## Scope
 
-- Bench Wiring: [`power-usb-pd-15v`](../../wiring/power-usb-pd-15v.json),
-  [`power-tps63070-logic`](../../wiring/power-tps63070-logic.json),
-  [`node-usb-c-unified`](../../wiring/node-usb-c-unified.json).
+- Bench Wiring: [`power-usb-pd-15v`](../../wiring/archive/power-usb-pd-15v.json),
+  [`power-tps63070-logic`](../../wiring/archive/power-tps63070-logic.json),
+  [`node-usb-c-unified`](../../wiring/archive/node-usb-c-unified.json).
 - Read-only HUSB238 driver (`firmware/node-app/src/env.rs`), kinds `pd_voltage`, `pd_current`.
 - INA260 on the input with an existing provisioning: `provision ina260 0x40 supply`.
 

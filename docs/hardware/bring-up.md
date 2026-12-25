@@ -122,7 +122,7 @@ Console commands are typed in the pre-network serial window
 ### SEN0575 rain gauge (`sen0575`, planned)
 
 Not bought. Driver, Hub, UI and simulator are ready (PRD 190); nothing is
-verified on hardware. Walkthrough: `docs/wiring/rain-gauge-sen0575.json`.
+verified on hardware. Walkthrough: `docs/wiring/archive/rain-gauge-sen0575.json`.
 
 - I2C at the fixed address 0x1D: one gauge per bus. No clash with SH1106
   (0x3C/0x3D), VEML7700 (0x10), SHT45 (0x44) or INA260 (0x40-0x4F).
@@ -250,7 +250,7 @@ Checklist:
 
 - Set the 5807 jumpers to 15 V before use; the 5991's switch can reach 20 V.
 - Measure VOUT with no load from a source with and without a 15 V PDO
-  ([guide](../wiring/power-usb-pd-15v.json)).
+  ([guide](../wiring/archive/power-usb-pd-15v.json)).
 - `provision husb238 on` reads `pd_voltage` and `pd_current` over I2C 0x08 (3.3 V
   pull-ups on the bus, none on the board). The driver never writes to the chip.
 

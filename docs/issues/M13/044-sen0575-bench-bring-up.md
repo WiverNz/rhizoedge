@@ -7,7 +7,7 @@
 ## Acceptance criteria
 
 - [ ] Buy the SEN0575 (owner's decision)
-- [ ] Follow [bring-up](../../hardware/bring-up.md#sen0575-rain-gauge-sen0575-planned) and the walkthrough `docs/wiring/rain-gauge-sen0575.json`
+- [ ] Follow [bring-up](../../hardware/bring-up.md#sen0575-rain-gauge-sen0575-planned) and the walkthrough `docs/wiring/archive/rain-gauge-sen0575.json`
 - [ ] Identity 0x3343/0x100C0 and version read; counters advance with water
 - [ ] Known-water test within ±5 %, calibration set if needed
 - [ ] Counter behaviour across a gauge power loss recorded
