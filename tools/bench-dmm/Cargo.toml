@@ -1,0 +1,27 @@
+[package]
+name = "bench-dmm"
+description = "PeakTech P 4390 multimeter reader for the Rhizo Edge bench and Bench Wiring"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+chrono = { workspace = true }
+reqwest = { workspace = true, features = ["blocking"] }
+# No libudev: on Windows the meter is read natively on its COM port; Linux
+# enumeration falls back to sysfs, which is all this tool needs.
+serialport = { version = "4.10.1", default-features = false }
+
+[[bin]]
+name = "bench-dmm"
+path = "src/main.rs"
+
+[lints]
+workspace = true

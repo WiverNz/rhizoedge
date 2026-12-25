@@ -23,6 +23,7 @@ members = [
     "crates/scenarios",
     "tools/docscheck",
     "tools/rhizo-devctl",
+    "tools/bench-dmm",
 ]
 exclude = ["firmware", "ui"]
 

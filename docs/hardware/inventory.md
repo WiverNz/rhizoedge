@@ -78,7 +78,7 @@ proposed [ADR-007](../adr/007-esp32-rust-framework-and-toolchain.md) amendment.
 | GlobTek TR9CB3000LCP-N(R6B) 5.95 V 18 W | 1 | owned | `dc595` POWER-03 | Pump supply | - | connector and polarity unverified |
 | Seeed 110061506 12 V 2 A | 1 | owned | `dc12` POWER-04 | Sensors (SEN0601, SEN0641, SEN0454, SEN0368) | - | polarity unverified |
 | Adafruit 6091 bq25185 charger, SparkFun COM-15208 TPS63070, Adafruit 5366 solar panel | 1 each | owned | POWER-01/02/05 | Deferred battery and solar experiments (ADR-018) | - | - |
-| RIGOL DHO814, PicoScope 2205A, PeakTech P 4390, P6100 probes | 1 each | owned | TEST-01..04 | Pre-power and boot-pulse measurements | - | DHO814 verified ([runbook](rigol-dho814.md)) |
+| RIGOL DHO814, PicoScope 2205A, PeakTech P 4390, P6100 probes | 1 each | owned | TEST-01..04 | Pre-power and boot-pulse measurements | - | DHO814 verified ([runbook](rigol-dho814.md)); P 4390 read over USB ([runbook](peaktech-p4390.md)) |
 | ReSpeaker XVF3800 | 1 | owned | `xvf3800` AUDIO-01 | Separate audio experiment | - | - |
 | Joy-IT DEBO USB-PD 4 / DEBO USB-PD 3 USB-PD trigger modules | 1 each | ordered | ORDER-26, ORDER-27 | Fixed supply voltage from a USB-PD charger | - | measure output unloaded before use |
 | Adafruit 5991 USB Type C Power Delivery board (exact variant to confirm), Adafruit 5807 HUSB238 sink | 2 / 1 | ordered | ORDER-42, ORDER-43 | USB-PD power input; 5807 is I2C configurable | HUSB238 PD status read only over I2C 0x08 (`provision husb238 on`, `pd_voltage`, `pd_current`), never written: tests passed | awaiting hardware; measure output unloaded before use |

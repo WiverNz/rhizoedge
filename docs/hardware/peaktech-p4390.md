@@ -1,0 +1,184 @@
+# PeakTech P 4390 multimeter: automated readings
+
+The bench multimeter (TEST-02 in the [inventory](inventory.md)) is read by
+`tools/bench-dmm`, a small Rust tool, and shown live in Bench Wiring. This page
+covers the PeakTech **P 4390**. The P 4390A is a different meter with a
+different protocol.
+
+## Access from Windows and WSL2
+
+The meter's USB cable is a CP2102 bridge, USB `10c4:ea60`, the same VID:PID
+as the CP2102N on the ESP32-C3 boards. The simplest reliable access is
+**native Windows**: read the cable's COM port directly. Do not attach it
+to WSL with usbipd. Bench Wiring in WSL Docker receives the readings over
+HTTP on `localhost:8765`.
+
+- DTR must be high: it powers the receiver in the cable. With DTR low the
+  meter sends nothing (checked 2026-12-25). RTS has no effect.
+- The tool never opens a port because of its VID:PID alone. By default it
+  opens only CP210x ports whose USB serial is `0001` (the cable's generic
+  serial; the boards' CP2102N carry unique ones). It then accepts the port
+  only after two consecutive valid frames with the USB flag. Any other port
+  is opened only when named with `--port COMx`, because opening a port
+  toggles DTR/RTS and can reset an ESP32.
+- An ESP32 attached to WSL does not appear in Windows, so it cannot be opened
+  by mistake. A port already open in another program cannot be opened twice.
+- `scripts/esp-status.ps1` takes any `10c4:ea60` port to be the ESP32. With
+  only the meter plugged in it opened the meter's port and reported
+  `BOARD NOT RESPONDING` (exit 15). That result says nothing about the board.
+
+## Protocol
+
+Source: PeakTech "Communication Protocols", 2017-12-27, page 16 (P 4390). The
+PDF link from the task now returns 404; the text came from a search index.
+sigrok lists the meter as "planned" and describes no protocol.
+
+4800 baud, 8N1, unidirectional, about two frames a second. Ten bytes, no
+checksum:
+
+| Byte | Content |
+| --- | --- |
+| 0, 1 | Header `A5 A5` |
+| 2 | High nibble: digit 0 high nibble. Bit 3 AC, bit 2 DC, bit 1 AUTO, bit 0 USB |
+| 3 | High nibble: digit 1 high. Low nibble: digit 0 low |
+| 4 | High nibble: digit 2 high. Low nibble: digit 1 low |
+| 5 | High nibble: digit 3 high. Low nibble: digit 2 low |
+| 6 | Bit 7 n, bit 6 Ω, bit 5 REL, bit 4 HOLD. Low nibble: digit 3 low |
+| 7 | Bit 7 m, bit 6 %, bit 5 M, bit 4 continuity, bit 3 µ, bit 2 F, bit 1 k, bit 0 diode |
+| 8 | Bit 7 °F, bit 6 °C, bit 3 A, bit 2 V, bit 1 Hz, bit 0 low battery |
+| 9 | Bit 2 MIN, bit 1 MAX |
+
+Digit bits: 0 upper right, 1 middle, 2 lower right, 3 bottom, 4 top, 5 upper
+left, 6 lower left. Bit 7 of digit 0 is the minus sign. Bit 7 of digits 1-3 is
+the decimal point to the left of that digit; a 6000-count display needs a
+point after the first digit, so no other reading fits.
+
+| Glyph | blank | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | L |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Code | 00 | 7D | 05 | 5B | 1F | 27 | 3E | 7E | 15 | 7F | 3F | 68 |
+
+The meter sends no range code. The tool derives the range from the decimal
+point and prefix (`6.000 V`, `600.0 mV`). Overload is shown as `0.L` and
+decoded as state `OL`, with no number and no range.
+
+### Validation
+
+A frame is a reading only if every check passes. Anything else is reported as
+invalid with its reason, never as a value:
+
+- ten bytes, header `A5 A5`;
+- every digit is a known glyph; at most one decimal point; no blank inside
+  the number; `L` only in the overload pattern; no negative overload;
+- exactly one unit and at most one prefix;
+- not AC and DC together, AC/DC only with V or A, V and A only with AC or DC
+  (except diode), continuity only with Ω, diode only with V, not both, not
+  MIN and MAX together.
+
+HOLD, REL, MIN, MAX and low battery are decoded and make a reading or series
+unusable as evidence. A reading older than 3 s is stale: Bench Wiring shows
+it as "last value, not current" and never as current.
+
+### Verification status
+
+| Item | Status |
+| --- | --- |
+| Port, 4800 8N1, DTR high, 10-byte frames, `A5 A5` | Verified 2026-12-25 |
+| Diode, leads open: `A5 A5 01 F0 6D 08 00 01 04 00` = OL, V, USB | Verified 2026-12-25 |
+| Continuity open/closed, resistance, DC ± voltage | Pending the owner's targeted check |
+| Current, AC, capacitance, frequency, temperature, HOLD/REL/MIN/MAX | Decoded from the document, not yet seen in real frames |
+
+Real frames are kept in `tools/bench-dmm/tests/frames.txt` and tested
+against what the display showed.
+
+## Commands
+
+Run from the repository root in Git Bash or PowerShell on Windows. `--json`
+gives machine-readable output.
+
+```sh
+cargo build -p bench-dmm
+./target/debug/bench-dmm ports              # list ports, open none
+./target/debug/bench-dmm probe              # exit 0 READY, 11 NOT CONNECTED, 22 NO DATA
+./target/debug/bench-dmm read --json        # one fresh reading
+./target/debug/bench-dmm watch --seconds 60 # decoded readings as they change
+./target/debug/bench-dmm raw --seconds 30   # changed raw frames
+./target/debug/bench-dmm record --seconds 10 --label b1-globtek \
+  --from "dc595:+" --to "dc595:-" --criterion "5.6 V to 6.0 V" --step m11-pump-first-dose:4
+./target/debug/bench-dmm report local/evidence/p4390/<UTC>-b1-globtek
+./target/debug/bench-dmm bridge             # feed Bench Wiring, reconnects by itself
+```
+
+Only one program can hold the port. While `bridge` runs, record through the
+Bench Wiring API below.
+
+`record` writes `local/evidence/p4390/<UTC>-<label>/` (ignored by Git):
+`metadata.json` (instrument, interface, times, points as given, step,
+criterion, statistics, `evidence_ok` and its problems) and `readings.csv` (one
+row per frame: UTC time, raw hex, decode result, flags). Its verdict is always
+"not evaluated". `report` prints a Markdown table with the first raw frames
+for a hardware page or issue. A person compares it with the criterion and
+the confirmed setup.
+
+## Bench Wiring API
+
+Served by Bench Wiring on `http://localhost:8765` while `bench-dmm bridge` runs:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/instruments` | Instruments behind one interface: P 4390 (`live`), DHO814 (`import` of capture folders) |
+| `GET /api/instruments/p4390/current` | `state` live/stale/disconnected, `reading`, `lastReading`, `qualifiers`, `usable`, `unpoweredOnly` |
+| `GET /api/instruments/p4390/history?seconds=60` | Frames of the last minute (up to 10) |
+| `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power`, `criterion`, `note` |
+| `POST /api/instruments/p4390/series/{id}/stop` | Stop it; returns min/max/avg, counts and problems |
+| `GET /api/instruments/p4390/series/{id}` | JSON with all frames; `?format=csv` for CSV |
+| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step |
+
+A saved series carries a value (the average) or the state `overload` only when
+it is clean: one function, no invalid frame, no HOLD/REL/MIN/MAX/low battery,
+no interruption, and both contacts given. Otherwise it is saved with its
+statistics and raw frames and no value. Bench Wiring refuses to start a series
+with power `on` in resistance, continuity, diode or capacitance mode.
+
+The UI shows a compact panel above "Measured results" with the value, function,
+range, connection state, flags and the last minute as a line chart. It can
+record a series bound to the open walkthrough step. The drawing suggests the
+contacts; they are sent only after the person ticks "I confirm the leads are
+on these contacts".
+
+## Safety rules
+
+- Measuring points, the float position and every physical action are confirmed
+  by the person at the bench, never inferred from a reading.
+- No resistance, continuity or diode test on a powered circuit.
+- About two readings a second: never use the meter for pulses, boot transients
+  or reset behaviour. Use the [DHO814](rigol-dho814.md).
+- A reading in HOLD or REL, a stale reading or a series with problems does
+  not confirm a safety-critical check. Neither does a clean series alone: a
+  check passes only after the person confirms the physical setup and compares
+  the series with the criterion.
+- The tool only reads. It does not touch the ESP32 bench, flash or power
+  anything.
+
+## M11 checks prepared for automatic recording
+
+Steps of [`m11-pump-first-dose`](../wiring/m11-pump-first-dose.json) and
+[`power-tps63070-logic`](../wiring/power-tps63070-logic.json). Each is one
+series with the walkthrough step; open the step in Bench Wiring and use
+"Record a series", or use `bench-dmm record` with the arguments below.
+Contacts are the ones the person confirms at the bench.
+
+| Check | Step | Meter | Power | Criterion | `record` arguments |
+| --- | --- | --- | --- | --- | --- |
+| GlobTek output, polarity | m11-pump-first-dose:4 (B1) | V DC | on, no load | 5.6-6.0 V, positive sign | `--label b1-globtek --criterion "5.6 V to 6.0 V, positive"` |
+| LS03 float, both positions | m11-pump-first-dose:5 (B2) | continuity | **off** | closed in one position, OL in the other; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
+| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | continuity | **off** | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
+| SEN0454 relay wires, 12 V on | m11-pump-first-dose:7 (B3b) | V DC | on | 0-0.1 V | `--label b3b-sen0454-volts --criterion "0 V to 0.1 V"` |
+| SEN0454 dry and wet | m11-pump-first-dose:8 (B3c) | continuity | relay contacts only, isolation from B3a/B3b required | dry and wet states stated by the owner | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
+| DFR0457 off-state | m11-pump-first-dose:10 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
+| Back-feed through D | m11-pump-first-dose:13 (C2) | V DC | on, switch off | below 0.5 V | `--label c2-dfr0523-plus --criterion "DFR0523 + < 0.5 V"` |
+| TPS63070 output, no load | power-tps63070-logic:1 (T1) | V DC | on, no load | 4.9-5.1 V | `--label t1-tps63070 --criterion "4.9 V to 5.1 V"` |
+
+The walkthrough marks B2, B3a and B3c with power `on` while asking for a
+continuity test. The meter rules above stand: the contacts under test must
+have no voltage across them (see B3b) and the float must be off any supply.
+The DFR0457 steps C3 and D2 (EN reset) are scope checks, not meter checks.
