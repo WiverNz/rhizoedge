@@ -647,7 +647,7 @@
       },
       "expected": {
         "en": "Minimum at start and running value recorded. The DFR0523 needs 5-6 V: below 5 V is a finding, not a pass.",
-        "ru": "Записаны минимум при пуске и значение в работе. DFR0523 нужно 5-6 В: ниже 5 В — это результат, а не «прошло»."
+        "ru": "Записаны минимум при пуске и значение в работе. DFR0523 нужно 5-6 В: ниже 5 В - это результат, а не «прошло»."
       },
       "stop": {
         "en": "Motor runs on with the stop, or the Node resets: pull the USB-C plug.",
@@ -743,5 +743,5 @@
   ],
   "requiredNets": [],
   "createdAt": "2026-12-24T20:15:15.000Z",
-  "updatedAt": "2026-12-24T20:15:15.000Z"
+  "updatedAt": "2026-12-25T18:35:41.000Z"
 }

@@ -553,7 +553,7 @@ pub fn open(state: &str) -> bool {
 
 pub fn reading(row: &Latest) -> String {
     match &row.value {
-        None => "—".into(),
+        None => "-".into(),
         Some(Value::Bool(true)) => t("yes").into(),
         Some(Value::Bool(false)) => t("no").into(),
         Some(Value::Number(n)) => format!(

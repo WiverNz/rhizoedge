@@ -1533,7 +1533,7 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
             .into_iter()
             .map(|r| {
                 let value = match &r.reading {
-                    Reading::Absent => "—".to_owned(),
+                    Reading::Absent => "-".to_owned(),
                     Reading::Bool(true) => t("m_true").to_owned(),
                     Reading::Bool(false) => t("m_false").to_owned(),
                     Reading::Number(v) => number(*v),

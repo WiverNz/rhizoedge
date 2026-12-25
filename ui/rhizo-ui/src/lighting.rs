@@ -90,7 +90,7 @@ impl Environment {
 /// A value with its unit, or a dash when absent.
 pub fn with_unit(value: Option<f64>, digits: usize, unit: &str) -> String {
     value.map_or_else(
-        || "—".to_owned(),
+        || "-".to_owned(),
         |v| format!("{} {unit}", crate::i18n::decimal(format!("{v:.digits$}"))),
     )
 }
@@ -132,7 +132,7 @@ pub fn schedule_body(
 pub fn measured(light: &Light) -> String {
     light
         .measured_output_percent
-        .map_or_else(|| "—".to_owned(), |v| format!("{} %", number(v)))
+        .map_or_else(|| "-".to_owned(), |v| format!("{} %", number(v)))
 }
 
 #[cfg(test)]
@@ -154,7 +154,7 @@ mod tests {
         .unwrap();
         assert_eq!(lights.lights.len(), 2);
         assert_eq!(measured(&lights.lights[0]), "60 %");
-        assert_eq!(measured(&lights.lights[1]), "—");
+        assert_eq!(measured(&lights.lights[1]), "-");
         assert_eq!(lights.lights[1].schedule.as_ref().unwrap().on, "06:00");
 
         let env: Environment = serde_json::from_str(
@@ -166,7 +166,7 @@ mod tests {
         .unwrap();
         assert!(!env.is_empty());
         assert_eq!(with_unit(env.air[0].vpd_kpa, 2, "kPa"), "1.27 kPa");
-        assert_eq!(with_unit(None, 1, "W"), "—");
+        assert_eq!(with_unit(None, 1, "W"), "-");
         assert!(Environment::default().is_empty());
     }
 

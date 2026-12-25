@@ -54,7 +54,7 @@
       },
       "description": {
         "en": "POWER-02 (owned) or ORDER-49. Buck-boost, 3-16 V in. Set the switch to 5 V and measure with no load first. POWER-02 seen in photos 2026-12-24: SparkFun Buck-Boost (TPS63070), slide switch CUST / 5V0 / 3V3, back silkscreen 3V0-16V in, 2V5-9V out. Header pins soldered only at GND, PG and VOUT: VIN, EN and PS are bare holes, so T1 needs a VIN connection (header pin or the VIN/GND side holes). Identification only; output not yet measured.",
-        "ru": "POWER-02 (есть) или ORDER-49. Повышающе-понижающий, вход 3-16 В. Переключатель на 5 В, сначала измерить без нагрузки. POWER-02 на фото 2026-12-24: SparkFun Buck-Boost (TPS63070), переключатель CUST / 5V0 / 3V3, на обороте вход 3V0-16V, выход 2V5-9V. Штыри впаяны только у GND, PG и VOUT: VIN, EN и PS — пустые отверстия, поэтому для T1 нужно подключение VIN (штырь или боковые отверстия VIN/GND). Только идентификация; выход ещё не измерен."
+        "ru": "POWER-02 (есть) или ORDER-49. Повышающе-понижающий, вход 3-16 В. Переключатель на 5 В, сначала измерить без нагрузки. POWER-02 на фото 2026-12-24: SparkFun Buck-Boost (TPS63070), переключатель CUST / 5V0 / 3V3, на обороте вход 3V0-16V, выход 2V5-9V. Штыри впаяны только у GND, PG и VOUT: VIN, EN и PS - пустые отверстия, поэтому для T1 нужно подключение VIN (штырь или боковые отверстия VIN/GND). Только идентификация; выход ещё не измерен."
       }
     },
     {
@@ -265,5 +265,5 @@
   ],
   "requiredNets": [],
   "createdAt": "2026-12-24T20:15:15.000Z",
-  "updatedAt": "2026-12-24T22:49:17.000Z"
+  "updatedAt": "2026-12-25T18:35:41.000Z"
 }

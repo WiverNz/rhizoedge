@@ -9,6 +9,7 @@ M10/M11/M12 may proceed on available interfaces without full historical M9 closu
 ## Writing style
 
 - Never write an em dash (U+2014) or an en dash (U+2013). Use the short ASCII hyphen (-) instead, also in ranges such as `5-30 V` and `a-e`. This applies to code, comments, UI strings, documentation, examples and generated references in every language. Preserve mathematical symbols, identifiers and imported user data.
+- Never write curly double quotes (U+201C, U+201D) or German low quotes (U+201E). Use the straight ASCII quote (") instead, escaped as `\"` inside JSON and code strings. This applies everywhere the dash rule above applies.
 - In Markdown tables put a space on both sides of every pipe, also in the separator row: `| --- | --- |`, never `|---|---|` (markdownlint MD060). When you edit a Markdown file, fix every such row in the whole file, not only in the tables you touch.
 - Markdown follows the default markdownlint rules: at most one blank line in a row (MD012), URLs in `<...>` or as links, never bare (MD034), and no full stop or colon at the end of a heading (MD026).
 
@@ -363,17 +364,43 @@ so and continue with the docs; do not invent catalog types.
    the reviewed GET's ETag in `If-Match`. On conflict, re-read and confirm
    the revised changes before retrying.
 
-Step and action marks ("done"): mark one through `POST /api/files/<slug>/progress`
-only after the person reported it or an instrument showed it; never a step or
-action with `completableBy: "person"`. Physical connections, flashing, pump runs
-and scope checks carry `completableBy: "person"` in our walkthroughs. A mark
-changes the file revision, so save a running instrument series of that
-walkthrough first.
+### Running a walkthrough with the owner
 
-Waiting for the owner: after giving a physical action, run
-`python scripts/bench-wait.py <slug> --step N [--action M]` in the background
-and continue when it ends (the owner presses Space or "Done"); do not ask the
-owner to type "done". It prints the mark as JSON (exit 0; 3 on timeout).
+The owner does the physical actions; the agent reads the instruments, records
+and marks. The owner never has to type "done" or a value the meter already sent.
+
+1. Keep only the walkthroughs in use in `docs/wiring/` (Bench Wiring lists that
+   folder). Move finished or unused ones to `docs/wiring/archive/`, which it
+   does not list, and fix their links. Delete temporary previews only when the
+   owner asks.
+2. Before a step that touches hardware, re-read `GET /api/state/current` and the
+   walkthrough (`GET /api/files/<slug>`, note its `revision`). Ask the owner to
+   confirm the preconditions of the step (power, what is connected, meter mode,
+   which lead goes where) in one message before they pick up the probes.
+3. Give one physical action. Start a P 4390 series bound to the walkthrough
+   (`POST /api/instruments/p4390/series` with `source {kind, id, revision}`,
+   `step`, the contacts the owner confirmed in `from`/`to`, `power` of the bench
+   and `probed` for the voltage at the probed contacts); the bridge must run
+   (`python scripts/bench-dmm.py status`). Start it on a stable reading, not
+   on the first changed frame: frames while the selector moves are transients.
+4. Run `python scripts/bench-wait.py <slug> --step N [--action M]` in the
+   background. The owner finishes the action and presses Space or "Done"; the
+   command ends and prints the mark as JSON (exit 0; 3 on timeout). It uses
+   Bench Wiring's long-poll `.../progress/wait` and skips marks set by agents.
+5. Stop the series, save it (`POST .../series/{id}/measurement`) and compare its
+   frames with the step's criterion and with what the owner reports from the
+   display. Bench Wiring keeps a copy of the revision a series started on, so
+   a save still succeeds after marks only; any other change of the file gives
+   412. A series with OL, mixed functions, HOLD/REL or the release of the
+   probes is saved without a value; that is expected, not an error.
+6. Marks: mark a step yourself through `POST /api/files/<slug>/progress` only
+   after the owner reported it or an instrument showed it, never a step or
+   action with `completableBy: "person"` (physical connections, flashing, pump
+   runs, scope checks). On meter steps the text tells the owner that Claude
+   records the series, so they do not press "Record a series" in the panel.
+7. A wrong record (wrong step, transient data) is deleted only with the owner's
+   yes; then repeat the step. Report each result with the raw frames that
+   decide it; never call a recorded series a pass.
 
 The connection diagram of the UI follows a saved bench state by itself while
 `deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or

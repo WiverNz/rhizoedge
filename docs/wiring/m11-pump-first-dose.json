@@ -257,7 +257,7 @@
       },
       "description": {
         "en": "POWER-03. Label seen in photo 2026-12-24: TR9CB3000LCP-N(R6B), model GT-46200-1806-0.5-T3, 5.95 V / 3 A / 18 W. Polarity symbol not legible in the photo; centre positive is owner-reported. Plug size not measured (5.5 × 2.5 mm expected). Voltage and polarity not yet measured. Mates with the Tensility 10-03671 pigtail (ordered, not received).",
-        "ru": "POWER-03. Этикетка на фото 2026-12-24: TR9CB3000LCP-N(R6B), модель GT-46200-1806-0.5-T3, 5,95 В / 3 А / 18 Вт. Символ полярности на фото не читается; «центр плюс» — со слов владельца. Размер штекера не измерен (ожидается 5,5 × 2,5 мм). Напряжение и полярность ещё не измерены. Ответная часть: пигтейл Tensility 10-03671 (заказан, не получен)."
+        "ru": "POWER-03. Этикетка на фото 2026-12-24: TR9CB3000LCP-N(R6B), модель GT-46200-1806-0.5-T3, 5,95 В / 3 А / 18 Вт. Символ полярности на фото не читается; «центр плюс» - со слов владельца. Размер штекера не измерен (ожидается 5,5 × 2,5 мм). Напряжение и полярность ещё не измерены. Ответная часть: пигтейл Tensility 10-03671 (заказан, не получен)."
       },
       "rotation": 90
     },
@@ -272,7 +272,7 @@
       },
       "description": {
         "en": "LEVEL-01. Planned to GPIO1 and GND (closes to GND when safe). Contact state per orientation not measured. Seen in photo 2026-12-24: side-mount body with hinged float, threaded gland with nut and O-ring, grey cable with two tinned wires (white, violet). Body moulding: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND \"SPST NC/NO\": open or closed depends on mounting orientation, settled by B2.",
-        "ru": "LEVEL-01. План: GPIO1 и GND (замкнут на GND в безопасном состоянии). Состояние контакта в зависимости от положения не измерено. На фото 2026-12-24: корпус для бокового монтажа с откидным поплавком, резьба с гайкой и уплотнительным кольцом, серый кабель с двумя лужёными проводами (белый, фиолетовый). На корпусе: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND «SPST NC/NO»: разомкнут или замкнут — зависит от ориентации монтажа, это решает B2."
+        "ru": "LEVEL-01. План: GPIO1 и GND (замкнут на GND в безопасном состоянии). Состояние контакта в зависимости от положения не измерено. На фото 2026-12-24: корпус для бокового монтажа с откидным поплавком, резьба с гайкой и уплотнительным кольцом, серый кабель с двумя лужёными проводами (белый, фиолетовый). На корпусе: MEDER electronic, LS03-1A66-PA-500W; DigiKey 374-1002-ND «SPST NC/NO»: разомкнут или замкнут - зависит от ориентации монтажа, это решает B2."
       }
     },
     {
@@ -1811,8 +1811,8 @@
         "ru": "B1 · Напряжение и полярность GlobTek на пигтейле"
       },
       "instruction": {
-        "en": "Pigtail ends apart, nothing else connected. Plug the GlobTek into the pigtail, then into the mains. DMM DC V: red on the lead you think is +, black on the other.",
-        "ru": "Концы пигтейла разведены, больше ничего не подключено. Вставьте штекер GlobTek в пигтейл, затем адаптер в сеть. Мультиметр DC V: красный на провод, который считаем +, чёрный на другой."
+        "en": "Pigtail ends apart, nothing else connected. Plug the GlobTek into the pigtail, then into the mains. DMM DC V: red on the lead you think is +, black on the other. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "Концы пигтейла разведены, больше ничего не подключено. Вставьте штекер GlobTek в пигтейл, затем адаптер в сеть. Мультиметр DC V: красный на провод, который считаем +, чёрный на другой. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "+5.6…+6.0 V unloaded (label 5.95 V). The sign tells which lead is the centre.",
@@ -1867,8 +1867,8 @@
         "ru": "B2 · Контакты поплавка"
       },
       "instruction": {
-        "en": "GlobTek out of the mains (B1 done). Float free on the table, both wires loose and connected to nothing. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading and the position you set in each case. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs.",
-        "ru": "GlobTek вынут из сети (B1 выполнен). Поплавок лежит отдельно, оба провода свободны и ни к чему не подключены. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание и положение, которое вы установили, в каждом случае. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно — это и требуется для прозвонки."
+        "en": "GlobTek out of the mains (B1 done). Float free on the table, both wires loose and connected to nothing. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading and the position you set in each case. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "GlobTek вынут из сети (B1 выполнен). Поплавок лежит отдельно, оба провода свободны и ни к чему не подключены. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание и положение, которое вы установили, в каждом случае. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно - это и требуется для прозвонки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "One position reads about 0 Ω (beep), the other OL. The firmware needs the contact closed when water is present (float up). If it is closed when the float is down, the float is turned 180° in its mount (LS03 SPST NC/NO by orientation); repeat to confirm.",
@@ -1913,12 +1913,12 @@
         "ru": "B3a · Провода реле протечки, без питания"
       },
       "instruction": {
-        "en": "SEN0454 not powered: its 12 V adapter out of the mains and the red/black wires not connected to it. All five wires loose with the ends apart. DMM continuity. One pair per action. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs.",
-        "ru": "SEN0454 без питания: его адаптер 12 В вынут из сети, красный и чёрный провода к нему не подключены. Все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно — это и требуется для прозвонки."
+        "en": "SEN0454 not powered: its 12 V adapter out of the mains and the red/black wires not connected to it. All five wires loose with the ends apart. DMM continuity. One pair per action. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "SEN0454 без питания: его адаптер 12 В вынут из сети, красный и чёрный провода к нему не подключены. Все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно - это и требуется для прозвонки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "Blue is COM; exactly one of green/yellow is closed to it without supply; no relay wire touches red or black.",
-        "ru": "Синий — COM; без питания с ним замкнут ровно один из зелёного/жёлтого; ни один провод реле не соединён с красным или чёрным."
+        "ru": "Синий - COM; без питания с ним замкнут ровно один из зелёного/жёлтого; ни один провод реле не соединён с красным или чёрным."
       },
       "stop": {
         "en": "A relay wire connected to red or black, both or neither of green/yellow closed to blue: stop.",
@@ -1931,8 +1931,8 @@
       "actions": [
         {
           "title": {
-            "en": "Blue – green",
-            "ru": "Синий – зелёный"
+            "en": "Blue - green",
+            "ru": "Синий - зелёный"
           },
           "instruction": {
             "en": "Red probe on blue, black probe on green.",
@@ -1950,16 +1950,16 @@
         },
         {
           "title": {
-            "en": "Blue – yellow",
-            "ru": "Синий – жёлтый"
+            "en": "Blue - yellow",
+            "ru": "Синий - жёлтый"
           },
           "instruction": {
             "en": "Red probe on blue, black probe on yellow.",
             "ru": "Красный щуп на синий, чёрный на жёлтый."
           },
           "expected": {
-            "en": "The opposite of blue – green.",
-            "ru": "Противоположно паре синий – зелёный."
+            "en": "The opposite of blue - green.",
+            "ru": "Противоположно паре синий - зелёный."
           },
           "leads": [
             "m11-dmm-leak-com",
@@ -1969,8 +1969,8 @@
         },
         {
           "title": {
-            "en": "Green – yellow",
-            "ru": "Зелёный – жёлтый"
+            "en": "Green - yellow",
+            "ru": "Зелёный - жёлтый"
           },
           "instruction": {
             "en": "Red probe on green, black probe on yellow.",
@@ -1987,8 +1987,8 @@
         },
         {
           "title": {
-            "en": "Blue – red",
-            "ru": "Синий – красный"
+            "en": "Blue - red",
+            "ru": "Синий - красный"
           },
           "instruction": {
             "en": "Red probe on blue, black probe on the red wire.",
@@ -2005,8 +2005,8 @@
         },
         {
           "title": {
-            "en": "Blue – black",
-            "ru": "Синий – чёрный"
+            "en": "Blue - black",
+            "ru": "Синий - чёрный"
           },
           "instruction": {
             "en": "Red probe on blue, black probe on the black wire.",
@@ -2023,12 +2023,12 @@
         },
         {
           "title": {
-            "en": "Green and yellow – red and black",
-            "ru": "Зелёный и жёлтый – красный и чёрный"
+            "en": "Green and yellow - red and black",
+            "ru": "Зелёный и жёлтый - красный и чёрный"
           },
           "instruction": {
-            "en": "Four checks: green–red, green–black, yellow–red, yellow–black.",
-            "ru": "Четыре проверки: зелёный–красный, зелёный–чёрный, жёлтый–красный, жёлтый–чёрный."
+            "en": "Four checks: green-red, green-black, yellow-red, yellow-black.",
+            "ru": "Четыре проверки: зелёный-красный, зелёный-чёрный, жёлтый-красный, жёлтый-чёрный."
           },
           "expected": {
             "en": "OL in all four.",
@@ -2076,8 +2076,8 @@
         "ru": "B3b · Нет напряжения на проводах реле, 12 В включено (после Delock 65421)"
       },
       "instruction": {
-        "en": "Only once the Delock 65421 has arrived. Seeed 12 V out of the mains: red → Delock +, black → Delock −. Relay wires loose, ends apart. Mains on, detector dry. DMM DC V, black probe on the black wire; red probe on blue, then green, then yellow.",
-        "ru": "Только после получения Delock 65421. Seeed 12 В вне сети: красный → + Delock, чёрный → − Delock. Провода реле свободны, концы разведены. Адаптер в сеть, датчик сухой. Мультиметр DC V, чёрный щуп на чёрный провод; красный щуп на синий, затем зелёный, затем жёлтый."
+        "en": "Only once the Delock 65421 has arrived. Seeed 12 V out of the mains: red → Delock +, black → Delock −. Relay wires loose, ends apart. Mains on, detector dry. DMM DC V, black probe on the black wire; red probe on blue, then green, then yellow. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "Только после получения Delock 65421. Seeed 12 В вне сети: красный → + Delock, чёрный → − Delock. Провода реле свободны, концы разведены. Адаптер в сеть, датчик сухой. Мультиметр DC V, чёрный щуп на чёрный провод; красный щуп на синий, затем зелёный, затем жёлтый. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "Below 0.1 V on all three against black and across both relay pairs: the relay contacts are dry contacts.",
@@ -2186,8 +2186,8 @@
         "ru": "B3c · Реле протечки сухо и мокро, 12 В включено"
       },
       "instruction": {
-        "en": "Only after B3a and B3b passed. The detector stays powered through the Delock 65421; this is the one continuity test with power on, and it is allowed only on its isolated dry relay contacts: B3a showed blue, green and yellow do not connect to red or black, B3b showed no voltage on them, also across each pair. Relay wires loose, ends apart, touching nothing else. Before each continuity pair, with the meter on DC V, the pair reads below 0.1 V; only then switch to continuity. Any voltage: stop. Never test continuity on red/black or on a relay wire that is connected to anything. When recording a series, set the voltage at the probed contacts to \"none, checked\" only after that check.",
-        "ru": "Только после успешных B3a и B3b. Датчик остаётся под питанием через Delock 65421: это единственная прозвонка при включённом питании, и она допустима только на изолированных «сухих» контактах реле. B3a показал, что синий, зелёный и жёлтый не соединены с красным и чёрным, B3b — что на них нет напряжения, в том числе между контактами каждой пары. Провода реле свободны, концы разведены, ни с чем не соприкасаются. Перед прозвонкой каждой пары мультиметр в DC V: между контактами пары меньше 0,1 В; только после этого переключить на прозвонку. Любое напряжение — стоп. Никогда не прозванивать красный/чёрный или провод реле, к чему-либо подключённый. При записи серии отмечайте «напряжения нет, проверено» только после этой проверки."
+        "en": "Only after B3a and B3b passed. The detector stays powered through the Delock 65421; this is the one continuity test with power on, and it is allowed only on its isolated dry relay contacts: B3a showed blue, green and yellow do not connect to red or black, B3b showed no voltage on them, also across each pair. Relay wires loose, ends apart, touching nothing else. Before each continuity pair, with the meter on DC V, the pair reads below 0.1 V; only then switch to continuity. Any voltage: stop. Never test continuity on red/black or on a relay wire that is connected to anything. When recording a series, set the voltage at the probed contacts to \"none, checked\" only after that check. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "Только после успешных B3a и B3b. Датчик остаётся под питанием через Delock 65421: это единственная прозвонка при включённом питании, и она допустима только на изолированных «сухих» контактах реле. B3a показал, что синий, зелёный и жёлтый не соединены с красным и чёрным, B3b - что на них нет напряжения, в том числе между контактами каждой пары. Провода реле свободны, концы разведены, ни с чем не соприкасаются. Перед прозвонкой каждой пары мультиметр в DC V: между контактами пары меньше 0,1 В; только после этого переключить на прозвонку. Любое напряжение - стоп. Никогда не прозванивать красный/чёрный или провод реле, к чему-либо подключённый. При записи серии отмечайте «напряжения нет, проверено» только после этой проверки. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "The pair closed only when dry and powered goes to GPIO0 (open when wet and when unpowered). Note its colour.",
@@ -2205,8 +2205,8 @@
       "actions": [
         {
           "title": {
-            "en": "Dry: blue – green",
-            "ru": "Сухо: синий – зелёный"
+            "en": "Dry: blue - green",
+            "ru": "Сухо: синий - зелёный"
           },
           "instruction": {
             "en": "Electrodes dry.",
@@ -2223,16 +2223,16 @@
         },
         {
           "title": {
-            "en": "Dry: blue – yellow",
-            "ru": "Сухо: синий – жёлтый"
+            "en": "Dry: blue - yellow",
+            "ru": "Сухо: синий - жёлтый"
           },
           "instruction": {
             "en": "Electrodes dry.",
             "ru": "Электроды сухие."
           },
           "expected": {
-            "en": "The opposite of blue – green.",
-            "ru": "Противоположно паре синий – зелёный."
+            "en": "The opposite of blue - green.",
+            "ru": "Противоположно паре синий - зелёный."
           },
           "leads": [
             "m11-dmm-leak-com",
@@ -2241,8 +2241,8 @@
         },
         {
           "title": {
-            "en": "Wet: blue – green",
-            "ru": "Мокро: синий – зелёный"
+            "en": "Wet: blue - green",
+            "ru": "Мокро: синий - зелёный"
           },
           "instruction": {
             "en": "A drop of water across both electrodes.",
@@ -2259,8 +2259,8 @@
         },
         {
           "title": {
-            "en": "Wet: blue – yellow",
-            "ru": "Мокро: синий – жёлтый"
+            "en": "Wet: blue - yellow",
+            "ru": "Мокро: синий - жёлтый"
           },
           "instruction": {
             "en": "Electrodes still wet.",
@@ -2311,11 +2311,11 @@
       },
       "instruction": {
         "en": "Only after B2 and B3 passed. Board #1 stays on USB: the inputs are pull-up inputs and the contacts are passive. Use only column a; rows 45-46 are 3V3 and 56-57 are 5V, keep away from them. Float: one wire → a53 (J1.10 GPIO1), the other → a51 (J1.8 GND). Leak: COM (blue) → a52 (J1.9 GPIO0), the contact found in B3c → a49 (J1.6 GND). Red/black of the SEN0454 never go to the breadboard. Tape both cables to the desk. Then, only with separate approval (it changes NVS and needs a reboot; can be done together with C0): provision tank fitted, provision leak fitted, provision commit, one reboot.",
-        "ru": "Только после успешных B2 и B3. Плата №1 остаётся на USB: входы с подтяжкой вверх, контакты пассивные. Только столбец a; ряды 45-46 — 3V3, 56-57 — 5V, держаться от них подальше. Поплавок: один провод → a53 (J1.10 GPIO1), другой → a51 (J1.8 GND). Протечка: COM (синий) → a52 (J1.9 GPIO0), контакт, найденный в B3c → a49 (J1.6 GND). Красный/чёрный SEN0454 на breadboard не идут никогда. Оба кабеля закрепить скотчем к столу. Затем, только с отдельного согласия (меняет NVS и требует перезагрузки; можно совместить с C0): provision tank fitted, provision leak fitted, provision commit, одна перезагрузка."
+        "ru": "Только после успешных B2 и B3. Плата №1 остаётся на USB: входы с подтяжкой вверх, контакты пассивные. Только столбец a; ряды 45-46 - 3V3, 56-57 - 5V, держаться от них подальше. Поплавок: один провод → a53 (J1.10 GPIO1), другой → a51 (J1.8 GND). Протечка: COM (синий) → a52 (J1.9 GPIO0), контакт, найденный в B3c → a49 (J1.6 GND). Красный/чёрный SEN0454 на breadboard не идут никогда. Оба кабеля закрепить скотчем к столу. Затем, только с отдельного согласия (меняет NVS и требует перезагрузки; можно совместить с C0): provision tank fitted, provision leak fitted, provision commit, одна перезагрузка."
       },
       "expected": {
         "en": "In the Hub: tank safe with the float up, unsafe with it down; leak dry with the sensor dry and powered, leak with it wet, with its 12 V unplugged and with the COM wire pulled out of a52. SEN0601 telemetry continues.",
-        "ru": "В Hub: tank безопасен при поднятом поплавке, небезопасен при опущенном; leak сухо при сухом датчике с питанием, протечка — при мокром, при отключённых 12 В и при вынутом из a52 проводе COM. Телеметрия SEN0601 продолжается."
+        "ru": "В Hub: tank безопасен при поднятом поплавке, небезопасен при опущенном; leak сухо при сухом датчике с питанием, протечка - при мокром, при отключённых 12 В и при вынутом из a52 проводе COM. Телеметрия SEN0601 продолжается."
       },
       "stop": {
         "en": "Any wrong state in the Hub, or a reset when inserting a wire: pull the wires, do not provision as fitted.",
@@ -2417,8 +2417,8 @@
         "ru": "B5 · Выключенное состояние DFR0457 без нагрузки"
       },
       "instruction": {
-        "en": "Mains off. Pigtail + → fuse → DFR0457 VIN, − → WAGO → DFR0457 GND. VOUT and the control connector stay empty. Mains on. DMM: VOUT against the WAGO.",
-        "ru": "Адаптер вне сети. + пигтейла → предохранитель → VIN DFR0457, − → WAGO → GND DFR0457. VOUT и разъём управления пустые. Включите адаптер. Мультиметр: VOUT относительно WAGO."
+        "en": "Mains off. Pigtail + → fuse → DFR0457 VIN, − → WAGO → DFR0457 GND. VOUT and the control connector stay empty. Mains on. DMM: VOUT against the WAGO. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "Адаптер вне сети. + пигтейла → предохранитель → VIN DFR0457, − → WAGO → GND DFR0457. VOUT и разъём управления пустые. Включите адаптер. Мультиметр: VOUT относительно WAGO. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "Below 0.2 V with the control input open; the board LED is dark.",
@@ -2599,8 +2599,8 @@
       "actions": [
         {
           "title": {
-            "en": "RD 1 kΩ: i35 – i40",
-            "ru": "RD 1 кОм: i35 – i40"
+            "en": "RD 1 kΩ: i35 - i40",
+            "ru": "RD 1 кОм: i35 - i40"
           },
           "instruction": {
             "en": "Resistor between i35 (GPIO5 strip) and i40.",
@@ -2612,8 +2612,8 @@
         },
         {
           "title": {
-            "en": "RG 10 kΩ: g25 – g27",
-            "ru": "RG 10 кОм: g25 – g27"
+            "en": "RG 10 kΩ: g25 - g27",
+            "ru": "RG 10 кОм: g25 - g27"
           },
           "instruction": {
             "en": "Pull-down between g25 (GPIO4 strip) and g27 (GND strip).",
@@ -2708,7 +2708,7 @@
           },
           "instruction": {
             "en": "Red wire of the pump harness into the VOUT screw terminal. Its Dupont end does not go into a screw terminal: decide cut or adapter before this action.",
-            "ru": "Красный провод жгута насоса в винтовую клемму VOUT. Конец Dupont в клемму не идёт: до этого действия решить — отрезать или переходник."
+            "ru": "Красный провод жгута насоса в винтовую клемму VOUT. Конец Dupont в клемму не идёт: до этого действия решить - отрезать или переходник."
           },
           "targets": [
             "m11-vout-pump"
@@ -2736,8 +2736,8 @@
         "ru": "C2 · Обратное питание через D при выключенном ключе"
       },
       "instruction": {
-        "en": "Adapter in the mains, pump disarmed, stop pulses on D, DFR0457 off. DMM: DFR0523 + against the pump WAGO.",
-        "ru": "Адаптер в сети, насос не взведён, на D стоп-импульсы, DFR0457 выключен. Мультиметр: + DFR0523 относительно WAGO насоса."
+        "en": "Adapter in the mains, pump disarmed, stop pulses on D, DFR0457 off. DMM: DFR0523 + against the pump WAGO. Claude records the meter series by itself: do not press \"Record a series\". When the action is finished, mark the step done (Space or Done).",
+        "ru": "Адаптер в сети, насос не взведён, на D стоп-импульсы, DFR0457 выключен. Мультиметр: + DFR0523 относительно WAGO насоса. Серию мультиметра Claude записывает сам: «Записать серию» не нажимайте. Когда действие закончено, отметьте шаг готовым (пробел или «Готово»)."
       },
       "expected": {
         "en": "Below 0.5 V. Note the value: it is the measured effect of RD.",
@@ -3046,5 +3046,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-25T17:31:04.000Z"
+  "updatedAt": "2026-12-25T18:35:41.000Z"
 }

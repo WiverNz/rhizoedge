@@ -536,7 +536,7 @@ pub fn PlantView(id: String, ctx: Ctx) -> impl IntoView {
         if let Some(m) = p.moisture_index.as_ref().filter(|m| m.ready) {
             let value = m
                 .index
-                .map_or_else(|| "—".into(), |i| format!("{i:.0} / 100"));
+                .map_or_else(|| "-".into(), |i| format!("{i:.0} / 100"));
             rows.push((
                 "pl_index",
                 view! { <b>{value}</b>" "<small>{msg!("pl_below", m.water_below)}</small> }

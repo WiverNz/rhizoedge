@@ -512,8 +512,8 @@ Hub also logs Node connectivity/reconciliation events from their persisted
 M4 transitions, configuration drift detection/recovery, measurement-threshold
 warning/recovery, and stale telemetry. Repeated status, telemetry, replay, and
 steady evaluation ticks do not create INFO events. Use
-`Rhizo: show plant recommendation...` to distinguish “the value has not changed”
-from “this simulator is not bound to that plant.”
+`Rhizo: show plant recommendation...` to distinguish "the value has not changed"
+from "this simulator is not bound to that plant."
 
 ```bash
 RHIZO_HUB__LOG__FORMAT=compact \
@@ -767,23 +767,23 @@ After: median of three runs, in a separate fresh target folder (Windows) and in
 
 | Operation | Before | After, Windows | After, WSL |
 | --- | --- | --- | --- |
-| Clean build, all targets | 63.3 s | 49.5 s (−22%) | – |
+| Clean build, all targets | 63.3 s | 49.5 s (−22%) | - |
 | Rebuild without a change | 8.1 s | 0.3 s (−96%) | 0.8 s |
-| Rebuild after `git status` | 9.4 s | 0.3 s (−97%) | – |
+| Rebuild after `git status` | 9.4 s | 0.3 s (−97%) | - |
 | Edit in the Hub, rebuild | 11.6 s | 2.9 s (−75%) | 2.9 s |
 | Edit in `domain`, rebuild | 11.5 s | 3.1 s (−73%) | 3.2 s |
 | Hub edit, `cargo test -p rhizo-hub` | 15.3 s | 7.2 s (−53%) | 6.9 s |
 | `cargo test --workspace` | 51.9 s | 26.1 s (−50%) | 16.4 s |
 | `cargo nextest run --workspace` | 22.3 s | 14.2 s (−36%) | 8.4 s (−49% against `cargo test`) |
-| `check.py quick`, CSS edit | – | 2.6 s | 5.4 s |
-| `check.py quick`, Hub edit | – | 6.5 s | 8.2 s |
-| `check.py quick`, `domain` edit (Hub tested too) | – | 8.2 s | 7.8 s |
-| Debug folder after a clean build | 11 GB | 4.3 GB (−61%) | – |
-| `trunk build`, no change / CSS / Rust edit | 6.9 / 6.9 / 7.0 s | 2.5 / 2.4 / 4.6 s | – |
-| node-app rebuild / tests | 2.1 / 4.1 s | 0.2 / 1.9 s | – |
-| ESP32-C3 image, no change | 4.8 s | 0.3 s | – |
-| Docker images, after a doc edit | 30.0 s | 2.6 s (−91%) | – |
-| Docker scenario suite, 42 scenarios | 672 s | – | 236 s (−65%), three runs: 263 (with an image rebuild), 236, 236 |
+| `check.py quick`, CSS edit | - | 2.6 s | 5.4 s |
+| `check.py quick`, Hub edit | - | 6.5 s | 8.2 s |
+| `check.py quick`, `domain` edit (Hub tested too) | - | 8.2 s | 7.8 s |
+| Debug folder after a clean build | 11 GB | 4.3 GB (−61%) | - |
+| `trunk build`, no change / CSS / Rust edit | 6.9 / 6.9 / 7.0 s | 2.5 / 2.4 / 4.6 s | - |
+| node-app rebuild / tests | 2.1 / 4.1 s | 0.2 / 1.9 s | - |
+| ESP32-C3 image, no change | 4.8 s | 0.3 s | - |
+| Docker images, after a doc edit | 30.0 s | 2.6 s (−91%) | - |
+| Docker scenario suite, 42 scenarios | 672 s | - | 236 s (−65%), three runs: 263 (with an image rebuild), 236, 236 |
 
 The first of three runs is often slower (a test binary or Trunk built once),
 which is why the medians are given.
@@ -842,7 +842,7 @@ synced its clock, and the Node then rightly refused the command as
 Tried and not adopted: `rust-lld` on Windows (48.1 against 49.6 s clean, 2.8
 against 2.9 s after an edit, within noise); all dependencies at `opt-level = 2`
 (clean build 102 s, tests no faster with nextest). Considered and not adopted,
-as none speeds up the edit-test loop, now 3–8 s: sccache (it cannot cache the
+as none speeds up the edit-test loop, now 3-8 s: sccache (it cannot cache the
 incremental workspace crates that an edit recompiles; it would only help clean
 builds, which the cache limits below no longer force), mold (Linux already links
 with `rust-lld`; a Hub edit takes the same 2.9 s in WSL as on Windows), BuildKit

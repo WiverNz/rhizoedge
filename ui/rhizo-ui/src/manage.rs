@@ -104,7 +104,7 @@ fn ago(ctx: Ctx, at: i64, as_of: &str, time: Option<&str>) -> String {
 
 pub fn stamp(ctx: Ctx, time: Option<&str>) -> String {
     time.and_then(millis)
-        .map_or_else(|| "—".into(), |ms| ctx.zone.get().full(ms))
+        .map_or_else(|| "-".into(), |ms| ctx.zone.get().full(ms))
 }
 
 pub fn or_missing(value: Option<String>) -> String {
@@ -440,10 +440,10 @@ fn Nodes(filter: RwSignal<Filter>, ctx: Ctx) -> impl IntoView {
                 <td data-label=t("h_name")><a href=href>{cell(NodeInfo::title)}</a><small>{cell(|n| if n.name.is_some() { n.node_id.clone() } else { String::new() })}</small></td>
                 <td data-label=t("status")>{move || node.with(|n| n.as_ref().map(node_badge))}</td>
                 <td data-label=t("h_board")>{cell(NodeInfo::board_label)}
-                    <small>{t("firmware")}" "{cell(|n| n.firmware.version.as_deref().map_or("—".into(), bounded))}</small></td>
+                    <small>{t("firmware")}" "{cell(|n| n.firmware.version.as_deref().map_or("-".into(), bounded))}</small></td>
                 <td data-label=t("h_seen")>{seen}</td>
-                <td data-label=t("h_signal")>{cell(|n| n.rssi_dbm.map_or("—".into(), |s| format!("{s} dBm")))}</td>
-                <td data-label=t("h_uptime")>{cell(|n| n.uptime_ms.map_or("—".into(), |ms| duration_label(ms / 1000)))}</td>
+                <td data-label=t("h_signal")>{cell(|n| n.rssi_dbm.map_or("-".into(), |s| format!("{s} dBm")))}</td>
+                <td data-label=t("h_uptime")>{cell(|n| n.uptime_ms.map_or("-".into(), |ms| duration_label(ms / 1000)))}</td>
                 <td data-label=t("power_mode")>{cell(power_label)}
                     <small>{cell(|n| n.battery_mv.map_or(String::new(), battery))}</small></td>
                 <td data-label=t("h_components")>{cell(|n| n.components.len().to_string())}</td>
@@ -719,7 +719,7 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
                     "{} / {}",
                     n.config
                         .applied_version
-                        .map_or("—".into(), |v| v.to_string()),
+                        .map_or("-".into(), |v| v.to_string()),
                     n.config.desired_version
                 )
                 .into_any(),
@@ -1505,7 +1505,7 @@ fn History(node: String, ctx: Ctx) -> impl IntoView {
         }
         let full = list.len() >= more.get_untracked() && list.len() < 200;
         let rows = list.into_iter().map(|c| {
-            let ml = |v: Option<f64>| v.map_or("—".into(), |v| format!("{} mL", crate::measurements::number(v)));
+            let ml = |v: Option<f64>| v.map_or("-".into(), |v| format!("{} mL", crate::measurements::number(v)));
             let result = c.reason.as_deref().map(|r| coded("h_why", r));
             view! {
                 <tr>
