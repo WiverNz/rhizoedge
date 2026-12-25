@@ -370,6 +370,11 @@ and scope checks carry `completableBy: "person"` in our walkthroughs. A mark
 changes the file revision, so save a running instrument series of that
 walkthrough first.
 
+Waiting for the owner: after giving a physical action, run
+`python scripts/bench-wait.py <slug> --step N [--action M]` in the background
+and continue when it ends (the owner presses Space or "Done"); do not ask the
+owner to type "done". It prints the mark as JSON (exit 0; 3 on timeout).
+
 The connection diagram of the UI follows a saved bench state by itself while
 `deploy/docker-compose.wiring.yml` runs. It only reads Bench Wiring. A new Node or
 Component needs a link in `docs/wiring/links/nodes.json`
