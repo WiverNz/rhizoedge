@@ -306,21 +306,18 @@ every Docker build. Clean up after yourself as part of the task.
 
 ## Git rules
 
-After staging new or changed scripts, run the CI check `Every script is executable`.
-Git must record mode `100755` for all shell, Python and PowerShell scripts under
-`scripts/`. Check the index even if the files run locally in WSL. On Windows
-`core.filemode` is false, so a plain `git add` records a new script as `100644`.
-When you hand the owner a commit command that adds a new script under `scripts/`,
-write it as `git add --chmod=+x <script>`; for a script already in the index,
-include `git update-index --chmod=+x <script>`. A new `.sh` that is only sourced
-still needs a `#!/usr/bin/env bash` line for shellcheck.
+Every shell, Python and PowerShell script under `scripts/` must reach Git as `100755`
+(CI: `Every script is executable`). On Windows `core.filemode` is false, so a plain
+`git add` records a new script as `100644`. Three things keep the bit right:
 
-```bash
-git ls-files -s -- 'scripts/*.sh' 'scripts/*.py' 'scripts/*.ps1' | awk '$1 != "100755" { print $4 }'
-```
+- The pre-commit hook `.githooks/pre-commit` sets `100755` on those scripts in every
+  commit. Enable it once per clone with `git config core.hooksPath .githooks`.
+- `python scripts/check.py quick` runs `scripts/exec-bit.py` whenever a script changed:
+  it fails for a script that Git records as `100644`, and notes when the hook is off.
+- A commit command handed to the owner still adds a new script with
+  `git add --chmod=+x <script>`, and a tracked one with `git update-index --chmod=+x <script>`.
 
-No output means the check passed. For each listed script, run
-`git update-index --chmod=+x <path>` and repeat the check.
+A new `.sh` that is only sourced still needs a `#!/usr/bin/env bash` line for shellcheck.
 
 Read-only Git inspection and requested working-tree edits are allowed. Preserve unrelated user changes. Unless the user explicitly requests it, do not run `git commit`, `git push`, `git tag`, `git rebase`, `git reset --hard`, `git cherry-pick`, force-push, create a PR/release, or rewrite history.
 

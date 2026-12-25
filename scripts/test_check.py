@@ -28,6 +28,12 @@ def host_packages(level, *changed):
 
 
 class Selection(unittest.TestCase):
+    def test_a_changed_script_checks_the_executable_bit(self):
+        steps, _ = plan('quick', 'scripts/bench-wait.py')
+        self.assertIn('scripts are 100755 in Git', steps)
+        steps, _ = plan('quick', 'crates/domain/src/lib.rs')
+        self.assertNotIn('scripts are 100755 in Git', steps)
+
     def test_quick_tests_the_users_of_a_changed_crate(self):
         packages = host_packages('quick', 'crates/domain/src/lib.rs')
         self.assertIn('rhizo-domain', packages)

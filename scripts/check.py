@@ -288,6 +288,14 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
                                           Path(s).name == t.name for s in scripts)]
     for test in chosen:
         plan.add(f'py:{test.stem}', test.name, [PY, str(test)])
+    # CI fails a push whose scripts lack the executable bit; check the index before that.
+    if full or any(p.startswith('scripts/') and p.endswith(('.sh', '.py', '.ps1')) for p in changed):
+        plan.add('git', 'scripts are 100755 in Git', [PY, 'scripts/exec-bit.py'])
+        hooks = subprocess.run(['git', 'config', '--get', 'core.hooksPath'], cwd=ROOT,
+                               capture_output=True, text=True).stdout.strip()
+        if hooks != '.githooks':
+            notes.append('pre-commit hook off, so new scripts reach Git as 100644: '
+                         'git config core.hooksPath .githooks')
     if touched('docs/licensing/') or touched('ui/rhizo-ui/plants/') or full:
         plan.add('assets', 'picture and font licences', [PY, 'scripts/assets.py'])
     shell = [p for p in changed if p.endswith('.sh')]

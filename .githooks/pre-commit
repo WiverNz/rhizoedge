@@ -1,0 +1,11 @@
+#!/bin/sh
+# Every shell, Python and PowerShell script under scripts/ must reach Git as 100755
+# (CI: "Every script is executable"). core.fileMode is false on Windows checkouts, so
+# a plain `git add` records 100644; set the bit in the index of this commit instead.
+# Enabled once per clone with: git config core.hooksPath .githooks
+git ls-files -s -- 'scripts/*.sh' 'scripts/*.py' 'scripts/*.ps1' | while read -r mode _ _ path; do
+  if [ "$mode" != 100755 ]; then
+    git update-index --chmod=+x -- "$path" || exit 1
+    echo "pre-commit: $path is now 100755"
+  fi
+done
