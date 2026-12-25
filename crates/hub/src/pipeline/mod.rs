@@ -203,12 +203,16 @@ async fn process(
         let node = node.to_string();
         match crate::ingest::grant(ingest, &node, &notice.data).await {
             Ok(grant) => {
-                if let Err(e) =
-                    crate::ingest::publish_grant(commander.transport().as_ref(), &node, &grant)
-                        .await
-                {
-                    tracing::warn!(node = %node, error = %e, "camera grant not sent");
-                }
+                // On its own task, because the pipeline must not wait on the
+                // MQTT client (see `enqueue`).
+                let transport = Arc::clone(commander.transport());
+                tokio::spawn(async move {
+                    if let Err(e) =
+                        crate::ingest::publish_grant(transport.as_ref(), &node, &grant).await
+                    {
+                        tracing::warn!(node = %node, error = %e, "camera grant not sent");
+                    }
+                });
             }
             Err(e) => tracing::warn!(node = %node, error = %e, "camera notice not answered"),
         }
@@ -281,7 +285,11 @@ async fn process(
                     tracing::warn!(node = %node, %error, "camera status not recorded");
                 }
             }
-            publish_hub_time(client, &e.node_id, at).await?;
+            if let Err(error) = publish_hub_time(client, &e.node_id, at) {
+                // The next heartbeat is answered again; a stale clock is the
+                // Node's own fail-closed state, not a dose.
+                tracing::warn!(node = %e.node_id, %error, "hub.time not queued");
+            }
             if result.dedup == Dedup::New {
                 let node_id = e.node_id.to_string();
                 if result
@@ -323,7 +331,7 @@ async fn process(
             // Published for a **duplicate** as readily as for a new row: a
             // duplicate is the Node retrying a result whose acknowledgement
             // was lost, and staying silent would leave it retrying for ever.
-            publish_result_ack(client, &e.node_id, e.data.command_id).await;
+            publish_result_ack(client, &e.node_id, e.data.command_id);
             dedup
         }
         Msg::Events(e) => {
@@ -385,22 +393,18 @@ async fn process(
                         through_node_seq,
                     },
                 };
-                let publishing = std::time::Instant::now();
-                client
-                    .publish(
-                        Topic::EventsAck(dev.clone()).as_string(),
-                        rumqttc::QoS::AtLeastOnce,
-                        false,
-                        ack.to_json().map_err(|x| HubError::Decode(x.to_string()))?,
-                    )
-                    .await
-                    .map_err(|x| HubError::Mqtt(x.to_string()))?;
-                let waited = publishing.elapsed();
-                if waited >= Duration::from_secs(1) {
-                    tracing::warn!(node = %dev, waited_ms = waited.as_millis(), "event.ack waited for the MQTT request queue");
-                } else {
-                    tracing::debug!(node = %dev, through_node_seq, "event.ack published");
+                if let Err(error) = enqueue(
+                    client,
+                    Topic::EventsAck(dev.clone()).as_string(),
+                    ack.to_json().map_err(|x| HubError::Decode(x.to_string()))?,
+                ) {
+                    // The batch is committed; only the acknowledgement is
+                    // lost. The Node keeps its history and replays again, and
+                    // the plant stays held until a later replay is answered.
+                    tracing::warn!(node = %dev, %error, "event.ack not queued; the Node will replay again");
+                    return Ok(());
                 }
+                tracing::debug!(node = %dev, through_node_seq, "event.ack queued");
                 // The release happens only on a *committed* contiguous prefix
                 // through the sender's final batch. `complete` alone is the
                 // sender's framing and never releases a plant on its own.
@@ -463,7 +467,7 @@ fn log_node_transitions(
 /// Node still holds the result, retries it within
 /// `COMMAND_RESULT_RETRY_MS`, and is acknowledged next time. So every error is
 /// logged and swallowed, encoding included.
-async fn publish_result_ack(
+fn publish_result_ack(
     client: &rumqttc::AsyncClient,
     node: &rhizo_mqtt_contract::NodeId,
     command_id: rhizo_mqtt_contract::CommandId,
@@ -491,15 +495,11 @@ async fn publish_result_ack(
             return;
         }
     };
-    if let Err(error) = client
-        .publish(
-            Topic::CommandResultAck(node.clone()).as_string(),
-            rumqttc::QoS::AtLeastOnce,
-            false,
-            payload,
-        )
-        .await
-    {
+    if let Err(error) = enqueue(
+        client,
+        Topic::CommandResultAck(node.clone()).as_string(),
+        payload,
+    ) {
         tracing::warn!(
             node = %node,
             %command_id,
@@ -509,7 +509,7 @@ async fn publish_result_ack(
     }
 }
 
-async fn publish_hub_time(
+fn publish_hub_time(
     client: &rumqttc::AsyncClient,
     node: &rhizo_mqtt_contract::NodeId,
     at: i64,
@@ -527,17 +527,31 @@ async fn publish_hub_time(
             hub_time_ms: rhizo_mqtt_contract::UtcMillis(at),
         },
     };
-    client
-        .publish(
-            Topic::Time(node.clone()).as_string(),
-            rumqttc::QoS::AtLeastOnce,
-            false,
-            envelope
-                .to_json()
-                .map_err(|e| HubError::Decode(e.to_string()))?,
-        )
-        .await
-        .map_err(|e| HubError::Mqtt(e.to_string()))
+    enqueue(
+        client,
+        Topic::Time(node.clone()).as_string(),
+        envelope
+            .to_json()
+            .map_err(|e| HubError::Decode(e.to_string()))?,
+    )
+    .map_err(|e| HubError::Mqtt(e.to_string()))
+}
+
+/// Queues a QoS 1 publish without waiting for room in the request queue.
+///
+/// The pipeline must never wait on the MQTT client. Only the ingress loop
+/// drains the client's request queue, and that loop waits on this pipeline
+/// whenever the pipeline's own queue is full. A pipeline that waited here
+/// would then wait for ever, and the Hub would stop without a word: run
+/// 51836639963 stalled exactly so after a 72-hour replay. Everything sent
+/// from here is an acknowledgement or a clock the Node asks for again, so a
+/// full queue costs a repeat, never history.
+fn enqueue(
+    client: &rumqttc::AsyncClient,
+    topic: String,
+    payload: impl Into<Vec<u8>>,
+) -> Result<(), rumqttc::ClientError> {
+    client.try_publish(topic, rumqttc::QoS::AtLeastOnce, false, payload)
 }
 
 /// Retries only what ADR-014 classifies as `Transient`, with its documented
@@ -639,6 +653,43 @@ mod decode {
             decode_status(&topic, &payload),
             Err(rhizo_mqtt_contract::DecodeError::Payload)
         ));
+    }
+
+    /// The client's request queue holds 4 and nothing polls its event loop,
+    /// which is the ingress loop stuck waiting on this pipeline. Every status
+    /// is answered with `hub.time`; a pipeline that waited for room would hang
+    /// on the fifth (run 51836639963).
+    #[tokio::test]
+    async fn a_full_mqtt_request_queue_never_stalls_the_pipeline() {
+        let (db, client, metrics) = fixture().await;
+        let clock = TestClock::new(chrono::Utc.timestamp_millis_opt(9_000).single().unwrap());
+        let payload = include_bytes!(
+            "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+        );
+        let mut limiter = quarantine::Limiter::default();
+        let all = async {
+            for _ in 0..16 {
+                process(
+                    &db,
+                    &clock,
+                    &client,
+                    None,
+                    &LatestSampleCache::default(),
+                    &metrics,
+                    &mut limiter,
+                    &Inbound {
+                        topic: "rhizo/v1/nodes/node-01/status".into(),
+                        payload: payload.to_vec(),
+                        publish: None,
+                    },
+                )
+                .await
+                .unwrap();
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(10), all)
+            .await
+            .expect("the pipeline waited on the MQTT client");
     }
 
     #[tokio::test]
