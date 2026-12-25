@@ -348,6 +348,15 @@ async fn process(
                 crate::control::reconcile::begin(db, dev.as_ref(), clock.now()).await?;
             }
             let commit = retry_transient(m, || ingest::persist_replay(db, &e, at)).await?;
+            tracing::debug!(
+                node = %dev,
+                replay,
+                events = e.data.events.len(),
+                complete = e.data.complete,
+                through_node_seq = ?commit.through_node_seq,
+                elapsed_ms = started.elapsed().as_millis(),
+                "event batch committed"
+            );
             // M8's second process-boundary crash hook (SCEN-102): die after an
             // *incomplete* replay batch has committed, so the restarted Hub
             // must resume a replay it has only partly absorbed. Compiled out
@@ -376,6 +385,7 @@ async fn process(
                         through_node_seq,
                     },
                 };
+                let publishing = std::time::Instant::now();
                 client
                     .publish(
                         Topic::EventsAck(dev.clone()).as_string(),
@@ -385,6 +395,12 @@ async fn process(
                     )
                     .await
                     .map_err(|x| HubError::Mqtt(x.to_string()))?;
+                let waited = publishing.elapsed();
+                if waited >= Duration::from_secs(1) {
+                    tracing::warn!(node = %dev, waited_ms = waited.as_millis(), "event.ack waited for the MQTT request queue");
+                } else {
+                    tracing::debug!(node = %dev, through_node_seq, "event.ack published");
+                }
                 // The release happens only on a *committed* contiguous prefix
                 // through the sender's final batch. `complete` alone is the
                 // sender's framing and never releases a plant on its own.

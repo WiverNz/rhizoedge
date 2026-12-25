@@ -41,6 +41,9 @@ services:
       RHIZO_HUB__CLOUD__REQUEST_TIMEOUT_SECONDS: "10"
       # Every Node of this suite is simulated.
       RHIZO_HUB__CONTROL__PUMP_NODES: '["*"]'
+      # Debug on the replay path, so a replay the Hub never commits shows where
+      # it stopped: received, committed or acknowledged (run 51836639963).
+      RHIZO_HUB__LOG__LEVEL: info,rhizo_hub::pipeline=debug,rhizo_hub::control::reconcile=debug,rhizo_hub::mqtt=debug
 
   node-simulator:
     restart: "no"
