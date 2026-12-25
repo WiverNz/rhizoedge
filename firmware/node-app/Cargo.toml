@@ -17,7 +17,7 @@ members = ["."]
 [package]
 name = "rhizo-node-app"
 description = "Node application logic, host-testable with fake adapters"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 license = "LicenseRef-Rhizo-Edge-Proprietary"
 rust-version = "1.100.1"
