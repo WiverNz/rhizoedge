@@ -17,3 +17,23 @@ See the [hardware analysis](../../hardware/esp32-s3-universal-node.md) and the [
 - [x] ADR-007 amended
 - [ ] A minimal ESP32-S3 image builds; then `check.py` and CI lines per S3 profile
 - [x] ESP32-C3 image size compared: 10.8 % free before, 9.6 % after this work without the camera
+
+## Rust 1.101.0 status (2026-12-26)
+
+**Still blocked.** The project MSRV is 1.101.0 since commit 748d2ef. The newest
+Xtensa release is still `v1.100.0.0` (esp-rs/rust-build, 2026-11-10; checked
+2026-12-26), below the MSRV. Selecting an S3 profile fails with the blocker
+message in `firmware/esp32-node/src/board/mod.rs`, which was updated to the
+new MSRV. The RISC-V images are not affected: ESP32-C3 and ESP32-C6 build and
+pass Clippy on `nightly-2026-10-19` (2026-12-25), and the C3 runs on the bench
+(see M9-001).
+
+Conditions for lifting the restriction:
+
+- [ ] An esp-rs/rust-build Xtensa release at or above 1.101.0 is published.
+- [ ] It is pinned and used by `scripts/esp-flash.py` for S3 profiles (the open
+      criterion above).
+- [ ] A minimal `xtensa-esp32s3-espidf` image builds with `--locked`, without
+      lowering the MSRV and without `--ignore-rust-version`.
+- [ ] The `compile_error!` for the S3 profiles is removed, then the S3 lines in
+      `check.py` and CI are added (the open criterion above).

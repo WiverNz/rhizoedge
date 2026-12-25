@@ -167,7 +167,7 @@ POST /plants/monstera-01/water {"ml":30,"mode":"manual"}
 | F-060-31 | `absorption_wait_minutes` between doses, enforced by `wait_until` persisted in SQLite |
 | F-060-32 | Recovery judged by moisture rising `recovery_delta_vwc` above the pre-dose reading |
 | F-060-33 | No moisture and no weight response after two consecutive doses → `Lock(NoDeliveryDetected)` |
-| F-060-34 | `cooldown_hours` enforced between completed cycles |
+| F-060-34 | `cooldown_hours` enforced before an automatic dose, counted from the later of the last completed cycle and the last other watering of the plant: manual, recommended, detected, replayed offline, or a command settled `interrupted`, `failed` or `expired`. A `rejected` command does not count, and neither do the running automatic cycle's own doses. Operator requests are not held by it (M11-018) |
 
 ### Lockouts
 

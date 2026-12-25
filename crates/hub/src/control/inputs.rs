@@ -74,8 +74,14 @@ pub struct Gathered {
     pub delivered_last_24h_ml: f32,
     /// Doses delivered in the current cycle.
     pub doses_this_cycle: u8,
+    /// When the running cycle's first dose was issued, kept across passes so
+    /// the cooldown can leave that cycle's own doses out (M11-018).
+    pub cycle_started_at: Option<i64>,
     /// When the last cycle completed.
     pub last_cycle_completed_at: Option<DateTime<Utc>>,
+    /// The last watering outside the running automatic cycle, from rows
+    /// (M11-018). See [`command_repo::last_watering_outside_cycle`].
+    pub last_watering_at: Option<DateTime<Utc>>,
     /// The absorption deadline in force.
     pub wait_until: Option<DateTime<Utc>>,
     /// The operator's opt-in.
@@ -125,6 +131,7 @@ impl Gathered {
             delivered_last_24h_ml: self.delivered_last_24h_ml,
             doses_this_cycle: self.doses_this_cycle,
             last_cycle_completed_at: self.last_cycle_completed_at,
+            last_watering_at: self.last_watering_at,
             wait_until: self.wait_until,
             auto_watering_enabled: self.auto_watering_enabled,
             node_online: self.node_online,
@@ -144,7 +151,7 @@ impl Gathered {
             state: rhizo_domain::irrigation::types::state_name(self.state).to_owned(),
             state_since: now_ms,
             doses_this_cycle: i64::from(self.doses_this_cycle),
-            cycle_started_at: None,
+            cycle_started_at: self.cycle_started_at,
             last_cycle_completed_at: self.last_cycle_completed_at.map(|v| v.timestamp_millis()),
             wait_until: self.wait_until.map(|v| v.timestamp_millis()),
             active_command_id: self.active_command_id.clone(),
@@ -328,6 +335,13 @@ pub async fn gather(
     )
     .await?;
 
+    // Every watering restarts the pause, whoever did it (M11-018).
+    let cycle_started_at = stored.as_ref().and_then(|row| row.cycle_started_at);
+    let last_watering_at =
+        command_repo::last_watering_outside_cycle(db, plant_id, cycle_started_at)
+            .await?
+            .and_then(DateTime::from_timestamp_millis);
+
     let summary = command_repo::lockout(db, plant_id)
         .await?
         .map(|(reason, ..)| reason);
@@ -381,6 +395,8 @@ pub async fn gather(
             .as_ref()
             .and_then(|row| row.last_cycle_completed_at)
             .and_then(DateTime::from_timestamp_millis),
+        cycle_started_at,
+        last_watering_at,
         wait_until: stored
             .as_ref()
             .and_then(|row| row.wait_until)

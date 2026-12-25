@@ -381,6 +381,7 @@ pub(crate) mod fixture {
                 delivered_last_24h_ml: 0.0,
                 doses_this_cycle: 0,
                 last_cycle_completed_at: None,
+                last_watering_at: None,
                 wait_until: None,
                 auto_watering_enabled: true,
                 node_online: true,

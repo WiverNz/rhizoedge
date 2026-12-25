@@ -218,10 +218,18 @@ pub fn delivery_evidence(inputs: &IrrigationInputs<'_>) -> DeliveryEvidence {
 }
 
 /// When the cooldown expires, or `None` if it already has.
+///
+/// Measured from the plant's last watering of any kind, not only from the last
+/// cycle this loop completed (M11-018): a manual dose, a detected watering or a
+/// replayed offline dose restarts the pause too.
 fn cooldown_until(inputs: &IrrigationInputs<'_>) -> Option<DateTime<Utc>> {
-    let completed = inputs.last_cycle_completed_at?;
-    let until = completed + inputs.automation.cooldown;
+    let until = last_watered(inputs)? + inputs.automation.cooldown;
     (inputs.now < until).then_some(until)
+}
+
+/// The later of the last completed cycle and the last other watering.
+fn last_watered(inputs: &IrrigationInputs<'_>) -> Option<DateTime<Utc>> {
+    inputs.last_cycle_completed_at.max(inputs.last_watering_at)
 }
 
 /// `Locked` folded away once the gate has cleared it.
@@ -299,7 +307,7 @@ fn dry_reasons(inputs: &IrrigationInputs<'_>, vwc: f64) -> Vec<Reason> {
             required: inputs.automation.dry_confirm.num_minutes(),
         },
     ];
-    reasons.push(match inputs.last_cycle_completed_at {
+    reasons.push(match last_watered(inputs) {
         None => Reason::NeverWatered,
         Some(at) => Reason::LastWatering {
             hours_ago: hours(inputs.now.signed_duration_since(at)),
@@ -327,7 +335,7 @@ fn operator_reasons(inputs: &IrrigationInputs<'_>, ml: f32) -> Vec<Reason> {
         // ledger records that this is what happened.
         reasons.push(Reason::SampleMissing);
     }
-    reasons.push(match inputs.last_cycle_completed_at {
+    reasons.push(match last_watered(inputs) {
         None => Reason::NeverWatered,
         Some(at) => Reason::LastWatering {
             hours_ago: hours(inputs.now.signed_duration_since(at)),
@@ -536,6 +544,93 @@ mod machine {
             evaluate(inputs),
             IrrigationDecision::IssueDose { .. }
         ));
+    }
+
+    /// M11-018: a watering that was not a dose of this cycle (manual, detected,
+    /// replayed offline) restarts the pause, and the later of the two times wins.
+    #[test]
+    fn any_other_watering_restarts_the_cooldown() {
+        let scene = ready();
+        let mut inputs = scene.inputs();
+        inputs.last_watering_at = Some(now() - Duration::hours(1));
+        assert_eq!(
+            evaluate(inputs),
+            IrrigationDecision::Wait {
+                until: now() + Duration::hours(5)
+            }
+        );
+        // An old completed cycle does not shorten a recent other watering.
+        let mut inputs = scene.inputs();
+        inputs.last_cycle_completed_at = Some(now() - Duration::hours(30));
+        inputs.last_watering_at = Some(now() - Duration::hours(2));
+        assert_eq!(
+            evaluate(inputs),
+            IrrigationDecision::Wait {
+                until: now() + Duration::hours(4)
+            }
+        );
+        // ...nor the reverse.
+        let mut inputs = scene.inputs();
+        inputs.last_cycle_completed_at = Some(now() - Duration::hours(2));
+        inputs.last_watering_at = Some(now() - Duration::hours(30));
+        assert_eq!(
+            evaluate(inputs),
+            IrrigationDecision::Wait {
+                until: now() + Duration::hours(4)
+            }
+        );
+        // Exactly at the boundary the pause is over.
+        let mut inputs = scene.inputs();
+        inputs.last_watering_at = Some(now() - Duration::hours(6));
+        assert!(matches!(
+            evaluate(inputs),
+            IrrigationDecision::IssueDose { .. }
+        ));
+        // A watering stamped in the future (a Node clock ahead) waits longer,
+        // never shorter.
+        let mut inputs = scene.inputs();
+        inputs.last_watering_at = Some(now() + Duration::hours(1));
+        assert_eq!(
+            evaluate(inputs),
+            IrrigationDecision::Wait {
+                until: now() + Duration::hours(7)
+            }
+        );
+    }
+
+    /// M11-018: the pause holds back only the automatic loop. A supervised
+    /// manual or recommended dose keeps its documented semantics (F-060-05).
+    #[test]
+    fn a_recent_watering_does_not_refuse_an_operator_request() {
+        let scene = ready();
+        for mode in [
+            EvaluationMode::ManualRequest { ml: 30.0 },
+            EvaluationMode::RecommendedRequest { ml: 30.0 },
+        ] {
+            let mut inputs = scene.inputs();
+            inputs.mode = mode;
+            inputs.last_watering_at = Some(now() - Duration::minutes(5));
+            assert!(
+                matches!(evaluate(inputs), IrrigationDecision::IssueDose { .. }),
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// M11-018: the reasons a dose carries name the latest watering.
+    #[test]
+    fn the_last_watering_reason_names_the_latest_watering() {
+        let scene = ready();
+        let mut inputs = scene.inputs();
+        inputs.last_cycle_completed_at = Some(now() - Duration::hours(30));
+        inputs.last_watering_at = Some(now() - Duration::hours(8));
+        let IrrigationDecision::IssueDose { reasons, .. } = evaluate(inputs) else {
+            panic!("a dose was expected");
+        };
+        assert!(reasons.iter().any(|r| matches!(
+            r,
+            Reason::LastWatering { hours_ago } if (*hours_ago - 8.0).abs() < 1e-9
+        )));
     }
 
     /// DryConfirmed | rain postponement running | Wait; an operator request is

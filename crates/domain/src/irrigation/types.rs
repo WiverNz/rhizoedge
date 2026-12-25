@@ -264,6 +264,13 @@ pub struct IrrigationInputs<'a> {
     pub doses_this_cycle: u8,
     /// When the last cycle completed, for the cooldown.
     pub last_cycle_completed_at: Option<DateTime<Utc>>,
+    /// The most recent watering that may have moved water and is **not** a
+    /// dose of the running automatic cycle: a manual, recommended, detected or
+    /// offline one, or an automatic dose of an earlier cycle (M11-018,
+    /// F-050-13). The cooldown runs from the later of this and
+    /// [`Self::last_cycle_completed_at`], so one pause covers every watering of
+    /// the plant. `None` when there is none.
+    pub last_watering_at: Option<DateTime<Utc>>,
     /// The persisted absorption deadline, when one is in force.
     pub wait_until: Option<DateTime<Utc>>,
     /// The operator's connected-automation opt-in. Defaults to `false`.
@@ -606,6 +613,7 @@ mod types {
             delivered_last_24h_ml: 0.0,
             doses_this_cycle: 0,
             last_cycle_completed_at: None,
+            last_watering_at: None,
             wait_until: None,
             auto_watering_enabled: false,
             node_online: false,

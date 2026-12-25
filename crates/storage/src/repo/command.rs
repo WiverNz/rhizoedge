@@ -759,6 +759,47 @@ pub async fn delivered_in_window(
     Ok(delivered.unwrap_or(0.0) + credited.unwrap_or(0.0))
 }
 
+/// The latest instant a watering of the plant may have moved water, leaving
+/// out the doses of the running automatic cycle (M11-018, F-050-13).
+///
+/// Counts every `watering_events` row of the plant - commanded, `detected` and
+/// replayed `offline_autonomous` - and every water command that settled
+/// `interrupted`, `failed` or `expired`: those have no watering row, yet the
+/// pump may have run, and the budget already charges them the same way. A
+/// `rejected` command ran nothing and does not count.
+///
+/// The doses left out are the `automatic` commands issued at or after
+/// `cycle_started_at`, judged by the Hub's own `issued_at`; otherwise the
+/// first dose of a cycle would hold back the second for a whole cooldown. A
+/// manual or recommended dose inside the cycle still counts.
+///
+/// Derived from rows, so a restart, a reconnect or a replayed duplicate
+/// (deduplicated before it reaches these tables) changes nothing.
+pub async fn last_watering_outside_cycle(
+    db: &HubDb,
+    plant_id: &str,
+    cycle_started_at: Option<i64>,
+) -> Result<Option<i64>, StorageError> {
+    sqlx::query_scalar::<_, Option<i64>>(
+        "SELECT max(t) FROM ( \
+           SELECT w.completed_at AS t FROM watering_events w \
+             LEFT JOIN commands c ON c.command_id=w.command_id \
+            WHERE w.plant_id=?1 AND w.completed_at IS NOT NULL \
+              AND (c.command_id IS NULL OR ?2 IS NULL OR c.mode<>'automatic' OR c.issued_at<?2) \
+           UNION ALL \
+           SELECT settled_at AS t FROM commands \
+            WHERE plant_id=?1 AND kind='water' AND settled_at IS NOT NULL \
+              AND status IN ('interrupted','failed','expired') \
+              AND (?2 IS NULL OR mode<>'automatic' OR issued_at<?2) \
+         )",
+    )
+    .bind(plant_id)
+    .bind(cycle_started_at)
+    .fetch_one(db.pool())
+    .await
+    .map_err(StorageError::from_sqlx)
+}
+
 /// Writes a plant's **display summary** - the one reason a UI shows - with its
 /// audit fields. Nothing here decides anything: the gate reads
 /// [`crate::repo::lockout::active`], never this column.
@@ -1667,5 +1708,129 @@ mod tests {
             .unwrap();
         let read = irrigation_state(&db, "monstera-01").await.unwrap().unwrap();
         assert_eq!(read, stored, "restored exactly, including wait_until");
+    }
+
+    async fn water(
+        db: &HubDb,
+        id: &str,
+        mode: &str,
+        issued_at: i64,
+        status: &str,
+        settled: Option<i64>,
+    ) {
+        sqlx::query(
+            "INSERT INTO commands(command_id,node_id,plant_id,kind,requested_ml,mode,issued_at,expires_at,status,settled_at) \
+             VALUES(?,'node-01','monstera-01','water',40,?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(mode)
+        .bind(issued_at)
+        .bind(issued_at + 600_000)
+        .bind(status)
+        .bind(settled)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+
+    async fn event(db: &HubDb, id: &str, command: Option<&str>, mode: &str, origin: &str, at: i64) {
+        sqlx::query(
+            "INSERT INTO watering_events(watering_event_id,plant_id,node_id,command_id,mode,origin,started_at,completed_at,delivered_ml,status) \
+             VALUES(?,'monstera-01','node-01',?,?,?,?,?,40,'completed')",
+        )
+        .bind(id)
+        .bind(command)
+        .bind(mode)
+        .bind(origin)
+        .bind(at - 5_000)
+        .bind(at)
+        .execute(db.pool())
+        .await
+        .unwrap();
+    }
+
+    /// M11-018: every watering that may have moved water counts, whatever its
+    /// origin; a rejected command does not.
+    #[tokio::test]
+    async fn the_pause_counts_every_watering_but_a_rejected_command() {
+        let db = db().await;
+        let last = |cycle| last_watering_outside_cycle(&db, "monstera-01", cycle);
+        assert_eq!(last(None).await.unwrap(), None);
+
+        event(
+            &db,
+            "offline",
+            None,
+            "automatic",
+            "offline_autonomous",
+            10_000,
+        )
+        .await;
+        assert_eq!(last(None).await.unwrap(), Some(10_000));
+        event(&db, "detected", None, "detected", "detected", 20_000).await;
+        assert_eq!(last(None).await.unwrap(), Some(20_000));
+        water(&db, "manual", "manual", 25_000, "completed", Some(30_000)).await;
+        event(
+            &db,
+            "w-manual",
+            Some("manual"),
+            "manual",
+            "hub_command",
+            30_000,
+        )
+        .await;
+        assert_eq!(last(None).await.unwrap(), Some(30_000));
+
+        // Rejected: the Node ran nothing.
+        water(&db, "rejected", "manual", 35_000, "rejected", Some(40_000)).await;
+        assert_eq!(last(None).await.unwrap(), Some(30_000));
+        // Still in flight: not settled, and the state machine waits for it.
+        water(&db, "published", "manual", 41_000, "published", None).await;
+        assert_eq!(last(None).await.unwrap(), Some(30_000));
+
+        // Interrupted, failed and expired may have run the pump.
+        for (id, status, at) in [
+            ("i", "interrupted", 50_000),
+            ("f", "failed", 60_000),
+            ("e", "expired", 70_000),
+        ] {
+            water(&db, id, "recommended", at - 1_000, status, Some(at)).await;
+            assert_eq!(last(None).await.unwrap(), Some(at), "{status}");
+        }
+    }
+
+    /// M11-018: the running automatic cycle's own doses are left out, so its
+    /// second dose still follows the absorption wait; anything else counts.
+    #[tokio::test]
+    async fn the_running_cycle_does_not_hold_back_its_own_doses() {
+        let db = db().await;
+        let last = |cycle| last_watering_outside_cycle(&db, "monstera-01", cycle);
+
+        // An automatic dose of an earlier cycle.
+        water(&db, "old", "automatic", 1_000, "completed", Some(2_000)).await;
+        event(&db, "w-old", Some("old"), "automatic", "hub_command", 2_000).await;
+        // The running cycle starts at 10 000: one completed, one interrupted dose.
+        water(&db, "c1", "automatic", 10_000, "completed", Some(12_000)).await;
+        event(&db, "w-c1", Some("c1"), "automatic", "hub_command", 12_000).await;
+        water(&db, "c2", "automatic", 20_000, "interrupted", Some(21_000)).await;
+        assert_eq!(last(Some(10_000)).await.unwrap(), Some(2_000));
+        // With no cycle running, the same doses count.
+        assert_eq!(last(None).await.unwrap(), Some(21_000));
+
+        // A manual dose inside the cycle counts...
+        water(&db, "m", "manual", 30_000, "completed", Some(31_000)).await;
+        event(&db, "w-m", Some("m"), "manual", "hub_command", 31_000).await;
+        assert_eq!(last(Some(10_000)).await.unwrap(), Some(31_000));
+        // ...and so does an offline dose replayed while the cycle runs.
+        event(
+            &db,
+            "offline",
+            None,
+            "automatic",
+            "offline_autonomous",
+            40_000,
+        )
+        .await;
+        assert_eq!(last(Some(10_000)).await.unwrap(), Some(40_000));
     }
 }

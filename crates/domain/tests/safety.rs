@@ -138,6 +138,7 @@ impl Scene {
             delivered_last_24h_ml: self.delivered,
             doses_this_cycle: self.doses,
             last_cycle_completed_at: self.last_cycle,
+            last_watering_at: None,
             wait_until: self.wait_until,
             auto_watering_enabled: self.auto,
             node_online: self.online,

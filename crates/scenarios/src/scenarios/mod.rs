@@ -3351,6 +3351,27 @@ fn reconciliation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             saw_complete |= value["data"]["complete"] == true;
         }
         ensure!(saw_complete, "replay never published complete=true");
+
+        // M11-018: the pause runs from the replayed offline dose, not from the
+        // moment the replay ended. The plant is still dry, so once the pause is
+        // over the Hub doses it; it must not do so earlier. Six virtual hours
+        // is the profile's `cooldown_hours` (`setup_plant`), six real seconds.
+        let last_offline: i64 = sqlx::query_scalar("SELECT max(completed_at) FROM watering_events WHERE plant_id='scenario-plant' AND origin='offline_autonomous'").fetch_one(&h.sqlite).await?;
+        let pause_ms = 6 * 3_600_000;
+        let mut first: Option<i64> = None;
+        for _ in 0..1_200 {
+            first = sqlx::query_scalar("SELECT min(issued_at) FROM commands WHERE plant_id='scenario-plant' AND kind='water'").fetch_one(&h.sqlite).await?;
+            if first.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        let first = first.context("no automatic dose came after the pause")?;
+        ensure!(
+            first >= last_offline + pause_ms,
+            "an automatic dose was issued {} ms after the replayed offline dose, inside the {pause_ms} ms pause",
+            first - last_offline
+        );
         Ok(())
     })
 }
