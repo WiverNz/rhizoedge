@@ -11,7 +11,7 @@ M10/M11/M12 may proceed on available interfaces without full historical M9 closu
 - Never write an em dash (U+2014) or an en dash (U+2013). Use the short ASCII hyphen (-) instead, also in ranges such as `5-30 V` and `a-e`. This applies to code, comments, UI strings, documentation, examples and generated references in every language. Preserve mathematical symbols, identifiers and imported user data.
 - Never write curly double quotes (U+201C, U+201D) or German low quotes (U+201E). Use the straight ASCII quote (") instead, escaped as `\"` inside JSON and code strings. This applies everywhere the dash rule above applies.
 - In Markdown tables put a space on both sides of every pipe, also in the separator row: `| --- | --- |`, never `|---|---|` (markdownlint MD060). When you edit a Markdown file, fix every such row in the whole file, not only in the tables you touch.
-- Markdown follows the default markdownlint rules: at most one blank line in a row (MD012), URLs in `<...>` or as links, never bare (MD034), and no full stop or colon at the end of a heading (MD026).
+- Markdown follows the default markdownlint rules: at most one blank line in a row (MD012), URLs in `<...>` or as links, never bare (MD034), and no full stop or colon at the end of a heading (MD026). Every heading in a file is unique, also under different parents (MD024 with `siblings_only: false`): name a repeated topic after its section, for example `### Config power - normative`. Check every Markdown file you edit with `rumdl check FILE` (`.markdownlint.json`, the same rules as the editor) before you report.
 
 ## Terminology
 
@@ -55,6 +55,7 @@ Read only the component and failure/time/offline contracts relevant to the chang
 
 - Production/runtime implementation is Rust. Do not add Go, Node.js, TypeScript, npm, or `package.json` without an explicit architecture change. The UI uses Tauri/Leptos with Cargo/Trunk.
 - The host MSRV is Rust 1.101.0. Respect `rust-toolchain.toml`; never silently raise the MSRV or downgrade host Rust for embedded tooling. Firmware may use its separately documented ESP toolchain.
+- Before moving a Rust pin, check that every image the change names is published: `docker manifest inspect rust:X.Y.Z-bookworm` must succeed, and an e2e Docker build must pass. A new Rust release reaches Docker Hub days later; until then build on the newest published image and install the exact pin with `rustup`, with a comment saying when to drop it. Never commit a `FROM` tag that does not exist.
 - `rhizo-domain` is pure and obtains time through `Clock`; no direct wall-clock calls.
 - `rhizo-mqtt-contract` and `rhizo-policy` remain `no_std` compatible and are the shared firmware-facing crates.
 - While connected, the Hub owns high-level decisions and authoritative state. The Node is always the final hardware safety boundary.

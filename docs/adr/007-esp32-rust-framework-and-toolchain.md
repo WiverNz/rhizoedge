@@ -713,7 +713,7 @@ replacement blob and GC metadata and rejects overlapping/out-of-flash regions.
 **Status: Proposed, 2026-12-21. Not accepted.** Nothing in this section
 changes the decision above until it is accepted.
 
-### Context
+### C6 context
 
 Three ESP32-C6 boards are planned as equal alternatives to the reference
 ESP32-C3-DevKitM-1: DFRobot FireBeetle 2 ESP32-C6, Seeed XIAO ESP32-C6 and
@@ -773,7 +773,7 @@ a native-USB console, also untried.
 5. Whether the `node.status` board-profile diagnostic may carry a
    vendor-specific profile name.
 
-### Consequences
+### C6 consequences
 
 A second chip doubles the image matrix and the bench checks for each board. It
 adds no new toolchain, framework or language.

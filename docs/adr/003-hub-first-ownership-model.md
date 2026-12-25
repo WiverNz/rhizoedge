@@ -23,7 +23,7 @@ direction authority flows.
 
 ## Decision
 
-### The Hub is the source of truth. The cloud is an append-only replica.
+### The Hub is the source of truth. The cloud is an append-only replica
 
 | State | Owner | Cloud's role |
 | --- | --- | --- |

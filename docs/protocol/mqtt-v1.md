@@ -833,7 +833,7 @@ used by a soil probe, and rejects the whole configuration on a conflict.
 Pumps, lights, soil probes and the inversion of tank and leak inputs are never
 set this way ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)).
 
-#### Power - normative
+#### Config power - normative
 
 The whole `power` block is **optional**, and its absence means `always_on` -
 today's behaviour, and the behaviour of every Node built before the block
@@ -1524,7 +1524,7 @@ The acknowledgement therefore names exactly the result it covers.
 This costs one message per result, which is the right price: results are as rare
 as doses, whereas a replay is a backlog.
 
-#### Publishing - normative
+#### Result-ack publishing - normative
 
 - The Hub MUST NOT publish a `command.result.ack` before the transaction that
   persists the result has **committed**. The order is: receive → settle →
@@ -1545,7 +1545,7 @@ as doses, whereas a replay is a backlog.
   acknowledged. The acknowledgement is an obligation to the Node, not an input
   to the gate.
 
-#### Applying - normative
+#### Result-ack applying - normative
 
 On receiving a `command.result.ack`, a Node:
 

@@ -9,3 +9,21 @@ git ls-files -s -- 'scripts/*.sh' 'scripts/*.py' 'scripts/*.ps1' | while read -r
     echo "pre-commit: $path is now 100755"
   fi
 done
+
+# Markdown in this commit must pass markdownlint's rules (.markdownlint.json, the same
+# file the editor's markdownlint reads). rumdl is a Rust implementation of them:
+#   cargo install rumdl --locked
+# In WSL2 the Windows rumdl.exe is found through interop, so nothing is installed there.
+# The whole file is checked, not only the changed lines. `rumdl fmt FILE` fixes most.
+md=$(git diff --cached --name-only --diff-filter=ACMR -z -- '*.md' | tr '\0' '\n')
+if [ -n "$md" ]; then
+  rumdl=$(command -v rumdl || command -v rumdl.exe)
+  if [ -n "$rumdl" ]; then
+    printf '%s\n' "$md" | tr '\n' '\0' | xargs -0 "$rumdl" check --no-cache --color never || {
+      echo "pre-commit: fix the Markdown above (rumdl fmt FILE), git add it, commit again"
+      exit 1
+    }
+  else
+    echo "pre-commit: SKIP markdownlint, rumdl is not installed (cargo install rumdl --locked)"
+  fi
+fi

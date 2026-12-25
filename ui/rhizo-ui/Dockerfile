@@ -1,5 +1,11 @@
 # Linux x86-64 build tools, pinned to the UI toolchain and Cargo.lock.
-FROM rust:1.101.0-bookworm AS build
+# Temporary until Docker Hub publishes rust:1.101.0-bookworm
+# (rust-lang/docker-rust#309): the published 1.100.1 image plus exactly the
+# pinned 1.101.0. Then go back to `FROM rust:1.101.0-bookworm` alone.
+FROM rust:1.100.1-bookworm AS build
+RUN rustup toolchain install 1.101.0 --profile minimal \
+    && rustup default 1.101.0 \
+    && rustup toolchain uninstall 1.100.1
 RUN rustup target add wasm32-unknown-unknown
 RUN curl -fsSL --retry 3 https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz -o trunk.tgz \
     && echo "f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b  trunk.tgz" | sha256sum -c - \

@@ -1,4 +1,10 @@
-FROM rust:1.101.0-bookworm AS chef
+# Temporary until Docker Hub publishes rust:1.101.0-bookworm
+# (rust-lang/docker-rust#309): the published 1.100.1 image plus exactly the
+# pinned 1.101.0. Then go back to `FROM rust:1.101.0-bookworm` alone.
+FROM rust:1.100.1-bookworm AS chef
+RUN rustup toolchain install 1.101.0 --profile minimal \
+    && rustup default 1.101.0 \
+    && rustup toolchain uninstall 1.100.1
 RUN cargo install cargo-chef --locked --version 0.1.73
 WORKDIR /src
 
