@@ -11,7 +11,7 @@ It has not been re-rendered, stripped, annotated, recompressed or edited.
 | Title | PicoScope® 2000 Series PC Oscilloscopes - Programmer's Guide |
 | Identifier/version | **ps2000pg.en-12**, confirmed from the downloaded cover/footer |
 | File | [picoscope-2000-series-programmers-guide.pdf](picoscope-2000-series-programmers-guide.pdf) |
-| Source | https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf |
+| Source | <https://www.picotech.com/download/manuals/picoscope-2000-series-programmers-guide.pdf> |
 | Download date | **2026-11-01 (UTC)** |
 | Size | **1,595,815 bytes**, 68 pages |
 | SHA-256 | `450d6d0578e8137ed46554a4ce00577b822938625517380e5bee0a0cbf7d2278` |

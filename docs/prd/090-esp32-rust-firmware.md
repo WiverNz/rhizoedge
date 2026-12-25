@@ -34,7 +34,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > update leaves exactly one valid policy active; a reboot never replenishes the
 > budget or shortens a cooldown; audit events are durable across power loss while
 > telemetry may be lost; `event_id` is stable across replay.
-
+>
 > **Revised 2026-08-28 - battery and deep sleep.** "Low power or deep sleep" was
 > a non-goal here, deferred to M14. It is now a deliverable:
 > [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) makes a
@@ -60,7 +60,7 @@ See [ROADMAP](../../ROADMAP.md) and [testing policy](../testing/strategy.md).
 > part appears in the firmware; battery fields are **absent** on hardware that
 > cannot measure them, never zero; no battery field appears in `IrrigationInputs`
 > or in any argument to `validate_water_command`.
-
+>
 > **Revised 2026-08-28 - board portability.** F-090-43 previously said only "pin
 > assignments in one `board.rs`", which is a filing convention rather than a
 > requirement. It is now an explicit portability requirement

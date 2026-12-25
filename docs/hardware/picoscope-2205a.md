@@ -471,7 +471,7 @@ NOT qualified for another cold-boot attempt; acquisition failures remain. The ti
 three each at 10/30/90 s at 1 MS/s, totaling 390,000,000 samples.
 Independent driver-store copies and callback files were byte-identical in
 8/9 runs. Evidence and the failed baseline matrix are
-indexed in the [M9 report](../reports/M9.md#stationary-streaming-qualification-after-usb-replug--2026-11-01).
+indexed in the [M9 report](../reports/M9.md#stationary-streaming-qualification-after-usb-replug---2026-11-01).
 The original 1,927-sample cold-boot loss is still INVALID, never a HIL pass.
 
 The 1M-sample overview buffer and direct preallocated native copies alone were

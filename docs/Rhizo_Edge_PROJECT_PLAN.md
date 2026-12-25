@@ -4,7 +4,7 @@
 > by the permanent 2026-11-22 strategy in [ROADMAP](../ROADMAP.md) and
 > [agent instructions](../AGENTS.md). Preserve this document as provenance;
 > do not follow its old sequencing or exhaustive verification mandates.
-
+>
 > **Normalisation note.** This is the original product specification and remains
 > the source of product *intent*. Superseded implementation alternatives have
 > been replaced with the decisions actually taken, so the repository does not
@@ -56,9 +56,9 @@ The core principle is:
 
 ---
 
-# 2. Goals
+## 2. Goals
 
-## 2.1 Primary goals
+### 2.1 Primary goals
 
 1. Measure soil conditions continuously.
 2. Store and visualize historical plant data.
@@ -74,7 +74,7 @@ The core principle is:
 
 ---
 
-## 2.2 Secondary goals
+### 2.2 Secondary goals
 
 - Learn practical Rust async development.
 - Learn MQTT semantics and failure modes.
@@ -86,7 +86,7 @@ The core principle is:
 
 ---
 
-# 3. Non-Goals for V1
+## 3. Non-Goals for V1
 
 The first version should **not** attempt to implement:
 
@@ -106,7 +106,7 @@ These can be added later.
 
 ---
 
-# 4. High-Level Architecture
+## 4. High-Level Architecture
 
 ```text
                         HOUSE / LOCAL NETWORK
@@ -187,9 +187,9 @@ These can be added later.
 
 ---
 
-# 5. Deployment Model
+## 5. Deployment Model
 
-## 5.1 Development
+### 5.1 Development
 
 Everything initially runs on one PC:
 
@@ -208,7 +208,7 @@ This allows most of the software to be implemented **before buying or wiring har
 
 ---
 
-## 5.2 Home deployment
+### 5.2 Home deployment
 
 Recommended later deployment:
 
@@ -225,9 +225,9 @@ Internet access is optional.
 
 ---
 
-# 6. Main Components
+## 6. Main Components
 
-## 6.1 ESP32 Plant Node
+### 6.1 ESP32 Plant Node
 
 Responsibilities:
 
@@ -250,7 +250,7 @@ However, the ESP32 must enforce final safety limits even if a bad command arrive
 
 ---
 
-## 6.2 MQTT Broker
+### 6.2 MQTT Broker
 
 Use:
 
@@ -271,7 +271,7 @@ Cloud communication should not be required for plant operation.
 
 ---
 
-## 6.3 Rust Edge Controller
+### 6.3 Rust Edge Controller
 
 This is the main software component.
 
@@ -318,7 +318,7 @@ tower-http
 
 ---
 
-## 6.4 Device Simulator
+### 6.4 Device Simulator
 
 The simulator should be implemented **before the ESP32 firmware**.
 
@@ -347,9 +347,9 @@ cargo run -p device-simulator -- \
 
 ---
 
-# 7. Hardware Design
+## 7. Hardware Design
 
-## 7.1 Minimum indoor prototype
+### 7.1 Minimum indoor prototype
 
 Required:
 
@@ -369,22 +369,22 @@ Recommended:
 
 ---
 
-## 7.2 Recommended sensor progression
+### 7.2 Recommended sensor progression
 
-### Phase A
+#### Phase A
 
 Start with:
 
 - soil moisture
 - soil temperature
 
-### Phase B
+#### Phase B
 
 Add:
 
 - EC
 
-### Phase C
+#### Phase C
 
 Add:
 
@@ -392,7 +392,7 @@ Add:
 - reservoir level
 - leak sensor
 
-### Phase D
+#### Phase D
 
 Optional:
 
@@ -404,9 +404,9 @@ Do **not** make cheap NPK probes a core requirement.
 
 ---
 
-# 8. Sensor Interfaces
+## 8. Sensor Interfaces
 
-## 8.1 Simple analog/I2C sensors
+### 8.1 Simple analog/I2C sensors
 
 Useful for early development.
 
@@ -414,7 +414,7 @@ ESP32 reads them directly.
 
 ---
 
-## 8.2 RS485 / Modbus RTU
+### 8.2 RS485 / Modbus RTU
 
 Preferred long-term soil sensor interface.
 
@@ -443,7 +443,7 @@ The firmware should contain a generic Modbus sensor abstraction.
 
 ---
 
-# 9. MQTT Topic Design
+## 9. MQTT Topic Design
 
 > **Superseded in detail.** [docs/protocol/mqtt-v1.md](protocol/mqtt-v1.md) is the
 > normative contract. The sketch below records the original intent - versioned,
@@ -464,7 +464,7 @@ rhizo/v1/
 
 ---
 
-## 9.1 Telemetry
+### 9.1 Telemetry
 
 ```text
 rhizo/v1/devices/{device_id}/telemetry/soil
@@ -491,7 +491,7 @@ Example:
 
 ---
 
-## 9.2 Device status
+### 9.2 Device status
 
 ```text
 rhizo/v1/devices/{device_id}/status
@@ -520,7 +520,7 @@ MQTT Last Will:
 
 ---
 
-## 9.3 Configuration
+### 9.3 Configuration
 
 ```text
 rhizo/v1/devices/{device_id}/config
@@ -542,7 +542,7 @@ Example:
 
 ---
 
-## 9.4 Commands
+### 9.4 Commands
 
 ```text
 rhizo/v1/devices/{device_id}/commands/water
@@ -572,7 +572,7 @@ ESP32 must reject:
 
 ---
 
-## 9.5 Command results
+### 9.5 Command results
 
 ```text
 rhizo/v1/devices/{device_id}/commands/result
@@ -591,9 +591,9 @@ Example:
 
 ---
 
-# 10. MQTT Semantics
+## 10. MQTT Semantics
 
-## 10.1 QoS
+### 10.1 QoS
 
 Use:
 
@@ -614,7 +614,7 @@ At-least-once delivery is acceptable if consumers are idempotent.
 
 ---
 
-## 10.2 Deduplication
+### 10.2 Deduplication
 
 Every message must contain:
 
@@ -630,7 +630,7 @@ Duplicate messages must not create duplicate watering events or commands.
 
 ---
 
-## 10.3 Retained messages
+### 10.3 Retained messages
 
 Use retained messages for:
 
@@ -641,7 +641,7 @@ Do not retain regular telemetry.
 
 ---
 
-## 10.4 Last Will
+### 10.4 Last Will
 
 Every device configures MQTT Last Will.
 
@@ -655,7 +655,7 @@ is automatically published.
 
 ---
 
-# 11. Local Database
+## 11. Local Database
 
 Use SQLite initially.
 
@@ -675,7 +675,7 @@ plant_profiles
 
 ---
 
-## 11.1 devices
+### 11.1 devices
 
 ```text
 id
@@ -689,7 +689,7 @@ created_at
 
 ---
 
-## 11.2 plants
+### 11.2 plants
 
 ```text
 id
@@ -704,7 +704,7 @@ created_at
 
 ---
 
-## 11.3 measurements
+### 11.3 measurements
 
 ```text
 id
@@ -726,7 +726,7 @@ Index:
 
 ---
 
-## 11.4 watering_events
+### 11.4 watering_events
 
 ```text
 id
@@ -750,7 +750,7 @@ automatic
 
 ---
 
-# 12. Measurement Processing Pipeline
+## 12. Measurement Processing Pipeline
 
 ```text
 MQTT message
@@ -778,7 +778,7 @@ optional cloud sync
 
 ---
 
-# 13. Sensor Validation
+## 13. Sensor Validation
 
 Example acceptable ranges:
 
@@ -798,7 +798,7 @@ Invalid values must:
 
 ---
 
-# 14. Plant State Model
+## 14. Plant State Model
 
 Each plant maintains derived state.
 
@@ -818,7 +818,7 @@ State transitions should be explicit and testable.
 
 ---
 
-# 15. Automatic Watering State Machine
+## 15. Automatic Watering State Machine
 
 Automatic watering must never be implemented as:
 
@@ -859,11 +859,11 @@ RECHECK
 
 ---
 
-# 16. Watering Safety Rules
+## 16. Watering Safety Rules
 
 These rules are mandatory.
 
-## 16.1 Maximum single dose
+### 16.1 Maximum single dose
 
 Example:
 
@@ -873,7 +873,7 @@ max_single_dose_ml = 50
 
 ---
 
-## 16.2 Maximum daily water
+### 16.2 Maximum daily water
 
 Example:
 
@@ -883,7 +883,7 @@ max_daily_water_ml = 300
 
 ---
 
-## 16.3 Cooldown
+### 16.3 Cooldown
 
 Example:
 
@@ -893,7 +893,7 @@ minimum_time_between_cycles = 6 hours
 
 ---
 
-## 16.4 Leak lockout
+### 16.4 Leak lockout
 
 If leak sensor is active:
 
@@ -906,7 +906,7 @@ Require explicit reset after leak disappears.
 
 ---
 
-## 16.5 Empty reservoir lockout
+### 16.5 Empty reservoir lockout
 
 If tank level is below minimum:
 
@@ -916,7 +916,7 @@ pump disabled
 
 ---
 
-## 16.6 Sensor fault lockout
+### 16.6 Sensor fault lockout
 
 If soil moisture sensor is missing or invalid:
 
@@ -926,7 +926,7 @@ automatic watering disabled
 
 ---
 
-## 16.7 Stale data
+### 16.7 Stale data
 
 If latest soil measurement is older than configured threshold:
 
@@ -936,7 +936,7 @@ automatic watering disabled
 
 ---
 
-## 16.8 Command expiry
+### 16.8 Command expiry
 
 Water commands must have TTL.
 
@@ -944,7 +944,7 @@ Old commands must never execute after reconnection.
 
 ---
 
-## 16.9 ESP32 hard limit
+### 16.9 ESP32 hard limit
 
 Even if edge-controller sends:
 
@@ -960,7 +960,7 @@ The device itself is the final hardware safety boundary.
 
 ---
 
-# 17. Pump Calibration
+## 17. Pump Calibration
 
 Pump delivery must be calibrated.
 
@@ -994,7 +994,7 @@ Calibration should be stored in device configuration.
 
 ---
 
-# 18. Pot Weight Integration
+## 18. Pot Weight Integration
 
 Optional but strongly recommended.
 
@@ -1024,7 +1024,7 @@ weight loss per day
 
 ---
 
-# 19. Watering Event Detection
+## 19. Watering Event Detection
 
 The system should detect manual watering even when the pump was not used.
 
@@ -1059,7 +1059,7 @@ Create:
 
 ---
 
-# 20. Irrigation Recommendation Engine - V1
+## 20. Irrigation Recommendation Engine - V1
 
 Start rule-based.
 
@@ -1110,7 +1110,7 @@ Explainability should be built in from the beginning.
 
 ---
 
-# 21. Plant Profiles
+## 21. Plant Profiles
 
 Example:
 
@@ -1136,7 +1136,7 @@ Do not assume universal values are correct for every soil mixture.
 
 ---
 
-# 22. EC Monitoring
+## 22. EC Monitoring
 
 EC is used as an indicator of dissolved salts.
 
@@ -1151,7 +1151,7 @@ Do not claim that EC directly determines exact N/P/K values.
 
 ---
 
-# 23. Offline Operation
+## 23. Offline Operation
 
 This is a core project requirement.
 
@@ -1180,7 +1180,7 @@ Local functions that remain available:
 
 ---
 
-# 24. Cloud Sync
+## 24. Cloud Sync
 
 Cloud synchronization is asynchronous.
 
@@ -1223,11 +1223,11 @@ as idempotency key.
 
 ---
 
-# 25. Failure Scenarios
+## 25. Failure Scenarios
 
 The project must explicitly test these.
 
-## MQTT
+### MQTT
 
 - broker restart
 - duplicate message
@@ -1236,7 +1236,7 @@ The project must explicitly test these.
 - reconnect
 - lost connection during command
 
-## ESP32
+### ESP32
 
 - power loss
 - restart during watering
@@ -1244,7 +1244,7 @@ The project must explicitly test these.
 - corrupted measurement
 - Wi-Fi unavailable
 
-## Edge controller
+### Edge controller
 
 - process crash
 - restart
@@ -1252,14 +1252,14 @@ The project must explicitly test these.
 - malformed MQTT payload
 - command published twice
 
-## Pump
+### Pump
 
 - pump does not deliver water
 - pump runs longer than expected
 - empty reservoir
 - leak detected
 
-## Cloud
+### Cloud
 
 - DNS failure
 - timeout
@@ -1269,9 +1269,9 @@ The project must explicitly test these.
 
 ---
 
-# 26. Observability
+## 26. Observability
 
-## 26.1 Structured logs
+### 26.1 Structured logs
 
 Use Rust `tracing`.
 
@@ -1287,7 +1287,7 @@ event_id
 
 ---
 
-## 26.2 Metrics
+### 26.2 Metrics
 
 Expose:
 
@@ -1313,7 +1313,7 @@ cloud_sync_duration
 
 ---
 
-## 26.3 Health endpoints
+### 26.3 Health endpoints
 
 ```text
 GET /health/live
@@ -1322,7 +1322,7 @@ GET /health/ready
 
 ---
 
-# 27. Local REST API
+## 27. Local REST API
 
 Examples:
 
@@ -1345,7 +1345,7 @@ POST /api/v1/plants/{id}/auto-watering/disable
 
 ---
 
-# 28. UI - V1
+## 28. UI - V1
 
 A **Tauri 2 + Leptos (CSR) + Trunk** desktop application. No Node.js, no
 TypeScript. It is a thin client of the Edge REST API and holds no authoritative
@@ -1402,7 +1402,7 @@ Actions:
 
 ---
 
-# 29. Security
+## 29. Security
 
 V1 local network:
 
@@ -1422,7 +1422,7 @@ Later:
 
 ---
 
-# 30. ESP32 Firmware Structure
+## 30. ESP32 Firmware Structure
 
 Suggested structure:
 
@@ -1457,7 +1457,7 @@ and [adr/008-shared-code-simulator-and-firmware.md](adr/008-shared-code-simulato
 
 ---
 
-# 31. Rust Workspace Structure
+## 31. Rust Workspace Structure
 
 ```text
 rhizo/
@@ -1497,7 +1497,7 @@ rhizo/
 
 ---
 
-# 32. Domain Types
+## 32. Domain Types
 
 Example Rust types:
 
@@ -1534,9 +1534,9 @@ enum PlantState {
 
 ---
 
-# 33. Testing Strategy
+## 33. Testing Strategy
 
-## 33.1 Unit tests
+### 33.1 Unit tests
 
 Test:
 
@@ -1550,19 +1550,19 @@ Test:
 
 ---
 
-## 33.2 Property tests
+### 33.2 Property tests
 
 Useful for safety logic.
 
 Examples:
 
 > Total automatic watering within any 24-hour interval must never exceed configured maximum.
-
+>
 > Duplicate commands must never cause duplicate pump execution.
 
 ---
 
-## 33.3 Integration tests
+### 33.3 Integration tests
 
 Run:
 
@@ -1578,7 +1578,7 @@ Test complete MQTT workflows.
 
 ---
 
-## 33.4 Failure tests
+### 33.4 Failure tests
 
 Automatically simulate:
 
@@ -1592,7 +1592,7 @@ Automatically simulate:
 
 ---
 
-## 33.5 Hardware-in-the-loop tests
+### 33.5 Hardware-in-the-loop tests
 
 Later:
 
@@ -1610,9 +1610,9 @@ Do not test first automatic watering against an expensive plant.
 
 ---
 
-# 34. Development Milestones
+## 34. Development Milestones
 
-## M0 - Repository and local infrastructure
+### M0 - Repository and local infrastructure
 
 Deliverables:
 
@@ -1632,7 +1632,7 @@ edge-controller receives it
 
 ---
 
-## M1 - MQTT contract
+### M1 - MQTT contract
 
 Implement:
 
@@ -1653,7 +1653,7 @@ Acceptance:
 
 ---
 
-## M2 - Local persistence
+### M2 - Local persistence
 
 Implement SQLite.
 
@@ -1672,7 +1672,7 @@ Acceptance:
 
 ---
 
-## M3 - Plant monitoring
+### M3 - Plant monitoring
 
 Implement:
 
@@ -1689,7 +1689,7 @@ Acceptance:
 
 ---
 
-## M4 - Watering state machine
+### M4 - Watering state machine
 
 Software-only first.
 
@@ -1711,7 +1711,7 @@ Acceptance:
 
 ---
 
-## M5 - Offline/cloud synchronization
+### M5 - Offline/cloud synchronization
 
 Implement:
 
@@ -1730,7 +1730,7 @@ Acceptance:
 
 ---
 
-## M6 - ESP32 hardware prototype
+### M6 - ESP32 hardware prototype
 
 Replace simulator with one real ESP32.
 
@@ -1746,7 +1746,7 @@ Acceptance:
 
 ---
 
-## M7 - Real pump
+### M7 - Real pump
 
 Add:
 
@@ -1766,7 +1766,7 @@ delivers approximately configured amount.
 
 ---
 
-## M8 - Safety hardware
+### M8 - Safety hardware
 
 Add:
 
@@ -1780,7 +1780,7 @@ Acceptance:
 
 ---
 
-## M9 - Pot weight
+### M9 - Pot weight
 
 Add:
 
@@ -1796,7 +1796,7 @@ Implement:
 
 ---
 
-## M10 - UI
+### M10 - UI
 
 Implement simple UI.
 
@@ -1811,7 +1811,7 @@ Acceptance:
 
 ---
 
-# 35. V1 Definition of Done
+## 35. V1 Definition of Done
 
 V1 is complete when:
 
@@ -1833,7 +1833,7 @@ V1 is complete when:
 
 ---
 
-# 36. V2 - Multi-Plant Home System
+## 36. V2 - Multi-Plant Home System
 
 Add:
 
@@ -1859,7 +1859,7 @@ Possible architecture:
 
 ---
 
-# 37. V3 - Greenhouse
+## 37. V3 - Greenhouse
 
 Add:
 
@@ -1875,7 +1875,7 @@ Add:
 
 ---
 
-# 38. V4 - Agricultural / Field Version
+## 38. V4 - Agricultural / Field Version
 
 Replace or extend connectivity.
 
@@ -1898,7 +1898,7 @@ Field controller
 
 ---
 
-# 39. Multi-Depth Soil Monitoring
+## 39. Multi-Depth Soil Monitoring
 
 Agricultural deployments should support probes at depths such as:
 
@@ -1929,7 +1929,7 @@ measurement_point:
 
 ---
 
-# 40. Weather Integration
+## 40. Weather Integration
 
 Future inputs:
 
@@ -1967,7 +1967,7 @@ irrigation history
 
 ---
 
-# 41. Farm Irrigation Recommendations
+## 41. Farm Irrigation Recommendations
 
 Example future output:
 
@@ -1991,7 +1991,7 @@ The decision engine should remain explainable.
 
 ---
 
-# 42. Future Fertility Monitoring
+## 42. Future Fertility Monitoring
 
 Possible progression:
 
@@ -2006,7 +2006,7 @@ Do not derive exact N/P/K values from generic EC alone.
 
 ---
 
-# 43. Future Edge Features
+## 43. Future Edge Features
 
 Potential advanced features:
 
@@ -2024,13 +2024,13 @@ Potential advanced features:
 
 ---
 
-# 44. Engineering Principles
+## 44. Engineering Principles
 
-## Local first
+### Local first
 
 Cloud loss must not stop safe plant operation.
 
-## Safety over automation
+### Safety over automation
 
 If uncertain:
 
@@ -2040,15 +2040,15 @@ do not water
 
 and alert the user.
 
-## Idempotency
+### Idempotency
 
 All commands and cloud events must tolerate retries.
 
-## Explicit state machines
+### Explicit state machines
 
 Avoid hidden implicit watering behavior.
 
-## Observable failures
+### Observable failures
 
 Every failure should produce:
 
@@ -2056,17 +2056,17 @@ Every failure should produce:
 - state transition
 - metric/event
 
-## Hardware independence
+### Hardware independence
 
 Core domain logic must not depend directly on a specific sensor model.
 
-## Progressive complexity
+### Progressive complexity
 
 Do not add agricultural complexity until the indoor system works reliably.
 
 ---
 
-# 45. Recommended Implementation Order
+## 45. Recommended Implementation Order
 
 The most efficient path is:
 
@@ -2094,7 +2094,7 @@ The simulator allows approximately 70-80% of the interesting backend/edge logic 
 
 ---
 
-# 46. First Practical Demo
+## 46. First Practical Demo
 
 The first demo should show:
 
@@ -2132,13 +2132,13 @@ That single demo demonstrates:
 
 ---
 
-# 47. Suggested README One-Liner
+## 47. Suggested README One-Liner
 
 > Rhizo Edge is an offline-first Rust/ESP32 platform for soil monitoring and fail-safe automated irrigation, using MQTT, local edge processing, Modbus sensors and event-driven device control.
 
 ---
 
-# 48. Project Success Criteria
+## 48. Project Success Criteria
 
 The project is successful if it becomes something that can actually be trusted with a real plant.
 

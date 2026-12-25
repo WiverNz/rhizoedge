@@ -24,7 +24,7 @@
 > **Additional acceptance criteria:** `cargo test safety_` covers SAFETY-013…020;
 > `PROPTEST_CASES=10000 cargo test safety_014` passes; an MQTT spy confirms no
 > command is published while a plant is reconciling.
-
+>
 > **Extended 2026-08-28 - commands for sleeping Nodes.**
 > [ADR-018](../adr/018-battery-and-deep-sleep-node-mode.md) §3 adds M6-022 and
 > M6-023: a durable **command intent**, held while a battery Node sleeps and

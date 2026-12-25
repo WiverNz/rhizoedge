@@ -22,7 +22,7 @@
 >   suite never references it. Operational metrics go to Prometheus; **plant
 >   history does not** - it stays in SQLite/PostgreSQL and is read through a SQL
 >   datasource ([ADR-010](../adr/010-observability-strategy.md)).
-
+>
 > **2026-12-22:** the Hub page, Node management and updates (M13-018 to M13-030) are
 > specified in [PRD 131](131-node-management.md).
 

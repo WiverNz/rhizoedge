@@ -282,8 +282,8 @@ event, and a switched USB hub port may reproduce the same input step.
 
 Board #2 does the same (1 cold plug-in, 2026-12-18 22:22 UTC, same wiring and
 settings): 3V3 peaks at **3.93 V**, ≥ 3.6 V for 57 µs, ≥ 3.4 V for 573 µs, back
-to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to board
-#1. Evidence: `local/evidence/dho814/board2-cold-plug-5v-3v3-01/`.
+to 3.30 V after ≈ 0.9 ms; 5V settles at 4.81 V. So it is not specific to
+board #1. Evidence: `local/evidence/dho814/board2-cold-plug-5v-3v3-01/`.
 
 Swapping to board #2 is ruled out as a fix (above).
 
@@ -309,8 +309,8 @@ plug-in, 160 ns/sample): 3V3 peaks at **3.77 V**, ≥ 3.6 V for 70 µs, ≥ 3.4 
 excursions (2.59-3.93 V) fall exactly on GPIO5 edges and look like probe coupling; that
 was not checked separately. Evidence: `local/evidence/dho814/board1-dfr0845-gpio5-cold-plug-01/`.
 
-**A USB power bank does not fix it** (2026-12-20 15:43 UTC, INIU 45 W, USB-A output, board
-#1, same 2 m cable, DFR0845 and SEN0601 connected, one cold start, 160 ns/sample):
+**A USB power bank does not fix it** (2026-12-20 15:43 UTC, INIU 45 W, USB-A output,
+board #1, same 2 m cable, DFR0845 and SEN0601 connected, one cold start, 160 ns/sample):
 
 | Source, same load and cable | 3V3 peak | 1 µs mean | ≥ 3.6 V | ≥ 3.4 V | 5V peak |
 | --- | --- | --- | --- | --- | --- |

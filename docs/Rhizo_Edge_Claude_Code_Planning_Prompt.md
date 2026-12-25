@@ -39,7 +39,7 @@ Do not materially change product intent unless required to resolve contradiction
 
 ---
 
-# 1. Project Summary
+## 1. Project Summary
 
 Rhizo Edge is an **offline-first soil monitoring and fail-safe automated irrigation platform**.
 
@@ -79,11 +79,11 @@ Primary architectural principle:
 
 ---
 
-# 2. Required System Boundaries
+## 2. Required System Boundaries
 
 The planning must treat these as separate subprojects/components.
 
-## A. ESP32 Node
+### A. ESP32 Node
 
 Real physical device.
 
@@ -113,7 +113,7 @@ The firmware must ultimately be compilable and flashable onto a real ESP32 board
 
 ---
 
-## B. Device Simulator
+### B. Device Simulator
 
 Host-side Rust application.
 
@@ -141,7 +141,7 @@ The simulator should eventually support:
 
 ---
 
-## C. Edge Controller
+### C. Edge Controller
 
 Rust local control-plane service.
 
@@ -168,7 +168,7 @@ The Edge Controller must own local safety-critical behavior.
 
 ---
 
-## D. Cloud Service
+### D. Cloud Service
 
 Rust service.
 
@@ -193,7 +193,7 @@ Responsibilities later:
 
 ---
 
-## E. UI
+### E. UI
 
 Later milestone.
 
@@ -226,7 +226,7 @@ Do not introduce Node.js/TypeScript by default.
 
 ---
 
-# 3. Expected Repository Documentation Structure
+## 3. Expected Repository Documentation Structure
 
 Create/refine a documentation structure approximately like this:
 
@@ -279,11 +279,11 @@ You may improve the exact structure, but keep it simple and implementation-orien
 
 ---
 
-# 4. Planning Deliverables
+## 4. Planning Deliverables
 
 You must produce ALL of the following.
 
-## 4.1 README.md
+### 4.1 README.md
 
 Create or update the root README.
 
@@ -305,7 +305,7 @@ Keep it engineering-focused.
 
 ---
 
-## 4.2 docs/README.md
+### 4.2 docs/README.md
 
 Create a documentation index.
 
@@ -321,13 +321,13 @@ It must link to:
 
 ---
 
-## 4.3 ROADMAP.md
+### 4.3 ROADMAP.md
 
 This is a central artifact.
 
 It must include:
 
-### Milestone table
+#### Milestone table
 
 For each milestone:
 
@@ -363,7 +363,7 @@ READY
 
 only when all dependencies and issues are completely specified.
 
-### Dependency graph
+#### Dependency graph
 
 Include a readable dependency graph.
 
@@ -384,11 +384,11 @@ M3
 
 Use the real planned dependencies rather than this example.
 
-### Invariant registry summary
+#### Invariant registry summary
 
 Reference safety invariant IDs.
 
-### Planning conventions
+#### Planning conventions
 
 Document:
 
@@ -400,7 +400,7 @@ Document:
 
 ---
 
-# 5. Milestone Model
+## 5. Milestone Model
 
 Use the following baseline milestone structure.
 
@@ -408,7 +408,7 @@ You may split or slightly reorganize it if there is a concrete architectural rea
 
 ---
 
-## M0 - Foundation and Engineering Baseline
+### M0 - Foundation and Engineering Baseline
 
 Plan:
 
@@ -426,7 +426,7 @@ No application behavior.
 
 ---
 
-## M1 - Domain Model and MQTT Protocol
+### M1 - Domain Model and MQTT Protocol
 
 Plan:
 
@@ -448,7 +448,7 @@ Plan:
 
 ---
 
-## M2 - Device Simulator
+### M2 - Device Simulator
 
 Plan:
 
@@ -464,7 +464,7 @@ Plan:
 
 ---
 
-## M3 - Edge MQTT Ingestion and SQLite
+### M3 - Edge MQTT Ingestion and SQLite
 
 Plan:
 
@@ -480,7 +480,7 @@ Plan:
 
 ---
 
-## M4 - Device Registry and Health
+### M4 - Device Registry and Health
 
 Plan:
 
@@ -495,7 +495,7 @@ Plan:
 
 ---
 
-## M5 - Plant Model and Recommendations
+### M5 - Plant Model and Recommendations
 
 Plan:
 
@@ -511,7 +511,7 @@ Plan:
 
 ---
 
-## M6 - Irrigation State Machine and Safety
+### M6 - Irrigation State Machine and Safety
 
 Plan:
 
@@ -533,7 +533,7 @@ Plan:
 
 ---
 
-## M7 - Cloud API and PostgreSQL
+### M7 - Cloud API and PostgreSQL
 
 Plan:
 
@@ -552,7 +552,7 @@ Everything remains runnable locally in Docker.
 
 ---
 
-## M8 - Full Software-Only E2E Environment
+### M8 - Full Software-Only E2E Environment
 
 Plan:
 
@@ -573,7 +573,7 @@ No hardware required.
 
 ---
 
-## M9 - ESP32 Rust Firmware Foundation
+### M9 - ESP32 Rust Firmware Foundation
 
 Plan:
 
@@ -597,7 +597,7 @@ Do not implement firmware during this planning pass.
 
 ---
 
-## M10 - Real Soil Sensor Integration
+### M10 - Real Soil Sensor Integration
 
 Plan:
 
@@ -612,7 +612,7 @@ Plan:
 
 ---
 
-## M11 - Real Pump and Safety Hardware
+### M11 - Real Pump and Safety Hardware
 
 Plan:
 
@@ -628,7 +628,7 @@ Plan:
 
 ---
 
-## M12 - Rust UI
+### M12 - Rust UI
 
 Plan:
 
@@ -645,7 +645,7 @@ Plan:
 
 ---
 
-## M13 - Multi-Plant Home System
+### M13 - Multi-Plant Home System
 
 Plan:
 
@@ -658,7 +658,7 @@ Plan:
 
 ---
 
-## M14 - Field Readiness
+### M14 - Field Readiness
 
 Architecture/planning only initially.
 
@@ -680,7 +680,7 @@ Avoid speculative implementation.
 
 ---
 
-# 6. ADR Requirements
+## 6. ADR Requirements
 
 Create the necessary ADRs.
 
@@ -729,7 +729,7 @@ Do not leave major decisions as vague TODOs when they can reasonably be decided 
 
 ---
 
-# 7. PRD Requirements
+## 7. PRD Requirements
 
 Create implementation-oriented PRDs.
 
@@ -797,7 +797,7 @@ If a section does not apply, say why instead of omitting it.
 
 ---
 
-# 8. MQTT Protocol Specification
+## 8. MQTT Protocol Specification
 
 Create:
 
@@ -841,11 +841,11 @@ rhizo/v1/
 
 ---
 
-# 9. Data Model Planning
+## 9. Data Model Planning
 
 Document concrete initial schemas.
 
-## SQLite
+### SQLite
 
 At least:
 
@@ -873,7 +873,7 @@ For every table, define:
 
 ---
 
-## PostgreSQL
+### PostgreSQL
 
 At least:
 
@@ -893,7 +893,7 @@ Specify how logical duplicate prevention works.
 
 ---
 
-# 10. Safety Invariant Registry
+## 10. Safety Invariant Registry
 
 Create:
 
@@ -931,7 +931,7 @@ For each invariant define:
 
 ---
 
-# 11. Failure Model
+## 11. Failure Model
 
 Create:
 
@@ -952,7 +952,7 @@ At minimum cover:
 - malformed payload
 - unexpected ordering
 
-### Device
+#### Device
 
 - ESP32 restart
 - Wi-Fi failure
@@ -961,14 +961,14 @@ At minimum cover:
 - corrupted reading
 - pump command interrupted
 
-### Edge
+#### Edge
 
 - process crash
 - SQLite unavailable/locked
 - restart during state transition
 - duplicate command result
 
-### Cloud
+#### Cloud
 
 - unavailable
 - timeout
@@ -977,7 +977,7 @@ At minimum cover:
 - duplicate replay
 - prolonged outage
 
-### Hardware
+#### Hardware
 
 - pump does not deliver water
 - pump stuck on
@@ -998,7 +998,7 @@ observability
 
 ---
 
-# 12. Issue Generation
+## 12. Issue Generation
 
 This is one of the most important outputs.
 
@@ -1063,7 +1063,7 @@ Each issue must contain:
 
 ---
 
-# 13. Issue Quality Rules
+## 13. Issue Quality Rules
 
 Each issue should generally be implementable in one focused coding session.
 
@@ -1089,7 +1089,7 @@ A milestone with substantial behavior will often need 8-20 issues.
 
 ---
 
-# 14. Dependency Mapping
+## 14. Dependency Mapping
 
 Create:
 
@@ -1099,11 +1099,11 @@ docs/architecture/dependency-graph.md
 
 Include:
 
-## Milestone dependencies
+### Milestone dependencies
 
 and
 
-## Important issue-level dependencies
+### Important issue-level dependencies
 
 Example format:
 
@@ -1119,7 +1119,7 @@ Map dependencies where execution order matters.
 
 ---
 
-# 15. Test Strategy
+## 15. Test Strategy
 
 Create:
 
@@ -1129,7 +1129,7 @@ docs/testing/strategy.md
 
 The test model must include:
 
-## Unit tests
+### Unit tests
 
 - protocol parsing
 - domain rules
@@ -1139,11 +1139,11 @@ The test model must include:
 - deduplication
 - calibration math
 
-## Property/invariant tests
+### Property/invariant tests
 
 Especially watering safety.
 
-## Integration tests
+### Integration tests
 
 ```text
 simulator
@@ -1159,11 +1159,11 @@ edge
 → PostgreSQL
 ```
 
-## End-to-end tests
+### End-to-end tests
 
 Full Docker environment.
 
-## Failure tests
+### Failure tests
 
 - broker restart
 - edge restart
@@ -1173,13 +1173,13 @@ Full Docker environment.
 - leak
 - empty tank
 
-## Hardware-in-the-loop
+### Hardware-in-the-loop
 
 Planned only for later milestones.
 
 ---
 
-# 16. Test Mode Requirement
+## 16. Test Mode Requirement
 
 The entire project architecture must support a **hardware-free test mode**.
 
@@ -1212,7 +1212,7 @@ This is a hard requirement.
 
 ---
 
-# 17. ESP32 Planning Requirement
+## 17. ESP32 Planning Requirement
 
 During planning, research and decide the expected Rust ESP32 approach.
 
@@ -1239,7 +1239,7 @@ Record current authoritative tooling references in the ADR if web/documentation 
 
 ---
 
-# 18. UI Planning Requirement
+## 18. UI Planning Requirement
 
 The UI is later, but architecture must be planned now.
 
@@ -1274,7 +1274,7 @@ UI
 
 ---
 
-# 19. Configuration Model
+## 19. Configuration Model
 
 Plan configuration layers.
 
@@ -1301,7 +1301,7 @@ Prevent cloud/UI configuration from overriding hard device safety.
 
 ---
 
-# 20. Time Model
+## 20. Time Model
 
 Document how time is handled.
 
@@ -1320,7 +1320,7 @@ Time semantics are safety-relevant.
 
 ---
 
-# 21. Observability Plan
+## 21. Observability Plan
 
 Create or include in ADR:
 
@@ -1339,7 +1339,7 @@ Define metric names only where useful; avoid premature huge metric catalogs.
 
 ---
 
-# 22. Security Scope
+## 22. Security Scope
 
 Plan V1 security realistically.
 
@@ -1363,7 +1363,7 @@ Do not let security planning block M0-M8.
 
 ---
 
-# 23. Architectural Quality Bar
+## 23. Architectural Quality Bar
 
 The planning should make the following possible:
 
@@ -1389,7 +1389,7 @@ cloud is stopped
 → events replay idempotently
 ```
 
-### Hardware demo later
+#### Hardware demo later
 
 ```text
 real soil probe
@@ -1414,7 +1414,7 @@ The planning artifacts must clearly lead to these demos.
 
 ---
 
-# 24. Avoid Overengineering
+## 24. Avoid Overengineering
 
 Do not plan these as early requirements:
 
@@ -1433,7 +1433,7 @@ The architecture may leave expansion points, but V1 must remain buildable by one
 
 ---
 
-# 25. Planning Validation
+## 25. Planning Validation
 
 After generating all docs, perform a consistency review.
 
@@ -1462,7 +1462,7 @@ Fix inconsistencies before finishing.
 
 ---
 
-# 26. Optional Documentation Validation Tool
+## 26. Optional Documentation Validation Tool
 
 If useful, add a lightweight documentation validation script such as:
 
@@ -1487,11 +1487,11 @@ Do not begin product implementation.
 
 ---
 
-# 27. Final Planning Report
+## 27. Final Planning Report
 
 At the end, output a concise report containing:
 
-## Files added
+### Files added
 
 Grouped by:
 
@@ -1503,9 +1503,9 @@ Grouped by:
 - issues
 - roadmap
 
-## Files changed
+### Files changed
 
-## Milestones created
+### Milestones created
 
 For each:
 
@@ -1515,7 +1515,7 @@ M1 - ...
 ...
 ```
 
-## Issue count per milestone
+### Issue count per milestone
 
 Example:
 
@@ -1525,23 +1525,23 @@ M1: 11
 ...
 ```
 
-## Key architectural decisions
+### Key architectural decisions
 
-## Safety model summary
+### Safety model summary
 
-## Dependency summary
+### Dependency summary
 
-## Open risks
+### Open risks
 
 Only list genuinely unresolved risks.
 
-## Implementation starting point
+### Implementation starting point
 
 State exactly which issue should be implemented first in the next Claude Code session.
 
 ---
 
-# 28. Stop Condition
+## 28. Stop Condition
 
 This prompt is **planning only**.
 

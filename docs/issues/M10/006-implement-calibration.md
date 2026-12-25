@@ -6,7 +6,7 @@
 > claim laboratory VWC accuracy. Missing calibration/conversion information
 > stays invalid. The analogue two-point and optional compensation work below
 > is deferred, superseded for this slice by PRD 100 prototype scope.
-
+>
 > **Execution scope, 2026-11-22:** **Status: DONE - prototype slice, as a relative index; unticked criteria deferred.** Apply the current milestone PRD prototype scope and [testing policy](../../testing/strategy.md). Only relevant tests and a basic smoke are required; extended campaigns below are backlog reference, not mandatory local reruns. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M10 · **PRD:** [PRD 100](../../prd/100-real-soil-sensor.md) · **Depends on:** M10-004
@@ -20,7 +20,7 @@ index is reported apart from them as `moisture_index` with `basis: relative`. A 
 below half the "needs water" value counts as a probe out of the soil, not a dry plant.
 Absolute calibration, temperature compensation and accuracy tests are deferred.
 
-### Reference readings, raw
+## Reference readings, raw
 
 Comparison points only. They are not stored in the Hub as calibration references, and the
 sensor stays `uncalibrated`.

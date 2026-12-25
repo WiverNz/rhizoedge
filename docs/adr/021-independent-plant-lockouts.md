@@ -95,11 +95,13 @@ step adds a hold *beside* a leak, a leak is latched *beside* another fault, and 
 filled only from `repo::lockout::active` by `control::inputs::records`. The
 gate, in order:
 
+<!-- markdownlint-disable MD029 - the numbers name steps, and 3 runs before 2 -->
 0. no actuator binding → `NoActuator` (SAFETY-018);
 1. leak `Detected` → `Leak`;
 3. any latch, or any hold with `now < until` → the best-ranked one;
 2. leak `Unknown` → `Uncertain`;
 4. … the derived checks (reconciliation, tank, soil, budget), unchanged.
+<!-- markdownlint-enable MD029 -->
 
 Step 3 runs before step 2 so that a silent leak sensor cannot replace a latched
 `leak` with an auto-clearing reason (path C). Every early return refuses, so

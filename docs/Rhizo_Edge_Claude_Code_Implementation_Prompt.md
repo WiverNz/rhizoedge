@@ -41,7 +41,7 @@ Do not create placeholder planning documents that merely repeat this prompt. The
 
 ---
 
-# 1. Product Goal
+## 1. Product Goal
 
 Rhizo Edge is an **offline-first Rust platform for soil monitoring and fail-safe automated irrigation**.
 
@@ -63,11 +63,11 @@ Later, the same ESP32 Rust application must be buildable for a real ESP32 board 
 
 ---
 
-# 2. Hard Technical Constraints
+## 2. Hard Technical Constraints
 
 These constraints are mandatory unless an ADR explicitly proves that a change is necessary.
 
-## 2.1 Language
+### 2.1 Language
 
 **Rust everywhere.**
 
@@ -102,7 +102,7 @@ if it materially reduces complexity.
 
 Do not introduce Node.js/TypeScript merely for convenience.
 
-## 2.2 Async runtime
+### 2.2 Async runtime
 
 For non-embedded services:
 
@@ -110,7 +110,7 @@ For non-embedded services:
 Tokio
 ```
 
-## 2.3 MQTT
+### 2.3 MQTT
 
 Use:
 
@@ -128,9 +128,9 @@ rumqttc
 
 unless repository investigation shows a better-supported choice.
 
-## 2.4 Storage
+### 2.4 Storage
 
-### Edge/local storage
+#### Edge/local storage
 
 Use:
 
@@ -146,7 +146,7 @@ Preferred:
 sqlx
 ```
 
-### Cloud storage
+#### Cloud storage
 
 Use:
 
@@ -158,7 +158,7 @@ running in Docker.
 
 Cloud persistence must remain optional for local plant operation.
 
-## 2.5 HTTP
+### 2.5 HTTP
 
 Use:
 
@@ -168,7 +168,7 @@ Axum
 
 for Rust HTTP APIs unless there is a strong reason not to.
 
-## 2.6 Serialization
+### 2.6 Serialization
 
 Use:
 
@@ -179,7 +179,7 @@ serde_json
 
 MQTT payload contracts must be versioned.
 
-## 2.7 Observability
+### 2.7 Observability
 
 Use:
 
@@ -190,7 +190,7 @@ tracing-subscriber
 
 Expose Prometheus-compatible metrics where useful.
 
-## 2.8 Testing
+### 2.8 Testing
 
 The repository must support:
 
@@ -206,7 +206,7 @@ No milestone is complete while its acceptance tests are red.
 
 ---
 
-# 3. Required Repository Architecture
+## 3. Required Repository Architecture
 
 Design the repository as a Rust workspace with explicit subprojects.
 
@@ -269,11 +269,11 @@ You may refine this structure, but changes must be documented.
 
 ---
 
-# 4. Mandatory Subsystems
+## 4. Mandatory Subsystems
 
 The architecture must explicitly separate these subsystems.
 
-## A. ESP32 Node
+### A. ESP32 Node
 
 Rust embedded application responsible for:
 
@@ -299,7 +299,7 @@ Initial hardware abstraction must support running the same domain/device logic a
 
 The embedded implementation must not block initial development.
 
-## B. Device Simulator
+### B. Device Simulator
 
 Host-side Rust process that behaves like an ESP32 plant node.
 
@@ -326,7 +326,7 @@ This simulator is critical.
 
 Most end-to-end functionality must be testable before hardware exists.
 
-## C. Edge Controller
+### C. Edge Controller
 
 Rust service running near the devices.
 
@@ -354,7 +354,7 @@ This is the **main control plane for local plant operation**.
 
 Cloud loss must not disable safe local operation.
 
-## D. Cloud API + Cloud Storage
+### D. Cloud API + Cloud Storage
 
 Containerized Rust service plus PostgreSQL.
 
@@ -372,7 +372,7 @@ Responsibilities:
 
 Cloud is **not** the source of truth required for immediate watering safety.
 
-## E. UI
+### E. UI
 
 A separate Dockerized Rust UI service added in a later milestone.
 
@@ -398,7 +398,7 @@ Later it may support the cloud API as an alternate source.
 
 ---
 
-# 5. Local Development Topology
+## 5. Local Development Topology
 
 The repository must provide a one-command test/development deployment.
 
@@ -438,7 +438,7 @@ Everything must work without ESP32 hardware.
 
 ---
 
-# 6. ESP32 Development Strategy
+## 6. ESP32 Development Strategy
 
 Do not make real hardware a prerequisite for early milestones.
 
@@ -472,7 +472,7 @@ Document the decision in an ADR.
 
 ---
 
-# 7. ESP32 Rust Requirements
+## 7. ESP32 Rust Requirements
 
 Investigate the currently recommended Rust ESP32 stack before implementing firmware.
 
@@ -504,7 +504,7 @@ Do not fabricate toolchain commands. Verify them against the selected Rust ESP32
 
 ---
 
-# 8. Protocol Design Requirements
+## 8. Protocol Design Requirements
 
 Create a dedicated protocol document:
 
@@ -559,7 +559,7 @@ Consumers must be idempotent.
 
 ---
 
-# 9. Safety Invariants
+## 9. Safety Invariants
 
 Create a dedicated invariant registry, for example:
 
@@ -571,51 +571,51 @@ and corresponding tests.
 
 At minimum:
 
-## SAFETY-001
+### SAFETY-001
 
 A duplicate watering command must never cause duplicate physical watering.
 
-## SAFETY-002
+### SAFETY-002
 
 An expired watering command must never execute.
 
-## SAFETY-003
+### SAFETY-003
 
 Automatic watering must never run when the leak sensor indicates water.
 
-## SAFETY-004
+### SAFETY-004
 
 Automatic watering must never run when the tank is below the configured minimum.
 
-## SAFETY-005
+### SAFETY-005
 
 Automatic watering must never run when the moisture measurement is stale or invalid.
 
-## SAFETY-006
+### SAFETY-006
 
 Daily automatic watering must never exceed the configured maximum.
 
-## SAFETY-007
+### SAFETY-007
 
 A single command must never exceed the ESP32 hard maximum dose/run duration.
 
-## SAFETY-008
+### SAFETY-008
 
 Cloud unavailability must not disable local monitoring.
 
-## SAFETY-009
+### SAFETY-009
 
 Cloud unavailability must not bypass local watering safety.
 
-## SAFETY-010
+### SAFETY-010
 
 Restarting the edge controller must not cause previously completed commands to execute again.
 
-## SAFETY-011
+### SAFETY-011
 
 Restarting the ESP32 during command processing must converge to a safe state.
 
-## SAFETY-012
+### SAFETY-012
 
 When uncertain, watering defaults to disabled rather than enabled.
 
@@ -623,7 +623,7 @@ Every invariant must map to one or more automated tests when technically possibl
 
 ---
 
-# 10. Architectural Decisions to Document
+## 10. Architectural Decisions to Document
 
 Create ADRs before implementing affected milestones.
 
@@ -655,7 +655,7 @@ Each ADR should contain:
 
 ---
 
-# 11. PRD Structure
+## 11. PRD Structure
 
 Create PRDs under:
 
@@ -704,7 +704,7 @@ Each PRD must contain:
 
 ---
 
-# 12. Issue Files
+## 12. Issue Files
 
 Do not rely only on GitHub/GitLab issues.
 
@@ -754,13 +754,13 @@ Break work down into reviewable steps.
 
 ---
 
-# 13. Milestones
+## 13. Milestones
 
 Build a roadmap with explicit dependencies.
 
 Use these milestones unless repository investigation gives a compelling reason to refine them.
 
-## M0 - Foundation and Engineering Baseline
+### M0 - Foundation and Engineering Baseline
 
 Goal: create a clean Rust repository with tooling and documentation structure.
 
@@ -791,7 +791,7 @@ all succeed.
 
 No business behavior required yet.
 
-## M1 - Domain Model and MQTT Protocol
+### M1 - Domain Model and MQTT Protocol
 
 Goal: define stable shared contracts.
 
@@ -819,7 +819,7 @@ Acceptance:
 - topic parser tests
 - compatibility fixtures
 
-## M2 - Device Simulator
+### M2 - Device Simulator
 
 Goal: create a realistic host-side simulated ESP32 node.
 
@@ -846,7 +846,7 @@ simulator → Mosquitto
 
 can run independently in Docker.
 
-## M3 - Edge Ingestion and SQLite
+### M3 - Edge Ingestion and SQLite
 
 Goal: consume device telemetry reliably and persist locally.
 
@@ -870,7 +870,7 @@ Acceptance:
 4. history remains
 5. duplicate MQTT messages do not duplicate logical records
 
-## M4 - Device Registry and Health
+### M4 - Device Registry and Health
 
 Goal: track real device lifecycle.
 
@@ -891,7 +891,7 @@ Acceptance:
 - reconnect restores online state
 - stale telemetry is visible
 
-## M5 - Plant Model and Recommendation Engine
+### M5 - Plant Model and Recommendation Engine
 
 Goal: move from raw telemetry to useful plant behavior.
 
@@ -916,7 +916,7 @@ WATER_RECOMMENDED
 
 with a reason.
 
-## M6 - Irrigation State Machine and Safety
+### M6 - Irrigation State Machine and Safety
 
 Goal: implement automated control safely, still using simulator only.
 
@@ -956,7 +956,7 @@ dry soil
 → recovered
 ```
 
-## M7 - Cloud API and PostgreSQL
+### M7 - Cloud API and PostgreSQL
 
 Goal: add optional cloud history without weakening edge independence.
 
@@ -984,7 +984,7 @@ Acceptance:
 
 Cloud runs in Docker.
 
-## M8 - End-to-End Test Environment
+### M8 - End-to-End Test Environment
 
 Goal: make the whole software system reproducible without hardware.
 
@@ -1023,7 +1023,7 @@ Acceptance:
 
 One command can execute the end-to-end test suite.
 
-## M9 - ESP32 Rust Firmware Foundation
+### M9 - ESP32 Rust Firmware Foundation
 
 Goal: replace the simulator protocol endpoint with real Rust firmware.
 
@@ -1053,7 +1053,7 @@ Acceptance:
 - host tests cover shared logic
 - if board is available: connect to local Mosquitto and appear as a device
 
-## M10 - Real Soil Sensor Integration
+### M10 - Real Soil Sensor Integration
 
 Goal: read a real soil sensor from ESP32.
 
@@ -1087,7 +1087,7 @@ sensor
 → cloud
 ```
 
-## M11 - Real Pump and Safety Hardware
+### M11 - Real Pump and Safety Hardware
 
 Goal: control real irrigation hardware safely.
 
@@ -1107,7 +1107,7 @@ Acceptance:
 
 A requested test dose approximately matches expected milliliters and all local lockouts work.
 
-## M12 - Rust UI
+### M12 - Rust UI
 
 Goal: provide a local operations interface.
 
@@ -1145,7 +1145,7 @@ Acceptance:
 
 Running Docker Compose exposes a usable browser UI.
 
-## M13 - Multi-Plant Home System
+### M13 - Multi-Plant Home System
 
 Goal: support multiple ESP32 plant nodes.
 
@@ -1159,7 +1159,7 @@ Deliver:
 - central dashboard
 - multi-device failure tests
 
-## M14 - Field Readiness Architecture
+### M14 - Field Readiness Architecture
 
 Goal: do not fully build the farm version yet.
 
@@ -1182,15 +1182,15 @@ Avoid premature implementation.
 
 ---
 
-# 14. Main Architecture Principles
+## 14. Main Architecture Principles
 
-## 14.1 Edge-first
+### 14.1 Edge-first
 
 The edge controller owns local plant operation.
 
 Cloud is optional.
 
-## 14.2 Safe by default
+### 14.2 Safe by default
 
 Any uncertain state means:
 
@@ -1204,29 +1204,29 @@ not:
 TRY WATERING
 ```
 
-## 14.3 Desired state and explicit transitions
+### 14.3 Desired state and explicit transitions
 
 Device configuration and irrigation behavior should use explicit state.
 
 Avoid hidden side effects.
 
-## 14.4 Idempotent messaging
+### 14.4 Idempotent messaging
 
 MQTT QoS 1 and HTTP retries imply duplicates.
 
 Design every command/event flow accordingly.
 
-## 14.5 Simulation before hardware
+### 14.5 Simulation before hardware
 
 Any behavior that can be tested with the simulator should be implemented and tested before requiring ESP32 hardware.
 
-## 14.6 Shared behavior
+### 14.6 Shared behavior
 
 Simulator and ESP32 must conform to the same contracts.
 
 Avoid separate ad-hoc implementations.
 
-## 14.7 Observable state
+### 14.7 Observable state
 
 Important behavior must be visible through:
 
@@ -1237,13 +1237,13 @@ Important behavior must be visible through:
 
 ---
 
-# 15. Data Model
+## 15. Data Model
 
 Define concrete schemas in PRDs before implementation.
 
 At minimum:
 
-## Edge SQLite
+### Edge SQLite
 
 ```text
 devices
@@ -1257,7 +1257,7 @@ pending_cloud_events
 plant_profiles
 ```
 
-## Cloud PostgreSQL
+### Cloud PostgreSQL
 
 At minimum:
 
@@ -1275,7 +1275,7 @@ Cloud schema must preserve event IDs for idempotency.
 
 ---
 
-# 16. Testkit Requirements
+## 16. Testkit Requirements
 
 Create:
 
@@ -1302,7 +1302,7 @@ The simulator must support accelerated virtual time for drying/watering scenario
 
 ---
 
-# 17. Scenario DSL
+## 17. Scenario DSL
 
 If useful, implement a small test scenario format.
 
@@ -1331,7 +1331,7 @@ Only add it when repeated integration tests justify it.
 
 ---
 
-# 18. CI Requirements
+## 18. CI Requirements
 
 Create CI that verifies host-side code on every change.
 
@@ -1354,7 +1354,7 @@ Keep embedded build in a separate job if its toolchain is expensive.
 
 ---
 
-# 19. Documentation Requirements
+## 19. Documentation Requirements
 
 Create:
 
@@ -1388,7 +1388,7 @@ The roadmap must show:
 
 ---
 
-# 20. Verification Discipline
+## 20. Verification Discipline
 
 For every issue:
 
@@ -1416,7 +1416,7 @@ Next milestone
 
 ---
 
-# 21. First Task - Planning Pass
+## 21. First Task - Planning Pass
 
 Before writing production code:
 
@@ -1441,7 +1441,7 @@ Continue into implementation.
 
 ---
 
-# 22. Implementation Behavior
+## 22. Implementation Behavior
 
 Work autonomously.
 
@@ -1467,7 +1467,7 @@ Use structured concurrency and graceful cancellation.
 
 ---
 
-# 23. Definition of the First Major Demo
+## 23. Definition of the First Major Demo
 
 The first major software-only demo is reached after M8.
 
@@ -1499,7 +1499,7 @@ This must be backed by automated tests, not just manual output.
 
 ---
 
-# 24. Definition of the First Hardware Demo
+## 24. Definition of the First Hardware Demo
 
 Reached after M11.
 
@@ -1537,7 +1537,7 @@ A physical safety failure must fail closed.
 
 ---
 
-# 25. Final Goal
+## 25. Final Goal
 
 Rhizo Edge should end up as a clean reference architecture for:
 

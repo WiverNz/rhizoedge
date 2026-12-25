@@ -157,6 +157,7 @@ broker restart - the pump runs at most once.
 idempotency, every network hiccup is an over-watering event.
 
 **Enforcing components.**
+
 - *Node*: maintains a bounded set of recently executed `command_id`s. Before
   actuating, the id is written to NVS; on repeat, the stored result is
   re-published rather than the pump re-run.
@@ -164,6 +165,7 @@ idempotency, every network hiccup is an over-watering event.
   terminal command updates nothing and creates no second `watering_event`.
 
 **Persisted state required.**
+
 - Node NVS: ring of last 16 `command_id`s + their outcomes.
 - Hub SQLite: `commands` (PK `command_id`), `processed_messages`.
 
@@ -171,6 +173,7 @@ idempotency, every network hiccup is an over-watering event.
 between publish and result; Node reboot between receipt and result publish.
 
 **Planned tests.**
+
 - `safety_001_duplicate_command_single_actuation` - **green since M2**
   (`node-simulator`, unit) plus
   `safety_001_the_same_command_published_three_times_actuates_once`
@@ -220,6 +223,7 @@ timestamp**; synchronisation ageing out while connected; commands arriving in th
 window after reconnect but before re-synchronisation.
 
 **Planned tests.**
+
 - `safety_002_expired_command_rejected` (unit, contract crate; and **green
   since M2** at Node level in `node-simulator`).
 - `safety_002_offline_node_rejects_queued_commands` (integration, M6).
@@ -263,6 +267,7 @@ restarting; leak sensor asserting between the safety check and actuation
 (caught by the Node's own check).
 
 **Planned tests.**
+
 - `safety_003_leak_blocks_automatic` (property, domain).
 - `safety_003_leak_blocks_manual_api` (integration, M6) - asserts the REST
   endpoint returns 409 rather than issuing.
@@ -344,6 +349,7 @@ one.
 telemetry stale.
 
 **Planned tests.**
+
 - `safety_004_low_tank_blocks_dose` (property, domain).
 - `safety_004_unknown_tank_blocks_dose` (unit) - absence is not permission.
 - M8 scenario `tank-empty`.
@@ -408,6 +414,7 @@ are deliberately separate functions, `max_sample_age_seconds` and
 a constant; NaN readings; a battery Node declaring a very long wake interval.
 
 **Planned tests.**
+
 - `safety_005_stale_sample_blocks_auto` (property over random sample ages).
 - `safety_005_control_freshness_cannot_be_widened_by_a_declared_wake_interval`
   (unit, already green in M4's registry).
@@ -447,6 +454,7 @@ construction.
 issuing a dose; clock adjustment; partial delivery accounting.
 
 **Planned tests.**
+
 - `safety_006_rolling_24h_cap_never_exceeded` - **property test**, the flagship
   one: generate random command/restart/clock-jump sequences, assert the rolling
   sum never exceeds the cap.
@@ -566,6 +574,7 @@ simulator).
 compromised cloud; an operator typo; Hub software regression.
 
 **Planned tests.**
+
 - `safety_007_oversized_command_rejected` (unit, contract crate - the shared
   `validate_water_command` both simulator and firmware call).
 - `safety_007_simulator_refuses_like_hardware` - **green since M2**
@@ -602,6 +611,7 @@ low-value events (measurements) while preserving high-value ones (watering
 events, lockouts) and raising an alert.
 
 **Planned tests.** Demonstrated in M7:
+
 - `safety_008_hub_readiness_stays_200_without_cloud` and the real-Mosquitto
   Hub integration/irrigation suites with `cloud-api` stopped (M7).
 - M8 scenario `cloud-outage-recovery`.
@@ -625,6 +635,7 @@ exactly the class of bug this forbids.
 no cloud-derived field, and the `domain` crate cannot depend on `cloud-client`.
 
 **Planned tests.** Demonstrated in M7:
+
 - `safety_009_decisions_identical_with_cloud_down` (integration, M7): run the
   same scenario with cloud up and down, assert the issued command sequence is
   identical.
@@ -660,6 +671,7 @@ terminal command states.
 (`completed`, `rejected`, `expired`, `failed`); `irrigation_state` table.
 
 **Planned tests.**
+
 - `safety_010_restart_mid_command_no_replay` (integration, M6): kill the process
   after publish, restart, assert no second command and no second event.
 - `safety_010_terminal_commands_never_reissued` (property).
@@ -682,6 +694,7 @@ Hub re-evaluate with fresh soil data.
 **Enforcing component.** Node firmware.
 
 **Requirements this places on the design:**
+
 - The pump GPIO must be driven to the inactive level as the first action in
   `main`, before Wi-Fi, before MQTT. The driver must be chosen so the *default*
   electrical state of an un-driven pin is pump-off (pull-down on the MOSFET
@@ -693,6 +706,7 @@ Hub re-evaluate with fresh soil data.
   to `Recheck` rather than assuming success or failure.
 
 **Planned tests.**
+
 - `safety_011_interrupted_dose_reported` - **green since M2**
   (`node-simulator`, unit): a restart mid-dose reports `interrupted` with
   `delivered_ml: null`, credits the full requested volume, and deduplicates the
@@ -726,6 +740,7 @@ a permissive branch. A new input added without a gate arm must fail to compile.
 types, partially migrated databases, profile fields added later, corrupt rows.
 
 **Planned tests.**
+
 - `safety_012_corruption_never_makes_the_node_more_permissive` - **green since
   M2** (`node-simulator`, `tests/state_fails_closed.rs`): arbitrary corruption
   of persisted state can never restore actuation permission, replenish a budget,
@@ -765,6 +780,7 @@ reflash; corrupted flash sector; policy for a plant whose actuator binding was
 removed; operator disabled autonomy but the Node has not yet been told.
 
 **Planned tests.**
+
 - `safety_013_no_policy_never_actuates` (property, `rhizo-policy`): generate
   arbitrary inputs with `policy = None`; assert the decision is never `Dose`.
 - `safety_013_corrupt_policy_never_actuates` (unit): bit-flipped blob, bad CRC,
@@ -789,6 +805,7 @@ isolated, reconnects, and the Hub - whose own counter never moved - spends the
 allowance again.
 
 **Enforcing components.**
+
 - *Node*: `budget_used_ml` accumulator checked before every autonomous dose;
   `validate_water_command`'s hard limits apply unchanged to the actuation path.
 - *Hub*: after reconciliation the rolling window is recomputed from
@@ -803,6 +820,7 @@ reconnect immediately after an autonomous dose; Node and Hub disagreeing about
 elapsed time; repeated reboots during isolation.
 
 **Planned tests.**
+
 - `safety_014_offline_dose_counts_in_rolling_window` (integration, M6).
 - `safety_014_combined_budget_never_exceeded` (**property**): interleave random
   commanded and autonomous doses across a simulated 72 h with reconnections;
@@ -847,6 +865,7 @@ late `hub.time` is applied on reconnect; repeated power cycling; overflow of the
 monotonic counter.
 
 **Planned tests.**
+
 - `safety_015_reboot_does_not_replenish_budget_or_shorten_cooldown` - **green
   since M2** (`node-simulator`, `tests/isolation.rs`): ten consecutive reboots
   leave the stored cooldown and budget untouched, and observed time is the only
@@ -877,6 +896,7 @@ plant that already has enough - and the Hub cannot know that until it has read
 the buffer.
 
 **Enforcing components.**
+
 - *Node*: stable `event_id` per buffered event, generated once at buffering
   time and never regenerated on replay; events retained until acknowledged.
 - *Hub*: dedup on `event_id` through the existing `processed_messages`
@@ -891,6 +911,7 @@ crashes mid-reconciliation; broker redelivers a replay batch; Node reboots
 after replay but before acknowledgement; two reconnections racing.
 
 **Planned tests.**
+
 - `safety_016_replay_is_idempotent` - **green since M2**
   (`node-simulator`, `tests/replay.rs`), with
   `safety_016_event_id_is_stable_across_every_replay` (unit) and
@@ -949,6 +970,7 @@ policy; per-kind last-sample timestamps in Node RAM.
 bound is missing (must **not** block); uncalibrated sensor reporting a value.
 
 **Planned tests.**
+
 - `safety_017_missing_required_blocks` (property): for each required kind,
   remove it and assert refusal.
 - `safety_017_missing_advisory_does_not_block` (property) - the converse.
@@ -993,6 +1015,7 @@ plant with no actuator** (M5-018) - which must succeed and create measurement
 policies, while creating no actuator binding and no actuation path.
 
 **Planned tests.** All present and green as of M5 (2026-08-29):
+
 - `api::plants::tests::safety_018_no_actuator_no_command` - `POST /water` on a
   monitoring-only plant.
 - `api::offline_policy::tests::safety_018_automation_rejected_without_actuator`
@@ -1038,6 +1061,7 @@ policy exceeding a firmware hard limit; policy naming an undeclared capability;
 rollback); repeated redelivery of the same policy.
 
 **Planned tests.**
+
 - `safety_019_interrupted_activation_leaves_one_valid_policy` - **green since
   M2** (`node-simulator`, `tests/policy.rs`): the process is killed after each
   of the five steps and a reload from disk finds exactly one valid active policy
@@ -1078,6 +1102,7 @@ the ring; an audit-event storm (repeated refusals); reboot with a partially full
 ring; overflow during replay.
 
 **Planned tests.**
+
 - `safety_020_telemetry_never_evicts_audit` and
   `safety_020_overflow_emits_gap_marker` - **green since M2**
   (`node-simulator`): audit survives ten times the telemetry capacity, and the
@@ -1153,6 +1178,7 @@ sibling of the domain's `no_catch_all_arm_on_a_safety_match`, which reads
 `irrigation/gate.rs` and does not reach this crate.
 
 **Tests.**
+
 - `safety_021_overdue_sleeper_becomes_isolated` (unit,
   `rhizo-hub::node::connectivity`): a Node past `overdue_at` derives
   `isolated`, not `sleeping`, and carries no `expected_wake_at`.
@@ -1233,6 +1259,7 @@ a gate with two paths through it. One clamp, before everything, is what makes
 "the model cannot widen anything" checkable by reading a single function.
 
 **Planned tests.**
+
 - `safety_022_adaptive_dose_never_exceeds_the_static_dose` (unit,
   `rhizo-domain::hydration`): a proposal above `dose_ml` clamps to it, for every
   generated policy and history.
@@ -1300,6 +1327,7 @@ case for trusting a *verified* zero as needing its own ADR - it is exactly the
 kind of loosening that should not arrive as a refinement.
 
 **Planned tests.**
+
 - `safety_023_unknown_outcome_is_never_credited_as_zero` (unit,
   `rhizo-domain::delivery`): every `UnknownReason` charges the full
   `effective_ml`.
@@ -1367,6 +1395,7 @@ continuous vigilance; the power budget does not fund the latter and the invarian
 does not claim it.
 
 **Planned tests.**
+
 - `safety_024_continued_flow_after_stop_latches_and_locks_out` (firmware and
   simulator): flow past `FLOW_SETTLE_MS` asserts actuator-off and latches.
 - `safety_024_flow_with_no_authorised_actuation_locks_every_bound_plant`

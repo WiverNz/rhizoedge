@@ -368,6 +368,6 @@ Rules enforced by review and by `rhizo-docscheck` where mechanical:
 1. `mqtt-contract` depends on nothing in this workspace.
 2. `policy` depends only on `mqtt-contract`, is `no_std`, and reads no clock.
 3. `domain` depends on `mqtt-contract` and `policy`.
-3. `storage` depends on `domain` and `mqtt-contract`.
-4. Binaries depend on libraries; libraries never depend on binaries.
-5. Nothing depends on `rhizo-hub` except integration tests.
+4. `storage` depends on `domain` and `mqtt-contract`.
+5. Binaries depend on libraries; libraries never depend on binaries.
+6. Nothing depends on `rhizo-hub` except integration tests.

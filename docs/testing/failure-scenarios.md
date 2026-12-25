@@ -32,6 +32,7 @@ SCEN-nnn  name
 ## A. Baseline operation
 
 ### SCEN-001 normal telemetry ingestion
+
 - **Level** integration · **Milestone** M3 · **Proves** -
 - **Setup** broker up, Hub up, simulator publishing every 300 s (accelerated)
 - **Actions** run for 10 simulated telemetry intervals
@@ -39,6 +40,7 @@ SCEN-nnn  name
   `mqtt_messages_received_total` == 10; Node `last_seen_at` current
 
 ### SCEN-002 full watering cycle
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-006, SAFETY-012
 - **Setup** plant with `auto_watering_enabled = true`, initial VWC 42 %,
   `target_min` 28 %, dose 40 ml, absorption wait 15 min, max 3 doses
@@ -50,6 +52,7 @@ SCEN-nnn  name
   preceded the first dose carries a non-empty reason list
 
 ### SCEN-003 recommendation without automation
+
 - **Level** integration · **Milestone** M5 · **Proves** -
 - **Setup** `auto_watering_enabled = false`
 - **Actions** dry the soil past the threshold and hold
@@ -61,6 +64,7 @@ SCEN-nnn  name
 ## B. MQTT failures
 
 ### SCEN-010 duplicate QoS 1 telemetry
+
 - **Level** integration · **Milestone** M3 · **Proves** SAFETY-001
 - **Actions** simulator publishes each message twice with the same `message_id`
 - **Assertions** one `measurements` row per logical message;
@@ -68,6 +72,7 @@ SCEN-nnn  name
   `node_events`
 
 ### SCEN-011 duplicate water command
+
 - **Level** e2e · **Milestone** M6 · **Proves** SAFETY-001
 - **Actions** publish the identical `command.water` (same `command_id`) three times
 - **Assertions** the pump actuates **once**; three `command.result` messages, two
@@ -75,6 +80,7 @@ SCEN-nnn  name
   `delivered_ml` counted once toward the daily total
 
 ### SCEN-012 broker restart
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008 (partial)
 - **Actions** stop Mosquitto for 30 s mid-run, restart
 - **Assertions** Hub reconnects and **re-establishes all subscriptions**;
@@ -82,24 +88,28 @@ SCEN-nnn  name
   outage exceeded `max_sample_age`, the plant locked out and then recovered
 
 ### SCEN-013 out-of-order and delayed telemetry
+
 - **Level** integration · **Milestone** M3 · **Proves** -
 - **Actions** `--fault reorder:0.3`
 - **Assertions** all messages stored; "latest sample" always reflects the
   greatest `received_at`; `sequence_regression` events recorded; no rejection
 
 ### SCEN-014 malformed payload
+
 - **Level** integration · **Milestone** M3 · **Proves** SAFETY-012
 - **Actions** publish invalid JSON, then `v: 99`, then a `node_id` mismatch
 - **Assertions** each is quarantined with the documented reason; no
   `measurements` row; the pipeline continues processing valid messages after each
 
 ### SCEN-015 no retained messages on command topics
+
 - **Level** integration · **Milestone** M2 · **Proves** ADR-002
 - **Actions** run a full watering cycle, then subscribe fresh
 - **Assertions** a new subscriber receives retained `status` and `config` and
   **nothing** on any `commands/*` topic
 
 ### SCEN-016 Node ACL isolation
+
 - **Level** integration · **Milestone** M2 · **Proves** ADR-012
 - **Actions** authenticate as `node-01`, attempt to publish to
   `rhizo/v1/nodes/node-02/telemetry`
@@ -111,18 +121,21 @@ SCEN-nnn  name
 ## C. Node failures
 
 ### SCEN-020 Node offline via Last Will
+
 - **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** kill the simulator without a clean disconnect
 - **Assertions** the retained LWT marks the Node offline within the keepalive
   window; `nodes_offline` == 1; a `node_event(kind='offline')` is recorded
 
 ### SCEN-021 Node reconnect
+
 - **Level** integration · **Milestone** M4 · **Proves** -
 - **Actions** restart the simulator with a new `boot_id`
 - **Assertions** Node returns online; a `boot` event is recorded; the sequence
   restart is **not** flagged as a regression; history is preserved
 
 ### SCEN-022 stale sensor
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-005
 - **Actions** simulator stops publishing soil telemetry while remaining connected
 - **Assertions** after `max_sample_age`, the plant enters `Lock(StaleData)`; **no
@@ -130,18 +143,21 @@ SCEN-nnn  name
   exposes the lockout with its reason; resuming telemetry clears it automatically
 
 ### SCEN-023 invalid sensor values
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-005, SAFETY-012
 - **Actions** `--fault invalid-soil:1.0` (moisture 150 %, then `null`, then NaN)
 - **Assertions** rows stored with `moisture_vwc = NULL`; `sensor_invalid` events
   raised; plant enters `Lock(SensorFault)`; no command issued
 
 ### SCEN-024 stuck sensor
+
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-005
 - **Actions** `--fault stuck-sensor` for 20 consecutive readings
 - **Assertions** the stuck condition is detected and reported as a sensor fault
   rather than being trusted as a genuine constant reading
 
 ### SCEN-025 clock unsynced
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002, SAFETY-012
 - **Actions** `--fault clock-unsync` (no `hub.time` ever applied), then trigger
   a watering condition
@@ -150,6 +166,7 @@ SCEN-nnn  name
   remedy rather than a generic error
 
 ### SCEN-026 Node restart mid-dose
+
 - **Level** e2e · **Milestone** M9 · **Proves** SAFETY-011
 - **Actions** `--fault restart-mid-dose`
 - **Assertions** on reboot the pump is off; a `command.result` with
@@ -162,18 +179,21 @@ SCEN-nnn  name
 ## D. Command safety
 
 ### SCEN-030 expired command
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** publish a `command.water` with `expires_at` already in the past
 - **Assertions** refused with `reason: "expired"`; pump never runs; no
   `watering_event`
 
 ### SCEN-031 queued command after a long disconnect
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002
 - **Actions** disconnect the Node; issue a command; reconnect after the TTL
 - **Assertions** because `clean_session = true`, the broker queued nothing; even
   if delivered, the command is refused as expired; no actuation
 
 ### SCEN-032 oversized command
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-007
 - **Actions** publish `requested_ml: 10000` directly to the command topic,
   bypassing the Hub entirely
@@ -182,12 +202,14 @@ SCEN-nnn  name
   This is the test that proves a compromised Hub cannot flood the room.
 
 ### SCEN-033 Node daily cap
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-007
 - **Actions** issue commands totalling more than `FIRMWARE_MAX_DAILY_ML`
 - **Assertions** the Node rejects with `over_daily_max` once the cap is
   reached, independently of the Hub's own accounting
 
 ### SCEN-034 rolling 24-hour cap
+
 - **Level** property + e2e · **Milestone** M6 · **Proves** SAFETY-006
 - **Actions** drive many cycles across 72 simulated hours with random restarts
   and clock jumps
@@ -195,6 +217,7 @@ SCEN-nnn  name
   24 hours never exceeds `max_daily_ml`
 
 ### SCEN-035 cooldown
+
 - **Level** integration · **Milestone** M6 · **Proves** -
 - **Actions** complete a cycle, then immediately re-dry the soil
 - **Assertions** no dose is issued until `cooldown_hours` has elapsed; the API
@@ -205,6 +228,7 @@ SCEN-nnn  name
 ## E. Hardware safety lockouts
 
 ### SCEN-040 leak detected
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-003
 - **Actions** `--fault leak` during normal operation, then attempt a manual dose
   via `POST /plants/{id}/water`
@@ -213,24 +237,28 @@ SCEN-nnn  name
   409; only after the leak clears does an explicit reset succeed
 
 ### SCEN-041 leak state unknown
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-012
 - **Actions** publish tank telemetry with `leak_detected: null`
 - **Assertions** treated as `Unknown` → lockout. Specifically **not** treated as
   `false`.
 
 ### SCEN-042 tank empty
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-004
 - **Actions** `--fault tank-empty`
 - **Assertions** `Lock(TankLow)`; no command issued; the Node would also refuse
   independently; refilling clears the lockout automatically
 
 ### SCEN-043 tank level unknown
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-004, SAFETY-012
 - **Actions** run with `--sensors soil` (no tank sensor at all)
 - **Assertions** automatic watering is locked out. Absence of a tank reading is
   not permission to pump.
 
 ### SCEN-044 pump delivers nothing
+
 - **Level** e2e · **Milestone** M8 · **Proves** -
 - **Actions** `--fault pump-no-delivery`; allow two doses
 - **Assertions** after two doses with no moisture and no weight response,
@@ -238,6 +266,7 @@ SCEN-nnn  name
   operator clear
 
 ### SCEN-045 pump stuck on
+
 - **Level** integration · **Milestone** M9 · **Proves** SAFETY-007
 - **Actions** `--fault pump-stuck-on`
 - **Assertions** the independent run-duration timer de-energises at
@@ -245,6 +274,7 @@ SCEN-nnn  name
   refused with `pump_unavailable`
 
 ### SCEN-046 concurrent latches clear independently
+
 - **Level** e2e · **Milestone** M9 · **Proves** SAFETY-003
 - **Actions** `--fault pump-no-delivery` until `Lock(NoDeliveryDetected)`; clear
   the fault; `--fault leak`; the leak clears; the operator resets `leak`; later,
@@ -261,11 +291,13 @@ SCEN-nnn  name
 ## F. Hub failures
 
 ### SCEN-050 Hub restart preserves history
+
 - **Level** integration · **Milestone** M3 · **Proves** -
 - **Actions** ingest 50 messages, restart the Hub, ingest 50 more
 - **Assertions** 100 rows; Node state restored from SQLite; no duplicate rows
 
 ### SCEN-051 Hub restart mid-command
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-010
 - **Actions** kill the Hub immediately after the command publish, before the
   result arrives; restart
@@ -274,18 +306,21 @@ SCEN-nnn  name
   counts it once
 
 ### SCEN-052 Hub restart mid-absorption
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-010
 - **Actions** restart while a plant is in `WaitForAbsorption`
 - **Assertions** the state and its `wait_until` are restored from SQLite - not
   reset to a default; the cycle completes normally with the correct dose count
 
 ### SCEN-053 SQLite busy
+
 - **Level** unit · **Milestone** M3 · **Proves** -
 - **Actions** hold a write lock while the pipeline attempts a transaction
 - **Assertions** retry with backoff, then a clean failure; the message is not
   marked processed, so redelivery reprocesses it correctly
 
 ### SCEN-054 control loop panic
+
 - **Level** integration · **Milestone** M6 · **Proves** -
 - **Actions** inject a panic into the control loop task
 - **Assertions** the panic is logged with context; `task_panics_total`
@@ -297,6 +332,7 @@ SCEN-nnn  name
 ## G. Cloud failures
 
 ### SCEN-060 cloud unavailable
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008
 - **Actions** stop `cloud-api` for the entire scenario; run a full watering cycle
 - **Assertions** ingestion, storage, recommendations, automatic watering, the
@@ -304,6 +340,7 @@ SCEN-nnn  name
   `/health/ready` stays **200** (cloud is not a readiness input)
 
 ### SCEN-061 cloud outage does not bypass safety
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-009
 - **Actions** run the identical scenario twice - once cloud-up, once cloud-down -
   with a fixed seed
@@ -311,6 +348,7 @@ SCEN-nnn  name
   timestamps); every lockout occurs in both runs
 
 ### SCEN-062 cloud recovery and replay
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008
 - **Actions** cloud down for 500 events, then restarted
 - **Assertions** the outbox drains; every event reaches PostgreSQL exactly once
@@ -318,18 +356,21 @@ SCEN-nnn  name
   creates no rows; `pending_cloud_events` returns to 0
 
 ### SCEN-063 cloud rejects one event
+
 - **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** inject an event the cloud rejects with 4xx into the middle of a batch
 - **Assertions** that event is quarantined; the other 499 sync; the queue is not
   blocked; `cloud_events_quarantined_total` increments
 
 ### SCEN-064 cloud 5xx then recovery
+
 - **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** cloud returns 500 for 5 attempts, then succeeds
 - **Assertions** backoff delays increase and stay within the jitter bounds; the
   batch eventually syncs; no events lost or duplicated
 
 ### SCEN-065 outbox cap and value-tiered pruning
+
 - **Level** integration · **Milestone** M7 · **Proves** -
 - **Actions** cloud down; generate events past `outbox_max_rows`
 - **Assertions** low-tier (measurement) events are pruned oldest-first; **every
@@ -341,6 +382,7 @@ SCEN-nnn  name
 ## H. Time anomalies
 
 ### SCEN-070 Node clock skew
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-005
 - **Actions** `--fault clock-skew:-21600` (Node six hours behind)
 - **Assertions** staleness is computed from `received_at`, so samples are
@@ -348,12 +390,14 @@ SCEN-nnn  name
   `node_time_ms` never makes stale data look current**
 
 ### SCEN-071 Hub clock forward step
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-006
 - **Actions** step the Hub `TestClock` forward by 2 hours mid-scenario
 - **Assertions** the step is detected; all plants enter `Uncertain` lockout for
   one cooldown; the rolling window cannot be exploited to grant an extra dose
 
 ### SCEN-072 Hub clock backward step
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-006
 - **Actions** step the clock back by 1 hour
 - **Assertions** the rolling window includes more history and becomes more
@@ -362,6 +406,7 @@ SCEN-nnn  name
 ---
 
 ### SCEN-073 time sync on connect enables commands
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Setup** Node boots with an unset wall clock
 - **Actions** connect; let the Hub observe the retained status; then issue a
@@ -371,6 +416,7 @@ SCEN-nnn  name
   subsequent command is **accepted**; no command was accepted before the sync
 
 ### SCEN-074 no time sync refuses commands
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
 - **Actions** suppress the Hub's `hub.time` publication entirely; connect the
   Node; issue a water command
@@ -379,6 +425,7 @@ SCEN-nnn  name
   rate while unsynchronised so the Hub has a retry trigger
 
 ### SCEN-075 aged-out time sync refuses commands
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002, SAFETY-012
 - **Actions** sync the Node, then stop `hub.time` refresh and advance the
   monotonic clock past `TIME_SYNC_MAX_AGE_SECONDS`
@@ -388,6 +435,7 @@ SCEN-nnn  name
   acceptance
 
 ### SCEN-076 stale Hub.time is ignored
+
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** apply `hub.time` at T; then deliver `hub.time` values at T−3600 s
   and out of order
@@ -396,6 +444,7 @@ SCEN-nnn  name
   `expires_at` has passed cannot be made valid again by a replayed time message
 
 ### SCEN-079 replayed Hub.time cannot hold a Node synchronised
+
 - **Level** unit + integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** apply one valid `hub.time` at T; redeliver **exactly that message**
   repeatedly - more often than `TIME_SYNC_INTERVAL_SECONDS` - while advancing the
@@ -410,6 +459,7 @@ SCEN-nnn  name
   arrival instead of synchronisation freshness.
 
 ### SCEN-077 reconnect refuses until a fresh sync
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002, SAFETY-015
 - **Actions** isolate a Node until its sync ages out; restore the link; issue a
   command in the same instant the connection comes back
@@ -419,6 +469,7 @@ SCEN-nnn  name
   time
 
 ### SCEN-078 periodic refresh keeps a long-connected Node synced
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-002
 - **Actions** hold a Node connected for 24 h virtual with no reconnects
 - **Assertions** the Hub publishes `hub.time` every
@@ -431,6 +482,7 @@ SCEN-nnn  name
 ## I. Multi-Node and scale (M13)
 
 ### SCEN-080 cross-plant isolation
+
 - **Level** e2e · **Milestone** M13 · **Proves** - (guards every invariant at scale)
 - **Setup** 5 Nodes, 10 plants; a fixed seed; a recorded control run
 - **Actions** re-run the identical scenario, but force every failure mode in turn
@@ -441,6 +493,7 @@ SCEN-nnn  name
   difference is cross-plant interference and is a defect, not a tolerance.
 
 ### SCEN-081 shared reservoir depletion
+
 - **Level** e2e · **Milestone** M13 · **Proves** SAFETY-004
 - **Setup** two Nodes assigned to one reservoir, plants on both
 - **Actions** drain the reservoir below `min_percent`; then make the two Nodes
@@ -450,6 +503,7 @@ SCEN-nnn  name
   reservoir unknown and locks out. Refilling clears all of them.
 
 ### SCEN-082 notification does not block control
+
 - **Level** integration · **Milestone** M13 · **Proves** SAFETY-008 (principle)
 - **Actions** configure a notification channel that hangs indefinitely, then
   trigger a leak on one plant
@@ -458,6 +512,7 @@ SCEN-nnn  name
   recorded in `notification_log`.
 
 ### SCEN-083 notification storm coalescing
+
 - **Level** integration · **Milestone** M13 · **Proves** -
 - **Actions** lock out 10 plants simultaneously
 - **Assertions** notifications are rate-limited and coalesced; one leak produces
@@ -474,6 +529,7 @@ reason [ADR-015](../adr/015-node-offline-autonomy.md) exists, and every one of
 them must be runnable against the simulator with no hardware.
 
 ### SCEN-090 Wi-Fi loss while monitoring, no automation
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-013
 - **Setup** Node with sensors, **no offline policy provisioned**
 - **Actions** drop Wi-Fi; let soil dry well past `trigger_below`; hold 6 h virtual
@@ -482,6 +538,7 @@ them must be runnable against the simulator with no hardware.
   buffered telemetry replays and history shows the dry period with no watering
 
 ### SCEN-091 Wi-Fi loss before soil becomes dry, automation enabled
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-013, SAFETY-014
 - **Setup** valid policy `enabled: true`, soil comfortably above `trigger_below`
 - **Actions** drop Wi-Fi; let soil dry through the threshold; hold for
@@ -492,6 +549,7 @@ them must be runnable against the simulator with no hardware.
   `max_volume_per_window_ml`
 
 ### SCEN-092 Wi-Fi loss during a Hub-commanded dose
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-016
 - **Actions** issue a command; drop the link after the Node accepts but before
   the result is published
@@ -501,6 +559,7 @@ them must be runnable against the simulator with no hardware.
   `watering_event` exists
 
 ### SCEN-093 No offline policy - refuse
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013
 - **Actions** isolate a Node that has never received a policy; drive soil dry
 - **Assertions** decision is `Refuse(NoValidPolicy)` on every evaluation; no
@@ -508,6 +567,7 @@ them must be runnable against the simulator with no hardware.
   reconnection
 
 ### SCEN-094 Corrupt offline policy - refuse and keep nothing
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-013, SAFETY-019
 - **Actions** corrupt the persisted policy blob (bit flip, truncation, bad CRC),
   restart the Node, drive soil dry
@@ -516,6 +576,7 @@ them must be runnable against the simulator with no hardware.
   default threshold
 
 ### SCEN-095 Policy update interrupted by power loss
+
 - **Level** integration · **Milestone** M9 · **Proves** SAFETY-019
 - **Actions** publish policy v8 to a Node running v7; cut power at each step of
   validate → stage → verify → activate → acknowledge, one run per step
@@ -524,6 +585,7 @@ them must be runnable against the simulator with no hardware.
   reports the version it actually holds
 
 ### SCEN-096 Offline autonomous watering respects the rolling budget
+
 - **Level** property + e2e · **Milestone** M6 · **Proves** SAFETY-014
 - **Actions** isolate; drive repeated dry cycles across 72 h virtual, more than
   the budget allows
@@ -533,6 +595,7 @@ them must be runnable against the simulator with no hardware.
   reported spend
 
 ### SCEN-097 Node restart while isolated
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-014, SAFETY-015
 - **Actions** isolate; deliver one autonomous dose; power-cycle the Node
   repeatedly during the cooldown
@@ -541,6 +604,7 @@ them must be runnable against the simulator with no hardware.
   before the cooldown genuinely elapses; the buffered dose event survives
 
 ### SCEN-098 Isolated Node with no usable wall clock
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-015, SAFETY-002
 - **Setup** Node has never applied a `hub.time`
 - **Actions** isolate; drive a full dry cycle; then reconnect and send a command
@@ -550,6 +614,7 @@ them must be runnable against the simulator with no hardware.
   `clock_unsynced` until a `hub.time` is applied
 
 ### SCEN-099 Required measurement unavailable while isolated
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-017
 - **Actions** isolate a plant whose policy requires tank level and leak state;
   disconnect the tank sensor; drive soil dry
@@ -558,6 +623,7 @@ them must be runnable against the simulator with no hardware.
   require pot weight is unaffected by a broken scale
 
 ### SCEN-100 Offline watering followed by reconnection
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-016
 - **Actions** isolate; deliver two autonomous doses; restore the link
 - **Assertions** the Node replays events in `node_seq` order and sets
@@ -567,6 +633,7 @@ them must be runnable against the simulator with no hardware.
   during reconciliation**
 
 ### SCEN-101 Duplicate offline event replay
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-016
 - **Actions** replay the same buffered batch three times, out of order, with a
   disconnect mid-batch
@@ -574,6 +641,7 @@ them must be runnable against the simulator with no hardware.
   each dose once; `event_id` values are byte-identical across replays
 
 ### SCEN-102 Hub restart during reconciliation
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-016, SAFETY-010
 - **Actions** kill the Hub midway through a replay; restart it
 - **Assertions** the Node replays again because it never saw an
@@ -582,6 +650,7 @@ them must be runnable against the simulator with no hardware.
   between
 
 ### SCEN-103 Stale policy version after reconnection
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-019
 - **Actions** while the Node is isolated, edit the policy twice on the Hub
   (v8, v9); reconnect; then have the broker redeliver the retained v8
@@ -590,6 +659,7 @@ them must be runnable against the simulator with no hardware.
   drift
 
 ### SCEN-104 Event buffer overflow reports a gap
+
 - **Level** integration · **Milestone** M9 · **Proves** SAFETY-020
 - **Actions** isolate for long enough to overflow the ring, generating both
   telemetry and audit events
@@ -598,6 +668,7 @@ them must be runnable against the simulator with no hardware.
   stores it in `history_gaps` and the plant's history shows the gap explicitly
 
 ### SCEN-105 Advisory measurement missing does not block
+
 - **Level** integration · **Milestone** M6 · **Proves** SAFETY-017
 - **Actions** isolate a plant with an advisory ambient-temperature binding;
   remove that sensor; drive soil dry
@@ -606,6 +677,7 @@ them must be runnable against the simulator with no hardware.
   SCEN-099, and equally important
 
 ### SCEN-106 Monitoring-only plant has no actuation path
+
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-018
 - **Setup** plant with sensor bindings and **no `ActuatorBinding`**
 - **Actions** attempt `POST /plants/{id}/water`; attempt to enable connected
@@ -616,6 +688,7 @@ them must be runnable against the simulator with no hardware.
   alerts
 
 ### SCEN-107 Long isolation with the Hub host down
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-008, SAFETY-013, SAFETY-014
 - **Actions** stop the Hub container entirely (not just the broker) for 48 h
   virtual, with two plants: one provisioned for offline autonomy, one not
@@ -636,6 +709,7 @@ not weaken the command pipeline. All of them run against the simulator's battery
 mode with no hardware.
 
 ### SCEN-110 Battery Node sleeps and wakes on schedule
+
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021
 - **Setup** simulator in `PowerMode::Battery`, `wake_interval_seconds` 900,
   accelerated clock
@@ -646,6 +720,7 @@ mode with no hardware.
   staleness threshold; `nodes_sleeping` gauge tracks reality
 
 ### SCEN-111 A sleeper that misses its wake becomes isolated
+
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021
 - **Setup** as SCEN-110, one full cycle observed
 - **Actions** announce sleep, then never wake the simulator again; advance past
@@ -656,6 +731,7 @@ mode with no hardware.
   `sleeping` at any point after `overdue_at`
 
 ### SCEN-112 Unannounced absence is never reported as sleep
+
 - **Level** integration · **Milestone** M5 · **Proves** SAFETY-021, SAFETY-012
 - **Setup** battery-mode Node, awake
 - **Actions** three variants - (a) kill the session so the LWT fires with
@@ -666,6 +742,7 @@ mode with no hardware.
   `overdue_at`, proving the Node's own wake time is advisory
 
 ### SCEN-113 Manual water for a sleeping Node is held and delivered at wake
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-010
 - **Setup** battery Node asleep, plant with an actuator binding, no lockout
 - **Actions** `POST /water`; observe; wake the Node; let the cycle complete;
@@ -677,6 +754,7 @@ mode with no hardware.
   restart and still delivers exactly once; exactly one `watering_event` results
 
 ### SCEN-114 A leak that appears during sleep refuses the pending intent at wake
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-003, SAFETY-012
 - **Setup** battery Node asleep with a pending water intent
 - **Actions** raise the leak state before the wake; wake the Node
@@ -687,6 +765,7 @@ mode with no hardware.
   that occurred while the Node slept
 
 ### SCEN-115 Budget and cooldown across deep sleep while isolated
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-014, SAFETY-015
 - **Setup** battery Node, valid enabled offline policy, isolated, bone-dry soil
 - **Actions** run 48 h virtual across roughly 190 sleep/wake cycles; force a cold
@@ -699,6 +778,7 @@ mode with no hardware.
   never exceeds the policy budget or `FIRMWARE_MAX_DAILY_ML`
 
 ### SCEN-116 An undelivered intent expires, and a delivered one carries a fresh TTL
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-002
 - **Setup** battery Node with `wake_interval_seconds` 900
 - **Actions** (a) request a dose and never wake the Node, past
@@ -710,6 +790,7 @@ mode with no hardware.
   `clock_synced: true`, having received a fresh `hub.time` first
 
 ### SCEN-117 The Node stays awake for a whole watering cycle
+
 - **Level** e2e · **Milestone** M8 · **Proves** SAFETY-001, SAFETY-011
 - **Setup** battery Node, dose delivered at wake, `awake_budget_seconds`
   deliberately shorter than the dose duration

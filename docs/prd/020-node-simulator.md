@@ -22,7 +22,7 @@
 >
 > M2's boundary is unchanged: no evaluator, no decision type, and no dose
 > scheduler, and `tests/single_actuation_path.rs` still enforces it.
-
+>
 > **Boundary clarified 2026-08-27.** M2 models every Node-side mechanic needed
 > for later offline autonomy: capabilities, atomic policy persistence,
 > monotonic runtime-state persistence, isolation/reconnect behaviour, and the
