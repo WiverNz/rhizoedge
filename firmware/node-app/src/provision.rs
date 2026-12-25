@@ -277,8 +277,8 @@ impl Console {
             // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
             // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
             Some(
-                item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high" | "invert"
-                | "oled" | "rain" | "camera"),
+                item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high"
+                | "invert" | "oled" | "rain" | "camera"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();

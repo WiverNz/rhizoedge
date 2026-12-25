@@ -1047,7 +1047,10 @@ mod tests {
             husb238: true,
             ..Peripherals::default()
         });
-        for (status, quality) in [([0x4A, 0x40], Quality::Ok), ([0x00, 0x40], Quality::Suspect)] {
+        for (status, quality) in [
+            ([0x4A, 0x40], Quality::Ok),
+            ([0x00, 0x40], Quality::Suspect),
+        ] {
             let mut bus = Sink {
                 status,
                 writes: Vec::new(),

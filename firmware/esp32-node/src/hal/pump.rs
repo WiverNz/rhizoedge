@@ -92,7 +92,10 @@ impl SwitchedSupply {
     ///
     /// # Errors
     /// If the pin cannot be driven.
-    pub fn new(mut pin: PinDriver<'static, Output>, gpio: u8) -> Result<Self, esp_idf_sys::EspError> {
+    pub fn new(
+        mut pin: PinDriver<'static, Output>,
+        gpio: u8,
+    ) -> Result<Self, esp_idf_sys::EspError> {
         pin.set_low()?;
         // SAFETY: the pin belongs to the driver above; releasing an output
         // that is not held does nothing.
@@ -116,7 +119,10 @@ impl PumpSupply for SwitchedSupply {
         if self.pin.set_low().is_err() {
             // Last resort on the same pin; the state stays "on" so that it is
             // not reported off when it may not be.
-            log::error!("the pump supply switch on GPIO {} would not go off", self.gpio);
+            log::error!(
+                "the pump supply switch on GPIO {} would not go off",
+                self.gpio
+            );
             // SAFETY: a level write on the output this switch owns.
             unsafe {
                 esp_idf_sys::gpio_set_level(self.gpio, 0);

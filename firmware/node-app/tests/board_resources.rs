@@ -265,7 +265,11 @@ fn the_pump_supply_switch_takes_light_two_and_only_on_the_devkitm1() {
             .map(|g| g.units.to_vec())
             .unwrap()
     };
-    assert!(pins("pump.switch").iter().all(|u| !pins("pump").contains(u)));
+    assert!(
+        pins("pump.switch")
+            .iter()
+            .all(|u| !pins("pump").contains(u))
+    );
 
     for (b, _) in boards().into_iter().skip(1) {
         assert!(

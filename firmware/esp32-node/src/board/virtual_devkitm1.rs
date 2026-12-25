@@ -15,10 +15,12 @@ impl BoardProfile for Devkitm1 {
             contacts: std::rc::Rc::new(Default::default),
             soil_bus: None,
             i2c: None,
-            outputs: Box::new(|_| Ok(crate::board::Outputs {
+            outputs: Box::new(|_| {
+                Ok(crate::board::Outputs {
                     lights: Vec::new(),
                     pump_switch: None,
-                })),
+                })
+            }),
             pump: VirtualPump::default(),
             sensor_rail: None,
             rs485_rail: None,

@@ -280,12 +280,14 @@ mod tests {
         .actuators(true);
         assert_eq!(switched[0].supply_switch.as_deref(), Some("dfr0457"));
         // No vetoes, no pump, switch or not.
-        assert!(WaterInputs {
-            pump_switch: true,
-            ..WaterInputs::default()
-        }
-        .actuators(true)
-        .is_empty());
+        assert!(
+            WaterInputs {
+                pump_switch: true,
+                ..WaterInputs::default()
+            }
+            .actuators(true)
+            .is_empty()
+        );
     }
 
     #[test]
