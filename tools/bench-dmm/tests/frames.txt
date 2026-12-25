@@ -2,3 +2,8 @@
 # Format: frame hex | function | display | unit | note (date, setup confirmed by the owner)
 A5 A5 01 F0 6D 08 00 01 04 00 | diode | OL | V | 2026-12-25 diode, leads open; owner's photo: ▷│, V, USB, ".0L" (point left of digit 1)
 A5 A5 01 70 6D 88 40 10 00 00 | continuity | OL | Ω | 2026-12-25 continuity, leads open; owner's photo: Ω, •))), USB, "0L." (point left of digit 3)
+A5 A5 71 7D 0D 85 45 10 00 00 | continuity | 001.1 | Ω | 2026-12-25 continuity, tips pressed together; owner heard the tone, digits varied with contact pressure
+A5 A5 73 3D 9F 75 4E 02 00 00 | resistance | 09.76 | kΩ | 2026-12-25 10 kΩ resistor, AUTO; owner read 9.76 (leading zero not confirmed)
+A5 A5 07 D5 2B 77 0E 00 04 00 | dc_voltage | 1.246 | V | 2026-12-25 AA cell, red on +; owner read 1.24
+A5 A5 87 D5 2B 77 0E 00 04 00 | dc_voltage | -1.246 | V | 2026-12-25 AA cell, leads reversed; owner read -1.24
+A5 A5 F7 7D 7D 9E 05 80 04 00 | dc_voltage | -006.7 | mV | 2026-12-25 leads lifted after the AA cell; mV prefix and minus, not compared with the display

@@ -121,8 +121,11 @@ it as "last value, not current" and never as current.
 | Diode, leads open: `A5 A5 01 F0 6D 08 00 01 04 00` = OL, diode, V, USB | Owner's photo 2026-12-25: ▷│, V, USB, ".0L", no AUTO |
 | Continuity, leads open: `A5 A5 01 70 6D 88 40 10 00 00` = OL, continuity, Ω, USB | Owner's photo 2026-12-25: Ω, •))), USB, "0L.", no AUTO |
 | Decimal point bit of digits 1-3 = point to the left of that digit | Photos: ".0L" with the bit on digit 1, "0L." with the bit on digit 3 |
-| Continuity closed, resistance, DC ± voltage | Pending, walkthrough [`p4390-decoder-check`](../wiring/p4390-decoder-check.json) steps 3-6 |
-| Current, AC, capacitance, frequency, temperature, HOLD/REL/MIN/MAX | Decoded from the document, not yet seen in real frames |
+| Continuity, tips together: 0.9-1.2 Ω, values jump with contact pressure | Owner heard the tone and saw the jumping digits (2026-12-25) |
+| Resistance, 10 kΩ resistor: 9.75-9.78 kΩ, AUTO, derived range 60.00 kΩ | Owner read 9.76 (2026-12-25) |
+| DC voltage, AA cell: +1.246 V and -1.246 V reversed, AUTO, DC | Owner read 1.24 and -1.24 (2026-12-25) |
+| Transient frames while switching function (blank display) | Refused as invalid, never a reading |
+| Current, AC, capacitance, frequency, temperature, HOLD/REL/MIN/MAX, low battery | Decoded from the document, not yet seen in real frames |
 
 Real frames are kept in `tools/bench-dmm/tests/frames.txt` and tested
 against what the display showed.

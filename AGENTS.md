@@ -74,6 +74,13 @@ Read only the component and failure/time/offline contracts relevant to the chang
 - Use the RIGOL DHO814 ([runbook](docs/hardware/rigol-dho814.md),
   `scripts/dho814.sh`) for new scope measurements; PicoScope 2205A tooling is
   the backup. Instrument checks never close a HIL/safety criterion.
+- During bench measurements the owner's hands are on the probes. Never ask the
+  owner to type while holding probes or doing a physical action ("hold and write
+  'holding'"). Give the action, then read the instrument yourself: the
+  PeakTech P 4390 through the Bench Wiring Instruments API
+  ([runbook](docs/hardware/peaktech-p4390.md)), detecting the stable reading
+  from the frames. Ask for a confirmation of the display only after the action
+  is finished. Never ask the owner to note values the API already has.
 - Keep pump power disabled until startup/reset/watchdog and control-signal safety
   have been checked on the actual driver. Establish reliable stop/power disconnect.
 - Calibrate small doses into a cup before supervised plant watering. Missing
