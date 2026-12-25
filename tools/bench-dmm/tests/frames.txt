@@ -1,3 +1,4 @@
 # Real frames from our PeakTech P 4390 over its USB cable (4800 8N1, DTR high).
 # Format: frame hex | function | display | unit | note (date, setup confirmed by the owner)
-A5 A5 01 F0 6D 08 00 01 04 00 | diode | OL | V | 2026-12-25 diode position, leads open
+A5 A5 01 F0 6D 08 00 01 04 00 | diode | OL | V | 2026-12-25 diode, leads open; owner's photo: ▷│, V, USB, ".0L" (point left of digit 1)
+A5 A5 01 70 6D 88 40 10 00 00 | continuity | OL | Ω | 2026-12-25 continuity, leads open; owner's photo: Ω, •))), USB, "0L." (point left of digit 3)

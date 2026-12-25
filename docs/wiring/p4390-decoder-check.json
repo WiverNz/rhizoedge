@@ -1,0 +1,459 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "P 4390 · decoder check over USB",
+    "ru": "P 4390 · проверка декодера по USB"
+  },
+  "verification": {
+    "en": "Procedure only · readings are taken by the meter",
+    "ru": "Только процедура · показания снимает прибор"
+  },
+  "description": {
+    "en": "Physical check of the bench-dmm decoder. Nothing on the bench is rewired: only the meter, one loose resistor and one AA cell. The ESP32 bench stays as it is. Display symbols follow the PeakTech 4390 manual 09/2021, LCD display legend (English part, p. 61).",
+    "ru": "Физическая проверка декодера bench-dmm. На стенде ничего не перекоммутируется: только мультиметр, один отдельный резистор и одна батарейка AA. ESP32-стенд не трогаем. Значки экрана по руководству PeakTech 4390 09/2021, легенда LCD (английская часть, с. 61)."
+  },
+  "warnings": [
+    {
+      "en": "Resistance, continuity and diode only on parts without voltage. No battery other than one AA (1.5 V) cell.",
+      "ru": "Сопротивление, прозвонка и диод только на деталях без напряжения. Никаких батарей, кроме одной AA (1,5 В)."
+    }
+  ],
+  "power": "off",
+  "devices": [
+    {
+      "id": "DMM",
+      "type": "meter",
+      "x": 120,
+      "y": 60,
+      "mode": "off",
+      "label": {
+        "en": "PeakTech P 4390 · USB to the PC",
+        "ru": "PeakTech P 4390 · USB к ПК"
+      }
+    },
+    {
+      "id": "TIP",
+      "type": "post",
+      "x": 700,
+      "y": 120,
+      "label": {
+        "en": "Tips touching",
+        "ru": "Щупы касаются"
+      }
+    },
+    {
+      "id": "R10K",
+      "type": "resistor",
+      "x": 700,
+      "y": 300,
+      "ohms": 10000,
+      "label": {
+        "en": "10 kΩ, brown-black-orange",
+        "ru": "10 кОм, коричневый-чёрный-оранжевый"
+      }
+    },
+    {
+      "id": "BATP",
+      "type": "loose",
+      "x": 700,
+      "y": 620,
+      "label": {
+        "en": "AA cell +",
+        "ru": "Батарейка AA +"
+      }
+    },
+    {
+      "id": "BATN",
+      "type": "loose",
+      "x": 780,
+      "y": 620,
+      "label": {
+        "en": "AA cell −",
+        "ru": "Батарейка AA −"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "red-tip",
+      "from": "DMM:VΩ",
+      "to": "TIP:test",
+      "color": "#ff4e59",
+      "kind": "lead"
+    },
+    {
+      "id": "black-tip",
+      "from": "DMM:COM",
+      "to": "TIP:test",
+      "color": "#161c27",
+      "kind": "lead"
+    },
+    {
+      "id": "red-r1",
+      "from": "DMM:VΩ",
+      "to": "R10K:1",
+      "color": "#ff4e59",
+      "kind": "lead"
+    },
+    {
+      "id": "black-r2",
+      "from": "DMM:COM",
+      "to": "R10K:2",
+      "color": "#161c27",
+      "kind": "lead"
+    },
+    {
+      "id": "red-batp",
+      "from": "DMM:VΩ",
+      "to": "BATP:test",
+      "color": "#ff4e59",
+      "kind": "lead"
+    },
+    {
+      "id": "black-batn",
+      "from": "DMM:COM",
+      "to": "BATN:test",
+      "color": "#161c27",
+      "kind": "lead"
+    },
+    {
+      "id": "red-batn",
+      "from": "DMM:VΩ",
+      "to": "BATN:test",
+      "color": "#ff4e59",
+      "kind": "lead"
+    },
+    {
+      "id": "black-batp",
+      "from": "DMM:COM",
+      "to": "BATP:test",
+      "color": "#161c27",
+      "kind": "lead"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "1 · Diode, leads open",
+        "ru": "1 · Диод, щупы разомкнуты"
+      },
+      "instruction": {
+        "en": "Black lead in COM, red in VΩHz. Selector on •))) ▷│; press SELECT until the diode symbol shows. Tips apart, touching nothing. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "Чёрный щуп в COM, красный в VΩHz. Переключатель на •))) ▷│; нажимайте SELECT, пока не появится значок диода. Щупы разведены, ни к чему не касаются. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "OL, the diode symbol ▷│ above it, V on the right, USB lit; no AUTO, no H (Hold), no Δ (REL). The display keeps USB lit (USB mode: hold REL/USB about 2 s; a short press toggles REL instead).",
+        "ru": "OL, над ним значок диода ▷│, справа V, горит USB; нет AUTO, H (Hold) и Δ (REL). На экране горит USB (режим USB: удерживать REL/USB около 2 с; короткое нажатие включает REL)."
+      },
+      "stop": {
+        "en": "HOLD or REL on: press it off first. Anything but OL with open tips: stop.",
+        "ru": "Горит HOLD или REL: сначала выключите. С разомкнутыми щупами не OL: стоп."
+      },
+      "power": "off",
+      "leads": [],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity",
+      "preview": {
+        "kind": "meter",
+        "dial": "continuity",
+        "state": "OL"
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial.continuity",
+          "instruction": {
+            "en": "Selector on •))) ▷│.",
+            "ru": "Переключатель на •))) ▷│."
+          }
+        },
+        {
+          "device": "DMM",
+          "control": "select",
+          "instruction": {
+            "en": "SELECT until the diode symbol shows.",
+            "ru": "SELECT, пока не появится значок диода."
+          }
+        },
+        {
+          "device": "DMM",
+          "control": "display",
+          "instruction": {
+            "en": "Read the display.",
+            "ru": "Прочитайте экран."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "2 · Continuity, leads open",
+        "ru": "2 · Прозвонка, щупы разомкнуты"
+      },
+      "instruction": {
+        "en": "Same selector position. Press SELECT until •))) shows instead of ▷│ (SELECT steps through resistance, diode and continuity). Tips apart. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "То же положение переключателя. Нажимайте SELECT, пока вместо ▷│ не появится •))) (SELECT перебирает сопротивление, диод и прозвонку). Щупы разведены. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "OL, the continuity symbol •))) above it, Ω on the right, USB lit, no tone; no AUTO.",
+        "ru": "OL, над ним значок прозвонки •))), справа Ω, горит USB, звука нет; AUTO нет."
+      },
+      "stop": {
+        "en": "Diode symbol still shown: press SELECT again.",
+        "ru": "Всё ещё значок диода: нажмите SELECT ещё раз."
+      },
+      "power": "off",
+      "leads": [],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity",
+      "preview": {
+        "kind": "meter",
+        "dial": "continuity",
+        "state": "OL"
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "select",
+          "instruction": {
+            "en": "SELECT once.",
+            "ru": "SELECT один раз."
+          }
+        },
+        {
+          "device": "DMM",
+          "control": "display",
+          "instruction": {
+            "en": "Read the display.",
+            "ru": "Прочитайте экран."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "3 · Continuity, tips together",
+        "ru": "3 · Прозвонка, щупы замкнуты"
+      },
+      "instruction": {
+        "en": "Hold the two metal tips firmly against each other for about 5 s. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "Плотно прижмите металлические наконечники щупов друг к другу примерно на 5 с. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "•))) and Ω stay lit; a few tenths of an ohm; steady tone (it sounds below 20 Ω).",
+        "ru": "•))) и Ω горят; несколько десятых ома; непрерывный звук (звучит ниже 20 Ом)."
+      },
+      "stop": {
+        "en": "No tone or more than 2 Ω with the tips pressed: check the leads in their sockets.",
+        "ru": "Нет звука или больше 2 Ом при прижатых щупах: проверьте, что щупы вставлены до конца."
+      },
+      "power": "off",
+      "leads": [
+        "red-tip",
+        "black-tip"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "continuity",
+      "preview": {
+        "kind": "meter",
+        "dial": "continuity",
+        "value": 0.2,
+        "unit": "Ω",
+        "precision": 1,
+        "range": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "title": {
+        "en": "4 · Resistance of a 10 kΩ resistor",
+        "ru": "4 · Сопротивление резистора 10 кОм"
+      },
+      "instruction": {
+        "en": "Take a 10 kΩ resistor (brown-black-orange) from the kit, not in any circuit. Selector on Ω, AUTO. Tips on the two legs; do not touch the metal with your fingers. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "Возьмите резистор 10 кОм (коричневый-чёрный-оранжевый) из набора, не в схеме. Переключатель на Ω, AUTO. Щупы на оба вывода; не касайтесь металла пальцами. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "About 10 kΩ (9.5-10.5 kΩ for a 5 % part); AUTO and kΩ lit, no •))) or ▷│.",
+        "ru": "Около 10 кОм (9,5-10,5 кОм для 5 %); горят AUTO и kΩ, нет •))) и ▷│."
+      },
+      "stop": {
+        "en": "The resistor sits in a circuit or has voltage on it: stop.",
+        "ru": "Резистор в схеме или под напряжением: стоп."
+      },
+      "power": "off",
+      "leads": [
+        "red-r1",
+        "black-r2"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "resistance",
+      "preview": {
+        "kind": "meter",
+        "dial": "ohms",
+        "value": 10.0,
+        "unit": "kΩ",
+        "precision": 2,
+        "range": [
+          9.5,
+          10.5
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial.ohms",
+          "instruction": {
+            "en": "Selector on Ω.",
+            "ru": "Переключатель на Ω."
+          }
+        },
+        {
+          "device": "DMM",
+          "control": "COM",
+          "instruction": {
+            "en": "Black tip on one leg.",
+            "ru": "Чёрный щуп на один вывод."
+          },
+          "wire": "black-r2"
+        },
+        {
+          "device": "DMM",
+          "control": "VΩ",
+          "instruction": {
+            "en": "Red tip on the other leg.",
+            "ru": "Красный щуп на другой вывод."
+          },
+          "wire": "red-r1"
+        },
+        {
+          "device": "DMM",
+          "control": "display",
+          "instruction": {
+            "en": "Read the display.",
+            "ru": "Прочитайте экран."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "5 · DC voltage of an AA cell",
+        "ru": "5 · Постоянное напряжение батарейки AA"
+      },
+      "instruction": {
+        "en": "Lift the tips. Selector on V⎓ (DC), AUTO. Red tip on the + end of an AA cell, black on the − end. Hold about 5 s. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "Отведите щупы. Переключатель на V⎓ (DC), AUTO. Красный щуп на «+» батарейки AA, чёрный на «−». Держите около 5 с. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "A positive value, about +1.2 to +1.65 V; AUTO, DC and V lit; no minus sign.",
+        "ru": "Положительное значение, около +1,2…+1,65 В; горят AUTO, DC и V; минуса нет."
+      },
+      "stop": {
+        "en": "Selector not on V⎓ while touching the cell: lift the tips first.",
+        "ru": "Переключатель не на V⎓ при касании батарейки: сначала отведите щупы."
+      },
+      "power": "on",
+      "leads": [
+        "red-batp",
+        "black-batn"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": 1.5,
+        "unit": "V",
+        "precision": 3,
+        "range": [
+          1.0,
+          1.7
+        ]
+      },
+      "actions": [
+        {
+          "device": "DMM",
+          "control": "dial.dc",
+          "instruction": {
+            "en": "Selector on V⎓.",
+            "ru": "Переключатель на V⎓."
+          }
+        },
+        {
+          "device": "DMM",
+          "control": "COM",
+          "instruction": {
+            "en": "Black tip on the − end.",
+            "ru": "Чёрный щуп на «−»."
+          },
+          "wire": "black-batn"
+        },
+        {
+          "device": "DMM",
+          "control": "VΩ",
+          "instruction": {
+            "en": "Red tip on the + end.",
+            "ru": "Красный щуп на «+»."
+          },
+          "wire": "red-batp"
+        },
+        {
+          "device": "DMM",
+          "control": "display",
+          "instruction": {
+            "en": "Read the display.",
+            "ru": "Прочитайте экран."
+          }
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "6 · Same cell, leads reversed",
+        "ru": "6 · Та же батарейка, щупы наоборот"
+      },
+      "instruction": {
+        "en": "Swap the tips: red on the − end, black on the + end. Hold about 5 s. Then tell Claude what the display shows (or just \"yes\" if it matches). Claude reads the meter through the Instruments API and records the series.",
+        "ru": "Поменяйте щупы: красный на «−», чёрный на «+». Держите около 5 с. Затем скажите Claude, что на экране (или просто «да», если совпадает). Claude сам считывает прибор через Instruments API и записывает серию."
+      },
+      "expected": {
+        "en": "The same magnitude with the minus sign left of the digits, about −1.2 to −1.65 V; AUTO, DC, V.",
+        "ru": "То же значение со знаком минус слева от цифр, около −1,2…−1,65 В; AUTO, DC, V."
+      },
+      "stop": {
+        "en": "No minus sign: check which tip is on which end.",
+        "ru": "Нет знака минус: проверьте, какой щуп на каком конце."
+      },
+      "power": "on",
+      "leads": [
+        "red-batn",
+        "black-batp"
+      ],
+      "completed": false,
+      "meter": "DMM",
+      "mode": "voltage",
+      "preview": {
+        "kind": "meter",
+        "dial": "dc",
+        "value": -1.5,
+        "unit": "V",
+        "precision": 3,
+        "range": [
+          -1.7,
+          -1.0
+        ]
+      }
+    }
+  ],
+  "createdAt": "2026-12-25T12:41:46.000Z",
+  "updatedAt": "2026-12-25T12:49:49.000Z"
+}

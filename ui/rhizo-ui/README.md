@@ -132,10 +132,11 @@ accounts or roles.
 - **Ranges.** 15 minutes to 1 year, or a custom start and end of up to 3600 days.
   The range stays when you switch Nodes. This browser or desktop profile
   saves the selection in `rhizo-ui-range`. Presets move with the current time.
-  If the newest soil measurement has fallen outside the preset, the dashboard
-  shows the same duration ending at that measurement and labels the change.
-  New samples automatically bring the window back to the present. Choose a
-  longer range to see gaps or use custom dates to inspect any stored interval.
+  A preset always ends at the present, even when it holds no data. If the
+  newest soil measurement is older than the preset, a notice gives its time and
+  offers the same duration ending at that measurement as a custom range.
+  Choose a longer range to see gaps or use custom dates to inspect any stored
+  interval.
   Custom ranges keep both UTC timestamps and the last live preset. Zoom is
   temporary. Reloading restores the selected range before zooming.
 - **Refresh.** Every 5, 10, 30 or 60 seconds, stored in this browser. It does not

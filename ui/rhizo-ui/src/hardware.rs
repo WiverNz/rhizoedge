@@ -483,13 +483,11 @@ impl Part {
         if self.class != "actuator" {
             return None;
         }
-        Some(
-            match (&self.supply_switch_product, &self.supply_switch) {
-                (Some(name), _) => format!("{} · {}", t("h_supply_switched"), bounded(name)),
-                (None, Some(model)) => format!("{} · {}", t("h_supply_switched"), bounded(model)),
-                _ => t("h_supply_direct").into(),
-            },
-        )
+        Some(match (&self.supply_switch_product, &self.supply_switch) {
+            (Some(name), _) => format!("{} · {}", t("h_supply_switched"), bounded(name)),
+            (None, Some(model)) => format!("{} · {}", t("h_supply_switched"), bounded(model)),
+            _ => t("h_supply_direct").into(),
+        })
     }
     pub fn kind_names(&self) -> String {
         self.kinds

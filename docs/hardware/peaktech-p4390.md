@@ -13,6 +13,9 @@ as the CP2102N on the ESP32-C3 boards. The simplest reliable access is
 to WSL with usbipd. Bench Wiring in WSL Docker receives the readings over
 HTTP on `localhost:8765`.
 
+- The meter sends only in USB mode: hold REL/USB about 2 s until "USB" shows
+  on the LCD (again 2 s to leave it). A short press toggles REL instead.
+  Every frame carries this as the USB flag (manual 09/2021, English part p. 58).
 - DTR must be high: it powers the receiver in the cable. With DTR low the
   meter sends nothing (checked 2026-12-25). RTS has no effect.
 - The tool never opens a port because of its VID:PID alone. By default it
@@ -71,6 +74,28 @@ CSV, the panel's "range ... (derived)"), so it is never mistaken for data the
 meter sent. Overload is shown as `0.L` and
 decoded as state `OL`, with no number and no range.
 
+### Display symbols and frame bits
+
+LCD legend of the manual (09/2021, English part p. 61) next to the bit that
+reports it. SELECT steps through resistance, diode and continuity in the
+•))) ▷│ position; continuity sounds below 20 Ω and still shows the value
+(p. 72).
+
+| LCD symbol | Meaning | Frame bit |
+| --- | --- | --- |
+| battery | battery low | byte 8 bit 0 |
+| MAX / MIN | max / min reading shown | byte 9 bit 1 / bit 2 |
+| H | Data Hold | byte 6 bit 4 |
+| •))) | continuity selected | byte 7 bit 4 |
+| ▷│ | diode test selected | byte 7 bit 0 |
+| Δ | relative mode (REL) | byte 6 bit 5 |
+| AUTO | autorange | byte 2 bit 1 |
+| TRMS | true RMS | not in the frame |
+| USB | USB communication on | byte 2 bit 0 |
+| DC / AC | DC / AC | byte 2 bit 2 / bit 3 |
+| − | negative sign | bit 7 of digit 0 |
+| bar graph | analogue bar | not in the frame |
+
 ### Validation
 
 A frame is a reading only if every check passes. Anything else is reported as
@@ -93,8 +118,10 @@ it as "last value, not current" and never as current.
 | Item | Status |
 | --- | --- |
 | Port, 4800 8N1, DTR high, 10-byte frames, `A5 A5` | Verified 2026-12-25 |
-| Diode, leads open: `A5 A5 01 F0 6D 08 00 01 04 00` = OL, V, USB | Verified 2026-12-25 |
-| Continuity open/closed, resistance, DC ± voltage | Pending the owner's targeted check |
+| Diode, leads open: `A5 A5 01 F0 6D 08 00 01 04 00` = OL, diode, V, USB | Owner's photo 2026-12-25: ▷│, V, USB, ".0L", no AUTO |
+| Continuity, leads open: `A5 A5 01 70 6D 88 40 10 00 00` = OL, continuity, Ω, USB | Owner's photo 2026-12-25: Ω, •))), USB, "0L.", no AUTO |
+| Decimal point bit of digits 1-3 = point to the left of that digit | Photos: ".0L" with the bit on digit 1, "0L." with the bit on digit 3 |
+| Continuity closed, resistance, DC ± voltage | Pending, walkthrough [`p4390-decoder-check`](../wiring/p4390-decoder-check.json) steps 3-6 |
 | Current, AC, capacitance, frequency, temperature, HOLD/REL/MIN/MAX | Decoded from the document, not yet seen in real frames |
 
 Real frames are kept in `tools/bench-dmm/tests/frames.txt` and tested

@@ -60,8 +60,15 @@ def run(page, url):
     expect(page.locator("#node")).to_have_value("node-b")
     expect(page.locator("#node option")).to_have_count(len(hub.nodes))
     assert pressed(page) == ["6h"]
-    expect(page.locator(".anchored")).to_be_visible()
+    # A preset keeps meaning the present: it stays empty and says so.
+    notice = page.locator(".banner.info")
+    expect(notice).to_contain_text("No measurements in this range")
+    assert hub.queries[-1][2] == {"minutes": "360"} and "minutes=360" in hub.timeline
+    page.get_by_role("button", name="Show the last data").click()
+    settle(page)
+    expect(notice).to_have_count(0)
     expect(paths).to_have_count(3)
+    assert pressed(page) == ["Custom"]
     query = hub.queries[-1][2]
     assert utc_ms(query["end"]) - utc_ms(query["start"]) == 360 * MIN
     assert T0 <= utc_ms(query["end"]) <= T0 + 1 and "start=" in hub.timeline
@@ -70,7 +77,7 @@ def run(page, url):
     expect(page.locator(".card").first).to_contain_text("Stale")
     click(page, "7 days")
     assert hub.queries[-1][2] == {"minutes": "10080"}
-    expect(page.locator(".anchored")).to_have_count(0)
+    expect(notice).to_have_count(0)
     expect(paths).to_have_count(3)
     assert page.locator(".gap").count() >= 3
 
@@ -79,18 +86,20 @@ def run(page, url):
     expect(state).to_have_text("Sleeping")
     expect(page.locator(".wake")).to_contain_text("Next wake expected")
     expect(page.locator(".status .bad")).to_have_count(0)
-    expect(paths).to_have_count(3)
+    # The last hour of the present is empty five days after the last sample.
+    expect(notice).to_be_visible()
+    expect(paths).to_have_count(0)
     hub.mode = "down"
     expect(state).to_contain_text("Unknown", timeout=15000)
     expect(page.locator(".banner").first).to_contain_text("Retrying")
-    expect(paths).to_have_count(3)
+    expect(notice).to_be_visible()
     hub.mode = "ok"
     hub.node.update(status="online", connectivity="connected", expected_wake_at=None)
     expect(state).to_have_text("Stale", timeout=15000)
     hub.age = 0
     hub.node.update(stale=False, sample_age_seconds=0)
     expect(state).to_have_text("Online", timeout=15000)
-    expect(page.locator(".anchored")).to_have_count(0)
+    expect(notice).to_have_count(0)
     expect(page.locator(".wake")).to_have_count(0)
     expect(paths).to_have_count(3)
     assert hub.queries[-1][2] == {"minutes": "60"}

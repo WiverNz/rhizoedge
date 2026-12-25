@@ -128,8 +128,8 @@ pub struct Ctx {
     fetched: RwSignal<i64>,
     samples_fetched: RwSignal<i64>,
     registry_unavailable: RwSignal<bool>,
-    /// Effective REST window. A preset can follow the last sample until
-    /// publishing resumes without changing the saved selection.
+    /// The window of the last REST request, so a late timeline answer for an
+    /// older choice is dropped. A preset always ends at the present.
     query_window: RwSignal<Window>,
     window: RwSignal<Window>,
     /// The window before the first zoom.
@@ -326,16 +326,7 @@ impl Ctx {
             self.latest.set(rows.measurements);
             self.samples_fetched.set(now());
         });
-        let mut window = self.window.get_untracked();
-        if let Window::Live(minutes) = window
-            && let Some((at, age)) = self.latest.with_untracked(|rows| last_soil_sample(rows))
-            && age + (now() - self.samples_fetched.get_untracked()).max(0) as f64 / 1000.
-                >= (minutes * 60) as f64
-        {
-            // Include the last millisecond even on a half-open series endpoint.
-            let end = at + 1;
-            window = Window::Fixed((end - minutes * MINUTE).max(0), end);
-        }
+        let window = self.window.get_untracked();
         if window != self.query_window.get_untracked() {
             self.query_window.set(window);
             self.series_due.set_value(0);
@@ -1300,6 +1291,16 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
             ctx.choose(window);
         }
     };
+    // A preset shows the present even when it is empty. Say when the newest
+    // soil measurement arrived and offer the same duration ending there.
+    let stale = move || {
+        let Window::Live(minutes) = ctx.window.get() else {
+            return None;
+        };
+        let (at, age) = ctx.latest.with(|rows| last_soil_sample(rows))?;
+        let age = age + (ctx.now.get() - ctx.samples_fetched.get()).max(0) as f64 / 1000.;
+        (age >= (minutes * 60) as f64).then_some((at, minutes))
+    };
     let shown = move || {
         let zone = ctx.zone.get();
         ctx.range
@@ -1340,9 +1341,7 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
             </Show>
             <Show when=move || matches!(ctx.window.get(), Window::Fixed(..))
                 fallback=move || view! {
-                    {move || if matches!(ctx.query_window.get(),Window::Fixed(..)) {
-                        view! { <b class="badge anchored">{t("last_window")}</b> }.into_any()
-                    } else if ctx.registry_unavailable.get() || ctx.node().is_none_or(|d| d.status!="online" || d.stale || d.sleeping()) {
+                    {move || if stale().is_some() || ctx.registry_unavailable.get() || ctx.node().is_none_or(|d| d.status!="online" || d.stale || d.sleeping()) {
                         view! { <b class="badge">{t("history")}</b> }.into_any()
                     } else {
                         view! { <b class="badge state good">{t("live")}</b> }.into_any()
@@ -1369,6 +1368,16 @@ fn Toolbar(ctx: Ctx) -> impl IntoView {
             </Show>
             {move || save_error.get().map(|text| view! { <p class="alert" role="alert">{t("export_failed")}" · "{text}</p> })}
             <p class="shown">{shown}</p>
+            {move || stale().map(|(at, minutes)| view! {
+                <p class="banner info" role="status">
+                    {move || msg!("last_window", ctx.zone.get().full(at))}" "
+                    <button on:click=move |_| {
+                        // Include the last millisecond even on a half-open series endpoint.
+                        let end = at + 1;
+                        ctx.choose(Window::Fixed((end - minutes * MINUTE).max(0), end));
+                    }>{t("show_last")}</button>
+                </p>
+            })}
         </nav>
     }
 }
