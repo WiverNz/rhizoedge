@@ -110,7 +110,7 @@ cargo clippy --locked --release --all-targets -- -D warnings
 ```
 
 The image pins `nightly-2026-10-19` (rustc 1.101.0-nightly), which satisfies
-the shared crates' MSRV (1.100.1), so no `--ignore-rust-version` is needed. Do
+the shared crates' MSRV (1.101.0), so no `--ignore-rust-version` is needed. Do
 not move to a newer nightly until rust-lang/rust#164555 is fixed: later
 nightlies cannot build `std` for ESP-IDF (ADR-007).
 

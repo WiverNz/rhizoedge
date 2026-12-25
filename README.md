@@ -137,7 +137,7 @@ whole software system verified in one command, `./scripts/run-scenarios.sh`.
 
 ## Technology
 
-Rust everywhere, at MSRV 1.100.1: Tokio, Axum and SQLite (`sqlx`) in the Hub,
+Rust everywhere, at MSRV 1.101.0: Tokio, Axum and SQLite (`sqlx`) in the Hub,
 PostgreSQL behind the optional Cloud, Eclipse Mosquitto with MQTT 3.1.1 and
 QoS 1, `esp-idf-svc` on the ESP32 (a pinned nightly for that crate only,
 [ADR-007](docs/adr/007-esp32-rust-framework-and-toolchain.md)), and Leptos,

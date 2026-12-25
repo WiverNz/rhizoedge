@@ -75,7 +75,7 @@ The root workspace uses `[workspace.dependencies]` and every member writes
 `tokio = { workspace = true }`. This prevents the common failure where two
 crates disagree on a `chrono` or `uuid` version and types stop unifying.
 
-### Rust version policy: MSRV 1.100.1, pin may move forward
+### Rust version policy: MSRV 1.101.0, pin may move forward
 
 On 2026-10-13, the host MSRV and exact toolchain pin were deliberately raised
 from 1.98.0 to 1.99.0, including `firmware/node-app` and Docker builders.
@@ -97,25 +97,31 @@ every declaration names one version. The ESP32 image moved to
 `nightly-2026-10-19` (rustc 1.101.0-nightly), which satisfies that MSRV, so
 firmware builds no longer need `--ignore-rust-version` (ADR-007).
 
+On 2026-12-25 the host, UI, `firmware/node-app`, `firmware/rp2350-node` and
+Docker builder pins moved to 1.101.0, and the MSRV was raised to 1.101.0 with
+them. No dependency was upgraded. The ESP32 image keeps `nightly-2026-10-19`:
+Cargo accepts its rustc 1.101.0-nightly for `rust-version = "1.101.0"`, and
+no later nightly can build `std` for ESP-IDF yet (ADR-007).
+
 Two distinct things, previously conflated:
 
 ```text
-MSRV                  1.100.1  the minimum host Rust the project supports
-current tested pin    1.100.1  what rust-toolchain.toml selects today
+MSRV                  1.101.0  the minimum host Rust the project supports
+current tested pin    1.101.0  what rust-toolchain.toml selects today
 future pin            may move to any newer stable, deliberately
 ```
 
-- **MSRV is 1.100.1.** The host workspace and the UI must keep compiling on it.
-- **`rust-toolchain.toml` currently pins exactly `1.100.1`**, and that file is the
+- **MSRV is 1.101.0.** The host workspace and the UI must keep compiling on it.
+- **`rust-toolchain.toml` currently pins exactly `1.101.0`**, and that file is the
   truth about what CI and developers run today. An exact pin - never `stable` -
   is required so that `-D warnings` is reproducible: a new clippy lint in a later
   release must not turn a green main branch red with no code change.
 - **The pin may be raised to a newer stable** as a deliberate, standalone change.
   Raising the pin does not by itself raise the MSRV.
 - **No change may silently raise the MSRV.** Using a feature stabilised after
-  1.100.1 is an architectural decision requiring an explicit note in the change
+  1.101.0 is an architectural decision requiring an explicit note in the change
   and an update to this ADR, `README.md`, and `ROADMAP.md` §6.
-- **Nothing is ever downgraded below 1.100.1**, including to match an embedded
+- **Nothing is ever downgraded below 1.101.0**, including to match an embedded
   toolchain constraint ([ADR-007](007-esp32-rust-framework-and-toolchain.md)).
 
 The UI workspace uses the same version plus the `wasm32-unknown-unknown` target.

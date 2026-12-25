@@ -1,5 +1,5 @@
 # Linux x86-64 build tools, pinned to the UI toolchain and Cargo.lock.
-FROM rust:1.100.1-bookworm AS build
+FROM rust:1.101.0-bookworm AS build
 RUN rustup target add wasm32-unknown-unknown
 RUN curl -fsSL --retry 3 https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz -o trunk.tgz \
     && echo "f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b  trunk.tgz" | sha256sum -c - \

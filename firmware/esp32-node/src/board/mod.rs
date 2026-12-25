@@ -124,24 +124,24 @@ compile_error!(
 #[cfg(feature = "board-xiao-esp32s3")]
 compile_error!(
     "`board-xiao-esp32s3` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
-     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
-     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     toolchain, and no Xtensa release meets the project MSRV 1.101.0 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-25). The MSRV is not lowered \
      and --ignore-rust-version is not used. The profile source, resource table, \
      partition layouts and sdkconfig are in this tree; see M13-046."
 );
 #[cfg(feature = "board-xiao-esp32s3-sense")]
 compile_error!(
     "`board-xiao-esp32s3-sense` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
-     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
-     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     toolchain, and no Xtensa release meets the project MSRV 1.101.0 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-25). The MSRV is not lowered \
      and --ignore-rust-version is not used. The profile source, resource table, \
      partition layouts and sdkconfig are in this tree; see M13-046."
 );
 #[cfg(feature = "board-firebeetle2-esp32s3")]
 compile_error!(
     "`board-firebeetle2-esp32s3` is prepared but cannot be built: the ESP32-S3 needs the Xtensa Rust \
-     toolchain, and no Xtensa release meets the project MSRV 1.100.1 \
-     (newest esp-rs release v1.100.0.0 on 2026-12-23). The MSRV is not lowered \
+     toolchain, and no Xtensa release meets the project MSRV 1.101.0 \
+     (newest esp-rs release v1.100.0.0 on 2026-12-25). The MSRV is not lowered \
      and --ignore-rust-version is not used. The profile source, resource table, \
      partition layouts and sdkconfig are in this tree; see M13-046."
 );

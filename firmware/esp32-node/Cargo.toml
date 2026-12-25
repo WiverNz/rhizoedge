@@ -49,7 +49,7 @@ board-firebeetle2-esp32c6 = []
 board-xiao-esp32c6 = []
 board-olimex-esp32c6-devkit-lipo = []
 # ESP32-S3 boards (ADR-031, PRD 200). Prepared, not buildable: the Xtensa Rust
-# toolchain has no release that meets MSRV 1.100.1 yet, so selecting one fails
+# toolchain has no release that meets MSRV 1.101.0 yet, so selecting one fails
 # with that explanation. Sources: src/board/xiao_esp32s3.rs,
 # src/board/firebeetle2_esp32s3.rs, src/board/resources/, partitions-8mb.csv,
 # partitions-16mb.csv, sdkconfig.defaults.esp32s3.

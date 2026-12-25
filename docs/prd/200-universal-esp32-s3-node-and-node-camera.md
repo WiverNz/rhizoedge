@@ -1,6 +1,6 @@
 # PRD 200 - Universal ESP32-S3 Node and the Node camera
 
-**Milestone:** M13 · **Status:** 2026-12-23: everything that does not need the Xtensa compiler is implemented and tested; the ESP32-S3 is prepared and **blocked** (no Xtensa Rust release meets MSRV 1.100.1) · **Depends on:** PRD 090, PRD 132, PRD 170, PRD 180, PRD 190
+**Milestone:** M13 · **Status:** 2026-12-23: everything that does not need the Xtensa compiler is implemented and tested; the ESP32-S3 is prepared and **blocked** (no Xtensa Rust release meets MSRV 1.101.0) · **Depends on:** PRD 090, PRD 132, PRD 170, PRD 180, PRD 190
 **Decision:** [ADR-031](../adr/031-modular-universal-node-and-esp32-s3.md) ·
 **Hardware:** [ESP32-S3 universal Node](../hardware/esp32-s3-universal-node.md) ·
 **Protocol:** [Node camera proposal](../protocol/node-camera-proposal.md) ·
@@ -45,7 +45,7 @@ ran on the stored pictures.
 
 | What | Why | Where it is tracked |
 | --- | --- | --- |
-| ESP32-S3 (all three boards) and the DVP camera driver | No Xtensa Rust release meets MSRV 1.100.1; the MSRV is not lowered | M13-046, M13-048 |
+| ESP32-S3 (all three boards) and the DVP camera driver | No Xtensa Rust release meets MSRV 1.101.0; the MSRV is not lowered | M13-046, M13-048 |
 | Arducam Mini 2MP Plus pictures | Its register tables in Arducam's library are LGPL-2.1; an Apache-2.0 port from esp32-camera needs checking on a module | M13-048, [investigation](../hardware/cheap-cameras-and-gpio-expanders.md) |
 | A camera under EUR 15 | None with SPI JPEG is documented; the cheap route is a DVP sensor on an ESP32-S3 | same |
 | microSD buffer of offline pictures | No board offers SD together with every safety contact | M13-049 |
@@ -81,7 +81,7 @@ probe, the pump, the lights and the other sensors, as optional Components.
 
 | ID | Requirement |
 | --- | --- |
-| F-200-01 | ESP32-S3 chip in `firmware/esp32-node`: target `xtensa-esp32s3-espidf`, `MCU=esp32s3`, `build.rs` chip table, pinned Xtensa toolchain meeting MSRV 1.100.1, `sdkconfig.defaults.esp32s3` (octal PSRAM, 8 MB flash, USB Serial/JTAG console, the asserted watchdog, brownout and rollback settings) |
+| F-200-01 | ESP32-S3 chip in `firmware/esp32-node`: target `xtensa-esp32s3-espidf`, `MCU=esp32s3`, `build.rs` chip table, pinned Xtensa toolchain meeting MSRV 1.101.0, `sdkconfig.defaults.esp32s3` (octal PSRAM, 8 MB flash, USB Serial/JTAG console, the asserted watchdog, brownout and rollback settings) |
 | F-200-02 | `partitions-8mb.csv` with two 3.5 MB slots and NVS for every ESP32-S3 board; rollback bootloader written by `scripts/esp-flash.sh` / `esp-flash.py` for the ESP32-S3 |
 | F-200-03 | Board profiles `board-xiao-esp32s3`, `board-xiao-esp32s3-sense` and `board-firebeetle2-esp32s3`, with the pin plans of the hardware document, chip guards, the exclusivity checks and `board_isolation.rs` coverage (I2C handed up) |
 | F-200-04 | Every existing driver runs on the ESP32-S3 boards unchanged: SEN0601 and SEN0641 on RS485, SHT45, VEML7700, INA260, SEN0575 and the OLED on I2C, the DFR0523 pump, the DFR0457 lights, the contacts |

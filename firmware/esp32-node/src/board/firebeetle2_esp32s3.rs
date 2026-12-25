@@ -1,7 +1,7 @@
 //! DFRobot FireBeetle 2 ESP32-S3 N16R8 (DFR0975).
 //!
 //! **PREPARED, NOT COMPILED.** Refused in `board/mod.rs` until an Xtensa Rust
-//! release meets MSRV 1.100.1 (M13-046). Pins from the DFRobot wiki text
+//! release meets MSRV 1.101.0 (M13-046). Pins from the DFRobot wiki text
 //! tables; the full header list is in the V1.3 schematic, not yet read, so
 //! every pin here is to be confirmed (M13-055).
 //!

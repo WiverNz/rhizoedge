@@ -424,6 +424,52 @@ impl Watchdog for FakeWatchdog {
     }
 }
 
+/// An I2C bus with one reply per `(address, register)`, recording writes.
+#[derive(Clone, Debug, Default)]
+pub struct FakeI2c {
+    /// Replies to `write_read`, by address and first written byte.
+    pub registers: alloc::collections::BTreeMap<(u8, u8), Vec<u8>>,
+    /// Every `write`, in order.
+    pub writes: Vec<(u8, Vec<u8>)>,
+    /// Addresses that do not acknowledge.
+    pub dead: Vec<u8>,
+}
+
+impl FakeI2c {
+    /// Sets the reply for one register.
+    pub fn reply(&mut self, address: u8, register: u8, bytes: &[u8]) {
+        self.registers.insert((address, register), bytes.to_vec());
+    }
+}
+
+impl crate::ports::I2cBus for FakeI2c {
+    fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError> {
+        if self.dead.contains(&address) {
+            return Err(SensorError::ReadFailed);
+        }
+        self.writes.push((address, bytes.to_vec()));
+        Ok(())
+    }
+    fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError> {
+        if self.dead.contains(&address) {
+            return Err(SensorError::ReadFailed);
+        }
+        let data = self
+            .registers
+            .get(&(address, bytes.first().copied().unwrap_or_default()))
+            .ok_or(SensorError::ReadFailed)?;
+        if data.len() < out.len() {
+            return Err(SensorError::ReadFailed);
+        }
+        out.copy_from_slice(&data[..out.len()]);
+        Ok(())
+    }
+    fn read(&mut self, _address: u8, _out: &mut [u8]) -> Result<(), SensorError> {
+        Err(SensorError::ReadFailed)
+    }
+    fn delay_ms(&mut self, _ms: u32) {}
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -477,50 +523,4 @@ mod tests {
         nvs.corrupt();
         assert!(nvs.load().is_none());
     }
-}
-
-/// An I2C bus with one reply per `(address, register)`, recording writes.
-#[derive(Clone, Debug, Default)]
-pub struct FakeI2c {
-    /// Replies to `write_read`, by address and first written byte.
-    pub registers: alloc::collections::BTreeMap<(u8, u8), Vec<u8>>,
-    /// Every `write`, in order.
-    pub writes: Vec<(u8, Vec<u8>)>,
-    /// Addresses that do not acknowledge.
-    pub dead: Vec<u8>,
-}
-
-impl FakeI2c {
-    /// Sets the reply for one register.
-    pub fn reply(&mut self, address: u8, register: u8, bytes: &[u8]) {
-        self.registers.insert((address, register), bytes.to_vec());
-    }
-}
-
-impl crate::ports::I2cBus for FakeI2c {
-    fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError> {
-        if self.dead.contains(&address) {
-            return Err(SensorError::ReadFailed);
-        }
-        self.writes.push((address, bytes.to_vec()));
-        Ok(())
-    }
-    fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError> {
-        if self.dead.contains(&address) {
-            return Err(SensorError::ReadFailed);
-        }
-        let data = self
-            .registers
-            .get(&(address, bytes.first().copied().unwrap_or_default()))
-            .ok_or(SensorError::ReadFailed)?;
-        if data.len() < out.len() {
-            return Err(SensorError::ReadFailed);
-        }
-        out.copy_from_slice(&data[..out.len()]);
-        Ok(())
-    }
-    fn read(&mut self, _address: u8, _out: &mut [u8]) -> Result<(), SensorError> {
-        Err(SensorError::ReadFailed)
-    }
-    fn delay_ms(&mut self, _ms: u32) {}
 }

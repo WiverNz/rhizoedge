@@ -10,7 +10,7 @@
 # Why exactly this date: rust-lang/rust#164555. Later nightlies moved `std` to
 # libc 0.2.191, whose newlib `stat` no longer has `st_atime`, so `std` itself
 # fails to build for ESP-IDF. This is the toolchain `esp-idf-template` pins.
-# rustc 1.101.0-nightly satisfies the shared crates' `rust-version` (1.100.1),
+# rustc 1.101.0-nightly satisfies the shared crates' `rust-version` (1.101.0),
 # so no `--ignore-rust-version` is needed (ADR-007).
 #
 # The host workspace pins its own stable toolchain and is never downgraded

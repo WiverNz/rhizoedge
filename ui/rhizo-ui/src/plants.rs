@@ -963,7 +963,7 @@ fn Bindings(live: Live<PlantInfo>, nodes: Live<NodePage>, base: String) -> impl 
                 .and_then(|p| p.nodes.iter().find(|n| n.node_id == node));
             let part_info = node.and_then(|n| n.part(part));
             (
-                node.map_or_else(|| None, |n| Some(n.title())),
+                node.map(|n| n.title()),
                 part_info.map_or_else(|| bounded(part), Part::title),
                 part_info.map(|p| (part_tone(&p.state), p.state.clone())),
             )

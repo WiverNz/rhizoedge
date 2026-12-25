@@ -556,7 +556,7 @@ jobs:
           dirname "$LIBCLANG_PATH" >> "$GITHUB_PATH"
 
       # The pinned nightly (1.101.0-nightly) satisfies the shared crates' MSRV
-      # (1.100.1), so Cargo's `rust-version` check is enforced here too.
+      # (1.101.0), so Cargo's `rust-version` check is enforced here too.
       - name: Build the image
         if: steps.changed.outputs.run == 'true'
         working-directory: firmware/esp32-node

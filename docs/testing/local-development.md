@@ -11,7 +11,7 @@ required for anything in this document.
 
 | Tool | Version | Needed for |
 | --- | --- | --- |
-| Rust | **1.100.1**, pinned by `rust-toolchain.toml` | everything |
+| Rust | **1.101.0**, pinned by `rust-toolchain.toml` | everything |
 | Docker + Compose v2 | current | the full topology |
 | `sqlx-cli` | `cargo install sqlx-cli --no-default-features --features sqlite,postgres` | migrations, offline query cache |
 | `mosquitto-clients` | any | manual MQTT inspection |

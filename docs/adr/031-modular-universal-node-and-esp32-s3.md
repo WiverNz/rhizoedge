@@ -4,7 +4,7 @@
 **amended the same day after the owner's review** (section 11). Section 10,
 ESP32-S3 as the main platform, is **proposed** and decided after the boards
 have run on the bench. **The ESP32-S3 itself is blocked:** no Xtensa Rust
-release meets MSRV 1.100.1 (section 11.1).
+release meets MSRV 1.101.0 (section 11.1).
 **PRD:** [PRD 200](../prd/200-universal-esp32-s3-node-and-node-camera.md) ·
 **Hardware analysis:** [ESP32-S3 universal Node](../hardware/esp32-s3-universal-node.md) ·
 **Protocol proposal:** [Node camera messages and photo ingest](../protocol/node-camera-proposal.md) ·
@@ -97,7 +97,7 @@ The ESP32-S3 adds:
 - target `xtensa-esp32s3-espidf`, `MCU=esp32s3` in `build.rs`'s chip table;
 - the Xtensa Rust toolchain from `espup` (channel `esp`), pinned to an exact
   release in the ESP32-S3 build script and CI. It must satisfy the project
-  MSRV 1.100.1; if no such release exists the ESP32-S3 build is blocked and
+  MSRV 1.101.0; if no such release exists the ESP32-S3 build is blocked and
   this ADR says so, no MSRV is lowered. The RISC-V nightly pin in
   `rust-toolchain.toml` is unchanged and still builds the C3 and C6 images.
   The ESP32-S3 build selects the `esp` toolchain explicitly (`cargo +esp`);
@@ -269,6 +269,10 @@ that does not need the Xtensa compiler is implemented; the ESP32-S3 profiles,
 tables, partition layouts and sdkconfig are in the tree, and selecting one
 fails with this explanation. Unblocked by an Xtensa release at or above
 1.100.1 (M13-046).
+
+Rechecked 2026-12-25: the MSRV is now 1.101.0 and the newest Xtensa release
+is still `v1.100.0.0`, so the ESP32-S3 stays blocked; unblocked by an Xtensa
+release at or above 1.101.0.
 
 ### 11.2 SPI frame-memory cameras on the existing boards
 

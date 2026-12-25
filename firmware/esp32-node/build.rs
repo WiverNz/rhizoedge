@@ -13,7 +13,7 @@ const CHIPS: &[(&str, &str)] = &[
     ("esp32c3", "riscv32imc-esp-espidf"),
     ("esp32c6", "riscv32imac-esp-espidf"),
     // Prepared (ADR-031): every ESP32-S3 profile is reserved until an Xtensa
-    // Rust release meets MSRV 1.100.1.
+    // Rust release meets MSRV 1.101.0.
     ("esp32s3", "xtensa-esp32s3-espidf"),
 ];
 

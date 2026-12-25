@@ -1,6 +1,6 @@
 //! Seeed Studio XIAO ESP32-S3 and XIAO ESP32-S3 Sense (113991115).
 //!
-//! **PREPARED, NOT COMPILED.** No Xtensa Rust release meets MSRV 1.100.1 yet
+//! **PREPARED, NOT COMPILED.** No Xtensa Rust release meets MSRV 1.101.0 yet
 //! (M13-046), so `board/mod.rs` refuses both features before this file is
 //! reached. Pin plan from the Seeed wiki, not physically verified; the
 //! resource table is `resources/xiao_esp32s3*.rs` and is checked on the host.
