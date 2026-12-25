@@ -8,13 +8,22 @@ Usage: $0 backup NAME        whole flash to local/secrets/NAME.bin, compared wit
        $0 flash [ELF]        this build with its own bootloader; stored settings stay
        $0 restore FILE       whole flash back from a backup, including settings
        $0 restore-nvs FILE   only the stored settings from a backup
-Port: ESPFLASH_PORT, default /dev/ttyUSB0. Default ELF: the ESP32-C3 release build.
+Port: ESPFLASH_PORT, default /dev/ttyUSB0 if it is an ESP32 bridge (esp-usb.sh). Default ELF: the ESP32-C3 release build.
 USAGE
     exit 2
 }
 here=$PWD
 cd "$(dirname "$0")/.."
+named=${ESPFLASH_PORT:+1}
 export ESPFLASH_PORT="${ESPFLASH_PORT:-/dev/ttyUSB0}" ESPFLASH_SKIP_UPDATE_CHECK=true
+# Never a known non-ESP bridge such as the multimeter cable. The default port
+# must be recognised as a board; an explicitly named one may be unknown.
+. scripts/esp-usb.sh
+IFS=$'\t' read -r role reason _ < <(esp_port_role "$ESPFLASH_PORT")
+if [ "$role" = excluded ] || { [ -z "$named" ] && [ "$role" != esp ]; }; then
+    echo "$ESPFLASH_PORT is not an ESP32 bridge: $reason. Set ESPFLASH_PORT or ESP_USB_SERIAL." >&2
+    exit 1
+fi
 NVS_AT=0x3d0000 NVS_SIZE=0x30000 FLASH_SIZE=0x400000
 stay=(--after no-reset --non-interactive)
 

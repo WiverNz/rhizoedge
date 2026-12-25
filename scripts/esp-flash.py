@@ -13,13 +13,15 @@ contents, and hides the MAC address that espflash prints. A backup holds Wi-Fi
 and MQTT passwords: on Linux only the owner may read it, on Windows its ACL
 grants only the current user.
 
-Port: ESPFLASH_PORT. Default /dev/ttyUSB0 on Linux; on Windows the one CP210x
-(10c4:ea60) COM port. On Windows the firmware builds in a target folder of at
+Port: ESPFLASH_PORT, never a known non-ESP bridge such as the multimeter cable.
+Default: /dev/ttyUSB0 on Linux and on Windows the one COM port, if it is an
+ESP32 bridge (CP2102N descriptor or a serial in ESP_USB_SERIAL). On Windows the firmware builds in a target folder of at
 most 15 characters (CARGO_TARGET_DIR, default D:\\rzt-fw on the repository's
 drive) and keeps its ESP-IDF tools in %USERPROFILE%\\.espressif, apart from the
 Linux tools in firmware/esp32-node/.embuild.
 """
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -82,18 +84,54 @@ def cargo(args):
     sys.exit(subprocess.run(['cargo', *args], cwd=FIRMWARE, env=build_env()).returncode)
 
 
+def bridges():
+    """CP210x bridges with their role, from the same rule the shell scripts use
+    (esp-wsl-common.ps1 on Windows, esp-usb.sh on Linux): VID:PID alone is not
+    a board, the P 4390 multimeter cable shares it."""
+    if WINDOWS:
+        here = Path(__file__).resolve().parent / 'esp-wsl-common.ps1'
+        cmd = ['pwsh', '-NoProfile', '-Command',
+               f". '{here}'; @(Get-Cp210xBridges) | ConvertTo-Json -Compress"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            fail('cannot list the CP210x bridges; set ESPFLASH_PORT=COMn')
+        rows = json.loads(out) if out else []
+        rows = rows if isinstance(rows, list) else [rows]
+        return [(r.get('Port'), r.get('Role'), r.get('Reason')) for r in rows]
+    return []
+
+
+def port_role(port):
+    """(role, reason) of one port."""
+    if WINDOWS:
+        for p, role, reason in bridges():
+            if p == port:
+                return role, reason
+        return 'unknown', 'not a CP210x bridge'
+    script = Path(__file__).resolve().parent / 'esp-usb.sh'
+    out = subprocess.run(['bash', '-c', '. "$0"; esp_port_role "$1"', str(script), port],
+                         capture_output=True, text=True, check=False).stdout.strip().split('\t')
+    return (out[0], out[1]) if len(out) >= 2 else ('unknown', 'no USB information')
+
+
 def find_port():
-    if os.environ.get('ESPFLASH_PORT'):
-        return os.environ['ESPFLASH_PORT']
+    named = os.environ.get('ESPFLASH_PORT')
+    if named:
+        # An explicit port may be unknown, never a known non-ESP bridge.
+        role, reason = port_role(named)
+        if role == 'excluded':
+            fail(f'{named} is not an ESP32 bridge: {reason}')
+        return named
     if not WINDOWS:
+        role, reason = port_role('/dev/ttyUSB0')
+        if role != 'esp':
+            fail(f'/dev/ttyUSB0 is not an ESP32 bridge: {reason}; set ESPFLASH_PORT or ESP_USB_SERIAL')
         return '/dev/ttyUSB0'
-    try:
-        from serial.tools import list_ports
-    except ImportError:
-        fail('pyserial is missing; set ESPFLASH_PORT=COMn')
-    ports = [p.device for p in list_ports.comports() if (p.vid, p.pid) == (0x10C4, 0xEA60)]
+    ports = [p for p, role, _ in bridges() if role == 'esp' and p]
     if len(ports) != 1:
-        fail(f'{len(ports)} CP210x ports found ({", ".join(ports) or "none"}); set ESPFLASH_PORT=COMn')
+        fail(f'{len(ports)} ESP32 bridges found ({", ".join(ports) or "none"}); '
+             'set ESPFLASH_PORT=COMn or ESP_USB_SERIAL')
     return ports[0]
 
 

@@ -108,6 +108,42 @@ class CliTests(unittest.TestCase):
         finally:
             dho.time.sleep = orig_sleep
 
+    def test_measure_only_queries_and_rejects_invalid_values(self):
+        sent = []
+
+        class Scope:
+            def q(self, cmd):
+                sent.append(cmd)
+                if cmd.startswith(':MEASure:ITEM? VMAX,CHANnel1'):
+                    return '3.29'
+                if cmd.startswith(':MEASure:ITEM?'):
+                    return '9.9E37'
+                return '0'
+
+            def w(self, cmd):
+                raise AssertionError('measure must not write ' + cmd)
+
+            def settings(self, channels=(1, 2, 3, 4)):
+                return {f'ch{n}': {'display': '1' if n == 1 else '0', 'probe': '10'} for n in channels}
+
+            def errors(self):
+                return []
+
+            def close(self):
+                pass
+
+        orig = dho.connect
+        dho.connect = lambda a, res=None: (Scope(), 'RIGOL TECHNOLOGIES,DHO814,X,00.01.05', ['RIGOL TECHNOLOGIES', 'DHO814', 'X', '00.01.05'])
+        try:
+            r = dho.measure(dho.parse(['measure']))
+        finally:
+            dho.connect = orig
+        self.assertEqual(r['status'], 'READY')
+        self.assertEqual([c['channel'] for c in r['channels']], [1])
+        self.assertEqual(r['channels'][0]['items']['VMAX'], 3.29)
+        self.assertIsNone(r['channels'][0]['items']['VMIN'])
+        self.assertTrue(all(c.split()[0].endswith('?') for c in sent), sent)
+
     def test_usbipd_parser_selects_only_rigol(self):
         out = ('Connected:\nBUSID  VID:PID    DEVICE    STATE\n'
                '3-2    10c4:ea60  Silicon Labs CP210x USB to UART Bridge (COM5)  Attached\n'

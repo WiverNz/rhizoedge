@@ -496,9 +496,46 @@ def status(a):
     return res
 
 
+MEASURE_ITEMS = ('VMAX', 'VMIN', 'VAVG', 'VPP', 'FREQuency')
+INVALID_MEASURE = 9.0e37  # the scope answers 9.9E37 when an item has no valid value
+
+
+def measure(a):
+    """Read-only snapshot: identity, current settings and :MEASure:ITEM? values of
+    the displayed channels. It sends queries only; nothing is configured, armed
+    or stopped. A 9.9E37 answer is recorded as None, never as a value."""
+    res = dict(backend=BACKEND, status='FAILED', ready=False, exit_code=FAIL, at=utc(), read_only=True)
+    s = None
+    try:
+        s, idn, f = connect(a, res)
+        res.update(idn=idn, model=f[1].strip(), ready=True)
+        settings = s.settings()
+        channels = []
+        for n in (1, 2, 3, 4):
+            if settings[f'ch{n}']['display'].strip() not in ('1', 'ON'):
+                continue
+            items = {}
+            for item in MEASURE_ITEMS:
+                try:
+                    v = float(s.q(f':MEASure:ITEM? {item},CHANnel{n}'))
+                except ValueError:
+                    v = None
+                items[item.upper()] = None if v is None or not math.isfinite(v) or abs(v) >= INVALID_MEASURE else v
+            channels.append(dict(channel=n, probe=settings[f'ch{n}']['probe'], items=items))
+        res.update(settings=settings, channels=channels, errors=s.errors(), status='READY', exit_code=OK)
+    except Exception as e:
+        res['message'] = f'{type(e).__name__}: {e}'
+        if isinstance(e, ConnectionError):
+            res.update(status='NOT CONNECTED', exit_code=NOT_CONNECTED)
+    finally:
+        if s:
+            s.close()
+    return res
+
+
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('action', choices=['idn', 'status', 'capture', 'analyze', 'attach', 'detach'])
+    p.add_argument('action', choices=['idn', 'status', 'measure', 'capture', 'analyze', 'attach', 'detach'])
     p.add_argument('directory', nargs='?', type=Path, help='analyze: evidence directory')
     p.add_argument('--json', action='store_true')
     p.add_argument('--resource', default=os.environ.get('RIGOL_RESOURCE'), help='Explicit VISA resource (overrides transport)')
@@ -574,7 +611,8 @@ def main(argv=None):
     with lockpath.open('a') as lock:
         if not try_lock(lock):
             return report(dict(backend=BACKEND, status='BUSY', exit_code=FAIL, message=f'{lockpath} held by another run'), a.json)
-        return report(capture(a) if a.action == 'capture' else status(a), a.json)
+        run = {'capture': capture, 'measure': measure}.get(a.action, status)
+        return report(run(a), a.json)
 
 
 if __name__ == '__main__':

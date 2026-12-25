@@ -66,6 +66,11 @@ python scripts/bench-deploy.py check     # which images are older than this work
 python scripts/bench-deploy.py deploy    # rebuild and restart those, nothing else
 ```
 
+On Windows `check` also prints the P 4390 multimeter bridge, and `deploy` starts it
+when the meter cable is plugged in (`--no-dmm` to skip). By hand:
+`python scripts/bench-dmm.py start|status|stop`; one process only
+([runbook](../hardware/peaktech-p4390.md#running-the-bridge-with-the-bench)).
+
 The script hashes the files each image is built from (the Hub and the Cloud API: their
 own crates and those they build with; the dashboard: `ui/rhizo-ui`) and keeps the hash
 of the last deploy in `local/bench/deployed.json`. It tags the running image

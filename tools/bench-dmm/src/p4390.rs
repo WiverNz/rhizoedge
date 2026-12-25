@@ -119,9 +119,10 @@ pub struct Reading {
     pub unit: String,
     /// Base unit: "V", "A", "Ω", "F", "Hz", "%", "°C", "°F".
     pub base_unit: &'static str,
-    /// Full scale of the range, derived from the decimal point: "6.000 V".
-    /// `None` for overload: the point in "0.L" does not tell the range.
-    pub range: Option<String>,
+    /// Full scale of the range. Not sent by the meter: derived here from the
+    /// decimal point and prefix, e.g. "6.000 V". `None` for overload: the
+    /// point in "0.L" does not tell the range.
+    pub derived_range: Option<String>,
     /// Annunciators.
     pub flags: Flags,
 }
@@ -301,7 +302,7 @@ pub fn decode(b: &[u8]) -> Result<Reading, DecodeError> {
         (Some(v), Some(v * 10f64.powi(exp)))
     };
     let unit = format!("{prefix}{base_unit}");
-    let range = (!overload).then(|| match point {
+    let derived_range = (!overload).then(|| match point {
         Some(p) => format!("{}.{} {unit}", &"6000"[..p], &"6000"[p..]),
         None => format!("6000 {unit}"),
     });
@@ -313,7 +314,7 @@ pub fn decode(b: &[u8]) -> Result<Reading, DecodeError> {
         overload,
         unit,
         base_unit,
-        range,
+        derived_range,
         flags,
     })
 }
@@ -423,7 +424,12 @@ mod tests {
         let f = frame([0x05, 0x3E | P, 0x5B, 0x1F], DC | AUTO, 0, 0, V, 0);
         let r = decode(&f).unwrap();
         assert_eq!(
-            (r.function, r.display.as_str(), r.value, r.range.as_deref()),
+            (
+                r.function,
+                r.display.as_str(),
+                r.value,
+                r.derived_range.as_deref()
+            ),
             (Function::DcVoltage, "1.523", Some(1.523), Some("6.000 V"))
         );
         assert!(r.flags.auto);
@@ -437,7 +443,12 @@ mod tests {
         // 600.0 mV AC
         let r = decode(&frame([0x7E, 0x7D, 0x7D, 0x7D | P], AC, 0, 0x80, V, 0)).unwrap();
         assert_eq!(
-            (r.function, r.unit.as_str(), r.value, r.range.as_deref()),
+            (
+                r.function,
+                r.unit.as_str(),
+                r.value,
+                r.derived_range.as_deref()
+            ),
             (Function::AcVoltage, "mV", Some(600.0), Some("600.0 mV"))
         );
         assert!((r.base_value.unwrap() - 0.6).abs() < 1e-12);
@@ -541,7 +552,7 @@ mod tests {
         assert!(r.overload);
         assert_eq!(r.value, None);
         assert_eq!(r.base_value, None);
-        assert_eq!(r.range, None);
+        assert_eq!(r.derived_range, None);
     }
 
     #[test]

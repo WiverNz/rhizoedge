@@ -209,8 +209,15 @@ ESP32-C3 is usable right now:
 ./scripts/esp-status.sh --json
 ```
 
-It finds the bridge by VID:PID `10c4:ea60` (it never assumes `COM5` or
-`/dev/ttyUSB0`), checks that the port can be opened, and reads the chip with
+It finds the bridge by VID:PID `10c4:ea60` **and** the CP2102N USB descriptor
+of the DevKitM-1 (it never assumes `COM5` or `/dev/ttyUSB0`). VID:PID alone is
+the whole CP210x family: the PeakTech P 4390 multimeter cable (serial `0001`,
+plain CP2102) has it too and is never opened, attached or flashed; it shows up
+under `ignored_bridges`. To pin a board, or to use a board with another
+CP210x, list its USB serial in `ESP_USB_SERIAL` (environment, or
+`ESP_USB_SERIAL=...` in the untracked `local/esp.env`, comma-separated); then
+only listed serials count. `esp-wsl-attach/detach` and `esp-flash` use the same
+rule (`scripts/esp-wsl-common.ps1`, `scripts/esp-usb.sh`). It checks that the port can be opened, and reads the chip with
 `espflash board-info`. It reports the chip, revision, flash size, crystal,
 radios, and Secure Boot / Flash Encryption state. It never flashes, erases,
 binds, attaches, or detaches, but `board-info` does pulse the reset line, so
@@ -221,12 +228,12 @@ running firmware restarts. The JSON output leaves out the MAC address.
 | 0 | `READY` | verified, usable from this environment now |
 | 2 | `UNSUPPORTED` | `.ps1` run outside Windows (use the `.sh`); also the `.sh`'s usage error |
 | 10 | `ESPFLASH MISSING` | `espflash` not found |
-| 11 | `NOT CONNECTED` | no matching bridge visible; inside WSL this usually means "not attached" - run `.\scripts\esp-wsl-attach.ps1` from Windows |
+| 11 | `NOT CONNECTED` | no ESP32 bridge visible (other CP210x are listed as ignored); inside WSL this usually means "not attached" - run `.\scripts\esp-wsl-attach.ps1` from Windows |
 | 12 | `PERMISSION ERROR` | the tty exists but this user cannot open it (usually not in `dialout`) |
 | 13 | `ATTACHED TO WSL` | Windows only: present but owned by WSL2. **Not a fault.** `.\scripts\esp-wsl-detach.ps1` returns it |
 | 14 | `WRONG DEVICE` | the bridge answers, but the chip is not an ESP32-C3 |
 | 15 | `BOARD NOT RESPONDING` | the port opened but the chip did not answer within 60 s |
-| 16 | `MULTIPLE DEVICES` | more than one CP210x; refuses to guess |
+| 16 | `MULTIPLE DEVICES` | more than one ESP32 bridge; refuses to guess until `ESP_USB_SERIAL` names one |
 | 17 | `PORT BUSY` | another program holds the port (a serial monitor, usually) |
 
 Inside an agent sandbox the serial device and supplementary groups can be

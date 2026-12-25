@@ -204,6 +204,36 @@ impl Meter {
     }
 }
 
+/// Exit code when another bench-dmm already holds the meter.
+const BUSY: i32 = 17;
+
+/// One process at a time may own the meter: a second bridge would fight for
+/// the port and report it disconnected. The lock is per user, released when
+/// the process ends however it ends.
+fn lock_path() -> PathBuf {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("HOME"))
+        .map_or_else(std::env::temp_dir, PathBuf::from);
+    base.join("rhizo").join("bench-dmm.lock")
+}
+
+fn hold_meter() -> Result<Option<fs::File>> {
+    let path = lock_path();
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(e)) => Err(e).context("cannot lock the meter"),
+    }
+}
+
 /// Finds and confirms the meter.
 fn connect(cli: &Cli) -> Result<(Meter, Reading)> {
     let list = candidates(cli)?;
@@ -254,11 +284,11 @@ fn qualifiers(r: &Reading) -> Vec<&'static str> {
 fn line(r: &Reading) -> String {
     let q = qualifiers(r);
     format!(
-        "{:?} {} {} (range {}{}){}",
+        "{:?} {} {} (derived range {}{}){}",
         r.function,
         r.display,
         r.unit,
-        r.range.as_deref().unwrap_or("-"),
+        r.derived_range.as_deref().unwrap_or("-"),
         if r.flags.auto { ", AUTO" } else { ", manual" },
         if q.is_empty() {
             String::new()
@@ -332,7 +362,7 @@ fn write_csv(path: &Path, frames: &[Frame]) -> Result<()> {
     let mut w = fs::File::create(path)?;
     writeln!(
         w,
-        "at_utc,frame_hex,valid,error,function,display,value,unit,base_value,base_unit,overload,range,auto,hold,rel,min,max,low_battery"
+        "at_utc,frame_hex,valid,error,function,display,value,unit,base_value,base_unit,overload,derived_range,auto,hold,rel,min,max,low_battery"
     )?;
     for f in frames {
         let opt = |v: Option<f64>| v.map(|x| x.to_string()).unwrap_or_default();
@@ -349,7 +379,7 @@ fn write_csv(path: &Path, frames: &[Frame]) -> Result<()> {
                 opt(r.base_value),
                 r.base_unit,
                 r.overload,
-                csv_field(r.range.as_deref().unwrap_or("")),
+                csv_field(r.derived_range.as_deref().unwrap_or("")),
                 r.flags.auto,
                 r.flags.hold,
                 r.flags.rel,
@@ -391,11 +421,33 @@ fn record(cli: &Cli, seconds: f64, label: &str, meta: &Value, out: Option<PathBu
             }
         }
     }
-    let dir = out.unwrap_or_else(|| {
-        PathBuf::from("local/evidence/p4390")
-            .join(format!("{}-{label}", utc().format("%Y%m%dT%H%M%SZ")))
-    });
-    fs::create_dir_all(&dir)?;
+    // A new folder for every series: an existing one is never written into.
+    let dir = match out {
+        Some(d) => d,
+        None => {
+            let base = PathBuf::from("local/evidence/p4390");
+            let stem = format!("{}-{label}", utc().format("%Y%m%dT%H%M%SZ"));
+            (1..)
+                .map(|n| {
+                    base.join(if n == 1 {
+                        stem.clone()
+                    } else {
+                        format!("{stem}-{n}")
+                    })
+                })
+                .find(|d| !d.exists())
+                .unwrap_or_else(|| base.join(stem))
+        }
+    };
+    if let Some(parent) = dir.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::create_dir(&dir).with_context(|| {
+        format!(
+            "{} exists or cannot be created; records are never overwritten",
+            dir.display()
+        )
+    })?;
     write_csv(&dir.join("readings.csv"), &frames)?;
     let mut st = stats(&frames);
     if let Some(e) = &lost {
@@ -415,6 +467,9 @@ fn record(cli: &Cli, seconds: f64, label: &str, meta: &Value, out: Option<PathBu
         "points": {"from": meta["from"], "to": meta["to"], "confirmed_by": "person at the bench (CLI arguments)"},
         "walkthrough_step": meta["step"],
         "criterion": meta["criterion"],
+        // complete: ran for the requested time; interrupted: the meter was lost.
+        "status": if lost.is_some() { "interrupted" } else { "complete" },
+        "end": lost.as_deref().unwrap_or("requested duration reached"),
         "stats": st,
         "verdict": "not evaluated: a person compares the series with the criterion and the confirmed setup",
         "files": ["readings.csv"],
@@ -490,6 +545,10 @@ fn report(dir: &Path) -> Result<()> {
             "Evidence usable",
             json!(format!("{} {}", v(&s["evidence_ok"]), v(&s["problems"]))),
         ),
+        (
+            "Series status",
+            json!(format!("{} ({})", v(&m["status"]), v(&m["end"]))),
+        ),
         ("Verdict", m["verdict"].clone()),
         ("Raw data", json!(format!("`{}`", dir.display()))),
     ] {
@@ -503,10 +562,13 @@ fn report(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Every post doubles as the bridge's heartbeat for Bench Wiring.
 fn post(client: &reqwest::blocking::Client, url: &str, body: &Value) -> bool {
+    let mut body = body.clone();
+    body["bridge"] = json!({"pid": std::process::id(), "version": env!("CARGO_PKG_VERSION")});
     client
         .post(format!("{url}/api/instruments/p4390/readings"))
-        .json(body)
+        .json(&body)
         .send()
         .is_ok_and(|r| r.status().is_success())
 }
@@ -574,6 +636,24 @@ fn bridge(cli: &Cli, url: &str) -> Result<()> {
 }
 
 fn run(cli: &Cli) -> Result<i32> {
+    // Held until run returns; only Ports and Report leave the port alone.
+    let _lock = if matches!(cli.cmd, Cmd::Ports | Cmd::Report { .. }) {
+        None
+    } else if let Some(lock) = hold_meter()? {
+        Some(lock)
+    } else {
+        let msg = format!(
+            "BUSY: another bench-dmm holds the meter ({}). While the bridge runs, read through \
+             Bench Wiring: GET http://localhost:8765/api/instruments/p4390/current",
+            lock_path().display()
+        );
+        if cli.json {
+            println!("{}", json!({"status": "BUSY", "message": msg}));
+        } else {
+            eprintln!("{msg}");
+        }
+        return Ok(BUSY);
+    };
     match &cli.cmd {
         Cmd::Ports => {
             let mut out = Vec::new();

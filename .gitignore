@@ -83,6 +83,12 @@ AGENTS.override.md
 # Instrument Python venv and machine-specific instrument address (LAN IP etc.)
 /local/venv-scope/
 /local/dho814.env
+# bench-dmm bridge: release copy, process id and log (scripts/bench-dmm.py);
+# local/esp.env pins ESP32 USB serials (scripts/esp-usb.sh).
+/local/bin/
+/local/run/
+/local/logs/
+/local/esp.env
 
 # Private hardware inventory and internal reference documents
 /docs/internal/

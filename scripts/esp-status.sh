@@ -8,8 +8,8 @@
 #     ./scripts/esp-status.sh
 #     ./scripts/esp-status.sh --json
 #
-# Finds the board's Silicon Labs CP210x / CP2102N bridge (VID:PID 10c4:ea60)
-# with `espflash list-ports` rather than assuming /dev/ttyUSB0, checks that this
+# Finds the board's CP2102N bridge (VID:PID 10c4:ea60 and the CP2102N product
+# string, or a serial in ESP_USB_SERIAL; see esp-usb.sh) with `espflash list-ports` rather than assuming /dev/ttyUSB0, checks that this
 # user can open it, and reads the chip with `espflash board-info`.
 #
 # Non-destructive: it never flashes, erases, or runs usbipd. `board-info` does
@@ -140,17 +140,27 @@ espflash_version=$("$espflash" --version 2>/dev/null </dev/null | head -n1 | sed
 
 # 2. Find the bridge --------------------------------------------------------
 # espflash prints "PORT  PID:VID  MANUFACTURER  PRODUCT"; accept either order.
-mapfile -t hits < <("$espflash" list-ports --skip-update-check </dev/null 2>/dev/null | strip_ansi |
+# 10c4:ea60 alone is not the board (esp-usb.sh): other CP210x are ignored.
+. "$(dirname "$0")/esp-usb.sh"
+mapfile -t cp210x < <("$espflash" list-ports --skip-update-check </dev/null 2>/dev/null | strip_ansi |
     awk 'tolower($2) == "ea60:10c4" || tolower($2) == "10c4:ea60"')
+hits=() ; ignored=""
+for l in "${cp210x[@]}"; do
+    port=$(awk '{print $1}' <<<"$l")
+    IFS=$'\t' read -r role reason serial < <(esp_port_role "$port")
+    if [ "$role" = esp ]; then hits+=("$l"); else ignored="${ignored:+$ignored; }$port serial ${serial:-?}: $reason"; fi
+done
 
 if [ "${#hits[@]}" -gt 1 ]; then
     ports=$(printf '%s\n' "${hits[@]}" | awk '{print $1}' | paste -sd, -)
-    finish "MULTIPLE DEVICES" 16 "${#hits[@]} CP210x serial devices found; refusing to guess." \
-        "Devices: $ports. Unplug the extra one."
+    finish "MULTIPLE DEVICES" 16 "${#hits[@]} ESP32 bridges found; refusing to guess." \
+        "Devices: $ports. Set ESP_USB_SERIAL (or local/esp.env) to one board's USB serial, or unplug the other."
 fi
 if [ "${#hits[@]}" -eq 0 ]; then
     others=$(ls /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | paste -sd, -)
-    if [ -n "$others" ]; then
+    if [ -n "$ignored" ]; then
+        detail="Ignored: $ignored."
+    elif [ -n "$others" ]; then
         detail="Serial devices present ($others), but none is a CP210x (10c4:ea60)."
     else
         detail="No /dev/ttyUSB* or /dev/ttyACM* device exists."

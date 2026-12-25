@@ -7,8 +7,10 @@
     The first diagnostic to run when unsure whether the real board is
     available. Native Windows only; inside WSL/Linux use ./scripts/esp-status.sh.
 
-    Finds the board's Silicon Labs CP210x / CP2102N bridge (VID:PID 10c4:ea60)
-    with `espflash list-ports`, reads the chip with `espflash board-info`, and
+    Finds the board's CP2102N bridge (VID:PID 10c4:ea60 plus the CP2102N USB
+    descriptor, or a USB serial listed in ESP_USB_SERIAL / local/esp.env;
+    other CP210x devices such as the P 4390 multimeter cable are never
+    opened) with `espflash list-ports`, reads the chip with `espflash board-info`, and
     checks `usbipd list` (if usbipd-win is installed) to tell "unplugged" apart
     from "attached to WSL2".
 
@@ -54,6 +56,7 @@ $status = [ordered]@{
     vid_pid           = '10c4:ea60'
     usbipd_state      = $null
     usbipd_busid      = $null
+    ignored_bridges   = @()
     chip              = $null
     revision          = $null
     flash_size        = $null
@@ -156,14 +159,20 @@ $exe = $espflash.Source
 $ver = Invoke-Bounded $exe '--version' 15
 $status.espflash_version = (($ver.Output | Select-Object -First 1) -replace '^\s*espflash\s+', '').Trim()
 
-# 2. usbipd: who owns the bridge -------------------------------------------
+# 2. Which CP210x bridge is the board ---------------------------------------
+# 10c4:ea60 is shared with other CP210x devices (the P 4390 multimeter cable).
+# Only bridges Get-BridgeRole calls ESP32 are considered; no other port is opened.
+$bridges = Get-Cp210xBridges
+$status.ignored_bridges = @($bridges | Where-Object { $_.Role -ne 'esp' } | ForEach-Object { "$($_.Port) serial $($_.Serial): $($_.Reason)" })
+$espBridges = @($bridges | Where-Object { $_.Role -eq 'esp' })
+if ($espBridges.Count -gt 1) {
+    Finish 'MULTIPLE DEVICES' 16 "$($espBridges.Count) ESP32 bridges are connected; refusing to guess." "Ports: $(($espBridges | ForEach-Object { $_.Port }) -join ', '). Set ESP_USB_SERIAL (or local/esp.env) to one board's USB serial, or unplug the other."
+}
 if (Get-Command usbipd -ErrorAction SilentlyContinue) {
     $list = Invoke-Usbipd list
     if ($list.ExitCode -eq 0) {
-        $usb = ConvertFrom-UsbipdList $list.Output
-        if ($usb.Count -gt 1) {
-            Finish 'MULTIPLE DEVICES' 16 "$($usb.Count) CP210x bridges (10c4:ea60) are connected; refusing to guess." "BUSIDs: $(($usb | ForEach-Object { $_.BusId }) -join ', '). Unplug the extra one."
-        }
+        $busids = @($espBridges | ForEach-Object { $_.BusId })
+        $usb = @(ConvertFrom-UsbipdList $list.Output | Where-Object { $busids -contains $_.BusId })
         if ($usb.Count -eq 1) {
             $status.usbipd_state = $usb[0].State
             $status.usbipd_busid = $usb[0].BusId
@@ -183,26 +192,28 @@ if ($status.usbipd_state -match 'Attached') {
 }
 
 # 3. espflash list-ports ----------------------------------------------------
+$espPorts = @($espBridges | Where-Object { $_.Port } | ForEach-Object { $_.Port })
 $ports = Invoke-Bounded $exe 'list-ports --skip-update-check' 30
 $hits = @()
 foreach ($line in $ports.Output) {
     # espflash prints "PORT  PID:VID  MANUFACTURER  PRODUCT"; accept either order.
     if ($line -match '^\s*(?<port>\S+)\s+(?<ids>[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4})\s*(?<rest>.*)$') {
         $ids = $Matches.ids.ToLower()
-        if ($ids -eq '10c4:ea60' -or $ids -eq 'ea60:10c4') {
+        if (($ids -eq '10c4:ea60' -or $ids -eq 'ea60:10c4') -and ($espPorts -contains $Matches.port)) {
             $hits += [pscustomobject]@{ Port = $Matches.port; Desc = ($Matches.rest -replace '\s{2,}', ' ').Trim() }
         }
     }
 }
 
 if ($hits.Count -gt 1) {
-    Finish 'MULTIPLE DEVICES' 16 "$($hits.Count) CP210x serial ports found; refusing to guess." "Ports: $(($hits | ForEach-Object { $_.Port }) -join ', '). Unplug the extra one."
+    Finish 'MULTIPLE DEVICES' 16 "$($hits.Count) ESP32 serial ports found; refusing to guess." "Ports: $(($hits | ForEach-Object { $_.Port }) -join ', '). Set ESP_USB_SERIAL or unplug the extra one."
 }
 if ($hits.Count -eq 0) {
     if ($status.usbipd_state -match 'shared') {
-        Finish 'NOT CONNECTED' 11 'usbipd sees the CP210x bridge, but Windows exposes no COM port for it.' 'Check the Silicon Labs CP210x driver in Device Manager, or replug the board.'
+        Finish 'NOT CONNECTED' 11 'usbipd sees the ESP32 bridge, but Windows exposes no COM port for it.' 'Check the Silicon Labs CP210x driver in Device Manager, or replug the board.'
     }
-    Finish 'NOT CONNECTED' 11 'No CP210x (10c4:ea60) serial port is visible to Windows.' 'Check the USB cable (it must be a data cable) and that the board is powered.'
+    $other = if ($status.ignored_bridges.Count) { " Ignored: $($status.ignored_bridges -join '; ')." } else { '' }
+    Finish 'NOT CONNECTED' 11 "No ESP32 bridge (CP2102N, or a serial in ESP_USB_SERIAL) is visible to Windows.$other" 'Check the USB cable (it must be a data cable) and that the board is powered.'
 }
 
 $status.serial_port = $hits[0].Port

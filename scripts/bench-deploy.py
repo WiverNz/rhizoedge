@@ -16,6 +16,11 @@ is tagged `before-deploy`, to go back with `docker tag NAME:before-deploy
 NAME:latest` and `up -d --no-build`. The Hub database is a volume and stays;
 a schema change still follows docs/operations/local-bench.md (backup, addobjects).
 Docker runs inside WSL2; from Windows the script calls it through `wsl`.
+
+On Windows `check` also reports the P 4390 multimeter bridge, and `deploy`
+starts it (scripts/bench-dmm.py start, a no-op while it runs) when the meter's
+USB cable is plugged in; `--no-dmm` leaves it alone. The bridge is never
+counted as stale and never fails a check.
 """
 import argparse
 import hashlib
@@ -93,6 +98,26 @@ def stale():
     return out
 
 
+def dmm(command):
+    """Runs scripts/bench-dmm.py on Windows; None elsewhere."""
+    if platform.system() != 'Windows':
+        return None
+    return subprocess.run([sys.executable, str(ROOT / 'scripts' / 'bench-dmm.py'), *command], cwd=ROOT,
+                          capture_output=True, text=True, check=False)
+
+
+def meter_cable_present():
+    """The P 4390 cable is listed by bench-dmm (CP210x with its USB serial); no port is opened."""
+    exe = ROOT / 'local' / 'bin' / 'bench-dmm.exe'
+    if not exe.exists():
+        return False
+    out = subprocess.run([str(exe), 'ports'], capture_output=True, text=True, check=False).stdout
+    try:
+        return any(p.get('candidate') for p in json.loads(out))
+    except ValueError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -100,12 +125,17 @@ def main():
     deploy = sub.add_parser('deploy')
     deploy.add_argument('names', nargs='*', metavar='NAME', help=', '.join(IMAGES))
     deploy.add_argument('--all', action='store_true', help='rebuild every image')
+    deploy.add_argument('--no-dmm', action='store_true', help='do not start the multimeter bridge')
     args = parser.parse_args()
     state = stale()
     if args.command == 'check':
         old = [n for n, (now, then) in state.items() if now != then]
         for name, (now, then) in state.items():
             print(f'{name:10} source {now}  deployed {then or "unknown"}  {"STALE" if now != then else "ok"}')
+        st = dmm(['status'])
+        if st is not None:
+            lines = st.stdout.strip().splitlines()
+            print('p4390 bridge ' + ('; '.join(line.split(':', 1)[1].strip() for line in lines if ':' in line)))
         if old:
             print(f'run: python scripts/bench-deploy.py deploy {" ".join(old)}')
         return 1 if old else 0
@@ -113,6 +143,10 @@ def main():
     if unknown:
         parser.error(f'unknown image {", ".join(unknown)}; known: {", ".join(IMAGES)}')
     names = list(IMAGES) if args.all else (args.names or [n for n, (now, then) in state.items() if now != then])
+    if not args.no_dmm and meter_cable_present():
+        started = dmm(['start', '--no-build'])
+        if started is not None:
+            print('p4390 bridge: ' + (started.stdout.strip() or started.stderr.strip()))
     if not names:
         print('the bench runs this source')
         return 0

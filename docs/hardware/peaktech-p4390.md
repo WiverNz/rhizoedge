@@ -23,9 +23,17 @@ HTTP on `localhost:8765`.
   toggles DTR/RTS and can reset an ESP32.
 - An ESP32 attached to WSL does not appear in Windows, so it cannot be opened
   by mistake. A port already open in another program cannot be opened twice.
-- `scripts/esp-status.ps1` takes any `10c4:ea60` port to be the ESP32. With
-  only the meter plugged in it opened the meter's port and reported
-  `BOARD NOT RESPONDING` (exit 15). That result says nothing about the board.
+- The ESP32 scripts (`esp-status`, `esp-wsl-attach/detach`, `esp-flash`) used to
+  take any `10c4:ea60` bridge for the board; on 2026-12-25 `esp-status.ps1`
+  opened the meter's port and reported `BOARD NOT RESPONDING`. Since then they
+  count a bridge as an ESP32 only by its CP2102N USB descriptor, or by a USB
+  serial listed in `ESP_USB_SERIAL` (environment or the untracked
+  `local/esp.env`, comma-separated). The meter cable (serial `0001`, plain
+  CP2102) is excluded by name and reported under `ignored_bridges`. With two
+  boards plugged in they refuse to guess until `ESP_USB_SERIAL` names one. The
+  rule lives in `scripts/esp-wsl-common.ps1` (Windows) and `scripts/esp-usb.sh`
+  (Linux); `esp-flash.py` uses those. Tests: `scripts/test-esp-bridge-role.ps1`,
+  `scripts/test-esp-usb.sh`.
 
 ## Protocol
 
@@ -57,8 +65,10 @@ point after the first digit, so no other reading fits.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Code | 00 | 7D | 05 | 5B | 1F | 27 | 3E | 7E | 15 | 7F | 3F | 68 |
 
-The meter sends no range code. The tool derives the range from the decimal
-point and prefix (`6.000 V`, `600.0 mV`). Overload is shown as `0.L` and
+The meter sends no range code. The tool derives it from the decimal point and
+prefix (`6.000 V`, `600.0 mV`) and calls it `derived_range` everywhere (JSON,
+CSV, the panel's "range ... (derived)"), so it is never mistaken for data the
+meter sent. Overload is shown as `0.L` and
 decoded as state `OL`, with no number and no range.
 
 ### Validation
@@ -108,12 +118,32 @@ cargo build -p bench-dmm
 ./target/debug/bench-dmm bridge             # feed Bench Wiring, reconnects by itself
 ```
 
-Only one program can hold the port. While `bridge` runs, record through the
-Bench Wiring API below.
+Only one bench-dmm process may own the meter: every command that opens the
+port takes a per-user lock (`%LOCALAPPDATA%\rhizo\bench-dmm.lock`). A second
+one exits at once with 17 `BUSY` instead of fighting for the port. While the
+bridge runs, record through the Bench Wiring API below.
 
-`record` writes `local/evidence/p4390/<UTC>-<label>/` (ignored by Git):
-`metadata.json` (instrument, interface, times, points as given, step,
-criterion, statistics, `evidence_ok` and its problems) and `readings.csv` (one
+### Running the bridge with the bench
+
+```sh
+python scripts/bench-dmm.py start    # release build, copy to local/bin, start; no-op if it runs
+python scripts/bench-dmm.py status   # process, lock, Bench Wiring state (exit 3 if not running)
+python scripts/bench-dmm.py stop     # ends only the process it started, tells Bench Wiring
+```
+
+`python scripts/bench-deploy.py check` prints the bridge line;
+`bench-deploy.py deploy` starts it when the meter cable is plugged in
+(`--no-dmm` to skip). The bridge runs from `local/bin/bench-dmm.exe`, so
+building the working tree never meets a locked executable. Its log is
+`local/logs/bench-dmm-bridge.log` (one line per changed frame). Every post
+to Bench Wiring is a heartbeat; after 10 s without one the meter shows
+`disconnected`, "bench-dmm bridge is not running".
+
+`record` writes a new `local/evidence/p4390/<UTC>-<label>/` (ignored by Git;
+an existing folder is never written into, a second run in the same second
+gets `-2`): `metadata.json` (instrument, interface, times, points as given,
+step, criterion, `status` complete or interrupted with its `end`, statistics,
+`evidence_ok` and its problems) and `readings.csv` (one
 row per frame: UTC time, raw hex, decode result, flags). Its verdict is always
 "not evaluated". `report` prints a Markdown table with the first raw frames
 for a hardware page or issue. A person compares it with the criterion and
@@ -125,19 +155,30 @@ Served by Bench Wiring on `http://localhost:8765` while `bench-dmm bridge` runs:
 
 | Request | Result |
 | --- | --- |
-| `GET /api/instruments` | Instruments behind one interface: P 4390 (`live`), DHO814 (`import` of capture folders) |
-| `GET /api/instruments/p4390/current` | `state` live/stale/disconnected, `reading`, `lastReading`, `qualifiers`, `usable`, `unpoweredOnly` |
+| `GET /api/instruments` | Instruments behind one interface: P 4390 (`live`, with bridge state), DHO814 (`import` of capture folders) |
+| `GET /api/instruments/p4390/current` | `state` live/stale/disconnected, `reading`, `lastReading`, `qualifiers`, `usable`, `unpoweredOnly`, `bridge` {running, pid, version} |
 | `GET /api/instruments/p4390/history?seconds=60` | Frames of the last minute (up to 10) |
-| `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power`, `criterion`, `note` |
+| `POST /api/instruments/p4390/series` | Start a series: `label`, `source {kind,id,revision}`, `step`, `from`, `to`, `power` (bench), `probed` (voltage at the probed contacts: `unpowered`, `powered`, `unknown`), `criterion`, `note` |
 | `POST /api/instruments/p4390/series/{id}/stop` | Stop it; returns min/max/avg, counts and problems |
 | `GET /api/instruments/p4390/series/{id}` | JSON with all frames; `?format=csv` for CSV |
-| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step |
+| `POST /api/instruments/p4390/series/{id}/measurement` | Save as an immutable measurement record of that walkthrough revision and step; once per series (409 after) |
 
 A saved series carries a value (the average) or the state `overload` only when
-it is clean: one function, no invalid frame, no HOLD/REL/MIN/MAX/low battery,
-no interruption, and both contacts given. Otherwise it is saved with its
-statistics and raw frames and no value. Bench Wiring refuses to start a series
-with power `on` in resistance, continuity, diode or capacitance mode.
+it is clean: status `complete`, one function, no invalid frame, no
+HOLD/REL/MIN/MAX/low battery, no interruption, and both contacts given.
+Otherwise it is saved with its statistics, status and raw frames and no value.
+OL is counted as overload, never as a number; different functions in one
+series give no min/max/avg. Saving is never a verdict.
+
+`power` is the bench, which may stay on (board #1 on USB). `probed` is what
+the person checked at the probed contacts. Bench Wiring starts a resistance,
+continuity, diode or capacitance series only with `probed: "unpowered"`, and
+marks a series that switched to such a function without it as not usable.
+
+Series are kept as `docs/wiring/measurements/series/<id>.json` plus one line
+per frame in `<id>.frames.jsonl` (ignored by Git, on the Bench Wiring volume).
+After a restart a series that was recording comes back `interrupted` with its
+frames; saved records and series stay available.
 
 The UI shows a compact panel above "Measured results" with the value, function,
 range, connection state, flags and the last minute as a line chart. It can
@@ -170,15 +211,38 @@ Contacts are the ones the person confirms at the bench.
 | Check | Step | Meter | Power | Criterion | `record` arguments |
 | --- | --- | --- | --- | --- | --- |
 | GlobTek output, polarity | m11-pump-first-dose:4 (B1) | V DC | on, no load | 5.6-6.0 V, positive sign | `--label b1-globtek --criterion "5.6 V to 6.0 V, positive"` |
-| LS03 float, both positions | m11-pump-first-dose:5 (B2) | continuity | **off** | closed in one position, OL in the other; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
-| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | continuity | **off** | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
-| SEN0454 relay wires, 12 V on | m11-pump-first-dose:7 (B3b) | V DC | on | 0-0.1 V | `--label b3b-sen0454-volts --criterion "0 V to 0.1 V"` |
-| SEN0454 dry and wet | m11-pump-first-dose:8 (B3c) | continuity | relay contacts only, isolation from B3a/B3b required | dry and wet states stated by the owner | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
+| LS03 float, both positions | m11-pump-first-dose:5 (B2) | continuity | bench on, float wires connected to nothing (`probed: unpowered`) | closed in one position, OL in the other; position stated by the owner | one series per position: `--label b2-ls03-up`, `--label b2-ls03-down` |
+| SEN0454 relay, no supply | m11-pump-first-dose:6 (B3a) | continuity | bench on, detector unpowered (`probed: unpowered`) | COM/NC/NO isolation as in [bring-up](bring-up.md#sen0454-leak-detector-sen0454-owned--ordered) | `--label b3a-sen0454-<pair>` |
+| SEN0454 relay wires, 12 V on | m11-pump-first-dose:7 (B3b) | V DC | on | 0-0.1 V against black and across each relay pair | `--label b3b-sen0454-volts --criterion "0 V to 0.1 V"` |
+| SEN0454 dry and wet | m11-pump-first-dose:8 (B3c) | continuity | detector on; isolated dry contacts only, each pair checked below 0.1 V first | dry and wet states stated by the owner | `--label b3c-sen0454-dry`, `--label b3c-sen0454-wet` |
 | DFR0457 off-state | m11-pump-first-dose:10 (B5) | V DC | on, control open | below 0.2 V | `--label b5-dfr0457-vout --criterion "VOUT < 0.2 V"` |
 | Back-feed through D | m11-pump-first-dose:13 (C2) | V DC | on, switch off | below 0.5 V | `--label c2-dfr0523-plus --criterion "DFR0523 + < 0.5 V"` |
 | TPS63070 output, no load | power-tps63070-logic:1 (T1) | V DC | on, no load | 4.9-5.1 V | `--label t1-tps63070 --criterion "4.9 V to 5.1 V"` |
 
-The walkthrough marks B2, B3a and B3c with power `on` while asking for a
-continuity test. The meter rules above stand: the contacts under test must
-have no voltage across them (see B3b) and the float must be off any supply.
+In the walkthrough `power: on` is the bench: board #1 stays on USB. The
+probed contacts are a separate matter, stated in each step:
+
+- B2: the float is connected to nothing, B3a: the detector has no supply. No
+  voltage can reach the probes. Bench Wiring warns "power is on elsewhere".
+- B3c is the one continuity test with a powered device, allowed only on its
+  isolated dry relay contacts: B3a showed blue, green and yellow do not
+  connect to red or black; B3b showed no voltage on them against black and
+  across each pair; immediately before each pair the meter on DC V reads
+  below 0.1 V across it; only then continuity. Relay wires stay loose and
+  touch nothing. Any voltage: stop. Never test continuity on red/black or on
+  a relay wire connected to anything.
+
 The DFR0457 steps C3 and D2 (EN reset) are scope checks, not meter checks.
+
+## Verification checklist (2026-12-25)
+
+| Property | How it is held | Test |
+| --- | --- | --- |
+| OL is never 0 | Decoder gives `value: null`; Bench Wiring rejects OL with a number; statistics count OL apart | `overload_is_not_zero`, "never count OL as a number" |
+| Stale is never current | Over 3 s without a valid frame: `reading` null, `lastReading` greyed; bridge silent 10 s: disconnected | "turns stale", "bridge heartbeat" |
+| No mixed statistics | Two functions or units: no min/max/avg, not usable | "never mix functions" |
+| Derived range is marked | `derived_range`, "(derived)" in the panel, `null` for OL | decoder tests |
+| Recording is not a pass | No verdict unless a person sends one; comparisons say "inside the expected range" | "saved once", existing measurement tests |
+| Unfinished series keep a status | `complete`, `interrupted`, `truncated`; only complete carries a value | "survive a restart" |
+| Saved results survive a restart | Records and series on disk; recording series come back interrupted | "survive a restart", existing measurement tests |
+| Nothing is overwritten | New record id per save, one save per series, new `record` folder per run | "saved once" |

@@ -92,10 +92,27 @@ All from the repository root in WSL. Close UltraSigma before attaching.
 ./scripts/dho814.sh attach            # usbipd attach of 1ab1:044d only (exit 18 = needs admin bind)
 ./scripts/dho814.sh idn               # *IDN? and model check (exit 0 READY, 11 NOT CONNECTED)
 ./scripts/dho814.sh status --json     # IDN + acquisition/timebase/trigger/channel settings + error queue
+./scripts/dho814.sh measure --json    # read-only: settings + :MEASure:ITEM? VMAX/VMIN/VAVG/VPP/FREQ of shown channels
 ./scripts/dho814.sh capture ...       # configure, single shot, download, save, analyse
 ./scripts/dho814.sh analyze <dir>     # re-run analysis on saved DHO814 or PicoScope evidence
 ./scripts/dho814.sh detach            # return the scope to Windows
 ```
+
+`measure` sends queries only; it configures, arms and stops nothing. A
+`9.9E37` answer is recorded as `null`. Whether a `:MEASure:ITEM?` query adds
+the item to the scope's on-screen list on firmware 00.01.05 is not yet seen:
+watch the screen on its first run. Not yet run on the real scope (it was not
+connected on 2026-12-25); tested against a fake scope.
+
+### Bench Wiring
+
+Captures reach Bench Wiring as measurement records through `import-capture.mjs`
+or the capture picker, the same store the P 4390 series use; `GET
+/api/instruments` lists the DHO814 as an `import` instrument. A live feed like
+the multimeter's is not built: it would need a second bridge inside WSL (the
+scope is read with pyvisa there) for readings the scope is not used for, since
+its job is transients that a capture records. `measure` covers a quick
+read-only look.
 
 Exit codes follow the PicoScope tooling: 0 OK, 11 not connected, 16 multiple
 devices, 18 not shared (needs bind), 20 venv missing, 21 failure, 22 capture

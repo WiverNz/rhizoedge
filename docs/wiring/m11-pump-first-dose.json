@@ -1864,8 +1864,8 @@
         "ru": "B2 · Контакты поплавка"
       },
       "instruction": {
-        "en": "Float free on the table, both wires loose. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading in each position.",
-        "ru": "Поплавок лежит отдельно, оба провода свободны. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание в каждом положении."
+        "en": "GlobTek out of the mains (B1 done). Float free on the table, both wires loose and connected to nothing. DMM continuity (or Ω): probes on the white and the violet wire. Hold the body with the thread pointing down, as if screwed into the tank bottom wall. 1) Tip the float down (empty tank). 2) Lift it up (full tank). Note the reading and the position you set in each case. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs.",
+        "ru": "GlobTek вынут из сети (B1 выполнен). Поплавок лежит отдельно, оба провода свободны и ни к чему не подключены. Мультиметр в прозвонке (или Ω): щупы на белый и фиолетовый провода. Держите корпус как при монтаже в боковой стенке бака. 1) Поплавок откинут вниз (бак пуст). 2) Поплавок поднят вверх (бак полон). Запишите показание и положение, которое вы установили, в каждом случае. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно — это и требуется для прозвонки."
       },
       "expected": {
         "en": "One position reads about 0 Ω (beep), the other OL. The firmware needs the contact closed when water is present (float up). If it is closed when the float is down, the float is turned 180° in its mount (LS03 SPST NC/NO by orientation); repeat to confirm.",
@@ -1910,8 +1910,8 @@
         "ru": "B3a · Провода реле протечки, без питания"
       },
       "instruction": {
-        "en": "SEN0454 not powered, all five wires loose with the ends apart. DMM continuity. One pair per action.",
-        "ru": "SEN0454 без питания, все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие."
+        "en": "SEN0454 not powered: its 12 V adapter out of the mains and the red/black wires not connected to it. All five wires loose with the ends apart. DMM continuity. One pair per action. Step power ON means the bench: board #1 stays on USB. The contacts under the probes must carry no voltage; that is what the continuity test needs.",
+        "ru": "SEN0454 без питания: его адаптер 12 В вынут из сети, красный и чёрный провода к нему не подключены. Все пять проводов свободны, концы разведены. Мультиметр в прозвонке. Одна пара на действие. Питание шага «ВКЛ» относится к стенду: плата #1 остаётся на USB. На контактах под щупами напряжения быть не должно — это и требуется для прозвонки."
       },
       "expected": {
         "en": "Blue is COM; exactly one of green/yellow is closed to it without supply; no relay wire touches red or black.",
@@ -2076,8 +2076,8 @@
         "ru": "Только после получения Delock 65421. Seeed 12 В вне сети: красный → + Delock, чёрный → − Delock. Провода реле свободны, концы разведены. Адаптер в сеть, датчик сухой. Мультиметр DC V, чёрный щуп на чёрный провод; красный щуп на синий, затем зелёный, затем жёлтый."
       },
       "expected": {
-        "en": "Below 0.1 V on all three: the relay contacts are dry contacts.",
-        "ru": "Ниже 0,1 В на всех трёх: контакты реле «сухие»."
+        "en": "Below 0.1 V on all three against black and across both relay pairs: the relay contacts are dry contacts.",
+        "ru": "Ниже 0,1 В на всех трёх относительно чёрного и между контактами обеих пар: контакты реле «сухие»."
       },
       "stop": {
         "en": "Any voltage on a relay wire: unplug the 12 V, stop. Nothing of it goes near the ESP32.",
@@ -2128,6 +2128,24 @@
             "leak:NC",
             "leak:GND"
           ]
+        },
+        {
+          "title": {
+            "en": "Across the relay pairs",
+            "ru": "Между контактами реле"
+          },
+          "instruction": {
+            "en": "Red probe on blue, black probe on green; then black probe on yellow.",
+            "ru": "Красный щуп на синий, чёрный на зелёный; затем чёрный на жёлтый."
+          },
+          "expected": {
+            "en": "Magnitude below 0.1 V on both pairs: B3c may test them for continuity.",
+            "ru": "По модулю ниже 0,1 В на обеих парах: в B3c их можно прозванивать."
+          },
+          "leads": [
+            "m11-dmm-leak-com",
+            "m11-dmm-leak-no"
+          ]
         }
       ],
       "layout": {
@@ -2164,16 +2182,16 @@
         "ru": "B3c · Реле протечки сухо и мокро, 12 В включено"
       },
       "instruction": {
-        "en": "Only after B3b passed. Detector still powered through the Delock 65421, relay wires loose. DMM continuity.",
-        "ru": "Только после успешного B3b. Датчик по-прежнему под питанием через Delock 65421, провода реле свободны. Мультиметр в прозвонке."
+        "en": "Only after B3a and B3b passed. The detector stays powered through the Delock 65421; this is the one continuity test with power on, and it is allowed only on its isolated dry relay contacts: B3a showed blue, green and yellow do not connect to red or black, B3b showed no voltage on them, also across each pair. Relay wires loose, ends apart, touching nothing else. Before each continuity pair, with the meter on DC V, the pair reads below 0.1 V; only then switch to continuity. Any voltage: stop. Never test continuity on red/black or on a relay wire that is connected to anything. When recording a series, set the voltage at the probed contacts to \"none, checked\" only after that check.",
+        "ru": "Только после успешных B3a и B3b. Датчик остаётся под питанием через Delock 65421: это единственная прозвонка при включённом питании, и она допустима только на изолированных «сухих» контактах реле. B3a показал, что синий, зелёный и жёлтый не соединены с красным и чёрным, B3b — что на них нет напряжения, в том числе между контактами каждой пары. Провода реле свободны, концы разведены, ни с чем не соприкасаются. Перед прозвонкой каждой пары мультиметр в DC V: между контактами пары меньше 0,1 В; только после этого переключить на прозвонку. Любое напряжение — стоп. Никогда не прозванивать красный/чёрный или провод реле, к чему-либо подключённый. При записи серии отмечайте «напряжения нет, проверено» только после этой проверки."
       },
       "expected": {
         "en": "The pair closed only when dry and powered goes to GPIO0 (open when wet and when unpowered). Note its colour.",
         "ru": "Пара, замкнутая только при сухом датчике с питанием, идёт на GPIO0 (разомкнута при воде и без питания). Записать её цвет."
       },
       "stop": {
-        "en": "No pair is closed only when dry and powered: stop, the detector cannot fail safe in this wiring.",
-        "ru": "Нет пары, замкнутой только при сухом датчике с питанием: стоп, в такой схеме датчик не отказывает безопасно."
+        "en": "Any voltage across a relay pair, or no pair closed only when dry and powered: stop, the detector cannot fail safe in this wiring.",
+        "ru": "Любое напряжение между контактами пары реле или нет пары, замкнутой только при сухом датчике с питанием: стоп, в такой схеме датчик не отказывает безопасно."
       },
       "power": "on",
       "leads": [],
@@ -3013,5 +3031,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-23T22:37:47.000Z",
-  "updatedAt": "2026-12-24T23:37:22.000Z"
+  "updatedAt": "2026-12-25T12:20:49.000Z"
 }
