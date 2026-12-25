@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Shared by esp-status.sh and esp-flash.sh: decides whether a Linux serial
 # device is an ESP32 board's USB bridge. Sourced; running it does nothing.
 #

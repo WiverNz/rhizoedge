@@ -307,7 +307,12 @@ every Docker build. Clean up after yourself as part of the task.
 
 After staging new or changed scripts, run the CI check `Every script is executable`.
 Git must record mode `100755` for all shell, Python and PowerShell scripts under
-`scripts/`. Check the index even if the files run locally in WSL.
+`scripts/`. Check the index even if the files run locally in WSL. On Windows
+`core.filemode` is false, so a plain `git add` records a new script as `100644`.
+When you hand the owner a commit command that adds a new script under `scripts/`,
+write it as `git add --chmod=+x <script>`; for a script already in the index,
+include `git update-index --chmod=+x <script>`. A new `.sh` that is only sourced
+still needs a `#!/usr/bin/env bash` line for shellcheck.
 
 ```bash
 git ls-files -s -- 'scripts/*.sh' 'scripts/*.py' 'scripts/*.ps1' | awk '$1 != "100755" { print $4 }'
