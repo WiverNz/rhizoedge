@@ -765,6 +765,18 @@ pub struct Cli {
     #[arg(long, value_name = "NAME", default_value = "simulator")]
     pub board: String,
 
+    /// Declare the SEN0601 as before 2026-12-26: `soil-0` and `ec-0` at point
+    /// `default`, for data and bindings made with those names. By default it
+    /// is declared as the firmware does: `soil-1` with all three channels.
+    #[arg(long)]
+    pub legacy_soil_ids: bool,
+
+    /// A SEN0601 without `soil-cal`: moisture is reported raw (`uncalibrated`)
+    /// and cannot drive watering, as on a fresh Node. By default it behaves as
+    /// a probe calibrated in its soil.
+    #[arg(long)]
+    pub uncalibrated_soil: bool,
+
     /// Send the status of a firmware from before the manifest: no board, no
     /// slots, no command list, no Component model.
     #[arg(long)]

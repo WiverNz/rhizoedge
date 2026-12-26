@@ -92,7 +92,8 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
             ],
         ),
         SensorGroup::Lux => ("lux-0", "canopy", vec![MeasurementKind::Illuminance]),
-        SensorGroup::Par => ("par-0", "canopy", vec![MeasurementKind::Ppfd]),
+        // As the firmware names it, `par-<Modbus address>`; 10 as in bring-up.
+        SensorGroup::Par => ("par-10", "canopy", vec![MeasurementKind::Ppfd]),
         SensorGroup::Rain => (
             "rain-0",
             "rain",
@@ -118,6 +119,20 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
 pub struct Capabilities {
     sensors: Vec<SensorSpec>,
     actuators: Vec<ActuatorCapability>,
+    soil: SoilStyle,
+    /// The SH1106 address, when one is fitted.
+    display: Option<u8>,
+}
+
+/// How a SEN0601 is declared (M13-057).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SoilStyle {
+    /// The simulator's names before 2026-12-26: `soil-0` with moisture and
+    /// temperature and `ec-0` with conductivity, at point `default`. Only for
+    /// data and bindings made with it.
+    pub legacy: bool,
+    /// No `soil-cal` provisioned: moisture is raw, as on a fresh Node.
+    pub uncalibrated: bool,
 }
 
 /// The gauge a battery Node declares.
@@ -140,9 +155,23 @@ fn battery_sensor() -> SensorSpec {
 /// the Hub (M13-057) both make them. Power monitors follow the lights, and
 /// the battery gauge the power mode, so they are built elsewhere.
 #[must_use]
-pub fn group_specs(group: SensorGroup) -> Vec<SensorSpec> {
+pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
     let mut sensors = Vec::new();
     match group {
+        // As the firmware declares it: one sensor `soil-<address>` at the
+        // point of the same name with all three channels. `calibrated` is
+        // whether a `soil-cal` is provisioned; temperature and EC stay raw.
+        SensorGroup::Soil if !style.legacy => sensors.push(SensorSpec {
+            sensor_id: local_id("soil-1"),
+            point: point("soil-1"),
+            group: SensorGroup::Soil,
+            kinds: vec![
+                MeasurementKind::SoilMoisture,
+                MeasurementKind::SoilTemperature,
+                MeasurementKind::SoilEc,
+            ],
+            calibrated: Some(!style.uncalibrated),
+        }),
         SensorGroup::Soil => {
             sensors.push(SensorSpec {
                 sensor_id: local_id("soil-0"),
@@ -196,6 +225,17 @@ pub fn group_specs(group: SensorGroup) -> Vec<SensorSpec> {
             kinds: vec![MeasurementKind::Unknown("co2".into())],
             calibrated: None,
         }),
+        SensorGroup::Soil2 if !style.legacy => sensors.push(SensorSpec {
+            sensor_id: local_id("soil-2"),
+            point: point("soil-2"),
+            group: SensorGroup::Soil2,
+            kinds: vec![
+                MeasurementKind::SoilMoisture,
+                MeasurementKind::SoilTemperature,
+                MeasurementKind::SoilEc,
+            ],
+            calibrated: Some(false),
+        }),
         SensorGroup::Soil2 => sensors.push(SensorSpec {
             sensor_id: local_id("soil-1"),
             point: point("pot-2"),
@@ -242,7 +282,7 @@ impl Capabilities {
     pub fn set_group(&mut self, group: SensorGroup, on: bool) -> bool {
         let has = self.sensors.iter().any(|s| s.group == group);
         match (has, on) {
-            (false, true) => self.sensors.extend(group_specs(group)),
+            (false, true) => self.sensors.extend(group_specs(group, self.soil)),
             (true, false) => self.sensors.retain(|s| s.group != group),
             _ => return false,
         }
@@ -283,6 +323,25 @@ impl Capabilities {
         changed
     }
 
+    /// Fits or removes the SH1106 at `address` (0 for none).
+    pub fn set_display(&mut self, address: u8) -> bool {
+        let wanted = (address != 0).then_some(address);
+        let changed = self.display != wanted;
+        self.display = wanted;
+        changed
+    }
+
+    /// Renames the SEN0641 to the address it is polled at, as the firmware.
+    pub fn set_par_address(&mut self, address: u8) {
+        if let Some(spec) = self
+            .sensors
+            .iter_mut()
+            .find(|s| s.group == SensorGroup::Par)
+        {
+            spec.sensor_id = local_id(&format!("par-{address}"));
+        }
+    }
+
     /// Says whether a DFR0457 switches the pump's supply.
     pub fn set_pump_switch(&mut self, on: bool) -> bool {
         let wanted = on.then(|| "dfr0457".to_owned());
@@ -316,9 +375,13 @@ impl Capabilities {
     /// moisture samples would disclaim one they do.
     #[must_use]
     pub fn from_cli(cli: &Cli) -> Self {
+        let soil = SoilStyle {
+            legacy: cli.legacy_soil_ids,
+            uncalibrated: cli.uncalibrated_soil,
+        };
         let mut sensors = Vec::new();
         for group in cli.sensors.groups() {
-            sensors.extend(group_specs(*group));
+            sensors.extend(group_specs(*group, soil));
         }
         // A battery Node measures its own supply whether or not anybody asked
         // for the group, because the reading is how an operator finds out the
@@ -363,7 +426,8 @@ impl Capabilities {
             });
             if cli.sensors.contains(SensorGroup::Power) {
                 sensors.push(SensorSpec {
-                    sensor_id: local_id(&format!("power-{index}")),
+                    // As the firmware: `power-<I2C address>`, from 0x40.
+                    sensor_id: local_id(&format!("power-{:02x}", 0x40 + index)),
                     point: at,
                     group: SensorGroup::Power,
                     kinds: vec![
@@ -375,7 +439,12 @@ impl Capabilities {
                 });
             }
         }
-        Self { sensors, actuators }
+        Self {
+            sensors,
+            actuators,
+            soil,
+            display: None,
+        }
     }
 
     /// The declared sensors, in publication order.
@@ -462,7 +531,18 @@ impl Capabilities {
                 })
                 .collect(),
             actuators: self.actuators.clone(),
-            displays: Vec::new(),
+            // As the firmware declares a fitted SH1106; the picture itself is
+            // not simulated, so it is never claimed to answer.
+            displays: self
+                .display
+                .map(|_| rhizo_mqtt_contract::payload::DisplayCapability {
+                    display_id: local_id("display-0"),
+                    present: true,
+                    healthy: true,
+                    hardware: ComponentHardware::new("sh1106", "i2c", Evidence::Configured),
+                })
+                .into_iter()
+                .collect(),
             cameras: Vec::new(),
         }
     }
@@ -504,7 +584,7 @@ mod tests {
             .iter()
             .map(|s| s.sensor_id.as_str())
             .collect();
-        assert_eq!(ids, ["soil-0", "ec-0", "weight-0", "tank-0", "leak-0"]);
+        assert_eq!(ids, ["soil-1", "weight-0", "tank-0", "leak-0"]);
         assert_eq!(
             capabilities.sampled_kinds(),
             vec![
@@ -549,7 +629,7 @@ mod tests {
         assert!(capabilities.primary_actuator().is_none());
         assert!(!capabilities.declares_actuator(&SensorId::parse("pump-0").unwrap()));
         // ...and it still senses everything.
-        assert_eq!(capabilities.sensors().len(), 5);
+        assert_eq!(capabilities.sensors().len(), 4);
     }
 
     #[test]
@@ -567,21 +647,37 @@ mod tests {
     }
 
     #[test]
-    fn the_conductivity_channel_declares_that_it_is_uncalibrated() {
+    fn a_sen0601_is_one_sensor_as_the_firmware_declares_it() {
         let capabilities = Capabilities::from_cli(&cli(&["--sensors", "soil"]));
-        let ec = capabilities
+        let soil = &capabilities.sensors()[0];
+        assert_eq!(
+            (soil.sensor_id.as_str(), soil.point.as_str()),
+            ("soil-1", "soil-1")
+        );
+        assert_eq!(
+            soil.kinds,
+            [
+                MeasurementKind::SoilMoisture,
+                MeasurementKind::SoilTemperature,
+                MeasurementKind::SoilEc
+            ]
+        );
+        assert_eq!(
+            soil.calibrated,
+            Some(true),
+            "as with a soil-cal provisioned"
+        );
+        assert_eq!(capabilities.sensors().len(), 1);
+        let raw = Capabilities::from_cli(&cli(&["--sensors", "soil", "--uncalibrated-soil"]));
+        assert_eq!(raw.sensors()[0].calibrated, Some(false));
+        // Data made before 2026-12-26 keeps its names with the flag.
+        let legacy = Capabilities::from_cli(&cli(&["--sensors", "soil", "--legacy-soil-ids"]));
+        let ids: Vec<_> = legacy
             .sensors()
             .iter()
-            .find(|s| s.kinds.contains(&MeasurementKind::SoilEc))
-            .unwrap();
-        assert_eq!(ec.calibrated, Some(false));
-        let soil = capabilities
-            .sensors()
-            .iter()
-            .find(|s| s.kinds.contains(&MeasurementKind::SoilMoisture))
-            .unwrap();
-        assert_eq!(soil.calibrated, Some(true));
-        assert_ne!(ec.sensor_id.as_str(), soil.sensor_id.as_str());
+            .map(|s| s.sensor_id.as_str())
+            .collect();
+        assert_eq!(ids, ["soil-0", "ec-0"]);
     }
 
     #[test]

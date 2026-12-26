@@ -422,13 +422,37 @@ pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
                     .into_iter()
                     .map(|r| {
                         let href = Route::Hardware(r.clone()).href();
-                        view! { <a href=href>{r}</a>" " }
+                        view! { <a href=href>{r}</a>" " }.into_any()
                     })
                     .collect_view();
                 rows.push(("c_requires", links.into_any()));
             }
+            let extras = list("extras", "xp");
+            if !extras.is_empty() {
+                rows.push(("c_extras", extras.into_any()));
+            }
             if let Some(cal) = st["calibration"].as_str() {
                 rows.push(("c_calibration", coded("c_cal", cal).into_any()));
+            }
+            if let Some(status) = st["pinout"]["status"].as_str() {
+                let source = st["pinout"]["source"].as_str().map(|u| u.to_owned());
+                rows.push((
+                    "c_pinout",
+                    view! { {coded("pin", status)}{source.map(|u| view! { " "<small class="muted">{u}</small> })} }.into_any(),
+                ));
+            }
+            let conflicts: Vec<String> = st["conflicts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c["code"].as_str())
+                .map(|c| coded("conf", c))
+                .collect();
+            if !conflicts.is_empty() {
+                rows.push((
+                    "c_conflicts",
+                    view! { <span class="alert">{conflicts.join(" ")}</span> }.into_any(),
+                ));
             }
             let diag = list("diagnostics", "dg_offer");
             if !diag.is_empty() {

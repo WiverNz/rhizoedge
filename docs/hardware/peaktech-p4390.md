@@ -230,6 +230,27 @@ on these contacts".
 - The tool only reads. It does not touch the ESP32 bench, flash or power
   anything.
 
+## M13-057 checks prepared for automatic recording
+
+The meter checks of the [M13-057 list](bring-up.md#m13-057-what-is-still-checked-by-hand)
+that no walkthrough step holds yet. Record them against the walkthrough drawn
+for the part on the day it is wired (AGENTS.md §Bench Wiring), with these labels
+and criteria. Inside the range is no pass until the owner confirms the display.
+
+| Check | Meter | Power | Criterion | `record` arguments |
+| --- | --- | --- | --- | --- |
+| I2C module VIN | V DC | on | 3.2-3.4 V | `--label vin-<part> --criterion "3.2 V to 3.4 V"` |
+| SDA idle | V DC | on, bus idle | 3.1-3.4 V | `--label sda-<part> --criterion "3.1 V to 3.4 V"` |
+| SCL idle | V DC | on, bus idle | 3.1-3.4 V | `--label scl-<part> --criterion "3.1 V to 3.4 V"` |
+| SEN0641 supply at its cable | V DC | on | 10.5-14 V | `--label sen0641-supply --criterion "10.5 V to 14 V"` |
+| SEN0454 supply | V DC | on | 7-18 V | `--label sen0454-supply --criterion "7 V to 18 V"` |
+| SEN0368 IO2 low | V DC | on, IO2 on no GPIO | 0-0.4 V | `--label sen0368-io2-low --criterion "0 V to 0.4 V"` |
+| SEN0368 IO2 high | V DC | on, IO2 on no GPIO | 2.4-3.6 V | `--label sen0368-io2-high --criterion "2.4 V to 3.6 V"` |
+| SEN0368 VIN | V DC | on | 5-12 V | `--label sen0368-vin --criterion "5 V to 12 V"` |
+| DFR0845 logic `+` | V DC | on | 3.2-3.4 V | `--label dfr0845-plus --criterion "3.2 V to 3.4 V"` |
+| COM20 output | V DC | on, no load | 22.8-25.2 V | `--label com20 --criterion "22.8 V to 25.2 V"` |
+| Board 3V3 rail (C6, Pico) | V DC | USB on | 3.2-3.4 V | `--label 3v3-<board> --criterion "3.2 V to 3.4 V"` |
+
 ## M11 checks prepared for automatic recording
 
 Steps of [`m11-pump-first-dose`](../wiring/m11-pump-first-dose.json) and

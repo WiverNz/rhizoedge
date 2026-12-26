@@ -219,7 +219,7 @@ async fn setup_plant(h: &Harness, automatic: bool) -> Result<String> {
     // it exists to check, which is a scenario testing the wrong subject. A plant
     // that is genuinely under-provisioned is SCEN-106's business.
     let bindings = [
-        ("soil-0", "default", "soil_moisture", "control"),
+        ("soil-1", "soil-1", "soil_moisture", "control"),
         ("tank-0", "reservoir", "tank_level", "required"),
         ("leak-0", "tray", "leak_state", "required"),
         ("weight-0", "default", "pot_weight", "advisory"),
@@ -316,7 +316,7 @@ async fn setup_battery_plant(h: &Harness) -> Result<String> {
         "plant_id":"battery-plant", "name":"Battery plant", "profile_id":"battery-profile", "pot_volume_ml":2000.0
     })).await?;
     for (sensor_id, point, kind, role) in [
-        ("soil-0", "default", "soil_moisture", "control"),
+        ("soil-1", "soil-1", "soil_moisture", "control"),
         ("tank-0", "reservoir", "tank_level", "required"),
         ("leak-0", "tray", "leak_state", "required"),
         ("weight-0", "default", "pot_weight", "advisory"),
@@ -2948,7 +2948,7 @@ fn long_isolation<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             h,
             Method::PUT,
             "/api/v1/plants/unprovisioned-plant/bindings/sensors",
-            json!({"node_id":node,"sensor_id":"soil-0","point":"default","kind":"soil_moisture","role":"control"}),
+            json!({"node_id":node,"sensor_id":"soil-1","point":"soil-1","kind":"soil_moisture","role":"control"}),
         )
         .await?;
         h.simulator_post(

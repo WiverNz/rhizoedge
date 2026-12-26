@@ -521,7 +521,7 @@ fn target(to: &str, pins: &[Value]) -> Value {
         Some(p) => json!({"kind": "board_pin", "pin": p["pin"], "role": to, "notes": p["notes"]}),
         None => match to {
             "3v3" | "gnd" => json!({"kind": "board_rail", "rail": to}),
-            "supply" | "supply_gnd" | "load_supply" | "load" => {
+            "supply" | "supply_gnd" | "load_supply" | "load" | "motor" => {
                 json!({"kind": "supply", "rail": to})
             }
             t if t.starts_with("via:") => json!({"kind": "via", "pin": &t[4..]}),
@@ -552,6 +552,7 @@ pub async fn wiring(
     let table = components::board_table(&node);
     let mut steps = Vec::new();
     let mut extra: Vec<String> = Vec::new();
+    let mut generic: Vec<String> = Vec::new();
     let mut warnings: Vec<Value> = Vec::new();
     for w in plan.components.iter().filter(|w| w.enabled) {
         let Ok(key) = components::model_key(&state.db, &w.model).await else {
@@ -588,12 +589,23 @@ pub async fn wiring(
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .any(|p| p["name"] == part_pin)
+                        .any(|p| p["name"] == part_pin || p["id"] == part_pin)
                 });
-                json!({"part_pin": part_pin, "to": target(c["to"].as_str().unwrap_or_default(), &pins),
+                // `label` when the printed name is ambiguous, as two GNDs.
+                json!({"part_pin": c["label"].as_str().unwrap_or(part_pin),
+                    "to": target(c["to"].as_str().unwrap_or_default(), &pins),
                     "part_pin_known": known})
             })
             .collect();
+        // Resistors, supplies and fuses the part needs, by kind: never a
+        // catalog entry, always named in the guide.
+        for x in setup["extras"].as_array().into_iter().flatten() {
+            if let Some(x) = x.as_str()
+                && !generic.iter().any(|g| g == x)
+            {
+                generic.push(x.to_owned());
+            }
+        }
         for r in setup["requires"].as_array().into_iter().flatten() {
             if let Some(r) = r.as_str()
                 && !extra.iter().any(|e| e == r)
@@ -647,6 +659,9 @@ pub async fn wiring(
             "part_warnings": details.as_ref().map(|d| &d["warnings"]),
             "requirements": details.as_ref().map(|d| &d["requirements"]),
             "walkthrough": setup["walkthrough"],
+            // How sure the pinout is, and where sources disagree: both go to
+            // the person, never resolved by guessing (M13-057).
+            "pinout": setup["pinout"], "conflicts": setup["conflicts"], "checks": setup["checks"],
         }));
     }
     let drawing: Option<(String, i64)> =
@@ -665,7 +680,9 @@ pub async fn wiring(
         "common_ground": true,
         "power_last": true,
         "steps": steps,
-        "extra_parts": extra.iter().map(|p| json!({"part": p, "name": catalog::known(p).map(|(_, e)| &e["name"])})).collect::<Vec<_>>(),
+    "extra_parts": extra.iter().map(|p| json!({"part": p, "name": catalog::known(p).map(|(_, e)| &e["name"])}))
+            .chain(generic.iter().map(|g| json!({"part": g, "name": null, "generic": true})))
+            .collect::<Vec<_>>(),
         "warnings": warnings,
         "drawing": drawing.map(|(revision, at)| json!({"revision": revision, "synced_at": timestamp(at)})),
         "walkthrough_base": "http://localhost:8765/diagrams/",

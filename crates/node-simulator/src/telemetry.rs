@@ -150,11 +150,20 @@ pub fn sample_cycle(
                 unit: unit_for(kind),
                 quality: if value.is_none() {
                     Quality::Fault
+                } else if one_probe(spec) && *kind != MeasurementKind::SoilMoisture {
+                    // The firmware calibrates moisture only; temperature and
+                    // conductivity of a SEN0601 stay raw.
+                    Quality::Uncalibrated
                 } else {
                     state.quality(spec.calibrated)
                 },
                 sensor_id: Some(spec.sensor_id.clone()),
-                calibration_ref: None,
+                calibration_ref: (one_probe(spec)
+                    && *kind == MeasurementKind::SoilMoisture
+                    && spec.calibrated == Some(true)
+                    && value.is_some())
+                .then(|| rhizo_mqtt_contract::payload::CalibrationRef::parse(SIM_CALIBRATION).ok())
+                .flatten(),
             });
         }
     }
@@ -163,6 +172,17 @@ pub fn sample_cycle(
         batch_id,
         samples,
     }
+}
+
+/// The calibration a simulated SEN0601 reports, in the firmware's form
+/// (`2pt-raw_low-vwc_low-raw_high-vwc_high`, tenths of a percent): raw equals
+/// water content, because the simulated soil has no probe error.
+const SIM_CALIBRATION: &str = "2pt-0-0-1000-1000";
+
+/// A SEN0601 declared as the firmware declares it: one sensor, three channels.
+fn one_probe(spec: &SensorSpec) -> bool {
+    spec.kinds.contains(&MeasurementKind::SoilMoisture)
+        && spec.kinds.contains(&MeasurementKind::SoilEc)
 }
 
 /// Reads one kind from the models.

@@ -78,7 +78,7 @@ fn policy_json(plant: &str, version: u32, enabled: bool) -> serde_json::Value {
         },
         "control_measurement": {
             "kind": "soil_moisture",
-            "point": "default",
+            "point": "soil-1",
             "trigger_below": 28.0,
             "resume_above": 34.0,
             "confirm_duration_ms": 1_800_000,
@@ -89,7 +89,7 @@ fn policy_json(plant: &str, version: u32, enabled: bool) -> serde_json::Value {
             { "kind": "leak_state", "point": "tray", "max_age_ms": 1_800_000 },
         ],
         "advisory_measurements": [
-            { "kind": "soil_temperature", "point": "default" },
+            { "kind": "soil_temperature", "point": "soil-1" },
         ],
         "limits": {
             "cooldown_ms": 21_600_000,

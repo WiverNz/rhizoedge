@@ -1,11 +1,12 @@
 # Issue M13-057 - Hardware setup through the Hub
 
-> **Execution scope, 2026-12-26:** **DONE in software, with simulated Nodes.** After the first USB
-> setup, soil probes, contacts, lights, the pump switch and monitors are set through the Hub;
-> a pump's own range stays one USB step (SAFETY-007). Hub, simulator, ESP32-C3, three ESP32-C6
-> profiles and RP2350 built (not flashed), the whole flow checked in a browser against an
-> isolated Hub. Physical checks stay with the bring-up of each part. Does not gate the first
-> supervised watering. See [ROADMAP](../../../ROADMAP.md).
+> **Execution scope, 2026-12-26:** **Software DONE; physical verification open.** After the
+> first USB setup, soil probes, contacts, lights, the pump switch and monitors are set through
+> the Hub; a pump's own range stays one USB step (SAFETY-007). Hub, simulator, ESP32-C3, three
+> ESP32-C6 profiles and RP2350 built (not flashed), the whole flow checked in a browser against
+> an isolated Hub, Hub and dashboard on the bench. The checks only the bench can do are listed
+> in [bring-up](../../hardware/bring-up.md#m13-057-what-is-still-checked-by-hand). Does not gate
+> the first supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M13 · **PRD:** [PRD 132](../../prd/132-owner-added-plants-and-hardware.md)
 (F-132-18 to F-132-27) · **Decision:** [ADR-033](../../adr/033-hardware-setup-through-the-hub.md) ·
@@ -55,10 +56,51 @@ actuators after their safety checks.
 - [x] DFR0845 pinout from DFRobot's V1.0 schematic and the observed bench wiring: T takes the
   board's TX, R feeds its RX
 - [ ] A full bus scan and pin states (not planned: a probe of every address can disturb a bus)
-- [ ] The hardware fields on a real board (next flash of `node-579814`)
+- [x] Simulator and firmware declare SEN0601, SEN0641, INA260 and SH1106 alike; what differs
+  by hardware is documented below
+- [x] Pinout audit of the catalog against Bench Wiring, maker pages and the walkthroughs;
+  contradictions recorded, one list of physical checks with meter criteria
+- [ ] The hardware fields on a real board (next flash of `node-579814`) and every physical
+  check of the [bring-up list](../../hardware/bring-up.md#m13-057-what-is-still-checked-by-hand)
 - [ ] Each wiring guide checked on the bench with the part; pin plans of the boards other than
   the DevKitM-1 confirmed (M13-054, M13-055, ESP32-C6 profiles)
 - [ ] Pump and soil calibration with real parts (M11-008, M10-006 and the cup checks of M11)
+
+## Simulator and firmware
+
+Since the final pass of 2026-12-26 the simulator declares what the firmware declares:
+one SEN0601 `soil-1` at point `soil-1` with moisture, temperature and EC (moisture
+calibrated by default, as after `soil-cal`; `--uncalibrated-soil` for a fresh probe;
+`--legacy-soil-ids` for data made with `soil-0`/`ec-0`), `par-<address>`,
+`power-<address>`, `display-0` for a fitted SH1106, a pump disarmed after a restart
+until a configuration enables it, and Modbus counters in its diagnostics.
+
+What stays different, because the hardware differs:
+
+| Difference | Simulator | ESP32 | RP2350 |
+| --- | --- | --- | --- |
+| Pot scale and `tare` | Simulated | No scale driver | No scale driver |
+| Pump range and compiled pause | None, so a range change is `pump_limit` | Set over USB, 60 s compiled | Set over USB, 60 s compiled |
+| Updates, rollback, diagnostics (`manage`) | Boards with two slots | Two slots | Not offered: one slot |
+| Deep sleep | Battery mode | Battery mode | Always on |
+| Display picture | Declared, not drawn | Drawn | Drawn |
+| I2C probe | The declared parts answer | Acknowledgement on the bus | Not in diagnostics (no `manage`) |
+| Modbus counters | One exchange per probe and cycle, from the simulated outcome | Counted per exchange | Counted, not reported (no `manage`) |
+
+## Pinout audit
+
+Checked on 2026-12-26 against Bench Wiring (`/api/catalog`), the maker pages it cites,
+the board profiles and the permanent walkthroughs. The resource tables match the board
+profiles (UART TX/RX and I2C SDA/SCL in the same order on every board). The catalog now
+uses the printed contact names (SEN0575 `D/T`, `C/R`; SH1106 `SCK`; SEN0454 `V+`; LS03
+`1`, `2`; DFR0457 `control` and its two grounds), names the small parts each part needs
+(pull-downs on pump and switch pins, I2C pull-ups, supplies, fuse, a level interface for
+the SEN0368) and marks each pinout `observed`, `documented`, `unverified` or
+`not_described`. Where sources disagree, the catalog says so and the bring-up list holds
+the check: SEN0454 wire colours and its dry contact, SEN0368 output level and pin tables,
+SH1106 pin order and rating, DFR0845 T/R (resolved on the bench: T takes the board's TX).
+The HUSB238 and the Arducam Mega have no Bench Wiring type; their pinouts are not checked
+here.
 
 ## Verification
 

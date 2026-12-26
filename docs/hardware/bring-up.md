@@ -22,6 +22,74 @@ Console commands are typed in the pre-network serial window
 (`provision unlock` first if the Node is already configured), then
 `provision commit`, which persists and reboots.
 
+## M13-057: what is still checked by hand
+
+The software for hardware setup through the Hub is done
+([M13-057](../issues/M13/057-hardware-setup-through-the-hub.md)). This is the one
+list of what only the bench can show, by board and by part. Each line names
+where its procedure is: a step of a permanent walkthrough, or the part's own
+section below. Nothing here is done yet.
+
+**Meter steps.** The agent reads the P 4390 through the Bench Wiring
+Instruments API ([runbook](peaktech-p4390.md#m13-057-checks-prepared-for-automatic-recording)).
+A step is **inside the range** when every frame of the stable series lies in
+it; it is **outside** when any stable frame leaves it, and then the step's stop
+rule applies. OL, mixed functions, HOLD or released probes give no verdict:
+repeat the step. A recorded series is never a pass by itself: the owner
+confirms the display, and only then the step is marked.
+
+### Board #1, ESP32-C3-DevKitM-1 (`node-579814`)
+
+| Check | How | Expected | Where |
+| --- | --- | --- | --- |
+| New image with `config.hardware` | Status check, backup, flash over USB | Manifest lists `config.hardware` | [firmware README](../../firmware/README.md#flashing-and-monitoring) |
+| A hardware change through the Hub, pump unpowered | Node configuration page: add an SHT45 that is not wired, send | Node restarts once, setup `applied`, the SHT45 configured but not answering | this section |
+| A refusal of the board | Add a full-tank contact | Refused before sending (`board_missing_group`) | this section |
+| Modbus counters | Diagnostics page, "Ask the Node" | `soil-1`: answers rising, checksum and frame errors 0 | this section |
+| I2C probe | The same, OLED wired or not | Lists 0x3C only when the SH1106 is wired | [SH1106](#sh1106-oled-sh1106-owned) |
+| 3V3 rail, V DC, USB on | `m10-dfr0845-sen0601`, "Power on, check 3V3" | 3.2-3.4 V | walkthrough |
+| Isolated 12 V of the DFR0845, V DC | `m10-dfr0845-sen0601`, "Measure the isolated 12 V" | 10.5-14 V, positive, no load | walkthrough |
+
+### ESP32-C6 boards and Pico 2 W, at delivery
+
+| Check | How | Expected | Where |
+| --- | --- | --- | --- |
+| Pin plan | Compare each pin of `crates/board-resources` with the header print; continuity, board unpowered, from header pin to the part's contact | Closed on every planned pair | [ESP32-C6](#esp32-c6-boards-esp32c6firebeetle-esp32c6xiao-esp32c6devkitlipo-ordered), [Pico 2 W](#raspberry-pi-pico-2-wh-rp2350w-ordered) |
+| 3V3 rail, V DC, USB on | Probe 3V3 against GND | 3.2-3.4 V | board section |
+| Pump pin at reset | Scope, as for the DevKitM-1 | Stop pulses or low only | [DFR0523](#dfr0523-pump-dfr0523-owned) |
+
+### Parts
+
+| Part | Check | Meter, power | Expected (inside = pass) | Where |
+| --- | --- | --- | --- | --- |
+| SEN0601 | A/B not swapped, address | none | plausible first reading on `soil-1` | [SEN0601](#sen0601-soil-probe-sen0601-owned-one-verified) |
+| SEN0641 | 9600 baud and own address set on the FIT0737 | none | answers at its address on the shared bus | [SEN0641](#sen0641-par-sen0641-ordered) |
+| SEN0641 | supply at its cable | V DC, on | 10.5-14 V | [SEN0641](#sen0641-par-sen0641-ordered) |
+| SHT45, VEML7700, INA260, HUSB238, SEN0575 | VIN at the module | V DC, on | 3.2-3.4 V | part section |
+| Any I2C part | SDA and SCL idle against GND | V DC, on, bus idle | 3.1-3.4 V; above 3.6 V: pulled to 5 V, disconnect; below 3.0 V: pull-ups missing | part section |
+| SH1106 | pin order read on the PCB, photo | none | matches the drawing (VCC or GND first) | [SH1106](#sh1106-oled-sh1106-owned) |
+| SEN0575 | mode switch | none | on I2C | [SEN0575](#sen0575-rain-gauge-sen0575-planned) |
+| SEN0454 | supply | V DC, on | 7-18 V (11.4-12.6 V from the 12 V adapter) | [SEN0454](#sen0454-leak-detector-sen0454-owned--ordered) |
+| SEN0454 | wire colours, which contact is closed when dry | continuity, as `m11-pump-first-dose` B3a-B3c | the pair named dry is closed dry and open wet | walkthrough |
+| SEN0368 | IO2 in both states, not yet on a GPIO | V DC, on | both at most 3.6 V, low at most 0.4 V, high at least 2.4 V; otherwise a level interface first | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
+| SEN0368 | VIN | V DC, on | 5-12 V | [SEN0368](#sen0368-level-switch-sen0368-ordered) |
+| LS03 | both float positions | continuity, unpowered | closed in one, OL in the other | `m11-pump-first-dose` B2 |
+| DFR0457 | VOUT with control open | V DC, on | below 0.2 V | `m11-pump-first-dose` B5 |
+| DFR0457 | control at 3.3 V switches | with a lamp, from the lamp page | VOUT within 0.5 V of VIN | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
+| DFR0523 | its supply | V DC, on, no load | 5.6-6.0 V, positive | `m11-pump-first-dose` B1 |
+| DFR0523 | back-feed through D, switch off | V DC, on | DFR0523 + below 0.5 V | `m11-pump-first-dose` C2 |
+| DFR0523 | cup calibration through the Hub | none | three runs, spread at most 10 % | calibration page |
+| DFR0845 | `+` at the logic side | V DC, on | 3.2-3.4 V | `m10-dfr0845-sen0601` |
+| COM20 | output, no load | V DC, on | 22.8-25.2 V | [DFR0457](#dfr0457-and-cop20fs-with-com20-dfr0457-cop20fs-com20) |
+| Arducam Mega | pinout against the maker's sheet, test picture | none | a picture on the camera page | camera page |
+
+**Sources that disagree** (kept as they are, resolved only on the part):
+SEN0454 wire colours (DFRobot product page, Mouser 2023-01-11, DFRobot sheet
+2021-08-12 at DigiKey); SEN0368 output level (undocumented) and its two wiki pin
+tables; SH1106 pin order (VCC-first and GND-first modules); DFR0845 T/R, where the
+wiki text reads T as an output but the V1.0 schematic and the bench show T takes
+the board's TX (resolved: T to TX, R to RX).
+
 ## Cross-cutting checks
 
 | Topic | Rule |

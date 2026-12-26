@@ -320,7 +320,7 @@ fn rain_gauge_counts_tips_and_its_faults_are_visible() {
     node.enable_fault(Fault::StaleRain);
     let b = one_batch(&mut node);
     assert!(
-        value(&b, "rain_tips", "rain").is_none() && value(&b, "soil_moisture", "default").is_some()
+        value(&b, "rain_tips", "rain").is_none() && value(&b, "soil_moisture", "soil-1").is_some()
     );
     assert!(!node.pump_running(), "rain moved water");
 }

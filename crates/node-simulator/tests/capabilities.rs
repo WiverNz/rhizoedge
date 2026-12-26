@@ -198,38 +198,39 @@ fn sensor_ids_are_stable_across_a_restart() {
 }
 
 #[test]
-fn an_uncalibrated_sensor_declares_it_and_publishes_matching_quality() {
-    let mut node = Node::new(&settings(&["--sensors", "soil"]));
-    let status = statuses(&node.on_connected().unwrap()).pop().unwrap();
-
-    let uncalibrated: Vec<_> = status
-        .capabilities
-        .sensors
-        .iter()
-        .filter(|s| s.calibrated == Some(false))
-        .flat_map(|s| s.kinds.clone())
-        .collect();
-    assert_eq!(
-        uncalibrated,
-        vec![MeasurementKind::SoilEc],
-        "a cheap conductivity probe is not calibrated, and says so"
-    );
-
-    let batch = batches(&node.tick(10_000)).pop().unwrap();
-    for sample in &batch.samples {
-        let expected = if uncalibrated.contains(&sample.kind) {
-            Quality::Uncalibrated
-        } else {
-            Quality::Ok
-        };
-        assert_eq!(
-            sample.quality,
-            expected,
-            "{:?} declared calibrated={:?} but published {:?}",
-            sample.kind,
-            uncalibrated.contains(&sample.kind),
-            sample.quality
-        );
+fn a_sen0601_publishes_what_the_firmware_publishes() {
+    // Calibrated moisture is `ok` with its calibration; temperature and
+    // conductivity of the probe stay raw, as in `firmware/node-app/src/sensors.rs`.
+    for (args, moisture) in [
+        (&["--sensors", "soil"][..], Quality::Ok),
+        (
+            &["--sensors", "soil", "--uncalibrated-soil"][..],
+            Quality::Uncalibrated,
+        ),
+    ] {
+        let mut node = Node::new(&settings(args));
+        let status = statuses(&node.on_connected().unwrap()).pop().unwrap();
+        let probe = &status.capabilities.sensors[0];
+        assert_eq!(probe.sensor_id.as_str(), "soil-1");
+        assert_eq!(probe.hardware.model.as_deref(), Some("sen0601"));
+        let batch = batches(&node.tick(10_000)).pop().unwrap();
+        for sample in &batch.samples {
+            assert_eq!(sample.point.as_str(), "soil-1");
+            assert_eq!(
+                sample.sensor_id.as_ref().map(|s| s.as_str()),
+                Some("soil-1")
+            );
+            let expected = if sample.kind == MeasurementKind::SoilMoisture {
+                moisture
+            } else {
+                Quality::Uncalibrated
+            };
+            assert_eq!(sample.quality, expected, "{:?}", sample.kind);
+            assert_eq!(
+                sample.calibration_ref.is_some(),
+                sample.kind == MeasurementKind::SoilMoisture && moisture == Quality::Ok
+            );
+        }
     }
 }
 

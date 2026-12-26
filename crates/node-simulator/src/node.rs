@@ -129,6 +129,9 @@ pub struct Node {
     /// The newest configuration refused and why (mqtt-v1 §5.7), until one
     /// is applied. Not persisted, as on the firmware.
     config_rejected: Option<rhizo_mqtt_contract::payload::ConfigRejection>,
+    /// Modbus exchanges of each SEN0601 since this start, as the firmware
+    /// counts them for `node.diagnostics`.
+    soil_bus: std::collections::BTreeMap<String, rhizo_mqtt_contract::payload::BusCounters>,
     /// The settings this Node was started with, so it can restart itself.
     settings: std::sync::Arc<Cli>,
     /// The readings frozen by `stuck-sensor`, captured when it was enabled.
@@ -324,6 +327,7 @@ impl Node {
             board: cli.board.clone(),
             no_manifest: cli.no_manifest,
             config_rejected: None,
+            soil_bus: std::collections::BTreeMap::new(),
             settings: std::sync::Arc::new(cli.clone()),
             stuck_readings: None,
             restart_notice: false,
@@ -592,6 +596,12 @@ impl Node {
             && self.capabilities.set_lights(mask)
         {
             tracing::info!(mask, "light channels switched by configuration");
+        }
+        if let Some(address) = p.par.filter(|a| *a != 0) {
+            self.capabilities.set_par_address(address);
+        }
+        if let Some(address) = p.oled {
+            self.capabilities.set_display(address);
         }
         if let Some(on) = p.pump_switch {
             self.capabilities.set_pump_switch(on);
@@ -1218,6 +1228,35 @@ impl Node {
             self.recent_samples
                 .record(&sample.kind, sample.value, sample.quality, taken_at);
         }
+        // One Modbus exchange per SEN0601 and cycle, counted as the firmware
+        // counts it: an unplugged probe gives no answer, a spoiled reading a
+        // wrong frame.
+        for spec in self
+            .capabilities
+            .sensors()
+            .iter()
+            .filter(|s| matches!(s.group, SensorGroup::Soil | SensorGroup::Soil2))
+        {
+            let moisture = batch.samples.iter().find(|x| {
+                x.sensor_id.as_ref() == Some(&spec.sensor_id)
+                    && x.kind == MeasurementKind::SoilMoisture
+            });
+            let Some(moisture) = moisture else { continue };
+            let c = self
+                .soil_bus
+                .entry(spec.sensor_id.as_str().to_owned())
+                .or_default();
+            let n = if moisture.value.is_some()
+                && moisture.quality != rhizo_mqtt_contract::payload::Quality::Suspect
+            {
+                &mut c.ok
+            } else if unplugged {
+                &mut c.no_answer
+            } else {
+                &mut c.frame
+            };
+            *n = n.saturating_add(1);
+        }
         if self.faults.is_enabled("stuck-sensor") && self.stuck_readings.is_none() {
             // Freeze on the first cycle after the fault is enabled, so the
             // frozen value is a real reading rather than an invented one.
@@ -1371,10 +1410,18 @@ impl Node {
             ),
             (
                 rhizo_mqtt_contract::payload::MeasurementKind::Ppfd,
-                "par-0",
+                "par-10",
                 "ppfd",
             ),
         ] {
+            // The sensor's own id, which follows its Modbus address.
+            let actual = self
+                .capabilities
+                .sensors()
+                .iter()
+                .find(|s| s.kinds.contains(&kind))
+                .map(|s| s.sensor_id.as_str().to_owned());
+            let id = actual.as_deref().unwrap_or(id);
             if let Some(sample) = self.recent_samples.get(&kind)
                 && let Some(rhizo_mqtt_contract::payload::MeasurementValue::Scalar(v)) =
                     sample.value
@@ -2578,12 +2625,14 @@ impl Node {
             .declaration(|_| (true, 0))
             .sensors
             .iter()
-            .filter(|s| !s.healthy || s.errors > 0)
+            .filter(|s| {
+                !s.healthy || s.errors > 0 || self.soil_bus.contains_key(s.sensor_id.as_str())
+            })
             .map(|s| rhizo_mqtt_contract::payload::ComponentHealth {
                 id: s.sensor_id.as_str().to_owned(),
                 healthy: s.healthy,
                 errors: s.errors,
-                bus: None,
+                bus: self.soil_bus.get(s.sensor_id.as_str()).copied(),
             })
             .collect();
         // What answers on the simulated I2C bus: the declared I2C parts, at
@@ -2935,7 +2984,7 @@ mod tests {
         }
         let restarted = connected(&args);
         assert!(ids(&restarted).contains(&"air-0".to_owned()));
-        assert!(!ids(&restarted).contains(&"par-0".to_owned()));
+        assert!(!ids(&restarted).iter().any(|i| i.starts_with("par-")));
     }
 
     #[test]

@@ -72,7 +72,7 @@ fn policy_envelope(version: u32) -> Vec<u8> {
                 "absorption_wait_ms": 900_000,
             },
             "control_measurement": {
-                "kind": "soil_moisture", "point": "default",
+                "kind": "soil_moisture", "point": "soil-1",
                 "trigger_below": 28.0, "resume_above": 34.0,
                 "confirm_duration_ms": 1_800_000, "max_age_ms": 900_000,
             },

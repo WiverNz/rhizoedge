@@ -680,8 +680,9 @@ async fn changes(
     remote: Remote,
 ) -> Result<Vec<Value>, sqlx::Error> {
     let mut out = Vec::new();
-    // The simulator declares one SEN0601 as two sensors, `soil-N` and its EC
-    // channel `ec-N`; the firmware as one. The channel is no part of its own.
+    // A simulator with `--legacy-soil-ids` declares one SEN0601 as two
+    // sensors, `soil-0` and its EC channel `ec-0`; the firmware and today's
+    // simulator as one. The channel is no part of its own.
     // A light channel's output reading `out-light-N` belongs to its channel.
     let companion = |w: &Wanted| {
         (w.model == "sen0601" && w.id.starts_with("ec-")) || w.id.starts_with("out-light-")

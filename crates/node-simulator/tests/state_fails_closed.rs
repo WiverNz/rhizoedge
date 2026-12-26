@@ -112,7 +112,7 @@ fn a_node_with_history() -> PersistentState {
                 }),
                 control_measurement: ControlMeasurement {
                     kind: MeasurementKind::SoilMoisture,
-                    point: MeasurementPoint::parse("default").unwrap(),
+                    point: MeasurementPoint::parse("soil-1").unwrap(),
                     trigger_below: 28.0,
                     resume_above: 34.0,
                     confirm_duration_ms: 1_800_000,

@@ -357,7 +357,7 @@ pub fn WiringGuide(id: String, ctx: Ctx) -> impl IntoView {
             <p class="note">{t("w_power_last")}</p>
             {(!extra.is_empty()).then(|| view! {
                 <h3>{t("w_extra")}</h3>
-                <ul>{extra.iter().map(|e| view! { <li>{opt(&e["name"]).unwrap_or_else(|| text(&e["part"]))}</li> }).collect_view()}</ul>
+                <ul>{extra.iter().map(|e| view! { <li>{opt(&e["name"]).unwrap_or_else(|| coded("xp", e["part"].as_str().unwrap_or("")))}</li> }).collect_view()}</ul>
             })}
             {(!warnings.is_empty()).then(|| view! {
                 <h3>{t("w_warnings")}</h3>
@@ -388,6 +388,13 @@ pub fn WiringGuide(id: String, ctx: Ctx) -> impl IntoView {
                             </tbody></table>
                         })}
                         <p class="muted">{coded("o_how", s["how"].as_str().unwrap_or("usb"))}</p>
+                        {s["pinout"]["status"].as_str().map(|st| view! { <p class="muted">{t("c_pinout")}": "{coded("pin", st)}</p> })}
+                        {s["conflicts"].as_array().filter(|c| !c.is_empty()).map(|list| view! {
+                            <ul class="issues">{list.iter().map(|c| view! { <li><b class="badge bad">{t("c_conflicts")}</b>" "{coded("conf", c["code"].as_str().unwrap_or(""))}</li> }).collect_view()}</ul>
+                        })}
+                        {s["checks"].as_array().filter(|c| !c.is_empty()).map(|list| view! {
+                            <p class="muted">{t("c_checks")}": "{list.iter().filter_map(Value::as_str).map(|c| coded("chk", c)).collect::<Vec<_>>().join(", ")}</p>
+                        })}
                         {(!lines.is_empty()).then(|| view! { <pre class="provision">{lines}</pre> })}
                         {walk.map(|w| view! { <p><a href=w target="_blank" rel="noopener">{t("w_walkthrough")}</a></p> })}
                     </article>
