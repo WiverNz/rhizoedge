@@ -126,6 +126,9 @@ pub struct Node {
     board: String,
     /// Behave like a firmware from before the manifest.
     no_manifest: bool,
+    /// The newest configuration refused and why (mqtt-v1 §5.7), until one
+    /// is applied. Not persisted, as on the firmware.
+    config_rejected: Option<rhizo_mqtt_contract::payload::ConfigRejection>,
     /// The settings this Node was started with, so it can restart itself.
     settings: std::sync::Arc<Cli>,
     /// The readings frozen by `stuck-sensor`, captured when it was enabled.
@@ -314,6 +317,7 @@ impl Node {
             faults: FaultSet::from_flags(&cli.faults),
             board: cli.board.clone(),
             no_manifest: cli.no_manifest,
+            config_rejected: None,
             settings: std::sync::Arc::new(cli.clone()),
             stuck_readings: None,
             restart_notice: false,
@@ -1529,18 +1533,30 @@ impl Node {
             Some(e) => e,
             None => return Vec::new(),
         };
+        let offered = envelope.data.config_version;
+        let newer = self.config.applied_version.is_none_or(|v| offered > v);
+        // The firmware's order: the peripherals against what is provisioned
+        // and against the board, before the version and rate limits.
+        if newer && envelope.data.validate().is_ok() {
+            let why = if self.faults.is_enabled("config-reject") {
+                Some("resources")
+            } else {
+                envelope
+                    .data
+                    .peripherals
+                    .and_then(|p| self.peripherals_refused(p))
+            };
+            if let Some(why) = why {
+                return self.refuse_config(offered, why);
+            }
+        }
         if let Some(why) = self.over_the_limits(&envelope.data) {
-            tracing::warn!(
-                offered = envelope.data.config_version,
-                applied = ?self.config.applied_version,
-                why,
-                "configuration refused; the previous one is retained"
-            );
-            return Vec::new();
+            return self.refuse_config(offered, why);
         }
         match self.config.consider(&envelope.data) {
             ConfigOutcome::Applied { version } => {
                 tracing::info!(config_version = version, "configuration applied");
+                self.config_rejected = None;
                 // The Hub owns the wake cycle from here (M5-019). A
                 // configuration changes what the *next* cycle does; it cannot
                 // wake a sleeping Node or put an awake one to sleep mid-cycle,
@@ -1594,14 +1610,9 @@ impl Node {
             ConfigOutcome::Rejected { error } => {
                 // The previous configuration stays in force and the Node keeps
                 // reporting the version it is actually running, so the Hub sees
-                // drift rather than a silent acceptance.
-                tracing::warn!(
-                    ?error,
-                    offered = envelope.data.config_version,
-                    applied = ?self.config.applied_version,
-                    "configuration rejected; the previous one is retained"
-                );
-                Vec::new()
+                // drift rather than a silent acceptance, and the reason.
+                tracing::warn!(?error, offered, "configuration invalid");
+                self.refuse_config(offered, "invalid")
             }
             ConfigOutcome::IgnoredVersion { offered, applied } => {
                 tracing::debug!(
@@ -1612,6 +1623,117 @@ impl Node {
                 Vec::new()
             }
         }
+    }
+
+    /// Keeps the previous configuration and reports the refusal in the next
+    /// status (mqtt-v1 §5.7).
+    fn refuse_config(&mut self, offered: u32, why: &str) -> Vec<Publication> {
+        tracing::warn!(
+            offered,
+            applied = ?self.config.applied_version,
+            why,
+            "configuration refused; the previous one is retained"
+        );
+        self.config_rejected = Some(rhizo_mqtt_contract::payload::ConfigRejection {
+            config_version: offered,
+            reason: why.to_owned(),
+        });
+        match self.status_publication(NodeStatusValue::Online, None) {
+            Ok(p) => vec![p],
+            Err(e) => {
+                tracing::error!(error = %e, "could not build the status after a refusal");
+                Vec::new()
+            }
+        }
+    }
+
+    /// Whether the board this simulator pretends to be would refuse these
+    /// peripherals: a PAR address used by a soil probe (`peripherals`), or no
+    /// free pins or addresses in the board's own table (`resources`). The
+    /// board `simulator` has no table and refuses nothing for resources.
+    fn peripherals_refused(
+        &self,
+        p: rhizo_mqtt_contract::payload::PeripheralConfig,
+    ) -> Option<&'static str> {
+        use rhizo_board_resources::models::{Use, check};
+        let has = |g: SensorGroup| self.capabilities.sensors().iter().any(|s| s.group == g);
+        let soil: Vec<u8> = [(SensorGroup::Soil, 1u8), (SensorGroup::Soil2, 2)]
+            .into_iter()
+            .filter(|(g, _)| has(*g))
+            .map(|(_, a)| a)
+            .collect();
+        let par = p.par.unwrap_or(u8::from(has(SensorGroup::Par)));
+        if par != 0 && soil.contains(&par) {
+            return Some("peripherals");
+        }
+        let board = rhizo_board_resources::boards::by_id(&self.board)?;
+        let mut uses: Vec<Use<'_>> = Vec::new();
+        let mut add = |id: &'static str,
+                       model: &'static str,
+                       address: Option<u8>,
+                       role: Option<&'static str>| {
+            uses.push(Use {
+                id,
+                model,
+                address,
+                channel: None,
+                role,
+            });
+        };
+        if !soil.is_empty() {
+            add("soil", "sen0601", None, None);
+        }
+        for (g, id, model, role) in [
+            (SensorGroup::Tank, "tank", "ls03", None),
+            (SensorGroup::Leak, "leak", "sen0454", None),
+            (
+                SensorGroup::TankHigh,
+                "tank-high",
+                "sen0368",
+                Some("tank_high"),
+            ),
+            (SensorGroup::Rain, "rain", "sen0575", None),
+        ] {
+            if has(g) {
+                add(id, model, None, role);
+            }
+        }
+        if p.sht45.unwrap_or(has(SensorGroup::Air)) {
+            add("air", "sht45", None, None);
+        }
+        if p.veml7700.unwrap_or(has(SensorGroup::Lux)) {
+            add("lux", "veml7700", None, None);
+        }
+        if par != 0 {
+            add("par", "sen0641", Some(par), None);
+        }
+        if let Some(oled) = p.oled.filter(|a| *a != 0) {
+            add("oled", "sh1106", Some(oled), None);
+        }
+        if self.capabilities.primary_actuator().is_some() {
+            add("pump", "dfr0523", None, None);
+        }
+        let lights = self
+            .capabilities
+            .actuators()
+            .iter()
+            .filter(|a| a.kind == ActuatorKind::GrowLight)
+            .count();
+        let mut uses_all = uses;
+        for (i, id) in ["light-1", "light-2", "light-3", "light-4"]
+            .into_iter()
+            .enumerate()
+            .take(lights)
+        {
+            uses_all.push(Use {
+                id,
+                model: "dfr0457",
+                address: None,
+                channel: u8::try_from(i + 1).ok(),
+                role: None,
+            });
+        }
+        (!check(board.resources, &uses_all, false).found.is_empty()).then_some("resources")
     }
 
     /// Applies a `hub.time`.
@@ -2167,6 +2289,7 @@ impl Node {
                     heap_bytes: None,
                     sleep_limits: (self.board != "pico2w" && !self.no_service_window)
                         .then(hub_limits::sleep_limits),
+                    simulated: true,
                 })
             }),
             // What the firmware of the named board would say. The Pico and the
@@ -2201,6 +2324,7 @@ impl Node {
             memory: None,
             cameras,
             update: self.ota.report(),
+            config_rejected: self.config_rejected.clone(),
         }
     }
 }
@@ -2726,9 +2850,48 @@ mod tests {
 
         // 9 seconds is below the protocol's 10 s minimum.
         let published = node.on_message(&config_topic(), &config_payload("node-01", 8, 9));
-        assert!(published.is_empty(), "a rejection publishes no new status");
+        let status = decode(&published[0]).data;
+        assert_eq!(
+            status.applied_config_version,
+            Some(7),
+            "the old version stays"
+        );
+        let refused = status.config_rejected.unwrap();
+        assert_eq!(
+            (refused.config_version, refused.reason.as_str()),
+            (8, "invalid")
+        );
         assert_eq!(*node.config(), before, "nothing may be half-applied");
         assert_eq!(node.config().applied_version, Some(7));
+        // The next valid one clears the report.
+        let published = node.on_message(&config_topic(), &config_payload("node-01", 9, 60));
+        assert!(decode(&published[0]).data.config_rejected.is_none());
+    }
+
+    /// The simulator refuses what its board's resource table refuses
+    /// (M13-057): the DevKitM-1 has no pins for a camera after two lamps, so
+    /// here the PAR probe on the soil probe's address and a forced fault.
+    #[test]
+    fn a_config_the_board_cannot_take_is_refused_with_its_reason() {
+        let mut node = connected(&["--sensors", "soil", "--board", "devkitm1"]);
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&config_payload("node-01", 9, 60)).unwrap();
+        config["data"]["peripherals"] = serde_json::json!({"par": 1});
+        let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+        let status = decode(&published[0]).data;
+        assert_eq!(status.applied_config_version, None);
+        assert_eq!(status.config_rejected.unwrap().reason, "peripherals");
+        // A display at a valid address fits the DevKitM-1.
+        config["data"]["config_version"] = serde_json::json!(10);
+        config["data"]["peripherals"] = serde_json::json!({"oled": 60, "sht45": true});
+        let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+        assert_eq!(decode(&published[0]).data.applied_config_version, Some(10));
+
+        let mut node = connected(&["--sensors", "soil", "--fault", "config-reject"]);
+        let published = node.on_message(&config_topic(), &config_payload("node-01", 3, 60));
+        let status = decode(&published[0]).data;
+        assert_eq!(status.config_rejected.unwrap().reason, "resources");
+        assert_eq!(status.applied_config_version, None);
     }
 
     #[test]

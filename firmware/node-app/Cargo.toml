@@ -37,6 +37,7 @@ camera = []
 [dependencies]
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
 rhizo-policy = { path = "../../crates/policy", default-features = false }
+rhizo-board-resources = { path = "../../crates/board-resources" }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "1.0.151", default-features = false, features = ["alloc"] }
 embedded-graphics = { version = "=0.8.2", default-features = false }

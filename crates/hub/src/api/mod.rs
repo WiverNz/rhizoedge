@@ -30,6 +30,9 @@ pub mod rain;
 pub mod recommendation;
 pub mod series;
 pub mod server;
+pub mod setup;
+#[cfg(test)]
+mod setup_tests;
 pub mod storage;
 pub mod support;
 pub mod sync;

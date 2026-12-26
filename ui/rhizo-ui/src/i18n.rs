@@ -84,6 +84,13 @@ pub fn coded(prefix: &str, code: &str) -> String {
     .map_or_else(|| crate::measurements::bounded(code), Into::into)
 }
 
+/// The text of a key the Hub names, such as a measurement kind, or the key
+/// itself when this page has none.
+pub fn word(key: &str) -> String {
+    lookup(&CATALOGS[CURRENT.get()], &CATALOGS[0], key)
+        .map_or_else(|| crate::measurements::bounded(key), Into::into)
+}
+
 /// Words for an error code of the Hub that has its own text here.
 pub fn refusal(code: &str, reason: Option<&str>) -> Option<String> {
     let text = |key: &str| lookup(&CATALOGS[CURRENT.get()], &CATALOGS[0], key);

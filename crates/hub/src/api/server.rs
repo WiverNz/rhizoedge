@@ -4,7 +4,7 @@ use super::{
     ApiState, activity, annotations, audit, bindings, cameras, catalog, components, custom,
     firmware, grow_lights, hardware, health, intents, lights, measurement_policies,
     moisture_reference, names, node_config, nodes, offline_policy, overview, photos, plants,
-    presets, profiles, rain, recommendation, series, storage, sync, watering, wiring,
+    presets, profiles, rain, recommendation, series, setup, storage, sync, watering, wiring,
 };
 use axum::{
     Router,
@@ -216,6 +216,62 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/nodes/{id}/components/plan/discard",
             post(components::discard).options(annotations::preflight),
         )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/suggest",
+            post(setup::suggest).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/history",
+            get(setup::history),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/restore",
+            post(setup::restore).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/plan/wiring",
+            get(setup::wiring),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/diagnostics",
+            get(setup::diagnostics),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/{component_id}/calibration",
+            get(setup::calibration),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/{component_id}/calibration/runs",
+            post(setup::add_run)
+                .delete(setup::discard_runs)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/{component_id}/calibration/accept",
+            post(setup::accept).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/components/{component_id}/replaced",
+            post(setup::replaced).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/setup",
+            get(setup::setup_get)
+                .put(setup::setup_put)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/expected",
+            get(setup::expected_list)
+                .post(setup::expected_add)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/expected/{id}",
+            delete(setup::expected_remove).options(annotations::preflight),
+        )
+        .route("/api/v1/hardware/boards", get(setup::boards_list))
+        .route("/api/v1/hardware/boards/{id}", get(setup::board))
         .route(
             "/api/v1/nodes/{id}/components/{component_id}/service",
             put(components::take_out)

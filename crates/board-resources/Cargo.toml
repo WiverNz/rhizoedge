@@ -1,0 +1,17 @@
+[package]
+name = "rhizo-board-resources"
+description = "Board resource tables and the allocator shared by the Node firmware, the simulator and the Hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# `no_std` with `alloc`, like `rhizo-mqtt-contract`: the firmware workspaces use
+# it through `rhizo-node-app` as a path dependency with no features.
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

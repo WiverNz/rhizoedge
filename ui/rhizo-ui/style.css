@@ -698,3 +698,15 @@ label.wide input { min-width: 22em }
 .bars i { flex: 1; background: var(--e-lighting); min-height: 1px; border-radius: 2px 2px 0 0 }
 .arrangement line.sense { stroke: var(--e-lighting); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round }
 .legend-states .key.sense::before { border-top: 2px dotted var(--e-lighting) }
+
+/* Guided setup, wiring guide and diagnostics (M13-057) */
+.stepper { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 12px }
+.stepper li button { border-radius: 99px }
+.stepper li.current button { color: var(--on-strong); background: var(--strong); border-color: var(--strong) }
+.stepper li.done button { color: var(--good) }
+.wizard-form { flex-wrap: wrap }
+.wiring-step { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px }
+.wiring-step h3 small { color: var(--muted); font-weight: 400 }
+table.wiring td:first-child { font-family: ui-monospace, monospace }
+.cards.diag .card { padding: 10px 14px }
+.cards.diag .card p { margin: 4px 0 }

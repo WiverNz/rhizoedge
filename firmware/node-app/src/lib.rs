@@ -165,6 +165,7 @@ pub fn hardware_info(
         flash_bytes,
         heap_bytes,
         sleep_limits: sleep.and_then(hub_limits::reported),
+        simulated: false,
     })
 }
 

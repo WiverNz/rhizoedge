@@ -1328,6 +1328,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rhizo-board-resources"
+version = "0.1.11"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rhizo-build-info"
 version = "0.1.11"
 
@@ -1357,6 +1364,7 @@ name = "rhizo-node-app"
 version = "0.1.11"
 dependencies = [
  "embedded-graphics",
+ "rhizo-board-resources",
  "rhizo-build-info",
  "rhizo-mqtt-contract",
  "rhizo-policy",

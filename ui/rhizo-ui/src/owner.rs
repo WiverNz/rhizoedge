@@ -16,10 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use wasm_bindgen::JsCast;
 
 /// The text of a JSON string, safe to show.
-fn text(v: &Value) -> String {
+pub(crate) fn text(v: &Value) -> String {
     v.as_str().map(bounded).unwrap_or_default()
 }
-fn opt(v: &Value) -> Option<String> {
+pub(crate) fn opt(v: &Value) -> Option<String> {
     v.as_str().filter(|s| !s.is_empty()).map(bounded)
 }
 
@@ -38,18 +38,18 @@ fn picked(e: &leptos::ev::Event) -> Option<web_sys::File> {
 
 /// What one form is doing: whether it waits for the Hub, and what went wrong.
 #[derive(Clone, Copy)]
-struct Busy {
-    busy: RwSignal<bool>,
-    problem: RwSignal<Option<String>>,
+pub(crate) struct Busy {
+    pub(crate) busy: RwSignal<bool>,
+    pub(crate) problem: RwSignal<Option<String>>,
 }
 impl Busy {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             busy: RwSignal::new(false),
             problem: RwSignal::new(None),
         }
     }
-    fn run(
+    pub(crate) fn run(
         self,
         work: impl std::future::Future<Output = Result<Value, String>> + 'static,
         done: impl FnOnce(Value) + 'static,
@@ -70,7 +70,7 @@ impl Busy {
             }
         });
     }
-    fn alert(self) -> impl IntoView {
+    pub(crate) fn alert(self) -> impl IntoView {
         move || {
             self.problem
                 .get()
@@ -80,7 +80,7 @@ impl Busy {
 }
 
 /// A JSON change that owns its path, for work that outlives the caller.
-fn sj(
+pub(crate) fn sj(
     method: Method,
     path: String,
     body: Option<Value>,
@@ -96,16 +96,16 @@ fn up(
     async move { upload(method, &path, file).await }
 }
 
-fn sure(text: &str) -> bool {
+pub(crate) fn sure(text: &str) -> bool {
     window().confirm_with_message(text).unwrap_or(false)
 }
 
-fn go(route: &Route) {
+pub(crate) fn go(route: &Route) {
     let _ = window().location().set_hash(&route.href());
 }
 
 /// Reads a JSON answer once.
-fn fetched(path: impl Into<String>) -> RwSignal<Option<Value>> {
+pub(crate) fn fetched(path: impl Into<String>) -> RwSignal<Option<Value>> {
     let out = RwSignal::new(None);
     let path = path.into();
     spawn_local(async move {
@@ -1719,7 +1719,9 @@ fn how_badge(how: &str) -> impl IntoView + use<> {
 fn issue_text(i: &Value) -> String {
     let d = &i["detail"];
     let mut out = coded("o_issue", i["code"].as_str().unwrap_or("unknown"));
-    let extra: Vec<String> = ["model", "bus", "address", "pin", "with", "max", "supply"]
+    let extra: Vec<String> = [
+        "model", "bus", "address", "pin", "note", "with", "max", "supply", "group", "board",
+    ]
         .iter()
         .filter_map(|k| {
             let v = &d[*k];
@@ -1728,6 +1730,7 @@ fn issue_text(i: &Value) -> String {
                 Value::Number(n) if *k == "address" => {
                     n.as_u64().map(|a| format!("0x{a:02x} ({a})"))
                 }
+                Value::String(s) if *k == "note" => Some(coded("o_note", s)),
                 Value::String(s) => Some(bounded(s)),
                 other => Some(other.to_string()),
             }
@@ -1748,7 +1751,13 @@ fn issue_text(i: &Value) -> String {
 
 /// The Component setup of a Node: wanted, confirmed and there.
 #[component]
-pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
+pub fn NodeConfigPage(
+    id: String,
+    ctx: Ctx,
+    /// Inside the guided setup: no page title and crumbs.
+    #[prop(optional)]
+    embedded: bool,
+) -> impl IntoView {
     let path = format!("/nodes/{}/components/plan", encode(&id));
     let live = Live::<Value>::new(ctx, Signal::derive(move || path.clone()));
     let draft = RwSignal::new(None::<Vec<Value>>);
@@ -1816,6 +1825,31 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
             after,
         )
     };
+    // The Hub fills in addresses, channels and ids from the board's table.
+    let auto = move |_| {
+        let body = json!({"components": rows()});
+        busy.run(
+            sj(Method::POST, format!("{}/suggest", base()), Some(body)),
+            move |v| draft.set(v["components"].as_array().cloned()),
+        );
+    };
+    let history = Live::<Value>::new(
+        ctx,
+        Signal::derive(move || format!("/nodes/{}/components/plan/history", encode(&id.get_value()))),
+    );
+    let restore = move |hid: i64| {
+        if !sure(t("o_restore_note")) {
+            return;
+        }
+        let body = json!({"history_id": hid, "revision": live.data.with_untracked(|p| p.as_ref().map(|p| p["revision"].clone()))});
+        busy.run(
+            sj(Method::POST, format!("{}/restore", base()), Some(body)),
+            move |v| {
+                after(v);
+                history.reload();
+            },
+        );
+    };
     let model_options = move || {
         let mut out: Vec<(String, String)> = catalog.with(|c| {
             c.as_ref()
@@ -1870,6 +1904,11 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
         let list = rows();
         let options = model_options();
         let adv = advanced.get();
+        let placed = live.data.with(|p| {
+            p.as_ref()
+                .and_then(|p| p["placements"].as_array().cloned())
+                .unwrap_or_default()
+        });
         let body = list.into_iter().enumerate().map(|(i, c)| {
             let options = options.clone();
             let field = move |key: &'static str, kind: &'static str| move |e: leptos::ev::Event| {
@@ -1886,6 +1925,26 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
             };
             let model = c["model"].as_str().unwrap_or("").to_owned();
             let known = options.iter().any(|(k, _)| *k == model);
+            let place = placed.iter().find(|p| p["component_id"] == c["id"]).map(|p| {
+                let group = p["group"].as_str().map(|g| coded("o_group", g)).unwrap_or_default();
+                let pins = crate::setup_view::pins_line(p);
+                if pins.is_empty() { group } else { format!("{group}: {pins}") }
+            });
+            let switch = model == "dfr0457";
+            let contact = model == "sen0368";
+            let role_now = c["role"].as_str().unwrap_or("").to_owned();
+            let role_field = move |e: leptos::ev::Event| {
+                let raw = event_target_value(&e);
+                edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
+                    if raw.is_empty() { if let Some(o) = list[i].as_object_mut() { o.remove("role"); } } else { list[i]["role"] = json!(raw); }
+                })));
+            };
+            let channel_field = move |e: leptos::ev::Event| {
+                let raw = event_target_value(&e);
+                edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
+                    match raw.trim().parse::<u8>() { Ok(n) => list[i]["channel"] = json!(n), Err(_) => { if let Some(o) = list[i].as_object_mut() { o.remove("channel"); } } }
+                })));
+            };
             view! {
                 <tr class:off=c["enabled"] == false>
                     <td data-label=t("o_component_id")><input type="text" maxlength="32" value=text(&c["id"]) on:change=field("id", "text")/></td>
@@ -1895,7 +1954,13 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
                             {options.into_iter().map(|(k, name)| { let chosen = k == model; view! { <option value=k selected=chosen>{name}</option> } }).collect_view()}
                         </select>
                     </td>
+                    <td data-label=t("o_group_h")><small>{place.unwrap_or_else(|| "-".into())}</small></td>
                     {adv.then(|| view! {
+                        <td data-label=t("o_channel")>{switch.then(|| view! { <input type="number" min="1" max="4" size="2" value=c["channel"].as_u64().map(|a| a.to_string()).unwrap_or_default() on:change=channel_field/> })}</td>
+                        <td data-label=t("o_role")>{(switch || contact).then(|| {
+                            let choices: &[&str] = if switch { &["", "pump_switch"] } else { &["", "tank_high"] };
+                            view! { <select on:change=role_field>{choices.iter().map(|r| view! { <option value=*r selected=*r == role_now>{if r.is_empty() { if switch { t("o_role_light").to_owned() } else { t("o_role_tank").to_owned() } } else { coded("o_role", r) }}</option> }).collect_view()}</select> }
+                        })}</td>
                         <td data-label=t("o_address")><input type="text" size="5" placeholder="0x44" value=c["address"].as_u64().map(|a| format!("0x{a:02x}")).unwrap_or_default() on:change=field("address", "address")/></td>
                         <td data-label=t("o_pins")><input type="text" size="6" placeholder="4, 5" value=c["pins"].as_array().map(|p| p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")).unwrap_or_default() on:change=field("pins", "pins")/></td>
                         <td data-label=t("o_point")><input type="text" size="8" maxlength="32" value=text(&c["point"]) on:change=field("point", "text")/></td>
@@ -1909,8 +1974,8 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
         let options = model_options();
         view! {
             <table class="list config">
-                <thead><tr><th>{t("o_component_id")}</th><th>{t("h_model")}</th>
-                    {adv.then(|| view! { <th>{t("o_address")}</th><th>{t("o_pins")}</th><th>{t("o_point")}</th> })}
+                <thead><tr><th>{t("o_component_id")}</th><th>{t("h_model")}</th><th>{t("o_group_h")}</th>
+                    {adv.then(|| view! { <th>{t("o_channel")}</th><th>{t("o_role")}</th><th>{t("o_address")}</th><th>{t("o_pins")}</th><th>{t("o_point")}</th> })}
                     <th>{t("o_in_service")}</th><th></th></tr></thead>
                 <tbody>{body}</tbody>
             </table>
@@ -1933,11 +1998,22 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
         };
         let sent = p["sent"]["config_version"]
             .as_i64()
+            .filter(|_| p["status"] == "applying")
             .map(|v| msg!("o_sent_waiting", v));
-        let problem = p["problem"].as_str().map(|c| coded("o_problem", c));
+        let problem = p["problem"].as_str().map(|c| {
+            let mut out = coded("o_problem", c);
+            if let Some(r) = p["rejection"]["reason"].as_str() {
+                out.push_str(&format!(" {}", coded("o_reject", r)));
+            }
+            out
+        });
         let remote = p["remote_peripherals"] == true;
+        let status = p["status"].as_str().unwrap_or("applied").to_owned();
+        let expected = p["expected"] == true;
         Some(view! {
             <section class="panel block config-state">
+                {expected.then(|| view! { <p class="banner info" role="status">{t("o_expected")}</p> })}
+                <p>{t("o_status")}": "{crate::setup_view::plan_badge(&status)}</p>
                 <dl class="facts">
                     <dt>{t("o_desired")}</dt><dd>{msg!("o_revision", p["revision"].as_i64().unwrap_or(0))}{p["desired_at"].as_str().map(|a| format!(" · {}", stamp(ctx, Some(a))))}</dd>
                     <dt>{t("o_applied")}</dt><dd>{applied}</dd>
@@ -2000,13 +2076,40 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
             </section>
         })
     };
+    let past = move || {
+        let h = history.data.get()?;
+        let rows = h["history"].as_array().cloned().unwrap_or_default();
+        Some(view! {
+            <section class="panel block"><h2>{t("o_history")}</h2>
+                {if rows.is_empty() { view! { <p class="muted">{t("o_no_history")}</p> }.into_any() } else { view! {
+                    <table class="list"><thead><tr><th>{t("o_hist_when")}</th><th>{t("o_hist_what")}</th><th>{t("h_components")}</th><th></th></tr></thead><tbody>
+                    {rows.into_iter().take(30).map(|r| {
+                        let hid = r["id"].as_i64().unwrap_or(0);
+                        let ids = r["plan"]["components"].as_array().map(|l| l.iter().map(|c| text(&c["id"])).collect::<Vec<_>>().join(", "));
+                        let can = r["plan"].is_object();
+                        let detail = r["detail"].as_str().map(|d| match r["event"].as_str() { Some("rejected") => coded("o_reject", d), Some("failed") => coded("o_problem", d), _ => bounded(d) });
+                        view! { <tr>
+                            <td>{stamp(ctx, r["at"].as_str())}</td>
+                            <td>{coded("o_hist", r["event"].as_str().unwrap_or(""))}{r["config_version"].as_i64().map(|v| format!(" v{v}"))}{detail.map(|d| view! { <small class="muted">" "{d}</small> })}</td>
+                            <td><small>{ids.unwrap_or_default()}</small></td>
+                            <td>{can.then(|| view! { <button type="button" on:click=move |_| restore(hid) disabled=busy.busy>{t("o_restore")}</button> })}</td>
+                        </tr> }
+                    }).collect_view()}
+                    </tbody></table>
+                }.into_any() }}
+            </section>
+        })
+    };
     let ready = Memo::new(move |_| {
         live.data
             .with(|p| p.as_ref().is_some_and(|p| p["ready"] == true))
     });
     view! {
-        <p class="crumbs"><a href=Route::Nodes.href()>{t("h_nodes")}</a>" / "<a href=move || Route::Node(id.get_value()).href()>{move || id.get_value()}</a>" / "</p>
-        <h2 class="page-title">{t("o_change_config")}
+        {(!embedded).then(|| view! {
+            <p class="crumbs"><a href=Route::Nodes.href()>{t("h_nodes")}</a>" / "<a href=move || Route::Node(id.get_value()).href()>{move || id.get_value()}</a>" / "</p>
+        })}
+        <h2 class="page-title">{(!embedded).then(|| t("o_change_config"))}
+            <a class="details" href=move || Route::Wiring(id.get_value()).href()>{t("o_wiring_open")}</a>
             <label class="check details"><input type="checkbox" prop:checked=advanced on:change=move |e| {
                 let on = event_target_checked(&e);
                 save_setting("advanced", if on { "1" } else { "0" });
@@ -2021,6 +2124,7 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
             <p class="controls">
                 <button type="button" on:click=move |_| save() disabled=move || busy.busy.get() || draft.with(Option::is_none)>{t("o_save_plan")}</button>
                 <button type="button" class="primary" on:click=apply disabled=move || busy.busy.get() || (!ready.get() && draft.with(Option::is_none))>{t("o_send")}</button>
+                <button type="button" on:click=auto disabled=busy.busy title=t("o_auto_note")>{t("o_auto")}</button>
                 <button type="button" on:click=rollback disabled=busy.busy>{t("o_rollback")}</button>
                 <button type="button" on:click=discard disabled=busy.busy>{t("o_discard")}</button>
             </p>
@@ -2029,5 +2133,6 @@ pub fn NodeConfigPage(id: String, ctx: Ctx) -> impl IntoView {
         </section>
         {pending}
         {observed}
+        {past}
     }
 }

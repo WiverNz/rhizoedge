@@ -28,6 +28,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod binding;
+pub mod calibration;
 pub mod clock;
 pub mod detect;
 pub mod dry_duration;

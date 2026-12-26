@@ -69,6 +69,23 @@ pub mod defaults {
 }
 
 impl ConfigOutcome {
+    /// The refusal the next status reports (mqtt-v1 §5.7), if this was one.
+    /// An ignored old version is no refusal: it is a retained replay.
+    #[must_use]
+    pub fn rejection(&self, offered: u32) -> Option<rhizo_mqtt_contract::payload::ConfigRejection> {
+        let reason = match self {
+            Self::Applied { .. } | Self::IgnoredNotNewer { .. } => return None,
+            Self::VersionJump { .. } => "version_jump",
+            Self::TooOften { .. } => "too_often",
+            Self::Rejected(ConfigError::Peripherals) => "peripherals",
+            Self::Rejected(_) => "invalid",
+        };
+        Some(rhizo_mqtt_contract::payload::ConfigRejection {
+            config_version: offered,
+            reason: reason.into(),
+        })
+    }
+
     /// Whether the caller should write the state. A repeated or refused message
     /// must not cost a flash write, and neither must a stop past the limit.
     #[must_use]
@@ -371,10 +388,13 @@ mod tests {
             par: Some(1),
             ..Default::default()
         });
+        let (outcome, rebuild) = apply_with_peripherals(&mut state, &config);
         assert_eq!(
-            apply_with_peripherals(&mut state, &config),
+            (outcome, rebuild),
             (ConfigOutcome::Rejected(ConfigError::Peripherals), false)
         );
+        let refused = outcome.rejection(config.config_version).unwrap();
+        assert_eq!(refused.reason, "peripherals");
         assert_eq!(state.config_version, None);
         config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
             sht45: Some(true),

@@ -30,6 +30,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 rand = { workspace = true }
 rhizo-firmware = { path = "../firmware" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }
+rhizo-board-resources = { path = "../board-resources" }
 rhizo-policy = { path = "../policy" }
 rhizo-telemetry = { path = "../telemetry" }
 rumqttc = { workspace = true }

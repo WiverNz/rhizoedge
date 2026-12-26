@@ -823,15 +823,23 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
     )
 }
 
-async fn refuse_while_watering(db: &rhizo_storage::HubDb, node: &str) -> Result<(), Refusal> {
+/// Whether a watering command of the Node is still open: issued and not yet
+/// settled. Updates and Component setups wait while it is.
+///
+/// # Errors
+/// On a storage failure.
+pub async fn watering_open(db: &rhizo_storage::HubDb, node: &str) -> Result<bool, sqlx::Error> {
     let open: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM commands WHERE node_id=? AND status NOT IN ('completed','rejected','expired','failed','interrupted')",
     )
     .bind(node)
     .fetch_one(db.pool())
-    .await
-    .map_err(storage)?;
-    if open > 0 {
+    .await?;
+    Ok(open > 0)
+}
+
+async fn refuse_while_watering(db: &rhizo_storage::HubDb, node: &str) -> Result<(), Refusal> {
+    if watering_open(db, node).await.map_err(storage)? {
         return Err(refuse(
             409,
             "watering_in_progress",

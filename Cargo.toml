@@ -10,6 +10,7 @@ members = [
     "crates/mqtt-contract",
     "crates/firmware",
     "crates/policy",
+    "crates/board-resources",
     "crates/domain",
     "crates/storage",
     "crates/telemetry",

@@ -53,6 +53,7 @@ rhizo-domain = { path = "../domain" }
 rhizo-firmware = { path = "../firmware" }
 rhizo-cloud-client = { path = "../cloud-client" }
 rhizo-mqtt-contract = { path = "../mqtt-contract" }
+rhizo-board-resources = { path = "../board-resources" }
 rhizo-policy = { path = "../policy" }
 rhizo-storage = { path = "../storage" }
 rhizo-telemetry = { path = "../telemetry" }

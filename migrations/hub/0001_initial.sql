@@ -825,3 +825,60 @@ CREATE TABLE node_roles (
     node_id TEXT PRIMARY KEY,
     experimental INTEGER NOT NULL DEFAULT 0
 );
+-- What happened to the Component setup of a Node, oldest first (M13-057):
+-- saved, sent, applied, rejected, failed, restored, discarded, replaced. A plan
+-- of any row can be restored as the wanted setup; nothing is sent by that.
+CREATE TABLE node_config_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    node_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    event TEXT NOT NULL,
+    revision INTEGER,
+    config_version INTEGER,
+    plan_json TEXT CHECK (plan_json IS NULL OR json_type(plan_json) = 'object'),
+    detail TEXT
+);
+CREATE INDEX idx_node_config_history ON node_config_history(node_id, id);
+-- Where a Node is and what it is for, and Nodes registered by hand before their
+-- first connection (`expected` 1 until a status arrives). Names stay in `nodes`.
+CREATE TABLE node_setup (
+    node_id TEXT PRIMARY KEY,
+    location TEXT,
+    role TEXT CHECK (role IS NULL OR role IN ('watering', 'monitoring', 'lighting', 'camera', 'mixed')),
+    notes TEXT,
+    board TEXT,
+    name TEXT,
+    expected INTEGER NOT NULL DEFAULT 0 CHECK (expected IN (0, 1)),
+    setup_done_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+-- Calibrations of one physical Component (M13-057). `unit` names the piece:
+-- a replacement starts a new unit, and a calibration of another unit is never
+-- used for it. `source` 'simulated' comes from a Node that says it is the
+-- simulator and is never shown as a calibration of real hardware.
+CREATE TABLE component_calibrations (
+    calibration_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    component_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('pump_rate', 'soil_reference')),
+    model TEXT,
+    unit INTEGER NOT NULL DEFAULT 1,
+    source TEXT NOT NULL CHECK (source IN ('real', 'simulated')),
+    state TEXT NOT NULL CHECK (state IN ('draft', 'accepted', 'discarded')),
+    samples_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(samples_json) = 'array'),
+    result_json TEXT CHECK (result_json IS NULL OR json_type(result_json) = 'object'),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_component_calibrations ON component_calibrations(node_id, component_id, created_at);
+-- Which physical piece a Component is: the number goes up at each replacement.
+CREATE TABLE component_units (
+    node_id TEXT NOT NULL,
+    component_id TEXT NOT NULL,
+    unit INTEGER NOT NULL DEFAULT 1,
+    model TEXT,
+    replaced_at INTEGER,
+    note TEXT,
+    PRIMARY KEY (node_id, component_id)
+);

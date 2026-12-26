@@ -635,12 +635,13 @@ alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 
 | Field | Meaning |
 | --- | --- |
-| `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision`, `power_modes`, `flash_bytes`, `heap_bytes` and `sleep_limits` |
+| `hardware` | `manifest_version` (1), compiled `board`, `chip`, and if known `board_revision`, `chip_revision`, `power_modes`, `flash_bytes`, `heap_bytes` and `sleep_limits`. `simulated: true` only from the simulator: nothing it reports was measured, and the Hub keeps its calibrations apart |
 | `firmware` | `update`: `two_slot` or `none`, and `active_slot`. Two slots do not mean that an update client exists. `slots[]` lists each with `size_bytes` and `has_image` |
 | `commands` | Commands the Node accepts, by the last topic part. The Hub MUST refuse any other. Absent means only the commands that existed before this field |
 | `water_usage` | `delivered_24h_ml`, `remaining_ml` and the locally set `pump_rate_ml_per_min` range. Calculated from run time. The Hub MUST NOT use it to allow a dose |
 | `pump_blocks` | Why the Node would refuse a dose now, as codes. Empty means no reason; absent means not reported. Informative: the Hub MUST NOT read an empty list as a permission |
 | `memory` | `min_free_heap_bytes` and `min_free_stack_bytes`, the least since the start |
+| `config_rejected` | `config_version` and `reason` of the newest `node.config` this Node refused (§5.7), until one is applied. Not persisted. Reasons: `invalid`, `peripherals`, `resources`, `version_jump`, `too_often`; an unknown one is shown as text. A report: the Node runs `applied_config_version` either way |
 | `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
 | `actuators[].supply_switch` | Catalog key of a switch in the actuator's supply line that the Node turns on only while it runs, for example `dfr0457` (M11-019). Absent: the supply is always on. A claim of the operator, never a permission; driven by the same MCU, so not an independent stop |
 
@@ -867,7 +868,9 @@ Node behaviour:
 
 1. On receipt, validate. An invalid config MUST be rejected and the previously
    applied config retained; the Node reports the old
-   `applied_config_version` and publishes a `node.status` unchanged.
+   `applied_config_version` and publishes a `node.status` that names the
+   refusal in `config_rejected` (§5.5; fixture `status-config-rejected.json`).
+   A Node from before that field says nothing.
 2. A valid config is persisted to NVS and applied.
 3. `applied_config_version` in the next `node.status` MUST reflect it.
    A Node MUST refuse a version more than 10,000 above the applied one, and settings that
@@ -1870,6 +1873,16 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-26 - hardware setup through the Hub (M13-057, ADR-033).** Additive; no version bump.
+
+*Added:* `config_rejected` and `hardware.simulated` in `node.status` (§5.5). The
+Hub checks a plan against the board's resource table that the firmware checks its
+provisioning with at boot (`crates/board-resources`). The simulator refuses what
+that table refuses with `resources`; the ESP32 and RP2350 images report `invalid`,
+`peripherals`, `version_jump` and `too_often`. *Compatibility:* an
+older Node reports no reason, and the Hub then still shows a setup as not
+confirmed after its timeout; an older Hub ignores both fields.
 
 **2026-12-24 - Node management and firmware updates (ADR-026, M13-025, M13-027).**
 Additive; no version bump.

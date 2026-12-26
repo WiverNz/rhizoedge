@@ -69,6 +69,14 @@ A catalog entry:
 A test compares the file with `ADAPTERS`. The Hub embeds the file when it is
 built. An unknown model key is shown as text and stays monitoring-only.
 
+Since 2026-12-26 an entry may carry `setup`: how it is applied (`node_config`,
+`usb`, `firmware`), its `connections` to board roles, `parameters`, `requires`,
+`via` (a converter), `calibration`, `diagnostics`, `safety`, `logic` and a
+permanent `walkthrough`. The board side comes from `crates/board-resources`,
+the tables the firmware runs ([ADR-033](../adr/033-hardware-setup-through-the-hub.md));
+`GET /hardware/boards` lists them. The API derives one `status` per entry:
+`hardware_verified`, `simulator_tested`, `implemented`, `planned` or `unsupported`.
+
 ## Hardware catalog
 
 **Devices > Hardware catalog** shows every entry of `catalog.json`, and each has its own page.

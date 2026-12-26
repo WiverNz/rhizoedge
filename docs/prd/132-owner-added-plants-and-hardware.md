@@ -1,6 +1,6 @@
 # PRD 132 - Own plants, hardware and Node configuration
 
-**Milestone:** M13 · **Status:** DONE for the prototype 2026-12-23; consent before release in M14-017 · **Depends on:** PRD 131, M12
+**Milestone:** M13 · **Status:** DONE for the prototype 2026-12-23, hardware setup through the Hub 2026-12-26 (M13-057); consent before release in M14-017 · **Depends on:** PRD 131, M12
 
 What the owner adds by hand: plants and species that are not in the catalog,
 photos, the hardware that stands near a Node or plant, own hardware models,
@@ -45,6 +45,16 @@ Issue: [M13-033](../issues/M13/033-own-plants-hardware-and-node-setup.md).
 | F-132-12 | Each change says how it is applied: on the Hub, through the Hub without USB, over USB with the `provision` lines, or only with new firmware | done |
 | F-132-13 | The last confirmed setup is kept, and one action restores it. A Node that refuses a configuration keeps its previous one (mqtt-v1 §5.7), and the plan says so | done |
 | F-132-14 | Taking a sensor out of service (M13-032) keeps its name and bindings, raises no fault and reads as missing for every watering decision | done |
+| F-132-18 | The plan is checked against the board's own resource table, the one the firmware checks at boot ([ADR-033](../adr/033-hardware-setup-through-the-hub.md)): groups, shared units, I2C addresses, limits; strapping, USB and console pins are named | done 2026-12-26 ([M13-057](../issues/M13/057-hardware-setup-through-the-hub.md)) |
+| F-132-19 | An automatic suggestion fills in ids, I2C and Modbus addresses and light channels of new Components; the owner may change them (advanced mode: channel, role, address) | done 2026-12-26 |
+| F-132-20 | A setup is `applied`, `pending`, `applying`, `rejected` with the Node's reason (`config_rejected`) or `failed`; every saved, sent, applied, refused, restored and replaced setup is in a history, and any of them can be wanted again | done 2026-12-26 |
+| F-132-21 | No setup is sent and no part replaced while a watering command of the Node is open | done 2026-12-26 |
+| F-132-22 | A Node can be registered with id, board, name, role and location before it connects; its plan and wiring are prepared, nothing is sent, and registering grants no access | done 2026-12-26 |
+| F-132-23 | A guided setup: board, name and role, hardware, wiring, send and check, plants | done 2026-12-26 |
+| F-132-24 | A wiring guide per setup: board pins with roles, part contacts, converters, supply and warnings from Bench Wiring, console lines, walkthrough links, JSON download; marked as generated and not verified | done 2026-12-26 |
+| F-132-25 | Pump calibration from measured cup runs of `command.calibrate`, with spread and checks against the contract and the Node's range; the rate goes out only with the pump settings | done 2026-12-26 with the simulator |
+| F-132-26 | A calibration belongs to one physical piece: a replacement starts uncalibrated, a pump is switched off, soil references from before are marked stale; simulated calibrations are kept apart | done 2026-12-26 |
+| F-132-27 | Diagnostics of a Node and each Component: state, readings and spread, errors, pump refusals, signal, uptime, memory, versions, events; what is not available is named | done 2026-12-26 |
 
 ## Applying a setup without USB
 
@@ -75,7 +85,8 @@ offers USB lines instead.
   stop rules. A manual dose ignores the control moisture reading, so a control
   sensor out of service blocks automatic watering, and a required leak or tank
   sensor out of service blocks every dose.
-- Addresses and pins are the owner's statement. Nothing reads them back from a
-  Node, and an address is no proof of a model.
+- Addresses are the owner's statement, and an address is no proof of a model.
+  Pins come from the board table (ADR-033); on a board without one they stay
+  the owner's statement. Nothing reads them back from a Node.
 - Sending peripherals switches the pump off until its setup is sent again, as
   for an interval or power change.

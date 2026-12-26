@@ -5,39 +5,14 @@
 
 use rhizo_node_app::resources::{BoardResources, CameraKind, Conflict, Unit, Wanted, allocate};
 
-macro_rules! table {
-    ($m:ident, $path:literal) => {
-        mod $m {
-            include!($path);
-        }
-    };
-}
-table!(devkitm1, "../../esp32-node/src/board/resources/devkitm1.rs");
-table!(
-    firebeetle2_esp32c6,
-    "../../esp32-node/src/board/resources/firebeetle2_esp32c6.rs"
-);
-table!(
-    xiao_esp32c6,
-    "../../esp32-node/src/board/resources/xiao_esp32c6.rs"
-);
-table!(
-    olimex,
-    "../../esp32-node/src/board/resources/olimex_esp32c6_devkit_lipo.rs"
-);
-table!(
-    xiao_esp32s3,
-    "../../esp32-node/src/board/resources/xiao_esp32s3.rs"
-);
-table!(
-    xiao_esp32s3_sense,
-    "../../esp32-node/src/board/resources/xiao_esp32s3_sense.rs"
-);
-table!(
-    firebeetle2_esp32s3,
-    "../../esp32-node/src/board/resources/firebeetle2_esp32s3.rs"
-);
-table!(pico2w, "../../rp2350-node/src/resources.rs");
+use rhizo_node_app::resources::boards::devkitm1;
+use rhizo_node_app::resources::boards::firebeetle2_esp32c6;
+use rhizo_node_app::resources::boards::firebeetle2_esp32s3;
+use rhizo_node_app::resources::boards::olimex_esp32c6_devkit_lipo as olimex;
+use rhizo_node_app::resources::boards::pico2w;
+use rhizo_node_app::resources::boards::xiao_esp32c6;
+use rhizo_node_app::resources::boards::xiao_esp32s3;
+use rhizo_node_app::resources::boards::xiao_esp32s3_sense;
 
 fn boards() -> [(&'static BoardResources, Option<CameraKind>); 8] {
     [
@@ -94,14 +69,18 @@ fn watering() -> Wanted {
 fn indoor(camera: Option<CameraKind>) -> Wanted {
     Wanted {
         lights: vec![1, 2],
-        i2c: vec![("veml7700", 0x10)],
+        i2c: vec![("veml7700".into(), 0x10)],
         camera: camera.or(Some(CameraKind::ArducamMega)),
         ..watering()
     }
 }
 fn outdoor() -> Wanted {
     Wanted {
-        i2c: vec![("sen0575", 0x1D), ("sht45", 0x44), ("veml7700", 0x10)],
+        i2c: vec![
+            ("sen0575".into(), 0x1D),
+            ("sht45".into(), 0x44),
+            ("veml7700".into(), 0x10),
+        ],
         ..watering()
     }
 }
@@ -109,11 +88,11 @@ fn full(camera: Option<CameraKind>) -> Wanted {
     Wanted {
         tank_high: true,
         i2c: vec![
-            ("sen0575", 0x1D),
-            ("sht45", 0x44),
-            ("veml7700", 0x10),
-            ("ina260", 0x40),
-            ("oled", 0x3C),
+            ("sen0575".into(), 0x1D),
+            ("sht45".into(), 0x44),
+            ("veml7700".into(), 0x10),
+            ("ina260".into(), 0x40),
+            ("oled".into(), 0x3C),
         ],
         ..indoor(camera)
     }
@@ -284,4 +263,19 @@ fn the_pump_supply_switch_takes_light_two_and_only_on_the_devkitm1() {
             b.board
         );
     }
+}
+
+/// The shared model table that the Hub and the simulator check plans with
+/// uses the addresses of the drivers.
+#[test]
+fn the_shared_model_table_has_the_driver_addresses() {
+    use rhizo_node_app::resources::models::{Need, spec};
+    let at = |m: &str| match spec(m).unwrap().need {
+        Need::I2c { default, .. } => default,
+        other => panic!("{m}: {other:?}"),
+    };
+    assert_eq!(at("sht45"), rhizo_node_app::env::sht45::ADDRESS);
+    assert_eq!(at("veml7700"), rhizo_node_app::env::veml7700::ADDRESS);
+    assert_eq!(at("husb238"), rhizo_node_app::env::husb238::ADDRESS);
+    assert_eq!(at("sen0575"), rhizo_node_app::rain::sen0575::ADDRESS);
 }

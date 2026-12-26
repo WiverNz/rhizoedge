@@ -481,7 +481,7 @@ jobs:
           # The host crates that firmware/ names by path, build-dependencies
           # included (build-info stamps the version): the same inputs as
           # `check.py`. `scripts/test_check.py` fails if this list falls behind.
-          if grep -qE '^(firmware/|crates/mqtt-contract/|crates/policy/|crates/build-info/|crates/firmware/|[.]github/workflows/ci[.]yml)' /tmp/changed; then
+          if grep -qE '^(firmware/|crates/mqtt-contract/|crates/policy/|crates/board-resources/|crates/build-info/|crates/firmware/|[.]github/workflows/ci[.]yml)' /tmp/changed; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

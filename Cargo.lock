@@ -1604,6 +1604,7 @@ dependencies = [
  "node-simulator",
  "proptest",
  "rand 0.9.5",
+ "rhizo-board-resources",
  "rhizo-build-info",
  "rhizo-firmware",
  "rhizo-mqtt-contract",
@@ -2168,6 +2169,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rhizo-board-resources"
+version = "0.1.11"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "rhizo-build-info"
 version = "0.1.11"
 
@@ -2247,6 +2255,7 @@ dependencies = [
  "node-simulator",
  "prometheus",
  "reqwest",
+ "rhizo-board-resources",
  "rhizo-build-info",
  "rhizo-cloud-client",
  "rhizo-domain",

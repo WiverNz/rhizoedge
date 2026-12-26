@@ -64,6 +64,8 @@ const PING_MS: u64 = 20_000;
 
 /// Everything the loop owns.
 pub struct Node {
+    /// The newest refused configuration and why (mqtt-v1 §5.7); not persisted.
+    pub config_rejected: Option<rhizo_mqtt_contract::payload::ConfigRejection>,
     /// Persisted state.
     pub state: PersistedState,
     /// Durable storage.
@@ -312,6 +314,7 @@ impl Node {
             memory: None,
             cameras: crate::camera::snapshot().map(|(_, s)| alloc::vec![s]),
             update: None,
+            config_rejected: self.config_rejected.clone(),
         }
     }
 
@@ -656,6 +659,9 @@ async fn dispatch(
                 let outcome = config::apply(&mut node.state, &envelope.data);
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     ARMING.applied(&envelope.data);
+                    node.config_rejected = None;
+                } else if let Some(r) = outcome.rejection(envelope.data.config_version) {
+                    node.config_rejected = Some(r);
                 }
                 log::info!("config: {outcome:?}; pump armed: {}", ARMING.is_armed());
                 if outcome.must_store(&node.state) {

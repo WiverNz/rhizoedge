@@ -102,6 +102,7 @@ fn every_valid_fixture_decodes_as_its_concrete_payload_type() {
     decodes::<rhizo_mqtt_contract::payload::ManageCommand>("command-manage-log-level.json");
     decodes::<rhizo_mqtt_contract::payload::NodeDiagnostics>("diagnostics.json");
     decodes::<NodeStatus>("status-updating.json");
+    decodes::<NodeStatus>("status-config-rejected.json");
 }
 
 /// A fixture added to the corpus and not named above fails here.
@@ -118,7 +119,7 @@ fn the_named_list_covers_the_whole_corpus() {
         .collect();
     assert_eq!(
         present.len(),
-        38,
+        39,
         "the corpus has {} fixtures and this test names 38; add the new one to \
          `every_valid_fixture_decodes_as_its_concrete_payload_type`: {present:?}",
         present.len()

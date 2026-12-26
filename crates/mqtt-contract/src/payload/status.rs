@@ -292,6 +292,10 @@ pub struct HardwareInfo {
     /** Limits on sleep that no message can change (M14-016). Absent means there
     are none, and the Hub then does not offer battery operation. */
     pub sleep_limits: Option<SleepLimits>,
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    /** Set only by the simulator: nothing it reports was measured. The Hub
+    keeps its calibrations apart from those of real parts (M13-057). */
+    pub simulated: bool,
 }
 /// What the Node keeps for itself when a message asks it to sleep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -470,6 +474,38 @@ pub struct NodeStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** The newest firmware update or rollback and where it is (§5.17). */
     pub update: Option<Box<crate::payload::UpdateReport>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** The newest configuration this Node refused and why (§5.7). A report:
+    the Node runs `applied_config_version` either way. */
+    pub config_rejected: Option<ConfigRejection>,
+}
+
+/// A configuration the Node refused (mqtt-v1 §5.7). Kept until a newer one is
+/// applied; not persisted, so a restart forgets it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfigRejection {
+    /** The refused `config_version`. */
+    pub config_version: u32,
+    /** A code of [`ConfigRejection::REASONS`]; an unknown one is shown as text. */
+    pub reason: String,
+}
+
+impl ConfigRejection {
+    /// The reasons a Node gives.
+    ///
+    /// - `invalid`: a field out of its range.
+    /// - `peripherals`: the `peripherals` block conflicts with what is
+    ///   provisioned, for example an address used by a soil probe.
+    /// - `resources`: the board has no free pins or units for it.
+    /// - `version_jump`: the version is more than 10,000 above the applied one.
+    /// - `too_often`: settings arrived faster than the Node accepts them.
+    pub const REASONS: [&'static str; 5] = [
+        "invalid",
+        "peripherals",
+        "resources",
+        "version_jump",
+        "too_often",
+    ];
 }
 /// Semantic status validation failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -818,6 +854,7 @@ mod tests {
             memory: None,
             cameras: None,
             update: None,
+            config_rejected: None,
         };
         let value = serde_json::to_string(&s).unwrap();
         assert!(
@@ -864,6 +901,7 @@ mod tests {
             memory: None,
             cameras: None,
             update: None,
+            config_rejected: None,
         };
         assert_eq!(status.validate(), Ok(()));
         assert_eq!(status.announced_sleep_interval_seconds(), Some(900));
@@ -913,6 +951,7 @@ mod tests {
             memory: None,
             cameras: None,
             update: None,
+            config_rejected: None,
         };
         assert!(status.announces_sleep());
         assert_eq!(status.announced_sleep_interval_seconds(), None);

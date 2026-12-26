@@ -45,6 +45,13 @@ pub enum Route {
     Cameras,
     /// Rain gauges (PRD 190).
     Rain,
+    /// Adding a Node, its guided setup, wiring, diagnostics and calibration
+    /// (M13-057).
+    AddNode,
+    NodeSetup(String),
+    Wiring(String),
+    NodeDiagnostics(String),
+    Calibration(String, String),
 }
 
 impl Route {
@@ -81,6 +88,21 @@ impl Route {
             ["hardware", "models", model] if id(model).is_some() => Self::Model(model.into()),
             ["hardware", "nodes", node, "config"] if id(node).is_some() => {
                 Self::NodeConfig(node.into())
+            }
+            ["hardware", "add"] => Self::AddNode,
+            ["hardware", "nodes", node, "setup"] if id(node).is_some() => {
+                Self::NodeSetup(node.into())
+            }
+            ["hardware", "nodes", node, "wiring"] if id(node).is_some() => {
+                Self::Wiring(node.into())
+            }
+            ["hardware", "nodes", node, "diagnostics"] if id(node).is_some() => {
+                Self::NodeDiagnostics(node.into())
+            }
+            ["hardware", "nodes", node, "components", part, "calibration"]
+                if id(node).is_some() && id(part).is_some() =>
+            {
+                Self::Calibration(node.into(), part.into())
             }
             ["hardware", "catalog", entry] if id(entry).is_some() => Self::Hardware(entry.into()),
             ["hardware", "catalog", ..] => Self::Catalog,
@@ -124,6 +146,13 @@ impl Route {
             Self::Species(id) => format!("#/plants/species/{id}"),
             Self::Node(node) => format!("#/hardware/nodes/{node}"),
             Self::Component(node, part) => format!("#/hardware/nodes/{node}/components/{part}"),
+            Self::AddNode => "#/hardware/add".into(),
+            Self::NodeSetup(node) => format!("#/hardware/nodes/{node}/setup"),
+            Self::Wiring(node) => format!("#/hardware/nodes/{node}/wiring"),
+            Self::NodeDiagnostics(node) => format!("#/hardware/nodes/{node}/diagnostics"),
+            Self::Calibration(node, part) => {
+                format!("#/hardware/nodes/{node}/components/{part}/calibration")
+            }
         }
     }
 
@@ -136,7 +165,14 @@ impl Route {
                 return (self.clone(), None);
             }
             Self::Hardware(_) | Self::Model(_) => Self::Catalog,
-            Self::Node(_) | Self::Component(..) | Self::NodeConfig(_) => Self::Nodes,
+            Self::Node(_)
+            | Self::Component(..)
+            | Self::NodeConfig(_)
+            | Self::AddNode
+            | Self::NodeSetup(_)
+            | Self::Wiring(_)
+            | Self::NodeDiagnostics(_)
+            | Self::Calibration(..) => Self::Nodes,
             Self::EquipmentItem(_) => Self::Equipment,
             Self::GrowLight(_) | Self::Cameras => Self::GrowLights,
             Self::Diagram(_) => Self::Diagrams,

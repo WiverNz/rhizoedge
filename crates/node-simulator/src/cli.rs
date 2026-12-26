@@ -396,6 +396,9 @@ pub enum Fault {
     OtaTrialFail,
     /// A new image stops before it confirms; the bootloader returns at once.
     OtaCrash,
+    /// Every new configuration is refused for `resources`, as a board whose
+    /// pins cannot take it would refuse it (M13-057).
+    ConfigReject,
 }
 
 impl Fault {
@@ -439,11 +442,12 @@ impl Fault {
             Self::OtaCorrupt => "ota-corrupt",
             Self::OtaTrialFail => "ota-trial-fail",
             Self::OtaCrash => "ota-crash",
+            Self::ConfigReject => "config-reject",
         }
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 35] = [
+    pub const NAMES: [&'static str; 36] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -479,6 +483,7 @@ impl Fault {
         "ota-corrupt",
         "ota-trial-fail",
         "ota-crash",
+        "config-reject",
     ];
 }
 
@@ -576,6 +581,7 @@ impl FromStr for Fault {
             "ota-corrupt" => Ok(Self::OtaCorrupt),
             "ota-trial-fail" => Ok(Self::OtaTrialFail),
             "ota-crash" => Ok(Self::OtaCrash),
+            "config-reject" => Ok(Self::ConfigReject),
             other => Err(CliError::UnknownFault(other.to_owned())),
         }
     }
@@ -1210,6 +1216,7 @@ mod tests {
             ("ota-corrupt", Fault::OtaCorrupt),
             ("ota-trial-fail", Fault::OtaTrialFail),
             ("ota-crash", Fault::OtaCrash),
+            ("config-reject", Fault::ConfigReject),
         ];
         assert_eq!(
             cases.len(),

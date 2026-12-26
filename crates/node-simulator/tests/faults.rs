@@ -780,6 +780,35 @@ fn an_unplugged_probe_is_absent_in_status_and_null_in_telemetry() {
 }
 
 #[test]
+fn config_reject_keeps_the_previous_configuration_and_says_why() {
+    let mut node = ready(&["--fault", "config-reject"]);
+    let published = node.on_message(
+        &Topic::Config(id()),
+        &envelope(
+            "node.config",
+            serde_json::json!({
+                "config_version": 4, "telemetry_interval_seconds": 60,
+                "pump": {"ml_per_second": 8.2, "enabled": false},
+                "tank": {"min_percent": 10.0},
+                "sensors": {"soil": true, "weight": false, "tank": true, "leak": true},
+            }),
+        ),
+    );
+    let status: Envelope<rhizo_mqtt_contract::payload::NodeStatus> =
+        Envelope::from_json(published[0].payload.as_bytes()).unwrap();
+    assert_eq!(status.data.applied_config_version, None);
+    let refused = status.data.config_rejected.unwrap();
+    assert_eq!(
+        (refused.config_version, refused.reason.as_str()),
+        (4, "resources")
+    );
+    assert!(
+        results(&published).is_empty(),
+        "a refusal never moves the pump"
+    );
+}
+
+#[test]
 fn every_fault_in_the_catalogue_has_a_test_here() {
     // The catalogue and this file must not drift apart: a fault added without
     // a test is a fault nobody has checked does anything.
@@ -820,6 +849,7 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "ota-corrupt",
         "ota-trial-fail",
         "ota-crash",
+        "config-reject",
     ];
     assert_eq!(
         covered.len(),

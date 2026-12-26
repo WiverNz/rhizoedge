@@ -56,6 +56,27 @@ pub(super) fn known(id: &str) -> Option<(&'static str, &'static Value)> {
         .map(|(kind, _, e)| (kind, e))
 }
 
+/// One word for how far an entry is: `hardware_verified`, `simulator_tested`,
+/// `implemented`, `planned` or `unsupported`. Being listed is not a driver.
+pub(super) fn status(entry: &Value) -> &'static str {
+    let has = |s: &str| {
+        entry["support"]
+            .as_array()
+            .is_some_and(|l| l.iter().any(|v| v == s))
+    };
+    if has("hardware_verified") {
+        "hardware_verified"
+    } else if has("simulator_tested") {
+        "simulator_tested"
+    } else if has("implemented") {
+        "implemented"
+    } else if has("planned") {
+        "planned"
+    } else {
+        "unsupported"
+    }
+}
+
 /// Whether a type of Bench Wiring is a Component that a Node can report.
 pub(super) fn reportable(bench_type: &str) -> bool {
     let models = CATALOG["components"].as_array();
@@ -185,7 +206,8 @@ pub async fn list(State(state): State<ApiState>) -> Response {
             let about = entry["bench_type"].as_str().and_then(|t| details.get(t));
             let of = |name: &str| about.map_or(Value::Null, |d| d[name].clone());
             json!({
-                "id": id, "kind": key, "entry": entry,
+                "id": id, "kind": key, "entry": entry, "status": status(entry),
+                "resources": (key == "board").then(|| rhizo_board_resources::boards::by_id(id).is_some()),
                 "description": of("description"), "summary": of("summary"),
                 "interfaces": of("interfaces"), "supply": of("supply"),
                 "configured": count(&uses, "configured"), "detected": count(&uses, "detected"),
@@ -237,7 +259,11 @@ pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Respo
         })
         .collect();
     Json(json!({
-        "id": id, "kind": key, "entry": entry, "details": details, "partners": partners,
+        "id": id, "kind": key, "entry": entry, "status": status(entry),
+        "remote": rhizo_board_resources::models::spec(id).map(|s| s.remote),
+        "max_per_node": rhizo_board_resources::models::spec(id).and_then(|s| s.max_per_node),
+        "resources": (key == "board").then(|| rhizo_board_resources::boards::by_id(id).is_some()),
+        "details": details, "partners": partners,
         "uses": uses(&nodes, &drawings, key, id, entry),
         "as_of": timestamp(state.clock.now().timestamp_millis()),
     }))

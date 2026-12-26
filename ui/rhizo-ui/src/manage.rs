@@ -264,6 +264,15 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::GrowLight(id) => view! { <crate::grow_view::GrowLightPage id ctx/> }.into_any(),
         Route::Cameras => view! { <crate::grow_view::Cameras ctx/> }.into_any(),
         Route::Rain => view! { <crate::rain_view::RainGauges ctx/> }.into_any(),
+        Route::AddNode => view! { <crate::setup_view::AddNode ctx/> }.into_any(),
+        Route::NodeSetup(id) => view! { <crate::setup_view::NodeSetup id ctx/> }.into_any(),
+        Route::Wiring(id) => view! { <crate::setup_view::WiringPage id ctx/> }.into_any(),
+        Route::NodeDiagnostics(id) => {
+            view! { <crate::setup_view::Diagnostics id ctx/> }.into_any()
+        }
+        Route::Calibration(node, id) => {
+            view! { <crate::setup_view::Calibration node id ctx/> }.into_any()
+        }
         Route::Hub | Route::Telemetry => view! { <HubView filter ctx/> }.into_any(),
     }
 }
@@ -452,7 +461,7 @@ fn Nodes(filter: RwSignal<Filter>, ctx: Ctx) -> impl IntoView {
         }
     };
     view! {
-        <h2 class="page-title">{t("h_nodes")}</h2>
+        <h2 class="page-title">{t("h_nodes")}" "<a class="button details" href=Route::AddNode.href()>{t("n_add")}</a></h2>
         <form class="filters" role="search" on:submit=|e| e.prevent_default()>
             <input type="search" aria-label=t("h_search") placeholder=t("h_search")
                 prop:value=move || filter.with(|f| f.text.clone()) on:input=change(|f, v| f.text = v)/>
@@ -816,6 +825,8 @@ fn NodeView(id: String, ctx: Ctx) -> impl IntoView {
         <Show when=move || known.get()>
             <section class="panel block components"><h2>{t("h_components")}
                 <a class="button details" href=move || Route::NodeConfig(id.get_value()).href()>{t("o_change_config")}</a>
+                <a class="button details" href=move || Route::NodeSetup(id.get_value()).href()>{t("s_open")}</a>
+                <a class="button details" href=move || Route::NodeDiagnostics(id.get_value()).href()>{t("dg_open")}</a>
                 <a class="button details" href=Route::EquipmentItem("new".into()).href()
                     on:click=move |_| crate::owner::prefill(json!({"node_id": id.get_value()}))>{t("o_add_equipment")}</a>
             </h2>{components}</section>
@@ -1249,14 +1260,20 @@ fn PumpControl(
 /// Rate and limits of the pump. Sending them is what enables it, and the Hub
 /// refuses that for a Node whose pump is not released (M11-001).
 #[component]
-fn PumpSettings(node: String, live: Live<NodeInfo>) -> impl IntoView {
+pub fn PumpSettings(
+    node: String,
+    live: Live<NodeInfo>,
+    /// A rate to start from, such as an accepted calibration.
+    #[prop(optional)]
+    rate: Option<f64>,
+) -> impl IntoView {
     let fields = [
         (
             "h_ml_s",
             "0.05",
             "1.5",
             "0.01",
-            RwSignal::new("1".to_owned()),
+            RwSignal::new(rate.map_or_else(|| "1".to_owned(), |r| format!("{r:.2}"))),
         ),
         ("h_run_limit", "1", "20", "1", RwSignal::new("5".to_owned())),
         ("h_pause", "0", "86400", "1", RwSignal::new("60".to_owned())),

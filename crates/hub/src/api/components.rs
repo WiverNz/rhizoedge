@@ -25,6 +25,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use rhizo_board_resources::{Unit, boards, models};
 use rhizo_mqtt_contract::payload::{PERIPHERALS_FEATURE, PeripheralConfig};
 use rhizo_storage::HubDb;
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,13 @@ pub struct Wanted {
     pub pins: Vec<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<String>,
+    /// The light channel of a DFR0457, 1-based.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<u8>,
+    /// `pump_switch` for a DFR0457 in the pump supply, `tank_high` for a
+    /// full-tank contact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
     #[serde(default = "yes")]
     pub enabled: bool,
 }
@@ -113,30 +121,123 @@ async fn model(db: &HubDb, id: &str) -> Result<Model, sqlx::Error> {
     })
 }
 
-/// The I2C addresses a model may have, and the one it has when none is given.
-fn i2c_addresses(model: &str) -> Option<(&'static [u16], u16)> {
-    match model {
-        "sht45" => Some((&[0x44], 0x44)),
-        "veml7700" => Some((&[0x10], 0x10)),
-        "sh1106" => Some((&[0x3C, 0x3D], 0x3C)),
-        "ina260" => Some((
-            &[
-                0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D,
-                0x4E, 0x4F,
-            ],
-            0x40,
-        )),
+/// The built-in model a model stands for: itself, or the driver an own model
+/// links to.
+pub(super) async fn model_key(db: &HubDb, id: &str) -> Result<String, sqlx::Error> {
+    Ok(model(db, id).await?.key)
+}
+
+/// The wanted plan of a Node: stored, or what is there now.
+pub(super) async fn desired(
+    state: &ApiState,
+    node_id: &str,
+    node: &Value,
+) -> Result<Plan, sqlx::Error> {
+    Ok(stored(&state.db, node_id)
+        .await?
+        .map_or_else(|| observed_plan(node), |s| s.desired))
+}
+
+/// The I2C addresses a model may have, and the one it has when none is given,
+/// from the table the firmware and the simulator share.
+fn i2c_addresses(model: &str) -> Option<(&'static [u8], u8)> {
+    match models::spec(model)?.need {
+        models::Need::I2c { allowed, default } => Some((allowed, default)),
         _ => None,
     }
 }
 
 /// How many of a model one Node can have.
 fn limit(model: &str) -> Option<usize> {
-    match model {
-        "sht45" | "veml7700" | "sh1106" | "dfr0523" | "sen0641" => Some(1),
-        "ina260" | "dfr0457" => Some(4),
-        _ => None,
+    models::spec(model)?.max_per_node.map(usize::from)
+}
+
+/// The board table a Node runs, by the board it reports.
+pub(super) fn board_table(node: &Value) -> Option<&'static boards::Board> {
+    node["board"]["id"].as_str().and_then(boards::by_id)
+}
+
+/// The shared check of a plan against a board, as the Node checks it at boot.
+pub(super) fn resource_check(
+    board: &boards::Board,
+    plan: &Plan,
+    keys: &[(String, String)],
+    fill: bool,
+) -> models::Checked {
+    fn key<'a>(keys: &'a [(String, String)], w: &'a Wanted) -> &'a str {
+        keys.iter()
+            .find(|(id, _)| *id == w.id)
+            .map_or(w.model.as_str(), |(_, k)| k.as_str())
     }
+    let uses: Vec<models::Use<'_>> = plan
+        .components
+        .iter()
+        .filter(|w| models::spec(key(keys, w)).is_some())
+        .map(|w| models::Use {
+            id: &w.id,
+            model: key(keys, w),
+            address: w.address.and_then(|a| u8::try_from(a).ok()),
+            channel: w.channel,
+            role: w.role.as_deref(),
+        })
+        .collect();
+    models::check(board.resources, &uses, fill)
+}
+
+/// Where each wanted Component goes on the board: its group, pins and the
+/// address it ends up with. Empty without a board table.
+pub(super) async fn placements(
+    db: &HubDb,
+    plan: &Plan,
+    node: &Value,
+) -> Result<Vec<Value>, sqlx::Error> {
+    let Some(table) = board_table(node) else {
+        return Ok(Vec::new());
+    };
+    let mut keys = Vec::new();
+    for w in &plan.components {
+        keys.push((w.id.clone(), model(db, &w.model).await?.key));
+    }
+    let checked = resource_check(table, plan, &keys, false);
+    Ok(checked
+        .placements
+        .iter()
+        .map(|p| {
+            json!({
+                "component_id": p.id, "group": p.group, "address": p.address, "channel": p.channel,
+                "pins": p.group.map(|g| group_pins(table, g)).unwrap_or_default(),
+            })
+        })
+        .collect())
+}
+
+/// The pins a placed Component gets, with what each does and what to know.
+pub(super) fn group_pins(board: &boards::Board, group: &str) -> Vec<Value> {
+    let Some(g) = board
+        .resources
+        .always
+        .iter()
+        .chain(board.resources.optional)
+        .find(|g| g.name == group)
+    else {
+        return Vec::new();
+    };
+    let roles = boards::roles(group);
+    g.units
+        .iter()
+        .filter_map(|u| match u {
+            Unit::Pin(p) => Some(*p),
+            _ => None,
+        })
+        .enumerate()
+        .map(|(i, pin)| {
+            let notes: Vec<&str> = rhizo_board_resources::pins::notes(board.chip, pin)
+                .into_iter()
+                .map(rhizo_board_resources::pins::PinNote::code)
+                .collect();
+            json!({"pin": pin, "role": roles.get(i), "notes": notes})
+        })
+        .collect()
 }
 
 fn issue(severity: &str, code: &str, component: Option<&str>, detail: Value) -> Value {
@@ -152,6 +253,11 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
     if board.is_none() {
         issues.push(issue("warning", "board_unknown", None, Value::Null));
     }
+    let table = board_table(node);
+    if board.is_some() && table.is_none() {
+        issues.push(issue("info", "resources_unknown", None, Value::Null));
+    }
+    let mut keys: Vec<(String, String)> = Vec::new();
     let mut ids = Vec::new();
     let mut pins: BTreeMap<u8, &str> = BTreeMap::new();
     let mut i2c: BTreeMap<u16, &str> = BTreeMap::new();
@@ -198,7 +304,7 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
             ));
         }
         *counts.entry(m.key.clone()).or_default() += 1;
-        if let Some(max) = limit(&m.key)
+        if let Some(max) = limit(&m.key).filter(|_| table.is_none())
             && counts.get(m.key.as_str()).copied().unwrap_or(0) == max + 1
         {
             issues.push(issue(
@@ -208,7 +314,17 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
                 json!({"model": m.key, "max": max}),
             ));
         }
-        for p in &w.pins {
+        if table.is_some() {
+            // The image fixes the pins; the shared check below places it.
+        } else if !w.pins.is_empty() {
+            issues.push(issue(
+                "info",
+                "pins_stated",
+                Some(id),
+                json!({"pins": w.pins}),
+            ));
+        }
+        for p in w.pins.iter().filter(|_| table.is_none()) {
             if *p > 48 {
                 issues.push(issue("error", "pin_range", Some(id), json!({"pin": p})));
             } else if let Some(other) = pins.insert(*p, id) {
@@ -220,11 +336,12 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
                 ));
             }
         }
+        keys.push((w.id.clone(), m.key.clone()));
         match m.bus.as_deref() {
-            Some("i2c") => {
+            Some("i2c") if table.is_none() => {
                 if let Some((allowed, default)) = i2c_addresses(&m.key) {
-                    let at = w.address.unwrap_or(default);
-                    if !allowed.contains(&at) {
+                    let at = w.address.unwrap_or(u16::from(default));
+                    if !u8::try_from(at).is_ok_and(|a| allowed.contains(&a)) {
                         issues.push(issue(
                             "error",
                             "address_range",
@@ -270,6 +387,69 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
                 "actuator_usb",
                 Some(id),
                 json!({"model": m.key}),
+            ));
+        }
+    }
+    // The board's own table, as the Node checks its provisioning at boot.
+    if let Some(table) = table {
+        let enabled = Plan {
+            components: plan
+                .components
+                .iter()
+                .filter(|w| w.enabled)
+                .cloned()
+                .collect(),
+        };
+        let checked = resource_check(table, &enabled, &keys, false);
+        for f in &checked.found {
+            let (code, id, detail) = match f {
+                models::Found::UnknownModel { id } => ("resources_unknown", id, Value::Null),
+                models::Found::Missing { id, group } => {
+                    ("board_missing_group", id, json!({"group": group}))
+                }
+                models::Found::Shared { id, with } => {
+                    ("resource_conflict", id, json!({"with": with}))
+                }
+                models::Found::Address { id, with, address } => (
+                    "i2c_conflict",
+                    id,
+                    json!({"address": address, "with": with}),
+                ),
+                models::Found::AddressRange { id, address } => {
+                    ("address_range", id, json!({"address": address}))
+                }
+                models::Found::Limit { id, model, max } => {
+                    ("interface_limit", id, json!({"model": model, "max": max}))
+                }
+            };
+            let severity = if code == "resources_unknown" {
+                "info"
+            } else {
+                "error"
+            };
+            issues.push(issue(severity, code, Some(id), detail));
+        }
+        for p in &checked.placements {
+            let Some(group) = p.group else { continue };
+            for pin in group_pins(table, group) {
+                for note in pin["notes"].as_array().into_iter().flatten() {
+                    if note != "flash" {
+                        issues.push(issue(
+                            "info",
+                            "pin_note",
+                            Some(&p.id),
+                            json!({"pin": pin["pin"], "note": note}),
+                        ));
+                    }
+                }
+            }
+        }
+        if !table.pins_verified {
+            issues.push(issue(
+                "info",
+                "pins_unverified",
+                None,
+                json!({"board": table.id}),
             ));
         }
     }
@@ -337,6 +517,8 @@ fn observed_plan(node: &Value) -> Plan {
                 address: None,
                 pins: Vec::new(),
                 point: c["point"].as_str().map(str::to_owned),
+                channel: None,
+                role: None,
                 enabled: c["in_service"] != false,
             })
             .collect(),
@@ -432,7 +614,11 @@ async fn changes(
             (Some(w), Some(seen)) => {
                 let before = applied.components.iter().find(|a| a.id == w.id);
                 if before.is_some_and(|b| {
-                    b.address != w.address || b.pins != w.pins || b.point != w.point
+                    b.address != w.address
+                        || b.pins != w.pins
+                        || b.point != w.point
+                        || b.channel != w.channel
+                        || b.role != w.role
                 }) {
                     ("change_settings", w)
                 } else if w.enabled != seen.enabled {
@@ -518,6 +704,76 @@ fn peripherals(plan: &Plan) -> PeripheralConfig {
     }
 }
 
+/// Writes one row of the setup history, keeping the newest 200 per Node.
+#[allow(clippy::too_many_arguments)] // one column each
+pub(super) async fn record(
+    db: &HubDb,
+    node: &str,
+    at: i64,
+    event: &str,
+    revision: Option<i64>,
+    version: Option<i64>,
+    plan: Option<&Plan>,
+    detail: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version,plan_json,detail) VALUES(?,?,?,?,?,?,?)")
+        .bind(node)
+        .bind(at)
+        .bind(event)
+        .bind(revision)
+        .bind(version)
+        .bind(plan.map(text))
+        .bind(detail)
+        .execute(db.pool())
+        .await?;
+    sqlx::query("DELETE FROM node_config_history WHERE node_id=?1 AND id NOT IN (SELECT id FROM node_config_history WHERE node_id=?1 ORDER BY id DESC LIMIT 200)")
+        .bind(node)
+        .execute(db.pool())
+        .await?;
+    Ok(())
+}
+
+/// A Node the Hub knows, or one registered by hand that has not connected
+/// yet: then only its board is known and nothing can be sent.
+pub(super) async fn node_or_expected(
+    state: &ApiState,
+    id: &str,
+) -> Result<Option<Value>, sqlx::Error> {
+    if let Some(n) = hardware::one(state, id).await? {
+        return Ok(Some(n));
+    }
+    let row: Option<(Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT board, name FROM node_setup WHERE node_id=? AND expected=1")
+            .bind(id)
+            .fetch_optional(state.db.pool())
+            .await?;
+    Ok(row.map(|(board, name)| {
+        let entry = board
+            .as_deref()
+            .and_then(|b| catalog::entry("board", Some(b)));
+        json!({
+            "node_id": id, "name": name, "state": "expected", "expected": true,
+            "board": board.map(|b| json!({"id": b, "name": entry.map(|e| &e["name"])})),
+            "components": [], "commands": null, "config": {"applied_version": null},
+        })
+    }))
+}
+
+/// Where the setup stands, for people: `applied`, `pending` (changes not
+/// sent), `applying` (sent, not confirmed), `rejected` (the Node said no)
+/// or `failed` (no confirmation in time, or the Node kept the old one).
+fn plan_status(s: Option<&Stored>, changes: &[Value]) -> &'static str {
+    match s {
+        Some(s) if s.sent_version.is_some() => match s.problem.as_deref() {
+            Some("rejected") => "rejected",
+            Some(_) => "failed",
+            None => "applying",
+        },
+        _ if changes.iter().any(|c| c["how"] != "hub") => "pending",
+        _ => "applied",
+    }
+}
+
 struct Stored {
     revision: i64,
     desired: Plan,
@@ -571,6 +827,7 @@ async fn reconcile(
     };
     let applied = node["config"]["applied_version"].as_i64().unwrap_or(0);
     let now = state.clock.now().timestamp_millis();
+    let refused = &node["config"]["rejected"];
     if applied >= version {
         // Confirmed: what was sent is applied, and what was applied before is
         // kept to go back to.
@@ -580,6 +837,34 @@ async fn reconcile(
         s.sent_version = None;
         s.sent_at = None;
         s.problem = None;
+        record(
+            &state.db,
+            node_id,
+            now,
+            "applied",
+            Some(s.revision),
+            Some(version),
+            s.applied.as_ref(),
+            None,
+        )
+        .await?;
+    } else if refused["config_version"].as_i64() == Some(version) {
+        // The Node said why it kept what it had (mqtt-v1 §5.7).
+        if s.problem.as_deref() == Some("rejected") {
+            return Ok(());
+        }
+        s.problem = Some("rejected".into());
+        record(
+            &state.db,
+            node_id,
+            now,
+            "rejected",
+            Some(s.revision),
+            Some(version),
+            s.sent.as_ref(),
+            refused["reason"].as_str(),
+        )
+        .await?;
     } else {
         let reported = node["reported_at"]
             .as_str()
@@ -598,6 +883,19 @@ async fn reconcile(
             return Ok(());
         }
         s.problem = problem.map(str::to_owned);
+        if let Some(p) = problem {
+            record(
+                &state.db,
+                node_id,
+                now,
+                "failed",
+                Some(s.revision),
+                Some(version),
+                s.sent.as_ref(),
+                Some(p),
+            )
+            .await?;
+        }
     }
     sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,applied_json=?,applied_at=?,previous_json=?,problem=? WHERE node_id=?")
         .bind(s.sent_version)
@@ -620,7 +918,7 @@ fn remote(node: &Value) -> bool {
 }
 
 async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Error> {
-    let Some(node) = hardware::one(state, node_id).await? else {
+    let Some(node) = node_or_expected(state, node_id).await? else {
         return Ok(None);
     };
     let there = observed_plan(&node);
@@ -645,7 +943,18 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
     let board = node["board"]["id"]
         .as_str()
         .and_then(|b| catalog::entry("board", Some(b)));
+    let status = plan_status(s.as_ref(), &changes);
+    let rejection = (status == "rejected").then(|| node["config"]["rejected"].clone());
+    let placements = placements(&state.db, &desired, &node).await?;
+    let table = board_table(&node);
     Ok(Some(json!({
+        "status": status,
+        "rejection": rejection,
+        "expected": node["expected"] == true,
+        "placements": placements,
+        "board_resources": table.map(|t| json!({
+            "board": t.id, "chip": t.chip.as_str(), "pins_verified": t.pins_verified,
+        })),
         "node_id": node_id,
         "board": {"id": node["board"]["id"], "name": node["board"]["name"], "buses": board.map(|b| &b["buses"])},
         "remote_peripherals": remote,
@@ -731,11 +1040,13 @@ pub struct PutPlan {
     revision: Option<i64>,
 }
 
-async fn save(
+pub(super) async fn save(
     state: &ApiState,
     node_id: &str,
     plan: &Plan,
     revision: Option<i64>,
+    event: &str,
+    detail: Option<&str>,
 ) -> Result<Result<(), Response>, sqlx::Error> {
     let current = stored(&state.db, node_id).await?;
     let now_rev = current.as_ref().map_or(0, |s| s.revision);
@@ -758,6 +1069,17 @@ async fn save(
     .bind(now)
     .execute(state.db.pool())
     .await?;
+    record(
+        &state.db,
+        node_id,
+        now,
+        event,
+        Some(now_rev + 1),
+        None,
+        Some(plan),
+        detail,
+    )
+    .await?;
     Ok(Ok(()))
 }
 
@@ -773,12 +1095,12 @@ pub async fn put(
     if let Err(r) = shape(&plan) {
         return *r;
     }
-    match hardware::one(&state, &id).await {
+    match node_or_expected(&state, &id).await {
         Ok(Some(_)) => {}
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     }
-    match save(&state, &id, &plan, body.revision).await {
+    match save(&state, &id, &plan, body.revision, "saved", None).await {
         Ok(Ok(())) => get(State(state), Path(id)).await,
         Ok(Err(r)) => r,
         Err(_) => storage_error(),
@@ -835,7 +1157,17 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
         stored(&state.db, node_id).await,
     ) {
         (Ok(Some(n)), Ok(s)) => (n, s),
-        (Ok(None), _) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
+        (Ok(None), _) => {
+            return match node_or_expected(state, node_id).await {
+                Ok(Some(_)) => error(
+                    StatusCode::CONFLICT,
+                    "node_not_connected",
+                    "the Node has not connected yet; the plan is kept for it",
+                ),
+                Ok(None) => error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
+                Err(_) => storage_error(),
+            };
+        }
         _ => return storage_error(),
     };
     let there = observed_plan(&node);
@@ -854,7 +1186,24 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
             json!({"issues": issues}),
         );
     }
-    if s.is_none() && save(state, node_id, &desired, None).await.is_err() {
+    // Nothing is changed while a dose of this Node is open: a configuration
+    // switches the pump off and may restart the Node (M13-057).
+    match crate::firmware::watering_open(&state.db, node_id).await {
+        Ok(false) => {}
+        Ok(true) => {
+            return error(
+                StatusCode::CONFLICT,
+                "watering_in_progress",
+                "a watering command of this Node is open; nothing was sent",
+            );
+        }
+        Err(_) => return storage_error(),
+    }
+    if s.is_none()
+        && save(state, node_id, &desired, None, "saved", None)
+            .await
+            .is_err()
+    {
         return storage_error();
     }
     if apply_service(state, node_id, &node, &desired, &there)
@@ -890,7 +1239,21 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
                     .bind(node_id)
                     .execute(state.db.pool())
                     .await;
-                if done.is_err() {
+                let revision = s.as_ref().map(|s| s.revision);
+                if done.is_err()
+                    || record(
+                        &state.db,
+                        node_id,
+                        now,
+                        "sent",
+                        revision,
+                        Some(i64::from(version)),
+                        Some(&reached),
+                        None,
+                    )
+                    .await
+                    .is_err()
+                {
                     return storage_error();
                 }
             }
@@ -936,7 +1299,10 @@ pub async fn rollback(State(state): State<ApiState>, Path(id): Path<String>) -> 
         .as_ref()
         .and_then(|s| s.applied.clone().or_else(|| s.previous.clone()))
         .unwrap_or_else(|| observed_plan(&node));
-    if save(&state, &id, &target, None).await.is_err() {
+    if save(&state, &id, &target, None, "rollback", None)
+        .await
+        .is_err()
+    {
         return storage_error();
     }
     send(&state, &id).await
@@ -949,7 +1315,7 @@ pub async fn discard(State(state): State<ApiState>, Path(id): Path<String>) -> R
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     };
-    match save(&state, &id, &observed_plan(&node), None).await {
+    match save(&state, &id, &observed_plan(&node), None, "discarded", None).await {
         Ok(Ok(())) => get(State(state), Path(id)).await,
         Ok(Err(r)) => r,
         Err(_) => storage_error(),
@@ -1055,6 +1421,8 @@ mod tests {
             address: None,
             pins: Vec::new(),
             point: None,
+            channel: None,
+            role: None,
             enabled: true,
         }
     }

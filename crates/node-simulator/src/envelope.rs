@@ -223,6 +223,7 @@ mod tests {
             memory: None,
             cameras: None,
             update: None,
+            config_rejected: None,
         }
     }
 

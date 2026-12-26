@@ -339,6 +339,7 @@ async fn main(spawner: Spawner) {
     }
 
     let mut node = node::Node {
+        config_rejected: None,
         state,
         nvs,
         pump: board.pump,

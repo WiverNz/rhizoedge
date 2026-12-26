@@ -693,6 +693,15 @@ fn dispatch<N: NvsStore, P: Pump>(
                 // `provision`, persisted with the version, built at the restart.
                 let (outcome, rebuild) =
                     config::apply_with_peripherals(context.state, &envelope.data);
+                // The refusal goes into the next status with its reason; an
+                // applied configuration clears it (mqtt-v1 §5.7).
+                if let Ok(mut last) = CONFIG_REJECTED.lock() {
+                    match outcome.rejection(envelope.data.config_version) {
+                        Some(r) => *last = Some(r),
+                        None if matches!(outcome, config::ConfigOutcome::Applied { .. }) => *last = None,
+                        None => {}
+                    }
+                }
                 #[cfg(not(feature = "bench-virtual-actuator"))]
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     crate::hal::pump::ARMING.applied(&envelope.data);
@@ -1054,6 +1063,11 @@ fn envelope_for<T, N: NvsStore, P: Pump>(
     }
 }
 
+/// The newest refused configuration and why. Not persisted: a restart
+/// reports none, as the protocol allows.
+static CONFIG_REJECTED: std::sync::Mutex<Option<rhizo_mqtt_contract::payload::ConfigRejection>> =
+    std::sync::Mutex::new(None);
+
 /// The retained `node.status`.
 fn status_for<N: NvsStore, P: Pump>(
     context: &Context<'_, N, P>,
@@ -1160,6 +1174,7 @@ fn status_for<N: NvsStore, P: Pump>(
             .as_ref()
             .and_then(crate::ota::Ota::report)
             .map(Box::new),
+        config_rejected: CONFIG_REJECTED.lock().ok().and_then(|r| r.clone()),
     }
 }
 
