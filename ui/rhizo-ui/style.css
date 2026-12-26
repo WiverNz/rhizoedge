@@ -710,3 +710,4 @@ label.wide input { min-width: 22em }
 table.wiring td:first-child { font-family: ui-monospace, monospace }
 .cards.diag .card { padding: 10px 14px }
 .cards.diag .card p { margin: 4px 0 }
+table.config td button { white-space: nowrap }

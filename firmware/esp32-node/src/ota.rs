@@ -727,6 +727,7 @@ impl Ota {
             clock_synced,
             log_level: self.level.level(mono),
             components: Vec::new(),
+            i2c_found: None,
             update: self.updater.report(),
             logs,
             logs_dropped,

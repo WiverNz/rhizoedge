@@ -63,13 +63,26 @@ to one physical part.
    the catalog's `setup.connections` and the Bench Wiring part descriptions, and
    links the permanent walkthroughs. It is never written into the bench state.
 
+10. **Hardware through the Hub (2026-12-26).** The typed `peripherals` block
+    grows fields for soil probes and calibrations, contacts, the pump supply
+    switch, lights, power monitors, the PD sink and the rain gauge, applied by a
+    Node that lists `config.hardware`. Firmware and simulator check them with
+    the same code (`node_app::remote`), against the board table, and refuse
+    during a dose. No console line travels and no command is run. Contact
+    inversion, the network, identity and a new or wider pump range stay USB:
+    each would let the Hub loosen what a Node enforces. The Hub may narrow the
+    pump range or remove the pump, which only tightens.
+11. **Diagnostics name their evidence.** Modbus exchanges are counted by
+    outcome, I2C addresses the catalog knows are probed with an empty write,
+    never during a dose and never all addresses. Readings are `reported`,
+    actuator outputs `commanded` (a commanded output is no measured voltage),
+    contacts `not_verifiable`.
+
 ## Consequences
 
 - The Hub refuses before sending what the Node would refuse at boot.
-- Actuators, soil probes and contacts still need USB provisioning after their
-  safety checks; the plan shows the console lines. Only monitoring peripherals
-  travel over `node.config`, as before.
-- A bus scan and pin states are not available; diagnostics say so.
-- The ESP32 images report `invalid` and `peripherals`; only the simulator
-  reports `resources` today, because the image applies peripherals and checks
-  its board table at the restart that follows (ADR-031).
+- After the first USB setup, soil probes, contacts, lights, switches and
+  monitors are set through the Hub (§10). A pump is fitted once over USB.
+- A full bus scan and pin states are not available; diagnostics say so.
+- The ESP32 and RP2350 images report `resources`, `watering` and `pump_limit`
+  as the simulator does (since 2026-12-26).

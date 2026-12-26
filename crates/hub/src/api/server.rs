@@ -363,8 +363,14 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route("/api/v1/overview", get(overview::get))
         .route("/api/v1/nodes", get(nodes::list))
         .route("/api/v1/nodes/{id}/events", get(nodes::events))
-        .route("/api/v1/nodes/{id}/config", put(node_config::put))
-        .route("/api/v1/nodes/{id}/pump/stop", post(node_config::stop_pump))
+        .route(
+            "/api/v1/nodes/{id}/config",
+            put(node_config::put).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/pump/stop",
+            post(node_config::stop_pump).options(annotations::preflight),
+        )
         .route("/api/v1/nodes/{id}/lights", get(lights::list))
         .route(
             "/api/v1/nodes/{id}/lights/{actuator_id}",

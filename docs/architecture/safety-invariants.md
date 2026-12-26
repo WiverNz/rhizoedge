@@ -561,12 +561,14 @@ simulator).
 | One run | 20 s | Firmware | Shorten it with `pump.run_limit_seconds` |
 | Run time in 24 hours | 360 s | Firmware | Ask for less |
 | Pause between runs | 60 s | Firmware | Lengthen it with `pump.cooldown_seconds` |
-| Pump rate | A range up to 90 ml/min | USB, `provision pump-rate` | Choose a value inside the range |
+| Pump rate | A range up to 90 ml/min | USB, `provision pump-rate` | Choose a value inside the range; narrow the range or remove the pump through `peripherals.pump_rate` (M13-057), never create or widen it |
 
 - There is no flow sensor, so every volume is **calculated**: run time multiplied by a
   rate. Only the seconds are certain. 360 s of the fastest accepted pump are 540 ml, and
   that is the real bound. A faster pump needs shorter limits in the firmware.
 - Without a range, or with a rate outside it, the pump counts as unavailable.
+- The hardware the Hub sets (M13-057) is a statement about wiring: it never enables an
+  output, is refused while a dose is in flight, and has no field for contact inversion.
 - The pause counts observed time and is stored with the daily limit, so a restart
   never shortens it.
 

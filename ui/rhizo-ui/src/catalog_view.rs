@@ -387,6 +387,66 @@ pub fn HardwarePage(id: String, ctx: Ctx) -> impl IntoView {
                 e.kind_names().into_any(),
             ));
         }
+        // How it is set up through the Hub, what else it needs, how it is
+        // calibrated and checked, and what has to be checked by hand.
+        if let Some(st) = e.setup.as_ref() {
+            let list = |key: &str, prefix: &'static str| -> String {
+                st[key]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str())
+                    .map(|v| coded(prefix, v))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            if let Some(how) = st["how"].as_str() {
+                let feature = st["feature"]
+                    .as_str()
+                    .map(|f| format!(" ({f})"))
+                    .unwrap_or_default();
+                rows.push((
+                    "c_setup_how",
+                    view! { {coded("o_how", how)}{feature} }.into_any(),
+                ));
+            }
+            let requires: Vec<String> = st["requires"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str())
+                .map(|r| r.to_owned())
+                .collect();
+            if !requires.is_empty() {
+                let links = requires
+                    .into_iter()
+                    .map(|r| {
+                        let href = Route::Hardware(r.clone()).href();
+                        view! { <a href=href>{r}</a>" " }
+                    })
+                    .collect_view();
+                rows.push(("c_requires", links.into_any()));
+            }
+            if let Some(cal) = st["calibration"].as_str() {
+                rows.push(("c_calibration", coded("c_cal", cal).into_any()));
+            }
+            let diag = list("diagnostics", "dg_offer");
+            if !diag.is_empty() {
+                rows.push(("c_diagnostics", diag.into_any()));
+            }
+            let checks = list("checks", "chk");
+            if !checks.is_empty() {
+                rows.push(("c_checks", checks.into_any()));
+            }
+            if let Some(w) = st["walkthrough"].as_str() {
+                let url = format!("http://localhost:8765/diagrams/{w}");
+                rows.push((
+                    "c_walkthrough",
+                    view! { <a href=url target="_blank" rel="noopener">{w.to_owned()}</a> }
+                        .into_any(),
+                ));
+            }
+        }
         Some(view! {
             <section class="panel block about">
                 <figure>

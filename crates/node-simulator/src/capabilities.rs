@@ -136,6 +136,90 @@ fn battery_sensor() -> SensorSpec {
     }
 }
 
+/// The sensors one group declares, as `--sensors` and a configuration from
+/// the Hub (M13-057) both make them. Power monitors follow the lights, and
+/// the battery gauge the power mode, so they are built elsewhere.
+#[must_use]
+pub fn group_specs(group: SensorGroup) -> Vec<SensorSpec> {
+    let mut sensors = Vec::new();
+    match group {
+        SensorGroup::Soil => {
+            sensors.push(SensorSpec {
+                sensor_id: local_id("soil-0"),
+                point: point("default"),
+                group: SensorGroup::Soil,
+                kinds: vec![
+                    MeasurementKind::SoilMoisture,
+                    MeasurementKind::SoilTemperature,
+                ],
+                calibrated: Some(true),
+            });
+            sensors.push(SensorSpec {
+                sensor_id: local_id("ec-0"),
+                point: point("default"),
+                group: SensorGroup::Soil,
+                kinds: vec![MeasurementKind::SoilEc],
+                // A cheap conductivity probe is not calibrated, and
+                // saying so makes its samples advisory at the Hub
+                // rather than silently usable for control.
+                calibrated: Some(false),
+            });
+        }
+        SensorGroup::Weight => sensors.push(SensorSpec {
+            sensor_id: local_id("weight-0"),
+            point: point("default"),
+            group: SensorGroup::Weight,
+            kinds: vec![MeasurementKind::PotWeight],
+            calibrated: Some(true),
+        }),
+        SensorGroup::Tank => sensors.push(SensorSpec {
+            sensor_id: local_id("tank-0"),
+            point: point("reservoir"),
+            group: SensorGroup::Tank,
+            kinds: vec![MeasurementKind::TankLevel],
+            calibrated: None,
+        }),
+        SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par | SensorGroup::Rain => {
+            sensors.extend(monitoring_spec(group));
+        }
+        SensorGroup::TankHigh => sensors.push(SensorSpec {
+            sensor_id: local_id("tank-high-0"),
+            point: point("reservoir"),
+            group: SensorGroup::TankHigh,
+            kinds: vec![MeasurementKind::TankHigh],
+            calibrated: None,
+        }),
+        SensorGroup::Future => sensors.push(SensorSpec {
+            sensor_id: local_id("co2-0"),
+            point: point("air"),
+            group: SensorGroup::Future,
+            kinds: vec![MeasurementKind::Unknown("co2".into())],
+            calibrated: None,
+        }),
+        SensorGroup::Soil2 => sensors.push(SensorSpec {
+            sensor_id: local_id("soil-1"),
+            point: point("pot-2"),
+            group: SensorGroup::Soil2,
+            kinds: vec![
+                MeasurementKind::SoilMoisture,
+                MeasurementKind::SoilTemperature,
+            ],
+            calibrated: Some(false),
+        }),
+        // One monitor per light, added after the actuators are known.
+        SensorGroup::Power => {}
+        SensorGroup::Leak => sensors.push(SensorSpec {
+            sensor_id: local_id("leak-0"),
+            point: point("tray"),
+            group: SensorGroup::Leak,
+            kinds: vec![MeasurementKind::LeakState],
+            calibrated: None,
+        }),
+        SensorGroup::Battery => sensors.push(battery_sensor()),
+    }
+    sensors
+}
+
 impl Capabilities {
     /// Fits or removes a monitoring-only sensor, as `node.config` asks
     /// (PRD 132). Any other group stays as the command line made it. Returns
@@ -153,6 +237,75 @@ impl Capabilities {
         true
     }
 
+    /// Fits or removes any sensor group a configuration can name (M13-057),
+    /// built as `--sensors` builds it. Returns whether anything changed.
+    pub fn set_group(&mut self, group: SensorGroup, on: bool) -> bool {
+        let has = self.sensors.iter().any(|s| s.group == group);
+        match (has, on) {
+            (false, true) => self.sensors.extend(group_specs(group)),
+            (true, false) => self.sensors.retain(|s| s.group != group),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Fits exactly the light channels of `mask` (bit 0: `light-1`). A new
+    /// channel is declared off; the lamp behind it is not verifiable.
+    pub fn set_lights(&mut self, mask: u8) -> bool {
+        let mut changed = false;
+        for channel in 1..=4u8 {
+            let id = format!("light-{channel}");
+            let wanted = mask & (1 << (channel - 1)) != 0;
+            let has = self.actuators.iter().any(|a| a.actuator_id.as_str() == id);
+            if wanted && !has {
+                self.actuators.push(ActuatorCapability {
+                    actuator_id: local_id(&id),
+                    kind: ActuatorKind::GrowLight,
+                    present: true,
+                    healthy: true,
+                    hardware: ComponentHardware::unverifiable("pwm"),
+                    supply_switch: None,
+                });
+                self.sensors.push(SensorSpec {
+                    sensor_id: local_id(&format!("out-{id}")),
+                    point: point(&id),
+                    group: SensorGroup::Power,
+                    kinds: vec![MeasurementKind::LightOutput],
+                    calibrated: None,
+                });
+                changed = true;
+            } else if !wanted && has {
+                self.actuators.retain(|a| a.actuator_id.as_str() != id);
+                self.sensors.retain(|s| s.point.as_str() != id);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Says whether a DFR0457 switches the pump's supply.
+    pub fn set_pump_switch(&mut self, on: bool) -> bool {
+        let wanted = on.then(|| "dfr0457".to_owned());
+        let mut changed = false;
+        for a in self
+            .actuators
+            .iter_mut()
+            .filter(|a| a.kind == ActuatorKind::IrrigationPump)
+        {
+            changed |= a.supply_switch != wanted;
+            a.supply_switch.clone_from(&wanted);
+        }
+        changed
+    }
+
+    /// Removes the pump: a Node without one is a monitoring Node.
+    pub fn remove_pump(&mut self) -> bool {
+        let before = self.actuators.len();
+        self.actuators
+            .retain(|a| a.kind != ActuatorKind::IrrigationPump);
+        before != self.actuators.len()
+    }
+
     /// Derives capabilities from `--sensors` and `--actuators`.
     ///
     /// The soil probe becomes **two** declared sensors. One assembly, but its
@@ -165,81 +318,7 @@ impl Capabilities {
     pub fn from_cli(cli: &Cli) -> Self {
         let mut sensors = Vec::new();
         for group in cli.sensors.groups() {
-            match group {
-                SensorGroup::Soil => {
-                    sensors.push(SensorSpec {
-                        sensor_id: local_id("soil-0"),
-                        point: point("default"),
-                        group: SensorGroup::Soil,
-                        kinds: vec![
-                            MeasurementKind::SoilMoisture,
-                            MeasurementKind::SoilTemperature,
-                        ],
-                        calibrated: Some(true),
-                    });
-                    sensors.push(SensorSpec {
-                        sensor_id: local_id("ec-0"),
-                        point: point("default"),
-                        group: SensorGroup::Soil,
-                        kinds: vec![MeasurementKind::SoilEc],
-                        // A cheap conductivity probe is not calibrated, and
-                        // saying so makes its samples advisory at the Hub
-                        // rather than silently usable for control.
-                        calibrated: Some(false),
-                    });
-                }
-                SensorGroup::Weight => sensors.push(SensorSpec {
-                    sensor_id: local_id("weight-0"),
-                    point: point("default"),
-                    group: SensorGroup::Weight,
-                    kinds: vec![MeasurementKind::PotWeight],
-                    calibrated: Some(true),
-                }),
-                SensorGroup::Tank => sensors.push(SensorSpec {
-                    sensor_id: local_id("tank-0"),
-                    point: point("reservoir"),
-                    group: SensorGroup::Tank,
-                    kinds: vec![MeasurementKind::TankLevel],
-                    calibrated: None,
-                }),
-                SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par | SensorGroup::Rain => {
-                    sensors.extend(monitoring_spec(*group));
-                }
-                SensorGroup::TankHigh => sensors.push(SensorSpec {
-                    sensor_id: local_id("tank-high-0"),
-                    point: point("reservoir"),
-                    group: SensorGroup::TankHigh,
-                    kinds: vec![MeasurementKind::TankHigh],
-                    calibrated: None,
-                }),
-                SensorGroup::Future => sensors.push(SensorSpec {
-                    sensor_id: local_id("co2-0"),
-                    point: point("air"),
-                    group: SensorGroup::Future,
-                    kinds: vec![MeasurementKind::Unknown("co2".into())],
-                    calibrated: None,
-                }),
-                SensorGroup::Soil2 => sensors.push(SensorSpec {
-                    sensor_id: local_id("soil-1"),
-                    point: point("pot-2"),
-                    group: SensorGroup::Soil2,
-                    kinds: vec![
-                        MeasurementKind::SoilMoisture,
-                        MeasurementKind::SoilTemperature,
-                    ],
-                    calibrated: Some(false),
-                }),
-                // One monitor per light, added after the actuators are known.
-                SensorGroup::Power => {}
-                SensorGroup::Leak => sensors.push(SensorSpec {
-                    sensor_id: local_id("leak-0"),
-                    point: point("tray"),
-                    group: SensorGroup::Leak,
-                    kinds: vec![MeasurementKind::LeakState],
-                    calibrated: None,
-                }),
-                SensorGroup::Battery => sensors.push(battery_sensor()),
-            }
+            sensors.extend(group_specs(*group));
         }
         // A battery Node measures its own supply whether or not anybody asked
         // for the group, because the reading is how an operator finds out the

@@ -499,12 +499,16 @@ impl ConfigRejection {
     /// - `resources`: the board has no free pins or units for it.
     /// - `version_jump`: the version is more than 10,000 above the applied one.
     /// - `too_often`: settings arrived faster than the Node accepts them.
-    pub const REASONS: [&'static str; 5] = [
+    /// - `watering`: a dose is open; hardware does not change under it.
+    /// - `pump_limit`: it would widen or create the range of the pump.
+    pub const REASONS: [&'static str; 7] = [
         "invalid",
         "peripherals",
         "resources",
         "version_jump",
         "too_often",
+        "watering",
+        "pump_limit",
     ];
 }
 /// Semantic status validation failure.
@@ -660,14 +664,19 @@ pub struct NodeConfig {
     /** Monitoring-only peripherals. An absent block changes nothing. */
     pub peripherals: Option<PeripheralConfig>,
 }
-/// Monitoring-only peripherals the Hub may switch without USB (PRD 132).
+/// The hardware of a Node the Hub may set without USB (PRD 132, M13-057).
 ///
-/// Only parts that measure or show and can never move water or light: the
-/// SHT45, the VEML7700, a SEN0641 on the RS485 bus and the SH1106 display.
-/// Pumps, lights, soil probes and the inversion of tank and leak contacts stay
-/// USB provisioning, because each of them can change what the water gate sees.
-/// An absent field keeps what the Node has. A Node applies it only if its
-/// manifest lists `config.peripherals` in `commands`; others ignore it (§9).
+/// The first four fields are the monitoring-only parts of 2026-12-23, applied
+/// by a Node that lists [`PERIPHERALS_FEATURE`]. The rest are applied only by
+/// a Node that also lists [`HARDWARE_FEATURE`]; an older Node ignores them, so
+/// the Hub sends them to no other (§9).
+///
+/// What stays USB: the Wi-Fi, broker and identity, contact **inversion** (an
+/// inverted input reads a broken wire as safe), the sensors' own Modbus
+/// addresses, and a pump range the Node does not have yet. The range of the
+/// fitted pump is a Node limit the Hub may only narrow or remove (SAFETY-007).
+/// An absent field keeps what the Node has. Every field is a fact about
+/// wiring, never a permission: a fitted pump still needs `pump.enabled`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PeripheralConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -682,14 +691,180 @@ pub struct PeripheralConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     /** SH1106 I2C address 0x3C or 0x3D, or 0 for none. */
     pub oled: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** SEN0601 Modbus addresses the Node polls, 0 for an unused place; all 0:
+    no soil probe. A change drops the calibrations of addresses that go. */
+    pub soil: Option<[u8; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Two-point moisture calibrations, one per soil address; address 0 is an
+    unused place. Tenths of a percent, as `provision soil-cal`. */
+    pub soil_cal: Option<[SoilCalibrationConfig; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A tank minimum contact is fitted (never its inversion). */
+    pub tank: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A leak contact is fitted (never its inversion). */
+    pub leak: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A tank-full contact is fitted. */
+    pub tank_high: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A DFR0457 switches the pump driver's supply (M11-019). */
+    pub pump_switch: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Light channels fitted, bit 0 for channel 1. A new channel starts off,
+    on/off only and with the compiled limits; a kept one keeps its own. */
+    pub lights: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** INA260 power monitors; address 0 is an unused place. */
+    pub ina260: Option<[PowerMonitorConfig; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** HUSB238 USB PD sink at 0x08. */
+    pub husb238: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** SEN0575 rain gauge at 0x1D, with the bucket the gauge holds. */
+    pub rain: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A narrower range of the fitted pump, ml/min, inside the one the Node
+    has; `[0, 0]` removes the pump. Refused with `pump_limit` otherwise. */
+    pub pump_rate: Option<[u16; 2]>,
 }
-/// The `commands` entry of a Node that applies [`PeripheralConfig`].
+/// One soil calibration of [`PeripheralConfig::soil_cal`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct SoilCalibrationConfig {
+    /** Sensor address, 0 for none. */
+    pub address: u8,
+    /** Reading in the drier soil. */
+    pub raw_low: u16,
+    /** Water content of the drier soil. */
+    pub vwc_low: u16,
+    /** Reading in the wetter soil. */
+    pub raw_high: u16,
+    /** Water content of the wetter soil. */
+    pub vwc_high: u16,
+}
+/// One INA260 of [`PeripheralConfig::ina260`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PowerMonitorConfig {
+    /** 0x40-0x4F, 0 for an unused place. */
+    pub address: u8,
+    /** What it measures. */
+    #[serde(default)]
+    pub point: PowerPoint,
+}
+/// Where an INA260 sits.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerPoint {
+    /// The pump supply.
+    Pump,
+    /// Light channel 1.
+    #[default]
+    Light1,
+    /// Light channel 2.
+    Light2,
+    /// Light channel 3.
+    Light3,
+    /// Light channel 4.
+    Light4,
+    /// The supply of the whole Node.
+    Supply,
+}
+impl PowerPoint {
+    /// The measurement point the Node reports.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pump => "pump",
+            Self::Light1 => "light-1",
+            Self::Light2 => "light-2",
+            Self::Light3 => "light-3",
+            Self::Light4 => "light-4",
+            Self::Supply => "supply",
+        }
+    }
+    /// The point for a measurement point name, if it is one of these.
+    #[must_use]
+    pub fn parse(point: &str) -> Option<Self> {
+        [
+            Self::Pump,
+            Self::Light1,
+            Self::Light2,
+            Self::Light3,
+            Self::Light4,
+            Self::Supply,
+        ]
+        .into_iter()
+        .find(|p| p.as_str() == point)
+    }
+}
+/// The `commands` entry of a Node that applies the monitoring fields of
+/// [`PeripheralConfig`].
 pub const PERIPHERALS_FEATURE: &str = "config.peripherals";
+/// The `commands` entry of a Node that also applies its other fields
+/// (M13-057).
+pub const HARDWARE_FEATURE: &str = "config.hardware";
 impl PeripheralConfig {
-    /** Whether every value is in its range. */
+    /** Whether every value is in its range. Combinations are the Node's check. */
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        self.par.is_none_or(|a| a <= 247) && self.oled.is_none_or(|a| matches!(a, 0 | 0x3C | 0x3D))
+        let soil_ok = self.soil.is_none_or(|s| s.iter().all(|a| *a <= 247));
+        let cal_ok = self.soil_cal.is_none_or(|c| {
+            c.iter().all(|c| {
+                c.address == 0 || (c.address <= 247 && c.vwc_low <= 1000 && c.vwc_high <= 1000)
+            })
+        });
+        let ina_ok = self.ina260.is_none_or(|m| {
+            m.iter()
+                .all(|m| m.address == 0 || (0x40..=0x4F).contains(&m.address))
+        });
+        let rate_ok = self
+            .pump_rate
+            .is_none_or(|[lo, hi]| (lo == 0 && hi == 0) || (lo > 0 && lo <= hi));
+        self.par.is_none_or(|a| a <= 247)
+            && self.oled.is_none_or(|a| matches!(a, 0 | 0x3C | 0x3D))
+            && soil_ok
+            && cal_ok
+            && ina_ok
+            && rate_ok
+            && self.lights.is_none_or(|l| l < 16)
+    }
+    /** This block with every field `newer` sets taken from `newer`: what a
+    Node holds after two blocks, since an absent field keeps what it had. */
+    #[must_use]
+    pub fn merged(self, newer: Self) -> Self {
+        Self {
+            sht45: newer.sht45.or(self.sht45),
+            veml7700: newer.veml7700.or(self.veml7700),
+            par: newer.par.or(self.par),
+            oled: newer.oled.or(self.oled),
+            soil: newer.soil.or(self.soil),
+            soil_cal: newer.soil_cal.or(self.soil_cal),
+            tank: newer.tank.or(self.tank),
+            leak: newer.leak.or(self.leak),
+            tank_high: newer.tank_high.or(self.tank_high),
+            pump_switch: newer.pump_switch.or(self.pump_switch),
+            lights: newer.lights.or(self.lights),
+            ina260: newer.ina260.or(self.ina260),
+            husb238: newer.husb238.or(self.husb238),
+            rain: newer.rain.or(self.rain),
+            pump_rate: newer.pump_rate.or(self.pump_rate),
+        }
+    }
+    /** Whether it sets anything beyond the monitoring fields of 2026-12-23. */
+    #[must_use]
+    pub const fn needs_hardware_feature(&self) -> bool {
+        self.soil.is_some()
+            || self.soil_cal.is_some()
+            || self.tank.is_some()
+            || self.leak.is_some()
+            || self.tank_high.is_some()
+            || self.pump_switch.is_some()
+            || self.lights.is_some()
+            || self.ina260.is_some()
+            || self.husb238.is_some()
+            || self.rain.is_some()
+            || self.pump_rate.is_some()
     }
 }
 /// Config validation failure.

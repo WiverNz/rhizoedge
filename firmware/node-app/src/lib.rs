@@ -124,6 +124,7 @@ pub mod provision;
 pub mod pump_run;
 pub mod rain;
 pub mod recovery;
+pub mod remote;
 pub mod resources;
 pub mod sampling;
 pub mod sensors;

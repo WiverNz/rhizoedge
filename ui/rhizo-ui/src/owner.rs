@@ -1707,10 +1707,18 @@ pub fn CloudStatus(ctx: Ctx) -> impl IntoView {
 
 // ------------------------------------------------------ node configuration
 
+/// Whether a pending change goes through `node.config`: the Node then stores
+/// it, switches its pump and lights off and restarts to build its buses.
+fn changes_restart(plan: &Value) -> bool {
+    plan["changes"]
+        .as_array()
+        .is_some_and(|c| c.iter().any(|c| c["how"] == "node_config"))
+}
+
 fn how_badge(how: &str) -> impl IntoView + use<> {
     let tone = match how {
         "hub" | "node_config" => "good",
-        "usb" => "late",
+        "usb" | "firmware_update" => "late",
         _ => "bad",
     };
     view! { <b class=format!("badge {tone}")>{coded("o_how", how)}</b> }
@@ -1722,20 +1730,18 @@ fn issue_text(i: &Value) -> String {
     let extra: Vec<String> = [
         "model", "bus", "address", "pin", "note", "with", "max", "supply", "group", "board",
     ]
-        .iter()
-        .filter_map(|k| {
-            let v = &d[*k];
-            match v {
-                Value::Null => None,
-                Value::Number(n) if *k == "address" => {
-                    n.as_u64().map(|a| format!("0x{a:02x} ({a})"))
-                }
-                Value::String(s) if *k == "note" => Some(coded("o_note", s)),
-                Value::String(s) => Some(bounded(s)),
-                other => Some(other.to_string()),
-            }
-        })
-        .collect();
+    .iter()
+    .filter_map(|k| {
+        let v = &d[*k];
+        match v {
+            Value::Null => None,
+            Value::Number(n) if *k == "address" => n.as_u64().map(|a| format!("0x{a:02x} ({a})")),
+            Value::String(s) if *k == "note" => Some(coded("o_note", s)),
+            Value::String(s) => Some(bounded(s)),
+            other => Some(other.to_string()),
+        }
+    })
+    .collect();
     if !extra.is_empty() {
         out.push_str(&format!(": {}", extra.join(", ")));
     }
@@ -1835,7 +1841,9 @@ pub fn NodeConfigPage(
     };
     let history = Live::<Value>::new(
         ctx,
-        Signal::derive(move || format!("/nodes/{}/components/plan/history", encode(&id.get_value()))),
+        Signal::derive(move || {
+            format!("/nodes/{}/components/plan/history", encode(&id.get_value()))
+        }),
     );
     let restore = move |hid: i64| {
         if !sure(t("o_restore_note")) {
@@ -1930,6 +1938,8 @@ pub fn NodeConfigPage(
                 let pins = crate::setup_view::pins_line(p);
                 if pins.is_empty() { group } else { format!("{group}: {pins}") }
             });
+            // Modbus addresses are written in decimal, I2C ones in hex.
+            let modbus = matches!(model.as_str(), "sen0601" | "sen0641");
             let switch = model == "dfr0457";
             let contact = model == "sen0368";
             let role_now = c["role"].as_str().unwrap_or("").to_owned();
@@ -1961,7 +1971,7 @@ pub fn NodeConfigPage(
                             let choices: &[&str] = if switch { &["", "pump_switch"] } else { &["", "tank_high"] };
                             view! { <select on:change=role_field>{choices.iter().map(|r| view! { <option value=*r selected=*r == role_now>{if r.is_empty() { if switch { t("o_role_light").to_owned() } else { t("o_role_tank").to_owned() } } else { coded("o_role", r) }}</option> }).collect_view()}</select> }
                         })}</td>
-                        <td data-label=t("o_address")><input type="text" size="5" placeholder="0x44" value=c["address"].as_u64().map(|a| format!("0x{a:02x}")).unwrap_or_default() on:change=field("address", "address")/></td>
+                        <td data-label=t("o_address")><input type="text" size="5" placeholder=if modbus { "1" } else { "0x44" } value=c["address"].as_u64().map(|a| if modbus { a.to_string() } else { format!("0x{a:02x}") }).unwrap_or_default() on:change=field("address", "address")/></td>
                         <td data-label=t("o_pins")><input type="text" size="6" placeholder="4, 5" value=c["pins"].as_array().map(|p| p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")).unwrap_or_default() on:change=field("pins", "pins")/></td>
                         <td data-label=t("o_point")><input type="text" size="8" maxlength="32" value=text(&c["point"]) on:change=field("point", "text")/></td>
                     })}
@@ -2018,7 +2028,7 @@ pub fn NodeConfigPage(
                     <dt>{t("o_desired")}</dt><dd>{msg!("o_revision", p["revision"].as_i64().unwrap_or(0))}{p["desired_at"].as_str().map(|a| format!(" · {}", stamp(ctx, Some(a))))}</dd>
                     <dt>{t("o_applied")}</dt><dd>{applied}</dd>
                     <dt>{t("o_observed")}</dt><dd>{msg!("o_components_seen", p["observed"].as_array().map_or(0, Vec::len))}" · "{coded("h_state", p["node_state"].as_str().unwrap_or("unknown"))}</dd>
-                    <dt>{t("o_remote")}</dt><dd>{if remote { t("o_remote_yes") } else { t("o_remote_no") }}</dd>
+                    <dt>{t("o_remote")}</dt><dd>{if p["remote_hardware"] == true { t("o_remote_hw") } else if remote { t("o_remote_yes") } else { t("o_remote_no") }}</dd>
                 </dl>
                 {sent.map(|s| view! { <p class="banner" role="status">{s}</p> })}
                 {problem.map(|s| view! { <p class="alert" role="alert">{s}</p> })}
@@ -2045,6 +2055,7 @@ pub fn NodeConfigPage(
             view! { <li><b class=format!("badge {tone}")>{coded("o_sev", i["severity"].as_str().unwrap_or("info"))}</b>" "{text(&i["component_id"])}" "{issue_text(i)}</li> }
         }).collect_view();
         Some(view! {
+            {changes_restart(&p).then(|| view! { <p class="note">{t("o_restart_note")}</p> })}
             <section class="panel block"><h2>{t("o_pending")}</h2>
                 {if p["changes"].as_array().is_none_or(Vec::is_empty) { view! { <p class="muted">{t("o_no_pending")}</p> }.into_any() } else { view! { <ul class="changes">{change_rows}</ul> }.into_any() }}
             </section>

@@ -20,7 +20,7 @@ See the [hardware analysis](../../hardware/esp32-s3-universal-node.md) and the [
 
 ## Rust 1.101.0 status (2026-12-26)
 
-**Still blocked.** The project MSRV is 1.101.0 since commit 748d2ef. The newest
+**Still blocked (rechecked 2026-12-26: newest release `v1.100.0.0`).** The project MSRV is 1.101.0 since commit 748d2ef. The newest
 Xtensa release is still `v1.100.0.0` (esp-rs/rust-build, 2026-11-10; checked
 2026-12-26), below the MSRV. Selecting an S3 profile fails with the blocker
 message in `firmware/esp32-node/src/board/mod.rs`, which was updated to the

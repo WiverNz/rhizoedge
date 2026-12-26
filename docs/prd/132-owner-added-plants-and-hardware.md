@@ -60,19 +60,32 @@ Issue: [M13-033](../issues/M13/033-own-plants-hardware-and-node-setup.md).
 
 `node.config` carries an optional `peripherals` block
 ([mqtt-v1 §5.7](../protocol/mqtt-v1.md#57-nodeconfig--config-retained-hub--node)).
-It switches only the SHT45, VEML7700, a SEN0641 on the RS485 bus and the
-SH1106 display. A Node applies it only if its manifest lists
-`config.peripherals` in `commands`; any other Node ignores it, and the plan
-offers USB lines instead.
+A Node that lists `config.peripherals` takes its monitoring fields (SHT45,
+VEML7700, SEN0641, SH1106). A Node that also lists `config.hardware`
+(2026-12-26, M13-057) takes the rest: SEN0601 addresses and calibrations,
+tank, leak and tank-full contacts, the pump supply switch, light channels,
+INA260 power monitors, the HUSB238 and the rain gauge, and the removal or
+narrowing of the pump range. The Hub sends a field only when a pending change
+concerns it, and shows the change as needing newer firmware for an older Node.
 
 | Where | State |
 | --- | --- |
-| Contract (`PeripheralConfig`) | Done, validated, Copy, optional |
-| Hub | Sends it with the pump off, like every configuration built from storage. Applied when the Node reports that `config_version` |
-| Simulator | Applies it, persists it, and declares `config.peripherals`. Tested |
-| `firmware/node-app` | `config::apply_with_peripherals` checks it as `provision` would, stores it in the provisioning with the version, and counts a change against the settings budget even with the pump off, so restarts cannot loop |
-| ESP32 image | Done 2026-12-23. Stores to NVS, switches pump and lights off, restarts to build the buses again, and lists `config.peripherals`. On the ESP32-C3 (`node-579814`): SH1106 on and off through the Hub, each confirmed by the reported version and manifest; settings and Node ID kept over two USB flashes |
-| RP2350 image | Ignores the block and does not list the feature |
+| Contract (`PeripheralConfig`) | Done, validated, Copy, optional; `merged` for what a Node holds after several blocks |
+| Hub | Sends it with the pump off, like every configuration built from storage, and never while a watering command is open. Applied when the Node reports that `config_version` |
+| `firmware/node-app` | `remote::next` builds the new hardware with the validators of `provision` and the board's table; `config::apply_with_peripherals` refuses during a dose, refuses a wider or new pump range, and stores the result with the version or nothing |
+| Simulator | Applies and persists every field, refuses as the firmware does (`resources`, `watering`, `pump_limit`, `peripherals`), lists both features |
+| ESP32 image | Lists both features since 2026-12-26; checks against `board::RESOURCES` and the in-flight dose, stores to NVS, switches pump and lights off, restarts. Built for ESP32-C3 and three ESP32-C6 profiles, not flashed |
+| RP2350 image | The same with its own table since 2026-12-26; built, never run on a board |
+
+What stays USB, and why:
+
+- Wi-Fi, broker account and Node ID: the trust a Node starts from (ADR-012).
+- Contact inversion: an inverted input reads a broken wire as safe.
+- A pump range the Node does not have, or a wider one: a Node limit the Hub may
+  only tighten (SAFETY-007). The Hub can narrow it or remove the pump.
+- The sensors' own Modbus addresses: written into the sensor with the FIT0737
+  adapter; the Node only polls the addresses it is given.
+- Cameras (their kind and pins), firmware recovery and low-level logs.
 
 ## Limits of the prototype
 
@@ -90,3 +103,5 @@ offers USB lines instead.
   the owner's statement. Nothing reads them back from a Node.
 - Sending peripherals switches the pump off until its setup is sent again, as
   for an interval or power change.
+- A configured part is not a verified one: neither the Hub nor the Node can
+  see whether a contact, a light or a pump is really wired as configured.

@@ -267,9 +267,7 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::AddNode => view! { <crate::setup_view::AddNode ctx/> }.into_any(),
         Route::NodeSetup(id) => view! { <crate::setup_view::NodeSetup id ctx/> }.into_any(),
         Route::Wiring(id) => view! { <crate::setup_view::WiringPage id ctx/> }.into_any(),
-        Route::NodeDiagnostics(id) => {
-            view! { <crate::setup_view::Diagnostics id ctx/> }.into_any()
-        }
+        Route::NodeDiagnostics(id) => view! { <crate::setup_view::Diagnostics id ctx/> }.into_any(),
         Route::Calibration(node, id) => {
             view! { <crate::setup_view::Calibration node id ctx/> }.into_any()
         }

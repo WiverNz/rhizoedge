@@ -58,8 +58,10 @@ pub struct ModelSpec {
     pub need: Need,
     /// How many one Node can have.
     pub max_per_node: Option<u8>,
-    /// Whether `node.config` can switch it without USB (mqtt-v1 §5.7,
-    /// `peripherals`): monitoring only.
+    /// Whether `node.config` can set it without USB (mqtt-v1 §5.7,
+    /// `peripherals`; the monitoring parts since `config.peripherals`, the
+    /// rest since `config.hardware`). A pump is fitted over USB: its range is
+    /// a Node limit (SAFETY-007).
     pub remote: bool,
 }
 
@@ -79,7 +81,7 @@ const INA260: &[u8] = &[
 /// Every model with a firmware path. The addresses are the firmware's
 /// constants (`firmware/node-app/src/env.rs`, `rain.rs`, `display.rs`).
 pub const MODELS: &[ModelSpec] = &[
-    m("sen0601", Need::Rs485, None, false),
+    m("sen0601", Need::Rs485, None, true),
     m("sen0641", Need::Rs485, Some(1), true),
     m(
         "sht45",
@@ -106,7 +108,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x40,
         },
         Some(4),
-        false,
+        true,
     ),
     m(
         "husb238",
@@ -115,7 +117,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x08,
         },
         Some(1),
-        false,
+        true,
     ),
     m(
         "sen0575",
@@ -124,7 +126,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x1D,
         },
         Some(1),
-        false,
+        true,
     ),
     m(
         "sh1106",
@@ -136,10 +138,10 @@ pub const MODELS: &[ModelSpec] = &[
         true,
     ),
     m("dfr0523", Need::Pump, Some(1), false),
-    m("dfr0457", Need::Switch, Some(4), false),
-    m("sen0454", Need::Contact(Contact::Leak), Some(1), false),
-    m("ls03", Need::Contact(Contact::Tank), Some(1), false),
-    m("sen0368", Need::Contact(Contact::Tank), Some(1), false),
+    m("dfr0457", Need::Switch, Some(4), true),
+    m("sen0454", Need::Contact(Contact::Leak), Some(1), true),
+    m("ls03", Need::Contact(Contact::Tank), Some(1), true),
+    m("sen0368", Need::Contact(Contact::Tank), Some(1), true),
     m(
         "arducam-mega",
         Need::Camera(CameraKind::ArducamMega),

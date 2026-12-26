@@ -193,19 +193,34 @@ impl<N: NvsStore, P: Pump> crate::ota::Hooks for Hooks<'_, '_, N, P> {
             crate::net::wifi::rssi_dbm(),
         );
         data.boot_generation = Some(self.context.identity.boot_generation);
+        let counters = self.context.soil.counters();
         data.components = self
             .context
             .soil
             .capabilities()
             .into_iter()
             .chain(self.context.env.capabilities())
-            .filter(|s| !s.healthy || s.errors > 0)
+            .filter(|s| {
+                !s.healthy
+                    || s.errors > 0
+                    || counters.iter().any(|(id, _)| id == s.sensor_id.as_str())
+            })
             .map(|s| rhizo_mqtt_contract::payload::ComponentHealth {
                 id: s.sensor_id.as_str().to_owned(),
                 healthy: s.healthy,
                 errors: s.errors,
+                bus: counters
+                    .iter()
+                    .find(|(id, _)| id == s.sensor_id.as_str())
+                    .map(|(_, c)| *c),
             })
             .collect();
+        // Which known I2C addresses answer, never during a dose (M13-057).
+        if self.context.state.in_flight_dose.is_none() {
+            if let Some(bus) = self.context.i2c.as_deref_mut() {
+                data.i2c_found = Some(rhizo_node_app::env::probe_known(bus));
+            }
+        }
         let envelope = envelope_for(
             self.context,
             self.clock,
@@ -691,14 +706,23 @@ fn dispatch<N: NvsStore, P: Pump>(
             if let Ok(envelope) = Envelope::<NodeConfig>::from_json(payload) {
                 // Monitoring-only peripherals too (PRD 132): checked like
                 // `provision`, persisted with the version, built at the restart.
-                let (outcome, rebuild) =
-                    config::apply_with_peripherals(context.state, &envelope.data);
+                // Checked against this board's own resource table, and never
+                // while a dose is recorded as in flight (M13-057).
+                let dose_open = context.state.in_flight_dose.is_some();
+                let (outcome, rebuild) = config::apply_with_peripherals(
+                    context.state,
+                    &envelope.data,
+                    Some(&crate::board::RESOURCES),
+                    dose_open,
+                );
                 // The refusal goes into the next status with its reason; an
                 // applied configuration clears it (mqtt-v1 §5.7).
                 if let Ok(mut last) = CONFIG_REJECTED.lock() {
                     match outcome.rejection(envelope.data.config_version) {
                         Some(r) => *last = Some(r),
-                        None if matches!(outcome, config::ConfigOutcome::Applied { .. }) => *last = None,
+                        None if matches!(outcome, config::ConfigOutcome::Applied { .. }) => {
+                            *last = None
+                        }
                         None => {}
                     }
                 }
@@ -1149,6 +1173,7 @@ fn status_for<N: NvsStore, P: Pump>(
         commands: Some({
             let mut commands = rhizo_node_app::accepted_commands(&actuators);
             commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+            commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned());
             if context.ota.is_some() {
                 commands.push("manage".to_owned());
             }

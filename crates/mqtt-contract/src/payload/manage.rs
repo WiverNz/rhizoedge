@@ -281,6 +281,23 @@ pub struct ComponentHealth {
     pub healthy: bool,
     /// Errors since this start.
     pub errors: u32,
+    /// For a Modbus part: what its exchanges ended in since this start
+    /// (M13-057). Counted by the Node, not measured on the wire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bus: Option<BusCounters>,
+}
+
+/// The exchanges of one Modbus part.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BusCounters {
+    /// Valid answers.
+    pub ok: u32,
+    /// No answer in time.
+    pub no_answer: u32,
+    /// An answer with a wrong checksum.
+    pub crc: u32,
+    /// An answer of the wrong address, function, length or range.
+    pub frame: u32,
 }
 
 /// `node.diagnostics` (Node to Hub, `diagnostics`, never retained). Sent only
@@ -333,6 +350,11 @@ pub struct NodeDiagnostics {
     /// Components with errors or without an answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub components: Vec<ComponentHealth>,
+    /// I2C addresses that acknowledged when probed, of those the catalog
+    /// knows (M13-057); absent when no bus is built or a dose was in flight.
+    /// An acknowledgement is no proof of a model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub i2c_found: Option<Vec<u8>>,
     /// The newest update, with its failure or rollback reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<UpdateReport>,

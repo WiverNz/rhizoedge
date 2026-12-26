@@ -300,6 +300,8 @@ impl Node {
             })),
             commands: Some({
                 let mut commands = rhizo_node_app::accepted_commands(&actuators);
+                commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.into());
+                commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.into());
                 if crate::camera::running() {
                     commands.push(alloc::string::String::from("camera"));
                 }
@@ -656,7 +658,15 @@ async fn dispatch(
         }
         Topic::Config(_) => {
             if let Ok(envelope) = Envelope::<NodeConfig>::from_json(payload) {
-                let outcome = config::apply(&mut node.state, &envelope.data);
+                // The hardware the Hub sets (M13-057), checked against this
+                // board's table and never while a dose is in flight.
+                let dose_open = node.state.in_flight_dose.is_some();
+                let (outcome, rebuild) = config::apply_with_peripherals(
+                    &mut node.state,
+                    &envelope.data,
+                    Some(&crate::resources::RESOURCES),
+                    dose_open,
+                );
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     ARMING.applied(&envelope.data);
                     node.config_rejected = None;
@@ -664,10 +674,20 @@ async fn dispatch(
                     node.config_rejected = Some(r);
                 }
                 log::info!("config: {outcome:?}; pump armed: {}", ARMING.is_armed());
-                if outcome.must_store(&node.state) {
+                if outcome.must_store(&node.state) || rebuild {
                     let _ = node.nvs.store(&node.state);
                 }
                 publish_status(node, client, now_mono).await?;
+                if rebuild {
+                    // Buses and outputs are built once at boot. Pump and lights
+                    // go off first; the status after the restart confirms.
+                    use rhizo_node_app::ports::Pump as _;
+                    node.pump.off();
+                    node.lights.all_off();
+                    log::info!("hardware changed; restarting to apply it");
+                    embassy_time::Timer::after_millis(300).await;
+                    cortex_m::peripheral::SCB::sys_reset();
+                }
             }
         }
         Topic::Policy(_) => {

@@ -641,7 +641,7 @@ alone. Example: `test/fixtures/protocol/valid/status-with-manifest.json`.
 | `water_usage` | `delivered_24h_ml`, `remaining_ml` and the locally set `pump_rate_ml_per_min` range. Calculated from run time. The Hub MUST NOT use it to allow a dose |
 | `pump_blocks` | Why the Node would refuse a dose now, as codes. Empty means no reason; absent means not reported. Informative: the Hub MUST NOT read an empty list as a permission |
 | `memory` | `min_free_heap_bytes` and `min_free_stack_bytes`, the least since the start |
-| `config_rejected` | `config_version` and `reason` of the newest `node.config` this Node refused (§5.7), until one is applied. Not persisted. Reasons: `invalid`, `peripherals`, `resources`, `version_jump`, `too_often`; an unknown one is shown as text. A report: the Node runs `applied_config_version` either way |
+| `config_rejected` | `config_version` and `reason` of the newest `node.config` this Node refused (§5.7), until one is applied. Not persisted. Reasons: `invalid`, `peripherals`, `resources`, `version_jump`, `too_often`, `watering`, `pump_limit`; an unknown one is shown as text. A report: the Node runs `applied_config_version` either way |
 | `sensors[]`, `actuators[]`, `displays[]` | May add `model` (key in `docs/hardware/catalog.json`), `bus` and `evidence` |
 | `actuators[].supply_switch` | Catalog key of a switch in the actuator's supply line that the Node turns on only while it runs, for example `dfr0457` (M11-019). Absent: the supply is always on. A claim of the operator, never a permission; driven by the same MCU, so not an independent stop |
 
@@ -829,6 +829,14 @@ hiding in the sleep state indefinitely.
 | `peripherals.sht45`, `peripherals.veml7700` | boolean, optional | fitted or not |
 | `peripherals.par` | integer, optional | SEN0641 Modbus address 1 - 247, 0 for none |
 | `peripherals.oled` | integer, optional | SH1106 address 0x3C or 0x3D, 0 for none |
+| `peripherals.soil` | 3 integers, optional | SEN0601 addresses 1 - 247 the Node polls, 0 for an unused place; all 0: none (`config.hardware`) |
+| `peripherals.soil_cal` | 3 objects, optional | `address` (0 unused), `raw_low`, `vwc_low`, `raw_high`, `vwc_high` in tenths of a percent (`config.hardware`) |
+| `peripherals.tank`, `.leak`, `.tank_high` | boolean, optional | contact fitted; never its inversion (`config.hardware`) |
+| `peripherals.pump_switch` | boolean, optional | a DFR0457 switches the pump driver's supply (`config.hardware`) |
+| `peripherals.lights` | integer 0 - 15, optional | light channels fitted, bit 0 for channel 1 (`config.hardware`) |
+| `peripherals.ina260` | 4 objects, optional | `address` 0x40 - 0x4F (0 unused) and `point` (`pump`, `light-1` to `light-4`, `supply`) (`config.hardware`) |
+| `peripherals.husb238`, `.rain` | boolean, optional | fitted (`config.hardware`) |
+| `peripherals.pump_rate` | 2 integers, optional | a narrower ml/min range inside the Node's own, or `[0, 0]` to remove the pump (`config.hardware`) |
 
 #### Peripherals - normative
 
@@ -838,8 +846,22 @@ monitoring-only parts that cannot move water or light. A Node applies it only
 if it lists `config.peripherals` in `commands` (§5.5); any other Node ignores it
 (§9). It checks the result as USB provisioning does, for example a PAR address
 used by a soil probe, and rejects the whole configuration on a conflict.
-Pumps, lights, soil probes and the inversion of tank and leak inputs are never
-set this way ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)).
+Since 2026-12-26 a Node that also lists `config.hardware` applies the other
+fields: soil probes and their calibrations, contacts, the pump supply switch,
+light channels, power monitors, the PD sink and the rain gauge (M13-057). It
+checks the whole result as `provision` does and against its board's resource
+table, and refuses with a reason (§5.5 `config_rejected`): `peripherals` for a
+value `provision` refuses, `resources` for no free pins or units, `watering`
+while a dose is in flight, `pump_limit` for a pump range it does not have or a
+wider one. A refused block changes nothing. An applied one that changes the
+hardware is stored with the version in one write, the pump and lights are
+switched off and the Node restarts to build its buses; the status after the
+restart carries the version. A fitted part is a fact about wiring, never a
+permission: a new pump, light or switch stays off until a configuration or
+command enables it, and a pump still needs `pump.enabled`. What stays USB:
+Wi-Fi, broker and identity, the inversion of contacts (an inverted input reads
+a broken wire as safe), a pump range the Node does not have, and the sensors'
+own Modbus addresses ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)).
 
 #### Config power - normative
 
@@ -1747,6 +1769,11 @@ reset reason, free and lowest heap, RSSI, broker connections, clock state, log
 level, Components with errors, the newest `update`, and at most 40 log lines of
 at most 160 bytes. A line that may name a credential MUST be replaced before it
 is stored; the Hub replaces such lines again and keeps only the newest answer.
+Since 2026-12-26 a Component on a Modbus bus carries `bus` (`ok`, `no_answer`,
+`crc`, `frame`: how its exchanges ended since the start, counted by the Node),
+and `i2c_found` lists the I2C addresses of catalog parts that acknowledged a
+write of no bytes. The Node probes only those addresses, never all of them, and
+not while a dose is in flight; an acknowledgement is no proof of a model.
 
 ## 6. Deduplication - normative
 
@@ -1873,6 +1900,17 @@ one broker indefinitely. Full process in
 [versioning-policy.md](versioning-policy.md).
 
 ### Change log within v1
+
+**2026-12-26 - hardware through the Hub (M13-057, ADR-033 §10).** Additive; no version bump.
+
+*Added:* the `peripherals` fields `soil`, `soil_cal`, `tank`, `leak`, `tank_high`,
+`pump_switch`, `lights`, `ina260`, `husb238`, `rain` and `pump_rate` (§5.7), the
+`commands` entry `config.hardware`, the rejection reasons `watering` and
+`pump_limit`, and in `node.diagnostics` (§5.18) `i2c_found` and per Component
+`bus` counters. The ESP32 and RP2350 images check a block against their board's
+resource table and report `resources`. *Compatibility:* the Hub sends the new
+fields only to a Node listing `config.hardware`; an older Node would ignore them,
+and the Hub shows its changes as needing newer firmware.
 
 **2026-12-26 - hardware setup through the Hub (M13-057, ADR-033).** Additive; no version bump.
 

@@ -1,7 +1,9 @@
 # Issue M13-057 - Hardware setup through the Hub
 
-> **Execution scope, 2026-12-26:** **DONE in software, with simulated Nodes.** Hub, simulator,
-> ESP32-C3 and RP2350 images built (not flashed), interface checked in a browser against an
+> **Execution scope, 2026-12-26:** **DONE in software, with simulated Nodes.** After the first USB
+> setup, soil probes, contacts, lights, the pump switch and monitors are set through the Hub;
+> a pump's own range stays one USB step (SAFETY-007). Hub, simulator, ESP32-C3, three ESP32-C6
+> profiles and RP2350 built (not flashed), the whole flow checked in a browser against an
 > isolated Hub. Physical checks stay with the bring-up of each part. Does not gate the first
 > supervised watering. See [ROADMAP](../../../ROADMAP.md).
 
@@ -40,8 +42,20 @@ actuators after their safety checks.
 - [x] Simulated calibrations kept apart (`hardware.simulated`)
 - [x] Simulator: board tables, `config-reject` fault; scenarios checked against a real Hub, MQTT,
   SQLite and the interface (see Verification)
-- [ ] Bus scan and pin states (M13-023 scan after M14-016)
-- [ ] `resources` reported by the ESP32 image itself at the `node.config` that causes it
+- [x] Typed hardware fields in `peripherals` (`config.hardware`): SEN0601 addresses and
+  calibrations, tank, leak and tank-full contacts, pump supply switch, light channels, INA260,
+  HUSB238, rain gauge, removal or narrowing of the pump range; no console line travels
+- [x] One check in `node_app::remote` for ESP32, RP2350 and the simulator's rules: board table
+  (`resources`), open dose (`watering`), new or wider pump range (`pump_limit`); stored whole
+  with the version or not at all, pump and lights off, restart
+- [x] An older Node is shown as needing newer firmware for those changes; the USB lines remain
+- [x] Simulator: arms its pump only from a configuration after a restart, as the firmware
+- [x] Diagnostics: Modbus exchanges counted by outcome, known I2C addresses probed with an empty
+  write outside doses, actuators marked as commanded, not measured
+- [x] DFR0845 pinout from DFRobot's V1.0 schematic and the observed bench wiring: T takes the
+  board's TX, R feeds its RX
+- [ ] A full bus scan and pin states (not planned: a probe of every address can disturb a bus)
+- [ ] The hardware fields on a real board (next flash of `node-579814`)
 - [ ] Each wiring guide checked on the bench with the part; pin plans of the boards other than
   the DevKitM-1 confirmed (M13-054, M13-055, ESP32-C6 profiles)
 - [ ] Pump and soil calibration with real parts (M11-008, M10-006 and the cup checks of M11)
@@ -55,6 +69,15 @@ cd firmware/rp2350-node && cargo build --release --features board-pico2w
 python scripts/esp-flash.py build      # in WSL; builds, does not flash
 cd ui/rhizo-ui && cargo test && trunk build
 ```
+
+Second end-to-end run on 2026-12-26, all through the interface: a Node registered by hand,
+SEN0601, leak and tank contacts and SHT45 chosen and placed, the simulator `sim-new`
+(`--board devkitm1`, no sensors) connecting and taking them through the Hub, kept over a
+restart, telemetry arriving; a DFR0457 light added through the Hub, the pump shown as one USB
+step and, once fitted, disabled until its settings were sent; three cup runs accepted; the
+pump replaced (uncalibrated, switched off); a full-tank contact refused before sending, a
+`config-reject` refusal with its reason, a second delivery, and a restore from the history
+that removed the pump without giving it back.
 
 End to end on 2026-12-26 with an own Mosquitto on 127.0.0.1:18890, a Hub on 127.0.0.1:18190
 with its own database, simulators `sim-devkit` (`--board devkitm1`) and `sim-c6`
@@ -72,7 +95,7 @@ crates/hub/src/api/{components,setup,setup_tests,catalog,hardware}.rs
 crates/domain/src/calibration.rs
 crates/mqtt-contract/src/payload/status.rs
 crates/node-simulator/src/{node,cli}.rs
-firmware/node-app/src/{resources,config}.rs
+firmware/node-app/src/{resources,config,remote,sensors,env}.rs
 firmware/esp32-node/src/run.rs, firmware/rp2350-node/src/{node,main}.rs
 migrations/hub/0001_initial.sql
 ui/rhizo-ui/src/{setup_view,owner,manage,hardware}.rs

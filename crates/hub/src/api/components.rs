@@ -35,8 +35,15 @@ use std::collections::BTreeMap;
 const MAX_COMPONENTS: usize = 32;
 /// How long a Node may take to confirm before the plan says so.
 const CONFIRM_MS: i64 = 10 * 60_000;
-/// Models whose setup the Hub may send without USB.
+/// Models whose setup the Hub may send without USB to a Node that lists
+/// `config.peripherals`.
 const REMOTE: [&str; 4] = ["sht45", "veml7700", "sen0641", "sh1106"];
+/// And to a Node that also lists `config.hardware` (M13-057). The pump is
+/// not here: its range is a Node limit set over USB, and only its removal
+/// travels (SAFETY-007).
+const REMOTE_HARDWARE: [&str; 8] = [
+    "sen0601", "sen0454", "ls03", "sen0368", "dfr0457", "ina260", "husb238", "sen0575",
+];
 
 /// One Component as the owner wants it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -382,12 +389,14 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
             _ => {}
         }
         if m.class == "actuator" || m.key == "dfr0457" {
-            issues.push(issue(
-                "warning",
-                "actuator_usb",
-                Some(id),
-                json!({"model": m.key}),
-            ));
+            // Through the Hub a new switch or light starts off; a pump is
+            // fitted over USB, its range being a Node limit (SAFETY-007).
+            let code = if m.key != "dfr0523" && remote(node).hardware {
+                "actuator_off"
+            } else {
+                "actuator_usb"
+            };
+            issues.push(issue("warning", code, Some(id), json!({"model": m.key})));
         }
     }
     // The board's own table, as the Node checks its provisioning at boot.
@@ -511,18 +520,53 @@ fn observed_plan(node: &Value) -> Plan {
             .as_array()
             .into_iter()
             .flatten()
-            .map(|c| Wanted {
-                id: c["id"].as_str().unwrap_or_default().to_owned(),
-                model: c["model"].as_str().unwrap_or("unknown").to_owned(),
-                address: None,
-                pins: Vec::new(),
-                point: c["point"].as_str().map(str::to_owned),
-                channel: None,
-                role: None,
-                enabled: c["in_service"] != false,
+            .map(|c| {
+                let id = c["id"].as_str().unwrap_or_default().to_owned();
+                let (model, channel, role) = observed_model(c, &id);
+                Wanted {
+                    address: soil_address(&model, &id).map(u16::from),
+                    id,
+                    model,
+                    pins: Vec::new(),
+                    point: c["point"].as_str().map(str::to_owned),
+                    channel,
+                    role,
+                    enabled: c["in_service"] != false,
+                }
             })
             .collect(),
     }
+}
+
+/// The catalog model of a Component its Node does not name: a contact or a
+/// light channel says what it is by its kind (ADR-025: no model is guessed
+/// beyond that).
+fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
+    if let Some(model) = c["model"].as_str() {
+        return (model.to_owned(), None, None);
+    }
+    let kinds = c["kinds"].as_array();
+    let has = |k: &str| kinds.is_some_and(|l| l.iter().any(|v| v == k));
+    if has("leak_state") {
+        ("sen0454".into(), None, None)
+    } else if has("tank_high") {
+        ("sen0368".into(), None, Some("tank_high".into()))
+    } else if has("tank_level") {
+        ("ls03".into(), None, None)
+    } else if has("grow_light") {
+        let channel = id.strip_prefix("light-").and_then(|n| n.parse().ok());
+        ("dfr0457".into(), channel, None)
+    } else {
+        ("unknown".into(), None, None)
+    }
+}
+
+/// The Modbus address of a SEN0601 the firmware names `soil-<address>`.
+fn soil_address(model: &str, id: &str) -> Option<u8> {
+    (model == "sen0601")
+        .then(|| id.strip_prefix("soil-")?.parse::<u8>().ok())
+        .flatten()
+        .filter(|a| *a > 0)
 }
 
 /// Pairs each wanted Component with one that is there: the same id, or else
@@ -585,14 +629,44 @@ fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
         "sh1106" => vec!["provision oled off".into()],
         "ina260" if add => vec![format!("provision ina260 {} {point}", addr("0x40"))],
         "ina260" => vec![format!("provision ina260 {} clear", addr("<address>"))],
-        "sen0601" => vec!["provision soil sen0601 <every soil address, for example 1 2>".into()],
-        "dfr0457" => vec![format!("provision light <1|2> {on}")],
+        "sen0601" => vec![format!(
+            "provision soil sen0601 {}",
+            w.and_then(|w| w.address).map_or_else(
+                || "<every soil address, for example 1 2>".to_owned(),
+                |a| format!("<all addresses, with {a}>")
+            )
+        )],
+        "dfr0457" if w.and_then(|w| w.role.as_deref()) == Some("pump_switch") => {
+            vec![format!(
+                "provision pump-switch {}",
+                if add { "dfr0457" } else { "none" }
+            )]
+        }
+        "dfr0457" => vec![format!(
+            "provision light {} {on}",
+            w.and_then(|w| w.channel)
+                .map_or_else(|| "<1|2>".to_owned(), |c| c.to_string())
+        )],
         "dfr0523" if add => vec!["provision pump-rate <min ml/min> <max ml/min>".into()],
         "dfr0523" => vec!["provision pump-rate none".into()],
-        "sen0368" => vec![format!(
+        "sen0368" if w.and_then(|w| w.role.as_deref()) == Some("tank_high") => vec![format!(
             "provision tank-high {}",
             if add { "fitted" } else { "none" }
         )],
+        "sen0368" | "ls03" => vec![format!(
+            "provision tank {}",
+            if add { "fitted" } else { "none" }
+        )],
+        "sen0454" => vec![format!(
+            "provision leak {}",
+            if add { "fitted" } else { "none" }
+        )],
+        "husb238" => vec![format!("provision husb238 {on}")],
+        "sen0575" => vec![if add {
+            "provision rain on".into()
+        } else {
+            "provision rain off".into()
+        }],
         _ => Vec::new(),
     }
 }
@@ -603,14 +677,30 @@ async fn changes(
     plan: &Plan,
     there: &Plan,
     applied: &Plan,
-    remote: bool,
+    remote: Remote,
 ) -> Result<Vec<Value>, sqlx::Error> {
     let mut out = Vec::new();
+    // The simulator declares one SEN0601 as two sensors, `soil-N` and its EC
+    // channel `ec-N`; the firmware as one. The channel is no part of its own.
+    // A light channel's output reading `out-light-N` belongs to its channel.
+    let companion = |w: &Wanted| {
+        (w.model == "sen0601" && w.id.starts_with("ec-")) || w.id.starts_with("out-light-")
+    };
+    let there = Plan {
+        components: there
+            .components
+            .iter()
+            .filter(|o| !companion(o) || plan.components.iter().any(|w| w.id == o.id))
+            .cloned()
+            .collect(),
+    };
+    let there = &there;
     for (w, o) in pair(plan, there) {
         let (kind, subject) = match (w, o) {
             (Some(w), None) => ("add", w),
             (None, Some(o)) => ("remove", o),
-            (Some(w), Some(o)) if w.model != o.model => ("change_model", w),
+            // A plan saved before the Node named the part is no change.
+            (Some(w), Some(o)) if w.model != o.model && w.model != "unknown" => ("change_model", w),
             (Some(w), Some(seen)) => {
                 let before = applied.components.iter().find(|a| a.id == w.id);
                 if before.is_some_and(|b| {
@@ -633,11 +723,21 @@ async fn changes(
         let how = match kind {
             "enable" | "disable" => "hub",
             _ if !m.known || !m.driver => "firmware",
-            _ if REMOTE.contains(&m.key.as_str()) && remote => "node_config",
+            _ if REMOTE.contains(&m.key.as_str()) && remote.peripherals => "node_config",
+            _ if REMOTE_HARDWARE.contains(&m.key.as_str()) && remote.hardware => "node_config",
+            // Removing a pump narrows what the Node may do; fitting one needs
+            // its local range over USB.
+            "remove" if m.key == "dfr0523" && remote.hardware => "node_config",
+            // The part is supported, the Node's firmware is too old for it.
+            _ if REMOTE_HARDWARE.contains(&m.key.as_str())
+                || (m.key == "dfr0523" && kind == "remove") =>
+            {
+                "firmware_update"
+            }
             _ => "usb",
         };
         let mut lines = Vec::new();
-        if how == "usb" {
+        if how == "usb" || how == "firmware_update" {
             if kind == "change_model" {
                 lines.extend(provision(
                     &o.map_or(String::new(), |o| o.model.clone()),
@@ -661,7 +761,8 @@ async fn changes(
 /// What the Node can confirm of a plan: the wanted setup without the changes
 /// that still need USB or new firmware, which keep what is there.
 fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
-    let waits = |c: &&Value| c["how"] == "usb" || c["how"] == "firmware";
+    let waits =
+        |c: &&Value| c["how"] == "usb" || c["how"] == "firmware" || c["how"] == "firmware_update";
     let mut out: Vec<Wanted> = desired
         .components
         .iter()
@@ -688,20 +789,132 @@ fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
     Plan { components: out }
 }
 
-/// The peripherals block of a plan.
-fn peripherals(plan: &Plan) -> PeripheralConfig {
-    let find = |m: &str| plan.components.iter().find(|w| w.model == m);
+/// What a Node can take without USB.
+#[derive(Clone, Copy, Debug, Default)]
+struct Remote {
+    /// `config.peripherals`: the monitoring parts.
+    peripherals: bool,
+    /// `config.hardware`: everything in [`REMOTE_HARDWARE`].
+    hardware: bool,
+}
+
+/// The peripherals block of a plan. The fields of 2026-12-23 always go; the
+/// rest only for a Node with `config.hardware`, and each only when a pending
+/// change concerns it, so a part the Hub knows less about than the Node keeps
+/// what the Node has. `Err` names a soil probe without a known address.
+fn peripherals(
+    plan: &Plan,
+    keys: &[(String, String)],
+    pending: &[Value],
+    hardware: bool,
+) -> Result<PeripheralConfig, String> {
+    let key = |w: &Wanted| {
+        keys.iter()
+            .find(|(id, _)| *id == w.id)
+            .map_or(w.model.clone(), |(_, k)| k.clone())
+    };
+    let on: Vec<&Wanted> = plan.components.iter().filter(|w| w.enabled).collect();
+    let find = |m: &str| on.iter().copied().find(|w| key(w) == m);
     let addr = |m: &str, none: u8| {
         find(m).map_or(0, |w| {
             w.address.map_or(none, |a| u8::try_from(a).unwrap_or(0))
         })
     };
-    PeripheralConfig {
+    let mut out = PeripheralConfig {
         sht45: Some(find("sht45").is_some()),
         veml7700: Some(find("veml7700").is_some()),
         par: Some(addr("sen0641", 0)),
         oled: Some(addr("sh1106", 0x3C)),
+        ..PeripheralConfig::default()
+    };
+    if !hardware {
+        return Ok(out);
     }
+    let touched = |models: &[&str]| {
+        pending.iter().any(|c| {
+            c["how"] == "node_config"
+                && plan
+                    .components
+                    .iter()
+                    .find(|w| c["component_id"] == w.id.as_str())
+                    .map_or_else(
+                        || models.iter().any(|m| c["model"] == *m),
+                        |w| models.contains(&key(w).as_str()),
+                    )
+        })
+    };
+    let all = |m: &'static str| on.iter().copied().filter(move |w| key(w) == m);
+    if touched(&["sen0601"]) {
+        let mut addresses: Vec<u8> = Vec::new();
+        for w in all("sen0601").filter(|w| !w.id.starts_with("ec-")) {
+            let a = w
+                .address
+                .and_then(|a| u8::try_from(a).ok())
+                .or_else(|| soil_address("sen0601", &w.id))
+                .ok_or_else(|| w.id.clone())?;
+            if !addresses.contains(&a) {
+                addresses.push(a);
+            }
+        }
+        let mut soil = [0u8; 3];
+        for (i, a) in addresses.iter().take(3).enumerate() {
+            soil[i] = *a;
+        }
+        out.soil = Some(soil);
+    }
+    if touched(&["sen0454", "ls03", "sen0368"]) {
+        let high = |w: &&Wanted| w.role.as_deref() == Some("tank_high");
+        out.leak = Some(all("sen0454").next().is_some());
+        out.tank = Some(all("ls03").next().is_some() || all("sen0368").any(|w| !high(&w)));
+        out.tank_high = Some(all("sen0368").any(|w| high(&w)));
+    }
+    if touched(&["dfr0457"]) {
+        let mut mask = 0u8;
+        let mut switch = false;
+        for w in all("dfr0457") {
+            if w.role.as_deref() == Some("pump_switch") {
+                switch = true;
+            } else if let Some(ch) = w
+                .channel
+                .or_else(|| w.id.strip_prefix("light-").and_then(|n| n.parse().ok()))
+                .filter(|c| (1..=4).contains(c))
+            {
+                mask |= 1 << (ch - 1);
+            }
+        }
+        out.lights = Some(mask);
+        out.pump_switch = Some(switch);
+    }
+    if touched(&["ina260"]) {
+        let mut list = [rhizo_mqtt_contract::payload::PowerMonitorConfig::default(); 4];
+        for (i, w) in all("ina260").take(4).enumerate() {
+            list[i] = rhizo_mqtt_contract::payload::PowerMonitorConfig {
+                address: w
+                    .address
+                    .and_then(|a| u8::try_from(a).ok())
+                    .unwrap_or(0x40 + u8::try_from(i).unwrap_or(0)),
+                point: w
+                    .point
+                    .as_deref()
+                    .and_then(rhizo_mqtt_contract::payload::PowerPoint::parse)
+                    .unwrap_or_default(),
+            };
+        }
+        out.ina260 = Some(list);
+    }
+    if touched(&["husb238"]) {
+        out.husb238 = Some(find("husb238").is_some());
+    }
+    if touched(&["sen0575"]) {
+        out.rain = Some(find("sen0575").is_some());
+    }
+    if pending
+        .iter()
+        .any(|c| c["how"] == "node_config" && c["kind"] == "remove" && c["model"] == "dfr0523")
+    {
+        out.pump_rate = Some([0, 0]);
+    }
+    Ok(out)
 }
 
 /// Writes one row of the setup history, keeping the newest 200 per Node.
@@ -911,10 +1124,25 @@ async fn reconcile(
     Ok(())
 }
 
-fn remote(node: &Value) -> bool {
-    node["commands"]
-        .as_array()
-        .is_some_and(|c| c.iter().any(|v| v == PERIPHERALS_FEATURE))
+fn remote(node: &Value) -> Remote {
+    // Not connected yet: planned for the firmware it will have; nothing is
+    // sent before it reports its own list.
+    if node["expected"] == true {
+        return Remote {
+            peripherals: true,
+            hardware: true,
+        };
+    }
+    let lists = |f: &str| {
+        node["commands"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|v| v == f))
+    };
+    Remote {
+        peripherals: lists(PERIPHERALS_FEATURE),
+        hardware: lists(PERIPHERALS_FEATURE)
+            && lists(rhizo_mqtt_contract::payload::HARDWARE_FEATURE),
+    }
 }
 
 async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Error> {
@@ -957,7 +1185,8 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         })),
         "node_id": node_id,
         "board": {"id": node["board"]["id"], "name": node["board"]["name"], "buses": board.map(|b| &b["buses"])},
-        "remote_peripherals": remote,
+        "remote_peripherals": remote.peripherals,
+        "remote_hardware": remote.hardware,
         "remote_models": REMOTE,
         "node_state": node["state"],
         "observed": node["components"],
@@ -1222,14 +1451,25 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
     };
     let reached = reachable(&desired, &there, &pending);
     if pending.iter().any(|c| c["how"] == "node_config") {
-        match config::set_peripherals(
-            &state.commander,
-            node_id,
-            peripherals(&desired),
-            state.clock.now(),
-        )
-        .await
-        {
+        let mut keys = Vec::new();
+        for w in &desired.components {
+            match model(&state.db, &w.model).await {
+                Ok(m) => keys.push((w.id.clone(), m.key)),
+                Err(_) => return storage_error(),
+            }
+        }
+        let block = match peripherals(&desired, &keys, &pending, remote(&node).hardware) {
+            Ok(b) => b,
+            Err(component) => {
+                return error_with(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "soil_address_needed",
+                    "a soil probe needs its Modbus address; nothing was sent",
+                    json!({"component_id": component}),
+                );
+            }
+        };
+        match config::set_peripherals(&state.commander, node_id, block, state.clock.now()).await {
             Ok(Ok(version)) => {
                 let now = state.clock.now().timestamp_millis();
                 let done = sqlx::query("UPDATE node_component_plans SET sent_version=?,sent_json=?,sent_at=?,problem=NULL WHERE node_id=?")
@@ -1446,22 +1686,60 @@ mod tests {
     }
 
     #[test]
-    fn only_monitoring_peripherals_go_into_the_config() {
+    fn only_monitoring_peripherals_go_to_an_older_node() {
         let mut par = w("par-0", "sen0641");
         par.address = Some(12);
-        let p = peripherals(&Plan {
-            components: vec![w("air-0", "sht45"), par],
-        });
+        let plan = Plan {
+            components: vec![w("air-0", "sht45"), par, w("leak-1", "sen0454")],
+        };
+        let pending = vec![
+            json!({"kind": "add", "component_id": "leak-1", "model": "sen0454", "how": "node_config"}),
+        ];
+        let p = peripherals(&plan, &[], &pending, false).unwrap();
         assert_eq!(
             p,
             PeripheralConfig {
                 sht45: Some(true),
                 veml7700: Some(false),
                 par: Some(12),
-                oled: Some(0)
+                oled: Some(0),
+                ..PeripheralConfig::default()
             }
         );
         assert!(p.is_valid());
+        // A Node with config.hardware also gets the contacts it is asked to change.
+        let p = peripherals(&plan, &[], &pending, true).unwrap();
+        assert_eq!((p.leak, p.tank, p.soil), (Some(true), Some(false), None));
+    }
+
+    /// Soil addresses come from the plan or from the firmware's ids; a probe
+    /// without either stops the send. Lights and the pump switch travel as a
+    /// mask; removing the pump is the only pump field.
+    #[test]
+    fn hardware_fields_are_built_from_the_plan() {
+        let mut lamp = w("light-2", "dfr0457");
+        lamp.channel = Some(2);
+        let mut switch = w("switch", "dfr0457");
+        switch.role = Some("pump_switch".into());
+        let plan = Plan {
+            components: vec![w("soil-1", "sen0601"), w("ec-1", "sen0601"), lamp, switch],
+        };
+        let pending = vec![
+            json!({"kind": "add", "component_id": "soil-1", "model": "sen0601", "how": "node_config"}),
+            json!({"kind": "add", "component_id": "light-2", "model": "dfr0457", "how": "node_config"}),
+            json!({"kind": "remove", "component_id": "pump-0", "model": "dfr0523", "how": "node_config"}),
+        ];
+        let p = peripherals(&plan, &[], &pending, true).unwrap();
+        assert_eq!(p.soil, Some([1, 0, 0]));
+        assert_eq!((p.lights, p.pump_switch), (Some(0b10), Some(true)));
+        assert_eq!(p.pump_rate, Some([0, 0]));
+        let unknown = Plan {
+            components: vec![w("probe", "sen0601")],
+        };
+        assert_eq!(
+            peripherals(&unknown, &[], &pending, true),
+            Err("probe".into())
+        );
     }
 
     #[test]

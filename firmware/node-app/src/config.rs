@@ -45,6 +45,14 @@ pub enum ConfigOutcome {
     },
     /// It failed validation; the previous configuration is retained.
     Rejected(ConfigError),
+    /// Its hardware cannot be applied now (M13-057): `resources`, `watering`
+    /// or `pump_limit`. Nothing of it is applied.
+    Refused {
+        /// The version offered.
+        offered: u32,
+        /// The status code.
+        reason: &'static str,
+    },
 }
 
 /// Defaults used only for values a configuration has never supplied.
@@ -79,6 +87,7 @@ impl ConfigOutcome {
             Self::TooOften { .. } => "too_often",
             Self::Rejected(ConfigError::Peripherals) => "peripherals",
             Self::Rejected(_) => "invalid",
+            Self::Refused { reason, .. } => reason,
         };
         Some(rhizo_mqtt_contract::payload::ConfigRejection {
             config_version: offered,
@@ -131,18 +140,22 @@ pub fn apply(state: &mut PersistedState, config: &NodeConfig) -> ConfigOutcome {
     }
 }
 
-/// [`apply`] for a Node that lists `config.peripherals` (PRD 132).
+/// [`apply`] for a Node that lists `config.peripherals` and
+/// `config.hardware` (PRD 132, M13-057).
 ///
-/// The monitoring-only peripherals of the block are checked as USB
-/// provisioning checks them, against the soil probes on the same bus, before
-/// anything changes. A conflict rejects the whole configuration and the
-/// previous one stays. The second value is whether the peripherals changed:
-/// the image must then persist the state and restart, because its buses and
-/// sensors are built once at boot. Pumps, lights and contact inversion are not
-/// in the block and stay as provisioned.
+/// The `peripherals` block is checked as USB provisioning checks it, against
+/// the board's resource table when one is given, before anything changes
+/// ([`crate::remote::next`]). A conflict, an open dose (`dose_open`) or a
+/// wider pump range rejects the whole configuration and the previous one
+/// stays. The second value is whether the hardware changed: the image must
+/// then persist the state and restart, because its buses, sensors and outputs
+/// are built once at boot. Contact inversion is not in the block, and a pump
+/// range can only shrink.
 pub fn apply_with_peripherals(
     state: &mut PersistedState,
     config: &NodeConfig,
+    board: Option<&'static crate::resources::BoardResources>,
+    dose_open: bool,
 ) -> (ConfigOutcome, bool) {
     let next = match config.peripherals {
         None => None,
@@ -158,28 +171,31 @@ pub fn apply_with_peripherals(
                     false,
                 );
             }
-            let soil: &[u8] = if state.provisioning.soil.kind == "sen0601" {
-                &state.provisioning.soil.addresses
-            } else {
-                &[]
-            };
-            match state.provisioning.peripherals.with_remote(
-                &remote,
-                soil,
-                crate::env::Peripherals::MAX_LIGHTS,
-            ) {
+            if !remote.is_valid() {
+                return (ConfigOutcome::Rejected(ConfigError::Peripherals), false);
+            }
+            match crate::remote::next(&state.provisioning, &remote, board, dose_open) {
                 Ok(next) => Some(next),
-                Err(_) => return (ConfigOutcome::Rejected(ConfigError::Peripherals), false),
+                Err(crate::remote::Refusal::Invalid(_)) => {
+                    return (ConfigOutcome::Rejected(ConfigError::Peripherals), false);
+                }
+                Err(refusal) => {
+                    return (
+                        ConfigOutcome::Refused {
+                            offered: config.config_version,
+                            reason: refusal.reason(),
+                        },
+                        false,
+                    );
+                }
             }
         }
     };
+    let now = crate::remote::Hardware::of(&state.provisioning);
+    let changes = next.as_ref().is_some_and(|n| *n != now);
     // A change restarts the Node: it is paid from the settings budget even with
     // the pump off, so a faulty Hub cannot restart it in a loop.
-    if next
-        .as_ref()
-        .is_some_and(|n| *n != state.provisioning.peripherals)
-        && !state.hub_limits.can_pay()
-    {
+    if changes && !state.hub_limits.can_pay() {
         return (
             ConfigOutcome::TooOften {
                 offered: config.config_version,
@@ -190,9 +206,9 @@ pub fn apply_with_peripherals(
     let outcome = apply(state, config);
     let mut changed = false;
     if let (ConfigOutcome::Applied { .. }, Some(next)) = (outcome, next)
-        && next != state.provisioning.peripherals
+        && changes
     {
-        state.provisioning.peripherals = next;
+        next.store(&mut state.provisioning);
         changed = true;
     }
     (outcome, changed)
@@ -388,7 +404,7 @@ mod tests {
             par: Some(1),
             ..Default::default()
         });
-        let (outcome, rebuild) = apply_with_peripherals(&mut state, &config);
+        let (outcome, rebuild) = apply_with_peripherals(&mut state, &config, None, false);
         assert_eq!(
             (outcome, rebuild),
             (ConfigOutcome::Rejected(ConfigError::Peripherals), false)
@@ -401,15 +417,15 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(
-            apply_with_peripherals(&mut state, &config),
+            apply_with_peripherals(&mut state, &config, None, false),
             (ConfigOutcome::Applied { config_version: 3 }, true)
         );
         assert!(state.provisioning.peripherals.sht45);
         // The same again is not newer, and the same values need no restart.
-        assert!(!apply_with_peripherals(&mut state, &config).1);
+        assert!(!apply_with_peripherals(&mut state, &config, None, false).1);
         config.config_version = 4;
         assert_eq!(
-            apply_with_peripherals(&mut state, &config),
+            apply_with_peripherals(&mut state, &config, None, false),
             (ConfigOutcome::Applied { config_version: 4 }, false)
         );
         // Plain `apply`, as an image without the feature uses it, ignores the block.
@@ -443,7 +459,7 @@ mod tests {
             }),
         };
         let restarts = (1..=20)
-            .filter(|v| apply_with_peripherals(&mut state, &config(*v, v % 2 == 1)).1)
+            .filter(|v| apply_with_peripherals(&mut state, &config(*v, v % 2 == 1), None, false).1)
             .count();
         assert_eq!(
             restarts as u64,

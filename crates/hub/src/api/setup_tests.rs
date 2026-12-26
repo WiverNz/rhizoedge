@@ -238,16 +238,18 @@ async fn an_expected_node_gets_a_plan_and_a_wiring_guide_before_it_connects() {
             .clone()
     };
     let soil = &step("soil-1");
-    // The converter's board side: UART TX to its RX on GPIO18.
+    // The converter's board side, as DFRobot's V1.0 schematic and the bench
+    // show it: T takes the board's TX on GPIO18, R feeds its RX. Not crossed.
     let converter = step("soil-1-dfr0845");
     let rx = converter["connections"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["part_pin"] == "RX")
+        .find(|c| c["part_pin"] == "T")
         .unwrap()
         .clone();
     assert_eq!(rx["to"]["pin"], 18);
+    assert_eq!(rx["to"]["role"], "tx");
     assert_eq!(soil["group"], "rs485");
     assert_eq!(soil["board_pins"][0]["pin"], 18);
     assert_eq!(soil["walkthrough"], "m10-dfr0845-sen0601");

@@ -85,7 +85,13 @@ static ADAPTERS: &[AdapterSpec] = &[
     AdapterSpec {
         key: "sen0601",
         build: Build::OnBus(
-            |address, bus| Box::new(Sen0601 { address, bus }),
+            |address, bus| {
+                Box::new(Sen0601 {
+                    address,
+                    bus,
+                    counters: rhizo_mqtt_contract::payload::BusCounters::default(),
+                })
+            },
             "SEN0601 requires a board UART",
         ),
         channels: &[
@@ -311,6 +317,49 @@ pub fn request(address: u8) -> [u8; 8] {
     frame
 }
 
+/// What an exchange ended in, for the bus counters (M13-057).
+#[must_use]
+pub fn classify(address: u8, frame: &[u8]) -> Outcome {
+    if frame.is_empty() {
+        Outcome::NoAnswer
+    } else if frame.len() >= 3
+        && crc16(&frame[..frame.len() - 2])
+            != u16::from_le_bytes([frame[frame.len() - 2], frame[frame.len() - 1]])
+    {
+        Outcome::Crc
+    } else if decode(address, frame).is_ok() {
+        Outcome::Ok
+    } else {
+        Outcome::Frame
+    }
+}
+
+/// The end of one Modbus exchange.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Outcome {
+    /// A valid answer.
+    Ok,
+    /// Nothing in time.
+    NoAnswer,
+    /// A wrong checksum.
+    Crc,
+    /// Wrong address, function, length or range.
+    Frame,
+}
+
+impl Outcome {
+    /// Counts it.
+    pub fn count(self, c: &mut rhizo_mqtt_contract::payload::BusCounters) {
+        let n = match self {
+            Self::Ok => &mut c.ok,
+            Self::NoAnswer => &mut c.no_answer,
+            Self::Crc => &mut c.crc,
+            Self::Frame => &mut c.frame,
+        };
+        *n = n.saturating_add(1);
+    }
+}
+
 /// Validate the entire response before exposing any measurement.
 pub fn decode(address: u8, frame: &[u8]) -> Result<SoilReading, SensorError> {
     if frame.len() != 11
@@ -336,15 +385,24 @@ pub fn decode(address: u8, frame: &[u8]) -> Result<SoilReading, SensorError> {
 struct Sen0601 {
     address: u8,
     bus: Rc<RefCell<Box<Exchange>>>,
+    counters: rhizo_mqtt_contract::payload::BusCounters,
 }
 impl SoilSensor for Sen0601 {
     fn read(&mut self) -> Result<SoilReading, SensorError> {
         let mut response = [0; 11];
-        let len = (self.bus.borrow_mut())(&request(self.address), &mut response)?;
-        decode(
-            self.address,
-            response.get(..len).ok_or(SensorError::ReadFailed)?,
-        )
+        let len = match (self.bus.borrow_mut())(&request(self.address), &mut response) {
+            Ok(len) => len,
+            Err(e) => {
+                Outcome::NoAnswer.count(&mut self.counters);
+                return Err(e);
+            }
+        };
+        let frame = response.get(..len).ok_or(SensorError::ReadFailed)?;
+        classify(self.address, frame).count(&mut self.counters);
+        decode(self.address, frame)
+    }
+    fn counters(&self) -> Option<rhizo_mqtt_contract::payload::BusCounters> {
+        Some(self.counters)
     }
 }
 
@@ -424,6 +482,16 @@ impl SoilAdapters {
     #[must_use]
     pub fn capabilities(&self) -> Vec<rhizo_mqtt_contract::payload::SensorCapability> {
         self.capabilities.clone()
+    }
+
+    /// The bus counters of each probe that keeps them, by its sensor id.
+    #[must_use]
+    pub fn counters(&self) -> Vec<(String, rhizo_mqtt_contract::payload::BusCounters)> {
+        self.capabilities
+            .iter()
+            .zip(&self.sensors)
+            .filter_map(|(c, s)| Some((c.sensor_id.as_str().to_owned(), s.counters()?)))
+            .collect()
     }
 
     /// Append soil samples to a regular batch; failures keep null/fault semantics.
@@ -597,6 +665,21 @@ mod tests {
                 .is_err()
         );
     }
+    #[test]
+    fn exchanges_are_counted_by_how_they_ended() {
+        let mut good = vec![1, 3, 6, 0, 200, 0, 220, 0, 50];
+        good.extend(crc16(&good).to_le_bytes());
+        assert_eq!(classify(1, &good), Outcome::Ok);
+        assert_eq!(classify(1, &[]), Outcome::NoAnswer);
+        let mut bad = good.clone();
+        bad[4] ^= 1;
+        assert_eq!(classify(1, &bad), Outcome::Crc);
+        assert_eq!(classify(2, &good), Outcome::Frame);
+        let mut c = rhizo_mqtt_contract::payload::BusCounters::default();
+        Outcome::Crc.count(&mut c);
+        assert_eq!(c.crc, 1);
+    }
+
     #[test]
     fn rejects_crc_address_function_length_and_exception_errors() {
         let frame = response(1, 300, 220, 100);

@@ -1182,17 +1182,69 @@ pub async fn diagnostics(State(state): State<ApiState>, Path(id): Path<String>) 
         Ok(None) => return error(StatusCode::NOT_FOUND, "node_not_found", "unknown Node"),
         Err(_) => return storage_error(),
     };
+    let report: Option<(i64, String)> = match sqlx::query_as(
+        "SELECT received_at, payload_json FROM node_diagnostics WHERE node_id=?",
+    )
+    .bind(&id)
+    .fetch_optional(state.db.pool())
+    .await
+    {
+        Ok(r) => r,
+        Err(_) => return storage_error(),
+    };
+    let payload: Value = report
+        .as_ref()
+        .and_then(|(_, p)| serde_json::from_str(p).ok())
+        .unwrap_or(Value::Null);
     let mut parts = Vec::new();
     for c in node["components"].as_array().into_iter().flatten() {
         let cid = c["id"].as_str().unwrap_or_default();
         let Ok(raw) = readings(&state, &id, cid).await else {
             return storage_error();
         };
+        let actuator = c["class"] == "actuator";
+        // What the Node last said it drives: a command it carries out, not a
+        // measurement of the output.
+        let last_state: Option<(String, i64)> = if actuator {
+            match sqlx::query_as(
+                "SELECT state_json, received_at FROM actuator_states WHERE node_id=? AND actuator_id=? ORDER BY received_at DESC LIMIT 1",
+            )
+            .bind(&id)
+            .bind(cid)
+            .fetch_optional(state.db.pool())
+            .await
+            {
+                Ok(r) => r,
+                Err(_) => return storage_error(),
+            }
+        } else {
+            None
+        };
+        let bus = payload["components"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|h| h["id"] == cid)
+            .map(|h| h["bus"].clone())
+            .filter(|b| !b.is_null());
         let entry = c["model"].as_str().and_then(catalog::known).map(|(_, e)| e);
         let offered: Vec<Value> = entry
             .map(|e| e["setup"]["diagnostics"].clone())
             .and_then(|d| d.as_array().cloned())
             .unwrap_or_default();
+        let pump = c["kinds"]
+            .as_array()
+            .is_some_and(|k| k.iter().any(|k| k == "irrigation_pump"));
+        // How it is known: `reported` readings of the part, `commanded` output
+        // of an actuator (no proof of a voltage at its contact), or nothing
+        // the Node can check.
+        let knowledge = if actuator {
+            "commanded"
+        } else if c["evidence"] == "not_verifiable" {
+            "not_verifiable"
+        } else {
+            "reported"
+        };
         parts.push(json!({
             "component_id": cid, "name": c["name"], "model": c["model"], "class": c["class"],
             "kinds": c["kinds"], "state": c["state"], "evidence": c["evidence"],
@@ -1200,8 +1252,12 @@ pub async fn diagnostics(State(state): State<ApiState>, Path(id): Path<String>) 
             "in_service": c["in_service"], "calibrated": c["calibrated"],
             "readings": raw, "diagnostics": offered,
             "calibration": entry.map(|e| &e["setup"]["calibration"]),
-            "pump_blocks": c["kinds"].as_array().is_some_and(|k| k.iter().any(|k| k == "irrigation_pump")).then(|| &node["pump_blocks"]),
+            "pump_blocks": pump.then(|| &node["pump_blocks"]),
             "verifiable": c["evidence"] != "not_verifiable",
+            "knowledge": knowledge, "bus": bus, "supply_switch": c["supply_switch"],
+            "last_state": last_state.map(|(st, at)| json!({
+                "state": serde_json::from_str::<Value>(&st).ok(), "at": timestamp(at),
+            })),
         }));
     }
     let events: Vec<(String, String, Option<String>, i64)> = match sqlx::query_as(
@@ -1209,16 +1265,6 @@ pub async fn diagnostics(State(state): State<ApiState>, Path(id): Path<String>) 
     )
     .bind(&id)
     .fetch_all(state.db.pool())
-    .await
-    {
-        Ok(r) => r,
-        Err(_) => return storage_error(),
-    };
-    let report: Option<(i64, String)> = match sqlx::query_as(
-        "SELECT received_at, payload_json FROM node_diagnostics WHERE node_id=?",
-    )
-    .bind(&id)
-    .fetch_optional(state.db.pool())
     .await
     {
         Ok(r) => r,
@@ -1232,11 +1278,15 @@ pub async fn diagnostics(State(state): State<ApiState>, Path(id): Path<String>) 
         "wake_reason": node["wake_reason"], "boot_generation": node["boot_generation"],
         "firmware": node["firmware"], "config": node["config"], "problems": node["problems"],
         "pump_blocks": node["pump_blocks"], "water_usage": node["water_usage"],
+        "commands": node["commands"],
         "components": parts,
         "events": events.into_iter().map(|(k, s, d, at)| json!({"kind": k, "severity": s, "at": timestamp(at),
             "detail": d.and_then(|d| serde_json::from_str::<Value>(&d).ok())})).collect::<Vec<_>>(),
         "report": report.map(|(at, p)| json!({"received_at": timestamp(at), "payload": serde_json::from_str::<Value>(&p).ok()})),
-        "not_available": ["bus_scan", "gpio_state"],
+        "i2c_found": payload["i2c_found"],
+        // A probe of every address and the level of a pin are not offered: a
+        // probe can disturb a bus, and a pin level proves no voltage.
+        "not_available": ["full_bus_scan", "gpio_state"],
     }))
     .into_response()
 }

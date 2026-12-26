@@ -142,13 +142,13 @@ revision of a board is never guessed.
 | Change | What a person does |
 | --- | --- |
 | New Node | Flash and provision it over USB with its own broker account. It then appears by itself |
-| New sensor | `provision` it over USB. It appears after the restart. On the plant page choose it and its role |
+| New sensor | Node configuration page: add it; a Node with `config.hardware` applies it and restarts (M13-057), an older one shows the `provision` lines. On the plant page choose it and its role |
 | Another model | The same. "Replace" on the plant page keeps the role and offers only sensors of the same kind |
 | Several equal sensors | Each has its own ID, for example `soil-1`. Give each a name |
 | One Node, several plants | Assign its sensors to different plants. A pump has one plant |
 | Switch a Component off for a while | A sensor: "In service" on the Node configuration page (M13-032). Its bindings stay; watering that needs it is refused |
 | Several pieces of hardware near a Node | Devices > Hardware. Placement only, until a connection is given ([PRD 132](../prd/132-owner-added-plants-and-hardware.md)) |
-| A monitoring sensor without USB | Node configuration page, if the Node lists `config.peripherals`; otherwise it shows the `provision` lines |
+| A part without USB | Node configuration page, if the Node lists `config.peripherals` (monitoring) or `config.hardware` (everything but a new pump range, inversion and the network); otherwise it shows the `provision` lines |
 
 ## Versions and compatibility
 

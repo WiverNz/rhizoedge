@@ -51,9 +51,9 @@ mod plot;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod rain;
 #[cfg(target_arch = "wasm32")]
-mod setup_view;
-#[cfg(target_arch = "wasm32")]
 mod rain_view;
+#[cfg(target_arch = "wasm32")]
+mod setup_view;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod timeline;
 #[cfg(any(target_arch = "wasm32", test))]

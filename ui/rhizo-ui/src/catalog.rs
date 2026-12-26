@@ -74,6 +74,9 @@ pub struct Entry {
     pub evidence: Option<Evidence>,
     #[serde(default)]
     pub notes: Vec<Texts>,
+    /// How it is set up, wired, calibrated and checked (M13-057).
+    #[serde(default)]
+    pub setup: Option<serde_json::Value>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Evidence {

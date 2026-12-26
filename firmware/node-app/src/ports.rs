@@ -105,6 +105,10 @@ pub trait Pump {
 pub trait SoilSensor {
     /// Takes one reading.
     fn read(&mut self) -> Result<SoilReading, SensorError>;
+    /// What its bus exchanges ended in, for a part on a bus (M13-057).
+    fn counters(&self) -> Option<rhizo_mqtt_contract::payload::BusCounters> {
+        None
+    }
 }
 
 /// The reservoir level sensor.

@@ -357,19 +357,23 @@ with no plant attached.
 The physical image has no runtime serial reader. Reboot to use the pre-network
 window; `provision unlock` is a parser command, not a wired runtime entry point.
 
-### Monitoring peripherals through the Hub
+### Hardware through the Hub
 
-The ESP32 image also takes the SHT45, VEML7700, SEN0641 address and SH1106
-address from the `peripherals` block of `node.config` and lists
-`config.peripherals` in its manifest ([PRD 132](../docs/prd/132-owner-added-plants-and-hardware.md)).
-The page "Change configuration" of a Node sends it. The Node checks it like
-`provision` (a PAR address used by a soil probe is refused), stores it in NVS
-with the configuration version, turns pump and lights off and restarts to build
-its buses again. The status after the restart is the confirmation. A change is
-paid from the settings budget even with the pump off, so restarts cannot loop.
-Pumps, lights, soil probes and contact inversion stay `provision` only. Tried on
-the ESP32-C3 on 2026-12-23: SH1106 on and off through the Hub, settings and
-Node ID kept; the display itself did not answer (wiring unverified).
+The ESP32 and RP2350 images take the hardware from the `peripherals` block of
+`node.config` and list `config.peripherals` and `config.hardware`
+([PRD 132](../docs/prd/132-owner-added-plants-and-hardware.md), M13-057): SHT45,
+VEML7700, SEN0641 and SH1106 since 2026-12-23, and since 2026-12-26 the SEN0601
+addresses and calibrations, tank, leak and tank-full contacts, the pump supply
+switch, light channels, INA260, HUSB238 and the rain gauge. The page "Change
+configuration" of a Node sends it. `rhizo_node_app::remote::next` checks it like
+`provision` and against the board's table; a dose in flight refuses it
+(`watering`), a new or wider pump range too (`pump_limit`). The image stores it
+in NVS with the configuration version, turns pump and lights off and restarts
+to build its buses again; the status after the restart is the confirmation. A
+change is paid from the settings budget even with the pump off, so restarts
+cannot loop. Over USB stay the network and identity, contact inversion and the
+first `provision pump-rate`. Tried on the ESP32-C3 on 2026-12-23 for the
+monitoring fields only; the rest is built and simulated, not run on a board.
 
 ### Periodic deep sleep
 

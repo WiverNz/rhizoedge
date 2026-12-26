@@ -272,6 +272,12 @@ impl Node {
         // reboots does not silently regress to its command-line defaults and
         // then accept a republished retained config it had already applied.
         config.applied_version = store.state().applied_config_version;
+        // As the firmware's arming: a Node that has applied a configuration
+        // before starts disarmed after a reset, until a newer one enables the
+        // pump (M13-057). Only a fresh Node keeps the command-line default.
+        if config.applied_version.is_some() {
+            config.pump.enabled = false;
+        }
         let peripherals = store.state().peripherals;
         let boot_fault = store.fault().map(|fault| {
             tracing::error!(
@@ -563,16 +569,35 @@ impl Node {
     /// Switches the monitoring-only sensors `node.config` names (PRD 132). An
     /// absent field keeps what the Node has; the display is not simulated.
     fn apply_peripherals(&mut self, p: rhizo_mqtt_contract::payload::PeripheralConfig) {
+        let soil = p.soil.map(|a| a.iter().filter(|a| **a != 0).count());
         for (group, on) in [
             (SensorGroup::Air, p.sht45),
             (SensorGroup::Lux, p.veml7700),
             (SensorGroup::Par, p.par.map(|a| a != 0)),
+            (SensorGroup::Tank, p.tank),
+            (SensorGroup::Leak, p.leak),
+            (SensorGroup::TankHigh, p.tank_high),
+            (SensorGroup::Rain, p.rain),
+            // One simulated probe per address, the first two.
+            (SensorGroup::Soil, soil.map(|n| n > 0)),
+            (SensorGroup::Soil2, soil.map(|n| n > 1)),
         ] {
             if let Some(on) = on
-                && self.capabilities.set_monitoring(group, on)
+                && self.capabilities.set_group(group, on)
             {
-                tracing::info!(group = %group, on, "peripheral switched by configuration");
+                tracing::info!(group = %group, on, "sensor group switched by configuration");
             }
+        }
+        if let Some(mask) = p.lights
+            && self.capabilities.set_lights(mask)
+        {
+            tracing::info!(mask, "light channels switched by configuration");
+        }
+        if let Some(on) = p.pump_switch {
+            self.capabilities.set_pump_switch(on);
+        }
+        if p.pump_rate == Some([0, 0]) && self.capabilities.remove_pump() {
+            tracing::info!("pump removed by configuration");
         }
     }
 
@@ -1572,9 +1597,12 @@ impl Node {
                 // the Node's very first subscribe.
                 if let Some(peripherals) = envelope.data.peripherals {
                     self.apply_peripherals(peripherals);
+                    // What the Node holds after several blocks: an absent field
+                    // keeps what an earlier one set.
+                    let kept = self.store.state().peripherals.unwrap_or_default();
                     if let Err(e) = self
                         .store
-                        .mutate(|state| state.peripherals = Some(peripherals))
+                        .mutate(|state| state.peripherals = Some(kept.merged(peripherals)))
                     {
                         tracing::error!(error = %e, "could not persist the peripherals");
                     }
@@ -1647,93 +1675,153 @@ impl Node {
         }
     }
 
-    /// Whether the board this simulator pretends to be would refuse these
-    /// peripherals: a PAR address used by a soil probe (`peripherals`), or no
-    /// free pins or addresses in the board's own table (`resources`). The
-    /// board `simulator` has no table and refuses nothing for resources.
+    /// Whether the firmware of the board this simulator pretends to be would
+    /// refuse this block (M13-057): a PAR address of a soil probe
+    /// (`peripherals`), an open dose (`watering`), a pump range it does not
+    /// have (`pump_limit`: the simulator has none, so it can only remove the
+    /// pump), or no pins in the board's table (`resources`). The board
+    /// `simulator` has no table and refuses nothing for resources.
     fn peripherals_refused(
         &self,
         p: rhizo_mqtt_contract::payload::PeripheralConfig,
     ) -> Option<&'static str> {
         use rhizo_board_resources::models::{Use, check};
+        if !p.is_valid() {
+            return Some("peripherals");
+        }
         let has = |g: SensorGroup| self.capabilities.sensors().iter().any(|s| s.group == g);
-        let soil: Vec<u8> = [(SensorGroup::Soil, 1u8), (SensorGroup::Soil2, 2)]
-            .into_iter()
-            .filter(|(g, _)| has(*g))
-            .map(|(_, a)| a)
-            .collect();
+        let soil: Vec<u8> = match p.soil {
+            Some(a) => a.iter().copied().filter(|a| *a != 0).collect(),
+            None => [(SensorGroup::Soil, 1u8), (SensorGroup::Soil2, 2)]
+                .into_iter()
+                .filter(|(g, _)| has(*g))
+                .map(|(_, a)| a)
+                .collect(),
+        };
         let par = p.par.unwrap_or(u8::from(has(SensorGroup::Par)));
         if par != 0 && soil.contains(&par) {
             return Some("peripherals");
+        }
+        if p.pump_rate.is_some_and(|r| r != [0, 0]) {
+            return Some("pump_limit");
+        }
+        let lights_now = self
+            .capabilities
+            .actuators()
+            .iter()
+            .filter(|a| a.kind == ActuatorKind::GrowLight)
+            .filter_map(|a| {
+                a.actuator_id
+                    .as_str()
+                    .strip_prefix("light-")?
+                    .parse::<u8>()
+                    .ok()
+            })
+            .fold(0u8, |m, c| m | (1 << (c.saturating_sub(1))));
+        let mut after = self.capabilities.clone();
+        let changes = self.clone_for_check(&mut after, p);
+        if changes && (self.actuator_active || self.pump.is_running()) {
+            return Some("watering");
         }
         let board = rhizo_board_resources::boards::by_id(&self.board)?;
         let mut uses: Vec<Use<'_>> = Vec::new();
         let mut add = |id: &'static str,
                        model: &'static str,
                        address: Option<u8>,
-                       role: Option<&'static str>| {
+                       role: Option<&'static str>,
+                       channel: Option<u8>| {
             uses.push(Use {
                 id,
                 model,
                 address,
-                channel: None,
+                channel,
                 role,
             });
         };
         if !soil.is_empty() {
-            add("soil", "sen0601", None, None);
+            add("soil", "sen0601", None, None, None);
         }
-        for (g, id, model, role) in [
-            (SensorGroup::Tank, "tank", "ls03", None),
-            (SensorGroup::Leak, "leak", "sen0454", None),
-            (
-                SensorGroup::TankHigh,
-                "tank-high",
-                "sen0368",
-                Some("tank_high"),
-            ),
-            (SensorGroup::Rain, "rain", "sen0575", None),
-        ] {
-            if has(g) {
-                add(id, model, None, role);
-            }
+        let on = |field: Option<bool>, g: SensorGroup| field.unwrap_or(has(g));
+        if on(p.tank, SensorGroup::Tank) {
+            add("tank", "ls03", None, None, None);
         }
-        if p.sht45.unwrap_or(has(SensorGroup::Air)) {
-            add("air", "sht45", None, None);
+        if on(p.leak, SensorGroup::Leak) {
+            add("leak", "sen0454", None, None, None);
         }
-        if p.veml7700.unwrap_or(has(SensorGroup::Lux)) {
-            add("lux", "veml7700", None, None);
+        if on(p.tank_high, SensorGroup::TankHigh) {
+            add("tank-high", "sen0368", None, Some("tank_high"), None);
+        }
+        if on(p.rain, SensorGroup::Rain) {
+            add("rain", "sen0575", None, None, None);
+        }
+        if on(p.sht45, SensorGroup::Air) {
+            add("air", "sht45", None, None, None);
+        }
+        if on(p.veml7700, SensorGroup::Lux) {
+            add("lux", "veml7700", None, None, None);
         }
         if par != 0 {
-            add("par", "sen0641", Some(par), None);
+            add("par", "sen0641", Some(par), None, None);
         }
         if let Some(oled) = p.oled.filter(|a| *a != 0) {
-            add("oled", "sh1106", Some(oled), None);
+            add("oled", "sh1106", Some(oled), None, None);
         }
-        if self.capabilities.primary_actuator().is_some() {
-            add("pump", "dfr0523", None, None);
+        if self.capabilities.primary_actuator().is_some() && p.pump_rate != Some([0, 0]) {
+            add("pump", "dfr0523", None, None, None);
         }
-        let lights = self
-            .capabilities
-            .actuators()
-            .iter()
-            .filter(|a| a.kind == ActuatorKind::GrowLight)
-            .count();
-        let mut uses_all = uses;
+        let switch = p.pump_switch.unwrap_or_else(|| {
+            self.capabilities
+                .primary_actuator()
+                .is_some_and(|a| a.supply_switch.is_some())
+        });
+        if switch {
+            add("pump-switch", "dfr0457", None, Some("pump_switch"), None);
+        }
+        let mask = p.lights.unwrap_or(lights_now);
         for (i, id) in ["light-1", "light-2", "light-3", "light-4"]
             .into_iter()
             .enumerate()
-            .take(lights)
         {
-            uses_all.push(Use {
-                id,
-                model: "dfr0457",
-                address: None,
-                channel: u8::try_from(i + 1).ok(),
-                role: None,
-            });
+            if mask & (1 << i) != 0 {
+                add(id, "dfr0457", None, None, u8::try_from(i + 1).ok());
+            }
         }
-        (!check(board.resources, &uses_all, false).found.is_empty()).then_some("resources")
+        (!check(board.resources, &uses, false).found.is_empty()).then_some("resources")
+    }
+
+    /// Whether applying `p` would change what this Node declares.
+    fn clone_for_check(
+        &self,
+        after: &mut crate::capabilities::Capabilities,
+        p: rhizo_mqtt_contract::payload::PeripheralConfig,
+    ) -> bool {
+        let before = after.clone();
+        let soil = p.soil.map(|a| a.iter().filter(|a| **a != 0).count());
+        for (group, on) in [
+            (SensorGroup::Air, p.sht45),
+            (SensorGroup::Lux, p.veml7700),
+            (SensorGroup::Par, p.par.map(|a| a != 0)),
+            (SensorGroup::Tank, p.tank),
+            (SensorGroup::Leak, p.leak),
+            (SensorGroup::TankHigh, p.tank_high),
+            (SensorGroup::Rain, p.rain),
+            (SensorGroup::Soil, soil.map(|n| n > 0)),
+            (SensorGroup::Soil2, soil.map(|n| n > 1)),
+        ] {
+            if let Some(on) = on {
+                after.set_group(group, on);
+            }
+        }
+        if let Some(mask) = p.lights {
+            after.set_lights(mask);
+        }
+        if let Some(on) = p.pump_switch {
+            after.set_pump_switch(on);
+        }
+        if p.pump_rate == Some([0, 0]) {
+            after.remove_pump();
+        }
+        *after != before
     }
 
     /// Applies a `hub.time`.
@@ -2224,6 +2312,7 @@ impl Node {
         }
         // Monitoring-only peripherals can be switched by `node.config`.
         commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.to_owned());
+        commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned());
         // Updates, rollback and diagnostics, where the board has two slots.
         if !matches!(self.board.as_str(), "pico2w" | "simulator") {
             commands.push("manage".to_owned());
@@ -2494,9 +2583,29 @@ impl Node {
                 id: s.sensor_id.as_str().to_owned(),
                 healthy: s.healthy,
                 errors: s.errors,
+                bus: None,
             })
             .collect();
+        // What answers on the simulated I2C bus: the declared I2C parts, at
+        // their addresses, and nothing while the pump runs (as the firmware).
+        let i2c_found = (!self.actuator_active && !self.pump.is_running()).then(|| {
+            let mut found: Vec<u8> = self
+                .capabilities
+                .sensors()
+                .iter()
+                .filter_map(|s| match s.group {
+                    SensorGroup::Air => Some(0x44),
+                    SensorGroup::Lux => Some(0x10),
+                    SensorGroup::Rain => Some(0x1D),
+                    _ => None,
+                })
+                .collect();
+            found.sort_unstable();
+            found.dedup();
+            found
+        });
         let data = rhizo_mqtt_contract::payload::NodeDiagnostics {
+            i2c_found,
             command_id,
             firmware_version: image.version,
             release: image.release,
@@ -2866,6 +2975,88 @@ mod tests {
         // The next valid one clears the report.
         let published = node.on_message(&config_topic(), &config_payload("node-01", 9, 60));
         assert!(decode(&published[0]).data.config_rejected.is_none());
+    }
+
+    /// Contacts, lights and the pump switch come from the Hub as typed
+    /// fields; the pump range cannot be created, only the pump removed; a
+    /// restart keeps all of it (M13-057).
+    #[test]
+    fn hardware_from_the_hub_is_fitted_refused_or_kept_like_the_firmware() {
+        let state = crate::testutil::scratch_state_file();
+        let path = state.display().to_string();
+        let args = [
+            "--state-file",
+            path.as_str(),
+            "--sensors",
+            "soil",
+            "--board",
+            "firebeetle2-esp32c6",
+        ];
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&config_payload("node-01", 4, 60)).unwrap();
+        {
+            let mut node = connected(&args);
+            config["data"]["peripherals"] =
+                serde_json::json!({"tank": true, "leak": true, "tank_high": true, "lights": 1});
+            let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+            let status = decode(&published[0]).data;
+            assert_eq!(
+                status.applied_config_version,
+                Some(4),
+                "{:?}",
+                status.config_rejected
+            );
+            assert!(
+                status
+                    .commands
+                    .unwrap()
+                    .contains(&rhizo_mqtt_contract::payload::HARDWARE_FEATURE.to_owned())
+            );
+            let ids: Vec<&str> = status
+                .capabilities
+                .sensors
+                .iter()
+                .map(|s| s.sensor_id.as_str())
+                .collect();
+            assert!(
+                ids.contains(&"tank-0") && ids.contains(&"leak-0") && ids.contains(&"tank-high-0")
+            );
+            assert!(
+                status
+                    .capabilities
+                    .actuators
+                    .iter()
+                    .any(|a| a.actuator_id.as_str() == "light-1")
+            );
+            // A pump range cannot be made over the network.
+            config["data"]["config_version"] = serde_json::json!(5);
+            config["data"]["peripherals"] = serde_json::json!({"pump_rate": [45, 85]});
+            let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+            assert_eq!(
+                decode(&published[0]).data.config_rejected.unwrap().reason,
+                "pump_limit"
+            );
+        }
+        let restarted = connected(&args);
+        let ids: Vec<String> = restarted
+            .capabilities()
+            .sensors()
+            .iter()
+            .map(|s| s.sensor_id.as_str().to_owned())
+            .collect();
+        assert!(
+            ids.contains(&"tank-high-0".to_owned()),
+            "kept over a restart: {ids:?}"
+        );
+        // The DevKitM-1 has no pin for a full-tank contact.
+        let mut node = connected(&["--sensors", "soil", "--board", "devkitm1"]);
+        config["data"]["config_version"] = serde_json::json!(6);
+        config["data"]["peripherals"] = serde_json::json!({"tank_high": true});
+        let published = node.on_message(&config_topic(), config.to_string().as_bytes());
+        assert_eq!(
+            decode(&published[0]).data.config_rejected.unwrap().reason,
+            "resources"
+        );
     }
 
     /// The simulator refuses what its board's resource table refuses

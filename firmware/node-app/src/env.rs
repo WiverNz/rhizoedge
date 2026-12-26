@@ -826,6 +826,28 @@ fn sample(
     }
 }
 
+/// Probes the I2C addresses of parts the catalog knows and returns those that
+/// acknowledge (M13-057). Each probe is a write of no bytes: none of these
+/// parts acts on it. Never a full scan, and never while a dose is in flight:
+/// the caller checks that. An acknowledgement is no proof of a model.
+pub fn probe_known(bus: &mut dyn crate::ports::I2cBus) -> Vec<u8> {
+    let mut known: Vec<u8> = rhizo_board_resources::models::MODELS
+        .iter()
+        .filter_map(|m| match m.need {
+            rhizo_board_resources::models::Need::I2c { allowed, .. } => Some(allowed),
+            _ => None,
+        })
+        .flatten()
+        .copied()
+        .collect();
+    known.sort_unstable();
+    known.dedup();
+    known
+        .into_iter()
+        .filter(|a| bus.write(*a, &[]).is_ok())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -1233,6 +1255,35 @@ mod tests {
                 .filter(|s| s.quality == Quality::Fault)
                 .count(),
             9
+        );
+    }
+
+    #[test]
+    fn only_known_addresses_are_probed_and_answers_are_reported() {
+        struct Bus(Vec<u8>, Vec<u8>);
+        impl crate::ports::I2cBus for Bus {
+            fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError> {
+                assert!(bytes.is_empty(), "a probe writes no bytes");
+                self.1.push(address);
+                if self.0.contains(&address) {
+                    Ok(())
+                } else {
+                    Err(SensorError::ReadFailed)
+                }
+            }
+            fn write_read(&mut self, _: u8, _: &[u8], _: &mut [u8]) -> Result<(), SensorError> {
+                panic!("a probe reads nothing")
+            }
+            fn read(&mut self, _: u8, _: &mut [u8]) -> Result<(), SensorError> {
+                panic!("a probe reads nothing")
+            }
+            fn delay_ms(&mut self, _: u32) {}
+        }
+        let mut bus = Bus(vec![0x44, 0x3C, 0x77], Vec::new());
+        assert_eq!(super::probe_known(&mut bus), [0x3C, 0x44]);
+        assert!(
+            !bus.1.contains(&0x77),
+            "never an address the catalog does not know"
         );
     }
 }
