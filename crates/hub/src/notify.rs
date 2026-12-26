@@ -9,7 +9,10 @@ use uuid::Uuid;
 mod api;
 mod delivery;
 mod evidence;
+pub mod homeassistant;
 mod routes;
+mod smtp;
+mod webhook;
 pub(crate) use api::routes;
 pub use delivery::run as deliver;
 type Result<T> = std::result::Result<T, sqlx::Error>;
@@ -34,6 +37,9 @@ struct Settings {
     language: String,
     hub_url: String,
     retention_days: Option<u32>,
+    email: smtp::Config,
+    webhook: webhook::Config,
+    home_assistant: homeassistant::Config,
 }
 
 impl Settings {
@@ -115,9 +121,11 @@ enum Rule {
     Timer,
     #[serde(rename = "pump.supply_cut")]
     Supply,
+    #[serde(rename = "observer.unprocessed")]
+    Unprocessed,
 }
 
-const RULES: [Rule; 27] = [
+const RULES: [Rule; 28] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -145,6 +153,7 @@ const RULES: [Rule; 27] = [
     Rule::Current,
     Rule::Timer,
     Rule::Supply,
+    Rule::Unprocessed,
 ];
 
 #[derive(Default, Serialize)]
@@ -206,20 +215,21 @@ async fn notify(
         .execute(&mut *c)
         .await?;
     }
-    for recipient in std::iter::once("").chain(recipients) {
-        let local = recipient.is_empty();
-        if !local && stage=="resolved" && !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE episode=? AND recipient=? AND status='sent')").bind(id).bind(recipient).fetch_one(&mut *c).await? {continue}
+    for (channel, recipient) in std::iter::once(("ui", String::new())).chain(recipients) {
+        let local = channel == "ui";
+        if !local && stage=="resolved" && !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE episode=? AND channel=? AND recipient=? AND status='sent')").bind(id).bind(channel).bind(&recipient).fetch_one(&mut *c).await? {continue}
         let cooldown = i64::from(s.cooldown_s.unwrap_or(300)) * 1000;
-        let suppressed=!local && severity!="critical" && stage!="resolved" && stage!="escalated" && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE recipient=? AND kind=? AND object=? AND status='sent' AND stage!='resolved' AND EXISTS(SELECT 1 FROM notification_log WHERE delivery=notifications.id AND outcome='sent' AND at>?))").bind(recipient).bind(kind).bind(&label).bind(now-cooldown).fetch_one(&mut *c).await?;
+        let suppressed=!local && severity!="critical" && stage!="resolved" && stage!="escalated" && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE channel=? AND recipient=? AND kind=? AND object=? AND status='sent' AND stage!='resolved' AND EXISTS(SELECT 1 FROM notification_log WHERE delivery=notifications.id AND outcome='sent' AND at>?))").bind(channel).bind(&recipient).bind(kind).bind(&label).bind(now-cooldown).fetch_one(&mut *c).await?;
         let full = !local
             && sqlx::query_scalar::<_, i64>(
-                "SELECT count(*) FROM notifications WHERE channel='telegram' AND status='pending'",
+                "SELECT count(*) FROM notifications WHERE channel=? AND status='pending'",
             )
+            .bind(channel)
             .fetch_one(&mut *c)
             .await?
                 >= 1000;
         sqlx::query("INSERT INTO notifications(episode,kind,object,stage,severity,created,channel,recipient,status,due) VALUES(?,?,?,?,?,?,?,?,?,?)")
- .bind(id).bind(kind).bind(if obj.simulated{format!("[SIM] {label}")}else{label.clone()}).bind(stage).bind(severity).bind(now).bind(if local{"ui"}else{"telegram"}).bind(recipient).bind(if local{"sent"}else if full{"overflow"}else if suppressed{"suppressed"}else{"pending"}).bind(now).execute(&mut *c).await?;
+ .bind(id).bind(kind).bind(if obj.simulated{format!("[SIM] {label}")}else{label.clone()}).bind(stage).bind(severity).bind(now).bind(channel).bind(&recipient).bind(if local{"sent"}else if full{"overflow"}else if suppressed{"suppressed"}else{"pending"}).bind(now).execute(&mut *c).await?;
     }
     Ok(())
 }
@@ -404,7 +414,7 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
 
 async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
     let s = Settings::load(pool).await?;
-    evidence::changes(pool, &s).await?;
+    evidence::changes(pool, &s, now).await?;
     samples(pool, &s, now).await?;
     evidence::diagnostics(pool, &s, now).await?;
     observe(
@@ -533,6 +543,24 @@ async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
     .fetch_one(pool)
     .await?;
     observe(pool, &s, Rule::Sync, Object::default(), failing, false, now).await?;
+    // A record the Hub could not process stays a problem until it is retried
+    // or dismissed. It never counts as the normal state of the equipment.
+    let rows = sqlx::query("SELECT source||':'||kind AS what,max(safety) AS safety,max(parked) AS parked FROM (SELECT source,kind,safety,state='parked' AS parked FROM observer_rejects) GROUP BY source,kind").fetch_all(pool).await?;
+    for r in rows {
+        observe(
+            pool,
+            &s,
+            Rule::Unprocessed,
+            Object {
+                component: r.get("what"),
+                ..Object::default()
+            },
+            r.get::<bool, _>("parked"),
+            r.get::<bool, _>("safety"),
+            now,
+        )
+        .await?;
+    }
     routes::escalate(pool, &s, now).await?;
     let repeat = i64::from(s.repeat_s) * 1000;
     let rows = sqlx::query("SELECT id,opened FROM alert_episodes WHERE resolved IS NULL AND acknowledged IS NULL AND ((opened IS NULL AND due<=?) OR (? > 0 AND reminders<3 AND coalesce(reminded,opened)<=?))").bind(now).bind(repeat).bind(now-repeat).fetch_all(pool).await?;
@@ -553,6 +581,7 @@ async fn prune(pool: &SqlitePool, now: i64) -> Result<()> {
         now - i64::from(Settings::load(pool).await?.retention_days.unwrap_or(90)) * 86400000;
     for sql in [
         "DELETE FROM observer_escalations WHERE at<? AND episode NOT IN (SELECT id FROM alert_episodes WHERE resolved IS NULL)",
+        "DELETE FROM observer_rejects WHERE state!='parked' AND handled_at<?",
         "DELETE FROM notification_log WHERE delivery IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
         "DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
         "DELETE FROM observer_events WHERE id IN (SELECT id FROM observer_events WHERE received_at<? AND id NOT IN (SELECT event_id FROM observer_exports) AND severity!='critical' AND (kind IN ('hub.started','notification.failed') OR correlation_id IN (SELECT id FROM alert_episodes WHERE resolved IS NOT NULL)) LIMIT 250)",
@@ -592,6 +621,36 @@ pub async fn run(
         }
         }
     }
+}
+
+/// Keep a record the Hub could not process, with why and when, instead of
+/// dropping it or blocking what follows. `record` is the original row or body,
+/// cut to 4 KiB; `truncated` rows cannot be retried.
+pub(crate) async fn park(
+    c: &mut SqliteConnection,
+    source: &str,
+    reference: &str,
+    kind: &str,
+    reason: &str,
+    record: &str,
+    now: i64,
+) -> Result<()> {
+    let truncated = record.len() > 4096;
+    let mut cut = record.len().min(4096);
+    while !record.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    // Whether the code names a safety subject: such a record is critical, so
+    // the warning delay cannot hide it.
+    let safety = [
+        "safety", "pump", "leak", "lockout", "stop", "watchdog", "supply",
+    ]
+    .iter()
+    .any(|w| kind.contains(w));
+    sqlx::query("INSERT INTO observer_rejects(source,reference,kind,reason,detected_at,record,truncated,safety) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(source,reference) DO UPDATE SET reason=excluded.reason,detected_at=excluded.detected_at,state='parked',handled_at=NULL")
+        .bind(source).bind(reference).bind(kind.chars().take(96).collect::<String>()).bind(reason).bind(now).bind(&record[..cut]).bind(truncated).bind(safety)
+        .execute(c).await?;
+    Ok(())
 }
 
 /// Additional trusted facts without an existing durable domain record.
@@ -824,5 +883,213 @@ mod tests {
             a.get("/api/v1/journal?component_id=tray").await.1["items"][0]["kind"],
             "safety.leak.resolved"
         );
+    }
+
+    #[tokio::test]
+    async fn unknown_change_is_parked_visible_and_never_normal() {
+        let a = TestApi::start().await;
+        a.with_node().await;
+        let pool = a.db.pool();
+        let now = base().timestamp_millis();
+        for (kind, value) in [("safety.overflow_v2", 1), ("pump.fault", 1)] {
+            sqlx::query("INSERT INTO observer_changes(kind,node_id,component_id,at,value,simulated,reference) VALUES(?,'node-01','pump-0',?,?,0,'m1')")
+                .bind(kind).bind(now).bind(value).execute(pool).await.unwrap();
+        }
+        pass(pool, now, true).await.unwrap();
+        // The later known change was not held back by the unknown one.
+        let alerts = a.get("/api/v1/alerts").await.1;
+        let kinds: Vec<&str> = alerts
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v["kind"].as_str())
+            .collect();
+        assert!(kinds.contains(&"pump.fault"), "{alerts}");
+        // The unknown safety record is a critical, immediate problem, not "normal".
+        let unknown = alerts
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["kind"] == "observer.unprocessed")
+            .unwrap();
+        assert_eq!(unknown["severity"], "critical");
+        assert_eq!(
+            unknown["component_id"],
+            "observer_changes:safety.overflow_v2"
+        );
+        let list = a.get("/api/v1/journal/unprocessed").await.1;
+        let id = list[0]["id"].as_i64().unwrap();
+        assert_eq!(list[0]["reason"], "unknown_kind");
+        assert!(list[0]["record"].as_str().unwrap().contains("pump-0"));
+        assert_eq!(
+            a.json(
+                "POST",
+                &format!("/api/v1/journal/unprocessed/{id}/retry"),
+                json!({})
+            )
+            .await
+            .0,
+            409
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM observer_changes")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            0
+        );
+        pass(pool, now + 1000, true).await.unwrap();
+        assert!(
+            a.get("/api/v1/alerts")
+                .await
+                .1
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["kind"] == "observer.unprocessed" && v["state"] == "active")
+        );
+        assert_eq!(
+            a.json(
+                "POST",
+                &format!("/api/v1/journal/unprocessed/{id}/dismiss"),
+                json!({})
+            )
+            .await
+            .1["changed"],
+            1
+        );
+        pass(pool, now + 2000, true).await.unwrap();
+        assert!(
+            a.get("/api/v1/alerts")
+                .await
+                .1
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["kind"] == "observer.unprocessed" && v["state"] == "resolved")
+        );
+    }
+
+    #[tokio::test]
+    async fn bench_entries_parking_time_quality_and_cursor() {
+        let a = TestApi::start().await;
+        let pool = a.db.pool();
+        let entry = |event: &str, at: &str, step: Option<u32>| json!({"event":event,"walkthrough":"pump-check","revision":"r2","at":at,"step":step});
+        let a = &a;
+        let post = |body: Value| async move {
+            a.json("POST", "/api/v1/hardware/bench-history", body).await
+        };
+        assert_eq!(
+            post(entry("started", "2026-08-29T10:00:00Z", None)).await.1["changed"],
+            1
+        );
+        assert_eq!(
+            post(entry("step", "not a time", Some(2))).await.1["changed"],
+            1
+        );
+        // A retry of the same entry records nothing new.
+        assert_eq!(
+            post(entry("step", "not a time", Some(2))).await.1["changed"],
+            0
+        );
+        let step = a.get("/api/v1/journal?kind=bench.step").await.1;
+        assert_eq!(step["items"][0]["data"]["time_source"], "received");
+        assert_eq!(step["items"][0]["occurred_at"], base().timestamp_millis());
+        // An entry the Hub cannot accept is kept, not refused or lost.
+        let parked = post(entry("explode", "", None)).await;
+        assert_eq!(
+            (parked.0.as_u16(), parked.1["parked"].clone()),
+            (200, json!(true))
+        );
+        let list = a.get("/api/v1/journal/unprocessed").await.1;
+        assert_eq!(
+            (
+                list[0]["source"].as_str(),
+                list[0]["kind"].as_str(),
+                list[0]["safety"].as_bool()
+            ),
+            (Some("bench"), Some("bench.explode"), Some(false))
+        );
+        assert_eq!(
+            a.json(
+                "POST",
+                &format!("/api/v1/journal/unprocessed/{}/retry", list[0]["id"]),
+                json!({})
+            )
+            .await
+            .0,
+            409
+        );
+        // A browser cannot submit bench facts.
+        let refused = a
+            .send(
+                axum::http::Request::post("/api/v1/hardware/bench-history")
+                    .header("origin", "http://127.0.0.1:18081")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        entry("started", "", None).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await;
+        assert!(refused.0.is_client_error(), "{}", refused.0);
+        let cursor = a.get("/api/v1/hardware/bench-history").await.1;
+        assert_eq!(cursor["revisions"]["pump-check"], "r2");
+        assert_eq!(cursor["marked"], json!([["pump-check", 2]]));
+        // Bench facts never open a problem or a notification.
+        pass(pool, base().timestamp_millis(), true).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM notifications")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn one_job_per_destination_across_channels() {
+        let mut s: Settings = serde_json::from_value(json!({
+            "telegram": true, "recipients": ["42"],
+            "email": {"enabled": true, "host": "smtp.example.test", "from": "hub@example.test", "to": ["a@example.test"]},
+            "webhook": {"enabled": true, "url": "http://192.168.1.5:1880/rhizo"},
+            "rules": [
+                {"enabled": true, "priority": 1, "recipient": "42"},
+                {"enabled": true, "priority": 2, "recipient": "42", "critical_only": true},
+                {"enabled": true, "priority": 1, "channel": "email", "recipient": "a@example.test", "category": "safety"},
+                {"enabled": true, "priority": 1, "channel": "webhook", "recipient": "webhook"}
+            ]
+        })).unwrap();
+        assert!(routes::valid(&s) && s.email.valid() && s.webhook.valid());
+        let leak = routes::recipients(&s, "safety.leak", "critical", &[], "active");
+        assert_eq!(
+            leak,
+            [
+                ("telegram", "42".to_owned()),
+                ("email", "a@example.test".to_owned()),
+                ("webhook", "webhook".to_owned())
+            ]
+        );
+        let offline = routes::recipients(&s, "node.offline", "warning", &[], "active");
+        assert_eq!(
+            offline,
+            [
+                ("telegram", "42".to_owned()),
+                ("webhook", "webhook".to_owned())
+            ]
+        );
+        s.email.enabled = false;
+        assert_eq!(
+            routes::recipients(&s, "safety.leak", "critical", &[], "active").len(),
+            2
+        );
+        // A rule may only name a configured destination of its channel.
+        s.rules.push(
+            serde_json::from_value(
+                json!({"enabled":true,"channel":"email","recipient":"x@example.test"}),
+            )
+            .unwrap(),
+        );
+        assert!(!routes::valid(&s));
     }
 }

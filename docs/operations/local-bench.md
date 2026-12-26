@@ -71,11 +71,15 @@ when the meter cable is plugged in (`--no-dmm` to skip). By hand:
 `python scripts/bench-dmm.py start|status|stop`; one process only
 ([runbook](../hardware/peaktech-p4390.md#running-the-bridge-with-the-bench)).
 
-The script hashes the files each image is built from (the Hub and the Cloud API: their
-own crates and those they build with; the dashboard: `ui/rhizo-ui`) and keeps the hash
-of the last deploy in `local/bench/deployed.json`. It tags the running image
-`before-deploy` first; to go back: `docker tag rhizo-edge-hub:before-deploy
-rhizo-edge-hub:latest && $C up -d --no-build hub`. The interface is the `dashboard`
+The script hashes the files each image is built from (the Hub, the Cloud API and the
+Bench Wiring bridge `wiring-sync`: their own crates and those they build with; the
+dashboard: `ui/rhizo-ui`) and keeps the hash of the last deploy in
+`local/bench/deployed.json`. Before the build it tags the image of the *running
+container* `before-deploy` (not `:latest`, which an earlier build may have replaced)
+and prints that ID next to the new one; to go back: `docker tag
+rhizo-edge-hub:before-deploy rhizo-edge-hub:latest && $C up -d --no-build hub`
+(`rhizo-wiring-sync` with `docker compose -f deploy/docker-compose.wiring.yml up -d
+--no-build sync`). The interface is the `dashboard`
 image: a change to `ui/` is not on the bench until it is rebuilt, whatever the Hub
 runs. A dashboard tab that stayed open shows *A new version of the dashboard was
 deployed* within a minute and reloads on request. By hand, the same is:
@@ -92,8 +96,9 @@ The pump and lights stay off across a Hub restart; the Node keeps its limits.
   prototype): back up first (below), rehearse on a copy, then, with the Hub
   stopped, `scripts/addobjects.py /db/hub.sqlite /m/0001_initial.sql` in a
   `python:3-alpine` container with the volume at `/db` and
-  `migrations/hub` at `/m`. It adds new objects and rebuilds changed tables,
-  keeping every row; `--dry-run` checks without writing.
+  `migrations/hub` at `/m`. It adds new objects, replaces changed indexes,
+  triggers and views, and rebuilds changed tables, keeping every row;
+  `--dry-run` checks without writing.
 - **Dashboard routes**: the dashboard proxies only the API routes listed in
   `ui/rhizo-ui/Caddyfile`. A new page needs its routes there.
 - **Cloud schema** (`migrations/cloud/0001_initial.sql`): back up, then
@@ -112,9 +117,10 @@ mkdir -p local/backups; TS=$(date -u +%Y%m%dT%H%M%SZ)
 # stay out when "photos in backups" is off (Plant cameras page).
 docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db -v "$PWD/scripts:/s:ro" python:3-alpine \
   python -I /s/hub-backup.py /db/hub.sqlite /db/hub.sqlite.$TS.bak
-# Telegram bot token, if one is saved: kept outside SQLite, copied unread.
+# Notification secrets (Telegram, SMTP, webhook), if any: kept outside SQLite,
+# copied unread with their 0600 mode.
 docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db alpine \
-  sh -c "test ! -f /db/local/secrets/telegram || cp -p /db/local/secrets/telegram /db/local/secrets/telegram.$TS.bak"
+  sh -c "test ! -d /db/local/secrets || cp -rp /db/local/secrets /db/local/secrets.$TS.bak"
 # Cloud: a dump on this computer.
 docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > local/backups/cloud-$TS.dump
 ```
@@ -128,8 +134,8 @@ docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > lo
 $C stop hub
 docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db alpine \
   sh -c 'cp /db/hub.sqlite.TS.bak /db/hub.sqlite && rm -f /db/hub.sqlite-wal /db/hub.sqlite-shm'
-# The Telegram token, if it was backed up and has changed since:
-#   cp -p /db/local/secrets/telegram.TS.bak /db/local/secrets/telegram
+# The notification secrets, if they were backed up and have changed since:
+#   rm -rf /db/local/secrets && cp -rp /db/local/secrets.TS.bak /db/local/secrets
 $C up -d hub
 # Cloud, into an empty database:
 docker exec -i rhizo-edge-postgres-1 pg_restore -U rhizo -d rhizo --clean --if-exists --no-owner < local/backups/cloud-TS.dump
@@ -148,6 +154,9 @@ an older record of the daily limit.
 | Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
 | Telegram bot token | `local/secrets/telegram` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
+| SMTP password | `local/secrets/smtp`, same | A new password in the e-mail section ([channels](notifications.md)) |
+| Webhook HMAC or bearer secret | `local/secrets/webhook`, same | A new secret in the webhook section; tell the receiver |
+| Home Assistant broker account | `.env` `HOMEASSISTANT_MQTT_PASSWORD`, `deploy/mosquitto/passwd` | `gen-mosquitto-passwd.sh`, reload the broker, update Home Assistant |
 
 ## What was checked
 

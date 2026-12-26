@@ -35,6 +35,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 STAMP = ROOT / 'local' / 'bench' / 'deployed.json'
 BENCH = 'docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.bench.yml'
 TELEMETRY = 'docker compose -f deploy/docker-compose.telemetry.yml'
+WIRING = 'docker compose -f deploy/docker-compose.wiring.yml'
 # Files every workspace image reads besides the crates of its binary.
 WORKSPACE = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.sqlx', 'migrations', 'docs/hardware/catalog.json']
 # What each build reads (the .dockerignore lists), and how it is started. `package`
@@ -50,6 +51,9 @@ IMAGES = {
                             'ui/rhizo-ui/src', 'ui/rhizo-ui/plants', 'ui/rhizo-ui/src-tauri/icons',
                             'ui/rhizo-ui/index.html', 'ui/rhizo-ui/style.css', 'ui/rhizo-ui/Caddyfile',
                             'ui/rhizo-ui/Dockerfile']},
+    # The Bench Wiring bridge (crates/wiring): drawings and walkthrough history.
+    'wiring-sync': {'image': 'rhizo-wiring-sync', 'compose': WIRING, 'service': 'sync', 'package': 'rhizo-wiring',
+                    'paths': WORKSPACE + ['deploy/wiring-sync.Dockerfile', 'deploy/docker-compose.wiring.yml']},
 }
 
 
@@ -155,13 +159,29 @@ def main():
         cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip())
     version = os.environ['RHIZO_BUILD_VERSION']
     deployed = json.loads(STAMP.read_text()) if STAMP.exists() else {}
+    # Every rollback tag first: `up` of one service also recreates the
+    # services it depends on (the Hub brings up the Cloud API), so a tag taken
+    # just before a later service's own step could already name a new image.
+    # The tag names the image of the service's container, also a stopped one,
+    # not :latest, which an earlier build may have replaced.
     for name in names:
         spec = IMAGES[name]
+        service = spec.get('service', name)
+        tag = (f'cid=$({spec["compose"]} ps -a -q {service}); '
+               f'old=$(if [ -n "$cid" ]; then docker inspect -f "{{{{.Image}}}}" "$cid"; '
+               f'else docker image inspect -f "{{{{.Id}}}}" {spec["image"]}:latest 2>/dev/null; fi); '
+               f'if [ -n "$old" ]; then docker tag "$old" {spec["image"]}:before-deploy; fi; '
+               f'echo "{name}: before-deploy ${{old:-none}}"')
+        if docker(tag) != 0:
+            print(f'{name}: could not tag the image to go back to; nothing deployed')
+            return 1
+    for name in names:
+        spec = IMAGES[name]
+        service = spec.get('service', name)
         print(f'== {name}: build and restart')
-        steps = (f'(docker image inspect {spec["image"]}:latest >/dev/null 2>&1 && '
-                 f'docker tag {spec["image"]}:latest {spec["image"]}:before-deploy || true) && '
-                 f'RHIZO_BUILD_VERSION={version} {spec["compose"]} build {name} && '
-                 f'{spec["compose"]} up -d --no-build {name}')
+        steps = (f'RHIZO_BUILD_VERSION={version} {spec["compose"]} build {service} && '
+                 f'{spec["compose"]} up -d --no-build {service} && '
+                 f'echo "{name}: now $(docker inspect -f "{{{{.Image}}}}" $({spec["compose"]} ps -q {service}))"')
         if docker(steps) != 0:
             print(f'{name}: failed; the running container is unchanged or was restarted from the old image')
             return 1

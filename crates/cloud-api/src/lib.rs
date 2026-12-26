@@ -1279,4 +1279,93 @@ mod tests {
         );
         pool.close().await;
     }
+
+    /// Hub observer facts: replayed and out-of-order delivery keeps one row
+    /// per event, and the alert view shows the latest Hub revision of each
+    /// episode, never the one that arrived last.
+    #[tokio::test]
+    async fn postgres_observer_events_replay_and_latest_revision() {
+        use tower::ServiceExt as _;
+        let Ok(url) = std::env::var("RHIZO_TEST_POSTGRES_URL") else {
+            assert!(
+                std::env::var_os("RHIZO_REQUIRE_POSTGRES").is_none(),
+                "RHIZO_REQUIRE_POSTGRES=1 but RHIZO_TEST_POSTGRES_URL is absent"
+            );
+            eprintln!(
+                "SKIPPING real PostgreSQL test; set RHIZO_REQUIRE_POSTGRES=1 to make this fatal"
+            );
+            return;
+        };
+        let pool = connect(&url).await.unwrap();
+        for table in ["synced_events", "hub_instances"] {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM {table} WHERE hub_id='observer-hub'"
+            )))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let metrics = CloudMetrics::new().unwrap();
+        let at = DateTime::parse_from_rfc3339("2026-12-26T10:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let fact = |revision: i64, stage: &str| CloudEvent {
+            event_id: Uuid::new_v4(),
+            kind: "observer.event".into(),
+            occurred_at: at,
+            node_id: Some("node-01".into()),
+            plant_id: None,
+            payload: json!({"schema_version":1,"revision":revision,"kind":format!("node.offline.{stage}"),"stage":stage,"episode":"ep-1","severity":"warning"}),
+        };
+        let (active, resolved) = (fact(9, "active"), fact(10, "resolved"));
+        // The resolution arrives first, then both again after a reconnect.
+        for batch in [
+            vec![resolved.clone()],
+            vec![active.clone(), resolved.clone()],
+            vec![active.clone()],
+        ] {
+            ingest_batch(&pool, "observer-hub", &batch, &metrics)
+                .await
+                .unwrap();
+        }
+        let rows: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM synced_events WHERE hub_id='observer-hub'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(rows, 2);
+        let app = router(AppState {
+            pool,
+            metrics,
+            api_token: Some("s3cret-token".into()),
+        });
+        let get = |path: &'static str| {
+            axum::http::Request::get(path)
+                .header("authorization", "Bearer s3cret-token")
+                .body(axum::body::Body::empty())
+                .unwrap()
+        };
+        let body = |r: Response| async move {
+            serde_json::from_slice::<Value>(
+                &axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap(),
+            )
+            .unwrap()
+        };
+        let alerts = body(
+            app.clone()
+                .oneshot(get("/api/v1/hubs/observer-hub/alerts"))
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(alerts["items"].as_array().unwrap().len(), 1);
+        assert_eq!(alerts["items"][0]["payload"]["stage"], "resolved");
+        let journal = body(
+            app.oneshot(get("/api/v1/hubs/observer-hub/journal"))
+                .await
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(journal["items"].as_array().unwrap().len(), 2);
+    }
 }

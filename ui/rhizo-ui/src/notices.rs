@@ -159,7 +159,7 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     {v["seen"].is_null().then(||view!{<button on:click=move |_|action("/notifications/read".into(),json!({"id":id}),inbox,status)>{t("notice_read")}</button>})}</article>}
     }).collect_view()}
     </section></Show>
-    <Show when=move||tab.get()=="notice_journal"><Journal ctx filter compact=false/></Show>
+    <Show when=move||tab.get()=="notice_journal"><Journal ctx filter compact=false/><Unprocessed ctx status/></Show>
     <Show when=move||tab.get()=="notice_rules"><Rules ctx status/></Show>
     }
 }
@@ -219,6 +219,8 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     let deliveries = live(ctx, "/notifications/deliveries");
     let form = RwSignal::new(Value::Null);
     let token = RwSignal::new(String::new());
+    let smtp_password = RwSignal::new(String::new());
+    let webhook_secret = RwSignal::new(String::new());
     Effect::new(move |_| {
         if let Some(v) = saved.data.get()
             && form.get_untracked().is_null()
@@ -246,14 +248,83 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     }).collect_view()}
     </div>
     <p class="muted">{t("notice_hint")}</p>
+    <Channel form key="email" title="notice_email_title" hint="notice_email_hint" secret=smtp_password secret_key="smtp_password" saved
+        fields=&[("host",""),("port","number"),("security","tls|starttls"),("username",""),("from",""),("to","list")]/>
+    <Channel form key="webhook" title="notice_webhook_title" hint="notice_webhook_hint" secret=webhook_secret secret_key="webhook_secret" saved
+        fields=&[("url",""),("scope","local|external"),("auth","hmac|bearer|none")]/>
+    <Channel form key="home_assistant" title="notice_ha_title" hint="notice_ha_hint" secret=RwSignal::new(String::new()) secret_key="" saved
+        fields=&[("prefix","")]/>
     <RouteEditor form ctx/>
     <div class="notice-row">
-    <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get()}),saved,status);token.set(String::new());}>{t("save")}</button>
-    <button on:click=move |_|action("/notifications/test".into(),json!({}),deliveries,status)>{t("notice_test")}</button>
+    <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get(),"smtp_password":smtp_password.get(),"webhook_secret":webhook_secret.get()}),saved,status);token.set(String::new());smtp_password.set(String::new());webhook_secret.set(String::new());}>{t("save")}</button>
+    {["telegram","email","webhook"].into_iter().map(|c|view!{<button on:click=move |_|action("/notifications/test".into(),json!({"channel":c}),deliveries,status)>{t(match c{"email"=>"notice_test_email","webhook"=>"notice_test_webhook",_=>"notice_test"})}</button>}).collect_view()}
     </div>
     </Show>
     {deliveries.notice()}
-    {move||rows(&deliveries.data.get().unwrap_or_default()).into_iter().map(|v|view!{<details><summary>{title(&v)}" · "{coded("notice",text(&v,"status"))}</summary><pre>{serde_json::to_string_pretty(&v).unwrap_or_default()}</pre></details>}).collect_view()}
+    {move||rows(&deliveries.data.get().unwrap_or_default()).into_iter().map(|v|view!{<details><summary>{coded("notice_channel",text(&v,"channel"))}" · "{title(&v)}" · "{coded("notice",text(&v,"status"))}</summary><pre>{serde_json::to_string_pretty(&v).unwrap_or_default()}</pre></details>}).collect_view()}
+    </section>}
+}
+
+/// One provider's settings under `form[key]`. Kinds: "" text, "number",
+/// "list" (comma separated), "a|b" a choice. The secret is write-only.
+#[component]
+fn Channel(
+    form: RwSignal<Value>,
+    key: &'static str,
+    title: &'static str,
+    hint: &'static str,
+    secret: RwSignal<String>,
+    secret_key: &'static str,
+    saved: Live<Value>,
+    fields: &'static [(&'static str, &'static str)],
+) -> impl IntoView {
+    let get = move |k: &str| form.get_untracked()[key][k].clone();
+    view! {
+    <h3>{t(title)}{(!secret_key.is_empty()).then(||view!{" · "{move||if saved.data.get().unwrap_or_default()[secret_key]==true{t("notice_secret_saved")}else{t("notice_secret_missing")}}})}</h3>
+    <div class="notice-row"><label><input type="checkbox" prop:checked=get("enabled")==true on:change=move|e|form.update(|v|v[key]["enabled"]=json!(event_target_checked(&e)))/>{t("notice_enabled")}</label></div>
+    <div class="notice-fields">
+    {fields.iter().map(|&(k,kind)|{
+    let label=coded("notice",&format!("{key}_{k}"));
+    if kind.contains('|'){
+    let current=get(k).as_str().unwrap_or_default().to_owned();
+    view!{<label>{label}<select on:change=move|e|form.update(|v|v[key][k]=json!(event_target_value(&e)))>
+    {kind.split('|').map(|o|view!{<option value=o selected=current==o>{coded("notice",&format!("{key}_{o}"))}</option>}).collect_view()}</select></label>}.into_any()
+    }else{
+    let field=get(k);
+    let value=if kind=="list"{rows(&field).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")}else if kind=="number"{field.as_u64().map(|n|n.to_string()).unwrap_or_default()}else{field.as_str().unwrap_or_default().to_owned()};
+    view!{<label>{label}<input type=if kind=="number"{"number"}else{"text"} prop:value=value on:input=move|e|{
+    let x=event_target_value(&e);
+    form.update(|v|v[key][k]=match kind{"list"=>json!(x.split(',').map(str::trim).filter(|s|!s.is_empty()).collect::<Vec<_>>()),"number"=>json!(x.parse::<u16>().unwrap_or_default()),_=>json!(x.trim())});
+    }/></label>}.into_any()
+    }
+    }).collect_view()}
+    {(!secret_key.is_empty()).then(||view!{<label>{coded("notice",secret_key)}<input type="password" autocomplete="new-password" prop:value=secret on:input=move|e|secret.set(event_target_value(&e))/></label>})}
+    </div>
+    <p class="muted">{t(hint)}</p>
+    }
+}
+
+/// Records the observer kept instead of processing: retry or dismiss.
+#[component]
+fn Unprocessed(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
+    let l = live(ctx, "/journal/unprocessed");
+    view! {<section class="panel block">
+    <h3>{t("notice_unprocessed")}</h3>
+    {l.notice()}
+    {move||{
+    let all=rows(&l.data.get().unwrap_or_default());
+    let empty=all.is_empty();
+    view!{{empty.then(||t("a_none"))}
+    {all.into_iter().map(|v|{
+    let id=v["id"].to_string();
+    let parked=v["state"]=="parked";
+    view!{<details class="notice-entry"><summary><small>{date(&v["detected_at"])}</small>" · "<b class:alert=v["safety"]==true>{text(&v,"source").to_owned()}" · "{text(&v,"kind").to_owned()}</b>" · "{coded("notice",text(&v,"reason"))}" · "{coded("notice",text(&v,"state"))}</summary>
+    {parked.then(||{let (r,d)=(id.clone(),id.clone());view!{<div class="notice-row">
+    <button on:click=move |_|action(format!("/journal/unprocessed/{r}/retry"),json!({}),l,status)>{t("notice_retry")}</button>
+    <button on:click=move |_|action(format!("/journal/unprocessed/{d}/dismiss"),json!({}),l,status)>{t("notice_dismiss")}</button></div>}})}
+    <pre>{text(&v,"record").to_owned()}</pre></details>}
+    }).collect_view()}}
+    }}
     </section>}
 }
 
@@ -281,7 +352,11 @@ fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
         <p class="muted">{t("notice_route_hint")}</p>
         <For each=move||{let n=count.get();(0..n).map(move|i|(n,i))} key=|v|*v children=move|(_,i)|view!{
             <fieldset class="notice-rule">
-            <div class="notice-fields">{["recipient","priority","category","object"].into_iter().map(|k|view!{
+            <div class="notice-fields">
+            <label>{t("notice_channel")}<select on:change=move|e|form.update(|v|v["rules"][i]["channel"]=json!(event_target_value(&e)))>
+            {{let current=text(&form.get_untracked()["rules"][i],"channel").to_owned();["telegram","email","webhook"].into_iter().map(move|c|view!{<option value=c selected=current==c||(current.is_empty()&&c=="telegram")>{coded("notice_channel",c)}</option>}).collect_view()}}
+            </select></label>
+            {["recipient","priority","category","object"].into_iter().map(|k|view!{
                 <label>{coded("notice",k)}<input type=if k=="priority"{"number"}else{"text"}
                 prop:value={let row=&form.get_untracked()["rules"][i];if k=="priority"{row[k].to_string()}else{text(row,k).to_string()}}
                 on:input=move|e|{let input=event_target_value(&e);form.update(|v|v["rules"][i][k]=if k=="priority"{json!(input.parse::<u16>().unwrap_or_default())}else{json!(input.trim())});}/></label>

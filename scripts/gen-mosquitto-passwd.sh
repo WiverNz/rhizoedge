@@ -111,6 +111,14 @@ if [ -n "$node_ids" ]; then
     done
 fi
 
+# Optional read-only Home Assistant account (deploy/mosquitto/aclfile), only
+# when its password is set.
+ha_pass="$(get HOMEASSISTANT_MQTT_PASSWORD || true)"
+if [ -n "$ha_pass" ]; then
+    reject_placeholder HOMEASSISTANT_MQTT_PASSWORD "$ha_pass"
+    add_account homeassistant "$ha_pass"
+fi
+
 # One hashing pass over every collected account, then the copy into the mount.
 if [ -n "${MOSQUITTO_PASSWD:-}" ]; then
     rm -f "$out_file"

@@ -1,10 +1,15 @@
 use super::*;
 
+/// Provider secrets, each in its own file beside the database and never in
+/// SQLite, synchronization, events, exports or API answers.
 pub(super) const TOKEN: &str = "local/secrets/telegram";
-pub(super) fn save(token: &str) -> std::io::Result<()> {
+pub(super) const SMTP: &str = "local/secrets/smtp";
+pub(super) const WEBHOOK: &str = "local/secrets/webhook";
+
+pub(super) fn save(path: &str, value: &str) -> std::io::Result<()> {
     use std::io::Write as _;
     std::fs::create_dir_all("local/secrets")?;
-    let tmp = format!("{TOKEN}.{}", Uuid::new_v4());
+    let tmp = format!("{path}.{}", Uuid::new_v4());
     let mut options = std::fs::OpenOptions::new();
     #[cfg(unix)]
     {
@@ -12,29 +17,48 @@ pub(super) fn save(token: &str) -> std::io::Result<()> {
         options.mode(0o600);
     }
     let mut f = options.create_new(true).write(true).open(&tmp)?;
-    f.write_all(token.as_bytes())?;
+    f.write_all(value.as_bytes())?;
     f.sync_all()?;
     drop(f);
-    std::fs::rename(tmp, TOKEN)
+    std::fs::rename(tmp, path)
 }
 
-enum Outcome {
+/// A saved secret. A file written by hand usually ends with a line break.
+pub(super) fn secret(path: &str) -> Option<String> {
+    let value = std::fs::read_to_string(path).ok()?;
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+pub(super) enum Outcome {
     Sent,
     Retry(i64),
     Failed,
 }
-trait Provider {
-    async fn send(&self, recipient: &str, message: &str) -> Outcome;
+
+/// One delivery channel. A provider never touches the queue itself.
+pub(super) trait Provider {
+    const CHANNEL: &'static str;
+    fn enabled(s: &Settings) -> bool;
+    fn recipients(s: &Settings) -> Vec<String>;
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome;
 }
-struct Telegram(reqwest::Client);
+
+pub(super) struct Telegram(pub(super) reqwest::Client);
 impl Provider for Telegram {
-    async fn send(&self, recipient: &str, message: &str) -> Outcome {
-        let Ok(token) = std::fs::read_to_string(TOKEN) else {
+    const CHANNEL: &'static str = "telegram";
+    fn enabled(s: &Settings) -> bool {
+        s.telegram
+    }
+    fn recipients(s: &Settings) -> Vec<String> {
+        s.recipients.clone()
+    }
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+        let Some(token) = secret(TOKEN) else {
             return Outcome::Failed;
         };
-        // A file written by hand usually ends with a line break.
-        let token = token.trim();
-        let Ok(mut response)=self.0.post(format!("https://api.telegram.org/bot{token}/sendMessage")).json(&json!({"chat_id":recipient,"text":message,"link_preview_options":{"is_disabled":true}})).send().await else{return Outcome::Retry(0)};
+        let text = message(s, r).1;
+        let Ok(mut response)=self.0.post(format!("https://api.telegram.org/bot{token}/sendMessage")).json(&json!({"chat_id":r.get::<&str,_>("recipient"),"text":text,"link_preview_options":{"is_disabled":true}})).send().await else{return Outcome::Retry(0)};
         let code = response.status().as_u16();
         let mut body = Vec::new();
         loop {
@@ -46,6 +70,76 @@ impl Provider for Telegram {
         }
         telegram_result(code, &body)
     }
+}
+
+pub(super) struct Email(pub(super) Option<rustls::RootCertStore>);
+impl Provider for Email {
+    const CHANNEL: &'static str = "email";
+    fn enabled(s: &Settings) -> bool {
+        s.email.enabled
+    }
+    fn recipients(s: &Settings) -> Vec<String> {
+        s.email.to.clone()
+    }
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
+        let password = secret(SMTP);
+        if !s.email.username.is_empty() && password.is_none() {
+            return Outcome::Failed;
+        }
+        let (subject, text) = message(s, r);
+        let to: &str = r.get("recipient");
+        let content = super::smtp::message(&s.email.from, to, &subject, &text, r.get("id"), now);
+        super::smtp::send(&s.email, password.as_deref(), to, &content, self.0.clone()).await
+    }
+}
+
+pub(super) struct Webhook {
+    pub(super) hub_id: String,
+}
+impl Provider for Webhook {
+    const CHANNEL: &'static str = "webhook";
+    fn enabled(s: &Settings) -> bool {
+        s.webhook.enabled
+    }
+    fn recipients(_: &Settings) -> Vec<String> {
+        vec!["webhook".into()]
+    }
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
+        let body = payload(&self.hub_id, s, r, now).to_string();
+        super::webhook::send(
+            &s.webhook,
+            secret(WEBHOOK).as_deref(),
+            r.get("id"),
+            body.as_bytes(),
+            now,
+        )
+        .await
+    }
+}
+
+/// Version 1 of the webhook body. Identifiers, codes and times only: the
+/// receiver localizes. No recipient, secret or raw evidence.
+pub(super) fn payload(hub: &str, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Value {
+    json!({
+        "schema_version": 1,
+        "type": "rhizo.notification",
+        "hub_id": hub,
+        "notification_id": r.get::<i64,_>("id"),
+        "episode_id": r.get::<Option<&str>,_>("episode"),
+        "kind": r.get::<&str,_>("kind"),
+        "stage": r.get::<&str,_>("stage"),
+        "severity": r.get::<&str,_>("severity"),
+        "object": r.get::<&str,_>("object"),
+        "node_id": r.get::<Option<&str>,_>("node_id"),
+        "plant_id": r.get::<Option<&str>,_>("plant_id"),
+        "component_id": r.get::<Option<&str>,_>("component_id"),
+        "first_at": r.get::<Option<i64>,_>("first_at"),
+        "created_at": r.get::<i64,_>("created"),
+        "sent_at": now,
+        "simulated": r.get::<Option<bool>,_>("simulated").unwrap_or(false),
+        "message": message(s, r).1,
+        "link": (!s.hub_url.is_empty()).then(|| format!("{}/#/notifications", s.hub_url.trim_end_matches('/'))),
+    })
 }
 
 fn telegram_result(code: u16, body: &[u8]) -> Outcome {
@@ -63,7 +157,8 @@ fn telegram_result(code: u16, body: &[u8]) -> Outcome {
     }
 }
 
-fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> String {
+/// Subject and full text, localized at delivery time from stored codes.
+pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, String) {
     let words = match s.language.as_str() {
         "de" => ["Alarm", "Behoben", "Erinnerung", "Test", "Kritisch"],
         "ru" => [
@@ -242,32 +337,45 @@ fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> String {
             "Питание насоса отключено",
             "Alimentación de bomba cortada",
         ],
+        "observer.unprocessed" => [
+            "Record could not be processed",
+            "Eintrag nicht verarbeitet",
+            "Запись не обработана",
+            "Registro sin procesar",
+        ],
+        "hub.test" => [
+            "Test message",
+            "Testnachricht",
+            "Проверочное сообщение",
+            "Mensaje de prueba",
+        ],
         _ => ["Hub"; 4],
     };
-    format!(
-        "Rhizo Edge · {} · {} ({}) · {}{}",
-        words[stage],
-        label[index],
+    let subject = format!("Rhizo Edge · {} · {}", words[stage], label[index]);
+    let text = format!(
+        "{subject} ({}) · {}{}",
         r.get::<&str, _>("kind"),
         r.get::<&str, _>("object"),
         link
-    )
+    );
+    (subject, text)
 }
 
-async fn process(pool: &SqlitePool, now: i64, provider: &impl Provider) -> Result<()> {
+/// One attempt of the next due job of this provider's channel.
+pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: &P) -> Result<()> {
     let s = Settings::load(pool).await?;
-    if !s.telegram {
+    if !P::enabled(&s) {
         return Ok(());
     }
-    let row=sqlx::query("SELECT * FROM notifications WHERE channel='telegram' AND status='pending' AND due<=? AND (?=0 OR severity='critical' OR stage='test') ORDER BY severity='critical' DESC,due,id LIMIT 1").bind(now).bind(s.quiet(now)).fetch_optional(pool).await?;
+    let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(pool).await?;
     let Some(r) = row else { return Ok(()) };
     let id: i64 = r.get("id");
     let recipient: &str = r.get("recipient");
     let attempts: i64 = r.get("attempts");
-    let outcome = if !s.recipients.iter().any(|v| v == recipient) {
+    let outcome = if !P::recipients(&s).iter().any(|v| v == recipient) {
         Outcome::Failed
     } else {
-        provider.send(recipient, &message(&s, &r)).await
+        provider.send(&s, &r, now).await
     };
     let (state, delay) = match outcome {
         Outcome::Sent => ("sent", 0),
@@ -289,25 +397,44 @@ async fn process(pool: &SqlitePool, now: i64, provider: &impl Provider) -> Resul
     Ok(())
 }
 
-/// Deliver queued messages independently of control.
-pub async fn run(
+async fn worker<P: Provider>(
     db: rhizo_storage::HubDb,
     clock: std::sync::Arc<dyn rhizo_domain::Clock>,
     mut stop: tokio::sync::watch::Receiver<bool>,
+    provider: P,
+) {
+    loop {
+        tokio::select! {
+            _ = stop.changed() => return,
+            () = tokio::time::sleep(Duration::from_secs(1)) => {
+                if process(db.pool(), clock.now().timestamp_millis(), &provider).await.is_err() {
+                    tracing::warn!(channel = P::CHANNEL, "delivery queue unavailable");
+                }
+            }
+        }
+    }
+}
+
+/// Deliver queued messages independently of control. One worker per channel,
+/// so a slow SMTP server does not hold back Telegram or a webhook.
+pub async fn run(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    hub_id: String,
+    stop: tokio::sync::watch::Receiver<bool>,
 ) -> std::result::Result<(), String> {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .min_tls_version(reqwest::tls::Version::TLS_1_3)
         .timeout(Duration::from_secs(8))
-        .build();
-    loop {
-        tokio::select! {
-        _=stop.changed()=>return Ok(()),
-        _=tokio::time::sleep(Duration::from_secs(1))=>{
-        if let Ok(ref http)=client && process(db.pool(),clock.now().timestamp_millis(),&Telegram(http.clone())).await.is_err(){tracing::warn!("delivery queue unavailable");}
-        }
-        }
-    }
+        .build()
+        .map_err(|e| e.to_string())?;
+    tokio::join!(
+        worker(db.clone(), clock.clone(), stop.clone(), Telegram(client)),
+        worker(db.clone(), clock.clone(), stop.clone(), Email(None)),
+        worker(db, clock, stop, Webhook { hub_id }),
+    );
+    Ok(())
 }
 
 #[cfg(test)]
@@ -316,8 +443,15 @@ mod tests {
     use super::*;
     struct Fake(bool);
     impl Provider for Fake {
-        async fn send(&self, _: &str, msg: &str) -> Outcome {
-            assert!(msg.contains("node.offline"));
+        const CHANNEL: &'static str = "telegram";
+        fn enabled(s: &Settings) -> bool {
+            s.telegram
+        }
+        fn recipients(s: &Settings) -> Vec<String> {
+            s.recipients.clone()
+        }
+        async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
+            assert!(message(s, r).1.contains("node.offline"));
             if self.0 {
                 telegram_result(200, br#"{"ok":true}"#)
             } else {
@@ -365,6 +499,17 @@ mod tests {
             .await
             .unwrap(),
             2
+        );
+        // Every attempt, the retry and the success, is in the attempt log.
+        assert_eq!(
+            sqlx::query_scalar::<_, Vec<u8>>(
+                "SELECT group_concat(outcome) FROM notification_log ORDER BY id"
+            )
+            .fetch_one(pool)
+            .await
+            .map(|v| String::from_utf8(v).unwrap())
+            .unwrap(),
+            "pending,sent"
         );
         observe(
             pool,

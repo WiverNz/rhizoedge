@@ -13,7 +13,15 @@ use axum::{
 
 pub(crate) fn routes() -> Router<ApiState> {
     Router::new()
-        .route("/api/v1/hardware/bench-history", post(bench))
+        .route(
+            "/api/v1/hardware/bench-history",
+            get(bench_cursor).post(bench),
+        )
+        .route("/api/v1/journal/unprocessed", get(unprocessed))
+        .route(
+            "/api/v1/journal/unprocessed/{id}/{action}",
+            post(handle).options(crate::api::annotations::preflight),
+        )
         .route("/api/v1/journal", get(journal))
         .route("/api/v1/journal/catalog", get(catalog))
         .route("/api/v1/alerts", get(alerts))
@@ -197,7 +205,7 @@ async fn inbox(State(a): State<ApiState>, Query(page): Query<Page>) -> Response 
  }.await)
 }
 async fn deliveries(State(a): State<ApiState>, Query(page): Query<Page>) -> Response {
-    reply(list(a.db.pool(),"SELECT json_object('id',id,'episode',episode,'kind',kind,'stage',stage,'recipient',recipient,'status',status,'attempts',attempts,'due',due,'log',(SELECT json_group_array(json_object('at',at,'outcome',outcome)) FROM notification_log WHERE delivery=n.id)) FROM notifications n WHERE channel='telegram' AND id<? ORDER BY id DESC LIMIT 50",page.before.unwrap_or(i64::MAX)).await)
+    reply(list(a.db.pool(),"SELECT json_object('id',id,'episode',episode,'kind',kind,'stage',stage,'channel',channel,'recipient',recipient,'status',status,'attempts',attempts,'due',due,'log',(SELECT json_group_array(json_object('at',at,'outcome',outcome)) FROM notification_log WHERE delivery=n.id)) FROM notifications n WHERE channel!='ui' AND id<? ORDER BY id DESC LIMIT 50",page.before.unwrap_or(i64::MAX)).await)
 }
 async fn read(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     let id = body["id"].as_i64();
@@ -225,19 +233,38 @@ fn invalid() -> Response {
     )
 }
 async fn settings(State(a): State<ApiState>) -> Response {
-    reply(Settings::load(a.db.pool()).await.map(
-        |s| json!({"settings":s,"configured":std::path::Path::new(delivery::TOKEN).is_file()}),
-    ))
+    reply(Settings::load(a.db.pool()).await.map(|s| {
+        let has = |p: &str| std::path::Path::new(p).is_file();
+        json!({"settings":s,"configured":has(delivery::TOKEN),"smtp_password":has(delivery::SMTP),"webhook_secret":has(delivery::WEBHOOK)})
+    }))
 }
 async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     let Ok(s) = serde_json::from_value::<Settings>(body["settings"].clone()) else {
         return invalid();
     };
     let token = body["token"].as_str().unwrap_or_default();
+    let smtp_password = body["smtp_password"].as_str().unwrap_or_default();
+    let webhook_secret = body["webhook_secret"].as_str().unwrap_or_default();
+    let has = |p: &str| std::path::Path::new(p).is_file();
     let Ok(old) = Settings::load(a.db.pool()).await else {
         return storage_error();
     };
     if !super::routes::valid(&s)
+        || !s.email.valid()
+        || !s.webhook.valid()
+        || !s.home_assistant.valid()
+        || smtp_password.len() > 256
+        || smtp_password.contains(['\r', '\n', '\0'])
+        || !webhook_secret.is_empty() && !(16..=256).contains(&webhook_secret.len())
+        || webhook_secret.contains(|c: char| c.is_control())
+        || s.email.enabled
+            && !s.email.username.is_empty()
+            && smtp_password.is_empty()
+            && !has(delivery::SMTP)
+        || s.webhook.enabled
+            && s.webhook.auth != "none"
+            && webhook_secret.is_empty()
+            && !has(delivery::WEBHOOK)
         || s.categories.iter().chain(&s.objects).any(|v| {
             v.is_empty()
                 || v.len() > 96
@@ -285,31 +312,55 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     {
         return invalid();
     }
-    if !token.is_empty() && delivery::save(token).is_err() {
-        return storage_error();
+    for (path, value) in [
+        (delivery::TOKEN, token),
+        (delivery::SMTP, smtp_password),
+        (delivery::WEBHOOK, webhook_secret),
+    ] {
+        if !value.is_empty() && delivery::save(path, value).is_err() {
+            return storage_error();
+        }
     }
     reply(async {
  let mut tx=a.db.pool().begin().await?;
  sqlx::query("UPDATE notification_settings SET settings=?").bind(json!(s).to_string()).execute(&mut *tx).await?;
- if !s.telegram || old.recipients!=s.recipients || !token.is_empty(){
- sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel='telegram' AND status='pending'").execute(&mut *tx).await?;
+ // A disabled, re-addressed or re-keyed channel drops what waits for it.
+ for (channel, changed) in [
+     ("telegram", !s.telegram || old.recipients != s.recipients || !token.is_empty()),
+     ("email", !s.email.enabled || old.email != s.email || !smtp_password.is_empty()),
+     ("webhook", !s.webhook.enabled || old.webhook != s.webhook || !webhook_secret.is_empty()),
+ ] {
+     if changed {
+         sqlx::query("UPDATE notifications SET status='cancelled' WHERE channel=? AND status='pending'").bind(channel).execute(&mut *tx).await?;
+     }
  }
  tx.commit().await?;
  Ok(json!({}))
  }.await)
 }
-async fn test(State(a): State<ApiState>) -> Response {
+/// Queue a test for the saved, enabled destinations of one channel.
+async fn test(State(a): State<ApiState>, body: Option<Json<Value>>) -> Response {
     let Ok(s) = Settings::load(a.db.pool()).await else {
         return storage_error();
     };
-    if !s.telegram || s.recipients.is_empty() {
+    let channel = body
+        .as_ref()
+        .and_then(|b| b["channel"].as_str())
+        .unwrap_or("telegram");
+    let destinations = match channel {
+        "telegram" if s.telegram => s.recipients.clone(),
+        "email" if s.email.enabled => s.email.to.clone(),
+        "webhook" if s.webhook.enabled => vec!["webhook".into()],
+        _ => Vec::new(),
+    };
+    if destinations.is_empty() {
         return invalid();
     }
     let now = a.clock.now().timestamp_millis();
     reply(async{
  let mut tx=a.db.pool().begin().await?;
- for recipient in s.recipients{
- sqlx::query("INSERT INTO notifications(kind,object,stage,severity,created,channel,recipient,status,due) SELECT 'hub.test','','test','info',?,'telegram',?,'pending',? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE stage='test' AND recipient=? AND (status='pending' OR created>?))").bind(now).bind(&recipient).bind(now).bind(&recipient).bind(now-60000).execute(&mut *tx).await?;
+ for recipient in destinations{
+ sqlx::query("INSERT INTO notifications(kind,object,stage,severity,created,channel,recipient,status,due) SELECT 'hub.test','','test','info',?,?,?,'pending',? WHERE NOT EXISTS(SELECT 1 FROM notifications WHERE stage='test' AND channel=? AND recipient=? AND (status='pending' OR created>?))").bind(now).bind(channel).bind(&recipient).bind(now).bind(channel).bind(&recipient).bind(now-60000).execute(&mut *tx).await?;
  }
  tx.commit().await?;
  Ok(json!({}))
@@ -317,19 +368,54 @@ async fn test(State(a): State<ApiState>) -> Response {
 }
 
 // The wiring sidecar cannot submit arbitrary journal, alert or safety codes.
+// An entry the Hub cannot accept is kept as an unprocessed record instead of
+// being refused, so one bad entry neither blocks the bridge nor vanishes.
 async fn bench(
     State(a): State<ApiState>,
     headers: axum::http::HeaderMap,
-    Json(e): Json<rhizo_wiring::history::Entry>,
+    body: axum::body::Bytes,
 ) -> Response {
-    if headers.contains_key("origin") || !e.valid() {
+    if headers.contains_key("origin") || body.len() > 16384 {
         return StatusCode::BAD_REQUEST.into_response();
     }
     let now = a.clock.now().timestamp_millis();
-    // An instant the Hub cannot read takes the time of arrival; the reported
-    // text stays in the record. Refusing it would make the bridge retry the
-    // same entry for ever and hold back every later one.
-    let at = chrono::DateTime::parse_from_rfc3339(&e.at).map_or(now, |t| t.timestamp_millis());
+    let raw = String::from_utf8_lossy(&body);
+    let entry = serde_json::from_slice::<rhizo_wiring::history::Entry>(&body)
+        .ok()
+        .filter(rhizo_wiring::history::Entry::valid);
+    let Some(e) = entry else {
+        let parsed: Value = serde_json::from_slice(&body).unwrap_or_default();
+        let kind = format!("bench.{}", parsed["event"].as_str().unwrap_or("unknown"));
+        let reference = format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(&body));
+        return reply(
+            async {
+                let mut c = a.db.pool().acquire().await?;
+                park(
+                    &mut c,
+                    "bench",
+                    &reference,
+                    &kind,
+                    "invalid_entry",
+                    &raw,
+                    now,
+                )
+                .await?;
+                Ok(json!({"changed":0,"parked":true}))
+            }
+            .await,
+        );
+    };
+    // An instant the Hub cannot read takes the time of arrival and says so.
+    // Bench facts never open or close a problem, so such a time cannot clear
+    // a newer one.
+    let reported = chrono::DateTime::parse_from_rfc3339(&e.at).ok();
+    let at = reported.map_or(now, |t| t.timestamp_millis());
+    let mut data = json!(e);
+    data["time_source"] = json!(if reported.is_some() {
+        "reported"
+    } else {
+        "received"
+    });
     let warning = matches!(
         e.event.as_str(),
         "outside" | "failed" | "problem" | "stopped"
@@ -345,11 +431,114 @@ async fn bench(
         .bind(now)
         .bind(&e.component)
         .bind(format!("bench:{}", e.walkthrough))
-        .bind(json!(e).to_string())
+        .bind(data.to_string())
         .execute(a.db.pool())
         .await
         .map(|r| json!({"changed":r.rows_affected()})),
     )
+}
+
+/// Where the bridge stands, rebuilt from what the Hub already recorded: the
+/// latest revision per walkthrough, completed steps and handled measurements.
+/// A restarted bridge continues from here instead of sending history again.
+async fn bench_cursor(State(a): State<ApiState>) -> Response {
+    reply(async {
+        let pool = a.db.pool();
+        let revisions: Vec<(String, String)> = sqlx::query_as("SELECT substr(correlation_id,7),json_extract(data,'$.revision') FROM observer_events e WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event') NOT IN ('measurement','measuring','outside','passed','failed') AND received_at=(SELECT max(received_at) FROM observer_events f WHERE f.source='bench' AND f.correlation_id=e.correlation_id AND json_extract(f.data,'$.event') NOT IN ('measurement','measuring','outside','passed','failed')) GROUP BY correlation_id").fetch_all(pool).await?;
+        let measurements: Vec<String> = sqlx::query_scalar("SELECT DISTINCT json_extract(data,'$.measurement') FROM observer_events WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event')='measurement' AND json_extract(data,'$.measurement') IS NOT NULL").fetch_all(pool).await?;
+        let marked: Vec<(String, i64)> = sqlx::query_as("SELECT w,step FROM (SELECT substr(correlation_id,7) w,json_extract(data,'$.step') step,json_extract(data,'$.event') ev,row_number() OVER (PARTITION BY correlation_id,json_extract(data,'$.step') ORDER BY occurred_at DESC,received_at DESC) n FROM observer_events WHERE source='bench' AND json_valid(data) AND json_extract(data,'$.event') IN ('step','unmarked') AND json_extract(data,'$.action') IS NULL) WHERE n=1 AND ev='step' AND step IS NOT NULL").fetch_all(pool).await?;
+        Ok(json!({
+            "revisions": revisions.into_iter().map(|(k, v)| (k, json!(v))).collect::<serde_json::Map<_, _>>(),
+            "measurements": measurements,
+            "marked": marked,
+        }))
+    }.await)
+}
+
+async fn unprocessed(State(a): State<ApiState>) -> Response {
+    reply(list(a.db.pool(), "SELECT json_object('id',id,'source',source,'reference',reference,'kind',kind,'reason',reason,'detected_at',detected_at,'state',state,'safety',json(CASE WHEN safety THEN 'true' ELSE 'false' END),'truncated',json(CASE WHEN truncated THEN 'true' ELSE 'false' END),'handled_at',handled_at,'record',record) FROM observer_rejects WHERE id<? ORDER BY state='parked' DESC,id DESC LIMIT 100", i64::MAX).await)
+}
+
+/// Retry a parked record where that is safe, or dismiss it. Neither touches
+/// equipment: a retried change goes back into the observer queue only.
+async fn handle(State(a): State<ApiState>, Path((id, action)): Path<(i64, String)>) -> Response {
+    let now = a.clock.now().timestamp_millis();
+    let pool = a.db.pool();
+    let Ok(Some(row)) = sqlx::query("SELECT * FROM observer_rejects WHERE id=? AND state='parked'")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+    else {
+        return error(
+            StatusCode::NOT_FOUND,
+            "not_parked",
+            "No parked record with this ID",
+        );
+    };
+    if action == "dismiss" {
+        return reply(sqlx::query("UPDATE observer_rejects SET state='dismissed',handled_at=? WHERE id=? AND state='parked'").bind(now).bind(id).execute(pool).await.map(|r| json!({"changed":r.rows_affected()})));
+    }
+    if action != "retry" {
+        return error(StatusCode::NOT_FOUND, "unknown_action", "retry or dismiss");
+    }
+    let refuse = |code: &'static str, text: &'static str| error(StatusCode::CONFLICT, code, text);
+    if row.get::<bool, _>("truncated") {
+        return refuse("truncated", "The stored record is incomplete");
+    }
+    let record: Value = serde_json::from_str(row.get("record")).unwrap_or_default();
+    match row.get::<&str, _>("source") {
+        "observer_changes" => {
+            let kind = record["kind"].as_str().unwrap_or_default();
+            if super::evidence::change_rule(kind).is_none() && kind != "pump.stop_requested" {
+                return refuse(
+                    "still_unknown",
+                    "This build does not know the record either",
+                );
+            }
+            // Replaying an old level must not undo newer evidence of the same problem.
+            let newer: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM alert_episodes WHERE kind=? AND node_id IS ? AND plant_id IS ? AND component_id IS ? AND last_at>?)")
+                .bind(kind).bind(record["node_id"].as_str()).bind(record["plant_id"].as_str()).bind(record["component_id"].as_str()).bind(record["at"].as_i64().unwrap_or_default())
+                .fetch_one(pool).await.unwrap_or(true);
+            if newer {
+                return refuse("newer_evidence", "Newer evidence of this problem exists");
+            }
+            reply(async {
+                let mut tx = pool.begin().await?;
+                sqlx::query("INSERT INTO observer_changes(kind,node_id,plant_id,component_id,at,value,simulated,reference) VALUES(?,?,?,?,?,?,?,?)")
+                    .bind(kind).bind(record["node_id"].as_str()).bind(record["plant_id"].as_str()).bind(record["component_id"].as_str())
+                    .bind(record["at"].as_i64().unwrap_or(now)).bind(record["value"].as_i64().unwrap_or_default()).bind(record["simulated"].as_bool().unwrap_or_default()).bind(record["reference"].as_str())
+                    .execute(&mut *tx).await?;
+                sqlx::query("UPDATE observer_rejects SET state='retried',handled_at=? WHERE id=?").bind(now).bind(id).execute(&mut *tx).await?;
+                tx.commit().await?;
+                Ok(json!({"changed":1}))
+            }.await)
+        }
+        "bench" => {
+            let Some(e) = serde_json::from_value::<rhizo_wiring::history::Entry>(record)
+                .ok()
+                .filter(rhizo_wiring::history::Entry::valid)
+            else {
+                return refuse("still_invalid", "The entry is still not valid");
+            };
+            let response = bench(
+                State(a.clone()),
+                axum::http::HeaderMap::new(),
+                axum::body::Bytes::from(json!(e).to_string()),
+            )
+            .await;
+            if response.status().is_success() {
+                let _ = sqlx::query(
+                    "UPDATE observer_rejects SET state='retried',handled_at=? WHERE id=?",
+                )
+                .bind(now)
+                .bind(id)
+                .execute(pool)
+                .await;
+            }
+            response
+        }
+        _ => refuse("unsupported", "This record cannot be retried"),
+    }
 }
 
 #[derive(Deserialize)]
@@ -363,7 +552,11 @@ struct Preview {
 // Evaluate saved routing only. This never enqueues deliveries.
 async fn preview(State(a): State<ApiState>, Query(q): Query<Preview>) -> Response {
     reply(Settings::load(a.db.pool()).await.map(|s| {
-        let chats = super::routes::recipients(&s, &q.kind, &q.severity, &[q.object], &q.stage);
-        json!({"matches":chats})
+        let matches: Vec<String> =
+            super::routes::recipients(&s, &q.kind, &q.severity, &[q.object], &q.stage)
+                .into_iter()
+                .map(|(channel, to)| format!("{channel}:{to}"))
+                .collect();
+        json!({"matches":matches})
     }))
 }

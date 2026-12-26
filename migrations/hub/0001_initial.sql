@@ -1025,7 +1025,7 @@ BEGIN
 END;
 CREATE TABLE observer_diagnostics(node_id TEXT PRIMARY KEY,at INTEGER NOT NULL,boot TEXT NOT NULL,counters TEXT NOT NULL);
 CREATE TRIGGER observer_delivery AFTER UPDATE OF status ON notifications
-WHEN NEW.channel='telegram' AND NEW.stage!='test' AND NEW.status='sent' AND NEW.status!=OLD.status
+WHEN NEW.channel!='ui' AND NEW.stage!='test' AND NEW.status='sent' AND NEW.status!=OLD.status
 BEGIN
     INSERT OR IGNORE INTO observer_events
     SELECT 'delivery-status:'||NEW.id,'notification.'||NEW.status,'info',l.at,l.at,'hub',
@@ -1041,3 +1041,17 @@ BEGIN
         json_object('http_status',NEW.status),coalesce(simulated,0)
     FROM plants p LEFT JOIN observer_plants USING(plant_id) WHERE NEW.path='/api/v1/plants/'||p.plant_id||'/water';
 END;
+
+-- ADR-034. Records the observer could not process: an unknown queued change
+-- or a refused Bench Wiring entry. Kept with reason and time, retried or
+-- dismissed by the owner; an open one is an observer.unprocessed problem.
+CREATE TABLE observer_rejects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, reference TEXT NOT NULL,
+    kind TEXT NOT NULL, reason TEXT NOT NULL, detected_at INTEGER NOT NULL,
+    record TEXT NOT NULL, truncated INTEGER NOT NULL DEFAULT 0, safety INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL DEFAULT 'parked' CHECK (state IN ('parked','retried','dismissed')),
+    handled_at INTEGER, UNIQUE (source, reference)
+);
+-- Home Assistant discovery entities this Hub published, so that one no longer
+-- backed by hardware is removed again, also after a restart.
+CREATE TABLE ha_entities (unique_id TEXT PRIMARY KEY, topic TEXT NOT NULL, config TEXT NOT NULL);

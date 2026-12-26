@@ -1,6 +1,6 @@
 # Issue M13-007 - Add the notification dispatcher
 
-Prototype. The [coverage report](../../reports/M13-007-events.md) records rules (including pump, watering, watchdog, power, bus and calibration), write-time recording, delivery rules, escalation, Cloud read access, Bench Wiring history, the inbox and Telegram. The no-delivery rule (no source), external verification, ntfy, webhook and SMTP remain open. See [ADR-034](../../adr/034-events.md).
+Software part complete for the prototype (2026-12-26). The [coverage report](../../reports/M13-007-events.md) records rules, write-time recording, unprocessed records, delivery rules, escalation, Cloud read access, Bench Wiring history, the inbox, Telegram, SMTP, HTTP webhooks and read-only Home Assistant discovery, all verified with test transports and a throwaway broker. Open: the no-delivery rule (no flow or weight source), ntfy, browser and mobile push, a tick-duration assertion and checks against real external services. See [ADR-034](../../adr/034-events.md) and the [channel setup](../../operations/notifications.md).
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 
@@ -43,11 +43,11 @@ generated and delivery failed', which are different bugs.
 
 - [ ] Each trigger dispatches a notification.
 - [x] One simulated leak produces one initial inbox entry despite repeated MQTT delivery.
-- [ ] All three channels work.
-- [ ] Severity filtering works.
+- [ ] All three channels work. SMTP and webhook work through test transports; ntfy is deferred.
+- [x] Severity filtering works (critical-only rules and global filter, routing tests).
 - [ ] **A dead channel does not delay the control loop**, asserted by tick duration.
-- [ ] Every attempt is recorded in `notification_log`.
-- [ ] A notification storm is coalesced.
+- [x] Every attempt is recorded in `notification_log`.
+- [x] A notification storm is coalesced: one episode per problem, cooldown per channel, recipient, kind and object.
 
 ## Verification
 

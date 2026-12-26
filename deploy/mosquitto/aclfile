@@ -9,6 +9,19 @@
 # fleet-wide view, and it is not a Node.
 user rhizo-hub
 topic readwrite rhizo/v1/#
+# Home Assistant MQTT Discovery (ADR-034), off until enabled in the Hub: the
+# retained entity configs and Home Assistant's own status topic.
+topic readwrite homeassistant/#
+
+# ------------------------------------------------------- Home Assistant
+# Read only: the Hub's discovery configs and the states under rhizo/v1/ha.
+# No command topic exists, and this account can publish nothing but its
+# own birth message. Create its password with gen-mosquitto-passwd.sh only
+# when the integration is used.
+user homeassistant
+topic read rhizo/v1/ha/#
+topic read homeassistant/#
+topic write homeassistant/status
 
 # --------------------------------------------------------------- every Node
 # The line that makes Node identity a real boundary rather than a convention.

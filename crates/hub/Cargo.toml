@@ -59,6 +59,13 @@ rhizo-storage = { path = "../storage" }
 rhizo-telemetry = { path = "../telemetry" }
 rhizo-wiring = { path = "../wiring" }
 rumqttc = { workspace = true }
+# Already in the tree through the Cloud client and reqwest. SMTP over TLS or
+# STARTTLS with the platform trust store (notify/smtp.rs); no new crypto.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs"] }
+rustls-platform-verifier = "0.7"
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
+# Already in the tree through reqwest. SMTP AUTH and message bodies.
+base64 = "0.22"
 serde = { workspace = true }
 serde_json = { workspace = true }
 # Already in the tree through sqlx. The checksum of a stored photo.
@@ -78,6 +85,8 @@ rhizo-firmware = { path = "../firmware", features = ["test-signer"] }
 node-simulator = { path = "../node-simulator", features = ["test-hooks"] }
 rhizo-testkit = { path = "../testkit" }
 tempfile = "3.27.0"
+# A throwaway certificate per test run for the local SMTP test server.
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 tower = { workspace = true }
 uuid = { workspace = true, features = ["v4", "v7"] }
 

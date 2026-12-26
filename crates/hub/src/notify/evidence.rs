@@ -1,7 +1,25 @@
 //! Ordered transitions from accepted domain writes. Only derived state is polled.
 use super::*;
 
-pub(super) async fn changes(pool: &SqlitePool, s: &Settings) -> Result<()> {
+/// The rule of a queued change, None for a kind this build does not know.
+/// `pump.stop_requested` is a journal fact, not a rule.
+pub(super) fn change_rule(kind: &str) -> Option<Rule> {
+    Some(match kind {
+        "safety.lockout" => Rule::Lockout,
+        "pump.fault" => Rule::Pump,
+        "pump.supply_cut" => Rule::Supply,
+        "pump.timer" => Rule::Timer,
+        "node.watchdog" => Rule::Watchdog,
+        "config.failure" => Rule::Config,
+        "ota.failure" => Rule::Update,
+        "watering.failure" => Rule::Watering,
+        // A row this build does not know (written by a newer schema) is
+        // parked, so it cannot hold back every later change.
+        _ => return None,
+    })
+}
+
+pub(super) async fn changes(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
     for r in sqlx::query("SELECT * FROM observer_changes ORDER BY seq LIMIT 256")
         .fetch_all(pool)
         .await?
@@ -20,19 +38,7 @@ pub(super) async fn changes(pool: &SqlitePool, s: &Settings) -> Result<()> {
         if kind == "pump.stop_requested" {
             sqlx::query("INSERT OR IGNORE INTO observer_events SELECT 'stop:'||seq,kind,'critical',at,at,'user',node_id,NULL,NULL,reference,json_object('http_status',value),simulated FROM observer_changes WHERE seq=?").bind(seq).execute(pool).await?;
         } else {
-            let rule = match kind {
-                "safety.lockout" => Some(Rule::Lockout),
-                "pump.fault" => Some(Rule::Pump),
-                "pump.supply_cut" => Some(Rule::Supply),
-                "pump.timer" => Some(Rule::Timer),
-                "node.watchdog" => Some(Rule::Watchdog),
-                "config.failure" => Some(Rule::Config),
-                "ota.failure" => Some(Rule::Update),
-                "watering.failure" => Some(Rule::Watering),
-                // A row this build does not know (written by a newer schema)
-                // is dropped, so it cannot hold back every later change.
-                _ => None,
-            };
+            let rule = change_rule(kind);
             if let Some(rule) = rule {
                 let critical = !matches!(rule, Rule::Config | Rule::Update);
                 observe(pool, s, rule, object(), value != 0, critical, at).await?;
@@ -42,7 +48,26 @@ pub(super) async fn changes(pool: &SqlitePool, s: &Settings) -> Result<()> {
                     }
                 }
             } else {
-                tracing::warn!(kind, "unknown observer change skipped");
+                // Kept with its whole row, so a later build can replay it.
+                let row = json!({"seq":seq,"kind":kind,"node_id":r.get::<Option<&str>,_>("node_id"),"plant_id":r.get::<Option<&str>,_>("plant_id"),"component_id":r.get::<Option<&str>,_>("component_id"),"at":at,"value":value,"simulated":r.get::<bool,_>("simulated"),"reference":r.get::<Option<&str>,_>("reference")});
+                let mut tx = pool.begin().await?;
+                park(
+                    &mut tx,
+                    "observer_changes",
+                    &seq.to_string(),
+                    kind,
+                    "unknown_kind",
+                    &row.to_string(),
+                    now,
+                )
+                .await?;
+                sqlx::query("DELETE FROM observer_changes WHERE seq=?")
+                    .bind(seq)
+                    .execute(&mut *tx)
+                    .await?;
+                tx.commit().await?;
+                tracing::warn!(kind, "unknown observer change parked");
+                continue;
             }
         }
         // Repeating after a crash re-applies the same level to one unique problem.

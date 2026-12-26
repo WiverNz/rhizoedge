@@ -16,3 +16,12 @@ queue. Keep Cloud as the existing idempotent append-only sink: the Hub's
 observer facts travel as observer.event, Cloud reads them and sends nothing.
 Only the originating Hub delivers. Provider credentials stay outside SQLite
 and synchronization. No new firmware requirement. One local operator for now.
+
+Channels share one dispatcher: a provider per channel (Telegram, SMTP, HTTP
+webhook), each with its own worker, the same rules, limits, retries and
+attempt log. SMTP uses TLS or STARTTLS with the platform trust store and no
+plain fallback; webhooks resolve once, check every address against a local
+or external scope and pin the request to them. Home Assistant is read-only
+MQTT Discovery on a separate broker connection, never a command path. A
+record the observer cannot process is kept with its reason and stands as a
+problem until retried or dismissed, never as the normal state.

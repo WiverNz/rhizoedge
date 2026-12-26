@@ -324,6 +324,21 @@ async fn start() -> Result<(), String> {
     let delivery = tokio::spawn(rhizo_hub::notify::deliver(
         db.clone(),
         clock.clone(),
+        c.id.clone(),
+        supervisor.shutdown_receiver(),
+    ));
+    // Read-only Home Assistant discovery on its own MQTT connection; idle
+    // until enabled in the notification settings.
+    let home_assistant = tokio::spawn(rhizo_hub::notify::homeassistant::run(
+        db.clone(),
+        clock.clone(),
+        rhizo_hub::notify::homeassistant::Target {
+            url: c.mqtt.broker_url.clone(),
+            client_id: c.mqtt.client_id.clone(),
+            username: c.mqtt.username.clone(),
+            password: c.mqtt.password.expose().to_owned(),
+        },
+        c.id.clone(),
         supervisor.shutdown_receiver(),
     ));
     let bind = c.api.bind;
@@ -358,6 +373,7 @@ async fn start() -> Result<(), String> {
     let result = supervisor.run().await;
     observer.abort();
     delivery.abort();
+    home_assistant.abort();
     db.close().await;
     result
 }

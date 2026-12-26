@@ -6,7 +6,8 @@
 The Hub must be stopped. In one transaction, committed only if every check
 passes:
 
-- creates the tables, indexes, triggers and views the baseline adds;
+- creates the tables, indexes, triggers and views the baseline adds, and
+  replaces each existing index, trigger or view whose definition changed;
 - rebuilds each existing table whose definition changed (a new column, a new
   CHECK): the new table is created under a temporary name, every row is copied
   by column name, the old one dropped and the new one renamed, then its indexes
@@ -77,6 +78,12 @@ def upgrade(path, baseline, dry_run=False):
             db.execute(f'ALTER TABLE "{temp}" RENAME TO "{name}"')
             done.append(f"rebuilt table {name} (+{len(new) - len(old)} columns)")
         have = {r[0]: r for r in db.execute(OBJECTS)}
+        # Indexes, triggers and views hold no rows: a changed one is replaced.
+        for n in sorted(n for n in have if n in wanted and have[n][1] in ("index", "trigger", "view")
+                        and have[n][1] == wanted[n][1] and have[n][3] != wanted[n][3]):
+            db.execute(f'DROP {have[n][1].upper()} "{n}"')
+            done.append(f"replaced {have[n][1]} {n}")
+        have = {r[0]: r for r in db.execute(OBJECTS)}
         for n in sorted(set(wanted) - set(have), key=lambda n: ORDER[wanted[n][1]]):
             db.execute(wanted[n][3])
             done.append(f"created {wanted[n][1]} {n}")
@@ -85,6 +92,8 @@ def upgrade(path, baseline, dry_run=False):
         for n, row in have.items():
             if row[1] == "table":
                 assert columns(db, n) == columns(fresh, n), f"{n}: columns differ"
+            else:
+                assert row[3] == wanted[n][3], f"{n}: definition differs"
         db.execute("UPDATE _sqlx_migrations SET checksum=? WHERE version=1", (hashlib.sha384(baseline).digest(),))
         after = {t: n for t, n in counts().items() if t in before}
         assert after == before, "row counts changed"

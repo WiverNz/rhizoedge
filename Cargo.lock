@@ -2246,6 +2246,7 @@ name = "rhizo-hub"
 version = "0.1.11"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "clap",
@@ -2254,6 +2255,7 @@ dependencies = [
  "image",
  "node-simulator",
  "prometheus",
+ "rcgen",
  "reqwest",
  "rhizo-board-resources",
  "rhizo-build-info",
@@ -2268,6 +2270,8 @@ dependencies = [
  "rhizo-wiring",
  "rumqttc",
  "rustix",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -2275,6 +2279,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "tower",
  "tracing",
  "uuid",

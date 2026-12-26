@@ -1,6 +1,6 @@
 # Rhizo Edge - Roadmap
 
-[M13-007](docs/reports/M13-007-events.md) has a prototype of local events, alerts, delivery rules, the inbox, Telegram delivery, Cloud read access and Bench Wiring history. Further channels remain open and add no watering gate. See [ADR-034](docs/adr/034-events.md).
+[M13-007](docs/reports/M13-007-events.md): the software part of local events, alerts, delivery rules, the inbox, Telegram, SMTP, HTTP webhooks, read-only Home Assistant discovery, Cloud read access and Bench Wiring history is complete for the prototype. Push channels and checks against real external services remain open and add no watering gate. See [ADR-034](docs/adr/034-events.md).
 
 **Implementation status:** M0-M8 complete; M9 IN PROGRESS with preserved acceptance gaps; M10 complete for the prototype (2026-12-20); M11 IN PROGRESS.
 

@@ -8,6 +8,8 @@ pub(super) struct Cursor {
     marked: BTreeSet<(String, u32)>,
     measurements: BTreeSet<String>,
     checked: Option<Instant>,
+    /// Whether the position was restored from what the Hub already recorded.
+    loaded: bool,
 }
 
 fn number(v: &Value) -> Option<u32> {
@@ -16,16 +18,58 @@ fn number(v: &Value) -> Option<u32> {
 
 impl Bridge {
     async fn publish(&self, e: &Entry) -> Result<(), Failure> {
-        // One record the Hub would refuse must not stop every later one.
+        // An entry the Hub cannot accept is kept there as an unprocessed
+        // record with its reason, so it neither blocks later ones nor vanishes.
         if !e.valid() {
-            tracing::warn!(walkthrough = %e.walkthrough, event = %e.event, "bench summary skipped");
-            return Ok(());
+            tracing::warn!(walkthrough = %e.walkthrough, event = %e.event, "bench summary invalid; the Hub keeps it as unprocessed");
         }
         self.tell(Method::POST, "/bench-history", &json!(e)).await?;
         Ok(())
     }
 
+    /// Continue where the Hub's record stands, so a restart sends no history
+    /// again. Nothing is sent before this succeeds.
+    async fn restore(&mut self) -> Result<(), Failure> {
+        let url = format!("{}/api/v1/hardware/bench-history", self.args.hub);
+        let at: Value = self
+            .http
+            .get(url)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        for (slug, rev) in at["revisions"].as_object().into_iter().flatten() {
+            if let Some(rev) = rev.as_str() {
+                self.progress.revisions.insert(slug.clone(), rev.to_owned());
+            }
+        }
+        for m in at["measurements"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            self.progress.measurements.insert(m.to_owned());
+        }
+        for pair in at["marked"].as_array().into_iter().flatten() {
+            if let (Some(slug), Some(step)) = (pair[0].as_str(), number(&pair[1])) {
+                self.progress.marked.insert((slug.to_owned(), step));
+            }
+        }
+        self.progress.loaded = true;
+        tracing::info!(
+            walkthroughs = self.progress.revisions.len(),
+            measurements = self.progress.measurements.len(),
+            "bench history position restored from the Hub"
+        );
+        Ok(())
+    }
+
     pub(super) async fn history(&mut self, saved: &Value) -> Result<(), Failure> {
+        if !self.progress.loaded {
+            self.restore().await?;
+        }
         let map = match std::fs::read(self.args.links.with_file_name("evidence.json")) {
             Ok(bytes) => serde_json::from_slice(&bytes)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Value::Null,

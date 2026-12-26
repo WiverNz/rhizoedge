@@ -1,0 +1,116 @@
+# Notification channels: Telegram, e-mail, webhooks, Home Assistant
+
+How to set up the delivery channels of the local Hub (M13-007,
+[ADR-034](../adr/034-events.md)). Every channel is off until enabled in
+Notifications, Delivery settings on the dashboard. Events, alerts and the
+inbox work without any of them, and no channel can water, clear a lockout or
+change a limit.
+
+Secrets (bot token, SMTP password, webhook secret) are write-only fields. The
+Hub keeps each in its own file under `local/secrets/` in its data volume, mode
+0600, never in SQLite, Cloud sync, events, exports, logs or API answers. The
+[bench backup](local-bench.md#back-up) copies that folder unread.
+
+After saving, use the test button of the channel. A test goes only to the
+saved recipients of that channel, at most one per recipient a minute, and is
+listed under the attempts. Deliveries are at least once within the retry
+limits: up to eight attempts, from 30 s doubling, respecting `Retry-After`.
+A permanent refusal fails at once. A failed delivery is a journal fact only and
+never triggers another notification.
+
+## Routing
+
+Without rules, the global filters apply to every enabled channel: critical
+only, categories, object IDs, quiet hours (critical bypasses), cooldown,
+reminders, escalation, recovery messages. With rules, each rule names a
+channel and one configured recipient of it: a Telegram chat ID, an e-mail
+address or `webhook`. The highest priority matching rule of a recipient
+decides; it gets at most one job per transition. "Check saved routing" shows
+the result without sending.
+
+## Telegram
+
+1. Create a bot with BotFather and copy its token.
+2. Send the bot a message, then read your numeric chat ID (for example from
+   `https://api.telegram.org/bot<token>/getUpdates` in your own browser).
+3. Enter the token, the chat IDs (comma separated), the language and, if the
+   dashboard is reachable over HTTPS, the Hub link. Enable Telegram, save, test.
+
+Changing recipients needs the token again. Rotating the token or disabling the
+channel cancels waiting jobs.
+
+## E-mail (SMTP)
+
+Fields: server, port, encryption, user name, sender, recipients (up to 10).
+
+- Encryption is TLS (usually port 465) or STARTTLS (usually 587). There is no
+  plain mode: a server that does not offer STARTTLS is refused, nothing is sent
+  in the clear. Certificates are checked against the system trust store; there
+  is no switch to skip that.
+- An empty user name sends without login. Otherwise enter the password; it is
+  stored in `local/secrets/smtp`. Many providers need an app password.
+- Wrong credentials and 5xx answers fail at once; 4xx and network trouble are
+  retried.
+
+## HTTP webhook
+
+Fields: URL, destination, authentication, secret.
+
+- Destination "local network" accepts private addresses only (10/8,
+  172.16/12, 192.168/16, 100.64/10, fc00::/7), over HTTP or HTTPS: a home
+  server, Node-RED, Home Assistant webhooks. "Internet" accepts public
+  addresses over HTTPS only. Loopback is refused in both (inside the Hub's
+  container it is the Hub itself), as are link-local (cloud metadata),
+  multicast and documentation ranges.
+- The name is resolved once per attempt, every address is checked, and the
+  request goes only to those addresses, so a DNS answer cannot change between
+  the check and the request. Redirects are not followed and count as a
+  refusal. 8 s timeout, at most 64 KiB of answer read, no proxy.
+- Authentication: HMAC (header `X-Rhizo-Signature: sha256=<hex>` over
+  `<X-Rhizo-Timestamp>.<body>`), a bearer token, or none. The secret (16 or
+  more characters) is stored in `local/secrets/webhook`. A configured scheme
+  without its secret sends nothing.
+- 2xx is delivered; 408, 425, 429 and 5xx are retried; anything else fails.
+
+Body, version 1 (no recipient, secret or raw evidence):
+
+```json
+{"schema_version":1,"type":"rhizo.notification","hub_id":"home-01",
+ "notification_id":42,"episode_id":"0194...","kind":"safety.leak",
+ "stage":"active","severity":"critical","object":"node-01 / leak-0",
+ "node_id":"node-01","plant_id":null,"component_id":"leak-0",
+ "first_at":1767000000000,"created_at":1767000000000,"sent_at":1767000001000,
+ "simulated":false,"message":"Rhizo Edge · ...","link":null}
+```
+
+Check a signature with the shared secret, for example in Python:
+`hmac.new(secret, f"{ts}.".encode() + body, sha256).hexdigest()`. Reject old
+timestamps and repeated `X-Rhizo-Delivery` IDs on the receiving side.
+
+## Home Assistant (read only)
+
+The Hub publishes MQTT Discovery on the broker it already uses, over a
+second connection of its own, so Home Assistant can never slow down pump
+commands. Off by default.
+
+1. Give Home Assistant its own broker account. The repository ACL has a
+   read-only `homeassistant` user; add its password with
+   `scripts/gen-mosquitto-passwd.sh` and reload the broker.
+2. In Home Assistant, add the MQTT integration with that account and the
+   discovery prefix (default `homeassistant`).
+3. Enable Home Assistant in Delivery settings and save.
+
+Offered: Hub problem state and counts of active critical problems and
+warnings; per real Node connectivity, problem, Wi-Fi signal, free memory,
+uptime; every present sensor kind (soil moisture, temperature, EC, air
+humidity, light, power, tank level, leak, and others) with its quality as an
+attribute; per actuator the running and fault state the Node reported. A
+commanded state is never shown as measured. A fault, a stale or missing sample
+gives no state, and the entity turns unavailable after `expire_after`.
+
+Simulated Nodes are not offered. Entities follow the hardware: a part removed
+or replaced in the Hub is removed in Home Assistant (empty retained config),
+also after a Hub restart. Availability uses a retained Hub status with a last
+will and a retained status per Node. When Home Assistant restarts (its
+`homeassistant/status` birth), configs and current states are sent again.
+There is no command topic.
