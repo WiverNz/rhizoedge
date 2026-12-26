@@ -64,7 +64,7 @@ fn is_routine(path: &str) -> bool {
 /// What the record keeps of a body: no credentials, and of a drawing only which
 /// one it is. A body that is not JSON was refused, so only its size is of use.
 fn kept_body(path: &str, body: &[u8]) -> Option<String> {
-    if body.is_empty() {
+    if path.starts_with("/api/v1/notifications") || body.is_empty() {
         return None;
     }
     let Ok(mut value) = serde_json::from_slice::<Value>(body) else {
@@ -178,6 +178,9 @@ async fn record_upload(state: ApiState, request: Request, next: Next) -> Respons
 /// The key is claimed before the request runs. A claim without an answer means
 /// that nobody knows whether it ran, so it is refused and never run again.
 pub async fn once(State(state): State<ApiState>, request: Request, next: Next) -> Response {
+    if request.uri().path() == "/api/v1/notifications/settings" {
+        return next.run(request).await;
+    }
     let key = match request.headers().get("idempotency-key") {
         None => return next.run(request).await,
         Some(key) => key.to_str().unwrap_or_default().to_owned(),

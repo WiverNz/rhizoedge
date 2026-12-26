@@ -41,6 +41,8 @@ mod measurements;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod model;
 #[cfg(target_arch = "wasm32")]
+mod notices;
+#[cfg(target_arch = "wasm32")]
 mod owner;
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 mod plant;

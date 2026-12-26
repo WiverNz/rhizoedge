@@ -771,6 +771,7 @@ pub fn Dashboard() -> impl IntoView {
     let telemetry = move || {
         view! {
             <Status ctx/>
+            <crate::notices::Summary ctx/>
             {move || ctx.error.get().map(|message| {
                 let shown = if ctx.latest.with(Vec::is_empty) { "" } else { t("last_data") };
                 view! { <p class="banner" role="status">{message}" · "{t("retry")}" "{shown}</p> }
@@ -800,6 +801,7 @@ pub fn Dashboard() -> impl IntoView {
         view! {
             <main>
                 <Header ctx route/>
+                {move || crate::notices::context(ctx,route.get())}
                 {move || newer.get().then(|| view! {
                     <p class="banner info" role="status">{t("ui_newer")}" "
                         <button on:click=|_| { let _ = leptos::prelude::window().location().reload(); }>{t("ui_reload")}</button></p>
@@ -847,6 +849,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 Route::Telemetry => t("title"),
                 Route::Plants => t("h_plants"),
                 Route::Activity => t("a_title"),
+                Route::Notifications => t("notice_center"),
                 Route::Settings => t("h_settings"),
                 _ => t("h_devices"),
             }}</h1>
@@ -855,6 +858,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 {tab(Route::Plants, "h_plants")}
                 {tab(Route::Hub, "h_devices")}
                 {tab(Route::Activity, "a_title")}
+                <crate::notices::Bell ctx/>
                 {tab(Route::Settings, "h_settings")}
             </nav>
             <crate::manage::StopPumps/>

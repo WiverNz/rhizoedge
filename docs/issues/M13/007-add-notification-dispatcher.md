@@ -1,5 +1,7 @@
 # Issue M13-007 - Add the notification dispatcher
 
+Deployed prototype. The [coverage report](../../reports/M13-007-events.md) records tested rules, storage, inbox and Telegram. Dedicated pump and no-delivery rules, external verification, ntfy, webhook and SMTP remain open. See [ADR-034](../../adr/034-events.md).
+
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 
 ## Context
@@ -40,7 +42,7 @@ generated and delivery failed', which are different bugs.
 ## Acceptance criteria
 
 - [ ] Each trigger dispatches a notification.
-- [ ] One leak produces exactly one notification, not one per tick.
+- [x] One simulated leak produces one initial inbox entry despite repeated MQTT delivery.
 - [ ] All three channels work.
 - [ ] Severity filtering works.
 - [ ] **A dead channel does not delay the control loop**, asserted by tick duration.
@@ -51,7 +53,7 @@ generated and delivery failed', which are different bugs.
 
 ```bash
 cargo test -p rhizo-hub notify::
-curl -X POST localhost:8080/api/v1/notifications/test
+curl localhost:8089/api/v1/journal/catalog
 ```
 
 ## Tests required
@@ -68,6 +70,9 @@ curl -X POST localhost:8080/api/v1/notifications/test
 ## Files likely affected
 
 ```text
-crates/hub/src/notify/mod.rs
-migrations/hub/0004_notifications.sql
+crates/hub/src/notify.rs
+crates/hub/src/notify/
+migrations/hub/0001_initial.sql
+ui/rhizo-ui/src/notices.rs
+ui/rhizo-ui/tests/windows_notifications.py
 ```

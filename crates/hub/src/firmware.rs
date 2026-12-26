@@ -909,7 +909,7 @@ pub async fn apply_status(
     };
     let state = report.state.name();
     let done = report.state.is_final();
-    sqlx::query(
+    let changed = sqlx::query(
         "UPDATE firmware_updates SET state=?1, bytes_done=CASE WHEN ?1 IN ('verified','restarting','trial','confirmed') THEN coalesce(?3,bytes_total,?2,bytes_done) ELSE coalesce(?2,bytes_done) END, bytes_total=coalesce(?3,bytes_total), reason=?4, target_version=coalesce(target_version,?5), target_release=coalesce(target_release,?6), updated_at=?7, finished_at=CASE WHEN ?8 THEN coalesce(finished_at,?7) ELSE NULL END
          WHERE command_id=?9 AND node_id=?10 AND state NOT IN ('confirmed','rolled_back','refused','failed','cancelled','completed','publish_failed')",
     )
@@ -925,6 +925,14 @@ pub async fn apply_status(
     .bind(node)
     .execute(db.pool())
     .await?;
+    if !done && changed.rows_affected() > 0 {
+        let _ = crate::notify::record(
+            db.pool(),
+            crate::notify::Fact::Firmware(node, &id.to_string(), state),
+            now,
+        )
+        .await;
+    }
     Ok(())
 }
 

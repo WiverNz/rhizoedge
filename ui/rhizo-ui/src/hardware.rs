@@ -21,6 +21,7 @@ pub enum Route {
     Catalog,
     Hardware(String),
     Activity,
+    Notifications,
     /// The plant catalog, to add a plant from.
     NewPlant,
     Settings,
@@ -72,6 +73,7 @@ impl Route {
             ["plants", plant] if id(plant).is_some() => Self::Plant(plant.into()),
             ["plants", ..] => Self::Plants,
             ["settings"] => Self::Settings,
+            ["notifications"] => Self::Notifications,
             ["activity"] => Self::Activity,
             ["new-plant"] => Self::NewPlant,
             ["hardware"] => Self::Hub,
@@ -126,6 +128,7 @@ impl Route {
             Self::Plants => "#/plants".into(),
             Self::Plant(plant) => format!("#/plants/{plant}"),
             Self::Settings => "#/settings".into(),
+            Self::Notifications => "#/notifications".into(),
             Self::Activity => "#/activity".into(),
             Self::NewPlant => "#/new-plant".into(),
             Self::Catalog => "#/hardware/catalog".into(),
@@ -161,7 +164,11 @@ impl Route {
     pub fn menu(&self) -> (Self, Option<Self>) {
         let below = match self {
             Self::Plant(_) | Self::NewPlant | Self::Species(_) => return (Self::Plants, None),
-            Self::Telemetry | Self::Plants | Self::Activity | Self::Settings => {
+            Self::Telemetry
+            | Self::Plants
+            | Self::Activity
+            | Self::Notifications
+            | Self::Settings => {
                 return (self.clone(), None);
             }
             Self::Hardware(_) | Self::Model(_) => Self::Catalog,

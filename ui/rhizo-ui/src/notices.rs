@@ -1,0 +1,251 @@
+//! One journal component for the notification center and object pages.
+use crate::{
+    browser::{HUB, Method, now, write_path},
+    dashboard::Ctx,
+    hardware::Route,
+    i18n::{coded, t},
+    manage::{Live, encode},
+    plot::{duration_label, formatted},
+};
+use leptos::{prelude::*, task::spawn_local};
+use serde_json::{Value, json};
+
+fn live(ctx: Ctx, path: &'static str) -> Live<Value> {
+    Live::new(ctx, Signal::derive(move || path.to_owned()))
+}
+fn text<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or_default()
+}
+fn rows(v: &Value) -> Vec<Value> {
+    v.as_array().cloned().unwrap_or_default()
+}
+fn date(v: &Value) -> String {
+    formatted(v.as_i64().unwrap_or_default(), "%Y-%m-%d %H:%M UTC")
+}
+fn object(v: &Value) -> String {
+    ["node_id", "plant_id", "component_id", "metric", "object"]
+        .iter()
+        .map(|k| text(v, k))
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+fn title(v: &Value) -> String {
+    let k = text(v, "kind");
+    let name = coded("notice", k);
+    if name == k
+        && let Some((rule, stage)) = k.rsplit_once('.')
+        && coded("notice", rule) != rule
+    {
+        return format!("{} · {}", coded("notice", rule), coded("notice", stage));
+    }
+    name
+}
+fn action(path: String, data: Value, l: Live<Value>, status: RwSignal<String>) {
+    spawn_local(async move {
+        let result = write_path(Method::POST, &path, Some(data)).await;
+        status.set(result.err().unwrap_or_else(|| t("notice_done").into()));
+        l.reload();
+    });
+}
+
+#[component]
+pub fn Bell(ctx: Ctx) -> impl IntoView {
+    let l = live(ctx, "/notifications");
+    view! {<a href="#/notifications" title=move||l.data.get().map(|v|rows(&v["items"]).iter().take(3).map(title).collect::<Vec<_>>().join("\n"))>
+    "🔔 "{t("notice_center")}" "{move||l.data.get().map(|v|v["unread"].to_string())}</a>}
+}
+
+#[component]
+pub fn Summary(ctx: Ctx) -> impl IntoView {
+    let l = live(ctx, "/alerts");
+    move || {
+        let alerts = rows(&l.data.get()?);
+        let active: Vec<_> = alerts.iter().filter(|v| v["resolved"].is_null()).collect();
+        if active.is_empty() {
+            return None;
+        }
+        let critical = active
+            .iter()
+            .filter(|v| v["severity"] == "critical")
+            .count();
+        let offline = active
+            .iter()
+            .filter(|v| v["kind"] == "node.offline")
+            .count();
+        Some(
+            view! {<p class="banner"><a href="#/notifications">{t("notice_critical")}" "{critical}" · "{t("notice_warning")}" "{active.len()-critical}" · "{t("notice_node.offline")}" "{offline}" · "{title(active[0])}" "{object(active[0])}</a></p>},
+        )
+    }
+}
+
+pub fn context(ctx: Ctx, route: Route) -> AnyView {
+    let query = match route {
+        Route::Node(n) | Route::NodeSetup(n) | Route::NodeConfig(n) | Route::NodeDiagnostics(n) => {
+            format!("node_id={n}")
+        }
+        Route::Component(n, c) | Route::Calibration(n, c) => {
+            format!("node_id={n}&component_id={c}")
+        }
+        Route::Plant(p) => format!("plant_id={p}"),
+        Route::Firmware => "category=ota".into(),
+        _ => return ().into_any(),
+    };
+    let filter = RwSignal::new(query);
+    view!{<details class="panel block"><summary>{t("notice_journal")}</summary><Journal ctx filter compact=true/></details>}.into_any()
+}
+
+#[component]
+pub fn Center(ctx: Ctx) -> impl IntoView {
+    let alerts = live(ctx, "/alerts");
+    let inbox = live(ctx, "/notifications");
+    let filter = RwSignal::new(String::new());
+    let status = RwSignal::new(String::new());
+    let tab = RwSignal::new("notice_alerts");
+    let related = move |id: String| {
+        filter.set(format!("correlation_id={}", encode(&id)));
+        tab.set("notice_journal")
+    };
+    let entries = Memo::new(move |_| alerts.data.get().unwrap_or_default());
+    let messages = Memo::new(move |_| inbox.data.get().unwrap_or_default());
+    view! {
+    <section class="panel block">
+    <h2>{t("notice_center")}</h2>
+    <nav class="tabs">{["notice_alerts","notice_inbox","notice_journal","notice_rules"].into_iter().map(|k|view!{<button aria-pressed=move||(tab.get()==k).to_string() on:click=move |_|{filter.set(String::new());tab.set(k);status.set(String::new())}>{t(k)}</button>}).collect_view()}</nav>
+    <small role="status">{status}</small>
+    </section>
+    <Show when=move||tab.get()=="notice_alerts">
+    <section class="panel block">{alerts.notice()}
+    {move||{
+    let all=rows(&entries.get());
+    let empty=all.is_empty();
+    view!{
+    {empty.then(||t("a_none"))}
+    {all.into_iter().map(|v|{
+    let id=text(&v,"id").to_owned();
+    let path=format!("/alerts/{id}/ack");
+    let node=text(&v,"node_id").to_owned();
+    let advice=match text(&v,"kind"){
+    "safety.leak"|"safety.lockout"=>Some(t("notice_advice_leak")),
+    "node.offline"|"hub.broker"=>Some(t("notice_advice_node")),
+    "component.fault"|"plant.threshold"|"tank.empty"=>Some(t("notice_advice_sensor")),
+    _=>None};
+    let elapsed=v["resolved"].as_i64().unwrap_or_else(now)-v["first_at"].as_i64().unwrap_or_default();
+    view!{<article class="notice-row">
+    <b class:alert=v["severity"]=="critical">{coded("notice",text(&v,"severity"))}" · "{title(&v)}</b>
+    <span>{if v["simulated"]==1{"[SIM] "}else{""}}{object(&v)}</span>
+    <small>{date(&v["first_at"])}" · "{duration_label(elapsed.max(0)/1000)}" · "{coded("notice",text(&v,"state"))}</small>
+    {(v["state"]!="resolved").then(||view!{<small>{advice}</small>})}
+    {(!node.is_empty()).then(||view!{<a href=Route::NodeDiagnostics(node).href()>{t("notice_check")}</a>})}
+    <button on:click=move |_|related(id.clone())>{t("notice_journal")}</button>
+    {(v["state"]=="active").then(||view!{<button on:click=move |_|action(path.clone(),json!({}),alerts,status)>{t("notice_ack")}</button>})}
+    </article>}
+    }).collect_view()}
+    }
+    }}
+    </section></Show>
+    <Show when=move||tab.get()=="notice_inbox">
+    <section class="panel block">{inbox.notice()}
+    <button on:click=move |_|action("/notifications/read".into(),json!({"all":true}),inbox,status)>{t("notice_all")}</button>
+    {move||rows(&messages.get()["items"]).into_iter().map(|v|{
+    let id=v["id"].clone();
+    view!{<article class="notice-row"><small>{date(&v["created"])}</small><b>{title(&v)}" · "{coded("notice",text(&v,"stage"))}</b>{object(&v)}
+    {v["seen"].is_null().then(||view!{<button on:click=move |_|action("/notifications/read".into(),json!({"id":id}),inbox,status)>{t("notice_read")}</button>})}</article>}
+    }).collect_view()}
+    </section></Show>
+    <Show when=move||tab.get()=="notice_journal"><Journal ctx filter compact=false/></Show>
+    <Show when=move||tab.get()=="notice_rules"><Rules ctx status/></Show>
+    }
+}
+
+#[component]
+fn Journal(ctx: Ctx, filter: RwSignal<String>, compact: bool) -> impl IntoView {
+    let cursor = RwSignal::new(String::new());
+    let path = Signal::derive(move || {
+        format!(
+            "/journal?limit={}&{}{}",
+            if compact { 6 } else { 50 },
+            filter.get(),
+            cursor.get()
+        )
+    });
+    let journal = Live::<Value>::new(ctx, path);
+    let value = Memo::new(move |_| journal.data.get().unwrap_or_default());
+    let fields = RwSignal::new(std::collections::BTreeMap::<&str, String>::new());
+    let reset = move |query: String| {
+        filter.set(query);
+        cursor.set(String::new())
+    };
+    view! {<section class="panel block changes">
+    {(!compact).then(||view!{
+    <div class="notice-fields">{["q","severity","category","kind","source","node_id","plant_id","component_id","from","to"].into_iter().map(|k|view!{
+    <label>{coded("notice",k)}<input prop:value=move || fields.get().get(k).cloned().unwrap_or_default() on:input=move|e|fields.update(|m|{m.insert(k,event_target_value(&e));})/></label>
+    }).collect_view()}</div>
+    <div class="notice-row">
+    <button on:click=move |_|reset(fields.get().iter().filter(|(_,v)|!v.is_empty()).map(|(k,v)|format!("{k}={}",encode(v))).collect::<Vec<_>>().join("&"))>{t("notice_q")}</button>
+    <button on:click=move |_|{fields.update(|m|m.clear());reset(String::new())}>{t("notice_reset")}</button>
+    <a download="journal.json" href=move||format!("{HUB}/api/v1{}",path.get())>"JSON"</a>
+    <a download="journal.csv" href=move||format!("{HUB}/api/v1{}&format=csv",path.get())>"CSV"</a>
+    <small>{filter}</small></div>})}
+    {journal.notice()}
+    {move||{
+    let v=value.get();
+    let items=rows(&v["items"]);
+    let next=items.last().map(|last|format!("&before={}&cursor={}",last["occurred_at"],encode(text(last,"id")))).unwrap_or_default();
+    view!{
+    {items.is_empty().then(||t("a_none"))}
+    {items.into_iter().map(|e|{
+    let correlation=text(&e,"correlation_id").to_string();
+    view!{<details class="notice-entry"><summary><small>{date(&e["occurred_at"])}</small>" · "<b>{coded("notice",text(&e,"severity"))}" · "{title(&e)}</b>" "{if e["simulated"]==true{"[SIM] "}else{""}}{object(&e)}</summary>
+    {(!correlation.is_empty() && !compact).then(||view!{<button on:click=move |_|reset(format!("correlation_id={}",encode(&correlation)))>{t("notice_related")}</button>})}
+    <pre>{serde_json::to_string_pretty(&e).unwrap_or_default()}</pre></details>}
+    }).collect_view()}
+    {(!cursor.get().is_empty()).then(||view!{<button on:click=move |_|cursor.set(String::new())>{t("notice_first")}</button>})}
+    {(v["more"]==true).then(||view!{<button on:click=move |_|cursor.set(next.clone())>{t("h_next")}</button>})}
+    }
+    }}
+    </section>}
+}
+
+#[component]
+fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
+    let saved = live(ctx, "/notifications/settings");
+    let deliveries = live(ctx, "/notifications/deliveries");
+    let form = RwSignal::new(Value::Null);
+    let token = RwSignal::new(String::new());
+    Effect::new(move |_| {
+        if let Some(v) = saved.data.get()
+            && form.get_untracked().is_null()
+        {
+            form.set(v["settings"].clone());
+        }
+    });
+    let ready = Memo::new(move |_| !form.get().is_null());
+    view! {<section class="panel block">
+    {saved.notice()}
+    <Show when=move||ready.get()>
+    <h2>"Telegram · "{move||if saved.data.get().unwrap_or_default()["configured"]==true{t("notice_configured")}else{t("notice_missing")}}</h2>
+    <div class="notice-row">{["telegram","critical_only","no_recovery"].into_iter().map(|k|view!{
+    <label><input type="checkbox" prop:checked=form.get_untracked()[k]==true on:change=move|e|form.update(|v|v[k]=json!(event_target_checked(&e)))/>{coded("notice",k)}</label>}).collect_view()}</div>
+    <div class="notice-fields">
+    <label>{t("notice_token")}<input type="password" autocomplete="new-password" prop:value=token on:input=move|e|token.set(event_target_value(&e))/></label>
+    {["recipients","categories","objects","zone","hub_url","language","delay_s","cooldown_s","repeat_s","quiet_start","quiet_end","retention_days"].into_iter().map(|k|{
+    let field=form.get_untracked()[k].clone();
+    let number=k.ends_with("_s")||k.starts_with("quiet")||k=="retention_days";
+    let value=if field.is_array(){rows(&field).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")}else if number{field.as_u64().unwrap_or(match k{"delay_s"=>60,"cooldown_s"=>300,"retention_days"=>90,_=>0}).to_string()}else{field.as_str().unwrap_or_default().into()};
+    view!{<label>{coded("notice",k)}<input type=if number{"number"}else{"text"} prop:value=value on:input=move |e|{
+    let x=event_target_value(&e);
+    form.update(|v|v[k]=if field.is_array(){json!(x.split(',').map(str::trim).filter(|s|!s.is_empty()).collect::<Vec<_>>())}else if number{json!(x.parse::<u32>().ok())}else{json!(x)});
+    }/></label>}
+    }).collect_view()}
+    </div>
+    <p class="muted">{t("notice_hint")}</p>
+    <div class="notice-row">
+    <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get()}),saved,status);token.set(String::new());}>{t("save")}</button>
+    <button on:click=move |_|action("/notifications/test".into(),json!({}),deliveries,status)>{t("notice_test")}</button>
+    </div>
+    </Show>
+    {deliveries.notice()}
+    {move||rows(&deliveries.data.get().unwrap_or_default()).into_iter().map(|v|view!{<details><summary>{title(&v)}" · "{coded("notice",text(&v,"status"))}</summary><pre>{serde_json::to_string_pretty(&v).unwrap_or_default()}</pre></details>}).collect_view()}
+    </section>}
+}

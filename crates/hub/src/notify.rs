@@ -1,0 +1,746 @@
+//! ADR-034. Observer only. No command transport or MQTT publisher.
+use chrono::Timelike as _;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::{Row as _, SqliteConnection, SqlitePool};
+use std::time::Duration;
+use uuid::Uuid;
+
+mod api;
+mod delivery;
+pub(crate) use api::routes;
+pub use delivery::run as deliver;
+type Result<T> = std::result::Result<T, sqlx::Error>;
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct Settings {
+    telegram: bool,
+    recipients: Vec<String>,
+    critical_only: bool,
+    categories: Vec<String>,
+    objects: Vec<String>,
+    delay_s: Option<u32>,
+    cooldown_s: Option<u32>,
+    repeat_s: u32,
+    quiet_start: u8,
+    quiet_end: u8,
+    zone: String,
+    no_recovery: bool,
+    language: String,
+    hub_url: String,
+    retention_days: Option<u32>,
+}
+
+impl Settings {
+    fn quiet(&self, now: i64) -> bool {
+        let Some(dt) = chrono::DateTime::from_timestamp_millis(now) else {
+            return false;
+        };
+        let Ok(zone) = self.zone.parse::<chrono_tz::Tz>() else {
+            return false;
+        };
+        let h = dt.with_timezone(&zone).hour() as u8;
+        if self.quiet_start <= self.quiet_end {
+            h >= self.quiet_start && h < self.quiet_end
+        } else {
+            h >= self.quiet_start || h < self.quiet_end
+        }
+    }
+    async fn load(pool: &SqlitePool) -> Result<Self> {
+        let raw: String = sqlx::query_scalar("SELECT settings FROM notification_settings")
+            .fetch_one(pool)
+            .await?;
+        serde_json::from_str(&raw).map_err(|e| sqlx::Error::Decode(Box::new(e)))
+    }
+}
+
+#[derive(Clone, Copy, Serialize)]
+enum Rule {
+    #[serde(rename = "node.offline")]
+    Offline,
+    #[serde(rename = "safety.leak")]
+    Leak,
+    #[serde(rename = "safety.lockout")]
+    Lockout,
+    #[serde(rename = "tank.empty")]
+    Empty,
+    #[serde(rename = "component.fault")]
+    Fault,
+    #[serde(rename = "plant.threshold")]
+    Threshold,
+    #[serde(rename = "hub.broker")]
+    Broker,
+    #[serde(rename = "cloud.sync")]
+    Sync,
+    #[serde(rename = "camera.unavailable")]
+    Camera,
+    #[serde(rename = "config.drift")]
+    Drift,
+}
+
+const RULES: [Rule; 10] = [
+    Rule::Offline,
+    Rule::Leak,
+    Rule::Lockout,
+    Rule::Empty,
+    Rule::Fault,
+    Rule::Threshold,
+    Rule::Broker,
+    Rule::Sync,
+    Rule::Camera,
+    Rule::Drift,
+];
+
+#[derive(Default, Serialize)]
+struct Object {
+    node: Option<String>,
+    plant: Option<String>,
+    component: Option<String>,
+    metric: Option<String>,
+    simulated: bool,
+}
+impl Object {
+    fn from(r: &sqlx::sqlite::SqliteRow) -> Self {
+        Self {
+            node: r.get("node_id"),
+            plant: r.get("plant_id"),
+            component: r.get("component_id"),
+            metric: r.get("metric"),
+            simulated: r.get("simulated"),
+        }
+    }
+}
+
+async fn transition(c: &mut SqliteConnection, id: &str, stage: &str, now: i64) -> Result<()> {
+    sqlx::query("INSERT INTO observer_events SELECT ?,kind||'.'||?,severity,?,?,?,node_id,plant_id,component_id,id,json_object('first_at',first_at,'count',occurrences,'metric',metric),simulated FROM alert_episodes WHERE id=?")
+ .bind(Uuid::now_v7().to_string()).bind(stage).bind(now).bind(now).bind(if stage=="acknowledged"{"user"}else{"hub"}).bind(id).execute(c).await?;
+    Ok(())
+}
+
+async fn notify(
+    c: &mut SqliteConnection,
+    s: &Settings,
+    id: &str,
+    stage: &str,
+    now: i64,
+) -> Result<()> {
+    transition(c, id, stage, now).await?;
+    let r = sqlx::query("SELECT * FROM alert_episodes WHERE id=?")
+        .bind(id)
+        .fetch_one(&mut *c)
+        .await?;
+    let obj = Object::from(&r);
+    let kind: &str = r.get("kind");
+    let severity: &str = r.get("severity");
+    let objects: Vec<_> = [obj.node, obj.plant, obj.component, obj.metric]
+        .into_iter()
+        .flatten()
+        .collect();
+    let label = objects.join(" / ");
+    let external = s.telegram
+        && !obj.simulated
+        && (!s.critical_only || severity == "critical")
+        && (s.categories.is_empty()
+            || s.categories
+                .iter()
+                .any(|cat| kind.split('.').next() == Some(cat)))
+        && (s.objects.is_empty() || objects.iter().any(|o| s.objects.contains(o)))
+        && !(stage == "resolved" && s.no_recovery);
+    if stage == "resolved" {
+        sqlx::query(
+            "UPDATE notifications SET status='obsolete' WHERE episode=? AND status='pending'",
+        )
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    }
+    for recipient in
+        std::iter::once("").chain(s.recipients.iter().filter(|_| external).map(String::as_str))
+    {
+        let local = recipient.is_empty();
+        if !local && stage=="resolved" && !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE episode=? AND recipient=? AND status='sent')").bind(id).bind(recipient).fetch_one(&mut *c).await? {continue}
+        let cooldown = i64::from(s.cooldown_s.unwrap_or(300)) * 1000;
+        let suppressed=!local && severity!="critical" && stage!="resolved" && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE recipient=? AND kind=? AND object=? AND status='sent' AND stage!='resolved' AND EXISTS(SELECT 1 FROM notification_log WHERE delivery=notifications.id AND outcome='sent' AND at>?))").bind(recipient).bind(kind).bind(&label).bind(now-cooldown).fetch_one(&mut *c).await?;
+        let full = !local
+            && sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM notifications WHERE channel='telegram' AND status='pending'",
+            )
+            .fetch_one(&mut *c)
+            .await?
+                >= 1000;
+        sqlx::query("INSERT INTO notifications(episode,kind,object,stage,severity,created,channel,recipient,status,due) VALUES(?,?,?,?,?,?,?,?,?,?)")
+ .bind(id).bind(kind).bind(if obj.simulated{format!("[SIM] {label}")}else{label.clone()}).bind(stage).bind(severity).bind(now).bind(if local{"ui"}else{"telegram"}).bind(recipient).bind(if local{"sent"}else if full{"overflow"}else if suppressed{"suppressed"}else{"pending"}).bind(now).execute(&mut *c).await?;
+    }
+    Ok(())
+}
+
+async fn observe(
+    pool: &SqlitePool,
+    s: &Settings,
+    rule: Rule,
+    obj: Object,
+    bad: bool,
+    critical: bool,
+    now: i64,
+) -> Result<()> {
+    let key = json!([rule, obj]).to_string();
+    let row = sqlx::query(
+        "SELECT id,opened,severity FROM alert_episodes WHERE problem=? AND resolved IS NULL",
+    )
+    .bind(&key)
+    .fetch_optional(pool)
+    .await?;
+    let escalation = row
+        .as_ref()
+        .is_some_and(|r| critical && r.get::<&str, _>("severity") != "critical");
+    if bad == row.is_some() && !escalation {
+        if bad && matches!(rule, Rule::Leak | Rule::Fault | Rule::Empty) {
+            sqlx::query("UPDATE alert_episodes SET last_at=?,occurrences=occurrences+1 WHERE problem=? AND resolved IS NULL AND last_at<?").bind(now).bind(key).bind(now).execute(pool).await?;
+        }
+        return Ok(());
+    }
+    let mut tx = pool.begin().await?;
+    if let Some(r) = row {
+        let id: &str = r.get("id");
+        if bad {
+            sqlx::query(
+                "UPDATE alert_episodes SET severity='critical',due=?,acknowledged=NULL WHERE id=?",
+            )
+            .bind(now)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+            if r.get::<Option<i64>, _>("opened").is_some() {
+                notify(&mut tx, s, id, "escalated", now).await?
+            }
+        } else {
+            sqlx::query("UPDATE alert_episodes SET resolved=? WHERE id=?")
+                .bind(now)
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            if r.get::<Option<i64>, _>("opened").is_some() {
+                notify(&mut tx, s, id, "resolved", now).await?
+            } else {
+                transition(&mut tx, id, "cleared", now).await?
+            }
+        }
+    } else {
+        let id = Uuid::now_v7().to_string();
+        let due = if critical {
+            now
+        } else {
+            now + i64::from(s.delay_s.unwrap_or(60)) * 1000
+        };
+        sqlx::query("INSERT INTO alert_episodes(id,problem,kind,severity,node_id,plant_id,component_id,metric,simulated,first_at,last_at,due,opened) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
+ .bind(&id).bind(key).bind(json!(rule).as_str().unwrap_or("unknown")).bind(if critical{"critical"}else{"warning"}).bind(obj.node).bind(obj.plant).bind(obj.component).bind(obj.metric).bind(obj.simulated).bind(now).bind(now).bind(due).bind((due==now).then_some(now)).execute(&mut *tx).await?;
+        if due == now {
+            notify(&mut tx, s, &id, "active", now).await?
+        } else {
+            transition(&mut tx, &id, "detected", now).await?
+        }
+    }
+    tx.commit().await
+}
+
+async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
+    let rows=sqlx::query("SELECT m.id,m.received_at,m.node_id,m.sensor_id,m.point,m.kind,m.quality,m.value_bool,m.value_num,m.unit,n.simulated,d.telemetry_interval_seconds FROM measurements m JOIN observer_nodes n USING(node_id) JOIN nodes d USING(node_id) WHERE m.id>(SELECT cursor FROM notification_settings) AND m.origin='live' ORDER BY m.id LIMIT 256").fetch_all(pool).await?;
+    let mut cursor: i64 = 0;
+    for r in rows {
+        cursor = r.get("id");
+        let at: i64 = r.get("received_at");
+        let age = crate::node::health::max_sample_age_seconds(r.get("telemetry_interval_seconds"));
+        if at > now || now - at >= age * 1000 {
+            continue;
+        }
+        let kind: &str = r.get("kind");
+        let obj = Object {
+            node: r.get("node_id"),
+            component: r.get("sensor_id"),
+            simulated: r.get("simulated"),
+            ..Object::default()
+        };
+        let stream = json!([obj, kind, r.get::<&str, _>("point")]).to_string();
+        let prior: Option<i64> =
+            sqlx::query_scalar("SELECT at FROM observer_streams WHERE stream=?")
+                .bind(&stream)
+                .fetch_optional(pool)
+                .await?;
+        if prior.is_some_and(|p| at <= p) {
+            continue;
+        }
+        let quality: &str = r.get("quality");
+        // A raw reply proves the sensor answers. It does not establish
+        // a calibrated value or clear the specific leak or tank condition.
+        let answered = matches!(quality, "ok" | "uncalibrated")
+            && (r
+                .get::<Option<f64>, _>("value_num")
+                .is_some_and(f64::is_finite)
+                || r.get::<Option<bool>, _>("value_bool").is_some());
+        if answered || quality == "fault" {
+            let fault = Object {
+                component: obj.component.clone(),
+                metric: Some(kind.to_owned()),
+                node: obj.node.clone(),
+                simulated: obj.simulated,
+                ..Object::default()
+            };
+            observe(
+                pool,
+                s,
+                Rule::Fault,
+                fault,
+                quality == "fault",
+                matches!(kind, "leak_state" | "tank_level"),
+                now,
+            )
+            .await?;
+        }
+        if quality == "ok" {
+            match kind {
+                "leak_state" => {
+                    if let Some(value) = r.get::<Option<bool>, _>("value_bool") {
+                        observe(pool, s, Rule::Leak, obj, value, true, now).await?
+                    }
+                }
+                "tank_level" if r.get::<&str, _>("unit") == "percent" => {
+                    if let Some(v) = r
+                        .get::<Option<f64>, _>("value_num")
+                        .filter(|v| (0.0..=100.0).contains(v))
+                    {
+                        observe(pool, s, Rule::Empty, obj, v == 0.0, true, now).await?
+                    }
+                }
+                _ => (),
+            }
+        }
+        sqlx::query("INSERT OR REPLACE INTO observer_streams VALUES(?,?,?)")
+            .bind(stream)
+            .bind(at)
+            .bind(cursor)
+            .execute(pool)
+            .await?;
+    }
+    if cursor > 0 {
+        sqlx::query("UPDATE notification_settings SET cursor=?")
+            .bind(cursor)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
+    let s = Settings::load(pool).await?;
+    samples(pool, &s, now).await?;
+    observe(
+        pool,
+        &s,
+        Rule::Broker,
+        Object::default(),
+        !connected,
+        false,
+        now,
+    )
+    .await?;
+    let rows = sqlx::query("SELECT node_id,simulated,status,drift_since,applied_config_version,desired_config_version,connectivity_mode,last_seen_at,telemetry_interval_seconds,wake_interval_seconds,power_mode FROM nodes JOIN observer_nodes USING(node_id)").fetch_all(pool).await?;
+    for r in rows {
+        let node = || Object {
+            node: r.get("node_id"),
+            simulated: r.get("simulated"),
+            ..Object::default()
+        };
+        let status: &str = r.get("status");
+        let interval = crate::node::health::liveness_interval_seconds(
+            r.get("power_mode"),
+            r.get("telemetry_interval_seconds"),
+            r.get("wake_interval_seconds"),
+        );
+        let stale = r.get::<Option<i64>, _>("last_seen_at").is_some_and(|at| {
+            now - at >= crate::node::health::max_sample_age_seconds(interval) * 1000
+        });
+        if matches!(status, "online" | "offline")
+            && r.get::<&str, _>("connectivity_mode") != "sleeping"
+        {
+            observe(
+                pool,
+                &s,
+                Rule::Offline,
+                node(),
+                status == "offline" || stale,
+                false,
+                now,
+            )
+            .await?;
+        }
+        if let Some(version) = r.get::<Option<i64>, _>("applied_config_version") {
+            let drift = version != r.get::<i64, _>("desired_config_version");
+            if !drift
+                || (r.get::<&str, _>("connectivity_mode") != "sleeping"
+                    && r.get::<Option<i64>, _>("drift_since").is_some_and(|t| {
+                        now - t >= 2000 * r.get::<i64, _>("telemetry_interval_seconds")
+                    }))
+            {
+                observe(pool, &s, Rule::Drift, node(), drift, false, now).await?;
+            }
+        }
+    }
+    let rows = sqlx::query("SELECT plant_id,kind,severity,coalesce(simulated,0) simulated FROM plant_threshold_state LEFT JOIN observer_plants USING(plant_id)").fetch_all(pool).await?;
+    for r in rows {
+        let severity: &str = r.get("severity");
+        if matches!(severity, "warning" | "critical" | "normal") {
+            observe(
+                pool,
+                &s,
+                Rule::Threshold,
+                Object {
+                    plant: r.get("plant_id"),
+                    metric: r.get("kind"),
+                    simulated: r.get("simulated"),
+                    ..Object::default()
+                },
+                severity != "normal",
+                severity == "critical",
+                now,
+            )
+            .await?;
+        }
+    }
+    let rows = sqlx::query("SELECT plant_id,reason,coalesce(simulated,0) simulated FROM plant_lockouts LEFT JOIN observer_plants USING(plant_id)").fetch_all(pool).await?;
+    for r in rows {
+        observe(
+            pool,
+            &s,
+            Rule::Lockout,
+            Object {
+                plant: r.get("plant_id"),
+                component: r.get("reason"),
+                simulated: r.get("simulated"),
+                ..Object::default()
+            },
+            true,
+            true,
+            now,
+        )
+        .await?;
+    }
+    let rows = sqlx::query("SELECT * FROM alert_episodes e WHERE resolved IS NULL AND kind='safety.lockout' AND NOT EXISTS(SELECT 1 FROM plant_lockouts p WHERE p.plant_id=e.plant_id AND p.reason=e.component_id)").fetch_all(pool).await?;
+    for r in rows {
+        observe(pool, &s, Rule::Lockout, Object::from(&r), false, true, now).await?;
+    }
+    let rows = sqlx::query("SELECT camera_id,node_id,last_check_ok,provider='simulated' OR coalesce(simulated,0) simulated FROM cameras LEFT JOIN observer_nodes USING(node_id) WHERE last_check_ok IS NOT NULL").fetch_all(pool).await?;
+    for r in rows {
+        observe(
+            pool,
+            &s,
+            Rule::Camera,
+            Object {
+                node: r.get("node_id"),
+                component: r.get("camera_id"),
+                simulated: r.get("simulated"),
+                ..Object::default()
+            },
+            !r.get::<bool, _>("last_check_ok"),
+            false,
+            now,
+        )
+        .await?;
+    }
+    let failing: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM pending_cloud_events WHERE status='pending' AND attempts>0)",
+    )
+    .fetch_one(pool)
+    .await?;
+    observe(pool, &s, Rule::Sync, Object::default(), failing, false, now).await?;
+    let repeat = i64::from(s.repeat_s) * 1000;
+    let rows = sqlx::query("SELECT id,opened FROM alert_episodes WHERE resolved IS NULL AND acknowledged IS NULL AND ((opened IS NULL AND due<=?) OR (? > 0 AND reminders<3 AND coalesce(reminded,opened)<=?))").bind(now).bind(repeat).bind(now-repeat).fetch_all(pool).await?;
+    for r in rows {
+        let id: &str = r.get("id");
+        let reminder = r.get::<Option<i64>, _>("opened").is_some();
+        let mut tx = pool.begin().await?;
+        if sqlx::query("UPDATE alert_episodes SET opened=coalesce(opened,?),reminded=?,reminders=reminders+? WHERE id=? AND acknowledged IS NULL").bind(now).bind(now).bind(reminder).bind(id).execute(&mut *tx).await?.rows_affected()>0{
+ notify(&mut tx,&s,id,if reminder{"reminder"}else{"active"},now).await?;
+ }
+        tx.commit().await?;
+    }
+    Ok(())
+}
+
+async fn prune(pool: &SqlitePool, now: i64) -> Result<()> {
+    let cutoff =
+        now - i64::from(Settings::load(pool).await?.retention_days.unwrap_or(90)) * 86400000;
+    for sql in [
+        "DELETE FROM notification_log WHERE delivery IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
+        "DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
+        "DELETE FROM observer_events WHERE id IN (SELECT id FROM observer_events WHERE received_at<? AND severity!='critical' AND (kind IN ('hub.started','notification.failed') OR correlation_id IN (SELECT id FROM alert_episodes WHERE resolved IS NOT NULL)) LIMIT 250)",
+        "DELETE FROM alert_episodes WHERE id IN (SELECT id FROM alert_episodes WHERE resolved<? AND severity!='critical' AND NOT EXISTS(SELECT 1 FROM observer_events WHERE correlation_id=alert_episodes.id) LIMIT 250)",
+    ] {
+        sqlx::query(sql).bind(cutoff).execute(pool).await?;
+    }
+    Ok(())
+}
+
+/// Run independently of ingestion, control and external delivery.
+pub async fn run(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    metrics: crate::metrics::Metrics,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+) -> std::result::Result<(), String> {
+    let mut ticks = 0;
+    let pool = db.pool();
+    // addobjects upgrades DDL only. Seed old databases without replaying years of telemetry.
+    let mut initialized = false;
+    let mut timer = tokio::time::interval(Duration::from_secs(2));
+    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! {
+        _=stop.changed()=>return Ok(()),
+        _=timer.tick()=>{
+        let now=clock.now().timestamp_millis();
+        if !initialized {
+        if sqlx::query("INSERT OR IGNORE INTO notification_settings(id,settings,cursor) SELECT 1,'{}',max(coalesce(max(id),0)-256,0) FROM measurements").execute(pool).await.is_err(){tracing::warn!("observer startup failed");continue}
+        initialized=true;
+        let _=record(pool,Fact::Started,now).await;
+        }
+        if pass(pool,now,metrics.connection.get()==3).await.is_err(){tracing::warn!("event observer unavailable");}
+        ticks+=1;
+        if ticks>=300{ticks=0;if prune(pool,now).await.is_err(){tracing::warn!("journal retention unavailable");}}
+        }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    #[tokio::test]
+    async fn history_and_token_boundary() {
+        let a = TestApi::start().await;
+        let pool = a.db.pool();
+        record(pool, Fact::Started, 1).await.unwrap();
+        for t in 1..=4 {
+            record(pool, Fact::Firmware("sim", "upgrade", "downloading"), t)
+                .await
+                .unwrap();
+        }
+        record(pool, Fact::Firmware("sim", "upgrade", "verified"), 2)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO node_config_history(node_id,at,event,revision,config_version) VALUES('sim',3,'applied',4,7)").execute(pool).await.unwrap();
+        let data = a.get("/api/v1/journal?correlation_id=upgrade").await.1;
+        assert_eq!(data["items"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            a.get("/api/v1/journal?category=config").await.1["items"][0]["data"]["version"],
+            7
+        );
+        assert_eq!(
+            a.json(
+                "POST",
+                "/api/v1/notifications/settings",
+                json!({"token":"invalid-test-marker","settings":{"telegram":true}})
+            )
+            .await
+            .0,
+            400
+        );
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM audit_log WHERE body IS NOT NULL")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            0
+        );
+        assert!(
+            !a.get("/api/v1/notifications/settings")
+                .await
+                .1
+                .to_string()
+                .contains("invalid-test-marker")
+        );
+    }
+
+    use super::*;
+    use crate::api::testsupport::{TestApi, base};
+    #[tokio::test]
+    async fn offline_restart_ack_recovery() {
+        let a = TestApi::start().await;
+        a.with_node().await;
+        let now = base().timestamp_millis();
+        let pool = a.db.pool();
+        sqlx::query("UPDATE nodes SET status='offline'")
+            .execute(pool)
+            .await
+            .unwrap();
+        pass(pool, now, true).await.unwrap();
+        assert_eq!(a.get("/api/v1/alerts").await.1, json!([]));
+        pass(pool, now + 60000, true).await.unwrap();
+        pass(pool, now + 61000, true).await.unwrap();
+        let b = TestApi::start_on(a.db.clone()).await;
+        let alerts = b.get("/api/v1/alerts").await.1;
+        assert_eq!(alerts.as_array().unwrap().len(), 1);
+        let id = alerts[0]["id"].as_str().unwrap();
+        assert_eq!(b.get("/api/v1/notifications").await.1["unread"], 1);
+        assert_eq!(
+            b.json("POST", &format!("/api/v1/alerts/{id}/ack"), json!({}))
+                .await
+                .1["changed"],
+            1
+        );
+        b.node_connected().await;
+        pass(pool, now + 62000, true).await.unwrap();
+        assert_eq!(b.get("/api/v1/alerts").await.1[0]["state"], "resolved");
+        let history = b
+            .get(&format!(
+                "/api/v1/journal?node_id=node-01&correlation_id={id}"
+            ))
+            .await
+            .1;
+        assert_eq!(history["items"].as_array().unwrap().len(), 4);
+        assert_eq!(b.get("/api/v1/notifications").await.1["unread"], 2);
+        b.json("POST", "/api/v1/notifications/read", json!({"all":true}))
+            .await;
+        assert_eq!(b.get("/api/v1/notifications").await.1["unread"], 0);
+    }
+    #[tokio::test]
+    async fn leak_is_immediate_late_clear_ignored() {
+        let a = TestApi::start().await;
+        a.with_node().await;
+        a.plant("fern").await;
+        let pool = a.db.pool();
+        sqlx::query("INSERT INTO plant_lockouts(plant_id,reason,kind,since) VALUES('fern','leak','latch',1)").execute(pool).await.unwrap();
+        let now = base().timestamp_millis();
+        a.sample_bool(base(), "tray", "tray", "leak_state", true)
+            .await;
+        pass(pool, now, true).await.unwrap();
+        let alerts = a.get("/api/v1/alerts").await.1;
+        assert_eq!(alerts.as_array().unwrap().len(), 2);
+        for row in alerts.as_array().unwrap() {
+            a.json(
+                "POST",
+                &format!("/api/v1/alerts/{}/ack", row["id"].as_str().unwrap()),
+                json!({}),
+            )
+            .await;
+        }
+        a.sample_bool(
+            base() - chrono::Duration::seconds(1),
+            "tray",
+            "tray",
+            "leak_state",
+            false,
+        )
+        .await;
+        pass(pool, now + 10, true).await.unwrap();
+        prune(pool, now + 100 * 86400000).await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM plant_lockouts")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM alert_episodes WHERE acknowledged IS NOT NULL AND resolved IS NULL").fetch_one(pool).await.unwrap(),2);
+        a.sample_bool(
+            base() + chrono::Duration::seconds(2),
+            "tray",
+            "tray",
+            "leak_state",
+            false,
+        )
+        .await;
+        pass(pool, now + 2000, true).await.unwrap();
+        assert_eq!(
+            a.get("/api/v1/journal?component_id=tray").await.1["items"][0]["kind"],
+            "safety.leak.resolved"
+        );
+    }
+}
+
+/// Additional trusted facts without an existing durable domain record.
+/// No API deserializer. In particular a browser cannot submit safety evidence.
+pub enum Fact<'a> {
+    /// This Hub process started.
+    Started,
+    /// A single firmware phase per operation, independent of byte progress.
+    Firmware(&'a str, &'a str, &'a str),
+    /// Final delivery failure. Journal only, never routed back to Telegram.
+    DeliveryFailed(i64),
+    /// A completed Bench Wiring comparison, keyed by its saved measurement ID.
+    Bench(&'a Comparison<'a>),
+}
+
+/// A saved comparison from a revision-bound walkthrough. No raw frames or notes.
+#[derive(Serialize)]
+pub struct Comparison<'a> {
+    /// Stable upstream measurement identifier.
+    pub measurement: &'a str,
+    /// Walkthrough slug.
+    pub walkthrough: &'a str,
+    /// Revision the measurement belongs to.
+    pub revision: &'a str,
+    /// Step number.
+    pub step: u32,
+    /// Observed instrument value.
+    pub value: f64,
+    /// Engineering unit.
+    pub unit: &'a str,
+    /// Lower criterion.
+    pub min: f64,
+    /// Upper criterion.
+    pub max: f64,
+    /// Verdict of the procedure.
+    pub passed: bool,
+}
+
+/// Persist a trusted fact. Existing producers with a domain history use the view.
+///
+/// # Errors
+/// Returns the storage error to the observer, never to an actuator.
+pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
+    let mut node = None;
+    let mut correlation = None;
+    let mut source = "hub";
+    let mut severity = "info";
+    let (id, kind, data) = match fact {
+        Fact::Started => (
+            Uuid::now_v7().to_string(),
+            "hub.started".to_owned(),
+            json!({}),
+        ),
+        Fact::DeliveryFailed(id) => {
+            severity = "warning";
+            (
+                format!("delivery:{id}"),
+                "notification.failed".into(),
+                json!({"delivery":id}),
+            )
+        }
+        Fact::Firmware(n, command, phase) => {
+            source = "node";
+            node = Some(n);
+            correlation = Some(command);
+            (
+                format!("phase:{command}:{phase}"),
+                format!("ota.{phase}"),
+                json!({}),
+            )
+        }
+        Fact::Bench(m) => {
+            source = "bench";
+            correlation = Some(m.walkthrough);
+            if !m.passed {
+                severity = "warning"
+            }
+            (
+                format!("bench:{}", m.measurement),
+                "bench.compared".into(),
+                json!(m),
+            )
+        }
+    };
+    sqlx::query("INSERT INTO observer_events SELECT ?,?,?,?,?,?, ?,NULL,NULL,?,?,coalesce((SELECT simulated FROM observer_nodes WHERE node_id=?),0) ON CONFLICT(id) DO NOTHING")
+ .bind(id).bind(kind).bind(severity).bind(at).bind(at).bind(source).bind(node).bind(correlation).bind(data.to_string()).bind(node).execute(pool).await?;
+    Ok(())
+}

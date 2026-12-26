@@ -882,3 +882,63 @@ CREATE TABLE component_units (
     note TEXT,
     PRIMARY KEY (node_id, component_id)
 );
+
+-- ADR-034. Only new facts need storage. Domain records remain authoritative.
+CREATE TABLE observer_events (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, severity TEXT NOT NULL,
+    occurred_at INTEGER NOT NULL, received_at INTEGER NOT NULL, source TEXT NOT NULL,
+    node_id TEXT, plant_id TEXT, component_id TEXT, correlation_id TEXT,
+    data TEXT NOT NULL, simulated INTEGER NOT NULL
+);
+CREATE INDEX observer_time ON observer_events(occurred_at DESC,id DESC);
+CREATE INDEX observer_related ON observer_events(correlation_id,occurred_at);
+CREATE INDEX observer_object ON observer_events(node_id,component_id,occurred_at);
+CREATE TABLE alert_episodes (
+    id TEXT PRIMARY KEY, problem TEXT NOT NULL, kind TEXT NOT NULL, severity TEXT NOT NULL,
+    node_id TEXT, plant_id TEXT, component_id TEXT, metric TEXT, simulated INTEGER NOT NULL,
+    first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, occurrences INTEGER NOT NULL DEFAULT 1,
+    due INTEGER NOT NULL, opened INTEGER, acknowledged INTEGER, resolved INTEGER,
+    reminded INTEGER, reminders INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX one_problem ON alert_episodes(problem) WHERE resolved IS NULL;
+CREATE INDEX episode_time ON alert_episodes(resolved,first_at);
+CREATE TABLE notification_settings (id INTEGER PRIMARY KEY CHECK(id=1), settings TEXT NOT NULL, cursor INTEGER NOT NULL DEFAULT 0);
+INSERT INTO notification_settings(id,settings) VALUES(1,'{}');
+CREATE TABLE notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, episode TEXT, kind TEXT NOT NULL,
+    object TEXT NOT NULL, stage TEXT NOT NULL, severity TEXT NOT NULL, created INTEGER NOT NULL,
+    channel TEXT NOT NULL, recipient TEXT NOT NULL, status TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL, seen INTEGER
+);
+CREATE INDEX notification_due ON notifications(channel,status,due);
+CREATE INDEX notification_history ON notifications(channel,id);
+CREATE TABLE notification_log (id INTEGER PRIMARY KEY, delivery INTEGER NOT NULL, at INTEGER NOT NULL, outcome TEXT NOT NULL);
+CREATE INDEX attempts_by_delivery ON notification_log(delivery);
+CREATE INDEX journal_settled_time ON commands(settled_at);
+CREATE INDEX journal_light_time ON light_switch_log(at);
+CREATE INDEX journal_node_time ON node_events(occurred_at);
+CREATE INDEX journal_plant_time ON plant_events(occurred_at);
+CREATE INDEX journal_config_time ON node_config_history(at);
+CREATE INDEX journal_command_time ON commands(issued_at);
+CREATE INDEX journal_watering_time ON watering_events(started_at);
+CREATE VIEW event_journal(id,kind,severity,occurred_at,received_at,source,node_id,plant_id,component_id,correlation_id,data,simulated) AS
+SELECT * FROM observer_events
+UNION ALL SELECT 'n:'||event_id,CASE WHEN kind LIKE 'node.%' THEN kind WHEN kind='node_registered' THEN 'node.registered' ELSE 'node.'||kind END,severity,occurred_at,coalesce(received_at,occurred_at),origin,node_id,NULL,NULL,boot_id,'{}',NULL FROM node_events
+UNION ALL SELECT 'p:'||event_id,'plant.'||kind,severity,occurred_at,occurred_at,'hub',NULL,plant_id,NULL,NULL,'{}',NULL FROM plant_events
+UNION ALL SELECT 'c:'||id,'config.'||event,CASE WHEN event IN ('failed','rejected') THEN 'warning' ELSE 'info' END,at,at,'hub',node_id,NULL,CASE WHEN event='replaced' THEN detail END,node_id||':'||config_version,json_object('revision',revision,'version',config_version,'reason',CASE WHEN event IN ('failed','rejected') AND detail IN ('resources','watering','pump_limit','node_kept_previous','no_answer','invalid_config') THEN detail END),NULL FROM node_config_history
+UNION ALL SELECT 'l:'||id,'lighting.command','info',at,at,'hub',node_id,NULL,actuator_id,NULL,json_object('commanded_percent',level),NULL FROM light_switch_log
+UNION ALL SELECT 'q:'||command_id,'command.request','info',issued_at,issued_at,'hub',node_id,plant_id,NULL,command_id,json_object('action',kind,'mode',mode,'requested_ml',requested_ml),NULL FROM commands
+UNION ALL SELECT 'u:'||annotation_id,'annotation.'||event_type,'info',started_at,created_at,origin,node_id,plant_id,sensor_id,annotation_id,json_object('verification',verification,'volume_ml',volume_ml),NULL FROM annotations WHERE deleted_at IS NULL
+UNION ALL SELECT 's:'||command_id,'command.'||status,CASE WHEN status='completed' THEN 'info' ELSE 'warning' END,settled_at,settled_at,'hub',node_id,plant_id,NULL,command_id,json_object('action',kind,'mode',mode,'reason',CASE WHEN reason IN ('clock_unsynced','expired','malformed_command','leak_detected','leak_unknown','tank_unknown','tank_low','pump_unavailable','over_daily_max','result_ledger_full','cooldown_active','updating','no_delivery','interrupted','unanswered','unknown') THEN reason END),NULL FROM commands WHERE settled_at IS NOT NULL
+UNION ALL SELECT 'w:'||watering_event_id,'watering.'||status,CASE WHEN status='completed' THEN 'info' ELSE 'warning' END,started_at,coalesce(completed_at,started_at),origin,node_id,plant_id,NULL,command_id,json_object('mode',mode,'requested_ml',requested_ml,'reported_ml',delivered_ml,'completed_at',completed_at),NULL FROM watering_events
+UNION ALL SELECT 'r:'||release_id,'ota.published','info',imported_at,imported_at,'user',NULL,NULL,NULL,release_id,json_object('version',version),0 FROM firmware_releases
+UNION ALL SELECT 'o:'||command_id,'ota.request','info',requested_at,requested_at,'hub',node_id,NULL,NULL,command_id,json_object('action',action,'version',target_version),NULL FROM firmware_updates
+UNION ALL SELECT 'f:'||command_id,'ota.'||state,CASE WHEN state IN ('failed','refused','expired','publish_failed','unknown','rolled_back') THEN 'warning' ELSE 'info' END,finished_at,finished_at,'hub',node_id,NULL,NULL,command_id,'{}',NULL FROM firmware_updates WHERE finished_at IS NOT NULL
+UNION ALL SELECT 'a:'||calibration_id,'calibration.started','info',created_at,created_at,'user',node_id,NULL,component_id,calibration_id,json_object('unit',unit,'method',kind),source='simulated' FROM component_calibrations
+UNION ALL SELECT 'b:'||calibration_id,'calibration.'||state,'info',updated_at,updated_at,'user',node_id,NULL,component_id,calibration_id,json_object('unit',unit),source='simulated' FROM component_calibrations WHERE state!='draft';
+
+CREATE TABLE observer_streams (stream TEXT PRIMARY KEY, at INTEGER NOT NULL, sample INTEGER NOT NULL);
+CREATE VIEW observer_nodes AS SELECT node_id,coalesce(json_extract(status_json,'$.hardware.simulated'),0) AS simulated FROM nodes;
+CREATE VIEW observer_plants AS SELECT plant_id,max(simulated) simulated FROM
+ (SELECT plant_id,node_id FROM sensor_bindings UNION SELECT plant_id,node_id FROM actuator_bindings)
+ JOIN observer_nodes USING(node_id) GROUP BY plant_id;

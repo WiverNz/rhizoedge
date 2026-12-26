@@ -1,5 +1,7 @@
 # PRD 130 - Multi-Plant Home System
 
+F-130-34 prototype scope includes a filterable local journal, persistent acknowledged and resolved episodes, local inbox and outbound Telegram. The [implementation matrix](../reports/M13-007-events.md) tracks deployed coverage, limits and deferred providers. See [ADR-034](../adr/034-events.md).
+
 > **Deferred, 2026-11-22:** This is future scope, not a prerequisite for
 > the real-plant prototype. Revisit based on actual usage; no new hardware or
 > validation work is requested here. See [ROADMAP](../../ROADMAP.md).

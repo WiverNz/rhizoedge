@@ -314,6 +314,18 @@ async fn start() -> Result<(), String> {
             "seeded the default plant profile"
         );
     }
+    // Observers have no authority to terminate the Hub on failure.
+    let observer = tokio::spawn(rhizo_hub::notify::run(
+        db.clone(),
+        clock.clone(),
+        metrics.clone(),
+        supervisor.shutdown_receiver(),
+    ));
+    let delivery = tokio::spawn(rhizo_hub::notify::deliver(
+        db.clone(),
+        clock.clone(),
+        supervisor.shutdown_receiver(),
+    ));
     let bind = c.api.bind;
     let cors_allowed_origins = c.api.cors_allowed_origins;
     let api_state = rhizo_hub::api::ApiState {
@@ -344,6 +356,8 @@ async fn start() -> Result<(), String> {
             .map_err(|e| e.to_string())
     });
     let result = supervisor.run().await;
+    observer.abort();
+    delivery.abort();
     db.close().await;
     result
 }

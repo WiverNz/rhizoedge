@@ -39,6 +39,7 @@ pub mod lighting;
 pub mod metrics;
 pub mod mqtt;
 pub mod node;
+pub mod notify;
 pub mod pipeline;
 pub mod plant;
 pub mod rain;

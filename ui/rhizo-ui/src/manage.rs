@@ -251,6 +251,7 @@ pub fn page(route: Route, filter: RwSignal<Filter>, ctx: Ctx) -> AnyView {
         Route::NewPlant => view! { <crate::plants::NewPlant ctx/> }.into_any(),
         Route::Catalog => view! { <crate::catalog_view::Hardware ctx/> }.into_any(),
         Route::Hardware(id) => view! { <crate::catalog_view::HardwarePage id ctx/> }.into_any(),
+        Route::Notifications => view! {<crate::notices::Center ctx/>}.into_any(),
         Route::Activity => view! { <crate::activity_view::ActivityLog ctx/> }.into_any(),
         Route::Settings => view! { <crate::dashboard::Settings ctx/> }.into_any(),
         Route::Diagrams => view! { <crate::diagram::Overview ctx/> }.into_any(),

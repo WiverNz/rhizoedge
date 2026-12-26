@@ -711,3 +711,18 @@ table.wiring td:first-child { font-family: ui-monospace, monospace }
 .cards.diag .card { padding: 10px 14px }
 .cards.diag .card p { margin: 4px 0 }
 table.config td button { white-space: nowrap }
+
+.notice-row, .notice-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .65rem 0;
+}
+.notice-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(14rem,100%),1fr)); }
+.notice-fields label { display: grid; gap: .3rem; font-size: .88rem; }
+.notice-fields input { min-width: 0; width: 100%; }
+.notice-entry, article.notice-row { border-bottom: 1px solid color-mix(in srgb,currentColor 15%,transparent); padding-block: .7rem; }
+.notice-entry summary { cursor: pointer; overflow-wrap: anywhere; }
+.notice-entry pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tabs button[aria-pressed=true] { box-shadow: inset 0 -3px currentColor; }

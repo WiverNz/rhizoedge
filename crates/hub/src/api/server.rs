@@ -21,6 +21,7 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
     let request_metrics = state.metrics.clone();
     hardware::started();
     let events = Router::new()
+        .merge(crate::notify::routes())
         .route("/api/v1/event-types", get(annotations::types))
         .route("/api/v1/storage", get(storage::get))
         .route("/api/v1/nodes/{id}/timeline", get(annotations::timeline))
