@@ -13,9 +13,11 @@ use axum::{
 
 pub(crate) fn routes() -> Router<ApiState> {
     Router::new()
+        .route("/api/v1/hardware/bench-history", post(bench))
         .route("/api/v1/journal", get(journal))
         .route("/api/v1/journal/catalog", get(catalog))
         .route("/api/v1/alerts", get(alerts))
+        .route("/api/v1/notifications/preview", get(preview))
         .route(
             "/api/v1/alerts/{id}/ack",
             post(ack).options(crate::api::annotations::preflight),
@@ -40,7 +42,7 @@ pub(crate) fn routes() -> Router<ApiState> {
 
 async fn catalog() -> Json<Value> {
     Json(
-        json!({"schema_version":1,"rules":RULES,"stages":["detected","active","cleared","escalated","acknowledged","reminder","resolved"],"actions":["ack","read"],"parameters":{"alert":{"first_at":"unix_ms","count":"integer"},"bench.compared":{"measurement":"string","walkthrough":"string","revision":"string","step":"integer","value":"number","unit":"string","min":"number","max":"number","passed":"boolean"},"hub.started":{},"notification.failed":{"delivery":"integer"},"annotation.*":{"verification":"string","volume_ml":"number?"},"command.*":{"action":"string","mode":"string","reason":"string?"},"node.*":{},"plant.*":{},"config.*":{"revision":"integer?","version":"integer?"},"lighting.command":{"commanded_percent":"integer"},"command.request":{"action":"string","mode":"string","requested_ml":"number?"},"watering.*":{"mode":"string","requested_ml":"number?","reported_ml":"number?","completed_at":"unix_ms?"},"ota.request":{"action":"string","version":"string?"},"ota.published":{"version":"string"},"ota.*":{},"calibration.*":{"unit":"integer","method":"string?"}}}),
+        json!({"schema_version":1,"rules":RULES,"stages":["detected","active","cleared","escalated","acknowledged","reminder","resolved"],"actions":["ack","read"],"parameters":{"bench.*":{"events":["started","step","unmarked","completed","connected","verified","measuring","measurement","outside","passed","failed","problem","stopped"],"walkthrough":"string","revision":"string","step":"integer?","action":"integer?","instrument":"p4390|scope|manual?","mode":"string?","value":"number?","unit":"string?","range":"[lo,hi]?","measurement":"id?","verdict":"pass|fail|inconclusive?","owner_confirmed":"boolean"},"pump.stop_requested":{"http_status":"integer"},"watering.rejected":{"http_status":"integer"},"notification.sent":{"channel":"telegram","stage":"string","attempts":"integer"},"alert":{"first_at":"unix_ms","count":"integer"},"bench.compared":{"measurement":"string","walkthrough":"string","revision":"string","step":"integer","value":"number","unit":"string","min":"number","max":"number","passed":"boolean"},"hub.started":{},"notification.failed":{"delivery":"integer"},"annotation.*":{"verification":"string","volume_ml":"number?"},"command.*":{"action":"string","mode":"string","reason":"string?"},"node.*":{},"plant.*":{},"config.*":{"revision":"integer?","version":"integer?"},"lighting.command":{"commanded_percent":"integer"},"command.request":{"action":"string","mode":"string","requested_ml":"number?"},"watering.*":{"mode":"string","requested_ml":"number?","reported_ml":"number?","completed_at":"unix_ms?"},"ota.request":{"action":"string","version":"string?"},"ota.published":{"version":"string"},"ota.*":{},"calibration.*":{"unit":"integer","method":"string?"}}}),
     )
 }
 
@@ -235,13 +237,15 @@ async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
     let Ok(old) = Settings::load(a.db.pool()).await else {
         return storage_error();
     };
-    if s.categories.iter().chain(&s.objects).any(|v| {
-        v.is_empty()
-            || v.len() > 96
-            || !v
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-    }) || s.recipients.len() > 10
+    if !super::routes::valid(&s)
+        || s.categories.iter().chain(&s.objects).any(|v| {
+            v.is_empty()
+                || v.len() > 96
+                || !v
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        })
+        || s.recipients.len() > 10
         || s.recipients.iter().enumerate().any(|(i, r)| {
             r.parse::<i64>()
                 .map_or(true, |v| v == 0 || v.to_string() != *r)
@@ -310,4 +314,59 @@ async fn test(State(a): State<ApiState>) -> Response {
  tx.commit().await?;
  Ok(json!({}))
  }.await)
+}
+
+// The wiring sidecar cannot submit arbitrary journal, alert or safety codes.
+async fn bench(
+    State(a): State<ApiState>,
+    headers: axum::http::HeaderMap,
+    Json(e): Json<rhizo_wiring::history::Entry>,
+) -> Response {
+    if headers.contains_key("origin") || !e.valid() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let now = a.clock.now().timestamp_millis();
+    let at = if e.at.is_empty() {
+        now
+    } else if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&e.at) {
+        t.timestamp_millis()
+    } else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let warning = matches!(
+        e.event.as_str(),
+        "outside" | "failed" | "problem" | "stopped"
+    );
+    reply(
+        sqlx::query(
+            "INSERT OR IGNORE INTO observer_events VALUES(?,?,?,?,?,'bench',NULL,NULL,?,?,?,0)",
+        )
+        .bind(e.key())
+        .bind(format!("bench.{}", e.event))
+        .bind(if warning { "warning" } else { "info" })
+        .bind(at)
+        .bind(now)
+        .bind(&e.component)
+        .bind(format!("bench:{}", e.walkthrough))
+        .bind(json!(e).to_string())
+        .execute(a.db.pool())
+        .await
+        .map(|r| json!({"changed":r.rows_affected()})),
+    )
+}
+
+#[derive(Deserialize)]
+struct Preview {
+    kind: String,
+    object: String,
+    severity: String,
+    stage: String,
+}
+
+// Evaluate saved routing only. This never enqueues deliveries.
+async fn preview(State(a): State<ApiState>, Query(q): Query<Preview>) -> Response {
+    reply(Settings::load(a.db.pool()).await.map(|s| {
+        let chats = super::routes::recipients(&s, &q.kind, &q.severity, &[q.object], &q.stage);
+        json!({"matches":chats})
+    }))
 }

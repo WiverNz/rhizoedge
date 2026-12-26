@@ -1,0 +1,6 @@
+2026-12-26T15:50:54.430012Z  INFO 🚀 Starting trunk 0.21.14
+2026-12-26T15:50:54.430711Z  INFO 📦 starting build
+   Compiling rhizo-ui v0.1.11 (D:\Projects\rhizoedge\ui\rhizo-ui)
+    Finished `dev` profile [unoptimized] target(s) in 46.84s
+2026-12-26T15:51:47.704535Z  INFO applying new distribution
+2026-12-26T15:51:47.757702Z  INFO ✅ success

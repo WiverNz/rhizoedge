@@ -76,6 +76,8 @@ pub fn router(state: AppState) -> Router {
     // Everything under /api/v1 holds history or photos: one token for all of it.
     let api = Router::new()
         .route("/api/v1/hubs/{hub_id}/events", post(ingest))
+        .route("/api/v1/hubs/{hub_id}/journal", get(journal))
+        .route("/api/v1/hubs/{hub_id}/alerts", get(alerts))
         .route("/api/v1/hubs", get(hubs))
         .route("/api/v1/hubs/{hub_id}/nodes", get(nodes))
         .route("/api/v1/hubs/{hub_id}/plants", get(plants))
@@ -499,6 +501,7 @@ const KNOWN_EVENT_KINDS: &[&str] = &[
     "threshold.warning",
     "threshold.critical",
     "fertilisation.applied",
+    "observer.event",
 ];
 
 fn known_kind(kind: &str) -> bool {
@@ -511,6 +514,7 @@ async fn project(
     e: &CloudEvent,
 ) -> Result<(), String> {
     match e.kind.as_str() {
+        "observer.event" => (), // Read directly from the immutable ledger.
         "measurement.sample" => {
             let node = e.node_id.as_deref().ok_or("node_id is required")?;
             let point = text(&e.payload, "point").unwrap_or("default");
@@ -612,6 +616,28 @@ async fn hubs(
         json!({"items":rows.iter().map(|r|json!({"hub_id":r.get::<String,_>("hub_id"),"display_name":r.get::<Option<String>,_>("display_name"),"first_seen_at":r.get::<DateTime<Utc>,_>("first_seen_at"),"last_seen_at":r.get::<DateTime<Utc>,_>("last_seen_at")})).collect::<Vec<_>>(),"next_cursor":rows.last().map(|r|r.get::<String,_>("hub_id"))}),
     ))
 }
+// Only the Hub advances an episode. Arrival order and Node wall time cannot
+// supersede a later source revision. Retain every transition in the ledger.
+async fn alerts(
+    State(s): State<Arc<AppState>>,
+    Path(hub): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>, StatusCode> {
+    require_hub(&s.pool, &hub).await?;
+    list_json(&s.pool,"SELECT row_to_json(t) AS item FROM (
+ SELECT DISTINCT ON (payload->>'episode') payload->>'episode' AS episode,payload
+ FROM synced_events WHERE hub_id=$1 AND kind='observer.event' AND payload->>'episode'>$2
+ AND payload->>'stage' IN ('active','resolved','acknowledged','escalated')
+ ORDER BY payload->>'episode',length(payload->>'revision') DESC,payload->>'revision' DESC,event_id DESC LIMIT $3)t",&hub,q).await
+}
+async fn journal(
+    State(s): State<Arc<AppState>>,
+    Path(hub): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>, StatusCode> {
+    require_hub(&s.pool, &hub).await?;
+    list_json(&s.pool,"SELECT row_to_json(t) AS item FROM (SELECT event_id::text AS id,payload FROM synced_events WHERE hub_id=$1 AND kind='observer.event' AND event_id::text>$2 ORDER BY event_id::text LIMIT $3)t",&hub,q).await
+}
 async fn nodes(
     State(s): State<Arc<AppState>>,
     Path(hub): Path<String>,
@@ -649,7 +675,12 @@ async fn list_json(
         .collect::<Vec<_>>();
     let next_cursor = items
         .last()
-        .and_then(|v| v.get("node_id").or_else(|| v.get("plant_id")))
+        .and_then(|v| {
+            v.get("node_id")
+                .or_else(|| v.get("plant_id"))
+                .or_else(|| v.get("episode"))
+                .or_else(|| v.get("id"))
+        })
         .cloned()
         .unwrap_or(Value::Null);
     Ok(Json(json!({"items":items,"next_cursor":next_cursor})))

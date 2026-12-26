@@ -942,3 +942,102 @@ CREATE VIEW observer_nodes AS SELECT node_id,coalesce(json_extract(status_json,'
 CREATE VIEW observer_plants AS SELECT plant_id,max(simulated) simulated FROM
  (SELECT plant_id,node_id FROM sensor_bindings UNION SELECT plant_id,node_id FROM actuator_bindings)
  JOIN observer_nodes USING(node_id) GROUP BY plant_id;
+
+-- ADR-034. Narrow, ordered work items for projections that can change twice
+-- between observer passes. No raw payload, sample, secret or network call.
+CREATE TABLE observer_changes(
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, node_id TEXT,
+    plant_id TEXT, component_id TEXT, at INTEGER NOT NULL, value INTEGER NOT NULL,
+    simulated INTEGER NOT NULL, reference TEXT
+);
+CREATE TRIGGER observe_latch AFTER INSERT ON plant_events
+WHEN NEW.kind IN ('lockout_set','lockout_cleared') AND json_valid(NEW.detail_json)
+BEGIN
+    INSERT INTO observer_changes(kind,plant_id,component_id,at,value,simulated,reference)
+    SELECT 'safety.lockout',NEW.plant_id,coalesce(json_extract(NEW.detail_json,'$.reason'),json_extract(NEW.detail_json,'$.cleared_reason')),NEW.occurred_at,NEW.kind='lockout_set',
+    coalesce((SELECT simulated FROM observer_plants WHERE plant_id=NEW.plant_id),0),NEW.event_id;
+END;
+CREATE TRIGGER observe_stop AFTER UPDATE OF status ON audit_log
+WHEN NEW.method='POST' AND NEW.path GLOB '/api/v1/nodes/*/pump/stop' AND OLD.status IS NULL AND NEW.status IN (202,500,503)
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,at,value,simulated,reference)
+    SELECT 'pump.stop_requested',node_id,NEW.at,NEW.status,simulated,NEW.id FROM observer_nodes
+    WHERE NEW.path='/api/v1/nodes/'||node_id||'/pump/stop';
+END;
+CREATE TRIGGER observe_command AFTER UPDATE OF settled_at ON commands
+WHEN NEW.settled_at IS NOT NULL AND OLD.settled_at IS NULL AND NEW.kind='water'
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,plant_id,at,value,simulated,reference)
+    SELECT 'watering.failure',node_id,NEW.plant_id,NEW.settled_at,NEW.status!='completed',simulated,NEW.command_id
+    FROM observer_nodes WHERE node_id=NEW.node_id AND NEW.status IN ('completed','failed','interrupted');
+END;
+CREATE TRIGGER observe_update AFTER UPDATE OF state ON firmware_updates
+WHEN NEW.state!=OLD.state AND NEW.state IN ('failed','rolled_back','refused','publish_failed','confirmed','completed')
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,at,value,simulated,reference)
+    SELECT 'ota.failure',node_id,NEW.updated_at,NEW.state NOT IN ('confirmed','completed'),simulated,NEW.command_id
+    FROM observer_nodes WHERE node_id=NEW.node_id AND NOT EXISTS(
+        SELECT 1 FROM firmware_updates newer WHERE newer.node_id=NEW.node_id AND newer.requested_at>NEW.requested_at);
+END;
+CREATE TRIGGER observe_config AFTER INSERT ON node_config_history
+WHEN NEW.event IN ('failed','rejected','applied')
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,at,value,simulated,reference)
+    SELECT 'config.failure',node_id,NEW.at,NEW.event!='applied',simulated,NEW.id FROM observer_nodes
+    WHERE node_id=NEW.node_id AND NOT EXISTS(SELECT 1 FROM node_config_history WHERE node_id=NEW.node_id AND config_version>NEW.config_version);
+END;
+CREATE TRIGGER observe_pump AFTER INSERT ON actuator_states
+WHEN NEW.kind='irrigation_pump' AND json_valid(NEW.state_json) AND json_type(NEW.state_json,'$.faulted') IN ('true','false')
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,component_id,at,value,simulated,reference)
+    SELECT 'pump.fault',node_id,NEW.actuator_id,NEW.received_at,json_extract(NEW.state_json,'$.faulted'),simulated,NEW.message_id
+    FROM observer_nodes WHERE node_id=NEW.node_id AND NEW.boot_id=(SELECT boot_id FROM nodes WHERE node_id=NEW.node_id)
+    AND NEW.sequence IS NOT NULL AND NOT EXISTS(SELECT 1 FROM actuator_states WHERE node_id=NEW.node_id AND actuator_id=NEW.actuator_id AND boot_id=NEW.boot_id AND sequence>NEW.sequence);
+END;
+CREATE TRIGGER observe_watchdog AFTER UPDATE OF status_json ON nodes
+WHEN NEW.status_json IS NOT OLD.status_json AND json_valid(NEW.status_json)
+AND json_extract(NEW.status_json,'$.power.wake_reason') IS NOT NULL
+AND (NEW.boot_id IS NOT OLD.boot_id OR OLD.status_json IS NULL)
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,at,value,simulated,reference)
+    SELECT 'node.watchdog',node_id,NEW.status_received_at,json_extract(NEW.status_json,'$.power.wake_reason')='watchdog',simulated,NEW.boot_id
+    FROM observer_nodes WHERE node_id=NEW.node_id AND NEW.status_received_at IS NOT NULL
+    AND json_extract(NEW.status_json,'$.power.wake_reason') IN ('watchdog','timer','cold_boot','external');
+END;
+CREATE TABLE observer_exports(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE);
+CREATE TRIGGER export_observer AFTER INSERT ON observer_events
+WHEN NEW.simulated=0 AND NEW.source!='bench' AND (SELECT enabled FROM cloud_sync_settings WHERE singleton=1)=1
+BEGIN
+    INSERT INTO observer_exports(event_id) VALUES(NEW.id);
+END;
+CREATE TABLE observer_escalations(episode TEXT PRIMARY KEY, at INTEGER NOT NULL);
+CREATE INDEX observer_samples ON measurements(node_id,origin,received_at DESC);
+
+-- A v1 command.result may explicitly name an interruption. Neither clamping
+-- nor loss of communication proves a protective cut.
+CREATE TRIGGER observe_cut AFTER INSERT ON command_results
+WHEN json_valid(NEW.result_json) AND json_extract(NEW.result_json,'$.status') IN ('failed','interrupted')
+AND json_extract(NEW.result_json,'$.detail') IN ('pump.timer','pump.supply_cut')
+BEGIN
+    INSERT INTO observer_changes(kind,node_id,plant_id,at,value,simulated,reference)
+    SELECT json_extract(NEW.result_json,'$.detail'),c.node_id,c.plant_id,NEW.received_at,1,n.simulated,NEW.command_id
+    FROM commands c JOIN observer_nodes n USING(node_id) WHERE c.command_id=NEW.command_id AND c.node_id=NEW.node_id AND c.kind='water';
+END;
+CREATE TABLE observer_diagnostics(node_id TEXT PRIMARY KEY,at INTEGER NOT NULL,boot TEXT NOT NULL,counters TEXT NOT NULL);
+CREATE TRIGGER observer_delivery AFTER UPDATE OF status ON notifications
+WHEN NEW.channel='telegram' AND NEW.stage!='test' AND NEW.status='sent' AND NEW.status!=OLD.status
+BEGIN
+    INSERT OR IGNORE INTO observer_events
+    SELECT 'delivery-status:'||NEW.id,'notification.'||NEW.status,'info',l.at,l.at,'hub',
+        node_id,plant_id,component_id,NEW.episode,json_object('channel',NEW.channel,'attempts',NEW.attempts,'stage',NEW.stage),simulated
+        FROM alert_episodes JOIN notification_log l ON l.delivery=NEW.id WHERE alert_episodes.id=NEW.episode ORDER BY l.id DESC LIMIT 1;
+END;
+
+CREATE TRIGGER observe_rejection AFTER UPDATE OF status ON audit_log
+WHEN NEW.method='POST' AND OLD.status IS NULL AND NEW.status IN (400,409,422,423) AND NEW.path GLOB '/api/v1/plants/*/water'
+BEGIN
+    INSERT OR IGNORE INTO observer_events
+    SELECT 'refused:'||NEW.id,'watering.rejected','warning',NEW.at,NEW.at,'user',NULL,p.plant_id,NULL,NULL,
+        json_object('http_status',NEW.status),coalesce(simulated,0)
+    FROM plants p LEFT JOIN observer_plants USING(plant_id) WHERE NEW.path='/api/v1/plants/'||p.plant_id||'/water';
+END;

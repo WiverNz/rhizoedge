@@ -51,7 +51,9 @@ struct Args {
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
+mod progress;
 struct Bridge {
+    progress: progress::Cursor,
     args: Args,
     http: Client,
     /// What the Hub has: the revision and the link it was made with.
@@ -351,7 +353,8 @@ impl Bridge {
         };
         self.report("Bench Wiring", Ok(()));
         let types = self.catalog_types();
-        let mut good = true;
+        let result = self.history(&saved).await;
+        let mut good = self.report("walkthrough history", result);
         for (id, link) in links {
             let result = self.node(&id, &link, saved[&link.diagram].as_str()).await;
             good &= self.report(&id, result);
@@ -377,6 +380,7 @@ async fn main() -> Result<(), Failure> {
     let http = Client::builder().timeout(Duration::from_secs(10)).build()?;
     let (once, pause) = (args.once, Duration::from_secs(args.interval));
     let mut bridge = Bridge {
+        progress: progress::Cursor::default(),
         args,
         http,
         sent: BTreeMap::new(),

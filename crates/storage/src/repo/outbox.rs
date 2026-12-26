@@ -39,6 +39,7 @@ impl EventKind {
     pub const LOCKOUT_CLEARED: Self = Self("lockout.cleared");
     pub const THRESHOLD_WARNING: Self = Self("threshold.warning");
     pub const THRESHOLD_CRITICAL: Self = Self("threshold.critical");
+    pub const OBSERVER_EVENT: Self = Self("observer.event");
     pub const FERTILISATION_APPLIED: Self = Self("fertilisation.applied");
 
     /// The complete immutable V1 catalogue, in ADR-005's order.
@@ -71,6 +72,7 @@ impl EventKind {
         Self::THRESHOLD_WARNING,
         Self::THRESHOLD_CRITICAL,
         Self::FERTILISATION_APPLIED,
+        Self::OBSERVER_EVENT,
     ];
 
     /// Catalogue kinds the V1 Hub deliberately never emits.
@@ -577,7 +579,7 @@ mod tests {
     }
     #[test]
     fn complete_catalogue_has_safe_tiers() {
-        assert_eq!(EventKind::ALL.len(), 25);
+        assert_eq!(EventKind::ALL.len(), 26);
         for kind in EventKind::ALL {
             assert_eq!(
                 tier_for(*kind),

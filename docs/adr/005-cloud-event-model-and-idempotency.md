@@ -58,6 +58,7 @@ watering.started        watering.completed      watering.detected
 watering.offline_autonomous                     delivered while isolated
 command.issued          command.settled         lockout.set   lockout.cleared
 threshold.warning       threshold.critical      fertilisation.applied
+observer.event
 ```
 
 ### Idempotency key: `(hub_id, event_id)`

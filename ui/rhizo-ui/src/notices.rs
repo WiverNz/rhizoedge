@@ -39,7 +39,11 @@ fn title(v: &Value) -> String {
     {
         return format!("{} · {}", coded("notice", rule), coded("notice", stage));
     }
-    name
+    if name == crate::measurements::bounded(k) {
+        format!("{} · {}", t("notice_unknown"), name)
+    } else {
+        name
+    }
 }
 fn action(path: String, data: Value, l: Live<Value>, status: RwSignal<String>) {
     spawn_local(async move {
@@ -88,6 +92,8 @@ pub fn context(ctx: Ctx, route: Route) -> AnyView {
             format!("node_id={n}&component_id={c}")
         }
         Route::Plant(p) => format!("plant_id={p}"),
+        Route::Wiring(_) => "category=bench".into(),
+        Route::Diagram(n) => format!("node_id={n}"),
         Route::Firmware => "category=ota".into(),
         _ => return ().into_any(),
     };
@@ -229,7 +235,7 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     <label><input type="checkbox" prop:checked=form.get_untracked()[k]==true on:change=move|e|form.update(|v|v[k]=json!(event_target_checked(&e)))/>{coded("notice",k)}</label>}).collect_view()}</div>
     <div class="notice-fields">
     <label>{t("notice_token")}<input type="password" autocomplete="new-password" prop:value=token on:input=move|e|token.set(event_target_value(&e))/></label>
-    {["recipients","categories","objects","zone","hub_url","language","delay_s","cooldown_s","repeat_s","quiet_start","quiet_end","retention_days"].into_iter().map(|k|{
+    {["recipients","categories","objects","zone","hub_url","language","delay_s","cooldown_s","repeat_s","escalate_s","quiet_start","quiet_end","retention_days"].into_iter().map(|k|{
     let field=form.get_untracked()[k].clone();
     let number=k.ends_with("_s")||k.starts_with("quiet")||k=="retention_days";
     let value=if field.is_array(){rows(&field).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")}else if number{field.as_u64().unwrap_or(match k{"delay_s"=>60,"cooldown_s"=>300,"retention_days"=>90,_=>0}).to_string()}else{field.as_str().unwrap_or_default().into()};
@@ -240,6 +246,7 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     }).collect_view()}
     </div>
     <p class="muted">{t("notice_hint")}</p>
+    <RouteEditor form ctx/>
     <div class="notice-row">
     <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get()}),saved,status);token.set(String::new());}>{t("save")}</button>
     <button on:click=move |_|action("/notifications/test".into(),json!({}),deliveries,status)>{t("notice_test")}</button>
@@ -248,4 +255,52 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     {deliveries.notice()}
     {move||rows(&deliveries.data.get().unwrap_or_default()).into_iter().map(|v|view!{<details><summary>{title(&v)}" · "{coded("notice",text(&v,"status"))}</summary><pre>{serde_json::to_string_pretty(&v).unwrap_or_default()}</pre></details>}).collect_view()}
     </section>}
+}
+
+#[component]
+fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
+    let count = Memo::new(move |_| form.with(|v| v["rules"].as_array().map_or(0, Vec::len)));
+    let probe = RwSignal::new(
+        json!({"kind":"node.offline","object":"","severity":"warning","stage":"active"}),
+    );
+    let preview: Live<Value> = Live::new(
+        ctx,
+        Signal::derive(move || {
+            let q = probe.get();
+            format!(
+                "/notifications/preview?kind={}&object={}&severity={}&stage={}",
+                encode(text(&q, "kind")),
+                encode(text(&q, "object")),
+                text(&q, "severity"),
+                text(&q, "stage")
+            )
+        }),
+    );
+    view! {
+        <h3>{t("notice_routes")}</h3>
+        <p class="muted">{t("notice_route_hint")}</p>
+        <For each=move||{let n=count.get();(0..n).map(move|i|(n,i))} key=|v|*v children=move|(_,i)|view!{
+            <fieldset class="notice-rule">
+            <div class="notice-fields">{["recipient","priority","category","object"].into_iter().map(|k|view!{
+                <label>{coded("notice",k)}<input type=if k=="priority"{"number"}else{"text"}
+                prop:value={let row=&form.get_untracked()["rules"][i];if k=="priority"{row[k].to_string()}else{text(row,k).to_string()}}
+                on:input=move|e|{let input=event_target_value(&e);form.update(|v|v["rules"][i][k]=if k=="priority"{json!(input.parse::<u16>().ok())}else{json!(input.trim())});}/></label>
+            }).collect_view()}</div>
+            <div class="notice-row">{["enabled","critical_only","escalation_only","mute"].into_iter().map(|k|view!{
+                <label><input type="checkbox" prop:checked=form.get_untracked()["rules"][i][k]==true on:change=move|e|form.update(|v|v["rules"][i][k]=json!(event_target_checked(&e)))/>{coded("notice",k)}</label>
+            }).collect_view()}
+            <button on:click=move|_|form.update(|v|{if let Some(rules)=v["rules"].as_array_mut(){rules.remove(i);}})>{t("notice_remove_rule")}</button></div>
+            </fieldset>
+        }/>
+        <button disabled=move||count.get()>=64 on:click=move|_|form.update(|v|{
+            let chat=v["recipients"][0].as_str().unwrap_or_default().to_owned();
+            if let Some(rules)=v["rules"].as_array_mut(){rules.push(json!({"enabled":true,"recipient":chat,"priority":1}));}
+        })>{t("notice_add_rule")}</button>
+        <details><summary>{t("notice_preview")}</summary><div class="notice-fields">
+        {["kind","object"].into_iter().map(|k|view!{<label>{coded("notice",k)}<input prop:value=text(&probe.get_untracked(),k).to_owned() on:change=move|e|probe.update(|q|q[k]=json!(event_target_value(&e)))/></label>}).collect_view()}
+        {["severity","stage"].into_iter().map(|k|view!{<label>{coded("notice",k)}<select on:change=move|e|probe.update(|q|q[k]=json!(event_target_value(&e)))>
+        {if k=="severity"{vec!["warning","critical"]}else{vec!["active","escalated","resolved","reminder"]}.into_iter().map(|code|view!{<option value=code>{coded("notice",code)}</option>}).collect_view()}</select></label>}).collect_view()}
+        </div><button on:click=move|_|preview.reload()>{t("refresh")}</button>
+        {preview.notice()}<p>{t("notice_recipients")}" · "{move||preview.data.get().map(|v|v["matches"].to_string())}</p></details>
+    }
 }

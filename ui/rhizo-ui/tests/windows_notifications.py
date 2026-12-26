@@ -36,7 +36,87 @@ def wait(check):
     raise AssertionError("timed out waiting for " + str(check))
 
 
-def check(start, env, work):
+def cloud_fixture(start, env, work, postgres):
+    import uuid
+
+    token = secrets.token_hex(24)
+    base = HOST + "19984"
+    env.update(RHIZO_HUB__CLOUD__ENABLED="true", RHIZO_HUB__CLOUD__TOKEN=token,
+               RHIZO_HUB__CLOUD__PLAIN_HTTP_ON_LOCAL_NETWORK="true",
+               RHIZO_HUB__CLOUD__BASE_URL=base)
+    port, password = postgres
+    config = dict(env, RHIZO_CLOUD__DATABASE_URL=f"postgres://postgres:{password}@127.0.0.1:{port}/postgres",
+                  RHIZO_CLOUD__API_TOKEN=token, RHIZO_CLOUD__BIND="127.0.0.1:19984")
+    api = start([ROOT / "target/debug/cloud-api.exe"], config)
+    wait(lambda: api.poll() is None and urlopen(base + "/health/ready", timeout=1).status == 200)
+
+    def call(path, body=None, hub="home-01"):
+        data = json.dumps(body).encode() if body else None
+        headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+        with urlopen(Request(base + "/api/v1/hubs/" + hub + "/" + path, data, headers), timeout=3) as r:
+            return json.loads(r.read())
+
+    events = [dict(kind="observer.event", occurred_at="2026-01-01T00:00:00Z",
+                   event_id=str(uuid.uuid4()), payload=dict(schema_version=1, episode="same",
+                   revision=n, stage=s, kind="pump.fault." + s)) for n, s in
+              [(10, "resolved"), (2, "acknowledged"), (1, "active")]]
+    for hub, batch in [("fixture-a", events), ("fixture-b", events[1:])]:
+        for expected in ["accepted", "duplicate"]:
+            results = call("events", {"events": batch}, hub)["results"]
+            assert all(r["status"] == expected for r in results)
+        assert call("alerts", hub=hub)["items"][0]["payload"]["stage"] == batch[0]["payload"]["stage"]
+        assert len(call("journal", hub=hub)["items"]) == len(batch)
+    print("Cloud ordering, isolation and replay", flush=True)
+    return call, api, config
+
+
+def bench_fixture(work, env):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    stamp = "2026-01-01T00:00:00Z"
+    fixtures = {"/api": {"trial": "rev1"},
+                "/api/files/trial": {"revision": "rev1", "diagram": {"updatedAt": stamp,
+                                    "steps": [{"completed": True}]}},
+                "/api/measurements?kind=diagram": [dict(id="sample", measuredAt=stamp, origin="instrument",
+                    source=dict(kind="diagram", id="trial", revision="rev1"), step=dict(index=1),
+                    unit="V", value=5.5, verdict="fail", series=dict(startedAt=stamp, status="complete",
+                    frames=["ignore-raw"], stats=dict(function="DCV", evidenceOk=True)))]}
+
+    class Fixture(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path not in fixtures:
+                return self.send_error(404)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps(fixtures[self.path]).encode())
+
+        def log_message(self, *_):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Fixture) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        Path(work, "empty.json").write_text("{}")
+        Path(work, "evidence.json").write_text(json.dumps({"trial": {"rev1": {
+            "1": {"unit": "V", "range": [4, 5], "component": "rail"}}}}))
+        try:
+            for _ in range(2):
+                run = sp.run([ROOT / "target/debug/rhizo-wiring-sync.exe", "--once", "--bench",
+                              HOST + str(server.server_port), "--hub", HOST + "19981", "--links",
+                              "empty.json", "--catalog", "empty.json"], cwd=work, env=env,
+                             capture_output=True, timeout=15)
+                assert run.returncode == 0, "wiring fixture"
+        finally:
+            server.shutdown()
+    items = request(API + "journal?category=bench")["items"]
+    assert sorted(e["kind"].split(".")[1] for e in items) == sorted([
+        "started", "step", "completed", "measuring", "measurement", "failed", "outside"])
+    assert "ignore-raw" not in json.dumps(items)
+    print("Bench Wiring and P4390 fixture", flush=True)
+
+
+def check(start, env, work, postgres):
+    cloud, remote, config = cloud_fixture(start, env, work, postgres)
     def hub():
         return start([ROOT / "target/debug/rhizo-hub.exe"], env)
 
@@ -50,6 +130,10 @@ def check(start, env, work):
 
     server = hub()
     wait(lambda: request(API + "notifications")["unread"] == 0)
+    wait(lambda: any(i["payload"]["kind"] == "hub.started" for i in cloud("journal")["items"]))
+    bench_fixture(work, env)
+    remote.terminate()
+    remote.wait()
     request(API + "notifications/settings", {"settings": {"delay_s": 4}})
     start(["python", "-m", "http.server", "19983", "--bind", "127.0.0.1",
            "--directory", ROOT / "ui/rhizo-ui/dist"], os.environ)
@@ -68,7 +152,10 @@ def check(start, env, work):
     server.wait()
     hub()
     wait(lambda: active("safety.leak"))
-    print("restart", flush=True)
+    start([ROOT / "target/debug/cloud-api.exe"], config)
+    wait(lambda: len([i for i in cloud("journal")["items"] if i["payload"]["kind"] == "hub.started"]) >= 2)
+    assert "bench." not in json.dumps(cloud("journal"))
+    print("restart and Cloud catch-up", flush=True)
     # Paged reads across equal timestamps, including correlation and simulation.
     first = request(API + "journal?limit=2")
     last = first["items"][-1]
@@ -105,7 +192,11 @@ def check(start, env, work):
         page.get_by_text("Настройки доставки", exact=True).click()
         page.locator("input[type=password]").wait_for()
         page.screenshot(path=OUT / "settings.png")
-        # No recipient, disabled channel, throwaway random syntax fixture.
+        page.get_by_text("Добавить правило", exact=True).click()
+        page.locator(".notice-rule").first.scroll_into_view_if_needed()
+        page.screenshot(path=OUT / "rules.png")
+        page.get_by_text("Удалить правило", exact=True).click()
+        # Disabled channel, throwaway random syntax fixture.
         marker = "0:" + secrets.token_urlsafe(32)
         page.locator("input[type=password]").fill(marker)
         page.get_by_text("Сохранить", exact=True).first.click()
@@ -143,7 +234,7 @@ def check(start, env, work):
 
 def run():
     ports = sp.check_output(["netstat", "-ano"]).decode(errors="ignore")
-    assert not any(f":{port} " in line for port in range(19981, 19984)
+    assert not any(f":{port} " in line for port in range(19981, 19985)
                    for line in ports.splitlines() if "LISTENING" in line), "test port busy"
     OUT.mkdir(parents=True, exist_ok=True)
     root = sp.check_output(["wsl", "-e", "wslpath", str(ROOT)], text=True).strip()
@@ -151,9 +242,18 @@ def run():
                        'cd "$1" && ./scripts/test-broker.sh bash -c \'echo "$MQTT_PORT"; read -r done\'',
                        "_", root], stdin=sp.PIPE, stdout=sp.PIPE, text=True)
     processes = []
+    container = None
     try:
         port = int(broker.stdout.readline())
         assert 1024 < port <= 65535 and port != 1883
+        db_password = secrets.token_hex(20)
+        docker = ["wsl", "-e", "docker"]
+        container = sp.check_output(docker + ["run", "--rm", "-d", "-e", "POSTGRES_PASSWORD",
+                                    "-p", "127.0.0.1::5432", "postgres:16-alpine"],
+                                    env=dict(os.environ, POSTGRES_PASSWORD=db_password, WSLENV="POSTGRES_PASSWORD"), text=True).strip()
+        db_port = sp.check_output(docker + ["port", container, "5432"], text=True).strip().split(":")[-1]
+        wait(lambda: sp.run(docker + ["exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"],
+                            capture_output=True).returncode == 0)
         with tempfile.TemporaryDirectory() as work:
             def start(args, env):
                 p = sp.Popen(args, cwd=work, env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -170,13 +270,15 @@ def run():
                        RHIZO_HUB__API__BIND="127.0.0.1:19981",
                        RHIZO_HUB__API__CORS_ALLOWED_ORIGINS=json.dumps([UI.rstrip("/")]))
             try:
-                check(start, env, work)
+                check(start, env, work, (db_port, db_password))
             finally:
                 for p in processes:
                     if p.poll() is None:
                         p.terminate()
                         p.wait()
     finally:
+        if container:
+            sp.run(docker + ["stop", container], check=True, stdout=sp.DEVNULL)
         broker.communicate("done\n", timeout=15)
 
 

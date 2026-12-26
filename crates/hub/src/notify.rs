@@ -8,6 +8,8 @@ use uuid::Uuid;
 
 mod api;
 mod delivery;
+mod evidence;
+mod routes;
 pub(crate) use api::routes;
 pub use delivery::run as deliver;
 type Result<T> = std::result::Result<T, sqlx::Error>;
@@ -15,6 +17,8 @@ type Result<T> = std::result::Result<T, sqlx::Error>;
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Settings {
+    rules: Vec<routes::Route>,
+    escalate_s: u32,
     telegram: bool,
     recipients: Vec<String>,
     critical_only: bool,
@@ -77,9 +81,43 @@ enum Rule {
     Camera,
     #[serde(rename = "config.drift")]
     Drift,
+    #[serde(rename = "pump.fault")]
+    Pump,
+    #[serde(rename = "watering.failure")]
+    Watering,
+    #[serde(rename = "node.watchdog")]
+    Watchdog,
+    #[serde(rename = "ota.failure")]
+    Update,
+    #[serde(rename = "config.failure")]
+    Config,
+    #[serde(rename = "node.clock")]
+    Clock,
+    #[serde(rename = "node.telemetry")]
+    Telemetry,
+    #[serde(rename = "component.modbus")]
+    Modbus,
+    #[serde(rename = "component.crc")]
+    Crc,
+    #[serde(rename = "component.timeout")]
+    Timeout,
+    #[serde(rename = "component.i2c")]
+    I2c,
+    #[serde(rename = "component.calibration")]
+    Calibration,
+    #[serde(rename = "power.fault")]
+    Power,
+    #[serde(rename = "power.voltage")]
+    Voltage,
+    #[serde(rename = "power.current")]
+    Current,
+    #[serde(rename = "pump.timer")]
+    Timer,
+    #[serde(rename = "pump.supply_cut")]
+    Supply,
 }
 
-const RULES: [Rule; 10] = [
+const RULES: [Rule; 27] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -90,6 +128,23 @@ const RULES: [Rule; 10] = [
     Rule::Sync,
     Rule::Camera,
     Rule::Drift,
+    Rule::Pump,
+    Rule::Watering,
+    Rule::Watchdog,
+    Rule::Update,
+    Rule::Config,
+    Rule::Clock,
+    Rule::Telemetry,
+    Rule::Modbus,
+    Rule::Crc,
+    Rule::Timeout,
+    Rule::I2c,
+    Rule::Calibration,
+    Rule::Power,
+    Rule::Voltage,
+    Rule::Current,
+    Rule::Timer,
+    Rule::Supply,
 ];
 
 #[derive(Default, Serialize)]
@@ -138,15 +193,11 @@ async fn notify(
         .flatten()
         .collect();
     let label = objects.join(" / ");
-    let external = s.telegram
-        && !obj.simulated
-        && (!s.critical_only || severity == "critical")
-        && (s.categories.is_empty()
-            || s.categories
-                .iter()
-                .any(|cat| kind.split('.').next() == Some(cat)))
-        && (s.objects.is_empty() || objects.iter().any(|o| s.objects.contains(o)))
-        && !(stage == "resolved" && s.no_recovery);
+    let recipients = if obj.simulated {
+        vec![]
+    } else {
+        routes::recipients(s, kind, severity, &objects, stage)
+    };
     if stage == "resolved" {
         sqlx::query(
             "UPDATE notifications SET status='obsolete' WHERE episode=? AND status='pending'",
@@ -155,13 +206,11 @@ async fn notify(
         .execute(&mut *c)
         .await?;
     }
-    for recipient in
-        std::iter::once("").chain(s.recipients.iter().filter(|_| external).map(String::as_str))
-    {
+    for recipient in std::iter::once("").chain(recipients) {
         let local = recipient.is_empty();
         if !local && stage=="resolved" && !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE episode=? AND recipient=? AND status='sent')").bind(id).bind(recipient).fetch_one(&mut *c).await? {continue}
         let cooldown = i64::from(s.cooldown_s.unwrap_or(300)) * 1000;
-        let suppressed=!local && severity!="critical" && stage!="resolved" && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE recipient=? AND kind=? AND object=? AND status='sent' AND stage!='resolved' AND EXISTS(SELECT 1 FROM notification_log WHERE delivery=notifications.id AND outcome='sent' AND at>?))").bind(recipient).bind(kind).bind(&label).bind(now-cooldown).fetch_one(&mut *c).await?;
+        let suppressed=!local && severity!="critical" && stage!="resolved" && stage!="escalated" && sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM notifications WHERE recipient=? AND kind=? AND object=? AND status='sent' AND stage!='resolved' AND EXISTS(SELECT 1 FROM notification_log WHERE delivery=notifications.id AND outcome='sent' AND at>?))").bind(recipient).bind(kind).bind(&label).bind(now-cooldown).fetch_one(&mut *c).await?;
         let full = !local
             && sqlx::query_scalar::<_, i64>(
                 "SELECT count(*) FROM notifications WHERE channel='telegram' AND status='pending'",
@@ -251,7 +300,7 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
         cursor = r.get("id");
         let at: i64 = r.get("received_at");
         let age = crate::node::health::max_sample_age_seconds(r.get("telemetry_interval_seconds"));
-        if at > now || now - at >= age * 1000 {
+        if at > now || (now - at >= age * 1000 && r.get::<&str, _>("kind") != "leak_state") {
             continue;
         }
         let kind: &str = r.get("kind");
@@ -278,7 +327,7 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
                 .get::<Option<f64>, _>("value_num")
                 .is_some_and(f64::is_finite)
                 || r.get::<Option<bool>, _>("value_bool").is_some());
-        if answered || quality == "fault" {
+        if (answered && now - at < age * 1000) || quality == "fault" {
             let fault = Object {
                 component: obj.component.clone(),
                 metric: Some(kind.to_owned()),
@@ -297,10 +346,32 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
             )
             .await?;
         }
+        if matches!(kind, "load_voltage" | "load_current" | "load_power")
+            && (quality == "fault" || answered)
+        {
+            observe(
+                pool,
+                s,
+                Rule::Power,
+                Object {
+                    node: obj.node.clone(),
+                    component: obj.component.clone(),
+                    metric: Some(kind.into()),
+                    simulated: obj.simulated,
+                    ..Object::default()
+                },
+                quality == "fault",
+                false,
+                now,
+            )
+            .await?;
+        }
         if quality == "ok" {
             match kind {
                 "leak_state" => {
-                    if let Some(value) = r.get::<Option<bool>, _>("value_bool") {
+                    if let Some(value) = r.get::<Option<bool>, _>("value_bool")
+                        && (value || now - at < age * 1000)
+                    {
                         observe(pool, s, Rule::Leak, obj, value, true, now).await?
                     }
                 }
@@ -333,7 +404,9 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
 
 async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
     let s = Settings::load(pool).await?;
+    evidence::changes(pool, &s).await?;
     samples(pool, &s, now).await?;
+    evidence::diagnostics(pool, &s, now).await?;
     observe(
         pool,
         &s,
@@ -374,6 +447,9 @@ async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
             )
             .await?;
         }
+        if status == "online" && !stale && r.get::<&str, _>("connectivity_mode") != "sleeping" {
+            evidence::node_health(pool, &s, node(), now, interval).await?;
+        }
         if let Some(version) = r.get::<Option<i64>, _>("applied_config_version") {
             let drift = version != r.get::<i64, _>("desired_config_version");
             if !drift
@@ -393,7 +469,11 @@ async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
             observe(
                 pool,
                 &s,
-                Rule::Threshold,
+                match r.get::<&str, _>("kind") {
+                    "load_voltage" => Rule::Voltage,
+                    "load_current" => Rule::Current,
+                    _ => Rule::Threshold,
+                },
                 Object {
                     plant: r.get("plant_id"),
                     metric: r.get("kind"),
@@ -453,6 +533,7 @@ async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
     .fetch_one(pool)
     .await?;
     observe(pool, &s, Rule::Sync, Object::default(), failing, false, now).await?;
+    routes::escalate(pool, &s, now).await?;
     let repeat = i64::from(s.repeat_s) * 1000;
     let rows = sqlx::query("SELECT id,opened FROM alert_episodes WHERE resolved IS NULL AND acknowledged IS NULL AND ((opened IS NULL AND due<=?) OR (? > 0 AND reminders<3 AND coalesce(reminded,opened)<=?))").bind(now).bind(repeat).bind(now-repeat).fetch_all(pool).await?;
     for r in rows {
@@ -464,16 +545,17 @@ async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
  }
         tx.commit().await?;
     }
-    Ok(())
+    evidence::export(pool).await
 }
 
 async fn prune(pool: &SqlitePool, now: i64) -> Result<()> {
     let cutoff =
         now - i64::from(Settings::load(pool).await?.retention_days.unwrap_or(90)) * 86400000;
     for sql in [
+        "DELETE FROM observer_escalations WHERE at<? AND episode NOT IN (SELECT id FROM alert_episodes WHERE resolved IS NULL)",
         "DELETE FROM notification_log WHERE delivery IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
         "DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE status!='pending' AND created<? LIMIT 250)",
-        "DELETE FROM observer_events WHERE id IN (SELECT id FROM observer_events WHERE received_at<? AND severity!='critical' AND (kind IN ('hub.started','notification.failed') OR correlation_id IN (SELECT id FROM alert_episodes WHERE resolved IS NOT NULL)) LIMIT 250)",
+        "DELETE FROM observer_events WHERE id IN (SELECT id FROM observer_events WHERE received_at<? AND id NOT IN (SELECT event_id FROM observer_exports) AND severity!='critical' AND (kind IN ('hub.started','notification.failed') OR correlation_id IN (SELECT id FROM alert_episodes WHERE resolved IS NOT NULL)) LIMIT 250)",
         "DELETE FROM alert_episodes WHERE id IN (SELECT id FROM alert_episodes WHERE resolved<? AND severity!='critical' AND NOT EXISTS(SELECT 1 FROM observer_events WHERE correlation_id=alert_episodes.id) LIMIT 250)",
     ] {
         sqlx::query(sql).bind(cutoff).execute(pool).await?;
