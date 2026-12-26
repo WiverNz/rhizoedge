@@ -184,7 +184,7 @@ accepted.
 | Custom names for the Hub, Nodes and Components | none | Done 2026-12-22 |
 | Daily limit of the Node as a sliding 24-hour window | M11-015 | Done 2026-12-22 in code and tests, on the ESP32-C3 without a pump |
 | Compiled pause and local pump range | M11-016 | Done 2026-12-22 in code and tests. On the ESP32-C3 since 2026-12-22. It needs `provision pump-rate` before the first pump test |
-| Pause counted from every watering, not only the Hub's own cycles | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Done 2026-12-26 in code, host tests and simulator scenarios. Checked with a real pump in the first supervised pump tests |
+| Pause counted from every watering, not only the Hub's own cycles | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Done 2026-12-26 in code, host tests and simulator scenarios; replayed doses are dated so a Node clock behind cannot shorten the pause or the 24-hour total, and a Node refuses Hub doses while an offline dose is unacknowledged. ESP32-C3 image built, not flashed: it goes with the next flash (M11-019). Checked with a real pump in the first supervised pump tests |
 | Pump driver supply switched by a DFR0457 | [M11-019](docs/issues/M11/019-switch-the-pump-driver-supply.md) | Software done 2026-12-24, not flashed. Bench checks before the first dose |
 | Single USB-C PD power for the Water Node, HUSB238 status | [M13-056](docs/issues/M13/056-usb-c-pd-power-bench.md) | Software for the PD status done 2026-12-24. Separate bench after delivery; does not gate M11 |
 | Hub, Node and Component pages, catalog, manifest | M13-018 to M13-022 | Done 2026-12-22 in code with simulated Nodes and on the ESP32-C3 |
@@ -230,7 +230,7 @@ recorded decision. Nothing here gates the first supervised watering.
 | Generated secrets everywhere | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md), [local bench](docs/operations/local-bench.md) | The base Compose file still falls back to the PostgreSQL password `rhizo`; only the bench generates it |
 | Remaining dependency advisories fixed or accepted again | [ADR-028, Remaining advisories](docs/adr/028-cryptography-and-post-quantum-readiness.md#remaining-advisories-2026-12-23) | `heapless` 0.8 in the ESP32 image and others, each with its end condition |
 | Hub data at rest protected | [ADR-028, Not now](docs/adr/028-cryptography-and-post-quantum-readiness.md#not-now) | The Hub database is not encrypted; the host disk must be |
-| Pause counted from every watering | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Done 2026-12-26 in software; the check with a real pump is still open |
+| Pause counted from every watering | [M11-018](docs/issues/M11/018-count-pause-from-every-watering.md) | Done 2026-12-26 in software; the Node half waits for the next flash, the check with a real pump is still open |
 | Unattended operation approved | [Prototype exit criteria](#prototype-exit-criteria) | "Prototype tested" is not "production validated"; the existing pump and light limits stay as they are |
 
 ### Hardware preparation before delivery (2026-12-22)

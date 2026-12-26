@@ -297,6 +297,24 @@ impl Node {
                 );
                 self.reject(command.command_id, command.requested_ml, reason, detail)
             }
+            // Protocol §5.8 step 13b, second half (M11-018), after the gate as
+            // the firmware has it: an offline dose the Hub has not acknowledged
+            // is not yet in its pause or its 24-hour total, so a command
+            // decided without it waits.
+            Decision::Accept { .. }
+                if self
+                    .store()
+                    .state()
+                    .offline_events
+                    .holds_unacknowledged_offline_dose() =>
+            {
+                self.reject(
+                    command.command_id,
+                    command.requested_ml,
+                    RejectReason::CooldownActive,
+                    Some(String::from("offline dose not yet acknowledged by the Hub")),
+                )
+            }
             Decision::Accept {
                 effective_ml,
                 run_ms,
@@ -833,6 +851,47 @@ mod tests {
 
     fn result_ack_topic() -> Topic {
         Topic::CommandResultAck(NodeId::parse("node-01").unwrap())
+    }
+
+    /// M11-018: an offline dose the Hub has not acknowledged refuses every Hub
+    /// water command with `cooldown_active`; after the acknowledgement the next
+    /// command runs.
+    #[test]
+    fn an_unacknowledged_offline_dose_refuses_hub_commands() {
+        use rhizo_mqtt_contract::EventId;
+        use rhizo_mqtt_contract::payload::{EventDetail, EventKind, EventTier};
+        let mut node = ready(&["--initial-moisture", "20"]);
+        let seq = node
+            .store_mut()
+            .mutate(|state| {
+                state.offline_events.push(
+                    EventId::from_uuid(Uuid::from_u128(5)),
+                    EventTier::Audit,
+                    EventKind::WateringOfflineAutonomous,
+                    1_000,
+                    None,
+                    EventDetail::Watering {
+                        plant_id: None,
+                        policy_version: 1,
+                        delivered_ml: 30.0,
+                        trigger_value: 20.0,
+                        duration_ms: 3_000,
+                    },
+                );
+                state.offline_events.replay_events()[0].node_seq
+            })
+            .unwrap();
+        let refused = results(&node.on_message(&topic("water"), &water(1, 40.0)));
+        assert_eq!(refused.len(), 1);
+        assert_eq!(refused[0].status, CommandStatus::Rejected);
+        assert_eq!(refused[0].reason, Some(RejectReason::CooldownActive));
+        assert!(!node.pump_running());
+
+        node.store_mut()
+            .mutate(|state| state.offline_events.acknowledge(seq))
+            .unwrap();
+        node.on_message(&topic("water"), &water(2, 40.0));
+        assert!(node.pump_running(), "acknowledged, the command runs");
     }
 
     // ------------------------------------------------------- the happy path

@@ -431,6 +431,35 @@ pub async fn persist_command_result(
     Ok(Dedup::New)
 }
 
+/// When a replayed offline dose is taken to have happened (M11-018).
+///
+/// The pause before the next automatic dose and the rolling 24-hour total both
+/// count from this time, so it may come out late and never early:
+///
+/// - without a Node time, the Hub's arrival time;
+/// - never later than arrival, so a Node clock ahead cannot hold watering back
+///   beyond what really happened, nor date a dose in the future;
+/// - when the batch's own send time shows the Node clock **behind** the Hub's,
+///   the dose moves later by that much. A Node stamps wall time only within
+///   `TIME_SYNC_MAX_AGE_SECONDS` of a `hub.time`, so its error grows, if at all,
+///   between the dose and the send, and the correction is at least the error
+///   at the dose. The extra is the transit time, which only makes it later.
+#[must_use]
+pub fn offline_dose_time(
+    batch: &Envelope<NodeEventBatch>,
+    event: &rhizo_mqtt_contract::payload::BufferedEvent,
+    received_at: i64,
+) -> i64 {
+    let Some(stamped) = event.node_time_ms.map(|v| v.0) else {
+        return received_at;
+    };
+    let behind = match (batch.clock_synced, batch.node_time_ms) {
+        (Some(true), Some(sent)) => received_at.saturating_sub(sent.0).max(0),
+        _ => 0,
+    };
+    stamped.saturating_add(behind).min(received_at)
+}
+
 /// Replay commit result used to publish an acknowledgement only after commit.
 pub struct ReplayCommit {
     pub dedup: Dedup,
@@ -581,7 +610,7 @@ pub async fn persist_replay(
             },
         ) = (&event.kind, &event.detail)
         {
-            let happened_at = event.node_time_ms.map_or(at, |v| v.0);
+            let happened_at = offline_dose_time(e, event, at);
             let delivered = f64::from(*delivered_ml);
             // The dose names its own subject, and that name is written in the
             // same transaction as the event. Attribution is therefore fixed at
@@ -1374,5 +1403,80 @@ mod dedup {
                 .unwrap(),
             Dedup::New
         );
+    }
+}
+
+/// M11-018: a replayed offline dose is never dated earlier than the evidence
+/// allows, nor later than its arrival.
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod offline_dose_time {
+    use super::*;
+
+    fn batch(sent: Option<i64>, synced: bool, stamped: Option<i64>) -> Envelope<NodeEventBatch> {
+        let sent = sent.map_or("null".to_owned(), |v| v.to_string());
+        let stamped = stamped.map_or("null".to_owned(), |v| v.to_string());
+        let raw = format!(
+            r#"{{"v":1,"kind":"node.events","message_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b11","node_id":"node-01","boot_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b12","node_time_ms":{sent},"clock_synced":{synced},"data":{{"replay":true,"complete":true,"events":[{{"event_id":"018fd6c4-7b4a-7c31-9e2a-3f5b1d8c6b13","node_seq":0,"tier":"audit","kind":"watering.offline_autonomous","monotonic_ms":1000,"node_time_ms":{stamped},"detail":{{"detail_type":"watering","plant_id":null,"policy_version":1,"delivered_ml":30.0,"trigger_value":20.0,"duration_ms":3000}}}}]}}}}"#
+        );
+        Envelope::<NodeEventBatch>::from_json(raw.as_bytes()).unwrap()
+    }
+
+    fn time(sent: Option<i64>, synced: bool, stamped: Option<i64>, at: i64) -> i64 {
+        let b = batch(sent, synced, stamped);
+        offline_dose_time(&b, &b.data.events[0], at)
+    }
+
+    const HOUR: i64 = 3_600_000;
+    const AT: i64 = 100 * HOUR;
+
+    #[test]
+    fn without_a_node_time_the_arrival_counts() {
+        assert_eq!(time(Some(AT), true, None, AT), AT);
+    }
+
+    #[test]
+    fn an_agreeing_clock_keeps_the_node_time() {
+        assert_eq!(time(Some(AT), true, Some(AT - 5 * HOUR), AT), AT - 5 * HOUR);
+    }
+
+    #[test]
+    fn a_clock_behind_moves_the_dose_later_by_the_measured_offset() {
+        // The Node's clock is 3 h behind: the dose 5 h ago reads as 8 h ago.
+        let behind = 3 * HOUR;
+        assert_eq!(
+            time(Some(AT - behind), true, Some(AT - 8 * HOUR), AT),
+            AT - 5 * HOUR
+        );
+    }
+
+    #[test]
+    fn nothing_is_dated_after_its_arrival() {
+        // A clock ahead, or nonsense, cannot hold watering back for ever.
+        assert_eq!(time(Some(AT + HOUR), true, Some(AT + 10 * HOUR), AT), AT);
+        // A huge offset cannot push it past arrival either.
+        assert_eq!(time(Some(0), true, Some(AT - HOUR), AT), AT);
+    }
+
+    #[test]
+    fn an_unsynchronised_send_measures_nothing() {
+        assert_eq!(time(None, false, Some(AT - 2 * HOUR), AT), AT - 2 * HOUR);
+    }
+
+    /// The stored row, which the pause and the 24-hour total read, carries the
+    /// corrected time.
+    #[tokio::test]
+    async fn the_stored_dose_carries_the_corrected_time() {
+        let db = HubDb::in_memory().await.unwrap();
+        db.migrate().await.unwrap();
+        let b = batch(Some(AT - 3 * HOUR), true, Some(AT - 8 * HOUR));
+        persist_replay(&db, &b, AT).await.unwrap();
+        let stored: i64 = sqlx::query_scalar(
+            "SELECT completed_at FROM watering_events WHERE origin='offline_autonomous'",
+        )
+        .fetch_one(db.pool())
+        .await
+        .unwrap();
+        assert_eq!(stored, AT - 5 * HOUR);
     }
 }

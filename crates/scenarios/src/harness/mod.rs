@@ -31,6 +31,8 @@ pub struct Harness {
     pub battery_url: String,
     /// Cloud API base URL.
     pub cloud_url: String,
+    /// The Cloud's API token, when the topology configured one (ADR-028).
+    cloud_token: Option<String>,
     /// Shared typed HTTP client.
     pub http: reqwest::Client,
     /// Direct SQLite reader.
@@ -75,6 +77,9 @@ impl Harness {
             simulator_url,
             battery_url,
             cloud_url,
+            cloud_token: std::env::var("RHIZO_CLOUD__API_TOKEN")
+                .ok()
+                .filter(|token| !token.is_empty()),
             http: reqwest::Client::new(),
             sqlite,
             postgres,
@@ -245,10 +250,16 @@ impl Harness {
         url: &str,
         body: Value,
     ) -> Result<(reqwest::StatusCode, Value)> {
-        let response = self
-            .http
-            .request(method, url)
-            .json(&body)
+        let mut request = self.http.request(method, url).json(&body);
+        // Every Cloud `/api/v1` route asks for the token; the Hub's API does not.
+        if let Some(token) = self
+            .cloud_token
+            .as_deref()
+            .filter(|_| url.starts_with(&self.cloud_url))
+        {
+            request = request.bearer_auth(token);
+        }
+        let response = request
             .send()
             .await
             .with_context(|| format!("request {url}"))?;

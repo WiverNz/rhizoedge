@@ -464,6 +464,13 @@ reconnection, oldest first.
 | `events[].monotonic_ms` | integer | elapsed since boot - always meaningful |
 | `events[].node_time_ms` | integer \| null | wall time if the clock was synced; `null` otherwise |
 
+**When a replayed dose counts (Hub, M11-018).** The Hub dates a `watering.offline_autonomous`
+event for the pause and the rolling 24-hour total as: its own arrival time when the event has
+no `node_time_ms`; otherwise `node_time_ms`, moved later by how far the batch envelope's
+`node_time_ms` is behind the Hub's arrival time when the envelope says `clock_synced: true`,
+and never later than arrival. A Node clock behind the Hub's therefore cannot make a dose look
+older, and one ahead cannot date it in the future.
+
 Normative behaviour:
 
 - A Node MUST NOT regenerate `event_id` on replay. A regenerated id defeats
@@ -939,8 +946,10 @@ The Node MUST evaluate these checks in this order and MUST publish a
 13a. the node's durable pending-result ledger is saturated
         → reject(result_ledger_full)     [SAFETY-006, ADR-014]
 13b. less than max(pump.cooldown_seconds, FIRMWARE_MIN_PAUSE_SECONDS)
-    of observed time since the last pump run
-        → reject(cooldown_active)       [SAFETY-007]
+    of observed time since the last pump run,
+    or a buffered watering.offline_autonomous event not yet covered
+    by an event.ack (§5.13)
+        → reject(cooldown_active)       [SAFETY-007, SAFETY-016]
 13c. a firmware update runs, from its acceptance to the confirmation
     of the new image (§5.18)
         → reject(updating)              [ADR-026 §5]
@@ -950,8 +959,13 @@ The Node MUST evaluate these checks in this order and MUST publish a
 ```
 
 Step 9 in the firmware also covers a rate outside the range that was set over USB for
-the fitted pump, or no such range. The simulator has no USB console and no pause, so it
-skips that part of step 9 and step 13b.
+the fitted pump, or no such range. The simulator has no USB console and no timed pause,
+so it skips that part of step 9 and the first half of step 13b; it applies the second.
+
+The second half of step 13b exists because the Hub cannot see the moment between a
+reconnecting Node's `status` and the first replay batch it commits. The Hub sends the
+`event.ack` only after that commit, so a command decided before the Hub held the dose
+reaches a Node that still holds it, and is refused (M11-018).
 
 Steps 10 and 12 clamp; every other failure rejects. Step 13 **MUST** complete
 before step 14, so an interrupted dose is detectable on the next boot.

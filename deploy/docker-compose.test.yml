@@ -95,6 +95,11 @@ services:
     env_file:
       - path: ../.env
         required: false
+      # The Cloud's API token (ADR-028), the same file the Hub and the Cloud
+      # read: the runner calls the Cloud as the Hub does. Absent, the Cloud asks
+      # for none.
+      - path: ../local/secrets/cloud.env
+        required: false
     depends_on:
       hub:
         condition: service_healthy

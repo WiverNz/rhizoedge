@@ -899,9 +899,17 @@ the buffer.
 
 - *Node*: stable `event_id` per buffered event, generated once at buffering
   time and never regenerated on replay; events retained until acknowledged.
+  While an autonomous dose is still unacknowledged, every Hub water command is
+  refused with `cooldown_active` (protocol §5.8 step 13b, M11-018). This closes
+  the seam between a reconnecting Node's `status` and the Hub's first committed
+  replay batch, which the Hub cannot see: the Hub acknowledges only after the
+  commit, so a command decided without the dose finds the Node still holding it.
 - *Hub*: dedup on `event_id` through the existing `processed_messages`
   transaction; plant held in `Uncertain` until the Node signals replay complete
-  and the Hub has committed it.
+  and the Hub has committed it. A replayed dose is dated no earlier than the
+  Node's measured clock offset allows and never after its arrival, so the pause
+  and the 24-hour total cannot be shortened by a Node clock behind the Hub's
+  (M11-018).
 
 **Persisted state required.** Node event ring with ids and `node_seq`;
 `last_reconciled_seq`; Hub `processed_messages`, `watering_events.origin`.

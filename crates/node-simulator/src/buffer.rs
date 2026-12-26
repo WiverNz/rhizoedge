@@ -129,6 +129,16 @@ impl EventBufferState {
         self.events.len()
     }
 
+    /// Whether an autonomous dose is buffered that the Hub has not yet
+    /// acknowledged (M11-018). Until it has, the Hub's pause and 24-hour total
+    /// may not include it, so a Hub water command is refused.
+    #[must_use]
+    pub fn holds_unacknowledged_offline_dose(&self) -> bool {
+        self.events
+            .iter()
+            .any(|e| e.kind == EventKind::WateringOfflineAutonomous)
+    }
+
     /// Whether nothing is buffered and no gap is pending.
     #[must_use]
     pub fn is_empty(&self) -> bool {

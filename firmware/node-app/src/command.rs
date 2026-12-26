@@ -134,6 +134,12 @@ pub fn authorise(
             if crate::config::pause_remaining_ms(state) > 0 {
                 return Authorisation::Refused(RejectReason::CooldownActive);
             }
+            // Step 13b, second half: an offline dose the Hub has not
+            // acknowledged is not yet in its pause or its 24-hour total, so a
+            // command decided without it waits (M11-018).
+            if state.buffer.holds_unacknowledged_offline_dose() {
+                return Authorisation::Refused(RejectReason::CooldownActive);
+            }
             Authorisation::Dose {
                 effective_ml,
                 run_ms,
@@ -649,6 +655,52 @@ mod tests {
         assert_eq!(handled.result.reason, Some(RejectReason::CooldownActive));
         assert!(!handled.actuated);
         assert_eq!(pump.total_run_ms, 0);
+    }
+
+    /// M11-018: an offline dose the Hub has not acknowledged keeps every Hub
+    /// command waiting; once acknowledged, the next command runs.
+    #[test]
+    fn an_unacknowledged_offline_dose_refuses_hub_commands() {
+        use rhizo_mqtt_contract::payload::{EventDetail, EventKind, EventTier};
+        use rhizo_mqtt_contract::{BootId, EventId};
+        let (mut state, mut nvs, mut pump) = rig();
+        let boot = BootId::from_uuid(Uuid::from_u128(7));
+        state.buffer.push(
+            EventId::from_uuid(Uuid::from_u128(1)),
+            EventTier::Audit,
+            EventKind::WateringOfflineAutonomous,
+            1_000,
+            None,
+            EventDetail::Watering {
+                plant_id: None,
+                policy_version: 1,
+                delivered_ml: 30.0,
+                trigger_value: 20.0,
+                duration_ms: 3_000,
+            },
+        );
+        let handled = handle_water(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &command(1, 40.0),
+            &inputs(),
+        );
+        assert_eq!(handled.result.reason, Some(RejectReason::CooldownActive));
+        assert!(!handled.actuated);
+        assert_eq!(pump.total_run_ms, 0);
+
+        let through = state.buffer.replay_events()[0].node_seq;
+        state.buffer.acknowledge(boot, boot, through);
+        assert!(!state.buffer.holds_unacknowledged_offline_dose());
+        let handled = handle_water(
+            &mut state,
+            &mut nvs,
+            &mut pump,
+            &command(2, 40.0),
+            &inputs(),
+        );
+        assert!(handled.actuated, "{:?}", handled.result);
     }
 
     fn rig() -> (PersistedState, FakeNvs, FakePump) {

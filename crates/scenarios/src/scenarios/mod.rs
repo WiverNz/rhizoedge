@@ -545,7 +545,11 @@ fn duplicate_command<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             json!({"moisture_vwc":40.0,"tank_percent":100.0,"leak":"clear"}),
         )
         .await?;
-        tokio::time::sleep(Duration::from_millis(700)).await;
+        // Wait for the evidence rather than a fixed time. A fixed 700 ms was 42
+        // virtual minutes, and a stall of a quarter second just before the
+        // request left the readings older than the 15-minute limit, so the
+        // gate refused the dose as `uncertain` - correctly.
+        wait_ready_for_manual_dose(h).await?;
         api_ok(
             h,
             Method::POST,
@@ -848,6 +852,29 @@ fn broker_restart<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
 async fn fault(h: &Harness, name: &str, enabled: bool) -> Result<Value> {
     h.simulator_post("/sim/fault", json!({"fault":name,"enabled":enabled}))
         .await
+}
+
+/// Until the Hub holds a reading of the wet soil the scenario set and the plant
+/// is not locked out: the conditions the gate checks, observed rather than
+/// assumed from elapsed time. Nothing here changes what the gate requires.
+async fn wait_ready_for_manual_dose(h: &Harness) -> Result<()> {
+    for _ in 0..400 {
+        let wet: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM measurements WHERE kind='soil_moisture' AND value_num>=35 \
+             AND received_at=(SELECT max(received_at) FROM measurements WHERE kind='soil_moisture')",
+        )
+        .fetch_one(&h.sqlite)
+        .await?;
+        let reason: Option<String> =
+            sqlx::query_scalar("SELECT lockout_reason FROM plants WHERE plant_id='scenario-plant'")
+                .fetch_one(&h.sqlite)
+                .await?;
+        if wet > 0 && reason.is_none() {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    bail!("the plant never had a fresh wet reading without a lockout")
 }
 
 async fn wait_lockout(h: &Harness, expected: Option<&str>, attempts: usize) -> Result<()> {

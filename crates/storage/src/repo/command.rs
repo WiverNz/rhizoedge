@@ -759,6 +759,13 @@ pub async fn delivered_in_window(
     Ok(delivered.unwrap_or(0.0) + credited.unwrap_or(0.0))
 }
 
+/// How long after `expires_at` a Node could still be running a command: it
+/// accepts one up to the skew allowance late, and no run lasts longer than the
+/// firmware limit.
+const LATEST_RUN_END_AFTER_EXPIRY_MS: i64 = (rhizo_mqtt_contract::safety::MAX_CLOCK_SKEW_SECONDS
+    + rhizo_mqtt_contract::safety::FIRMWARE_MAX_RUN_SECONDS as i64)
+    * 1000;
+
 /// The latest instant a watering of the plant may have moved water, leaving
 /// out the doses of the running automatic cycle (M11-018, F-050-13).
 ///
@@ -767,6 +774,13 @@ pub async fn delivered_in_window(
 /// `interrupted`, `failed` or `expired`: those have no watering row, yet the
 /// pump may have run, and the budget already charges them the same way. A
 /// `rejected` command ran nothing and does not count.
+///
+/// Each counts from when the water may last have moved: a watering row from its
+/// `completed_at` (for a Hub command, the Hub's receipt of the result, after the
+/// run); an `interrupted` or `failed` command from `settled_at`, its result's
+/// receipt; an `expired` one from the later of `settled_at` and the last moment
+/// a Node could still have finished it - `expires_at` plus the clock-skew
+/// allowance and the longest run the firmware allows.
 ///
 /// The doses left out are the `automatic` commands issued at or after
 /// `cycle_started_at`, judged by the Hub's own `issued_at`; otherwise the
@@ -787,7 +801,8 @@ pub async fn last_watering_outside_cycle(
             WHERE w.plant_id=?1 AND w.completed_at IS NOT NULL \
               AND (c.command_id IS NULL OR ?2 IS NULL OR c.mode<>'automatic' OR c.issued_at<?2) \
            UNION ALL \
-           SELECT settled_at AS t FROM commands \
+           SELECT CASE WHEN status='expired' THEN max(settled_at, expires_at+?3) ELSE settled_at END AS t \
+             FROM commands \
             WHERE plant_id=?1 AND kind='water' AND settled_at IS NOT NULL \
               AND status IN ('interrupted','failed','expired') \
               AND (?2 IS NULL OR mode<>'automatic' OR issued_at<?2) \
@@ -795,6 +810,7 @@ pub async fn last_watering_outside_cycle(
     )
     .bind(plant_id)
     .bind(cycle_started_at)
+    .bind(LATEST_RUN_END_AFTER_EXPIRY_MS)
     .fetch_one(db.pool())
     .await
     .map_err(StorageError::from_sqlx)
@@ -1788,15 +1804,19 @@ mod tests {
         water(&db, "published", "manual", 41_000, "published", None).await;
         assert_eq!(last(None).await.unwrap(), Some(30_000));
 
-        // Interrupted, failed and expired may have run the pump.
-        for (id, status, at) in [
-            ("i", "interrupted", 50_000),
-            ("f", "failed", 60_000),
-            ("e", "expired", 70_000),
-        ] {
+        // Interrupted and failed may have run the pump; their result came after.
+        for (id, status, at) in [("i", "interrupted", 50_000), ("f", "failed", 60_000)] {
             water(&db, id, "recommended", at - 1_000, status, Some(at)).await;
             assert_eq!(last(None).await.unwrap(), Some(at), "{status}");
         }
+        // An expired one may still have started at the edge of its TTL and run
+        // the longest run allowed, after the sweep settled it.
+        water(&db, "e", "recommended", 69_000, "expired", Some(670_000)).await;
+        let expires_at = 69_000 + 600_000;
+        assert_eq!(
+            last(None).await.unwrap(),
+            Some(expires_at + LATEST_RUN_END_AFTER_EXPIRY_MS)
+        );
     }
 
     /// M11-018: the running automatic cycle's own doses are left out, so its

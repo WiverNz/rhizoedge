@@ -1,6 +1,6 @@
 # Issue M11-018 - Count the pause from every watering
 
-> **Status, 2026-12-26:** **DONE in code, host tests and the simulator scenarios.** Not tried with a real pump: that is part of the first supervised pump tests (checklist below). See [ROADMAP](../../../ROADMAP.md).
+> **Status, 2026-12-26:** **DONE in code, host tests, the simulator scenarios and an ESP32-C3 build** (not flashed). The Node half needs the next flash of the board, which M11-019 needs anyway. Not tried with a real pump: that is part of the first supervised pump tests (checklist below). See [ROADMAP](../../../ROADMAP.md).
 
 **Milestone:** M11 · **PRD:** [PRD 060](../../prd/060-irrigation-control-and-safety.md) · **Depends on:** none
 
@@ -71,9 +71,33 @@ cycle's doses from others.
 **Behaviour in the cases asked about.** A restart of the Hub reads the same rows. A
 duplicate result or replay is dropped before it reaches the tables, and a second copy
 could not move a maximum anyway. A reconnect or replay can only add rows, so it can only
-lengthen the pause. Node times in a replay are taken as stored: a Node clock ahead makes
-the pause longer; one behind would shorten it, as it already shortens the 24-hour window
-(SAFETY-015 keeps the Node's own pause and limit on observed time).
+lengthen the pause. Node clocks and the reconnect seam: see the follow-up below.
+
+## Follow-up, 2026-12-26
+
+- **Node clock behind the Hub.** Confirmed in principle: a replayed dose was stored at the
+  Node's `node_time_ms` unchecked, and both the pause and the 24-hour total read that time.
+  A Node stamps wall time only within 30 minutes of a `hub.time` (otherwise the Hub uses
+  arrival), so an honest Node is off by drift only; a faulty one, or the simulator's
+  `clock-skew` fault, could be off by hours. `ingest::offline_dose_time` now moves the dose
+  later by the offset the batch envelope shows and never dates it after arrival (protocol
+  §5.4). Tests in `repo::ingest::offline_dose_time`.
+- **Reconnect before reconciliation.** Confirmed: between a reconnecting Node's `status`
+  and the first replay batch the Hub commits, nothing held the plant. The Hub cannot see
+  that moment (an ESP32 Node with an empty buffer sends no replay, and a Node lost without
+  a Last Will still reads as online), so the Node closes it: while an autonomous dose is
+  unacknowledged it refuses Hub water commands with `cooldown_active` (protocol §5.8 step
+  13b, SAFETY-016), in `firmware/node-app` and the simulator. The Hub acknowledges only
+  after the commit. Remaining: a command whose inputs were read before the commit and whose
+  publish reaches the Node after the acknowledgement; both happen within milliseconds, and
+  the Node's timed pause and daily limit still apply.
+- **End times.** A Hub command's row counts from the Hub's receipt of the result, after the
+  run; `interrupted` and `failed` from their result's receipt. An `expired` command now
+  counts from the later of `settled_at` and `expires_at` + 5 s skew + 20 s longest run,
+  because the sweep can settle it before a Node that accepted it at the edge has finished.
+  The cycle exclusion matches only `automatic` commands of this plant issued since
+  `cycle_started_at`; offline, detected, manual and recommended waterings never match, and
+  the start is cleared when the plant leaves the cycle without completing it.
 
 **Checks run.** `cargo test -p rhizo-domain -p rhizo-storage -p rhizo-hub`, new tests in
 `machine::machine`, `repo::command::tests` and `control::irrigation::cooldown`. With the
@@ -84,8 +108,8 @@ scenario_reconciliation` (11 scenarios, isolated `rhizo-e2e` topology with simul
 Nodes); the scenario now also requires that the Hub's first automatic command comes no
 earlier than six virtual hours after the last replayed dose, and that it comes.
 
-**Not checked.** Nothing ran on a real Node or pump. No firmware was built or flashed
-because no firmware code changed.
+**Not checked.** Nothing ran on a real Node or pump. The ESP32-C3 image was built and
+linted (`cargo clippy --locked --release`, `cargo build --locked --release`), not flashed.
 
 ## Physical check during the first supervised pump tests
 
@@ -101,6 +125,11 @@ because no firmware code changed.
 5. Restart the Hub during a pause; confirm the pause still ends at the same time.
 6. With a two-dose cycle, confirm the second dose follows the absorption wait and not a
    whole pause.
+7. After the reconnect in step 4, send a manual dose before the Hub has acknowledged the
+   replay (or while the Hub is stopped); confirm `rejected` with `cooldown_active`, then that
+   a dose is accepted once the acknowledgement has arrived.
+8. Compare a replayed dose's `completed_at` with the Hub's log of the replay's arrival; it
+   must not be later than arrival.
 
 ## Verification
 
