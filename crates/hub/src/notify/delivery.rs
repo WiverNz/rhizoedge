@@ -32,6 +32,8 @@ impl Provider for Telegram {
         let Ok(token) = std::fs::read_to_string(TOKEN) else {
             return Outcome::Failed;
         };
+        // A file written by hand usually ends with a line break.
+        let token = token.trim();
         let Ok(mut response)=self.0.post(format!("https://api.telegram.org/bot{token}/sendMessage")).json(&json!({"chat_id":recipient,"text":message,"link_preview_options":{"is_disabled":true}})).send().await else{return Outcome::Retry(0)};
         let code = response.status().as_u16();
         let mut body = Vec::new();

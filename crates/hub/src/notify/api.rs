@@ -326,13 +326,10 @@ async fn bench(
         return StatusCode::BAD_REQUEST.into_response();
     }
     let now = a.clock.now().timestamp_millis();
-    let at = if e.at.is_empty() {
-        now
-    } else if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&e.at) {
-        t.timestamp_millis()
-    } else {
-        return StatusCode::BAD_REQUEST.into_response();
-    };
+    // An instant the Hub cannot read takes the time of arrival; the reported
+    // text stays in the record. Refusing it would make the bridge retry the
+    // same entry for ever and hold back every later one.
+    let at = chrono::DateTime::parse_from_rfc3339(&e.at).map_or(now, |t| t.timestamp_millis());
     let warning = matches!(
         e.event.as_str(),
         "outside" | "failed" | "problem" | "stopped"

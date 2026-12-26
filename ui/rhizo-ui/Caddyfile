@@ -22,7 +22,7 @@
 
 	@read {
 		method GET
-		path_regexp ^/api/v1/(journal(/catalog)?|alerts|notifications(/(settings|deliveries))?|event-types|storage|activity|hub(/status)?|hardware/(catalog(/[A-Za-z0-9_.-]+)?|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets(/[a-z0-9-]+)?)$
+		path_regexp ^/api/v1/(journal(/catalog)?|alerts|notifications(/(settings|deliveries|preview))?|event-types|storage|activity|hub(/status)?|hardware/(catalog(/[A-Za-z0-9_.-]+)?|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets(/[a-z0-9-]+)?)$
 	}
 	# What the owner added by hand (PRD 132): pictures, own species and models,
 	# hardware, the arrangement on the diagram and the Component setup, with its

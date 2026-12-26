@@ -80,7 +80,9 @@ impl Entry {
     }
     /// Stable identity across retries and bridge restarts.
     pub fn key(&self) -> String {
-        let part = if self.event == "started" {
+        // A wire's confirmation is one fact, not one per later edit of the
+        // bench state: every save gives the whole diagram a new revision.
+        let part = if matches!(self.event.as_str(), "started" | "verified" | "connected") {
             "first"
         } else {
             self.measurement.as_deref().unwrap_or(&self.revision)
@@ -181,6 +183,7 @@ pub fn measurement(m: &Value, mapping: &Value) -> Vec<Entry> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
     use serde_json::json;
     #[test]
@@ -200,5 +203,23 @@ mod tests {
                 .iter()
                 .all(|e| e.value.is_none() && e.event != "outside")
         );
+    }
+
+    #[test]
+    fn wire_confirmation_survives_new_revisions() {
+        let wire = |revision: &str| Entry {
+            event: "verified".into(),
+            walkthrough: "current-bench-state".into(),
+            revision: revision.into(),
+            component: Some("w1".into()),
+            ..Entry::default()
+        };
+        assert_eq!(wire("1").key(), wire("2").key());
+        let step = |revision: &str| Entry {
+            event: "step".into(),
+            step: Some(1),
+            ..wire(revision)
+        };
+        assert_ne!(step("1").key(), step("2").key());
     }
 }

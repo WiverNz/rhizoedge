@@ -16,8 +16,10 @@ fn number(v: &Value) -> Option<u32> {
 
 impl Bridge {
     async fn publish(&self, e: &Entry) -> Result<(), Failure> {
+        // One record the Hub would refuse must not stop every later one.
         if !e.valid() {
-            return Err("invalid bench summary".into());
+            tracing::warn!(walkthrough = %e.walkthrough, event = %e.event, "bench summary skipped");
+            return Ok(());
         }
         self.tell(Method::POST, "/bench-history", &json!(e)).await?;
         Ok(())

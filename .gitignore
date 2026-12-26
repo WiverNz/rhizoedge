@@ -88,6 +88,8 @@ AGENTS.override.md
 /local/bin/
 /local/run/
 /local/logs/
+# Test and build output saved next to local work.
+/local/*.log
 /local/esp.env
 
 # Private hardware inventory and internal reference documents

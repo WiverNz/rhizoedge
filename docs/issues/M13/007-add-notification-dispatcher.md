@@ -1,6 +1,6 @@
 # Issue M13-007 - Add the notification dispatcher
 
-Deployed prototype. The [coverage report](../../reports/M13-007-events.md) records tested rules, storage, inbox and Telegram. Dedicated pump and no-delivery rules, external verification, ntfy, webhook and SMTP remain open. See [ADR-034](../../adr/034-events.md).
+Prototype. The [coverage report](../../reports/M13-007-events.md) records rules (including pump, watering, watchdog, power, bus and calibration), write-time recording, delivery rules, escalation, Cloud read access, Bench Wiring history, the inbox and Telegram. The no-delivery rule (no source), external verification, ntfy, webhook and SMTP remain open. See [ADR-034](../../adr/034-events.md).
 
 **Milestone:** M13 · **PRD:** [PRD 130](../../prd/130-multi-plant-home.md) · **Depends on:** M13-001
 

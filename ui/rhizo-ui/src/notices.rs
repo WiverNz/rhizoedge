@@ -284,7 +284,7 @@ fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
             <div class="notice-fields">{["recipient","priority","category","object"].into_iter().map(|k|view!{
                 <label>{coded("notice",k)}<input type=if k=="priority"{"number"}else{"text"}
                 prop:value={let row=&form.get_untracked()["rules"][i];if k=="priority"{row[k].to_string()}else{text(row,k).to_string()}}
-                on:input=move|e|{let input=event_target_value(&e);form.update(|v|v["rules"][i][k]=if k=="priority"{json!(input.parse::<u16>().ok())}else{json!(input.trim())});}/></label>
+                on:input=move|e|{let input=event_target_value(&e);form.update(|v|v["rules"][i][k]=if k=="priority"{json!(input.parse::<u16>().unwrap_or_default())}else{json!(input.trim())});}/></label>
             }).collect_view()}</div>
             <div class="notice-row">{["enabled","critical_only","escalation_only","mute"].into_iter().map(|k|view!{
                 <label><input type="checkbox" prop:checked=form.get_untracked()["rules"][i][k]==true on:change=move|e|form.update(|v|v["rules"][i][k]=json!(event_target_checked(&e)))/>{coded("notice",k)}</label>
@@ -292,7 +292,7 @@ fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
             <button on:click=move|_|form.update(|v|{if let Some(rules)=v["rules"].as_array_mut(){rules.remove(i);}})>{t("notice_remove_rule")}</button></div>
             </fieldset>
         }/>
-        <button disabled=move||count.get()>=64 on:click=move|_|form.update(|v|{
+        <button disabled=move||{count.get()>=64} on:click=move|_|form.update(|v|{
             let chat=v["recipients"][0].as_str().unwrap_or_default().to_owned();
             if let Some(rules)=v["rules"].as_array_mut(){rules.push(json!({"enabled":true,"recipient":chat,"priority":1}));}
         })>{t("notice_add_rule")}</button>

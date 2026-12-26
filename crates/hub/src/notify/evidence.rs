@@ -21,22 +21,28 @@ pub(super) async fn changes(pool: &SqlitePool, s: &Settings) -> Result<()> {
             sqlx::query("INSERT OR IGNORE INTO observer_events SELECT 'stop:'||seq,kind,'critical',at,at,'user',node_id,NULL,NULL,reference,json_object('http_status',value),simulated FROM observer_changes WHERE seq=?").bind(seq).execute(pool).await?;
         } else {
             let rule = match kind {
-                "safety.lockout" => Rule::Lockout,
-                "pump.fault" => Rule::Pump,
-                "pump.supply_cut" => Rule::Supply,
-                "pump.timer" => Rule::Timer,
-                "node.watchdog" => Rule::Watchdog,
-                "config.failure" => Rule::Config,
-                "ota.failure" => Rule::Update,
-                "watering.failure" => Rule::Watering,
-                _ => return Err(sqlx::Error::Protocol("unknown observer change".into())),
+                "safety.lockout" => Some(Rule::Lockout),
+                "pump.fault" => Some(Rule::Pump),
+                "pump.supply_cut" => Some(Rule::Supply),
+                "pump.timer" => Some(Rule::Timer),
+                "node.watchdog" => Some(Rule::Watchdog),
+                "config.failure" => Some(Rule::Config),
+                "ota.failure" => Some(Rule::Update),
+                "watering.failure" => Some(Rule::Watering),
+                // A row this build does not know (written by a newer schema)
+                // is dropped, so it cannot hold back every later change.
+                _ => None,
             };
-            let critical = !matches!(rule, Rule::Config | Rule::Update);
-            observe(pool, s, rule, object(), value != 0, critical, at).await?;
-            if matches!(rule, Rule::Watering) && value == 0 {
-                for cause in [Rule::Timer, Rule::Supply] {
-                    observe(pool, s, cause, object(), false, true, at).await?;
+            if let Some(rule) = rule {
+                let critical = !matches!(rule, Rule::Config | Rule::Update);
+                observe(pool, s, rule, object(), value != 0, critical, at).await?;
+                if matches!(rule, Rule::Watering) && value == 0 {
+                    for cause in [Rule::Timer, Rule::Supply] {
+                        observe(pool, s, cause, object(), false, true, at).await?;
+                    }
                 }
+            } else {
+                tracing::warn!(kind, "unknown observer change skipped");
             }
         }
         // Repeating after a crash re-applies the same level to one unique problem.

@@ -112,6 +112,9 @@ mkdir -p local/backups; TS=$(date -u +%Y%m%dT%H%M%SZ)
 # stay out when "photos in backups" is off (Plant cameras page).
 docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db -v "$PWD/scripts:/s:ro" python:3-alpine \
   python -I /s/hub-backup.py /db/hub.sqlite /db/hub.sqlite.$TS.bak
+# Telegram bot token, if one is saved: kept outside SQLite, copied unread.
+docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db alpine \
+  sh -c "test ! -f /db/local/secrets/telegram || cp -p /db/local/secrets/telegram /db/local/secrets/telegram.$TS.bak"
 # Cloud: a dump on this computer.
 docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > local/backups/cloud-$TS.dump
 ```
@@ -125,6 +128,8 @@ docker exec rhizo-edge-postgres-1 pg_dump -U rhizo -d rhizo --format=custom > lo
 $C stop hub
 docker run --rm --user 10001:10001 -v rhizo-edge_hub-data:/db alpine \
   sh -c 'cp /db/hub.sqlite.TS.bak /db/hub.sqlite && rm -f /db/hub.sqlite-wal /db/hub.sqlite-shm'
+# The Telegram token, if it was backed up and has changed since:
+#   cp -p /db/local/secrets/telegram.TS.bak /db/local/secrets/telegram
 $C up -d hub
 # Cloud, into an empty database:
 docker exec -i rhizo-edge-postgres-1 pg_restore -U rhizo -d rhizo --clean --if-exists --no-owner < local/backups/cloud-TS.dump
@@ -142,6 +147,7 @@ an older record of the daily limit.
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
 | Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
+| Telegram bot token | `local/secrets/telegram` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
 
 ## What was checked
 

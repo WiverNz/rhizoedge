@@ -594,6 +594,93 @@ pub async fn run(
     }
 }
 
+/// Additional trusted facts without an existing durable domain record.
+/// No API deserializer. In particular a browser cannot submit safety evidence.
+pub enum Fact<'a> {
+    /// This Hub process started.
+    Started,
+    /// A single firmware phase per operation, independent of byte progress.
+    Firmware(&'a str, &'a str, &'a str),
+    /// Final delivery failure. Journal only, never routed back to Telegram.
+    DeliveryFailed(i64),
+    /// A completed Bench Wiring comparison, keyed by its saved measurement ID.
+    Bench(&'a Comparison<'a>),
+}
+
+/// A saved comparison from a revision-bound walkthrough. No raw frames or notes.
+#[derive(Serialize)]
+pub struct Comparison<'a> {
+    /// Stable upstream measurement identifier.
+    pub measurement: &'a str,
+    /// Walkthrough slug.
+    pub walkthrough: &'a str,
+    /// Revision the measurement belongs to.
+    pub revision: &'a str,
+    /// Step number.
+    pub step: u32,
+    /// Observed instrument value.
+    pub value: f64,
+    /// Engineering unit.
+    pub unit: &'a str,
+    /// Lower criterion.
+    pub min: f64,
+    /// Upper criterion.
+    pub max: f64,
+    /// Verdict of the procedure.
+    pub passed: bool,
+}
+
+/// Persist a trusted fact. Existing producers with a domain history use the view.
+///
+/// # Errors
+/// Returns the storage error to the observer, never to an actuator.
+pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
+    let mut node = None;
+    let mut correlation = None;
+    let mut source = "hub";
+    let mut severity = "info";
+    let (id, kind, data) = match fact {
+        Fact::Started => (
+            Uuid::now_v7().to_string(),
+            "hub.started".to_owned(),
+            json!({}),
+        ),
+        Fact::DeliveryFailed(id) => {
+            severity = "warning";
+            (
+                format!("delivery:{id}"),
+                "notification.failed".into(),
+                json!({"delivery":id}),
+            )
+        }
+        Fact::Firmware(n, command, phase) => {
+            source = "node";
+            node = Some(n);
+            correlation = Some(command);
+            (
+                format!("phase:{command}:{phase}"),
+                format!("ota.{phase}"),
+                json!({}),
+            )
+        }
+        Fact::Bench(m) => {
+            source = "bench";
+            correlation = Some(m.walkthrough);
+            if !m.passed {
+                severity = "warning"
+            }
+            (
+                format!("bench:{}", m.measurement),
+                "bench.compared".into(),
+                json!(m),
+            )
+        }
+    };
+    sqlx::query("INSERT INTO observer_events SELECT ?,?,?,?,?,?, ?,NULL,NULL,?,?,coalesce((SELECT simulated FROM observer_nodes WHERE node_id=?),0) ON CONFLICT(id) DO NOTHING")
+ .bind(id).bind(kind).bind(severity).bind(at).bind(at).bind(source).bind(node).bind(correlation).bind(data.to_string()).bind(node).execute(pool).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -738,91 +825,4 @@ mod tests {
             "safety.leak.resolved"
         );
     }
-}
-
-/// Additional trusted facts without an existing durable domain record.
-/// No API deserializer. In particular a browser cannot submit safety evidence.
-pub enum Fact<'a> {
-    /// This Hub process started.
-    Started,
-    /// A single firmware phase per operation, independent of byte progress.
-    Firmware(&'a str, &'a str, &'a str),
-    /// Final delivery failure. Journal only, never routed back to Telegram.
-    DeliveryFailed(i64),
-    /// A completed Bench Wiring comparison, keyed by its saved measurement ID.
-    Bench(&'a Comparison<'a>),
-}
-
-/// A saved comparison from a revision-bound walkthrough. No raw frames or notes.
-#[derive(Serialize)]
-pub struct Comparison<'a> {
-    /// Stable upstream measurement identifier.
-    pub measurement: &'a str,
-    /// Walkthrough slug.
-    pub walkthrough: &'a str,
-    /// Revision the measurement belongs to.
-    pub revision: &'a str,
-    /// Step number.
-    pub step: u32,
-    /// Observed instrument value.
-    pub value: f64,
-    /// Engineering unit.
-    pub unit: &'a str,
-    /// Lower criterion.
-    pub min: f64,
-    /// Upper criterion.
-    pub max: f64,
-    /// Verdict of the procedure.
-    pub passed: bool,
-}
-
-/// Persist a trusted fact. Existing producers with a domain history use the view.
-///
-/// # Errors
-/// Returns the storage error to the observer, never to an actuator.
-pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
-    let mut node = None;
-    let mut correlation = None;
-    let mut source = "hub";
-    let mut severity = "info";
-    let (id, kind, data) = match fact {
-        Fact::Started => (
-            Uuid::now_v7().to_string(),
-            "hub.started".to_owned(),
-            json!({}),
-        ),
-        Fact::DeliveryFailed(id) => {
-            severity = "warning";
-            (
-                format!("delivery:{id}"),
-                "notification.failed".into(),
-                json!({"delivery":id}),
-            )
-        }
-        Fact::Firmware(n, command, phase) => {
-            source = "node";
-            node = Some(n);
-            correlation = Some(command);
-            (
-                format!("phase:{command}:{phase}"),
-                format!("ota.{phase}"),
-                json!({}),
-            )
-        }
-        Fact::Bench(m) => {
-            source = "bench";
-            correlation = Some(m.walkthrough);
-            if !m.passed {
-                severity = "warning"
-            }
-            (
-                format!("bench:{}", m.measurement),
-                "bench.compared".into(),
-                json!(m),
-            )
-        }
-    };
-    sqlx::query("INSERT INTO observer_events SELECT ?,?,?,?,?,?, ?,NULL,NULL,?,?,coalesce((SELECT simulated FROM observer_nodes WHERE node_id=?),0) ON CONFLICT(id) DO NOTHING")
- .bind(id).bind(kind).bind(severity).bind(at).bind(at).bind(source).bind(node).bind(correlation).bind(data.to_string()).bind(node).execute(pool).await?;
-    Ok(())
 }
