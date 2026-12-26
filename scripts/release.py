@@ -13,6 +13,11 @@ if sys.version_info < (3, 11):
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+# Every Cargo workspace of the repository. Update this list when a new
+# workspace is created (its own `[workspace]` table, as firmware/ and ui/ have),
+# and teach this script any file outside Cargo.toml/Cargo.lock that must carry
+# the release number. A new member of an existing workspace needs nothing here
+# if it writes `version.workspace = true`. scripts/test_release.py checks both.
 WORKSPACES = [Path(p) for p in (
     ".", "firmware/node-app", "firmware/esp32-node", "firmware/rp2350-node",
     "ui/rhizo-ui", "ui/rhizo-ui/src-tauri"

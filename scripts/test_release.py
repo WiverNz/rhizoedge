@@ -20,6 +20,32 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.next_version("1.2.9", invalid)
 
+    def test_every_cargo_workspace_and_version_file_is_known(self):
+        """A new Cargo workspace, or the release number written anywhere but
+        Cargo, would be left behind by a release: add it to WORKSPACES (or
+        teach release.py the new file) when this fails."""
+        skip = {"target", ".git", "local", "node_modules", ".embuild", "dist"}
+        found = set()
+        for manifest in release.ROOT.rglob("Cargo.toml"):
+            parts = manifest.relative_to(release.ROOT).parts
+            if skip & set(parts) or any(p.startswith("target") for p in parts):
+                continue
+            if "workspace" in tomllib.loads(manifest.read_text(encoding="utf-8")):
+                found.add(manifest.parent.relative_to(release.ROOT))
+        self.assertEqual(found, set(release.WORKSPACES))
+        # The release number lives in Cargo files only. Fixtures and docs use
+        # other numbers on purpose; a file that must follow the release does not.
+        current = tomllib.loads((release.ROOT / "Cargo.toml").read_text(encoding="utf-8"))[
+            "workspace"]["package"]["version"]
+        tracked = release.git("ls-files").splitlines()
+        stray = [f for f in tracked
+                 if not f.endswith(("Cargo.toml", "Cargo.lock"))
+                 and not f.startswith(("test/fixtures/", "docs/"))
+                 and (release.ROOT / f).is_file()
+                 and (release.ROOT / f).stat().st_size < 2_000_000
+                 and f'"{current}"' in (release.ROOT / f).read_text(encoding="utf-8", errors="ignore")]
+        self.assertEqual(stray, [], "these files hold the release number; add them to release.py")
+
     def test_release_plan(self):
         with tempfile.TemporaryDirectory() as temp, chdir(temp):
             root = tomllib.loads((release.ROOT / "Cargo.toml").read_text(encoding="utf-8"))

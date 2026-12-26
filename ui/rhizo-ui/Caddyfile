@@ -25,10 +25,11 @@
 		path_regexp ^/api/v1/(event-types|storage|activity|hub(/status)?|hardware/(catalog(/[A-Za-z0-9_.-]+)?|nodes(/[a-z0-9-]+)?|pictures(/[A-Za-z0-9_.-]+)?)|nodes(/[a-z0-9-]+/(measurements/(latest|history|series|export)|timeline(/export)?|commands|lights|environment))?|plants(/[A-Za-z0-9_.-]+(/bindings/(sensors|actuator))?)?|presets(/[a-z0-9-]+)?)$
 	}
 	# What the owner added by hand (PRD 132): pictures, own species and models,
-	# hardware, the arrangement on the diagram and the Component setup.
+	# hardware, the arrangement on the diagram and the Component setup, with its
+	# history, wiring guide, diagnostics and calibrations (M13-057).
 	@owner_read {
 		method GET
-		path_regexp ^/api/v1/(sync/status|photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|nodes/[a-z0-9-]+/components/plan)$
+		path_regexp ^/api/v1/(sync/status|photos(/photo-[0-9a-f]+/(full|thumb))?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|hardware/boards(/[a-z0-9-]+)?|nodes/expected|nodes/[a-z0-9-]+/(setup|components/(plan(/(history|wiring))?|diagnostics|[A-Za-z0-9_.-]+/calibration))|commands/[0-9a-f-]{36})$
 	}
 	# Grow lights, plant light targets, cameras and the photo diary (PRD 170, 180).
 	@lighting_read {
@@ -65,12 +66,13 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(hub|nodes/[a-z0-9-]+(/components/[A-Za-z0-9_.-]+)?)$
 	}
-	# One bounded dose for a plant, the scale, and the stop.
+	# One bounded dose for a plant, the scale, the stop, and a calibration run
+	# into a cup, which the Node puts through the same gate as a dose.
 	@command {
 		method POST
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/(plants/[A-Za-z0-9_.-]+/water|nodes/[a-z0-9-]+/(pump/stop|commands/tare))$
+		path_regexp ^/api/v1/(plants/[A-Za-z0-9_.-]+/water|nodes/[a-z0-9-]+/(pump/stop|commands/(tare|calibrate)))$
 	}
 	# Plants: what they are called, which Components serve them, and watering.
 	@plant_add {
@@ -101,7 +103,7 @@
 		method POST PUT PATCH DELETE
 		host 127.0.0.1 localhost
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
-		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+(/image)?)?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|plants/[A-Za-z0-9_.-]+/details|nodes/[a-z0-9-]+/components/(plan(/(apply|rollback|discard))?|[A-Za-z0-9_.-]+/service))$
+		path_regexp ^/api/v1/(photos(/photo-[0-9a-f]+(/image)?)?|species(/[A-Za-z0-9_.-]+)?|equipment(/[A-Za-z0-9_.-]+)?|hardware/models(/[A-Za-z0-9_.-]+)?|hardware/nodes/[a-z0-9-]+/layout|plants/[A-Za-z0-9_.-]+/details|nodes/expected(/[a-z0-9-]+)?|nodes/[a-z0-9-]+/(setup|components/(plan(/(apply|rollback|discard|suggest|restore))?|[A-Za-z0-9_.-]+/(service|replaced|calibration/(runs|accept)))))$
 	}
 	# Lamp setup, calibration, light targets, tariff, cameras and photo storage.
 	# Only declared grow lights can be switched; the Hub refuses anything else.

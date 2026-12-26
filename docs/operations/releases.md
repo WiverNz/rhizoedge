@@ -33,6 +33,14 @@ inspect Git status and history before retrying. Build and deploy from the tag
 separately ([local bench](local-bench.md#update)). Existing processes and
 flashed Nodes keep their previous versions until updated.
 
+**When to change the release scripts.** `scripts/release.py` finds every local
+package through the Cargo files of the workspaces in `WORKSPACES`. A new crate
+in an existing workspace (such as `crates/board-resources`, 2026-12-26) needs
+no change if it writes `version.workspace = true`; its entries in every lockfile
+that uses it are bumped with the others. Change `WORKSPACES` when a new Cargo
+workspace appears, and teach the script any other file that must carry the
+release number. `scripts/test_release.py` fails in both cases.
+
 ### Firmware with the release
 
 ```powershell

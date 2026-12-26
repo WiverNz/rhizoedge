@@ -320,6 +320,11 @@ Every shell, Python and PowerShell script under `scripts/` must reach Git as `10
 
 A new `.sh` that is only sourced still needs a `#!/usr/bin/env bash` line for shellcheck.
 
+A new crate in an existing Cargo workspace writes `version.workspace = true`, and the
+release script bumps it by itself. A new Cargo workspace goes into `WORKSPACES` in
+`scripts/release.py`, as does any other file that must carry the release number
+([releases](docs/operations/releases.md#making-a-release)); `scripts/test_release.py` checks both.
+
 Read-only Git inspection and requested working-tree edits are allowed. Preserve unrelated user changes. Unless the user explicitly requests it, do not run `git commit`, `git push`, `git tag`, `git rebase`, `git reset --hard`, `git cherry-pick`, force-push, create a PR/release, or rewrite history.
 
 ## Bench Wiring
