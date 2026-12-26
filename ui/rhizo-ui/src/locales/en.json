@@ -1439,7 +1439,7 @@
   "o_rollback": "Restore last working",
   "o_rollback_sure": "Make the last setup the Node confirmed the desired one and send it again?",
   "o_discard": "Discard changes",
-  "o_pump_off_note": "Pumps, lights, soil probes and tank or leak inputs are set over USB only, after their safety checks. Limits compiled into the Node are never changed from here, and no GPIO can be driven remotely.",
+  "o_pump_off_note": "Sensors, contacts, lights and the pump switch go through the Hub to a Node with newer firmware; the pump's own range, contact inversion and the network stay USB. Sending switches the pump off until its settings are sent again. Limits compiled into the Node are never changed from here, and no GPIO can be driven remotely.",
   "o_pending": "Pending changes",
   "o_no_pending": "Nothing pending: the Node has what is desired.",
   "o_checks": "Checks before sending",

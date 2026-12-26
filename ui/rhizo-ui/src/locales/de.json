@@ -1439,7 +1439,7 @@
   "o_rollback": "Letzte funktionierende wiederherstellen",
   "o_rollback_sure": "Die letzte vom Node bestätigte Einrichtung als gewünscht setzen und erneut senden?",
   "o_discard": "Änderungen verwerfen",
-  "o_pump_off_note": "Pumpen, Licht, Bodensonden sowie Tank- und Leckeingänge werden nur über USB nach ihren Sicherheitsprüfungen eingerichtet. In den Node einkompilierte Grenzen werden von hier nie geändert, und kein GPIO lässt sich fernsteuern.",
+  "o_pump_off_note": "Sensoren, Kontakte, Licht und der Pumpenschalter gehen über den Hub an einen Node mit neuerer Firmware; der eigene Bereich der Pumpe, die Kontaktumkehr und das Netz bleiben USB. Senden schaltet die Pumpe aus, bis ihre Einstellungen erneut gesendet sind. In den Node kompilierte Grenzen werden hier nie geändert, und kein GPIO kann aus der Ferne geschaltet werden.",
   "o_pending": "Offene Änderungen",
   "o_no_pending": "Nichts offen: Der Node hat, was gewünscht ist.",
   "o_checks": "Prüfungen vor dem Senden",

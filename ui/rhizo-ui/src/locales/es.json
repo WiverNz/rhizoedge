@@ -1439,7 +1439,7 @@
   "o_rollback": "Restaurar la última que funcionaba",
   "o_rollback_sure": "¿Convertir la última configuración confirmada por el Node en la deseada y enviarla de nuevo?",
   "o_discard": "Descartar cambios",
-  "o_pump_off_note": "Bombas, luces, sondas de suelo y entradas de depósito o fuga se configuran solo por USB, tras sus comprobaciones de seguridad. Los límites compilados en el Node nunca se cambian desde aquí y ningún GPIO se puede controlar a distancia.",
+  "o_pump_off_note": "Sensores, contactos, luces y el interruptor de la bomba van a través del Hub a un Node con firmware más nuevo; el rango propio de la bomba, la inversión de contactos y la red siguen por USB. Enviar apaga la bomba hasta volver a enviar sus ajustes. Los límites compilados en el Node nunca se cambian desde aquí y ningún GPIO se puede accionar a distancia.",
   "o_pending": "Cambios pendientes",
   "o_no_pending": "Nada pendiente: el Node tiene lo deseado.",
   "o_checks": "Comprobaciones antes de enviar",
