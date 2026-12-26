@@ -46,6 +46,8 @@ pub struct Environment {
     pub lights: crate::model::light::LightModel,
     /// The rain gauge and the rain on it.
     pub rain: crate::model::rain::RainModel,
+    /// A load-cell scale on a NAU7802 (reservoir by default).
+    pub scale: crate::model::scale::ScaleModel,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -82,9 +84,16 @@ impl Environment {
                 cli.rain_mm_per_hour,
                 cli.rain_catch_ml_per_mm,
             ),
+            scale: crate::model::scale::ScaleModel::new(crate::model::scale::ScaleParams::default()),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }
+    }
+
+    /// Mass of the pot as the plant scale carries it.
+    #[must_use]
+    pub fn pot_g(&self) -> f64 {
+        self.weight.params().dry_weight_g + self.weight.water_g()
     }
 
     /// Advances every model by elapsed virtual time.
@@ -94,6 +103,7 @@ impl Environment {
         self.ec.step(dt_ms);
         self.lights.step(dt_ms);
         self.rain.step(dt_ms);
+        self.scale.step(dt_ms);
         // Rain that reaches the pot wets it like water, never the reservoir.
         let ml = self.rain.take_pot_ml();
         if ml > 0.0 {
@@ -126,6 +136,7 @@ impl Environment {
         let delivered_ml = self.tank.draw(requested_ml);
         let split = self.soil.deliver(delivered_ml);
         self.weight.deliver(split.retained_ml);
+        self.scale.deliver(delivered_ml);
         Delivered {
             delivered_ml,
             retained_ml: split.retained_ml,

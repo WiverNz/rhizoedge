@@ -4,7 +4,8 @@ use super::{
     ApiState, activity, annotations, audit, bindings, cameras, catalog, components, custom,
     firmware, grow_lights, hardware, health, intents, lights, measurement_policies,
     moisture_reference, names, node_config, nodes, offline_policy, overview, photos, plants,
-    presets, profiles, rain, recommendation, series, setup, storage, sync, watering, wiring,
+    presets, profiles, rain, recommendation, scales, series, setup, storage, sync, watering,
+    wiring,
 };
 use axum::{
     Router,
@@ -250,6 +251,43 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
         .route(
             "/api/v1/nodes/{id}/components/{component_id}/calibration/accept",
             post(setup::accept).options(annotations::preflight),
+        )
+        .route("/api/v1/scales", get(scales::list))
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}",
+            get(scales::get)
+                .put(scales::put)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/zero",
+            post(scales::zero).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/reference",
+            post(scales::reference).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/accept",
+            post(scales::accept).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/calibration",
+            axum::routing::delete(scales::discard).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/verify",
+            post(scales::verify).options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/tare",
+            post(scales::tare)
+                .delete(scales::untare)
+                .options(annotations::preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/{analysis}",
+            get(scales::analysis),
         )
         .route(
             "/api/v1/nodes/{id}/components/{component_id}/replaced",

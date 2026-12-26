@@ -638,7 +638,10 @@ mod tests {
         .await
         .unwrap();
         assert!(again.0.is_empty());
-        // The probe is removed in the Hub: its entity is removed in Home Assistant.
+        // The Hub restarts (no state in memory), then the probe is removed in
+        // the Hub: its entity is removed in Home Assistant all the same,
+        // because the published set is kept in ha_entities.
+        let mut last = HashMap::new();
         sqlx::query(
             "UPDATE nodes SET status_json=json_remove(status_json,'$.capabilities.sensors[0]')",
         )

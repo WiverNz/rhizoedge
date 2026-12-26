@@ -861,12 +861,13 @@ CREATE TABLE component_calibrations (
     calibration_id TEXT PRIMARY KEY,
     node_id TEXT NOT NULL,
     component_id TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('pump_rate', 'soil_reference')),
+    kind TEXT NOT NULL CHECK (kind IN ('pump_rate', 'soil_reference', 'scale_factor')),
     model TEXT,
     unit INTEGER NOT NULL DEFAULT 1,
     source TEXT NOT NULL CHECK (source IN ('real', 'simulated')),
     state TEXT NOT NULL CHECK (state IN ('draft', 'accepted', 'discarded')),
-    samples_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(samples_json) = 'array'),
+    -- A run series (array), or the zero and reference steps of a scale (object).
+    samples_json TEXT NOT NULL DEFAULT '[]' CHECK (json_type(samples_json) IN ('array', 'object')),
     result_json TEXT CHECK (result_json IS NULL OR json_type(result_json) = 'object'),
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
@@ -1055,3 +1056,27 @@ CREATE TABLE observer_rejects (
 -- Home Assistant discovery entities this Hub published, so that one no longer
 -- backed by hardware is removed again, also after a restart.
 CREATE TABLE ha_entities (unique_id TEXT PRIMARY KEY, topic TEXT NOT NULL, config TEXT NOT NULL);
+
+-- M16 scales (ADR-020, PRD 160). A NAU7802 Node reports raw counts; grams,
+-- tare and calibration are the Hub's, bound to the physical unit. Role and
+-- the reservoir or plant settings of one scale.
+CREATE TABLE scale_settings (
+    node_id TEXT NOT NULL, component_id TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'generic' CHECK (role IN ('reservoir','plant','calibration','dose','generic')),
+    plant_id TEXT, container_g REAL, capacity_g REAL,
+    density REAL NOT NULL DEFAULT 1.0 CHECK (density > 0.5 AND density < 2.0),
+    low_water_g REAL, stability_g REAL NOT NULL DEFAULT 2.0 CHECK (stability_g > 0),
+    tare_g REAL, tare_unit INTEGER, tared_at INTEGER,
+    last_stable_g REAL, last_stable_at INTEGER,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (node_id, component_id)
+);
+-- What a scale says about one dose: diagnostic, never a control input.
+CREATE TABLE dose_checks (
+    command_id TEXT NOT NULL, node_id TEXT NOT NULL, component_id TEXT NOT NULL,
+    role TEXT NOT NULL, outcome TEXT NOT NULL CHECK (outcome IN ('confirmed','not_detected','inconclusive','unavailable')),
+    requested_ml REAL, estimated_ml REAL, measured_g REAL, measured_ml REAL, min_detectable_g REAL,
+    mismatch INTEGER NOT NULL DEFAULT 0, reason TEXT, checked_at INTEGER NOT NULL,
+    PRIMARY KEY (command_id, component_id)
+);
+CREATE INDEX idx_dose_checks_node ON dose_checks(node_id, checked_at);

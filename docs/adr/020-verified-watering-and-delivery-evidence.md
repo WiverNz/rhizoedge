@@ -2,6 +2,17 @@
 
 ## Status
 
+**Amendment 2026-12-26 (software prototype, not hardware verified).** The
+reservoir-scale witness uses a NAU7802 load-cell ADC on the existing I2C bus
+(fixed 0x2A, one per bus). The Node reports raw counts (`scale_raw`,
+`scale_spread`); calibration and tare live in the Hub, bound to the
+component's physical unit, so a replaced load cell or ADC has no calibration
+until calibrated again. The dose check is diagnostic: outcomes confirmed,
+not_detected, inconclusive and unavailable, never a control input, retry or
+budget credit; a falling reservoir is reported as water leaving it, not as
+delivery to the plant. The Node-side execution state machine (§7, M16-007)
+is not implemented. See the [report](../reports/M16-scales.md).
+
 **Proposed** - 2026-09-01. Entities, evidence model, and enforcement in **M16**
 ([PRD 160](../prd/160-verified-watering.md)), which depends on **M11** - real
 pump hardware - and not on M12, M13, M14, or M15.

@@ -14,6 +14,7 @@ pub mod battery;
 pub mod ec;
 pub mod light;
 pub mod rain;
+pub mod scale;
 pub mod soil;
 pub mod tank;
 pub mod weight;

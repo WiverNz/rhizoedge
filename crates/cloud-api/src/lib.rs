@@ -37,7 +37,25 @@ pub struct CloudMetrics {
     duration: Histogram,
 }
 impl CloudMetrics {
+    /// The process's metrics. The registry is process-wide, so the catalogue
+    /// is registered once and every later call shares the same handles, as
+    /// the Hub's `Metrics::new` does. A second registration would fail with
+    /// AlreadyReg, which made two Cloud states in one process (tests)
+    /// impossible; production starts one and is unchanged.
     pub fn new() -> Result<Self, prometheus::Error> {
+        static SHARED: std::sync::Mutex<Option<CloudMetrics>> = std::sync::Mutex::new(None);
+        let mut shared = SHARED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(metrics) = shared.as_ref() {
+            return Ok(metrics.clone());
+        }
+        let metrics = Self::register()?;
+        *shared = Some(metrics.clone());
+        Ok(metrics)
+    }
+
+    fn register() -> Result<Self, prometheus::Error> {
         let ingested = IntCounterVec::new(
             Opts::new("cloud_events_ingested_total", "Cloud ingestion outcomes"),
             &["outcome"],
@@ -875,6 +893,7 @@ pub const ROUTES: &[(&str, &str)] = &[
 
 #[cfg(test)]
 mod tests {
+    static PG: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     use super::*;
     #[test]
     fn no_cloud_command_config_or_poll_route() {
@@ -1001,6 +1020,8 @@ mod tests {
             );
             return;
         };
+        // One database for every PostgreSQL test, and some clear whole tables.
+        let _serial = PG.lock().await;
         let pool = connect(&url).await.unwrap();
         sqlx::query("DELETE FROM plant_photos WHERE hub_id='photo-hub'")
             .execute(&pool)
@@ -1140,6 +1161,8 @@ mod tests {
                 return;
             }
         };
+        // One database for every PostgreSQL test, and some clear whole tables.
+        let _serial = PG.lock().await;
         let pool = connect(&url).await.unwrap();
         for table in [
             "plant_photos",
@@ -1296,6 +1319,8 @@ mod tests {
             );
             return;
         };
+        // One database for every PostgreSQL test, and some clear whole tables.
+        let _serial = PG.lock().await;
         let pool = connect(&url).await.unwrap();
         for table in ["synced_events", "hub_instances"] {
             sqlx::query(sqlx::AssertSqlSafe(format!(

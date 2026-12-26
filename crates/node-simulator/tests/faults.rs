@@ -325,6 +325,50 @@ fn rain_gauge_counts_tips_and_its_faults_are_visible() {
     assert!(!node.pump_running(), "rain moved water");
 }
 
+/// The NAU7802 scale: raw counts that follow the load, a fault when it does
+/// not answer, a rail reading for an overload, a wide spread when it rings.
+#[test]
+fn scale_reports_raw_counts_and_its_faults_are_visible() {
+    use rhizo_mqtt_contract::payload::Quality;
+    let mut node = ready(&["--sensors", "soil,scale", "--no-noise"]);
+    let raw = |b: &TelemetryBatch| value(b, "scale_raw", "scale");
+    let start = raw(&one_batch(&mut node)).unwrap();
+    node.environment_mut().scale.add_g(500.0);
+    for _ in 0..3 {
+        node.tick(10_000);
+    }
+    let heavier = raw(&one_batch(&mut node)).unwrap();
+    let per_gram = node.environment_mut().scale.params().counts_per_gram;
+    assert!(
+        ((heavier - start) / per_gram - 500.0).abs() < 1.0,
+        "{start} {heavier}"
+    );
+
+    node.enable_fault(Fault::ScaleUnplugged);
+    let b = one_batch(&mut node);
+    let scale: Vec<_> = b
+        .samples
+        .iter()
+        .filter(|s| s.point.as_str() == "scale")
+        .collect();
+    assert_eq!(scale.len(), 2);
+    assert!(
+        scale
+            .iter()
+            .all(|s| s.value.is_none() && s.quality == Quality::Fault)
+    );
+    node.disable_fault("scale-unplugged");
+
+    node.enable_fault(Fault::ScaleOverload);
+    assert_eq!(raw(&one_batch(&mut node)), Some(8_388_607.0));
+    node.disable_fault("scale-overload");
+
+    node.enable_fault(Fault::ScaleUnstable);
+    assert!(value(&one_batch(&mut node), "scale_spread", "scale").unwrap() > 1_000.0);
+    node.disable_fault("scale-unstable");
+    assert!(!node.pump_running(), "a scale moved water");
+}
+
 // ------------------------------------------------------------ sensor faults
 
 #[test]
@@ -847,6 +891,9 @@ fn every_fault_in_the_catalogue_has_a_test_here() {
         "stale-light-sensor",
         "rain-gauge-unplugged",
         "stale-rain",
+        "scale-unplugged",
+        "scale-overload",
+        "scale-unstable",
         "camera-fault",
         "upload-interrupted",
         "camera-storage-full",

@@ -251,7 +251,8 @@ def check(start, env, work, postgres, broker):
     wait(lambda: active("safety.leak"))
     start([ROOT / "target/debug/cloud-api.exe"], config)
     wait(lambda: len([i for i in cloud("journal")["items"] if i["payload"]["kind"] == "hub.started"]) >= 2)
-    assert "bench." not in json.dumps(cloud("journal"))
+    synced = cloud("journal")["items"]
+    assert not [i for i in synced if "bench." in json.dumps(i)], [i for i in synced if "bench." in json.dumps(i)][:3]
     print("restart and Cloud catch-up", flush=True)
     # Paged reads across equal timestamps, including correlation and simulation.
     first = request(API + "journal?limit=2")

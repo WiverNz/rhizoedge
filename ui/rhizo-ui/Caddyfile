@@ -113,6 +113,18 @@
 		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
 		path_regexp ^/api/v1/(grow-lights/[A-Za-z0-9_.-]+(/calibration)?|plants/[A-Za-z0-9_.-]+/(lighting|rain|vision-report)|energy/tariff|cameras(/[A-Za-z0-9_.-]+(/(capture|check))?)?|photo-settings)$
 	}
+	# Scales (M16): mass, the calibration steps, tare and role settings, the
+	# reservoir and plant views. Observation only: no route here drives anything.
+	@scale_read {
+		method GET
+		path_regexp ^/api/v1/(scales|nodes/[a-z0-9-]+/scales/[A-Za-z0-9_.-]+(/(reservoir|plant))?)$
+	}
+	@scale_write {
+		method POST PUT DELETE
+		host 127.0.0.1 localhost
+		expression `{http.request.header.Origin} == "http://" + {http.request.hostport}`
+		path_regexp ^/api/v1/nodes/[a-z0-9-]+/scales/[A-Za-z0-9_.-]+(/(zero|reference|accept|calibration|verify|tare))?$
+	}
 	# Node firmware (M13-025, M13-027): the registry, an update, rollback and
 	# diagnostics of one Node. The Hub checks every signature again, and each Node
 	# checks them itself.
@@ -152,11 +164,13 @@
 		import hub @plant_forget
 		import hub @owner_write
 		import hub @lighting_write
+		import hub @scale_write
 		import hub @firmware_write
 		respond @write 405
 		import hub @read
 		import hub @owner_read
 		import hub @lighting_read
+		import hub @scale_read
 		import hub @firmware_read
 		respond /api/* 404
 		# The page names its files by content. Ask for the page every time, or a

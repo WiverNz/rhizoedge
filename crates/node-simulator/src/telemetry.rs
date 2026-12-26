@@ -282,6 +282,19 @@ fn read(
         // was negotiated, never measured, and an input to no decision.
         MeasurementKind::PdVoltage => MeasurementValue::Scalar(15.0),
         MeasurementKind::PdCurrent => MeasurementValue::Scalar(3.0),
+        // Raw counts and the spread of one burst, as the NAU7802 firmware
+        // reports them: grams are the Hub's, after calibration.
+        MeasurementKind::ScaleRaw | MeasurementKind::ScaleSpread => {
+            let (tank, pot) = (environment.tank.remaining_ml(), environment.pot_g());
+            let (raw, spread) = environment
+                .scale
+                .sample(tank, pot, &mut environment.rng, noise);
+            MeasurementValue::Scalar(if *kind == MeasurementKind::ScaleRaw {
+                raw
+            } else {
+                spread
+            })
+        }
         // The part a later firmware might have.
         MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh

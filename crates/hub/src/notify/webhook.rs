@@ -128,7 +128,32 @@ pub(super) async fn send(
     id: i64,
     body: &[u8],
     now: i64,
+    timeout: Duration,
 ) -> Outcome {
+    send_via(c, secret, id, body, now, timeout, |host, port| async move {
+        tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .map(Iterator::collect)
+    })
+    .await
+}
+
+/// As [`send`], with the resolver given: tests stand in for a resolver that
+/// hangs or answers with an address the scope forbids.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn send_via<F, Fut>(
+    c: &Config,
+    secret: Option<&str>,
+    id: i64,
+    body: &[u8],
+    now: i64,
+    timeout: Duration,
+    lookup: F,
+) -> Outcome
+where
+    F: FnOnce(String, u16) -> Fut,
+    Fut: std::future::Future<Output = std::io::Result<Vec<SocketAddr>>>,
+{
     let Some(url) = target(&c.url, &c.scope) else {
         return Outcome::Failed;
     };
@@ -141,21 +166,19 @@ pub(super) async fn send(
     let port = url.port_or_known_default().unwrap_or(443);
     let addrs: Vec<SocketAddr> = match host.parse::<IpAddr>() {
         Ok(ip) => vec![SocketAddr::new(ip, port)],
-        Err(_) => match tokio::time::timeout(
-            Duration::from_secs(5),
-            tokio::net::lookup_host((host.as_str(), port)),
-        )
-        .await
-        {
-            Ok(Ok(found)) => found.collect(),
-            _ => return Outcome::Retry(0),
-        },
+        // A resolver that hangs is cut off; one that fails is retried later.
+        Err(_) => {
+            match tokio::time::timeout(Duration::from_secs(5), lookup(host.clone(), port)).await {
+                Ok(Ok(found)) => found,
+                _ => return Outcome::Retry(0),
+            }
+        }
     };
     if addrs.is_empty() || !addrs.iter().all(|a| permitted(&c.scope, a.ip())) {
         // A refused destination is a configuration problem, not a transient one.
         return Outcome::Failed;
     }
-    deliver(c, secret, &url, &host, &addrs, id, body, now).await
+    deliver(c, secret, &url, &host, &addrs, id, body, now, timeout).await
 }
 
 /// The request itself, to addresses already checked.
@@ -169,10 +192,11 @@ pub(super) async fn deliver(
     id: i64,
     body: &[u8],
     now: i64,
+    timeout: Duration,
 ) -> Outcome {
     let Ok(client) = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(8))
+        .timeout(timeout)
         .connect_timeout(Duration::from_secs(5))
         .https_only(c.scope == "external")
         .no_proxy()
@@ -228,6 +252,115 @@ pub(super) async fn deliver(
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+    const T: Duration = Duration::from_secs(10);
+
+    /// A resolver that never answers, one that fails, and one whose answer
+    /// mixes a permitted and a forbidden address (a rebinding attempt).
+    #[tokio::test]
+    async fn resolution_hangs_fails_or_rebinds() {
+        let c = Config {
+            enabled: true,
+            url: "http://hooks.test:1880/rhizo".into(),
+            ..Config::default()
+        };
+        let started = std::time::Instant::now();
+        let hung = send_via(&c, None, 1, b"{}", 0, T, |_, _| std::future::pending()).await;
+        assert!(matches!(hung, Outcome::Retry(_)));
+        assert!(
+            started.elapsed() < Duration::from_secs(7),
+            "cut off at five seconds"
+        );
+        let failed = send_via(&c, None, 1, b"{}", 0, T, |_, _| async {
+            Err(std::io::ErrorKind::NotFound.into())
+        })
+        .await;
+        assert!(matches!(failed, Outcome::Retry(_)));
+        let mixed = send_via(&c, None, 1, b"{}", 0, T, |_, port| async move {
+            Ok(vec![
+                SocketAddr::from(([192, 168, 1, 5], port)),
+                SocketAddr::from(([127, 0, 0, 1], port)),
+            ])
+        })
+        .await;
+        assert!(
+            matches!(mixed, Outcome::Failed),
+            "one forbidden address refuses the whole answer"
+        );
+        let metadata = send_via(&c, None, 1, b"{}", 0, T, |_, port| async move {
+            Ok(vec![SocketAddr::from(([169, 254, 169, 254], port))])
+        })
+        .await;
+        assert!(matches!(metadata, Outcome::Failed));
+    }
+
+    /// A slow receiver is cut off at the request timeout; the bearer secret
+    /// is only in its header, never in the body.
+    #[tokio::test]
+    async fn slow_receiver_and_secret_placement() {
+        use axum::{Router, body::Bytes, http::HeaderMap, routing::post};
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<(HeaderMap, Bytes)>(4);
+        let app = Router::new()
+            .route(
+                "/slow",
+                post(|| async {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    "late"
+                }),
+            )
+            .route(
+                "/ok",
+                post(move |h: HeaderMap, b: Bytes| {
+                    let tx = tx.clone();
+                    async move {
+                        tx.send((h, b)).await.unwrap();
+                        "ok"
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let c = Config {
+            enabled: true,
+            url: String::new(),
+            auth: "bearer".into(),
+            ..Config::default()
+        };
+        let url = |p: &str| {
+            reqwest::Url::parse(&format!("http://hooks.test:{}{p}", addr.port())).unwrap()
+        };
+        let started = std::time::Instant::now();
+        let slow = deliver(
+            &c,
+            Some("b3arer-secret-value"),
+            &url("/slow"),
+            "hooks.test",
+            &[addr],
+            1,
+            b"{}",
+            0,
+            Duration::from_millis(300),
+        )
+        .await;
+        assert!(matches!(slow, Outcome::Retry(_)));
+        assert!(started.elapsed() < Duration::from_secs(3));
+        let ok = deliver(
+            &c,
+            Some("b3arer-secret-value"),
+            &url("/ok"),
+            "hooks.test",
+            &[addr],
+            1,
+            br#"{"kind":"x"}"#,
+            0,
+            T,
+        )
+        .await;
+        assert!(matches!(ok, Outcome::Sent));
+        let (h, body) = rx.recv().await.unwrap();
+        assert_eq!(h["authorization"], "Bearer b3arer-secret-value");
+        assert!(!String::from_utf8_lossy(&body).contains("b3arer"));
+    }
 
     #[test]
     fn rfc4231_case_2() {
@@ -323,6 +456,7 @@ mod tests {
             7,
             body,
             1_700_000_000_000,
+            T,
         )
         .await;
         assert!(matches!(outcome, Outcome::Sent));
@@ -344,7 +478,8 @@ mod tests {
                 &[addr],
                 1,
                 body,
-                0
+                0,
+                T
             )
             .await,
             Outcome::Retry(_)
@@ -358,7 +493,8 @@ mod tests {
                 &[addr],
                 1,
                 body,
-                0
+                0,
+                T
             )
             .await,
             Outcome::Failed
@@ -373,14 +509,15 @@ mod tests {
                 &[addr],
                 1,
                 body,
-                0
+                0,
+                T
             )
             .await,
             Outcome::Failed
         ));
         // HMAC configured without its secret: nothing is sent unsigned.
         assert!(matches!(
-            deliver(&c, None, &at("/ok"), "hooks.test", &[addr], 1, body, 0).await,
+            deliver(&c, None, &at("/ok"), "hooks.test", &[addr], 1, body, 0, T).await,
             Outcome::Failed
         ));
         // The scope check refuses this loopback server before any request.
@@ -389,7 +526,7 @@ mod tests {
             ..c.clone()
         };
         assert!(matches!(
-            send(&direct, Some("k"), 1, body, 0).await,
+            send(&direct, Some("k"), 1, body, 0, T).await,
             Outcome::Failed
         ));
         assert!(rx.try_recv().is_err());

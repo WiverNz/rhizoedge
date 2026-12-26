@@ -74,6 +74,7 @@ impl SensorSpec {
                 ComponentHardware::unverifiable("contact")
             }
             SensorGroup::Future => ComponentHardware::new("scd41", "i2c", answering),
+            SensorGroup::Scale => ComponentHardware::new("nau7802", "i2c", answering),
             SensorGroup::Weight | SensorGroup::Battery => ComponentHardware::unverifiable("analog"),
         }
     }
@@ -102,6 +103,11 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
                 MeasurementKind::RainTips,
                 MeasurementKind::RainGaugeUptime,
             ],
+        ),
+        SensorGroup::Scale => (
+            "scale-0",
+            "scale",
+            vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
         ),
         _ => return None,
     };
@@ -208,7 +214,11 @@ pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
             kinds: vec![MeasurementKind::TankLevel],
             calibrated: None,
         }),
-        SensorGroup::Air | SensorGroup::Lux | SensorGroup::Par | SensorGroup::Rain => {
+        SensorGroup::Air
+        | SensorGroup::Lux
+        | SensorGroup::Par
+        | SensorGroup::Rain
+        | SensorGroup::Scale => {
             sensors.extend(monitoring_spec(group));
         }
         SensorGroup::TankHigh => sensors.push(SensorSpec {

@@ -2,6 +2,12 @@
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-004
 
+Software prototype 2026-12-26, not hardware verified: the NAU7802 scale with
+raw-count telemetry, Hub-side grams, tare and reservoir view, and the
+diagnostic dose check ([report](../../reports/M16-scales.md)). The
+`DeliveryWitness` trait on the Node and `reservoir_weight` samples are not
+implemented: the Hub reads `scale_raw` and converts.
+
 ## Context
 
 [ADR-020](../../adr/020-verified-watering-and-delivery-evidence.md) §4 chose a

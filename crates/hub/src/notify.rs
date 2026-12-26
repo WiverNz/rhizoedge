@@ -10,7 +10,10 @@ mod api;
 mod delivery;
 mod evidence;
 pub mod homeassistant;
+#[cfg(test)]
+mod isolation;
 mod routes;
+mod scales;
 mod smtp;
 mod webhook;
 pub(crate) use api::routes;
@@ -123,9 +126,23 @@ enum Rule {
     Supply,
     #[serde(rename = "observer.unprocessed")]
     Unprocessed,
+    #[serde(rename = "scale.unavailable")]
+    ScaleUnavailable,
+    #[serde(rename = "scale.overload")]
+    ScaleOverload,
+    #[serde(rename = "scale.unstable")]
+    ScaleUnstable,
+    #[serde(rename = "reservoir.low")]
+    ReservoirLow,
+    #[serde(rename = "reservoir.unusual_loss")]
+    ReservoirLoss,
+    #[serde(rename = "watering.not_delivered")]
+    NotDelivered,
+    #[serde(rename = "dose.mismatch")]
+    DoseMismatch,
 }
 
-const RULES: [Rule; 28] = [
+const RULES: [Rule; 35] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -154,6 +171,13 @@ const RULES: [Rule; 28] = [
     Rule::Timer,
     Rule::Supply,
     Rule::Unprocessed,
+    Rule::ScaleUnavailable,
+    Rule::ScaleOverload,
+    Rule::ScaleUnstable,
+    Rule::ReservoirLow,
+    Rule::ReservoirLoss,
+    Rule::NotDelivered,
+    Rule::DoseMismatch,
 ];
 
 #[derive(Default, Serialize)]
@@ -412,11 +436,12 @@ async fn samples(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
     Ok(())
 }
 
-async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
+pub(crate) async fn pass(pool: &SqlitePool, now: i64, connected: bool) -> Result<()> {
     let s = Settings::load(pool).await?;
     evidence::changes(pool, &s, now).await?;
     samples(pool, &s, now).await?;
     evidence::diagnostics(pool, &s, now).await?;
+    scales::pass(pool, &s, now).await?;
     observe(
         pool,
         &s,
@@ -664,6 +689,25 @@ pub enum Fact<'a> {
     DeliveryFailed(i64),
     /// A completed Bench Wiring comparison, keyed by its saved measurement ID.
     Bench(&'a Comparison<'a>),
+    /// Something the Hub did to or learnt about one Component (a scale
+    /// calibrated, tared or checked; a reservoir refilled; a dose checked).
+    /// `key` makes a repeat of the same fact idempotent.
+    Component {
+        /// Stable event type, for example `scale.tared`.
+        kind: &'a str,
+        /// The Node.
+        node: &'a str,
+        /// The Component.
+        component: &'a str,
+        /// info or warning.
+        severity: &'a str,
+        /// Correlation, for example the command of a checked dose.
+        correlation: Option<&'a str>,
+        /// Typed parameters; never raw readings or notes.
+        data: Value,
+        /// Idempotency key.
+        key: String,
+    },
 }
 
 /// A saved comparison from a revision-bound walkthrough. No raw frames or notes.
@@ -696,6 +740,7 @@ pub struct Comparison<'a> {
 pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
     let mut node = None;
     let mut correlation = None;
+    let mut component: Option<&str> = None;
     let mut source = "hub";
     let mut severity = "info";
     let (id, kind, data) = match fact {
@@ -722,6 +767,21 @@ pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
                 json!({}),
             )
         }
+        Fact::Component {
+            kind,
+            node: n,
+            component: c,
+            severity: sev,
+            correlation: corr,
+            data,
+            key,
+        } => {
+            severity = sev;
+            node = Some(n);
+            correlation = corr;
+            component = Some(c);
+            (key, kind.to_owned(), data)
+        }
         Fact::Bench(m) => {
             source = "bench";
             correlation = Some(m.walkthrough);
@@ -735,8 +795,8 @@ pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
             )
         }
     };
-    sqlx::query("INSERT INTO observer_events SELECT ?,?,?,?,?,?, ?,NULL,NULL,?,?,coalesce((SELECT simulated FROM observer_nodes WHERE node_id=?),0) ON CONFLICT(id) DO NOTHING")
- .bind(id).bind(kind).bind(severity).bind(at).bind(at).bind(source).bind(node).bind(correlation).bind(data.to_string()).bind(node).execute(pool).await?;
+    sqlx::query("INSERT INTO observer_events SELECT ?,?,?,?,?,?, ?,NULL,?,?,?,coalesce((SELECT simulated FROM observer_nodes WHERE node_id=?),0) ON CONFLICT(id) DO NOTHING")
+ .bind(id).bind(kind).bind(severity).bind(at).bind(at).bind(source).bind(node).bind(component).bind(correlation).bind(data.to_string()).bind(node).execute(pool).await?;
     Ok(())
 }
 
@@ -1091,5 +1151,95 @@ mod tests {
             .unwrap(),
         );
         assert!(!routes::valid(&s));
+    }
+
+    #[tokio::test]
+    async fn no_secret_leaves_its_file() {
+        let a = TestApi::start().await;
+        a.with_node().await;
+        let pool = a.db.pool();
+        rhizo_storage::repo::outbox::configure(&a.db, true, 10000)
+            .await
+            .unwrap();
+        let token = "4242:AAH-secret-token-value-123456789";
+        let password = "smtp-secret-password-xyz";
+        let hook = "webhook-secret-value-0123456789";
+        let settings = json!({
+            "telegram": true, "recipients": ["42"], "delay_s": 0,
+            "email": {"enabled": true, "host": "smtp.example.test", "port": 587, "security": "starttls", "username": "hub", "from": "hub@example.test", "to": ["owner@example.test"]},
+            "webhook": {"enabled": true, "url": "http://192.168.1.5:1880/rhizo", "scope": "local", "auth": "hmac"}
+        });
+        let (code, _) = a.json("POST", "/api/v1/notifications/settings", json!({"settings": settings, "token": token, "smtp_password": password, "webhook_secret": hook})).await;
+        assert_eq!(code, 200);
+        assert_eq!(delivery::secret(delivery::SMTP).as_deref(), Some(password));
+        let s = Settings::load(pool).await.unwrap();
+        observe(
+            pool,
+            &s,
+            Rule::Leak,
+            Object {
+                node: Some("node-01".into()),
+                component: Some("leak-0".into()),
+                ..Object::default()
+            },
+            true,
+            true,
+            base().timestamp_millis(),
+        )
+        .await
+        .unwrap();
+        record(pool, Fact::DeliveryFailed(1), 1).await.unwrap();
+        evidence::export(pool).await.unwrap();
+        let row = sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel='webhook'").fetch_one(pool).await.unwrap();
+        let mut seen = vec![
+            a.get("/api/v1/notifications/settings").await.1.to_string(),
+            a.get("/api/v1/journal?limit=500").await.1.to_string(),
+            a.get("/api/v1/notifications/deliveries")
+                .await
+                .1
+                .to_string(),
+            a.get("/api/v1/notifications").await.1.to_string(),
+            a.get("/api/v1/alerts").await.1.to_string(),
+            delivery::payload("test-hub", &s, &row, 0).to_string(),
+            delivery::message(&s, &row).1,
+        ];
+        let csv = a
+            .raw(
+                axum::http::Request::get("/api/v1/journal?format=csv&limit=500")
+                    .body(axum::body::Body::empty())
+                    .unwrap(),
+            )
+            .await;
+        seen.push(
+            String::from_utf8_lossy(
+                &axum::body::to_bytes(csv.into_body(), 1 << 20)
+                    .await
+                    .unwrap(),
+            )
+            .into_owned(),
+        );
+        for sql in [
+            "SELECT coalesce(group_concat(coalesce(body,'')),'') FROM audit_log",
+            "SELECT coalesce(group_concat(payload_json),'') FROM pending_cloud_events",
+            "SELECT coalesce(group_concat(data),'') FROM observer_events",
+            "SELECT coalesce(group_concat(object||recipient),'') FROM notifications",
+            "SELECT settings FROM notification_settings",
+        ] {
+            seen.push(
+                sqlx::query_scalar::<_, String>(sql)
+                    .fetch_one(pool)
+                    .await
+                    .unwrap(),
+            );
+        }
+        for text in &seen {
+            for secret in [token, "AAH-secret", password, hook] {
+                assert!(
+                    !text.contains(secret),
+                    "a secret leaked into: {}",
+                    &text[..text.len().min(200)]
+                );
+            }
+        }
     }
 }

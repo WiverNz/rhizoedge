@@ -56,11 +56,13 @@ pub enum SensorGroup {
     Soil2,
     /// SEN0575 tipping-bucket rain gauge.
     Rain,
+    /// NAU7802 load-cell scale.
+    Scale,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
@@ -74,6 +76,7 @@ impl SensorGroup {
         Self::Future,
         Self::Soil2,
         Self::Rain,
+        Self::Scale,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -93,6 +96,7 @@ impl SensorGroup {
             Self::Future => "future",
             Self::Soil2 => "soil2",
             Self::Rain => "rain",
+            Self::Scale => "scale",
         }
     }
 }
@@ -382,6 +386,12 @@ pub enum Fault {
     RainGaugeUnplugged,
     /// Omit the rain gauge's samples while every other stream keeps reporting.
     StaleRain,
+    /// The scale's ADC does not answer: its samples are faults.
+    ScaleUnplugged,
+    /// The scale's converter sits at its rail: an overload.
+    ScaleOverload,
+    /// The scale never settles.
+    ScaleUnstable,
     /// The camera does not answer: every capture fails.
     CameraFault,
     /// Uploads send half the body and close the connection.
@@ -435,6 +445,9 @@ impl Fault {
             Self::StaleLightSensor => "stale-light-sensor",
             Self::RainGaugeUnplugged => "rain-gauge-unplugged",
             Self::StaleRain => "stale-rain",
+            Self::ScaleUnplugged => "scale-unplugged",
+            Self::ScaleOverload => "scale-overload",
+            Self::ScaleUnstable => "scale-unstable",
             Self::CameraFault => "camera-fault",
             Self::UploadInterrupted => "upload-interrupted",
             Self::CameraStorageFull => "camera-storage-full",
@@ -447,7 +460,7 @@ impl Fault {
     }
 
     /// Every fault specification in the catalogue, for help text and tests.
-    pub const NAMES: [&'static str; 36] = [
+    pub const NAMES: [&'static str; 39] = [
         "disconnect:<sec>",
         "duplicate:<rate>",
         "reorder:<rate>",
@@ -476,6 +489,9 @@ impl Fault {
         "stale-light-sensor",
         "rain-gauge-unplugged",
         "stale-rain",
+        "scale-unplugged",
+        "scale-overload",
+        "scale-unstable",
         "camera-fault",
         "upload-interrupted",
         "camera-storage-full",
@@ -574,6 +590,9 @@ impl FromStr for Fault {
             "stale-light-sensor" => Ok(Self::StaleLightSensor),
             "rain-gauge-unplugged" => Ok(Self::RainGaugeUnplugged),
             "stale-rain" => Ok(Self::StaleRain),
+            "scale-unplugged" => Ok(Self::ScaleUnplugged),
+            "scale-overload" => Ok(Self::ScaleOverload),
+            "scale-unstable" => Ok(Self::ScaleUnstable),
             "camera-fault" => Ok(Self::CameraFault),
             "upload-interrupted" => Ok(Self::UploadInterrupted),
             "camera-storage-full" => Ok(Self::CameraStorageFull),
@@ -1221,6 +1240,9 @@ mod tests {
             ("sleep-without-announcing", Fault::SleepWithoutAnnouncing),
             ("rain-gauge-unplugged", Fault::RainGaugeUnplugged),
             ("stale-rain", Fault::StaleRain),
+            ("scale-unplugged", Fault::ScaleUnplugged),
+            ("scale-overload", Fault::ScaleOverload),
+            ("scale-unstable", Fault::ScaleUnstable),
             ("camera-fault", Fault::CameraFault),
             ("upload-interrupted", Fault::UploadInterrupted),
             ("camera-storage-full", Fault::CameraStorageFull),

@@ -41,8 +41,8 @@ const REMOTE: [&str; 4] = ["sht45", "veml7700", "sen0641", "sh1106"];
 /// And to a Node that also lists `config.hardware` (M13-057). The pump is
 /// not here: its range is a Node limit set over USB, and only its removal
 /// travels (SAFETY-007).
-const REMOTE_HARDWARE: [&str; 8] = [
-    "sen0601", "sen0454", "ls03", "sen0368", "dfr0457", "ina260", "husb238", "sen0575",
+const REMOTE_HARDWARE: [&str; 9] = [
+    "sen0601", "sen0454", "ls03", "sen0368", "dfr0457", "ina260", "husb238", "sen0575", "nau7802",
 ];
 
 /// One Component as the owner wants it.
@@ -662,6 +662,7 @@ fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
             if add { "fitted" } else { "none" }
         )],
         "husb238" => vec![format!("provision husb238 {on}")],
+        "nau7802" => vec![format!("provision scale {on}")],
         "sen0575" => vec![if add {
             "provision rain on".into()
         } else {
@@ -908,6 +909,12 @@ fn peripherals(
     }
     if touched(&["sen0575"]) {
         out.rain = Some(find("sen0575").is_some());
+    }
+    if touched(&["nau7802"]) {
+        // Only presence: the scale's role (reservoir, plant, calibration,
+        // dose, generic) and its calibration stay in the Hub. Low power is a
+        // USB provisioning choice the Node keeps.
+        out.scale = Some(find("nau7802").is_some());
     }
     if pending
         .iter()

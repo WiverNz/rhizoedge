@@ -1,15 +1,36 @@
 use super::*;
+use std::sync::Arc;
 
 /// Provider secrets, each in its own file beside the database and never in
-/// SQLite, synchronization, events, exports or API answers.
-pub(super) const TOKEN: &str = "local/secrets/telegram";
-pub(super) const SMTP: &str = "local/secrets/smtp";
-pub(super) const WEBHOOK: &str = "local/secrets/webhook";
+/// SQLite, synchronization, events, exports or API answers. The names below
+/// are files in [`dir`].
+pub(super) const TOKEN: &str = "telegram";
+pub(super) const SMTP: &str = "smtp";
+pub(super) const WEBHOOK: &str = "webhook";
 
-pub(super) fn save(path: &str, value: &str) -> std::io::Result<()> {
+/// `local/secrets` under the Hub's working directory (its data volume on
+/// Docker). Tests use a directory of their own, never the checkout.
+pub(super) fn dir() -> &'static std::path::Path {
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        if cfg!(test) {
+            std::env::temp_dir().join(format!("rhizo-hub-test-secrets-{}", std::process::id()))
+        } else {
+            std::path::PathBuf::from("local/secrets")
+        }
+    })
+}
+
+/// Whether a secret is saved; never its value.
+pub(super) fn exists(name: &str) -> bool {
+    dir().join(name).is_file()
+}
+
+pub(super) fn save(name: &str, value: &str) -> std::io::Result<()> {
     use std::io::Write as _;
-    std::fs::create_dir_all("local/secrets")?;
-    let tmp = format!("{path}.{}", Uuid::new_v4());
+    std::fs::create_dir_all(dir())?;
+    let path = dir().join(name);
+    let tmp = dir().join(format!("{name}.{}", Uuid::new_v4()));
     let mut options = std::fs::OpenOptions::new();
     #[cfg(unix)]
     {
@@ -24,8 +45,8 @@ pub(super) fn save(path: &str, value: &str) -> std::io::Result<()> {
 }
 
 /// A saved secret. A file written by hand usually ends with a line break.
-pub(super) fn secret(path: &str) -> Option<String> {
-    let value = std::fs::read_to_string(path).ok()?;
+pub(super) fn secret(name: &str) -> Option<String> {
+    let value = std::fs::read_to_string(dir().join(name)).ok()?;
     let value = value.trim();
     (!value.is_empty()).then(|| value.to_owned())
 }
@@ -41,10 +62,30 @@ pub(super) trait Provider {
     const CHANNEL: &'static str;
     fn enabled(s: &Settings) -> bool;
     fn recipients(s: &Settings) -> Vec<String>;
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome;
+    fn send(
+        &self,
+        s: &Settings,
+        r: &sqlx::sqlite::SqliteRow,
+        now: i64,
+    ) -> impl std::future::Future<Output = Outcome> + Send;
 }
 
-pub(super) struct Telegram(pub(super) reqwest::Client);
+/// Telegram Bot API. `base` and `token` are fixed in production (the public
+/// API and the saved token file); tests point them at a local server.
+pub(super) struct Telegram {
+    pub(super) client: reqwest::Client,
+    pub(super) base: String,
+    pub(super) token: Option<String>,
+}
+impl Telegram {
+    pub(super) fn new(client: reqwest::Client) -> Self {
+        Self {
+            client,
+            base: "https://api.telegram.org".into(),
+            token: None,
+        }
+    }
+}
 impl Provider for Telegram {
     const CHANNEL: &'static str = "telegram";
     fn enabled(s: &Settings) -> bool {
@@ -54,11 +95,11 @@ impl Provider for Telegram {
         s.recipients.clone()
     }
     async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, _: i64) -> Outcome {
-        let Some(token) = secret(TOKEN) else {
+        let Some(token) = self.token.clone().or_else(|| secret(TOKEN)) else {
             return Outcome::Failed;
         };
         let text = message(s, r).1;
-        let Ok(mut response)=self.0.post(format!("https://api.telegram.org/bot{token}/sendMessage")).json(&json!({"chat_id":r.get::<&str,_>("recipient"),"text":text,"link_preview_options":{"is_disabled":true}})).send().await else{return Outcome::Retry(0)};
+        let Ok(mut response)=self.client.post(format!("{}/bot{token}/sendMessage", self.base)).json(&json!({"chat_id":r.get::<&str,_>("recipient"),"text":text,"link_preview_options":{"is_disabled":true}})).send().await else{return Outcome::Retry(0)};
         let code = response.status().as_u16();
         let mut body = Vec::new();
         loop {
@@ -72,7 +113,12 @@ impl Provider for Telegram {
     }
 }
 
-pub(super) struct Email(pub(super) Option<rustls::RootCertStore>);
+/// SMTP. `roots` replaces the platform trust store in tests only; `timeout`
+/// bounds one whole session (30 s in production).
+pub(super) struct Email {
+    pub(super) roots: Option<rustls::RootCertStore>,
+    pub(super) timeout: Duration,
+}
 impl Provider for Email {
     const CHANNEL: &'static str = "email";
     fn enabled(s: &Settings) -> bool {
@@ -89,12 +135,25 @@ impl Provider for Email {
         let (subject, text) = message(s, r);
         let to: &str = r.get("recipient");
         let content = super::smtp::message(&s.email.from, to, &subject, &text, r.get("id"), now);
-        super::smtp::send(&s.email, password.as_deref(), to, &content, self.0.clone()).await
+        super::smtp::send(
+            &s.email,
+            password.as_deref(),
+            to,
+            &content,
+            self.roots.clone(),
+            self.timeout,
+        )
+        .await
     }
 }
 
 pub(super) struct Webhook {
     pub(super) hub_id: String,
+    /// Test only: deliver to these addresses without resolution or scope
+    /// check, to stand in for a slow or hanging endpoint on loopback.
+    #[cfg(test)]
+    pub(super) pinned: Option<Vec<std::net::SocketAddr>>,
+    pub(super) timeout: Duration,
 }
 impl Provider for Webhook {
     const CHANNEL: &'static str = "webhook";
@@ -106,12 +165,29 @@ impl Provider for Webhook {
     }
     async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
         let body = payload(&self.hub_id, s, r, now).to_string();
+        #[cfg(test)]
+        if let (Some(addrs), Ok(url)) = (&self.pinned, reqwest::Url::parse(&s.webhook.url)) {
+            let host = url.host_str().unwrap_or_default().to_owned();
+            return super::webhook::deliver(
+                &s.webhook,
+                secret(WEBHOOK).as_deref(),
+                &url,
+                &host,
+                addrs,
+                r.get("id"),
+                body.as_bytes(),
+                now,
+                self.timeout,
+            )
+            .await;
+        }
         super::webhook::send(
             &s.webhook,
             secret(WEBHOOK).as_deref(),
             r.get("id"),
             body.as_bytes(),
             now,
+            self.timeout,
         )
         .await
     }
@@ -349,6 +425,48 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
             "Проверочное сообщение",
             "Mensaje de prueba",
         ],
+        "scale.unavailable" => [
+            "Scale not answering",
+            "Waage antwortet nicht",
+            "Весы не отвечают",
+            "La balanza no responde",
+        ],
+        "scale.overload" => [
+            "Scale overloaded",
+            "Waage überlastet",
+            "Весы перегружены",
+            "Balanza sobrecargada",
+        ],
+        "scale.unstable" => [
+            "Scale reading unstable",
+            "Waagenwert instabil",
+            "Показания весов нестабильны",
+            "Lectura de balanza inestable",
+        ],
+        "reservoir.low" => [
+            "Reservoir almost empty",
+            "Vorratsbehälter fast leer",
+            "Резервуар почти пуст",
+            "Depósito casi vacío",
+        ],
+        "reservoir.unusual_loss" => [
+            "Unusual loss of reservoir water",
+            "Ungewöhnlicher Wasserverlust im Behälter",
+            "Необычная потеря воды в резервуаре",
+            "Pérdida inusual de agua del depósito",
+        ],
+        "watering.not_delivered" => [
+            "Expected water not detected",
+            "Erwartetes Wasser nicht festgestellt",
+            "Ожидаемая подача воды не обнаружена",
+            "No se detectó el agua esperada",
+        ],
+        "dose.mismatch" => [
+            "Measured dose differs from the estimate",
+            "Gemessene Menge weicht von der Schätzung ab",
+            "Измеренная доза отличается от расчётной",
+            "La dosis medida difiere de la estimada",
+        ],
         _ => ["Hub"; 4],
     };
     let subject = format!("Rhizo Edge · {} · {}", words[stage], label[index]);
@@ -397,7 +515,7 @@ pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: 
     Ok(())
 }
 
-async fn worker<P: Provider>(
+pub(super) async fn worker<P: Provider>(
     db: rhizo_storage::HubDb,
     clock: std::sync::Arc<dyn rhizo_domain::Clock>,
     mut stop: tokio::sync::watch::Receiver<bool>,
@@ -429,12 +547,64 @@ pub async fn run(
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| e.to_string())?;
+    let telegram = Arc::new(Telegram::new(client));
+    let email = Arc::new(Email {
+        roots: None,
+        timeout: Duration::from_secs(30),
+    });
+    let webhook = Arc::new(Webhook {
+        hub_id,
+        #[cfg(test)]
+        pinned: None,
+        timeout: Duration::from_secs(8),
+    });
     tokio::join!(
-        worker(db.clone(), clock.clone(), stop.clone(), Telegram(client)),
-        worker(db.clone(), clock.clone(), stop.clone(), Email(None)),
-        worker(db, clock, stop, Webhook { hub_id }),
+        supervised(db.clone(), clock.clone(), stop.clone(), telegram),
+        supervised(db.clone(), clock.clone(), stop.clone(), email),
+        supervised(db, clock, stop, webhook),
     );
     Ok(())
+}
+
+/// Restart a channel's worker after a panic, after a pause, so one broken
+/// provider neither ends delivery for good nor spins. Other channels and the
+/// rest of the Hub never see it: the worker is its own task.
+pub(super) async fn supervised<P: Provider + Send + Sync + 'static>(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    stop: tokio::sync::watch::Receiver<bool>,
+    provider: Arc<P>,
+) {
+    loop {
+        let task = tokio::spawn(worker(
+            db.clone(),
+            clock.clone(),
+            stop.clone(),
+            ArcProvider(provider.clone()),
+        ));
+        match task.await {
+            Ok(()) => return,
+            Err(e) if e.is_panic() => {
+                tracing::error!(channel = P::CHANNEL, "delivery worker failed; restarting");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+            Err(_) => return,
+        }
+    }
+}
+
+struct ArcProvider<P>(Arc<P>);
+impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
+    const CHANNEL: &'static str = P::CHANNEL;
+    fn enabled(s: &Settings) -> bool {
+        P::enabled(s)
+    }
+    fn recipients(s: &Settings) -> Vec<String> {
+        P::recipients(s)
+    }
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
+        self.0.send(s, r, now).await
+    }
 }
 
 #[cfg(test)]

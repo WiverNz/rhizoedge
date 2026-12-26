@@ -214,6 +214,10 @@ pub struct StateResponse {
     pub rain_mm_per_hour: f64,
     /// The gauge's tip counter.
     pub rain_tips: u32,
+    /// What the scale is under: reservoir, plant, catch or generic.
+    pub scale_role: String,
+    /// True mass on the scale. Only a test may know it; the Hub calibrates.
+    pub scale_load_g: f64,
 }
 
 /// `POST /sim/state` - every field optional; absent fields are left alone.
@@ -234,6 +238,15 @@ pub struct SetStateRequest {
     pub fertilise_us_cm: Option<f64>,
     /// Mark the actuator faulted or healthy.
     pub actuator_faulted: Option<bool>,
+    /// Where the scale sits: `reservoir`, `plant`, `catch` or `generic`.
+    pub scale_role: Option<String>,
+    /// Put this mass on (positive) or take it off (negative) the scale: a
+    /// reference weight, a refill by hand, a pot moved.
+    pub scale_add_g: Option<f64>,
+    /// Empty the receiving container under a `catch` scale.
+    pub scale_empty_catch: Option<bool>,
+    /// Drift of the scale's zero, counts per hour.
+    pub scale_drift_per_hour: Option<f64>,
     /// Set the simulated state of charge, for a test that needs a low battery
     /// now rather than in a fortnight. Telemetry only: it changes no decision
     /// anywhere (ADR-018 section 7).
@@ -313,6 +326,26 @@ async fn set_state(
     }
     if let Some(percent) = request.tank_percent {
         node.environment_mut().tank.set_percent(percent);
+        node.environment_mut().scale.disturb();
+    }
+    if let Some(name) = request.scale_role.as_deref() {
+        match crate::model::scale::ScaleRole::parse(name) {
+            Some(role) => node.environment_mut().scale.role = role,
+            None => {
+                return ControlError::bad_request(
+                    "scale_role is reservoir, plant, catch or generic",
+                );
+            }
+        }
+    }
+    if let Some(grams) = request.scale_add_g {
+        node.environment_mut().scale.add_g(grams);
+    }
+    if request.scale_empty_catch == Some(true) {
+        node.environment_mut().scale.empty_catch();
+    }
+    if let Some(rate) = request.scale_drift_per_hour {
+        node.environment_mut().scale.drift_per_hour = rate;
     }
     if let Some(leak) = leak {
         node.environment_mut().tank.set_leak(leak);
@@ -412,6 +445,10 @@ fn snapshot(node: &Node) -> StateResponse {
         temperature_c: environment.soil.true_temperature_c(),
         pot_water_g: environment.weight.water_g(),
         tank_percent: environment.tank.true_percent(),
+        scale_role: environment.scale.role.as_str().to_owned(),
+        scale_load_g: environment
+            .scale
+            .load_g(environment.tank.remaining_ml(), environment.pot_g()),
         leak: match environment.tank.leak() {
             LeakState::Clear => "clear",
             LeakState::Detected => "detected",

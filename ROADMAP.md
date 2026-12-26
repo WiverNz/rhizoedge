@@ -40,7 +40,7 @@ features remain supported directions, not prerequisites for this prototype.
 | M13 | Multi-plant home | Scale after experience with one plant | M12 when needed | 57 | DEFERRED |
 | M14 | Field readiness | Field/cloud-scale planning only when needed | M13 when needed | 17 | DEFERRED |
 | M15 | Adaptive water model | Learn from actual usage later | M13 | 14 | DEFERRED |
-| M16 | Verified watering | Additional physical delivery witness later | M11 | 16 | DEFERRED |
+| M16 | Verified watering | Additional physical delivery witness later; scale software prototype 2026-12-26 ([report](docs/reports/M16-scales.md)), not hardware verified | M11 | 16 | DEFERRED |
 
 **338 issues**, no new milestones. On 2026-12-26 hardware setup through the Hub added M13-057 ([ADR-033](docs/adr/033-hardware-setup-through-the-hub.md)). On 2026-12-24 the pump supply switch and the USB-C PD power bench added M11-019 and M13-056 ([ADR-032](docs/adr/032-pump-supply-switch-and-usb-c-pd-power.md)). On 2026-12-23 the universal ESP32-S3 Node and the Node camera added M13-046 to M13-055 ([PRD 200](docs/prd/200-universal-esp32-s3-node-and-node-camera.md), [ADR-031](docs/adr/031-modular-universal-node-and-esp32-s3.md)); rain detection with the SEN0575 added M13-041 to M13-045 ([PRD 190](docs/prd/190-rain-and-weather-aware-watering.md), [ADR-030](docs/adr/030-rain-aware-watering.md)); grow lights, adaptive lighting and plant cameras added M13-034 to M13-040 ([PRD 170](docs/prd/170-grow-lights.md), [PRD 180](docs/prd/180-plant-camera-and-vision.md), [ADR-029](docs/adr/029-adaptive-lighting-and-plant-camera.md)). On 2026-12-22 the owner asked for Node
 management, updates and security to be planned, which added 21 issues (see

@@ -582,6 +582,7 @@ impl Node {
             (SensorGroup::Leak, p.leak),
             (SensorGroup::TankHigh, p.tank_high),
             (SensorGroup::Rain, p.rain),
+            (SensorGroup::Scale, p.scale),
             // One simulated probe per address, the first two.
             (SensorGroup::Soil, soil.map(|n| n > 0)),
             (SensorGroup::Soil2, soil.map(|n| n > 1)),
@@ -1166,6 +1167,14 @@ impl Node {
         let unplugged = self.faults.is_enabled("unplugged-soil");
         let rain_unplugged =
             self.faults.is_enabled("rain-gauge-unplugged") || self.environment.rain.unpowered;
+        let scale_unplugged = self.faults.is_enabled("scale-unplugged");
+        {
+            let faults = crate::model::scale::ScaleFaults {
+                overload: self.faults.is_enabled("scale-overload"),
+                unstable: self.faults.is_enabled("scale-unstable"),
+            };
+            self.environment_mut().scale.faults = faults;
+        }
         let wall = self.wall_now().map(|w| w.0);
         let light_faults = crate::model::light::LightFaults {
             lamp_dead: self.faults.is_enabled("lamp-dead"),
@@ -1184,6 +1193,7 @@ impl Node {
             |spec, _| {
                 if (unplugged && spec.group == SensorGroup::Soil)
                     || (rain_unplugged && spec.group == SensorGroup::Rain)
+                    || (scale_unplugged && spec.group == SensorGroup::Scale)
                 {
                     SensorHealth::Faulted
                 } else {
@@ -1801,6 +1811,9 @@ impl Node {
         if on(p.rain, SensorGroup::Rain) {
             add("rain", "sen0575", None, None, None);
         }
+        if on(p.scale, SensorGroup::Scale) {
+            add("scale", "nau7802", None, None, None);
+        }
         if on(p.sht45, SensorGroup::Air) {
             add("air", "sht45", None, None, None);
         }
@@ -1852,6 +1865,7 @@ impl Node {
             (SensorGroup::Leak, p.leak),
             (SensorGroup::TankHigh, p.tank_high),
             (SensorGroup::Rain, p.rain),
+            (SensorGroup::Scale, p.scale),
             (SensorGroup::Soil, soil.map(|n| n > 0)),
             (SensorGroup::Soil2, soil.map(|n| n > 1)),
         ] {
@@ -2323,9 +2337,11 @@ impl Node {
     fn status_skeleton(&self) -> NodeStatus {
         let unplugged = self.faults.is_enabled("unplugged-soil");
         let rain_unplugged = self.faults.is_enabled("rain-gauge-unplugged");
+        let scale_unplugged = self.faults.is_enabled("scale-unplugged");
         let gone = move |spec: &crate::capabilities::SensorSpec| {
             (unplugged && spec.group == SensorGroup::Soil)
                 || (rain_unplugged && spec.group == SensorGroup::Rain)
+                || (scale_unplugged && spec.group == SensorGroup::Scale)
         };
         let mut capabilities = self
             .capabilities
@@ -2646,6 +2662,7 @@ impl Node {
                     SensorGroup::Air => Some(0x44),
                     SensorGroup::Lux => Some(0x10),
                     SensorGroup::Rain => Some(0x1D),
+                    SensorGroup::Scale => Some(0x2A),
                     _ => None,
                 })
                 .collect();
@@ -2985,6 +3002,34 @@ mod tests {
         let restarted = connected(&args);
         assert!(ids(&restarted).contains(&"air-0".to_owned()));
         assert!(!ids(&restarted).iter().any(|i| i.starts_with("par-")));
+    }
+
+    #[test]
+    fn a_scale_switched_on_by_configuration_keeps_telemetry_going() {
+        let mut node = connected(&["--sensors", "soil", "--telemetry-interval", "10"]);
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&config_payload("node-01", 9, 60)).unwrap();
+        config["data"]["peripherals"] = serde_json::json!({"scale": true});
+        node.on_message(&config_topic(), config.to_string().as_bytes());
+        let mut kinds = Vec::new();
+        for _ in 0..10 {
+            for p in node.tick(10_000) {
+                if p.topic.as_string().ends_with("/telemetry") {
+                    let v: serde_json::Value = serde_json::from_str(&p.payload).unwrap();
+                    kinds.extend(
+                        v["data"]["samples"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|s| s["kind"].as_str().unwrap().to_owned()),
+                    );
+                }
+            }
+        }
+        assert!(
+            kinds.contains(&"scale_raw".to_owned()) && kinds.contains(&"soil_moisture".to_owned()),
+            "{kinds:?}"
+        );
     }
 
     #[test]

@@ -53,6 +53,13 @@ pub enum MeasurementKind {
     PdVoltage,
     /** Current limit of that contract, amperes. Telemetry only. */
     PdCurrent,
+    /** A load cell's raw ADC reading (NAU7802, 24-bit signed), the mean of
+    one short burst. Not a mass: the Hub converts it with the calibration of
+    that physical scale and applies its tare. Never a watering input. */
+    ScaleRaw,
+    /** Spread (max - min) of the same burst, counts: how still the reading
+    was. The Hub judges stability in grams after calibration. */
+    ScaleSpread,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -88,6 +95,8 @@ impl MeasurementKind {
             Self::RainGaugeUptime => "rain_gauge_uptime",
             Self::PdVoltage => "pd_voltage",
             Self::PdCurrent => "pd_current",
+            Self::ScaleRaw => "scale_raw",
+            Self::ScaleSpread => "scale_spread",
             Self::Unknown(v) => v,
         }
     }
@@ -134,6 +143,8 @@ impl MeasurementKind {
             // HUSB238: fixed PDOs 5-20 V, contract current 0.5-5 A.
             Self::PdVoltage => Some(KindSpec::scalar(Unit::Volt, 0.0, 20.0)),
             Self::PdCurrent => Some(KindSpec::scalar(Unit::Ampere, 0.0, 5.0)),
+            Self::ScaleRaw => Some(KindSpec::scalar(Unit::Count, -8_388_608.0, 8_388_607.0)),
+            Self::ScaleSpread => Some(KindSpec::scalar(Unit::Count, 0.0, 16_777_215.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -222,6 +233,8 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "rain_gauge_uptime" => Self::RainGaugeUptime,
             "pd_voltage" => Self::PdVoltage,
             "pd_current" => Self::PdCurrent,
+            "scale_raw" => Self::ScaleRaw,
+            "scale_spread" => Self::ScaleSpread,
             _ => Self::Unknown(s),
         })
     }

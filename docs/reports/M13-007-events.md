@@ -271,11 +271,55 @@ with the stopped pre-upgrade SQLite backup and before-deploy images together.
 Preserve newer data separately before restoring an older snapshot.
 Cloud schema was unchanged; Cloud reads observer.event from synced_events.
 
+## Isolation from control, 2026-12-26
+
+`notify/isolation.rs` runs Telegram against a server that accepts and never
+answers, SMTP against one that never greets, a webhook that answers after a
+minute and Home Assistant against a closed broker port, all at once, while
+the control side runs on the same database. Each hung provider holds its
+request for 8 s (HTTP) or 30 s (one SMTP session); every control operation
+must finish in a bound far below that, so a coupling fails every run rather
+than sometimes.
+
+| Operation while all providers hang | Measured (local) | Bound |
+| --- | --- | --- |
+| Control pass (evaluation and irrigation) | 6-7 ms, 4-6 ms without delivery | 3 s or ten times the baseline |
+| Manual watering, accepted and published | 11 ms | 2 s |
+| Emergency stop (retained config with the pump off) | 1 ms | 2 s |
+| Telemetry through the real pipeline | 20-24 ms | 2 s |
+| Command confirmation through the pipeline | 20 ms | 2 s |
+| Observer pass, a new leak opening at once | 4 ms | 3 s |
+
+Also: nothing is sent and nothing is lost while providers hang, and after
+recovery the waiting jobs are delivered; the queue stays at its 1000 cap
+(overflow keeps the inbox copy); an endless outage ends after eight attempts
+with delays 30, 60, ... 1920 s and one `notification.failed`, never a
+notification about it; a panicking worker is restarted after 5 s; a resolver
+that hangs is cut off at 5 s; one forbidden address in a DNS answer refuses
+the whole answer (rebinding). Node safety does not depend on the Hub: the
+Node's own limits and stops are unchanged and outside this code. The SIGTERM
+shutdown test passes on Linux with the delivery and Home Assistant tasks
+running.
+
+## Tests by kind, 2026-12-26
+
+| Kind | Count | Notes |
+| --- | --- | --- |
+| Hub library (unit) | 498 | 467 before M13-007, none removed or ignored, by name |
+| Hub integration | 34 on Windows, plus 3 Unix-only on Linux | `shutdown.rs` runs on Linux (WSL): 3 passed. It now disables the Node download listener, whose fixed port a running bench holds |
+| Storage, simulator, mqtt-contract, wiring, node-app, board-resources, dashboard host | all passed | dashboard 64 |
+| Cloud API | 9, now in one ordinary run | PostgreSQL tests are serialised by a lock; `CloudMetrics` is a process-wide instance, registered once |
+| End to end | `windows_notifications.py`, `windows_scales.py` | isolated broker, Hub, simulator, Chrome |
+| Broker ACL | 23 checks on a throwaway broker | includes 11 for the `homeassistant` account |
+| Scenario `clock_unsynced` | 10 of 10 | was 4 of 5: at `--time-scale 3600` the hold lasts milliseconds of real time and the poll could miss it; the scenario now asserts the recorded hold and waits for a new telemetry batch |
+
 ## Open work and limits
 
-- No new hardware prerequisites. Alerts for undelivered water, actuator
-  permit and low or contradictory tank contacts remain open: no source
-  exists. No alerts for unsupported biology, inferred failures, backup jobs or
+- No new hardware prerequisites. Undelivered water (`watering.not_delivered`)
+  is now detected where a calibrated scale witnesses the dose (M16, see
+  [M16 scales](M16-scales.md)); without one it stays undetected. Alerts for
+  actuator permit and low or contradictory tank contacts remain open: no
+  source exists. No alerts for unsupported biology, inferred failures, backup jobs or
   AI. pump.timer and pump.supply_cut need a command result that names them.
 - Only the transitions listed under "Recording guarantees" are queued at
   write time; other states still come from the two second pass. An observed

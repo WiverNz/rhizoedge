@@ -28,6 +28,9 @@ pub mod presets;
 pub mod profiles;
 pub mod rain;
 pub mod recommendation;
+pub mod scales;
+#[cfg(test)]
+mod scales_tests;
 pub mod series;
 pub mod server;
 pub mod setup;

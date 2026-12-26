@@ -158,13 +158,9 @@ pub(super) async fn send(
     to: &str,
     content: &str,
     roots: Option<rustls::RootCertStore>,
+    timeout: Duration,
 ) -> Outcome {
-    match tokio::time::timeout(
-        Duration::from_secs(30),
-        session(c, password, to, content, roots),
-    )
-    .await
-    {
+    match tokio::time::timeout(timeout, session(c, password, to, content, roots)).await {
         Ok(Ok(outcome)) => outcome,
         // Network, TLS and certificate trouble: retried within the limit.
         Ok(Err(_)) | Err(_) => Outcome::Retry(0),
@@ -270,6 +266,7 @@ async fn transaction<S: AsyncRead + AsyncWrite + Unpin>(
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+    const T: Duration = Duration::from_secs(10);
     use std::sync::Mutex;
     use tokio::io::AsyncWrite;
 
@@ -427,6 +424,7 @@ mod tests {
                 "owner@example.test",
                 &body,
                 Some(roots.clone()),
+                T,
             )
             .await;
             assert!(matches!(sent, Outcome::Sent), "{security}");
@@ -437,15 +435,70 @@ mod tests {
             assert!(log.iter().any(|l| l.starts_with("Subject: =?UTF-8?B?")));
             // A wrong password is a permanent failure, not a retry loop.
             assert!(matches!(
-                send(&c, Some("nope"), "owner@example.test", &body, Some(roots)).await,
+                send(
+                    &c,
+                    Some("nope"),
+                    "owner@example.test",
+                    &body,
+                    Some(roots),
+                    T
+                )
+                .await,
                 Outcome::Failed
             ));
             // The platform trust store does not know this test certificate.
             assert!(!matches!(
-                send(&c, Some("s3cret"), "owner@example.test", &body, None).await,
+                send(&c, Some("s3cret"), "owner@example.test", &body, None, T).await,
                 Outcome::Sent
             ));
         }
+    }
+
+    /// A server that accepts and never greets: the session ends at its limit.
+    #[tokio::test]
+    async fn silent_server_times_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((s, _)) = listener.accept().await {
+                held.push(s);
+            }
+        });
+        let started = std::time::Instant::now();
+        let out = send(
+            &config(port, "tls"),
+            None,
+            "owner@example.test",
+            "x",
+            None,
+            Duration::from_millis(300),
+        )
+        .await;
+        assert!(matches!(out, Outcome::Retry(_)));
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
+
+    /// A certificate from a trusted root but for another name is refused.
+    #[tokio::test]
+    async fn certificate_for_another_name_is_refused() {
+        let (port, roots, seen) = server(true).await;
+        let mut c = config(port, "tls");
+        c.host = "127.0.0.1".into();
+        let out = send(
+            &c,
+            Some("s3cret"),
+            "owner@example.test",
+            "x",
+            Some(roots),
+            T,
+        )
+        .await;
+        assert!(!matches!(out, Outcome::Sent));
+        assert!(
+            !seen.lock().unwrap().iter().any(|l| l.starts_with("AUTH")),
+            "no credentials before a valid TLS session"
+        );
     }
 
     #[test]

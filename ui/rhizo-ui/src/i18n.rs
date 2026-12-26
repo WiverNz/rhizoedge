@@ -222,6 +222,135 @@ mod tests {
             Some("Telemetry")
         );
     }
+    /// Every event type the Hub can record has a label (the catalog test
+    /// above then requires it in all four languages), and a type from a
+    /// newer Hub shows its own code instead of nothing.
+    #[test]
+    fn every_known_event_type_has_a_label() {
+        let families: [(&str, &[&str]); 8] = [
+            (
+                "node",
+                &[
+                    "registered",
+                    "online",
+                    "offline",
+                    "boot",
+                    "stale",
+                    "isolated",
+                    "reconciled",
+                    "node_restart",
+                    "capabilities_changed",
+                    "config_drift",
+                    "shutdown",
+                    "boot_id_thrash",
+                    "sequence_regression",
+                    "sensor_invalid",
+                    "history_unavailable",
+                    "watering_offline_autonomous",
+                    "offline_refused",
+                    "history_gap",
+                    "policy_activated",
+                    "lockout_set",
+                    "lockout_cleared",
+                ],
+            ),
+            (
+                "plant",
+                &[
+                    "clock_step",
+                    "lockout_set",
+                    "lockout_cleared",
+                    "irrigation_state_changed",
+                    "threshold_warning",
+                    "threshold_critical",
+                    "threshold_normal",
+                    "anomaly",
+                ],
+            ),
+            (
+                "ota",
+                &[
+                    "published",
+                    "request",
+                    "accepted",
+                    "downloading",
+                    "verified",
+                    "restarting",
+                    "trial",
+                    "confirmed",
+                    "rolled_back",
+                    "refused",
+                    "failed",
+                    "cancelled",
+                    "completed",
+                    "expired",
+                    "publish_failed",
+                    "unknown",
+                ],
+            ),
+            (
+                "config",
+                &["sent", "applied", "rejected", "failed", "replaced"],
+            ),
+            ("calibration", &["started", "accepted", "discarded"]),
+            (
+                "command",
+                &[
+                    "request",
+                    "issued",
+                    "published",
+                    "sent",
+                    "in_flight",
+                    "completed",
+                    "failed",
+                    "interrupted",
+                    "rejected",
+                    "refused",
+                    "expired",
+                    "cancelled",
+                ],
+            ),
+            (
+                "watering",
+                &[
+                    "started",
+                    "running",
+                    "completed",
+                    "failed",
+                    "interrupted",
+                    "rejected",
+                ],
+            ),
+            ("hub", &["started", "test"]),
+        ];
+        let mut missing = Vec::new();
+        for (family, kinds) in families {
+            for kind in kinds {
+                let key = format!("notice_{family}.{kind}");
+                if lookup(&CATALOGS[0], &CATALOGS[0], &key).is_none() {
+                    missing.push(key);
+                }
+            }
+        }
+        for key in [
+            "notice_notification.failed",
+            "notice_lighting.command",
+            "notice_pump.stop_requested",
+            "notice_observer.unprocessed",
+            "notice_unknown",
+        ] {
+            if lookup(&CATALOGS[0], &CATALOGS[0], key).is_none() {
+                missing.push(key.to_owned());
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
+        CURRENT.set(2);
+        assert_eq!(
+            coded("notice", "future.kind_v9"),
+            crate::measurements::bounded("future.kind_v9")
+        );
+        CURRENT.set(0);
+    }
     #[test]
     fn saved_language_wins_and_unknown_locales_fall_back() {
         for (saved, browser, expected) in [

@@ -128,6 +128,17 @@ pub const MODELS: &[ModelSpec] = &[
         Some(1),
         true,
     ),
+    // One per Node: the NAU7802 has one fixed address. More scales need an
+    // I2C multiplexer, which no board here has yet.
+    m(
+        "nau7802",
+        Need::I2c {
+            allowed: &[0x2A],
+            default: 0x2A,
+        },
+        Some(1),
+        true,
+    ),
     m(
         "sh1106",
         Need::I2c {

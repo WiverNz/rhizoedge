@@ -2,6 +2,11 @@
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-005
 
+Software prototype 2026-12-26: two-point calibration (zero, known reference)
+with preview, acceptance and re-verification, bound to the component's
+physical unit (M13-057), tare separate; simulator tested only
+([report](../../reports/M16-scales.md)).
+
 ## Context
 
 M11-004 already established how this project calibrates: five runs, mean and

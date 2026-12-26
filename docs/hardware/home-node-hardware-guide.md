@@ -103,7 +103,7 @@ Board facts that decide the plan:
 | --- | --- | --- |
 | 0x3C | SH1106 OLED | bench accessory only (below) |
 | 0x40 | INA260 with A1 = A0 = GND (0x40-0x4F selectable) | power telemetry, including battery voltage (0-36 V bus input), which replaces an ADC divider and its pin |
-| 0x2A | NAU7802 (proposal) | the M16 reservoir load cell. An HX711 needs two GPIOs this board does not have. |
+| 0x2A | NAU7802 (driver in software, not hardware verified, 2026-12-26) | the M16 scale: reservoir, plant, calibration or dose role. One per bus (fixed address). An HX711 needs two GPIOs this board does not have. See [M16 scales](../reports/M16-scales.md). |
 | 0x20-0x27 | TCA9534-class expander (proposal) | non-safety status lines, e.g. charger STAT1/STAT2 or regulator PG. Avoid PCF8574A, whose 0x38-0x3F range contains 0x3C. |
 
 Leak and tank stay on direct GPIOs and are never moved behind the expander. Their I2C failure mode (one stuck slave blinds every device on the bus) would still fail closed as `Unknown`, but a direct pin also keeps leak-during-dose within F-110-33's one second without depending on the bus.

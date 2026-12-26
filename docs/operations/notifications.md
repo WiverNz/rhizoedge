@@ -87,6 +87,33 @@ Check a signature with the shared secret, for example in Python:
 `hmac.new(secret, f"{ts}.".encode() + body, sha256).hexdigest()`. Reject old
 timestamps and repeated `X-Rhizo-Delivery` IDs on the receiving side.
 
+## Broker ACL on the bench
+
+Status on 2026-12-26: the repository's `deploy/mosquitto/aclfile` grants the
+Hub `homeassistant/#` and defines the read-only `homeassistant` account. The
+bench broker has run since 2026-12-24 and reads its ACL only at start or on a
+reload, so **the running bench broker still enforces the previous ACL**. The
+Home Assistant integration is off, so nothing depends on it yet. The new ACL
+was verified on a throwaway broker (`verify-mosquitto-acls.sh`, 23 checks,
+including that `homeassistant` cannot publish any Node command, config or
+policy topic and cannot read Node telemetry).
+
+Activation at the next bench maintenance, not for this alone:
+
+1. Check the hardware status script and that no dose is running; the pump is
+   off.
+2. If Home Assistant will be used, add `HOMEASSISTANT_MQTT_PASSWORD` to `.env`
+   and run `scripts/gen-mosquitto-passwd.sh`.
+3. Reload instead of restarting, so the Node keeps its connection:
+   `docker kill -s HUP rhizo-edge-mosquitto-1`.
+4. Confirm: the Hub stays `mqtt: subscribed` in `/health/ready`, the real Node
+   keeps publishing telemetry, and the broker log shows the reload without
+   errors. A copy of the throwaway check:
+   `MOSQUITTO_PASSWD_FILE=<passwd with homeassistant> HOMEASSISTANT_MQTT_PASSWORD=... ./scripts/test-broker.sh ./scripts/verify-mosquitto-acls.sh`
+   never touches the bench broker.
+5. If anything is wrong, restore the previous `aclfile` from Git and send HUP
+   again.
+
 ## Home Assistant (read only)
 
 The Hub publishes MQTT Discovery on the broker it already uses, over a

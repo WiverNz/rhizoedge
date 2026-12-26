@@ -733,6 +733,7 @@ fn calibration_kind(c: &Value) -> Option<&'static str> {
     match catalog::known(model)?.1["setup"]["calibration"].as_str()? {
         "pump_rate" => Some("pump_rate"),
         "soil_reference" => Some("soil_reference"),
+        "scale_factor" => Some("scale_factor"),
         _ => None,
     }
 }
@@ -881,6 +882,22 @@ pub async fn calibration(
         Vec::new()
     };
     let simulated = node["simulated"] == true;
+    // Scales of this Node that can weigh a run instead of a measuring cup.
+    let mut scales = Vec::new();
+    if kind == Some("pump_rate") {
+        let rows: Vec<(String, String)> = sqlx::query_as("SELECT component_id, role FROM scale_settings WHERE node_id=? AND role IN ('calibration','dose','reservoir')")
+            .bind(&id).fetch_all(state.db.pool()).await.unwrap_or_default();
+        for (scale_id, role) in rows {
+            if crate::scale::calibration(state.db.pool(), &id, &scale_id)
+                .await
+                .ok()
+                .flatten()
+                .is_some()
+            {
+                scales.push(json!({"component_id": scale_id, "role": role}));
+            }
+        }
+    }
     Json(json!({
         "node_id": id, "component_id": component, "model": model, "class": c["class"],
         "kind": kind, "unit": current, "replaced_at": replaced_at.and_then(timestamp),
@@ -892,6 +909,7 @@ pub async fn calibration(
             "max_relative_spread": rhizo_domain::calibration::MAX_RELATIVE_SPREAD,
             "pump_blocks": node["pump_blocks"],
             "draft_estimate": draft.map(|d| estimate(&serde_json::from_str(&d.6).unwrap_or(Value::Null), range)),
+            "scales": scales,
         })),
         "draft": draft.map(|r| cal_json(r, current, model)),
         "current": accepted.map(|r| cal_json(r, current, model)),
@@ -911,7 +929,100 @@ pub struct RunBody {
     /// The calibration command whose run was measured.
     command_id: String,
     /// What the person measured in the cup.
-    measured_ml: f64,
+    #[serde(default)]
+    measured_ml: Option<f64>,
+    /// Or: a calibrated scale of this Node that weighed the run (a receiving
+    /// container, or the reservoir it was drawn from).
+    #[serde(default)]
+    scale: Option<String>,
+}
+
+/// Test access to [`weighed`] without a whole run series.
+#[cfg(test)]
+pub(crate) async fn tests_weighed(
+    a: &super::testsupport::TestApi,
+    command: &str,
+) -> Result<f64, u16> {
+    weighed(&a.state, "node-01", "scale-0", command)
+        .await
+        .map(|(ml, _)| ml)
+        .map_err(|r| r.status().as_u16())
+}
+
+/// Millilitres a scale weighed for one completed run: the still mass in the
+/// two minutes before the command against the still mass after it settled.
+/// `Err` is the reason as an API answer.
+async fn weighed(
+    state: &ApiState,
+    node: &str,
+    scale_id: &str,
+    command_id: &str,
+) -> Result<(f64, Value), Response> {
+    let pool = state.db.pool();
+    let fail = |code: &'static str, text: &'static str| error(StatusCode::CONFLICT, code, text);
+    let times: Option<(i64, Option<i64>)> = sqlx::query_as(
+        "SELECT issued_at, settled_at FROM commands WHERE command_id=? AND node_id=?",
+    )
+    .bind(command_id)
+    .bind(node)
+    .fetch_optional(pool)
+    .await
+    .map_err(|_| storage_error())?;
+    let Some((issued, Some(settled))) = times else {
+        return Err(fail("run_not_finished", "the run has not finished"));
+    };
+    let cal = crate::scale::calibration(pool, node, scale_id)
+        .await
+        .map_err(|_| storage_error())?
+        .ok_or_else(|| fail("scale_not_calibrated", "calibrate the scale first"))?;
+    let (s, tare, _) = crate::scale::settings(pool, node, scale_id)
+        .await
+        .map_err(|_| storage_error())?;
+    if !matches!(s.role.as_str(), "calibration" | "dose" | "reservoir") {
+        return Err(fail(
+            "scale_role",
+            "use a calibration, dose or reservoir scale",
+        ));
+    }
+    let unit = crate::scale::unit(pool, node, scale_id)
+        .await
+        .map_err(|_| storage_error())?;
+    let raws = crate::scale::raws(pool, node, scale_id, issued - 120_000, 200)
+        .await
+        .map_err(|_| storage_error())?;
+    let ms = crate::scale::masses(
+        &raws,
+        &cal,
+        &s,
+        tare.filter(|(_, u)| *u == unit).map(|(g, _)| g),
+    );
+    let before = crate::scale::steady(&ms, issued - 120_000, issued);
+    let after = crate::scale::steady(&ms, settled + 5_000, settled + 180_000);
+    let (Some(b), Some(a)) = (before, after) else {
+        return Err(fail(
+            "scale_not_settled",
+            "wait until the scale has still readings after the run",
+        ));
+    };
+    let grams = if s.role == "reservoir" {
+        b.0 - a.0
+    } else {
+        a.0 - b.0
+    };
+    let floor = cal.min_detectable_g() + 2.0 * b.1.max(a.1);
+    if grams < 2.0 * floor {
+        return Err(error_with(
+            StatusCode::CONFLICT,
+            "below_resolution",
+            "the run is too small for this scale",
+            json!({"weighed_g": grams, "min_detectable_g": floor}),
+        ));
+    }
+    let ml = grams / s.density;
+    Ok((
+        ml,
+        json!({"source": "scale", "scale": scale_id, "role": s.role, "before_g": b.0, "after_g": a.0, "weighed_g": grams, "density": s.density, "min_detectable_g": floor}),
+    ))
 }
 
 /// `POST /nodes/{id}/components/{component}/calibration/runs`: one measured
@@ -922,7 +1033,13 @@ pub async fn add_run(
     Path((id, component)): Path<(String, String)>,
     Json(body): Json<RunBody>,
 ) -> Response {
-    if !(body.measured_ml.is_finite() && body.measured_ml > 0.0 && body.measured_ml < 10_000.0) {
+    if body.measured_ml.is_some() == body.scale.is_some() {
+        return bad("invalid_volume", "give either measured_ml or a scale");
+    }
+    if body
+        .measured_ml
+        .is_some_and(|ml| !(ml.is_finite() && ml > 0.0 && ml < 10_000.0))
+    {
         return bad(
             "invalid_volume",
             "a measured volume is above 0 and below 10 l",
@@ -990,7 +1107,15 @@ pub async fn add_run(
         return storage_error();
     };
     let now = state.clock.now().timestamp_millis();
-    let sample = json!({"command_id": body.command_id, "measured_ml": body.measured_ml, "run_ms": ms, "at": timestamp(now)});
+    let (measured_ml, evidence) = match (&body.scale, body.measured_ml) {
+        (Some(scale_id), _) => match weighed(&state, &id, scale_id, &body.command_id).await {
+            Ok(v) => v,
+            Err(response) => return response,
+        },
+        (None, Some(ml)) => (ml, json!({"source": "cup"})),
+        (None, None) => return bad("invalid_volume", "give either measured_ml or a scale"),
+    };
+    let sample = json!({"command_id": body.command_id, "measured_ml": measured_ml, "run_ms": ms, "at": timestamp(now), "evidence": evidence});
     let done = if let Some(d) = list.iter().find(|r| r.5 == "draft" && r.3 == current) {
         let mut samples: Vec<Value> = serde_json::from_str(&d.6).unwrap_or_default();
         if samples

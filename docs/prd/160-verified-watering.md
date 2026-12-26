@@ -6,6 +6,12 @@
 
 **Milestone:** M16 · **Status:** DEFERRED · **Depends on:** M11
 
+> **2026-12-26:** the scale part (NAU7802 driver and simulator, Hub-side
+> calibration and tare, reservoir and plant views, weighed pump calibration,
+> diagnostic dose check and its alerts) exists as software, not verified on
+> hardware; see the [report](../reports/M16-scales.md). The execution state
+> machine, unexpected-flow detection and outcome-based budgets remain open.
+>
 > **Added 2026-09-01.** Governed by
 > [ADR-020](../adr/020-verified-watering-and-delivery-evidence.md) and bounded by
 > [SAFETY-023](../architecture/safety-invariants.md) and

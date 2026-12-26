@@ -659,6 +659,15 @@ pub fn Calibration(node: String, id: String, ctx: Ctx) -> impl IntoView {
                 <button type="button" class="primary" on:click=start disabled=move || busy.busy.get() || command.with(Option::is_some)>{t("cal_start")}</button>
             </div>
             {move || command_state.get().map(|st| view! { <p role="status" class="banner">{if st == "completed" { t("cal_ran").to_owned() } else { format!("{} ({})", t("cal_running"), coded("cmd", &st)) }}</p> })}
+            {p["scales"].as_array().filter(|l| !l.is_empty()).map(|list| { let list = list.clone(); view! {
+                <p class="controls">{t("cal_weigh_note")}" "
+                {list.into_iter().map(|sc| { let sid = text(&sc["component_id"]); let label = format!("{} ({})", sid, coded("sc_role", sc["role"].as_str().unwrap_or(""))); view! {
+                    <button type="button" disabled=move || busy.busy.get() || command_state.get().as_deref() != Some("completed") on:click=move |_| {
+                        let Some(cid) = command.get_untracked() else { return };
+                        busy.run(sj(Method::POST, format!("{}/runs", base.get_value()), Some(json!({"command_id": cid, "scale": sid.clone()}))), move |v| { command.set(None); command_state.set(None); after(v); });
+                    }>{msg!("cal_weigh", label)}</button>
+                } }).collect_view()}</p>
+            } })}
             <form class="controls" on:submit=add>
                 <label>{t("cal_measured")}" "<input type="number" min="0.1" step="0.1" required prop:value=measured on:input=move |e| measured.set(event_target_value(&e))/></label>
                 <button type="submit" disabled=move || busy.busy.get() || command_state.get().as_deref() != Some("completed")>{t("cal_add")}</button>
@@ -715,6 +724,7 @@ pub fn Calibration(node: String, id: String, ctx: Ctx) -> impl IntoView {
                 {match c["kind"].as_str() {
                     Some("pump_rate") => pump(&c).into_any(),
                     Some("soil_reference") => soil(&c).into_any(),
+                    Some("scale_factor") => view! { <Scale node=node.get_value() id=part.get_value() ctx/> }.into_any(),
                     _ => view! { <p class="muted">{t("cal_none")}</p> }.into_any(),
                 }}
                 {busy.alert()}
@@ -747,5 +757,209 @@ pub fn Calibration(node: String, id: String, ctx: Ctx) -> impl IntoView {
             <a href=move || Route::NodeDiagnostics(node.get_value()).href()>{t("dg_title")}</a>" / "</p>
         {live.notice()}
         {body}
+    }
+}
+
+// -------------------------------------------------------------- scales
+
+fn grams(v: &Value) -> String {
+    v.as_f64().map_or_else(
+        || "-".into(),
+        |g| format!("{} g", crate::i18n::decimal(format!("{g:.1}"))),
+    )
+}
+
+/// A load-cell scale (M16): mass, the calibration wizard, tare, role
+/// settings and the measured reservoir or plant view.
+#[component]
+fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
+    let base = format!("/nodes/{}/scales/{}", encode(&node), encode(&id));
+    let live = Live::<Value>::new(
+        ctx,
+        Signal::derive({
+            let b = base.clone();
+            move || b.clone()
+        }),
+    );
+    let base = StoredValue::new(base);
+    let busy = Busy::new();
+    let reference = RwSignal::new("1000".to_owned());
+    let check = RwSignal::new("1000".to_owned());
+    let form = RwSignal::new(Value::Null);
+    Effect::new(move |_| {
+        if let Some(v) = live.data.get()
+            && form.get_untracked().is_null()
+        {
+            form.set(v["settings"].clone());
+        }
+    });
+    let after = move |v: Value| live.data.set(Some(v));
+    let call = move |method: Method, tail: &'static str, body: Option<Value>| {
+        busy.run(
+            sj(method, format!("{}{tail}", base.get_value()), body),
+            after,
+        );
+    };
+    let parse = |s: RwSignal<String>| {
+        s.get_untracked()
+            .trim()
+            .replace(',', ".")
+            .parse::<f64>()
+            .ok()
+    };
+    let view_role = Live::<Value>::new(
+        ctx,
+        Signal::derive(move || {
+            let role = live
+                .data
+                .get()
+                .map(|v| text(&v["settings"]["role"]))
+                .unwrap_or_default();
+            let which = if role == "plant" {
+                "plant?hours=72"
+            } else {
+                "reservoir?hours=24"
+            };
+            format!("{}/{which}", base.get_value())
+        }),
+    );
+    let body = move || {
+        let v = live.data.get()?;
+        let quality = text(&v["quality"]);
+        let tone = match quality.as_str() {
+            "ok" => "good",
+            "unstable" | "uncalibrated" => "check",
+            _ => "bad",
+        };
+        let preview = v["preview"].clone();
+        let has_zero = v["draft"]["zero"].is_object();
+        let verifications = v["verifications"].as_array().cloned().unwrap_or_default();
+        let checks = v["dose_checks"].as_array().cloned().unwrap_or_default();
+        let calibrated = v["calibrated"] == true;
+        let series: Vec<String> = v["series"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .rev()
+            .take(8)
+            .map(|p| grams(&p[1]))
+            .collect();
+        Some(view! {
+            <p class="note">{t("sc_note")}</p>
+            {(v["source"] == "simulated").then(|| view! { <p class="banner info" role="status">{t("cal_simulated")}</p> })}
+            <p>{badge(tone, coded("sc_q", &quality))}" "{t("sc_support")}</p>
+            <table class="list"><tbody>
+                <tr><th>{t("sc_net")}</th><td>{grams(&v["mass"]["net_g"])}</td></tr>
+                <tr><th>{t("sc_gross")}</th><td>{grams(&v["mass"]["gross_g"])}</td></tr>
+                <tr><th>{t("sc_tare")}</th><td>{grams(&v["tare_g"])}</td></tr>
+                <tr><th>{t("sc_raw")}</th><td>{num(&v["latest"]["raw"], 0)}" ± "{num(&v["latest"]["spread"], 0)}</td></tr>
+                <tr><th>{t("sc_history")}</th><td>{series.join(" · ")}</td></tr>
+            </tbody></table>
+            <h3>{t("sc_calibrate")}</h3>
+            <ol class="steps">
+                <li>{t("sc_step_raw")}</li>
+                <li>{t("sc_step_zero")}" "<button type="button" on:click=move |_| call(Method::POST, "/zero", Some(json!({}))) disabled=busy.busy>{t("sc_zero")}</button>
+                    {has_zero.then(|| view! { " "<b class="badge good">{t("sc_done")}</b> })}</li>
+                <li>{t("sc_step_reference")}" "<input type="number" min="1" step="1" prop:value=reference on:input=move |e| reference.set(event_target_value(&e))/>" g "
+                    <button type="button" on:click=move |_| if let Some(g) = parse(reference) { call(Method::POST, "/reference", Some(json!({"grams": g}))) } disabled=move || busy.busy.get() || !has_zero>{t("sc_capture")}</button></li>
+                <li>{t("sc_step_series")}</li>
+                <li>{t("sc_step_compute")}</li>
+                <li>{t("sc_step_preview")}" "{match preview["ok"].as_bool() {
+                    Some(true) => view! { <span>{msg!("sc_preview", num(&preview["calibration"]["counts_per_gram"], 2), num(&preview["resolution_g"], 3), num(&preview["min_detectable_g"], 2))}" · "{grams(&preview["current_g"])}</span> }.into_any(),
+                    Some(false) => view! { <span class="alert">{coded("sc_problem", preview["problem"].as_str().unwrap_or(""))}</span> }.into_any(),
+                    None => view! { <span class="muted">"-"</span> }.into_any(),
+                }}</li>
+                <li>{t("sc_step_accept")}" "<button type="button" class="primary" on:click=move |_| call(Method::POST, "/accept", Some(json!({}))) disabled=move || busy.busy.get() || preview["ok"] != true>{t("cal_accept")}</button>
+                    " "<button type="button" on:click=move |_| call(Method::DELETE, "/calibration", None) disabled=busy.busy>{t("cal_discard")}</button></li>
+                <li>{t("sc_step_verify")}" "<input type="number" min="1" step="1" prop:value=check on:input=move |e| check.set(event_target_value(&e))/>" g "
+                    <button type="button" on:click=move |_| if let Some(g) = parse(check) { busy.run(sj(Method::POST, format!("{}/verify", base.get_value()), Some(json!({"grams": g}))), move |_| live.reload()) } disabled=move || busy.busy.get() || !calibrated>{t("sc_verify")}</button></li>
+            </ol>
+            {(!verifications.is_empty()).then(|| view! { <ul>{verifications.into_iter().map(|c| view! { <li>{if c["passed"] == true { t("sc_verify_pass") } else { t("sc_verify_fail") }}": "{grams(&c["measured_g"])}" / "{grams(&c["expected_g"])}" ± "{grams(&c["tolerance_g"])}</li> }).collect_view()}</ul> })}
+            <h3>{t("sc_tare_title")}</h3>
+            <p class="muted">{t("sc_tare_note")}</p>
+            <p class="controls">
+                <button type="button" on:click=move |_| call(Method::POST, "/tare", Some(json!({}))) disabled=move || busy.busy.get() || !calibrated>{t("sc_tare_now")}</button>
+                <button type="button" on:click=move |_| call(Method::DELETE, "/tare", None) disabled=busy.busy>{t("sc_tare_clear")}</button>
+            </p>
+            {(!checks.is_empty()).then(|| view! {
+                <h3>{t("sc_doses")}</h3>
+                <ul>{checks.into_iter().map(|c| view! { <li>{stamp(ctx, c["at"].as_str())}" · "{coded("sc_dose", c["outcome"].as_str().unwrap_or(""))}" · "{grams(&c["measured_g"])}{(c["mismatch"] == true).then(|| view! { " "<b class="badge check">{t("sc_mismatch")}</b> })}</li> }).collect_view()}</ul>
+            })}
+        })
+    };
+    let settings = move || {
+        form.get().is_null().then_some(())?;
+        None::<()>
+    };
+    let save = move |e: leptos::ev::SubmitEvent| {
+        e.prevent_default();
+        call(Method::PUT, "", Some(form.get_untracked()));
+    };
+    let field = move |key: &'static str| {
+        view! {
+            <label>{coded("sc_set", key)}" "<input type="number" step="any" prop:value=move || form.with(|f| f[key].as_f64().map(|n| n.to_string()).unwrap_or_default())
+                on:input=move |e| { let x = event_target_value(&e); form.update(|f| f[key] = x.trim().replace(',', ".").parse::<f64>().map_or(Value::Null, |n| json!(n))); }/></label>
+        }
+    };
+    let role_view = move || {
+        let v = view_role.data.get()?;
+        if let Some(r) = v.get("reservoir").filter(|r| r["available"] == true) {
+            return Some(view! { <table class="list"><tbody>
+                <tr><th>{t("sc_water")}</th><td>{grams(&r["water_g"])}" · "{num(&r["volume_ml"], 0)}" ml"</td></tr>
+                <tr><th>{t("sc_used")}</th><td>{grams(&r["used_g"])}" · "{r["use_g_per_hour"].as_f64().map(|x| format!("{} g/h", crate::i18n::decimal(format!("{x:.1}")))).unwrap_or_default()}</td></tr>
+                <tr><th>{t("sc_empty_in")}</th><td>{r["hours_to_empty_estimate"].as_f64().map(|h| msg!("sc_hours_estimate", crate::i18n::decimal(format!("{h:.0}")))).unwrap_or_else(|| "-".into())}</td></tr>
+                <tr><th>{t("sc_refills")}</th><td>{r["refills"].as_array().map_or(0, Vec::len)}</td></tr>
+                <tr><th>{t("sc_unexplained")}</th><td>{grams(&r["unexplained_loss_g"])}{(r["unusual_loss"] == true).then(|| view! { " "<b class="badge bad">{t("sc_unusual")}</b> })}</td></tr>
+            </tbody></table><p class="muted">{t("sc_estimate_note")}</p> }.into_any());
+        }
+        let p = v.get("plant").filter(|p| p["available"] == true)?;
+        Some(view! { <table class="list"><tbody>
+            <tr><th>{t("sc_pot")}</th><td>{grams(&p["mass_g"])}</td></tr>
+            <tr><th>{t("sc_loss")}</th><td>{p["loss_g_per_hour_median"].as_f64().map(|x| format!("{} g/h", crate::i18n::decimal(format!("{x:.1}")))).unwrap_or_else(|| "-".into())}</td></tr>
+            <tr><th>{t("sc_after_doses")}</th><td>{p["after_doses"].as_array().into_iter().flatten().rev().take(5).map(|d| grams(&d["change_g"])).collect::<Vec<_>>().join(" · ")}</td></tr>
+            <tr><th>{t("sc_changes")}</th><td>{p["unexplained_changes"].as_array().map_or(0, Vec::len)}</td></tr>
+        </tbody></table><p class="muted">{t("sc_plant_note")}</p> }.into_any())
+    };
+    view! {
+        {live.notice()}
+        {body}
+        {settings}
+        <h3>{t("sc_settings")}</h3>
+        <form class="controls" on:submit=save>
+            <label>{t("sc_role")}" "<select on:change=move |e| { let x = event_target_value(&e); form.update(|f| f["role"] = json!(x)); }>
+                {["reservoir", "plant", "calibration", "dose", "generic"].into_iter().map(|r| view! { <option value=r selected=move || form.with(|f| f["role"] == r)>{coded("sc_role", r)}</option> }).collect_view()}
+            </select></label>
+            <label>{t("sc_plant")}" "<input prop:value=move || form.with(|f| text(&f["plant_id"])) on:input=move |e| { let x = event_target_value(&e); form.update(|f| f["plant_id"] = if x.trim().is_empty() { Value::Null } else { json!(x.trim()) }); }/></label>
+            {field("container_g")}{field("capacity_g")}{field("density")}{field("low_water_g")}{field("stability_g")}
+            <button type="submit" disabled=busy.busy>{t("save")}</button>
+        </form>
+        {role_view}
+        {busy.alert()}
+    }
+}
+
+/// The scales that carry a plant, on the plant's page. Nothing when none.
+#[component]
+pub fn PlantScales(plant: String, ctx: Ctx) -> impl IntoView {
+    let live = Live::<Value>::new(
+        ctx,
+        Signal::derive(move || format!("/scales?plant_id={}", encode(&plant))),
+    );
+    move || {
+        let list = live
+            .data
+            .get()?
+            .as_array()
+            .cloned()
+            .filter(|l| !l.is_empty())?;
+        Some(
+            view! { <section class="panel block"><h2>{t("sc_plant_scales")}</h2><ul>
+                {list.into_iter().map(|s| {
+                    let (node, id) = (text(&s["node_id"]), text(&s["component_id"]));
+                    let href = format!("#/hardware/nodes/{}/components/{}/calibration", encode(&node), encode(&id));
+                    view! { <li><a href=href>{format!("{node} / {id}")}</a>" · "{grams(&s["mass"]["net_g"])}" · "{coded("sc_q", s["quality"].as_str().unwrap_or(""))}</li> }
+                }).collect_view()}
+            </ul><p class="muted">{t("sc_plant_note")}</p></section> },
+        )
     }
 }

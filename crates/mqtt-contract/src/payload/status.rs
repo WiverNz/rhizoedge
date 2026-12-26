@@ -725,6 +725,12 @@ pub struct PeripheralConfig {
     /** SEN0575 rain gauge at 0x1D, with the bucket the gauge holds. */
     pub rain: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** NAU7802 load-cell scale at its fixed address 0x2A. Monitoring only. */
+    pub scale: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** Power the scale's ADC down between readings (battery Nodes). */
+    pub scale_low_power: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     /** A narrower range of the fitted pump, ml/min, inside the one the Node
     has; `[0, 0]` removes the pump. Refused with `pump_limit` otherwise. */
     pub pump_rate: Option<[u16; 2]>,
@@ -848,6 +854,8 @@ impl PeripheralConfig {
             ina260: newer.ina260.or(self.ina260),
             husb238: newer.husb238.or(self.husb238),
             rain: newer.rain.or(self.rain),
+            scale: newer.scale.or(self.scale),
+            scale_low_power: newer.scale_low_power.or(self.scale_low_power),
             pump_rate: newer.pump_rate.or(self.pump_rate),
         }
     }
@@ -864,6 +872,8 @@ impl PeripheralConfig {
             || self.ina260.is_some()
             || self.husb238.is_some()
             || self.rain.is_some()
+            || self.scale.is_some()
+            || self.scale_low_power.is_some()
             || self.pump_rate.is_some()
     }
 }

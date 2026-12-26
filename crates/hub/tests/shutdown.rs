@@ -68,6 +68,9 @@ mod unix {
             // its broker down and stays in reconnect backoff for the test.
             .env("RHIZO_HUB__MQTT__BROKER_URL", "mqtt://127.0.0.1:1")
             .env("RHIZO_HUB__MQTT__PASSWORD", "not-a-real-secret")
+            // The Node download listener has a fixed default port, which a Hub
+            // already running on this host holds; this test does not need it.
+            .env("RHIZO_HUB__INGEST__ENABLED", "false")
             .env("RHIZO_HUB__LOG__FORMAT", "json")
             .stdout(Stdio::null())
             .stderr(Stdio::piped())

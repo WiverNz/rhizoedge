@@ -200,6 +200,53 @@ expect_denied "$D1 is DENIED the fleet-wide wildcard" \
     mq mosquitto_sub -h "$host" -p "$port" -u "$D1" -P "$P1" \
         -t 'rhizo/v1/#' -C 1 -W 3
 
+# Home Assistant (ADR-034): read only. Runs when the account exists, e.g.
+#   MOSQUITTO_PASSWD_FILE=<passwd with homeassistant> HOMEASSISTANT_MQTT_PASSWORD=...
+#   ./scripts/test-broker.sh ./scripts/verify-mosquitto-acls.sh
+HA_PASS="${HOMEASSISTANT_MQTT_PASSWORD:-$(get HOMEASSISTANT_MQTT_PASSWORD || true)}"
+if [ -n "$HA_PASS" ]; then
+    echo
+    echo "3. Home Assistant (read only)"
+    publish_as() {
+        mq mosquitto_pub -V 5 -h "$host" -p "$port" -u "$1" -P "$2" -t "$3" -m '{"v":1}' -q 1
+    }
+    expect_as() {
+        local verdict="$1" what="$2" out; shift 2
+        out="$(publish_as "$@")"
+        if grep -qiE "not authoris|not authorized" <<<"$out"; then got=denied; else got=allowed; fi
+        if [ "$got" = "$verdict" ]; then
+            echo "  PASS  $what"; passed=$((passed + 1))
+        else
+            echo "  FAIL  $what (was $got): ${out:-<no output>}"; failed=$((failed + 1))
+        fi
+    }
+    # Retained messages from allowed publishers, so that a subscription that
+    # is allowed must receive one and a refused one cannot: a timeout alone
+    # cannot tell a refusal from silence.
+    for topic in "rhizo/v1/ha/test/status" "homeassistant/sensor/rhizo_test/config"; do
+        mq mosquitto_pub -h "$host" -p "$port" -u "$HUB_USER" -P "$HUB_PASS" -t "$topic" -m online -r -q 1 >/dev/null
+    done
+    mq mosquitto_pub -h "$host" -p "$port" -u "$D1" -P "$P1" -t "rhizo/v1/nodes/$D1/telemetry" -m '{"v":1}' -r -q 1 >/dev/null
+    expect_ok "homeassistant reads the Hub's states" \
+        mq mosquitto_sub -h "$host" -p "$port" -u homeassistant -P "$HA_PASS" \
+            -t "rhizo/v1/ha/#" -C 1 -W 3
+    expect_ok "homeassistant reads discovery configs" \
+        mq mosquitto_sub -h "$host" -p "$port" -u homeassistant -P "$HA_PASS" \
+            -t "homeassistant/#" -C 1 -W 3
+    expect_as allowed "homeassistant publishes its birth message" homeassistant "$HA_PASS" "homeassistant/status"
+    for topic in "rhizo/v1/nodes/$D1/commands/water" "rhizo/v1/nodes/$D1/commands/tare" \
+                 "rhizo/v1/nodes/$D1/config" "rhizo/v1/nodes/$D1/policy" \
+                 "rhizo/v1/ha/test/status" "homeassistant/sensor/forged/config"; do
+        expect_as denied "homeassistant is DENIED publishing $topic" homeassistant "$HA_PASS" "$topic"
+    done
+    # The retained telemetry above exists: receiving nothing is the refusal.
+    expect_denied "homeassistant is DENIED reading Node telemetry" \
+        "not authoris|not authorized|denied|Timed out|Error" \
+        mq mosquitto_sub -h "$host" -p "$port" -u homeassistant -P "$HA_PASS" \
+            -t "rhizo/v1/nodes/$D1/telemetry" -C 1 -W 3
+    expect_as allowed "the Hub publishes a discovery config" "$HUB_USER" "$HUB_PASS" "homeassistant/sensor/rhizo_test/config"
+fi
+
 echo
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "M16 · NAU7802 scale: connect and calibrate",
+    "ru": "M16 · Весы NAU7802: подключение и калибровка"
+  },
+  "verification": {
+    "en": "Proposed · not wired, not measured. The NAU7802 is not in the inventory yet.",
+    "ru": "Предложено · не собрано и не измерено. NAU7802 пока нет в инвентаре."
+  },
+  "description": {
+    "en": "A NAU7802 board (for example SparkFun SEN-15242) on the I2C bus of ESP32-C3 board #1, a 4-wire load cell on its terminals. The Node sends raw counts; the Hub calibrates. Pin assignment from the DevKitM-1 board profile; the module pinout and the load cell colours are unverified.",
+    "ru": "Плата NAU7802 (например SparkFun SEN-15242) на шине I2C платы ESP32-C3 №1, 4-проводной тензодатчик на её клеммах. Узел передаёт сырые отсчёты, Хаб калибрует. Назначение выводов по профилю DevKitM-1; распиновка модуля и цвета проводов тензодатчика не проверены."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 60,
+      "y": 60,
+      "label": {
+        "en": "ESP32-C3 board #1",
+        "ru": "ESP32-C3 плата №1"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "nau",
+      "type": "pinHeader",
+      "x": 420,
+      "y": 120,
+      "label": {
+        "en": "NAU7802 board · GND 3V3 SDA SCL (no Bench Wiring type yet)",
+        "ru": "Плата NAU7802 · GND 3V3 SDA SCL (типа в Bench Wiring пока нет)"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "wires": [
+    {
+      "id": "w-gnd",
+      "from": "esp:J1.1",
+      "to": "nau:1a",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "Black · GND",
+        "ru": "Чёрный · GND"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-3v3",
+      "from": "esp:J1.2",
+      "to": "nau:2a",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "Red · 3V3",
+        "ru": "Красный · 3V3"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sda",
+      "from": "esp:J1.5",
+      "to": "nau:3a",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "label": {
+        "en": "Blue · SDA GPIO3",
+        "ru": "Синий · SDA GPIO3"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-scl",
+      "from": "esp:J1.4",
+      "to": "nau:4a",
+      "color": "#eab308",
+      "kind": "circuit",
+      "label": {
+        "en": "Yellow · SCL GPIO2",
+        "ru": "Жёлтый · SCL GPIO2"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Remove power",
+        "ru": "Снимите питание"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug USB and every supply. The pump stays disconnected for the whole procedure.",
+        "ru": "Отключите USB и все источники питания. Насос остаётся отключённым на всё время процедуры."
+      },
+      "expected": {
+        "en": "No LED lit; 0 V on 3V3.",
+        "ru": "Светодиоды не горят; на 3V3 0 В."
+      },
+      "stop": {
+        "en": "Any voltage: find the remaining supply first.",
+        "ru": "Есть напряжение: сначала найдите оставшийся источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the module pinout",
+        "ru": "Проверьте распиновку модуля"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Read the pin labels printed on the NAU7802 board and compare with its vendor's documentation. Map them to GND, 3V3, SDA, SCL in that order.",
+        "ru": "Прочитайте подписи выводов на плате NAU7802 и сверьте с документацией производителя. Сопоставьте их с GND, 3V3, SDA, SCL в этом порядке."
+      },
+      "expected": {
+        "en": "Four labels found and matched.",
+        "ru": "Найдены и сопоставлены четыре подписи."
+      },
+      "stop": {
+        "en": "Labels differ or are missing: stop and update this walkthrough.",
+        "ru": "Подписи другие или отсутствуют: остановитесь и исправьте walkthrough."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the I2C bus",
+        "ru": "Подключите шину I2C"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "GND, 3V3, SDA to GPIO3, SCL to GPIO2. Pull-ups of about 4.7 kOhm to 3V3 must exist on the bus (on the module or on the board).",
+        "ru": "GND, 3V3, SDA на GPIO3, SCL на GPIO2. На шине должны быть подтяжки около 4,7 кОм к 3V3 (на модуле или на плате)."
+      },
+      "expected": {
+        "en": "Four wires as drawn.",
+        "ru": "Четыре провода, как на схеме."
+      },
+      "stop": {
+        "en": "A wire to 5 V: remove it before power.",
+        "ru": "Провод на 5 В: уберите его до подачи питания."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the load cell",
+        "ru": "Подключите тензодатчик"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Connect E+, E-, A+, A- from the load cell's own datasheet. Wire colours differ between makers; never go by colour alone.",
+        "ru": "Подключите E+, E-, A+, A- по datasheet самого тензодатчика. Цвета проводов у производителей разные; не ориентируйтесь только на цвет."
+      },
+      "expected": {
+        "en": "Four load cell wires on the four terminals.",
+        "ru": "Четыре провода тензодатчика на четырёх клеммах."
+      },
+      "stop": {
+        "en": "No datasheet for the load cell: stop.",
+        "ru": "Нет datasheet тензодатчика: остановитесь."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Mount the platform",
+        "ru": "Установите платформу"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Fix the load cell so that only the platform presses on it, with nothing touching the reservoir or pot sideways.",
+        "ru": "Закрепите тензодатчик так, чтобы на него давила только платформа и ничто не касалось резервуара или горшка сбоку."
+      },
+      "expected": {
+        "en": "The platform moves freely a little under hand pressure.",
+        "ru": "Платформа слегка свободно прогибается под рукой."
+      },
+      "stop": {
+        "en": "Something rests on the frame: the readings will be wrong.",
+        "ru": "Что-то опирается на раму: показания будут неверными."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Power on and switch the scale on",
+        "ru": "Включите питание и весы"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Connect USB. Run 'provision scale on' over the serial console, or add the NAU7802 to the Node in the Hub's component setup.",
+        "ru": "Подключите USB. Выполните 'provision scale on' в последовательной консоли или добавьте NAU7802 в настройках компонентов Узла в Хабе."
+      },
+      "expected": {
+        "en": "The Hub lists scale-0 with raw readings that change when the platform is pressed.",
+        "ru": "Хаб показывает scale-0, сырые показания меняются при нажатии на платформу."
+      },
+      "stop": {
+        "en": "No readings or a fault: power off and recheck the I2C wiring.",
+        "ru": "Нет показаний или ошибка: снимите питание и проверьте провода I2C."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Calibrate in the Hub",
+        "ru": "Откалибруйте в Хабе"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "In the scale's calibration page: set the zero with the empty platform, put a known reference mass on, capture, check the preview, accept, then check again with the same mass.",
+        "ru": "На странице калибровки весов: установите ноль с пустой платформой, положите известную эталонную массу, запишите, проверьте предпросмотр, примите и проверьте повторно той же массой."
+      },
+      "expected": {
+        "en": "The check passes within its tolerance.",
+        "ru": "Проверка проходит в пределах допуска."
+      },
+      "stop": {
+        "en": "The preview reports a problem or the check fails: repeat with a still platform or a heavier reference.",
+        "ru": "Предпросмотр сообщает о проблеме или проверка не проходит: повторите при неподвижной платформе или с более тяжёлым эталоном."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Tare, if wanted",
+        "ru": "Tare при необходимости"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Tare only moves the zero of net readings, for example to leave out an empty container. It is not a calibration.",
+        "ru": "Tare только сдвигает ноль нетто, например чтобы исключить пустую ёмкость. Это не калибровка."
+      },
+      "expected": {
+        "en": "Net reads about 0 g with the container on.",
+        "ru": "Нетто около 0 г с ёмкостью на платформе."
+      },
+      "stop": {
+        "en": "Net far from 0: the platform was not still.",
+        "ru": "Нетто далеко от 0: платформа не была неподвижной."
+      },
+      "leads": []
+    }
+  ],
+  "warnings": [
+    {
+      "en": "A scale is never a safety input and never a reason to water. Do not connect or power the pump during this procedure.",
+      "ru": "Весы никогда не являются safety-входом и не причиной для полива. Не подключайте и не включайте насос во время этой процедуры."
+    },
+    {
+      "en": "Register values of the driver are not yet checked against the NAU7802 datasheet.",
+      "ru": "Значения регистров драйвера ещё не сверены с datasheet NAU7802."
+    }
+  ],
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-26T19:32:47.000Z",
+  "updatedAt": "2026-12-26T19:33:39.000Z"
+}

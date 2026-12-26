@@ -10,11 +10,14 @@ set -euo pipefail
 [[ $# -gt 0 ]] || { echo "Usage: $0 command [argument...]" >&2; exit 2; }
 repo=$(cd "$(dirname "$0")/.." && pwd)
 config=$repo/deploy/mosquitto
-[[ -f $config/passwd ]] || { echo "Run scripts/gen-mosquitto-passwd.sh first" >&2; exit 1; }
+# MOSQUITTO_PASSWD_FILE: a throwaway passwd with extra test accounts, so a
+# check never needs them in .env or the real file.
+passwd=${MOSQUITTO_PASSWD_FILE:-$config/passwd}
+[[ -f $passwd ]] || { echo "Run scripts/gen-mosquitto-passwd.sh first" >&2; exit 1; }
 name=rhizo-test-broker-$$
 docker run -d --name "$name" -p 127.0.0.1::1883 \
     -v "$config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
-    -v "$config/passwd:/mosquitto/config/passwd:ro" \
+    -v "$passwd:/mosquitto/config/passwd:ro" \
     -v "$config/aclfile:/mosquitto/config/aclfile:ro" \
     "${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}" >/dev/null
 trap 'docker rm -f -v "$name" >/dev/null' EXIT
@@ -24,7 +27,7 @@ address=$(docker port "$name" 1883/tcp | head -n 1)
 docker rm -f -v "$name" >/dev/null
 docker run -d --name "$name" -p "$address:1883" \
     -v "$config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
-    -v "$config/passwd:/mosquitto/config/passwd:ro" \
+    -v "$passwd:/mosquitto/config/passwd:ro" \
     -v "$config/aclfile:/mosquitto/config/aclfile:ro" \
     "${MOSQUITTO_IMAGE:-eclipse-mosquitto:2}" >/dev/null
 for _ in $(seq 50); do

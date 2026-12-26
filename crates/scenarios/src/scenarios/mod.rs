@@ -1023,15 +1023,24 @@ fn clock_unsynced<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
             .await?;
         fault(h, "clock-unsync", true).await?;
         h.simulator_post("/sim/restart", json!({})).await?;
-        for _ in 0..200 {
+        // Reaching the state under test is a precondition, not a hope: a
+        // command sent before the restarted Node is connected fails later
+        // and further from its cause.
+        let mut reached = false;
+        for _ in 0..400 {
             let state = h
                 .get_json(&format!("{}/sim/state", h.simulator_url))
                 .await?;
             if state["connected"] == true && state["clock_synced"] == false {
+                reached = true;
                 break;
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
+        ensure!(
+            reached,
+            "the restarted Node never came up connected with an unsynchronised clock"
+        );
         h.simulator_post(
             "/sim/state",
             json!({"moisture_vwc":40.0,"tank_percent":100.0,"leak":"clear"}),
@@ -1046,7 +1055,26 @@ fn clock_unsynced<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
                 json!({"ml":40.0,"mode":"manual"}),
             )
             .await?;
-        wait_lockout(h, Some("clock_unsynced"), 200).await?;
+        // The hold lasts the refused command's TTL on the Hub clock, which at
+        // --time-scale 3600 is milliseconds of real time: the plant's current
+        // lockout field can be set and gone between two polls. The durable
+        // record of the hold is what this scenario asserts.
+        let mut held = false;
+        for _ in 0..400 {
+            held = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM plant_events WHERE plant_id='scenario-plant' AND kind='lockout_set' AND json_extract(detail_json,'$.reason')='clock_unsynced')",
+            )
+            .fetch_one(&h.sqlite)
+            .await?;
+            if held {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        ensure!(
+            held,
+            "no clock_unsynced hold was recorded for the refused command"
+        );
         let rejected = wait_mqtt(
             h,
             |m| {
@@ -1058,9 +1086,19 @@ fn clock_unsynced<'a>(h: &'a Harness) -> ScenarioFuture<'a> {
         )
         .await?;
         ensure!(!rejected.payload.is_empty());
-        let after: i64 = sqlx::query_scalar("SELECT count(DISTINCT batch_id) FROM measurements")
-            .fetch_one(&h.sqlite)
-            .await?;
+        // Telemetry continues: wait for a new batch rather than read once,
+        // so a refusal that came before the next sampling tick is not
+        // mistaken for stopped telemetry.
+        let mut after = before;
+        for _ in 0..400 {
+            after = sqlx::query_scalar("SELECT count(DISTINCT batch_id) FROM measurements")
+                .fetch_one(&h.sqlite)
+                .await?;
+            if after > before {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
         ensure!(
             after > before,
             "telemetry stopped while the clock was unsynchronised"

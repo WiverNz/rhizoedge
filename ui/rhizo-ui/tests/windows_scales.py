@@ -1,0 +1,288 @@
+"""Scales end to end (M16), isolated: a throwaway broker, a temporary Hub
+database, the simulator's virtual NAU7802 scale and Chrome. No real Node, no
+real pump, no measurement. Run with the dashboard built for 127.0.0.1:19981.
+"""
+import json
+import os
+import secrets
+import subprocess as sp
+import tempfile
+import time
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "local/evidence/scales"
+HOST = "http://127.0.0.1:"
+API = HOST + "19981/api/v1/"
+SIM = HOST + "19982/sim/"
+UI = HOST + "19983/"
+SCALE = API + "nodes/node-01/scales/scale-0"
+
+
+def call(url, data=None, method=None):
+    body = json.dumps(data).encode() if data is not None else None
+    req = Request(url, body, {"Content-Type": "application/json"}, method=method or ("POST" if body is not None else "GET"))
+    try:
+        with urlopen(req, timeout=5) as r:
+            return r.status, json.loads(r.read() or b"null")
+    except HTTPError as e:
+        return e.code, json.loads(e.read() or b"null")
+
+
+def get(url):
+    return call(url)[1]
+
+
+def wait(what, check, seconds=180):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            if check():
+                return
+        except (OSError, KeyError, TypeError):
+            pass
+        time.sleep(1)
+    raise AssertionError("timed out: " + what)
+
+
+def retry(what, url, data, seconds=120, method=None):
+    """A calibration step waits for enough still readings: retried on 409."""
+    end = time.time() + seconds
+    while True:
+        code, body = call(url, data, method)
+        if code != 409 or time.time() > end:
+            assert code == 200, f"{what}: {code} {body}"
+            return body
+        time.sleep(2)
+
+
+FINAL = ("completed", "rejected", "expired", "failed", "interrupted")
+
+
+def finish(cid):
+    wait("run " + cid, lambda: get(API + "commands/" + cid)["status"] in FINAL)
+    c = get(API + "commands/" + cid)
+    assert c["status"] == "completed", json.dumps(c)[:800]
+
+
+def active(kind):
+    return any(a["kind"] == kind and a["state"] != "resolved" for a in get(API + "alerts"))
+
+
+def journal(kind):
+    return get(API + "journal?kind=" + kind)["items"]
+
+
+def check(start, env, work):
+    hub = start([ROOT / "target/debug/rhizo-hub.exe"], env)
+    wait("Hub", lambda: urlopen(HOST + "19981/health/live", timeout=1).status == 200)
+    sim = lambda: start([ROOT / "target/debug/node-simulator.exe", "--node-id", "node-01", "--broker", env["RHIZO_HUB__MQTT__BROKER_URL"],
+                         "--control-port", "19982", "--telemetry-interval", "10", "--no-noise", "--sensors", "soil,tank,leak",
+                         "--state-file", "sim.json"], env)
+    node = sim()
+    wait("registered", lambda: get(API + "hardware/nodes/node-01")["components"])
+    import sqlite3
+    def samples():
+        from contextlib import closing
+        with closing(sqlite3.connect(Path(work) / "test.sqlite")) as db:
+            return db.execute("SELECT count(*) FROM measurements").fetchone()[0]
+    wait("first telemetry", lambda: samples() > 0, 60)
+    print("telemetry before the plan:", samples(), flush=True)
+    # 1. The virtual scale is added through the component plan, as the UI does,
+    # and the Node switches it on from the configuration.
+    plan = get(API + "nodes/node-01/components/plan")
+    components = plan["desired"]["components"] + [{"id": "scale-0", "model": "nau7802"}]
+    code, body = call(API + "nodes/node-01/components/plan", {"components": components}, "PUT")
+    assert code == 200, body
+    code, body = call(API + "nodes/node-01/components/plan/apply", {})
+    assert code in (200, 202), body
+    # The plan sends the Node a whole configuration with the Hub's desired
+    # reporting interval (300 s by default); keep this test at 10 s.
+    # The simulator's pump is enabled the way the UI does it: a whole
+    # configuration. Virtual hardware only.
+    def enable_pump():
+        code, body = call(API + "nodes/node-01/config", {"telemetry_interval_seconds": 10,
+            "pump": {"ml_per_second": 8.2, "enabled": True, "run_limit_seconds": 20, "cooldown_seconds": 0},
+            "tank": {"min_percent": 15}, "power": {"mode": "always_on"}}, "PUT")
+        assert code < 300, body
+    enable_pump()
+    try:
+        wait("scale readings", lambda: get(SCALE)["quality"] == "uncalibrated", 90)
+    except AssertionError:
+        plan = get(API + "nodes/node-01/components/plan")
+        print("changes", json.dumps(plan.get("changes"))[:800], "sent", json.dumps(plan.get("sent"))[:400], "problem", plan.get("problem"), "rejection", plan.get("rejection"), flush=True)
+        print("node", json.dumps([c["id"] + ":" + str(c.get("model")) for c in get(API + "hardware/nodes/node-01")["components"]]), flush=True)
+        print("scale", json.dumps(get(SCALE))[:500], flush=True)
+        import sqlite3
+        with sqlite3.connect(Path(work) / "test.sqlite") as db:
+            print("db", db.execute("SELECT kind, sensor_id, quality, origin, count(*) FROM measurements GROUP BY 1,2,3,4").fetchall(), flush=True)
+            print("quarantine", [str(r)[:300] for r in db.execute("SELECT * FROM quarantined_messages ORDER BY rowid DESC LIMIT 3").fetchall()], flush=True)
+            print("processed", db.execute("SELECT count(*) FROM processed_messages").fetchone(), flush=True)
+        sub = sp.run(["wsl", "-e", "docker", "exec", os.environ["RHIZO_E2E_BROKER"], "mosquitto_sub", "-u", "rhizo-hub", "-P", env["RHIZO_HUB__MQTT__PASSWORD"], "-t", "rhizo/v1/nodes/node-01/#", "-v", "-W", "25"], capture_output=True, text=True)
+        print("mqtt", "\n".join(l[:300] for l in sub.stdout.splitlines()[:12]), sub.stderr[:300], flush=True)
+        for f in Path(work).glob("rhizo-hub-*.log"):
+            print("hublog", "\n".join(l for l in f.read_text(errors="replace").splitlines() if "WARN" in l or "ERROR" in l)[-2500:], flush=True)
+        for f in Path(work).glob("node-simulator-*.log"):
+            print("simlog", f.read_text(errors="replace")[-2500:], flush=True)
+        raise
+    print("scale added through the plan", flush=True)
+    # 2. Role and calibration: zero, a 1 kg reference, accept, verify.
+    call(SIM + "state", {"scale_role": "generic"})
+    code, _ = call(SCALE, {"role": "generic", "density": 1.0, "stability_g": 2.0}, "PUT")
+    assert code == 200
+    time.sleep(35)
+    retry("zero", SCALE + "/zero", {})
+    call(SIM + "state", {"scale_add_g": 1000.0})
+    time.sleep(35)
+    body = retry("reference", SCALE + "/reference", {"grams": 1000.0})
+    assert body["preview"]["ok"], body
+    body = retry("accept", SCALE + "/accept", {})
+    assert body["calibrated"] and abs(body["mass"]["gross_g"] - 1000.0) < 2.0, body
+    assert retry("verify", SCALE + "/verify", {"grams": 1000.0})["passed"], "verification"
+    assert journal("scale.calibrated"), "calibration event"
+    print("calibration and verification", flush=True)
+    if os.environ.get("E2E_FROM") != "pump":
+        # 3. Tare apart from calibration.
+        body = retry("tare", SCALE + "/tare", {})
+        assert abs(body["mass"]["net_g"]) < 2.0 and body["calibrated"], body
+        print("tare", flush=True)
+        # 4. A simulator restart keeps the Hub's calibration.
+        call(SIM + "restart", {})
+        time.sleep(35)
+        assert get(SCALE)["calibrated"], "calibration survives a Node restart"
+        print("restart", flush=True)
+        # 5. Sensor failure and recovery; unstable readings.
+        call(SIM + "fault", {"fault": "scale-unplugged"})
+        wait("scale.unavailable", lambda: active("scale.unavailable"))
+        call(SIM + "fault", {"fault": "scale-unplugged", "enabled": False})
+        wait("scale back", lambda: not active("scale.unavailable"))
+        call(SIM + "fault", {"fault": "scale-unstable"})
+        wait("scale.unstable", lambda: active("scale.unstable"))
+        call(SIM + "fault", {"fault": "scale-unstable", "enabled": False})
+        wait("scale still", lambda: not active("scale.unstable"))
+        print("failure, unstable and recovery", flush=True)
+        # 6. Reservoir: the tank under the scale, low and refilled.
+        call(SCALE + "/tare", None, "DELETE")
+        call(SIM + "state", {"scale_add_g": -1000.0, "scale_role": "reservoir", "tank_percent": 60})
+        code, _ = call(SCALE, {"role": "reservoir", "container_g": 640.0, "capacity_g": 2000.0, "density": 1.0, "low_water_g": 600.0, "stability_g": 2.0}, "PUT")
+        assert code == 200
+        time.sleep(35)
+        call(SIM + "state", {"tank_percent": 20})
+        wait("reservoir.low", lambda: active("reservoir.low"))
+        call(SIM + "state", {"tank_percent": 95})
+        wait("refill event", lambda: journal("reservoir.refilled"))
+        wait("reservoir ok", lambda: not active("reservoir.low"))
+        view = get(SCALE + "/reservoir?hours=1")["reservoir"]
+        assert view["available"] and view["refills"], view
+        print("reservoir low, refill and recovery", flush=True)
+    # 7. A pump calibration weighed by the scale under a receiving container,
+    # the dose check, and a run that moved no water.
+    call(SCALE, {"role": "calibration", "container_g": 640.0, "density": 1.0, "stability_g": 2.0}, "PUT")
+    # A restarted Node comes back with its pump off (fail closed); turn the
+    # virtual pump on again as the owner would.
+    enable_pump()
+    call(SIM + "state", {"scale_role": "catch", "scale_empty_catch": True})
+    time.sleep(35)
+    def commands():
+        from contextlib import closing
+        with closing(sqlite3.connect(Path(work) / "test.sqlite")) as db:
+            return db.execute("SELECT count(*) FROM commands").fetchone()[0]
+    code, run = call(API + "nodes/node-01/commands/calibrate", {"run_seconds": 4})
+    assert code in (200, 202), run
+    cid = run["command_id"]
+    finish(cid)
+    time.sleep(35)
+    body = retry("weighed run", API + "nodes/node-01/components/pump-0/calibration/runs", {"command_id": cid, "scale": "scale-0"})
+    sample = body["draft"]["samples"][-1]
+    assert sample["evidence"]["source"] == "scale" and sample["measured_ml"] > 1.0, sample
+    wait("dose confirmed", lambda: any(c["outcome"] == "confirmed" for c in get(SCALE)["dose_checks"]))
+    call(SIM + "fault", {"fault": "pump-no-delivery"})
+    before = commands()
+    code, run = call(API + "nodes/node-01/commands/calibrate", {"run_seconds": 4})
+    assert code in (200, 202), run
+    finish(run["command_id"])
+    try:
+        wait("not delivered", lambda: active("watering.not_delivered"), 150)
+    except AssertionError:
+        print("checks", json.dumps(get(SCALE)["dose_checks"])[:1500], flush=True)
+        print("alerts", json.dumps(get(API + "alerts"))[:800], flush=True)
+        print("command", json.dumps(get(API + "commands/" + run["command_id"]))[:800], flush=True)
+        print("calibration", json.dumps(get(API + "nodes/node-01/components/pump-0/calibration").get("draft"))[:600], flush=True)
+        raise
+    time.sleep(6)
+    assert commands() == before + 1, "a failed check sends no further command"
+    call(SIM + "fault", {"fault": "pump-no-delivery", "enabled": False})
+    print("weighed pump run, confirmed dose, missing delivery alert", flush=True)
+    # 8. An unsteady scale during a run: inconclusive, never a verdict.
+    call(SIM + "fault", {"fault": "scale-unstable"})
+    code, run = call(API + "nodes/node-01/commands/calibrate", {"run_seconds": 4})
+    finish(run["command_id"])
+    wait("inconclusive", lambda: any(c["command_id"] == run["command_id"] and c["outcome"] == "inconclusive" for c in get(SCALE)["dose_checks"]), 700)
+    call(SIM + "fault", {"fault": "scale-unstable", "enabled": False})
+    print("inconclusive dose check", flush=True)
+    # 9. Replacement: the old calibration no longer applies.
+    code, _ = call(API + "nodes/node-01/components/scale-0/replaced", {})
+    assert code < 300
+    assert not get(SCALE)["calibrated"]
+    print("replacement", flush=True)
+    # 10. Browser: the scale page in four languages.
+    with sync_playwright() as pl:
+        browser = pl.chromium.launch(channel="chrome")
+        for lang in ["ru", "en", "de", "es"]:
+            words = json.loads((ROOT / f"ui/rhizo-ui/src/locales/{lang}.json").read_text(encoding="utf-8"))
+            page = browser.new_page(locale=lang, viewport={"width": 1360, "height": 2400})
+            page.route("**/*", lambda r: r.continue_() if r.request.url.startswith((UI, HOST + "19981/")) else r.abort())
+            page.goto(UI + "#/hardware/nodes/node-01/components/scale-0/calibration")
+            page.get_by_text(words["sc_calibrate"], exact=True).first.wait_for(timeout=15000)
+            page.get_by_text(words["sc_tare_title"], exact=True).first.wait_for()
+            page.screenshot(path=OUT / f"scale-{lang}.png", full_page=True)
+            page.close()
+        browser.close()
+    print("browser", flush=True)
+    for p in (node, hub):
+        p.terminate()
+        p.wait(timeout=30)
+    print("scales e2e: all checks passed", flush=True)
+
+
+def run():
+    OUT.mkdir(parents=True, exist_ok=True)
+    root = sp.check_output(["wsl", "-e", "wslpath", str(ROOT)], text=True).strip()
+    broker = sp.Popen(["wsl", "-e", "bash", "-lc", 'cd "$1" && ./scripts/test-broker.sh bash -c \'echo "$MQTT_PORT $RHIZO_TEST_BROKER_CONTAINER"; read -r done\'', "_", root],
+                      stdin=sp.PIPE, stdout=sp.PIPE, text=True)
+    processes = []
+    try:
+        port, container = broker.stdout.readline().split()
+        port = int(port)
+        os.environ["RHIZO_E2E_BROKER"] = container
+        with tempfile.TemporaryDirectory() as work:
+            def start(args, env):
+                log = open(Path(work) / f"{Path(str(args[0])).stem}-{len(processes)}.log", "w")
+                p = sp.Popen(args, cwd=work, env=env, stdout=log, stderr=sp.STDOUT)
+                processes.append(p)
+                return p
+            env = {k: v for k, v in os.environ.items() if not k.startswith("RHIZO_")}
+            passwords = dict(line.split("=", 1) for line in (ROOT / ".env").read_text().splitlines() if "=" in line and not line.startswith("#"))
+            env.update(RHIZO_HUB__MQTT__BROKER_URL=f"mqtt://127.0.0.1:{port}", RHIZO_HUB__MQTT__PASSWORD=passwords["RHIZO_HUB__MQTT__PASSWORD"],
+                       RHIZO_SIMULATOR__PASSWORD=passwords["RHIZO_NODE_01_PASSWORD"], RHIZO_HUB__STORAGE__PATH="test.sqlite",
+                       RHIZO_HUB__INGEST__ENABLED="false", RHIZO_HUB__API__BIND="127.0.0.1:19981",
+                       RHIZO_HUB__CONTROL__PUMP_NODES='["node-01"]',
+                       RHIZO_HUB__API__CORS_ALLOWED_ORIGINS=json.dumps([UI.rstrip("/")]))
+            start(["python", "-m", "http.server", "19983", "--bind", "127.0.0.1", "--directory", ROOT / "ui/rhizo-ui/dist"], os.environ)
+            try:
+                check(start, env, work)
+            finally:
+                for p in processes:
+                    if p.poll() is None:
+                        p.terminate()
+                        p.wait()
+    finally:
+        broker.communicate("done\n", timeout=15)
+
+
+if __name__ == "__main__":
+    run()

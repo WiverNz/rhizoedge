@@ -276,9 +276,10 @@ impl Console {
             // provision invert tank|leak|tank-high on|off
             // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
             // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
+            // provision scale on [low-power]|off
             Some(
                 item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high"
-                | "invert" | "oled" | "rain" | "camera"),
+                | "invert" | "oled" | "rain" | "camera" | "scale"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -313,7 +314,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}{}",
+            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\nscale {}{}",
             onoff(p.sht45),
             onoff(p.veml7700),
             onoff(p.husb238),
@@ -356,6 +357,11 @@ impl Console {
                 r.pause_minutes
                     .unwrap_or(crate::rain::RainConfig::PAUSE_MINUTES),
             )),
+            p.scale.as_ref().map_or("off".into(), |sc| if sc.low_power {
+                "on low-power".to_owned()
+            } else {
+                "on".to_owned()
+            }),
             camera_shown(p),
         )
     }
@@ -512,6 +518,21 @@ fn peripheral(
                     Some(u8::from_str_radix(a.trim_start_matches("0x"), 16).map_err(|_| USAGE)?)
                 }
                 None => return Err(USAGE),
+            };
+        }
+        "scale" => {
+            const USAGE: &str = "scale on [low-power]|off";
+            p.scale = match args {
+                ["off"] => None,
+                ["on"] => Some(crate::env::ScaleConfig {
+                    point: "scale".into(),
+                    low_power: false,
+                }),
+                ["on", "low-power"] => Some(crate::env::ScaleConfig {
+                    point: "scale".into(),
+                    low_power: true,
+                }),
+                _ => return Err(USAGE),
             };
         }
         "rain" => {

@@ -2,6 +2,12 @@
 
 **Milestone:** M16 · **PRD:** [PRD 160](../../prd/160-verified-watering.md) · **Depends on:** M16-008
 
+2026-12-26: the simulator has a NAU7802 scale (roles reservoir, plant,
+catch, generic; noise, drift, ringing; faults `scale-unplugged`,
+`scale-overload`, `scale-unstable`) on the same contract as the firmware;
+`pump-no-delivery` exercises the not_detected path
+([report](../../reports/M16-scales.md)).
+
 ## Context
 
 Every safety property this project claims is provable without hardware first,
