@@ -305,6 +305,17 @@ pub mod nau7802 {
         Ok(summary(&values))
     }
 
+    /// Whether the chip is still powered and configured: PUR and PUA set. A
+    /// switched sensor rail, a brown-out or a reset clears them, and the
+    /// driver must start again from [`configure`] (otherwise every first
+    /// reading after a wake fails).
+    ///
+    /// # Errors
+    /// `ReadFailed` for a bus error.
+    pub fn powered(bus: &mut dyn I2cBus) -> Result<bool, SensorError> {
+        Ok(get(bus, PU_CTRL)? & (PUR | PUA) == PUR | PUA)
+    }
+
     /// PUA and PUD off (8.1 step 5): 0.2 µA typical for the chip alone
     /// (7.2). The board's regulator, LEDs and the load cell are not part of
     /// that figure. Configuration is kept while the supply holds, but the

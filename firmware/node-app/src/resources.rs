@@ -31,6 +31,13 @@ pub fn wanted(
     if p.rain.is_some() {
         i2c.push(("sen0575".into(), crate::rain::sen0575::ADDRESS));
     }
+    // One NAU7802 at its fixed address; its channel B is the same chip.
+    if p.scale.is_some() {
+        i2c.push(("nau7802".into(), crate::scale::nau7802::ADDRESS));
+    }
+    for k in &p.kit0176 {
+        i2c.push(("kit0176".into(), k.address));
+    }
     Wanted {
         rs485: rs485_soil || p.par.is_some(),
         tank: inputs.tank,

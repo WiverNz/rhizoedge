@@ -1953,6 +1953,8 @@ pub fn NodeConfigPage(
                 edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
                     let v = match key {
                         "low_power" => match raw.as_str() { "on" => json!(true), "off" => json!(false), _ => Value::Null },
+                        "load_cell" if !raw.is_empty() => json!(raw),
+                        "bridge_ohm" => raw.trim().replace(',', ".").parse::<f64>().ok().filter(|r| *r > 0.0).map_or(Value::Null, |r| json!(r)),
                         _ => raw.parse::<u64>().map_or(Value::Null, |n| json!(n)),
                     };
                     if !list[i]["scale"].is_object() { list[i]["scale"] = json!({}); }
@@ -1998,7 +2000,16 @@ pub fn NodeConfigPage(
                         <td data-label=t("o_address")><input type="text" size="5" placeholder=if modbus { "1" } else { "0x44" } value=c["address"].as_u64().map(|a| if modbus { a.to_string() } else { format!("0x{a:02x}") }).unwrap_or_default() on:change=field("address", "address")/></td>
                         <td data-label=t("o_pins")><input type="text" size="6" placeholder="4, 5" value=c["pins"].as_array().map(|p| p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")).unwrap_or_default() on:change=field("pins", "pins")/></td>
                         <td data-label=t("o_point")><input type="text" size="8" maxlength="32" value=text(&c["point"]) on:change=field("point", "text")/></td>
-                        <td data-label=t("sc_converter")>{nau_a.then(|| view! {
+                        <td data-label=t("sc_converter")>{nau.then(|| {
+                            let cell_now = text(&sc["load_cell"]);
+                            view! { <span class="controls">
+                                <label>{t("sc_load_cell")}" "<select on:change=scale_field("load_cell")>
+                                    <option value="" selected=cell_now.is_empty()>{t("o_choose")}</option>
+                                    {["adafruit-4540", "adafruit-4541", "sparkfun-tal220b"].into_iter().map(|k| view! { <option value=k selected=cell_now == k>{coded("sc_cell", &k.replace('-', "_"))}</option> }).collect_view()}
+                                </select></label>
+                                <label>{t("sc_bridge_ohm")}" "<input type="number" step="any" min="1" size="6" value=sc["bridge_ohm"].as_f64().map(|r| r.to_string()).unwrap_or_default() on:change=scale_field("bridge_ohm")/></label>
+                            </span> }
+                        })}{nau_a.then(|| view! {
                             <span class="controls">
                                 {pick("gain", "sc_gain", &[1, 2, 4, 8, 16, 32, 64, 128], sc["gain"].as_u64())}
                                 {pick("rate", "sc_rate", &[10, 20, 40, 80, 320], sc["rate"].as_u64())}

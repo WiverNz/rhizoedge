@@ -267,8 +267,8 @@ def check(start, env, work):
     # Hub, its CAL button recorded and checked, a changed load cell.
     plan = get(API + "nodes/node-01/components/plan")
     components = [c for c in plan["desired"]["components"] if c["id"] != "scale-0"] + [
-        {"id": "scale-0", "model": "nau7802", "scale": {"gain": 128, "rate": 10, "ldo_mv": 3000}},
-        {"id": "scale-1", "model": "nau7802", "channel": 2},
+        {"id": "scale-0", "model": "nau7802", "scale": {"gain": 128, "rate": 10, "ldo_mv": 3000, "load_cell": "sparkfun-tal220b"}},
+        {"id": "scale-1", "model": "nau7802", "channel": 2, "scale": {"load_cell": "sparkfun-tal220b"}},
         {"id": "kit-1", "model": "kit0176", "address": 0x66},
     ]
     code, body = call(API + "nodes/node-01/components/plan", {"components": components}, "PUT")

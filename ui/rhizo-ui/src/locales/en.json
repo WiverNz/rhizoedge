@@ -2689,5 +2689,10 @@
   "sc_cell_other": "Other (enter its rated load)",
   "sc_set_rated_g": "Rated load, g",
   "sc_set_platform_g": "Platform, g",
-  "sc_cell_change_note": "Choosing another load cell makes this a new scale: its calibration starts again."
+  "sc_cell_change_note": "Choosing another load cell makes this a new scale: its calibration starts again.",
+  "sc_bridge_ohm": "Bridge E+ to E-, Ω (measured)",
+  "o_issue_excitation_unknown": "Two load cells share the NAU7802's excitation (at most 10 mA): give both cells, or measure the bridge resistance of a cell whose datasheet gives none",
+  "o_issue_excitation_overload": "The two bridges would draw more than 10 mA from the NAU7802's excitation: use one cell or a lower excitation",
+  "o_issue_excitation_below_rating": "The excitation is below the load cell's rated minimum (TAL220B: 3.0 V)",
+  "conf_pullups_to_vcc": "The kit's I2C pull-ups go to its VCC: power it from 3.3 V"
 }

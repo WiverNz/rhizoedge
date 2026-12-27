@@ -540,12 +540,64 @@ impl Peripherals {
         Ok(())
     }
 
+    /// The scale fields of a `peripherals` block (M16): the NAU7802 and its
+    /// converter settings and channel B, and the KIT0176 addresses. An absent
+    /// field keeps what is there; a kept kit keeps its point. Used by the
+    /// typed remote configuration ([`crate::remote::next`]), which checks and
+    /// persists the result.
+    pub fn apply_scales(&mut self, remote: &rhizo_mqtt_contract::payload::PeripheralConfig) {
+        if let Some(on) = remote.scale {
+            self.scale = on.then(|| {
+                self.scale
+                    .clone()
+                    .unwrap_or_else(|| ScaleConfig::new("scale"))
+            });
+        }
+        if let Some(scale) = self.scale.as_mut() {
+            if let Some(low) = remote.scale_low_power {
+                scale.low_power = low;
+            }
+            if let Some(b) = remote.scale_channel_b {
+                scale.channel_b =
+                    b.then(|| scale.channel_b.clone().unwrap_or_else(|| "scale-b".into()));
+            }
+            if remote.scale_gain.is_some() {
+                scale.gain = remote.scale_gain;
+            }
+            if remote.scale_rate.is_some() {
+                scale.rate = remote.scale_rate;
+            }
+            if remote.scale_ldo_mv.is_some() {
+                scale.ldo_mv = remote.scale_ldo_mv;
+            }
+        }
+        if let Some(addresses) = remote.kit0176 {
+            // A kept address keeps its point; a new one gets its own.
+            let before = core::mem::take(&mut self.kit0176);
+            self.kit0176 = addresses
+                .iter()
+                .filter(|a| **a != 0)
+                .map(|a| {
+                    before
+                        .iter()
+                        .find(|k| k.address == *a)
+                        .cloned()
+                        .unwrap_or_else(|| Kit0176Config {
+                            address: *a,
+                            point: format!("scale-{a:02x}"),
+                        })
+                })
+                .collect();
+        }
+    }
+
     /// The peripherals after a `peripherals` block of `node.config` (PRD 132).
     ///
     /// Only the monitoring-only fields change; an absent field keeps what was
     /// provisioned. The result passes the same checks as USB provisioning, or
-    /// nothing changes. Not wired into a firmware image yet: the image must
-    /// persist the result, restart its sensors and list `config.peripherals`.
+    /// nothing changes. The firmware images use [`crate::remote::next`]
+    /// instead, which also checks the board and is persisted; this stays for
+    /// host tests of the monitoring fields alone.
     ///
     /// # Errors
     /// The first check that fails, as for `provision`.
@@ -568,48 +620,7 @@ impl Peripherals {
         if let Some(address) = remote.oled {
             next.oled = (address != 0).then_some(address);
         }
-        if let Some(on) = remote.scale {
-            next.scale = on.then(|| {
-                next.scale
-                    .clone()
-                    .unwrap_or_else(|| ScaleConfig::new("scale"))
-            });
-        }
-        if let Some(scale) = next.scale.as_mut() {
-            if let Some(low) = remote.scale_low_power {
-                scale.low_power = low;
-            }
-            if let Some(b) = remote.scale_channel_b {
-                scale.channel_b =
-                    b.then(|| scale.channel_b.clone().unwrap_or_else(|| "scale-b".into()));
-            }
-            if remote.scale_gain.is_some() {
-                scale.gain = remote.scale_gain;
-            }
-            if remote.scale_rate.is_some() {
-                scale.rate = remote.scale_rate;
-            }
-            if remote.scale_ldo_mv.is_some() {
-                scale.ldo_mv = remote.scale_ldo_mv;
-            }
-        }
-        if let Some(addresses) = remote.kit0176 {
-            // A kept address keeps its point; a new one gets its own.
-            next.kit0176 = addresses
-                .iter()
-                .filter(|a| **a != 0)
-                .map(|a| {
-                    self.kit0176
-                        .iter()
-                        .find(|k| k.address == *a)
-                        .cloned()
-                        .unwrap_or_else(|| Kit0176Config {
-                            address: *a,
-                            point: format!("scale-{a:02x}"),
-                        })
-                })
-                .collect();
-        }
+        next.apply_scales(remote);
         next.validate(soil_addresses, board_lights)?;
         Ok(next)
     }
@@ -933,6 +944,11 @@ impl EnvSensors {
                         .ok_or(SensorError::NotPresent)
                         .and_then(|(bus, scale)| {
                             let settings = scale.settings();
+                            // The chip lost power (a switched rail in sleep):
+                            // configure it again before reading.
+                            if nau.is_some() && !nau7802::powered(bus)? {
+                                *nau = None;
+                            }
                             let mut settle = 1;
                             if *nau != Some(channel) {
                                 if nau.is_none() {
@@ -1388,7 +1404,7 @@ mod tests {
     fn nau_bus(raw: [u8; 3]) -> crate::fakes::FakeI2c {
         let mut bus = crate::fakes::FakeI2c::default();
         // Power-up ready and a conversion ready, calibration done, revision.
-        bus.reply(nau7802::ADDRESS, 0x00, &[0b0010_1000]);
+        bus.reply(nau7802::ADDRESS, 0x00, &[0b0010_1100]);
         bus.reply(nau7802::ADDRESS, 0x02, &[0x00]);
         bus.reply(nau7802::ADDRESS, 0x1F, &[0x0F]);
         bus.reply(nau7802::ADDRESS, 0x12, &raw);
@@ -1511,6 +1527,17 @@ mod tests {
             .count();
         assert_eq!(resets, 0, "configured once while powered");
         assert_eq!(bus.writes.iter().filter(|(_, w)| w[0] == 0x02).count(), 4);
+        // A switched sensor rail cut the chip in sleep: PU_CTRL reads 0, so
+        // the driver starts again instead of failing the first reading.
+        bus.reply(nau7802::ADDRESS, 0x00, &[0x00]);
+        bus.writes.clear();
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
+        assert_eq!(
+            bus.writes[0].1,
+            vec![0x00, 0x01],
+            "reset after a power loss"
+        );
     }
 
     #[test]

@@ -2689,5 +2689,10 @@
   "sc_cell_other": "Andere (Nennlast eintragen)",
   "sc_set_rated_g": "Nennlast, g",
   "sc_set_platform_g": "Plattform, g",
-  "sc_cell_change_note": "Eine andere Wägezelle macht daraus eine neue Waage: die Kalibrierung beginnt neu."
+  "sc_cell_change_note": "Eine andere Wägezelle macht daraus eine neue Waage: die Kalibrierung beginnt neu.",
+  "sc_bridge_ohm": "Brücke E+ zu E-, Ω (gemessen)",
+  "o_issue_excitation_unknown": "Zwei Wägezellen teilen die Speisung des NAU7802 (höchstens 10 mA): beide Zellen angeben oder den Brückenwiderstand einer Zelle ohne Datenblattwert messen",
+  "o_issue_excitation_overload": "Die zwei Brücken zögen mehr als 10 mA aus der Speisung des NAU7802: eine Zelle oder eine kleinere Speisung",
+  "o_issue_excitation_below_rating": "Die Speisung liegt unter dem Minimum der Wägezelle (TAL220B: 3,0 V)",
+  "conf_pullups_to_vcc": "Die I2C-Pull-ups des Kits gehen an VCC: mit 3,3 V speisen"
 }

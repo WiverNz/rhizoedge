@@ -383,6 +383,20 @@ async fn kit0176_buttons_load_cells_and_rated_load() {
     .await
     .unwrap();
     assert_eq!(n, 1, "one press, one event");
+    // A flag the kit keeps set after reading is still one press, and the
+    // check closes once a known mass passes (not reopened by every poll).
+    kit(500.0, 1.0).await;
+    kit(500.0, 1.0).await;
+    kit(500.0, 1.0).await;
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    let tares: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM observer_events WHERE kind='scale.module_tare'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(tares, 1, "a held flag is one press");
     let (_, v) = a.get(KIT).await;
     assert!(
         (v["mass"]["gross_g"].as_f64().unwrap() - 500.0).abs() < 1.0,

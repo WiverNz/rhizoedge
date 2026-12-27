@@ -142,6 +142,9 @@ pub fn next(
         }
         p.lights = lights;
     }
+    // The scales (M16): NAU7802 with its settings and channel B, KIT0176
+    // kits by address. Checked below with everything else.
+    p.apply_scales(remote);
     if let Some(monitors) = remote.ina260 {
         p.ina260 = monitors
             .iter()

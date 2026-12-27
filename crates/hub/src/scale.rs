@@ -66,6 +66,11 @@ pub struct LoadCell {
     pub key: &'static str,
     /// Rated load, grams.
     pub rated_g: f64,
+    /// Lowest input (E+ to E-) resistance by its datasheet, ohms; `None`
+    /// when the vendor publishes none and it must be measured.
+    pub input_ohm: Option<f64>,
+    /// Lowest rated excitation, mV, when the datasheet gives one.
+    pub min_excitation_mv: Option<u16>,
     /// Measuring modules it is wired to.
     pub modules: &'static [&'static str],
 }
@@ -76,27 +81,51 @@ pub const LOAD_CELLS: [LoadCell; 4] = [
     LoadCell {
         key: "adafruit-4540",
         rated_g: 1_000.0,
+        input_ohm: None,
+        min_excitation_mv: None,
         modules: &["nau7802"],
     },
     // Adafruit 4541: "This is a 5 Kg Strain Gauge."
     LoadCell {
         key: "adafruit-4541",
         rated_g: 5_000.0,
+        input_ohm: None,
+        min_excitation_mv: None,
         modules: &["nau7802"],
     },
-    // SparkFun SEN-14729 TAL220B, "Load Cell - 5kg".
+    // SparkFun SEN-14729 TAL220B: input 1000 ± 10 ohm (990 the lowest),
+    // excitation 3-10 V (datasheet). The Adafruit cells publish neither.
     LoadCell {
         key: "sparkfun-tal220b",
         rated_g: 5_000.0,
+        input_ohm: Some(990.0),
+        min_excitation_mv: Some(3_000),
         modules: &["nau7802"],
     },
     // The 1 kg cell of the DFRobot KIT0176 ("Measuring Range: 1g-1000g").
     LoadCell {
         key: "kit0176-cell",
         rated_g: 1_000.0,
+        input_ohm: None,
+        min_excitation_mv: None,
         modules: &["kit0176"],
     },
 ];
+
+/// The NAU7802's excitation limit (datasheet: LDO load at most 10 mA).
+pub const EXCITATION_MAX_MA: f64 = 10.0;
+
+/// Excitation current of the bridges on one NAU7802, mA, from the
+/// excitation and each bridge's input resistance. `None` when a resistance
+/// is unknown: the configuration then needs a measurement first.
+#[must_use]
+pub fn excitation_ma(excitation_mv: u16, bridges_ohm: &[Option<f64>]) -> Option<f64> {
+    let conductance: f64 = bridges_ohm
+        .iter()
+        .map(|r| r.filter(|r| r.is_finite() && *r > 0.0).map(|r| 1.0 / r))
+        .sum::<Option<f64>>()?;
+    Some(f64::from(excitation_mv) * conductance)
+}
 
 /// The catalog entry of a load cell key.
 #[must_use]

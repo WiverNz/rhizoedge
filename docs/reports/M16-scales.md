@@ -39,10 +39,53 @@ The owner chose five models on 2026-12-27; none is in the inventory yet.
 
 Board support for both modules: every Node board with the shared I2C bus
 (ESP32-C3 DevKitM-1, the ESP32-C6 profiles, RP2350 Pico 2 W); all three
-builds were checked. The firmware images do not yet persist a remote
-`peripherals` block (as for every remote peripheral, see `Peripherals::with_remote`):
-USB `provision scale ...` and `provision kit0176 ...` remain for that and for
-diagnosis and recovery.
+builds were checked. Normal set-up is remote, through the Hub plan (M13-057);
+USB `provision scale ...` and `provision kit0176 ...` stay for diagnosis and
+recovery.
+
+### Remote configuration (corrected 2026-12-27)
+
+The earlier report said the firmware does not persist a remote scale
+configuration. That was wrong in its reason: the images (ESP32
+`run.rs`, RP2350 `node.rs`) apply `node.config` through
+`config::apply_with_peripherals`, which persists the checked hardware and
+restarts. The scale fields were only wired into the older helper
+`Peripherals::with_remote`, which no image uses, and not into
+`remote::next`. Not a regression and not a platform limit: an incomplete
+integration of the scale models. Fixed in `node-app` (both images share it,
+no image changed): `remote::next` applies the scale fields through the same
+`Peripherals::apply_scales` as the helper, and `resources::wanted` claims
+0x2A and the kits' addresses, so the board's allocator refuses a conflict.
+`config::tests::scales_set_remotely_survive_a_restart` sets a NAU7802 with
+channel B, low power and 20 samples/s and two KIT0176, persists, rebuilds
+the sensors from the stored state and refuses a duplicate address.
+
+### Two load cells on one NAU7802
+
+The plan check refuses channel B unless both bridges' input resistance is
+known: from the catalog (TAL220B, 1000 ± 10 Ω, taken as 990 Ω) or measured
+on the bench and entered as `bridge_ohm` in the plan. The current at the
+chosen excitation, `V / (R1 ‖ R2)`, must stay within the datasheet's 10 mA:
+two TAL220B at 3.0 V draw 6.1 mA. The Adafruit cells publish no resistance,
+so with them the measurement is a required physical step. A TAL220B below
+its rated 3.0 V excitation is refused (`excitation_below_rating`). A single
+channel needs no measurement.
+
+### Power management
+
+| Module | Wake-up | Per reading | Low power | Note |
+| --- | --- | --- | --- | --- |
+| NAU7802 channel A | 600 ms TRDY, then internal calibration (at most 1 s) | 4 discarded and 8 averaged conversions: 1.2 s at 10 samples/s | PUA/PUD off, reconfigure and recalibrate on the next reading | about 2.8 s at worst; 0.2 µA is the chip only, the board's power LED stays lit |
+| NAU7802 channel B | a channel change costs one internal calibration | the same 12 conversions | as channel A | about 2.2 s more |
+| KIT0176 | not documented | 1 flag read and 8 raw reads at 22 ms each, about 0.2 s | none documented: always on, below 20 mA (DFRobot) | put it on a switched sensor rail on a battery Node |
+
+One sensor pass with both channels and four kits stays below 6 s, inside
+the 30 s minimum awake budget, the ESP32's 30 s task watchdog and the
+RP2350's 8 s hardware watchdog (the last with the smallest margin: a bench
+measurement on the Pico 2 W is listed below). A dose cannot be delayed: it
+runs in the same loop and blocks it, so no sensor pass runs during a dose. A
+chip that lost power on a switched rail is detected (PUR/PUA clear) and
+configured again instead of failing the first reading after every wake.
 
 ### Sources read
 
@@ -105,7 +148,9 @@ counts and the button flag and never writes 0x71-0x74. The Hub records
 `scale.module_tare` or `scale.module_calibrated`, keeps its own calibration
 in use and opens `scale.check_calibration` until a known mass passes
 (`/verify`) or a new calibration is accepted. Whether reading 0x69 clears
-the flag is not documented and is a bench check.
+the flag is not documented and is a bench check; either way the Hub counts
+a press only on a change of the flag, so a flag that stays set is one
+event and one check, not one per poll (tested).
 
 ### Load cells, platform and rated load
 
@@ -218,9 +263,11 @@ sensors with support `implemented, simulator_tested`. Permanent walkthrough
 `docs/wiring/scale-nau7802-4540-connect-calibrate.json`,
 `scale-nau7802-4541-connect-calibrate.json`, `scale-nau7802-tal220b-connect-calibrate.json`
 and `scale-kit0176-connect-calibrate.json`, generated from one set of steps by
-`scripts/gen-scale-walkthroughs.py` (`--check` compares). Bench Wiring has no
-part type for these modules yet (its parts live in its own repository), so
-they are drawn as labelled headers with the vendors' pin names; every
+`scripts/gen-scale-walkthroughs.py` (`--check` compares). They use the Bench Wiring part types `nau7802`, `kit0176`,
+`loadCell4540`, `loadCell4541` and `tal220b` (defined in the Bench Wiring
+repository, not copied here); the KIT0176's built-in cell has no type and
+stays a labelled header. Bench Wiring reports one risk on each, GPIO2 a
+strapping pin under the I2C load, which the steps warn about. Every
 connection is unverified.
 
 The plant page lists the scales that carry the plant (`GET /api/v1/scales?plant_id=`),
@@ -240,15 +287,28 @@ with net mass and quality, linking to the scale's calibration page.
 | `windows_scales.py` end to end: everything of 2026-12-26 plus channel B and a KIT0176 through the plan, the kit calibrated by the Hub, its CAL press recorded and checked, a changed load cell, a simulated alert kept off the configured webhook (ADR-034), browser pages in four languages | passed |
 | Firmware builds: ESP32-C3, ESP32-C6 (FireBeetle 2), RP2350 (Pico 2 W), `node-app` no_std | passed |
 
+## End-to-end runs not completed
+
+| Run | State |
+| --- | --- |
+| `windows_scales.py`, full | the last full run (2026-12-27) passed every step to the weighed pump run and was then stopped on request; the dose-check, replacement and browser steps passed in the earlier full run and in the `E2E_FROM=models` runs |
+| `windows_scales.py`, after the excitation check and the remote-configuration fix | only `E2E_FROM=models` was run |
+| `windows_notifications.py` after the Cloud export fix | not run; the cause is covered by `bench_entries_parking_time_quality_and_cursor` |
+| Docker scenario suite, Cloud API with PostgreSQL | not run (no change to the Cloud or the scenarios) |
+
 ## Physical checks still open
 
 For each module: register or protocol access on a real part, the board
 revision (NAU7802), wake-up and settling times, noise and drift of a real
-cell, the board's and the cell's current in operation and in power-down, and
-the shared I2C bus with INA260 or OLED. For the NAU7802 also channel B with
-two cells and the bridge resistance; for the KIT0176 the buttons, the 0x69
-flag and the behaviour after a restart. For the load cells their datasheets,
-wire colours and mounting. Then a reservoir and a receiving container on
+cell, the board's and the cell's current in operation and in power-down
+(the NAU7802 board's power LED included), the shared I2C bus with INA260 or
+OLED, and one full sensor pass on the RP2350 against its 8 s watchdog. For
+the NAU7802 also channel B with two cells and the measured bridge
+resistance of each Adafruit cell (E+ to E-, entered in the plan). For the
+KIT0176: 3.3 V supply only (its pull-ups go to VCC), the buttons, whether
+the 0x69 flag clears on reading, the behaviour after a restart and its
+excitation (about 2.5 V by the schematic). For the load cells their wire
+colours, and the threads of the 4540 (not published). Then a reservoir and a receiving container on
 real scales and a weighed pump run on the bench. Until each is done the
 catalog keeps `implemented, simulator_tested` and nothing is
 `hardware_verified`.

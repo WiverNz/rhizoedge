@@ -2689,5 +2689,10 @@
   "sc_cell_other": "Otra (indique la carga nominal)",
   "sc_set_rated_g": "Carga nominal, g",
   "sc_set_platform_g": "Plataforma, g",
-  "sc_cell_change_note": "Otra celda convierte esto en una balanza nueva: la calibración empieza de nuevo."
+  "sc_cell_change_note": "Otra celda convierte esto en una balanza nueva: la calibración empieza de nuevo.",
+  "sc_bridge_ohm": "Puente E+ a E-, Ω (medido)",
+  "o_issue_excitation_unknown": "Dos celdas comparten la excitación del NAU7802 (10 mA como máximo): indique ambas celdas o mida la resistencia del puente de la que no tiene dato",
+  "o_issue_excitation_overload": "Los dos puentes tomarían más de 10 mA de la excitación del NAU7802: use una celda o menos excitación",
+  "o_issue_excitation_below_rating": "La excitación está por debajo del mínimo de la celda (TAL220B: 3,0 V)",
+  "conf_pullups_to_vcc": "Los pull-ups I2C del kit van a VCC: aliméntelo con 3,3 V"
 }

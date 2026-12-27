@@ -47,9 +47,10 @@ const REMOTE_HARDWARE: [&str; 10] = [
 ];
 
 /// Converter settings of a NAU7802 scale, sent to its Node with the plan.
-/// Absent fields keep what the Node has. The scale's role, load cell and
-/// calibration are the Hub's own (`/scales`), never sent.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Absent fields keep what the Node has. The scale's role and calibration
+/// are the Hub's own (`/scales`), never sent; `load_cell` and `bridge_ohm`
+/// only feed the excitation check before anything is sent.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScaleWanted {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,6 +61,13 @@ pub struct ScaleWanted {
     pub rate: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ldo_mv: Option<u16>,
+    /// The load cell on this channel, a catalog key, for the excitation check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_cell: Option<String>,
+    /// The bridge's input resistance (E+ to E-) measured on the bench, ohms,
+    /// for a cell whose datasheet gives none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge_ohm: Option<f64>,
 }
 
 /// One Component as the owner wants it.
@@ -426,6 +434,7 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
             issues.push(issue("warning", code, Some(id), json!({"model": m.key})));
         }
     }
+    excitation(plan, &mut issues);
     // The board's own table, as the Node checks its provisioning at boot.
     if let Some(table) = table {
         let enabled = Plan {
@@ -594,6 +603,67 @@ fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
 }
 
 /// The Modbus address of a SEN0601 the firmware names `soil-<address>`.
+/// The NAU7802's excitation (E+, its LDO) feeds every bridge on the board:
+/// with two load cells their current must stay within 10 mA, and a cell
+/// with a rated minimum excitation must get it. A bridge whose resistance is
+/// neither published nor measured blocks a second channel until measured.
+fn excitation(plan: &Plan, issues: &mut Vec<Value>) {
+    let chans: Vec<&Wanted> = plan
+        .components
+        .iter()
+        .filter(|w| w.enabled && w.model == "nau7802")
+        .collect();
+    let a = chans.iter().find(|w| w.channel != Some(2));
+    let mv = a
+        .and_then(|w| w.scale.as_ref())
+        .and_then(|s| s.ldo_mv)
+        .unwrap_or(3_000);
+    let cell = |w: &Wanted| {
+        w.scale
+            .as_ref()
+            .and_then(|s| s.load_cell.as_deref())
+            .and_then(crate::scale::load_cell)
+    };
+    for w in &chans {
+        if let Some(min) = cell(w).and_then(|c| c.min_excitation_mv)
+            && mv < min
+        {
+            issues.push(issue(
+                "error",
+                "excitation_below_rating",
+                Some(&w.id),
+                json!({"excitation_mv": mv, "min_mv": min}),
+            ));
+        }
+    }
+    let Some(b) = chans.iter().find(|w| w.channel == Some(2)) else {
+        return;
+    };
+    let ohm = |w: &Wanted| {
+        w.scale
+            .as_ref()
+            .and_then(|s| s.bridge_ohm)
+            .filter(|r| r.is_finite() && *r > 0.0)
+            .or_else(|| cell(w).and_then(|c| c.input_ohm))
+    };
+    let bridges = [a.and_then(|w| ohm(w)), ohm(b)];
+    match crate::scale::excitation_ma(mv, &bridges) {
+        None => issues.push(issue(
+            "error",
+            "excitation_unknown",
+            Some(&b.id),
+            json!({"excitation_mv": mv, "max_ma": crate::scale::EXCITATION_MAX_MA}),
+        )),
+        Some(ma) if ma > crate::scale::EXCITATION_MAX_MA => issues.push(issue(
+            "error",
+            "excitation_overload",
+            Some(&b.id),
+            json!({"excitation_mv": mv, "current_ma": (ma * 10.0).round() / 10.0, "max_ma": crate::scale::EXCITATION_MAX_MA}),
+        )),
+        Some(_) => {}
+    }
+}
+
 /// The address of a KIT0176 from its id, `scale-64` for 0x64.
 fn kit_address(model: &str, id: &str) -> Option<u8> {
     (model == "kit0176")
@@ -1837,6 +1907,7 @@ mod tests {
             gain: Some(64),
             rate: Some(10),
             ldo_mv: Some(2700),
+            ..ScaleWanted::default()
         });
         let mut b = w("scale-1", "nau7802");
         b.channel = Some(2);
@@ -1886,10 +1957,18 @@ mod tests {
     async fn a_nau7802_channel_b_is_no_second_chip() {
         let a = crate::api::testsupport::TestApi::start().await;
         let node = json!({"board": null, "components": []});
+        // Two TAL220B (990 ohm at least each): 6.1 mA at 3.0 V.
+        let tal = Some(ScaleWanted {
+            load_cell: Some("sparkfun-tal220b".into()),
+            ..ScaleWanted::default()
+        });
+        let mut a0 = w("scale-0", "nau7802");
+        a0.scale = tal.clone();
         let mut b = w("scale-1", "nau7802");
         b.channel = Some(2);
+        b.scale = tal;
         let ok = Plan {
-            components: vec![w("scale-0", "nau7802"), b, w("kit-1", "kit0176")],
+            components: vec![a0, b, w("kit-1", "kit0176")],
         };
         let issues = check(&a.db, &ok, &node).await.unwrap();
         assert!(
@@ -1905,6 +1984,83 @@ mod tests {
                 .iter()
                 .any(|i| i["code"] == "i2c_conflict" || i["code"] == "interface_limit"),
             "{issues:?}"
+        );
+    }
+
+    /// Two bridges on one NAU7802 share E+: within 10 mA with known or
+    /// measured resistances, refused otherwise; a TAL220B needs 3.0 V.
+    #[test]
+    fn two_load_cells_on_one_nau7802_need_a_known_excitation_load() {
+        let chan =
+            |id: &str, ch: Option<u8>, cell: Option<&str>, ohm: Option<f64>, mv: Option<u16>| {
+                let mut x = w(id, "nau7802");
+                x.channel = ch;
+                x.scale = Some(ScaleWanted {
+                    load_cell: cell.map(str::to_owned),
+                    bridge_ohm: ohm,
+                    ldo_mv: mv,
+                    ..ScaleWanted::default()
+                });
+                x
+            };
+        let codes = |plan: Plan| {
+            let mut issues = Vec::new();
+            excitation(&plan, &mut issues);
+            issues
+                .into_iter()
+                .map(|i| i["code"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let tal = Some("sparkfun-tal220b");
+        // 2 x 990 ohm in parallel at 3.0 V: 6.1 mA.
+        assert!(
+            codes(Plan {
+                components: vec![
+                    chan("a", None, tal, None, None),
+                    chan("b", Some(2), tal, None, None)
+                ]
+            })
+            .is_empty()
+        );
+        // The Adafruit cells publish no resistance: a measurement is needed.
+        let unknown = Plan {
+            components: vec![
+                chan("a", None, Some("adafruit-4541"), None, None),
+                chan("b", Some(2), tal, None, None),
+            ],
+        };
+        assert_eq!(codes(unknown), ["excitation_unknown"]);
+        let measured = Plan {
+            components: vec![
+                chan("a", None, Some("adafruit-4541"), Some(1010.0), None),
+                chan("b", Some(2), Some("adafruit-4540"), Some(1000.0), None),
+            ],
+        };
+        assert!(codes(measured).is_empty());
+        // 2 x 350 ohm at 3.0 V is 17 mA: refused.
+        let low = Plan {
+            components: vec![
+                chan("a", None, None, Some(350.0), None),
+                chan("b", Some(2), None, Some(350.0), None),
+            ],
+        };
+        assert_eq!(codes(low), ["excitation_overload"]);
+        // One channel alone needs no measurement; a TAL220B below 3.0 V is refused.
+        assert!(
+            codes(Plan {
+                components: vec![chan("a", None, Some("adafruit-4540"), None, None)]
+            })
+            .is_empty()
+        );
+        assert_eq!(
+            codes(Plan {
+                components: vec![chan("a", None, tal, None, Some(2700))]
+            }),
+            ["excitation_below_rating"]
+        );
+        assert!(
+            (crate::scale::excitation_ma(3000, &[Some(990.0), Some(990.0)]).unwrap() - 6.06).abs()
+                < 0.01
         );
     }
 

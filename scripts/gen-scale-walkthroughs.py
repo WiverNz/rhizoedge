@@ -38,6 +38,7 @@ KIT_HEADER = ["VCC", "GND", "SCL", "SDA"]
 COMBOS = [
     {
         "slug": "scale-nau7802-4540-connect-calibrate",
+        "cell_type": 'loadCell4540',
         "module": "nau7802",
         "cell": "Adafruit 4540, 1 kg",
         "rated_g": 1000,
@@ -50,6 +51,7 @@ COMBOS = [
     },
     {
         "slug": "scale-nau7802-4541-connect-calibrate",
+        "cell_type": 'loadCell4541',
         "module": "nau7802",
         "cell": "Adafruit 4541, 5 kg",
         "rated_g": 5000,
@@ -62,6 +64,7 @@ COMBOS = [
     },
     {
         "slug": "scale-nau7802-tal220b-connect-calibrate",
+        "cell_type": 'tal220b',
         "module": "nau7802",
         "cell": "SparkFun TAL220B (SEN-14729), 5 kg",
         "rated_g": 5000,
@@ -74,6 +77,7 @@ COMBOS = [
     },
     {
         "slug": "scale-kit0176-connect-calibrate",
+        "cell_type": None,
         "module": "kit0176",
         "cell": "DFRobot KIT0176 cell, 1 kg",
         "rated_g": 1000,
@@ -181,47 +185,54 @@ def steps(c):
 
 def walkthrough(c):
     kit = c["module"] == "kit0176"
-    header = KIT_HEADER if kit else NAU_HEADER
-    terminal = ["E+", "E-", "S-", "S+"] if kit else ["E+", "E-", "A-", "A+", "B-", "B+"]
     module = "DFRobot KIT0176" if kit else "Adafruit NAU7802 (4538)"
+    # Bench Wiring part types (its own catalog); the KIT0176's built-in cell
+    # has no type of its own, so it stays a labelled header.
     devices = [
         {"id": "esp", "type": "esp", "x": 60, "y": 60,
          "label": t("ESP32-C3 board #1", "ESP32-C3 плата №1"), "evidence": "unverified"},
-        {"id": "mod", "type": "pinHeader", "ways": 4, "x": 420, "y": 100,
-         "label": t(f"{module} I2C · " + " ".join(header) + " (no Bench Wiring type yet; order as printed, check)",
-                    f"{module} I2C · " + " ".join(header) + " (типа в Bench Wiring пока нет; порядок по подписям, проверить)"),
-         "evidence": "unverified"},
-        {"id": "term", "type": "pinHeader", "ways": len(terminal), "x": 420, "y": 260,
-         "label": t(("Kit board load cell pins · " if kit else "Load cell terminal · ") + " ".join(terminal),
-                    ("Выводы датчика на плате · " if kit else "Клемма тензодатчика · ") + " ".join(terminal)),
-         "evidence": "unverified"},
-        {"id": "cell", "type": "pinHeader", "ways": 4, "x": 700, "y": 260,
-         "label": t(f"Load cell {c['cell']} · four wires", f"Тензодатчик {c['cell']} · четыре провода"),
-         "evidence": "unverified"},
+        {"id": "mod", "type": c["module"], "x": 560, "y": 80,
+         "label": t(module, module)},
     ]
-    i2c = {"gnd": 2, "3v3": 1, "scl": 3, "sda": 4}
+    # Bench Wiring takes `evidence` only on mounted parts; the wires carry it.
+    if c["module"] == "nau7802":
+        devices[1]["evidence"] = "unverified"
+    if c["cell_type"]:
+        devices.append({"id": "cell", "type": c["cell_type"], "x": 760, "y": 320,
+                        "label": t(f"Load cell {c['cell']}", f"Тензодатчик {c['cell']}")})
+    else:
+        devices.append({"id": "cell", "type": "pinHeader", "ways": 4, "x": 980, "y": 420,
+                        "label": t("KIT0176 load cell · red, black, white, green (no Bench Wiring type)",
+                                   "Тензодатчик KIT0176 · красный, чёрный, белый, зелёный (типа в Bench Wiring нет)"),
+                        "evidence": "unverified"})
+    supply = "VCC" if kit else "VIN"
+    i2c = {"gnd": "GND", "3v3": supply, "scl": "SCL", "sda": "SDA"}
     wires = [
-        {"id": f"w-{n}", "from": ESP[n], "to": f"mod:{i2c[n]}a", "color": COLOURS[n], "kind": "circuit",
+        {"id": f"w-{n}", "from": ESP[n], "to": f"mod:{i2c[n]}", "color": COLOURS[n], "kind": "circuit",
          "label": t(f"{n.upper()}", f"{n.upper()}"), "evidence": "unverified"}
         for n in ("gnd", "3v3", "sda", "scl")
     ]
-    cell_wires = [("red", "#dc2626", "E+"), ("black", "#111827", "E-"),
-                  ("white", "#e5e7eb", "S-" if kit else "A-"), ("green", "#16a34a", "S+" if kit else "A+")]
-    for k, (name, colour, pin) in enumerate(cell_wires, start=1):
-        wires.append({"id": f"w-cell-{name}", "from": f"cell:{k}a", "to": f"term:{terminal.index(pin) + 1}a",
-                      "color": colour, "kind": "circuit", "label": t(f"{name} · {pin}", f"{name} · {pin}"),
+    sig_p, sig_n = ("S+", "S-") if kit else ("A+", "A-")
+    cell_wires = [("red", "#dc2626", "E+", "E+", 1), ("black", "#111827", "E-", "E-", 2),
+                  ("green", "#16a34a", "S+", sig_p, 4), ("white", "#e5e7eb", "S-", sig_n, 3)]
+    for name, colour, cell_pin, mod_pin, way in cell_wires:
+        end = f"cell:{cell_pin}" if c["cell_type"] else f"cell:{way}a"
+        wires.append({"id": f"w-cell-{name}", "from": end, "to": f"mod:{mod_pin}",
+                      "color": colour, "kind": "circuit", "label": t(f"{name} · {mod_pin}", f"{name} · {mod_pin}"),
                       "evidence": "unverified"})
     warnings = [
         t("A scale is never a safety input and never a reason to water. Do not connect or power the pump during this procedure.",
           "Весы никогда не являются safety-входом и не причиной для полива. Не подключайте и не включайте насос во время этой процедуры."),
         t(f"Rated load {c['rated_g']} g including the platform. Choose reference masses below it.",
           f"Номинальная нагрузка {c['rated_g']} г вместе с платформой. Эталоны выбирайте меньше неё."),
+        t("SCL is GPIO2, a strapping pin of the ESP32-C3: the I2C pull-ups keep it high at reset, so add no pull-down on the bus.",
+          "SCL это GPIO2, strapping-вывод ESP32-C3: подтяжки I2C держат его высоким при сбросе, не добавляйте на шину подтяжку к земле."),
         t("Driver tested on a simulated bus only; nothing here is hardware verified.",
           "Драйвер проверен только на имитации шины; ничего здесь не проверено на оборудовании."),
     ]
     if kit:
-        warnings.append(t("The kit has no documented power-down: it stays on.",
-                          "Отключение питания комплекта не документировано: он всегда включён."))
+        warnings.append(t("The kit has no documented power-down: it stays on. Power it from 3.3 V only: its I2C pull-ups go to VCC, so 5 V would reach the ESP32-C3 pins.",
+                          "Отключение питания комплекта не документировано: он всегда включён. Питайте его только от 3,3 В: подтяжки I2C комплекта идут к VCC, и при 5 В это напряжение попадёт на выводы ESP32-C3."))
     return {
         "version": 1,
         "kind": "walkthrough",

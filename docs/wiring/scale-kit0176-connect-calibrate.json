@@ -28,37 +28,23 @@
     },
     {
       "id": "mod",
-      "type": "pinHeader",
-      "ways": 4,
-      "x": 420,
-      "y": 100,
+      "type": "kit0176",
+      "x": 560,
+      "y": 80,
       "label": {
-        "en": "DFRobot KIT0176 I2C · VCC GND SCL SDA (no Bench Wiring type yet; order as printed, check)",
-        "ru": "DFRobot KIT0176 I2C · VCC GND SCL SDA (типа в Bench Wiring пока нет; порядок по подписям, проверить)"
-      },
-      "evidence": "unverified"
-    },
-    {
-      "id": "term",
-      "type": "pinHeader",
-      "ways": 4,
-      "x": 420,
-      "y": 260,
-      "label": {
-        "en": "Kit board load cell pins · E+ E- S- S+",
-        "ru": "Выводы датчика на плате · E+ E- S- S+"
-      },
-      "evidence": "unverified"
+        "en": "DFRobot KIT0176",
+        "ru": "DFRobot KIT0176"
+      }
     },
     {
       "id": "cell",
       "type": "pinHeader",
       "ways": 4,
-      "x": 700,
-      "y": 260,
+      "x": 980,
+      "y": 420,
       "label": {
-        "en": "Load cell DFRobot KIT0176 cell, 1 kg · four wires",
-        "ru": "Тензодатчик DFRobot KIT0176 cell, 1 kg · четыре провода"
+        "en": "KIT0176 load cell · red, black, white, green (no Bench Wiring type)",
+        "ru": "Тензодатчик KIT0176 · красный, чёрный, белый, зелёный (типа в Bench Wiring нет)"
       },
       "evidence": "unverified"
     }
@@ -67,7 +53,7 @@
     {
       "id": "w-gnd",
       "from": "esp:J1.1",
-      "to": "mod:2a",
+      "to": "mod:GND",
       "color": "#111827",
       "kind": "circuit",
       "label": {
@@ -79,7 +65,7 @@
     {
       "id": "w-3v3",
       "from": "esp:J1.2",
-      "to": "mod:1a",
+      "to": "mod:VCC",
       "color": "#dc2626",
       "kind": "circuit",
       "label": {
@@ -91,7 +77,7 @@
     {
       "id": "w-sda",
       "from": "esp:J1.5",
-      "to": "mod:4a",
+      "to": "mod:SDA",
       "color": "#2563eb",
       "kind": "circuit",
       "label": {
@@ -103,7 +89,7 @@
     {
       "id": "w-scl",
       "from": "esp:J1.4",
-      "to": "mod:3a",
+      "to": "mod:SCL",
       "color": "#eab308",
       "kind": "circuit",
       "label": {
@@ -115,7 +101,7 @@
     {
       "id": "w-cell-red",
       "from": "cell:1a",
-      "to": "term:1a",
+      "to": "mod:E+",
       "color": "#dc2626",
       "kind": "circuit",
       "label": {
@@ -127,7 +113,7 @@
     {
       "id": "w-cell-black",
       "from": "cell:2a",
-      "to": "term:2a",
+      "to": "mod:E-",
       "color": "#111827",
       "kind": "circuit",
       "label": {
@@ -137,26 +123,26 @@
       "evidence": "unverified"
     },
     {
-      "id": "w-cell-white",
-      "from": "cell:3a",
-      "to": "term:3a",
-      "color": "#e5e7eb",
-      "kind": "circuit",
-      "label": {
-        "en": "white · S-",
-        "ru": "white · S-"
-      },
-      "evidence": "unverified"
-    },
-    {
       "id": "w-cell-green",
       "from": "cell:4a",
-      "to": "term:4a",
+      "to": "mod:S+",
       "color": "#16a34a",
       "kind": "circuit",
       "label": {
         "en": "green · S+",
         "ru": "green · S+"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-white",
+      "from": "cell:3a",
+      "to": "mod:S-",
+      "color": "#e5e7eb",
+      "kind": "circuit",
+      "label": {
+        "en": "white · S-",
+        "ru": "white · S-"
       },
       "evidence": "unverified"
     }
@@ -433,17 +419,21 @@
       "ru": "Номинальная нагрузка 1000 г вместе с платформой. Эталоны выбирайте меньше неё."
     },
     {
+      "en": "SCL is GPIO2, a strapping pin of the ESP32-C3: the I2C pull-ups keep it high at reset, so add no pull-down on the bus.",
+      "ru": "SCL это GPIO2, strapping-вывод ESP32-C3: подтяжки I2C держат его высоким при сбросе, не добавляйте на шину подтяжку к земле."
+    },
+    {
       "en": "Driver tested on a simulated bus only; nothing here is hardware verified.",
       "ru": "Драйвер проверен только на имитации шины; ничего здесь не проверено на оборудовании."
     },
     {
-      "en": "The kit has no documented power-down: it stays on.",
-      "ru": "Отключение питания комплекта не документировано: он всегда включён."
+      "en": "The kit has no documented power-down: it stays on. Power it from 3.3 V only: its I2C pull-ups go to VCC, so 5 V would reach the ESP32-C3 pins.",
+      "ru": "Отключение питания комплекта не документировано: он всегда включён. Питайте его только от 3,3 В: подтяжки I2C комплекта идут к VCC, и при 5 В это напряжение попадёт на выводы ESP32-C3."
     }
   ],
   "requiredNets": [],
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-26T23:07:05.000Z"
+  "updatedAt": "2026-12-27T01:21:14.000Z"
 }

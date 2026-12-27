@@ -438,6 +438,80 @@ mod tests {
         assert!(state.provisioning.peripherals.sht45);
     }
 
+    /// Scales set from the Hub are checked against the board, persisted and
+    /// declared again after a restart, as every M13-057 peripheral is.
+    #[test]
+    fn scales_set_remotely_survive_a_restart() {
+        let board = Some(&crate::resources::boards::devkitm1::RESOURCES);
+        let mut state = PersistedState::default();
+        let mut config = rhizo_mqtt_contract::payload::NodeConfig {
+            config_version: 3,
+            telemetry_interval_seconds: 300,
+            pump: rhizo_mqtt_contract::payload::PumpConfig {
+                ml_per_second: 1.0,
+                enabled: false,
+                run_limit_seconds: None,
+                cooldown_seconds: None,
+            },
+            tank: rhizo_mqtt_contract::payload::TankConfig { min_percent: 15.0 },
+            sensors: rhizo_mqtt_contract::payload::SensorConfig::default(),
+            power: None,
+            peripherals: Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+                scale: Some(true),
+                scale_channel_b: Some(true),
+                scale_low_power: Some(true),
+                scale_rate: Some(20),
+                kit0176: Some([0x64, 0x67, 0, 0]),
+                ..Default::default()
+            }),
+        };
+        assert_eq!(
+            apply_with_peripherals(&mut state, &config, board, false),
+            (ConfigOutcome::Applied { config_version: 3 }, true)
+        );
+        // The image persists and restarts: what comes back is what was set.
+        let stored: PersistedState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        let p = &stored.provisioning.peripherals;
+        let sc = p.scale.clone().unwrap();
+        assert_eq!(
+            (sc.low_power, sc.channel_b.is_some(), sc.settings().rate),
+            (true, true, 20)
+        );
+        assert_eq!(
+            p.kit0176.iter().map(|k| k.address).collect::<Vec<_>>(),
+            [0x64, 0x67]
+        );
+        let ids: Vec<String> = crate::env::EnvSensors::new(p.clone())
+            .capabilities()
+            .iter()
+            .map(|c| c.sensor_id.as_str().to_owned())
+            .collect();
+        assert_eq!(ids, ["scale-0", "scale-1", "scale-64", "scale-67"]);
+        // A kit at a taken address is refused and changes nothing.
+        let mut state = stored;
+        config.config_version = 4;
+        config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            kit0176: Some([0x64, 0x64, 0, 0]),
+            ..Default::default()
+        });
+        let (outcome, rebuild) = apply_with_peripherals(&mut state, &config, board, false);
+        assert!(
+            matches!(outcome, ConfigOutcome::Rejected(_)) && !rebuild,
+            "{outcome:?}"
+        );
+        assert_eq!(state.provisioning.peripherals.kit0176.len(), 2);
+        // Switching the scale off removes channel B with it; kits stay.
+        config.config_version = 5;
+        config.peripherals = Some(rhizo_mqtt_contract::payload::PeripheralConfig {
+            scale: Some(false),
+            ..Default::default()
+        });
+        assert!(apply_with_peripherals(&mut state, &config, board, false).1);
+        assert!(state.provisioning.peripherals.scale.is_none());
+        assert_eq!(state.provisioning.peripherals.kit0176.len(), 2);
+    }
+
     #[test]
     fn peripheral_changes_cannot_restart_a_node_in_a_loop() {
         let mut state = PersistedState::default();

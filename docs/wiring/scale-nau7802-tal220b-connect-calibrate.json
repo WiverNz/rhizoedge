@@ -28,46 +28,31 @@
     },
     {
       "id": "mod",
-      "type": "pinHeader",
-      "ways": 4,
-      "x": 420,
-      "y": 100,
+      "type": "nau7802",
+      "x": 560,
+      "y": 80,
       "label": {
-        "en": "Adafruit NAU7802 (4538) I2C · VIN GND SCL SDA (no Bench Wiring type yet; order as printed, check)",
-        "ru": "Adafruit NAU7802 (4538) I2C · VIN GND SCL SDA (типа в Bench Wiring пока нет; порядок по подписям, проверить)"
-      },
-      "evidence": "unverified"
-    },
-    {
-      "id": "term",
-      "type": "pinHeader",
-      "ways": 6,
-      "x": 420,
-      "y": 260,
-      "label": {
-        "en": "Load cell terminal · E+ E- A- A+ B- B+",
-        "ru": "Клемма тензодатчика · E+ E- A- A+ B- B+"
+        "en": "Adafruit NAU7802 (4538)",
+        "ru": "Adafruit NAU7802 (4538)"
       },
       "evidence": "unverified"
     },
     {
       "id": "cell",
-      "type": "pinHeader",
-      "ways": 4,
-      "x": 700,
-      "y": 260,
+      "type": "tal220b",
+      "x": 760,
+      "y": 320,
       "label": {
-        "en": "Load cell SparkFun TAL220B (SEN-14729), 5 kg · four wires",
-        "ru": "Тензодатчик SparkFun TAL220B (SEN-14729), 5 kg · четыре провода"
-      },
-      "evidence": "unverified"
+        "en": "Load cell SparkFun TAL220B (SEN-14729), 5 kg",
+        "ru": "Тензодатчик SparkFun TAL220B (SEN-14729), 5 kg"
+      }
     }
   ],
   "wires": [
     {
       "id": "w-gnd",
       "from": "esp:J1.1",
-      "to": "mod:2a",
+      "to": "mod:GND",
       "color": "#111827",
       "kind": "circuit",
       "label": {
@@ -79,7 +64,7 @@
     {
       "id": "w-3v3",
       "from": "esp:J1.2",
-      "to": "mod:1a",
+      "to": "mod:VIN",
       "color": "#dc2626",
       "kind": "circuit",
       "label": {
@@ -91,7 +76,7 @@
     {
       "id": "w-sda",
       "from": "esp:J1.5",
-      "to": "mod:4a",
+      "to": "mod:SDA",
       "color": "#2563eb",
       "kind": "circuit",
       "label": {
@@ -103,7 +88,7 @@
     {
       "id": "w-scl",
       "from": "esp:J1.4",
-      "to": "mod:3a",
+      "to": "mod:SCL",
       "color": "#eab308",
       "kind": "circuit",
       "label": {
@@ -114,8 +99,8 @@
     },
     {
       "id": "w-cell-red",
-      "from": "cell:1a",
-      "to": "term:1a",
+      "from": "cell:E+",
+      "to": "mod:E+",
       "color": "#dc2626",
       "kind": "circuit",
       "label": {
@@ -126,8 +111,8 @@
     },
     {
       "id": "w-cell-black",
-      "from": "cell:2a",
-      "to": "term:2a",
+      "from": "cell:E-",
+      "to": "mod:E-",
       "color": "#111827",
       "kind": "circuit",
       "label": {
@@ -137,26 +122,26 @@
       "evidence": "unverified"
     },
     {
-      "id": "w-cell-white",
-      "from": "cell:3a",
-      "to": "term:3a",
-      "color": "#e5e7eb",
-      "kind": "circuit",
-      "label": {
-        "en": "white · A-",
-        "ru": "white · A-"
-      },
-      "evidence": "unverified"
-    },
-    {
       "id": "w-cell-green",
-      "from": "cell:4a",
-      "to": "term:4a",
+      "from": "cell:S+",
+      "to": "mod:A+",
       "color": "#16a34a",
       "kind": "circuit",
       "label": {
         "en": "green · A+",
         "ru": "green · A+"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-white",
+      "from": "cell:S-",
+      "to": "mod:A-",
+      "color": "#e5e7eb",
+      "kind": "circuit",
+      "label": {
+        "en": "white · A-",
+        "ru": "white · A-"
       },
       "evidence": "unverified"
     }
@@ -413,6 +398,10 @@
       "ru": "Номинальная нагрузка 5000 г вместе с платформой. Эталоны выбирайте меньше неё."
     },
     {
+      "en": "SCL is GPIO2, a strapping pin of the ESP32-C3: the I2C pull-ups keep it high at reset, so add no pull-down on the bus.",
+      "ru": "SCL это GPIO2, strapping-вывод ESP32-C3: подтяжки I2C держат его высоким при сбросе, не добавляйте на шину подтяжку к земле."
+    },
+    {
       "en": "Driver tested on a simulated bus only; nothing here is hardware verified.",
       "ru": "Драйвер проверен только на имитации шины; ничего здесь не проверено на оборудовании."
     }
@@ -421,5 +410,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T00:10:35.000Z"
+  "updatedAt": "2026-12-27T01:20:33.000Z"
 }

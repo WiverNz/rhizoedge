@@ -140,32 +140,43 @@ async fn module_events(
     obj: &Object,
     now: i64,
 ) -> Result<()> {
-    let presses: Vec<(f64, i64)> = sqlx::query_as("SELECT value_num, received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND value_num>0 AND origin='live' AND received_at>=? ORDER BY received_at")
-        .bind(node).bind(component).bind(now - 24 * 3_600_000).fetch_all(pool).await?;
-    for (code, at) in &presses {
-        let kind = if (*code - 1.0).abs() < 0.5 {
-            "scale.module_tare"
-        } else {
-            "scale.module_calibrated"
-        };
-        record(
-            pool,
-            Fact::Component {
-                kind,
-                node,
-                component,
-                severity: "warning",
-                correlation: None,
-                data: json!({"code": code, "applied": false}),
-                key: format!("module:{node}:{component}:{at}"),
-            },
-            *at,
-        )
-        .await?;
+    // A press is a change of the flag from 0 (or from another code): whether
+    // the kit clears it on reading is not documented, so a flag that stays
+    // set is one press, not one per poll.
+    let since = now - 24 * 3_600_000;
+    let before: Option<f64> = sqlx::query_scalar("SELECT value_num FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND origin='live' AND received_at<? AND value_num IS NOT NULL ORDER BY received_at DESC LIMIT 1")
+        .bind(node).bind(component).bind(since).fetch_optional(pool).await?;
+    let series: Vec<(f64, i64)> = sqlx::query_as("SELECT value_num, received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND origin='live' AND received_at>=? AND value_num IS NOT NULL ORDER BY received_at")
+        .bind(node).bind(component).bind(since).fetch_all(pool).await?;
+    let mut previous = before.unwrap_or(0.0);
+    for (code, at) in &series {
+        if *code > 0.0 && (*code - previous).abs() > 0.5 {
+            let kind = if (*code - 1.0).abs() < 0.5 {
+                "scale.module_tare"
+            } else {
+                "scale.module_calibrated"
+            };
+            record(
+                pool,
+                Fact::Component {
+                    kind,
+                    node,
+                    component,
+                    severity: "warning",
+                    correlation: None,
+                    data: json!({"code": code, "applied": false}),
+                    key: format!("module:{node}:{component}:{at}"),
+                },
+                *at,
+            )
+            .await?;
+        }
+        previous = *code;
     }
-    let last_press: Option<i64> = sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND value_num>0")
+    // The latest recorded press, also one older than the window.
+    let pressed: Option<i64> = sqlx::query_scalar("SELECT max(occurred_at) FROM observer_events WHERE node_id=? AND component_id=? AND kind IN ('scale.module_tare','scale.module_calibrated')")
         .bind(node).bind(component).fetch_one(pool).await?;
-    let Some(pressed) = last_press else {
+    let Some(pressed) = pressed else {
         return Ok(());
     };
     let checked: Option<i64> = sqlx::query_scalar("SELECT max(occurred_at) FROM observer_events WHERE node_id=? AND component_id=? AND ((kind='scale.verified' AND json_extract(data,'$.passed')=1) OR kind='scale.calibrated')")
