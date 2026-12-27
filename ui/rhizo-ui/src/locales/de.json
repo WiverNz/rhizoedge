@@ -2914,5 +2914,13 @@
   "en_as_source_energy_unknown": "Energie der Quelle unbekannt",
   "en_as_source_may_switch_off_during_sleep": "die Quelle kann im Schlaf abschalten",
   "en_next_wake_col": "Erwartetes Aufwachen",
-  "en_fd_source_not_described": "keine Stromquelle beschrieben: unbekannt, ob sie anbleibt, während der Node schläft"
+  "en_fd_source_not_described": "keine Stromquelle beschrieben: unbekannt, ob sie anbleibt, während der Node schläft",
+  "en_basis_src": "Quelle dazu",
+  "en_lb_unknown": "nicht angegeben",
+  "en_lb_manufacturer": "Hersteller",
+  "en_lb_third_party": "Test Dritter",
+  "en_lb_measured": "hier gemessen",
+  "en_f_auto_off_from_ma": "Schaltet ab ab, mA",
+  "en_fd_source_reported_to_switch_off": "die Quelle soll bei kleiner Last abschalten (hier nicht gemessen): der Node wacht womöglich nicht mehr auf",
+  "en_as_efficiency_assumed_0_60_to_0_85_at_small_loads": "Wandlerwirkungsgrad mit 60-85 % angenommen: eine Powerbank wandelt kleine Lasten schlechter"
 }

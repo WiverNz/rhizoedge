@@ -25,13 +25,15 @@ const KINDS: [&str; 8] = [
     "unknown",
 ];
 const LOW_LOAD: [&str; 4] = ["unknown", "always_on", "low_current_mode", "auto_off"];
+const BASIS: [&str; 4] = ["unknown", "manufacturer", "third_party", "measured"];
 /// Number fields of the source form: key, and a factor from the shown unit.
-const NUMBERS: [(&str, f64); 11] = [
+const NUMBERS: [(&str, f64); 12] = [
     ("capacity_mah", 1.0),
     ("cell_voltage", 1.0),
     ("energy_wh", 1.0),
     ("measured_usable_wh", 1.0),
     ("efficiency", 0.01),
+    ("auto_off_from_ma", 1.0),
     ("auto_off_below_ma", 1.0),
     ("warn_percent", 1.0),
     ("critical_percent", 1.0),
@@ -388,9 +390,10 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
     let kind = RwSignal::new("usb_power_bank".to_owned());
     let low_load = RwSignal::new("unknown".to_owned());
     let verified = RwSignal::new(false);
+    let basis = RwSignal::new("unknown".to_owned());
     let name = RwSignal::new(String::new());
     let monitor = RwSignal::new(String::new());
-    let numbers = RwSignal::new(<[String; 11]>::default());
+    let numbers = RwSignal::new(<[String; 12]>::default());
     let full_at = RwSignal::new(None::<i64>);
     let loaded = RwSignal::new(false);
     Effect::new(move |_| {
@@ -402,6 +405,7 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
                 kind.set(s["kind"].as_str().unwrap_or("unknown").to_owned());
                 low_load.set(s["low_load"].as_str().unwrap_or("unknown").to_owned());
                 verified.set(s["low_load_verified"].as_bool().unwrap_or(false));
+                basis.set(s["low_load_basis"].as_str().unwrap_or("unknown").to_owned());
                 name.set(s["name"].as_str().unwrap_or("").to_owned());
                 monitor.set(s["monitor"].as_str().unwrap_or("").to_owned());
                 full_at.set(s["full_at_ms"].as_i64());
@@ -457,6 +461,7 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
         let mut body = json!({
             "kind": kind.get_untracked(), "low_load": low_load.get_untracked(),
             "low_load_verified": verified.get_untracked(),
+            "low_load_basis": basis.get_untracked(),
             "name": Some(name.get_untracked()).filter(|s| !s.trim().is_empty()),
             "monitor": Some(monitor.get_untracked()).filter(|s| !s.trim().is_empty()),
             "full_at_ms": full_at.get_untracked(),
@@ -669,6 +674,9 @@ pub fn NodeEnergy(node: String, ctx: Ctx) -> impl IntoView {
                         {LOW_LOAD.map(|k| view! { <option value=k selected=move || low_load.get() == k>{coded("en_ll", k)}</option> }).collect_view()}
                     </select></label>
                     <label class="check"><input type="checkbox" prop:checked=verified on:change=move |e| verified.set(event_target_checked(&e))/>{t("en_low_load_verified")}</label>
+                    <label>{t("en_basis_src")}" "<select on:change=move |e| basis.set(event_target_value(&e))>
+                        {BASIS.map(|k| view! { <option value=k selected=move || basis.get() == k>{coded("en_lb", k)}</option> }).collect_view()}
+                    </select></label>
                 </p>
                 <p class="controls">{NUMBERS.iter().enumerate().map(|(i, (k, _))| view! {
                     <label>{coded("en_f", k)}" "<input type="text" inputmode="decimal" size="6"

@@ -10,8 +10,8 @@
     "ru": "Вторая ESP32-C3-DevKitM-1 как Node мониторинга от power bank вдали от ПК: прошивка, настройка через Hub, проверки банка и сна, измерения, восстановление и длительная работа (PRD 210, M13-058). Ничего ещё не проверено."
   },
   "verification": {
-    "en": "Proposed 2026-12-27. Not built, not measured. The canonical bench (node-579814) stays unchanged.",
-    "ru": "Предложено 2026-12-27. Не собрано, не измерено. Канонический стенд (node-579814) не меняется."
+    "en": "Proposed 2026-12-27, power bank steps added the same day for POWER-06 (INIU P41-E2 by its listing). Not built, not measured. The canonical bench (node-579814) stays unchanged.",
+    "ru": "Предложено 2026-12-27, шаги power bank добавлены в тот же день для POWER-06 (INIU P41-E2 по описанию). Не собрано, не измерено. Канонический стенд (node-579814) не меняется."
   },
   "warnings": [
     {
@@ -67,6 +67,36 @@
       "label": {
         "en": "PeakTech P 4390, in series on VBUS for current, across 5V/GND for voltage",
         "ru": "PeakTech P 4390: последовательно в VBUS для тока, параллельно 5V/GND для напряжения"
+      }
+    },
+    {
+      "id": "R_LOAD",
+      "type": "resistor",
+      "x": 60,
+      "y": 320,
+      "label": {
+        "en": "Test load: 1/4 W resistors from the kit (PROTO-02), measured unpowered first",
+        "ru": "Тестовая нагрузка: резисторы 1/4 Вт из набора (PROTO-02), сначала измерить без питания"
+      }
+    },
+    {
+      "id": "picoscope",
+      "type": "pico",
+      "x": 60,
+      "y": 470,
+      "label": {
+        "en": "PicoScope 2205A (TEST-01), channel A on VBUS; the DHO814 does the same with deeper memory",
+        "ru": "PicoScope 2205A (TEST-01), канал A на VBUS; DHO814 делает то же с большей памятью"
+      }
+    },
+    {
+      "id": "P1",
+      "type": "probe",
+      "x": 220,
+      "y": 470,
+      "label": {
+        "en": "Passive probe x10",
+        "ru": "Пассивный щуп x10"
       }
     },
     {
@@ -150,6 +180,66 @@
       "label": {
         "en": "Voltage only: COM to GND",
         "ru": "Только напряжение: COM к GND"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "load-r",
+      "from": "meter:COM",
+      "to": "R_LOAD:1",
+      "color": "#ef4444",
+      "kind": "lead",
+      "label": {
+        "en": "Load sweep: meter COM to the resistor load",
+        "ru": "Нагрузка: COM мультиметра к резистору"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "load-gnd",
+      "from": "R_LOAD:2",
+      "to": "breakout:GND",
+      "color": "#111827",
+      "kind": "lead",
+      "label": {
+        "en": "Load sweep: resistor to GND of the breakout",
+        "ru": "Нагрузка: резистор к GND breakout"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "scope-a",
+      "from": "P1:BNC",
+      "to": "picoscope:A",
+      "color": "#2563eb",
+      "kind": "lead",
+      "label": {
+        "en": "Probe to channel A",
+        "ru": "Щуп к каналу A"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "scope-tip",
+      "from": "P1:tip",
+      "to": "breakout:VBUS",
+      "color": "#2563eb",
+      "kind": "lead",
+      "label": {
+        "en": "Probe tip on VBUS",
+        "ru": "Наконечник щупа на VBUS"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "scope-gnd",
+      "from": "P1:clip",
+      "to": "breakout:GND",
+      "color": "#111827",
+      "kind": "lead",
+      "label": {
+        "en": "Probe ground clip on GND of the breakout only",
+        "ru": "Земля щупа только на GND breakout"
       },
       "evidence": "unverified"
     }
@@ -346,13 +436,216 @@
     },
     {
       "title": {
-        "en": "Does the power bank switch off?",
-        "ru": "Отключается ли power bank?"
+        "en": "Identify the power bank",
+        "ru": "Идентификация power bank"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Read the label of POWER-06: model (expected INIU P41-E2), rated Wh, input and output ratings. Photograph it.",
+        "ru": "Прочитайте маркировку POWER-06: модель (ожидается INIU P41-E2), номинальные Вт·ч, входные и выходные параметры. Сфотографируйте."
+      },
+      "expected": {
+        "en": "Label matches the listing (P41-E2, 10 000 mAh, 37 Wh). Claude then marks the model as checked in docs/hardware/power.md.",
+        "ru": "Маркировка совпадает с описанием (P41-E2, 10 000 мА·ч, 37 Вт·ч). Затем Claude отмечает модель как сверенную в docs/hardware/power.md."
+      },
+      "stop": {
+        "en": "Another model: stop; the published figures below do not apply.",
+        "ru": "Другая модель: остановитесь; приведённые ниже данные не применимы."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Switch-off threshold and delay, resistor loads, no Node",
+        "ru": "Порог и задержка отключения на резисторах, без Node"
+      },
+      "power": "off",
+      "completableBy": "person",
+      "meter": "meter",
+      "mode": "current",
+      "instruction": {
+        "en": "Node unplugged. USB-C cable from a USB-C port of the bank to the breakout; VBUS, meter (DC mA, mA socket), load, GND. For each load: power off, build it from 1/4 W resistors with at most 1/8 W in each (table in power.md), measure it unpowered, then switch the bank on (one press). Claude runs `python scripts/bench-cutoff.py autonomous-node-2 --step 10 --load-ma N --from breakout:VBUS --to R_LOAD:1` and waits up to 5 min of stable load. Start at 60 mA and go down. After a switch-off press the button once to restart the bank.",
+        "ru": "Node отключён. Кабель USB-C от порта USB-C банка к breakout; VBUS, мультиметр (DC mA, гнездо mA), нагрузка, GND. Для каждой нагрузки: питание выкл., собрать из резисторов 1/4 Вт, не более 1/8 Вт на каждый (таблица в power.md), измерить без питания, затем включить банк (одно нажатие). Claude запускает `python scripts/bench-cutoff.py autonomous-node-2 --step 10 --load-ma N --from breakout:VBUS --to R_LOAD:1` и ждёт до 5 мин стабильной нагрузки. Начать с 60 мА и идти вниз. После отключения одно нажатие кнопки перезапускает банк."
+      },
+      "expected": {
+        "en": "One saved series per load with outcome switched_off or stayed_on and the delay. The third-party report expects an off somewhere below 30-50 mA.",
+        "ru": "Одна сохранённая серия на нагрузку: switched_off или stayed_on и задержка. По стороннему тесту отключение ожидается где-то ниже 30-50 мА."
+      },
+      "stop": {
+        "en": "A resistor gets hot to the touch, or the meter shows OL: power off.",
+        "ru": "Резистор заметно греется или прибор показывает OL: выключите питание."
+      },
+      "leads": [
+        "bank",
+        "vbus-ma",
+        "load-r",
+        "load-gnd"
+      ],
+      "actions": [
+        {
+          "title": {
+            "en": "60 mA",
+            "ru": "60 мА"
+          },
+          "instruction": {
+            "en": "About 83 Ohm in total; run bench-cutoff with --load-ma 60.",
+            "ru": "Около 83 Ом всего; bench-cutoff с --load-ma 60."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "50 mA",
+            "ru": "50 мА"
+          },
+          "instruction": {
+            "en": "About 100 Ohm in total; run bench-cutoff with --load-ma 50.",
+            "ru": "Около 100 Ом всего; bench-cutoff с --load-ma 50."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "40 mA",
+            "ru": "40 мА"
+          },
+          "instruction": {
+            "en": "About 125 Ohm in total; run bench-cutoff with --load-ma 40.",
+            "ru": "Около 125 Ом всего; bench-cutoff с --load-ma 40."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "30 mA",
+            "ru": "30 мА"
+          },
+          "instruction": {
+            "en": "About 167 Ohm in total; run bench-cutoff with --load-ma 30.",
+            "ru": "Около 167 Ом всего; bench-cutoff с --load-ma 30."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "20 mA",
+            "ru": "20 мА"
+          },
+          "instruction": {
+            "en": "About 250 Ohm in total; run bench-cutoff with --load-ma 20.",
+            "ru": "Около 250 Ом всего; bench-cutoff с --load-ma 20."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "15 mA",
+            "ru": "15 мА"
+          },
+          "instruction": {
+            "en": "About 333 Ohm in total; run bench-cutoff with --load-ma 15.",
+            "ru": "Около 333 Ом всего; bench-cutoff с --load-ma 15."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        },
+        {
+          "title": {
+            "en": "10 mA",
+            "ru": "10 мА"
+          },
+          "instruction": {
+            "en": "About 500 Ohm in total; run bench-cutoff with --load-ma 10.",
+            "ru": "Около 500 Ом всего; bench-cutoff с --load-ma 10."
+          },
+          "expected": {
+            "en": "Series saved.",
+            "ru": "Серия сохранена."
+          },
+          "targets": [
+            "R_LOAD",
+            "meter"
+          ]
+        }
+      ]
+    },
+    {
+      "title": {
+        "en": "Voltage at switch-off, restart, sleep and wake (PicoScope)",
+        "ru": "Напряжение при отключении, перезапуске, сне и пробуждении (PicoScope)"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Probe x10 on VBUS at the breakout, clip on the breakout's GND only; nothing else of the scope touches the circuit. Channel A DC, 1 V/div. Switch-off: 30 mA load, trigger falling 4 V, 1 s/div, pre-trigger 50 %. Restart: trigger rising 2 V, 10 ms/div. Then with the Node in Eco: trigger falling 4.6 V, 2 ms/div, catches the Wi-Fi and wake dips. Captures go to local/evidence/. The DHO814 (primary scope) may replace the PicoScope.",
+        "ru": "Щуп x10 на VBUS у breakout, зажим только на GND breakout; ничего больше от осциллографа к схеме. Канал A DC, 1 В/дел. Отключение: нагрузка 30 мА, запуск по спаду 4 В, 1 с/дел, предзапуск 50 %. Перезапуск: запуск по фронту 2 В, 10 мс/дел. Затем с Node в Eco: спад 4,6 В, 2 мс/дел, ловит провалы при Wi-Fi и пробуждении. Записи в local/evidence/. Вместо PicoScope можно DHO814 (основной осциллограф)."
+      },
+      "expected": {
+        "en": "Shapes recorded: how fast VBUS falls at the switch-off, how it rises after the button, how deep it dips at a wake. No verdict from a capture alone.",
+        "ru": "Записаны формы: как быстро падает VBUS при отключении, как растёт после кнопки, насколько проседает при пробуждении. Только по записи вердикт не выносится."
+      },
+      "stop": {
+        "en": "Probe ground anywhere but the breakout's GND: stop.",
+        "ru": "Земля щупа не на GND breakout: остановитесь."
+      },
+      "leads": [
+        "bank",
+        "scope-a",
+        "scope-tip",
+        "scope-gnd"
+      ],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Eco with the Node on this bank",
+        "ru": "Eco с Node на этом банке"
       },
       "power": "on",
       "instruction": {
-        "en": "Leave the Node in Eco, untouched, for at least 3 wake intervals (45 min). Watch the Energy page and the meter.",
-        "ru": "Оставьте Node в Eco без вмешательства минимум на 3 интервала (45 мин). Следите за страницей Energy и прибором."
+        "en": "Node on the bank through the meter path. Eco (accept the warning), at least 6 wakes of 15 min; then Ultra Low Power, at least 3 wakes of 1 h. Untouched. Claude records the meter series and watches the Energy page.",
+        "ru": "Node на банке через путь с прибором. Eco (принять предупреждение), не менее 6 пробуждений по 15 мин; затем Ultra Low Power, не менее 3 пробуждений по 1 ч. Без вмешательства. Claude записывает серию прибора и следит за страницей Energy."
       },
       "expected": {
         "en": "Pass: every wake arrives (sleeping as planned between, no wake overdue). Then set the source to \"output stays on\", checked with this Node.",
@@ -361,6 +654,27 @@
       "stop": {
         "en": "Fail: wake overdue and 0 mA: the bank switched off. Set the source to \"switches off\"; the Hub then refuses Eco. Use Balanced, a bank with an always-on mode, or a mains USB supply.",
         "ru": "Неудача: просрочка пробуждения и 0 мА: банк отключился. Укажите \"отключается\"; Hub тогда отклонит Eco. Используйте Balanced, банк с режимом always-on или сетевой USB-блок."
+      },
+      "leads": [],
+      "completableBy": "person"
+    },
+    {
+      "title": {
+        "en": "Pass-through: charger in, charger out (optional)",
+        "ru": "Pass-through: зарядка подключена и отключена (по желанию)"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Node always-on (Balanced) on the bank, scope on VBUS as above, trigger falling 4.6 V. Plug a USB charger into the bank's other USB-C port, wait 1 min, unplug it. Repeat 3 times. The maker gives 15 W at most with more than one port in use. Needs a USB charger, which is not in the inventory.",
+        "ru": "Node always-on (Balanced) на банке, осциллограф на VBUS как выше, спад 4,6 В. Подключите USB-зарядку ко второму порту USB-C банка, через 1 мин отключите. 3 раза. Производитель даёт не более 15 Вт при нескольких портах. Нужна USB-зарядка, её нет в инвентаре."
+      },
+      "expected": {
+        "en": "Either VBUS stays up (no restart in the Hub's boot counter) or the capture shows the dropout and its length.",
+        "ru": "Либо VBUS не пропадает (счётчик загрузок в Hub не растёт), либо запись показывает провал и его длительность."
+      },
+      "stop": {
+        "en": "The Node restarts each time: the bank is not a UPS; note it and stop.",
+        "ru": "Node каждый раз перезапускается: банк не является ИБП; отметьте и остановитесь."
       },
       "leads": [],
       "completableBy": "person"
@@ -490,6 +804,6 @@
       "completableBy": "person"
     }
   ],
-  "createdAt": "2026-12-27T12:15:43.000Z",
-  "updatedAt": "2026-12-27T12:15:43.000Z"
+  "createdAt": "2026-12-27T12:59:08.000Z",
+  "updatedAt": "2026-12-27T12:59:08.000Z"
 }

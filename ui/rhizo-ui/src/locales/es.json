@@ -2914,5 +2914,13 @@
   "en_as_source_energy_unknown": "energía de la fuente desconocida",
   "en_as_source_may_switch_off_during_sleep": "la fuente puede apagarse durante el sueño",
   "en_next_wake_col": "Despertar esperado",
-  "en_fd_source_not_described": "no se describió la fuente: se desconoce si sigue encendida mientras el Node duerme"
+  "en_fd_source_not_described": "no se describió la fuente: se desconoce si sigue encendida mientras el Node duerme",
+  "en_basis_src": "Origen del dato",
+  "en_lb_unknown": "no indicado",
+  "en_lb_manufacturer": "fabricante",
+  "en_lb_third_party": "prueba de terceros",
+  "en_lb_measured": "medido aquí",
+  "en_f_auto_off_from_ma": "Se apaga desde, mA",
+  "en_fd_source_reported_to_switch_off": "se informa que la fuente se apaga con cargas pequeñas (no medido aquí): el Node podría no volver a despertar",
+  "en_as_efficiency_assumed_0_60_to_0_85_at_small_loads": "eficiencia de conversión supuesta 60-85 %: una batería externa convierte peor las cargas pequeñas"
 }

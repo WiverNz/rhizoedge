@@ -332,8 +332,15 @@ pub fn check(settings: &Settings, facts: &NodeFacts, source: Option<&Source>) ->
             }
             if let Some(src) = source {
                 match src.low_load {
-                    LowLoad::AutoOff => out.push(Finding::refuse(
+                    // Refused once it is known here; reported by a maker or a
+                    // third party it is a warning, so the check that settles
+                    // it (an Eco run with the meter) stays possible.
+                    LowLoad::AutoOff if src.low_load_known_here() => out.push(Finding::refuse(
                         "source_switches_off_when_asleep",
+                        Some(Profile::Balanced),
+                    )),
+                    LowLoad::AutoOff => out.push(Finding::warn(
+                        "source_reported_to_switch_off",
                         Some(Profile::Balanced),
                     )),
                     LowLoad::Unknown => out.push(Finding::warn(
@@ -432,6 +439,21 @@ pub enum LowLoad {
     Unknown,
 }
 
+/// Where the stated behaviour at small loads comes from.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Basis {
+    /// Not said.
+    #[default]
+    Unknown,
+    /// The maker's documents.
+    Manufacturer,
+    /// Someone else's test or report.
+    ThirdParty,
+    /// Measured on this bench.
+    Measured,
+}
+
 /// A power source, as the owner describes it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -460,6 +482,11 @@ pub struct Source {
     pub low_load: LowLoad,
     /// Whether `low_load` was checked with this Node (bring-up procedure).
     pub low_load_verified: bool,
+    /// Where `low_load` and the switch-off figures come from.
+    pub low_load_basis: Basis,
+    /// Lowest current at which it was seen to switch off, if known; with
+    /// `auto_off_below_ma` a range (a third-party test: 30-50 mA).
+    pub auto_off_from_ma: Option<f64>,
     /// The current below which it switches off, if known.
     pub auto_off_below_ma: Option<f64>,
     /// How long it waits before switching off, if known.
@@ -484,6 +511,12 @@ pub struct Source {
 pub type SourceError = &'static str;
 
 impl Source {
+    /// Whether the behaviour at small loads was established on this bench.
+    #[must_use]
+    pub fn low_load_known_here(&self) -> bool {
+        self.low_load_verified || self.low_load_basis == Basis::Measured
+    }
+
     /// Checks every number against physical sense, not against a model.
     ///
     /// # Errors
@@ -511,7 +544,14 @@ impl Source {
         {
             return Err("voltage");
         }
-        if !positive(self.max_current_ma, 100_000.0) || !positive(self.auto_off_below_ma, 10_000.0)
+        if !positive(self.max_current_ma, 100_000.0)
+            || !positive(self.auto_off_below_ma, 10_000.0)
+            || !positive(self.auto_off_from_ma, 10_000.0)
+        {
+            return Err("current");
+        }
+        if let (Some(lo), Some(hi)) = (self.auto_off_from_ma, self.auto_off_below_ma)
+            && lo > hi
         {
             return Err("current");
         }
@@ -714,6 +754,10 @@ pub fn board_model(board: &str, settings: &Settings, sleep_limits: Option<u32>) 
     }
 }
 
+/// Average current below which a power bank's conversion is taken as less
+/// efficient than its rating suggests.
+pub const SMALL_LOAD_MA: f64 = 50.0;
+
 /// An energy estimate, with what it rests on.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Estimate {
@@ -819,7 +863,24 @@ pub fn estimate(
             }
             if !src.kind.stores_energy() {
                 assumptions.push("source_does_not_run_down");
-            } else if let Some((usable, q, why)) = src.usable_wh() {
+            } else if let Some((mut usable, q, mut why)) = src.usable_wh() {
+                // A power bank's boost converter is less efficient at a few
+                // milliamps than at the currents it is rated for, and its own
+                // standby draw counts more: an engineering estimate, said so.
+                if src.efficiency.is_none()
+                    && src.measured_usable_wh.is_none()
+                    && src.kind == SourceKind::UsbPowerBank
+                    && current.typical < SMALL_LOAD_MA
+                    && let Some((rated, _)) = src.rated_wh()
+                {
+                    usable = Range {
+                        low: rated * 0.60,
+                        typical: rated * 0.75,
+                        high: rated * 0.85,
+                    };
+                    why.retain(|w| *w != "efficiency_assumed_0_75_to_0_90");
+                    why.push("efficiency_assumed_0_60_to_0_85_at_small_loads");
+                }
                 assumptions.extend(why);
                 confidence = confidence.max(q);
                 usable_wh = Some(usable);
@@ -1263,6 +1324,18 @@ mod tests {
         assert_eq!(unknown[0].suggest, Some(Profile::Balanced));
         let off = check(&eco, &facts(), Some(&bank(LowLoad::AutoOff, true)));
         assert!(!allowed(&off, true));
+        // Reported by someone else (INIU P41, 30-50 mA): a warning until measured.
+        let mut reported = bank(LowLoad::AutoOff, false);
+        reported.low_load_basis = Basis::ThirdParty;
+        let found = check(&eco, &facts(), Some(&reported));
+        assert!(
+            found
+                .iter()
+                .any(|f| f.code == "source_reported_to_switch_off")
+        );
+        assert!(!allowed(&found, false) && allowed(&found, true));
+        reported.low_load_basis = Basis::Measured;
+        assert!(!allowed(&check(&eco, &facts(), Some(&reported)), true));
         let verified = check(&eco, &facts(), Some(&bank(LowLoad::AlwaysOn, true)));
         assert!(allowed(&verified, false));
         // Always-on never sleeps, so the power bank does not matter.
@@ -1334,13 +1407,40 @@ mod tests {
                 .contains(&"board_sleep_current_estimated_not_chip")
         );
         let left = e.remaining_wh.unwrap();
-        assert!((left.typical - (37.0 * 0.85 - 10.0)).abs() < 1e-9);
+        assert!(
+            (left.typical - (37.0 * 0.75 - 10.0)).abs() < 1e-9,
+            "small-load efficiency"
+        );
         let continuous = estimate(
             &board_model("devkitm1", &Profile::Balanced.preset().unwrap(), None),
             None,
             None,
         );
         assert!(e.daily_wh.typical < continuous.daily_wh.typical);
+    }
+
+    #[test]
+    fn a_sleeping_load_on_a_power_bank_assumes_lower_efficiency() {
+        let src = bank(LowLoad::AlwaysOn, true);
+        let eco = estimate(
+            &board_model("devkitm1", &Profile::Eco.preset().unwrap(), Some(600)),
+            Some(&src),
+            None,
+        );
+        assert!((eco.usable_wh.unwrap().typical - 37.0 * 0.75).abs() < 1e-9);
+        assert!(
+            eco.assumptions
+                .contains(&"efficiency_assumed_0_60_to_0_85_at_small_loads")
+        );
+        let on = estimate(
+            &board_model("devkitm1", &Profile::Balanced.preset().unwrap(), None),
+            Some(&src),
+            None,
+        );
+        assert!(
+            (on.usable_wh.unwrap().typical - 37.0 * 0.85).abs() < 1e-9,
+            "60 mA is not a small load"
+        );
     }
 
     #[test]

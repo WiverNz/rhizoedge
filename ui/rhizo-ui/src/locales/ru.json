@@ -2914,5 +2914,13 @@
   "en_as_source_energy_unknown": "энергия источника неизвестна",
   "en_as_source_may_switch_off_during_sleep": "источник может отключиться во время сна",
   "en_next_wake_col": "Ожидаемое пробуждение",
-  "en_fd_source_not_described": "источник питания не указан: неизвестно, останется ли он включённым во время сна"
+  "en_fd_source_not_described": "источник питания не указан: неизвестно, останется ли он включённым во время сна",
+  "en_basis_src": "Откуда это известно",
+  "en_lb_unknown": "не указано",
+  "en_lb_manufacturer": "производитель",
+  "en_lb_third_party": "сторонний тест",
+  "en_lb_measured": "измерено здесь",
+  "en_f_auto_off_from_ma": "Отключается от, мА",
+  "en_fd_source_reported_to_switch_off": "сообщается, что источник отключается при малой нагрузке (здесь не измерено): Node может больше не проснуться",
+  "en_as_efficiency_assumed_0_60_to_0_85_at_small_loads": "КПД преобразования принят 60-85 %: при малой нагрузке power bank преобразует хуже"
 }

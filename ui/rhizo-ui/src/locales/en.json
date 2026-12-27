@@ -2914,5 +2914,13 @@
   "en_as_source_energy_unknown": "energy of the source unknown",
   "en_as_source_may_switch_off_during_sleep": "the source may switch off during sleep",
   "en_next_wake_col": "Expected wake",
-  "en_fd_source_not_described": "no power source described: whether it stays on while the Node sleeps is unknown"
+  "en_fd_source_not_described": "no power source described: whether it stays on while the Node sleeps is unknown",
+  "en_basis_src": "Source of this",
+  "en_lb_unknown": "not said",
+  "en_lb_manufacturer": "manufacturer",
+  "en_lb_third_party": "third-party test",
+  "en_lb_measured": "measured here",
+  "en_f_auto_off_from_ma": "Switches off from, mA",
+  "en_fd_source_reported_to_switch_off": "the source is reported to switch off at small loads (not measured here): the Node may not wake again",
+  "en_as_efficiency_assumed_0_60_to_0_85_at_small_loads": "conversion efficiency assumed 60-85 %: a power bank converts small loads less efficiently"
 }

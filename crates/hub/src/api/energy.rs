@@ -926,7 +926,7 @@ mod tests {
         let usable = v["result"]["estimate"]["usable_wh"]["typical"]
             .as_f64()
             .unwrap();
-        assert!((usable - 37.0 * 0.85).abs() < 1e-9);
+        assert!((usable - 37.0 * 0.75).abs() < 1e-9, "Eco is a small load");
         let (status, _) = api
             .json(
                 "POST",

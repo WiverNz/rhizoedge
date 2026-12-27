@@ -286,6 +286,56 @@ pub fn alarm_self_test() -> Result<(), Refused> {
 /// Powers the core down until `sleep_ms` from now. Returns only when POWMAN
 /// refused; the caller then restarts. Pump and radio lines go low first.
 pub fn enter(sleep_ms: u64, state: RtcSleepState, log: WakeLog) -> Refused {
+    let mut words = [0u32; 8];
+    for (w, v) in words
+        .iter_mut()
+        .zip(state.to_words().iter().chain(log.to_words().iter()))
+    {
+        *w = *v;
+    }
+    power_down(sleep_ms, words)
+}
+
+/// Marks the scratch words of a console `sleeptest`: no sleep accounting
+/// matches it, so the wake reads as a start after a power-down, nothing more.
+const TEST_MARK: u32 = 0x5eed_7e57;
+
+/// The console's `sleeptest`: the same power-down as [`enter`], at once, for
+/// the diagnosis of a wake (sleep.rs). Returns only when POWMAN refused.
+pub fn test_enter(sleep_ms: u64) -> Refused {
+    power_down(sleep_ms, [TEST_MARK; 8])
+}
+
+/// Every POWMAN register up to `INTS`, then the blocks a boot-ROM restart
+/// may leave as it found them (clocks, oscillators, power-on state machine,
+/// watchdog, ticks), for a comparison of two kinds of start.
+#[must_use]
+pub fn dump() -> alloc::string::String {
+    let mut out = alloc::string::String::new();
+    dump_block(&mut out, "POWMAN", pac::POWMAN.as_ptr().cast(), 0xf0);
+    dump_block(&mut out, "CLOCKS", pac::CLOCKS.as_ptr().cast(), 0xd0);
+    dump_block(&mut out, "PSM", pac::PSM.as_ptr().cast(), 0x10);
+    dump_block(&mut out, "XOSC", pac::XOSC.as_ptr().cast(), 0x20);
+    dump_block(&mut out, "ROSC", pac::ROSC.as_ptr().cast(), 0x40);
+    dump_block(&mut out, "WATCHDOG", pac::WATCHDOG.as_ptr().cast(), 0x30);
+    dump_block(&mut out, "TICKS", pac::TICKS.as_ptr().cast(), 0x60);
+    out
+}
+
+fn dump_block(out: &mut alloc::string::String, name: &str, base: *const u32, len: usize) {
+    use core::fmt::Write as _;
+    for row in (0..len / 4).step_by(8) {
+        let _ = write!(out, "{name} +{:#04x}:", row * 4);
+        for i in row..(row + 8).min(len / 4) {
+            // SAFETY: inside the register block named, `len` bytes long.
+            let v = unsafe { core::ptr::read_volatile(base.add(i)) };
+            let _ = write!(out, " {v:08x}");
+        }
+        out.push('\n');
+    }
+}
+
+fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
     if sleep_ms < MIN_SLEEP_MS {
         return Refused::TooShort;
     }
@@ -294,9 +344,7 @@ pub fn enter(sleep_ms: u64, state: RtcSleepState, log: WakeLog) -> Refused {
     line_low(WL_ON_GPIO);
     quiet();
 
-    let words = state.to_words();
-    let log = log.to_words();
-    for (i, w) in words.iter().chain(log.iter()).enumerate() {
+    for (i, w) in words.iter().enumerate() {
         // SAFETY: a scratch register; no password.
         unsafe { core::ptr::write_volatile(scratch(i), *w) };
     }

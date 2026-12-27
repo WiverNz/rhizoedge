@@ -224,7 +224,11 @@ async fn main(spawner: Spawner) {
     // An image that cannot read the stored state fails its self-test, and the
     // bootloader returns to the previous one (ADR-026 §7).
     let manage = manage::Manage::boot(records, slots, !fresh || blank);
-    // Why this start happened, and what a sleep left in the AON domain.
+    // Why this start happened, and what a sleep left in the AON domain, as
+    // this start found it.
+    for line in sleep::dump().lines() {
+        log::info!("{line}");
+    }
     sleep::aon_start();
     spawner.spawn(sleep::calibrate_task().unwrap_or_else(|_| unreachable!()));
     let retained = sleep::take_retained(state.boot_generation);

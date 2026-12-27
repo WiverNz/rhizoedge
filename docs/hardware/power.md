@@ -86,6 +86,94 @@ of its own.
 Check (walkthrough step 9): Eco profile, meter in series, three wake intervals untouched. Pass:
 every wake arrives. Fail: the current falls to 0 and stays, the Hub shows wake overdue.
 
+## The power bank on hand: INIU P41-E2 (POWER-06)
+
+Identified from Amazon ASIN B0CB1DC7GS as the INIU P41, 45 W version, which matches the P41-E2.
+**The label of the unit is not yet checked against it** (walkthrough step 9). Four kinds of
+evidence, kept apart:
+
+### POWER-06 manufacturer specifications
+
+From the listings ([INIU P41-E2](https://de.iniushop.com/products/iniu-p41-e2-power-bank),
+[INIU P41 45 W](https://eu-main.iniushop.com/de/products/iniu-p41-power-bank-fast-charge-45w-10000mah),
+[Amazon B0CB1DC7GS](https://www.amazon.de/-/en/dp/B0CB1DC7GS),
+[manuals.plus](https://manuals.plus/asin/B0CB1DC7GS),
+[powerbanks.fyi](https://powerbanks.fyi/products/iniu-p41-10000-45w)):
+
+| Property | Value |
+| --- | --- |
+| Capacity, energy | 10 000 mAh, 37 Wh (label to be checked) |
+| Ports | 2 USB-C in and out, 1 USB-A out |
+| USB-C output | 5 V/3 A, 9 V/3 A, 10 V/2.25 A, 12 V/3 A, 15 V/3 A; 45 W at most on one port |
+| USB-A output | 5 V/3 A, 9 V/2 A, 10 V/2.25 A, 12 V/1.5 A |
+| Several ports at once | 15 W in total |
+| Input | 27 W at most |
+| Protocols | PD 3.0, PD 2.0, PPS, QC 3.0, QC 2.0, AFC |
+| Weight | 182 g |
+| Smallest current | about 15 mA in a general INIU FAQ ([FAQ](https://iniushop.com/pages/avada-faqs)), not stated for this model |
+| Double press | switches the flashlight; no confirmed low-current mode |
+
+### POWER-06 third-party observations
+
+One independent test of the P41 45 W ([ameblo, dandunite](https://ameblo.jp/dandunite/entry-12954249009.html)):
+the output switches off below about 30-50 mA; some loads keep it on below that; after a
+switch-off a manual restart gives 5 V without a new PD negotiation. One unit, one test, its own
+loads: not a specification.
+
+### POWER-06 engineering estimates
+
+| Figure | Estimate | Basis |
+| --- | --- | --- |
+| Usable energy, phone charging | 28-33 Wh | 37 Wh x 75-90 % |
+| Usable energy, a sleeping Node | 22-31 Wh (typical 28) | 37 Wh x 60-85 %: a boost converter at a few mA is less efficient and the bank's own standby counts; the Hub uses this below 50 mA average |
+| DevKitM-1 asleep | 1-15 mA at 5 V | board estimate above; **below the reported 30-50 mA**, so a switch-off in deep sleep is likely |
+| DevKitM-1 awake | 35-110 mA | board estimate; above the reported threshold |
+| Always-on runtime | about 2-8 days, typical 4.4 | the Hub's estimate for Balanced |
+
+### POWER-06 local measurements
+
+None yet. Steps 9-13 of the walkthrough produce them: label, switch-off threshold and delay at
+60, 50, 40, 30, 20, 15 and 10 mA, voltage at switch-off and restart, Eco and Ultra Low Power with
+the Node, pass-through.
+
+### POWER-06 in the Hub and what follows
+
+The Hub records it as the source of node-579814: power bank, 37 Wh, behaviour at small loads
+"switches off", basis "third-party test", switch-off between 30 and 50 mA, not checked with this
+Node. Consequences:
+
+- Eco, Ultra Low Power and Adaptive show the warning "reported to switch off at small loads" and
+  need it accepted; once a local measurement shows the switch-off (basis "measured here" or
+  "checked with this Node"), they are refused and Balanced is suggested.
+- Every estimate on this source carries `auto_off_risk`; a sleeping runtime holds only if the bank
+  stays on, which nothing has shown.
+- Not confirmed and not assumed: continuous low-current output, Eco compatibility, automatic
+  recovery after a switch-off, UPS behaviour while charging.
+- Restarting after a switch-off is a press of the button; the Node then cold-boots and its
+  configuration is kept. A Node fed over USB-C PD (HUSB238) would get 5 V only after such a
+  restart, according to the third-party test.
+
+## Load sweep without the Node
+
+Resistors from the kit (PROTO-02, 1/4 W): values are not listed for the kit, so measure each one
+unpowered with the P 4390 before use. Keep each resistor at 1/8 W or less. At 5 V:
+
+| Target | Resistance | Built from | Per resistor |
+| --- | --- | --- | --- |
+| 60 mA | about 83 Ohm | 3 x 240-270 Ohm in parallel | about 0.1 W |
+| 50 mA | about 100 Ohm | 2 x 200 Ohm in parallel | 0.125 W |
+| 40 mA | about 125 Ohm | 2 x 240-270 Ohm in parallel | about 0.1 W |
+| 30 mA | about 167 Ohm | 2 x 330 Ohm in parallel | about 0.08 W |
+| 20 mA | about 250 Ohm | 2 x 470-510 Ohm in parallel, or 240-270 Ohm | 0.05-0.1 W |
+| 15 mA | about 333 Ohm | 330 Ohm | about 0.08 W |
+| 10 mA | about 500 Ohm | 470-510 Ohm | about 0.05 W |
+
+The script records the current actually flowing (the meter's burden lowers it slightly), not the
+target. `scripts/bench-cutoff.py` starts a P 4390 series bound to step 10, waits for a stable
+current, reports `switched_off` with the delay or `stayed_on` after 5 minutes, and saves the
+series as a measurement; its tests are `scripts/test_bench_cutoff.py`. About two readings a
+second: the delay is known to a second, short dips are not seen; the scope step covers those.
+
 ## Measurement procedures
 
 The walkthrough `docs/wiring/autonomous-node-2.json` holds these as steps; open it at
@@ -147,7 +235,9 @@ runtime is one wake interval.
   flash, the P 4390, the INA260 (MON-01, optional).
 - **Needed, ordered 2026-12-24:** USB-C to USB-C cable (ORDER-36) and USB-C breakout (ORDER-44)
   for measuring in series; SHT45 and VEML7700 as first sensors.
-- **Not on hand:** a power bank (not in the inventory); a second DFR0845 for a SEN0601 on Node 2
+- **Power bank:** POWER-06, INIU P41-E2 by its listing (above), now on node-579814. Node 2
+  can use it once node-579814 is back on USB, or a second bank.
+- **Not on hand:** a second DFR0845 for a SEN0601 on Node 2
   (the only one is on node-579814); a load switch for the sensor rail.
 - **Leave off:** OLED, pump, lights, RS485 if no probe is fitted.
 - **First profile:** Balanced until the power bank check passes, then Eco. Adaptive once the
