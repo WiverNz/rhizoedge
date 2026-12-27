@@ -3058,5 +3058,11 @@
   "notice_power.gauge_configured": "Medidor configurado para la batería",
   "notice_power.gauge_low_alert": "El medidor informó de carga baja",
   "bt_share": "Carga restante",
-  "bt_self_unknown": "no indicado por el fabricante"
+  "bt_self_unknown": "no indicado por el fabricante",
+  "bt_preferred": "preferida para esta batería: {} mA",
+  "bt_preferred_short": "preferida",
+  "bt_chk_charge_above_recommended": "Por encima de la corriente de carga recomendada para una larga vida (LaskaKit: 0,2C, 1 A)",
+  "bt_chk_preferred_charge": "Ajuste de carga preferido para esta batería",
+  "conf_supplies_mutually_exclusive": "En una placa ESP32, el USB y esta alimentación se excluyen (Espressif): quite el puente antes de enchufar el USB",
+  "o_issue_gauge_address_moved_on_bench": "El HAT responde aquí solo tras cambiar su dirección en el banco (medidores: dirección del DFR0528)"
 }

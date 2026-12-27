@@ -535,6 +535,19 @@ impl Peripherals {
             if !g.is_valid() || crate::gauge::expected_key(g).is_none() {
                 return Err("gauge: unknown driver, address or battery parameter out of range");
             }
+            // The addresses the shared model table offers (a DFR0528 can be
+            // moved off 0x10 on the bench; the Node never moves it).
+            let offered = crate::gauge::expected_key(g)
+                .and_then(rhizo_board_resources::models::spec)
+                .is_some_and(|s| match s.need {
+                    rhizo_board_resources::models::Need::I2c { allowed, .. } => {
+                        crate::gauge::address(g).is_some_and(|a| allowed.contains(&a))
+                    }
+                    _ => false,
+                });
+            if !offered {
+                return Err("gauge: address not offered for this model");
+            }
             if self.veml7700 && crate::gauge::address(g) == Some(veml7700::ADDRESS) {
                 return Err("the dfr0528's 0x10 is already used by the veml7700");
             }

@@ -46,7 +46,12 @@ Voltage and Taper Rate through CONFIG UPDATE with the checksum, unsealed with th
 sealed again, checked at every reading for a reset (ITPOR) and restored; the MAX17043 sleep and
 alert bits. No power, charge, shutdown, hibernate or address command, and nothing for the DFR0528,
 whose control commands are not documented. Another chemistry variant than configured is reported
-and never configured.
+and never configured. A MAX17043 is never quick-started or reset: both restart ModelGauge.
+
+Moving a DFR0528 off its factory 0x10 (the VEML7700's address) is a bench procedure with the HAT
+alone, never a Node command; the shared table then offers 0x11-0x13, a short list so the setup
+probe stays a probe. A DFR0528 firmware value other than the documented 0x10 and 0x11 is unknown:
+the earliest cut-off, and no automatic restart assumed.
 
 ### 4. MQTT stays v1, additively
 
@@ -61,8 +66,11 @@ parameters; the `commands` entry `config.gauge`, without which the Hub sends no 
 A battery is a `battery` block in a catalog part: chemistry, cells, voltages, capacity, energy,
 protection and cut-off, connector, charge limit, status. `rhizo_domain::battery` turns a profile
 and a module into findings (refusal, warning, information), BQ27441 parameters (Terminate Voltage
-200 mV above the protection's cut-off, never below 3200 mV; Taper Rate from the charge current
-with a 10 % margin over the charger's termination) and the UPS cut-off. The LaskaKit 6060100 is
+200 mV above the protection's cut-off, never below 3200 mV; Taper Rate 10 % above the charger's
+termination current at the setting in use) and the UPS cut-off. A module states its termination per
+charge setting, because it follows the programmed current, not the setting (BQ24075). A profile
+may state the maker's recommended charge current; the fastest module setting at or below it is
+preferred, faster ones are warned (LaskaKit 6060100: 0.2C, so 500 mA on the Babysitter). The LaskaKit 6060100 is
 the first profile, planned and unverified.
 
 ### 6. The Hub uses the gauge, labelled

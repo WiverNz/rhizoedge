@@ -46,6 +46,9 @@ pub struct BatteryProfile {
     pub polarity: Option<String>,
     /// Highest charge current, mA.
     pub max_charge_ma: Option<f64>,
+    /// The charge current the maker recommends for a long life, mA (LaskaKit:
+    /// 0.2C). Faster is allowed up to `max_charge_ma`, with a warning.
+    pub recommended_charge_ma: Option<f64>,
     /// Highest continuous discharge current, mA.
     pub max_discharge_ma: Option<f64>,
     /// `planned`, `owned`, `verified`.
@@ -114,9 +117,11 @@ pub struct ModuleFacts {
     pub battery_v: Option<[f64; 2]>,
     /// Its battery connector.
     pub battery_connector: Option<String>,
-    /// Charger termination current as a share of the charge current, for
-    /// the BQ27441 Taper Rate (BQ24075: 10 %).
-    pub termination_share: Option<f64>,
+    /// The charger's termination current at each of `charge_ma`, mA, for
+    /// the BQ27441 Taper Rate. It follows the programmed fast-charge current,
+    /// not the setting: on the Babysitter 10 % of 1.51 A except in USB100
+    /// mode (3.3 %), BQ24075 datasheet SLUS810N.
+    pub termination_ma: Vec<f64>,
 }
 
 /// How a finding stands.
@@ -224,6 +229,22 @@ pub fn compatibility(
             json!({}),
         ));
     }
+    if let Some(rec) = battery.recommended_charge_ma {
+        for ma in module.charge_ma.iter().filter(|ma| **ma > rec) {
+            out.push(check(
+                "charge_above_recommended",
+                Level::Warn,
+                json!({"charge_ma": ma, "recommended_ma": rec}),
+            ));
+        }
+    }
+    if let Some(ma) = preferred_charge(battery, module) {
+        out.push(check(
+            "preferred_charge",
+            Level::Info,
+            json!({"charge_ma": ma}),
+        ));
+    }
     if let (Some(cap), Some(top)) = (capacity, module.charge_ma.iter().copied().reduce(f64::max))
         && top > cap
     {
@@ -318,12 +339,26 @@ pub fn terminate_mv(battery: &BatteryProfile) -> u16 {
     from_cutoff.clamp(TERMINATE_FLOOR_MV, 3700)
 }
 
+/// The module setting to charge this battery with when speed does not
+/// matter: the fastest setting at or below the maker's recommended current.
+/// `None` without a recommendation or a charger.
+#[must_use]
+pub fn preferred_charge(battery: &BatteryProfile, module: &ModuleFacts) -> Option<f64> {
+    let rec = battery.recommended_charge_ma?;
+    module
+        .charge_ma
+        .iter()
+        .copied()
+        .filter(|ma| *ma <= rec)
+        .reduce(f64::max)
+}
+
 /// Taper Rate (0.1 h): Design Capacity / (0.1 x taper current), with the
 /// taper current 10 % above the charger's termination current as TI advises
-/// a margin. `None` without a charge current.
+/// a margin, so the gauge sees "full" before the charger stops.
 #[must_use]
-pub fn taper_rate(capacity_mah: f64, charge_ma: f64, termination_share: f64) -> Option<u16> {
-    let taper_ma = charge_ma * termination_share * 1.1;
+pub fn taper_rate(capacity_mah: f64, termination_ma: f64) -> Option<u16> {
+    let taper_ma = termination_ma * 1.1;
     (taper_ma > 0.0 && capacity_mah > 0.0)
         .then(|| (capacity_mah * 10.0 / taper_ma).round().clamp(1.0, 2000.0) as u16)
 }
@@ -360,9 +395,15 @@ pub fn gauge_parameters(
         (wh * 1000.0).min(BQ_MAX_ENERGY_MWH).round() as u16
     });
     g.terminate_mv = terminate_mv(b);
-    g.taper_rate = charge_ma
-        .or_else(|| module.charge_ma.first().copied())
-        .and_then(|ma| taper_rate(capacity, ma, module.termination_share.unwrap_or(0.1)))
+    // The setting in use; the battery's preferred one when not said. Without
+    // the termination of that setting the gauge keeps its own Taper Rate.
+    let setting = charge_ma
+        .or_else(|| preferred_charge(b, module))
+        .or_else(|| module.charge_ma.first().copied());
+    g.taper_rate = setting
+        .and_then(|ma| module.charge_ma.iter().position(|m| (m - ma).abs() < 1.0))
+        .and_then(|i| module.termination_ma.get(i).copied())
+        .and_then(|term| taper_rate(capacity, term))
         .unwrap_or(0);
     Some(g)
 }
@@ -425,7 +466,8 @@ mod tests {
             connector: Some("jst_ph_2_0".into()),
             polarity: Some("unverified".into()),
             max_charge_ma: Some(2000.0),
-            max_discharge_ma: None,
+            recommended_charge_ma: Some(1000.0),
+            max_discharge_ma: Some(2000.0),
             status: "planned".into(),
             capacity_set_by_owner: false,
             sources: vec![],
@@ -435,11 +477,13 @@ mod tests {
     fn babysitter() -> ModuleFacts {
         ModuleFacts {
             gauge: "bq27441-g1a".into(),
-            charge_ma: vec![100.0, 500.0, 1500.0],
+            // S2: USB100, USB500, ISET 590 ohm (890 / 590 = 1.51 A).
+            charge_ma: vec![100.0, 500.0, 1508.0],
             charge_v: Some(4.2),
             battery_v: Some([3.3, 4.2]),
             battery_connector: Some("jst_ph_2_0".into()),
-            termination_share: Some(0.1),
+            // 3.3 % of 1.51 A in USB100, 10 % otherwise (BQ24075).
+            termination_ma: vec![50.0, 151.0, 151.0],
         }
     }
 
@@ -456,6 +500,23 @@ mod tests {
         assert!(found.contains(&"not_physically_verified"));
         // The cut-off at 3.0 V is under the module's 3.3 V battery range.
         assert!(found.contains(&"battery_outside_module_range"));
+    }
+
+    #[test]
+    fn the_laskakit_cell_prefers_500_ma_and_warns_above_0_2c() {
+        assert_eq!(preferred_charge(&laskakit(), &babysitter()), Some(500.0));
+        let c = compatibility(&laskakit(), &babysitter(), None);
+        let above: Vec<_> = c
+            .iter()
+            .filter(|c| c.code == "charge_above_recommended")
+            .collect();
+        assert_eq!(above.len(), 1, "only the 1.5 A setting");
+        assert_eq!(above[0].level, Level::Warn);
+        assert!(allowed(&c), "faster is allowed, below the cell's 2 A");
+        // No recommendation: no preference.
+        let mut b = laskakit();
+        b.recommended_charge_ma = None;
+        assert!(preferred_charge(&b, &babysitter()).is_none());
     }
 
     #[test]
@@ -497,8 +558,20 @@ mod tests {
         assert_eq!(g.design_capacity_mah, 5000);
         assert_eq!(g.design_energy_mwh, 18_500);
         assert_eq!(g.terminate_mv, 3200, "3.0 V cut-off + 0.2 V");
-        // 500 mA charge, 50 mA termination, 55 mA taper: 5000 x 10 / 55.
-        assert_eq!(g.taper_rate, 909);
+        // USB500: termination 10 % of the programmed 1.51 A, 151 mA; taper
+        // 10 % above, 166 mA: 5000 x 10 / 166.1.
+        assert_eq!(g.taper_rate, 301);
+        // USB100 terminates at 3.3 % of 1.51 A, 50 mA: 5000 x 10 / 55.
+        let slow =
+            gauge_parameters(&babysitter(), Some(&laskakit()), None, Some(100.0), true).unwrap();
+        assert_eq!(slow.taper_rate, 909);
+        // Not said: the battery's preferred setting, 500 mA, not the first one.
+        let default = gauge_parameters(&babysitter(), Some(&laskakit()), None, None, true).unwrap();
+        assert_eq!(default.taper_rate, 301);
+        // A setting the module does not have keeps the gauge's own rate.
+        let odd =
+            gauge_parameters(&babysitter(), Some(&laskakit()), None, Some(700.0), true).unwrap();
+        assert_eq!(odd.taper_rate, 0);
         assert!(!g.low_power, "a BQ27441 sleeps by itself");
         assert!(g.is_valid());
         // The owner's capacity wins; energy follows it at the nominal voltage.
@@ -530,9 +603,11 @@ mod tests {
             ("V1.1", 5, "manual")
         );
         assert!(v11.version_documented);
+        // V1.2 restarts by itself, but which value it reports is not
+        // documented: 0x12 is an unknown version, with no automatic restart.
         let v12 = ups_cutoff("dfr0528", Some("0x12")).unwrap();
-        assert_eq!(v12.restart, "auto_with_charger");
-        assert!(!v12.version_documented, "0x12 is inferred");
+        assert_eq!((v12.version, v12.restart), ("unknown", "undocumented"));
+        assert!(!v12.version_documented);
         let unknown = ups_cutoff("dfr0528", None).unwrap();
         assert_eq!(
             (unknown.version, unknown.off_below_percent),

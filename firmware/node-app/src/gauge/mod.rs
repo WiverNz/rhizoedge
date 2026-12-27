@@ -389,6 +389,47 @@ mod through_the_node {
     }
 
     #[test]
+    fn a_dfr0528_moved_to_0x11_shares_the_bus_with_a_veml7700() {
+        let mut p = Peripherals {
+            veml7700: true,
+            gauge: Some(GaugeConfig {
+                driver: GaugeDriver::Dfr0528,
+                address: 0x11,
+                ..GaugeConfig::default()
+            }),
+            ..Peripherals::default()
+        };
+        assert!(p.validate(&[], 0).is_ok());
+        let wanted = crate::resources::wanted(&p, false, crate::inputs::WaterInputs::default());
+        assert!(
+            crate::resources::allocate(&crate::resources::boards::devkitm1::RESOURCES, &wanted)
+                .is_ok()
+        );
+        // The driver reads the HAT where it was moved to, and only there.
+        let mut hat = Dfr0528Chip::new(0x11, 3.9, 50.0);
+        hat.address = 0x11;
+        let mut env = EnvSensors::new(p.clone());
+        let mut b = batch();
+        env.sample(5_000, Some(&mut hat), None, &mut b);
+        assert!(
+            values(&b)
+                .iter()
+                .any(|x| x.0 == "battery_percent" && x.1.is_some())
+        );
+        assert!(
+            hat.writes.is_empty(),
+            "the Node never writes the address register"
+        );
+        // An address the table does not offer is refused before any bus use.
+        p.gauge = Some(GaugeConfig {
+            driver: GaugeDriver::Dfr0528,
+            address: 0x30,
+            ..GaugeConfig::default()
+        });
+        assert!(p.validate(&[], 0).is_err());
+    }
+
+    #[test]
     fn the_hub_sets_and_removes_a_gauge_and_provisioning_reads_the_same() {
         let p = Provisioning::default();
         let remote = PeripheralConfig {

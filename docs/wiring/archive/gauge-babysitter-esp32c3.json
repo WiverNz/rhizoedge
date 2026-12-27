@@ -2,27 +2,27 @@
   "version": 1,
   "kind": "walkthrough",
   "title": {
-    "en": "Power · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on FireBeetle 2 ESP32-C6 with a 1S LiPo",
-    "ru": "Питание · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на FireBeetle 2 ESP32-C6 с LiPo 1S"
+    "en": "Power · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on ESP32-C3-DevKitM-1 with a 1S LiPo",
+    "ru": "Питание · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на ESP32-C3-DevKitM-1 с LiPo 1S"
   },
   "verification": {
     "en": "Proposed · not wired, not measured. The gauge modules and the cell are not in the inventory yet.",
     "ru": "Предложено · не собрано и не измерено. Модулей и ячейки пока нет в инвентаре."
   },
   "description": {
-    "en": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on the I2C bus of a FireBeetle 2 ESP32-C6, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
-    "ru": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на шине I2C платы FireBeetle 2 ESP32-C6, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
+    "en": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on the I2C bus of a ESP32-C3-DevKitM-1, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
+    "ru": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на шине I2C платы ESP32-C3-DevKitM-1, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
   },
   "power": "off",
   "devices": [
     {
-      "id": "fb",
-      "type": "esp32c6firebeetle",
+      "id": "esp",
+      "type": "esp",
       "x": 60,
       "y": 60,
       "label": {
-        "en": "FireBeetle 2 ESP32-C6 (Node, planned)",
-        "ru": "FireBeetle 2 ESP32-C6 (Узел, план)"
+        "en": "ESP32-C3-DevKitM-1 (Node, planned)",
+        "ru": "ESP32-C3-DevKitM-1 (Узел, план)"
       },
       "evidence": "unverified"
     },
@@ -41,14 +41,13 @@
     },
     {
       "id": "d1",
-      "type": "diode",
+      "type": "leverSplice2",
       "x": 700,
       "y": 520,
       "label": {
-        "en": "Schottky diode, at least 1 A (supply OR with USB)",
-        "ru": "Диод Шоттки не менее 1 А (развязка с USB)"
-      },
-      "evidence": "unverified"
+        "en": "Removable link: open it before plugging USB in (mutually exclusive supplies)",
+        "ru": "Разъёмная перемычка: разомкните перед подключением USB (взаимоисключающие источники)"
+      }
     },
     {
       "id": "gauge",
@@ -78,7 +77,7 @@
   "wires": [
     {
       "id": "w-3v3",
-      "from": "fb:P1.2",
+      "from": "esp:J1.2",
       "to": "gauge:1a",
       "color": "#dc2626",
       "kind": "circuit",
@@ -90,7 +89,7 @@
     },
     {
       "id": "w-gnd",
-      "from": "fb:P1.3",
+      "from": "esp:J1.1",
       "to": "gauge:2a",
       "color": "#111827",
       "kind": "circuit",
@@ -102,7 +101,7 @@
     },
     {
       "id": "w-scl",
-      "from": "fb:P1.4",
+      "from": "esp:J1.4",
       "to": "gauge:3a",
       "color": "#eab308",
       "kind": "circuit",
@@ -114,7 +113,7 @@
     },
     {
       "id": "w-sda",
-      "from": "fb:P1.5",
+      "from": "esp:J1.5",
       "to": "gauge:4a",
       "color": "#2563eb",
       "kind": "circuit",
@@ -151,31 +150,31 @@
     {
       "id": "w-out",
       "from": "gbat:3a",
-      "to": "d1:A",
+      "to": "d1:1",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "OUT (power path) to the diode anode",
-        "ru": "OUT (power path) на анод диода"
+        "en": "OUT (power path) to the link",
+        "ru": "OUT (power path) на перемычку"
       },
       "evidence": "unverified"
     },
     {
       "id": "w-sys",
-      "from": "d1:K",
-      "to": "fb:P1.1",
+      "from": "d1:2",
+      "to": "esp:J1.13",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "Diode cathode to VIN",
-        "ru": "Катод диода на VIN"
+        "en": "Link to 5V",
+        "ru": "Перемычка на 5V"
       },
       "evidence": "unverified"
     },
     {
       "id": "w-gnd2",
       "from": "gbat:4a",
-      "to": "fb:P2.4",
+      "to": "esp:J1.15",
       "color": "#111827",
       "kind": "circuit",
       "label": {
@@ -253,8 +252,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "GND first, then SDA and SCL: SDA GPIO19, SCL GPIO20 (FireBeetle 2 ESP32-C6 profile, pin map not physically verified). 3V3 to the module's supply.",
-        "ru": "Сначала GND, затем SDA и SCL: SDA GPIO19, SCL GPIO20 (профиль FireBeetle 2 ESP32-C6, карта выводов физически не проверена). 3V3 на питание модуля."
+        "en": "GND first, then SDA and SCL: SDA GPIO3, SCL GPIO2 (DevKitM-1 profile); GPIO2 is a strapping pin, the pull-ups keep it high. 3V3 to the module's supply.",
+        "ru": "Сначала GND, затем SDA и SCL: SDA GPIO3, SCL GPIO2 (профиль DevKitM-1); GPIO2 это strapping-вывод, подтяжки держат его высоким. 3V3 на питание модуля."
       },
       "expected": {
         "en": "Wires as drawn, one common ground.",
@@ -273,36 +272,36 @@
       },
       "power": "off",
       "instruction": {
-        "en": "The FireBeetle has its own LiPo charger (up to 0.5 A) and battery socket BAT. Never put a second charger on the same cell: with the Babysitter, leave the FireBeetle's BAT socket empty. VIN is an input to that charger; whether the board runs from 3.0-4.2 V on VIN is not documented: measure its 3V3 first. The diode's band (cathode) faces the board.",
-        "ru": "У FireBeetle свой зарядник LiPo (до 0,5 А) и гнездо BAT. Никогда не ставьте второй зарядник на ту же ячейку: с Babysitter гнездо BAT FireBeetle остаётся пустым. VIN это вход этого зарядника; работает ли плата от 3,0-4,2 В на VIN, не документировано: сначала измерьте её 3V3. Полоска диода (катод) обращена к плате."
+        "en": "Espressif: USB, the 5V/GND pins and the 3V3/GND pins are three mutually exclusive supplies (ESP32-C3-DevKitM-1 user guide). A diode does not make them combinable: feed the 5V pin only through a link that is opened before USB is plugged in, and never both. A bare cell goes through a 5 V converter (TPS63070 in the catalog): on 5V directly the board's 3.3 V LDO holds only while the cell is well above 3.3 V plus its dropout. Leave the link open for now.",
+        "ru": "Espressif: USB, выводы 5V/GND и 3V3/GND это три взаимоисключающих источника питания (руководство ESP32-C3-DevKitM-1). Диод не делает их совместимыми: подавайте питание на 5V только через перемычку, которую размыкают перед подключением USB, и никогда одновременно. Одиночная ячейка подключается через преобразователь на 5 В (TPS63070 в каталоге): напрямую на 5V LDO 3,3 В платы держит напряжение, только пока ячейка заметно выше 3,3 В плюс падение на нём. Пока оставьте перемычку разомкнутой."
       },
       "expected": {
-        "en": "Path as drawn; diode band towards the board.",
-        "ru": "Путь как на схеме; полоска диода к плате."
+        "en": "Path as drawn. Link open.",
+        "ru": "Путь как на схеме. Перемычка разомкнута."
       },
       "stop": {
-        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
-        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+        "en": "Unsure of the path: do not connect USB and the battery path at the same time.",
+        "ru": "Путь неясен: не подключайте USB и батарейный путь одновременно."
       },
       "leads": []
     },
     {
       "title": {
-        "en": "Back-feed check with USB",
-        "ru": "Проверка обратного питания с USB"
+        "en": "One supply at a time",
+        "ru": "Один источник одновременно"
       },
       "power": "on",
       "instruction": {
-        "en": "Cell in, USB connected. Measure the diode: VIN side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
-        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны VIN напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+        "en": "With USB unplugged, close the link: the Node starts from the battery path. To flash or read the console: open the link first, then plug USB in; unplug USB before closing the link again. Never both at once.",
+        "ru": "С отключённым USB замкните перемычку: Узел стартует от батарейного пути. Для прошивки или консоли сначала разомкните перемычку, затем подключите USB; перед повторным замыканием отключите USB. Никогда одновременно."
       },
       "expected": {
-        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
-        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+        "en": "The Node runs from the path alone; USB and the link are never connected together.",
+        "ru": "Узел работает только от этого пути; USB и перемычка никогда не подключены вместе."
       },
       "stop": {
-        "en": "Current flows back, the board resets or anything gets warm: power off.",
-        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+        "en": "USB plugged in with the link closed: unplug USB first.",
+        "ru": "USB подключён при замкнутой перемычке: сначала отключите USB."
       },
       "leads": []
     },
@@ -379,15 +378,11 @@
     {
       "en": "Drivers tested on a register-level simulation only; nothing here is hardware verified.",
       "ru": "Драйверы проверены только на имитации регистров; ничего здесь не проверено на оборудовании."
-    },
-    {
-      "en": "Two chargers on one cell fight: the FireBeetle's BAT socket stays empty with the Babysitter.",
-      "ru": "Два зарядника на одной ячейке мешают друг другу: с Babysitter гнездо BAT FireBeetle остаётся пустым."
     }
   ],
   "requiredNets": [],
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T17:21:51.000Z"
+  "updatedAt": "2026-12-27T18:50:21.000Z"
 }

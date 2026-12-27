@@ -176,8 +176,8 @@ second: the delay is known to a second, short dips are not seen; the scope step 
 
 ## Measurement procedures
 
-The walkthrough `docs/wiring/autonomous-node-2.json` holds these as steps; open it at
-<http://localhost:8765/diagrams/autonomous-node-2>. Claude reads the P 4390 through the Bench
+The walkthrough `docs/wiring/archive/autonomous-node-2.json` holds these as steps (archived
+2026-12-27: move it back to `docs/wiring/` to run it in Bench Wiring). Claude reads the P 4390 through the Bench
 Wiring Instruments API and records each series bound to the step
 ([runbook](peaktech-p4390.md)).
 

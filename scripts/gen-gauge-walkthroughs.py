@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the permanent battery gauge walkthroughs into docs/wiring/ (ADR-036).
+"""Writes the permanent battery gauge walkthroughs into docs/wiring/archive/ (ADR-036).
 
 Three gauge modules (DFRobot DFR0563, SparkFun Battery Babysitter, DFRobot
 DFR0528 UPS HAT) on three boards (ESP32-C3-DevKitM-1, FireBeetle 2 ESP32-C6,
@@ -21,7 +21,9 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "wiring"
+# Archived 2026-12-27 at the owner's request: Bench Wiring lists only
+# docs/wiring/, so these stay out of its list until one is in use again.
+OUT = ROOT / "docs" / "wiring" / "archive"
 CREATED = "2026-12-27T00:00:00.000Z"
 
 
@@ -40,8 +42,9 @@ BOARDS = {
         "supply": "esp:J1.13", "supply_name": "5V", "gnd2": "esp:J1.15",
         "i2c": t("SDA GPIO3, SCL GPIO2 (DevKitM-1 profile); GPIO2 is a strapping pin, the pull-ups keep it high",
                  "SDA GPIO3, SCL GPIO2 (профиль DevKitM-1); GPIO2 это strapping-вывод, подтяжки держат его высоким"),
-        "supply_note": t("The 5V pin feeds the board's 3.3 V LDO. From one cell (3.0-4.2 V) the LDO keeps 3.3 V only while the cell is well above 3.3 V plus its dropout; measure 3V3 at 3.6 V before trusting it. A buck-boost converter (TPS63070 in the catalog) is the sound path for the whole cell range.",
-                         "Вывод 5V питает LDO 3,3 В платы. От одной ячейки (3,0-4,2 В) LDO держит 3,3 В только пока ячейка заметно выше 3,3 В плюс падение на нём; измерьте 3V3 при 3,6 В, прежде чем полагаться. Для всего диапазона ячейки правильный путь это повышающе-понижающий преобразователь (TPS63070 в каталоге)."),
+        "supply_note": t("Espressif: USB, the 5V/GND pins and the 3V3/GND pins are three mutually exclusive supplies (ESP32-C3-DevKitM-1 user guide). A diode does not make them combinable: feed the 5V pin only through a link that is opened before USB is plugged in, and never both. A bare cell goes through a 5 V converter (TPS63070 in the catalog): on 5V directly the board's 3.3 V LDO holds only while the cell is well above 3.3 V plus its dropout.",
+                         "Espressif: USB, выводы 5V/GND и 3V3/GND это три взаимоисключающих источника питания (руководство ESP32-C3-DevKitM-1). Диод не делает их совместимыми: подавайте питание на 5V только через перемычку, которую размыкают перед подключением USB, и никогда одновременно. Одиночная ячейка подключается через преобразователь на 5 В (TPS63070 в каталоге): напрямую на 5V LDO 3,3 В платы держит напряжение, только пока ячейка заметно выше 3,3 В плюс падение на нём."),
+        "or_diode": False,
         "own_charger": False,
     },
     "esp32c6": {
@@ -50,8 +53,9 @@ BOARDS = {
         "supply": "fb:P1.1", "supply_name": "VIN", "gnd2": "fb:P2.4",
         "i2c": t("SDA GPIO19, SCL GPIO20 (FireBeetle 2 ESP32-C6 profile, pin map not physically verified)",
                  "SDA GPIO19, SCL GPIO20 (профиль FireBeetle 2 ESP32-C6, карта выводов физически не проверена)"),
-        "supply_note": t("The FireBeetle has its own LiPo charger (up to 0.5 A) and battery socket BAT. Never put a second charger on the same cell: with the Babysitter, leave the FireBeetle's BAT socket empty. VIN is an input to that charger; whether the board runs from 3.0-4.2 V on VIN is not documented: measure its 3V3 first.",
-                         "У FireBeetle свой зарядник LiPo (до 0,5 А) и гнездо BAT. Никогда не ставьте второй зарядник на ту же ячейку: с Babysitter гнездо BAT FireBeetle остаётся пустым. VIN это вход этого зарядника; работает ли плата от 3,0-4,2 В на VIN, не документировано: сначала измерьте её 3V3."),
+        "supply_note": t("The FireBeetle runs from USB-C, from VIN (5 V DC or a 5 V panel) or from a cell on its BAT socket with its own charger (up to 0.5 A, CN3165): a cell on BAT with USB connected is the board's designed use. No schematic of the board was found, so how USB and VIN are joined is unknown: treat them as mutually exclusive and open the link to VIN before plugging USB in. Never a second charger on the same cell.",
+                         "FireBeetle питается от USB-C, от VIN (5 В или панель 5 В) или от ячейки на гнезде BAT со своим зарядником (до 0,5 А, CN3165): ячейка на BAT вместе с USB это штатный режим платы. Схема платы не найдена, поэтому как соединены USB и VIN, неизвестно: считайте их взаимоисключающими и размыкайте перемычку на VIN перед подключением USB. Никогда второй зарядник на ту же ячейку."),
+        "or_diode": False,
         "own_charger": True,
     },
     "pico2w": {
@@ -62,6 +66,7 @@ BOARDS = {
                  "SDA GP4 (вывод 6), SCL GP5 (вывод 7), 3V3(OUT) вывод 36, VSYS вывод 39 (профиль Pico 2 W и даташит)"),
         "supply_note": t("VSYS takes 1.8-5.5 V. USB reaches VSYS through the board's Schottky diode D1; a second source goes in through its own Schottky diode, so the higher one feeds the board and neither feeds the other (Pico 2 W datasheet, Powering). Keep 3V3(OUT) loads under 300 mA. GPIOs are 3.3 V only.",
                          "VSYS принимает 1,8-5,5 В. USB приходит на VSYS через диод Шоттки D1 платы; второй источник подключается через свой диод Шоттки, тогда питает более высокий, и ни один не питает другой (даташит Pico 2 W, раздел о питании). Нагрузка на 3V3(OUT) до 300 мА. GPIO только 3,3 В."),
+        "or_diode": True,
         "own_charger": False,
     },
 }
@@ -84,6 +89,13 @@ MODULES = {
 }
 
 
+# The Babysitter's gauge counts only the current through its own sense
+# resistor, and the FireBeetle has its own charger and no supply input for a
+# 3.0-4.2 V power path (VIN is the 5 V input of that charger): use the
+# DFR0563 there, which only senses the cell on the board's BAT socket.
+UNSUPPORTED = {("babysitter", "esp32c6")}
+
+
 def step(title, power, instruction, expected, stop):
     return {"title": title, "power": power, "instruction": instruction,
             "expected": expected, "stop": stop, "leads": []}
@@ -104,9 +116,18 @@ def layout(m, b):
         {"id": "cell", "type": "rechargeableBattery", "x": 980, "y": 520, "variant": {"profile": "LA123067"},
          "label": t("LaskaKit 6060100, 5000 mAh, 1S LiPo, JST-PH 2.0 (planned, not bought; polarity not checked)",
                     "LaskaKit 6060100, 5000 мАч, LiPo 1S, JST-PH 2.0 (план, не куплен; полярность не проверена)")},
+        # Pico: a Schottky diode ORs the path with USB (datasheet). ESP32
+        # boards: a removable link, opened before USB is plugged in.
         {"id": "d1", "type": "diode", "x": 700, "y": 520,
-         "label": t("Schottky diode, at least 1 A (supply OR with USB)", "Диод Шоттки не менее 1 А (развязка с USB)"), "evidence": "unverified"},
+         "label": t("Schottky diode, at least 1 A (supply OR with USB)", "Диод Шоттки не менее 1 А (развязка с USB)"), "evidence": "unverified"}
+        if board["or_diode"] else
+        {"id": "d1", "type": "leverSplice2", "x": 700, "y": 520,
+         "label": t("Removable link: open it before plugging USB in (mutually exclusive supplies)",
+                    "Разъёмная перемычка: разомкните перед подключением USB (взаимоисключающие источники)")},
     ]
+    a, k = ("d1:A", "d1:K") if board["or_diode"] else ("d1:1", "d1:2")
+    part = t("the diode anode", "анод диода") if board["or_diode"] else t("the link", "перемычку")
+    leave = t("Diode cathode", "Катод диода") if board["or_diode"] else t("Link", "Перемычка")
     w = [wire("w-gnd", board["gnd"], "", COLOURS["gnd"], "GND", "GND")]
     if m == "dfr0528":
         devices.append({"id": "ups", "type": "dfr0528", "x": 560, "y": 80,
@@ -116,8 +137,8 @@ def layout(m, b):
             wire("w-gnd", board["gnd"], "ups:P6", COLOURS["gnd"], "GND · header pin 6 (inferred)", "GND · вывод 6 (предположительно)"),
             wire("w-sda", board["sda"], "ups:SDA", COLOURS["sda"], "SDA · header pin 3", "SDA · вывод 3"),
             wire("w-scl", board["scl"], "ups:SCL", COLOURS["scl"], "SCL · header pin 5", "SCL · вывод 5"),
-            wire("w-5v", "ups:P2", "d1:A", COLOURS["pwr"], "5 V out · header pin 2 (inferred) to the diode anode", "5 В выход · вывод 2 (предположительно) на анод диода"),
-            wire("w-sys", "d1:K", board["supply"], COLOURS["pwr"], f"Diode cathode to {board['supply_name']}", f"Катод диода на {board['supply_name']}"),
+            wire("w-5v", "ups:P2", a, COLOURS["pwr"], f"5 V out · header pin 2 (inferred) to {part['en']}", f"5 В выход · вывод 2 (предположительно) на {part['ru']}"),
+            wire("w-sys", k, board["supply"], COLOURS["pwr"], f"{leave['en']} to {board['supply_name']}", f"{leave['ru']} на {board['supply_name']}"),
             wire("w-bat", "cell:+", "ups:BAT+", COLOURS["bat"], "Cell + to BAT+ (measure first)", "+ ячейки на BAT+ (сначала измерить)"),
             wire("w-batn", "cell:-", "ups:BAT-", COLOURS["batn"], "Cell - to BAT-", "- ячейки на BAT-"),
         ]
@@ -142,8 +163,8 @@ def layout(m, b):
     ]
     if m == "babysitter":
         w += [
-            wire("w-out", "gbat:3a", "d1:A", COLOURS["pwr"], "OUT (power path) to the diode anode", "OUT (power path) на анод диода"),
-            wire("w-sys", "d1:K", board["supply"], COLOURS["pwr"], f"Diode cathode to {board['supply_name']}", f"Катод диода на {board['supply_name']}"),
+            wire("w-out", "gbat:3a", a, COLOURS["pwr"], f"OUT (power path) to {part['en']}", f"OUT (power path) на {part['ru']}"),
+            wire("w-sys", k, board["supply"], COLOURS["pwr"], f"{leave['en']} to {board['supply_name']}", f"{leave['ru']} на {board['supply_name']}"),
             wire("w-gnd2", "gbat:4a", board["gnd2"], COLOURS["gnd"], "GND of OUT to the board's GND", "GND выхода OUT на GND платы"),
         ]
     elif board["own_charger"]:
@@ -152,10 +173,23 @@ def layout(m, b):
         devices = [d for d in devices if d["id"] != "d1"]
         w += [wire("w-bat-board", "cell:+", "fb:P4.1", COLOURS["bat"], "Cell + also to the FireBeetle BAT+ (its own charger)", "+ ячейки также на BAT+ FireBeetle (её зарядник)"),
               wire("w-batn-board", "cell:-", "fb:P4.2", COLOURS["batn"], "Cell - to the FireBeetle BAT-", "- ячейки на BAT- FireBeetle")]
+    elif not board["or_diode"]:
+        # A 5 V input: one cell (3.0-4.2 V) needs a converter to 5 V, here the
+        # catalog's TPS63070 buck-boost set to 5 V.
+        devices.append({"id": "boost", "type": "tps63070", "x": 840, "y": 300,
+                        "label": t("TPS63070 buck-boost, set to 5 V (measure VOUT before connecting the board)",
+                                   "Повышающе-понижающий TPS63070, 5 В (измерьте VOUT до подключения платы)")})
+        w += [
+            wire("w-cell-d", "cell:+", a, COLOURS["pwr"], f"Cell + to {part['en']}", f"+ ячейки на {part['ru']}"),
+            wire("w-boost-in", k, "boost:IN", COLOURS["pwr"], "Link to the converter's VIN", "Перемычка на VIN преобразователя"),
+            wire("w-boost-gnd", "cell:-", "boost:GND", COLOURS["batn"], "Cell - to the converter's GND", "- ячейки на GND преобразователя"),
+            wire("w-sys", "boost:OUT", board["supply"], COLOURS["pwr"], f"5 V out to {board['supply_name']}", f"Выход 5 В на {board['supply_name']}"),
+            wire("w-gnd2", "boost:GND2", board["gnd2"], COLOURS["gnd"], "Converter GND to the board's GND", "GND преобразователя на GND платы"),
+        ]
     else:
         w += [
-            wire("w-cell-d", "cell:+", "d1:A", COLOURS["pwr"], "Cell + to the diode anode (the board runs from the cell)", "+ ячейки на анод диода (плата питается от ячейки)"),
-            wire("w-sys", "d1:K", board["supply"], COLOURS["pwr"], f"Diode cathode to {board['supply_name']}", f"Катод диода на {board['supply_name']}"),
+            wire("w-cell-d", "cell:+", a, COLOURS["pwr"], f"Cell + to {part['en']} (the board runs from the cell)", f"+ ячейки на {part['ru']} (плата питается от ячейки)"),
+            wire("w-sys", k, board["supply"], COLOURS["pwr"], f"{leave['en']} to {board['supply_name']}", f"{leave['ru']} на {board['supply_name']}"),
         ]
     return devices, w
 
@@ -195,15 +229,30 @@ def steps(m, b):
              t("Wires as drawn, one common ground.", "Провода как на схеме, одна общая земля."),
              t("A wire on 5 V at a GPIO: stop.", "Провод с 5 В на GPIO: остановитесь.")),
         step(t("Wire the supply path", "Подключите путь питания"), "off",
-             t(board["supply_note"]["en"] + (" The diode's band (cathode) faces the board." if not (m == "dfr0563" and board["own_charger"]) else ""),
-               board["supply_note"]["ru"] + (" Полоска диода (катод) обращена к плате." if not (m == "dfr0563" and board["own_charger"]) else "")),
-             t("Path as drawn; diode band towards the board.", "Путь как на схеме; полоска диода к плате."),
-             t("No diode at hand: do not connect USB and the battery path at the same time.", "Диода нет: не подключайте USB и батарейный путь одновременно.")),
-        step(t("Back-feed check with USB", "Проверка обратного питания с USB"), "on",
+             t(board["supply_note"]["en"] + (" The diode's band (cathode) faces the board." if board["or_diode"] else " Leave the link open for now."),
+               board["supply_note"]["ru"] + (" Полоска диода (катод) обращена к плате." if board["or_diode"] else " Пока оставьте перемычку разомкнутой.")),
+             t("Path as drawn." + (" Diode band towards the board." if board["or_diode"] else " Link open."), "Путь как на схеме." + (" Полоска диода к плате." if board["or_diode"] else " Перемычка разомкнута.")),
+             t("Unsure of the path: do not connect USB and the battery path at the same time.", "Путь неясен: не подключайте USB и батарейный путь одновременно.")),
+    ]
+    if board["or_diode"]:
+        s.append(step(t("Back-feed check with USB", "Проверка обратного питания с USB"), "on",
              t(f"Cell in, USB connected. Measure the diode: {board['supply_name']} side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
                f"Ячейка вставлена, USB подключён. Измерьте диод: если со стороны {board['supply_name']} напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."),
              t("Diode reverse biased with USB; no reset when USB is unplugged.", "С USB диод заперт; при отключении USB нет перезапуска."),
-             t("Current flows back, the board resets or anything gets warm: power off.", "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание.")),
+             t("Current flows back, the board resets or anything gets warm: power off.", "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание.")))
+    elif m == "dfr0563" and board["own_charger"]:
+        s.append(step(t("USB with the cell on the board", "USB с ячейкой на плате"), "on",
+             t("The cell sits on the FireBeetle's own BAT socket: USB connected charges it through the board's charger, the designed use. Watch the charge LED and measure the cell: it must stop at 4.2 V.",
+               "Ячейка стоит в гнезде BAT самой FireBeetle: при подключённом USB её заряжает зарядник платы, это штатный режим. Следите за светодиодом заряда и измерьте ячейку: заряд должен остановиться на 4,2 В."),
+             t("Charge LED on while charging; the cell never above 4.2 V.", "Светодиод заряда горит при заряде; ячейка не выше 4,2 В."),
+             t("Above 4.25 V or warm: unplug USB and the cell.", "Выше 4,25 В или греется: отключите USB и ячейку.")))
+    else:
+        s.append(step(t("One supply at a time", "Один источник одновременно"), "on",
+             t("With USB unplugged, close the link: the Node starts from the battery path. To flash or read the console: open the link first, then plug USB in; unplug USB before closing the link again. Never both at once.",
+               "С отключённым USB замкните перемычку: Узел стартует от батарейного пути. Для прошивки или консоли сначала разомкните перемычку, затем подключите USB; перед повторным замыканием отключите USB. Никогда одновременно."),
+             t("The Node runs from the path alone; USB and the link are never connected together.", "Узел работает только от этого пути; USB и перемычка никогда не подключены вместе."),
+             t("USB plugged in with the link closed: unplug USB first.", "USB подключён при замкнутой перемычке: сначала отключите USB.")))
+    s += [
         step(t("Add the gauge in the Hub", "Добавьте измеритель в Хабе"), "on",
              t(f"Run the hardware status check, then power the Node. Devices, the Node, Components: add {mod_name}" + (", battery LaskaKit 6060100, charge current as set" if m == "babysitter" else ", battery LaskaKit 6060100") + ", apply. Energy page of the Node: source Battery, battery LaskaKit 6060100, fuel gauge gauge-0, save.",
                f"Выполните проверку состояния оборудования, затем включите Узел. Устройства, Узел, Компоненты: добавьте {mod_name}" + (", аккумулятор LaskaKit 6060100, ток заряда как установлен" if m == "babysitter" else ", аккумулятор LaskaKit 6060100") + ", примените. Страница энергии Узла: источник Аккумулятор, аккумулятор LaskaKit 6060100, измеритель gauge-0, сохраните."),
@@ -248,9 +297,6 @@ def walkthrough(m, b):
     if m == "dfr0528":
         warnings.append(t("0x10 is also the VEML7700's address: not both on one bus. Header pin numbers are inferred from the Raspberry Pi layout, not documented by DFRobot.",
                           "0x10 это и адрес VEML7700: не оба на одной шине. Номера выводов разъёма выведены из раскладки Raspberry Pi, DFRobot их не документирует."))
-    if m == "babysitter" and board["own_charger"]:
-        warnings.append(t("Two chargers on one cell fight: the FireBeetle's BAT socket stays empty with the Babysitter.",
-                          "Два зарядника на одной ячейке мешают друг другу: с Babysitter гнездо BAT FireBeetle остаётся пустым."))
     if m == "dfr0563":
         warnings.append(t("The DFR0563 does not charge: charge the cell with a LiPo charger (on the FireBeetle, its own).",
                           "DFR0563 не заряжает: заряжайте ячейку зарядником LiPo (на FireBeetle её собственным)."))
@@ -281,6 +327,8 @@ def main():
     stale = []
     for m in MODULES:
         for b in BOARDS:
+            if (m, b) in UNSUPPORTED:
+                continue
             slug = f"gauge-{MODULES[m]['slug']}-{b}"
             path = OUT / f"{slug}.json"
             body = walkthrough(m, b)

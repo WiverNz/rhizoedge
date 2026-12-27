@@ -152,7 +152,11 @@ pub const MODELS: &[ModelSpec] = &[
         true,
     ),
     // Battery fuel gauges (ADR-036, `crate::gauges`): one per Node. The
-    // DFR0528 shares 0x10 with the VEML7700; the allocator refuses the pair.
+    // DFR0528 leaves the factory on 0x10, the VEML7700's address; its own
+    // register 0x00 moves it (1-127, after a power cycle). Of those, the three
+    // addresses after 0x10 are offered: free in this catalog and few enough
+    // for the setup probe. Moving it is a separate bench procedure, never sent
+    // by a Node (docs/hardware/battery-gauges.md).
     m(
         "max17043",
         Need::I2c {
@@ -183,7 +187,7 @@ pub const MODELS: &[ModelSpec] = &[
     m(
         "dfr0528",
         Need::I2c {
-            allowed: &[0x10],
+            allowed: &[0x10, 0x11, 0x12, 0x13],
             default: 0x10,
         },
         Some(1),

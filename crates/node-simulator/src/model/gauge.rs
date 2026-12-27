@@ -26,6 +26,8 @@ pub struct GaugeModel {
     family: &'static Gauge,
     /// Firmware version a UPS reports.
     pub version: Option<u8>,
+    /// Where it answers on the bus (a DFR0528 can be moved off 0x10).
+    pub address: u8,
     /// Capacity of the pack, mAh.
     pub capacity_mah: f64,
     /// Charge in it, mAh.
@@ -59,6 +61,7 @@ impl GaugeModel {
             key: key.to_owned(),
             family,
             version: (key == "dfr0528").then_some(0x11),
+            address: family.address,
             capacity_mah,
             charge_mah: capacity_mah * percent.clamp(0.0, 100.0) / 100.0,
             charger_ma: 0.0,
@@ -204,16 +207,17 @@ mod tests {
     }
 
     #[test]
-    fn a_ups_v1_2_restarts_with_a_charger_at_7_percent() {
-        let mut g = GaugeModel::new("dfr0528", 1000.0, 5.1, 60.0, 6.0).unwrap();
+    fn an_unknown_ups_version_cuts_at_10_percent_and_waits_for_a_person() {
+        // 0x12 may be V1.2, which restarts by itself, but DFRobot does not
+        // document the value: no automatic restart is assumed.
+        let mut g = GaugeModel::new("dfr0528", 1000.0, 10.1, 60.0, 6.0).unwrap();
         g.version = Some(0x12);
         g.step(120_000, false);
-        assert!(g.ups_off());
-        g.step(3_600_000, false);
-        assert!(g.ups_off(), "no charger, no restart");
+        assert!(g.ups_off(), "the earliest documented cut-off, 10 %");
         g.charger_ma = 500.0;
-        g.step(360_000, false);
-        assert!(!g.ups_off() && g.take_restored());
+        g.step(3_600_000, false);
+        assert!(g.ups_off(), "a charger alone does not bring it back");
+        assert!(g.press_button() && g.take_restored());
     }
 
     #[test]

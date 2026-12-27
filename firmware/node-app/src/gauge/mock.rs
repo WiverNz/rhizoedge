@@ -75,6 +75,8 @@ pub struct Dfr0528Chip {
     /// first read of its high byte.
     pub tear_soc: Option<(u16, u16)>,
     pub writes: Vec<Vec<u8>>,
+    /// Where it answers: register 0x00, 0x10 from the factory.
+    pub address: u8,
 }
 
 impl Dfr0528Chip {
@@ -86,21 +88,25 @@ impl Dfr0528Chip {
             soc: (percent * 256.0).round() as u16,
             tear_soc: None,
             writes: Vec::new(),
+            address: 0x10,
         }
     }
 }
 
 impl I2cBus for Dfr0528Chip {
-    fn write(&mut self, _: u8, bytes: &[u8]) -> Result<(), SensorError> {
-        self.writes.push(bytes.to_vec());
+    fn write(&mut self, address: u8, bytes: &[u8]) -> Result<(), SensorError> {
+        // Another part on the bus (a VEML7700 at 0x10) is not this HAT.
+        if address == self.address {
+            self.writes.push(bytes.to_vec());
+        }
         Ok(())
     }
     fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError> {
-        if address != 0x10 || out.len() != 1 {
+        if address != self.address || out.len() != 1 {
             return Err(SensorError::ReadFailed);
         }
         out[0] = match bytes.first() {
-            Some(0x00) => 0x10,
+            Some(0x00) => self.address,
             Some(0x01) => self.pid,
             Some(0x02) => self.version,
             Some(0x03) => (self.voltage >> 8) as u8,

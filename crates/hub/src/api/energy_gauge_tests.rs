@@ -88,6 +88,17 @@ async fn the_battery_list_pairs_every_profile_with_every_gauge_module() {
     assert_eq!(baby["parameters"]["design_capacity_mah"], 5000);
     assert_eq!(baby["parameters"]["design_energy_mwh"], 18_500);
     assert_eq!(baby["parameters"]["terminate_mv"], 3200);
+    // 0.2C (1 A) recommended: 500 mA is the preferred switch setting, and
+    // the Taper Rate follows its 151 mA termination.
+    assert_eq!(baby["preferred_charge_ma"], 500.0);
+    assert_eq!(baby["parameters"]["taper_rate"], 301);
+    assert!(
+        baby["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["code"] == "charge_above_recommended" && c["detail"]["charge_ma"] == 1508.0)
+    );
     let g1b = pair("laskakit-lipol-6060100-5000", "bq27441-g1b");
     assert_eq!(g1b["allowed"], false, "a 4.2 V cell on a G1B");
     // The generic profile has no capacity until the owner sets one.

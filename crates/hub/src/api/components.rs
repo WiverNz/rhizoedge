@@ -681,6 +681,16 @@ fn gauge_issues(plan: &Plan, issues: &mut Vec<Value>) {
         let Some(facts) = module_facts(&w.model) else {
             continue;
         };
+        // A DFR0528 answers off its factory 0x10 only after the bench
+        // procedure; the Node never moves it.
+        if facts.gauge == "dfr0528" && w.address.is_some_and(|a| a != 0x10) {
+            issues.push(issue(
+                "warning",
+                "gauge_address_moved_on_bench",
+                Some(&w.id),
+                json!({"address": w.address}),
+            ));
+        }
         let Some(g) = w.gauge.as_ref() else {
             if rhizo_board_resources::gauges::gauge(&facts.gauge).is_some_and(|f| f.configurable) {
                 issues.push(issue(
@@ -2303,7 +2313,7 @@ mod tests {
                 g.terminate_mv,
                 g.taper_rate
             ),
-            (0x0128, 5000, 18_500, 3200, 909)
+            (0x0128, 5000, 18_500, 3200, 301)
         );
         assert!(g.is_valid());
         // Removing it sends `none`; nothing about a gauge when none is concerned.
@@ -2327,7 +2337,7 @@ mod tests {
         assert_eq!(
             provision("bq27441-g1a", Some(&babysitter()), true),
             [
-                "provision gauge bq27441 chem 0x0128 capacity 5000 energy 18500 terminate 3200 taper 909"
+                "provision gauge bq27441 chem 0x0128 capacity 5000 energy 18500 terminate 3200 taper 301"
             ]
         );
         assert_eq!(provision("dfr0528", None, false), ["provision gauge off"]);
@@ -2388,7 +2398,7 @@ mod tests {
             ("lux-0".to_owned(), "veml7700".to_owned()),
             ("gauge-0".to_owned(), "dfr0528".to_owned()),
         ];
-        let found = resource_check(board, &plan, &keys, true);
+        let found = resource_check(board, &plan, &keys, false);
         assert!(
             found
                 .found
@@ -2396,6 +2406,42 @@ mod tests {
                 .any(|f| matches!(f, models::Found::Address { address: 0x10, .. })),
             "the shared allocator refuses 0x10 twice: {:?}",
             found.found
+        );
+    }
+
+    #[test]
+    fn a_dfr0528_moved_to_0x11_shares_the_bus_with_a_veml7700() {
+        let board = boards::by_id("devkitm1").unwrap();
+        let mut hat = w("gauge-0", "dfr0528");
+        hat.address = Some(0x11);
+        let plan = Plan {
+            components: vec![w("lux-0", "veml7700"), hat.clone()],
+        };
+        let keys = vec![
+            ("lux-0".to_owned(), "veml7700".to_owned()),
+            ("gauge-0".to_owned(), "dfr0528".to_owned()),
+        ];
+        assert!(resource_check(board, &plan, &keys, true).found.is_empty());
+        // The Node is told where to read it, and never asked to move it.
+        let g = gauge_block(&hat, "dfr0528").unwrap();
+        assert_eq!(g.address, 0x11);
+        let mut issues = Vec::new();
+        gauge_issues(&plan, &mut issues);
+        assert!(
+            issues
+                .iter()
+                .any(|i| i["code"] == "gauge_address_moved_on_bench")
+        );
+        // An address the table does not offer is refused by the plan check.
+        hat.address = Some(0x30);
+        let plan = Plan {
+            components: vec![hat],
+        };
+        let found = resource_check(board, &plan, &keys[1..], true).found;
+        assert!(
+            found
+                .iter()
+                .any(|f| matches!(f, models::Found::AddressRange { address: 0x30, .. }))
         );
     }
 }

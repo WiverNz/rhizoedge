@@ -6,7 +6,7 @@ measurement yet** · **Depends on:** PRD 090, PRD 131, PRD 132, ADR-018, ADR-034
 **Decision:** [ADR-035](../adr/035-power-profiles-and-autonomy.md), fuel gauges [ADR-036](../adr/036-battery-fuel-gauges.md) ·
 **Hardware:** [power data and measurement procedures](../hardware/power.md) ·
 **Issue:** [M13-058](../issues/M13/058-power-profiles-and-autonomous-node.md) ·
-**Walkthrough:** `docs/wiring/autonomous-node-2.json`
+**Walkthrough:** `docs/wiring/archive/autonomous-node-2.json` (archived)
 
 ## Goal
 

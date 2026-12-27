@@ -41,14 +41,13 @@
     },
     {
       "id": "d1",
-      "type": "diode",
+      "type": "leverSplice2",
       "x": 700,
       "y": 520,
       "label": {
-        "en": "Schottky diode, at least 1 A (supply OR with USB)",
-        "ru": "Диод Шоттки не менее 1 А (развязка с USB)"
-      },
-      "evidence": "unverified"
+        "en": "Removable link: open it before plugging USB in (mutually exclusive supplies)",
+        "ru": "Разъёмная перемычка: разомкните перед подключением USB (взаимоисключающие источники)"
+      }
     },
     {
       "id": "ups",
@@ -101,24 +100,24 @@
     {
       "id": "w-5v",
       "from": "ups:P2",
-      "to": "d1:A",
+      "to": "d1:1",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "5 V out · header pin 2 (inferred) to the diode anode",
-        "ru": "5 В выход · вывод 2 (предположительно) на анод диода"
+        "en": "5 V out · header pin 2 (inferred) to the link",
+        "ru": "5 В выход · вывод 2 (предположительно) на перемычку"
       },
       "evidence": "unverified"
     },
     {
       "id": "w-sys",
-      "from": "d1:K",
+      "from": "d1:2",
       "to": "fb:P1.1",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "Diode cathode to VIN",
-        "ru": "Катод диода на VIN"
+        "en": "Link to VIN",
+        "ru": "Перемычка на VIN"
       },
       "evidence": "unverified"
     },
@@ -235,36 +234,36 @@
       },
       "power": "off",
       "instruction": {
-        "en": "The FireBeetle has its own LiPo charger (up to 0.5 A) and battery socket BAT. Never put a second charger on the same cell: with the Babysitter, leave the FireBeetle's BAT socket empty. VIN is an input to that charger; whether the board runs from 3.0-4.2 V on VIN is not documented: measure its 3V3 first. The diode's band (cathode) faces the board.",
-        "ru": "У FireBeetle свой зарядник LiPo (до 0,5 А) и гнездо BAT. Никогда не ставьте второй зарядник на ту же ячейку: с Babysitter гнездо BAT FireBeetle остаётся пустым. VIN это вход этого зарядника; работает ли плата от 3,0-4,2 В на VIN, не документировано: сначала измерьте её 3V3. Полоска диода (катод) обращена к плате."
+        "en": "The FireBeetle runs from USB-C, from VIN (5 V DC or a 5 V panel) or from a cell on its BAT socket with its own charger (up to 0.5 A, CN3165): a cell on BAT with USB connected is the board's designed use. No schematic of the board was found, so how USB and VIN are joined is unknown: treat them as mutually exclusive and open the link to VIN before plugging USB in. Never a second charger on the same cell. Leave the link open for now.",
+        "ru": "FireBeetle питается от USB-C, от VIN (5 В или панель 5 В) или от ячейки на гнезде BAT со своим зарядником (до 0,5 А, CN3165): ячейка на BAT вместе с USB это штатный режим платы. Схема платы не найдена, поэтому как соединены USB и VIN, неизвестно: считайте их взаимоисключающими и размыкайте перемычку на VIN перед подключением USB. Никогда второй зарядник на ту же ячейку. Пока оставьте перемычку разомкнутой."
       },
       "expected": {
-        "en": "Path as drawn; diode band towards the board.",
-        "ru": "Путь как на схеме; полоска диода к плате."
+        "en": "Path as drawn. Link open.",
+        "ru": "Путь как на схеме. Перемычка разомкнута."
       },
       "stop": {
-        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
-        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+        "en": "Unsure of the path: do not connect USB and the battery path at the same time.",
+        "ru": "Путь неясен: не подключайте USB и батарейный путь одновременно."
       },
       "leads": []
     },
     {
       "title": {
-        "en": "Back-feed check with USB",
-        "ru": "Проверка обратного питания с USB"
+        "en": "One supply at a time",
+        "ru": "Один источник одновременно"
       },
       "power": "on",
       "instruction": {
-        "en": "Cell in, USB connected. Measure the diode: VIN side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
-        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны VIN напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+        "en": "With USB unplugged, close the link: the Node starts from the battery path. To flash or read the console: open the link first, then plug USB in; unplug USB before closing the link again. Never both at once.",
+        "ru": "С отключённым USB замкните перемычку: Узел стартует от батарейного пути. Для прошивки или консоли сначала разомкните перемычку, затем подключите USB; перед повторным замыканием отключите USB. Никогда одновременно."
       },
       "expected": {
-        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
-        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+        "en": "The Node runs from the path alone; USB and the link are never connected together.",
+        "ru": "Узел работает только от этого пути; USB и перемычка никогда не подключены вместе."
       },
       "stop": {
-        "en": "Current flows back, the board resets or anything gets warm: power off.",
-        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+        "en": "USB plugged in with the link closed: unplug USB first.",
+        "ru": "USB подключён при замкнутой перемычке: сначала отключите USB."
       },
       "leads": []
     },
@@ -351,5 +350,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T17:20:59.000Z"
+  "updatedAt": "2026-12-27T18:49:38.000Z"
 }

@@ -40,7 +40,7 @@ Hub, sleeps between readings, recovers from lost Wi-Fi and reports problems.
   `node.offline`, restore gives a cold boot and resolution; one hour without the broker, replay
   without duplicates, readings keep their own time; maintenance on a sleeping Node; Adaptive to
   energy saving and low, `power.energy_low`, recovery; Node with a pump refuses sleeping profiles
-- [x] Walkthrough `autonomous-node-2` and measurement procedures in
+- [x] Walkthrough `autonomous-node-2` (archived 2026-12-27 in `docs/wiring/archive/`) and measurement procedures in
   [power](../../hardware/power.md)
 - [ ] Node 2 walkthrough run on the bench: supply voltage, awake and sleep current, power bank
   behaviour at the sleep current, 24 h of wakes, Wi-Fi loss, update in maintenance, notifications

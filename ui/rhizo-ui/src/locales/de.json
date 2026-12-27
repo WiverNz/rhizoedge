@@ -3058,5 +3058,11 @@
   "notice_power.gauge_configured": "Akkumesser für den Akku eingerichtet",
   "notice_power.gauge_low_alert": "Akkumesser meldet niedrige Ladung",
   "bt_share": "Restladung",
-  "bt_self_unknown": "vom Hersteller nicht angegeben"
+  "bt_self_unknown": "vom Hersteller nicht angegeben",
+  "bt_preferred": "bevorzugt für diesen Akku: {} mA",
+  "bt_preferred_short": "bevorzugt",
+  "bt_chk_charge_above_recommended": "Über dem vom Hersteller für lange Lebensdauer empfohlenen Ladestrom (LaskaKit: 0,2C, 1 A)",
+  "bt_chk_preferred_charge": "Bevorzugte Ladeeinstellung für diesen Akku",
+  "conf_supplies_mutually_exclusive": "Auf einem ESP32-Board schließen sich USB und dieser Versorgungsweg aus (Espressif): vor dem Einstecken von USB die Brücke lösen",
+  "o_issue_gauge_address_moved_on_bench": "Das HAT antwortet hier erst, nachdem seine Adresse am Prüfstand verlegt wurde (Akkumesser: DFR0528-Adresse)"
 }

@@ -712,9 +712,9 @@ impl Node {
 
     /// Fits, changes or removes the gauge as a `battery_gauge` block asks,
     /// keeping its pack: the battery outlives a configuration change.
-    fn apply_gauge(&mut self, g: rhizo_mqtt_contract::payload::GaugeConfig) {
+    fn gauge_key(g: rhizo_mqtt_contract::payload::GaugeConfig) -> Option<&'static str> {
         use rhizo_mqtt_contract::payload::GaugeDriver;
-        let key = match g.driver {
+        match g.driver {
             GaugeDriver::None => None,
             GaugeDriver::Max17043 => Some("max17043"),
             GaugeDriver::Dfr0528 => Some("dfr0528"),
@@ -722,7 +722,11 @@ impl Node {
                 rhizo_board_resources::gauges::by_identity("bq27441", g.chem_id)
                     .map_or("bq27441-g1a", |f| f.key),
             ),
-        };
+        }
+    }
+
+    fn apply_gauge(&mut self, g: rhizo_mqtt_contract::payload::GaugeConfig) {
+        let key = Self::gauge_key(g);
         match key {
             None => self.environment.gauge = None,
             Some(k) => {
@@ -738,6 +742,9 @@ impl Node {
                 if let (Some(m), Some(old)) = (m.as_mut(), keep) {
                     m.charger_ma = old.charger_ma;
                     m.version = old.version.or(m.version);
+                }
+                if let Some(m) = m.as_mut().filter(|_| g.address != 0) {
+                    m.address = g.address;
                 }
                 self.environment.gauge = m;
             }
@@ -1964,6 +1971,19 @@ impl Node {
         if let Some(oled) = p.oled.filter(|a| *a != 0) {
             add("oled", "sh1106", Some(oled), None, None);
         }
+        // The gauge as the block leaves it, at its address (ADR-036).
+        let gauge = match p.battery_gauge {
+            Some(g) => Self::gauge_key(g).map(|k| {
+                let a = (g.address != 0).then_some(g.address);
+                (k, a)
+            }),
+            None => self.environment.gauge.as_ref().and_then(|m| {
+                rhizo_board_resources::gauges::gauge(&m.key).map(|f| (f.key, Some(m.address)))
+            }),
+        };
+        if let Some((key, address)) = gauge {
+            add("gauge", key, address, None, None);
+        }
         if self.capabilities.primary_actuator().is_some() && p.pump_rate != Some([0, 0]) {
             add("pump", "dfr0523", None, None, None);
         }
@@ -3101,6 +3121,25 @@ mod tests {
             .unwrap();
         assert!(current.value.is_some(), "{current:?}");
         assert_eq!(current.quality, rhizo_mqtt_contract::payload::Quality::Ok);
+    }
+
+    /// ADR-036: a DFR0528 on the VEML7700's 0x10 is refused, as the firmware
+    /// refuses it; moved to 0x11 it shares the bus.
+    #[test]
+    fn a_dfr0528_shares_the_bus_with_a_veml7700_only_off_0x10() {
+        use rhizo_mqtt_contract::payload::{GaugeConfig, GaugeDriver, PeripheralConfig};
+        let node = connected(&["--board", "devkitm1"]);
+        let block = |address| PeripheralConfig {
+            veml7700: Some(true),
+            battery_gauge: Some(GaugeConfig {
+                driver: GaugeDriver::Dfr0528,
+                address,
+                ..GaugeConfig::default()
+            }),
+            ..PeripheralConfig::default()
+        };
+        assert_eq!(node.peripherals_refused(block(0)), Some("resources"));
+        assert_eq!(node.peripherals_refused(block(0x11)), None);
     }
 
     /// ADR-036: the Hub fits, changes and removes a gauge by configuration,

@@ -172,6 +172,7 @@ pub fn Batteries(ctx: Ctx) -> impl IntoView {
                             <td>{bounded(p["battery"].as_str().unwrap_or(""))}</td>
                             <td>{bounded(&module)}</td>
                             <td><b class=if ok { "badge late" } else { "badge bad" }>{if ok { t("bt_allowed") } else { t("bt_refused") }}</b>
+                                {p["preferred_charge_ma"].as_f64().map(|ma| view! { " "<small class="muted">{crate::i18n::message("bt_preferred", &[&ma])}</small> })}
                                 <ul class="issues">{checks.iter().filter(|c| c["level"] != "info").map(|c| view! {
                                     <li>{coded("bt_chk", c["code"].as_str().unwrap_or(""))}</li>
                                 }).collect_view()}</ul></td>

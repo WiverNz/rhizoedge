@@ -2053,6 +2053,8 @@ pub fn NodeConfigPage(
                             let now = text(&gc["battery"]);
                             let list = batteries.data.with(|b| b.as_ref().and_then(|b| b["batteries"].as_array().cloned()).unwrap_or_default());
                             let charges = m["facts"]["charge_ma"].as_array().cloned().unwrap_or_default();
+                            // The battery's preferred setting (LaskaKit: 500 mA, below its 0.2C).
+                            let preferred = batteries.data.with(|b| b.as_ref().and_then(|b| b["pairs"].as_array().and_then(|l| l.iter().find(|p| p["battery"] == now.as_str() && p["module"] == model.as_str()).and_then(|p| p["preferred_charge_ma"].as_f64()))));
                             let configurable = m["configurable"] == true;
                             let sleeps = m["gauge"] == "max17043";
                             view! { <span class="controls">
@@ -2065,8 +2067,8 @@ pub fn NodeConfigPage(
                                 })}
                                 {(!charges.is_empty()).then(|| { let ch = gc["charge_ma"].as_f64(); view! {
                                     <label>{t("bt_charge")}" "<select on:change=gauge_field("charge_ma")>
-                                        <option value="" selected=ch.is_none()>{t("sc_default")}</option>
-                                        {charges.iter().filter_map(Value::as_f64).map(|x| view! { <option value=x.to_string() selected=ch == Some(x)>{format!("{x} mA")}</option> }).collect_view()}
+                                        <option value="" selected=ch.is_none()>{preferred.map_or_else(|| t("sc_default").to_owned(), |p| crate::i18n::message("bt_preferred", &[&p]))}</option>
+                                        {charges.iter().filter_map(Value::as_f64).map(|x| view! { <option value=x.to_string() selected=ch == Some(x)>{format!("{x} mA")}{(preferred == Some(x)).then(|| format!(" · {}", t("bt_preferred_short")))}</option> }).collect_view()}
                                     </select></label>
                                 } })}
                                 {sleeps.then(|| view! {

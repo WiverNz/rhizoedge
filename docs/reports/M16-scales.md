@@ -259,8 +259,8 @@ The calibration page of a scale component shows the mass, the eight-step
 calibration, tare, role settings, the reservoir or plant view and the dose
 checks, in four languages. The pump calibration offers "weigh with" for each
 suitable calibrated scale. The catalog lists the NAU7802 under weight
-sensors with support `implemented, simulator_tested`. Permanent walkthrough
-`docs/wiring/scale-nau7802-4540-connect-calibrate.json`,
+sensors with support `implemented, simulator_tested`. Walkthroughs (archived 2026-12-27 in `docs/wiring/archive/`, where the generator now writes them)
+`scale-nau7802-4540-connect-calibrate.json`,
 `scale-nau7802-4541-connect-calibrate.json`, `scale-nau7802-tal220b-connect-calibrate.json`
 and `scale-kit0176-connect-calibrate.json`, generated from one set of steps by
 `scripts/gen-scale-walkthroughs.py` (`--check` compares). They use the Bench Wiring part types `nau7802`, `kit0176`,

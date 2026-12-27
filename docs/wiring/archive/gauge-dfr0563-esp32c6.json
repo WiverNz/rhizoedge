@@ -230,36 +230,36 @@
       },
       "power": "off",
       "instruction": {
-        "en": "The FireBeetle has its own LiPo charger (up to 0.5 A) and battery socket BAT. Never put a second charger on the same cell: with the Babysitter, leave the FireBeetle's BAT socket empty. VIN is an input to that charger; whether the board runs from 3.0-4.2 V on VIN is not documented: measure its 3V3 first.",
-        "ru": "У FireBeetle свой зарядник LiPo (до 0,5 А) и гнездо BAT. Никогда не ставьте второй зарядник на ту же ячейку: с Babysitter гнездо BAT FireBeetle остаётся пустым. VIN это вход этого зарядника; работает ли плата от 3,0-4,2 В на VIN, не документировано: сначала измерьте её 3V3."
+        "en": "The FireBeetle runs from USB-C, from VIN (5 V DC or a 5 V panel) or from a cell on its BAT socket with its own charger (up to 0.5 A, CN3165): a cell on BAT with USB connected is the board's designed use. No schematic of the board was found, so how USB and VIN are joined is unknown: treat them as mutually exclusive and open the link to VIN before plugging USB in. Never a second charger on the same cell. Leave the link open for now.",
+        "ru": "FireBeetle питается от USB-C, от VIN (5 В или панель 5 В) или от ячейки на гнезде BAT со своим зарядником (до 0,5 А, CN3165): ячейка на BAT вместе с USB это штатный режим платы. Схема платы не найдена, поэтому как соединены USB и VIN, неизвестно: считайте их взаимоисключающими и размыкайте перемычку на VIN перед подключением USB. Никогда второй зарядник на ту же ячейку. Пока оставьте перемычку разомкнутой."
       },
       "expected": {
-        "en": "Path as drawn; diode band towards the board.",
-        "ru": "Путь как на схеме; полоска диода к плате."
+        "en": "Path as drawn. Link open.",
+        "ru": "Путь как на схеме. Перемычка разомкнута."
       },
       "stop": {
-        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
-        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+        "en": "Unsure of the path: do not connect USB and the battery path at the same time.",
+        "ru": "Путь неясен: не подключайте USB и батарейный путь одновременно."
       },
       "leads": []
     },
     {
       "title": {
-        "en": "Back-feed check with USB",
-        "ru": "Проверка обратного питания с USB"
+        "en": "USB with the cell on the board",
+        "ru": "USB с ячейкой на плате"
       },
       "power": "on",
       "instruction": {
-        "en": "Cell in, USB connected. Measure the diode: VIN side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
-        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны VIN напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+        "en": "The cell sits on the FireBeetle's own BAT socket: USB connected charges it through the board's charger, the designed use. Watch the charge LED and measure the cell: it must stop at 4.2 V.",
+        "ru": "Ячейка стоит в гнезде BAT самой FireBeetle: при подключённом USB её заряжает зарядник платы, это штатный режим. Следите за светодиодом заряда и измерьте ячейку: заряд должен остановиться на 4,2 В."
       },
       "expected": {
-        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
-        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+        "en": "Charge LED on while charging; the cell never above 4.2 V.",
+        "ru": "Светодиод заряда горит при заряде; ячейка не выше 4,2 В."
       },
       "stop": {
-        "en": "Current flows back, the board resets or anything gets warm: power off.",
-        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+        "en": "Above 4.25 V or warm: unplug USB and the cell.",
+        "ru": "Выше 4,25 В или греется: отключите USB и ячейку."
       },
       "leads": []
     },
@@ -326,5 +326,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T17:21:51.000Z"
+  "updatedAt": "2026-12-27T18:49:15.000Z"
 }

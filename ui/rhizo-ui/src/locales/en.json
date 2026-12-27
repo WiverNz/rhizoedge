@@ -3058,5 +3058,11 @@
   "notice_power.gauge_configured": "Battery gauge set up for the battery",
   "notice_power.gauge_low_alert": "Battery gauge reported low charge",
   "bt_share": "Charge left",
-  "bt_self_unknown": "not stated by the maker"
+  "bt_self_unknown": "not stated by the maker",
+  "bt_preferred": "preferred for this battery: {} mA",
+  "bt_preferred_short": "preferred",
+  "bt_chk_charge_above_recommended": "Above the maker's recommended charge current for a long life (LaskaKit: 0.2C, 1 A)",
+  "bt_chk_preferred_charge": "Preferred charge setting for this battery",
+  "conf_supplies_mutually_exclusive": "On an ESP32 board, USB and this supply path are mutually exclusive (Espressif): remove the link before plugging USB in",
+  "o_issue_gauge_address_moved_on_bench": "The HAT answers here only after its address was moved on the bench (battery gauges: DFR0528 address)"
 }

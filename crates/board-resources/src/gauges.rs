@@ -143,10 +143,10 @@ pub const GAUGES: &[Gauge] = &[
         identity: 0,
         sleep: Sleep::Commanded,
         charge_mv: 0,
-        active_ua: (50.0, "DFRobot DFR0563 wiki, operating current"),
+        active_ua: (50.0, "ADI MAX17043 datasheet Rev 7: 50 typ, 75 max"),
         sleep_ua: (
-            f32::NAN,
-            "not read: the MAX17043 datasheet was not reachable",
+            0.5,
+            "ADI MAX17043 datasheet Rev 7: 0.5 typ, 1.0 max at VDD 2.0 V",
         ),
         defaults: None,
         cutoffs: &[],
@@ -192,7 +192,10 @@ pub const GAUGES: &[Gauge] = &[
         sleep_ua: (f32::NAN, "no sleep command documented"),
         defaults: None,
         // wiki.dfrobot.com/dfr0528/docs/19883, firmware table. Version
-        // register values are documented for V1.0 (0x10) and V1.1 (0x11) only.
+        // register values are documented for V1.0 (0x10) and V1.1 (0x11) only:
+        // V1.2 and V1.3 restart by themselves, but nobody says which value
+        // they report, so any other value is unknown and gets the earliest
+        // cut-off and no automatic restart.
         cutoffs: &[
             Cutoff {
                 version: 0x10,
@@ -207,20 +210,6 @@ pub const GAUGES: &[Gauge] = &[
                 off_below_percent: 5,
                 restart: Restart::Manual(7),
                 register_documented: true,
-            },
-            Cutoff {
-                version: 0x12,
-                name: "V1.2",
-                off_below_percent: 5,
-                restart: Restart::AutoWithCharger(7),
-                register_documented: false,
-            },
-            Cutoff {
-                version: 0x13,
-                name: "V1.3",
-                off_below_percent: 5,
-                restart: Restart::AutoWithCharger(7),
-                register_documented: false,
             },
         ],
     },
@@ -304,5 +293,36 @@ mod tests {
             Some(10)
         );
         assert!(gauge("max17043").and_then(|g| g.cutoff(None)).is_none());
+    }
+
+    #[test]
+    fn an_unknown_ups_version_never_restarts_by_itself() {
+        let hat = gauge("dfr0528").unwrap_or_else(|| unreachable!());
+        // 0x12 and 0x13 are what V1.2 and V1.3 might report; DFRobot does not say.
+        for version in [None, Some(0x12), Some(0x13), Some(0xFF)] {
+            let cut = hat.cutoff(version).unwrap_or_else(|| unreachable!());
+            assert!(
+                !matches!(cut.restart, Restart::AutoWithCharger(_)),
+                "{version:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_dfr0528_can_move_off_the_veml7700_address() {
+        let spec = crate::models::spec("dfr0528").unwrap_or_else(|| unreachable!());
+        let crate::models::Need::I2c { allowed, default } = spec.need else {
+            unreachable!()
+        };
+        assert_eq!(default, 0x10);
+        assert!(
+            allowed.len() > 1 && allowed.len() <= 4,
+            "a short list: probed at setup"
+        );
+        let veml = crate::models::spec("veml7700").unwrap_or_else(|| unreachable!());
+        let crate::models::Need::I2c { default: lux, .. } = veml.need else {
+            unreachable!()
+        };
+        assert!(allowed.iter().any(|a| *a != lux));
     }
 }

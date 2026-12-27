@@ -2,16 +2,16 @@
   "version": 1,
   "kind": "walkthrough",
   "title": {
-    "en": "Power · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on Raspberry Pi Pico 2 W with a 1S LiPo",
-    "ru": "Питание · SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на Raspberry Pi Pico 2 W с LiPo 1S"
+    "en": "Power · DFRobot DFR0528 UPS HAT on Raspberry Pi Pico 2 W with a 1S LiPo",
+    "ru": "Питание · DFRobot DFR0528 UPS HAT на Raspberry Pi Pico 2 W с LiPo 1S"
   },
   "verification": {
     "en": "Proposed · not wired, not measured. The gauge modules and the cell are not in the inventory yet.",
     "ru": "Предложено · не собрано и не измерено. Модулей и ячейки пока нет в инвентаре."
   },
   "description": {
-    "en": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) on the I2C bus of a Raspberry Pi Pico 2 W, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
-    "ru": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) на шине I2C платы Raspberry Pi Pico 2 W, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
+    "en": "DFRobot DFR0528 UPS HAT on the I2C bus of a Raspberry Pi Pico 2 W, the planned LaskaKit 6060100 cell, and a supply path that keeps USB and the battery apart. Pins from the board profile and the vendors' names; every connection unverified.",
+    "ru": "DFRobot DFR0528 UPS HAT на шине I2C платы Raspberry Pi Pico 2 W, запланированная ячейка LaskaKit 6060100 и путь питания, разделяющий USB и батарею. Выводы по профилю платы и названиям производителей; все соединения не проверены."
   },
   "power": "off",
   "devices": [
@@ -51,112 +51,62 @@
       "evidence": "unverified"
     },
     {
-      "id": "gauge",
-      "type": "pinHeader",
-      "ways": 4,
+      "id": "ups",
+      "type": "dfr0528",
       "x": 560,
       "y": 80,
-      "evidence": "unverified",
       "label": {
-        "en": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) · bus side: VPU, GND, SCL, SDA (no Bench Wiring type; contacts 1a-4a in this order)",
-        "ru": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) · сторона шины: VPU, GND, SCL, SDA (типа в Bench Wiring нет; контакты 1a-4a в этом порядке)"
-      }
-    },
-    {
-      "id": "gbat",
-      "type": "pinHeader",
-      "ways": 4,
-      "x": 560,
-      "y": 360,
-      "evidence": "unverified",
-      "label": {
-        "en": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) · battery side: BATT +, BATT -, OUT, GND (out) (contacts 1a-4a in this order)",
-        "ru": "SparkFun Battery Babysitter (BQ27441-G1A + BQ24075) · сторона батареи: BATT +, BATT -, OUT, GND (out) (контакты 1a-4a в этом порядке)"
+        "en": "DFR0528 UPS HAT, wired by its header, not plugged onto the board",
+        "ru": "DFR0528 UPS HAT, проводами к разъёму, не надет на плату"
       }
     }
   ],
   "wires": [
     {
-      "id": "w-3v3",
-      "from": "pico:36",
-      "to": "gauge:1a",
-      "color": "#dc2626",
-      "kind": "circuit",
-      "label": {
-        "en": "3V3 to VPU",
-        "ru": "3V3 на VPU"
-      },
-      "evidence": "unverified"
-    },
-    {
       "id": "w-gnd",
       "from": "pico:8",
-      "to": "gauge:2a",
+      "to": "ups:P6",
       "color": "#111827",
       "kind": "circuit",
       "label": {
-        "en": "GND",
-        "ru": "GND"
-      },
-      "evidence": "unverified"
-    },
-    {
-      "id": "w-scl",
-      "from": "pico:7",
-      "to": "gauge:3a",
-      "color": "#eab308",
-      "kind": "circuit",
-      "label": {
-        "en": "SCL",
-        "ru": "SCL"
+        "en": "GND · header pin 6 (inferred)",
+        "ru": "GND · вывод 6 (предположительно)"
       },
       "evidence": "unverified"
     },
     {
       "id": "w-sda",
       "from": "pico:6",
-      "to": "gauge:4a",
+      "to": "ups:SDA",
       "color": "#2563eb",
       "kind": "circuit",
       "label": {
-        "en": "SDA",
-        "ru": "SDA"
+        "en": "SDA · header pin 3",
+        "ru": "SDA · вывод 3"
       },
       "evidence": "unverified"
     },
     {
-      "id": "w-bat",
-      "from": "cell:+",
-      "to": "gbat:1a",
-      "color": "#f97316",
+      "id": "w-scl",
+      "from": "pico:7",
+      "to": "ups:SCL",
+      "color": "#eab308",
       "kind": "circuit",
       "label": {
-        "en": "Cell + to BATT + (measure first)",
-        "ru": "+ ячейки на BATT + (сначала измерить)"
+        "en": "SCL · header pin 5",
+        "ru": "SCL · вывод 5"
       },
       "evidence": "unverified"
     },
     {
-      "id": "w-batn",
-      "from": "cell:-",
-      "to": "gbat:2a",
-      "color": "#111827",
-      "kind": "circuit",
-      "label": {
-        "en": "Cell - to BATT -",
-        "ru": "- ячейки на BATT -"
-      },
-      "evidence": "unverified"
-    },
-    {
-      "id": "w-out",
-      "from": "gbat:3a",
+      "id": "w-5v",
+      "from": "ups:P2",
       "to": "d1:A",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "OUT (power path) to the diode anode",
-        "ru": "OUT (power path) на анод диода"
+        "en": "5 V out · header pin 2 (inferred) to the diode anode",
+        "ru": "5 В выход · вывод 2 (предположительно) на анод диода"
       },
       "evidence": "unverified"
     },
@@ -173,14 +123,26 @@
       "evidence": "unverified"
     },
     {
-      "id": "w-gnd2",
-      "from": "gbat:4a",
-      "to": "pico:38",
+      "id": "w-bat",
+      "from": "cell:+",
+      "to": "ups:BAT+",
+      "color": "#f97316",
+      "kind": "circuit",
+      "label": {
+        "en": "Cell + to BAT+ (measure first)",
+        "ru": "+ ячейки на BAT+ (сначала измерить)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-batn",
+      "from": "cell:-",
+      "to": "ups:BAT-",
       "color": "#111827",
       "kind": "circuit",
       "label": {
-        "en": "GND of OUT to the board's GND",
-        "ru": "GND выхода OUT на GND платы"
+        "en": "Cell - to BAT-",
+        "ru": "- ячейки на BAT-"
       },
       "evidence": "unverified"
     }
@@ -228,21 +190,21 @@
     },
     {
       "title": {
-        "en": "Set the Babysitter",
-        "ru": "Настройте Babysitter"
+        "en": "Check the HAT's bus level alone",
+        "ru": "Проверьте уровень шины HAT отдельно"
       },
-      "power": "off",
+      "power": "on",
       "instruction": {
-        "en": "S2: 500 mA for the first charge (100 mA, 500 mA, 1.5 A or standby; the cell allows 2 A). Wire V_PU to the board's 3.3 V, never 5 V: it sets the I2C pull-up level. SYSOFF switch on.",
-        "ru": "S2: 500 мА для первого заряда (100 мА, 500 мА, 1,5 А или ожидание; ячейка допускает 2 А). V_PU к 3,3 В платы, никогда к 5 В: он задаёт уровень подтяжек I2C. Переключатель SYSOFF включён."
+        "en": "A HAT for the Raspberry Pi Zero: do not plug it onto this board. Cell in, nothing else connected: press its key, then measure SDA (pin 3) and SCL (pin 5) to GND (pin 6) and 5 V on pin 2.",
+        "ru": "Это HAT для Raspberry Pi Zero: не надевайте его на плату. Ячейка вставлена, больше ничего не подключено: нажмите кнопку, измерьте SDA (вывод 3) и SCL (вывод 5) относительно GND (вывод 6) и 5 В на выводе 2."
       },
       "expected": {
-        "en": "Charge current noted for the Hub plan.",
-        "ru": "Ток заряда записан для плана в Хабе."
+        "en": "SDA and SCL 0 V or at most 3.4 V; pin 2 about 5 V.",
+        "ru": "SDA и SCL 0 В или не выше 3,4 В; на выводе 2 около 5 В."
       },
       "stop": {
-        "en": "S2 position unclear: measure the charge current before leaving it.",
-        "ru": "Положение S2 неясно: измерьте ток заряда, прежде чем оставлять."
+        "en": "SDA or SCL above 3.4 V: the HAT pulls up to 5 V, which would damage the board's pins; a level shifter is needed.",
+        "ru": "SDA или SCL выше 3,4 В: HAT подтягивает к 5 В, это повредит выводы платы; нужен преобразователь уровня."
       },
       "leads": []
     },
@@ -253,8 +215,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "GND first, then SDA and SCL: SDA GP4 (pin 6), SCL GP5 (pin 7), 3V3(OUT) pin 36, VSYS pin 39 (Pico 2 W profile and datasheet). 3V3 to the module's supply.",
-        "ru": "Сначала GND, затем SDA и SCL: SDA GP4 (вывод 6), SCL GP5 (вывод 7), 3V3(OUT) вывод 36, VSYS вывод 39 (профиль Pico 2 W и даташит). 3V3 на питание модуля."
+        "en": "GND first, then SDA and SCL: SDA GP4 (pin 6), SCL GP5 (pin 7), 3V3(OUT) pin 36, VSYS pin 39 (Pico 2 W profile and datasheet). Leave the HAT's 3V3 pins 1 and 17 free: they pass a Pi's 3.3 V through.",
+        "ru": "Сначала GND, затем SDA и SCL: SDA GP4 (вывод 6), SCL GP5 (вывод 7), 3V3(OUT) вывод 36, VSYS вывод 39 (профиль Pico 2 W и даташит). Выводы 3V3 HAT (1 и 17) не подключайте: они передают 3,3 В от Pi."
       },
       "expected": {
         "en": "Wires as drawn, one common ground.",
@@ -277,12 +239,12 @@
         "ru": "VSYS принимает 1,8-5,5 В. USB приходит на VSYS через диод Шоттки D1 платы; второй источник подключается через свой диод Шоттки, тогда питает более высокий, и ни один не питает другой (даташит Pico 2 W, раздел о питании). Нагрузка на 3V3(OUT) до 300 мА. GPIO только 3,3 В. Полоска диода (катод) обращена к плате."
       },
       "expected": {
-        "en": "Path as drawn; diode band towards the board.",
-        "ru": "Путь как на схеме; полоска диода к плате."
+        "en": "Path as drawn. Diode band towards the board.",
+        "ru": "Путь как на схеме. Полоска диода к плате."
       },
       "stop": {
-        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
-        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+        "en": "Unsure of the path: do not connect USB and the battery path at the same time.",
+        "ru": "Путь неясен: не подключайте USB и батарейный путь одновременно."
       },
       "leads": []
     },
@@ -313,12 +275,12 @@
       },
       "power": "on",
       "instruction": {
-        "en": "Run the hardware status check, then power the Node. Devices, the Node, Components: add SparkFun Battery Babysitter (BQ27441-G1A + BQ24075), battery LaskaKit 6060100, charge current as set, apply. Energy page of the Node: source Battery, battery LaskaKit 6060100, fuel gauge gauge-0, save.",
-        "ru": "Выполните проверку состояния оборудования, затем включите Узел. Устройства, Узел, Компоненты: добавьте SparkFun Battery Babysitter (BQ27441-G1A + BQ24075), аккумулятор LaskaKit 6060100, ток заряда как установлен, примените. Страница энергии Узла: источник Аккумулятор, аккумулятор LaskaKit 6060100, измеритель gauge-0, сохраните."
+        "en": "Run the hardware status check, then power the Node. Devices, the Node, Components: add DFRobot DFR0528 UPS HAT, battery LaskaKit 6060100, apply. Energy page of the Node: source Battery, battery LaskaKit 6060100, fuel gauge gauge-0, save.",
+        "ru": "Выполните проверку состояния оборудования, затем включите Узел. Устройства, Узел, Компоненты: добавьте DFRobot DFR0528 UPS HAT, аккумулятор LaskaKit 6060100, примените. Страница энергии Узла: источник Аккумулятор, аккумулятор LaskaKit 6060100, измеритель gauge-0, сохраните."
       },
       "expected": {
-        "en": "Voltage and charge appear; current, power, capacities, temperature and health too. The voltage is within 0.05 V of the meter.",
-        "ru": "Появляются напряжение и заряд; также ток, мощность, ёмкости, температура и состояние. Напряжение отличается от мультиметра не более чем на 0,05 В."
+        "en": "Voltage and charge appear; current, power and capacity are shown as not measured by this gauge. The voltage is within 0.05 V of the meter.",
+        "ru": "Появляются напряжение и заряд; ток, мощность и ёмкость показаны как не измеряемые этим измерителем. Напряжение отличается от мультиметра не более чем на 0,05 В."
       },
       "stop": {
         "en": "No reading or a fault: power off, check wiring and address.",
@@ -328,21 +290,21 @@
     },
     {
       "title": {
-        "en": "Configuration and its recovery",
-        "ru": "Конфигурация и её восстановление"
+        "en": "Version and cut-off",
+        "ru": "Версия и отключение"
       },
       "power": "on",
       "instruction": {
-        "en": "The gauge state shows battery parameters written. Unplug the cell for 10 s and plug it back: the gauge returns to its ROM defaults and the Node writes the parameters again.",
-        "ru": "Состояние измерителя: параметры аккумулятора записаны. Отключите ячейку на 10 с и подключите снова: измеритель вернётся к значениям ПЗУ, и Узел снова запишет параметры."
+        "en": "The energy page names the HAT's firmware version and its cut-off (V1.1: output off below 5 %, restart by its key at 7 %; V1.2: restarts by itself at 7 % with a charger). Do not run it down to the cut-off unattended.",
+        "ru": "Страница энергии показывает версию прошивки HAT и его отключение (V1.1: выход выключается ниже 5 %, перезапуск кнопкой при 7 %; V1.2: сам при 7 % с зарядкой). Не разряжайте до отключения без присмотра."
       },
       "expected": {
-        "en": "Journal: battery gauge lost its settings; restored. Full-charge capacity near 5000 mAh after learning.",
-        "ru": "Журнал: измеритель потерял настройки; восстановлены. Ёмкость при полном заряде около 5000 мАч после обучения."
+        "en": "Version recorded; the Hub's critical level is at least 5 points above the cut-off.",
+        "ru": "Версия записана; критический уровень Хаба минимум на 5 пунктов выше отключения."
       },
       "stop": {
-        "en": "Sealed, variant or update failure shown: stop and record what the Node reported.",
-        "ru": "Показано запечатывание, другой вариант или сбой обновления: остановитесь и запишите, что сообщил Узел."
+        "en": "Version unknown: the Hub assumes the 10 % cut-off of V1.0; record what the HAT does.",
+        "ru": "Версия неизвестна: Хаб берёт отключение 10 % как у V1.0; запишите, что делает HAT."
       },
       "leads": []
     },
@@ -379,11 +341,15 @@
     {
       "en": "Drivers tested on a register-level simulation only; nothing here is hardware verified.",
       "ru": "Драйверы проверены только на имитации регистров; ничего здесь не проверено на оборудовании."
+    },
+    {
+      "en": "0x10 is also the VEML7700's address: not both on one bus. Header pin numbers are inferred from the Raspberry Pi layout, not documented by DFRobot.",
+      "ru": "0x10 это и адрес VEML7700: не оба на одной шине. Номера выводов разъёма выведены из раскладки Raspberry Pi, DFRobot их не документирует."
     }
   ],
   "requiredNets": [],
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T17:21:51.000Z"
+  "updatedAt": "2026-12-27T18:49:15.000Z"
 }

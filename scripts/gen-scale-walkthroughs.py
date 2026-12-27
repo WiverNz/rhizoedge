@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the permanent M16 scale walkthroughs into docs/wiring/.
+"""Writes the permanent M16 scale walkthroughs into docs/wiring/archive/.
 
 One shared set of steps, filled in per combination (measuring module, load
 cell, terminal names, masses), so the instructions are written once:
@@ -20,7 +20,9 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "wiring"
+# Archived 2026-12-27 at the owner's request: Bench Wiring lists only
+# docs/wiring/, so these stay out of its list until one is in use again.
+OUT = ROOT / "docs" / "wiring" / "archive"
 CREATED = "2026-12-27T00:00:00.000Z"
 
 

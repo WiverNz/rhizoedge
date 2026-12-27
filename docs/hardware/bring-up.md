@@ -139,8 +139,8 @@ the board's TX (resolved: T to TX, R to RX).
 - Image: `firmware/rp2350-node`, `--features board-pico2w`
   ([firmware README](../../firmware/README.md#the-raspberry-pi-pico-2-w-image-rp2350-node)).
   Runs on one board, USB only, nothing on the headers: Node `node-86d3d4`,
-  "Pico 2 W - Node 02". Walkthrough: `docs/wiring/pico2w-first-start.json`
-  (<http://localhost:8765/diagrams/pico2w-first-start>).
+  "Pico 2 W - Node 02". Walkthrough: `docs/wiring/archive/pico2w-first-start.json`
+  (archived 2026-12-27).
 - Flash: a new board starts in BOOTSEL by itself (USB `2e8a:000f`, drive with
   `INFO_UF2.TXT`). Later: `bootsel` on the console, or hold BOOTSEL while
   plugging in. Since 2026-12-27 the board has the bootloader and two slots:

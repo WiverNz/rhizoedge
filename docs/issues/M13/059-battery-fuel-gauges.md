@@ -41,15 +41,23 @@ say what it cannot measure.
   pairings on the Energy page, gauge settings in the Component plan; four languages
 - [x] Simulator: `--battery-gauge`, pack in mAh, DFR0528 cut-off and restart by version, gauge
   reset, `GET|POST /sim/gauge`, gauge set and removed by configuration
-- [x] Catalog entries for the six models and the two battery profiles; nine walkthroughs without
-  electrical errors in Bench Wiring
+- [x] Catalog entries for the six models and the two battery profiles; eight walkthroughs without
+  electrical errors in Bench Wiring (archived in `docs/wiring/archive/` until the parts arrive)
 - [x] Builds: ESP32-C3, ESP32-C6 (FireBeetle 2), RP2350 (Pico 2 W), dashboard
 - [ ] Physical checks of [battery gauges](../../hardware/battery-gauges.md#physical-checks-before-use)
-- [ ] MAX17043 register map confirmed against the Analog Devices datasheet
+- [x] MAX17043 driver checked against the Analog Devices datasheet Rev 7 (registers, CONFIG,
+  sleep and its 500 ms VCELL update, quick start never sent, ALERT); regression tests
+- [x] DFR0528 on 0x11-0x13 beside a VEML7700 (table, allocator, firmware, Hub, simulator); the
+  address move documented as a bench procedure, never a Node command
+- [x] Unknown DFR0528 firmware versions: earliest cut-off, no automatic restart
+- [x] Babysitter termination from the BQ24075 datasheet and the schematic (151 mA, 50 mA in
+  USB100); LaskaKit 6060100 confirmed, 500 mA preferred (0.2C)
+- [x] USB and battery supply paths board by board: Pico diode OR; ESP32-C3-DevKitM-1 mutually
+  exclusive (Espressif); FireBeetle cell on its own charger, VIN exclusive with USB
 - [ ] Measured self-consumption of each module entered
 
 ## Not verified
 
 No module, cell or wiring exists on the bench. Pull-up levels of the DFR0528, its header pin
-assignment and its V1.2 and V1.3 version values are undocumented. The BQ24075's termination share
-(10 %) is an estimate. Nothing here was flashed to a Node.
+assignment and its V1.2 and V1.3 version values are undocumented. No FireBeetle 2 ESP32-C6
+schematic was found. Nothing here was flashed to a Node.

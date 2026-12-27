@@ -41,14 +41,13 @@
     },
     {
       "id": "d1",
-      "type": "diode",
+      "type": "leverSplice2",
       "x": 700,
       "y": 520,
       "label": {
-        "en": "Schottky diode, at least 1 A (supply OR with USB)",
-        "ru": "Диод Шоттки не менее 1 А (развязка с USB)"
-      },
-      "evidence": "unverified"
+        "en": "Removable link: open it before plugging USB in (mutually exclusive supplies)",
+        "ru": "Разъёмная перемычка: разомкните перед подключением USB (взаимоисключающие источники)"
+      }
     },
     {
       "id": "ups",
@@ -101,24 +100,24 @@
     {
       "id": "w-5v",
       "from": "ups:P2",
-      "to": "d1:A",
+      "to": "d1:1",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "5 V out · header pin 2 (inferred) to the diode anode",
-        "ru": "5 В выход · вывод 2 (предположительно) на анод диода"
+        "en": "5 V out · header pin 2 (inferred) to the link",
+        "ru": "5 В выход · вывод 2 (предположительно) на перемычку"
       },
       "evidence": "unverified"
     },
     {
       "id": "w-sys",
-      "from": "d1:K",
+      "from": "d1:2",
       "to": "esp:J1.13",
       "color": "#b91c1c",
       "kind": "circuit",
       "label": {
-        "en": "Diode cathode to 5V",
-        "ru": "Катод диода на 5V"
+        "en": "Link to 5V",
+        "ru": "Перемычка на 5V"
       },
       "evidence": "unverified"
     },
@@ -235,36 +234,36 @@
       },
       "power": "off",
       "instruction": {
-        "en": "The 5V pin feeds the board's 3.3 V LDO. From one cell (3.0-4.2 V) the LDO keeps 3.3 V only while the cell is well above 3.3 V plus its dropout; measure 3V3 at 3.6 V before trusting it. A buck-boost converter (TPS63070 in the catalog) is the sound path for the whole cell range. The diode's band (cathode) faces the board.",
-        "ru": "Вывод 5V питает LDO 3,3 В платы. От одной ячейки (3,0-4,2 В) LDO держит 3,3 В только пока ячейка заметно выше 3,3 В плюс падение на нём; измерьте 3V3 при 3,6 В, прежде чем полагаться. Для всего диапазона ячейки правильный путь это повышающе-понижающий преобразователь (TPS63070 в каталоге). Полоска диода (катод) обращена к плате."
+        "en": "Espressif: USB, the 5V/GND pins and the 3V3/GND pins are three mutually exclusive supplies (ESP32-C3-DevKitM-1 user guide). A diode does not make them combinable: feed the 5V pin only through a link that is opened before USB is plugged in, and never both. A bare cell goes through a 5 V converter (TPS63070 in the catalog): on 5V directly the board's 3.3 V LDO holds only while the cell is well above 3.3 V plus its dropout. Leave the link open for now.",
+        "ru": "Espressif: USB, выводы 5V/GND и 3V3/GND это три взаимоисключающих источника питания (руководство ESP32-C3-DevKitM-1). Диод не делает их совместимыми: подавайте питание на 5V только через перемычку, которую размыкают перед подключением USB, и никогда одновременно. Одиночная ячейка подключается через преобразователь на 5 В (TPS63070 в каталоге): напрямую на 5V LDO 3,3 В платы держит напряжение, только пока ячейка заметно выше 3,3 В плюс падение на нём. Пока оставьте перемычку разомкнутой."
       },
       "expected": {
-        "en": "Path as drawn; diode band towards the board.",
-        "ru": "Путь как на схеме; полоска диода к плате."
+        "en": "Path as drawn. Link open.",
+        "ru": "Путь как на схеме. Перемычка разомкнута."
       },
       "stop": {
-        "en": "No diode at hand: do not connect USB and the battery path at the same time.",
-        "ru": "Диода нет: не подключайте USB и батарейный путь одновременно."
+        "en": "Unsure of the path: do not connect USB and the battery path at the same time.",
+        "ru": "Путь неясен: не подключайте USB и батарейный путь одновременно."
       },
       "leads": []
     },
     {
       "title": {
-        "en": "Back-feed check with USB",
-        "ru": "Проверка обратного питания с USB"
+        "en": "One supply at a time",
+        "ru": "Один источник одновременно"
       },
       "power": "on",
       "instruction": {
-        "en": "Cell in, USB connected. Measure the diode: 5V side above the other side means the diode blocks and USB does not feed the battery path. Then unplug USB: the Node keeps running from the cell.",
-        "ru": "Ячейка вставлена, USB подключён. Измерьте диод: если со стороны 5V напряжение выше, диод заперт, и USB не питает батарейный путь. Затем отключите USB: Узел продолжает работать от ячейки."
+        "en": "With USB unplugged, close the link: the Node starts from the battery path. To flash or read the console: open the link first, then plug USB in; unplug USB before closing the link again. Never both at once.",
+        "ru": "С отключённым USB замкните перемычку: Узел стартует от батарейного пути. Для прошивки или консоли сначала разомкните перемычку, затем подключите USB; перед повторным замыканием отключите USB. Никогда одновременно."
       },
       "expected": {
-        "en": "Diode reverse biased with USB; no reset when USB is unplugged.",
-        "ru": "С USB диод заперт; при отключении USB нет перезапуска."
+        "en": "The Node runs from the path alone; USB and the link are never connected together.",
+        "ru": "Узел работает только от этого пути; USB и перемычка никогда не подключены вместе."
       },
       "stop": {
-        "en": "Current flows back, the board resets or anything gets warm: power off.",
-        "ru": "Течёт обратный ток, плата перезапускается или что-то греется: снимите питание."
+        "en": "USB plugged in with the link closed: unplug USB first.",
+        "ru": "USB подключён при замкнутой перемычке: сначала отключите USB."
       },
       "leads": []
     },
@@ -351,5 +350,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T17:20:59.000Z"
+  "updatedAt": "2026-12-27T18:50:21.000Z"
 }

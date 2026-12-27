@@ -243,6 +243,7 @@ pub fn batteries() -> Value {
                 json!({
                     "battery": b.id, "module": model,
                     "allowed": rhizo_domain::battery::allowed(&checks), "checks": checks,
+                    "preferred_charge_ma": rhizo_domain::battery::preferred_charge(b, facts),
                     "parameters": rhizo_domain::battery::gauge_parameters(facts, Some(b), None, None, false),
                 })
             })

@@ -1,23 +1,37 @@
 //! MAX17043 ModelGauge fuel gauge (also on the DFRobot DFR0563).
 //!
-//! Register map as the DFRobot_MAX17043 and SparkFun MAX1704x libraries use
-//! it; the Analog Devices datasheet could not be read when this was written,
-//! so **confirm every value against the datasheet before the driver is
-//! called hardware-verified**. 16-bit registers, MSB first:
+//! Checked against the Analog Devices (Maxim) datasheet MAX17043/MAX17044
+//! Rev 7, 1/17. Address 0x36 (0x6C write, 0x6D read); 16-bit registers, MSB
+//! first:
 //!
-//! - `VCELL` 0x02: 12 bits in bits 15-4, 1.25 mV per count.
-//! - `SOC` 0x04: high byte percent, low byte 1/256 percent.
+//! - `VCELL` 0x02: 12 bits in bits 15-4, 1.25 mV per count. Averaged over
+//!   125 ms after power-on, then every 500 ms; **500 ms after leaving sleep**
+//!   before it holds a fresh value.
+//! - `SOC` 0x04: high byte percent, low byte 1/256 percent; first update
+//!   within 250 ms of power-on.
 //! - `MODE` 0x06 (quick start 0x4000), `VERSION` 0x08.
 //! - `CONFIG` 0x0C, default 0x971C: RCOMP high byte (0x97), SLEEP bit 7,
-//!   ALRT bit 5, ATHD bits 4-0 (32 minus the percent; 0x1C is 4 %).
-//! - `COMMAND` 0xFE (power-on reset 0x5400).
+//!   ALRT bit 5, ATHD bits 4-0 (two's complement, 0x00 = 32 %, 0x1F = 1 %,
+//!   default 0x1C = 4 %).
+//! - `COMMAND` 0xFE (power-on reset, "0054h" in the datasheet's text).
 //!
 //! The chip measures no current. It needs no configuration: RCOMP stays at
-//! its power-on value, quick start is never sent (it restarts the estimate
-//! from one voltage, which under load is wrong) and no power-on reset either.
-//! The first state of charge comes about 1 s after power-up (SparkFun), so a
-//! reading in the first second after the Node starts is `suspect`: on the
-//! DFR0563 the chip is powered from the Node's 3.3 V, not from the cell.
+//! its power-on value, and quick start (MODE 0x4000) and power-on reset are
+//! **never sent**: both restart ModelGauge from one voltage, which under load
+//! is wrong. The only write is CONFIG with RCOMP and ATHD unchanged.
+//!
+//! Sleep halts every operation, measurement and charge tracking included,
+//! and gauging continues from that point on waking. It comes two ways: the
+//! SLEEP bit (`low_power`), left only by clearing it, and SDA and SCL both
+//! held low for 2.5 s, left by a rising edge on either. A Node whose I2C
+//! lines fall low in deep sleep sends its gauge to sleep without a command,
+//! so a reading in the first 500 ms after the Node starts is `suspect`; on the
+//! DFR0563 the chip is also powered from the Node's 3.3 V and starts with it.
+//!
+//! ALRT: the chip sets it and pulls ALRT low when SOC falls below ATHD, also
+//! right after power-up; only the host clears it, and sleep does not. The
+//! driver clears it once seen and reports event 6; it rises again only after
+//! SOC has been above the threshold.
 use super::{BatteryGauge, Event, Reading};
 use crate::ports::{I2cBus, SensorError};
 
@@ -35,10 +49,14 @@ pub const CONFIG: u8 = 0x0C;
 pub const SLEEP: u16 = 1 << 7;
 /// `CONFIG` alert flag.
 pub const ALRT: u16 = 1 << 5;
-/// How long a woken or newly powered chip needs for a fresh estimate, ms
-/// (about 1 s after power-on, SparkFun; the wake time is not documented to
-/// us, so the same is assumed).
-pub const SETTLE_MS: u32 = 1000;
+/// How long a woken chip needs for a fresh VCELL, ms (datasheet: 500 ms after
+/// exiting sleep). It also covers power-on (VCELL after 125 ms, SOC within
+/// 250 ms) and a bus that was held low in the Node's deep sleep.
+pub const SETTLE_MS: u32 = 500;
+/// `MODE`: quick start lives here; never written.
+pub const MODE: u8 = 0x06;
+/// `COMMAND`: power-on reset lives here; never written.
+pub const COMMAND: u8 = 0xFE;
 
 /// Volts from a `VCELL` word.
 #[must_use]
@@ -195,6 +213,37 @@ mod tests {
         assert_eq!(g.sample(&mut chip, 5_000).unwrap().1, Event::Alert);
         assert_eq!(chip.config & ALRT, 0);
         assert_eq!(g.sample(&mut chip, 6_000).unwrap().1, Event::None);
+    }
+
+    #[test]
+    fn modelgauge_is_never_restarted_on_any_path() {
+        // Woken, alert set, low power, early reading: CONFIG is the only
+        // register written, and RCOMP and ATHD keep their values.
+        let mut chip = Max17043Chip::new(3.6, 3.0);
+        chip.config |= ALRT | SLEEP;
+        let mut g = Max17043::new(ADDRESS, true);
+        for t in [100, 5_000, 65_000] {
+            g.sample(&mut chip, t).unwrap();
+        }
+        assert!(!chip.writes.is_empty());
+        for w in &chip.writes {
+            assert_eq!(
+                w[0], CONFIG,
+                "no MODE (quick start) or COMMAND (reset): {w:?}"
+            );
+            assert_ne!(w[0], MODE);
+            assert_ne!(w[0], COMMAND);
+            assert_eq!(u16::from_be_bytes([w[1], w[2]]) & 0xFF1F, 0x971C);
+        }
+    }
+
+    #[test]
+    fn a_reading_inside_the_settle_window_is_unsettled() {
+        // 500 ms after power-on or after a bus held low in deep sleep.
+        let mut chip = Max17043Chip::new(3.8, 60.0);
+        let mut g = Max17043::new(ADDRESS, false);
+        assert!(g.sample(&mut chip, 499).unwrap().0.unsettled);
+        assert!(!g.sample(&mut chip, 500).unwrap().0.unsettled);
     }
 
     #[test]
