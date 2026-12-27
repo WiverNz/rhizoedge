@@ -159,6 +159,7 @@ One PRD per milestone, and one more for Node management.
 | Document | Contents |
 | --- | --- |
 | [local-bench.md](operations/local-bench.md) | The bench with the real Node and its Cloud: start, stop, update, back up, restore, secrets |
+| [Device Naming Conventions](operations/device-naming.md) | How to name Hubs and Nodes by location, choose aliases and keep technical IDs stable |
 | [firmware-updates.md](operations/firmware-updates.md) | Build, sign, publish and install Node firmware over Wi-Fi; remote diagnostics; results on the board |
 | [releases.md](operations/releases.md) | Making a release, build versions, and which version runs where |
 

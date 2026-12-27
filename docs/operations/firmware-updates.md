@@ -229,6 +229,8 @@ everything after it went over Wi-Fi.
 | Cancel during the download | `cancelled` at 258 KB; the image kept running |
 | Provisioning, identity, configuration | Kept through every update and rollback (boot generation counted on, config v9 kept) |
 | Update in battery mode (release 519317, later the same day) | Confirmed: 1.06 MB in 20 s, swap and trial 44 s, confirmed 19.8 s after the start; no sleep attempt from the download to the confirmation |
+| Update sent the moment a short battery wake began (release 519330) | Confirmed: the Node stayed awake through an 18 s download, the restart and the trial, then slept again; its wakes are otherwise 6 to 25 s |
+| Requested rollback in battery mode | 519330 back to 519317 through the bootloader's revert; then sleeping and waking as before |
 | Not tested | A power cut in each phase (below), a Wi-Fi outage, signed boot |
 
 Found on the board and fixed: a requested rollback ran a plain swap and built a

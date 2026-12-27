@@ -115,5 +115,5 @@ Each change of what is shown is logged as `led: <shown>`.
 | Patterns, priorities, queue, quiet, off, identify, health freshness, brightness | 15 host tests in `node-app` |
 | Console setting, Hub identify command and its refusal without an LED | host tests in `node-app`, `rhizo-firmware` and the Hub |
 | Pico 2 W: the LED follows the patterns, start sequence, `ledtest` | on `node-86d3d4`; the log shows each change at the right time; seen by eye in part, the long flash lengthened from 0.9 s to 1.5 s after that check; a full visual check by a person is open |
-| ESP32-C3 driver (RMT, WS2812 timing, black before sleep) | builds and passes clippy for the ESP32-C3 and the three ESP32-C6 profiles; not flashed, not seen on the board |
+| ESP32-C3 driver (RMT, WS2812 timing, black before sleep) | builds and passes clippy for the ESP32-C3 and the three ESP32-C6 profiles; installed on `node-579814` over the air (release 519327): its driver started (the Node lists `identify`), and identify from the Hub was taken; seen by a person: open |
 | Power of the LED and its driver | not measured |

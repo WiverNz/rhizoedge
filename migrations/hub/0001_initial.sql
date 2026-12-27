@@ -934,7 +934,7 @@ UNION ALL SELECT 's:'||command_id,'command.'||status,CASE WHEN status='completed
 UNION ALL SELECT 'w:'||watering_event_id,'watering.'||status,CASE WHEN status='completed' THEN 'info' ELSE 'warning' END,started_at,coalesce(completed_at,started_at),origin,node_id,plant_id,NULL,command_id,json_object('mode',mode,'requested_ml',requested_ml,'reported_ml',delivered_ml,'completed_at',completed_at),NULL FROM watering_events
 UNION ALL SELECT 'r:'||release_id,'ota.published','info',imported_at,imported_at,'user',NULL,NULL,NULL,release_id,json_object('version',version),0 FROM firmware_releases
 UNION ALL SELECT 'o:'||command_id,'ota.request','info',requested_at,requested_at,'hub',node_id,NULL,NULL,command_id,json_object('action',action,'version',target_version),NULL FROM firmware_updates
-UNION ALL SELECT 'f:'||command_id,'ota.'||state,CASE WHEN state IN ('failed','refused','expired','publish_failed','unknown','rolled_back') THEN 'warning' ELSE 'info' END,finished_at,finished_at,'hub',node_id,NULL,NULL,command_id,'{}',NULL FROM firmware_updates WHERE finished_at IS NOT NULL
+UNION ALL SELECT 'f:'||command_id,'ota.'||state,CASE WHEN state IN ('failed','refused','expired','publish_failed','unknown') OR (state='rolled_back' AND action!='rollback') THEN 'warning' ELSE 'info' END,finished_at,finished_at,'hub',node_id,NULL,NULL,command_id,'{}',NULL FROM firmware_updates WHERE finished_at IS NOT NULL
 UNION ALL SELECT 'a:'||calibration_id,'calibration.started','info',created_at,created_at,'user',node_id,NULL,component_id,calibration_id,json_object('unit',unit,'method',kind),source='simulated' FROM component_calibrations
 UNION ALL SELECT 'b:'||calibration_id,'calibration.'||state,'info',updated_at,updated_at,'user',node_id,NULL,component_id,calibration_id,json_object('unit',unit),source='simulated' FROM component_calibrations WHERE state!='draft';
 
@@ -976,7 +976,11 @@ CREATE TRIGGER observe_update AFTER UPDATE OF state ON firmware_updates
 WHEN NEW.state!=OLD.state AND NEW.state IN ('failed','rolled_back','refused','publish_failed','confirmed','completed')
 BEGIN
     INSERT INTO observer_changes(kind,node_id,at,value,simulated,reference)
-    SELECT 'ota.failure',node_id,NEW.updated_at,NEW.state NOT IN ('confirmed','completed'),simulated,NEW.command_id
+    -- A rollback that was asked for and happened is a success; an update
+    -- that came back by itself is not.
+    SELECT 'ota.failure',node_id,NEW.updated_at,
+        NEW.state NOT IN ('confirmed','completed') AND NOT (NEW.action='rollback' AND NEW.state='rolled_back'),
+        simulated,NEW.command_id
     FROM observer_nodes WHERE node_id=NEW.node_id AND NOT EXISTS(
         SELECT 1 FROM firmware_updates newer WHERE newer.node_id=NEW.node_id AND newer.requested_at>NEW.requested_at);
 END;

@@ -670,6 +670,60 @@ async fn identify_needs_a_status_led_and_leaves_no_history() {
     assert_eq!(rows, 0, "identify is not an update");
 }
 
+/// The newest `ota.failure` change the observer was given for a Node.
+async fn ota_failure(h: &Hub, node: &str) -> Option<i64> {
+    sqlx::query_scalar(
+        "SELECT value FROM observer_changes WHERE kind='ota.failure' AND node_id=? ORDER BY seq DESC LIMIT 1",
+    )
+    .bind(node)
+    .fetch_optional(h.api.db.pool())
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_requested_rollback_that_happened_is_not_an_update_failure() {
+    let h = hub().await;
+    node(&h.api, "node-02", true, 5).await;
+    h.send("node-02", Request::Rollback).await.unwrap();
+    let c = h.commands();
+    let report = UpdateReport {
+        command_id: Some(c[0].command_id),
+        action: ManageAction::Rollback,
+        state: UpdateState::RolledBack,
+        target_version: None,
+        target_release: None,
+        from_version: None,
+        bytes_done: None,
+        bytes_total: None,
+        reason: Some("requested".into()),
+        at_ms: None,
+    };
+    apply_status(&h.api.db, "node-02", &report, now())
+        .await
+        .unwrap();
+    assert_eq!(ota_failure(&h, "node-02").await, Some(0));
+    // An update that came back by itself still is one.
+    let at = now();
+    sqlx::query(
+        "INSERT INTO firmware_updates(command_id,node_id,action,state,requested_at,expires_at,updated_at,source) VALUES('u-1','node-02','update','trial',?,?,?,'test')",
+    )
+    .bind(at + 1)
+    .bind(at + 60_000)
+    .bind(at + 1)
+    .execute(h.api.db.pool())
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE firmware_updates SET state='rolled_back', updated_at=? WHERE command_id='u-1'",
+    )
+    .bind(at + 2)
+    .execute(h.api.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(ota_failure(&h, "node-02").await, Some(1));
+}
+
 #[tokio::test]
 async fn a_restart_is_recorded_and_completed_by_the_nodes_report() {
     let h = hub().await;
