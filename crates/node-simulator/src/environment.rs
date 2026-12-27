@@ -46,8 +46,12 @@ pub struct Environment {
     pub lights: crate::model::light::LightModel,
     /// The rain gauge and the rain on it.
     pub rain: crate::model::rain::RainModel,
-    /// A load-cell scale on a NAU7802 (reservoir by default).
+    /// A load-cell scale on a NAU7802 channel A, `scale-0` (reservoir by
+    /// default).
     pub scale: crate::model::scale::ScaleModel,
+    /// Every other scale component (`scale-1`, `scale-64`..), generic until
+    /// a test gives it a role.
+    pub scales: std::collections::BTreeMap<String, crate::model::scale::ScaleModel>,
     /// The deterministic generator every reading draws its noise from.
     pub rng: SplitMix64,
     /// Whether readings carry Gaussian noise.
@@ -85,9 +89,29 @@ impl Environment {
                 cli.rain_catch_ml_per_mm,
             ),
             scale: crate::model::scale::ScaleModel::new(crate::model::scale::ScaleParams::default()),
+            scales: std::collections::BTreeMap::new(),
             rng: SplitMix64::new(cli.seed),
             noise: !cli.no_noise,
         }
+    }
+
+    /// The scale model behind a component id, created on first use.
+    pub fn scale_mut(&mut self, id: &str) -> &mut crate::model::scale::ScaleModel {
+        if id == "scale-0" {
+            return &mut self.scale;
+        }
+        self.scales.entry(id.to_owned()).or_insert_with(|| {
+            let mut s = crate::model::scale::ScaleModel::new(
+                crate::model::scale::ScaleParams::for_component(id),
+            );
+            s.role = crate::model::scale::ScaleRole::Generic;
+            s
+        })
+    }
+
+    /// Every scale model, by component id.
+    pub fn scales_mut(&mut self) -> impl Iterator<Item = &mut crate::model::scale::ScaleModel> {
+        core::iter::once(&mut self.scale).chain(self.scales.values_mut())
     }
 
     /// Mass of the pot as the plant scale carries it.
@@ -104,6 +128,9 @@ impl Environment {
         self.lights.step(dt_ms);
         self.rain.step(dt_ms);
         self.scale.step(dt_ms);
+        for s in self.scales.values_mut() {
+            s.step(dt_ms);
+        }
         // Rain that reaches the pot wets it like water, never the reservoir.
         let ml = self.rain.take_pot_ml();
         if ml > 0.0 {
@@ -137,6 +164,9 @@ impl Environment {
         let split = self.soil.deliver(delivered_ml);
         self.weight.deliver(split.retained_ml);
         self.scale.deliver(delivered_ml);
+        for s in self.scales.values_mut() {
+            s.deliver(delivered_ml);
+        }
         Delivered {
             delivered_ml,
             retained_ml: split.retained_ml,

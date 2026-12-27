@@ -1,6 +1,6 @@
 # M16 - Scales and dose verification (software part)
 
-Prototype, 2026-12-26. Governed by
+Prototype, 2026-12-26; hardware models chosen by the owner on 2026-12-27. Governed by
 [ADR-020](../adr/020-verified-watering-and-delivery-evidence.md) and
 [PRD 160](../prd/160-verified-watering.md); events, alerts and notifications
 through [ADR-034](../adr/034-events.md). Not a prerequisite for the first
@@ -11,12 +11,12 @@ here is hardware verified.**
 
 | Layer | What it does | What it never does |
 | --- | --- | --- |
-| Node (`firmware/node-app/src/env.rs`) | NAU7802 driver: reset, power-up check, internal LDO 3.0 V, gain 128, 80 samples/s, internal offset calibration. Each reading is a burst of 8 conversions: `scale_raw` (mean, counts) and `scale_spread` (max - min). At a rail: `suspect`. No answer: `fault` with no value. Optional power-down between readings | Grams, tare, calibration, a safety input, a reason to water |
-| Contract | Additive kinds `scale_raw`, `scale_spread` (unit count); `config.peripherals.scale`, `scale_low_power` behind `config.hardware`. Older Hubs keep unknown kinds as `Unknown` | Replace `pot_weight` or `command.tare` (both stay for the existing pot path) |
+| Node (`firmware/node-app/src/scale.rs`, wired in `env.rs`) | Adafruit NAU7802 driver (`scale-0` channel A, `scale-1` channel B) and DFRobot KIT0176 driver (`scale-64`..`scale-67`). Each reading is a burst: `scale_raw` (mean, counts) and `scale_spread` (max - min); a KIT0176 also reports `scale_event` (its buttons). At a rail: `suspect`. No answer: `fault` with no value | Grams, tare, calibration, a safety input, a reason to water |
+| Contract | Additive kinds `scale_raw`, `scale_spread`, `scale_event` (unit count); `config.peripherals.scale`, `scale_low_power`, `scale_channel_b`, `scale_gain`, `scale_rate`, `scale_ldo_mv`, `kit0176` (addresses) behind `config.hardware`. Absent fields keep what the Node has; older Hubs keep unknown kinds as `Unknown` | Replace `pot_weight` or `command.tare` (both stay for the existing pot path) |
 | Hub (`crates/hub/src/scale.rs`, `api/scales.rs`) | Grams = (raw - zero) / counts per gram, from the accepted `scale_factor` calibration of the **current physical unit** (M13-057 component units). Tare as a separate offset per unit. Still reading when the burst spread in grams is within the scale's limit. Reservoir and plant views, the weighed pump calibration run, the dose check | Use an old factor for a replaced load cell or ADC; count an estimate as a measurement |
 | Observer (`notify/scales.rs`) | Alerts and events through ADR-034, every 2 s | Send a command, retry a dose, change a decision |
-| Simulator (`model/scale.rs`) | A NAU7802 scale with a true zero and factor the Hub must find; roles reservoir (follows the tank), plant (the pot), catch (a receiving container), generic; noise, drift, ringing after a load change, faults `scale-unplugged`, `scale-overload`, `scale-unstable` | Tell the Hub its constants |
-| Board resources | `nau7802`: I2C 0x2A, one per Node, remote-configurable | - |
+| Simulator (`model/scale.rs`) | One model per component (`scale-0` a 5 kg cell, `scale-1` a 1 kg cell on channel B, KIT0176 kits at their addresses), each with a true zero and factor the Hub must find; roles reservoir, plant, catch, generic; noise, drift, ringing, KIT0176 buttons (`/sim/state` `scale_button`, `scale_id`), faults `scale-unplugged`, `scale-overload`, `scale-unstable` on every scale | Tell the Hub its constants |
+| Board resources | `nau7802`: I2C 0x2A, one chip per bus (channel B is the same chip and takes no address); `kit0176`: 0x64-0x67, four per bus; both remote-configurable. A multiplexer can later add a use with its own channel without changing these entries | - |
 
 Why the Hub calibrates: a calibration belongs to one physical scale
 (PRD 160); the component unit already models replacement, so the factor is
@@ -25,39 +25,105 @@ The Node stays small and keeps no mass state across reboots. A later
 Node-side dose state machine (M16-007) can receive the accepted factor
 through `node.config`; that is not implemented.
 
-## Hardware choice
+## Supported hardware
 
-The bench inventory has no load cell or load-cell ADC. Requirements: the
-ESP32-C3 board in use, the ESP32-C6 and RP2350 profiles, 3.3 V logic, low
-power for battery Nodes, a small own driver, reuse of an existing bus.
+The owner chose five models on 2026-12-27; none is in the inventory yet.
 
-| Candidate | Verified facts used | For | Against |
-| --- | --- | --- | --- |
-| **Nuvoton NAU7802** (chosen) | SparkFun product page (official board vendor): 24-bit, dual channel, PGA 1-128, 2.7-5.5 V, fixed I2C address 0x2A, under 1 µA standby, programmable output rates | Shares the existing I2C bus (SDA GPIO3, SCL GPIO2 on DevKitM-1) with INA260/OLED: no new pins, which the C3 board does not have (hardware guide, I2C address table); same driver pattern as INA260; power-down for battery Nodes | One per bus (fixed address): more scales need an I2C multiplexer, not implemented |
-| Avia HX711 | Not verified: the official page failed with a certificate error and the datasheet PDF could not be read | Very common, inexpensive | Two GPIOs per chip and a timed bit-banged protocol; the C3 board has no two free GPIOs |
-| TI ADS1220 | TI product page: SPI, two differential inputs, 2.3-5.5 V, up to 20 bits effective, 20 samples/s with 50/60 Hz rejection, about 120 µA in duty-cycle mode | Two load cells on one chip | SPI and a chip select, which conflict with the SPI camera profiles; better for a later two-scale Node |
+| Model | Kind | Driver | I2C address | Instances | Calibration | Power saving | Software | Simulator | Physical checks left |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adafruit NAU7802 24-Bit ADC (4538) | measuring module | `nau7802` in `firmware/node-app/src/scale.rs` | 0x2A, fixed | 1 per bus; 2 load cells on rev C (channels A, B, read in turn) | Hub `scale_factor` per unit and channel; tare apart | PUA/PUD power-down; reconfigure, TRDY 600 ms and recalibrate after it | implemented | tested | everything: register access, settling, noise, drift, wake-up time, the board's and the cell's current, two bridges on E+ |
+| DFRobot KIT0176 (1 kg kit, HX711 behind its own MCU) | measuring module and cell | `kit0176` in the same file | 0x64-0x67 (A0/A1) | 4 per bus | Hub `scale_factor`; the kit's own tare and factor are never applied | none documented: always on (below 20 mA per DFRobot) | implemented | tested | protocol on a real kit, whether reading 0x69 clears the flag, button behaviour, restart behaviour, current |
+| Adafruit 4540, 1 kg | load cell | none (on a NAU7802) | - | - | through its module | - | catalog, settings | 1 kg model | datasheet (mV/V, excitation, bridge resistance, overload), wire colours, mounting threads |
+| Adafruit 4541, 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | as above |
+| SparkFun TAL220B (SEN-14729), 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | as above |
 
-**Datasheet status: the NAU7802 register values in the driver are from the
-published register map and are marked in the code to be checked against the
-delivered part's datasheet before the driver is called hardware verified.**
-Neither the Nuvoton PDF (the vendor URL returned 404; a vendor copy is hosted
-by SparkFun) nor the HX711 or ADS1220 PDFs could be read in this environment.
+Board support for both modules: every Node board with the shared I2C bus
+(ESP32-C3 DevKitM-1, the ESP32-C6 profiles, RP2350 Pico 2 W); all three
+builds were checked. The firmware images do not yet persist a remote
+`peripherals` block (as for every remote peripheral, see `Peripherals::with_remote`):
+USB `provision scale ...` and `provision kit0176 ...` remain for that and for
+diagnosis and recovery.
 
-Sources:
+### Sources read
 
-- NAU7802 board and summary: <https://www.sparkfun.com/products/15242>
-- NAU7802 datasheet V1.7 (copy hosted by SparkFun):
-  <https://cdn.sparkfun.com/assets/e/c/8/7/6/NAU7802_Data_Sheet_V1.7.pdf>
-- ADS1220: <https://www.ti.com/product/ADS1220>,
-  <https://www.ti.com/lit/ds/symlink/ads1220.pdf>
-- HX711 (copy hosted by SparkFun):
-  <https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf>
+- Nuvoton NAU7802 datasheet Rev 2.7 (Nuvoton) and V1.7 (Adafruit copy),
+  downloaded and read as text: register map 0x00-0x1F, power-on sequencing
+  8.1, TRDY 7.3, calibration 7.12, PGA_CAP_EN 8.4, LDO load 10 mA, power-down
+  0.2 µA for the chip.
+- [Adafruit 4538](https://www.adafruit.com/product/4538) and its
+  [guide](https://learn.adafruit.com/adafruit-nau7802-24-bit-adc-stemma-qt-qwiic):
+  address 0x2A, rev C 6-pin terminal with B+/B- since 2025-06-23, E+ is AVDD
+  2.4-4.0 V, 10 kΩ pull-ups on SDA/SCL, 25.3 x 23.0 x 4.5 mm.
+- [Adafruit_NAU7802](https://github.com/adafruit/Adafruit_NAU7802) and
+  [SparkFun Qwiic Scale](https://github.com/sparkfun/SparkFun_Qwiic_Scale_NAU7802_Arduino_Library)
+  source: initialisation order, defaults, 600 ms wake-up, calibration on a
+  channel change, SparkFun enabling PGA_CAP_EN for its single-channel board.
+- [DFRobot KIT0176](https://www.dfrobot.com/product-2289.html),
+  [wiki](https://wiki.dfrobot.com/kit0176), [reference](https://wiki.dfrobot.com/kit0176/docs/21751)
+  and [DFRobot_HX711_I2C](https://github.com/DFRobot/DFRobot_HX711_I2C):
+  addresses, pinout and wire colours, range and deviation, and the register
+  protocol (the wiki has none; the library is the only source).
+- [Adafruit 4540](https://www.adafruit.com/product/4540),
+  [Adafruit 4541](https://www.adafruit.com/product/4541) and
+  [SparkFun TAL220B](https://www.sparkfun.com/load-cell-5kg-straight-bar-tal220b.html)
+  (SparkFun page read in part). Their datasheet PDFs were not downloaded:
+  sensitivity, excitation, bridge resistance, overload and temperature data
+  are therefore marked as not stated in the catalog.
 
-Missing equipment, none bought: a NAU7802 board (for example SparkFun
-SEN-15242), a 4-wire load cell sized for the load (about 5 kg for a pot or a
-receiving container, more for a full reservoir), a rigid platform and base,
-known reference masses (for example 500 g and 1 kg), a Qwiic cable or four
-jumper wires, and for more than one scale an I2C multiplexer.
+### NAU7802 driver against the datasheet
+
+The earlier driver differed in three places, now fixed: it calibrated
+straight after powering the analog part (now TRDY, 600 ms, first, as the
+datasheet and the Adafruit library do); it set PGA_CAP_EN, which puts a
+capacitor across VIN2P/VIN2N, the B+/B- terminal of a rev C board (now off,
+as the Adafruit library leaves it); and it ran at 80 samples/s (now 10, the
+Adafruit default, with 20/40/80/320 selectable). It also reads the revision
+register (low nibble `1111`) so another chip at 0x2A is not taken for it,
+bounds every wait (power-up 10 ms, calibration 1000 ms, a conversion three
+periods) and reads the 24-bit result as one burst from 0x12, which latches
+one sample (datasheet 4.9).
+
+Channel B: the chip has one converter and one excitation. The driver
+selects the channel, runs the internal offset calibration (recommended
+after a channel change), discards four conversions and averages eight; the
+two channels are never presented as simultaneous. Two bridges load E+
+together, which the datasheet limits to 10 mA: at 3.0 V that needs a combined
+bridge resistance of at least 300 Ω. The cells' resistance is not documented
+on their pages, so the walkthrough measures it before two are wired.
+
+### KIT0176 module buttons
+
+The library applies tare and its factor on the host, so the kit's raw
+counts do not change when RST or CAL is pressed. The driver reports raw
+counts and the button flag and never writes 0x71-0x74. The Hub records
+`scale.module_tare` or `scale.module_calibrated`, keeps its own calibration
+in use and opens `scale.check_calibration` until a known mass passes
+(`/verify`) or a new calibration is accepted. Whether reading 0x69 clears
+the flag is not documented and is a bench check.
+
+### Load cells, platform and rated load
+
+A scale's settings name its load cell (`adafruit-4540`, `adafruit-4541`,
+`sparkfun-tal220b`, `kit0176-cell`, or `other` with its own rated load) and
+the platform's mass. A load cell that does not fit the module is refused.
+Another load cell is another physical unit: the calibration and tare of the
+old one no longer apply. A reference mass that, with the platform, exceeds
+the rated load is refused, and a reading above it raises `scale.overload`.
+The converter's 24 bits say nothing about the accuracy of the finished
+scale; only the calibration's measured noise and the verification do.
+
+### Mounts, platforms, cables and masses still to get
+
+| Item | For | Note |
+| --- | --- | --- |
+| Rigid platform and base, two spacers per bar | each NAU7802 cell | the bar must bend freely; only the fixed end touches the base |
+| Screws for the bars | 4540, 4541 | thread and spacing not on the pages: measure the delivered cells |
+| M5 screws | TAL220B | M5 through-holes per the SparkFun page |
+| STEMMA QT / Qwiic cable or four jumper wires | NAU7802 | the board has 10 kΩ pull-ups |
+| Gravity 4-pin I2C cable | KIT0176 | in the kit, with its acrylic bracket, feet and M3/M4/M5 screws (full kit) |
+| Reference masses 100 g, 200 g, 500 g | 1 kg scales (4540, KIT0176) | 500 g is the calibration reference; with the platform below 1 kg |
+| Reference masses 500 g, 1 kg, 2 kg | 5 kg scales (4541, TAL220B) | 2 kg is the calibration reference |
+| A kitchen scale | weighing the platforms | the rated load includes the platform |
 
 ## Roles, calibration and tare
 
@@ -121,15 +187,17 @@ retry or the budget.
 | Kind | Opens | Closes |
 | --- | --- | --- |
 | scale.unavailable (warning) | fresh reading the Node could not take | fresh valid reading |
-| scale.overload (warning) | reading at a converter rail | valid reading off the rail |
+| scale.overload (warning) | reading at a converter rail, or gross mass plus platform above the load cell's rated load | valid reading off the rail and within the rating |
 | scale.unstable (warning) | the last five calibrated readings all unsteady | a steady reading |
 | component.calibration, metric scale (warning) | answering scale without a calibration for its unit | accepted calibration |
 | reservoir.low (warning) | steady water below the low limit | above the limit plus 5 % of capacity (at least 50 g) |
 | reservoir.unusual_loss (warning) | loss in 6 h beyond the doses reported by more than 5 % of capacity (at least 100 g) | a later pass without it |
 | watering.not_delivered (warning) | dose check not_detected | dose check confirmed |
 | dose.mismatch (warning) | confirmed with mismatch | confirmed without mismatch |
+| scale.check_calibration (warning) | a KIT0176 button press after the latest check | a passing `/verify` or an accepted calibration after the press |
 
 Facts: `scale.calibrated`, `scale.tared`, `scale.verified`,
+`scale.module_tare`, `scale.module_calibrated`,
 `reservoir.refilled`, `dose.confirmed`, `dose.not_detected`,
 `dose.inconclusive`, `dose.unavailable`, `dose.mismatch`. Missing data
 closes nothing. Routine readings create no event or notification.
@@ -141,16 +209,40 @@ calibration, tare, role settings, the reservoir or plant view and the dose
 checks, in four languages. The pump calibration offers "weigh with" for each
 suitable calibrated scale. The catalog lists the NAU7802 under weight
 sensors with support `implemented, simulator_tested`. Permanent walkthrough
-`docs/wiring/scale-nau7802-connect-calibrate.json` (Bench Wiring has no
-NAU7802 type yet; the board is drawn as a labelled 4-pin header, every
-connection unverified).
+`docs/wiring/scale-nau7802-4540-connect-calibrate.json`,
+`scale-nau7802-4541-connect-calibrate.json`, `scale-nau7802-tal220b-connect-calibrate.json`
+and `scale-kit0176-connect-calibrate.json`, generated from one set of steps by
+`scripts/gen-scale-walkthroughs.py` (`--check` compares). Bench Wiring has no
+part type for these modules yet (its parts live in its own repository), so
+they are drawn as labelled headers with the vendors' pin names; every
+connection is unverified.
 
 The plant page lists the scales that carry the plant (`GET /api/v1/scales?plant_id=`),
 with net mass and quality, linking to the scale's calibration page.
 
+## Checks, 2026-12-27
+
+| Check | Result |
+| --- | --- |
+| `node-app` register-level NAU7802 tests (mock register file: order, TRDY, PGA_CAP off, revision, CAL_ERR, bounded waits, channel B, negative counts, power-down) | passed |
+| `node-app` KIT0176 protocol tests (mock I2C with stop and 22 ms delay: init, 0x12 marker, skipped invalid replies, flag, factor, no button command, absent kit) | passed |
+| `env.rs`: low power and restart, channel B, KIT0176 beside a NAU7802 and two kits, one kit faulting alone, address conflicts, remote set-up, stored configurations from before | passed |
+| Contract, board resources (four kits plus a NAU7802 fit, a fifth does not), Hub plan building and checks with and without a board table | passed |
+| Hub: KIT0176 buttons, load cells, reference above the rated load, overload by rating, a changed load cell; the earlier scale and weighed pump tests | passed |
+| Hub: a real Node's KIT0176 alert delivered, signed, to a webhook test receiver (`a_scale_alert_reaches_a_webhook_receiver`) | passed |
+| Simulator: every model configured remotely, own counts per component, the KIT0176 CAL press reported once, channel B off with the chip | passed |
+| `windows_scales.py` end to end: everything of 2026-12-26 plus channel B and a KIT0176 through the plan, the kit calibrated by the Hub, its CAL press recorded and checked, a changed load cell, a simulated alert kept off the configured webhook (ADR-034), browser pages in four languages | passed |
+| Firmware builds: ESP32-C3, ESP32-C6 (FireBeetle 2), RP2350 (Pico 2 W), `node-app` no_std | passed |
+
 ## Physical checks still open
 
-The register map against the delivered datasheet; module pinout and load
-cell colours; noise, drift and settling of a real cell; mechanical mount; a
-reservoir and a receiving container on real scales; a weighed pump run on the
-bench; the real Node's I2C bus with INA260 or OLED sharing it.
+For each module: register or protocol access on a real part, the board
+revision (NAU7802), wake-up and settling times, noise and drift of a real
+cell, the board's and the cell's current in operation and in power-down, and
+the shared I2C bus with INA260 or OLED. For the NAU7802 also channel B with
+two cells and the bridge resistance; for the KIT0176 the buttons, the 0x69
+flag and the behaviour after a restart. For the load cells their datasheets,
+wire colours and mounting. Then a reservoir and a receiving container on
+real scales and a weighed pump run on the bench. Until each is done the
+catalog keeps `implemented, simulator_tested` and nothing is
+`hardware_verified`.

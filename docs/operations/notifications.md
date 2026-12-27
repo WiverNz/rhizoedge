@@ -28,6 +28,12 @@ address or `webhook`. The highest priority matching rule of a recipient
 decides; it gets at most one job per transition. "Check saved routing" shows
 the result without sending.
 
+Bench Wiring records stay on this computer: neither they nor the
+`observer.unprocessed` problem of a bench record (`bench:<kind>`) go to the
+Cloud. Scale alerts (`scale.*`, `reservoir.*`, `watering.not_delivered`,
+`dose.mismatch`, `scale.check_calibration`) route like any other; ordinary
+mass readings never notify.
+
 ## Telegram
 
 1. Create a bot with BotFather and copy its token.

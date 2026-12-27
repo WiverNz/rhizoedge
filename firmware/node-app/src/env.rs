@@ -283,172 +283,70 @@ pub mod sen0641 {
     }
 }
 
-/// NAU7802 24-bit load-cell ADC driver. Pure helpers are tested here; the
-/// transactions run over the board's I2C port.
-pub mod nau7802 {
-    use crate::ports::{I2cBus, SensorError};
-    #[allow(unused_imports)]
-    use crate::prelude::*;
-
-    /// Fixed 7-bit address.
-    pub const ADDRESS: u8 = 0x2A;
-    const PU_CTRL: u8 = 0x00;
-    const CTRL1: u8 = 0x01;
-    const CTRL2: u8 = 0x02;
-    const ADCO_B2: u8 = 0x12;
-    const ADC: u8 = 0x15;
-    const PGA_PWR: u8 = 0x1C;
-    const RR: u8 = 1 << 0;
-    const PUD: u8 = 1 << 1;
-    const PUA: u8 = 1 << 2;
-    const PUR: u8 = 1 << 3;
-    const CS: u8 = 1 << 4;
-    const CR: u8 = 1 << 5;
-    const AVDDS: u8 = 1 << 7;
-    /// Gain 128 (bits 2-0 `111`), internal LDO 3.0 V (bits 5-3 `101`).
-    pub const CTRL1_VALUE: u8 = 0b0010_1111;
-    /// 80 samples/s (bits 6-4 `011`), channel 1.
-    pub const CTRL2_RATE: u8 = 0b0011_0000;
-    const CALS: u8 = 1 << 2;
-    const CAL_ERR: u8 = 1 << 3;
-    /// Readings this close to either rail are treated as saturated: an
-    /// overload or a wiring fault, never a mass.
-    pub const RAIL_MARGIN: i32 = 64;
-    /// Conversions thrown away after a start, while the filter settles.
-    pub const SETTLE: usize = 4;
-
-    /// The 24-bit two's-complement result.
-    #[must_use]
-    pub const fn decode(bytes: [u8; 3]) -> i32 {
-        let v = ((bytes[0] as i32) << 16) | ((bytes[1] as i32) << 8) | bytes[2] as i32;
-        (v << 8) >> 8
-    }
-
-    /// Whether a reading sits at a rail of the converter.
-    #[must_use]
-    pub const fn saturated(raw: i32) -> bool {
-        raw >= 0x7F_FFFF - RAIL_MARGIN || raw <= -0x80_0000 + RAIL_MARGIN
-    }
-
-    fn get(bus: &mut dyn I2cBus, register: u8) -> Result<u8, SensorError> {
-        let mut out = [0u8; 1];
-        bus.write_read(ADDRESS, &[register], &mut out)?;
-        Ok(out[0])
-    }
-
-    fn set(bus: &mut dyn I2cBus, register: u8, value: u8) -> Result<(), SensorError> {
-        bus.write(ADDRESS, &[register, value])
-    }
-
-    /// Resets, powers up, configures, runs the internal offset calibration
-    /// and starts conversions. `NotPresent` when the part never reports
-    /// power-up ready.
-    pub fn configure(bus: &mut dyn I2cBus) -> Result<(), SensorError> {
-        set(bus, PU_CTRL, RR)?;
-        set(bus, PU_CTRL, 0)?;
-        set(bus, PU_CTRL, PUD)?;
-        let mut ready = false;
-        for _ in 0..10 {
-            bus.delay_ms(1);
-            if get(bus, PU_CTRL)? & PUR != 0 {
-                ready = true;
-                break;
-            }
-        }
-        if !ready {
-            return Err(SensorError::NotPresent);
-        }
-        set(bus, CTRL1, CTRL1_VALUE)?;
-        set(bus, PU_CTRL, PUD | PUA | AVDDS)?;
-        // Chopper clock off and the PGA output capacitor on, as the vendor
-        // recommends for a load cell.
-        set(bus, ADC, 0x30)?;
-        set(bus, PGA_PWR, 0x80)?;
-        set(bus, CTRL2, CTRL2_RATE | CALS)?;
-        let mut calibrated = false;
-        for _ in 0..100 {
-            bus.delay_ms(5);
-            let ctrl2 = get(bus, CTRL2)?;
-            if ctrl2 & CALS == 0 {
-                if ctrl2 & CAL_ERR != 0 {
-                    return Err(SensorError::ReadFailed);
-                }
-                calibrated = true;
-                break;
-            }
-        }
-        if !calibrated {
-            return Err(SensorError::ReadFailed);
-        }
-        set(bus, PU_CTRL, PUD | PUA | AVDDS | CS)
-    }
-
-    /// One conversion, waiting at most about 50 ms for it.
-    pub fn read_one(bus: &mut dyn I2cBus) -> Result<i32, SensorError> {
-        for _ in 0..25 {
-            if get(bus, PU_CTRL)? & CR != 0 {
-                let mut out = [0u8; 3];
-                bus.write_read(ADDRESS, &[ADCO_B2], &mut out)?;
-                return Ok(decode(out));
-            }
-            bus.delay_ms(2);
-        }
-        Err(SensorError::ReadFailed)
-    }
-
-    /// Mean and spread of one short burst.
-    #[derive(Clone, Copy, Debug, PartialEq)]
-    pub struct Burst {
-        /// Mean of the conversions, counts.
-        pub mean: f64,
-        /// Largest minus smallest, counts.
-        pub spread: f64,
-        /// Whether any conversion was at a rail.
-        pub saturated: bool,
-    }
-
-    /// `settle` conversions discarded, then `n` averaged.
-    pub fn burst(bus: &mut dyn I2cBus, settle: usize, n: usize) -> Result<Burst, SensorError> {
-        for _ in 0..settle {
-            read_one(bus)?;
-        }
-        let mut values = Vec::with_capacity(n);
-        for _ in 0..n.max(1) {
-            values.push(read_one(bus)?);
-        }
-        Ok(summary(&values))
-    }
-
-    /// Summary of conversions already read.
-    #[must_use]
-    pub fn summary(values: &[i32]) -> Burst {
-        let n = values.len().max(1) as f64;
-        let mean = values.iter().map(|v| f64::from(*v)).sum::<f64>() / n;
-        let max = values.iter().copied().max().unwrap_or(0);
-        let min = values.iter().copied().min().unwrap_or(0);
-        Burst {
-            mean,
-            spread: f64::from(max - min),
-            saturated: values.iter().any(|v| saturated(*v)),
-        }
-    }
-
-    /// Digital and analog power off: below a microampere per the vendor.
-    /// The next reading powers up, configures and settles again.
-    pub fn power_down(bus: &mut dyn I2cBus) -> Result<(), SensorError> {
-        set(bus, PU_CTRL, 0)
-    }
-}
+/// Scale front ends (NAU7802 board, DFRobot KIT0176): [`crate::scale`].
+pub use crate::scale::{kit0176, nau7802};
 
 /// The scale on its NAU7802 and where it sits. Its role (reservoir, plant,
-/// calibration, dose, generic) and its bindings live in the Hub.
+/// calibration, dose, generic), its load cell and its bindings live in the
+/// Hub. Absent converter settings are the board library's defaults, so a
+/// configuration stored before they existed reads the same.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScaleConfig {
-    /// Measurement point, for example `scale`.
+    /// Measurement point of channel A, for example `scale`.
     pub point: String,
     /// Power the ADC down between readings.
     #[serde(default)]
     pub low_power: bool,
+    /// PGA gain, 1-128 in powers of two; absent: 128.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain: Option<u8>,
+    /// Samples/s, 10, 20, 40, 80 or 320; absent: 10.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<u16>,
+    /// Excitation, mV, 2400, 2700 or 3000; absent: 3000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ldo_mv: Option<u16>,
+    /// Point of a second load cell on channel B (board rev C), read after
+    /// channel A, never at the same time. Its component is `scale-1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel_b: Option<String>,
+}
+
+impl ScaleConfig {
+    /// Channel A only, the board library's settings.
+    #[must_use]
+    pub fn new(point: &str) -> Self {
+        Self {
+            point: point.into(),
+            low_power: false,
+            gain: None,
+            rate: None,
+            ldo_mv: None,
+            channel_b: None,
+        }
+    }
+
+    /// The converter settings in use.
+    #[must_use]
+    pub fn settings(&self) -> nau7802::Settings {
+        let d = nau7802::Settings::default();
+        nau7802::Settings {
+            gain: self.gain.unwrap_or(d.gain),
+            rate: self.rate.unwrap_or(d.rate),
+            ldo_mv: self.ldo_mv.unwrap_or(d.ldo_mv),
+        }
+    }
+}
+
+/// One DFRobot KIT0176 weight kit on the bus. Always powered: the kit has no
+/// documented power-down. Its component is `scale-<address>`, for example
+/// `scale-64`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kit0176Config {
+    /// 7-bit address, 0x64-0x67 (its A0/A1 setting).
+    pub address: u8,
+    /// Measurement point.
+    pub point: String,
 }
 
 /// One INA260 on the bus and the point it measures, for example `light-1`.
@@ -548,6 +446,10 @@ pub struct Peripherals {
     /// and never a reason to water.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<ScaleConfig>,
+    /// DFRobot KIT0176 weight kits, at most one per address 0x64-0x67.
+    /// Monitoring only, like the NAU7802.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kit0176: Vec<Kit0176Config>,
     /// A camera (PRD 200). Absent claims nothing.
     #[cfg(feature = "camera")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -600,10 +502,30 @@ impl Peripherals {
                 return Err("the rain gauge's 0x1d is already used");
             }
         }
-        if let Some(scale) = &self.scale
-            && MeasurementPoint::parse(&scale.point).is_err()
-        {
-            return Err("scale point must be a lowercase id, for example scale");
+        if let Some(scale) = &self.scale {
+            if MeasurementPoint::parse(&scale.point).is_err()
+                || scale
+                    .channel_b
+                    .as_ref()
+                    .is_some_and(|b| MeasurementPoint::parse(b).is_err())
+            {
+                return Err("scale point must be a lowercase id, for example scale");
+            }
+            if !scale.settings().valid() {
+                return Err(
+                    "scale gain 1-128 (power of two), rate 10/20/40/80/320, ldo 2400/2700/3000 mV",
+                );
+            }
+        }
+        let mut kits: Vec<u8> = Vec::new();
+        for k in &self.kit0176 {
+            if !kit0176::ADDRESSES.contains(&k.address) || kits.contains(&k.address) {
+                return Err("kit0176 needs distinct addresses in 0x64..=0x67");
+            }
+            if MeasurementPoint::parse(&k.point).is_err() {
+                return Err("kit0176 point must be a lowercase id, for example scale");
+            }
+            kits.push(k.address);
         }
         let mut channels: Vec<u8> = Vec::new();
         for l in &self.lights {
@@ -648,14 +570,45 @@ impl Peripherals {
         }
         if let Some(on) = remote.scale {
             next.scale = on.then(|| {
-                next.scale.clone().unwrap_or(ScaleConfig {
-                    point: "scale".into(),
-                    low_power: false,
-                })
+                next.scale
+                    .clone()
+                    .unwrap_or_else(|| ScaleConfig::new("scale"))
             });
         }
-        if let (Some(low), Some(scale)) = (remote.scale_low_power, next.scale.as_mut()) {
-            scale.low_power = low;
+        if let Some(scale) = next.scale.as_mut() {
+            if let Some(low) = remote.scale_low_power {
+                scale.low_power = low;
+            }
+            if let Some(b) = remote.scale_channel_b {
+                scale.channel_b =
+                    b.then(|| scale.channel_b.clone().unwrap_or_else(|| "scale-b".into()));
+            }
+            if remote.scale_gain.is_some() {
+                scale.gain = remote.scale_gain;
+            }
+            if remote.scale_rate.is_some() {
+                scale.rate = remote.scale_rate;
+            }
+            if remote.scale_ldo_mv.is_some() {
+                scale.ldo_mv = remote.scale_ldo_mv;
+            }
+        }
+        if let Some(addresses) = remote.kit0176 {
+            // A kept address keeps its point; a new one gets its own.
+            next.kit0176 = addresses
+                .iter()
+                .filter(|a| **a != 0)
+                .map(|a| {
+                    self.kit0176
+                        .iter()
+                        .find(|k| k.address == *a)
+                        .cloned()
+                        .unwrap_or_else(|| Kit0176Config {
+                            address: *a,
+                            point: format!("scale-{a:02x}"),
+                        })
+                })
+                .collect();
         }
         next.validate(soil_addresses, board_lights)?;
         Ok(next)
@@ -671,6 +624,7 @@ impl Peripherals {
             || self.oled.is_some()
             || self.rain.is_some()
             || self.scale.is_some()
+            || !self.kit0176.is_empty()
     }
 }
 
@@ -692,6 +646,9 @@ pub struct EnvSensors {
     config: Peripherals,
     slots: Vec<Slot>,
     rain: Option<crate::rain::RainGauge>,
+    /// The NAU7802's state, shared by its two channels: configured since the
+    /// last power-down or fault, and the channel last calibrated.
+    nau: Option<nau7802::Channel>,
 }
 
 impl EnvSensors {
@@ -792,12 +749,35 @@ impl EnvSensors {
                 &scale.point,
                 vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
             );
+            if let Some(b) = &scale.channel_b {
+                declare(
+                    "nau7802",
+                    "i2c",
+                    "scale-1".into(),
+                    b,
+                    vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
+                );
+            }
+        }
+        for k in &config.kit0176 {
+            declare(
+                "kit0176",
+                "i2c",
+                format!("scale-{:02x}", k.address),
+                &k.point,
+                vec![
+                    MeasurementKind::ScaleRaw,
+                    MeasurementKind::ScaleSpread,
+                    MeasurementKind::ScaleEvent,
+                ],
+            );
         }
         let rain = config.rain.map(crate::rain::RainGauge::new);
         Self {
             config,
             slots,
             rain,
+            nau: None,
         }
     }
 
@@ -936,21 +916,41 @@ impl EnvSensors {
                                 (MeasurementKind::PdCurrent, c.amps, quality),
                             ])
                         })
-                } else if sensor == "scale-0" {
-                    let configured = self.slots[index].configured;
-                    let low_power = self.config.scale.as_ref().is_some_and(|s| s.low_power);
+                } else if sensor == "scale-0" || sensor == "scale-1" {
+                    let channel = if sensor == "scale-1" {
+                        nau7802::Channel::B
+                    } else {
+                        nau7802::Channel::A
+                    };
+                    let scale = self.config.scale.clone();
+                    let last =
+                        self.slots.iter().rposition(|s| {
+                            s.capability.hardware.model.as_deref() == Some("nau7802")
+                        }) == Some(index);
+                    let nau = &mut self.nau;
                     i2c.as_deref_mut()
+                        .zip(scale)
                         .ok_or(SensorError::NotPresent)
-                        .and_then(|bus| {
-                            if !configured {
-                                nau7802::configure(bus)?;
+                        .and_then(|(bus, scale)| {
+                            let settings = scale.settings();
+                            let mut settle = 1;
+                            if *nau != Some(channel) {
+                                if nau.is_none() {
+                                    nau7802::configure(bus, &settings)?;
+                                }
+                                // A channel change needs its own internal
+                                // calibration and fresh conversions.
+                                *nau = None;
+                                nau7802::select(bus, &settings, channel)?;
+                                *nau = Some(channel);
+                                settle = nau7802::SETTLE;
                             }
-                            let settle = if configured { 1 } else { nau7802::SETTLE };
-                            let b = nau7802::burst(bus, settle, 8)?;
-                            if low_power {
+                            let b = nau7802::burst(bus, &settings, settle, nau7802::BURST)?;
+                            if scale.low_power && last {
                                 // Best effort: a failed power-down is retried
                                 // with the next reading's full start.
                                 let _ = nau7802::power_down(bus);
+                                *nau = None;
                             }
                             // At a rail: an overload or a broken wire, not a mass.
                             let quality = if b.saturated {
@@ -961,6 +961,36 @@ impl EnvSensors {
                             Ok(vec![
                                 (MeasurementKind::ScaleRaw, b.mean, quality),
                                 (MeasurementKind::ScaleSpread, b.spread, quality),
+                            ])
+                        })
+                        .inspect_err(|_| self.nau = None)
+                } else if let Some(address) = sensor
+                    .strip_prefix("scale-")
+                    .and_then(|a| u8::from_str_radix(a, 16).ok())
+                    .filter(|a| kit0176::ADDRESSES.contains(a))
+                {
+                    let configured = self.slots[index].configured;
+                    i2c.as_deref_mut()
+                        .ok_or(SensorError::NotPresent)
+                        .and_then(|bus| {
+                            if !configured {
+                                kit0176::start(bus, address)?;
+                            }
+                            let flag = kit0176::flag(bus, address)?;
+                            let b = kit0176::burst(bus, address, kit0176::BURST)?;
+                            let quality = if b.saturated {
+                                Quality::Suspect
+                            } else {
+                                Quality::Ok
+                            };
+                            Ok(vec![
+                                (MeasurementKind::ScaleRaw, b.mean, quality),
+                                (MeasurementKind::ScaleSpread, b.spread, quality),
+                                (
+                                    MeasurementKind::ScaleEvent,
+                                    f64::from(flag.code()),
+                                    Quality::Ok,
+                                ),
                             ])
                         })
                 } else if sensor == "rain-0" {
@@ -996,8 +1026,8 @@ impl EnvSensors {
                 };
             let slot = &mut self.slots[index];
             let capability = &mut slot.capability;
-            let powered_down =
-                sensor == "scale-0" && self.config.scale.as_ref().is_some_and(|s| s.low_power);
+            // The NAU7802's own state lives in `self.nau`.
+            let powered_down = sensor == "scale-0" || sensor == "scale-1";
             match readings {
                 Ok(values) => {
                     slot.configured = !powered_down;
@@ -1006,7 +1036,7 @@ impl EnvSensors {
                     capability.hardware.evidence = Some(
                         if matches!(
                             capability.hardware.model.as_deref(),
-                            Some("ina260" | "sen0575")
+                            Some("ina260" | "sen0575" | "nau7802")
                         ) {
                             Evidence::Detected
                         } else {
@@ -1329,30 +1359,49 @@ mod tests {
         }
     }
 
-    #[test]
-    fn nau7802_decodes_starts_and_reports_raw_counts_only() {
-        assert_eq!(nau7802::decode([0x00, 0x00, 0x01]), 1);
-        assert_eq!(nau7802::decode([0xFF, 0xFF, 0xFF]), -1);
-        assert_eq!(nau7802::decode([0x7F, 0xFF, 0xFF]), 8_388_607);
-        assert_eq!(nau7802::decode([0x80, 0x00, 0x00]), -8_388_608);
-        assert!(
-            nau7802::saturated(8_388_607)
-                && nau7802::saturated(-8_388_600)
-                && !nau7802::saturated(1_000_000)
-        );
-        let b = nau7802::summary(&[100, 104, 98]);
-        assert_eq!((b.mean, b.spread, b.saturated), (302.0 / 3.0, 6.0, false));
+    fn batch() -> TelemetryBatch {
+        TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: Vec::new(),
+        }
+    }
 
+    fn values(batch: &TelemetryBatch) -> Vec<(String, String, Option<MeasurementValue>, Quality)> {
+        batch
+            .samples
+            .iter()
+            .map(|s| {
+                (
+                    s.sensor_id
+                        .as_ref()
+                        .map(|i| i.as_str().to_owned())
+                        .unwrap_or_default(),
+                    s.kind.as_str().to_owned(),
+                    s.value,
+                    s.quality,
+                )
+            })
+            .collect()
+    }
+
+    fn nau_bus(raw: [u8; 3]) -> crate::fakes::FakeI2c {
         let mut bus = crate::fakes::FakeI2c::default();
-        // Power-up ready and a conversion ready, calibration done, one reading.
+        // Power-up ready and a conversion ready, calibration done, revision.
         bus.reply(nau7802::ADDRESS, 0x00, &[0b0010_1000]);
-        bus.reply(nau7802::ADDRESS, 0x02, &[nau7802::CTRL2_RATE]);
-        bus.reply(nau7802::ADDRESS, 0x12, &[0x01, 0x86, 0xA0]);
+        bus.reply(nau7802::ADDRESS, 0x02, &[0x00]);
+        bus.reply(nau7802::ADDRESS, 0x1F, &[0x0F]);
+        bus.reply(nau7802::ADDRESS, 0x12, &raw);
+        bus
+    }
+
+    #[test]
+    fn nau7802_reports_raw_counts_only_and_powers_down() {
+        let mut bus = nau_bus([0x01, 0x86, 0xA0]);
+        let mut sc = ScaleConfig::new("scale");
+        sc.low_power = true;
         let config = Peripherals {
-            scale: Some(ScaleConfig {
-                point: "scale".into(),
-                low_power: true,
-            }),
+            scale: Some(sc),
             ..Peripherals::default()
         };
         config.validate(&[], 2).unwrap();
@@ -1360,19 +1409,13 @@ mod tests {
         let caps = sensors.capabilities();
         assert_eq!(caps[0].sensor_id.as_str(), "scale-0");
         assert_eq!(caps[0].hardware.model.as_deref(), Some("nau7802"));
-        let mut batch = TelemetryBatch {
-            age_ms: None,
-            batch_id: uuid::Uuid::nil(),
-            samples: Vec::new(),
-        };
-        sensors.sample(0, Some(&mut bus), None, &mut batch);
-        let raw: Vec<_> = batch
-            .samples
-            .iter()
-            .map(|s| (s.kind.as_str().to_owned(), s.value, s.quality))
-            .collect();
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
         assert_eq!(
-            raw,
+            values(&b)
+                .into_iter()
+                .map(|(_, k, v, q)| (k, v, q))
+                .collect::<Vec<_>>(),
             [
                 (
                     "scale_raw".to_owned(),
@@ -1386,59 +1429,293 @@ mod tests {
                 ),
             ]
         );
-        // Reset first, the vendor configuration, calibration, then conversions.
         let writes: Vec<Vec<u8>> = bus.writes.iter().map(|(_, w)| w.clone()).collect();
-        assert_eq!(
-            &writes[..3],
-            &[vec![0x00, 0x01], vec![0x00, 0x00], vec![0x00, 0x02]]
+        assert_eq!(&writes[..2], &[vec![0x00, 0x01], vec![0x00, 0x02]]);
+        assert!(writes.contains(&vec![0x01, 0b0010_1111]));
+        assert!(writes.contains(&vec![0x1C, 0x00]), "PGA_CAP_EN stays off");
+        assert!(
+            writes.contains(&vec![0x02, 0x04]),
+            "internal calibration, channel 1, 10 SPS"
         );
-        assert!(writes.contains(&vec![0x01, nau7802::CTRL1_VALUE]));
-        assert!(writes.contains(&vec![0x02, nau7802::CTRL2_RATE | 0x04]));
-        // Low power: everything off after the burst.
+        // Low power: everything off after the burst, and a full start next time.
         assert_eq!(writes.last(), Some(&vec![0x00, 0x00]));
+        bus.writes.clear();
+        sensors.sample(0, Some(&mut bus), None, &mut batch());
+        assert_eq!(
+            bus.writes[0].1,
+            vec![0x00, 0x01],
+            "reset again after power-down"
+        );
         // No answer: a fault sample, never a guessed value.
         let mut dead = crate::fakes::FakeI2c::default();
         dead.dead.push(nau7802::ADDRESS);
-        let mut batch = TelemetryBatch {
-            age_ms: None,
-            batch_id: uuid::Uuid::nil(),
-            samples: Vec::new(),
-        };
-        sensors.sample(0, Some(&mut dead), None, &mut batch);
+        let mut b = batch();
+        sensors.sample(0, Some(&mut dead), None, &mut b);
         assert!(
-            batch
-                .samples
+            b.samples
                 .iter()
                 .all(|s| s.value.is_none() && s.quality == Quality::Fault)
         );
         // A reading at the rail is suspect: an overload, not a mass.
         bus.reply(nau7802::ADDRESS, 0x12, &[0x7F, 0xFF, 0xFF]);
-        let mut batch = TelemetryBatch {
-            age_ms: None,
-            batch_id: uuid::Uuid::nil(),
-            samples: Vec::new(),
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
+        assert_eq!(b.samples[0].quality, Quality::Suspect);
+    }
+
+    #[test]
+    fn nau7802_channel_b_is_its_own_component_read_after_channel_a() {
+        let mut bus = nau_bus([0xFF, 0xFE, 0x0C]);
+        let mut sc = ScaleConfig::new("scale");
+        sc.channel_b = Some("pot".into());
+        let config = Peripherals {
+            scale: Some(sc),
+            ..Peripherals::default()
         };
-        sensors.sample(0, Some(&mut bus), None, &mut batch);
-        assert_eq!(batch.samples[0].quality, Quality::Suspect);
-        // Remote switching keeps the point and sets low power.
+        config.validate(&[], 2).unwrap();
+        let mut sensors = EnvSensors::new(config);
+        let ids: Vec<String> = sensors
+            .capabilities()
+            .iter()
+            .map(|c| format!("{}@{}", c.sensor_id.as_str(), c.point.as_str()))
+            .collect();
+        assert_eq!(ids, ["scale-0@scale", "scale-1@pot"]);
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
+        let v = values(&b);
+        assert_eq!(v[0].0, "scale-0");
+        assert_eq!(v[2].0, "scale-1");
+        assert_eq!(
+            v[2].2,
+            Some(MeasurementValue::Scalar(-500.0)),
+            "negative counts kept"
+        );
+        let ctrl2: Vec<u8> = bus
+            .writes
+            .iter()
+            .filter(|(_, w)| w[0] == 0x02)
+            .map(|(_, w)| w[1])
+            .collect();
+        assert_eq!(
+            ctrl2,
+            [0x00, 0x04, 0x80, 0x84],
+            "each channel calibrated when selected"
+        );
+        // The next pass starts on channel A again: calibrated again, once each.
+        bus.writes.clear();
+        sensors.sample(0, Some(&mut bus), None, &mut batch());
+        let resets = bus
+            .writes
+            .iter()
+            .filter(|(_, w)| w == &vec![0x00, 0x01])
+            .count();
+        assert_eq!(resets, 0, "configured once while powered");
+        assert_eq!(bus.writes.iter().filter(|(_, w)| w[0] == 0x02).count(), 4);
+    }
+
+    #[test]
+    fn kit0176_kits_share_the_bus_with_a_nau7802() {
+        let mut bus = nau_bus([0x00, 0x00, 0x10]);
+        for (address, value) in [
+            (0x64, [0x12, 0x00, 0x01, 0x00]),
+            (0x67, [0x12, 0xFF, 0xFF, 0x00]),
+        ] {
+            bus.reply(address, 0x66, &value);
+            bus.reply(address, 0x69, &[if address == 0x67 { 1 } else { 0 }]);
+        }
+        let config = Peripherals {
+            scale: Some(ScaleConfig::new("scale")),
+            kit0176: vec![
+                Kit0176Config {
+                    address: 0x64,
+                    point: "tank".into(),
+                },
+                Kit0176Config {
+                    address: 0x67,
+                    point: "catch".into(),
+                },
+            ],
+            ..Peripherals::default()
+        };
+        config.validate(&[], 2).unwrap();
+        let mut sensors = EnvSensors::new(config);
+        let models: Vec<(String, Option<String>)> = sensors
+            .capabilities()
+            .iter()
+            .map(|c| (c.sensor_id.as_str().to_owned(), c.hardware.model.clone()))
+            .collect();
+        assert_eq!(
+            models,
+            [
+                ("scale-0".to_owned(), Some("nau7802".to_owned())),
+                ("scale-64".to_owned(), Some("kit0176".to_owned())),
+                ("scale-67".to_owned(), Some("kit0176".to_owned())),
+            ]
+        );
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
+        let v = values(&b);
+        let get = |id: &str, kind: &str| {
+            v.iter()
+                .find(|(i, k, _, _)| i == id && k == kind)
+                .map(|(_, _, v, q)| (*v, *q))
+                .unwrap()
+        };
+        assert_eq!(
+            get("scale-64", "scale_raw").0,
+            Some(MeasurementValue::Scalar(256.0))
+        );
+        assert_eq!(
+            get("scale-67", "scale_raw").0,
+            Some(MeasurementValue::Scalar(-256.0))
+        );
+        assert_eq!(
+            get("scale-67", "scale_event").0,
+            Some(MeasurementValue::Scalar(1.0))
+        );
+        assert_eq!(
+            get("scale-64", "scale_event").0,
+            Some(MeasurementValue::Scalar(0.0))
+        );
+        // Each kit got its init command once, and no button command.
+        let kit_writes: Vec<&(u8, Vec<u8>)> = bus
+            .writes
+            .iter()
+            .filter(|(a, _)| (0x64..=0x67).contains(a))
+            .collect();
+        assert_eq!(
+            kit_writes
+                .iter()
+                .filter(|(_, w)| w == &vec![0x70, 0x65])
+                .count(),
+            2
+        );
+        assert!(
+            kit_writes
+                .iter()
+                .all(|(_, w)| !(0x71..=0x74).contains(&w[0]))
+        );
+        // A kit that stops answering faults alone; it is started again.
+        bus.dead.push(0x67);
+        let mut b = batch();
+        sensors.sample(0, Some(&mut bus), None, &mut b);
+        assert!(
+            values(&b)
+                .iter()
+                .filter(|(i, ..)| i == "scale-67")
+                .all(|(.., q)| *q == Quality::Fault)
+        );
+        assert!(
+            values(&b)
+                .iter()
+                .filter(|(i, ..)| i == "scale-64")
+                .all(|(.., q)| *q == Quality::Ok)
+        );
+        bus.dead.clear();
+        bus.writes.clear();
+        sensors.sample(0, Some(&mut bus), None, &mut batch());
+        assert!(
+            bus.writes.contains(&(0x67, vec![0x70, 0x65])),
+            "restarted after the fault"
+        );
+    }
+
+    #[test]
+    fn scale_addresses_settings_and_remote_set_up_are_checked() {
+        let kit = |a: u8| Kit0176Config {
+            address: a,
+            point: "scale".into(),
+        };
+        for (config, why) in [
+            (
+                Peripherals {
+                    kit0176: vec![kit(0x64), kit(0x64)],
+                    ..Peripherals::default()
+                },
+                "same address twice",
+            ),
+            (
+                Peripherals {
+                    kit0176: vec![kit(0x2A)],
+                    ..Peripherals::default()
+                },
+                "not a kit address",
+            ),
+            (
+                Peripherals {
+                    scale: Some(ScaleConfig {
+                        gain: Some(3),
+                        ..ScaleConfig::new("scale")
+                    }),
+                    ..Peripherals::default()
+                },
+                "gain",
+            ),
+            (
+                Peripherals {
+                    scale: Some(ScaleConfig {
+                        ldo_mv: Some(4500),
+                        ..ScaleConfig::new("scale")
+                    }),
+                    ..Peripherals::default()
+                },
+                "excitation above DVDD",
+            ),
+        ] {
+            assert!(config.validate(&[], 2).is_err(), "{why}");
+        }
+        // Remote set-up from the Hub, as the M13-057 plan sends it.
         let remote = rhizo_mqtt_contract::payload::PeripheralConfig {
             scale: Some(true),
-            scale_low_power: Some(false),
+            scale_channel_b: Some(true),
+            scale_rate: Some(80),
+            kit0176: Some([0x65, 0, 0, 0]),
             ..Default::default()
         };
         let next = Peripherals::default().with_remote(&remote, &[], 2).unwrap();
+        let sc = next.scale.clone().unwrap();
         assert_eq!(
-            next.scale,
-            Some(ScaleConfig {
-                point: "scale".into(),
-                low_power: false
-            })
+            (
+                sc.channel_b.as_deref(),
+                sc.settings().rate,
+                sc.settings().gain
+            ),
+            (Some("scale-b"), 80, 128)
         );
-        let off = rhizo_mqtt_contract::payload::PeripheralConfig {
-            scale: Some(false),
+        assert_eq!(
+            next.kit0176,
+            vec![Kit0176Config {
+                address: 0x65,
+                point: "scale-65".into()
+            }]
+        );
+        assert!(next.needs_i2c());
+        // A conflicting remote block changes nothing.
+        let twice = rhizo_mqtt_contract::payload::PeripheralConfig {
+            kit0176: Some([0x65, 0x65, 0, 0]),
             ..Default::default()
         };
-        assert_eq!(next.with_remote(&off, &[], 2).unwrap().scale, None);
+        assert!(next.with_remote(&twice, &[], 2).is_err());
+        let off = rhizo_mqtt_contract::payload::PeripheralConfig {
+            scale: Some(false),
+            kit0176: Some([0; 4]),
+            ..Default::default()
+        };
+        let cleared = next.with_remote(&off, &[], 2).unwrap();
+        assert!(cleared.scale.is_none() && cleared.kit0176.is_empty());
+        // A configuration stored before the new fields reads as before.
+        let stored: Peripherals =
+            serde_json::from_str(r#"{"scale":{"point":"scale","low_power":true}}"#).unwrap();
+        let sc = stored.scale.clone().unwrap();
+        assert_eq!(
+            (sc.low_power, sc.settings(), sc.channel_b),
+            (true, nau7802::Settings::default(), None)
+        );
+        assert!(stored.kit0176.is_empty());
+        assert_eq!(
+            serde_json::to_string(&stored.scale).unwrap(),
+            r#"{"point":"scale","low_power":true}"#
+        );
     }
 
     #[test]

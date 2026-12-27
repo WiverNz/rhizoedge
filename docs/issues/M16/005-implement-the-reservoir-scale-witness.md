@@ -6,7 +6,9 @@ Software prototype 2026-12-26, not hardware verified: the NAU7802 scale with
 raw-count telemetry, Hub-side grams, tare and reservoir view, and the
 diagnostic dose check ([report](../../reports/M16-scales.md)). The
 `DeliveryWitness` trait on the Node and `reservoir_weight` samples are not
-implemented: the Hub reads `scale_raw` and converts.
+implemented: the Hub reads `scale_raw` and converts. 2026-12-27: Adafruit
+NAU7802 (4538) channels A and B and the DFRobot KIT0176 at 0x64-0x67 report
+the same raw kinds; the KIT0176 adds `scale_event` for its buttons.
 
 ## Context
 

@@ -11,6 +11,9 @@
 > diagnostic dose check and its alerts) exists as software, not verified on
 > hardware; see the [report](../reports/M16-scales.md). The execution state
 > machine, unexpected-flow detection and outcome-based budgets remain open.
+> **2026-12-27:** the Adafruit NAU7802 (4538, two channels on rev C) and the
+> DFRobot KIT0176 (0x64-0x67) are implemented, with the Adafruit 4540, 4541
+> and SparkFun TAL220B load cells in the catalog; simulator tested only.
 >
 > **Added 2026-09-01.** Governed by
 > [ADR-020](../adr/020-verified-watering-and-delivery-evidence.md) and bounded by

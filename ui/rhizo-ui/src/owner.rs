@@ -1942,6 +1942,30 @@ pub fn NodeConfigPage(
             let modbus = matches!(model.as_str(), "sen0601" | "sen0641");
             let switch = model == "dfr0457";
             let contact = model == "sen0368";
+            // A NAU7802 has channels 1 (A+/A-) and 2 (B+/B-, board rev C);
+            // its converter settings go with channel 1.
+            let nau = model == "nau7802";
+            let scale = nau || model == "kit0176";
+            let nau_a = nau && c["channel"].as_u64() != Some(2);
+            let sc = c["scale"].clone();
+            let scale_field = move |key: &'static str| move |e: leptos::ev::Event| {
+                let raw = event_target_value(&e);
+                edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| {
+                    let v = match key {
+                        "low_power" => match raw.as_str() { "on" => json!(true), "off" => json!(false), _ => Value::Null },
+                        _ => raw.parse::<u64>().map_or(Value::Null, |n| json!(n)),
+                    };
+                    if !list[i]["scale"].is_object() { list[i]["scale"] = json!({}); }
+                    if v.is_null() { if let Some(o) = list[i]["scale"].as_object_mut() { o.remove(key); } } else { list[i]["scale"][key] = v; }
+                    if list[i]["scale"].as_object().is_some_and(serde_json::Map::is_empty) { if let Some(o) = list[i].as_object_mut() { o.remove("scale"); } }
+                })));
+            };
+            let pick = move |key: &'static str, label: &'static str, values: &'static [u64], now: Option<u64>| view! {
+                <label>{t(label)}" "<select on:change=scale_field(key)>
+                    <option value="" selected=now.is_none()>{t("sc_default")}</option>
+                    {values.iter().map(|v| view! { <option value=v.to_string() selected=now == Some(*v)>{v.to_string()}</option> }).collect_view()}
+                </select></label>
+            };
             let role_now = c["role"].as_str().unwrap_or("").to_owned();
             let role_field = move |e: leptos::ev::Event| {
                 let raw = event_target_value(&e);
@@ -1966,7 +1990,7 @@ pub fn NodeConfigPage(
                     </td>
                     <td data-label=t("o_group_h")><small>{place.unwrap_or_else(|| "-".into())}</small></td>
                     {adv.then(|| view! {
-                        <td data-label=t("o_channel")>{switch.then(|| view! { <input type="number" min="1" max="4" size="2" value=c["channel"].as_u64().map(|a| a.to_string()).unwrap_or_default() on:change=channel_field/> })}</td>
+                        <td data-label=t("o_channel")>{(switch || nau).then(|| view! { <input type="number" min="1" max=if nau { "2" } else { "4" } size="2" value=c["channel"].as_u64().map(|a| a.to_string()).unwrap_or_default() on:change=channel_field/> })}</td>
                         <td data-label=t("o_role")>{(switch || contact).then(|| {
                             let choices: &[&str] = if switch { &["", "pump_switch"] } else { &["", "tank_high"] };
                             view! { <select on:change=role_field>{choices.iter().map(|r| view! { <option value=*r selected=*r == role_now>{if r.is_empty() { if switch { t("o_role_light").to_owned() } else { t("o_role_tank").to_owned() } } else { coded("o_role", r) }}</option> }).collect_view()}</select> }
@@ -1974,7 +1998,20 @@ pub fn NodeConfigPage(
                         <td data-label=t("o_address")><input type="text" size="5" placeholder=if modbus { "1" } else { "0x44" } value=c["address"].as_u64().map(|a| if modbus { a.to_string() } else { format!("0x{a:02x}") }).unwrap_or_default() on:change=field("address", "address")/></td>
                         <td data-label=t("o_pins")><input type="text" size="6" placeholder="4, 5" value=c["pins"].as_array().map(|p| p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")).unwrap_or_default() on:change=field("pins", "pins")/></td>
                         <td data-label=t("o_point")><input type="text" size="8" maxlength="32" value=text(&c["point"]) on:change=field("point", "text")/></td>
+                        <td data-label=t("sc_converter")>{nau_a.then(|| view! {
+                            <span class="controls">
+                                {pick("gain", "sc_gain", &[1, 2, 4, 8, 16, 32, 64, 128], sc["gain"].as_u64())}
+                                {pick("rate", "sc_rate", &[10, 20, 40, 80, 320], sc["rate"].as_u64())}
+                                {pick("ldo_mv", "sc_ldo", &[2400, 2700, 3000], sc["ldo_mv"].as_u64())}
+                                <label>{t("sc_low_power")}" "<select on:change=scale_field("low_power")>
+                                    <option value="" selected=sc["low_power"].is_null()>{t("sc_default")}</option>
+                                    <option value="on" selected=sc["low_power"] == true>{t("sc_on")}</option>
+                                    <option value="off" selected=sc["low_power"] == false>{t("sc_off")}</option>
+                                </select></label>
+                            </span>
+                        })}{(model == "kit0176").then(|| view! { <small class="muted">{t("sc_kit_note")}</small> })}</td>
                     })}
+                    {(scale && !adv).then(|| view! { <td><small class="muted">{t("sc_plan_note")}</small></td> })}
                     <td data-label=t("o_in_service")><input type="checkbox" checked=c["enabled"] != false aria-label=t("o_in_service")
                         on:change=move |e| { let on = event_target_checked(&e); edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| list[i]["enabled"] = json!(on)))); }/></td>
                     <td><button type="button" on:click=move |_| edit.with_value(|f| f(Box::new(move |list: &mut Vec<Value>| { list.remove(i); })))>{t("o_remove")}</button></td>
@@ -1985,7 +2022,7 @@ pub fn NodeConfigPage(
         view! {
             <table class="list config">
                 <thead><tr><th>{t("o_component_id")}</th><th>{t("h_model")}</th><th>{t("o_group_h")}</th>
-                    {adv.then(|| view! { <th>{t("o_channel")}</th><th>{t("o_role")}</th><th>{t("o_address")}</th><th>{t("o_pins")}</th><th>{t("o_point")}</th> })}
+                    {adv.then(|| view! { <th>{t("o_channel")}</th><th>{t("o_role")}</th><th>{t("o_address")}</th><th>{t("o_pins")}</th><th>{t("o_point")}</th><th>{t("sc_converter")}</th> })}
                     <th>{t("o_in_service")}</th><th></th></tr></thead>
                 <tbody>{body}</tbody>
             </table>

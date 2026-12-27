@@ -264,3 +264,175 @@ async fn weighed_pump_runs_and_dose_checks_send_nothing() {
     // Diagnostic only: the check sent no command, no retry, no extra dose.
     assert_eq!(a.transport.commands().len(), commands_before);
 }
+
+/// A DFRobot KIT0176 at 0x66 beside the NAU7802: the shared logic, its load
+/// cell, its buttons and a changed load cell on the NAU7802.
+#[tokio::test]
+async fn kit0176_buttons_load_cells_and_rated_load() {
+    const KIT: &str = "/api/v1/nodes/node-01/scales/scale-66";
+    let a = TestApi::start().await;
+    a.with_node().await;
+    let mut status: Value = serde_json::from_slice(include_bytes!(
+        "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+    ))
+    .unwrap();
+    status["message_id"] = json!(uuid::Uuid::now_v7().to_string());
+    status["sequence"] = json!(13);
+    let sensors = status["data"]["capabilities"]["sensors"]
+        .as_array_mut()
+        .unwrap();
+    sensors.push(json!({"sensor_id":"scale-0","point":"scale","kinds":["scale_raw","scale_spread"],"present":true,"healthy":true,"errors":0,"model":"nau7802","bus":"i2c","evidence":"detected"}));
+    sensors.push(json!({"sensor_id":"scale-66","point":"scale-66","kinds":["scale_raw","scale_spread","scale_event"],"present":true,"healthy":true,"errors":0,"model":"kit0176","bus":"i2c","evidence":"responding"}));
+    let envelope =
+        rhizo_mqtt_contract::Envelope::<rhizo_mqtt_contract::payload::NodeStatus>::from_json(
+            status.to_string().as_bytes(),
+        )
+        .unwrap();
+    rhizo_storage::repo::ingest::persist_status(&a.db, &envelope, base().timestamp_millis())
+        .await
+        .unwrap();
+    a.node_connected().await;
+    let pool = a.db.pool();
+    // The kit's own constants, unknown to the Hub.
+    let ar = &a;
+    let kit = |grams: f64, event: f64| async move {
+        let a = ar;
+        let at = a.clock.now().timestamp_millis();
+        let batch = uuid::Uuid::now_v7().to_string();
+        for (kind, value) in [
+            ("scale_raw", -84_300.0 + 2_236.0 * grams),
+            ("scale_spread", 300.0),
+            ("scale_event", event),
+        ] {
+            sqlx::query("INSERT INTO measurements(node_id,sensor_id,point,kind,value_num,unit,quality,received_at,batch_id,origin) VALUES('node-01','scale-66','scale-66',?,?,'count','ok',?,?,'live')")
+                .bind(kind).bind(value).bind(at).bind(&batch).execute(a.db.pool()).await.unwrap();
+        }
+        a.clock.advance(chrono::Duration::seconds(10));
+    };
+    let (code, v) = a.get(KIT).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["module"]["low_power"], false, "the kit cannot sleep");
+    let cells: Vec<&str> = v["load_cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(cells, ["kit0176-cell"]);
+    // A loose cell does not go on the kit, the kit's cell does.
+    let wrong =
+        json!({"role":"generic","density":1.0,"stability_g":2.0,"load_cell":"adafruit-4541"});
+    assert_eq!(a.json("PUT", KIT, wrong).await.0, 400);
+    let right = json!({"role":"generic","density":1.0,"stability_g":2.0,"load_cell":"kit0176-cell","platform_g":150.0});
+    assert_eq!(a.json("PUT", KIT, right).await.0, 200);
+    // The Hub's own calibration, as for the NAU7802; the reference plus the
+    // 150 g platform must stay within the 1 kg rating.
+    for _ in 0..4 {
+        kit(0.0, 0.0).await;
+    }
+    assert_eq!(
+        a.json("POST", &format!("{KIT}/zero"), json!({})).await.0,
+        200
+    );
+    for _ in 0..4 {
+        kit(500.0, 0.0).await;
+    }
+    let (code, body) = a
+        .json("POST", &format!("{KIT}/reference"), json!({"grams": 900.0}))
+        .await;
+    assert_eq!(
+        (code.as_u16(), body["error"]["code"].as_str()),
+        (400, Some("reference_above_rated")),
+        "{body}"
+    );
+    assert_eq!(
+        a.json("POST", &format!("{KIT}/reference"), json!({"grams": 500.0}))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        a.json("POST", &format!("{KIT}/accept"), json!({})).await.0,
+        200
+    );
+    let (_, v) = a.get(KIT).await;
+    assert_eq!(v["calibrated"], true, "{v}");
+    // An unresolved episode, detected or already active (warnings wait 60 s).
+    let open = |kind: &'static str| async move {
+        sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM alert_episodes WHERE kind=? AND component_id='scale-66' AND resolved IS NULL)")
+            .bind(kind).fetch_one(ar.db.pool()).await.unwrap()
+    };
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    assert!(!open("scale.check_calibration").await);
+    // CAL pressed on the module: recorded once, never applied; a check is due.
+    kit(500.0, 2.0).await;
+    kit(500.0, 0.0).await;
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    assert!(open("scale.check_calibration").await);
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM observer_events WHERE kind='scale.module_calibrated'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(n, 1, "one press, one event");
+    let (_, v) = a.get(KIT).await;
+    assert!(
+        (v["mass"]["gross_g"].as_f64().unwrap() - 500.0).abs() < 1.0,
+        "the Hub's calibration stays: {v}"
+    );
+    // A known mass passes: the check closes.
+    for _ in 0..4 {
+        kit(500.0, 0.0).await;
+    }
+    let (_, verified) = a
+        .json("POST", &format!("{KIT}/verify"), json!({"grams": 500.0}))
+        .await;
+    assert_eq!(verified["passed"], true, "{verified}");
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    assert!(!open("scale.check_calibration").await);
+    // 950 g plus the 150 g platform is above the 1 kg rating: overload.
+    for _ in 0..3 {
+        kit(950.0, 0.0).await;
+    }
+    crate::notify::pass(pool, a.clock.now().timestamp_millis(), true)
+        .await
+        .unwrap();
+    assert!(open("scale.overload").await);
+
+    // On the NAU7802: a load cell, then another one. The second is a new
+    // physical unit and has no calibration until it gets its own.
+    const NAU: &str = "/api/v1/nodes/node-01/scales/scale-0";
+    let cell = |c: &str| json!({"role":"generic","density":1.0,"stability_g":2.0,"load_cell":c});
+    assert_eq!(
+        a.json("PUT", NAU, cell("kit0176-cell")).await.0,
+        400,
+        "the kit's cell is not loose"
+    );
+    assert_eq!(a.json("PUT", NAU, cell("adafruit-4540")).await.0, 200);
+    let (_, v) = a.get(NAU).await;
+    let unit = v["unit"].as_i64().unwrap();
+    assert_eq!(v["rated_g"], 1000.0);
+    assert_eq!(a.json("PUT", NAU, cell("adafruit-4540")).await.0, 200);
+    assert_eq!(
+        a.get(NAU).await.1["unit"].as_i64(),
+        Some(unit),
+        "same cell, same unit"
+    );
+    assert_eq!(a.json("PUT", NAU, cell("sparkfun-tal220b")).await.0, 200);
+    let (_, v) = a.get(NAU).await;
+    assert_eq!(
+        (v["unit"].as_i64(), v["rated_g"].as_f64()),
+        (Some(unit + 1), Some(5000.0))
+    );
+    assert_eq!(v["calibrated"], false);
+}

@@ -127,6 +127,7 @@ pub mod recovery;
 pub mod remote;
 pub mod resources;
 pub mod sampling;
+pub mod scale;
 pub mod sensors;
 #[cfg(feature = "camera")]
 pub mod sha256;

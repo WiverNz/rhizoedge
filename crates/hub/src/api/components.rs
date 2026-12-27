@@ -41,9 +41,26 @@ const REMOTE: [&str; 4] = ["sht45", "veml7700", "sen0641", "sh1106"];
 /// And to a Node that also lists `config.hardware` (M13-057). The pump is
 /// not here: its range is a Node limit set over USB, and only its removal
 /// travels (SAFETY-007).
-const REMOTE_HARDWARE: [&str; 9] = [
+const REMOTE_HARDWARE: [&str; 10] = [
     "sen0601", "sen0454", "ls03", "sen0368", "dfr0457", "ina260", "husb238", "sen0575", "nau7802",
+    "kit0176",
 ];
+
+/// Converter settings of a NAU7802 scale, sent to its Node with the plan.
+/// Absent fields keep what the Node has. The scale's role, load cell and
+/// calibration are the Hub's own (`/scales`), never sent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScaleWanted {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low_power: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ldo_mv: Option<u16>,
+}
 
 /// One Component as the owner wants it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,6 +81,9 @@ pub struct Wanted {
     /// full-tank contact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// A NAU7802's converter settings; `channel` 2 is its channel B.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<ScaleWanted>,
     #[serde(default = "yes")]
     pub enabled: bool,
 }
@@ -180,6 +200,8 @@ pub(super) fn resource_check(
         .components
         .iter()
         .filter(|w| models::spec(key(keys, w)).is_some())
+        // A NAU7802's channel B is the same chip at the same address.
+        .filter(|w| !(key(keys, w) == "nau7802" && w.channel == Some(2)))
         .map(|w| models::Use {
             id: &w.id,
             model: key(keys, w),
@@ -310,8 +332,13 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
                 json!({"bus": bus}),
             ));
         }
-        *counts.entry(m.key.clone()).or_default() += 1;
-        if let Some(max) = limit(&m.key).filter(|_| table.is_none())
+        // A NAU7802's channel B is the same chip: no second instance, no
+        // second address.
+        let channel_b = m.key == "nau7802" && w.channel == Some(2);
+        if !channel_b {
+            *counts.entry(m.key.clone()).or_default() += 1;
+        }
+        if let Some(max) = limit(&m.key).filter(|_| table.is_none() && !channel_b)
             && counts.get(m.key.as_str()).copied().unwrap_or(0) == max + 1
         {
             issues.push(issue(
@@ -345,7 +372,7 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
         }
         keys.push((w.id.clone(), m.key.clone()));
         match m.bus.as_deref() {
-            Some("i2c") if table.is_none() => {
+            Some("i2c") if table.is_none() && !channel_b => {
                 if let Some((allowed, default)) = i2c_addresses(&m.key) {
                     let at = w.address.unwrap_or(u16::from(default));
                     if !u8::try_from(at).is_ok_and(|a| allowed.contains(&a)) {
@@ -524,13 +551,16 @@ fn observed_plan(node: &Value) -> Plan {
                 let id = c["id"].as_str().unwrap_or_default().to_owned();
                 let (model, channel, role) = observed_model(c, &id);
                 Wanted {
-                    address: soil_address(&model, &id).map(u16::from),
+                    address: soil_address(&model, &id)
+                        .or_else(|| kit_address(&model, &id))
+                        .map(u16::from),
                     id,
                     model,
                     pins: Vec::new(),
                     point: c["point"].as_str().map(str::to_owned),
                     channel,
                     role,
+                    scale: None,
                     enabled: c["in_service"] != false,
                 }
             })
@@ -543,7 +573,9 @@ fn observed_plan(node: &Value) -> Plan {
 /// beyond that).
 fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
     if let Some(model) = c["model"].as_str() {
-        return (model.to_owned(), None, None);
+        // `scale-1` is the NAU7802's channel B, as the firmware names it.
+        let channel = (model == "nau7802" && id == "scale-1").then_some(2);
+        return (model.to_owned(), channel, None);
     }
     let kinds = c["kinds"].as_array();
     let has = |k: &str| kinds.is_some_and(|l| l.iter().any(|v| v == k));
@@ -562,6 +594,14 @@ fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
 }
 
 /// The Modbus address of a SEN0601 the firmware names `soil-<address>`.
+/// The address of a KIT0176 from its id, `scale-64` for 0x64.
+fn kit_address(model: &str, id: &str) -> Option<u8> {
+    (model == "kit0176")
+        .then(|| u8::from_str_radix(id.strip_prefix("scale-")?, 16).ok())
+        .flatten()
+        .filter(|a| (0x64..=0x67).contains(a))
+}
+
 fn soil_address(model: &str, id: &str) -> Option<u8> {
     (model == "sen0601")
         .then(|| id.strip_prefix("soil-")?.parse::<u8>().ok())
@@ -662,7 +702,24 @@ fn provision(model: &str, w: Option<&Wanted>, add: bool) -> Vec<String> {
             if add { "fitted" } else { "none" }
         )],
         "husb238" => vec![format!("provision husb238 {on}")],
-        "nau7802" => vec![format!("provision scale {on}")],
+        "nau7802" if w.and_then(|w| w.channel) == Some(2) => vec![if add {
+            "provision scale on channel-b".into()
+        } else {
+            "provision scale on".into()
+        }],
+        "nau7802" => vec![format!(
+            "provision scale {on}{}",
+            if add && w.and_then(|w| w.scale.as_ref()).and_then(|s| s.low_power) == Some(true) {
+                " low-power"
+            } else {
+                ""
+            }
+        )],
+        "kit0176" if add => vec![format!(
+            "provision kit0176 <every kit address, with {}>",
+            addr("0x64")
+        )],
+        "kit0176" => vec!["provision kit0176 <the kit addresses that stay>|off".into()],
         "sen0575" => vec![if add {
             "provision rain on".into()
         } else {
@@ -711,6 +768,7 @@ async fn changes(
                         || b.point != w.point
                         || b.channel != w.channel
                         || b.role != w.role
+                        || b.scale != w.scale
                 }) {
                     ("change_settings", w)
                 } else if w.enabled != seen.enabled {
@@ -910,11 +968,28 @@ fn peripherals(
     if touched(&["sen0575"]) {
         out.rain = Some(find("sen0575").is_some());
     }
-    if touched(&["nau7802"]) {
-        // Only presence: the scale's role (reservoir, plant, calibration,
-        // dose, generic) and its calibration stay in the Hub. Low power is a
-        // USB provisioning choice the Node keeps.
-        out.scale = Some(find("nau7802").is_some());
+    if touched(&["nau7802", "kit0176"]) {
+        // Presence, the channel and the converter settings. The scale's role,
+        // load cell and calibration stay in the Hub.
+        let a = all("nau7802").find(|w| w.channel != Some(2));
+        let b = all("nau7802").find(|w| w.channel == Some(2));
+        out.scale = Some(a.is_some() || b.is_some());
+        out.scale_channel_b = Some(b.is_some());
+        if let Some(p) = a.or(b).and_then(|w| w.scale.as_ref()) {
+            out.scale_low_power = p.low_power;
+            out.scale_gain = p.gain;
+            out.scale_rate = p.rate;
+            out.scale_ldo_mv = p.ldo_mv;
+        }
+        let mut kits = [0u8; 4];
+        for (i, w) in all("kit0176").take(4).enumerate() {
+            kits[i] = w
+                .address
+                .and_then(|a| u8::try_from(a).ok())
+                .or_else(|| kit_address("kit0176", &w.id))
+                .ok_or_else(|| w.id.clone())?;
+        }
+        out.kit0176 = Some(kits);
     }
     if pending
         .iter()
@@ -1671,6 +1746,7 @@ mod tests {
             point: None,
             channel: None,
             role: None,
+            scale: None,
             enabled: true,
         }
     }
@@ -1747,6 +1823,88 @@ mod tests {
         assert_eq!(
             peripherals(&unknown, &[], &pending, true),
             Err("probe".into())
+        );
+    }
+
+    /// Both NAU7802 channels, two KIT0176 and the converter settings go in
+    /// one block; channel B takes no second I2C address; four kits fill
+    /// 0x64-0x67 and a fifth has no address left.
+    #[test]
+    fn scales_of_every_model_are_built_from_the_plan() {
+        let mut a = w("scale-0", "nau7802");
+        a.scale = Some(ScaleWanted {
+            low_power: Some(true),
+            gain: Some(64),
+            rate: Some(10),
+            ldo_mv: Some(2700),
+        });
+        let mut b = w("scale-1", "nau7802");
+        b.channel = Some(2);
+        let mut k1 = w("kit-1", "kit0176");
+        k1.address = Some(0x66);
+        let k2 = w("scale-64", "kit0176");
+        let plan = Plan {
+            components: vec![a, b, k1, k2],
+        };
+        let pending = vec![
+            json!({"kind": "add", "component_id": "scale-1", "model": "nau7802", "how": "node_config"}),
+            json!({"kind": "add", "component_id": "kit-1", "model": "kit0176", "how": "node_config"}),
+        ];
+        let p = peripherals(&plan, &[], &pending, true).unwrap();
+        assert_eq!(
+            (
+                p.scale,
+                p.scale_channel_b,
+                p.scale_low_power,
+                p.scale_gain,
+                p.scale_ldo_mv
+            ),
+            (Some(true), Some(true), Some(true), Some(64), Some(2700))
+        );
+        assert_eq!(p.kit0176, Some([0x66, 0x64, 0, 0]));
+        assert!(p.is_valid());
+        let table = rhizo_board_resources::boards::by_id("devkitm1").unwrap();
+        let c = resource_check(table, &plan, &[], true);
+        assert!(c.found.is_empty(), "{:?}", c.found);
+        let five = Plan {
+            components: (0..5).map(|i| w(&format!("kit-{i}"), "kit0176")).collect(),
+        };
+        assert!(!resource_check(table, &five, &[], true).found.is_empty());
+        // What a Node reports names its channel B and its kits' addresses.
+        let node = json!({"components": [
+            {"id": "scale-1", "model": "nau7802", "kinds": ["scale_raw"]},
+            {"id": "scale-67", "model": "kit0176", "kinds": ["scale_raw"]}
+        ]});
+        let seen = observed_plan(&node);
+        assert_eq!(seen.components[0].channel, Some(2));
+        assert_eq!(seen.components[1].address, Some(0x67));
+    }
+
+    /// Without a board table (the simulator) the plan check counts chips and
+    /// addresses itself: channel B is no second NAU7802, a second chip is.
+    #[tokio::test]
+    async fn a_nau7802_channel_b_is_no_second_chip() {
+        let a = crate::api::testsupport::TestApi::start().await;
+        let node = json!({"board": null, "components": []});
+        let mut b = w("scale-1", "nau7802");
+        b.channel = Some(2);
+        let ok = Plan {
+            components: vec![w("scale-0", "nau7802"), b, w("kit-1", "kit0176")],
+        };
+        let issues = check(&a.db, &ok, &node).await.unwrap();
+        assert!(
+            !issues.iter().any(|i| i["severity"] == "error"),
+            "{issues:?}"
+        );
+        let two = Plan {
+            components: vec![w("scale-0", "nau7802"), w("scale-2", "nau7802")],
+        };
+        let issues = check(&a.db, &two, &node).await.unwrap();
+        assert!(
+            issues
+                .iter()
+                .any(|i| i["code"] == "i2c_conflict" || i["code"] == "interface_limit"),
+            "{issues:?}"
         );
     }
 

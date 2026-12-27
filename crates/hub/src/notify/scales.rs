@@ -8,7 +8,7 @@ use crate::scale;
 const FRESH_MS: i64 = 15 * 60_000;
 
 pub(super) async fn pass(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()> {
-    let found: Vec<(String, String, bool)> = sqlx::query_as("SELECT n.node_id, json_extract(c.value,'$.sensor_id'), o.simulated FROM nodes n JOIN observer_nodes o USING(node_id), json_each(CASE WHEN json_valid(n.sensors_json) THEN n.sensors_json ELSE '[]' END) c WHERE json_extract(c.value,'$.model')='nau7802' AND json_extract(c.value,'$.sensor_id') IS NOT NULL")
+    let found: Vec<(String, String, bool)> = sqlx::query_as("SELECT n.node_id, json_extract(c.value,'$.sensor_id'), o.simulated FROM nodes n JOIN observer_nodes o USING(node_id), json_each(CASE WHEN json_valid(n.sensors_json) THEN n.sensors_json ELSE '[]' END) c WHERE json_extract(c.value,'$.model') IN ('nau7802','kit0176') AND json_extract(c.value,'$.sensor_id') IS NOT NULL")
         .fetch_all(pool)
         .await?;
     for (node, component, simulated) in found {
@@ -18,6 +18,7 @@ pub(super) async fn pass(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()
             simulated,
             ..Object::default()
         };
+        module_events(pool, s, &node, &component, &obj(), now).await?;
         let raws = scale::raws(pool, &node, &component, now - 6 * 3_600_000, 400).await?;
         let Some(last) = raws.last().filter(|r| now - r.at < FRESH_MS) else {
             // No fresh evidence: nothing opens and nothing closes.
@@ -36,17 +37,24 @@ pub(super) async fn pass(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()
         if last.fault() {
             continue;
         }
+        let cal = scale::calibration(pool, &node, &component).await?;
+        let (settings, tare, previous) = scale::settings(pool, &node, &component).await?;
+        // At a converter rail, or above the load cell's rating with the
+        // platform it carries: either way no mass is trusted from it.
+        let above = cal
+            .as_ref()
+            .zip(last.raw)
+            .is_some_and(|(c, r)| settings.above_rated(c.grams(r)));
         observe(
             pool,
             s,
             Rule::ScaleOverload,
             obj(),
-            last.saturated(),
+            last.saturated() || above,
             false,
             now,
         )
         .await?;
-        let cal = scale::calibration(pool, &node, &component).await?;
         // A scale that answers without a calibration for this physical unit
         // (new, or its load cell or ADC replaced) needs one before any gram.
         observe(
@@ -64,7 +72,6 @@ pub(super) async fn pass(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()
         .await?;
         let Some(cal) = cal else { continue };
         let unit = scale::unit(pool, &node, &component).await?;
-        let (settings, tare, previous) = scale::settings(pool, &node, &component).await?;
         let ms = scale::masses(
             &raws,
             &cal,
@@ -119,6 +126,67 @@ pub(super) async fn pass(pool: &SqlitePool, s: &Settings, now: i64) -> Result<()
         .await?;
     }
     Ok(())
+}
+
+/// A measuring module's own buttons (DFRobot KIT0176, `scale_event`): each
+/// press is recorded once, and a check of the Hub's calibration is asked for
+/// until a known mass passes (`/verify`) or a new calibration is accepted.
+/// The module's own tare and factor are never applied.
+async fn module_events(
+    pool: &SqlitePool,
+    s: &Settings,
+    node: &str,
+    component: &str,
+    obj: &Object,
+    now: i64,
+) -> Result<()> {
+    let presses: Vec<(f64, i64)> = sqlx::query_as("SELECT value_num, received_at FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND value_num>0 AND origin='live' AND received_at>=? ORDER BY received_at")
+        .bind(node).bind(component).bind(now - 24 * 3_600_000).fetch_all(pool).await?;
+    for (code, at) in &presses {
+        let kind = if (*code - 1.0).abs() < 0.5 {
+            "scale.module_tare"
+        } else {
+            "scale.module_calibrated"
+        };
+        record(
+            pool,
+            Fact::Component {
+                kind,
+                node,
+                component,
+                severity: "warning",
+                correlation: None,
+                data: json!({"code": code, "applied": false}),
+                key: format!("module:{node}:{component}:{at}"),
+            },
+            *at,
+        )
+        .await?;
+    }
+    let last_press: Option<i64> = sqlx::query_scalar("SELECT max(received_at) FROM measurements WHERE node_id=? AND sensor_id=? AND kind='scale_event' AND value_num>0")
+        .bind(node).bind(component).fetch_one(pool).await?;
+    let Some(pressed) = last_press else {
+        return Ok(());
+    };
+    let checked: Option<i64> = sqlx::query_scalar("SELECT max(occurred_at) FROM observer_events WHERE node_id=? AND component_id=? AND ((kind='scale.verified' AND json_extract(data,'$.passed')=1) OR kind='scale.calibrated')")
+        .bind(node).bind(component).fetch_one(pool).await?;
+    // A check at the same instant as the press proves nothing after it.
+    let open = checked.is_none_or(|c| c <= pressed);
+    observe(
+        pool,
+        s,
+        Rule::ScaleCheck,
+        Object {
+            node: obj.node.clone(),
+            component: obj.component.clone(),
+            simulated: obj.simulated,
+            ..Object::default()
+        },
+        open,
+        false,
+        now,
+    )
+    .await
 }
 
 /// Checks every completed dose of this Node the scale has seen settle.

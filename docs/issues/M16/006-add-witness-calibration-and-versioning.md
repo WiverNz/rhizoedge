@@ -5,7 +5,10 @@
 Software prototype 2026-12-26: two-point calibration (zero, known reference)
 with preview, acceptance and re-verification, bound to the component's
 physical unit (M13-057), tare separate; simulator tested only
-([report](../../reports/M16-scales.md)).
+([report](../../reports/M16-scales.md)). 2026-12-27: the load cell is part of
+the unit (a changed cell starts a new unit), a reference above the rated load
+with the platform is refused, and a KIT0176's own calibration is never
+applied.
 
 ## Context
 

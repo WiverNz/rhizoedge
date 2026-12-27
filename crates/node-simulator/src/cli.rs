@@ -56,13 +56,18 @@ pub enum SensorGroup {
     Soil2,
     /// SEN0575 tipping-bucket rain gauge.
     Rain,
-    /// NAU7802 load-cell scale.
+    /// NAU7802 load-cell scale, channel A (`scale-0`).
     Scale,
+    /// A second load cell on the NAU7802's channel B (`scale-1`).
+    ScaleB,
+    /// DFRobot KIT0176 weight kits (`scale-64` .. `scale-67`; 0x64 from
+    /// `--sensors`, the addresses from `node.config`).
+    Kit0176,
 }
 
 impl SensorGroup {
     /// Every group, in declaration order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::Soil,
         Self::Weight,
         Self::Tank,
@@ -77,6 +82,8 @@ impl SensorGroup {
         Self::Soil2,
         Self::Rain,
         Self::Scale,
+        Self::ScaleB,
+        Self::Kit0176,
     ];
 
     /// The lowercase name accepted by `--sensors`.
@@ -97,6 +104,8 @@ impl SensorGroup {
             Self::Soil2 => "soil2",
             Self::Rain => "rain",
             Self::Scale => "scale",
+            Self::ScaleB => "scale-b",
+            Self::Kit0176 => "kit0176",
         }
     }
 }

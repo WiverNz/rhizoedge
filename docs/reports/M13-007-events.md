@@ -310,6 +310,7 @@ running.
 | Storage, simulator, mqtt-contract, wiring, node-app, board-resources, dashboard host | all passed | dashboard 64 |
 | Cloud API | 9, now in one ordinary run | PostgreSQL tests are serialised by a lock; `CloudMetrics` is a process-wide instance, registered once |
 | End to end | `windows_notifications.py`, `windows_scales.py` | isolated broker, Hub, simulator, Chrome |
+| Flaky `windows_notifications.py`, 2026-12-27 | cause found and fixed | an unprocessed Bench Wiring record raises `observer.unprocessed` with component `bench:<kind>`; its lifecycle facts have source `hub`, and the Cloud export trigger excluded only source `bench`, so the problem was queued for the Cloud whenever an observer pass ran before the test looked. The trigger now also keeps `bench:` components local. `bench_entries_parking_time_quality_and_cursor` fails with the old trigger (one queued row) and passes with the new one; the end-to-end assertion is the original, unweakened |
 | Broker ACL | 23 checks on a throwaway broker | includes 11 for the `homeassistant` account |
 | Scenario `clock_unsynced` | 10 of 10 | was 4 of 5: at `--time-scale 3600` the hold lasts milliseconds of real time and the poll could miss it; the scenario now asserts the recorded hold and waits for a new telemetry batch |
 

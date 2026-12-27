@@ -60,6 +60,11 @@ pub enum MeasurementKind {
     /** Spread (max - min) of the same burst, counts: how still the reading
     was. The Hub judges stability in grams after calibration. */
     ScaleSpread,
+    /** What a scale module did on its own since the last reading: 0 nothing,
+    1 its tare (RST) button, 2 its own calibration (CAL) finished. Only a
+    module with buttons reports it (DFRobot KIT0176); the Hub never applies
+    the module's tare or calibration, it records them and asks for a check. */
+    ScaleEvent,
     Unknown(String),
 }
 impl Serialize for MeasurementKind {
@@ -97,6 +102,7 @@ impl MeasurementKind {
             Self::PdCurrent => "pd_current",
             Self::ScaleRaw => "scale_raw",
             Self::ScaleSpread => "scale_spread",
+            Self::ScaleEvent => "scale_event",
             Self::Unknown(v) => v,
         }
     }
@@ -145,6 +151,7 @@ impl MeasurementKind {
             Self::PdCurrent => Some(KindSpec::scalar(Unit::Ampere, 0.0, 5.0)),
             Self::ScaleRaw => Some(KindSpec::scalar(Unit::Count, -8_388_608.0, 8_388_607.0)),
             Self::ScaleSpread => Some(KindSpec::scalar(Unit::Count, 0.0, 16_777_215.0)),
+            Self::ScaleEvent => Some(KindSpec::scalar(Unit::Count, 0.0, 255.0)),
             Self::Unknown(_) => None,
         }
     }
@@ -235,6 +242,7 @@ impl<'de> Deserialize<'de> for MeasurementKind {
             "pd_current" => Self::PdCurrent,
             "scale_raw" => Self::ScaleRaw,
             "scale_spread" => Self::ScaleSpread,
+            "scale_event" => Self::ScaleEvent,
             _ => Self::Unknown(s),
         })
     }

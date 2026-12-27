@@ -247,6 +247,12 @@ pub struct SetStateRequest {
     pub scale_empty_catch: Option<bool>,
     /// Drift of the scale's zero, counts per hour.
     pub scale_drift_per_hour: Option<f64>,
+    /// Which scale component the `scale_*` fields act on: `scale-0`
+    /// (default), `scale-1` or a KIT0176 `scale-64`..`scale-67`.
+    pub scale_id: Option<String>,
+    /// Press a KIT0176 button: `tare` (RST) or `calibrate` (CAL finished).
+    /// The raw counts do not change; the next reading reports the event.
+    pub scale_button: Option<String>,
     /// Set the simulated state of charge, for a test that needs a low battery
     /// now rather than in a fortnight. Telemetry only: it changes no decision
     /// anywhere (ADR-018 section 7).
@@ -326,11 +332,28 @@ async fn set_state(
     }
     if let Some(percent) = request.tank_percent {
         node.environment_mut().tank.set_percent(percent);
-        node.environment_mut().scale.disturb();
+        for s in node.environment_mut().scales_mut() {
+            s.disturb();
+        }
+    }
+    let scale_id = request.scale_id.clone().unwrap_or_else(|| "scale-0".into());
+    if !(scale_id == "scale-0"
+        || scale_id == "scale-1"
+        || ["scale-64", "scale-65", "scale-66", "scale-67"].contains(&scale_id.as_str()))
+    {
+        return ControlError::bad_request("scale_id is scale-0, scale-1 or scale-64..scale-67");
+    }
+    if let Some(button) = request.scale_button.as_deref() {
+        let code = match button {
+            "tare" => 1,
+            "calibrate" => 2,
+            _ => return ControlError::bad_request("scale_button is tare or calibrate"),
+        };
+        node.environment_mut().scale_mut(&scale_id).button = code;
     }
     if let Some(name) = request.scale_role.as_deref() {
         match crate::model::scale::ScaleRole::parse(name) {
-            Some(role) => node.environment_mut().scale.role = role,
+            Some(role) => node.environment_mut().scale_mut(&scale_id).role = role,
             None => {
                 return ControlError::bad_request(
                     "scale_role is reservoir, plant, catch or generic",
@@ -339,13 +362,13 @@ async fn set_state(
         }
     }
     if let Some(grams) = request.scale_add_g {
-        node.environment_mut().scale.add_g(grams);
+        node.environment_mut().scale_mut(&scale_id).add_g(grams);
     }
     if request.scale_empty_catch == Some(true) {
-        node.environment_mut().scale.empty_catch();
+        node.environment_mut().scale_mut(&scale_id).empty_catch();
     }
     if let Some(rate) = request.scale_drift_per_hour {
-        node.environment_mut().scale.drift_per_hour = rate;
+        node.environment_mut().scale_mut(&scale_id).drift_per_hour = rate;
     }
     if let Some(leak) = leak {
         node.environment_mut().tank.set_leak(leak);

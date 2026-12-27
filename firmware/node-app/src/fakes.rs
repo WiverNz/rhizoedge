@@ -433,6 +433,9 @@ pub struct FakeI2c {
     pub writes: Vec<(u8, Vec<u8>)>,
     /// Addresses that do not acknowledge.
     pub dead: Vec<u8>,
+    /// The register each address was last pointed at by a `write`, for a
+    /// device read with a stop between register and data (DFRobot KIT0176).
+    pub pointed: alloc::collections::BTreeMap<u8, u8>,
 }
 
 impl FakeI2c {
@@ -448,6 +451,9 @@ impl crate::ports::I2cBus for FakeI2c {
             return Err(SensorError::ReadFailed);
         }
         self.writes.push((address, bytes.to_vec()));
+        if let Some(register) = bytes.first() {
+            self.pointed.insert(address, *register);
+        }
         Ok(())
     }
     fn write_read(&mut self, address: u8, bytes: &[u8], out: &mut [u8]) -> Result<(), SensorError> {
@@ -464,8 +470,20 @@ impl crate::ports::I2cBus for FakeI2c {
         out.copy_from_slice(&data[..out.len()]);
         Ok(())
     }
-    fn read(&mut self, _address: u8, _out: &mut [u8]) -> Result<(), SensorError> {
-        Err(SensorError::ReadFailed)
+    fn read(&mut self, address: u8, out: &mut [u8]) -> Result<(), SensorError> {
+        if self.dead.contains(&address) {
+            return Err(SensorError::ReadFailed);
+        }
+        let register = self.pointed.get(&address).ok_or(SensorError::ReadFailed)?;
+        let data = self
+            .registers
+            .get(&(address, *register))
+            .ok_or(SensorError::ReadFailed)?;
+        if data.len() < out.len() {
+            return Err(SensorError::ReadFailed);
+        }
+        out.copy_from_slice(&data[..out.len()]);
+        Ok(())
     }
     fn delay_ms(&mut self, _ms: u32) {}
 }

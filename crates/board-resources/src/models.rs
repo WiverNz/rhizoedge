@@ -128,8 +128,10 @@ pub const MODELS: &[ModelSpec] = &[
         Some(1),
         true,
     ),
-    // One per Node: the NAU7802 has one fixed address. More scales need an
-    // I2C multiplexer, which no board here has yet.
+    // One per bus: the NAU7802 has one fixed address. A second load cell
+    // goes on its channel B (Adafruit rev C), not on a second chip; more
+    // chips need an I2C multiplexer, which a later model can add as a use
+    // with its own channel without changing this entry.
     m(
         "nau7802",
         Need::I2c {
@@ -137,6 +139,16 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x2A,
         },
         Some(1),
+        true,
+    ),
+    // DFRobot KIT0176: A0/A1 select 0x64-0x67, so four kits per bus.
+    m(
+        "kit0176",
+        Need::I2c {
+            allowed: &[0x64, 0x65, 0x66, 0x67],
+            default: 0x64,
+        },
+        Some(4),
         true,
     ),
     m(
@@ -580,6 +592,58 @@ mod tests {
             c.found[0],
             Found::AddressRange { address: 0x50, .. }
         ));
+    }
+
+    #[test]
+    fn scales_share_the_bus_by_address() {
+        // Four kits and a NAU7802 fit; a fifth kit has no address left.
+        let mut plan: Vec<Use<'_>> = ["k1", "k2", "k3", "k4"]
+            .iter()
+            .map(|id| u(id, "kit0176"))
+            .collect();
+        plan.push(u("n", "nau7802"));
+        let c = check(&boards::devkitm1::RESOURCES, &plan, true);
+        assert!(c.found.is_empty(), "{:?}", c.found);
+        let mut addresses: Vec<u8> = c.placements.iter().filter_map(|p| p.address).collect();
+        addresses.sort_unstable();
+        assert_eq!(addresses, [0x2A, 0x64, 0x65, 0x66, 0x67]);
+        plan.push(u("k5", "kit0176"));
+        assert!(
+            !check(&boards::devkitm1::RESOURCES, &plan, true)
+                .found
+                .is_empty()
+        );
+        // Two kits asked for the same address conflict; a second NAU7802 too.
+        let same = [
+            Use {
+                address: Some(0x65),
+                ..u("a", "kit0176")
+            },
+            Use {
+                address: Some(0x65),
+                ..u("b", "kit0176")
+            },
+        ];
+        assert!(
+            !check(&boards::devkitm1::RESOURCES, &same, false)
+                .found
+                .is_empty()
+        );
+        let two = [u("a", "nau7802"), u("b", "nau7802")];
+        assert!(
+            !check(&boards::devkitm1::RESOURCES, &two, true)
+                .found
+                .is_empty()
+        );
+        let off = [Use {
+            address: Some(0x68),
+            ..u("a", "kit0176")
+        }];
+        assert!(
+            !check(&boards::devkitm1::RESOURCES, &off, false)
+                .found
+                .is_empty()
+        );
     }
 
     #[test]

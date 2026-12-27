@@ -583,6 +583,8 @@ impl Node {
             (SensorGroup::TankHigh, p.tank_high),
             (SensorGroup::Rain, p.rain),
             (SensorGroup::Scale, p.scale),
+            // Channel B goes with the chip: off when the scale is switched off.
+            (SensorGroup::ScaleB, scale_b(p)),
             // One simulated probe per address, the first two.
             (SensorGroup::Soil, soil.map(|n| n > 0)),
             (SensorGroup::Soil2, soil.map(|n| n > 1)),
@@ -597,6 +599,11 @@ impl Node {
             && self.capabilities.set_lights(mask)
         {
             tracing::info!(mask, "light channels switched by configuration");
+        }
+        if let Some(kits) = p.kit0176
+            && self.capabilities.set_kit0176(kits)
+        {
+            tracing::info!(?kits, "KIT0176 weight kits switched by configuration");
         }
         if let Some(address) = p.par.filter(|a| *a != 0) {
             self.capabilities.set_par_address(address);
@@ -1173,7 +1180,9 @@ impl Node {
                 overload: self.faults.is_enabled("scale-overload"),
                 unstable: self.faults.is_enabled("scale-unstable"),
             };
-            self.environment_mut().scale.faults = faults;
+            for s in self.environment_mut().scales_mut() {
+                s.faults = faults;
+            }
         }
         let wall = self.wall_now().map(|w| w.0);
         let light_faults = crate::model::light::LightFaults {
@@ -1193,7 +1202,7 @@ impl Node {
             |spec, _| {
                 if (unplugged && spec.group == SensorGroup::Soil)
                     || (rain_unplugged && spec.group == SensorGroup::Rain)
-                    || (scale_unplugged && spec.group == SensorGroup::Scale)
+                    || (scale_unplugged && is_scale(spec.group))
                 {
                     SensorHealth::Faulted
                 } else {
@@ -1812,7 +1821,30 @@ impl Node {
             add("rain", "sen0575", None, None, None);
         }
         if on(p.scale, SensorGroup::Scale) {
+            // Channel B is the same chip at the same address: one use.
             add("scale", "nau7802", None, None, None);
+        }
+        let kits_now: Vec<u8> = self
+            .capabilities
+            .sensors()
+            .iter()
+            .filter(|s| s.group == SensorGroup::Kit0176)
+            .filter_map(|s| {
+                u8::from_str_radix(s.sensor_id.as_str().strip_prefix("scale-")?, 16).ok()
+            })
+            .collect();
+        let kits = p
+            .kit0176
+            .map_or(kits_now, |k| k.into_iter().filter(|a| *a != 0).collect());
+        for address in kits {
+            let id = match address {
+                0x64 => "scale-64",
+                0x65 => "scale-65",
+                0x66 => "scale-66",
+                0x67 => "scale-67",
+                _ => "scale-kit",
+            };
+            add(id, "kit0176", Some(address), None, None);
         }
         if on(p.sht45, SensorGroup::Air) {
             add("air", "sht45", None, None, None);
@@ -1866,6 +1898,7 @@ impl Node {
             (SensorGroup::TankHigh, p.tank_high),
             (SensorGroup::Rain, p.rain),
             (SensorGroup::Scale, p.scale),
+            (SensorGroup::ScaleB, scale_b(p)),
             (SensorGroup::Soil, soil.map(|n| n > 0)),
             (SensorGroup::Soil2, soil.map(|n| n > 1)),
         ] {
@@ -1875,6 +1908,9 @@ impl Node {
         }
         if let Some(mask) = p.lights {
             after.set_lights(mask);
+        }
+        if let Some(kits) = p.kit0176 {
+            after.set_kit0176(kits);
         }
         if let Some(on) = p.pump_switch {
             after.set_pump_switch(on);
@@ -2341,7 +2377,7 @@ impl Node {
         let gone = move |spec: &crate::capabilities::SensorSpec| {
             (unplugged && spec.group == SensorGroup::Soil)
                 || (rain_unplugged && spec.group == SensorGroup::Rain)
-                || (scale_unplugged && spec.group == SensorGroup::Scale)
+                || (scale_unplugged && is_scale(spec.group))
         };
         let mut capabilities = self
             .capabilities
@@ -2711,6 +2747,21 @@ impl Node {
     }
 }
 
+/// Whether a sensor group is a scale component.
+const fn is_scale(group: SensorGroup) -> bool {
+    matches!(
+        group,
+        SensorGroup::Scale | SensorGroup::ScaleB | SensorGroup::Kit0176
+    )
+}
+
+/// What a configuration does to the NAU7802's channel B.
+const fn scale_b(p: rhizo_mqtt_contract::payload::PeripheralConfig) -> Option<bool> {
+    match (p.scale, p.scale_channel_b) {
+        (Some(false), _) => Some(false),
+        (_, b) => b,
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3030,6 +3081,73 @@ mod tests {
             kinds.contains(&"scale_raw".to_owned()) && kinds.contains(&"soil_moisture".to_owned()),
             "{kinds:?}"
         );
+    }
+
+    #[test]
+    fn every_scale_model_is_configured_remotely_and_reports_its_own_counts() {
+        let mut node = connected(&["--sensors", "soil", "--telemetry-interval", "10"]);
+        let mut config: serde_json::Value =
+            serde_json::from_slice(&config_payload("node-01", 9, 60)).unwrap();
+        config["data"]["peripherals"] = serde_json::json!({
+            "scale": true, "scale_channel_b": true, "kit0176": [0x64, 0x66, 0, 0]
+        });
+        node.on_message(&config_topic(), config.to_string().as_bytes());
+        let ids: Vec<(String, Option<String>)> = node
+            .capabilities()
+            .sensors()
+            .iter()
+            .filter(|s| s.sensor_id.as_str().starts_with("scale-"))
+            .map(|s| (s.sensor_id.as_str().to_owned(), None))
+            .collect();
+        assert_eq!(
+            ids.iter().map(|(i, _)| i.as_str()).collect::<Vec<_>>(),
+            ["scale-0", "scale-1", "scale-64", "scale-66"]
+        );
+        node.environment_mut().scale_mut("scale-66").button = 2;
+        let mut seen: std::collections::BTreeMap<(String, String), f64> = Default::default();
+        // The configuration reports every 60 s.
+        for _ in 0..13 {
+            for p in node.tick(10_000) {
+                if p.topic.as_string().ends_with("/telemetry") {
+                    let v: serde_json::Value = serde_json::from_str(&p.payload).unwrap();
+                    for s in v["data"]["samples"].as_array().unwrap() {
+                        if let (Some(id), Some(x)) = (s["sensor_id"].as_str(), s["value"].as_f64())
+                        {
+                            let key = (id.to_owned(), s["kind"].as_str().unwrap().to_owned());
+                            let e = seen.entry(key).or_insert(0.0);
+                            *e = e.max(x);
+                        }
+                    }
+                }
+            }
+        }
+        let raw = |id: &str| seen[&(id.to_owned(), "scale_raw".to_owned())];
+        assert!(raw("scale-0") != raw("scale-1") && raw("scale-1") != raw("scale-64"));
+        assert_eq!(
+            seen[&("scale-66".to_owned(), "scale_event".to_owned())],
+            2.0,
+            "CAL reported once"
+        );
+        assert_eq!(
+            seen[&("scale-64".to_owned(), "scale_event".to_owned())],
+            0.0
+        );
+        assert!(
+            !seen.contains_key(&("scale-0".to_owned(), "scale_event".to_owned())),
+            "no buttons on a NAU7802"
+        );
+        // Switching the scale off takes channel B with it; kits stay.
+        config["data"]["config_version"] = 10.into();
+        config["data"]["peripherals"] = serde_json::json!({"scale": false});
+        node.on_message(&config_topic(), config.to_string().as_bytes());
+        let left: Vec<String> = node
+            .capabilities()
+            .sensors()
+            .iter()
+            .filter(|s| s.sensor_id.as_str().starts_with("scale-"))
+            .map(|s| s.sensor_id.as_str().to_owned())
+            .collect();
+        assert_eq!(left, ["scale-64", "scale-66"]);
     }
 
     #[test]

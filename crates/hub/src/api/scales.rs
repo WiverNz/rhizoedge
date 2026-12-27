@@ -37,7 +37,7 @@ async fn model(
         .cloned();
     Ok(found.and_then(|c| {
         let m = c["model"].as_str()?.to_owned();
-        (m == "nau7802").then_some((m, n["simulated"] == true))
+        scale::is_scale_model(&m).then_some((m, n["simulated"] == true))
     }))
 }
 
@@ -126,6 +126,14 @@ async fn view(state: &ApiState, node: &str, component: &str) -> Result<Option<Va
         "source": if simulated { "simulated" } else { "real" },
         "support": "implemented, simulator tested; not hardware verified",
         "settings": settings,
+        "rated_g": settings.rated(),
+        "above_rated": masses.last().is_some_and(|m| settings.above_rated(m.gross_g)),
+        "load_cells": scale::LOAD_CELLS.iter().filter(|c| c.modules.contains(&model.as_str())).collect::<Vec<_>>(),
+        // What the measuring module itself can do (catalog facts, not checks).
+        "module": match model.as_str() {
+            "kit0176" => json!({"low_power": false, "buttons": true, "channels": 1, "addresses": ["0x64", "0x65", "0x66", "0x67"]}),
+            _ => json!({"low_power": true, "buttons": false, "channels": 2, "addresses": ["0x2a"]}),
+        },
         "quality": quality,
         "latest": last.map(|r| json!({"at": timestamp(r.at), "raw": r.raw, "spread": r.spread, "node_quality": r.quality})),
         "mass": masses.last().map(|m| json!({"at": timestamp(m.at), "gross_g": m.gross_g, "net_g": m.net_g, "spread_g": m.spread_g, "stable": m.stable})),
@@ -150,20 +158,61 @@ pub async fn put(
         return error(
             StatusCode::BAD_REQUEST,
             "invalid_scale_settings",
-            "role, density 0.5-2, positive masses and a still-reading limit above 0",
+            "role, density 0.5-2, positive masses, a still-reading limit above 0 and a known load cell",
         );
     }
-    match model(&state, &node, &component).await {
-        Ok(Some(_)) => {}
+    let module = match model(&state, &node, &component).await {
+        Ok(Some((m, _))) => m,
         Ok(None) => return gone(),
         Err(_) => return storage_error(),
+    };
+    if !s.fits(&module) {
+        return error(
+            StatusCode::BAD_REQUEST,
+            "load_cell_mismatch",
+            "this load cell is not wired to this measuring module",
+        );
     }
     let now = state.clock.now().timestamp_millis();
-    let done = sqlx::query("INSERT INTO scale_settings(node_id,component_id,role,plant_id,container_g,capacity_g,density,low_water_g,stability_g,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_id,component_id) DO UPDATE SET role=excluded.role,plant_id=excluded.plant_id,container_g=excluded.container_g,capacity_g=excluded.capacity_g,density=excluded.density,low_water_g=excluded.low_water_g,stability_g=excluded.stability_g,updated_at=excluded.updated_at")
-        .bind(&node).bind(&component).bind(&s.role).bind(&s.plant_id).bind(s.container_g).bind(s.capacity_g).bind(s.density).bind(s.low_water_g).bind(s.stability_g).bind(now)
-        .execute(state.db.pool()).await;
+    let pool = state.db.pool();
+    let before = match scale::settings(pool, &node, &component).await {
+        Ok((b, ..)) => b,
+        Err(_) => return storage_error(),
+    };
+    // Another load cell is another scale: its calibration starts again.
+    let swapped = before.load_cell.is_some() && before.load_cell != s.load_cell;
+    if swapped
+        && scale::new_unit(
+            pool,
+            &node,
+            &component,
+            Some(&module),
+            now,
+            Some("load cell changed"),
+        )
+        .await
+        .is_err()
+    {
+        return storage_error();
+    }
+    let done = sqlx::query("INSERT INTO scale_settings(node_id,component_id,role,plant_id,container_g,capacity_g,density,low_water_g,stability_g,load_cell,rated_g,platform_g,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_id,component_id) DO UPDATE SET role=excluded.role,plant_id=excluded.plant_id,container_g=excluded.container_g,capacity_g=excluded.capacity_g,density=excluded.density,low_water_g=excluded.low_water_g,stability_g=excluded.stability_g,load_cell=excluded.load_cell,rated_g=excluded.rated_g,platform_g=excluded.platform_g,updated_at=excluded.updated_at")
+        .bind(&node).bind(&component).bind(&s.role).bind(&s.plant_id).bind(s.container_g).bind(s.capacity_g).bind(s.density).bind(s.low_water_g).bind(s.stability_g).bind(&s.load_cell).bind(s.rated_g).bind(s.platform_g).bind(now)
+        .execute(pool).await;
     if done.is_err() {
         return storage_error();
+    }
+    if swapped {
+        let _ = super::components::record(
+            &state.db,
+            &node,
+            now,
+            "replaced",
+            None,
+            None,
+            None,
+            Some(&component),
+        )
+        .await;
     }
     get(State(state), Path((node, component))).await
 }
@@ -208,7 +257,7 @@ async fn save_draft(
     component: &str,
     key: &str,
     value: Value,
-    simulated: bool,
+    (module, simulated): (&str, bool),
 ) -> Result<(), sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let unit = scale::unit(state.db.pool(), node, component).await?;
@@ -227,8 +276,8 @@ async fn save_draft(
         .execute(state.db.pool())
         .await?;
     } else {
-        sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor','nau7802',?,?,'draft',?,?,?)")
-            .bind(uuid::Uuid::now_v7().to_string()).bind(node).bind(component).bind(unit)
+        sqlx::query("INSERT INTO component_calibrations(calibration_id,node_id,component_id,kind,model,unit,source,state,samples_json,created_at,updated_at) VALUES(?,?,?,'scale_factor',?,?,?,'draft',?,?,?)")
+            .bind(uuid::Uuid::now_v7().to_string()).bind(node).bind(component).bind(module).bind(unit)
             .bind(if simulated { "simulated" } else { "real" }).bind(json!({ key: value }).to_string()).bind(now).bind(now)
             .execute(state.db.pool()).await?;
     }
@@ -240,7 +289,7 @@ pub async fn zero(
     State(state): State<ApiState>,
     Path((node, component)): Path<(String, String)>,
 ) -> Response {
-    let Ok(Some((_, simulated))) = model(&state, &node, &component).await else {
+    let Ok(Some((module, simulated))) = model(&state, &node, &component).await else {
         return gone();
     };
     let (mean, sd, n, at) = match series(&state, &node, &component).await {
@@ -254,7 +303,7 @@ pub async fn zero(
         &component,
         "zero",
         json!({"mean": mean, "sd": sd, "n": n, "at": at}),
-        simulated,
+        (&module, simulated),
     )
     .await
     .is_err()
@@ -270,7 +319,7 @@ pub async fn reference(
     Path((node, component)): Path<(String, String)>,
     Json(body): Json<Grams>,
 ) -> Response {
-    let Ok(Some((_, simulated))) = model(&state, &node, &component).await else {
+    let Ok(Some((module, simulated))) = model(&state, &node, &component).await else {
         return gone();
     };
     if !(body.grams.is_finite() && body.grams > 0.0 && body.grams <= 200_000.0) {
@@ -279,6 +328,19 @@ pub async fn reference(
             "invalid_reference",
             "a reference mass is above 0 and at most 200 kg",
         );
+    }
+    // The cell carries the platform too: a reference that overloads it
+    // would damage it or calibrate a range it cannot hold.
+    match scale::settings(state.db.pool(), &node, &component).await {
+        Ok((s, ..)) if s.above_rated(body.grams) => {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "reference_above_rated",
+                "the reference mass plus the platform is above the load cell's rated load",
+            );
+        }
+        Ok(_) => {}
+        Err(_) => return storage_error(),
     }
     match draft(&state, &node, &component).await {
         Ok(Some((_, d))) if d["zero"].is_object() => {}
@@ -302,7 +364,7 @@ pub async fn reference(
         &component,
         "reference",
         json!({"mean": mean, "sd": sd, "n": n, "at": at, "grams": body.grams}),
-        simulated,
+        (&module, simulated),
     )
     .await
     .is_err()
@@ -564,7 +626,7 @@ pub struct ListQuery {
 /// `GET /scales`: every scale the Nodes report, with role, plant and the
 /// current mass, for the plant and dashboard pages.
 pub async fn list(State(state): State<ApiState>, Query(q): Query<ListQuery>) -> Response {
-    let found: Result<Vec<(String, String)>, _> = sqlx::query_as("SELECT n.node_id, json_extract(c.value,'$.sensor_id') FROM nodes n, json_each(CASE WHEN json_valid(n.sensors_json) THEN n.sensors_json ELSE '[]' END) c WHERE json_extract(c.value,'$.model')='nau7802' AND json_extract(c.value,'$.sensor_id') IS NOT NULL ORDER BY 1, 2")
+    let found: Result<Vec<(String, String)>, _> = sqlx::query_as("SELECT n.node_id, json_extract(c.value,'$.sensor_id') FROM nodes n, json_each(CASE WHEN json_valid(n.sensors_json) THEN n.sensors_json ELSE '[]' END) c WHERE json_extract(c.value,'$.model') IN ('nau7802','kit0176') AND json_extract(c.value,'$.sensor_id') IS NOT NULL ORDER BY 1, 2")
         .fetch_all(state.db.pool()).await;
     let Ok(found) = found else {
         return storage_error();

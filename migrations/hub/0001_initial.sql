@@ -1006,8 +1006,10 @@ BEGIN
     AND json_extract(NEW.status_json,'$.power.wake_reason') IN ('watchdog','timer','cold_boot','external');
 END;
 CREATE TABLE observer_exports(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE);
+-- Bench Wiring records stay on this computer, and so does the problem of an
+-- unprocessed bench record (component `bench:<kind>`), which the Hub raises.
 CREATE TRIGGER export_observer AFTER INSERT ON observer_events
-WHEN NEW.simulated=0 AND NEW.source!='bench' AND (SELECT enabled FROM cloud_sync_settings WHERE singleton=1)=1
+WHEN NEW.simulated=0 AND NEW.source!='bench' AND coalesce(NEW.component_id,'') NOT LIKE 'bench:%' AND (SELECT enabled FROM cloud_sync_settings WHERE singleton=1)=1
 BEGIN
     INSERT INTO observer_exports(event_id) VALUES(NEW.id);
 END;
@@ -1068,6 +1070,10 @@ CREATE TABLE scale_settings (
     low_water_g REAL, stability_g REAL NOT NULL DEFAULT 2.0 CHECK (stability_g > 0),
     tare_g REAL, tare_unit INTEGER, tared_at INTEGER,
     last_stable_g REAL, last_stable_at INTEGER,
+    -- The load cell on the measuring module (a catalog key), its rated load
+    -- when the owner gives one, and the platform's own mass, which the cell
+    -- carries but the zero removes.
+    load_cell TEXT, rated_g REAL CHECK (rated_g IS NULL OR rated_g > 0), platform_g REAL CHECK (platform_g IS NULL OR platform_g >= 0),
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (node_id, component_id)
 );

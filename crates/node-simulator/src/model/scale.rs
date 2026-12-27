@@ -1,4 +1,7 @@
-//! A load cell on a NAU7802, reported as the firmware reports it.
+//! A load cell on a NAU7802 channel or a DFRobot KIT0176, reported as the
+//! firmware reports it. Each component has its own constants (see
+//! [`ScaleParams::for_component`]); the numbers are plausible for the model,
+//! not measured on one.
 //!
 //! ```text
 //! raw    = zero + counts_per_gram * load_g + drift + noise
@@ -73,6 +76,34 @@ pub struct ScaleParams {
     pub settle_ms: u64,
 }
 
+impl ScaleParams {
+    /// The constants of the simulated part behind a component id: `scale-0`
+    /// a 5 kg cell on NAU7802 channel A, `scale-1` a 1 kg cell on channel B,
+    /// `scale-64`..`scale-67` the 1 kg cell of a KIT0176 behind its HX711.
+    #[must_use]
+    pub fn for_component(id: &str) -> Self {
+        match id {
+            "scale-1" => Self {
+                zero_counts: 31_200.0,
+                counts_per_gram: 2_093.0,
+                capacity_g: 1_000.0,
+                container_g: 120.0,
+                noise_sigma_counts: 140.0,
+                settle_ms: 4_000,
+            },
+            id if id.starts_with("scale-6") => Self {
+                zero_counts: -84_300.0,
+                counts_per_gram: 2_236.0,
+                capacity_g: 1_000.0,
+                container_g: 90.0,
+                noise_sigma_counts: 60.0,
+                settle_ms: 3_000,
+            },
+            _ => Self::default(),
+        }
+    }
+}
+
 impl Default for ScaleParams {
     fn default() -> Self {
         Self {
@@ -112,6 +143,9 @@ pub struct ScaleModel {
     unsettled_ms: u64,
     /// Faults in force.
     pub faults: ScaleFaults,
+    /// A module button pressed since the last reading: 1 RST (tare), 2 CAL
+    /// finished. Only a KIT0176 has them; the raw counts do not change.
+    pub button: u8,
 }
 
 impl ScaleModel {
@@ -130,7 +164,13 @@ impl ScaleModel {
                 overload: false,
                 unstable: false,
             },
+            button: 0,
         }
+    }
+
+    /// The module event since the last reading, cleared by reading it.
+    pub fn take_button(&mut self) -> u8 {
+        core::mem::take(&mut self.button)
     }
 
     /// The constants, which only a test may read: the Hub must calibrate.
@@ -249,5 +289,21 @@ mod tests {
         s.faults.overload = true;
         assert_eq!(s.sample(0.0, 0.0, &mut rng, false).0, 8_388_607.0);
         assert_eq!(ScaleRole::parse("plant"), Some(ScaleRole::Plant));
+    }
+
+    #[test]
+    fn each_component_has_its_own_part_and_buttons_do_not_move_the_counts() {
+        let a = ScaleParams::for_component("scale-0");
+        let b = ScaleParams::for_component("scale-1");
+        let kit = ScaleParams::for_component("scale-66");
+        assert_eq!(a, ScaleParams::default());
+        assert!(a != b && b != kit && kit.capacity_g == 1_000.0);
+        let mut rng = SplitMix64::new(1);
+        let mut s = ScaleModel::new(kit);
+        s.role = ScaleRole::Generic;
+        let before = s.sample(0.0, 0.0, &mut rng, false);
+        s.button = 1;
+        assert_eq!(s.sample(0.0, 0.0, &mut rng, false), before);
+        assert_eq!((s.take_button(), s.take_button()), (1, 0));
     }
 }

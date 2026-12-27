@@ -6,7 +6,9 @@
 catch, generic; noise, drift, ringing; faults `scale-unplugged`,
 `scale-overload`, `scale-unstable`) on the same contract as the firmware;
 `pump-no-delivery` exercises the not_detected path
-([report](../../reports/M16-scales.md)).
+([report](../../reports/M16-scales.md)). 2026-12-27: one model per scale
+component (channel B, KIT0176 at each address), KIT0176 buttons through
+`/sim/state`.
 
 ## Context
 

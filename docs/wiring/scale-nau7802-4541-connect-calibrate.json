@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "M16 · Scale Adafruit NAU7802 (4538) + Adafruit 4541, 5 kg: connect and calibrate",
+    "ru": "M16 · Весы Adafruit NAU7802 (4538) + Adafruit 4541, 5 kg: подключение и калибровка"
+  },
+  "verification": {
+    "en": "Proposed · not wired, not measured. These parts are not in the inventory yet.",
+    "ru": "Предложено · не собрано и не измерено. Этих деталей пока нет в инвентаре."
+  },
+  "description": {
+    "en": "Adafruit NAU7802 (4538) on the I2C bus of ESP32-C3 board #1 and the load cell Adafruit 4541, 5 kg. The Node sends raw counts; the Hub calibrates each physical unit. Pins from the DevKitM-1 profile and the vendor's pin names; every connection unverified.",
+    "ru": "Adafruit NAU7802 (4538) на шине I2C платы ESP32-C3 №1 и тензодатчик Adafruit 4541, 5 kg. Узел передаёт сырые отсчёты; Хаб калибрует каждый физический экземпляр. Выводы по профилю DevKitM-1 и названиям производителя; все соединения не проверены."
+  },
+  "power": "off",
+  "devices": [
+    {
+      "id": "esp",
+      "type": "esp",
+      "x": 60,
+      "y": 60,
+      "label": {
+        "en": "ESP32-C3 board #1",
+        "ru": "ESP32-C3 плата №1"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "mod",
+      "type": "pinHeader",
+      "ways": 4,
+      "x": 420,
+      "y": 100,
+      "label": {
+        "en": "Adafruit NAU7802 (4538) I2C · VIN GND SCL SDA (no Bench Wiring type yet; order as printed, check)",
+        "ru": "Adafruit NAU7802 (4538) I2C · VIN GND SCL SDA (типа в Bench Wiring пока нет; порядок по подписям, проверить)"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "term",
+      "type": "pinHeader",
+      "ways": 6,
+      "x": 420,
+      "y": 260,
+      "label": {
+        "en": "Load cell terminal · E+ E- A- A+ B- B+",
+        "ru": "Клемма тензодатчика · E+ E- A- A+ B- B+"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "cell",
+      "type": "pinHeader",
+      "ways": 4,
+      "x": 700,
+      "y": 260,
+      "label": {
+        "en": "Load cell Adafruit 4541, 5 kg · four wires",
+        "ru": "Тензодатчик Adafruit 4541, 5 kg · четыре провода"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "wires": [
+    {
+      "id": "w-gnd",
+      "from": "esp:J1.1",
+      "to": "mod:2a",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "GND",
+        "ru": "GND"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-3v3",
+      "from": "esp:J1.2",
+      "to": "mod:1a",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "3V3",
+        "ru": "3V3"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-sda",
+      "from": "esp:J1.5",
+      "to": "mod:4a",
+      "color": "#2563eb",
+      "kind": "circuit",
+      "label": {
+        "en": "SDA",
+        "ru": "SDA"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-scl",
+      "from": "esp:J1.4",
+      "to": "mod:3a",
+      "color": "#eab308",
+      "kind": "circuit",
+      "label": {
+        "en": "SCL",
+        "ru": "SCL"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-red",
+      "from": "cell:1a",
+      "to": "term:1a",
+      "color": "#dc2626",
+      "kind": "circuit",
+      "label": {
+        "en": "red · E+",
+        "ru": "red · E+"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-black",
+      "from": "cell:2a",
+      "to": "term:2a",
+      "color": "#111827",
+      "kind": "circuit",
+      "label": {
+        "en": "black · E-",
+        "ru": "black · E-"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-white",
+      "from": "cell:3a",
+      "to": "term:3a",
+      "color": "#e5e7eb",
+      "kind": "circuit",
+      "label": {
+        "en": "white · A-",
+        "ru": "white · A-"
+      },
+      "evidence": "unverified"
+    },
+    {
+      "id": "w-cell-green",
+      "from": "cell:4a",
+      "to": "term:4a",
+      "color": "#16a34a",
+      "kind": "circuit",
+      "label": {
+        "en": "green · A+",
+        "ru": "green · A+"
+      },
+      "evidence": "unverified"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Remove power",
+        "ru": "Снимите питание"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Unplug USB and every supply. The pump stays disconnected for the whole procedure.",
+        "ru": "Отключите USB и все источники питания. Насос остаётся отключённым на всё время процедуры."
+      },
+      "expected": {
+        "en": "No LED lit; 0 V on 3V3.",
+        "ru": "Светодиоды не горят; на 3V3 0 В."
+      },
+      "stop": {
+        "en": "Any voltage: find the remaining supply first.",
+        "ru": "Есть напряжение: сначала найдите оставшийся источник."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the parts in hand",
+        "ru": "Проверьте детали"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Adafruit NAU7802 (4538) and the load cell Adafruit 4541, 5 kg (75.0 x 12.7 x 12.7 mm (Adafruit)). Read the labels printed on the module and compare with this diagram; for a second load cell the board must be rev C with a 6-pin terminal (B+/B-).",
+        "ru": "Adafruit NAU7802 (4538) и тензодатчик Adafruit 4541, 5 kg (75,0 x 12,7 x 12,7 мм (Adafruit)). Прочитайте подписи на модуле и сверьте со схемой; для второго тензодатчика нужна плата rev C с 6-контактной клеммой (B+/B-)."
+      },
+      "expected": {
+        "en": "Every label found.",
+        "ru": "Все подписи найдены."
+      },
+      "stop": {
+        "en": "A label differs or is missing: stop and update this walkthrough.",
+        "ru": "Подпись другая или отсутствует: остановитесь и исправьте walkthrough."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Mount the load cell",
+        "ru": "Закрепите тензодатчик"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Screw one end of the bar to the base and the other to the platform, with spacers so the bar can bend. Load in the direction of the arrow on the bar. Only the fixed end touches the base.",
+        "ru": "Прикрутите один конец балки к основанию, другой к платформе, с проставками, чтобы балка могла изгибаться. Нагрузка по стрелке на балке. Основания касается только закреплённый конец."
+      },
+      "expected": {
+        "en": "The platform moves only by bending the bar; nothing rubs.",
+        "ru": "Платформа смещается только за счёт изгиба балки; ничего не трётся."
+      },
+      "stop": {
+        "en": "The platform touches the base or the cable is pulled: fix the mount first.",
+        "ru": "Платформа касается основания или натянут кабель: сначала исправьте крепление."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Weigh the platform",
+        "ru": "Взвесьте платформу"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Weigh the platform alone on a kitchen scale and note it. The cell carries the platform: the reference mass plus the platform must stay below 5000 g.",
+        "ru": "Взвесьте платформу отдельно на кухонных весах и запишите массу. Тензодатчик несёт и платформу: эталон вместе с платформой должен быть меньше 5000 г."
+      },
+      "expected": {
+        "en": "Platform mass known; 2000 g plus the platform is below 5000 g.",
+        "ru": "Масса платформы известна; 2000 г вместе с платформой меньше 5000 г."
+      },
+      "stop": {
+        "en": "Too heavy: use a lighter platform or a smaller reference.",
+        "ru": "Слишком тяжело: возьмите платформу легче или эталон меньше."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the load cell",
+        "ru": "Подключите тензодатчик"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "To the terminal: red E+, black E-, green A+, white A- (as Adafruit wires a cell; this page does not list them). Colours are not universal: follow the cell's own label if it differs.",
+        "ru": "К клемме: красный E+, чёрный E-, зелёный A+, белый A- (как Adafruit подключает датчик; на странице товара не указано). Цвета не универсальны: если на датчике указано иначе, следуйте его маркировке."
+      },
+      "expected": {
+        "en": "Four wires tight, no bare copper touching.",
+        "ru": "Четыре провода зажаты, оголённые жилы не касаются друг друга."
+      },
+      "stop": {
+        "en": "Unsure which wire is which: stop.",
+        "ru": "Непонятно, какой провод какой: остановитесь."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the excitation load",
+        "ru": "Проверьте нагрузку на возбуждение"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Measure E+ to E- of the cell with the meter (resistance). One bridge is fine; two bridges on channels A and B share E+, which must stay below 10 mA (NAU7802 datasheet): E+ / (R1 parallel R2) below 10 mA at the chosen excitation.",
+        "ru": "Измерьте сопротивление между E+ и E- датчика мультиметром. Один мост допустим; два моста на каналах A и B делят E+, ток через него должен быть меньше 10 мА (даташит NAU7802): напряжение E+ / (R1 параллельно R2) меньше 10 мА при выбранном возбуждении."
+      },
+      "expected": {
+        "en": "Resistance recorded; current below 10 mA.",
+        "ru": "Сопротивление записано; ток меньше 10 мА."
+      },
+      "stop": {
+        "en": "Above 10 mA: one cell only, or a lower excitation.",
+        "ru": "Больше 10 мА: только один датчик или меньшее возбуждение."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Wire the I2C bus",
+        "ru": "Подключите шину I2C"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "GND to GND, 3V3 to VIN, SDA to GPIO3, SCL to GPIO2 (DevKitM-1 profile). The module shares the bus with an INA260 or the OLED.",
+        "ru": "GND к GND, 3V3 к VIN, SDA к GPIO3, SCL к GPIO2 (профиль DevKitM-1). Модуль делит шину с INA260 или OLED."
+      },
+      "expected": {
+        "en": "Four wires as drawn.",
+        "ru": "Четыре провода, как на схеме."
+      },
+      "stop": {
+        "en": "A wire on 5 V: stop, the ESP32-C3 is a 3.3 V part.",
+        "ru": "Провод на 5 В: остановитесь, ESP32-C3 работает от 3,3 В."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Power on and add the scale",
+        "ru": "Включите и добавьте весы"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Run the hardware status check, then power the Node. In the Hub: Devices, the Node, Components: add the NAU7802 (channel 1; channel 2 for a second cell), apply. Then the scale's page: role, load cell and platform mass.",
+        "ru": "Выполните проверку состояния оборудования, затем включите Узел. В Хабе: Устройства, Узел, Компоненты: добавьте NAU7802 (канал 1; канал 2 для второго датчика), примените. Затем на странице весов: роль, тензодатчик и масса платформы."
+      },
+      "expected": {
+        "en": "The Node confirms the plan; raw counts appear and change when the platform is pressed.",
+        "ru": "Узел подтверждает план; появляются сырые отсчёты, они меняются при нажатии на платформу."
+      },
+      "stop": {
+        "en": "No raw counts or a fault: power off and check the wiring.",
+        "ru": "Нет сырых отсчётов или ошибка: снимите питание и проверьте проводку."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Zero and reference",
+        "ru": "Ноль и эталон"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Empty platform: set the zero. Place the 2000 g reference in the middle of the platform, wait for a still reading, record it, check the preview and accept.",
+        "ru": "Пустая платформа: установите ноль. Положите эталон 2000 г в центр платформы, дождитесь стабильных показаний, запишите, проверьте предпросмотр и примите."
+      },
+      "expected": {
+        "en": "Calibration accepted for this unit.",
+        "ru": "Калибровка принята для этого экземпляра."
+      },
+      "stop": {
+        "en": "Too small, noisy or invalid: fix the mount or use a heavier reference within the rating.",
+        "ru": "Слишком мало, шумно или неверно: исправьте крепление или возьмите эталон тяжелее в пределах номинала."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check several known loads",
+        "ru": "Проверьте несколько известных грузов"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Check with known masses one after the other: 500 g, 1000 g, 2000 g. Each must pass the Hub's check.",
+        "ru": "Проверьте известными массами по очереди: 500 g, 1000 g, 2000 g. Каждая должна пройти проверку Хаба."
+      },
+      "expected": {
+        "en": "Every check passes.",
+        "ru": "Каждая проверка проходит."
+      },
+      "stop": {
+        "en": "A check fails: calibrate again; a cell that stays out of tolerance is damaged or mounted wrong.",
+        "ru": "Проверка не проходит: откалибруйте заново; если датчик остаётся вне допуска, он повреждён или неправильно закреплён."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Stability and tare",
+        "ru": "Стабильность и tare"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Leave the platform alone for a minute: the readings must stay still. Put the empty container on and press Tare: only the net zero moves, the calibration stays.",
+        "ru": "Не трогайте платформу минуту: показания должны быть стабильны. Поставьте пустую ёмкость и нажмите Tare: смещается только ноль нетто, калибровка не меняется."
+      },
+      "expected": {
+        "en": "Still readings; net 0 g with the container.",
+        "ru": "Показания стабильны; нетто 0 г с ёмкостью."
+      },
+      "stop": {
+        "en": "Unstable: draughts, vibration or a rubbing platform.",
+        "ru": "Нестабильно: сквозняк, вибрация или трение платформы."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Finish",
+        "ru": "Завершение"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The scale is a monitoring input only. Record on the bench what was really wired and measured; this walkthrough stays unverified until then.",
+        "ru": "Весы только наблюдают. Запишите на стенде, что реально подключено и измерено; до тех пор walkthrough остаётся непроверенным."
+      },
+      "expected": {
+        "en": "Results recorded.",
+        "ru": "Результаты записаны."
+      },
+      "stop": {
+        "en": "Anything differs from the drawing: update the walkthrough first.",
+        "ru": "Что-то отличается от схемы: сначала исправьте walkthrough."
+      },
+      "leads": []
+    }
+  ],
+  "warnings": [
+    {
+      "en": "A scale is never a safety input and never a reason to water. Do not connect or power the pump during this procedure.",
+      "ru": "Весы никогда не являются safety-входом и не причиной для полива. Не подключайте и не включайте насос во время этой процедуры."
+    },
+    {
+      "en": "Rated load 5000 g including the platform. Choose reference masses below it.",
+      "ru": "Номинальная нагрузка 5000 г вместе с платформой. Эталоны выбирайте меньше неё."
+    },
+    {
+      "en": "Driver tested on a simulated bus only; nothing here is hardware verified.",
+      "ru": "Драйвер проверен только на имитации шины; ничего здесь не проверено на оборудовании."
+    }
+  ],
+  "requiredNets": [],
+  "derivedFrom": "/diagrams/current-bench-state",
+  "reviewRequired": true,
+  "createdAt": "2026-12-27T00:00:00.000Z",
+  "updatedAt": "2026-12-26T23:07:05.000Z"
+}

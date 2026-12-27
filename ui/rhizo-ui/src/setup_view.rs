@@ -848,6 +848,10 @@ fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
             <p class="note">{t("sc_note")}</p>
             {(v["source"] == "simulated").then(|| view! { <p class="banner info" role="status">{t("cal_simulated")}</p> })}
             <p>{badge(tone, coded("sc_q", &quality))}" "{t("sc_support")}</p>
+            {(v["above_rated"] == true).then(|| view! { <p class="banner warn" role="alert">{t("sc_above_rated")}</p> })}
+            <p class="muted">{crate::measurements::bounded(&text(&v["model"]))}" · "{if v["module"]["low_power"] == true { t("sc_module_low_power") } else { t("sc_module_always_on") }}
+                {(v["module"]["buttons"] == true).then(|| view! { " · "{t("sc_module_buttons")} })}
+                " · "{t("sc_rated")}": "{grams(&v["rated_g"])}</p>
             <table class="list"><tbody>
                 <tr><th>{t("sc_net")}</th><td>{grams(&v["mass"]["net_g"])}</td></tr>
                 <tr><th>{t("sc_gross")}</th><td>{grams(&v["mass"]["gross_g"])}</td></tr>
@@ -902,6 +906,15 @@ fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
         }
     };
     let role_view = move || {
+        // Only a reservoir or a plant scale has these views.
+        let role = live.data.with(|v| {
+            v.as_ref()
+                .map(|v| text(&v["settings"]["role"]))
+                .unwrap_or_default()
+        });
+        if role != "reservoir" && role != "plant" {
+            return None;
+        }
         let v = view_role.data.get()?;
         if let Some(r) = v.get("reservoir").filter(|r| r["available"] == true) {
             return Some(view! { <table class="list"><tbody>
@@ -930,8 +943,20 @@ fn Scale(node: String, id: String, ctx: Ctx) -> impl IntoView {
                 {["reservoir", "plant", "calibration", "dose", "generic"].into_iter().map(|r| view! { <option value=r selected=move || form.with(|f| f["role"] == r)>{coded("sc_role", r)}</option> }).collect_view()}
             </select></label>
             <label>{t("sc_plant")}" "<input prop:value=move || form.with(|f| text(&f["plant_id"])) on:input=move |e| { let x = event_target_value(&e); form.update(|f| f["plant_id"] = if x.trim().is_empty() { Value::Null } else { json!(x.trim()) }); }/></label>
+            <label>{t("sc_load_cell")}" "<select on:change=move |e| { let x = event_target_value(&e); form.update(|f| f["load_cell"] = if x.is_empty() { Value::Null } else { json!(x) }); }>
+                <option value="" selected=move || form.with(|f| f["load_cell"].is_null())>{t("o_choose")}</option>
+                {move || live.data.with(|v| v.as_ref().and_then(|v| v["load_cells"].as_array().cloned()).unwrap_or_default()).into_iter().map(|c| {
+                    let key = text(&c["key"]);
+                    let label = coded("sc_cell", &key.replace('-', "_"));
+                    let k = key.clone();
+                    view! { <option value=key selected=move || form.with(|f| f["load_cell"] == k.as_str())>{label}</option> }
+                }).collect_view()}
+                <option value="other" selected=move || form.with(|f| f["load_cell"] == "other")>{t("sc_cell_other")}</option>
+            </select></label>
+            {field("rated_g")}{field("platform_g")}
             {field("container_g")}{field("capacity_g")}{field("density")}{field("low_water_g")}{field("stability_g")}
             <button type="submit" disabled=busy.busy>{t("save")}</button>
+            <p class="muted">{t("sc_cell_change_note")}</p>
         </form>
         {role_view}
         {busy.alert()}

@@ -140,9 +140,13 @@ enum Rule {
     NotDelivered,
     #[serde(rename = "dose.mismatch")]
     DoseMismatch,
+    /// A measuring module changed something on its own (a KIT0176 button):
+    /// the Hub's calibration stays in use but needs a check with a known mass.
+    #[serde(rename = "scale.check_calibration")]
+    ScaleCheck,
 }
 
-const RULES: [Rule; 35] = [
+const RULES: [Rule; 36] = [
     Rule::Offline,
     Rule::Leak,
     Rule::Lockout,
@@ -178,6 +182,7 @@ const RULES: [Rule; 35] = [
     Rule::ReservoirLoss,
     Rule::NotDelivered,
     Rule::DoseMismatch,
+    Rule::ScaleCheck,
 ];
 
 #[derive(Default, Serialize)]
@@ -1055,7 +1060,12 @@ mod tests {
         let step = a.get("/api/v1/journal?kind=bench.step").await.1;
         assert_eq!(step["items"][0]["data"]["time_source"], "received");
         assert_eq!(step["items"][0]["occurred_at"], base().timestamp_millis());
-        // An entry the Hub cannot accept is kept, not refused or lost.
+        // With Cloud sync on, an entry the Hub cannot accept is kept, not
+        // refused or lost.
+        sqlx::query("UPDATE cloud_sync_settings SET enabled=1 WHERE singleton=1")
+            .execute(a.db.pool())
+            .await
+            .unwrap();
         let parked = post(entry("explode", "", None)).await;
         assert_eq!(
             (parked.0.as_u16(), parked.1["parked"].clone()),
@@ -1080,6 +1090,28 @@ mod tests {
             .0,
             409
         );
+        // The problem it raises is shown here but stays on this computer, like
+        // every bench record: nothing of it is queued for the Cloud.
+        pass(a.db.pool(), a.clock.now().timestamp_millis(), true)
+            .await
+            .unwrap();
+        let local: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM observer_events WHERE component_id LIKE 'bench:%'",
+        )
+        .fetch_one(a.db.pool())
+        .await
+        .unwrap();
+        assert!(local > 0, "the unprocessed bench record is a problem here");
+        let exported: i64 = sqlx::query_scalar("SELECT count(*) FROM observer_exports x JOIN observer_events e ON e.id=x.event_id WHERE e.source='bench' OR e.component_id LIKE 'bench:%' OR e.kind LIKE 'bench.%'")
+            .fetch_one(a.db.pool())
+            .await
+            .unwrap();
+        // The pass moves exports into the Cloud outbox at once: look there too.
+        let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_cloud_events WHERE payload_json LIKE '%bench.%' OR payload_json LIKE '%bench:%'")
+            .fetch_one(a.db.pool())
+            .await
+            .unwrap();
+        assert_eq!((exported, queued), (0, 0));
         // A browser cannot submit bench facts.
         let refused = a
             .send(

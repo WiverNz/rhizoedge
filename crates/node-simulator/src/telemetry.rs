@@ -286,15 +286,21 @@ fn read(
         // reports them: grams are the Hub's, after calibration.
         MeasurementKind::ScaleRaw | MeasurementKind::ScaleSpread => {
             let (tank, pot) = (environment.tank.remaining_ml(), environment.pot_g());
+            let mut rng = environment.rng.clone();
             let (raw, spread) = environment
-                .scale
-                .sample(tank, pot, &mut environment.rng, noise);
+                .scale_mut(spec.sensor_id.as_str())
+                .sample(tank, pot, &mut rng, noise);
+            environment.rng = rng;
             MeasurementValue::Scalar(if *kind == MeasurementKind::ScaleRaw {
                 raw
             } else {
                 spread
             })
         }
+        // A KIT0176's own buttons since the last reading.
+        MeasurementKind::ScaleEvent => MeasurementValue::Scalar(f64::from(
+            environment.scale_mut(spec.sensor_id.as_str()).take_button(),
+        )),
         // The part a later firmware might have.
         MeasurementKind::Unknown(name) if name == "co2" => MeasurementValue::Scalar(640.0),
         MeasurementKind::SoilPh

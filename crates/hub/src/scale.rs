@@ -48,6 +48,62 @@ impl Calibration {
     }
 }
 
+/// Measuring modules the Hub treats as scales: they report `scale_raw`.
+pub const MODELS: [&str; 2] = ["nau7802", "kit0176"];
+
+/// Whether a catalog model is a scale's measuring module.
+#[must_use]
+pub fn is_scale_model(model: &str) -> bool {
+    MODELS.contains(&model)
+}
+
+/// A load cell the Hub knows: its rated load from the vendor's page, and the
+/// modules it goes on. A cell without a stated rating is entered as `other`
+/// with the owner's own `rated_g`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct LoadCell {
+    /// Catalog key.
+    pub key: &'static str,
+    /// Rated load, grams.
+    pub rated_g: f64,
+    /// Measuring modules it is wired to.
+    pub modules: &'static [&'static str],
+}
+
+/// The load cells of the hardware catalog.
+pub const LOAD_CELLS: [LoadCell; 4] = [
+    // Adafruit 4540: "This is a 1 Kg Strain Gauge."
+    LoadCell {
+        key: "adafruit-4540",
+        rated_g: 1_000.0,
+        modules: &["nau7802"],
+    },
+    // Adafruit 4541: "This is a 5 Kg Strain Gauge."
+    LoadCell {
+        key: "adafruit-4541",
+        rated_g: 5_000.0,
+        modules: &["nau7802"],
+    },
+    // SparkFun SEN-14729 TAL220B, "Load Cell - 5kg".
+    LoadCell {
+        key: "sparkfun-tal220b",
+        rated_g: 5_000.0,
+        modules: &["nau7802"],
+    },
+    // The 1 kg cell of the DFRobot KIT0176 ("Measuring Range: 1g-1000g").
+    LoadCell {
+        key: "kit0176-cell",
+        rated_g: 1_000.0,
+        modules: &["kit0176"],
+    },
+];
+
+/// The catalog entry of a load cell key.
+#[must_use]
+pub fn load_cell(key: &str) -> Option<&'static LoadCell> {
+    LOAD_CELLS.iter().find(|c| c.key == key)
+}
+
 /// The settings of one scale.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -66,6 +122,13 @@ pub struct Settings {
     pub low_water_g: Option<f64>,
     /// Largest burst spread, grams, that still counts as a still reading.
     pub stability_g: f64,
+    /// The load cell, a [`LOAD_CELLS`] key or `other`. A change makes the
+    /// scale a new physical unit: no calibration carries over.
+    pub load_cell: Option<String>,
+    /// Rated load of an `other` cell, grams, from its own datasheet.
+    pub rated_g: Option<f64>,
+    /// The platform's own mass, grams: the cell carries it, the zero hides it.
+    pub platform_g: Option<f64>,
 }
 
 impl Settings {
@@ -82,6 +145,14 @@ impl Settings {
             && pos(self.container_g)
             && pos(self.capacity_g)
             && pos(self.low_water_g)
+            && pos(self.platform_g)
+            && self
+                .rated_g
+                .is_none_or(|r| r.is_finite() && r > 0.0 && r <= 1_000_000.0)
+            && self
+                .load_cell
+                .as_deref()
+                .is_none_or(|k| k == "other" || load_cell(k).is_some())
             && self
                 .plant_id
                 .as_ref()
@@ -110,6 +181,9 @@ pub async fn settings(
                 density: r.get("density"),
                 low_water_g: r.get("low_water_g"),
                 stability_g: r.get("stability_g"),
+                load_cell: r.get("load_cell"),
+                rated_g: r.get("rated_g"),
+                platform_g: r.get("platform_g"),
             },
             r.get::<Option<f64>, _>("tare_g")
                 .zip(r.get::<Option<i64>, _>("tare_unit")),
@@ -127,6 +201,58 @@ pub async fn settings(
             None,
         ),
     })
+}
+
+impl Settings {
+    /// Whether the load cell fits the measuring module.
+    #[must_use]
+    pub fn fits(&self, module: &str) -> bool {
+        self.load_cell.as_deref().is_none_or(|k| {
+            k == "other" || load_cell(k).is_some_and(|c| c.modules.contains(&module))
+        })
+    }
+
+    /// Rated load of the load cell, grams, when known.
+    #[must_use]
+    pub fn rated(&self) -> Option<f64> {
+        match self.load_cell.as_deref() {
+            Some("other") | None => self.rated_g,
+            Some(k) => load_cell(k).map(|c| c.rated_g),
+        }
+    }
+
+    /// Whether a reading puts more on the cell than it is rated for: the
+    /// gross mass plus the platform the zero hides.
+    #[must_use]
+    pub fn above_rated(&self, gross_g: f64) -> bool {
+        self.rated()
+            .is_some_and(|r| gross_g + self.platform_g.unwrap_or(0.0) > r)
+    }
+}
+
+/// Records a new physical unit for a component: the old unit's calibration
+/// and tare no longer apply. Used for a replaced module and a load cell
+/// changed through the scale settings.
+pub async fn new_unit(
+    pool: &SqlitePool,
+    node: &str,
+    component: &str,
+    model: Option<&str>,
+    now: i64,
+    note: Option<&str>,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO component_units(node_id,component_id,unit,model,replaced_at,note) VALUES(?1,?2,2,?3,?4,?5)
+         ON CONFLICT(node_id,component_id) DO UPDATE SET unit=unit+1, model=excluded.model, replaced_at=excluded.replaced_at, note=excluded.note",
+    )
+    .bind(node)
+    .bind(component)
+    .bind(model)
+    .bind(now)
+    .bind(note)
+    .execute(pool)
+    .await
+    .map(|_| ())
 }
 
 /// The physical unit now in place (1 until a replacement).

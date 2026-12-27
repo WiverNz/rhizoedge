@@ -731,6 +731,23 @@ pub struct PeripheralConfig {
     /** Power the scale's ADC down between readings (battery Nodes). */
     pub scale_low_power: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** A second load cell on the NAU7802's channel 2 (B+/B-, Adafruit rev C
+    only). The two channels are read one after the other, never together. */
+    pub scale_channel_b: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** NAU7802 PGA gain: 1, 2, 4, 8, 16, 32, 64 or 128. */
+    pub scale_gain: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** NAU7802 conversion rate, samples/s: 10, 20, 40, 80 or 320. */
+    pub scale_rate: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** NAU7802 excitation (internal LDO, E+), mV: 2400, 2700 or 3000. */
+    pub scale_ldo_mv: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /** DFRobot KIT0176 weight kits by I2C address 0x64-0x67; 0 is an
+    unused place, all 0: none. Monitoring only. */
+    pub kit0176: Option<[u8; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     /** A narrower range of the fitted pump, ml/min, inside the one the Node
     has; `[0, 0]` removes the pump. Refused with `pump_limit` otherwise. */
     pub pump_rate: Option<[u16; 2]>,
@@ -834,6 +851,21 @@ impl PeripheralConfig {
             && ina_ok
             && rate_ok
             && self.lights.is_none_or(|l| l < 16)
+            && self
+                .scale_gain
+                .is_none_or(|g| g.is_power_of_two() && g <= 128)
+            && self
+                .scale_rate
+                .is_none_or(|r| matches!(r, 10 | 20 | 40 | 80 | 320))
+            && self
+                .scale_ldo_mv
+                .is_none_or(|v| matches!(v, 2400 | 2700 | 3000))
+            && self.kit0176.is_none_or(|k| {
+                k.iter().all(|a| *a == 0 || (0x64..=0x67).contains(a))
+                    && k.iter()
+                        .enumerate()
+                        .all(|(i, a)| *a == 0 || !k[..i].contains(a))
+            })
     }
     /** This block with every field `newer` sets taken from `newer`: what a
     Node holds after two blocks, since an absent field keeps what it had. */
@@ -856,6 +888,11 @@ impl PeripheralConfig {
             rain: newer.rain.or(self.rain),
             scale: newer.scale.or(self.scale),
             scale_low_power: newer.scale_low_power.or(self.scale_low_power),
+            scale_channel_b: newer.scale_channel_b.or(self.scale_channel_b),
+            scale_gain: newer.scale_gain.or(self.scale_gain),
+            scale_rate: newer.scale_rate.or(self.scale_rate),
+            scale_ldo_mv: newer.scale_ldo_mv.or(self.scale_ldo_mv),
+            kit0176: newer.kit0176.or(self.kit0176),
             pump_rate: newer.pump_rate.or(self.pump_rate),
         }
     }
@@ -874,6 +911,11 @@ impl PeripheralConfig {
             || self.rain.is_some()
             || self.scale.is_some()
             || self.scale_low_power.is_some()
+            || self.scale_channel_b.is_some()
+            || self.scale_gain.is_some()
+            || self.scale_rate.is_some()
+            || self.scale_ldo_mv.is_some()
+            || self.kit0176.is_some()
             || self.pump_rate.is_some()
     }
 }
@@ -1321,5 +1363,62 @@ mod power_mode {
             serde_json::from_str::<PowerStatus>(&encoded).unwrap(),
             power
         );
+    }
+}
+
+#[cfg(test)]
+mod scale_peripherals {
+    use super::*;
+
+    #[test]
+    fn scale_parameters_and_kit_addresses_are_checked_and_merged() {
+        let ok = PeripheralConfig {
+            scale: Some(true),
+            scale_channel_b: Some(true),
+            scale_gain: Some(64),
+            scale_rate: Some(10),
+            scale_ldo_mv: Some(3000),
+            kit0176: Some([0x64, 0x67, 0, 0]),
+            ..PeripheralConfig::default()
+        };
+        assert!(ok.is_valid() && ok.needs_hardware_feature());
+        for bad in [
+            PeripheralConfig {
+                scale_gain: Some(3),
+                ..ok
+            },
+            PeripheralConfig {
+                scale_gain: Some(0),
+                ..ok
+            },
+            PeripheralConfig {
+                scale_rate: Some(100),
+                ..ok
+            },
+            PeripheralConfig {
+                scale_ldo_mv: Some(3300),
+                ..ok
+            },
+            PeripheralConfig {
+                kit0176: Some([0x68, 0, 0, 0]),
+                ..ok
+            },
+            PeripheralConfig {
+                kit0176: Some([0x65, 0, 0x65, 0]),
+                ..ok
+            },
+        ] {
+            assert!(!bad.is_valid(), "{bad:?}");
+        }
+        // An older block without the new fields keeps what the Node has.
+        let older = PeripheralConfig {
+            scale: Some(true),
+            ..PeripheralConfig::default()
+        };
+        let merged = ok.merged(older);
+        assert_eq!(merged.kit0176, ok.kit0176);
+        assert_eq!(merged.scale_gain, Some(64));
+        let json = serde_json::to_string(&older).unwrap();
+        assert_eq!(json, r#"{"scale":true}"#, "absent fields stay off the wire");
     }
 }

@@ -374,6 +374,7 @@ pub async fn suggest(
             point: None,
             channel: None,
             role: None,
+            scale: None,
             enabled: true,
         });
     }

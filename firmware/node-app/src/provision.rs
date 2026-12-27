@@ -276,10 +276,13 @@ impl Console {
             // provision invert tank|leak|tank-high on|off
             // provision rain on [tip <mm>] [defer-offline on|off] [pause <minutes>]|off
             // provision camera arducam-mega|arducam-mini-2mp-plus|dvp [flip v|h|vh]|off
-            // provision scale on [low-power]|off
+            // provision scale on [low-power] [channel-b]|off
+            // provision kit0176 <hex address>...|off
+            // Normal set-up is remote, from the Hub; these stay for
+            // diagnosis and recovery.
             Some(
                 item @ ("sht45" | "veml7700" | "husb238" | "ina260" | "par" | "light" | "tank-high"
-                | "invert" | "oled" | "rain" | "camera" | "scale"),
+                | "invert" | "oled" | "rain" | "camera" | "scale" | "kit0176"),
             ) => {
                 let args: Vec<&str> = parts.collect();
                 let mut next = self.staged.peripherals.clone();
@@ -314,7 +317,7 @@ impl Console {
         let p = &self.staged.peripherals;
         let onoff = |b: bool| if b { "on" } else { "off" };
         format!(
-            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\nscale {}{}",
+            "\nsht45 {}\nveml7700 {}\nhusb238 {}\nina260 {}\npar {}\nlights {}\ntank-high {}\ninvert tank {} leak {} tank-high {}\noled {}\nrain {}\nscale {}\nkit0176 {}{}",
             onoff(p.sht45),
             onoff(p.veml7700),
             onoff(p.husb238),
@@ -357,11 +360,30 @@ impl Console {
                 r.pause_minutes
                     .unwrap_or(crate::rain::RainConfig::PAUSE_MINUTES),
             )),
-            p.scale.as_ref().map_or("off".into(), |sc| if sc.low_power {
-                "on low-power".to_owned()
-            } else {
-                "on".to_owned()
+            p.scale.as_ref().map_or("off".into(), |sc| {
+                let s = sc.settings();
+                format!(
+                    "on{}{} gain={} rate={} ldo={}mV",
+                    if sc.low_power { " low-power" } else { "" },
+                    if sc.channel_b.is_some() {
+                        " channel-b"
+                    } else {
+                        ""
+                    },
+                    s.gain,
+                    s.rate,
+                    s.ldo_mv
+                )
             }),
+            if p.kit0176.is_empty() {
+                "off".to_owned()
+            } else {
+                p.kit0176
+                    .iter()
+                    .map(|k| format!("0x{:02x}", k.address))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            },
             camera_shown(p),
         )
     }
@@ -521,18 +543,44 @@ fn peripheral(
             };
         }
         "scale" => {
-            const USAGE: &str = "scale on [low-power]|off";
+            const USAGE: &str = "scale on [low-power] [channel-b]|off";
             p.scale = match args {
                 ["off"] => None,
-                ["on"] => Some(crate::env::ScaleConfig {
-                    point: "scale".into(),
-                    low_power: false,
-                }),
-                ["on", "low-power"] => Some(crate::env::ScaleConfig {
-                    point: "scale".into(),
-                    low_power: true,
-                }),
+                ["on", rest @ ..] => {
+                    let mut sc = p
+                        .scale
+                        .clone()
+                        .unwrap_or_else(|| crate::env::ScaleConfig::new("scale"));
+                    sc.low_power = false;
+                    sc.channel_b = None;
+                    for word in rest {
+                        match *word {
+                            "low-power" => sc.low_power = true,
+                            "channel-b" => sc.channel_b = Some("scale-b".into()),
+                            _ => return Err(USAGE),
+                        }
+                    }
+                    Some(sc)
+                }
                 _ => return Err(USAGE),
+            };
+        }
+        "kit0176" => {
+            const USAGE: &str = "kit0176 <0x64..0x67>...|off";
+            p.kit0176 = match args {
+                ["off"] => Vec::new(),
+                [] => return Err(USAGE),
+                list => list
+                    .iter()
+                    .map(|a| {
+                        u8::from_str_radix(a.trim_start_matches("0x"), 16)
+                            .map(|address| crate::env::Kit0176Config {
+                                address,
+                                point: format!("scale-{address:02x}"),
+                            })
+                            .map_err(|_| USAGE)
+                    })
+                    .collect::<Result<_, _>>()?,
             };
         }
         "rain" => {

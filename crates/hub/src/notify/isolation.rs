@@ -574,3 +574,104 @@ async fn telegram_answers_timeouts_and_refusals() {
         ]
     );
 }
+
+/// A scale alert of a real (not simulated) Node goes to a webhook test
+/// receiver, signed, through the same queue and provider as every alert. A
+/// simulated Node's alert never leaves the Hub (ADR-034), which is why the
+/// end-to-end run against the simulator checks this here.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_scale_alert_reaches_a_webhook_receiver() {
+    let got: Arc<std::sync::Mutex<Vec<(axum::http::HeaderMap, String)>>> = Arc::default();
+    let sink = got.clone();
+    let app = axum::Router::new().route(
+        "/hook",
+        axum::routing::post(move |headers: axum::http::HeaderMap, body: String| {
+            sink.lock().unwrap().push((headers, body));
+            async { "ok" }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let a = TestApi::start().await;
+    a.with_node().await;
+    let mut status: Value = serde_json::from_slice(include_bytes!(
+        "../../../../test/fixtures/protocol/valid/status-with-capabilities.json"
+    ))
+    .unwrap();
+    status["message_id"] = json!(Uuid::now_v7().to_string());
+    status["sequence"] = json!(13);
+    status["data"]["capabilities"]["sensors"].as_array_mut().unwrap().push(json!({"sensor_id":"scale-66","point":"scale-66","kinds":["scale_raw","scale_spread","scale_event"],"present":true,"healthy":true,"errors":0,"model":"kit0176","bus":"i2c","evidence":"responding"}));
+    let envelope =
+        rhizo_mqtt_contract::Envelope::<rhizo_mqtt_contract::payload::NodeStatus>::from_json(
+            status.to_string().as_bytes(),
+        )
+        .unwrap();
+    rhizo_storage::repo::ingest::persist_status(&a.db, &envelope, base().timestamp_millis())
+        .await
+        .unwrap();
+    a.node_connected().await;
+    let pool = a.db.pool();
+    let simulated: bool =
+        sqlx::query_scalar("SELECT simulated FROM observer_nodes WHERE node_id='node-01'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert!(!simulated, "a real Node");
+    delivery::save(delivery::WEBHOOK, "test-secret-0123456789").unwrap();
+    settings(pool, &json!({"webhook": {"enabled": true, "url": format!("http://127.0.0.1:{}/hook", addr.port()), "scope": "local", "auth": "hmac"}, "delay_s": 0})).await;
+    // The kit stops answering: a fault reading, fresh.
+    let now = a.clock.now().timestamp_millis();
+    for kind in ["scale_raw", "scale_spread", "scale_event"] {
+        sqlx::query("INSERT INTO measurements(node_id,sensor_id,point,kind,unit,quality,received_at,batch_id,origin) VALUES('node-01','scale-66','scale-66',?,'count','fault',?,'b1','live')")
+            .bind(kind).bind(now).execute(pool).await.unwrap();
+    }
+    pass(pool, now, true).await.unwrap();
+    let webhook = Webhook {
+        hub_id: "test-hub".into(),
+        pinned: Some(vec![addr]),
+        timeout: Duration::from_secs(8),
+    };
+    let mut body = None;
+    for _ in 0..20 {
+        process(pool, a.clock.now().timestamp_millis(), &webhook)
+            .await
+            .unwrap();
+        if let Some((h, b)) = got
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(_, b)| b.contains("scale.unavailable"))
+            .cloned()
+        {
+            body = Some((h, b));
+            break;
+        }
+    }
+    let (headers, body) = body.expect("the scale alert was delivered");
+    let v: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        (
+            v["schema_version"].as_i64(),
+            v["kind"].as_str(),
+            v["component_id"].as_str(),
+            v["simulated"].as_bool()
+        ),
+        (
+            Some(1),
+            Some("scale.unavailable"),
+            Some("scale-66"),
+            Some(false)
+        ),
+        "{v}"
+    );
+    assert!(headers.get("x-rhizo-signature").is_some() && !body.contains("test-secret"));
+    let sent: String = sqlx::query_scalar(
+        "SELECT status FROM notifications WHERE channel='webhook' AND kind='scale.unavailable'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(sent, "sent");
+}

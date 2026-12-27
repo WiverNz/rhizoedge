@@ -74,7 +74,16 @@ impl SensorSpec {
                 ComponentHardware::unverifiable("contact")
             }
             SensorGroup::Future => ComponentHardware::new("scd41", "i2c", answering),
-            SensorGroup::Scale => ComponentHardware::new("nau7802", "i2c", answering),
+            SensorGroup::Scale | SensorGroup::ScaleB => ComponentHardware::new(
+                "nau7802",
+                "i2c",
+                if answers {
+                    Evidence::Detected
+                } else {
+                    Evidence::Configured
+                },
+            ),
+            SensorGroup::Kit0176 => ComponentHardware::new("kit0176", "i2c", answering),
             SensorGroup::Weight | SensorGroup::Battery => ComponentHardware::unverifiable("analog"),
         }
     }
@@ -109,6 +118,12 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
             "scale",
             vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
         ),
+        SensorGroup::ScaleB => (
+            "scale-1",
+            "scale-b",
+            vec![MeasurementKind::ScaleRaw, MeasurementKind::ScaleSpread],
+        ),
+        SensorGroup::Kit0176 => return Some(kit0176_spec(0x64)),
         _ => return None,
     };
     Some(SensorSpec {
@@ -118,6 +133,22 @@ pub fn monitoring_spec(group: SensorGroup) -> Option<SensorSpec> {
         kinds,
         calibrated: None,
     })
+}
+
+/// One DFRobot KIT0176 at `address`, named as the firmware names it.
+#[must_use]
+pub fn kit0176_spec(address: u8) -> SensorSpec {
+    SensorSpec {
+        sensor_id: local_id(&format!("scale-{address:02x}")),
+        point: point(&format!("scale-{address:02x}")),
+        group: SensorGroup::Kit0176,
+        kinds: vec![
+            MeasurementKind::ScaleRaw,
+            MeasurementKind::ScaleSpread,
+            MeasurementKind::ScaleEvent,
+        ],
+        calibrated: None,
+    }
 }
 
 /// The Node's declared capabilities.
@@ -218,7 +249,9 @@ pub fn group_specs(group: SensorGroup, style: SoilStyle) -> Vec<SensorSpec> {
         | SensorGroup::Lux
         | SensorGroup::Par
         | SensorGroup::Rain
-        | SensorGroup::Scale => {
+        | SensorGroup::Scale
+        | SensorGroup::ScaleB
+        | SensorGroup::Kit0176 => {
             sensors.extend(monitoring_spec(group));
         }
         SensorGroup::TankHigh => sensors.push(SensorSpec {
@@ -284,6 +317,27 @@ impl Capabilities {
             (true, false) => self.sensors.retain(|s| s.group != group),
             _ => return false,
         }
+        true
+    }
+
+    /// Fits exactly the KIT0176 kits of `addresses` (0: an unused place).
+    pub fn set_kit0176(&mut self, addresses: [u8; 4]) -> bool {
+        let wanted: Vec<SensorSpec> = addresses
+            .iter()
+            .filter(|a| **a != 0)
+            .map(|a| kit0176_spec(*a))
+            .collect();
+        let now: Vec<SensorSpec> = self
+            .sensors
+            .iter()
+            .filter(|s| s.group == SensorGroup::Kit0176)
+            .cloned()
+            .collect();
+        if now == wanted {
+            return false;
+        }
+        self.sensors.retain(|s| s.group != SensorGroup::Kit0176);
+        self.sensors.extend(wanted);
         true
     }
 

@@ -13,6 +13,16 @@ budget credit; a falling reservoir is reported as water leaving it, not as
 delivery to the plant. The Node-side execution state machine (§7, M16-007)
 is not implemented. See the [report](../reports/M16-scales.md).
 
+**Amendment 2026-12-27 (software, not hardware verified).** Two measuring
+modules are supported with one Hub-side implementation: the Adafruit NAU7802
+board (4538; channel B of rev C as a second component read in turn, never at
+the same time) and the DFRobot KIT0176 kit (0x64-0x67, four per bus, always
+on). Load cells (Adafruit 4540, 4541, SparkFun TAL220B) are catalog parts
+named in a scale's settings, not drivers; another load cell is another
+physical unit. A measuring module's own tare or calibration is never applied
+by the Hub: a KIT0176 button press is recorded and asks for a check of the
+Hub's calibration with a known mass.
+
 **Proposed** - 2026-09-01. Entities, evidence model, and enforcement in **M16**
 ([PRD 160](../prd/160-verified-watering.md)), which depends on **M11** - real
 pump hardware - and not on M12, M13, M14, or M15.

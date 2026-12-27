@@ -461,6 +461,24 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
             "Ожидаемая подача воды не обнаружена",
             "No se detectó el agua esperada",
         ],
+        "scale.check_calibration" => [
+            "Scale module changed by its buttons: check the calibration",
+            "Waagenmodul über seine Tasten geändert: Kalibrierung prüfen",
+            "Модуль весов изменён кнопками: проверьте калибровку",
+            "Módulo de balanza cambiado con sus botones: compruebe la calibración",
+        ],
+        "scale.module_tare" => [
+            "Tare button pressed on the scale module",
+            "Tara-Taste am Waagenmodul gedrückt",
+            "На модуле весов нажата кнопка tare",
+            "Botón de tara pulsado en el módulo de balanza",
+        ],
+        "scale.module_calibrated" => [
+            "Scale module calibrated itself",
+            "Waagenmodul hat sich selbst kalibriert",
+            "Модуль весов откалибровал себя сам",
+            "El módulo de balanza se calibró a sí mismo",
+        ],
         "dose.mismatch" => [
             "Measured dose differs from the estimate",
             "Gemessene Menge weicht von der Schätzung ab",
