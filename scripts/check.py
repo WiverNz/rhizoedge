@@ -49,6 +49,8 @@ EMBEDDED = {
     'docs/adr/005-cloud-event-model-and-idempotency.md': ('cloud-api', 'rhizo-storage'),
     'docs/testing/failure-scenarios.md': ('rhizo-scenarios',),
     'deploy/': ('rhizo-hub',),
+    'ui/rhizo-ui/src/locales/': ('rhizo-hub',),
+    'docs/protocol/mqtt-v1.md': ('rhizo-mqtt-contract',),
 }
 # The other workspaces, which build host packages by path (see `path_uses`).
 NODE_APP, ESP32, RP2350, UI = ('firmware/node-app', 'firmware/esp32-node',
@@ -290,6 +292,11 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     exposure = ROOT / 'scripts/test_dashboard_exposure.py'
     if (touched('ui/rhizo-ui/Caddyfile') or touched('crates/hub/src/')) and exposure not in chosen:
         chosen = [*chosen, exposure]
+    # Release boards follow the shared board table and the firmware manifests (MOD-18).
+    boards = ROOT / 'scripts/test_firmware_boards.py'
+    if (touched('crates/board-resources/src/boards/') or touched('firmware/esp32-node/Cargo.toml')
+            or touched('firmware/rp2350-node/Cargo.toml')) and boards not in chosen:
+        chosen = [*chosen, boards]
     for test in chosen:
         plan.add(f'py:{test.stem}', test.name, [PY, str(test)])
     # CI fails a push whose scripts lack the executable bit; check the index before that.

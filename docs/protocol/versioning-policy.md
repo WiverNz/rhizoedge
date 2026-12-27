@@ -223,6 +223,13 @@ Both SQLite and PostgreSQL use forward-only numbered migrations
   `sqlite_master`, `PRAGMA table_info`, `PRAGMA index_list`, and
   `PRAGMA foreign_key_list`; a diff of the SQL text proves nothing.
 
+  Prototype tags (`v0.1.x`) are not such a release: they serve one installation,
+  the owner's bench, which is aligned with an edited baseline by
+  `scripts/addobjects.py` instead of being recreated
+  ([ADR-004](../adr/004-sqlite-hub-persistence-model.md), "Migrations",
+  amended 2026-12-27). The first release meant for another installation ends
+  this exception.
+
   A developer database predating a squash **is recreated, not upgraded**.
   `sqlx` refuses it with `migration N was previously applied but is missing in
   the resolved migrations` and changes nothing, which is the outcome to want:

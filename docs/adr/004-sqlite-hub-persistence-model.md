@@ -21,6 +21,12 @@ of the baseline below. `plants.lockout_reason`
 and `plants.lockout_since` remain in the schema as a **display summary** that no
 decision reads; the table is authoritative.
 
+**Amended 2026-12-27 (modularity audit, MOD-14).** Two descriptions here no
+longer matched the implementation and are corrected below, decided by the owner:
+writes are made by several coordinated writers, not by the pipeline alone (see
+"Writers"), and the prototype schema rule and where it ends are stated under
+"Migrations". No behaviour changed with this amendment.
+
 ## Context
 
 The Hub must survive crashes without re-watering (SAFETY-010), must deduplicate
@@ -48,12 +54,30 @@ tens of writes per minute.
   (the case we care about) and only risks the last transactions on OS/power
   loss - an acceptable trade for a 10× reduction in SD card wear.
 
-### One writer
+### Writers
 
-All writes go through the pipeline task. Other tasks read. This is not enforced
-by the type system but by the repository API shape: write methods take
-`&mut Transaction`, and only the pipeline owns a transaction factory. It reduces
-`SQLITE_BUSY` to near zero and makes reasoning about ordering tractable.
+*As decided on 2026-08-25:* all writes go through the pipeline task, other tasks
+read, enforced by the repository API shape.
+
+*As amended on 2026-12-27:* the Hub has several writers in one process, sharing
+one WAL database: the ingest pipeline, the REST handlers (plans, settings,
+calibrations, owner data), the control path (commands, configuration), the
+observer and notification workers, and firmware registration. This is the
+retained design, not a deviation to undo: SQLite serialises the writes, the
+pool's busy timeout absorbs short contention, and each change that must be
+atomic is one transaction. What stays required, whoever writes:
+
+- the ingest persist-and-dedup transaction below;
+- a command is persisted before it is published (`control/command.rs`);
+- a Node configuration is stored before it is published, and restored if the
+  publish fails, under one lock per Node (`control/config.rs`, MOD-11);
+- an outbox entry commits in the transaction of the change it reports;
+- a change made of several writes is one transaction (example: accepting a scale
+  calibration, its tare and its observer fact, `scale::accept_calibration`);
+- no transaction is held open across an MQTT publish or any external delivery.
+
+New write paths follow the same list. Read models may query directly where the
+query and the response belong together.
 
 ### Timestamps as INTEGER milliseconds
 
@@ -440,6 +464,16 @@ aligned by adding the missing objects and recording the new checksum. The schema
 not list annotation types. The registry in `event_types.rs` does, and the schema only
 ties the prefix `suspected_` to an unconfirmed verification.
 
+**Where the prototype rule ends (2026-12-27).** The tags `v0.1.x` are prototype
+releases of one installation: the owner's bench, whose database is aligned with
+an edited baseline by `scripts/addobjects.py` after a backup and a rehearsal on a
+copy ([local bench](../operations/local-bench.md#update)). No other installation
+is supported, so no upgrade path from an older `0001` checksum exists or is
+promised; an unknown database is refused by `sqlx` and left unchanged. The rule
+ends with the first release meant for another installation: from then on
+`0001_initial.sql` is frozen and every change is a new forward migration with
+its own number, tested from a copy of each supported starting state.
+
 The automatic backup in `storage::migrate::run` precedes that upgrade. It also
 runs on a fresh create:
 `HubDb::connect` sets `journal_mode = WAL`, which writes the 4 KiB header before
@@ -484,7 +518,7 @@ Negative, accepted:
   current (issue M3-004), which is one more thing that can go stale.
 - SQLite has no native `TIMESTAMPTZ`, `UUID`, or `JSONB`; we use TEXT/INTEGER
   and validate in Rust.
-- A single-writer design means a future need for concurrent writers is a
+- (Superseded 2026-12-27 by "Writers".) A single-writer design means a future need for concurrent writers is a
   refactor, not a configuration change. Judged very unlikely at this scale.
 
 ## Risks

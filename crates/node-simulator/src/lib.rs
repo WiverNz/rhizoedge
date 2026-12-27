@@ -42,6 +42,7 @@ pub mod capture;
 pub mod cli;
 pub mod clock;
 pub mod command;
+pub mod components;
 pub mod config;
 pub mod control;
 pub mod envelope;

@@ -25,13 +25,13 @@ this file.
 | MOD-09 | P1 | Done | Feature messages and scoped CSS |
 | MOD-10 | P1 | Partly | Pilot one reusable peripheral family |
 | MOD-11 | P1 | Done | Configuration service |
-| MOD-12 | P1 | Open | Simulator behavior separated from registration |
-| MOD-13 | P1 | Open | Typed hardware services and domain math |
-| MOD-14 | P1 | Open | Schema evolution and write ownership decision |
-| MOD-15 | P1 | Open | Feature-owned UI pages |
-| MOD-16 | P1 | Open | Local alert rules and shared messages |
-| MOD-17 | P2 | Open | Provider registry |
-| MOD-18 | P2 | Open | Board tooling, scenarios, documentation, metrics |
+| MOD-12 | P1 | Partly | Simulator behavior separated from registration |
+| MOD-13 | P1 | Partly | Typed hardware services and domain math |
+| MOD-14 | P1 | Done | Schema evolution and write ownership decision |
+| MOD-15 | P1 | Partly | Feature-owned UI pages |
+| MOD-16 | P1 | Partly | Local alert rules and shared messages |
+| MOD-17 | P2 | Partly | Provider registry |
+| MOD-18 | P2 | Partly | Board tooling, scenarios, documentation, metrics |
 
 ## MOD-01 - Explicit measurement eligibility
 
@@ -276,6 +276,135 @@ Owner's go-ahead on 2026-12-27 for the schema change under the prototype rule.
   (the block is no longer repeated), which is the intended rule; there is no test of a USB
   change racing a pending block, because the Node's own `IgnoredNotNewer` decides that.
 
+## MOD-12 - Simulator registration
+
+Family: the monitoring groups a peripherals block switches.
+
+- Verified: `node.rs` applied a block in `apply_peripherals` and previewed it in
+  `clone_for_check` with two copies of the group list; the preview skipped the PAR address
+  and the display, so a PAR readdress during a dose was not refused (the firmware's
+  `remote::next` refuses any hardware change during an open dose). The group-to-model list of
+  the resource check and the simulated I2C addresses were two more copies.
+- `crates/node-simulator/src/components.rs`: `apply_to(capabilities, block)` is the one
+  application, used by `apply_peripherals` and by the refusal preview (on a copy);
+  `clone_for_check` is gone. `SWITCHED` holds one row per Boolean group (group, block field,
+  model, resource-check id, role) and drives the group switching and the resource uses;
+  `i2c_address()` takes the simulated bus addresses from the shared model table.
+- Tests: `the_preview_is_the_application` (four blocks, preview equals result and the
+  changed flag), `a_hardware_change_during_a_dose_is_refused` (PAR readdress now refused as
+  `watering`, same address not), `components::rows_agree_with_the_model_table` (models exist,
+  datasheet addresses written in the test).
+- Open: physical models were already separate (`model/`); fault hooks and per-component
+  telemetry still live in `node.rs` and `telemetry.rs`. A new Boolean group still needs its
+  `SensorGroup` variant and `capabilities.rs` spec besides its `SWITCHED` row.
+
+## MOD-13 - Domain scale math
+
+- `crates/domain/src/scale.rs`: `Calibration`, `compute`, `RAIL`, `Raw`, `Mass`, `masses`
+  (takes `stability_g`), `steady`, `raw_series`, `EXCITATION_MAX_MA`, `excitation_ma`,
+  `DoseCheck`, `check_dose`. No storage, clock or JSON. The calibration and dose tests moved
+  with them; new tests for stillness, fault and rail filtering and the excitation load.
+- `crates/hub/src/scale.rs` re-exports them (every call site unchanged) and keeps a
+  `masses(raws, cal, &Settings, tare)` wrapper. Settings, units, load cells, SQL and the JSON
+  views (`reservoir`, `plant`) stay in the Hub.
+- Already done under MOD-03: the multi-write calibration acceptance is one transaction.
+- Not done: splitting `api/components.rs` into `hardware/{identity,validation,diff,...}`
+  and moving more multi-write operations into Storage. MOD-02 and MOD-07 removed the
+  repeated identity lookups and lists that motivated the split; a pure file move now buys
+  little, so do it when a feature needs one of those boundaries.
+
+## MOD-14 - Schema evolution and write ownership
+
+Decision recorded, no code: amendment of 2026-12-27 in
+`docs/adr/004-sqlite-hub-persistence-model.md` (status note, "Writers" replacing "One
+writer", "Where the prototype rule ends" under "Migrations") and a paragraph in
+`docs/protocol/versioning-policy.md` §4.
+
+- Supported databases: one, the owner's bench. `v0.1.x` tags are prototype releases of that
+  installation; it is aligned with an edited `0001_initial.sql` by `scripts/addobjects.py`
+  after a backup and a rehearsal on a copy (done for MOD-11 on 2026-12-27). Unknown starting
+  states are refused by `sqlx` without changes.
+- The exception ends with the first release meant for another installation; then
+  `0001_initial.sql` is frozen and changes are numbered forward migrations tested from each
+  supported starting state. The audit's upgrade-rehearsal and ordering-check items start
+  then; until then there is no second starting state to rehearse.
+- Writers: several coordinated writers in one process are the retained design, with the
+  required transaction rules listed in the ADR (ingest dedup, command and configuration
+  persist-before-publish, outbox in the same transaction, multi-write changes atomic, no
+  transaction across a publish).
+- The MOD-06 energy profile CHECK stays; under this rule a new profile edits the baseline.
+
+## MOD-15 - Page addresses
+
+- Verified: a page's address was written twice in `ui/rhizo-ui/src/hardware.rs`, as
+  parallel 32-arm matches in `Route::parse` and `Route::href`.
+- Baseline first: `every_page_keeps_its_address` lists all 32 pages with their addresses
+  written out and nine fallback addresses; it passed on the old code and passes unchanged.
+- `PAGES`: one row per address pattern (`{}` an id, a final `**` the rest) with the page it
+  makes, in match order. `parse` matches the rows; `href` takes the first row that rebuilds
+  the same page from its ids. Adding a page is one row for both directions.
+- Still separate, but compiler-checked exhaustive matches: `menu()`, the titles, and the
+  page dispatch in `manage.rs` (a new variant does not compile until each has an arm), plus
+  the menu entry in `dashboard.rs`. Moving pages into `features/` directories was not done.
+- Pre-existing wasm clippy findings in `owner.rs` and `plant.rs` are unrelated and left.
+
+## MOD-16 - Alert rule declaration
+
+- Verified: `crates/hub/src/notify.rs` declared `enum Rule` with each id as a serde rename,
+  then listed every variant again in `RULES: [Rule; 41]`; message words sat in a match
+  inside `delivery.rs`, and the UI words in the four catalogs, with no check tying them.
+- `rules!` declares each rule once (variant and durable id); it generates the enum,
+  `Rule::id()`, `RULES` and the serialisation. Ids and order are unchanged (the journal
+  catalog serves the same 41 ids).
+- `delivery::label(kind)` is the message-words table as a function; messages are unchanged.
+- Test `every_rule_has_an_id_and_words_everywhere`: unique ids, words in four languages for
+  outgoing messages, and `notice_<id>` in the four UI catalogs (base and feature files; a
+  feature file other than `energy.json` must be added to the test when one holds notices).
+  `scripts/check.py` lists `ui/rhizo-ui/src/locales/` as read by `rhizo-hub`.
+- A new rule is now: one `rules!` line, its evidence where the feature lives, its words in
+  `delivery::label` and the UI catalogs; the test names whatever is missing.
+- Open: rules are not yet feature-owned modules (`rules/scale.rs` etc.); opening and recovery
+  logic stays in `notify.rs`, `evidence.rs` and `scales.rs`. Server and UI words are still two
+  sources (they differ in wording on purpose in places).
+
+## MOD-17 - Provider registry
+
+- Verified: the `Provider` trait already gave each channel its name, enabled check and
+  recipients, yet `routes.rs` (destinations, the default channel, validation, the routing
+  loop), the test dispatch in `api.rs` and the UI route editor each listed the three
+  channels again.
+- `crates/hub/src/notify/delivery.rs`: `Channel` and `CHANNELS`, built from each
+  provider's trait impl (`channel::<Telegram>()` etc.), default first, and
+  `channel_named()`. `routes.rs` and the `api.rs` test dispatch use them; behaviour is the
+  same (empty name is the default, unknown names are refused by validation).
+- `GET /notifications/settings` adds `channels`; `ui/rhizo-ui/src/notices.rs` offers those
+  in the route editor (older Hub: the default and the route's own channel).
+- Test `every_channel_is_registered_once`. The existing fake-provider and isolation tests
+  pass unchanged.
+- Still per channel, on purpose: worker construction with each provider's own client and
+  secret file, the settings fields and their secret-change comparison in `api.rs`, and the
+  channel forms in `notices.rs`, because each channel has different settings. Home
+  Assistant stays a separate read-only integration.
+
+## MOD-18 - Tooling, references and metrics
+
+- Protocol reference: contract test `the_protocol_reference_lists_every_kind` reads the
+  §5.1 table of `docs/protocol/mqtt-v1.md` and requires every `KNOWN_KINDS` kind with its
+  canonical unit, and no row for a kind the contract does not know. `scripts/check.py`
+  lists the file as read by `rhizo-mqtt-contract`.
+- Board tooling: `scripts/test_firmware_boards.py` checks that every board of
+  `firmware-release.py` `BOARDS` is in `boards::ALL` with the same chip and a `board-*`
+  feature of its platform manifest, and that every table board without a release image is
+  named with its reason (the three ESP32-S3 boards, M13-046). `check.py` runs it when the
+  board table or a firmware manifest changes. CI selection was not changed.
+- Change impact: `python scripts/change-impact.py [BASE]` prints changed paths by the
+  audit's categories, packages, central hotspots, and whether the schema or the protocol
+  reference changed. Advisory, never fails; tested by `scripts/test_change_impact.py`.
+- Not done: splitting `crates/scenarios/src/scenarios/mod.rs` (4,716 lines). It is a pure
+  move that must keep scenario ids and the three-shard split; do it as its own review with
+  the Docker scenario run (`check.py full`), which this session did not run. Generated
+  walkthrough consistency against the catalog was not added.
+
 ## Verification log
 
 | Date | Scope | Command | Result |
@@ -293,9 +422,27 @@ Owner's go-ahead on 2026-12-27 for the schema change under the prototype rule.
 | 2026-12-27 | MOD-11 | `cargo nextest run -p rhizo-hub`, `cargo clippy -p rhizo-hub --all-targets -D warnings` | 573 passed, clean |
 | 2026-12-27 | MOD-11 step 2 | `cargo nextest -p rhizo-hub`, `-p rhizo-storage`, `check.py standard` | 575, 129 passed; standard 5 ok |
 | 2026-12-27 | MOD-11 step 2 | bench schema update and deploy | see MOD-11 section; all images `ok` |
+| 2026-12-27 | MOD-12 | `cargo nextest run -p node-simulator`, `check.py standard` | 479 passed (fixture drift included); standard 8 ok |
+| 2026-12-27 | MOD-13 | `nextest -p rhizo-domain -p rhizo-hub`, clippy, `check.py standard`, bench deploy | 836 passed; clean; 10 ok; hub `ok`, `/api/v1/scales` 200 |
+| 2026-12-27 | MOD-14 | `cargo run -p rhizo-docscheck`, `rumdl check` | OK, no issues |
+| 2026-12-27 | MOD-12 to MOD-15 | UI `cargo test` 70 passed, `check.py standard` 12 ok, bench deploy | dashboard and hub `ok` |
+| 2026-12-27 | MOD-16 | Hub nextest 574, clippy clean, `test_check.py`, bench deploy | ok; live journal catalog lists 41 rules |
+| 2026-12-27 | MOD-17 | Hub nextest 575, clippy clean, UI tests 70, `check.py standard` 34 ok, bench deploy | ok; live `channels` served |
+| 2026-12-27 | MOD-18 | contract test, new script tests, `check.py standard` | 38 ok (all script tests, exec-bit) |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-MOD-12 (simulator: one component family out of `crates/node-simulator/src/node.rs`), or
-MOD-13, MOD-14 (decision text), MOD-15 to MOD-18.
+Every item has its first slice in; the open parts are listed in each section. In priority
+order:
+
+1. MOD-18: split the scenario catalog, with `python scripts/check.py full` (Docker
+   scenarios, three shards) as its check.
+2. MOD-10: the next `env.rs` family (VEML7700 needs a configure-once row type).
+3. MOD-09: move further features' texts into `src/locales/features/`, one per change.
+4. MOD-15: page dispatch and menu from page-owned declarations; MOD-16: feature-owned rule
+   modules; MOD-12: per-component fault hooks; MOD-13: `api/components.rs` split when a
+   feature needs it.
+
+Not run in this session: `check.py full` (Docker scenarios, browser suite in full),
+hardware, flashing.

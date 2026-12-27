@@ -48,6 +48,7 @@ pub mod preset;
 pub mod profile;
 pub mod rain;
 pub mod recommend;
+pub mod scale;
 pub mod state;
 pub mod stuck;
 pub mod threshold;

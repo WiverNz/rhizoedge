@@ -70,6 +70,42 @@ pub(super) trait Provider {
     ) -> impl std::future::Future<Output = Outcome> + Send;
 }
 
+/// What the rest of the notifier needs of a channel, taken from its
+/// [`Provider`] so it is stated once (MOD-17): routing, settings validation,
+/// test dispatch and the settings page read [`CHANNELS`].
+pub(super) struct Channel {
+    /// Its name in settings, routes and the `notifications` table.
+    pub(super) name: &'static str,
+    /// Whether the owner switched it on.
+    pub(super) enabled: fn(&Settings) -> bool,
+    /// Every destination configured for it, on or not.
+    pub(super) recipients: fn(&Settings) -> Vec<String>,
+}
+
+const fn channel<P: Provider>() -> Channel {
+    Channel {
+        name: P::CHANNEL,
+        enabled: P::enabled,
+        recipients: P::recipients,
+    }
+}
+
+/// Every channel, the default (a route with no channel) first. A new
+/// provider is its module, its `Provider` impl, one row here and its worker.
+pub(super) const CHANNELS: &[Channel] = &[
+    channel::<Telegram>(),
+    channel::<Email>(),
+    channel::<Webhook>(),
+];
+
+/// The channel of a name; the default for an empty one, `None` for an unknown.
+pub(super) fn channel_named(name: &str) -> Option<&'static Channel> {
+    if name.is_empty() {
+        return CHANNELS.first();
+    }
+    CHANNELS.iter().find(|c| c.name == name)
+}
+
 /// Telegram Bot API. `base` and `token` are fixed in production (the public
 /// API and the saved token file); tests point them at a local server.
 pub(super) struct Telegram {
@@ -265,7 +301,150 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
         "es" => 3,
         _ => 0,
     };
-    let label = match r.get::<&str, _>("kind") {
+    let label = label(r.get::<&str, _>("kind")).unwrap_or(["Hub"; 4]);
+    let subject = format!("Rhizo Edge · {} · {}", words[stage], label[index]);
+    let text = format!(
+        "{subject} ({}) · {}{}",
+        r.get::<&str, _>("kind"),
+        r.get::<&str, _>("object"),
+        link
+    );
+    (subject, text)
+}
+
+/// One attempt of the next due job of this provider's channel.
+pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: &P) -> Result<()> {
+    let s = Settings::load(pool).await?;
+    if !P::enabled(&s) {
+        return Ok(());
+    }
+    let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(pool).await?;
+    let Some(r) = row else { return Ok(()) };
+    let id: i64 = r.get("id");
+    let recipient: &str = r.get("recipient");
+    let attempts: i64 = r.get("attempts");
+    let outcome = if !P::recipients(&s).iter().any(|v| v == recipient) {
+        Outcome::Failed
+    } else {
+        provider.send(&s, &r, now).await
+    };
+    let (state, delay) = match outcome {
+        Outcome::Sent => ("sent", 0),
+        Outcome::Retry(after) if attempts < 7 => ("pending", after.max(30 << attempts)),
+        _ => ("failed", 0),
+    };
+    let mut tx = pool.begin().await?;
+    sqlx::query("INSERT INTO notification_log(delivery,at,outcome) VALUES(?,?,?)")
+        .bind(id)
+        .bind(now)
+        .bind(state)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE notifications SET attempts=attempts+1,status=?,due=? WHERE id=? AND status='pending'").bind(state).bind(now+delay*1000).bind(id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    if state == "failed" {
+        record(pool, Fact::DeliveryFailed(id), now).await?;
+    }
+    Ok(())
+}
+
+pub(super) async fn worker<P: Provider>(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+    provider: P,
+) {
+    loop {
+        tokio::select! {
+            _ = stop.changed() => return,
+            () = tokio::time::sleep(Duration::from_secs(1)) => {
+                if process(db.pool(), clock.now().timestamp_millis(), &provider).await.is_err() {
+                    tracing::warn!(channel = P::CHANNEL, "delivery queue unavailable");
+                }
+            }
+        }
+    }
+}
+
+/// Deliver queued messages independently of control. One worker per channel,
+/// so a slow SMTP server does not hold back Telegram or a webhook.
+pub async fn run(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    hub_id: String,
+    stop: tokio::sync::watch::Receiver<bool>,
+) -> std::result::Result<(), String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .min_tls_version(reqwest::tls::Version::TLS_1_3)
+        .timeout(Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let telegram = Arc::new(Telegram::new(client));
+    let email = Arc::new(Email {
+        roots: None,
+        timeout: Duration::from_secs(30),
+    });
+    let webhook = Arc::new(Webhook {
+        hub_id,
+        #[cfg(test)]
+        pinned: None,
+        timeout: Duration::from_secs(8),
+    });
+    tokio::join!(
+        supervised(db.clone(), clock.clone(), stop.clone(), telegram),
+        supervised(db.clone(), clock.clone(), stop.clone(), email),
+        supervised(db, clock, stop, webhook),
+    );
+    Ok(())
+}
+
+/// Restart a channel's worker after a panic, after a pause, so one broken
+/// provider neither ends delivery for good nor spins. Other channels and the
+/// rest of the Hub never see it: the worker is its own task.
+pub(super) async fn supervised<P: Provider + Send + Sync + 'static>(
+    db: rhizo_storage::HubDb,
+    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
+    stop: tokio::sync::watch::Receiver<bool>,
+    provider: Arc<P>,
+) {
+    loop {
+        let task = tokio::spawn(worker(
+            db.clone(),
+            clock.clone(),
+            stop.clone(),
+            ArcProvider(provider.clone()),
+        ));
+        match task.await {
+            Ok(()) => return,
+            Err(e) if e.is_panic() => {
+                tracing::error!(channel = P::CHANNEL, "delivery worker failed; restarting");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+            Err(_) => return,
+        }
+    }
+}
+
+struct ArcProvider<P>(Arc<P>);
+impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
+    const CHANNEL: &'static str = P::CHANNEL;
+    fn enabled(s: &Settings) -> bool {
+        P::enabled(s)
+    }
+    fn recipients(s: &Settings) -> Vec<String> {
+        P::recipients(s)
+    }
+    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
+        self.0.send(s, r, now).await
+    }
+}
+
+/// The words of an alert or observer kind in English, German, Russian and
+/// Spanish, for a message that leaves the Hub. `None` for a kind without its
+/// own words; the message then names the Hub.
+pub(super) fn label(kind: &str) -> Option<[&'static str; 4]> {
+    Some(match kind {
         "node.offline" => [
             "Node unreachable",
             "Node nicht erreichbar",
@@ -515,150 +694,30 @@ pub(super) fn message(s: &Settings, r: &sqlx::sqlite::SqliteRow) -> (String, Str
             "Измеренная доза отличается от расчётной",
             "La dosis medida difiere de la estimada",
         ],
-        _ => ["Hub"; 4],
-    };
-    let subject = format!("Rhizo Edge · {} · {}", words[stage], label[index]);
-    let text = format!(
-        "{subject} ({}) · {}{}",
-        r.get::<&str, _>("kind"),
-        r.get::<&str, _>("object"),
-        link
-    );
-    (subject, text)
-}
-
-/// One attempt of the next due job of this provider's channel.
-pub(super) async fn process<P: Provider>(pool: &SqlitePool, now: i64, provider: &P) -> Result<()> {
-    let s = Settings::load(pool).await?;
-    if !P::enabled(&s) {
-        return Ok(());
-    }
-    let row=sqlx::query("SELECT n.*,e.node_id,e.plant_id,e.component_id,e.first_at,e.simulated FROM notifications n LEFT JOIN alert_episodes e ON e.id=n.episode WHERE n.channel=? AND n.status='pending' AND n.due<=? AND (?=0 OR n.severity='critical' OR n.stage='test') ORDER BY n.severity='critical' DESC,n.due,n.id LIMIT 1").bind(P::CHANNEL).bind(now).bind(s.quiet(now)).fetch_optional(pool).await?;
-    let Some(r) = row else { return Ok(()) };
-    let id: i64 = r.get("id");
-    let recipient: &str = r.get("recipient");
-    let attempts: i64 = r.get("attempts");
-    let outcome = if !P::recipients(&s).iter().any(|v| v == recipient) {
-        Outcome::Failed
-    } else {
-        provider.send(&s, &r, now).await
-    };
-    let (state, delay) = match outcome {
-        Outcome::Sent => ("sent", 0),
-        Outcome::Retry(after) if attempts < 7 => ("pending", after.max(30 << attempts)),
-        _ => ("failed", 0),
-    };
-    let mut tx = pool.begin().await?;
-    sqlx::query("INSERT INTO notification_log(delivery,at,outcome) VALUES(?,?,?)")
-        .bind(id)
-        .bind(now)
-        .bind(state)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("UPDATE notifications SET attempts=attempts+1,status=?,due=? WHERE id=? AND status='pending'").bind(state).bind(now+delay*1000).bind(id).execute(&mut *tx).await?;
-    tx.commit().await?;
-    if state == "failed" {
-        record(pool, Fact::DeliveryFailed(id), now).await?;
-    }
-    Ok(())
-}
-
-pub(super) async fn worker<P: Provider>(
-    db: rhizo_storage::HubDb,
-    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
-    mut stop: tokio::sync::watch::Receiver<bool>,
-    provider: P,
-) {
-    loop {
-        tokio::select! {
-            _ = stop.changed() => return,
-            () = tokio::time::sleep(Duration::from_secs(1)) => {
-                if process(db.pool(), clock.now().timestamp_millis(), &provider).await.is_err() {
-                    tracing::warn!(channel = P::CHANNEL, "delivery queue unavailable");
-                }
-            }
-        }
-    }
-}
-
-/// Deliver queued messages independently of control. One worker per channel,
-/// so a slow SMTP server does not hold back Telegram or a webhook.
-pub async fn run(
-    db: rhizo_storage::HubDb,
-    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
-    hub_id: String,
-    stop: tokio::sync::watch::Receiver<bool>,
-) -> std::result::Result<(), String> {
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .min_tls_version(reqwest::tls::Version::TLS_1_3)
-        .timeout(Duration::from_secs(8))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let telegram = Arc::new(Telegram::new(client));
-    let email = Arc::new(Email {
-        roots: None,
-        timeout: Duration::from_secs(30),
-    });
-    let webhook = Arc::new(Webhook {
-        hub_id,
-        #[cfg(test)]
-        pinned: None,
-        timeout: Duration::from_secs(8),
-    });
-    tokio::join!(
-        supervised(db.clone(), clock.clone(), stop.clone(), telegram),
-        supervised(db.clone(), clock.clone(), stop.clone(), email),
-        supervised(db, clock, stop, webhook),
-    );
-    Ok(())
-}
-
-/// Restart a channel's worker after a panic, after a pause, so one broken
-/// provider neither ends delivery for good nor spins. Other channels and the
-/// rest of the Hub never see it: the worker is its own task.
-pub(super) async fn supervised<P: Provider + Send + Sync + 'static>(
-    db: rhizo_storage::HubDb,
-    clock: std::sync::Arc<dyn rhizo_domain::Clock>,
-    stop: tokio::sync::watch::Receiver<bool>,
-    provider: Arc<P>,
-) {
-    loop {
-        let task = tokio::spawn(worker(
-            db.clone(),
-            clock.clone(),
-            stop.clone(),
-            ArcProvider(provider.clone()),
-        ));
-        match task.await {
-            Ok(()) => return,
-            Err(e) if e.is_panic() => {
-                tracing::error!(channel = P::CHANNEL, "delivery worker failed; restarting");
-                tokio::time::sleep(Duration::from_secs(5)).await;
-            }
-            Err(_) => return,
-        }
-    }
-}
-
-struct ArcProvider<P>(Arc<P>);
-impl<P: Provider + Send + Sync> Provider for ArcProvider<P> {
-    const CHANNEL: &'static str = P::CHANNEL;
-    fn enabled(s: &Settings) -> bool {
-        P::enabled(s)
-    }
-    fn recipients(s: &Settings) -> Vec<String> {
-        P::recipients(s)
-    }
-    async fn send(&self, s: &Settings, r: &sqlx::sqlite::SqliteRow, now: i64) -> Outcome {
-        self.0.send(s, r, now).await
-    }
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    /// MOD-17: each channel is registered once, by its provider's own name,
+    /// the default first; names in settings resolve through the registry.
+    #[test]
+    fn every_channel_is_registered_once() {
+        let names: Vec<&str> = CHANNELS.iter().map(|c| c.name).collect();
+        assert_eq!(names, [Telegram::CHANNEL, Email::CHANNEL, Webhook::CHANNEL]);
+        assert_eq!(names, ["telegram", "email", "webhook"]);
+        assert_eq!(channel_named("").map(|c| c.name), Some("telegram"));
+        assert!(channel_named("sms").is_none());
+        let mut s = Settings::default();
+        s.webhook.enabled = true;
+        let webhook = channel_named("webhook").unwrap();
+        assert!((webhook.enabled)(&s));
+        assert_eq!((webhook.recipients)(&s), ["webhook"]);
+    }
     struct Fake(bool);
     impl Provider for Fake {
         const CHANNEL: &'static str = "telegram";

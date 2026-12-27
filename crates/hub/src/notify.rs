@@ -68,145 +68,88 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Copy, Serialize)]
-enum Rule {
-    #[serde(rename = "node.offline")]
-    Offline,
-    #[serde(rename = "safety.leak")]
-    Leak,
-    #[serde(rename = "safety.lockout")]
-    Lockout,
-    #[serde(rename = "tank.empty")]
-    Empty,
-    #[serde(rename = "component.fault")]
-    Fault,
-    #[serde(rename = "plant.threshold")]
-    Threshold,
-    #[serde(rename = "hub.broker")]
-    Broker,
-    #[serde(rename = "cloud.sync")]
-    Sync,
-    #[serde(rename = "camera.unavailable")]
-    Camera,
-    #[serde(rename = "config.drift")]
-    Drift,
-    #[serde(rename = "pump.fault")]
-    Pump,
-    #[serde(rename = "watering.failure")]
-    Watering,
-    #[serde(rename = "node.watchdog")]
-    Watchdog,
-    #[serde(rename = "ota.failure")]
-    Update,
-    #[serde(rename = "config.failure")]
-    Config,
-    #[serde(rename = "node.clock")]
-    Clock,
-    #[serde(rename = "node.telemetry")]
-    Telemetry,
-    #[serde(rename = "component.modbus")]
-    Modbus,
-    #[serde(rename = "component.crc")]
-    Crc,
-    #[serde(rename = "component.timeout")]
-    Timeout,
-    #[serde(rename = "component.i2c")]
-    I2c,
-    #[serde(rename = "component.calibration")]
-    Calibration,
-    #[serde(rename = "power.fault")]
-    Power,
-    #[serde(rename = "power.voltage")]
-    Voltage,
-    #[serde(rename = "power.current")]
-    Current,
-    #[serde(rename = "pump.timer")]
-    Timer,
-    #[serde(rename = "pump.supply_cut")]
-    Supply,
-    #[serde(rename = "observer.unprocessed")]
-    Unprocessed,
-    #[serde(rename = "scale.unavailable")]
-    ScaleUnavailable,
-    #[serde(rename = "scale.overload")]
-    ScaleOverload,
-    #[serde(rename = "scale.unstable")]
-    ScaleUnstable,
-    #[serde(rename = "reservoir.low")]
-    ReservoirLow,
-    #[serde(rename = "reservoir.unusual_loss")]
-    ReservoirLoss,
-    #[serde(rename = "watering.not_delivered")]
-    NotDelivered,
-    #[serde(rename = "dose.mismatch")]
-    DoseMismatch,
+/// Declares every alert rule once (MOD-16): its variant and its durable id,
+/// the `kind` stored in `alert_episodes` and sent to the journal and the UI.
+/// The enum, [`Rule::id`], [`RULES`] and the serialisation all come from here,
+/// so a new rule is one line. Never change an id: stored episodes carry it.
+macro_rules! rules {
+    ($($(#[$doc:meta])* $variant:ident => $id:literal,)*) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        enum Rule {
+            $($(#[$doc])* $variant,)*
+        }
+        impl Rule {
+            /// The durable id.
+            const fn id(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $id,)*
+                }
+            }
+        }
+        /// Every rule, in the order the journal catalog lists them.
+        const RULES: &[Rule] = &[$(Rule::$variant,)*];
+    };
+}
+
+rules! {
+    Offline => "node.offline",
+    Leak => "safety.leak",
+    Lockout => "safety.lockout",
+    Empty => "tank.empty",
+    Fault => "component.fault",
+    Threshold => "plant.threshold",
+    Broker => "hub.broker",
+    Sync => "cloud.sync",
+    Camera => "camera.unavailable",
+    Drift => "config.drift",
+    Pump => "pump.fault",
+    Watering => "watering.failure",
+    Watchdog => "node.watchdog",
+    Update => "ota.failure",
+    Config => "config.failure",
+    Clock => "node.clock",
+    Telemetry => "node.telemetry",
+    Modbus => "component.modbus",
+    Crc => "component.crc",
+    Timeout => "component.timeout",
+    I2c => "component.i2c",
+    Calibration => "component.calibration",
+    Power => "power.fault",
+    Voltage => "power.voltage",
+    Current => "power.current",
+    Timer => "pump.timer",
+    Supply => "pump.supply_cut",
+    Unprocessed => "observer.unprocessed",
+    ScaleUnavailable => "scale.unavailable",
+    ScaleOverload => "scale.overload",
+    ScaleUnstable => "scale.unstable",
+    ReservoirLow => "reservoir.low",
+    ReservoirLoss => "reservoir.unusual_loss",
+    NotDelivered => "watering.not_delivered",
+    DoseMismatch => "dose.mismatch",
     /// A measuring module changed something on its own (a KIT0176 button):
     /// the Hub's calibration stays in use but needs a check with a known mass.
-    #[serde(rename = "scale.check_calibration")]
-    ScaleCheck,
+    ScaleCheck => "scale.check_calibration",
     /// The estimated remaining energy of a stored-energy source is below the
     /// owner's level (PRD 210). An estimate, labelled so; never a watering input.
-    #[serde(rename = "power.energy_low")]
-    EnergyLow,
+    EnergyLow => "power.energy_low",
     /// Several wakes in a row delivered nothing (Wi-Fi, broker or Hub).
-    #[serde(rename = "node.wake_failures")]
-    WakeFailures,
+    WakeFailures => "node.wake_failures",
     /// Measured energy of the last 24 hours above the owner's budget.
-    #[serde(rename = "power.budget")]
-    Budget,
+    Budget => "power.budget",
     /// Supply voltage outside the owner's range on the source's monitor.
-    #[serde(rename = "power.supply_range")]
-    SupplyRange,
+    SupplyRange => "power.supply_range",
     /// A fuel gauge watches the battery with the wrong parameters: sealed
     /// with an unknown key, another chemistry variant, or an update given up
     /// (ADR-036). Its readings may be off; nothing else depends on them.
-    #[serde(rename = "power.gauge")]
-    Gauge,
+    Gauge => "power.gauge",
 }
 
-const RULES: [Rule; 41] = [
-    Rule::Offline,
-    Rule::Leak,
-    Rule::Lockout,
-    Rule::Empty,
-    Rule::Fault,
-    Rule::Threshold,
-    Rule::Broker,
-    Rule::Sync,
-    Rule::Camera,
-    Rule::Drift,
-    Rule::Pump,
-    Rule::Watering,
-    Rule::Watchdog,
-    Rule::Update,
-    Rule::Config,
-    Rule::Clock,
-    Rule::Telemetry,
-    Rule::Modbus,
-    Rule::Crc,
-    Rule::Timeout,
-    Rule::I2c,
-    Rule::Calibration,
-    Rule::Power,
-    Rule::Voltage,
-    Rule::Current,
-    Rule::Timer,
-    Rule::Supply,
-    Rule::Unprocessed,
-    Rule::ScaleUnavailable,
-    Rule::ScaleOverload,
-    Rule::ScaleUnstable,
-    Rule::ReservoirLow,
-    Rule::ReservoirLoss,
-    Rule::NotDelivered,
-    Rule::DoseMismatch,
-    Rule::ScaleCheck,
-    Rule::EnergyLow,
-    Rule::WakeFailures,
-    Rule::Budget,
-    Rule::SupplyRange,
-    Rule::Gauge,
-];
+impl Serialize for Rule {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_str(self.id())
+    }
+}
 
 #[derive(Default, Serialize)]
 struct Object {
@@ -345,7 +288,7 @@ async fn observe(
             now + i64::from(s.delay_s.unwrap_or(60)) * 1000
         };
         sqlx::query("INSERT INTO alert_episodes(id,problem,kind,severity,node_id,plant_id,component_id,metric,simulated,first_at,last_at,due,opened) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")
- .bind(&id).bind(key).bind(json!(rule).as_str().unwrap_or("unknown")).bind(if critical{"critical"}else{"warning"}).bind(obj.node).bind(obj.plant).bind(obj.component).bind(obj.metric).bind(obj.simulated).bind(now).bind(now).bind(due).bind((due==now).then_some(now)).execute(&mut *tx).await?;
+ .bind(&id).bind(key).bind(rule.id()).bind(if critical{"critical"}else{"warning"}).bind(obj.node).bind(obj.plant).bind(obj.component).bind(obj.metric).bind(obj.simulated).bind(now).bind(now).bind(due).bind((due==now).then_some(now)).execute(&mut *tx).await?;
         if due == now {
             notify(&mut tx, s, &id, "active", now).await?
         } else {
@@ -986,6 +929,66 @@ where
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
+    /// MOD-16: every rule has a unique durable id, its words in the four
+    /// languages of outgoing messages, and its `notice_<id>` text in the four
+    /// UI catalogs (their own files and the feature files). A new rule fails
+    /// here until both exist, and nothing else has to list it.
+    #[test]
+    fn every_rule_has_an_id_and_words_everywhere() {
+        let mut ids: Vec<&str> = RULES.iter().map(|r| r.id()).collect();
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "a rule id is used twice");
+        let catalogs: Vec<serde_json::Map<String, Value>> = [
+            (
+                "en",
+                include_str!("../../../ui/rhizo-ui/src/locales/en.json"),
+            ),
+            (
+                "de",
+                include_str!("../../../ui/rhizo-ui/src/locales/de.json"),
+            ),
+            (
+                "ru",
+                include_str!("../../../ui/rhizo-ui/src/locales/ru.json"),
+            ),
+            (
+                "es",
+                include_str!("../../../ui/rhizo-ui/src/locales/es.json"),
+            ),
+        ]
+        .iter()
+        .map(|(code, text)| {
+            let mut words: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
+            let features: serde_json::Map<String, Value> = serde_json::from_str(include_str!(
+                "../../../ui/rhizo-ui/src/locales/features/energy.json"
+            ))
+            .unwrap();
+            for (key, texts) in features {
+                words.insert(key, texts[*code].clone());
+            }
+            words
+        })
+        .collect();
+        for rule in RULES {
+            let id = rule.id();
+            let words = delivery::label(id).unwrap_or_else(|| panic!("{id}: no message words"));
+            assert!(words.iter().all(|w| !w.is_empty()), "{id}");
+            for catalog in &catalogs {
+                let key = format!("notice_{id}");
+                assert!(
+                    catalog
+                        .get(&key)
+                        .and_then(Value::as_str)
+                        .is_some_and(|w| !w.is_empty()),
+                    "{key}"
+                );
+            }
+        }
+        assert_eq!(json!(Rule::Offline), json!("node.offline"));
+    }
+
     #[tokio::test]
     async fn history_and_token_boundary() {
         let a = TestApi::start().await;

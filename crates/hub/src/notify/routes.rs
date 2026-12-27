@@ -18,27 +18,22 @@ pub(super) struct Route {
 
 /// Every configured destination, whether or not its channel is enabled.
 fn destinations(s: &Settings, channel: &str) -> Vec<String> {
-    match channel {
-        "" | "telegram" => s.recipients.clone(),
-        "email" => s.email.to.clone(),
-        "webhook" => vec!["webhook".into()],
-        _ => Vec::new(),
-    }
+    delivery::channel_named(channel).map_or_else(Vec::new, |c| (c.recipients)(s))
 }
 
+/// The channel a route names; an empty or unknown name is the default, as
+/// before (validation refuses an unknown one when settings are saved).
 fn channel(r: &Route) -> &'static str {
-    match r.channel.as_str() {
-        "email" => "email",
-        "webhook" => "webhook",
-        _ => "telegram",
-    }
+    delivery::channel_named(&r.channel)
+        .or(delivery::CHANNELS.first())
+        .map_or("telegram", |c| c.name)
 }
 
 pub(super) fn valid(s: &Settings) -> bool {
     s.rules.len() <= 64
         && (s.escalate_s == 0 || (60..=2592000).contains(&s.escalate_s))
         && s.rules.iter().all(|r| {
-            matches!(r.channel.as_str(), "" | "telegram" | "email" | "webhook")
+            delivery::channel_named(&r.channel).is_some()
                 && destinations(s, &r.channel).contains(&r.recipient)
                 && [&r.category, &r.object].iter().all(|id| {
                     id.len() <= 96
@@ -63,12 +58,9 @@ pub(super) fn recipients(
     let category = kind.split('.').next().unwrap_or(kind);
     let critical = severity == "critical";
     let mut all = Vec::new();
-    for (name, on) in [
-        ("telegram", s.telegram),
-        ("email", s.email.enabled),
-        ("webhook", s.webhook.enabled),
-    ] {
-        if !on {
+    for c in delivery::CHANNELS {
+        let name = c.name;
+        if !(c.enabled)(s) {
             continue;
         }
         for to in destinations(s, name) {

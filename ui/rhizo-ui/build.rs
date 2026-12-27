@@ -41,10 +41,10 @@ fn catalogs() {
     let dir = Path::new("src/locales");
     println!("cargo::rerun-if-changed={}", dir.display());
     let read = |path: &Path| -> BTreeMap<String, serde_json::Value> {
-        let text = std::fs::read_to_string(path)
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let map: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text)
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let text =
+            std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let map: BTreeMap<String, serde_json::Value> =
+            serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         // A key written twice would silently replace the first text.
         let lines = text.lines().filter(|l| l.starts_with("  \"")).count();
         assert_eq!(lines, map.len(), "{} repeats a key", path.display());

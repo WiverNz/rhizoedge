@@ -583,52 +583,12 @@ impl Node {
     /// Switches the monitoring-only sensors `node.config` names (PRD 132). An
     /// absent field keeps what the Node has; the display is not simulated.
     fn apply_peripherals(&mut self, p: rhizo_mqtt_contract::payload::PeripheralConfig) {
-        let soil = p.soil.map(|a| a.iter().filter(|a| **a != 0).count());
-        for (group, on) in [
-            (SensorGroup::Air, p.sht45),
-            (SensorGroup::Lux, p.veml7700),
-            (SensorGroup::Par, p.par.map(|a| a != 0)),
-            (SensorGroup::Tank, p.tank),
-            (SensorGroup::Leak, p.leak),
-            (SensorGroup::TankHigh, p.tank_high),
-            (SensorGroup::Rain, p.rain),
-            (SensorGroup::Scale, p.scale),
-            // Channel B goes with the chip: off when the scale is switched off.
-            (SensorGroup::ScaleB, scale_b(p)),
-            // One simulated probe per address, the first two.
-            (SensorGroup::Soil, soil.map(|n| n > 0)),
-            (SensorGroup::Soil2, soil.map(|n| n > 1)),
-        ] {
-            if let Some(on) = on
-                && self.capabilities.set_group(group, on)
-            {
-                tracing::info!(group = %group, on, "sensor group switched by configuration");
-            }
-        }
-        if let Some(mask) = p.lights
-            && self.capabilities.set_lights(mask)
-        {
-            tracing::info!(mask, "light channels switched by configuration");
-        }
-        if let Some(kits) = p.kit0176
-            && self.capabilities.set_kit0176(kits)
-        {
-            tracing::info!(?kits, "KIT0176 weight kits switched by configuration");
+        // The same application the refusal check previews (MOD-12).
+        if crate::components::apply_to(&mut self.capabilities, p) {
+            tracing::info!("declared hardware changed by configuration");
         }
         if let Some(g) = p.battery_gauge {
             self.apply_gauge(g);
-        }
-        if let Some(address) = p.par.filter(|a| *a != 0) {
-            self.capabilities.set_par_address(address);
-        }
-        if let Some(address) = p.oled {
-            self.capabilities.set_display(address);
-        }
-        if let Some(on) = p.pump_switch {
-            self.capabilities.set_pump_switch(on);
-        }
-        if p.pump_rate == Some([0, 0]) && self.capabilities.remove_pump() {
-            tracing::info!("pump removed by configuration");
         }
     }
 
@@ -1897,8 +1857,9 @@ impl Node {
                     .ok()
             })
             .fold(0u8, |m, c| m | (1 << (c.saturating_sub(1))));
+        // The preview is the application itself, on a copy (MOD-12).
         let mut after = self.capabilities.clone();
-        let changes = self.clone_for_check(&mut after, p);
+        let changes = crate::components::apply_to(&mut after, p);
         if changes && (self.actuator_active || self.pump.is_running()) {
             return Some("watering");
         }
@@ -1921,21 +1882,14 @@ impl Node {
             add("soil", "sen0601", None, None, None);
         }
         let on = |field: Option<bool>, g: SensorGroup| field.unwrap_or(has(g));
-        if on(p.tank, SensorGroup::Tank) {
-            add("tank", "ls03", None, None, None);
-        }
-        if on(p.leak, SensorGroup::Leak) {
-            add("leak", "sen0454", None, None, None);
-        }
-        if on(p.tank_high, SensorGroup::TankHigh) {
-            add("tank-high", "sen0368", None, Some("tank_high"), None);
-        }
-        if on(p.rain, SensorGroup::Rain) {
-            add("rain", "sen0575", None, None, None);
-        }
-        if on(p.scale, SensorGroup::Scale) {
-            // Channel B is the same chip at the same address: one use.
-            add("scale", "nau7802", None, None, None);
+        // The Boolean groups before the kits, as the firmware lists them.
+        let (contacts, i2c): (Vec<_>, Vec<_>) = crate::components::SWITCHED
+            .iter()
+            .partition(|r| !matches!(r.group, SensorGroup::Air | SensorGroup::Lux));
+        for row in contacts {
+            if on((row.field)(&p), row.group) {
+                add(row.use_id, row.model, None, row.role, None);
+            }
         }
         let kits_now: Vec<u8> = self
             .capabilities
@@ -1959,11 +1913,10 @@ impl Node {
             };
             add(id, "kit0176", Some(address), None, None);
         }
-        if on(p.sht45, SensorGroup::Air) {
-            add("air", "sht45", None, None, None);
-        }
-        if on(p.veml7700, SensorGroup::Lux) {
-            add("lux", "veml7700", None, None, None);
+        for row in i2c {
+            if on((row.field)(&p), row.group) {
+                add(row.use_id, row.model, None, row.role, None);
+            }
         }
         if par != 0 {
             add("par", "sen0641", Some(par), None, None);
@@ -2005,46 +1958,6 @@ impl Node {
             }
         }
         (!check(board.resources, &uses, false).found.is_empty()).then_some("resources")
-    }
-
-    /// Whether applying `p` would change what this Node declares.
-    fn clone_for_check(
-        &self,
-        after: &mut crate::capabilities::Capabilities,
-        p: rhizo_mqtt_contract::payload::PeripheralConfig,
-    ) -> bool {
-        let before = after.clone();
-        let soil = p.soil.map(|a| a.iter().filter(|a| **a != 0).count());
-        for (group, on) in [
-            (SensorGroup::Air, p.sht45),
-            (SensorGroup::Lux, p.veml7700),
-            (SensorGroup::Par, p.par.map(|a| a != 0)),
-            (SensorGroup::Tank, p.tank),
-            (SensorGroup::Leak, p.leak),
-            (SensorGroup::TankHigh, p.tank_high),
-            (SensorGroup::Rain, p.rain),
-            (SensorGroup::Scale, p.scale),
-            (SensorGroup::ScaleB, scale_b(p)),
-            (SensorGroup::Soil, soil.map(|n| n > 0)),
-            (SensorGroup::Soil2, soil.map(|n| n > 1)),
-        ] {
-            if let Some(on) = on {
-                after.set_group(group, on);
-            }
-        }
-        if let Some(mask) = p.lights {
-            after.set_lights(mask);
-        }
-        if let Some(kits) = p.kit0176 {
-            after.set_kit0176(kits);
-        }
-        if let Some(on) = p.pump_switch {
-            after.set_pump_switch(on);
-        }
-        if p.pump_rate == Some([0, 0]) {
-            after.remove_pump();
-        }
-        *after != before
     }
 
     /// Applies a `hub.time`.
@@ -2821,13 +2734,7 @@ impl Node {
                 .capabilities
                 .sensors()
                 .iter()
-                .filter_map(|s| match s.group {
-                    SensorGroup::Air => Some(0x44),
-                    SensorGroup::Lux => Some(0x10),
-                    SensorGroup::Rain => Some(0x1D),
-                    SensorGroup::Scale => Some(0x2A),
-                    _ => None,
-                })
+                .filter_map(|s| crate::components::i2c_address(s.group))
                 .collect();
             found.sort_unstable();
             found.dedup();
@@ -2883,13 +2790,6 @@ const fn is_scale(group: SensorGroup) -> bool {
     )
 }
 
-/// What a configuration does to the NAU7802's channel B.
-const fn scale_b(p: rhizo_mqtt_contract::payload::PeripheralConfig) -> Option<bool> {
-    match (p.scale, p.scale_channel_b) {
-        (Some(false), _) => Some(false),
-        (_, b) => b,
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2929,6 +2829,71 @@ mod tests {
                 decoded
             })
             .collect()
+    }
+
+    /// MOD-12: the refusal check previews exactly what applying a block
+    /// does, so preview and application cannot drift apart.
+    #[test]
+    fn the_preview_is_the_application() {
+        use rhizo_mqtt_contract::payload::PeripheralConfig;
+        let blocks = [
+            PeripheralConfig {
+                sht45: Some(true),
+                veml7700: Some(true),
+                ..PeripheralConfig::default()
+            },
+            PeripheralConfig {
+                par: Some(12),
+                oled: Some(0x3C),
+                rain: Some(true),
+                ..PeripheralConfig::default()
+            },
+            PeripheralConfig {
+                scale: Some(true),
+                scale_channel_b: Some(true),
+                lights: Some(0b11),
+                ..PeripheralConfig::default()
+            },
+            PeripheralConfig {
+                scale: Some(false),
+                tank: Some(false),
+                leak: Some(true),
+                ..PeripheralConfig::default()
+            },
+        ];
+        let mut node = Node::new(&cli(&[]));
+        for p in blocks {
+            let mut preview = node.capabilities.clone();
+            let changes = crate::components::apply_to(&mut preview, p);
+            let before = node.capabilities.clone();
+            node.apply_peripherals(p);
+            assert_eq!(node.capabilities, preview, "{p:?}");
+            assert_eq!(changes, node.capabilities != before, "{p:?}");
+        }
+    }
+
+    /// Like the firmware (`remote::next`), any change of declared hardware is
+    /// refused while a dose runs, a PAR readdress included, which the old
+    /// preview missed.
+    #[test]
+    fn a_hardware_change_during_a_dose_is_refused() {
+        use rhizo_mqtt_contract::payload::PeripheralConfig;
+        let mut node = Node::new(&cli(&[]));
+        node.apply_peripherals(PeripheralConfig {
+            par: Some(10),
+            ..PeripheralConfig::default()
+        });
+        node.actuator_active = true;
+        let readdress = PeripheralConfig {
+            par: Some(12),
+            ..PeripheralConfig::default()
+        };
+        assert_eq!(node.peripherals_refused(readdress), Some("watering"));
+        let same = PeripheralConfig {
+            par: Some(10),
+            ..PeripheralConfig::default()
+        };
+        assert_ne!(node.peripherals_refused(same), Some("watering"));
     }
 
     fn connected(args: &[&str]) -> Node {

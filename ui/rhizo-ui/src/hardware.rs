@@ -58,114 +58,152 @@ pub enum Route {
     Calibration(String, String),
 }
 
+/// Every page's address, in the order addresses are matched (MOD-15): a
+/// specific address before a general one. `{}` is an id, a final `**` takes
+/// whatever follows. A page is one row here; its link comes from the same row.
+/// An address pattern and the page it makes from the ids in it.
+type Page = (&'static str, fn(&[String]) -> Route);
+
+const PAGES: &[Page] = &[
+    ("plants/species/{}", |i| Route::Species(i[0].clone())),
+    ("plants/{}", |i| Route::Plant(i[0].clone())),
+    ("plants", |_| Route::Plants),
+    ("plants/**", |_| Route::Plants),
+    ("settings", |_| Route::Settings),
+    ("notifications", |_| Route::Notifications),
+    ("activity", |_| Route::Activity),
+    ("new-plant", |_| Route::NewPlant),
+    ("hardware", |_| Route::Hub),
+    ("hardware/firmware", |_| Route::Firmware),
+    ("hardware/diagram", |_| Route::Diagrams),
+    ("hardware/equipment", |_| Route::Equipment),
+    ("hardware/lights", |_| Route::GrowLights),
+    ("hardware/lights/{}", |i| Route::GrowLight(i[0].clone())),
+    ("hardware/cameras", |_| Route::Cameras),
+    ("hardware/rain", |_| Route::Rain),
+    ("hardware/energy", |_| Route::Energy),
+    ("hardware/nodes/{}/energy", |i| {
+        Route::NodeEnergy(i[0].clone())
+    }),
+    ("hardware/equipment/{}", |i| {
+        Route::EquipmentItem(i[0].clone())
+    }),
+    ("hardware/models/{}", |i| Route::Model(i[0].clone())),
+    ("hardware/nodes/{}/config", |i| {
+        Route::NodeConfig(i[0].clone())
+    }),
+    ("hardware/add", |_| Route::AddNode),
+    ("hardware/nodes/{}/setup", |i| {
+        Route::NodeSetup(i[0].clone())
+    }),
+    ("hardware/nodes/{}/wiring", |i| Route::Wiring(i[0].clone())),
+    ("hardware/nodes/{}/diagnostics", |i| {
+        Route::NodeDiagnostics(i[0].clone())
+    }),
+    ("hardware/nodes/{}/components/{}/calibration", |i| {
+        Route::Calibration(i[0].clone(), i[1].clone())
+    }),
+    ("hardware/catalog/{}", |i| Route::Hardware(i[0].clone())),
+    ("hardware/catalog", |_| Route::Catalog),
+    ("hardware/catalog/**", |_| Route::Catalog),
+    ("hardware/nodes/{}/diagram", |i| {
+        Route::Diagram(i[0].clone())
+    }),
+    ("hardware/nodes/{}", |i| Route::Node(i[0].clone())),
+    ("hardware/nodes/{}/components/{}", |i| {
+        Route::Component(i[0].clone(), i[1].clone())
+    }),
+    ("hardware/nodes", |_| Route::Nodes),
+    ("hardware/nodes/**", |_| Route::Nodes),
+    ("", |_| Route::Telemetry),
+];
+
 impl Route {
+    /// The page of an address. Ids are only those the Hub can have, so
+    /// nothing else ends up in a request; an address no page owns is the
+    /// telemetry page.
     pub fn parse(hash: &str) -> Self {
-        let parts: Vec<_> = hash.trim_start_matches(['#', '/']).split('/').collect();
-        // Only ids the Hub can have, so nothing else ends up in a request.
+        let parts: Vec<&str> = hash.trim_start_matches(['#', '/']).split('/').collect();
         let id = |s: &str| {
-            (!s.is_empty()
+            !s.is_empty()
                 && s.len() <= 64
                 && s.bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c)))
-            .then(|| s.to_owned())
+                    .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
         };
-        match parts[..] {
-            ["plants", "species", species] if id(species).is_some() => {
-                Self::Species(species.into())
-            }
-            ["plants", plant] if id(plant).is_some() => Self::Plant(plant.into()),
-            ["plants", ..] => Self::Plants,
-            ["settings"] => Self::Settings,
-            ["notifications"] => Self::Notifications,
-            ["activity"] => Self::Activity,
-            ["new-plant"] => Self::NewPlant,
-            ["hardware"] => Self::Hub,
-            ["hardware", "firmware"] => Self::Firmware,
-            ["hardware", "diagram"] => Self::Diagrams,
-            ["hardware", "equipment"] => Self::Equipment,
-            ["hardware", "lights"] => Self::GrowLights,
-            ["hardware", "lights", lamp] if id(lamp).is_some() => Self::GrowLight(lamp.into()),
-            ["hardware", "cameras"] => Self::Cameras,
-            ["hardware", "rain"] => Self::Rain,
-            ["hardware", "energy"] => Self::Energy,
-            ["hardware", "nodes", node, "energy"] if id(node).is_some() => {
-                Self::NodeEnergy(node.into())
-            }
-            ["hardware", "equipment", item] if id(item).is_some() => {
-                Self::EquipmentItem(item.into())
-            }
-            ["hardware", "models", model] if id(model).is_some() => Self::Model(model.into()),
-            ["hardware", "nodes", node, "config"] if id(node).is_some() => {
-                Self::NodeConfig(node.into())
-            }
-            ["hardware", "add"] => Self::AddNode,
-            ["hardware", "nodes", node, "setup"] if id(node).is_some() => {
-                Self::NodeSetup(node.into())
-            }
-            ["hardware", "nodes", node, "wiring"] if id(node).is_some() => {
-                Self::Wiring(node.into())
-            }
-            ["hardware", "nodes", node, "diagnostics"] if id(node).is_some() => {
-                Self::NodeDiagnostics(node.into())
-            }
-            ["hardware", "nodes", node, "components", part, "calibration"]
-                if id(node).is_some() && id(part).is_some() =>
-            {
-                Self::Calibration(node.into(), part.into())
-            }
-            ["hardware", "catalog", entry] if id(entry).is_some() => Self::Hardware(entry.into()),
-            ["hardware", "catalog", ..] => Self::Catalog,
-            ["hardware", "nodes", node, "diagram"] if id(node).is_some() => {
-                Self::Diagram(node.into())
-            }
-            ["hardware", "nodes", node] if id(node).is_some() => Self::Node(node.into()),
-            ["hardware", "nodes", node, "components", part]
-                if id(node).is_some() && id(part).is_some() =>
-            {
-                Self::Component(node.into(), part.into())
-            }
-            ["hardware", "nodes", ..] => Self::Nodes,
-            _ => Self::Telemetry,
+        PAGES
+            .iter()
+            .find_map(|(pattern, make)| {
+                let want: Vec<&str> = pattern.split('/').collect();
+                let mut ids = Vec::new();
+                if want.last() == Some(&"**") {
+                    let fixed = &want[..want.len() - 1];
+                    if parts.len() <= fixed.len() || parts[..fixed.len()] != *fixed {
+                        return None;
+                    }
+                } else {
+                    if want.len() != parts.len() {
+                        return None;
+                    }
+                    for (w, p) in want.iter().zip(&parts) {
+                        if *w == "{}" {
+                            if !id(p) {
+                                return None;
+                            }
+                            ids.push((*p).to_owned());
+                        } else if w != p {
+                            return None;
+                        }
+                    }
+                }
+                Some(make(&ids))
+            })
+            .unwrap_or(Self::Telemetry)
+    }
+
+    /// The ids a page carries, in the order of its address.
+    fn ids(&self) -> Vec<String> {
+        match self {
+            Self::Plant(a)
+            | Self::Hardware(a)
+            | Self::Node(a)
+            | Self::Diagram(a)
+            | Self::EquipmentItem(a)
+            | Self::Model(a)
+            | Self::NodeConfig(a)
+            | Self::Species(a)
+            | Self::GrowLight(a)
+            | Self::NodeEnergy(a)
+            | Self::NodeSetup(a)
+            | Self::Wiring(a)
+            | Self::NodeDiagnostics(a) => vec![a.clone()],
+            Self::Component(a, b) | Self::Calibration(a, b) => vec![a.clone(), b.clone()],
+            _ => Vec::new(),
         }
     }
 
+    /// The address of a page: the first row of [`PAGES`] that makes this
+    /// page from its ids, with the ids in place.
     pub fn href(&self) -> String {
-        match self {
-            Self::Telemetry => "#/".into(),
-            Self::Plants => "#/plants".into(),
-            Self::Plant(plant) => format!("#/plants/{plant}"),
-            Self::Settings => "#/settings".into(),
-            Self::Notifications => "#/notifications".into(),
-            Self::Activity => "#/activity".into(),
-            Self::NewPlant => "#/new-plant".into(),
-            Self::Catalog => "#/hardware/catalog".into(),
-            Self::Hardware(id) => format!("#/hardware/catalog/{id}"),
-            Self::Hub => "#/hardware".into(),
-            Self::Nodes => "#/hardware/nodes".into(),
-            Self::Firmware => "#/hardware/firmware".into(),
-            Self::Diagrams => "#/hardware/diagram".into(),
-            Self::Diagram(node) => format!("#/hardware/nodes/{node}/diagram"),
-            Self::Equipment => "#/hardware/equipment".into(),
-            Self::GrowLights => "#/hardware/lights".into(),
-            Self::GrowLight(id) => format!("#/hardware/lights/{id}"),
-            Self::Cameras => "#/hardware/cameras".into(),
-            Self::Rain => "#/hardware/rain".into(),
-            Self::Energy => "#/hardware/energy".into(),
-            Self::NodeEnergy(node) => format!("#/hardware/nodes/{node}/energy"),
-            Self::EquipmentItem(id) => format!("#/hardware/equipment/{id}"),
-            Self::Model(id) => format!("#/hardware/models/{id}"),
-            Self::NodeConfig(node) => format!("#/hardware/nodes/{node}/config"),
-            Self::Species(id) => format!("#/plants/species/{id}"),
-            Self::Node(node) => format!("#/hardware/nodes/{node}"),
-            Self::Component(node, part) => format!("#/hardware/nodes/{node}/components/{part}"),
-            Self::AddNode => "#/hardware/add".into(),
-            Self::NodeSetup(node) => format!("#/hardware/nodes/{node}/setup"),
-            Self::Wiring(node) => format!("#/hardware/nodes/{node}/wiring"),
-            Self::NodeDiagnostics(node) => format!("#/hardware/nodes/{node}/diagnostics"),
-            Self::Calibration(node, part) => {
-                format!("#/hardware/nodes/{node}/components/{part}/calibration")
+        let ids = self.ids();
+        let pattern = PAGES
+            .iter()
+            .find(|(p, make)| {
+                !p.ends_with("**") && p.matches("{}").count() == ids.len() && make(&ids) == *self
+            })
+            .map_or("", |(p, _)| *p);
+        let mut out = String::from("#/");
+        let mut next = ids.iter();
+        for (i, part) in pattern.split('/').enumerate() {
+            if i > 0 {
+                out.push('/');
             }
+            out.push_str(if part == "{}" {
+                next.next().map_or("", String::as_str)
+            } else {
+                part
+            });
         }
+        out
     }
 
     /// The entry of the menu this page belongs to, and the entry below it for
@@ -704,6 +742,74 @@ mod tests {
                 Route::parse(&format!("#/hardware/nodes/{bad}")),
                 Route::Nodes
             );
+        }
+    }
+
+    /// MOD-15 baseline, written before routes became one table: every page,
+    /// its address written out, and the fallbacks for addresses no page owns.
+    #[test]
+    fn every_page_keeps_its_address() {
+        let n = || "node-01".to_owned();
+        let x = || "x-1".to_owned();
+        let pages = [
+            (Route::Telemetry, "#/"),
+            (Route::Plants, "#/plants"),
+            (Route::Plant(x()), "#/plants/x-1"),
+            (Route::Hub, "#/hardware"),
+            (Route::Nodes, "#/hardware/nodes"),
+            (Route::Firmware, "#/hardware/firmware"),
+            (Route::Catalog, "#/hardware/catalog"),
+            (Route::Hardware(x()), "#/hardware/catalog/x-1"),
+            (Route::Activity, "#/activity"),
+            (Route::Notifications, "#/notifications"),
+            (Route::NewPlant, "#/new-plant"),
+            (Route::Settings, "#/settings"),
+            (Route::Node(n()), "#/hardware/nodes/node-01"),
+            (
+                Route::Component(n(), x()),
+                "#/hardware/nodes/node-01/components/x-1",
+            ),
+            (Route::Diagrams, "#/hardware/diagram"),
+            (Route::Diagram(n()), "#/hardware/nodes/node-01/diagram"),
+            (Route::Equipment, "#/hardware/equipment"),
+            (Route::EquipmentItem(x()), "#/hardware/equipment/x-1"),
+            (Route::Model(x()), "#/hardware/models/x-1"),
+            (Route::NodeConfig(n()), "#/hardware/nodes/node-01/config"),
+            (Route::Species(x()), "#/plants/species/x-1"),
+            (Route::GrowLights, "#/hardware/lights"),
+            (Route::GrowLight(x()), "#/hardware/lights/x-1"),
+            (Route::Cameras, "#/hardware/cameras"),
+            (Route::Rain, "#/hardware/rain"),
+            (Route::Energy, "#/hardware/energy"),
+            (Route::NodeEnergy(n()), "#/hardware/nodes/node-01/energy"),
+            (Route::AddNode, "#/hardware/add"),
+            (Route::NodeSetup(n()), "#/hardware/nodes/node-01/setup"),
+            (Route::Wiring(n()), "#/hardware/nodes/node-01/wiring"),
+            (
+                Route::NodeDiagnostics(n()),
+                "#/hardware/nodes/node-01/diagnostics",
+            ),
+            (
+                Route::Calibration(n(), x()),
+                "#/hardware/nodes/node-01/components/x-1/calibration",
+            ),
+        ];
+        for (route, href) in &pages {
+            assert_eq!(route.href(), *href);
+            assert_eq!(Route::parse(href), *route, "{href}");
+        }
+        for (hash, route) in [
+            ("#/plants/", Route::Plants),
+            ("#/plants/a/b", Route::Plants),
+            ("#/hardware/catalog/", Route::Catalog),
+            ("#/hardware/catalog/a/b", Route::Catalog),
+            ("#/hardware/nodes/node-01/nonsense", Route::Nodes),
+            ("#/hardware/lights/a/b", Route::Telemetry),
+            ("#/nowhere", Route::Telemetry),
+            ("", Route::Telemetry),
+            ("#/plants/species/a%2f", Route::Plants),
+        ] {
+            assert_eq!(Route::parse(hash), route, "{hash}");
         }
     }
 

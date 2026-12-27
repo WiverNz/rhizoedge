@@ -50,7 +50,7 @@ pub(crate) fn routes() -> Router<ApiState> {
 
 async fn catalog() -> Json<Value> {
     Json(
-        json!({"schema_version":1,"rules":&RULES[..],"stages":["detected","active","cleared","escalated","acknowledged","reminder","resolved"],"actions":["ack","read"],"parameters":{"bench.*":{"events":["started","step","unmarked","completed","connected","verified","measuring","measurement","outside","passed","failed","problem","stopped"],"walkthrough":"string","revision":"string","step":"integer?","action":"integer?","instrument":"p4390|scope|manual?","mode":"string?","value":"number?","unit":"string?","range":"[lo,hi]?","measurement":"id?","verdict":"pass|fail|inconclusive?","owner_confirmed":"boolean"},"pump.stop_requested":{"http_status":"integer"},"watering.rejected":{"http_status":"integer"},"notification.sent":{"channel":"telegram","stage":"string","attempts":"integer"},"alert":{"first_at":"unix_ms","count":"integer"},"bench.compared":{"measurement":"string","walkthrough":"string","revision":"string","step":"integer","value":"number","unit":"string","min":"number","max":"number","passed":"boolean"},"hub.started":{},"notification.failed":{"delivery":"integer"},"annotation.*":{"verification":"string","volume_ml":"number?"},"command.*":{"action":"string","mode":"string","reason":"string?"},"node.*":{},"plant.*":{},"config.*":{"revision":"integer?","version":"integer?"},"lighting.command":{"commanded_percent":"integer"},"command.request":{"action":"string","mode":"string","requested_ml":"number?"},"watering.*":{"mode":"string","requested_ml":"number?","reported_ml":"number?","completed_at":"unix_ms?"},"ota.request":{"action":"string","version":"string?"},"ota.published":{"version":"string"},"ota.*":{},"calibration.*":{"unit":"integer","method":"string?"}}}),
+        json!({"schema_version":1,"rules":RULES,"stages":["detected","active","cleared","escalated","acknowledged","reminder","resolved"],"actions":["ack","read"],"parameters":{"bench.*":{"events":["started","step","unmarked","completed","connected","verified","measuring","measurement","outside","passed","failed","problem","stopped"],"walkthrough":"string","revision":"string","step":"integer?","action":"integer?","instrument":"p4390|scope|manual?","mode":"string?","value":"number?","unit":"string?","range":"[lo,hi]?","measurement":"id?","verdict":"pass|fail|inconclusive?","owner_confirmed":"boolean"},"pump.stop_requested":{"http_status":"integer"},"watering.rejected":{"http_status":"integer"},"notification.sent":{"channel":"telegram","stage":"string","attempts":"integer"},"alert":{"first_at":"unix_ms","count":"integer"},"bench.compared":{"measurement":"string","walkthrough":"string","revision":"string","step":"integer","value":"number","unit":"string","min":"number","max":"number","passed":"boolean"},"hub.started":{},"notification.failed":{"delivery":"integer"},"annotation.*":{"verification":"string","volume_ml":"number?"},"command.*":{"action":"string","mode":"string","reason":"string?"},"node.*":{},"plant.*":{},"config.*":{"revision":"integer?","version":"integer?"},"lighting.command":{"commanded_percent":"integer"},"command.request":{"action":"string","mode":"string","requested_ml":"number?"},"watering.*":{"mode":"string","requested_ml":"number?","reported_ml":"number?","completed_at":"unix_ms?"},"ota.request":{"action":"string","version":"string?"},"ota.published":{"version":"string"},"ota.*":{},"calibration.*":{"unit":"integer","method":"string?"}}}),
     )
 }
 
@@ -234,7 +234,7 @@ fn invalid() -> Response {
 }
 async fn settings(State(a): State<ApiState>) -> Response {
     reply(Settings::load(a.db.pool()).await.map(|s| {
-        json!({"settings":s,"configured":delivery::exists(delivery::TOKEN),"smtp_password":delivery::exists(delivery::SMTP),"webhook_secret":delivery::exists(delivery::WEBHOOK)})
+        json!({"settings":s,"channels":delivery::CHANNELS.iter().map(|c| c.name).collect::<Vec<_>>(),"configured":delivery::exists(delivery::TOKEN),"smtp_password":delivery::exists(delivery::SMTP),"webhook_secret":delivery::exists(delivery::WEBHOOK)})
     }))
 }
 async fn save(State(a): State<ApiState>, Json(body): Json<Value>) -> Response {
@@ -344,12 +344,9 @@ async fn test(State(a): State<ApiState>, body: Option<Json<Value>>) -> Response 
         .as_ref()
         .and_then(|b| b["channel"].as_str())
         .unwrap_or("telegram");
-    let destinations = match channel {
-        "telegram" if s.telegram => s.recipients.clone(),
-        "email" if s.email.enabled => s.email.to.clone(),
-        "webhook" if s.webhook.enabled => vec!["webhook".into()],
-        _ => Vec::new(),
-    };
+    let destinations = delivery::channel_named(channel)
+        .filter(|c| !channel.is_empty() && (c.enabled)(&s))
+        .map_or_else(Vec::new, |c| (c.recipients)(&s));
     if destinations.is_empty() {
         return invalid();
     }

@@ -276,7 +276,7 @@ fn Rules(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
         fields=&[("url",""),("scope","local|external"),("auth","hmac|bearer|none")]/>
     <Channel form key="home_assistant" title="notice_ha_title" hint="notice_ha_hint" secret=RwSignal::new(String::new()) secret_key="" saved
         fields=&[("prefix","")]/>
-    <RouteEditor form ctx/>
+    <RouteEditor form ctx saved/>
     <div class="notice-row">
     <button on:click=move |_|{action("/notifications/settings".into(),json!({"settings":form.get(),"token":token.get(),"smtp_password":smtp_password.get(),"webhook_secret":webhook_secret.get()}),saved,status);token.set(String::new());smtp_password.set(String::new());webhook_secret.set(String::new());}>{t("save")}</button>
     {["telegram","email","webhook"].into_iter().map(|c|view!{<button on:click=move |_|action("/notifications/test".into(),json!({"channel":c}),deliveries,status)>{t(match c{"email"=>"notice_test_email","webhook"=>"notice_test_webhook",_=>"notice_test"})}</button>}).collect_view()}
@@ -351,7 +351,7 @@ fn Unprocessed(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
 }
 
 #[component]
-fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
+fn RouteEditor(form: RwSignal<Value>, ctx: Ctx, saved: Live<Value>) -> impl IntoView {
     let count = Memo::new(move |_| form.with(|v| v["rules"].as_array().map_or(0, Vec::len)));
     let probe = RwSignal::new(
         json!({"kind":"node.offline","object":"","severity":"warning","stage":"active"}),
@@ -376,7 +376,13 @@ fn RouteEditor(form: RwSignal<Value>, ctx: Ctx) -> impl IntoView {
             <fieldset class="notice-rule">
             <div class="notice-fields">
             <label>{t("notice_channel")}<select on:change=move|e|form.update(|v|v["rules"][i]["channel"]=json!(event_target_value(&e)))>
-            {{let current=text(&form.get_untracked()["rules"][i],"channel").to_owned();["telegram","email","webhook"].into_iter().map(move|c|view!{<option value=c selected=current==c||(current.is_empty()&&c=="telegram")>{coded("notice_channel",c)}</option>}).collect_view()}}
+            {{let current=text(&form.get_untracked()["rules"][i],"channel").to_owned();
+            // The channels the Hub has (MOD-17), its default first; from an older Hub
+            // only the default and the route's own.
+            let mut channels:Vec<String>=saved.data.get_untracked().unwrap_or_default()["channels"].as_array().map(|l|l.iter().filter_map(|c|c.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+            if channels.is_empty(){channels.push("telegram".into());if !current.is_empty()&&current!="telegram"{channels.push(current.clone());}}
+            let default=channels[0].clone();
+            channels.into_iter().map(move|c|{let on=current==c||(current.is_empty()&&c==default);view!{<option value=c.clone() selected=on>{coded("notice_channel",&c)}</option>}}).collect_view()}}
             </select></label>
             {["recipient","priority","category","object"].into_iter().map(|k|view!{
                 <label>{coded("notice",k)}<input type=if k=="priority"{"number"}else{"text"}

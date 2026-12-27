@@ -763,6 +763,40 @@ mod tests {
         assert_eq!(future.control_role(), Advisory);
         assert!(!future.control_eligible());
     }
+    /// MOD-18: the normative reference lists every kind this contract knows,
+    /// with its canonical unit, in the §5.1 table, and no kind it does not.
+    #[test]
+    fn the_protocol_reference_lists_every_kind() {
+        let doc = include_str!("../../../../docs/protocol/mqtt-v1.md");
+        let start = doc.find("### 5.1 Measurement kinds").unwrap();
+        let table: Vec<(&str, &str)> = doc[start..]
+            .lines()
+            .skip_while(|l| !l.starts_with("| `"))
+            .take_while(|l| l.starts_with('|'))
+            .filter_map(|l| {
+                let cells: Vec<&str> = l.split('|').map(str::trim).collect();
+                Some((
+                    cells.get(1)?.strip_prefix('`')?.strip_suffix('`')?,
+                    cells.get(2)?.strip_prefix('`')?.strip_suffix('`')?,
+                ))
+            })
+            .collect();
+        for kind in &KNOWN_KINDS {
+            let unit = serde_json::to_value(kind.spec().unwrap().unit).unwrap();
+            let row = table.iter().find(|(k, _)| *k == kind.as_str());
+            assert_eq!(
+                row.map(|(_, u)| *u),
+                unit.as_str(),
+                "{} in mqtt-v1.md §5.1",
+                kind.as_str()
+            );
+        }
+        assert_eq!(
+            table.len(),
+            KNOWN_KINDS.len(),
+            "a row names an unknown kind"
+        );
+    }
     /// Diagnostic scale readings stay valid telemetry; only their authority
     /// over watering is denied.
     #[test]
