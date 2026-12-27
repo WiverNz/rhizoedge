@@ -13,8 +13,8 @@ pub fn wanted(
     inputs: crate::inputs::WaterInputs,
 ) -> Wanted {
     let mut i2c: Vec<(String, u8)> = Vec::new();
-    if p.sht45 {
-        i2c.push(("sht45".into(), crate::env::sht45::ADDRESS));
+    for d in crate::drivers::FIXED_I2C.iter().filter(|d| (d.enabled)(p)) {
+        i2c.push((d.model.into(), d.address));
     }
     if p.veml7700 {
         i2c.push(("veml7700".into(), crate::env::veml7700::ADDRESS));

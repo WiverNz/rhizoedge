@@ -55,30 +55,33 @@ async fn a_sleeping_node_misses_a_peripherals_change_superseded_today() {
     );
 }
 
-/// The version is reserved by a separate read before publication. A setter
-/// that reserved its number before another setter finished publishes the
-/// same version again, which a Node that took the first ignores as not newer.
+/// MOD-11 fixed what MOD-04 pinned as `two_interleaved_updates_share_one_version_today`:
+/// concurrent changes to one Node, a stop among them, each get their own
+/// version, and the broker's last retained message is the newest one.
 #[tokio::test]
-async fn two_interleaved_updates_share_one_version_today() {
+async fn concurrent_updates_to_one_node_get_distinct_versions() {
     let api = TestApi::start().await;
     api.with_node().await;
     let now = api.clock.now();
-    let reserved = next_version(api.commander.db(), "node-01").await.unwrap();
-    let other = set_interval(&api.commander, "node-01", 60, now)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(other, reserved, "both hold the same number");
-    let row = stored(api.commander.db(), "node-01").await.unwrap();
-    let late = NodeConfig {
-        peripherals: Some(sht45()),
-        ..pump_off_config(&row, reserved)
-    };
-    publish(&api.commander, "node-01", &late, now)
-        .await
-        .unwrap();
-    let published = api.transport.published();
-    let versions: Vec<u32> = published
+    let c = &api.commander;
+    let (a, b, stop, d) = tokio::join!(
+        set_interval(c, "node-01", 60, now),
+        set_peripherals(c, "node-01", sht45(), now),
+        stop_pump(c, "node-01", now),
+        set_interval(c, "node-01", 90, now),
+    );
+    let mut versions = vec![
+        a.unwrap().unwrap(),
+        b.unwrap().unwrap(),
+        stop.unwrap(),
+        d.unwrap().unwrap(),
+    ];
+    versions.sort_unstable();
+    versions.dedup();
+    assert_eq!(versions, [8, 9, 10, 11]);
+    let published: Vec<u32> = api
+        .transport
+        .published()
         .iter()
         .map(|p| {
             Envelope::<NodeConfig>::from_json(&p.payload)
@@ -87,7 +90,8 @@ async fn two_interleaved_updates_share_one_version_today() {
                 .config_version
         })
         .collect();
-    assert_eq!(versions, [reserved, reserved]);
+    assert_eq!(published, [8, 9, 10, 11], "published in version order");
+    assert_eq!(desired(&api).await, 11);
 }
 
 /// Changes to different Nodes never share a version sequence.

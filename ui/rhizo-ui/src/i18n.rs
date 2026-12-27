@@ -11,7 +11,7 @@ pub struct Language {
 
 macro_rules! languages {
     ($($code:literal => $name:literal),*) => {
-        &[$(Language {code:$code,name:$name,json:include_str!(concat!("locales/",$code,".json"))}),*]
+        &[$(Language {code:$code,name:$name,json:include_str!(concat!(env!("OUT_DIR"),"/locales/",$code,".json"))}),*]
     };
 }
 pub const LANGUAGES: &[Language] =
@@ -203,9 +203,7 @@ mod tests {
     fn catalogs_match_english_and_templates() {
         for (lang, dict) in LANGUAGES.iter().zip(CATALOGS.iter()) {
             assert!(dict.keys().eq(CATALOGS[0].keys()), "{}", lang.code);
-            // A key written twice would silently replace the first text.
-            let lines = lang.json.lines().filter(|l| l.starts_with("  \"")).count();
-            assert_eq!(lines, dict.len(), "{} repeats a key", lang.code);
+            // A key written twice in a source file fails the build (build.rs).
             for (key, value) in dict {
                 assert!(!value.is_empty(), "{} {key}", lang.code);
                 assert_eq!(

@@ -7,6 +7,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 from windows_interaction import Hub, T0, item, on_settings, open_page, prefer, preferred
+import catalog
 
 LOCALES = Path(__file__).resolve().parents[1] / "src" / "locales"
 NOTE = "Rain 2.5 {} · Привет · Grüße · ¡Hola!"
@@ -27,7 +28,7 @@ def check(page, url, expected, restore=False):
         return
     prefer(page, "zone", "utc")
     for code in ["de", "en", "ru", "es"]:
-        strings = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
+        strings = catalog.words(code)
         prefer(page, "language", code)
         expect(page.locator("html")).to_have_attribute("lang", code)
         expect(page.locator("h1")).to_have_text(strings["title"])

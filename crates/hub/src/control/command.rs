@@ -130,7 +130,14 @@ pub struct Commander {
     metrics: Metrics,
     pump_nodes: Arc<[String]>,
     ingest: Option<Arc<crate::ingest::Ingest>>,
+    /// One lock per Node around reserving a configuration version and
+    /// publishing it (MOD-11), so two changes never share a version and a
+    /// later one is never overtaken by an earlier one on the broker.
+    config_locks: ConfigLocks,
 }
+
+type ConfigLocks =
+    Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>>;
 
 impl Commander {
     /// Builds a commander.
@@ -148,7 +155,22 @@ impl Commander {
             metrics,
             pump_nodes: Arc::new([]),
             ingest: None,
+            config_locks: ConfigLocks::default(),
         }
+    }
+
+    /// Holds this Node's configuration lock until the guard is dropped. Held
+    /// only from reserving a version to publishing it: a database read and
+    /// one publish, so a stop waits at most for one other publish.
+    pub async fn config_lock(&self, node_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = {
+            let mut locks = self
+                .config_locks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            locks.entry(node_id.to_owned()).or_default().clone()
+        };
+        lock.lock_owned().await
     }
 
     /// Lets Node cameras upload pictures (PRD 200). Without it every capture

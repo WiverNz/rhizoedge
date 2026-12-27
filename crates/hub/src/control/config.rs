@@ -251,10 +251,34 @@ pub async fn stop_pump(
     node_id: &str,
     now: DateTime<Utc>,
 ) -> Result<u32, HubError> {
+    let _held = commander.config_lock(node_id).await;
     let version = next_version(commander.db(), node_id).await?;
     let row = stored(commander.db(), node_id).await?;
     publish(commander, node_id, &pump_off_config(&row, version), now).await?;
     Ok(version)
+}
+
+/// A partial change built on what storage knows, **with the pump disabled**,
+/// validated by the contract and published under the Node's configuration
+/// lock: the one path of every partial setter (MOD-11). `Ok(Err(..))` is a
+/// change the contract refuses; nothing is then published or reserved.
+async fn partial(
+    commander: &Commander,
+    node_id: &str,
+    now: DateTime<Utc>,
+    change: impl FnOnce(NodeConfig) -> NodeConfig,
+) -> Result<Result<u32, ConfigRejection>, HubError> {
+    let _held = commander.config_lock(node_id).await;
+    let version = next_version(commander.db(), node_id).await?;
+    let row = stored(commander.db(), node_id).await?;
+    let config = change(pump_off_config(&row, version));
+    // A change may set anything but the version and the pump.
+    debug_assert!(config.config_version == version && !config.pump.enabled);
+    if let Err(e) = config.validate() {
+        return Ok(Err(ConfigRejection::Contract(e)));
+    }
+    publish(commander, node_id, &config, now).await?;
+    Ok(Ok(version))
 }
 
 /// Changes a Node's power mode while it runs, and leaves its pump disabled.
@@ -272,17 +296,11 @@ pub async fn set_power(
     power: PowerConfig,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    let version = next_version(commander.db(), node_id).await?;
-    let row = stored(commander.db(), node_id).await?;
-    let config = NodeConfig {
+    partial(commander, node_id, now, |base| NodeConfig {
         power: Some(power),
-        ..pump_off_config(&row, version)
-    };
-    if let Err(e) = config.validate() {
-        return Ok(Err(ConfigRejection::Contract(e)));
-    }
-    publish(commander, node_id, &config, now).await?;
-    Ok(Ok(version))
+        ..base
+    })
+    .await
 }
 
 /// Applies a power profile (PRD 210): the telemetry interval and the power
@@ -298,9 +316,7 @@ pub async fn set_profile(
     power: Option<PowerConfig>,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    let version = next_version(commander.db(), node_id).await?;
-    let row = stored(commander.db(), node_id).await?;
-    let config = NodeConfig {
+    partial(commander, node_id, now, |base| NodeConfig {
         telemetry_interval_seconds,
         // Always-on is the absence of a battery block, as a person's PUT gives it.
         power: Some(power.unwrap_or(PowerConfig {
@@ -309,13 +325,9 @@ pub async fn set_profile(
             sensor_warmup_ms: None,
             awake_budget_seconds: None,
         })),
-        ..pump_off_config(&row, version)
-    };
-    if let Err(e) = config.validate() {
-        return Ok(Err(ConfigRejection::Contract(e)));
-    }
-    publish(commander, node_id, &config, now).await?;
-    Ok(Ok(version))
+        ..base
+    })
+    .await
 }
 
 /// Changes how often a Node reports, and leaves its pump disabled, for the
@@ -329,17 +341,11 @@ pub async fn set_interval(
     seconds: u32,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    let version = next_version(commander.db(), node_id).await?;
-    let row = stored(commander.db(), node_id).await?;
-    let config = NodeConfig {
+    partial(commander, node_id, now, |base| NodeConfig {
         telemetry_interval_seconds: seconds,
-        ..pump_off_config(&row, version)
-    };
-    if let Err(e) = config.validate() {
-        return Ok(Err(ConfigRejection::Contract(e)));
-    }
-    publish(commander, node_id, &config, now).await?;
-    Ok(Ok(version))
+        ..base
+    })
+    .await
 }
 
 /// Switches monitoring-only peripherals (PRD 132), and leaves the pump
@@ -353,17 +359,11 @@ pub async fn set_peripherals(
     peripherals: PeripheralConfig,
     now: DateTime<Utc>,
 ) -> Result<Result<u32, ConfigRejection>, HubError> {
-    let version = next_version(commander.db(), node_id).await?;
-    let row = stored(commander.db(), node_id).await?;
-    let config = NodeConfig {
+    partial(commander, node_id, now, |base| NodeConfig {
         peripherals: Some(peripherals),
-        ..pump_off_config(&row, version)
-    };
-    if let Err(e) = config.validate() {
-        return Ok(Err(ConfigRejection::Contract(e)));
-    }
-    publish(commander, node_id, &config, now).await?;
-    Ok(Ok(version))
+        ..base
+    })
+    .await
 }
 
 /// The row [`pump_off_config`] reads.
@@ -416,15 +416,23 @@ fn pump_off_config(row: &sqlx::sqlite::SqliteRow, version: u32) -> NodeConfig {
 /// and nothing in the system would say so.
 pub async fn republish_all(commander: &Commander, now: DateTime<Utc>) -> Result<usize, HubError> {
     use sqlx::Row as _;
-    let rows = sqlx::query(
-        "SELECT node_id,desired_config_version,telemetry_interval_seconds,power_mode,wake_interval_seconds FROM nodes",
-    )
-    .fetch_all(commander.db().pool())
-    .await
-    .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
+    let rows = sqlx::query("SELECT node_id FROM nodes")
+        .fetch_all(commander.db().pool())
+        .await
+        .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
     let mut published = 0;
-    for row in rows {
-        let node_id: String = row.get("node_id");
+    for listed in rows {
+        let node_id: String = listed.get("node_id");
+        // Read again under the Node's lock, so a change published meanwhile is
+        // not overwritten by its older version (MOD-11).
+        let _held = commander.config_lock(&node_id).await;
+        let row = sqlx::query(
+            "SELECT node_id,desired_config_version,telemetry_interval_seconds,power_mode,wake_interval_seconds FROM nodes WHERE node_id=?",
+        )
+        .bind(&node_id)
+        .fetch_one(commander.db().pool())
+        .await
+        .map_err(|e| HubError::Storage(rhizo_storage::StorageError::Database(e.to_string())))?;
         let version: i64 = row.get("desired_config_version");
         if version <= 0 {
             // Never configured, so there is nothing to restore. Publishing a

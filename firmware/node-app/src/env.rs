@@ -12,9 +12,7 @@
 //!
 //! Datasheet values used:
 //!
-//! - **SHT45** (Sensirion SHT4x datasheet): address 0x44, command 0xFD (high
-//!   repeatability, at most 8.3 ms), 6-byte reply with CRC-8 (polynomial 0x31,
-//!   init 0xFF). T = −45 + 175·S/65535 °C, RH = −6 + 125·S/65535 %, clamped.
+//! - **SHT45**: see [`crate::drivers::sht4x`].
 //! - **VEML7700** (Vishay datasheet and application note): address 0x10.
 //!   Configured for gain 1/8 and 100 ms integration, about 35 klux full scale.
 //!   Resolution is 0.0042 lux/count at gain 2 and 800 ms, scaled linearly
@@ -46,52 +44,9 @@ use rhizo_mqtt_contract::payload::{
 };
 use serde::{Deserialize, Serialize};
 
-/// SHT45 driver.
-pub mod sht45 {
-    use crate::ports::{I2cBus, SensorError};
-
-    /// Fixed I2C address of the Adafruit 5665.
-    pub const ADDRESS: u8 = 0x44;
-    const MEASURE_HIGH: u8 = 0xFD;
-
-    /// Sensirion CRC-8, polynomial 0x31, init 0xFF.
-    #[must_use]
-    pub fn crc8(bytes: &[u8]) -> u8 {
-        let mut crc = 0xFFu8;
-        for byte in bytes {
-            crc ^= byte;
-            for _ in 0..8 {
-                crc = if crc & 0x80 != 0 {
-                    (crc << 1) ^ 0x31
-                } else {
-                    crc << 1
-                };
-            }
-        }
-        crc
-    }
-
-    /// Temperature °C and relative humidity % from a measurement reply.
-    pub fn decode(frame: &[u8; 6]) -> Result<(f32, f32), SensorError> {
-        if crc8(&frame[..2]) != frame[2] || crc8(&frame[3..5]) != frame[5] {
-            return Err(SensorError::ReadFailed);
-        }
-        let t = f32::from(u16::from_be_bytes([frame[0], frame[1]]));
-        let rh = f32::from(u16::from_be_bytes([frame[3], frame[4]]));
-        let temperature = -45.0 + 175.0 * t / 65535.0;
-        let humidity = (-6.0 + 125.0 * rh / 65535.0).clamp(0.0, 100.0);
-        Ok((temperature, humidity))
-    }
-
-    /// One high-repeatability measurement.
-    pub fn measure(bus: &mut dyn I2cBus) -> Result<(f32, f32), SensorError> {
-        bus.write(ADDRESS, &[MEASURE_HIGH])?;
-        bus.delay_ms(10);
-        let mut frame = [0u8; 6];
-        bus.read(ADDRESS, &mut frame)?;
-        decode(&frame)
-    }
-}
+/// SHT45 driver, now in [`crate::drivers::sht4x`]; this path stays for its
+/// callers.
+pub use crate::drivers::sht4x as sht45;
 
 /// VEML7700 driver.
 pub mod veml7700 {
@@ -715,17 +670,11 @@ impl EnvSensors {
                     configured: false,
                 });
             };
-        if config.sht45 {
-            declare(
-                "sht45",
-                "i2c",
-                "air-0".into(),
-                "air",
-                vec![
-                    MeasurementKind::AmbientTemperature,
-                    MeasurementKind::AmbientHumidity,
-                ],
-            );
+        for d in crate::drivers::FIXED_I2C
+            .iter()
+            .filter(|d| (d.enabled)(&config))
+        {
+            declare(d.model, "i2c", d.sensor_id.into(), d.point, (d.kinds)());
         }
         if config.veml7700 {
             declare(
@@ -872,20 +821,10 @@ impl EnvSensors {
         for index in 0..self.slots.len() {
             let sensor = self.slots[index].capability.sensor_id.as_str().to_owned();
             let readings: Result<Vec<(MeasurementKind, f64, Quality)>, SensorError> =
-                if sensor == "air-0" {
+                if let Some(d) = crate::drivers::fixed_i2c(&sensor) {
                     i2c.as_deref_mut()
                         .ok_or(SensorError::NotPresent)
-                        .and_then(|bus| {
-                            let (t, rh) = sht45::measure(bus)?;
-                            Ok(vec![
-                                (
-                                    MeasurementKind::AmbientTemperature,
-                                    f64::from(t),
-                                    Quality::Ok,
-                                ),
-                                (MeasurementKind::AmbientHumidity, f64::from(rh), Quality::Ok),
-                            ])
-                        })
+                        .and_then(|bus| (d.read)(bus))
                 } else if sensor == "lux-0" {
                     let configured = self.slots[index].configured;
                     i2c.as_deref_mut()
@@ -1359,17 +1298,67 @@ mod tests {
     }
 
     #[test]
-    fn sht45_crc_and_conversion_follow_the_datasheet() {
-        // Sensirion's worked example: CRC(0xBEEF) = 0x92.
-        assert_eq!(sht45::crc8(&[0xBE, 0xEF]), 0x92);
-        let (t, rh) = sht45::decode(&sht_frame(0x6666, 0x8000).try_into().unwrap()).unwrap();
+    fn sht45_through_env_sensors_keeps_its_behaviour() {
+        use crate::fakes::FakeI2c;
+        let config = Peripherals {
+            sht45: true,
+            ..Peripherals::default()
+        };
+        let mut env = EnvSensors::new(config.clone());
+        let caps = env.capabilities();
+        assert_eq!(caps.len(), 1);
+        assert_eq!(
+            (caps[0].sensor_id.as_str(), caps[0].point.as_str()),
+            ("air-0", "air")
+        );
+        assert_eq!(
+            caps[0].kinds,
+            [
+                MeasurementKind::AmbientTemperature,
+                MeasurementKind::AmbientHumidity
+            ]
+        );
+        let mut bus = FakeI2c::default();
+        bus.reply(0x44, 0xFD, &sht_frame(0x6666, 0x8000));
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: Vec::new(),
+        };
+        env.sample(0, Some(&mut bus), None, &mut batch);
+        assert_eq!(bus.writes, [(0x44, vec![0xFD])]);
+        let got: Vec<_> = batch
+            .samples
+            .iter()
+            .map(|s| (s.kind.as_str().to_owned(), s.unit, s.quality, s.value))
+            .collect();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].0, "ambient_temperature");
+        assert_eq!((got[0].1, got[0].2), (Unit::Celsius, Quality::Ok));
+        assert_eq!(got[1].0, "ambient_humidity");
+        assert_eq!((got[1].1, got[1].2), (Unit::PercentRh, Quality::Ok));
+        let MeasurementValue::Scalar(t) = got[0].3.unwrap() else {
+            panic!("scalar")
+        };
         assert!((t - 25.0).abs() < 0.01, "{t}");
-        assert!((rh - 56.5).abs() < 0.01, "{rh}");
-        let (_, low) = sht45::decode(&sht_frame(0, 0).try_into().unwrap()).unwrap();
-        assert_eq!(low, 0.0, "clamped, not negative");
-        let mut bad: [u8; 6] = sht_frame(0x6666, 0x8000).try_into().unwrap();
-        bad[1] ^= 1;
-        assert!(sht45::decode(&bad).is_err());
+        assert!(env.capabilities()[0].healthy);
+
+        let mut dead = FakeI2c::default();
+        dead.dead.push(0x44);
+        let mut env = EnvSensors::new(config);
+        let mut batch = TelemetryBatch {
+            age_ms: None,
+            batch_id: uuid::Uuid::nil(),
+            samples: Vec::new(),
+        };
+        env.sample(0, Some(&mut dead), None, &mut batch);
+        assert!(
+            batch
+                .samples
+                .iter()
+                .all(|s| s.quality == Quality::Fault && s.value.is_none())
+        );
+        assert_eq!(batch.samples.len(), 2);
     }
 
     #[test]

@@ -10,6 +10,7 @@ import tempfile
 import time
 from urllib.request import urlopen, Request
 from playwright.sync_api import expect, sync_playwright
+import catalog
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "local/evidence/notifications"
@@ -313,7 +314,7 @@ def check(start, env, work, postgres, broker):
         assert not [d for d in request(API + "notifications/deliveries") if d["channel"] == "telegram"]
         assert not errors, errors
         for lang in ["ru", "en", "de", "es"]:
-            words = json.loads((ROOT / f"ui/rhizo-ui/src/locales/{lang}.json").read_text(encoding="utf-8"))
+            words = catalog.words(lang)
             other = browser.new_page(locale=lang, viewport={"width": 1360, "height": 2200})
             other.route("**/*", isolated)
             other.goto(UI + "#/notifications")

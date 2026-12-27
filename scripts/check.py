@@ -286,6 +286,10 @@ def build_plan(level, changed, everything) -> tuple[Plan, list[str]]:
     else:
         chosen = [t for t in tests if any(Path(s).stem.replace('-', '_') in t.stem or
                                           Path(s).name == t.name for s in scripts)]
+    # The dashboard's route exposure follows the Hub's routes and the proxy (MOD-08).
+    exposure = ROOT / 'scripts/test_dashboard_exposure.py'
+    if (touched('ui/rhizo-ui/Caddyfile') or touched('crates/hub/src/')) and exposure not in chosen:
+        chosen = [*chosen, exposure]
     for test in chosen:
         plan.add(f'py:{test.stem}', test.name, [PY, str(test)])
     # CI fails a push whose scripts lack the executable bit; check the index before that.

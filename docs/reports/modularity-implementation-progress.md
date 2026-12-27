@@ -21,10 +21,10 @@ this file.
 | MOD-05 | P1 | Done | Measurement metadata and generic UI |
 | MOD-06 | P1 | Partly | Data-driven accessories and energy presets |
 | MOD-07 | P1 | Done | Board and model registry parity |
-| MOD-08 | P1 | Open | Local routes and proxy coverage |
-| MOD-09 | P1 | Open | Feature messages and scoped CSS |
-| MOD-10 | P1 | Open | Pilot one reusable peripheral family |
-| MOD-11 | P1 | Open | Configuration service |
+| MOD-08 | P1 | Done | Local routes and proxy coverage |
+| MOD-09 | P1 | Done | Feature messages and scoped CSS |
+| MOD-10 | P1 | Partly | Pilot one reusable peripheral family |
+| MOD-11 | P1 | Partly | Configuration service |
 | MOD-12 | P1 | Open | Simulator behavior separated from registration |
 | MOD-13 | P1 | Open | Typed hardware services and domain math |
 | MOD-14 | P1 | Open | Schema evolution and write ownership decision |
@@ -97,7 +97,7 @@ Tests only, no behaviour change. `crates/hub/src/control/config_matrix_tests.rs`
 | Case | Current behaviour | Verdict |
 | --- | --- | --- |
 | Peripherals change, then interval change; sleeping Node reads the last retained only | Last retained has `peripherals: None`; the change never reaches it | Defect |
-| A setter reserves a version, another publishes first | Both publish the same version; the Node ignores the second | Defect |
+| A setter reserves a version, another publishes first | Both publish the same version; the Node ignores the second | Defect, fixed in MOD-11 |
 | Broker refuses the publish | Nothing published or stored; retry reuses the version | Safe |
 | Database fails after publish | Retained version N sent, Hub still records N-1, next change is N again | Defect |
 | Power change with warmup and awake budget, then interval change | Mode and wake kept (from the reported state), warmup and budget dropped | Defect |
@@ -162,6 +162,94 @@ kinds showed as unknown in the generic Measurements panel.
 - The legacy monitoring-only rule was already covered
   (`only_monitoring_peripherals_go_to_an_older_node`).
 
+## MOD-08 - Routes and proxy coverage
+
+- `crates/hub/src/api/scales.rs`: `routes()` owns the nine scale routes; `server.rs` merges it
+  before the shared layers (origin guard, change log, 64 KiB body limit, metrics, CORS,
+  timeout), as the observer router already did. Other families can follow the same pattern
+  one at a time; `server.rs` still holds the rest.
+- `scripts/dashboard_exposure.py`: reads every `.route("...")` of the Hub's non-test source
+  (test-only modules skipped) and the imported matchers of `ui/rhizo-ui/Caddyfile`, and says
+  whether Caddy forwards a method and path. `python scripts/dashboard_exposure.py` lists them.
+- `scripts/test_dashboard_exposure.py`: `EXPOSED` is the reviewed matrix, one row per Hub
+  route (164) with a sample path and the methods Caddy forwards (empty is internal). A new
+  route, a removed route, or a matcher that widens or narrows exposure fails. Internal routes
+  (metrics, health, audit, ingest, offline policy, quarantine) are checked for every method.
+  The baseline is the exposure at `9f2e2a0`; it was the same before and after the scale move.
+- `scripts/check.py`: runs that test whenever the Caddyfile or `crates/hub/src/` changes.
+- Rust test `merged_feature_routes_keep_the_shared_layers`: a foreign-origin write to a moved
+  route is 403, an oversize body 413, a read 200.
+- Note: Caddy forwards some methods the Hub does not serve (for example `PUT /api/v1/cameras`);
+  the Hub answers 405, so that is not exposure. The UI's request paths were compared by hand
+  with the matrix and all fall under forwarded routes.
+
+## MOD-09 - Feature messages and scoped CSS
+
+Pilot: energy (220 keys, prefix `en_`, and the last section of `style.css`).
+
+- Messages: `ui/rhizo-ui/src/locales/features/energy.json` holds each key once with all four
+  languages side by side; the keys left the four language files. `build.rs` merges the
+  language files and every feature file into `OUT_DIR/locales/<code>.json`, which `i18n.rs`
+  and the `plant.rs` tests embed. The build refuses a key two files define, a feature key
+  without all four languages, a placeholder count that differs from English, and a key
+  repeated within one source file (the check moved from the `i18n.rs` test to the build).
+  Verified: the four merged catalogs equal the four files at `HEAD` (3066 keys each), and the
+  duplicate and missing-language refusals fire. A new feature adds one file; no list changes.
+- Browser tests read texts through `ui/rhizo-ui/tests/catalog.py`, the same merge.
+- CSS: `ui/rhizo-ui/styles/energy.css` is loaded by `index.html` right after `style.css`, so
+  the cascade order is unchanged. Trunk, the dashboard Dockerfile, its dockerignore and
+  `bench-deploy.py` know the folder. A new page style adds a file and one `<link>` line.
+- Not done: other features still use the four language files; move them one at a time.
+  Narrow-screen rendering was not re-checked beyond the unchanged cascade.
+
+## MOD-10 - Pilot peripheral family
+
+Pilot: SHT45 (fixed address, no state between readings).
+
+- Baseline first: `env::tests::sht45_through_env_sensors_keeps_its_behaviour` was written and
+  passed on the old code (one 0xFD write to 0x44, two samples with units, declared
+  capability, fault with null value on a dead bus), and passes unchanged after the move.
+- `firmware/node-app/src/drivers/sht4x.rs`: the driver, its datasheet notes and tests
+  (CRC example, conversion, clamping, CRC failure, one command then one read).
+  `env::sht45` remains a re-export, so `resources.rs` callers and
+  `tests/board_resources.rs` are unchanged.
+- `firmware/node-app/src/drivers/mod.rs`: `FIXED_I2C`, a static table of `FixedI2c` rows
+  (model, address, sensor id, point, kinds, enable rule, read function). `EnvSensors::new`
+  declares, `EnvSensors::sample` reads, and `resources::wanted` claims the address from the
+  row; the three SHT45 branches are gone. Tests: rows agree with the shared model table
+  against datasheet addresses written in the test; a test-only SHT40 row reads through the
+  same driver with no new kind or loop change.
+- Not hardware-verified: host fake-bus tests and both firmware images only; nothing flashed.
+- Open: VEML7700 (configure-once state), INA260 (several instances), HUSB238 and SEN0641
+  still have their own branches in `env.rs`; extend `FixedI2c` or add a second row type one
+  family at a time. Provisioning text (`provision.rs`) and remote mapping (`remote.rs`) still
+  name SHT45 directly. Build-time catalog projection was not attempted: the row is reviewed
+  code checked against the model table, not generated.
+
+## MOD-11 - Configuration composition (first step)
+
+No schema change, no wire change.
+
+- `crates/hub/src/control/config.rs`: `partial()` is the one path of `set_power`,
+  `set_profile`, `set_interval` and `set_peripherals` (base from storage with the pump off,
+  apply the change, contract validation, publish). Behaviour of each setter is unchanged.
+- `Commander::config_lock(node)` (`control/command.rs`): one async lock per Node, held from
+  reserving a version to publishing it, by `partial()`, `stop_pump()`, the full `PUT`
+  (`api/node_config.rs`) and `republish_all()` (which now re-reads each Node under its lock,
+  so it cannot republish an older version over a newer one). Held for one database read and
+  one publish, so a stop waits at most for one other publish; every partial path still sends
+  `pump.enabled: false`.
+- Test `concurrent_updates_to_one_node_get_distinct_versions` (four concurrent changes, a
+  stop among them): versions 8-11, published in order. Mutation check: without the lock all
+  four reserved version 8.
+- Still open (pinned by the `_today` tests of MOD-04): the retained message is rebuilt from
+  the reported row, so peripherals, warmup, awake budget and an unreported power mode are
+  lost by the next partial change; and a database failure after publication reuses a sent
+  version. Both need a durable desired configuration per Node (a new column or table) and,
+  for the second, storing the reservation before publishing. That is a schema change;
+  under the current prototype rule it goes into `0001_initial.sql` and the bench database
+  (see MOD-14).
+
 ## Verification log
 
 | Date | Scope | Command | Result |
@@ -172,10 +260,15 @@ kinds showed as unknown in the generic Measurements panel.
 | 2026-12-27 | MOD-01 to MOD-05 | `python scripts/check.py standard` | 13 ok (clippy, nextest, doc tests, node-app incl. `no_std`, ESP32-C3 and RP2350 images, Trunk) |
 | 2026-12-27 | MOD-01 to MOD-07 | `python scripts/check.py standard` | 13 ok |
 | 2026-12-27 | MOD-01 to MOD-07 | `python scripts/bench-deploy.py deploy` and `check` | hub, cloud-api, dashboard, wiring-sync `ok`; live `/api/v1/nodes` lists 34 kinds; plan view serves `drivers` and `load_cells`; Measurements panel renders |
+| 2026-12-27 | MOD-08 | `cargo nextest run -p rhizo-hub`, `python scripts/test_dashboard_exposure.py` | 573 passed, 5 passed |
+| 2026-12-27 | MOD-08, MOD-09 | `python scripts/check.py standard` | 33 ok, incl. browser tests `windows_interaction`, `windows_languages`, `windows_offline`; two stale `windows_interaction.py` assertions updated to the text `ec9c0f4` introduced |
+| 2026-12-27 | MOD-08, MOD-09 | `bench-deploy.py deploy` and `check` | all `ok`; `/api/v1/scales` 200 through Caddy; both stylesheets served; Energy page shows its texts |
+| 2026-12-27 | MOD-10 | `python scripts/check.py standard` | 39 ok (node-app clippy, tests, `no_std`, ESP32-C3 and RP2350 images) |
+| 2026-12-27 | MOD-11 | `cargo nextest run -p rhizo-hub`, `cargo clippy -p rhizo-hub --all-targets -D warnings` | 573 passed, clean |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-MOD-08: extract one route family from `crates/hub/src/api/server.rs` into its feature module
-(the observer router is the precedent) and add a parity test between Hub routes and the
-dashboard allowlist in `ui/rhizo-ui/Caddyfile`.
+MOD-11 second step: a durable desired configuration per Node, so partial changes and
+recovery start from what the owner set instead of the reported row. Needs a schema change
+(see MOD-14). Independent alternatives: MOD-12 (simulator), MOD-13, MOD-15 to MOD-18.

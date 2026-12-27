@@ -11,4 +11,5 @@
 !ui/rhizo-ui/src-tauri/icons/
 !ui/rhizo-ui/index.html
 !ui/rhizo-ui/style.css
+!ui/rhizo-ui/styles/
 !ui/rhizo-ui/Caddyfile

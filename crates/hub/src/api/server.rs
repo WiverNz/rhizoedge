@@ -273,43 +273,8 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             "/api/v1/nodes/{id}/components/{component_id}/calibration/accept",
             post(setup::accept).options(annotations::preflight),
         )
-        .route("/api/v1/scales", get(scales::list))
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}",
-            get(scales::get)
-                .put(scales::put)
-                .options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/zero",
-            post(scales::zero).options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/reference",
-            post(scales::reference).options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/accept",
-            post(scales::accept).options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/calibration",
-            axum::routing::delete(scales::discard).options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/verify",
-            post(scales::verify).options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/tare",
-            post(scales::tare)
-                .delete(scales::untare)
-                .options(annotations::preflight),
-        )
-        .route(
-            "/api/v1/nodes/{id}/scales/{component_id}/{analysis}",
-            get(scales::analysis),
-        )
+        // Scales (M16), owned by their feature module.
+        .merge(scales::routes())
         .route(
             "/api/v1/nodes/{id}/components/{component_id}/replaced",
             post(setup::replaced).options(annotations::preflight),
@@ -829,6 +794,42 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    /// MOD-08: a route family merged from its feature module sits under the
+    /// same layers: a foreign page may not write, the body limit holds, and
+    /// the route still answers.
+    #[tokio::test]
+    async fn merged_feature_routes_keep_the_shared_layers() {
+        let app = app(vec!["http://allowed".to_owned()]).await;
+        let tare = "/api/v1/nodes/node-01/scales/scale-0/tare";
+        let foreign = app
+            .clone()
+            .oneshot(
+                Request::post(tare)
+                    .header(header::ORIGIN, "http://evil")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
+        let huge = app
+            .clone()
+            .oneshot(
+                Request::put("/api/v1/nodes/node-01/scales/scale-0")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(vec![b'x'; 70_000]))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let list = app
+            .oneshot(Request::get("/api/v1/scales").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(list.status(), StatusCode::OK);
     }
     #[tokio::test]
     async fn cors_is_exact_and_body_is_bounded() {

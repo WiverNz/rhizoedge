@@ -10,13 +10,57 @@ use super::{
 };
 use crate::scale;
 use axum::{
-    Json,
+    Json, Router,
     extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
+    routing,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+/// The scale routes (M16). Merged into the main router before its layers, so
+/// origin checks, the change log, the body limit, metrics, CORS and the
+/// timeout apply as to every other route (MOD-08). Observation only: none of
+/// them sends a command.
+pub(super) fn routes() -> Router<ApiState> {
+    use super::annotations::preflight;
+    use routing::{delete, post};
+    Router::new()
+        .route("/api/v1/scales", routing::get(list))
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}",
+            routing::get(get).put(put).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/zero",
+            post(zero).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/reference",
+            post(reference).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/accept",
+            post(accept).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/calibration",
+            delete(discard).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/verify",
+            post(verify).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/tare",
+            post(tare).delete(untare).options(preflight),
+        )
+        .route(
+            "/api/v1/nodes/{id}/scales/{component_id}/{analysis}",
+            routing::get(analysis),
+        )
+}
 
 /// How far back a calibration step looks for a still series.
 const WINDOW_MS: i64 = 90_000;

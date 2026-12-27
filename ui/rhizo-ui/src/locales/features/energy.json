@@ -1,0 +1,1322 @@
+{
+  "en_title": {
+    "en": "Energy",
+    "ru": "Энергия",
+    "de": "Energie",
+    "es": "Energía"
+  },
+  "en_node_title": {
+    "en": "Energy of",
+    "ru": "Энергия",
+    "de": "Energie von",
+    "es": "Energía de"
+  },
+  "en_intro": {
+    "en": "Power profiles, power sources and how long each Node may run. Runtimes are estimates from the stated figures, shown as ranges; only an instrument on this hardware gives a measured value.",
+    "ru": "Энергетические профили, источники питания и сколько может проработать каждый Node. Время работы - расчётная оценка по указанным данным, показана диапазоном; измеренное значение даёт только прибор на этом оборудовании.",
+    "de": "Energieprofile, Stromquellen und wie lange jeder Node laufen kann. Laufzeiten sind Schätzungen aus den angegebenen Werten und werden als Bereich gezeigt; nur ein Messgerät an dieser Hardware liefert einen Messwert.",
+    "es": "Perfiles de energía, fuentes de alimentación y cuánto puede funcionar cada Node. Las autonomías son estimaciones a partir de los datos indicados, mostradas como intervalo; solo un instrumento en este hardware da un valor medido."
+  },
+  "en_none": {
+    "en": "No Nodes yet.",
+    "ru": "Node пока нет.",
+    "de": "Noch keine Nodes.",
+    "es": "Todavía no hay Nodes."
+  },
+  "en_availability": {
+    "en": "Availability",
+    "ru": "Доступность",
+    "de": "Erreichbarkeit",
+    "es": "Disponibilidad"
+  },
+  "en_profile": {
+    "en": "Profile",
+    "ru": "Профиль",
+    "de": "Profil",
+    "es": "Perfil"
+  },
+  "en_source": {
+    "en": "Power source",
+    "ru": "Источник питания",
+    "de": "Stromquelle",
+    "es": "Fuente de alimentación"
+  },
+  "en_last_seen": {
+    "en": "Last contact",
+    "ru": "Последняя связь",
+    "de": "Letzter Kontakt",
+    "es": "Último contacto"
+  },
+  "en_next_wake": {
+    "en": "expected wake",
+    "ru": "ожидаемое пробуждение",
+    "de": "erwartetes Aufwachen",
+    "es": "despertar esperado"
+  },
+  "en_overdue_from": {
+    "en": "overdue from",
+    "ru": "просрочено с",
+    "de": "überfällig ab",
+    "es": "atrasado desde"
+  },
+  "en_power_now": {
+    "en": "Power",
+    "ru": "Мощность",
+    "de": "Leistung",
+    "es": "Potencia"
+  },
+  "en_day_measured": {
+    "en": "Measured, 24 h",
+    "ru": "Измерено за 24 ч",
+    "de": "Gemessen, 24 h",
+    "es": "Medido, 24 h"
+  },
+  "en_runtime": {
+    "en": "Runtime from full",
+    "ru": "Работа от полного заряда",
+    "de": "Laufzeit ab voll",
+    "es": "Autonomía desde lleno"
+  },
+  "en_remaining": {
+    "en": "Remaining runtime",
+    "ru": "Оставшееся время работы",
+    "de": "Restlaufzeit",
+    "es": "Autonomía restante"
+  },
+  "en_state": {
+    "en": "Energy state",
+    "ru": "Энергетическое состояние",
+    "de": "Energiezustand",
+    "es": "Estado de energía"
+  },
+  "en_no_profile": {
+    "en": "not chosen (unchanged)",
+    "ru": "не выбран (без изменений)",
+    "de": "nicht gewählt (unverändert)",
+    "es": "no elegido (sin cambios)"
+  },
+  "en_no_source": {
+    "en": "not described",
+    "ru": "не указан",
+    "de": "nicht beschrieben",
+    "es": "no descrita"
+  },
+  "en_no_monitor": {
+    "en": "No power monitor: not measured",
+    "ru": "Нет измерителя мощности: не измеряется",
+    "de": "Kein Leistungsmesser: nicht gemessen",
+    "es": "Sin medidor de potencia: no medido"
+  },
+  "en_pending": {
+    "en": "Configuration waits for the Node",
+    "ru": "Конфигурация ждёт Node",
+    "de": "Konfiguration wartet auf den Node",
+    "es": "La configuración espera al Node"
+  },
+  "en_pending_wake": {
+    "en": "The Node is asleep: the change applies at its next wake. A sleeping Node cannot be woken over Wi-Fi.",
+    "ru": "Node спит: изменение применится при следующем пробуждении. Спящий Node нельзя разбудить по Wi-Fi.",
+    "de": "Der Node schläft: die Änderung gilt beim nächsten Aufwachen. Ein schlafender Node lässt sich nicht über WLAN wecken.",
+    "es": "El Node duerme: el cambio se aplica al próximo despertar. Un Node dormido no se puede despertar por Wi-Fi."
+  },
+  "en_problems": {
+    "en": "Energy and availability problems",
+    "ru": "Проблемы энергии и доступности",
+    "de": "Energie- und Erreichbarkeitsprobleme",
+    "es": "Problemas de energía y disponibilidad"
+  },
+  "en_absence_note": {
+    "en": "A Node that does not come back may have lost power, Wi-Fi or its firmware. An empty power bank is one possible cause, not a finding.",
+    "ru": "Node, который не вернулся, мог потерять питание, Wi-Fi или прошивку. Разряженный power bank - одна из возможных причин, а не установленный факт.",
+    "de": "Ein Node, der nicht zurückkommt, kann Strom, WLAN oder seine Firmware verloren haben. Eine leere Powerbank ist eine mögliche Ursache, kein Befund.",
+    "es": "Un Node que no vuelve puede haber perdido la alimentación, el Wi-Fi o su firmware. Una batería externa vacía es una causa posible, no un hallazgo."
+  },
+  "en_matrix": {
+    "en": "What each board can do",
+    "ru": "Возможности плат",
+    "de": "Was jedes Board kann",
+    "es": "Qué puede hacer cada placa"
+  },
+  "en_matrix_note": {
+    "en": "Implemented means code and host or simulator tests; verified means seen on a board. Wi-Fi power saving is the SDK default, not set by the firmware.",
+    "ru": "Реализовано - код и тесты на хосте или в симуляторе; проверено - наблюдалось на плате. Энергосбережение Wi-Fi - настройка SDK по умолчанию, прошивка его не задаёт.",
+    "de": "Implementiert heißt Code und Host- oder Simulatortests; verifiziert heißt an einem Board gesehen. WLAN-Energiesparen ist die SDK-Voreinstellung, nicht von der Firmware gesetzt.",
+    "es": "Implementado significa código y pruebas en el equipo o el simulador; verificado significa visto en una placa. El ahorro de energía Wi-Fi es el valor por defecto del SDK, no lo fija el firmware."
+  },
+  "en_board": {
+    "en": "Board",
+    "ru": "Плата",
+    "de": "Board",
+    "es": "Placa"
+  },
+  "en_calculator": {
+    "en": "Autonomy calculator",
+    "ru": "Калькулятор автономности",
+    "de": "Autonomierechner",
+    "es": "Calculadora de autonomía"
+  },
+  "en_calculator_note": {
+    "en": "Same model as the Nodes. Leave a current empty to use the board estimate; enter a measured one to replace it. 10 000 mAh at 3.7 V is 37 Wh before losses, not 10 000 mAh at 5 V.",
+    "ru": "Та же модель, что и для Node. Оставьте ток пустым, чтобы взять оценку для платы; введите измеренный, чтобы заменить её. 10 000 мА·ч при 3,7 В - это 37 Вт·ч до потерь, а не 10 000 мА·ч при 5 В.",
+    "de": "Dasselbe Modell wie bei den Nodes. Leer lassen für die Board-Schätzung, einen gemessenen Strom eintragen, um sie zu ersetzen. 10 000 mAh bei 3,7 V sind 37 Wh vor Verlusten, nicht 10 000 mAh bei 5 V.",
+    "es": "El mismo modelo que los Nodes. Deje una corriente vacía para usar la estimación de la placa; introduzca una medida para sustituirla. 10 000 mAh a 3,7 V son 37 Wh antes de pérdidas, no 10 000 mAh a 5 V."
+  },
+  "en_capacity_mah": {
+    "en": "Capacity, mAh",
+    "ru": "Ёмкость, мА·ч",
+    "de": "Kapazität, mAh",
+    "es": "Capacidad, mAh"
+  },
+  "en_efficiency_pct": {
+    "en": "Efficiency, %",
+    "ru": "КПД, %",
+    "de": "Wirkungsgrad, %",
+    "es": "Eficiencia, %"
+  },
+  "en_awake_ma": {
+    "en": "Awake, mA",
+    "ru": "Активен, мА",
+    "de": "Wach, mA",
+    "es": "Despierto, mA"
+  },
+  "en_asleep_ma": {
+    "en": "Asleep, mA",
+    "ru": "Сон, мА",
+    "de": "Schlafend, mA",
+    "es": "Dormido, mA"
+  },
+  "en_peripherals_ma": {
+    "en": "Peripherals, mA",
+    "ru": "Периферия, мА",
+    "de": "Peripherie, mA",
+    "es": "Periféricos, mA"
+  },
+  "en_calculate": {
+    "en": "Calculate",
+    "ru": "Рассчитать",
+    "de": "Berechnen",
+    "es": "Calcular"
+  },
+  "en_bad_number": {
+    "en": "Not a number",
+    "ru": "Не число",
+    "de": "Keine Zahl",
+    "es": "No es un número"
+  },
+  "en_contributions": {
+    "en": "Charge per day:",
+    "ru": "Заряд в сутки:",
+    "de": "Ladung pro Tag:",
+    "es": "Carga por día:"
+  },
+  "en_awake": {
+    "en": "awake",
+    "ru": "в активном режиме",
+    "de": "wach",
+    "es": "despierto"
+  },
+  "en_asleep": {
+    "en": "asleep",
+    "ru": "во сне",
+    "de": "schlafend",
+    "es": "dormido"
+  },
+  "en_per_day_at": {
+    "en": "at",
+    "ru": "при",
+    "de": "bei",
+    "es": "a"
+  },
+  "en_interval": {
+    "en": "Interval",
+    "ru": "Интервал",
+    "de": "Intervall",
+    "es": "Intervalo"
+  },
+  "en_daily": {
+    "en": "Energy per day",
+    "ru": "Энергия в сутки",
+    "de": "Energie pro Tag",
+    "es": "Energía por día"
+  },
+  "en_average": {
+    "en": "Average power",
+    "ru": "Средняя мощность",
+    "de": "Mittlere Leistung",
+    "es": "Potencia media"
+  },
+  "en_awake_share": {
+    "en": "Time awake",
+    "ru": "Время в активном режиме",
+    "de": "Wachzeit",
+    "es": "Tiempo despierto"
+  },
+  "en_usable": {
+    "en": "Usable energy",
+    "ru": "Полезная энергия",
+    "de": "Nutzbare Energie",
+    "es": "Energía utilizable"
+  },
+  "en_typical": {
+    "en": "typical",
+    "ru": "типично",
+    "de": "typisch",
+    "es": "típico"
+  },
+  "en_unknown": {
+    "en": "unknown",
+    "ru": "неизвестно",
+    "de": "unbekannt",
+    "es": "desconocido"
+  },
+  "en_days": {
+    "en": "days",
+    "ru": "сут.",
+    "de": "Tage",
+    "es": "días"
+  },
+  "en_basis": {
+    "en": "Basis:",
+    "ru": "Основа:",
+    "de": "Grundlage:",
+    "es": "Base:"
+  },
+  "en_assumptions": {
+    "en": "Assumptions",
+    "ru": "Допущения",
+    "de": "Annahmen",
+    "es": "Supuestos"
+  },
+  "en_auto_off_risk": {
+    "en": "This source may switch its output off while the Node sleeps. Then the Node does not wake again. Check it with the bring-up procedure, or choose an always-on profile.",
+    "ru": "Этот источник может отключить выход, пока Node спит. Тогда Node больше не проснётся. Проверьте по процедуре ввода в эксплуатацию или выберите профиль без сна.",
+    "de": "Diese Quelle schaltet ihren Ausgang womöglich ab, während der Node schläft. Dann wacht der Node nicht mehr auf. Mit dem Bring-up-Ablauf prüfen oder ein Profil ohne Schlaf wählen.",
+    "es": "Esta fuente puede apagar su salida mientras el Node duerme. Entonces el Node no vuelve a despertar. Compruébelo con el procedimiento de puesta en marcha o elija un perfil sin sueño."
+  },
+  "en_choose_profile": {
+    "en": "Power profile",
+    "ru": "Энергетический профиль",
+    "de": "Energieprofil",
+    "es": "Perfil de energía"
+  },
+  "en_profile_note": {
+    "en": "A profile is a configuration the Node keeps. It leaves the pump disabled, as every partial change does, and never changes a safety limit. Sleeping profiles are refused while a pump or lights are set up.",
+    "ru": "Профиль - это конфигурация, которую хранит Node. Как и любое частичное изменение, он оставляет насос выключенным и не меняет пределы безопасности. Профили со сном отклоняются, пока настроены насос или освещение.",
+    "de": "Ein Profil ist eine Konfiguration, die der Node behält. Es lässt die Pumpe abgeschaltet, wie jede Teiländerung, und ändert keine Sicherheitsgrenze. Profile mit Schlaf werden abgelehnt, solange eine Pumpe oder Lampen eingerichtet sind.",
+    "es": "Un perfil es una configuración que el Node conserva. Deja la bomba desactivada, como todo cambio parcial, y no cambia ningún límite de seguridad. Los perfiles con sueño se rechazan mientras haya una bomba o luces configuradas."
+  },
+  "en_accept_warnings": {
+    "en": "I accept the warnings",
+    "ru": "Принимаю предупреждения",
+    "de": "Ich nehme die Warnungen an",
+    "es": "Acepto las advertencias"
+  },
+  "en_apply": {
+    "en": "Apply profile",
+    "ru": "Применить профиль",
+    "de": "Profil anwenden",
+    "es": "Aplicar perfil"
+  },
+  "en_profile_sent": {
+    "en": "Profile sent",
+    "ru": "Профиль отправлен",
+    "de": "Profil gesendet",
+    "es": "Perfil enviado"
+  },
+  "en_saved": {
+    "en": "Saved",
+    "ru": "Сохранено",
+    "de": "Gespeichert",
+    "es": "Guardado"
+  },
+  "en_suggest": {
+    "en": "Instead:",
+    "ru": "Вместо этого:",
+    "de": "Stattdessen:",
+    "es": "En su lugar:"
+  },
+  "en_maintenance": {
+    "en": "Maintenance mode",
+    "ru": "Режим обслуживания",
+    "de": "Wartungsmodus",
+    "es": "Modo de mantenimiento"
+  },
+  "en_maint_note": {
+    "en": "Keeps the Node awake and connected for a limited time, for settings, diagnostics and updates, then returns to its profile. A sleeping Node starts it at its next wake. It does not enable the pump or change a safety limit.",
+    "ru": "Держит Node активным и на связи ограниченное время - для настроек, диагностики и обновлений, затем возвращает его профиль. Спящий Node начнёт при следующем пробуждении. Насос не включается, пределы безопасности не меняются.",
+    "de": "Hält den Node für begrenzte Zeit wach und verbunden, für Einstellungen, Diagnose und Updates, danach gilt wieder sein Profil. Ein schlafender Node beginnt beim nächsten Aufwachen. Die Pumpe bleibt aus, keine Sicherheitsgrenze ändert sich.",
+    "es": "Mantiene el Node despierto y conectado un tiempo limitado, para ajustes, diagnóstico y actualizaciones, y luego vuelve a su perfil. Un Node dormido empieza en su próximo despertar. No activa la bomba ni cambia límites de seguridad."
+  },
+  "en_minutes": {
+    "en": "Minutes",
+    "ru": "Минут",
+    "de": "Minuten",
+    "es": "Minutos"
+  },
+  "en_maint_start": {
+    "en": "Request maintenance",
+    "ru": "Запросить обслуживание",
+    "de": "Wartung anfordern",
+    "es": "Solicitar mantenimiento"
+  },
+  "en_maint_end": {
+    "en": "End maintenance",
+    "ru": "Завершить обслуживание",
+    "de": "Wartung beenden",
+    "es": "Terminar mantenimiento"
+  },
+  "en_maint_requested": {
+    "en": "Maintenance requested",
+    "ru": "Обслуживание запрошено",
+    "de": "Wartung angefordert",
+    "es": "Mantenimiento solicitado"
+  },
+  "en_maint_ended": {
+    "en": "Maintenance ended, profile restored",
+    "ru": "Обслуживание завершено, профиль восстановлен",
+    "de": "Wartung beendet, Profil wiederhergestellt",
+    "es": "Mantenimiento terminado, perfil restaurado"
+  },
+  "en_maint_waiting": {
+    "en": "Waiting for the Node",
+    "ru": "Ожидание Node",
+    "de": "Wartet auf den Node",
+    "es": "Esperando al Node"
+  },
+  "en_maint_expires": {
+    "en": "request lapses",
+    "ru": "запрос истекает",
+    "de": "Anfrage verfällt",
+    "es": "la solicitud caduca"
+  },
+  "en_maint_since": {
+    "en": "Awake since",
+    "ru": "Активен с",
+    "de": "Wach seit",
+    "es": "Despierto desde"
+  },
+  "en_maint_until": {
+    "en": "profile again at",
+    "ru": "профиль снова с",
+    "de": "Profil wieder ab",
+    "es": "perfil de nuevo a las"
+  },
+  "en_source_note": {
+    "en": "Tell the Hub what feeds the Node. Wh is the unit of every estimate. A USB power bank's voltage says nothing about its charge, so the remaining energy is counted from \"full now\" with the energy used since.",
+    "ru": "Укажите Hub, от чего питается Node. Все оценки считаются в Вт·ч. Напряжение USB power bank ничего не говорит о заряде, поэтому остаток считается от отметки \"полный сейчас\" и израсходованной с тех пор энергии.",
+    "de": "Teilen Sie dem Hub mit, was den Node versorgt. Wh ist die Einheit jeder Schätzung. Die Spannung einer USB-Powerbank sagt nichts über ihre Ladung, deshalb wird die Restenergie ab \"jetzt voll\" mit der seitdem verbrauchten Energie gezählt.",
+    "es": "Indique al Hub qué alimenta al Node. El Wh es la unidad de toda estimación. La tensión de una batería USB no dice nada de su carga, así que la energía restante se cuenta desde \"lleno ahora\" con la energía usada desde entonces."
+  },
+  "en_kind": {
+    "en": "Kind",
+    "ru": "Тип",
+    "de": "Art",
+    "es": "Tipo"
+  },
+  "en_name": {
+    "en": "Name or model",
+    "ru": "Название или модель",
+    "de": "Name oder Modell",
+    "es": "Nombre o modelo"
+  },
+  "en_monitor": {
+    "en": "Power monitor",
+    "ru": "Измеритель мощности",
+    "de": "Leistungsmesser",
+    "es": "Medidor de potencia"
+  },
+  "en_low_load": {
+    "en": "At small loads",
+    "ru": "При малой нагрузке",
+    "de": "Bei kleiner Last",
+    "es": "Con cargas pequeñas"
+  },
+  "en_low_load_verified": {
+    "en": "checked with this Node",
+    "ru": "проверено с этим Node",
+    "de": "mit diesem Node geprüft",
+    "es": "comprobado con este Node"
+  },
+  "en_full_at": {
+    "en": "Full at",
+    "ru": "Полный с",
+    "de": "Voll seit",
+    "es": "Lleno desde"
+  },
+  "en_full_now": {
+    "en": "Full now",
+    "ru": "Полный сейчас",
+    "de": "Jetzt voll",
+    "es": "Lleno ahora"
+  },
+  "en_estimate": {
+    "en": "Estimate",
+    "ru": "Оценка",
+    "de": "Schätzung",
+    "es": "Estimación"
+  },
+  "en_measured": {
+    "en": "Measured",
+    "ru": "Измерено",
+    "de": "Gemessen",
+    "es": "Medido"
+  },
+  "en_voltage": {
+    "en": "Voltage",
+    "ru": "Напряжение",
+    "de": "Spannung",
+    "es": "Tensión"
+  },
+  "en_current": {
+    "en": "Current",
+    "ru": "Ток",
+    "de": "Strom",
+    "es": "Corriente"
+  },
+  "en_coverage": {
+    "en": "covered",
+    "ru": "покрыто",
+    "de": "abgedeckt",
+    "es": "cubierto"
+  },
+  "en_minmax": {
+    "en": "Min / max",
+    "ru": "Мин / макс",
+    "de": "Min / Max",
+    "es": "Mín / máx"
+  },
+  "en_measure_point_note": {
+    "en": "The monitor measures where it is wired. Current before a converter and after it are not the same quantity, and one monitor does not split the Node from its sensors.",
+    "ru": "Измеритель измеряет там, где он подключён. Ток до и после преобразователя - разные величины, и один измеритель не разделяет Node и его датчики.",
+    "de": "Der Messer misst dort, wo er eingebaut ist. Strom vor und nach einem Wandler ist nicht dieselbe Größe, und ein Messer trennt den Node nicht von seinen Sensoren.",
+    "es": "El medidor mide donde está conectado. La corriente antes y después de un convertidor no es la misma magnitud, y un medidor no separa el Node de sus sensores."
+  },
+  "en_wake_title": {
+    "en": "Wake cycles",
+    "ru": "Циклы пробуждения",
+    "de": "Wachzyklen",
+    "es": "Ciclos de despertar"
+  },
+  "en_wake_reason": {
+    "en": "Last wake reason",
+    "ru": "Причина последнего пробуждения",
+    "de": "Letzter Weckgrund",
+    "es": "Última causa de despertar"
+  },
+  "en_awake_ms": {
+    "en": "Awake in this wake",
+    "ru": "Активен в этом цикле",
+    "de": "Wach in diesem Zyklus",
+    "es": "Despierto en este ciclo"
+  },
+  "en_wakes": {
+    "en": "Wakes since cold boot",
+    "ru": "Пробуждений с холодного старта",
+    "de": "Aufwachen seit Kaltstart",
+    "es": "Despertares desde el arranque en frío"
+  },
+  "en_failed_wakes": {
+    "en": "Wakes without delivery",
+    "ru": "Пробуждений без передачи",
+    "de": "Aufwachen ohne Zustellung",
+    "es": "Despertares sin entrega"
+  },
+  "en_in_a_row": {
+    "en": "in a row",
+    "ru": "подряд",
+    "de": "nacheinander",
+    "es": "seguidos"
+  },
+  "en_slept": {
+    "en": "Last sleep",
+    "ru": "Последний сон",
+    "de": "Letzter Schlaf",
+    "es": "Último sueño"
+  },
+  "en_wifi_ms": {
+    "en": "Wi-Fi after",
+    "ru": "Wi-Fi через",
+    "de": "WLAN nach",
+    "es": "Wi-Fi tras"
+  },
+  "en_mqtt_ms": {
+    "en": "MQTT after",
+    "ru": "MQTT через",
+    "de": "MQTT nach",
+    "es": "MQTT tras"
+  },
+  "en_history": {
+    "en": "Measured energy per day",
+    "ru": "Измеренная энергия по дням",
+    "de": "Gemessene Energie pro Tag",
+    "es": "Energía medida por día"
+  },
+  "en_history_note": {
+    "en": "Days without readings are shown empty, not as zero. Coverage is the share of the day the monitor's readings cover.",
+    "ru": "Дни без измерений показаны пустыми, а не нулём. Покрытие - доля суток, охваченная измерениями.",
+    "de": "Tage ohne Messwerte bleiben leer, nicht null. Die Abdeckung ist der Anteil des Tages, den die Messwerte abdecken.",
+    "es": "Los días sin lecturas se muestran vacíos, no como cero. La cobertura es la parte del día que cubren las lecturas."
+  },
+  "en_events": {
+    "en": "Energy events",
+    "ru": "Энергетические события",
+    "de": "Energieereignisse",
+    "es": "Eventos de energía"
+  },
+  "en_av_online": {
+    "en": "online",
+    "ru": "на связи",
+    "de": "online",
+    "es": "en línea"
+  },
+  "en_av_sleeping": {
+    "en": "sleeping as planned",
+    "ru": "спит по плану",
+    "de": "schläft wie geplant",
+    "es": "duerme según lo previsto"
+  },
+  "en_av_wake_late": {
+    "en": "wake late",
+    "ru": "пробуждение запаздывает",
+    "de": "Aufwachen verspätet",
+    "es": "despertar tardío"
+  },
+  "en_av_wake_overdue": {
+    "en": "wake overdue",
+    "ru": "пробуждение просрочено",
+    "de": "Aufwachen überfällig",
+    "es": "despertar atrasado"
+  },
+  "en_av_offline": {
+    "en": "offline",
+    "ru": "не на связи",
+    "de": "offline",
+    "es": "sin conexión"
+  },
+  "en_av_unknown": {
+    "en": "unknown",
+    "ru": "неизвестно",
+    "de": "unbekannt",
+    "es": "desconocido"
+  },
+  "en_p_performance": {
+    "en": "Performance",
+    "ru": "Производительность",
+    "de": "Leistung",
+    "es": "Rendimiento"
+  },
+  "en_p_balanced": {
+    "en": "Balanced",
+    "ru": "Сбалансированный",
+    "de": "Ausgewogen",
+    "es": "Equilibrado"
+  },
+  "en_p_eco": {
+    "en": "Eco",
+    "ru": "Эко",
+    "de": "Eco",
+    "es": "Eco"
+  },
+  "en_p_ultra_low_power": {
+    "en": "Ultra Low Power",
+    "ru": "Сверхнизкое потребление",
+    "de": "Ultra Low Power",
+    "es": "Consumo ultrabajo"
+  },
+  "en_p_adaptive": {
+    "en": "Adaptive",
+    "ru": "Адаптивный",
+    "de": "Adaptiv",
+    "es": "Adaptativo"
+  },
+  "en_p_custom": {
+    "en": "Custom",
+    "ru": "Пользовательский",
+    "de": "Eigenes",
+    "es": "Personalizado"
+  },
+  "en_k_usb_power_bank": {
+    "en": "USB power bank",
+    "ru": "USB power bank",
+    "de": "USB-Powerbank",
+    "es": "Batería externa USB"
+  },
+  "en_k_usb_supply": {
+    "en": "USB power supply",
+    "ru": "USB-блок питания",
+    "de": "USB-Netzteil",
+    "es": "Fuente USB"
+  },
+  "en_k_usb_pd": {
+    "en": "USB-C Power Delivery",
+    "ru": "USB-C Power Delivery",
+    "de": "USB-C Power Delivery",
+    "es": "USB-C Power Delivery"
+  },
+  "en_k_battery": {
+    "en": "Battery",
+    "ru": "Аккумулятор",
+    "de": "Akku",
+    "es": "Batería"
+  },
+  "en_k_external_dc": {
+    "en": "External DC supply",
+    "ru": "Внешний источник постоянного тока",
+    "de": "Externes DC-Netzteil",
+    "es": "Fuente DC externa"
+  },
+  "en_k_solar": {
+    "en": "Solar system",
+    "ru": "Солнечная система",
+    "de": "Solaranlage",
+    "es": "Sistema solar"
+  },
+  "en_k_hybrid": {
+    "en": "Hybrid",
+    "ru": "Гибридный",
+    "de": "Hybrid",
+    "es": "Híbrido"
+  },
+  "en_k_unknown": {
+    "en": "Unknown",
+    "ru": "Неизвестно",
+    "de": "Unbekannt",
+    "es": "Desconocido"
+  },
+  "en_ll_unknown": {
+    "en": "unknown behaviour",
+    "ru": "поведение неизвестно",
+    "de": "Verhalten unbekannt",
+    "es": "comportamiento desconocido"
+  },
+  "en_ll_always_on": {
+    "en": "output stays on",
+    "ru": "выход остаётся включённым",
+    "de": "Ausgang bleibt an",
+    "es": "la salida sigue encendida"
+  },
+  "en_ll_low_current_mode": {
+    "en": "has a low-current mode",
+    "ru": "есть режим малого тока",
+    "de": "hat einen Kleinstrommodus",
+    "es": "tiene modo de baja corriente"
+  },
+  "en_ll_auto_off": {
+    "en": "switches off",
+    "ru": "отключается",
+    "de": "schaltet ab",
+    "es": "se apaga"
+  },
+  "en_es_unknown": {
+    "en": "unknown",
+    "ru": "неизвестно",
+    "de": "unbekannt",
+    "es": "desconocido"
+  },
+  "en_es_normal": {
+    "en": "normal",
+    "ru": "норма",
+    "de": "normal",
+    "es": "normal"
+  },
+  "en_es_energy_saving": {
+    "en": "energy saving",
+    "ru": "энергосбережение",
+    "de": "Energiesparen",
+    "es": "ahorro de energía"
+  },
+  "en_es_low": {
+    "en": "low",
+    "ru": "низкий",
+    "de": "niedrig",
+    "es": "bajo"
+  },
+  "en_es_critical": {
+    "en": "critical",
+    "ru": "критический",
+    "de": "kritisch",
+    "es": "crítico"
+  },
+  "en_es_recovery": {
+    "en": "recovery",
+    "ru": "восстановление",
+    "de": "Erholung",
+    "es": "recuperación"
+  },
+  "en_q_measured": {
+    "en": "measured",
+    "ru": "измерено",
+    "de": "gemessen",
+    "es": "medido"
+  },
+  "en_q_datasheet": {
+    "en": "datasheet",
+    "ru": "datasheet",
+    "de": "Datenblatt",
+    "es": "hoja de datos"
+  },
+  "en_q_estimated": {
+    "en": "estimate",
+    "ru": "расчётная оценка",
+    "de": "Schätzung",
+    "es": "estimación"
+  },
+  "en_q_simulated": {
+    "en": "simulated",
+    "ru": "симуляция",
+    "de": "simuliert",
+    "es": "simulado"
+  },
+  "en_q_unknown": {
+    "en": "unknown",
+    "ru": "неизвестно",
+    "de": "unbekannt",
+    "es": "desconocido"
+  },
+  "en_sev_refuse": {
+    "en": "refused",
+    "ru": "отклонено",
+    "de": "abgelehnt",
+    "es": "rechazado"
+  },
+  "en_sev_warn": {
+    "en": "warning",
+    "ru": "предупреждение",
+    "de": "Warnung",
+    "es": "advertencia"
+  },
+  "en_sleep_none": {
+    "en": "always on",
+    "ru": "без сна",
+    "de": "immer an",
+    "es": "siempre encendido"
+  },
+  "en_sleep_light": {
+    "en": "light sleep",
+    "ru": "лёгкий сон",
+    "de": "Light Sleep",
+    "es": "sueño ligero"
+  },
+  "en_sleep_deep": {
+    "en": "deep sleep",
+    "ru": "глубокий сон",
+    "de": "Deep Sleep",
+    "es": "sueño profundo"
+  },
+  "en_applies_now": {
+    "en": "applies now",
+    "ru": "применяется сейчас",
+    "de": "gilt sofort",
+    "es": "se aplica ahora"
+  },
+  "en_applies_at_next_wake": {
+    "en": "applies at the next wake",
+    "ru": "применится при следующем пробуждении",
+    "de": "gilt beim nächsten Aufwachen",
+    "es": "se aplica en el próximo despertar"
+  },
+  "en_wr_timer": {
+    "en": "timer",
+    "ru": "таймер",
+    "de": "Timer",
+    "es": "temporizador"
+  },
+  "en_wr_cold_boot": {
+    "en": "power-on or reset",
+    "ru": "включение или сброс",
+    "de": "Einschalten oder Reset",
+    "es": "encendido o reinicio"
+  },
+  "en_wr_external": {
+    "en": "external",
+    "ru": "внешняя",
+    "de": "extern",
+    "es": "externa"
+  },
+  "en_wr_watchdog": {
+    "en": "watchdog",
+    "ru": "watchdog",
+    "de": "Watchdog",
+    "es": "watchdog"
+  },
+  "en_wr_unknown": {
+    "en": "unknown",
+    "ru": "неизвестно",
+    "de": "unbekannt",
+    "es": "desconocido"
+  },
+  "en_iv_10": {
+    "en": "10 s",
+    "ru": "10 с",
+    "de": "10 s",
+    "es": "10 s"
+  },
+  "en_iv_30": {
+    "en": "30 s",
+    "ru": "30 с",
+    "de": "30 s",
+    "es": "30 s"
+  },
+  "en_iv_60": {
+    "en": "1 min",
+    "ru": "1 мин",
+    "de": "1 min",
+    "es": "1 min"
+  },
+  "en_iv_300": {
+    "en": "5 min",
+    "ru": "5 мин",
+    "de": "5 min",
+    "es": "5 min"
+  },
+  "en_iv_900": {
+    "en": "15 min",
+    "ru": "15 мин",
+    "de": "15 min",
+    "es": "15 min"
+  },
+  "en_iv_1800": {
+    "en": "30 min",
+    "ru": "30 мин",
+    "de": "30 min",
+    "es": "30 min"
+  },
+  "en_iv_3600": {
+    "en": "1 h",
+    "ru": "1 ч",
+    "de": "1 h",
+    "es": "1 h"
+  },
+  "en_cap_wifi_power_save": {
+    "en": "Wi-Fi power save",
+    "ru": "Экономия Wi-Fi",
+    "de": "WLAN-Sparen",
+    "es": "Ahorro Wi-Fi"
+  },
+  "en_cap_light_sleep": {
+    "en": "Light sleep",
+    "ru": "Лёгкий сон",
+    "de": "Light Sleep",
+    "es": "Sueño ligero"
+  },
+  "en_cap_deep_sleep": {
+    "en": "Deep sleep",
+    "ru": "Глубокий сон",
+    "de": "Deep Sleep",
+    "es": "Sueño profundo"
+  },
+  "en_cap_timer_wake": {
+    "en": "Timer wake",
+    "ru": "Пробуждение по таймеру",
+    "de": "Timer-Wecken",
+    "es": "Despertar por temporizador"
+  },
+  "en_cap_gpio_wake": {
+    "en": "GPIO wake",
+    "ru": "Пробуждение по GPIO",
+    "de": "GPIO-Wecken",
+    "es": "Despertar por GPIO"
+  },
+  "en_cap_power_domains": {
+    "en": "Switched rails",
+    "ru": "Управляемые линии питания",
+    "de": "Geschaltete Versorgung",
+    "es": "Alimentación conmutada"
+  },
+  "en_cap_energy_monitoring": {
+    "en": "Power monitoring",
+    "ru": "Мониторинг питания",
+    "de": "Leistungsmessung",
+    "es": "Medición de potencia"
+  },
+  "en_cap_remote_config": {
+    "en": "Remote config",
+    "ru": "Удалённая настройка",
+    "de": "Fernkonfiguration",
+    "es": "Configuración remota"
+  },
+  "en_cap_maintenance": {
+    "en": "Maintenance",
+    "ru": "Обслуживание",
+    "de": "Wartung",
+    "es": "Mantenimiento"
+  },
+  "en_cap_ota": {
+    "en": "OTA",
+    "ru": "OTA",
+    "de": "OTA",
+    "es": "OTA"
+  },
+  "en_sup_none": {
+    "en": "no",
+    "ru": "нет",
+    "de": "nein",
+    "es": "no"
+  },
+  "en_sup_sdk_default": {
+    "en": "SDK default",
+    "ru": "по умолчанию SDK",
+    "de": "SDK-Standard",
+    "es": "por defecto del SDK"
+  },
+  "en_sup_implemented": {
+    "en": "implemented",
+    "ru": "реализовано",
+    "de": "implementiert",
+    "es": "implementado"
+  },
+  "en_sup_hardware_verified": {
+    "en": "verified on a board",
+    "ru": "проверено на плате",
+    "de": "am Board verifiziert",
+    "es": "verificado en placa"
+  },
+  "en_sup_blocked": {
+    "en": "blocked (toolchain)",
+    "ru": "заблокировано (toolchain)",
+    "de": "blockiert (Toolchain)",
+    "es": "bloqueado (toolchain)"
+  },
+  "en_f_capacity_mah": {
+    "en": "Capacity, mAh",
+    "ru": "Ёмкость, мА·ч",
+    "de": "Kapazität, mAh",
+    "es": "Capacidad, mAh"
+  },
+  "en_f_cell_voltage": {
+    "en": "Cell voltage, V",
+    "ru": "Напряжение ячеек, В",
+    "de": "Zellspannung, V",
+    "es": "Tensión de celda, V"
+  },
+  "en_f_energy_wh": {
+    "en": "Rated energy, Wh",
+    "ru": "Номинальная энергия, Вт·ч",
+    "de": "Nennenergie, Wh",
+    "es": "Energía nominal, Wh"
+  },
+  "en_f_measured_usable_wh": {
+    "en": "Measured usable, Wh",
+    "ru": "Измеренная полезная, Вт·ч",
+    "de": "Gemessen nutzbar, Wh",
+    "es": "Utilizable medida, Wh"
+  },
+  "en_f_efficiency": {
+    "en": "Efficiency, %",
+    "ru": "КПД, %",
+    "de": "Wirkungsgrad, %",
+    "es": "Eficiencia, %"
+  },
+  "en_f_auto_off_below_ma": {
+    "en": "Switches off below, mA",
+    "ru": "Отключается ниже, мА",
+    "de": "Schaltet ab unter, mA",
+    "es": "Se apaga por debajo de, mA"
+  },
+  "en_f_warn_percent": {
+    "en": "Low below, %",
+    "ru": "Низкий ниже, %",
+    "de": "Niedrig unter, %",
+    "es": "Bajo por debajo de, %"
+  },
+  "en_f_critical_percent": {
+    "en": "Critical below, %",
+    "ru": "Критический ниже, %",
+    "de": "Kritisch unter, %",
+    "es": "Crítico por debajo de, %"
+  },
+  "en_f_daily_budget_wh": {
+    "en": "Budget per day, Wh",
+    "ru": "Бюджет в сутки, Вт·ч",
+    "de": "Budget pro Tag, Wh",
+    "es": "Presupuesto diario, Wh"
+  },
+  "en_f_min_voltage": {
+    "en": "Lowest voltage, V",
+    "ru": "Минимальное напряжение, В",
+    "de": "Kleinste Spannung, V",
+    "es": "Tensión mínima, V"
+  },
+  "en_f_max_voltage": {
+    "en": "Highest voltage, V",
+    "ru": "Максимальное напряжение, В",
+    "de": "Größte Spannung, V",
+    "es": "Tensión máxima, V"
+  },
+  "en_fd_interval_out_of_range": {
+    "en": "the interval is outside 10 s to 1 h",
+    "ru": "интервал вне диапазона 10 с - 1 ч",
+    "de": "das Intervall liegt außerhalb von 10 s bis 1 h",
+    "es": "el intervalo está fuera de 10 s a 1 h"
+  },
+  "en_fd_batched_telemetry_unsupported": {
+    "en": "no firmware sends stored readings in batches yet: measurement and transmission intervals must be equal",
+    "ru": "ни одна прошивка пока не передаёт накопленные измерения пакетом: интервалы измерения и передачи должны совпадать",
+    "de": "noch keine Firmware sendet gespeicherte Messwerte gebündelt: Mess- und Sendeintervall müssen gleich sein",
+    "es": "ningún firmware envía aún lecturas guardadas por lotes: los intervalos de medida y envío deben ser iguales"
+  },
+  "en_fd_transmit_before_measure": {
+    "en": "transmission cannot be more frequent than measurement",
+    "ru": "передача не может быть чаще измерения",
+    "de": "Senden kann nicht häufiger sein als Messen",
+    "es": "el envío no puede ser más frecuente que la medida"
+  },
+  "en_fd_adaptive_bounds_invalid": {
+    "en": "the adaptive bounds are invalid",
+    "ru": "неверные границы адаптивного режима",
+    "de": "die adaptiven Grenzen sind ungültig",
+    "es": "los límites adaptativos no son válidos"
+  },
+  "en_fd_light_sleep_unsupported": {
+    "en": "no firmware implements light sleep",
+    "ru": "ни одна прошивка не реализует лёгкий сон",
+    "de": "keine Firmware implementiert Light Sleep",
+    "es": "ningún firmware implementa el sueño ligero"
+  },
+  "en_fd_deep_sleep_unsupported": {
+    "en": "this Node's image has no deep sleep",
+    "ru": "в прошивке этого Node нет глубокого сна",
+    "de": "das Image dieses Nodes hat keinen Deep Sleep",
+    "es": "la imagen de este Node no tiene sueño profundo"
+  },
+  "en_fd_sleep_limits_missing": {
+    "en": "the Node reports no limits of its own on sleep; it can be put to sleep only over the cable",
+    "ru": "Node не сообщает собственных ограничений сна; перевести в сон можно только по кабелю",
+    "de": "der Node meldet keine eigenen Schlafgrenzen; nur über das Kabel in Schlaf zu versetzen",
+    "es": "el Node no informa de límites propios de sueño; solo se puede dormir por cable"
+  },
+  "en_fd_sleep_too_long": {
+    "en": "longer than the Node allows over the network",
+    "ru": "дольше, чем Node разрешает по сети",
+    "de": "länger als der Node über das Netz erlaubt",
+    "es": "más largo de lo que el Node permite por la red"
+  },
+  "en_fd_sleep_interval_too_short": {
+    "en": "deep sleep needs an interval of at least 30 s",
+    "ru": "глубокому сну нужен интервал не менее 30 с",
+    "de": "Deep Sleep braucht mindestens 30 s Intervall",
+    "es": "el sueño profundo necesita un intervalo de al menos 30 s"
+  },
+  "en_fd_pump_needs_always_on": {
+    "en": "a pump is set up: sleep with a pump is not physically verified",
+    "ru": "настроен насос: сон с насосом физически не проверен",
+    "de": "eine Pumpe ist eingerichtet: Schlaf mit Pumpe ist nicht physisch verifiziert",
+    "es": "hay una bomba configurada: el sueño con bomba no está verificado físicamente"
+  },
+  "en_fd_lights_need_always_on": {
+    "en": "lights are set up: they would be off while the Node sleeps",
+    "ru": "настроено освещение: пока Node спит, оно будет выключено",
+    "de": "Lampen sind eingerichtet: sie wären aus, solange der Node schläft",
+    "es": "hay luces configuradas: estarían apagadas mientras el Node duerme"
+  },
+  "en_fd_source_switches_off_when_asleep": {
+    "en": "the power source switches off at small loads: the Node would not wake again",
+    "ru": "источник отключается при малой нагрузке: Node больше не проснётся",
+    "de": "die Stromquelle schaltet bei kleiner Last ab: der Node würde nicht mehr aufwachen",
+    "es": "la fuente se apaga con cargas pequeñas: el Node no volvería a despertar"
+  },
+  "en_fd_source_low_load_unknown": {
+    "en": "unknown whether the power source stays on while the Node sleeps",
+    "ru": "неизвестно, останется ли источник включённым, пока Node спит",
+    "de": "unbekannt, ob die Stromquelle anbleibt, während der Node schläft",
+    "es": "se desconoce si la fuente sigue encendida mientras el Node duerme"
+  },
+  "en_fd_source_low_current_mode_unverified": {
+    "en": "the low-current mode of the source is not checked with this Node",
+    "ru": "режим малого тока источника не проверен с этим Node",
+    "de": "der Kleinstrommodus der Quelle ist mit diesem Node nicht geprüft",
+    "es": "el modo de baja corriente de la fuente no está comprobado con este Node"
+  },
+  "en_fd_source_always_on_unverified": {
+    "en": "that the source stays on is not checked with this Node",
+    "ru": "то, что источник не отключается, не проверено с этим Node",
+    "de": "dass die Quelle anbleibt, ist mit diesem Node nicht geprüft",
+    "es": "que la fuente siga encendida no está comprobado con este Node"
+  },
+  "en_fd_actuators_not_allowed": {
+    "en": "this profile does not allow a pump or lights",
+    "ru": "этот профиль не допускает насос или освещение",
+    "de": "dieses Profil erlaubt keine Pumpe und keine Lampen",
+    "es": "este perfil no permite bomba ni luces"
+  },
+  "en_fd_fast_interval_on_stored_energy": {
+    "en": "a 10 s interval empties stored energy quickly",
+    "ru": "интервал 10 с быстро расходует запас энергии",
+    "de": "ein 10-s-Intervall leert gespeicherte Energie schnell",
+    "es": "un intervalo de 10 s agota rápido la energía almacenada"
+  },
+  "en_as_wake_duration_estimated": {
+    "en": "duration of a wake estimated",
+    "ru": "длительность пробуждения оценена",
+    "de": "Dauer eines Aufwachens geschätzt",
+    "es": "duración de un despertar estimada"
+  },
+  "en_as_daily_awake_window_included": {
+    "en": "includes the 10 minutes a day the Node keeps itself awake",
+    "ru": "включает 10 минут в сутки, которые Node сам остаётся активным",
+    "de": "enthält die 10 Minuten täglich, die der Node selbst wach bleibt",
+    "es": "incluye los 10 minutos diarios que el Node se mantiene despierto"
+  },
+  "en_as_peripheral_draw_unknown": {
+    "en": "draw of a peripheral unknown",
+    "ru": "потребление периферии неизвестно",
+    "de": "Verbrauch eines Peripheriegeräts unbekannt",
+    "es": "consumo de un periférico desconocido"
+  },
+  "en_as_board_current_estimated": {
+    "en": "board current estimated, not measured",
+    "ru": "ток платы оценён, не измерен",
+    "de": "Board-Strom geschätzt, nicht gemessen",
+    "es": "corriente de la placa estimada, no medida"
+  },
+  "en_as_board_sleep_current_estimated_not_chip": {
+    "en": "sleep current is a board estimate; the chip's datasheet figure is far lower and does not apply to the board",
+    "ru": "ток сна - оценка для всей платы; значение из datasheet чипа намного ниже и к плате не относится",
+    "de": "Schlafstrom ist eine Board-Schätzung; der Datenblattwert des Chips ist viel niedriger und gilt nicht für das Board",
+    "es": "la corriente de sueño es una estimación de la placa; la cifra de la hoja de datos del chip es mucho menor y no se aplica a la placa"
+  },
+  "en_as_no_source_described": {
+    "en": "no power source described",
+    "ru": "источник питания не указан",
+    "de": "keine Stromquelle beschrieben",
+    "es": "no se describió fuente de alimentación"
+  },
+  "en_as_source_does_not_run_down": {
+    "en": "this source does not run down",
+    "ru": "этот источник не разряжается",
+    "de": "diese Quelle entleert sich nicht",
+    "es": "esta fuente no se agota"
+  },
+  "en_as_energy_from_capacity_and_cell_voltage": {
+    "en": "energy from capacity times cell voltage",
+    "ru": "энергия = ёмкость x напряжение ячеек",
+    "de": "Energie aus Kapazität mal Zellspannung",
+    "es": "energía de capacidad por tensión de celda"
+  },
+  "en_as_cell_voltage_assumed_3_7": {
+    "en": "cell voltage assumed 3.7 V",
+    "ru": "напряжение ячеек принято 3,7 В",
+    "de": "Zellspannung mit 3,7 V angenommen",
+    "es": "tensión de celda supuesta 3,7 V"
+  },
+  "en_as_efficiency_assumed_0_75_to_0_90": {
+    "en": "conversion efficiency assumed 75-90 %",
+    "ru": "КПД преобразования принят 75-90 %",
+    "de": "Wandlerwirkungsgrad mit 75-90 % angenommen",
+    "es": "eficiencia de conversión supuesta 75-90 %"
+  },
+  "en_as_usable_energy_measured": {
+    "en": "usable energy measured",
+    "ru": "полезная энергия измерена",
+    "de": "nutzbare Energie gemessen",
+    "es": "energía utilizable medida"
+  },
+  "en_as_no_start_of_accounting": {
+    "en": "no \"full\" time: remaining energy unknown",
+    "ru": "нет отметки \"полный\": остаток неизвестен",
+    "de": "kein \"voll\"-Zeitpunkt: Restenergie unbekannt",
+    "es": "sin momento de \"lleno\": energía restante desconocida"
+  },
+  "en_as_source_energy_unknown": {
+    "en": "energy of the source unknown",
+    "ru": "энергия источника неизвестна",
+    "de": "Energie der Quelle unbekannt",
+    "es": "energía de la fuente desconocida"
+  },
+  "en_as_source_may_switch_off_during_sleep": {
+    "en": "the source may switch off during sleep",
+    "ru": "источник может отключиться во время сна",
+    "de": "die Quelle kann im Schlaf abschalten",
+    "es": "la fuente puede apagarse durante el sueño"
+  },
+  "en_next_wake_col": {
+    "en": "Expected wake",
+    "ru": "Ожидаемое пробуждение",
+    "de": "Erwartetes Aufwachen",
+    "es": "Despertar esperado"
+  },
+  "en_fd_source_not_described": {
+    "en": "no power source described: whether it stays on while the Node sleeps is unknown",
+    "ru": "источник питания не указан: неизвестно, останется ли он включённым во время сна",
+    "de": "keine Stromquelle beschrieben: unbekannt, ob sie anbleibt, während der Node schläft",
+    "es": "no se describió la fuente: se desconoce si sigue encendida mientras el Node duerme"
+  },
+  "en_basis_src": {
+    "en": "Source of this",
+    "ru": "Откуда это известно",
+    "de": "Quelle dazu",
+    "es": "Origen del dato"
+  },
+  "en_lb_unknown": {
+    "en": "not said",
+    "ru": "не указано",
+    "de": "nicht angegeben",
+    "es": "no indicado"
+  },
+  "en_lb_manufacturer": {
+    "en": "manufacturer",
+    "ru": "производитель",
+    "de": "Hersteller",
+    "es": "fabricante"
+  },
+  "en_lb_third_party": {
+    "en": "third-party test",
+    "ru": "сторонний тест",
+    "de": "Test Dritter",
+    "es": "prueba de terceros"
+  },
+  "en_lb_measured": {
+    "en": "measured here",
+    "ru": "измерено здесь",
+    "de": "hier gemessen",
+    "es": "medido aquí"
+  },
+  "en_f_auto_off_from_ma": {
+    "en": "Switches off from, mA",
+    "ru": "Отключается от, мА",
+    "de": "Schaltet ab ab, mA",
+    "es": "Se apaga desde, mA"
+  },
+  "en_fd_source_reported_to_switch_off": {
+    "en": "the source is reported to switch off at small loads (not measured here): the Node may not wake again",
+    "ru": "сообщается, что источник отключается при малой нагрузке (здесь не измерено): Node может больше не проснуться",
+    "de": "die Quelle soll bei kleiner Last abschalten (hier nicht gemessen): der Node wacht womöglich nicht mehr auf",
+    "es": "se informa que la fuente se apaga con cargas pequeñas (no medido aquí): el Node podría no volver a despertar"
+  },
+  "en_as_efficiency_assumed_0_60_to_0_85_at_small_loads": {
+    "en": "conversion efficiency assumed 60-85 %: a power bank converts small loads less efficiently",
+    "ru": "КПД преобразования принят 60-85 %: при малой нагрузке power bank преобразует хуже",
+    "de": "Wandlerwirkungsgrad mit 60-85 % angenommen: eine Powerbank wandelt kleine Lasten schlechter",
+    "es": "eficiencia de conversión supuesta 60-85 %: una batería externa convierte peor las cargas pequeñas"
+  },
+  "en_q_gauge": {
+    "en": "fuel gauge estimate",
+    "ru": "оценка измерителя заряда",
+    "de": "Schätzung des Akkumessers",
+    "es": "estimación del medidor"
+  },
+  "en_as_remaining_share_from_gauge": {
+    "en": "The remaining share is the fuel gauge's own state of charge: an estimate, not a measured energy",
+    "ru": "Остаток взят из оценки заряда самим измерителем: это оценка, а не измеренная энергия",
+    "de": "Der Rest ist der Ladezustand des Akkumessers: eine Schätzung, keine gemessene Energie",
+    "es": "El resto es el estado de carga del propio medidor: una estimación, no una energía medida"
+  },
+  "en_basis_gauge": {
+    "en": "from the fuel gauge",
+    "ru": "по измерителю заряда",
+    "de": "vom Akkumesser",
+    "es": "del medidor"
+  },
+  "en_basis_accounting": {
+    "en": "from energy used since full",
+    "ru": "по расходу с момента полного заряда",
+    "de": "aus dem Verbrauch seit voll",
+    "es": "por el consumo desde la carga completa"
+  },
+  "en_basis_none": {
+    "en": "no basis",
+    "ru": "нет основания",
+    "de": "keine Grundlage",
+    "es": "sin base"
+  }
+}

@@ -12,10 +12,10 @@ import urllib.request
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+import catalog
 
 UI = "http://127.0.0.1:18082"
 HUB = "http://127.0.0.1:18080"
-LOCALES = Path(__file__).resolve().parents[1] / "src" / "locales"
 SLOW = 30_000
 expect.set_options(timeout=15_000)
 
@@ -315,7 +315,7 @@ def diagrams(p):
     step("menu, simple diagram, wires, their fallbacks and every state")
 
     for code in ("ru", "de", "es", "en"):
-        words = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
+        words = catalog.words(code)
         p.prefer("language", code)
         for path, word in (("hardware/diagram", "d_diagram"), ("hardware/nodes/node-soil/diagram", "d_wires")):
             p.go(path)
@@ -807,7 +807,7 @@ def many(p):
 def looks(p):
     page = p.page
     for code in ("ru", "de", "es", "en"):
-        words = json.loads((LOCALES / f"{code}.json").read_text(encoding="utf-8"))
+        words = catalog.words(code)
         p.prefer("language", code)
         p.go("hardware/nodes/node-pump/components/pump-0")
         expect(page.locator(".pump")).to_contain_text(words["h_pump_note"])

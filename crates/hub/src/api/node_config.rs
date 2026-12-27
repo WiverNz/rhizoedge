@@ -305,6 +305,8 @@ pub async fn put(
         return super::support::pump_not_released(&id);
     }
 
+    // Reserved and published under the Node's configuration lock (MOD-11).
+    let _held = state.commander.config_lock(&id).await;
     let version = match config::next_version(&state.db, &id).await {
         Ok(version) => version,
         Err(_) => return storage_error(),

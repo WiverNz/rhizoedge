@@ -770,10 +770,10 @@ mod tests {
             serde_json::from_str(include_str!("../../../crates/domain/data/presets.v1.json"))
                 .unwrap();
         let locales: Vec<Value> = [
-            include_str!("locales/en.json"),
-            include_str!("locales/ru.json"),
-            include_str!("locales/de.json"),
-            include_str!("locales/es.json"),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/en.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/ru.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/de.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/es.json")),
         ]
         .iter()
         .map(|f| serde_json::from_str(f).unwrap())
@@ -876,10 +876,10 @@ mod tests {
             light.1
         );
         for file in [
-            include_str!("locales/en.json"),
-            include_str!("locales/ru.json"),
-            include_str!("locales/de.json"),
-            include_str!("locales/es.json"),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/en.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/ru.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/de.json")),
+            include_str!(concat!(env!("OUT_DIR"), "/locales/es.json")),
         ] {
             let words: serde_json::Value = serde_json::from_str(file).unwrap();
             for code in ["non_toxic", "mild", "toxic", "conflicting", "unknown"] {

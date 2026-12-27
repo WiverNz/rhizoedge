@@ -26,6 +26,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from playwright.sync_api import sync_playwright
+import catalog
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "local/evidence/gauges"
@@ -150,7 +151,7 @@ def check(start, env, work):
     with sync_playwright() as pl:
         browser = pl.chromium.launch(channel="chrome")
         for lang in ["ru", "en", "de", "es"]:
-            words = json.loads((ROOT / f"ui/rhizo-ui/src/locales/{lang}.json").read_text(encoding="utf-8"))
+            words = catalog.words(lang)
             page = browser.new_page(locale=lang, viewport={"width": 1360, "height": 2600})
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith((UI, HOST + "19981/")) else r.abort())
             page.goto(UI + "#/hardware/nodes/node-01/energy")

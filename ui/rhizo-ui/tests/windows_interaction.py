@@ -356,7 +356,7 @@ def check_node_events(page, url):
     tip = page.locator(".event-tip")
     expect(tip).to_contain_text("Restart")
     expect(tip).to_contain_text("Offline for 6 min")
-    expect(tip).to_contain_text("Restart reason: power-on or reset")
+    expect(tip).to_contain_text("Restart reason: power-on, reset or restart")
     expect(tip).to_contain_text("2 buffered events reconciled")
     expect(tip).to_contain_text("Click to list every event")
     # A click pins the full list: each event with its own time, none merged away.
@@ -371,7 +371,7 @@ def check_node_events(page, url):
     episode.click()
     expect(page.locator(".event-tip.pinned")).to_have_count(0)
     # The list keeps every record and says why the Node restarted.
-    expect(page.locator("#events")).to_contain_text("Restart reason: power-on or reset")
+    expect(page.locator("#events")).to_contain_text("Restart reason: power-on, reset or restart")
     expect(page.locator("#events")).to_contain_text("Offline for 6 min")
 
     # Groups toggle their categories; each category still has its own chip.

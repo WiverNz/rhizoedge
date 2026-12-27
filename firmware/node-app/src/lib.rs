@@ -104,6 +104,7 @@ pub mod command;
 pub mod config;
 pub mod dedup;
 pub mod display;
+pub mod drivers;
 pub mod env;
 pub mod fakes;
 pub mod flash_store;
