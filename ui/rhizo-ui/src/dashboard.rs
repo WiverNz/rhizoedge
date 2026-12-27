@@ -38,6 +38,13 @@ struct Registry {
     hub_version: Option<String>,
     hub: Option<Hub>,
     nodes: Vec<Node>,
+    /// The kinds the Hub's contract recognises; absent from an older Hub.
+    #[serde(default)]
+    measurement_kinds: Vec<KnownKind>,
+}
+#[derive(Deserialize)]
+struct KnownKind {
+    kind: String,
 }
 #[derive(Deserialize)]
 struct Latest {
@@ -112,6 +119,8 @@ pub struct Ctx {
     pub announce: RwSignal<String>,
     pub hub_version: RwSignal<Option<String>>,
     pub hub: RwSignal<Option<Hub>>,
+    /// Kinds the Hub recognises (MOD-05), empty until it says.
+    pub known_kinds: RwSignal<Vec<String>>,
     /// Pictures of parts that the Hub has, for the diagrams.
     pub pictures: RwSignal<crate::topology::Pictures>,
     /// Filters that stay while other pages are open.
@@ -276,7 +285,12 @@ impl Ctx {
             mut nodes,
             hub_version,
             hub,
+            measurement_kinds,
         } = registry.map_err(Failure::text)?;
+        let known: Vec<String> = measurement_kinds.into_iter().map(|k| k.kind).collect();
+        if self.known_kinds.with_untracked(|k| *k != known) {
+            self.known_kinds.set(known);
+        }
         self.hub_version.set(hub_version);
         self.hub.set(hub);
         nodes.sort_by(|a, b| a.node_id.cmp(&b.node_id));
@@ -646,6 +660,7 @@ fn context(shared: Option<(Ctx, String)>) -> Ctx {
         announce: RwSignal::new(String::new()),
         hub_version: RwSignal::new(None),
         hub: RwSignal::new(None),
+        known_kinds: RwSignal::new(Vec::new()),
         pictures: RwSignal::new(Default::default()),
         nodes: RwSignal::new(Vec::new()),
         selected: RwSignal::new(shared.map_or_else(String::new, |s| s.1)),
@@ -1522,7 +1537,10 @@ fn Measurements(ctx: Ctx) -> impl IntoView {
     let content = move || {
         let node = ctx.node()?;
         let elapsed = ctx.sample_elapsed();
-        let list = ctx.latest.with(|latest| rows(&node, latest, elapsed));
+        let list = ctx.known_kinds.with(|known| {
+            ctx.latest
+                .with(|latest| rows(&node, latest, known, elapsed))
+        });
         Some((node.clone(), list, actuators(&node)))
     };
     let kind_label = quantity_title;

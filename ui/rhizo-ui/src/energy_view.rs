@@ -41,13 +41,6 @@ const NUMBERS: [(&str, f64); 12] = [
     ("min_voltage", 1.0),
     ("max_voltage", 1.0),
 ];
-const PRESETS: [&str; 5] = [
-    "performance",
-    "balanced",
-    "eco",
-    "ultra_low_power",
-    "adaptive",
-];
 
 fn text(v: &Value) -> String {
     v.as_str().map(bounded).unwrap_or_default()
@@ -267,7 +260,18 @@ fn Matrix(ctx: Ctx) -> impl IntoView {
 /// The autonomy calculator, on the Hub's model.
 #[component]
 fn Calculator(ctx: Ctx) -> impl IntoView {
-    let _ = ctx;
+    // The profiles the Hub supports, `custom` included, in its order (MOD-06).
+    let profiles = Live::<Value>::new(ctx, Signal::derive(|| "/energy/profiles".to_owned()));
+    let profile_ids = move || {
+        profiles.data.with(|d| {
+            d.as_ref()
+                .and_then(|d| d["profiles"].as_array().cloned())
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|p| p["profile"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        })
+    };
     let board = RwSignal::new("devkitm1".to_owned());
     let profile = RwSignal::new("eco".to_owned());
     let interval = RwSignal::new("900".to_owned());
@@ -352,7 +356,7 @@ fn Calculator(ctx: Ctx) -> impl IntoView {
                         {["devkitm1", "pico2w", "esp32c6"].map(|b| view! { <option value=b selected=move || board.get() == b>{b}</option> }).collect_view()}
                     </select></label>
                     <label>{t("en_profile")}" "<select on:change=move |e| profile.set(event_target_value(&e))>
-                        {PRESETS.iter().chain(["custom"].iter()).map(|p| view! { <option value=*p selected=move || profile.get() == *p>{coded("en_p", p)}</option> }).collect_view()}
+                        {move || profile_ids().into_iter().map(|p| { let label = coded("en_p", &p); let id = p.clone(); view! { <option value=p selected=move || profile.get() == id>{label}</option> } }).collect_view()}
                     </select></label>
                     <Show when=move || profile.get() == "custom">
                         <label>{t("en_interval")}" "<select on:change=move |e| interval.set(event_target_value(&e))>

@@ -89,12 +89,18 @@ pub struct Loaded {
 }
 
 impl Loaded {
-    /// The `control`-role binding, if the plant has one.
+    /// The `control`-role binding, if the plant has one whose kind may control.
+    ///
+    /// A stored control binding of a kind that is not control-eligible (one
+    /// admitted before the contract classified it, such as `scale_raw`) reads
+    /// as no control binding: the plant has no control reading and every
+    /// decision fails closed, while the binding stays visible for the owner to
+    /// remove (MOD-01).
     #[must_use]
     pub fn control(&self) -> Option<&BoundSensor> {
         self.sensors
             .iter()
-            .find(|b| b.binding.role == BindingRole::Control)
+            .find(|b| b.binding.role == BindingRole::Control && b.binding.kind.control_eligible())
     }
     /// The domain bindings, for the rules that take a slice.
     #[must_use]
@@ -714,5 +720,50 @@ mod lockout_names {
             };
             assert_eq!(listed, class, "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod control_binding_tests {
+    use crate::api::testsupport::{TestApi, base};
+    use rhizo_storage::repo::binding::{SensorBindingRow, upsert_sensor_binding};
+
+    async fn stored(api: &TestApi, kind: &str) {
+        upsert_sensor_binding(
+            &api.db,
+            &SensorBindingRow {
+                binding_id: format!("b-{kind}"),
+                plant_id: "fern-01".into(),
+                node_id: "node-01".into(),
+                sensor_id: "scale-0".into(),
+                point: "default".into(),
+                kind: kind.into(),
+                role: "control".into(),
+                created_at: base().timestamp_millis(),
+            },
+        )
+        .await
+        .unwrap();
+    }
+
+    /// MOD-01: a control binding stored before scale diagnostics were
+    /// classified is no control reading at all, so decisions fail closed.
+    #[tokio::test]
+    async fn a_stored_control_binding_on_a_diagnostic_kind_is_not_used() {
+        let api = TestApi::start().await;
+        api.plant("fern-01").await;
+        stored(&api, "scale_raw").await;
+        let loaded = super::load(&api.db, "fern-01").await.unwrap().unwrap();
+        assert_eq!(loaded.sensors.len(), 1, "the binding stays visible");
+        assert!(loaded.control().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_stored_pot_weight_control_binding_is_used() {
+        let api = TestApi::start().await;
+        api.plant("fern-01").await;
+        stored(&api, "pot_weight").await;
+        let loaded = super::load(&api.db, "fern-01").await.unwrap().unwrap();
+        assert!(loaded.control().is_some());
     }
 }

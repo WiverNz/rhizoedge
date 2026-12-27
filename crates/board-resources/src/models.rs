@@ -58,14 +58,39 @@ pub struct ModelSpec {
     pub need: Need,
     /// How many one Node can have.
     pub max_per_node: Option<u8>,
-    /// Whether `node.config` can set it without USB (mqtt-v1 §5.7,
-    /// `peripherals`; the monitoring parts since `config.peripherals`, the
-    /// rest since `config.hardware`). A pump is fitted over USB: its range is
-    /// a Node limit (SAFETY-007).
-    pub remote: bool,
+    /// What `node.config` may change of it without USB (mqtt-v1 §5.7), and
+    /// which Node feature that takes. The Hub sends a change only to a Node
+    /// that lists the feature; the Node checks it again (MOD-07).
+    pub remote: Remote,
 }
 
-const fn m(key: &'static str, need: Need, max: Option<u8>, remote: bool) -> ModelSpec {
+/// What of a model the Hub may set through `node.config`, by the Node
+/// feature it takes. One classification instead of lists in each consumer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Remote {
+    /// Only over USB (or not configurable at all).
+    Local,
+    /// The monitoring parts of `config.peripherals` (2026-12-23).
+    Peripherals,
+    /// The parts `config.hardware` adds (M13-057).
+    Hardware,
+    /// A battery fuel gauge, with `config.gauge` as well (ADR-036).
+    Gauge,
+    /// Fitted over USB, removed remotely with `config.hardware`: a pump,
+    /// whose range is a Node limit set over USB (SAFETY-007). Its removal only
+    /// narrows what the Node may do.
+    RemovalOnly,
+}
+
+impl Remote {
+    /// Whether `node.config` can add it at all.
+    #[must_use]
+    pub const fn settable(self) -> bool {
+        matches!(self, Self::Peripherals | Self::Hardware | Self::Gauge)
+    }
+}
+
+const fn m(key: &'static str, need: Need, max: Option<u8>, remote: Remote) -> ModelSpec {
     ModelSpec {
         key,
         need,
@@ -81,8 +106,8 @@ const INA260: &[u8] = &[
 /// Every model with a firmware path. The addresses are the firmware's
 /// constants (`firmware/node-app/src/env.rs`, `rain.rs`, `display.rs`).
 pub const MODELS: &[ModelSpec] = &[
-    m("sen0601", Need::Rs485, None, true),
-    m("sen0641", Need::Rs485, Some(1), true),
+    m("sen0601", Need::Rs485, None, Remote::Hardware),
+    m("sen0641", Need::Rs485, Some(1), Remote::Peripherals),
     m(
         "sht45",
         Need::I2c {
@@ -90,7 +115,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x44,
         },
         Some(1),
-        true,
+        Remote::Peripherals,
     ),
     m(
         "veml7700",
@@ -99,7 +124,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x10,
         },
         Some(1),
-        true,
+        Remote::Peripherals,
     ),
     m(
         "ina260",
@@ -108,7 +133,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x40,
         },
         Some(4),
-        true,
+        Remote::Hardware,
     ),
     m(
         "husb238",
@@ -117,7 +142,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x08,
         },
         Some(1),
-        true,
+        Remote::Hardware,
     ),
     m(
         "sen0575",
@@ -126,7 +151,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x1D,
         },
         Some(1),
-        true,
+        Remote::Hardware,
     ),
     // One per bus: the NAU7802 has one fixed address. A second load cell
     // goes on its channel B (Adafruit rev C), not on a second chip; more
@@ -139,7 +164,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x2A,
         },
         Some(1),
-        true,
+        Remote::Hardware,
     ),
     // DFRobot KIT0176: A0/A1 select 0x64-0x67, so four kits per bus.
     m(
@@ -149,7 +174,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x64,
         },
         Some(4),
-        true,
+        Remote::Hardware,
     ),
     // Battery fuel gauges (ADR-036, `crate::gauges`): one per Node. The
     // DFR0528 leaves the factory on 0x10, the VEML7700's address; its own
@@ -164,7 +189,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x36,
         },
         Some(1),
-        true,
+        Remote::Gauge,
     ),
     m(
         "bq27441-g1a",
@@ -173,7 +198,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x55,
         },
         Some(1),
-        true,
+        Remote::Gauge,
     ),
     m(
         "bq27441-g1b",
@@ -182,7 +207,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x55,
         },
         Some(1),
-        true,
+        Remote::Gauge,
     ),
     m(
         "dfr0528",
@@ -191,7 +216,7 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x10,
         },
         Some(1),
-        true,
+        Remote::Gauge,
     ),
     m(
         "sh1106",
@@ -200,34 +225,49 @@ pub const MODELS: &[ModelSpec] = &[
             default: 0x3C,
         },
         Some(1),
-        true,
+        Remote::Peripherals,
     ),
-    m("dfr0523", Need::Pump, Some(1), false),
-    m("dfr0457", Need::Switch, Some(4), true),
-    m("sen0454", Need::Contact(Contact::Leak), Some(1), true),
-    m("ls03", Need::Contact(Contact::Tank), Some(1), true),
-    m("sen0368", Need::Contact(Contact::Tank), Some(1), true),
+    m("dfr0523", Need::Pump, Some(1), Remote::RemovalOnly),
+    m("dfr0457", Need::Switch, Some(4), Remote::Hardware),
+    m(
+        "sen0454",
+        Need::Contact(Contact::Leak),
+        Some(1),
+        Remote::Hardware,
+    ),
+    m(
+        "ls03",
+        Need::Contact(Contact::Tank),
+        Some(1),
+        Remote::Hardware,
+    ),
+    m(
+        "sen0368",
+        Need::Contact(Contact::Tank),
+        Some(1),
+        Remote::Hardware,
+    ),
     m(
         "arducam-mega",
         Need::Camera(CameraKind::ArducamMega),
         Some(1),
-        false,
+        Remote::Local,
     ),
     m(
         "arducam-mini-2mp-plus",
         Need::Camera(CameraKind::ArducamMini2mpPlus),
         Some(1),
-        false,
+        Remote::Local,
     ),
     m(
         "xiao-esp32s3-sense-camera",
         Need::Camera(CameraKind::Dvp),
         Some(1),
-        false,
+        Remote::Local,
     ),
-    m("cop20fs", Need::Nothing, None, false),
-    m("dfr0845", Need::Nothing, Some(1), false),
-    m("fake", Need::Nothing, None, false),
+    m("cop20fs", Need::Nothing, None, Remote::Local),
+    m("dfr0845", Need::Nothing, Some(1), Remote::Local),
+    m("fake", Need::Nothing, None, Remote::Local),
 ];
 
 /// The spec of a model.
@@ -538,6 +578,68 @@ mod tests {
             model,
             ..Use::default()
         }
+    }
+
+    /// MOD-07: what each model may have set remotely, written out here
+    /// independently of the table, so a changed or new row is a reviewed
+    /// decision. A pump is fitted over USB and only removed remotely.
+    #[test]
+    fn every_model_has_a_reviewed_remote_class() {
+        use super::Remote::{Gauge, Hardware, Local, Peripherals, RemovalOnly};
+        let expected = [
+            ("sen0601", Hardware),
+            ("sen0641", Peripherals),
+            ("sht45", Peripherals),
+            ("veml7700", Peripherals),
+            ("ina260", Hardware),
+            ("husb238", Hardware),
+            ("sen0575", Hardware),
+            ("nau7802", Hardware),
+            ("kit0176", Hardware),
+            ("max17043", Gauge),
+            ("bq27441-g1a", Gauge),
+            ("bq27441-g1b", Gauge),
+            ("dfr0528", Gauge),
+            ("sh1106", Peripherals),
+            ("dfr0523", RemovalOnly),
+            ("dfr0457", Hardware),
+            ("sen0454", Hardware),
+            ("ls03", Hardware),
+            ("sen0368", Hardware),
+            ("arducam-mega", Local),
+            ("arducam-mini-2mp-plus", Local),
+            ("xiao-esp32s3-sense-camera", Local),
+            ("cop20fs", Local),
+            ("dfr0845", Local),
+            ("fake", Local),
+        ];
+        assert_eq!(MODELS.len(), expected.len());
+        for (key, class) in expected {
+            assert_eq!(spec(key).map(|s| s.remote), Some(class), "{key}");
+        }
+        // Keys are unique.
+        for m in MODELS {
+            assert_eq!(
+                MODELS.iter().filter(|o| o.key == m.key).count(),
+                1,
+                "{}",
+                m.key
+            );
+        }
+    }
+
+    /// The gauge class and the gauge table name the same models.
+    #[test]
+    fn gauge_models_and_the_gauge_table_agree() {
+        let mut classed: Vec<&str> = MODELS
+            .iter()
+            .filter(|m| m.remote == super::Remote::Gauge)
+            .map(|m| m.key)
+            .collect();
+        let mut table: Vec<&str> = crate::gauges::GAUGES.iter().map(|g| g.key).collect();
+        classed.sort_unstable();
+        table.sort_unstable();
+        assert_eq!(classed, table);
     }
 
     #[test]

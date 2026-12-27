@@ -369,7 +369,12 @@ fn the_catalog_and_the_shared_model_table_agree() {
         if setup.is_null() {
             continue;
         }
-        assert_eq!(setup["how"] == "node_config", spec.remote, "{}", spec.key);
+        assert_eq!(
+            setup["how"] == "node_config",
+            spec.remote.settable(),
+            "{}",
+            spec.key
+        );
         if let Need::I2c { allowed, default } = spec.need {
             let p = setup["parameters"]
                 .as_array()

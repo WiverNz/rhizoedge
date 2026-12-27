@@ -6,28 +6,38 @@
 use rhizo_node_app::resources::{BoardResources, CameraKind, Conflict, Unit, Wanted, allocate};
 
 use rhizo_node_app::resources::boards::devkitm1;
-use rhizo_node_app::resources::boards::firebeetle2_esp32c6;
 use rhizo_node_app::resources::boards::firebeetle2_esp32s3;
-use rhizo_node_app::resources::boards::olimex_esp32c6_devkit_lipo as olimex;
-use rhizo_node_app::resources::boards::pico2w;
-use rhizo_node_app::resources::boards::xiao_esp32c6;
-use rhizo_node_app::resources::boards::xiao_esp32s3;
 use rhizo_node_app::resources::boards::xiao_esp32s3_sense;
 
-fn boards() -> [(&'static BoardResources, Option<CameraKind>); 8] {
-    [
-        (&devkitm1::RESOURCES, Some(CameraKind::ArducamMega)),
-        (
-            &firebeetle2_esp32c6::RESOURCES,
-            Some(CameraKind::ArducamMega),
-        ),
-        (&xiao_esp32c6::RESOURCES, Some(CameraKind::ArducamMega)),
-        (&olimex::RESOURCES, Some(CameraKind::ArducamMega)),
-        (&xiao_esp32s3::RESOURCES, None),
-        (&xiao_esp32s3_sense::RESOURCES, Some(CameraKind::Dvp)),
-        (&firebeetle2_esp32s3::RESOURCES, Some(CameraKind::Dvp)),
-        (&pico2w::RESOURCES, Some(CameraKind::ArducamMega)),
-    ]
+/// Every board of the shared table, in its order, with the camera each one
+/// is expected to take, written out here (MOD-07): a board added to
+/// `boards::ALL` without an expectation fails, and no board is checked twice.
+fn boards() -> Vec<(&'static BoardResources, Option<CameraKind>)> {
+    let cameras = [
+        ("devkitm1", Some(CameraKind::ArducamMega)),
+        ("firebeetle2-esp32c6", Some(CameraKind::ArducamMega)),
+        ("xiao-esp32c6", Some(CameraKind::ArducamMega)),
+        ("olimex-esp32c6-devkit-lipo", Some(CameraKind::ArducamMega)),
+        ("xiao-esp32s3", None),
+        ("xiao-esp32s3-sense", Some(CameraKind::Dvp)),
+        ("firebeetle2-esp32s3", Some(CameraKind::Dvp)),
+        ("pico2w", Some(CameraKind::ArducamMega)),
+    ];
+    assert_eq!(
+        rhizo_node_app::resources::boards::ALL.len(),
+        cameras.len(),
+        "every board needs its expected camera here"
+    );
+    rhizo_node_app::resources::boards::ALL
+        .iter()
+        .map(|b| {
+            let (_, cam) = cameras
+                .iter()
+                .find(|(id, _)| *id == b.id)
+                .unwrap_or_else(|| panic!("{}: no expected camera", b.id));
+            (b.resources, *cam)
+        })
+        .collect()
 }
 
 #[test]

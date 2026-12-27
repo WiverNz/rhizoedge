@@ -374,56 +374,28 @@ pub async fn reference(
     get(State(state), Path((node, component))).await
 }
 
-/// `POST /accept`: saves the previewed calibration for this unit.
+/// `POST /accept`: saves the previewed calibration for this unit, with its
+/// tare cleared and its fact recorded in one transaction.
 pub async fn accept(
     State(state): State<ApiState>,
     Path((node, component)): Path<(String, String)>,
 ) -> Response {
-    let Ok(Some((id, d))) = draft(&state, &node, &component).await else {
-        return error(
+    let now = state.clock.now().timestamp_millis();
+    match scale::accept_calibration(&state.db, &node, &component, now).await {
+        Ok(_) => get(State(state), Path((node, component))).await,
+        Err(scale::AcceptError::NoSeries) => error(
             StatusCode::CONFLICT,
             "no_series",
             "take the zero and the reference first",
-        );
-    };
-    let computed = (|| {
-        Some(scale::compute(
-            (d["zero"]["mean"].as_f64()?, d["zero"]["sd"].as_f64()?),
-            (
-                d["reference"]["mean"].as_f64()?,
-                d["reference"]["sd"].as_f64()?,
-            ),
-            d["reference"]["grams"].as_f64()?,
-        ))
-    })();
-    let cal = match computed {
-        Some(Ok(c)) => c,
-        Some(Err(problem)) => {
-            return error_with(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "calibration_invalid",
-                "the series gives no usable factor",
-                json!({"problem": problem}),
-            );
-        }
-        None => {
-            return error(
-                StatusCode::CONFLICT,
-                "no_series",
-                "take the zero and the reference first",
-            );
-        }
-    };
-    let now = state.clock.now().timestamp_millis();
-    let pool = state.db.pool();
-    let result = json!({"zero_raw": cal.zero_raw, "counts_per_gram": cal.counts_per_gram, "noise_g": cal.noise_g, "reference_g": cal.reference_g, "verifications": []});
-    if sqlx::query("UPDATE component_calibrations SET state='accepted', result_json=?, updated_at=? WHERE calibration_id=?").bind(result.to_string()).bind(now).bind(&id).execute(pool).await.is_err() {
-        return storage_error();
+        ),
+        Err(scale::AcceptError::Invalid(problem)) => error_with(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "calibration_invalid",
+            "the series gives no usable factor",
+            json!({"problem": problem}),
+        ),
+        Err(scale::AcceptError::Storage(_)) => storage_error(),
     }
-    // A tare taken with the previous factor no longer means the same grams.
-    let _ = sqlx::query("UPDATE scale_settings SET tare_g=NULL, tare_unit=NULL, tared_at=NULL WHERE node_id=? AND component_id=?").bind(&node).bind(&component).execute(pool).await;
-    let _ = crate::notify::record(pool, crate::notify::Fact::Component { kind: "scale.calibrated", node: &node, component: &component, severity: "info", correlation: Some(&id), data: json!({"reference_g": cal.reference_g, "noise_g": cal.noise_g, "resolution_g": 1.0 / cal.counts_per_gram.abs()}), key: format!("scale-cal:{id}") }, now).await;
-    get(State(state), Path((node, component))).await
 }
 
 /// `DELETE /calibration`: drops the draft; accepted calibrations stay.

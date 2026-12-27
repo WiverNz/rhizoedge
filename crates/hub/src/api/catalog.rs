@@ -85,7 +85,7 @@ pub(super) fn reportable(bench_type: &str) -> bool {
 
 /// What the pages show, as (kind, id, entry). The simulator and its test sensor
 /// are not hardware and have no category.
-fn shown() -> impl Iterator<Item = (&'static str, &'static str, &'static Value)> {
+pub(super) fn shown() -> impl Iterator<Item = (&'static str, &'static str, &'static Value)> {
     LISTS.iter().flat_map(|(list, key)| {
         let entries = CATALOG[*list].as_array().into_iter().flatten();
         entries
@@ -260,7 +260,7 @@ pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Respo
         .collect();
     Json(json!({
         "id": id, "kind": key, "entry": entry, "status": status(entry),
-        "remote": rhizo_board_resources::models::spec(id).map(|s| s.remote),
+        "remote": rhizo_board_resources::models::spec(id).map(|s| s.remote.settable()),
         "max_per_node": rhizo_board_resources::models::spec(id).and_then(|s| s.max_per_node),
         "resources": (key == "board").then(|| rhizo_board_resources::boards::by_id(id).is_some()),
         "details": details, "partners": partners,

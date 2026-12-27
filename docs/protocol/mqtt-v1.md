@@ -295,6 +295,9 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 | `load_power` | `watt` | scalar | 0.0 - 540.0 |
 | `tank_high` | `boolean` | boolean | - |
 | `light_output` | `percent` | scalar | 0.0 - 100.0 |
+| `rainfall_total` | `millimetre` | scalar | 0.0 - 429497.0 |
+| `rain_tips` | `count` | scalar | 0 - 4294967295 |
+| `rain_gauge_uptime` | `minute` | scalar | 0 - 65535 |
 | `pd_voltage` | `volt` | scalar | 0.0 - 20.0 |
 | `pd_current` | `ampere` | scalar | 0.0 - 5.0 |
 | `battery_current` | `ampere` | scalar | −32.768 - 32.767 |
@@ -304,6 +307,9 @@ data the firmware can use ([ADR-017](../adr/017-extensible-measurement-model.md)
 | `battery_temperature` | `celsius` | scalar | −40.0 - 125.0 |
 | `battery_health` | `percent` | scalar | 0.0 - 100.0 |
 | `battery_gauge_event` | `count` | scalar | 0 - 255 |
+| `scale_raw` | `count` | scalar | −8388608 - 8388607 |
+| `scale_spread` | `count` | scalar | 0 - 16777215 |
+| `scale_event` | `count` | scalar | 0 - 255 |
 
 Rules:
 
@@ -318,6 +324,13 @@ Rules:
   agreed to, not a measurement, and like all power telemetry never a policy
   input. Without a PD contract the sample is `suspect`. `tank_high` is reported only; the
   pump's reservoir veto remains `tank_level` against `tank.min_percent`.
+- The rain kinds are counters of a tipping-bucket gauge (§5.16): never a
+  policy's control measurement.
+- `scale_raw` is a load cell's raw ADC mean of one burst, `scale_spread` the
+  spread of that burst and `scale_event` what a scale module did on its own (0
+  nothing, 1 its tare button, 2 its own calibration). They are diagnostics: the
+  Hub converts raw counts with the calibration of that physical scale, and only
+  the resulting `pot_weight` may be a control measurement (ADR-020 amendments).
 - `ppfd` and `illuminance` are different quantities: PPFD counts photons in
   400-700 nm, lux is weighted for the human eye. Neither is converted into the
   other anywhere in the system.
@@ -1278,7 +1291,7 @@ policies for every plant this Node serves.
 | `policy_version` | `u32`, Hub-owned, strictly monotonic per plant |
 | `enabled` | **default `false`**; offline autonomy is opted into per plant |
 | `actuator.dose_ml` | a **value**, never a formula; the only dose the Node may deliver |
-| `control_measurement.kind` | MUST be a **recognised scalar** kind (§5.1). `trigger_below` / `resume_above` / `confirm_duration_ms` are numeric-threshold semantics with no meaning for a boolean kind such as `leak_state`, and an unrecognised kind is advisory and can never gate actuation (SAFETY-012). A boolean safety input is a **veto**, declared under `safety` or `required_measurements`, never the control measurement. |
+| `control_measurement.kind` | MUST be a **recognised scalar** kind (§5.1) whose contract role is control: not power, light, rain or scale diagnostics (`scale_raw`, `scale_spread`, `scale_event`). `trigger_below` / `resume_above` / `confirm_duration_ms` are numeric-threshold semantics with no meaning for a boolean kind such as `leak_state`, and an unrecognised kind is advisory and can never gate actuation (SAFETY-012). A boolean safety input is a **veto**, declared under `safety` or `required_measurements`, never the control measurement. |
 | `control_measurement.resume_above` | MUST be > `trigger_below` - hysteresis |
 | `required_measurements` | absent or stale ⇒ refuse to actuate (SAFETY-017) |
 | `advisory_measurements` | recorded; MUST NOT gate actuation |
@@ -2002,6 +2015,17 @@ as `unknown`. *Narrowed:* `illuminance` is no longer eligible as a policy
 control measurement (it never was meaningful for watering). *Compatibility:* a
 Hub built before this entry rejects a whole batch containing one of the new
 units, so the Hub must be updated before or with Nodes that send them.
+
+**2026-12-27 - explicit control eligibility (MOD-01).** No change on the wire; no
+version bump.
+
+*Narrowed:* `scale_raw`, `scale_spread` and `scale_event` are no longer eligible as a
+policy control measurement or a `control` binding; they are diagnostics (ADR-020
+amendments) and only `pot_weight` is a scale's control kind. Every known kind now has
+an explicit role in the contract (control, safety input or advisory) and a new kind is
+advisory until one is chosen. *Compatibility:* a Node from before this entry still
+accepts a policy on those kinds; a Hub from this entry neither authors one nor uses a
+stored control binding on them.
 
 **2026-12-27 - battery fuel gauges (ADR-036).** Additive; no version bump.
 

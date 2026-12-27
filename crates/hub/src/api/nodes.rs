@@ -115,8 +115,35 @@ pub async fn list(State(state): State<ApiState>) -> Response {
     let Ok(hub) = super::names::hub(&state).await else {
         return super::support::storage_error();
     };
-    Json(serde_json::json!({"nodes":nodes,"hub_version":env!("RHIZO_BUILD_VERSION"),"hub":hub}))
+    Json(serde_json::json!({"nodes":nodes,"hub_version":env!("RHIZO_BUILD_VERSION"),"hub":hub,"measurement_kinds":measurement_kinds()}))
         .into_response()
+}
+
+/// The kinds this Hub's contract recognises, with their canonical unit, value
+/// class and control role (MOD-05): what the UI needs to tell a supported kind
+/// from an unknown one without a list of its own. Display only; the UI grants
+/// nothing from it.
+pub(super) fn measurement_kinds() -> Vec<serde_json::Value> {
+    use rhizo_mqtt_contract::payload::{ControlRole, KNOWN_KINDS, MeasurementClass};
+    KNOWN_KINDS
+        .iter()
+        .filter_map(|k| {
+            let spec = k.spec()?;
+            Some(serde_json::json!({
+                "kind": k.as_str(),
+                "unit": spec.unit,
+                "class": match spec.class {
+                    MeasurementClass::Scalar => "scalar",
+                    MeasurementClass::Boolean => "boolean",
+                },
+                "role": match k.control_role() {
+                    ControlRole::Control => "control",
+                    ControlRole::SafetyInput => "safety_input",
+                    ControlRole::Advisory => "advisory",
+                },
+            }))
+        })
+        .collect()
 }
 pub async fn get(State(state): State<ApiState>, Path(id): Path<String>) -> Response {
     match one(&state.db, &id).await {
@@ -652,5 +679,24 @@ mod tests {
         assert_eq!(value["power_mode"], "always_on");
         assert_eq!(value["expected_wake_at"], serde_json::Value::Null);
         assert_eq!(value["wake_interval_seconds"], serde_json::Value::Null);
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    /// MOD-05: the registry names every contract kind once, with its unit and
+    /// role, so the UI needs no list of its own; scale diagnostics are advisory.
+    #[tokio::test]
+    async fn the_registry_lists_every_known_kind() {
+        let api = crate::api::testsupport::TestApi::start().await;
+        let (_, v) = api.get("/api/v1/nodes").await;
+        let kinds = v["measurement_kinds"].as_array().unwrap();
+        assert_eq!(kinds.len(), rhizo_mqtt_contract::payload::KNOWN_KINDS.len());
+        let find = |k: &str| kinds.iter().find(|e| e["kind"] == k).unwrap().clone();
+        assert_eq!(find("ppfd")["unit"], "umol_m2_s");
+        assert_eq!(find("leak_state")["class"], "boolean");
+        assert_eq!(find("leak_state")["role"], "safety_input");
+        assert_eq!(find("soil_moisture")["role"], "control");
+        assert_eq!(find("scale_raw")["role"], "advisory");
     }
 }

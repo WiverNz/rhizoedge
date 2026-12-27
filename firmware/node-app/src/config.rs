@@ -341,6 +341,45 @@ mod tests {
         assert_eq!(restored.config_version, Some(4));
     }
 
+    /// MOD-04, the Node side: a sleeping Node that wakes to the final retained
+    /// message only applies that one. Its absent `peripherals` leaves the
+    /// remote setup as it was; its absent `power` means always-on, and an
+    /// absent warmup or budget means the defaults, whatever came before.
+    #[test]
+    fn only_the_final_retained_message_counts_for_a_sleeping_node() {
+        let mut state = PersistedState::default();
+        let mut battery = config(4);
+        battery.pump.enabled = false;
+        battery.power = Some(PowerConfig {
+            mode: PowerMode::Battery,
+            wake_interval_seconds: Some(600),
+            sensor_warmup_ms: Some(1_500),
+            awake_budget_seconds: Some(45),
+        });
+        assert!(matches!(
+            apply(&mut state, &battery),
+            ConfigOutcome::Applied { .. }
+        ));
+        assert_eq!(power_mode(&state), PowerMode::Battery);
+        assert_eq!(sensor_warmup_ms(&state), 1_500);
+        // Versions 5 and 6 were superseded while it slept; 7 has no power block.
+        let mut fin = config(7);
+        fin.pump.enabled = false;
+        assert!(matches!(
+            apply(&mut state, &fin),
+            ConfigOutcome::Applied { config_version: 7 }
+        ));
+        assert_eq!(power_mode(&state), PowerMode::AlwaysOn);
+        assert_eq!(sensor_warmup_ms(&state), defaults::SENSOR_WARMUP_MS);
+        assert_eq!(awake_budget_seconds(&state), defaults::AWAKE_BUDGET_SECONDS);
+        // An older message delivered late is not newer and changes nothing.
+        assert!(matches!(
+            apply(&mut state, &battery),
+            ConfigOutcome::IgnoredNotNewer { .. }
+        ));
+        assert_eq!(power_mode(&state), PowerMode::AlwaysOn);
+    }
+
     #[test]
     fn a_lower_or_equal_version_is_ignored() {
         let mut state = PersistedState::default();

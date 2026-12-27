@@ -206,34 +206,68 @@ impl MeasurementKind {
     remains an independent hard veto - gate step 3 - and is never the control
     measurement. */
     pub const fn control_eligible(&self) -> bool {
-        // Power is never a safety input (ADR-018 section 7): battery voltage
-        // and state of charge are telemetry, chartable and alertable like any
-        // other reading, and they grant and refuse nothing. Excluding them here
-        // means a policy naming one is refused by the shared validator rather
-        // than by a reviewer noticing.
-        if self.is_power_telemetry() {
-            return false;
+        matches!(self.control_role(), ControlRole::Control)
+            && matches!(
+                self.spec(),
+                Some(KindSpec {
+                    class: MeasurementClass::Scalar,
+                    ..
+                })
+            )
+    }
+    /** The authority a reading of this kind may have over irrigation.
+
+    Every known kind is classified here explicitly, without a wildcard arm, so
+    a new kind does not compile until someone decides its role. An unknown
+    kind is advisory. */
+    pub const fn control_role(&self) -> ControlRole {
+        match self {
+            // Soil and plant signals a policy may be built on.
+            Self::SoilMoisture
+            | Self::SoilTemperature
+            | Self::SoilEc
+            | Self::SoilPh
+            | Self::AmbientTemperature
+            | Self::AmbientHumidity
+            | Self::PotWeight
+            | Self::TankLevel
+            | Self::NitrateConcentration => ControlRole::Control,
+            // Boolean hard vetoes (gate step 3): they refuse, never request.
+            Self::LeakState | Self::TankHigh => ControlRole::SafetyInput,
+            // Power is never a safety input (ADR-018 section 7): telemetry,
+            // chartable and alertable, granting and refusing nothing.
+            Self::BatteryVoltage
+            | Self::BatteryPercent
+            | Self::LoadVoltage
+            | Self::LoadCurrent
+            | Self::LoadPower
+            | Self::PdVoltage
+            | Self::PdCurrent
+            | Self::BatteryCurrent
+            | Self::BatteryPower
+            | Self::BatteryRemainingCapacity
+            | Self::BatteryFullCapacity
+            | Self::BatteryTemperature
+            | Self::BatteryHealth
+            | Self::BatteryGaugeEvent
+            // Light is not a soil-water signal, and a light's own output
+            // level is an actuator echo.
+            | Self::Ppfd
+            | Self::Illuminance
+            | Self::LightOutput
+            // Rain in a gauge is not water in a pot (§5.16): it may defer an
+            // automatic dose, never request one.
+            | Self::RainfallTotal
+            | Self::RainTips
+            | Self::RainGaugeUptime
+            // Raw load cell counts, their spread and the module's button
+            // events are diagnostics (ADR-020 amendments): only `pot_weight`,
+            // a calibrated mass, may reach a watering decision.
+            | Self::ScaleRaw
+            | Self::ScaleSpread
+            | Self::ScaleEvent
+            | Self::Unknown(_) => ControlRole::Advisory,
         }
-        // Light is not a soil-water signal, and a light's own output level is
-        // an actuator echo. Neither may drive irrigation.
-        if matches!(self, Self::Ppfd | Self::Illuminance | Self::LightOutput) {
-            return false;
-        }
-        // Rain in a gauge is not water in a pot (§5.16): it may defer an
-        // automatic dose, never request one.
-        if matches!(
-            self,
-            Self::RainfallTotal | Self::RainTips | Self::RainGaugeUptime
-        ) {
-            return false;
-        }
-        matches!(
-            self.spec(),
-            Some(KindSpec {
-                class: MeasurementClass::Scalar,
-                ..
-            })
-        )
     }
     /** Whether the kind describes the Node's own supply rather than the
     plant. Such a reading may be recorded, charted, and alerted on, and may never
@@ -258,46 +292,67 @@ impl MeasurementKind {
         )
     }
 }
+/// The authority a measurement kind may have over irrigation. Internal to the
+/// contract crate's consumers; never on the wire.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ControlRole {
+    /// Recorded, charted and alerted on; never a policy's control measurement.
+    Advisory,
+    /// May be a policy's primary control measurement.
+    Control,
+    /// A hard veto in the actuation gate; never the control measurement.
+    SafetyInput,
+}
+/// Every kind this contract version recognises, once (MOD-05). Decoding
+/// looks a wire name up here, and the Hub projects it for the UI, so a new
+/// kind is added to the enum, [`MeasurementKind::as_str`],
+/// [`MeasurementKind::spec`], [`MeasurementKind::control_role`] and this
+/// table; a kind missing here decodes as unknown, which the contract tests
+/// catch.
+pub static KNOWN_KINDS: [MeasurementKind; 34] = [
+    MeasurementKind::SoilMoisture,
+    MeasurementKind::SoilTemperature,
+    MeasurementKind::SoilEc,
+    MeasurementKind::SoilPh,
+    MeasurementKind::AmbientTemperature,
+    MeasurementKind::AmbientHumidity,
+    MeasurementKind::Illuminance,
+    MeasurementKind::PotWeight,
+    MeasurementKind::TankLevel,
+    MeasurementKind::LeakState,
+    MeasurementKind::NitrateConcentration,
+    MeasurementKind::BatteryVoltage,
+    MeasurementKind::BatteryPercent,
+    MeasurementKind::Ppfd,
+    MeasurementKind::LoadVoltage,
+    MeasurementKind::LoadCurrent,
+    MeasurementKind::LoadPower,
+    MeasurementKind::TankHigh,
+    MeasurementKind::LightOutput,
+    MeasurementKind::RainfallTotal,
+    MeasurementKind::RainTips,
+    MeasurementKind::RainGaugeUptime,
+    MeasurementKind::PdVoltage,
+    MeasurementKind::PdCurrent,
+    MeasurementKind::ScaleRaw,
+    MeasurementKind::ScaleSpread,
+    MeasurementKind::ScaleEvent,
+    MeasurementKind::BatteryCurrent,
+    MeasurementKind::BatteryPower,
+    MeasurementKind::BatteryRemainingCapacity,
+    MeasurementKind::BatteryFullCapacity,
+    MeasurementKind::BatteryTemperature,
+    MeasurementKind::BatteryHealth,
+    MeasurementKind::BatteryGaugeEvent,
+];
 impl<'de> Deserialize<'de> for MeasurementKind {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
-        Ok(match s.as_str() {
-            "soil_moisture" => Self::SoilMoisture,
-            "soil_temperature" => Self::SoilTemperature,
-            "soil_ec" => Self::SoilEc,
-            "soil_ph" => Self::SoilPh,
-            "ambient_temperature" => Self::AmbientTemperature,
-            "ambient_humidity" => Self::AmbientHumidity,
-            "illuminance" => Self::Illuminance,
-            "pot_weight" => Self::PotWeight,
-            "tank_level" => Self::TankLevel,
-            "leak_state" => Self::LeakState,
-            "nitrate_concentration" => Self::NitrateConcentration,
-            "battery_voltage" => Self::BatteryVoltage,
-            "battery_percent" => Self::BatteryPercent,
-            "ppfd" => Self::Ppfd,
-            "load_voltage" => Self::LoadVoltage,
-            "load_current" => Self::LoadCurrent,
-            "load_power" => Self::LoadPower,
-            "tank_high" => Self::TankHigh,
-            "light_output" => Self::LightOutput,
-            "rainfall_total" => Self::RainfallTotal,
-            "rain_tips" => Self::RainTips,
-            "rain_gauge_uptime" => Self::RainGaugeUptime,
-            "pd_voltage" => Self::PdVoltage,
-            "pd_current" => Self::PdCurrent,
-            "scale_raw" => Self::ScaleRaw,
-            "scale_spread" => Self::ScaleSpread,
-            "scale_event" => Self::ScaleEvent,
-            "battery_current" => Self::BatteryCurrent,
-            "battery_power" => Self::BatteryPower,
-            "battery_remaining_capacity" => Self::BatteryRemainingCapacity,
-            "battery_full_capacity" => Self::BatteryFullCapacity,
-            "battery_temperature" => Self::BatteryTemperature,
-            "battery_health" => Self::BatteryHealth,
-            "battery_gauge_event" => Self::BatteryGaugeEvent,
-            _ => Self::Unknown(s),
-        })
+        Ok(KNOWN_KINDS
+            .iter()
+            .find(|k| k.as_str() == s)
+            .cloned()
+            .unwrap_or(Self::Unknown(s)))
     }
 }
 /// Canonical measurement unit.
@@ -643,6 +698,88 @@ mod tests {
         assert!(!MeasurementKind::RainfallTotal.control_eligible());
         assert!(!MeasurementKind::RainTips.control_eligible());
         assert!(MeasurementKind::SoilMoisture.control_eligible());
+    }
+    /// Every known wire name, with its expected control authority written out
+    /// independently of `control_role` (MOD-01). The exhaustive match there
+    /// forces a decision for a new kind; this table records the reviewed one.
+    #[test]
+    fn every_known_kind_has_a_reviewed_control_role() {
+        use ControlRole::{Advisory, Control, SafetyInput};
+        let expected = [
+            ("soil_moisture", Control),
+            ("soil_temperature", Control),
+            ("soil_ec", Control),
+            ("soil_ph", Control),
+            ("ambient_temperature", Control),
+            ("ambient_humidity", Control),
+            ("illuminance", Advisory),
+            ("pot_weight", Control),
+            ("tank_level", Control),
+            ("leak_state", SafetyInput),
+            ("nitrate_concentration", Control),
+            ("battery_voltage", Advisory),
+            ("battery_percent", Advisory),
+            ("ppfd", Advisory),
+            ("load_voltage", Advisory),
+            ("load_current", Advisory),
+            ("load_power", Advisory),
+            ("tank_high", SafetyInput),
+            ("light_output", Advisory),
+            ("rainfall_total", Advisory),
+            ("rain_tips", Advisory),
+            ("rain_gauge_uptime", Advisory),
+            ("pd_voltage", Advisory),
+            ("pd_current", Advisory),
+            ("scale_raw", Advisory),
+            ("scale_spread", Advisory),
+            ("scale_event", Advisory),
+            ("battery_current", Advisory),
+            ("battery_power", Advisory),
+            ("battery_remaining_capacity", Advisory),
+            ("battery_full_capacity", Advisory),
+            ("battery_temperature", Advisory),
+            ("battery_health", Advisory),
+            ("battery_gauge_event", Advisory),
+        ];
+        for (name, role) in expected {
+            let kind: MeasurementKind =
+                serde_json::from_str(&alloc::format!("\"{name}\"")).unwrap();
+            assert!(kind.is_known(), "{name}");
+            assert_eq!(kind.as_str(), name);
+            assert_eq!(kind.control_role(), role, "{name}");
+            assert_eq!(kind.control_eligible(), role == Control, "{name}");
+        }
+        // The decoding table holds exactly these kinds, each once, with a spec.
+        assert_eq!(KNOWN_KINDS.len(), expected.len());
+        for k in &KNOWN_KINDS {
+            assert!(k.spec().is_some(), "{k:?}");
+            assert_eq!(
+                expected.iter().filter(|(n, _)| *n == k.as_str()).count(),
+                1,
+                "{k:?}"
+            );
+        }
+        let future = MeasurementKind::Unknown("future_kind".into());
+        assert_eq!(future.control_role(), Advisory);
+        assert!(!future.control_eligible());
+    }
+    /// Diagnostic scale readings stay valid telemetry; only their authority
+    /// over watering is denied.
+    #[test]
+    fn scale_diagnostics_are_ingested_but_never_control() {
+        for (kind, value) in [
+            ("scale_raw", -1234.0),
+            ("scale_spread", 12.0),
+            ("scale_event", 1.0),
+        ] {
+            let raw = alloc::format!(
+                r#"{{"kind":"{kind}","value":{value},"unit":"count","quality":"ok"}}"#
+            );
+            let s: MeasurementSample = serde_json::from_str(&raw).unwrap();
+            assert!(s.validate().is_valid() && !s.advisory_only(), "{kind}");
+            assert!(!s.kind.control_eligible(), "{kind}");
+        }
+        assert!(MeasurementKind::PotWeight.control_eligible());
     }
     /// Advisory status tracks recognition; control eligibility tracks value
     /// class. A healthy `leak_state` sample is a recognised boolean safety input

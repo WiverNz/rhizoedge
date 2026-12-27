@@ -114,7 +114,9 @@ pub enum PolicyError {
     UnsupportedActuator,
     /// Control kind not recognised by this contract version.
     UnknownControlKind,
-    /// Control kind recognised but not scalar; hysteresis needs a scalar.
+    /// Control kind recognised but not eligible: not a scalar (hysteresis
+    /// needs one) or a kind with no control role, such as power, light, rain
+    /// or scale diagnostics. The name is kept for the existing fixtures.
     NonScalarControlKind,
     InvalidHysteresis,
     ZeroDuration,
@@ -248,6 +250,16 @@ mod tests {
         let mut p = policy();
         p.control_measurement.kind = MeasurementKind::Unknown("future_kind".into());
         assert_eq!(p.validate(), Err(PolicyError::UnknownControlKind));
+        // Scale diagnostics are known scalars, yet never a trigger (MOD-01).
+        for k in [
+            MeasurementKind::ScaleRaw,
+            MeasurementKind::ScaleSpread,
+            MeasurementKind::ScaleEvent,
+        ] {
+            let mut p = policy();
+            p.control_measurement.kind = k;
+            assert_eq!(p.validate(), Err(PolicyError::NonScalarControlKind));
+        }
         for k in [
             MeasurementKind::SoilMoisture,
             MeasurementKind::SoilTemperature,

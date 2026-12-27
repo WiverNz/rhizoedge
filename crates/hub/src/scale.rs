@@ -296,6 +296,107 @@ pub async fn unit(pool: &SqlitePool, node: &str, component: &str) -> sqlx::Resul
     )
 }
 
+/// Why a calibration was not accepted.
+#[derive(Debug)]
+pub enum AcceptError {
+    /// No complete draft series for the current physical unit (none, already
+    /// accepted, or taken on a unit since replaced).
+    NoSeries,
+    /// The series gives no usable factor.
+    Invalid(&'static str),
+    /// A required write failed; nothing was changed.
+    Storage(sqlx::Error),
+}
+
+impl From<sqlx::Error> for AcceptError {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Storage(e)
+    }
+}
+
+/// Accepts the draft calibration of a scale's current physical unit, all or
+/// nothing (MOD-03): the factor, clearing the tare taken with the previous
+/// factor, and the durable `scale.calibrated` fact commit together. The draft
+/// and the unit are read inside the transaction, so a replacement or a newer
+/// series between preview and acceptance is not accepted by mistake, and a
+/// repeated acceptance finds no draft and records nothing twice. Delivery of
+/// the fact stays with the observer, outside the transaction.
+///
+/// # Errors
+///
+/// [`AcceptError`]; on any error the database is unchanged.
+pub async fn accept_calibration(
+    db: &rhizo_storage::HubDb,
+    node: &str,
+    component: &str,
+    now: i64,
+) -> Result<Calibration, AcceptError> {
+    let mut tx = db.pool().begin().await?;
+    let unit: i64 =
+        sqlx::query_scalar("SELECT unit FROM component_units WHERE node_id=? AND component_id=?")
+            .bind(node)
+            .bind(component)
+            .fetch_optional(&mut *tx)
+            .await?
+            .unwrap_or(1);
+    let draft: Option<(String, String)> = sqlx::query_as("SELECT calibration_id, samples_json FROM component_calibrations WHERE node_id=? AND component_id=? AND kind='scale_factor' AND state='draft' AND unit=? ORDER BY updated_at DESC LIMIT 1")
+        .bind(node)
+        .bind(component)
+        .bind(unit)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((id, samples)) = draft else {
+        return Err(AcceptError::NoSeries);
+    };
+    let d: Value = serde_json::from_str(&samples).unwrap_or_default();
+    let series = (|| {
+        Some((
+            (d["zero"]["mean"].as_f64()?, d["zero"]["sd"].as_f64()?),
+            (
+                d["reference"]["mean"].as_f64()?,
+                d["reference"]["sd"].as_f64()?,
+            ),
+            d["reference"]["grams"].as_f64()?,
+        ))
+    })();
+    let Some((zero, reference, grams)) = series else {
+        return Err(AcceptError::NoSeries);
+    };
+    let cal = compute(zero, reference, grams).map_err(AcceptError::Invalid)?;
+    let result = json!({"zero_raw": cal.zero_raw, "counts_per_gram": cal.counts_per_gram, "noise_g": cal.noise_g, "reference_g": cal.reference_g, "verifications": []});
+    let accepted = sqlx::query("UPDATE component_calibrations SET state='accepted', result_json=?, updated_at=? WHERE calibration_id=? AND state='draft'")
+        .bind(result.to_string())
+        .bind(now)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    if accepted.rows_affected() != 1 {
+        return Err(AcceptError::NoSeries);
+    }
+    // A tare taken with the previous factor no longer means the same grams.
+    sqlx::query("UPDATE scale_settings SET tare_g=NULL, tare_unit=NULL, tared_at=NULL WHERE node_id=? AND component_id=?")
+        .bind(node)
+        .bind(component)
+        .execute(&mut *tx)
+        .await?;
+    crate::notify::record(
+        &mut *tx,
+        crate::notify::Fact::Component {
+            kind: "scale.calibrated",
+            node,
+            component,
+            severity: "info",
+            correlation: Some(&id),
+            data: json!({"reference_g": cal.reference_g, "noise_g": cal.noise_g, "resolution_g": 1.0 / cal.counts_per_gram.abs()}),
+            key: format!("scale-cal:{id}"),
+        },
+        now,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(cal)
+}
+
 /// The accepted calibration of the current unit, if any.
 pub async fn calibration(
     pool: &SqlitePool,

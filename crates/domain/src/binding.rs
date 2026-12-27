@@ -319,6 +319,17 @@ mod tests {
                     kinds: vec![MeasurementKind::TankLevel],
                 },
                 DeclaredSensor {
+                    node_id: "node-01".into(),
+                    sensor_id: "scale-0".into(),
+                    point: "default".into(),
+                    kinds: vec![
+                        MeasurementKind::PotWeight,
+                        MeasurementKind::ScaleRaw,
+                        MeasurementKind::ScaleSpread,
+                        MeasurementKind::ScaleEvent,
+                    ],
+                },
+                DeclaredSensor {
                     node_id: "node-02".into(),
                     sensor_id: "soil-0".into(),
                     point: "default".into(),
@@ -416,6 +427,39 @@ mod tests {
             Err(BindingError::ControlKindNotEligible {
                 kind: "leak_state".into()
             })
+        );
+    }
+
+    /// MOD-01: a scale's raw counts, their spread and its button events are
+    /// declared telemetry, so they may be bound as advisory, but never as the
+    /// control measurement. `pot_weight` from the same scale still may.
+    #[test]
+    fn scale_diagnostics_cannot_be_a_control_binding() {
+        for (kind, name) in [
+            (MeasurementKind::ScaleRaw, "scale_raw"),
+            (MeasurementKind::ScaleSpread, "scale_spread"),
+            (MeasurementKind::ScaleEvent, "scale_event"),
+        ] {
+            let control = binding("scale-0", "default", kind.clone(), BindingRole::Control);
+            assert_eq!(
+                validate_sensor_binding(&control, &declared(), &[], true),
+                Err(BindingError::ControlKindNotEligible { kind: name.into() })
+            );
+            let advisory = binding("scale-0", "default", kind, BindingRole::Advisory);
+            assert_eq!(
+                validate_sensor_binding(&advisory, &declared(), &[], true),
+                Ok(())
+            );
+        }
+        let weight = binding(
+            "scale-0",
+            "default",
+            MeasurementKind::PotWeight,
+            BindingRole::Control,
+        );
+        assert_eq!(
+            validate_sensor_binding(&weight, &declared(), &[], true),
+            Ok(())
         );
     }
 

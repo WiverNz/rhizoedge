@@ -898,3 +898,9 @@ mod publish {
         assert!(!published[0].retain);
     }
 }
+
+/// MOD-04: the configuration test matrix. Each test records today's
+/// behaviour, so MOD-11 can tell a fixed defect from a changed safe result.
+#[cfg(test)]
+#[path = "config_matrix_tests.rs"]
+mod matrix;

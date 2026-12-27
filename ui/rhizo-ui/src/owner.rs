@@ -1943,19 +1943,26 @@ pub fn NodeConfigPage(
             };
             let model = c["model"].as_str().unwrap_or("").to_owned();
             let known = options.iter().any(|(k, _)| *k == model);
+            // The driver the Hub resolved for this Component: an owner's model
+            // linked to a built-in driver gets that driver's fields.
+            let driver = live.data.with_untracked(|p| p.as_ref().and_then(|p| p["drivers"][c["id"].as_str().unwrap_or("")].as_str().map(str::to_owned))).unwrap_or_else(|| model.clone());
+            // The load cells that fit this driver, as the Hub lists them (MOD-06).
+            let cells: Vec<String> = live.data.with_untracked(|p| {
+                p.as_ref().and_then(|p| p["load_cells"].as_array().cloned()).unwrap_or_default()
+            }).iter().filter(|c| c["modules"].as_array().is_some_and(|m| m.iter().any(|x| x == driver.as_str()))).filter_map(|c| c["key"].as_str().map(str::to_owned)).collect();
             let place = placed.iter().find(|p| p["component_id"] == c["id"]).map(|p| {
                 let group = p["group"].as_str().map(|g| coded("o_group", g)).unwrap_or_default();
                 let pins = crate::setup_view::pins_line(p);
                 if pins.is_empty() { group } else { format!("{group}: {pins}") }
             });
             // Modbus addresses are written in decimal, I2C ones in hex.
-            let modbus = matches!(model.as_str(), "sen0601" | "sen0641");
-            let switch = model == "dfr0457";
-            let contact = model == "sen0368";
+            let modbus = matches!(driver.as_str(), "sen0601" | "sen0641");
+            let switch = driver == "dfr0457";
+            let contact = driver == "sen0368";
             // A NAU7802 has channels 1 (A+/A-) and 2 (B+/B-, board rev C);
             // its converter settings go with channel 1.
-            let nau = model == "nau7802";
-            let scale = nau || model == "kit0176";
+            let nau = driver == "nau7802";
+            let scale = nau || driver == "kit0176";
             let nau_a = nau && c["channel"].as_u64() != Some(2);
             let sc = c["scale"].clone();
             // A fuel gauge module (ADR-036): its battery and charge current.
@@ -2033,7 +2040,7 @@ pub fn NodeConfigPage(
                             view! { <span class="controls">
                                 <label>{t("sc_load_cell")}" "<select on:change=scale_field("load_cell")>
                                     <option value="" selected=cell_now.is_empty()>{t("o_choose")}</option>
-                                    {["adafruit-4540", "adafruit-4541", "sparkfun-tal220b"].into_iter().map(|k| view! { <option value=k selected=cell_now == k>{coded("sc_cell", &k.replace('-', "_"))}</option> }).collect_view()}
+                                    {cells.iter().map(|k| view! { <option value=k.clone() selected=cell_now == *k>{coded("sc_cell", &k.replace('-', "_"))}</option> }).collect_view()}
                                 </select></label>
                                 <label>{t("sc_bridge_ohm")}" "<input type="number" step="any" min="1" size="6" value=sc["bridge_ohm"].as_f64().map(|r| r.to_string()).unwrap_or_default() on:change=scale_field("bridge_ohm")/></label>
                             </span> }
@@ -2048,7 +2055,7 @@ pub fn NodeConfigPage(
                                     <option value="off" selected=sc["low_power"] == false>{t("sc_off")}</option>
                                 </select></label>
                             </span>
-                        })}{(model == "kit0176").then(|| view! { <small class="muted">{t("sc_kit_note")}</small> })}
+                        })}{(driver == "kit0176").then(|| view! { <small class="muted">{t("sc_kit_note")}</small> })}
                         {gauge.map(|m| {
                             let now = text(&gc["battery"]);
                             let list = batteries.data.with(|b| b.as_ref().and_then(|b| b["batteries"].as_array().cloned()).unwrap_or_default());

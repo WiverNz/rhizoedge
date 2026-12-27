@@ -903,7 +903,13 @@ pub struct Comparison<'a> {
 ///
 /// # Errors
 /// Returns the storage error to the observer, never to an actuator.
-pub async fn record(pool: &SqlitePool, fact: Fact<'_>, at: i64) -> Result<()> {
+///
+/// Takes any executor, so a producer can record its fact in the transaction
+/// of the change it describes; the insert is idempotent on the fact's key.
+pub async fn record<'e, E>(pool: E, fact: Fact<'_>, at: i64) -> Result<()>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
     let mut node = None;
     let mut correlation = None;
     let mut component: Option<&str> = None;

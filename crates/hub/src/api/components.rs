@@ -35,16 +35,11 @@ use std::collections::BTreeMap;
 const MAX_COMPONENTS: usize = 32;
 /// How long a Node may take to confirm before the plan says so.
 const CONFIRM_MS: i64 = 10 * 60_000;
-/// Models whose setup the Hub may send without USB to a Node that lists
-/// `config.peripherals`.
-const REMOTE: [&str; 4] = ["sht45", "veml7700", "sen0641", "sh1106"];
-/// And to a Node that also lists `config.hardware` (M13-057). The pump is
-/// not here: its range is a Node limit set over USB, and only its removal
-/// travels (SAFETY-007).
-const REMOTE_HARDWARE: [&str; 10] = [
-    "sen0601", "sen0454", "ls03", "sen0368", "dfr0457", "ina260", "husb238", "sen0575", "nau7802",
-    "kit0176",
-];
+/// What `node.config` may change of a driver-level model, from the shared
+/// model table (MOD-07): `Local` for a model the table does not list.
+fn remote_class(key: &str) -> models::Remote {
+    models::spec(key).map_or(models::Remote::Local, |s| s.remote)
+}
 
 /// Whether a driver-level model is a battery fuel gauge, sent to a Node that
 /// also lists `config.gauge` (ADR-036). The list is the shared gauge table, so
@@ -230,6 +225,16 @@ pub(super) async fn model_key(db: &HubDb, id: &str) -> Result<String, sqlx::Erro
     Ok(model(db, id).await?.key)
 }
 
+/// The resolved driver-level key of every Component of a plan, by id, for
+/// [`key`]: resolved once, used by every driver-specific decision.
+async fn keys_of(db: &HubDb, plan: &Plan) -> Result<Vec<(String, String)>, sqlx::Error> {
+    let mut keys = Vec::with_capacity(plan.components.len());
+    for w in &plan.components {
+        keys.push((w.id.clone(), model(db, &w.model).await?.key));
+    }
+    Ok(keys)
+}
+
 /// The wanted plan of a Node: stored, or what is there now.
 pub(super) async fn desired(
     state: &ApiState,
@@ -260,6 +265,16 @@ pub(super) fn board_table(node: &Value) -> Option<&'static boards::Board> {
     node["board"]["id"].as_str().and_then(boards::by_id)
 }
 
+/// The driver-level model a wanted Component stands for, from the keys
+/// [`model`] resolved per Component id: an owner's model linked to a built-in
+/// driver gets every check that driver needs (MOD-02). Without a resolved key
+/// the model id itself.
+fn key<'a>(keys: &'a [(String, String)], w: &'a Wanted) -> &'a str {
+    keys.iter()
+        .find(|(id, _)| *id == w.id)
+        .map_or(w.model.as_str(), |(_, k)| k.as_str())
+}
+
 /// The shared check of a plan against a board, as the Node checks it at boot.
 pub(super) fn resource_check(
     board: &boards::Board,
@@ -267,11 +282,6 @@ pub(super) fn resource_check(
     keys: &[(String, String)],
     fill: bool,
 ) -> models::Checked {
-    fn key<'a>(keys: &'a [(String, String)], w: &'a Wanted) -> &'a str {
-        keys.iter()
-            .find(|(id, _)| *id == w.id)
-            .map_or(w.model.as_str(), |(_, k)| k.as_str())
-    }
     let uses: Vec<models::Use<'_>> = plan
         .components
         .iter()
@@ -299,10 +309,7 @@ pub(super) async fn placements(
     let Some(table) = board_table(node) else {
         return Ok(Vec::new());
     };
-    let mut keys = Vec::new();
-    for w in &plan.components {
-        keys.push((w.id.clone(), model(db, &w.model).await?.key));
-    }
+    let keys = keys_of(db, plan).await?;
     let checked = resource_check(table, plan, &keys, false);
     Ok(checked
         .placements
@@ -502,8 +509,8 @@ async fn check(db: &HubDb, plan: &Plan, node: &Value) -> Result<Vec<Value>, sqlx
             issues.push(issue("warning", code, Some(id), json!({"model": m.key})));
         }
     }
-    excitation(plan, &mut issues);
-    gauge_issues(plan, &mut issues);
+    excitation(plan, &keys, &mut issues);
+    gauge_issues(plan, &keys, &mut issues);
     // The board's own table, as the Node checks its provisioning at boot.
     if let Some(table) = table {
         let enabled = Plan {
@@ -676,9 +683,11 @@ fn observed_model(c: &Value, id: &str) -> (String, Option<u8>, Option<String>) {
 /// A gauge and its battery, before anything is sent (ADR-036): what the
 /// domain refuses blocks the plan, what needs a bench check warns. A module
 /// whose board charges is checked against the battery's limits too.
-fn gauge_issues(plan: &Plan, issues: &mut Vec<Value>) {
+fn gauge_issues(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
     for w in plan.components.iter().filter(|w| w.enabled) {
-        let Some(facts) = module_facts(&w.model) else {
+        // An owner's model linked to a gauge driver has the driver's facts,
+        // as in the block sent to the Node (MOD-02).
+        let Some(facts) = module_facts(&w.model).or_else(|| module_facts(key(keys, w))) else {
             continue;
         };
         // A DFR0528 answers off its factory 0x10 only after the bench
@@ -734,11 +743,11 @@ fn gauge_issues(plan: &Plan, issues: &mut Vec<Value>) {
 /// with two load cells their current must stay within 10 mA, and a cell
 /// with a rated minimum excitation must get it. A bridge whose resistance is
 /// neither published nor measured blocks a second channel until measured.
-fn excitation(plan: &Plan, issues: &mut Vec<Value>) {
+fn excitation(plan: &Plan, keys: &[(String, String)], issues: &mut Vec<Value>) {
     let chans: Vec<&Wanted> = plan
         .components
         .iter()
-        .filter(|w| w.enabled && w.model == "nau7802")
+        .filter(|w| w.enabled && key(keys, w) == "nau7802")
         .collect();
     let a = chans.iter().find(|w| w.channel != Some(2));
     let mv = a
@@ -809,7 +818,13 @@ fn soil_address(model: &str, id: &str) -> Option<u8> {
 /// Pairs each wanted Component with one that is there: the same id, or else
 /// one of the same model that nothing else claimed. A Node chooses the ids of
 /// what is provisioned over USB, so a new one may arrive under another id.
-fn pair<'a>(plan: &'a Plan, there: &'a Plan) -> Vec<(Option<&'a Wanted>, Option<&'a Wanted>)> {
+/// The model compares by its resolved driver key, which is what a Node
+/// reports, so an owner's linked model pairs with it (MOD-02).
+fn pair<'a>(
+    plan: &'a Plan,
+    there: &'a Plan,
+    keys: &[(String, String)],
+) -> Vec<(Option<&'a Wanted>, Option<&'a Wanted>)> {
     let mut taken = vec![false; there.components.len()];
     let mut out = Vec::new();
     let mut open = Vec::new();
@@ -827,7 +842,7 @@ fn pair<'a>(plan: &'a Plan, there: &'a Plan) -> Vec<(Option<&'a Wanted>, Option<
             .components
             .iter()
             .enumerate()
-            .position(|(i, o)| !taken[i] && o.model == w.model);
+            .position(|(i, o)| !taken[i] && (o.model == w.model || o.model == key(keys, w)));
         if let Some(i) = i {
             taken[i] = true;
             out.push((Some(w), Some(&there.components[i])));
@@ -975,7 +990,8 @@ async fn changes(
             .collect(),
     };
     let there = &there;
-    for (w, o) in pair(plan, there) {
+    let keys = keys_of(db, plan).await?;
+    for (w, o) in pair(plan, there, &keys) {
         // A module and the chip its Node reports (DFR0563 and `max17043`)
         // are the same part.
         let same = match (w, o) {
@@ -1010,22 +1026,18 @@ async fn changes(
             (None, None) => continue,
         };
         let m = model(db, &subject.model).await?;
-        let how = match kind {
-            "enable" | "disable" => "hub",
+        let how = match (kind, remote_class(&m.key)) {
+            ("enable" | "disable", _) => "hub",
             _ if !m.known || !m.driver => "firmware",
-            _ if REMOTE.contains(&m.key.as_str()) && remote.peripherals => "node_config",
-            _ if REMOTE_HARDWARE.contains(&m.key.as_str()) && remote.hardware => "node_config",
-            _ if is_gauge(&m.key) && remote.gauge => "node_config",
+            (_, models::Remote::Peripherals) if remote.peripherals => "node_config",
+            (_, models::Remote::Hardware) if remote.hardware => "node_config",
+            (_, models::Remote::Gauge) if remote.gauge => "node_config",
             // Removing a pump narrows what the Node may do; fitting one needs
             // its local range over USB.
-            "remove" if m.key == "dfr0523" && remote.hardware => "node_config",
+            ("remove", models::Remote::RemovalOnly) if remote.hardware => "node_config",
             // The part is supported, the Node's firmware is too old for it.
-            _ if REMOTE_HARDWARE.contains(&m.key.as_str())
-                || is_gauge(&m.key)
-                || (m.key == "dfr0523" && kind == "remove") =>
-            {
-                "firmware_update"
-            }
+            (_, models::Remote::Hardware | models::Remote::Gauge)
+            | ("remove", models::Remote::RemovalOnly) => "firmware_update",
             _ => "usb",
         };
         let mut lines = Vec::new();
@@ -1086,7 +1098,7 @@ fn reachable(desired: &Plan, there: &Plan, pending: &[Value]) -> Plan {
 struct Remote {
     /// `config.peripherals`: the monitoring parts.
     peripherals: bool,
-    /// `config.hardware`: everything in [`REMOTE_HARDWARE`].
+    /// `config.hardware`: the models classed [`models::Remote::Hardware`].
     hardware: bool,
     /// `config.gauge` as well: battery fuel gauges.
     gauge: bool,
@@ -1102,11 +1114,7 @@ fn peripherals(
     pending: &[Value],
     hardware: bool,
 ) -> Result<PeripheralConfig, String> {
-    let key = |w: &Wanted| {
-        keys.iter()
-            .find(|(id, _)| *id == w.id)
-            .map_or(w.model.clone(), |(_, k)| k.clone())
-    };
+    let key = |w: &Wanted| key(keys, w).to_owned();
     let on: Vec<&Wanted> = plan.components.iter().filter(|w| w.enabled).collect();
     let find = |m: &str| on.iter().copied().find(|w| key(w) == m);
     let addr = |m: &str, none: u8| {
@@ -1509,7 +1517,18 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
     let rejection = (status == "rejected").then(|| node["config"]["rejected"].clone());
     let placements = placements(&state.db, &desired, &node).await?;
     let table = board_table(&node);
+    // The driver each wanted Component stands for, so a form shows a linked
+    // owner model the settings of its driver (MOD-02).
+    let drivers: serde_json::Map<String, Value> = keys_of(&state.db, &desired)
+        .await?
+        .into_iter()
+        .map(|(id, k)| (id, Value::String(k)))
+        .collect();
     Ok(Some(json!({
+        "drivers": drivers,
+        // The load cells the Hub knows, each with the modules it fits: the
+        // same list calibration uses, so setup offers no other (MOD-06).
+        "load_cells": crate::scale::LOAD_CELLS,
         "status": status,
         "rejection": rejection,
         "expected": node["expected"] == true,
@@ -1521,7 +1540,7 @@ async fn view(state: &ApiState, node_id: &str) -> Result<Option<Value>, sqlx::Er
         "board": {"id": node["board"]["id"], "name": node["board"]["name"], "buses": board.map(|b| &b["buses"])},
         "remote_peripherals": remote.peripherals,
         "remote_hardware": remote.hardware,
-        "remote_models": REMOTE,
+        "remote_models": models::MODELS.iter().filter(|s| s.remote == models::Remote::Peripherals).map(|s| s.key).collect::<Vec<_>>(),
         "node_state": node["state"],
         "observed": node["components"],
         "desired": desired,
@@ -1680,7 +1699,8 @@ async fn apply_service(
 ) -> Result<usize, sqlx::Error> {
     let now = state.clock.now().timestamp_millis();
     let mut done = 0;
-    for (w, o) in pair(plan, there) {
+    let keys = keys_of(&state.db, plan).await?;
+    for (w, o) in pair(plan, there, &keys) {
         let (Some(w), Some(o)) = (w, o) else { continue };
         if w.enabled == o.enabled || !is_sensor(node, &o.id) {
             continue;
@@ -1785,13 +1805,9 @@ async fn send(state: &ApiState, node_id: &str) -> Response {
     };
     let reached = reachable(&desired, &there, &pending);
     if pending.iter().any(|c| c["how"] == "node_config") {
-        let mut keys = Vec::new();
-        for w in &desired.components {
-            match model(&state.db, &w.model).await {
-                Ok(m) => keys.push((w.id.clone(), m.key)),
-                Err(_) => return storage_error(),
-            }
-        }
+        let Ok(keys) = keys_of(&state.db, &desired).await else {
+            return storage_error();
+        };
         let block = match peripherals(&desired, &keys, &pending, remote(&node).hardware) {
             Ok(b) => b,
             Err(component) => {
@@ -2015,7 +2031,7 @@ mod tests {
                 w("lux-0", "veml7700"),
             ],
         };
-        let pairs = pair(&plan, &there);
+        let pairs = pair(&plan, &there, &[]);
         assert_eq!(pairs.len(), 3);
         assert_eq!(pairs[1].1.unwrap().id, "air-0");
         assert_eq!(pairs[2], (None, Some(&there.components[2])));
@@ -2169,6 +2185,156 @@ mod tests {
         );
     }
 
+    /// MOD-07: the catalog and the shared model table agree in both
+    /// directions. Every model row has a catalog entry; every catalog entry
+    /// with an implemented driver has a row itself or links (`driver_model`)
+    /// to one, so the Hub never plans a driver the allocator cannot place.
+    /// Planned, passive and board entries carry no driver and are exempt.
+    #[test]
+    fn the_catalog_and_the_model_table_agree() {
+        for m in models::MODELS {
+            // `fake`, the built-in test sensor, is listed but not shown.
+            let listed =
+                catalog::known(m.key).is_some() || catalog::entry("model", Some(m.key)).is_some();
+            assert!(listed, "{} has no catalog entry", m.key);
+        }
+        for (kind, id, e) in catalog::shown() {
+            let implemented = e["support"]
+                .as_array()
+                .is_some_and(|s| s.iter().any(|v| v == "implemented"));
+            if kind == "board" || !implemented || !e["driver"].is_string() {
+                continue;
+            }
+            let key = e["driver_model"].as_str().unwrap_or(id);
+            assert!(models::spec(key).is_some(), "{id}: no model row for {key}");
+        }
+    }
+
+    /// MOD-06: the catalog's `load_cell` choices of each scale module, the
+    /// Hub's load cell table and the catalog's part entries name the same
+    /// cells, so setup, calibration and the catalog offer one list.
+    #[test]
+    fn load_cells_match_the_catalog_in_both_directions() {
+        for module in crate::scale::MODELS {
+            let (_, e) = catalog::known(module).unwrap();
+            let params = e["setup"]["parameters"].as_array().unwrap();
+            let p = params.iter().find(|p| p["key"] == "load_cell").unwrap();
+            let mut listed: Vec<&str> = p["allowed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|k| *k != "other")
+                .collect();
+            let mut table: Vec<&str> = crate::scale::LOAD_CELLS
+                .iter()
+                .filter(|c| c.modules.contains(&module))
+                .map(|c| c.key)
+                .collect();
+            listed.sort_unstable();
+            table.sort_unstable();
+            assert_eq!(listed, table, "{module}");
+        }
+        for cell in crate::scale::LOAD_CELLS {
+            // The KIT0176's cell comes with the kit and has no entry of its own.
+            if cell.key != "kit0176-cell" {
+                assert!(catalog::known(cell.key).is_some(), "{}", cell.key);
+            }
+        }
+    }
+
+    /// MOD-02: an owner's model linked to the NAU7802 driver gets the same
+    /// excitation, channel and resource checks as the built-in model, alone
+    /// and mixed with it, and an unresolved model is refused, not skipped.
+    #[tokio::test]
+    async fn an_owner_model_linked_to_the_nau7802_is_checked_like_it() {
+        let a = crate::api::testsupport::TestApi::start().await;
+        let (status, made) = a
+            .json(
+                "POST",
+                "/api/v1/hardware/models",
+                json!({"name": "Shelf scale", "category": "sensor", "interfaces": ["i2c"],
+                       "driver_model": "nau7802"}),
+            )
+            .await;
+        assert_eq!(status, axum::http::StatusCode::CREATED, "{made}");
+        let own = made["model_id"].as_str().unwrap().to_owned();
+        assert_eq!(model_key(&a.db, &own).await.unwrap(), "nau7802");
+        let node = json!({"board": null, "components": []});
+        let chan = |id: &str, model: &str, ch: Option<u8>, cell: &str, mv: Option<u16>| {
+            let mut x = w(id, model);
+            x.channel = ch;
+            x.scale = Some(ScaleWanted {
+                load_cell: Some(cell.into()),
+                ldo_mv: mv,
+                ..ScaleWanted::default()
+            });
+            x
+        };
+        let codes = |issues: Vec<Value>| {
+            let mut c: Vec<String> = issues
+                .iter()
+                .filter(|i| i["severity"] == "error")
+                .map(|i| i["code"].as_str().unwrap().to_owned())
+                .collect();
+            c.sort();
+            c
+        };
+        for (first, second) in [
+            ("nau7802", "nau7802"),
+            (own.as_str(), own.as_str()),
+            ("nau7802", own.as_str()),
+            (own.as_str(), "nau7802"),
+        ] {
+            // Unpublished bridge resistance on channel B: refused until measured.
+            let unknown = Plan {
+                components: vec![
+                    chan("scale-0", first, None, "adafruit-4540", None),
+                    chan("scale-1", second, Some(2), "adafruit-4540", None),
+                ],
+            };
+            assert_eq!(
+                codes(check(&a.db, &unknown, &node).await.unwrap()),
+                ["excitation_unknown"],
+                "{first} + {second}"
+            );
+            // A TAL220B needs 3.0 V; 2.7 V is below its rating on both channels.
+            let low = Plan {
+                components: vec![
+                    chan("scale-0", first, None, "sparkfun-tal220b", Some(2700)),
+                    chan("scale-1", second, Some(2), "sparkfun-tal220b", None),
+                ],
+            };
+            assert_eq!(
+                codes(check(&a.db, &low, &node).await.unwrap()),
+                ["excitation_below_rating", "excitation_below_rating"],
+                "{first} + {second}"
+            );
+            // Two chips, not two channels: the same limit for either identity.
+            let two = Plan {
+                components: vec![
+                    chan("scale-0", first, None, "sparkfun-tal220b", None),
+                    chan("scale-2", second, None, "sparkfun-tal220b", None),
+                ],
+            };
+            assert!(
+                !codes(check(&a.db, &two, &node).await.unwrap()).is_empty(),
+                "{first} + {second}"
+            );
+        }
+        // A model nobody knows is an error, whatever its scale settings say.
+        let lost = Plan {
+            components: vec![chan(
+                "scale-0",
+                "no-such-model",
+                None,
+                "adafruit-4540",
+                None,
+            )],
+        };
+        assert!(codes(check(&a.db, &lost, &node).await.unwrap()).contains(&"unknown_model".into()));
+    }
+
     /// Two bridges on one NAU7802 share E+: within 10 mA with known or
     /// measured resistances, refused otherwise; a TAL220B needs 3.0 V.
     #[test]
@@ -2187,7 +2353,7 @@ mod tests {
             };
         let codes = |plan: Plan| {
             let mut issues = Vec::new();
-            excitation(&plan, &mut issues);
+            excitation(&plan, &[], &mut issues);
             issues
                 .into_iter()
                 .map(|i| i["code"].as_str().unwrap().to_owned())
@@ -2352,6 +2518,7 @@ mod tests {
             &Plan {
                 components: vec![g],
             },
+            &[],
             &mut issues,
         );
         assert!(
@@ -2366,6 +2533,7 @@ mod tests {
             &Plan {
                 components: vec![babysitter()],
             },
+            &[],
             &mut issues,
         );
         assert!(
@@ -2383,6 +2551,7 @@ mod tests {
             &Plan {
                 components: vec![w("gauge-0", "bq27441-g1a")],
             },
+            &[],
             &mut issues,
         );
         assert_eq!(issues[0]["code"], "gauge_battery_missing");
@@ -2426,7 +2595,7 @@ mod tests {
         let g = gauge_block(&hat, "dfr0528").unwrap();
         assert_eq!(g.address, 0x11);
         let mut issues = Vec::new();
-        gauge_issues(&plan, &mut issues);
+        gauge_issues(&plan, &keys, &mut issues);
         assert!(
             issues
                 .iter()

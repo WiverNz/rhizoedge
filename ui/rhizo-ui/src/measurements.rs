@@ -4,23 +4,16 @@
 //! operated.
 use crate::model::{Node, Sample, exact};
 
-/// Kinds of the MQTT v1 contract (`MeasurementKind`). Anything else is shown
-/// as an unknown kind.
-pub const KNOWN_KINDS: [&str; 13] = [
-    "soil_moisture",
-    "soil_temperature",
-    "soil_ec",
-    "soil_ph",
-    "ambient_temperature",
-    "ambient_humidity",
-    "illuminance",
-    "pot_weight",
-    "tank_level",
-    "leak_state",
-    "nitrate_concentration",
-    "battery_voltage",
-    "battery_percent",
-];
+/// Whether a kind is one the Hub's contract recognises. `known` is the
+/// Hub's own list (`measurement_kinds` of the registry, MOD-05); a Hub that
+/// sends none is older, and then only the kinds this UI charts count as known.
+pub fn is_known(kind: &str, known: &[String]) -> bool {
+    if known.is_empty() {
+        crate::model::QUANTITIES.iter().any(|q| q.kind == kind)
+    } else {
+        known.iter().any(|k| k == kind)
+    }
+}
 
 /// Hub's stale floor for an always-on Node (`STALE_FLOOR_SECONDS`).
 const STALE_FLOOR_SECONDS: f64 = 900.;
@@ -81,7 +74,7 @@ pub struct Actuator {
 
 /// Declared streams first, in declaration order, then undeclared ones.
 /// `elapsed_seconds` is the time since the readings were fetched.
-pub fn rows(node: &Node, latest: &[Sample], elapsed_seconds: f64) -> Vec<Row> {
+pub fn rows(node: &Node, latest: &[Sample], known: &[String], elapsed_seconds: f64) -> Vec<Row> {
     let mut declared: Vec<(String, String, String, Option<bool>)> = Vec::new();
     let mut declare = |sensor: &str, point: &str, kind: &str, healthy: Option<bool>| {
         if !declared
@@ -136,7 +129,7 @@ pub fn rows(node: &Node, latest: &[Sample], elapsed_seconds: f64) -> Vec<Row> {
                 state,
                 quality,
                 declared,
-                known_kind: KNOWN_KINDS.contains(&kind),
+                known_kind: is_known(kind, known),
                 healthy,
                 age_seconds: age,
             }
@@ -276,10 +269,28 @@ mod tests {
         }
     }
 
+    /// MOD-05: the Hub's list decides; a kind the old 13-entry list missed is
+    /// known, a vendor kind stays unknown, and an older Hub that sends no list
+    /// falls back to the charted quantities.
+    #[test]
+    fn the_hub_list_decides_which_kinds_are_known() {
+        let hub: Vec<String> = ["soil_moisture", "scale_raw", "rain_tips", "ppfd"]
+            .map(String::from)
+            .to_vec();
+        assert!(is_known("scale_raw", &hub) && is_known("rain_tips", &hub));
+        assert!(!is_known("vendor_leaf_wetness", &hub));
+        assert!(is_known("soil_moisture", &[]));
+        assert!(!is_known("vendor_leaf_wetness", &[]));
+        let (node, latest) = vendor();
+        let mut with = hub.clone();
+        with.push("vendor_leaf_wetness".into());
+        assert!(rows(&node, &latest, &with, 0.)[0].known_kind);
+    }
+
     #[test]
     fn a_vendor_kind_is_listed_with_its_raw_name_and_unit() {
         let (node, latest) = vendor();
-        let rows = rows(&node, &latest, 0.);
+        let rows = rows(&node, &latest, &[], 0.);
         assert_eq!(rows.len(), 1);
         let row = &rows[0];
         assert_eq!(
@@ -326,7 +337,7 @@ mod tests {
                 .cloned()
                 .unwrap()
         };
-        let rows = rows(&node, &latest, 1.);
+        let rows = rows(&node, &latest, &[], 1.);
         let moisture = by(&rows, "soil-1", "soil_moisture");
         assert_eq!(
             (moisture.state, moisture.reading),
@@ -352,12 +363,17 @@ mod tests {
         assert_eq!(number(0.), "0");
         // 179 + 1 s reaches three 60 s intervals, under the 900 s floor: fresh.
         assert_eq!(by(&rows, "bat-1", "battery_voltage").state, State::Ok);
-        let later = super::rows(&node, &latest, 721.);
+        let later = super::rows(&node, &latest, &[], 721.);
         assert_eq!(by(&later, "bat-1", "battery_voltage").state, State::Stale);
         assert_eq!(by(&later, "soil-1", "soil_ec").state, State::Missing);
         node.stale = true;
         assert_eq!(
-            by(&super::rows(&node, &latest, 0.), "leak-1", "leak_state").state,
+            by(
+                &super::rows(&node, &latest, &[], 0.),
+                "leak-1",
+                "leak_state"
+            )
+            .state,
             State::Stale
         );
     }
@@ -381,7 +397,7 @@ mod tests {
         );
         odd.sensor_id = None;
         latest.push(odd);
-        let rows = rows(&node, &latest, 0.);
+        let rows = rows(&node, &latest, &[], 0.);
         let last = rows.last().unwrap();
         assert!(!last.declared && !last.known_kind);
         assert_eq!(last.sensor, "");
@@ -410,6 +426,6 @@ mod tests {
         )
         .unwrap();
         assert!(node.capabilities.is_empty());
-        assert!(rows(&node, &[], 0.).is_empty());
+        assert!(rows(&node, &[], &[], 0.).is_empty());
     }
 }

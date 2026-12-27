@@ -450,3 +450,96 @@ async fn kit0176_buttons_load_cells_and_rated_load() {
     );
     assert_eq!(v["calibrated"], false);
 }
+
+/// Zero and a 1 kg reference, ready to accept, with a tare in place.
+async fn ready_to_accept(a: &TestApi) {
+    node_with_scale(a).await;
+    still(a, 0.0, 4).await;
+    assert_eq!(
+        a.json("POST", &format!("{BASE}/zero"), json!({})).await.0,
+        200
+    );
+    still(a, 1_000.0, 5).await;
+    assert_eq!(
+        a.json(
+            "POST",
+            &format!("{BASE}/reference"),
+            json!({"grams": 1000.0})
+        )
+        .await
+        .0,
+        200
+    );
+    sqlx::query("INSERT INTO scale_settings(node_id,component_id,tare_g,tare_unit,tared_at,updated_at) VALUES('node-01','scale-0',640.0,1,1,1) ON CONFLICT(node_id,component_id) DO UPDATE SET tare_g=640.0,tare_unit=1,tared_at=1")
+        .execute(a.db.pool())
+        .await
+        .unwrap();
+}
+
+/// Accepted factors, the tare and the recorded facts of `scale-0`.
+async fn calibration_state(a: &TestApi) -> (i64, Option<f64>, i64) {
+    let pool = a.db.pool();
+    let accepted: i64 = sqlx::query_scalar("SELECT count(*) FROM component_calibrations WHERE component_id='scale-0' AND state='accepted'")
+        .fetch_one(pool).await.unwrap();
+    let tare: Option<f64> =
+        sqlx::query_scalar("SELECT tare_g FROM scale_settings WHERE component_id='scale-0'")
+            .fetch_optional(pool)
+            .await
+            .unwrap()
+            .flatten();
+    let facts: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM observer_events WHERE kind='scale.calibrated'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    (accepted, tare, facts)
+}
+
+/// MOD-03: the factor, the tare clear and the fact commit together. A failed
+/// required write leaves all three as they were and answers with an error.
+#[tokio::test]
+async fn accepting_a_calibration_is_all_or_nothing() {
+    let a = TestApi::start().await;
+    ready_to_accept(&a).await;
+    sqlx::query("CREATE TRIGGER fail_tare BEFORE UPDATE ON scale_settings BEGIN SELECT RAISE(ABORT, 'injected'); END")
+        .execute(a.db.pool())
+        .await
+        .unwrap();
+    let (code, _) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    assert!(code.is_server_error(), "{code}");
+    assert_eq!(calibration_state(&a).await, (0, Some(640.0), 0));
+    sqlx::query("DROP TRIGGER fail_tare")
+        .execute(a.db.pool())
+        .await
+        .unwrap();
+    // The same draft is accepted once the write succeeds.
+    let (code, v) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    assert_eq!(
+        (code.as_u16(), v["calibrated"].as_bool()),
+        (200, Some(true)),
+        "{v}"
+    );
+    assert_eq!(calibration_state(&a).await, (1, None, 1));
+    // A repeated acceptance finds no draft and records nothing twice.
+    let (code, v) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    assert_eq!(
+        (code.as_u16(), v["error"]["code"].as_str()),
+        (409, Some("no_series")),
+        "{v}"
+    );
+    assert_eq!(calibration_state(&a).await, (1, None, 1));
+}
+
+/// A series taken before a replacement belongs to the old unit: accepting
+/// after the replacement accepts nothing and keeps the tare.
+#[tokio::test]
+async fn a_series_of_a_replaced_unit_is_not_accepted() {
+    let a = TestApi::start().await;
+    ready_to_accept(&a).await;
+    crate::scale::new_unit(a.db.pool(), "node-01", "scale-0", Some("nau7802"), 2, None)
+        .await
+        .unwrap();
+    let (code, _) = a.json("POST", &format!("{BASE}/accept"), json!({})).await;
+    assert_eq!(code.as_u16(), 409);
+    assert_eq!(calibration_state(&a).await, (0, Some(640.0), 0));
+}

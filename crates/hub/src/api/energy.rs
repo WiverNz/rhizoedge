@@ -1030,3 +1030,28 @@ mod tests {
 #[cfg(test)]
 #[path = "energy_gauge_tests.rs"]
 mod gauge_tests;
+
+#[cfg(test)]
+mod profile_parity {
+    /// MOD-06: the schema admits exactly the profiles the domain defines, so
+    /// a profile added on one side only fails here, not at an owner's save.
+    #[tokio::test]
+    async fn the_schema_admits_exactly_the_domain_profiles() {
+        let api = crate::api::testsupport::TestApi::start().await;
+        let insert = |id: &str| {
+            sqlx::query(
+                "INSERT INTO node_power(node_id,profile,settings,updated_at) VALUES(?,?,'{}',1)",
+            )
+            .bind(format!("n-{id}"))
+            .bind(id.to_owned())
+        };
+        for p in rhizo_domain::energy::PROFILES {
+            assert!(
+                insert(p.id()).execute(api.db.pool()).await.is_ok(),
+                "{}",
+                p.id()
+            );
+        }
+        assert!(insert("turbo").execute(api.db.pool()).await.is_err());
+    }
+}
