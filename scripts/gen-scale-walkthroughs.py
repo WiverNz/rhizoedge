@@ -45,7 +45,8 @@ COMBOS = [
         "loads_g": [100, 200, 500],
         "colours": t("red E+, black E-, green A+, white A- (as Adafruit wires it)",
                      "красный E+, чёрный E-, зелёный A+, белый A- (как подключает Adafruit)"),
-        "dims": t("80.0 x 12.7 x 12.7 mm, 29 g (Adafruit)", "80,0 x 12,7 x 12,7 мм, 29 г (Adafruit)"),
+        "dims": t("80.0 x 12.7 x 12.7 mm, 29 g; two M4 x 0.7 holes at one end, two M5 x 0.8 at the other (Adafruit)",
+                  "80,0 x 12,7 x 12,7 мм, 29 г; с одного конца два отверстия M4 x 0,7, с другого два M5 x 0,8 (Adafruit)"),
     },
     {
         "slug": "scale-nau7802-4541-connect-calibrate",
@@ -67,8 +68,8 @@ COMBOS = [
         "loads_g": [500, 1000, 2000],
         "colours": t("red Exc+ to E+, black Exc- to E-, green Sig+ to A+, white Sig- to A- (SparkFun)",
                      "красный Exc+ на E+, чёрный Exc- на E-, зелёный Sig+ на A+, белый Sig- на A- (SparkFun)"),
-        "dims": t("about 55 x 12.7 x 12.7 mm, M5 through-holes, 200 mm cable (SparkFun page, read in part)",
-                  "около 55 x 12,7 x 12,7 мм, сквозные отверстия M5, кабель 200 мм (страница SparkFun, прочитана частично)"),
+        "dims": t("55 x 12.7 x 12.7 mm, two M5 holes 40 mm apart, 200 mm cable; 1000 Ω bridge, 3-10 V excitation, safe overload 120 % (TAL220B datasheet)",
+                  "55 x 12,7 x 12,7 мм, два отверстия M5 с шагом 40 мм, кабель 200 мм; мост 1000 Ом, возбуждение 3-10 В, безопасная перегрузка 120 % (даташит TAL220B)"),
     },
     {
         "slug": "scale-kit0176-connect-calibrate",

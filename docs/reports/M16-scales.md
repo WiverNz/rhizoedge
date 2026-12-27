@@ -33,9 +33,9 @@ The owner chose five models on 2026-12-27; none is in the inventory yet.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adafruit NAU7802 24-Bit ADC (4538) | measuring module | `nau7802` in `firmware/node-app/src/scale.rs` | 0x2A, fixed | 1 per bus; 2 load cells on rev C (channels A, B, read in turn) | Hub `scale_factor` per unit and channel; tare apart | PUA/PUD power-down; reconfigure, TRDY 600 ms and recalibrate after it | implemented | tested | everything: register access, settling, noise, drift, wake-up time, the board's and the cell's current, two bridges on E+ |
 | DFRobot KIT0176 (1 kg kit, HX711 behind its own MCU) | measuring module and cell | `kit0176` in the same file | 0x64-0x67 (A0/A1) | 4 per bus | Hub `scale_factor`; the kit's own tare and factor are never applied | none documented: always on (below 20 mA per DFRobot) | implemented | tested | protocol on a real kit, whether reading 0x69 clears the flag, button behaviour, restart behaviour, current |
-| Adafruit 4540, 1 kg | load cell | none (on a NAU7802) | - | - | through its module | - | catalog, settings | 1 kg model | datasheet (mV/V, excitation, bridge resistance, overload), wire colours, mounting threads |
-| Adafruit 4541, 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | as above |
-| SparkFun TAL220B (SEN-14729), 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | as above |
+| Adafruit 4540, 1 kg | load cell | none (on a NAU7802) | - | - | through its module | - | catalog, settings | 1 kg model | electrical data (not published), bridge resistance measured, wire colours |
+| Adafruit 4541, 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | as for the 4540, plus mounting threads (no drawing published) |
+| SparkFun TAL220B (SEN-14729), 5 kg | load cell | none | - | - | through its module | - | catalog, settings | 5 kg model | wire colours and bridge resistance on the delivered cell against the datasheet (1000 ± 10 Ω) |
 
 Board support for both modules: every Node board with the shared I2C bus
 (ESP32-C3 DevKitM-1, the ESP32-C6 profiles, RP2350 Pico 2 W); all three
@@ -66,9 +66,13 @@ diagnosis and recovery.
 - [Adafruit 4540](https://www.adafruit.com/product/4540),
   [Adafruit 4541](https://www.adafruit.com/product/4541) and
   [SparkFun TAL220B](https://www.sparkfun.com/load-cell-5kg-straight-bar-tal220b.html)
-  (SparkFun page read in part). Their datasheet PDFs were not downloaded:
-  sensitivity, excitation, bridge resistance, overload and temperature data
-  are therefore marked as not stated in the catalog.
+  (SparkFun page read in part), and on 2026-12-27 the datasheets the vendors
+  link: the [TAL220B datasheet](https://cdn.sparkfun.com/assets/e/5/f/5/6/TAL220B.pdf)
+  (HTC Sensor) with full electrical data, and the
+  [Adafruit 4540 datasheet](https://cdn-shop.adafruit.com/product-files/4540/Datasheet.pdf),
+  which is only a dimension drawing (a printed image filed under product
+  5231). No datasheet is linked for the 4541. Electrical data of the two
+  Adafruit cells therefore stay not stated.
 
 ### NAU7802 driver against the datasheet
 
@@ -117,8 +121,8 @@ scale; only the calibration's measured noise and the verification do.
 | Item | For | Note |
 | --- | --- | --- |
 | Rigid platform and base, two spacers per bar | each NAU7802 cell | the bar must bend freely; only the fixed end touches the base |
-| Screws for the bars | 4540, 4541 | thread and spacing not on the pages: measure the delivered cells |
-| M5 screws | TAL220B | M5 through-holes per the SparkFun page |
+| Screws for the bars | 4540: two M4 x 0.7 and two M5 x 0.8; 4541: not published, measure | the 4540 holes are 15 mm apart, 5 mm from each end |
+| M5 screws | TAL220B | two M5 holes 40 mm apart (datasheet) |
 | STEMMA QT / Qwiic cable or four jumper wires | NAU7802 | the board has 10 kΩ pull-ups |
 | Gravity 4-pin I2C cable | KIT0176 | in the kit, with its acrylic bracket, feet and M3/M4/M5 screws (full kit) |
 | Reference masses 100 g, 200 g, 500 g | 1 kg scales (4540, KIT0176) | 500 g is the calibration reference; with the platform below 1 kg |

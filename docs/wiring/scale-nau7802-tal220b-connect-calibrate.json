@@ -189,8 +189,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Adafruit NAU7802 (4538) and the load cell SparkFun TAL220B (SEN-14729), 5 kg (about 55 x 12.7 x 12.7 mm, M5 through-holes, 200 mm cable (SparkFun page, read in part)). Read the labels printed on the module and compare with this diagram; for a second load cell the board must be rev C with a 6-pin terminal (B+/B-).",
-        "ru": "Adafruit NAU7802 (4538) и тензодатчик SparkFun TAL220B (SEN-14729), 5 kg (около 55 x 12,7 x 12,7 мм, сквозные отверстия M5, кабель 200 мм (страница SparkFun, прочитана частично)). Прочитайте подписи на модуле и сверьте со схемой; для второго тензодатчика нужна плата rev C с 6-контактной клеммой (B+/B-)."
+        "en": "Adafruit NAU7802 (4538) and the load cell SparkFun TAL220B (SEN-14729), 5 kg (55 x 12.7 x 12.7 mm, two M5 holes 40 mm apart, 200 mm cable; 1000 Ω bridge, 3-10 V excitation, safe overload 120 % (TAL220B datasheet)). Read the labels printed on the module and compare with this diagram; for a second load cell the board must be rev C with a 6-pin terminal (B+/B-).",
+        "ru": "Adafruit NAU7802 (4538) и тензодатчик SparkFun TAL220B (SEN-14729), 5 kg (55 x 12,7 x 12,7 мм, два отверстия M5 с шагом 40 мм, кабель 200 мм; мост 1000 Ом, возбуждение 3-10 В, безопасная перегрузка 120 % (даташит TAL220B)). Прочитайте подписи на модуле и сверьте со схемой; для второго тензодатчика нужна плата rev C с 6-контактной клеммой (B+/B-)."
       },
       "expected": {
         "en": "Every label found.",
@@ -421,5 +421,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-26T23:07:05.000Z"
+  "updatedAt": "2026-12-27T00:10:35.000Z"
 }
