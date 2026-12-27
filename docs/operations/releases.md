@@ -48,18 +48,22 @@ release number. `scripts/test_release.py` fails in both cases.
 ```
 
 `--firmware` (`-Firmware`) adds one step after the tag (and after `--push`): it
-builds the ESP32-C3 image (`devkitm1`) on the tag commit, signs it and imports it
-into the bench Hub (`RHIZO_HUB_URL`, default `http://127.0.0.1:8089`). The tree is
-clean there, so the image and the Firmware page show the clean version, for
-example `rhizo-node-0.1.9`, as an ordinary release that operational and
+builds the image of every board whose Nodes take updates over Wi-Fi
+(`FIRMWARE_BOARDS` in `scripts/release.py`: `devkitm1` for the ESP32-C3-DevKitM-1
+and `pico2w` for the Pico 2 W) on the tag commit, signs each and imports it into
+the bench Hub (`RHIZO_HUB_URL`, default `http://127.0.0.1:8089`). The tree is
+clean there, so the images and the Firmware page show the clean version, for
+example `rhizo-node-0.1.12`, as ordinary releases that operational and
 experimental Nodes may install. Without this step a release adds nothing to the
-firmware registry.
+firmware registry. Before 2026-12-28 the step built only `devkitm1`; a board is
+added to the list once its updates are verified.
 
 Before anything is written, the script checks that the signing keys are in
 `local/secrets/firmware/` and that the Hub answers; a dry run reports what would
-fail. If the build or the import fails, the release stays as it is and the script
-prints the command that repeats only the firmware step, to be run from the tag
-with a clean tree. Building needs the ESP toolchain of the
+fail. If a board's build or import fails, the next board is still built, the release
+stays as it is and the script prints, for each failed board only, the command
+that repeats its firmware step, to be run from the tag with a clean tree.
+Building needs the ESP toolchain and the RP2350 target of the
 [firmware README](../../firmware/README.md); it is checked on Windows.
 
 ## Build versions

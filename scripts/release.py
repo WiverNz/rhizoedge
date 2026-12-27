@@ -140,9 +140,23 @@ def firmware_preflight():
     return problems
 
 
-def firmware_command(tag):
+# Every board whose Nodes take updates over Wi-Fi: ESP32-C3-DevKitM-1 since
+# 2026-12-24, Pico 2 W since 2026-12-27. A board is added here when its
+# updates are verified (docs/operations/firmware-updates.md).
+FIRMWARE_BOARDS = ("devkitm1", "pico2w")
+
+
+class FirmwareFailed(Exception):
+    """Some boards' firmware was not published; the others were."""
+
+    def __init__(self, boards):
+        super().__init__(", ".join(boards))
+        self.boards = boards
+
+
+def firmware_command(tag, board):
     return [sys.executable, str(ROOT / "scripts" / "firmware-release.py"), "release",
-            "--notes", f"Rhizo Edge {tag}", "--hub", hub_url()]
+            "--board", board, "--notes", f"Rhizo Edge {tag}", "--hub", hub_url()]
 
 
 def build_version():
@@ -152,15 +166,24 @@ def build_version():
 
 
 def publish_firmware(target, tag):
-    """Builds, signs and imports the ESP32-C3 image of the release into the Hub.
+    """Builds, signs and imports the image of every board in FIRMWARE_BOARDS.
 
-    Runs on the tag commit with a clean tree, so the image reports the clean
-    version. The release itself is already done when this runs."""
+    Runs on the tag commit with a clean tree, so each image reports the clean
+    version. The release itself is already done when this runs. A board that
+    fails does not stop the next one; the failed ones are raised at the end."""
     version = build_version()
     if version != target:
         raise ValueError(f"the checkout builds as {version}, not {target}")
-    print(f"Building, signing and publishing the {tag} firmware to {hub_url()}")
-    subprocess.run(firmware_command(tag), cwd=ROOT, check=True)
+    failed = []
+    for board in FIRMWARE_BOARDS:
+        print(f"Building, signing and publishing the {tag} firmware for {board} to {hub_url()}")
+        try:
+            subprocess.run(firmware_command(tag, board), cwd=ROOT, check=True)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"{board}: not published ({error})")
+            failed.append(board)
+    if failed:
+        raise FirmwareFailed(failed)
 
 
 def main():
@@ -173,7 +196,8 @@ def main():
     parser.add_argument("--yes", action="store_true", help="skip confirmation")
     parser.add_argument("--push", action="store_true", help="atomically push branch and tag to origin")
     parser.add_argument("--firmware", action="store_true",
-                        help="after the tag, build, sign and publish the ESP32-C3 firmware to the bench Hub")
+                        help="after the tag, build, sign and publish the firmware of every board with "
+                             "updates over Wi-Fi (" + ", ".join(FIRMWARE_BOARDS) + ") to the bench Hub")
     args = parser.parse_args()
     os.chdir(ROOT)
     os.environ["GIT_OPTIONAL_LOCKS"] = "0"
@@ -205,7 +229,7 @@ def main():
     print("Atomic push to origin" if args.push else "Local release only")
     problems = firmware_preflight() if args.firmware else []
     if args.firmware:
-        print(f"Then firmware rhizo-node-{target} for devkitm1, published to {hub_url()}")
+        print(f"Then firmware rhizo-node-{target} for {', '.join(FIRMWARE_BOARDS)}, published to {hub_url()}")
     print(*changes, sep="\n")
     dirty = git("status", "--porcelain", "--untracked-files=all")
     if args.dry_run:
@@ -246,10 +270,11 @@ def main():
     if args.firmware:
         try:
             publish_firmware(target, tag)
-        except (ValueError, OSError, subprocess.CalledProcessError) as error:
-            retry = " ".join(firmware_command(tag)[1:])
-            sys.exit(f"{tag} is released, but its firmware was not published: {error}. "
-                     f"Retry from the tag with a clean tree: python {retry}")
+        except (FirmwareFailed, ValueError, OSError, subprocess.CalledProcessError) as error:
+            boards = error.boards if isinstance(error, FirmwareFailed) else FIRMWARE_BOARDS
+            retry = "\n".join("  python " + " ".join(firmware_command(tag, b)[1:]) for b in boards)
+            sys.exit(f"{tag} is released, but the firmware of {', '.join(boards)} was not published: "
+                     f"{error}. Retry from the tag with a clean tree:\n{retry}")
 
 
 if __name__ == "__main__":

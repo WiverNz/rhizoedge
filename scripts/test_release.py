@@ -160,5 +160,28 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("cannot reach origin", out)
 
 
+    def test_firmware_is_published_for_every_board_with_updates_over_wifi(self):
+        self.assertEqual(release.FIRMWARE_BOARDS, ("devkitm1", "pico2w"))
+        for board in release.FIRMWARE_BOARDS:
+            command = release.firmware_command("v9.9.9", board)
+            self.assertEqual(command[command.index("--board") + 1], board)
+        built = []
+
+        def run(command, **_):
+            board = command[command.index("--board") + 1]
+            built.append(board)
+            if board == "devkitm1":
+                raise release.subprocess.CalledProcessError(1, command)
+
+        with (patch.object(release, "build_version", return_value="9.9.9"),
+              patch.object(release.subprocess, "run", side_effect=run),
+              redirect_stdout(io.StringIO())):
+            with self.assertRaises(release.FirmwareFailed) as failed:
+                release.publish_firmware("9.9.9", "v9.9.9")
+        # A failed board does not stop the next one, and only it is retried.
+        self.assertEqual(built, ["devkitm1", "pico2w"])
+        self.assertEqual(failed.exception.boards, ["devkitm1"])
+
+
 if __name__ == "__main__":
     unittest.main()

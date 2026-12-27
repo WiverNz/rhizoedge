@@ -14,7 +14,6 @@
 //!   bounded telemetry ring as on the ESP image.
 
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::net::Ipv4Addr;
@@ -263,7 +262,9 @@ impl Node {
             boot_generation: self.identity.boot_generation,
             status: NodeStatusValue::Online,
             reason: None,
-            firmware_version: Some(format!("{}-rp2350", rhizo_node_app::FIRMWARE_VERSION)),
+            // The same version as the release package and the ESP32 image: the
+            // board and chip are reported apart (`hardware`).
+            firmware_version: Some(rhizo_node_app::FIRMWARE_VERSION.into()),
             protocol_version: Some(rhizo_mqtt_contract::PROTOCOL_VERSION),
             applied_config_version: self.state.config_version,
             uptime_ms: Some(now_mono),
