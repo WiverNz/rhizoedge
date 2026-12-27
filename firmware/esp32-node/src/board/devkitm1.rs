@@ -156,6 +156,8 @@ impl BoardProfile for Devkitm1 {
                 ],
                 // sck GPIO4 (light 2), mosi GPIO10 (light 1), miso GPIO9, cs GPIO8.
                 map: [1, 0, 2, 3],
+                // GPIO8 is also the on-board RGB LED.
+                status_led: Some(1),
             }),
         );
         let tank = PinDriver::input(pins.gpio1, Pull::Up)?;

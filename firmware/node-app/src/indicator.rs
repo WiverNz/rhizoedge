@@ -21,6 +21,8 @@
 //! | Watchdog reset (in place of cold boot) | 1 long, 2 short, once | orange |
 //! | Ready (initialisation complete) | 1 long, once | green |
 //! | Entering sleep | 2 long, once (cut short by the sleep) | purple |
+//!
+//! Short is 0.1 s, long 1.5 s.
 //! | Woken from sleep | 2 short, once | green |
 //! | Recoverable error | 3 slower flashes, every 3 s | yellow |
 //! | Connecting | even blinking, once a second | blue |
@@ -258,19 +260,19 @@ impl Pattern {
 }
 
 const COLD_BOOT: Pattern = Pattern {
-    steps: &[100, 150, 100, 150, 100, 500],
+    steps: &[100, 150, 100, 150, 100, 800],
     color: Color::White,
 };
 const WATCHDOG_RESET: Pattern = Pattern {
-    steps: &[700, 200, 150, 150, 150, 500],
+    steps: &[1_500, 400, 100, 150, 100, 800],
     color: Color::Orange,
 };
 const READY: Pattern = Pattern {
-    steps: &[900, 300],
+    steps: &[1_500, 500],
     color: Color::Green,
 };
 const ENTERING_SLEEP: Pattern = Pattern {
-    steps: &[500, 250, 500, 250],
+    steps: &[1_500, 400, 1_500, 400],
     color: Color::Purple,
 };
 const WAKE: Pattern = Pattern {
@@ -568,14 +570,15 @@ mod tests {
 
     #[test]
     fn short_and_long_flashes_do_not_overlap_in_length() {
-        // Short at most 250 ms, long at least 500 ms: an eye tells them apart.
+        // Short at most 250 ms, long at least 1.5 s (0.9 s was not seen as
+        // long on the board, 2026-12-27): an eye tells them apart.
         for p in [&COLD_BOOT, &WAKE, &CRITICAL, &RECOVERABLE, &IDENTIFY] {
             assert!(p.steps.iter().step_by(2).all(|s| *s <= 250));
         }
         for p in [&READY, &ENTERING_SLEEP] {
-            assert!(p.steps.iter().step_by(2).all(|s| *s >= 500));
+            assert!(p.steps.iter().step_by(2).all(|s| *s >= 1_500));
         }
-        assert_eq!(WATCHDOG_RESET.steps[0], 700);
+        assert_eq!(WATCHDOG_RESET.steps[0], 1_500);
     }
 
     #[test]
@@ -657,9 +660,10 @@ mod tests {
         ind.health(healthy(), 5_000);
         assert_eq!(flashes(&mut ind, 5_000, 20_000), 0, "no heartbeat");
         ind.event(Event::WatchdogReset, 25_000);
-        assert_eq!(flashes(&mut ind, 25_000, 2_000), 3);
-        ind.health(Health { critical: true, ..healthy() }, 27_000);
-        assert_eq!(flashes(&mut ind, 27_000, 2_000), 5);
+        assert_eq!(flashes(&mut ind, 25_000, WATCHDOG_RESET.length()), 3);
+        let after = 25_000 + WATCHDOG_RESET.length();
+        ind.health(Health { critical: true, ..healthy() }, after);
+        assert_eq!(flashes(&mut ind, after, 2_000), 5);
     }
 
     #[test]

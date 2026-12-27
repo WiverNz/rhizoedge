@@ -26,6 +26,7 @@ pub mod rtc_store;
 pub mod sleep;
 #[cfg(not(feature = "bench-virtual-actuator"))]
 pub mod soil_bus;
+pub mod status_led;
 #[cfg(feature = "spi-camera")]
 pub mod spi_camera;
 pub mod watchdog;

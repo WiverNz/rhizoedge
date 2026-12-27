@@ -60,6 +60,15 @@ pub struct CameraPins {
     pub extra: [AnyIOPin<'static>; 2],
     /// Orders `[light1, light2, extra0, extra1]` as `[sck, mosi, miso, cs]`.
     pub map: [usize; 4],
+    /// The index in `extra` of a pin that is also the board's status LED.
+    pub status_led: Option<usize>,
+}
+
+/// The status LED pin of a camera group the camera does not claim.
+fn spare_led(camera: Option<CameraPins>) -> Option<AnyIOPin<'static>> {
+    let camera = camera?;
+    let index = camera.status_led?;
+    camera.extra.into_iter().nth(index)
 }
 
 /// The peripherals [`assemble`] consumes.
@@ -158,15 +167,17 @@ pub fn outputs(
                     lights: Vec::new(),
                     camera: None,
                     pump_switch: None,
+                    status_led: None,
                 });
             };
             Ok(Outputs {
                 lights: Vec::new(),
                 camera: Some(camera_spi(cam.spi2, [sck, mosi, miso, cs])?),
                 pump_switch: None,
+                status_led: None,
             })
         }
-        (OutputUse::PumpSwitch, _) => {
+        (OutputUse::PumpSwitch, cam) => {
             // Light 1 as usual; the light 2 pin drives the DFR0457 enable of
             // the pump supply, low from here on. Channel 2 stays unused.
             let [first, second] = pins;
@@ -185,13 +196,15 @@ pub fn outputs(
                 #[cfg(feature = "spi-camera")]
                 camera: None,
                 pump_switch: Some(switch),
+                status_led: spare_led(cam),
             })
         }
-        _ => Ok(Outputs {
+        (_, cam) => Ok(Outputs {
             lights: lights(timer1, channel1, channel2, pins)?,
             #[cfg(feature = "spi-camera")]
             camera: None,
             pump_switch: None,
+            status_led: spare_led(cam),
         }),
     })
 }

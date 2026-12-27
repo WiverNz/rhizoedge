@@ -62,6 +62,7 @@ impl BoardProfile for Firebeetle2Esp32c6 {
                     ],
                     // sck GPIO6, mosi GPIO7, miso GPIO3 (light 1), cs GPIO14 (light 2).
                     map: [2, 3, 0, 1],
+                    status_led: None,
                 }),
                 tank: pins.gpio1.degrade_input(),
                 leak: pins.gpio18.degrade_input(),

@@ -293,7 +293,7 @@ pub fn enter(sleep_ms: u64, state: RtcSleepState, log: WakeLog) -> Refused {
     {
         *w = *v;
     }
-    power_down(sleep_ms, words, false)
+    power_down(sleep_ms, words)
 }
 
 /// Marks the scratch words of a console `sleeptest`: no sleep accounting
@@ -302,8 +302,8 @@ const TEST_MARK: u32 = 0x5eed_7e57;
 
 /// The console's `sleeptest`: the same power-down as [`enter`], at once, for
 /// the diagnosis of a wake (sleep.rs). Returns only when POWMAN refused.
-pub fn test_enter(sleep_ms: u64, plain: bool) -> Refused {
-    power_down(sleep_ms, [TEST_MARK; 8], plain)
+pub fn test_enter(sleep_ms: u64) -> Refused {
+    power_down(sleep_ms, [TEST_MARK; 8])
 }
 
 /// Every POWMAN register up to `INTS`, then the blocks a boot-ROM restart
@@ -335,17 +335,14 @@ fn dump_block(out: &mut alloc::string::String, name: &str, base: *const u32, len
     }
 }
 
-/// `plain`: wait in WFI with nothing that wakes the core, as the Pico SDK
-/// does; the hardware watchdog, still armed, is then the guard against a
-/// power-down that never comes.
-fn power_down(sleep_ms: u64, words: [u32; 8], plain: bool) -> Refused {
+fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
     if sleep_ms < MIN_SLEEP_MS {
         return Refused::TooShort;
     }
     cortex_m::interrupt::disable();
     line_low(crate::board::PUMP_GPIO);
     line_low(WL_ON_GPIO);
-    quiet(!plain);
+    quiet();
     park_core1();
 
     for (i, w) in words.iter().enumerate() {
@@ -392,11 +389,6 @@ fn power_down(sleep_ms: u64, words: [u32; 8], plain: bool) -> Refused {
             unsafe { core::ptr::write_volatile(scratch(i), 0) };
         }
         return refused;
-    }
-    if plain {
-        loop {
-            cortex_m::asm::wfi();
-        }
     }
     // The power-down follows within microseconds of the processor sleeping.
     // Still running after 3000 SysTick periods means it did not happen:
@@ -448,7 +440,7 @@ const NVIC_ICPR: *mut u32 = 0xe000_e280 as *mut u32;
 /// never sleeps (the Pico SDK stops USB for the same reason): USB off with
 /// its pull-up, so the host sees a clean disconnect; every interrupt
 /// disabled and cleared; SysTick at 1 ms as the only wake of the WFI below.
-fn quiet(systick: bool) {
+fn quiet() {
     pac::USB.sie_ctrl().modify(|w| w.set_pullup_en(false));
     pac::USB.main_ctrl().modify(|w| w.set_controller_en(false));
     for i in 0..2 {
@@ -457,14 +449,6 @@ fn quiet(systick: bool) {
             core::ptr::write_volatile(NVIC_ICER.add(i), u32::MAX);
             core::ptr::write_volatile(NVIC_ICPR.add(i), u32::MAX);
         }
-    }
-    if !systick {
-        // SAFETY: SysTick off and its request cleared: nothing wakes the WFI.
-        unsafe {
-            core::ptr::write_volatile(SYST_CSR, 0);
-            core::ptr::write_volatile(SCB_ICSR, 1 << 25);
-        }
-        return;
     }
     let reload = embassy_rp::clocks::clk_sys_freq() / 1000 - 1;
     // SAFETY: SysTick registers; no handler runs with interrupts masked.

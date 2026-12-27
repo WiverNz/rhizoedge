@@ -228,26 +228,21 @@ async fn main(spawner: Spawner) {
     // An image that cannot read the stored state fails its self-test, and the
     // bootloader returns to the previous one (ADR-026 §7).
     let manage = manage::Manage::boot(records, slots, !fresh || blank);
-    // Why this start happened, and what a sleep left in the AON domain, as
-    // this start found it.
-    for line in sleep::dump().lines() {
-        log::info!("{line}");
-    }
+    // Why this start happened, and what a sleep left in the AON domain.
     sleep::aon_start();
     spawner.spawn(sleep::calibrate_task().unwrap_or_else(|_| unreachable!()));
     let retained = sleep::take_retained(state.boot_generation);
     let wake_reason = sleep::wake_reason(&retained);
     let aon_now = sleep::aon_ms();
     let timer_wake = wake_reason == rhizo_mqtt_contract::payload::WakeReason::Timer;
-    // The status LED (led.rs): it lights once the radio runs.
-    led::init(state.provisioning.indicator.unwrap_or_default());
-    led::event(if diag::reset_reason() == "watchdog" {
+    let led_config = state.provisioning.indicator.unwrap_or_default();
+    let start_event = if diag::reset_reason() == "watchdog" {
         rhizo_node_app::indicator::Event::WatchdogReset
     } else if timer_wake {
         rhizo_node_app::indicator::Event::Wake
     } else {
         rhizo_node_app::indicator::Event::ColdBoot
-    });
+    };
     let slept_ms = timer_wake.then(|| aon_now.saturating_sub(retained.sleep.slept_at_ms));
     let credited = rhizo_node_app::budget::restore_sleep_accounting(
         &mut state,
@@ -306,6 +301,10 @@ async fn main(spawner: Spawner) {
     // The network and the status LED share the radio's control channel.
     static RADIO_CONTROL: StaticCell<led::Radio> = StaticCell::new();
     let control: &'static led::Radio = RADIO_CONTROL.init(embassy_sync::mutex::Mutex::new(control));
+    // The status LED (led.rs) works from here on; the Wi-Fi join holds the
+    // radio for seconds, so the start pattern waits until it is up.
+    led::init(led_config);
+    let mut start_event = Some(start_event);
     spawner.spawn(led::task(control).unwrap_or_else(|_| unreachable!()));
     BOOTED.store(true, core::sync::atomic::Ordering::Relaxed);
     log::info!("radio up after {} ms", hw::monotonic_ms());
@@ -478,9 +477,6 @@ async fn main(spawner: Spawner) {
         node.wake.report()
     );
 
-    if !timer_wake {
-        led::event(rhizo_node_app::indicator::Event::Ready);
-    }
     let mut attempt = 0u32;
     let mut next_sample_ms = 0u64;
     loop {
@@ -494,7 +490,13 @@ async fn main(spawner: Spawner) {
         // `cyw43` 0.7 turns into a panic (seen on the board): join only when
         // the link is down.
         node::keep_awake(&mut node, hw::monotonic_ms());
-        let joined = stack.is_link_up() || control.lock().await.join(&ssid, options).await.is_ok();
+        let joined = stack.is_link_up() || {
+            let mut radio = control.lock().await;
+            // The join holds the radio, and so the LED, for seconds: dark
+            // meanwhile, not frozen in the middle of a pattern.
+            led::dark_while_joining(&mut radio).await;
+            radio.join(&ssid, options).await.is_ok()
+        };
         let mut slept = false;
         if joined {
             if with_timeout(Duration::from_secs(20), stack.wait_config_up())
@@ -502,6 +504,13 @@ async fn main(spawner: Spawner) {
                 .is_ok()
             {
                 node.wake.wifi_up(hw::monotonic_ms());
+                // The first time the radio is free: the start, seen whole.
+                if let Some(event) = start_event.take() {
+                    led::event(event);
+                    if !timer_wake {
+                        led::event(rhizo_node_app::indicator::Event::Ready);
+                    }
+                }
                 node.rssi_dbm = i16::try_from(control.lock().await.get_rssi().await).ok();
                 node.ipv4 = stack.config_v4().map(|c| c.address.address());
                 log::info!(

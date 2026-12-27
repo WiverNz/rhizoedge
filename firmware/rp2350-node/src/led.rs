@@ -65,6 +65,57 @@ pub fn health(health: Health) {
 
 static DEMO: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
+/// The console's `ledshow <name>`: one pattern, an event once, a state for
+/// 12 s. Unknown names list the known ones.
+pub async fn show_one(name: &str) {
+    use rhizo_node_app::indicator::HEALTH_FRESH_MS;
+    let up = Health {
+        connected: true,
+        ..Health::default()
+    };
+    let state = match name {
+        "connecting" => Some(Health::default()),
+        "healthy" => Some(up),
+        "recoverable" => Some(Health { recoverable: true, ..up }),
+        "critical" => Some(Health { critical: true, ..up }),
+        "pump" => Some(Health { pump_active: true, ..up }),
+        _ => None,
+    };
+    let once = match name {
+        "cold-boot" => Some(Event::ColdBoot),
+        "watchdog" => Some(Event::WatchdogReset),
+        "ready" => Some(Event::Ready),
+        "sleep" => Some(Event::EnteringSleep),
+        "wake" => Some(Event::Wake),
+        _ => None,
+    };
+    if state.is_none() && once.is_none() && name != "identify" {
+        log::warn!(
+            "ledshow cold-boot|watchdog|ready|sleep|wake|connecting|healthy|recoverable|critical|pump|identify"
+        );
+        return;
+    }
+    DEMO.store(true, core::sync::atomic::Ordering::Relaxed);
+    // Dark around it: no fresh health, so no heartbeat.
+    with(|i, now| i.health(up, now.saturating_sub(HEALTH_FRESH_MS + 1)));
+    Timer::after_secs(2).await;
+    log::info!("ledshow: {name}");
+    if let Some(e) = once {
+        event(e);
+        Timer::after_secs(4).await;
+    } else if let Some(h) = state {
+        with(|i, now| i.health(h, now));
+        Timer::after_secs(12).await;
+    } else {
+        identify();
+        Timer::after_secs(16).await;
+    }
+    with(|i, now| i.health(up, now.saturating_sub(HEALTH_FRESH_MS + 1)));
+    Timer::after_secs(1).await;
+    log::info!("ledshow: {name} done");
+    DEMO.store(false, core::sync::atomic::Ordering::Relaxed);
+}
+
 /// The console's `ledtest`: every pattern once, named in the log, for a
 /// person watching the board. About 80 s; changes nothing but the LED.
 pub async fn demo() {
@@ -85,10 +136,10 @@ pub async fn demo() {
     let show = |h: Health| with(|i, now| i.health(h, now));
     dark();
     for (name, e, ms) in [
-        ("cold boot: 3 short", Event::ColdBoot, 1_100),
-        ("watchdog reset: 1 long, 2 short", Event::WatchdogReset, 1_850),
-        ("ready: 1 long", Event::Ready, 1_200),
-        ("entering sleep: 2 long", Event::EnteringSleep, 1_500),
+        ("cold boot: 3 short", Event::ColdBoot, 1_400),
+        ("watchdog reset: 1 long, 2 short", Event::WatchdogReset, 3_050),
+        ("ready: 1 long", Event::Ready, 2_000),
+        ("entering sleep: 2 long", Event::EnteringSleep, 3_800),
         ("wake: 2 short", Event::Wake, 650),
     ] {
         log::info!("ledtest: {name}");
@@ -157,13 +208,34 @@ pub fn dose_ended() {
 static KICK: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 static WRITTEN: Signal<CriticalSectionRawMutex, ()> = Signal::new();
 
+/// The LED off, by the holder of the radio, before a Wi-Fi join holds it
+/// for seconds; the task writes its own state again after.
+pub async fn dark_while_joining(control: &mut cyw43::Control<'static>) {
+    control.gpio_set(LED_GPIO, false).await;
+    REWRITE.store(true, core::sync::atomic::Ordering::Relaxed);
+}
+
+static REWRITE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 /// Moves the indicator's answer to the LED.
 #[embassy_executor::task]
 pub async fn task(radio: &'static Radio) -> ! {
     let mut lit: Option<bool> = None;
+    let mut shown = None;
     loop {
         let now = monotonic_ms();
-        let on = STATE.lock(|s| s.borrow_mut().as_mut().is_some_and(|i| i.poll(now).on));
+        let (on, now_shown) = STATE.lock(|s| {
+            s.borrow_mut()
+                .as_mut()
+                .map_or((false, None), |i| (i.poll(now).on, Some(i.shown())))
+        });
+        if REWRITE.swap(false, core::sync::atomic::Ordering::Relaxed) {
+            lit = None;
+        }
+        if now_shown != shown {
+            shown = now_shown;
+            log::info!("led: {shown:?}");
+        }
         if lit != Some(on)
             && let Ok(mut control) = radio.try_lock()
         {

@@ -286,6 +286,9 @@ pub struct Outputs {
     pub camera: Option<Box<dyn rhizo_node_app::camera::arducam::SpiBus + Send>>,
     /// The pump supply switch, with [`OutputUse::PumpSwitch`] only.
     pub pump_switch: Option<SupplySwitch>,
+    /// The board's status LED pin, when it shares a pin with the camera and
+    /// the camera does not claim it (`hal::status_led`).
+    pub status_led: Option<esp_idf_hal::gpio::AnyIOPin<'static>>,
 }
 
 /// Deferred construction of the light pins. Until it runs they are inputs,

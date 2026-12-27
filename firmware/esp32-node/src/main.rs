@@ -272,6 +272,11 @@ fn main() {
             .pump
             .attach_supply(outputs.pump_switch.take(), switch_provisioned);
     }
+    // The status LED, when its pin is free (hal::status_led).
+    if let Some(pin) = outputs.status_led.take() {
+        hal::status_led::start(pin, state.provisioning.indicator.unwrap_or_default());
+        hal::status_led::event(rhizo_node_app::indicator::Event::ColdBoot);
+    }
     rhizo_node_app::inputs::CONTACT_SENSE.set(&peripherals);
     let soil_needs_bus = transport == rhizo_node_app::sensors::SoilTransport::SerialBus;
     let bus = if soil_needs_bus || peripherals.par.is_some() {
