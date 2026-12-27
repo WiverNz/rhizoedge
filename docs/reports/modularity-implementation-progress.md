@@ -24,7 +24,7 @@ this file.
 | MOD-08 | P1 | Done | Local routes and proxy coverage |
 | MOD-09 | P1 | Done | Feature messages and scoped CSS |
 | MOD-10 | P1 | Partly | Pilot one reusable peripheral family |
-| MOD-11 | P1 | Partly | Configuration service |
+| MOD-11 | P1 | Done | Configuration service |
 | MOD-12 | P1 | Open | Simulator behavior separated from registration |
 | MOD-13 | P1 | Open | Typed hardware services and domain math |
 | MOD-14 | P1 | Open | Schema evolution and write ownership decision |
@@ -96,12 +96,12 @@ Tests only, no behaviour change. `crates/hub/src/control/config_matrix_tests.rs`
 
 | Case | Current behaviour | Verdict |
 | --- | --- | --- |
-| Peripherals change, then interval change; sleeping Node reads the last retained only | Last retained has `peripherals: None`; the change never reaches it | Defect |
+| Peripherals change, then interval change; sleeping Node reads the last retained only | Last retained has `peripherals: None`; the change never reaches it | Defect, fixed in MOD-11 |
 | A setter reserves a version, another publishes first | Both publish the same version; the Node ignores the second | Defect, fixed in MOD-11 |
 | Broker refuses the publish | Nothing published or stored; retry reuses the version | Safe |
-| Database fails after publish | Retained version N sent, Hub still records N-1, next change is N again | Defect |
-| Power change with warmup and awake budget, then interval change | Mode and wake kept (from the reported state), warmup and budget dropped | Defect |
-| Battery mode set, interval changed before the Node reports battery | No power block sent; the Node reads always-on | Defect |
+| Database fails after publish | Retained version N sent, Hub still records N-1, next change is N again | Defect, fixed in MOD-11 |
+| Power change with warmup and awake budget, then interval change | Mode and wake kept (from the reported state), warmup and budget dropped | Defect, fixed in MOD-11 |
+| Battery mode set, interval changed before the Node reports battery | No power block sent; the Node reads always-on | Defect, fixed in MOD-11 |
 | Lost retained state, `republish_all` | Stored version, pump off, no peripherals, no warmup or budget | Safe for the pump; loses settings |
 | Applied version ahead of the Hub database | Outranked (applied + 1) | Safe |
 | Contract refuses the change | Nothing published, version not stored | Safe |
@@ -242,13 +242,39 @@ No schema change, no wire change.
 - Test `concurrent_updates_to_one_node_get_distinct_versions` (four concurrent changes, a
   stop among them): versions 8-11, published in order. Mutation check: without the lock all
   four reserved version 8.
-- Still open (pinned by the `_today` tests of MOD-04): the retained message is rebuilt from
-  the reported row, so peripherals, warmup, awake budget and an unreported power mode are
-  lost by the next partial change; and a database failure after publication reuses a sent
-  version. Both need a durable desired configuration per Node (a new column or table) and,
-  for the second, storing the reservation before publishing. That is a schema change;
-  under the current prototype rule it goes into `0001_initial.sql` and the bench database
-  (see MOD-14).
+
+## MOD-11 - Durable desired configuration (second step)
+
+Owner's go-ahead on 2026-12-27 for the schema change under the prototype rule.
+
+- `migrations/hub/0001_initial.sql`: `nodes.desired_config_json` (the whole configuration
+  the Hub last committed, JSON object CHECK) and `nodes.peripherals_sent_version` (the
+  version that introduced the current peripherals block). `crates/storage/src/migrate.rs`
+  column assertion updated.
+- `crates/hub/src/control/config.rs`:
+  - `publish()` stores version, interval, configuration and peripherals version **before**
+    publishing; a failed publish restores the previous values (if that also fails the
+    version only stays reserved, a gap of one). A database failure therefore stops a change
+    before anything is sent.
+  - `base_config()` is what every partial change, the stop and `republish_all()` start from:
+    the stored configuration at the new version, pump block always the disabled one of
+    `pump_off_config()`; the peripherals block only while
+    `peripherals_sent_version > applied_config_version`. Without a stored configuration it
+    falls back to the old reconstruction from the reported row.
+  - `set_peripherals()` merges a still-pending block with the new one (`merged()`).
+- Tests (`control::config::matrix`): each `_today` test replaced by the fixed behaviour
+  under a name that says so; new `pending_peripherals_changes_are_merged` and
+  `a_stored_pump_permission_is_never_carried_forward` (a stored enabled pump never reaches a
+  partial change, a stop or a republication; other settings do).
+- Bench database: backup `hub.sqlite.20261227T220627Z.bak` in the `rhizo-edge_hub-data`
+  volume; rehearsal on a copy (`nodes` rebuilt, +2 columns, 163,440 rows unchanged in 95
+  tables), copy removed; then Hub stopped, `addobjects.py` applied (rows unchanged),
+  `bench-deploy.py deploy`: hub healthy, no migration error, `/api/v1/nodes` 200. Both Nodes
+  have `desired_config_json` NULL until their next configuration change, so until then the
+  fallback applies.
+- Not covered: a Node configured over USB after it applied a Hub block keeps its own setup
+  (the block is no longer repeated), which is the intended rule; there is no test of a USB
+  change racing a pending block, because the Node's own `IgnoredNotNewer` decides that.
 
 ## Verification log
 
@@ -265,10 +291,11 @@ No schema change, no wire change.
 | 2026-12-27 | MOD-08, MOD-09 | `bench-deploy.py deploy` and `check` | all `ok`; `/api/v1/scales` 200 through Caddy; both stylesheets served; Energy page shows its texts |
 | 2026-12-27 | MOD-10 | `python scripts/check.py standard` | 39 ok (node-app clippy, tests, `no_std`, ESP32-C3 and RP2350 images) |
 | 2026-12-27 | MOD-11 | `cargo nextest run -p rhizo-hub`, `cargo clippy -p rhizo-hub --all-targets -D warnings` | 573 passed, clean |
+| 2026-12-27 | MOD-11 step 2 | `cargo nextest -p rhizo-hub`, `-p rhizo-storage`, `check.py standard` | 575, 129 passed; standard 5 ok |
+| 2026-12-27 | MOD-11 step 2 | bench schema update and deploy | see MOD-11 section; all images `ok` |
 | 2026-12-27 | MOD-06, MOD-07 | `cargo nextest run -p rhizo-hub`, `-p rhizo-board-resources`, node-app `--test board_resources`, UI wasm check | 572, 21, 6 passed; wasm check clean |
 
 ## Next
 
-MOD-11 second step: a durable desired configuration per Node, so partial changes and
-recovery start from what the owner set instead of the reported row. Needs a schema change
-(see MOD-14). Independent alternatives: MOD-12 (simulator), MOD-13, MOD-15 to MOD-18.
+MOD-12 (simulator: one component family out of `crates/node-simulator/src/node.rs`), or
+MOD-13, MOD-14 (decision text), MOD-15 to MOD-18.

@@ -347,7 +347,9 @@ mod tests {
                 "expected_wake_at",
                 "overdue_at",
                 "missed_wake_count",
-                "status_received_at"
+                "status_received_at",
+                "desired_config_json",
+                "peripherals_sent_version"
             ]
         );
         assert_eq!(

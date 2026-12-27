@@ -1,7 +1,7 @@
 //! MOD-04: how the Hub's partial configuration updates behave under the
 //! interleavings and failures the audit names. A test whose name ends in
-//! `_today` pins a confirmed defect as it stands; MOD-11 is expected to change
-//! its assertion, never silently. The others pin safe behaviour to keep.
+//! `_today` pinned a confirmed defect; MOD-11 fixed all of them, and each test
+//! that replaced one names it. The others pin safe behaviour to keep.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
 use crate::api::testsupport::TestApi;
@@ -28,12 +28,13 @@ fn sht45() -> PeripheralConfig {
     }
 }
 
-/// Each partial setter publishes a whole retained message with
-/// `peripherals: None`. A Node that applied every message keeps the earlier
-/// peripherals (absent means unchanged on the Node), but a sleeping Node that
-/// wakes to the final retained message only never sees the peripherals change.
+/// MOD-11 fixed `a_sleeping_node_misses_a_peripherals_change_superseded_today`:
+/// a later partial change repeats the peripherals block while the Node has
+/// not applied the version that carried it, so the final retained message a
+/// sleeping Node wakes to still has it. Once the Node applied it, the block is
+/// no longer repeated, so later USB provisioning on the Node stays its own.
 #[tokio::test]
-async fn a_sleeping_node_misses_a_peripherals_change_superseded_today() {
+async fn a_peripherals_change_is_repeated_until_the_node_applied_it() {
     let api = TestApi::start().await;
     api.with_node().await;
     let now = api.clock.now();
@@ -41,7 +42,6 @@ async fn a_sleeping_node_misses_a_peripherals_change_superseded_today() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(last(&api).peripherals, Some(sht45()));
     let v2 = set_interval(&api.commander, "node-01", 60, now)
         .await
         .unwrap()
@@ -50,9 +50,46 @@ async fn a_sleeping_node_misses_a_peripherals_change_superseded_today() {
     let retained = last(&api);
     assert_eq!(retained.telemetry_interval_seconds, 60);
     assert_eq!(
-        retained.peripherals, None,
-        "the retained message no longer carries the peripherals change"
+        retained.peripherals,
+        Some(sht45()),
+        "still pending: repeated"
     );
+    // The Node reports it applied the version that carried the block.
+    sqlx::query("UPDATE nodes SET applied_config_version=? WHERE node_id='node-01'")
+        .bind(i64::from(v1))
+        .execute(api.db.pool())
+        .await
+        .unwrap();
+    set_interval(&api.commander, "node-01", 90, now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(last(&api).peripherals, None, "applied: not repeated");
+    assert!(!last(&api).pump.enabled);
+}
+
+/// Two peripherals changes the Node has not applied yet reach a sleeping
+/// Node as one block, the second's fields over the first's, as the Node would
+/// hold them after both.
+#[tokio::test]
+async fn pending_peripherals_changes_are_merged() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let now = api.clock.now();
+    set_peripherals(&api.commander, "node-01", sht45(), now)
+        .await
+        .unwrap()
+        .unwrap();
+    let lux = PeripheralConfig {
+        veml7700: Some(true),
+        ..PeripheralConfig::default()
+    };
+    set_peripherals(&api.commander, "node-01", lux, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let p = last(&api).peripherals.unwrap();
+    assert_eq!((p.sht45, p.veml7700), (Some(true), Some(true)));
 }
 
 /// MOD-11 fixed what MOD-04 pinned as `two_interleaved_updates_share_one_version_today`:
@@ -145,12 +182,12 @@ async fn a_publish_failure_records_nothing_and_the_retry_reuses_the_version() {
     assert_eq!(desired(&api).await, 8);
 }
 
-/// The retained message goes out before the desired version is stored. When
-/// that store fails the Node may already hold version N while the Hub still
-/// records N-1, so the next change is numbered N again and a Node that applied
-/// the first ignores it.
+/// MOD-11 fixed `a_database_failure_after_publication_reuses_a_sent_version_today`:
+/// the version is stored before it is published, so a database that refuses
+/// the write stops the change before anything reaches the broker, and no sent
+/// version is ever offered twice.
 #[tokio::test]
-async fn a_database_failure_after_publication_reuses_a_sent_version_today() {
+async fn a_database_failure_stops_the_change_before_publication() {
     let api = TestApi::start().await;
     api.with_node().await;
     let now = api.clock.now();
@@ -163,23 +200,26 @@ async fn a_database_failure_after_publication_reuses_a_sent_version_today() {
             .await
             .is_err()
     );
-    assert_eq!(last(&api).config_version, 8, "sent despite the error");
+    assert!(api.transport.published().is_empty(), "nothing sent");
     sqlx::query("DROP TRIGGER fail_desired")
         .execute(api.db.pool())
         .await
         .unwrap();
-    let again = set_interval(&api.commander, "node-01", 90, now)
+    let v = set_interval(&api.commander, "node-01", 90, now)
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(again, 8, "the sent version is offered a second time");
+    assert_eq!(v, 8, "the unsent version is the next one");
+    assert_eq!(last(&api).config_version, 8);
+    assert_eq!(api.transport.published().len(), 1);
 }
 
-/// A change built from storage keeps the reported power mode and wake
-/// interval but not the sensor warmup or awake budget the owner set, and
-/// never carries peripherals or an enabled pump.
+/// MOD-11 fixed `a_partial_update_drops_warmup_and_awake_budget_today`: a
+/// partial change starts from the configuration the Hub committed, so the
+/// whole power block the owner set survives an interval change, and the pump
+/// is still sent disabled.
 #[tokio::test]
-async fn a_partial_update_drops_warmup_and_awake_budget_today() {
+async fn a_partial_update_keeps_the_committed_power_settings() {
     let api = TestApi::start().await;
     api.with_node().await;
     let now = api.clock.now();
@@ -193,31 +233,53 @@ async fn a_partial_update_drops_warmup_and_awake_budget_today() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(last(&api).power, Some(power));
-    // As the Node reports once it applied the battery mode.
-    sqlx::query(
-        "UPDATE nodes SET power_mode='battery',wake_interval_seconds=600 WHERE node_id='node-01'",
-    )
-    .execute(api.db.pool())
-    .await
-    .unwrap();
     set_interval(&api.commander, "node-01", 60, now)
         .await
         .unwrap()
         .unwrap();
     let after = last(&api);
-    let p = after.power.unwrap();
-    assert_eq!(
-        (p.mode, p.wake_interval_seconds),
-        (PowerMode::Battery, Some(600))
-    );
-    assert_eq!((p.sensor_warmup_ms, p.awake_budget_seconds), (None, None));
+    assert_eq!(after.power, Some(power));
+    assert_eq!(after.telemetry_interval_seconds, 60);
     assert!(!after.pump.enabled && after.peripherals.is_none());
 }
 
+/// A full `PUT` with the pump enabled is stored too, but no partial change
+/// or stop ever sends that permission on: they keep its other settings and
+/// disable the pump (SAFETY-007).
+#[tokio::test]
+async fn a_stored_pump_permission_is_never_carried_forward() {
+    let api = TestApi::start().await;
+    api.with_node().await;
+    let row = stored(api.commander.db(), "node-01").await.unwrap();
+    let mut full = base_config(&row, 8);
+    full.pump.enabled = true;
+    full.pump.ml_per_second = 8.2;
+    full.sensors.leak = true;
+    // Stored as `publish` stores it, without a pump release for the transport.
+    sqlx::query(
+        "UPDATE nodes SET desired_config_version=8,desired_config_json=? WHERE node_id='node-01'",
+    )
+    .bind(serde_json::to_string(&full).unwrap())
+    .execute(api.db.pool())
+    .await
+    .unwrap();
+    let now = api.clock.now();
+    set_interval(&api.commander, "node-01", 60, now)
+        .await
+        .unwrap()
+        .unwrap();
+    let after = last(&api);
+    assert!(!after.pump.enabled);
+    assert!(after.sensors.leak, "the other settings are kept");
+    stop_pump(&api.commander, "node-01", now).await.unwrap();
+    assert!(!last(&api).pump.enabled);
+    assert_eq!(republish_all(&api.commander, now).await.unwrap(), 1);
+    assert!(!last(&api).pump.enabled);
+}
+
 /// Recovery after a lost retained state republishes the stored version with
-/// the pump off: it never restores a pump permission and never invents
-/// peripherals. Like a partial update it carries no warmup or budget.
+/// the pump off: it never restores a pump permission, and it keeps what the
+/// Node has not applied yet, peripherals included.
 #[tokio::test]
 async fn republication_restores_the_version_with_the_pump_off() {
     let api = TestApi::start().await;
@@ -232,7 +294,7 @@ async fn republication_restores_the_version_with_the_pump_off() {
     let restored = last(&api);
     assert_eq!(restored.config_version, 8);
     assert!(!restored.pump.enabled);
-    assert_eq!(restored.peripherals, None);
+    assert_eq!(restored.peripherals, Some(sht45()));
 }
 
 /// An applied version ahead of the Hub database (a Node configured by an
@@ -267,12 +329,12 @@ async fn a_refused_change_publishes_nothing() {
     assert_eq!(desired(&api).await, before);
 }
 
-/// The power block of a partial update comes from the mode the Node last
-/// reported, not from the owner's desired mode. Until a Node reports battery
-/// mode, an interval change after a power change sends no power block, and a
-/// Node reads an absent block as always-on.
+/// MOD-11 fixed `an_unreported_power_change_is_undone_by_the_next_update_today`:
+/// the power block comes from the committed configuration, not the mode the
+/// Node last reported, so an interval change made before a sleeping Node
+/// reports battery mode does not send it back to always-on.
 #[tokio::test]
-async fn an_unreported_power_change_is_undone_by_the_next_update_today() {
+async fn an_unreported_power_change_survives_the_next_update() {
     let api = TestApi::start().await;
     api.with_node().await;
     let now = api.clock.now();
@@ -290,5 +352,5 @@ async fn an_unreported_power_change_is_undone_by_the_next_update_today() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(last(&api).power, None);
+    assert_eq!(last(&api).power, Some(power));
 }

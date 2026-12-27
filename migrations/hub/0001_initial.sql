@@ -24,7 +24,15 @@ CREATE TABLE nodes (
     overdue_at INTEGER, missed_wake_count INTEGER NOT NULL DEFAULT 0,
     -- When status_json arrived: the last status the Node wrote itself, never a
     -- Last Will.
-    status_received_at INTEGER
+    status_received_at INTEGER,
+    -- The whole configuration the Hub last committed for this Node, stored
+    -- before it is published (MOD-11): what a partial change and a
+    -- republication start from. Never a basis for enabling a pump: those
+    -- paths always send it disabled.
+    desired_config_json TEXT CHECK (desired_config_json IS NULL OR json_type(desired_config_json) = 'object'),
+    -- The version of the last configuration that carried a peripherals block.
+    -- Later partial changes repeat that block until the Node has applied it.
+    peripherals_sent_version INTEGER
 );
 CREATE TABLE plant_profiles (profile_id TEXT PRIMARY KEY, name TEXT NOT NULL, profile_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE plants (
