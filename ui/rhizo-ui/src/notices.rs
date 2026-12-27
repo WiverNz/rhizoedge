@@ -5,7 +5,7 @@ use crate::{
     hardware::Route,
     i18n::{coded, t},
     manage::{Live, encode},
-    plot::{duration_label, formatted},
+    plot::duration_label,
 };
 use leptos::{prelude::*, task::spawn_local};
 use serde_json::{Value, json};
@@ -19,8 +19,10 @@ fn text<'a>(v: &'a Value, k: &str) -> &'a str {
 fn rows(v: &Value) -> Vec<Value> {
     v.as_array().cloned().unwrap_or_default()
 }
-fn date(v: &Value) -> String {
-    formatted(v.as_i64().unwrap_or_default(), "%Y-%m-%d %H:%M UTC")
+/// A Hub time in the zone the dashboard shows every other time in.
+fn date(ctx: Ctx, v: &Value) -> String {
+    v.as_i64()
+        .map_or_else(|| "-".into(), |ms| ctx.zone.get().full(ms))
 }
 fn object(v: &Value) -> String {
     ["node_id", "plant_id", "component_id", "metric", "object"]
@@ -160,7 +162,7 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     view!{<article class="notice-row">
     <b class:alert=v["severity"]=="critical">{coded("notice",text(&v,"severity"))}" · "{title(&v)}</b>
     <span>{if v["simulated"]==1{"[SIM] "}else{""}}{object(&v)}</span>
-    <small>{date(&v["first_at"])}" · "{duration_label(elapsed.max(0)/1000)}" · "{coded("notice",text(&v,"state"))}</small>
+    <small>{date(ctx, &v["first_at"])}" · "{duration_label(elapsed.max(0)/1000)}" · "{coded("notice",text(&v,"state"))}</small>
     {(v["state"]!="resolved").then(||view!{<small>{advice}</small>})}
     {(!node.is_empty()).then(||view!{<a href=Route::NodeDiagnostics(node).href()>{t("notice_check")}</a>})}
     <button on:click=move |_|related(id.clone())>{t("notice_journal")}</button>
@@ -175,7 +177,7 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     <button on:click=move |_|action("/notifications/read".into(),json!({"all":true}),inbox,status)>{t("notice_all")}</button>
     {move||rows(&messages.get()["items"]).into_iter().map(|v|{
     let id=v["id"].clone();
-    view!{<article class="notice-row"><small>{date(&v["created"])}</small><b>{title(&v)}" · "{coded("notice",text(&v,"stage"))}</b>{object(&v)}
+    view!{<article class="notice-row"><small>{date(ctx, &v["created"])}</small><b>{title(&v)}" · "{coded("notice",text(&v,"stage"))}</b>{object(&v)}
     {v["seen"].is_null().then(||view!{<button on:click=move |_|action("/notifications/read".into(),json!({"id":id}),inbox,status)>{t("notice_read")}</button>})}</article>}
     }).collect_view()}
     </section></Show>
@@ -222,7 +224,7 @@ fn Journal(ctx: Ctx, filter: RwSignal<String>, compact: bool) -> impl IntoView {
     {items.is_empty().then(||t("a_none"))}
     {items.into_iter().map(|e|{
     let correlation=text(&e,"correlation_id").to_string();
-    view!{<details class="notice-entry"><summary><small>{date(&e["occurred_at"])}</small>" · "<b>{coded("notice",text(&e,"severity"))}" · "{title(&e)}</b>" "{if e["simulated"]==true{"[SIM] "}else{""}}{object(&e)}</summary>
+    view!{<details class="notice-entry"><summary><small>{date(ctx, &e["occurred_at"])}</small>" · "<b>{coded("notice",text(&e,"severity"))}" · "{title(&e)}</b>" "{if e["simulated"]==true{"[SIM] "}else{""}}{object(&e)}</summary>
     {(!correlation.is_empty() && !compact).then(||view!{<button on:click=move |_|reset(format!("correlation_id={}",encode(&correlation)))>{t("notice_related")}</button>})}
     <pre>{serde_json::to_string_pretty(&e).unwrap_or_default()}</pre></details>}
     }).collect_view()}
@@ -338,7 +340,7 @@ fn Unprocessed(ctx: Ctx, status: RwSignal<String>) -> impl IntoView {
     {all.into_iter().map(|v|{
     let id=v["id"].to_string();
     let parked=v["state"]=="parked";
-    view!{<details class="notice-entry"><summary><small>{date(&v["detected_at"])}</small>" · "<b class:alert=v["safety"]==true>{text(&v,"source").to_owned()}" · "{text(&v,"kind").to_owned()}</b>" · "{coded("notice",text(&v,"reason"))}" · "{coded("notice",text(&v,"state"))}</summary>
+    view!{<details class="notice-entry"><summary><small>{date(ctx, &v["detected_at"])}</small>" · "<b class:alert=v["safety"]==true>{text(&v,"source").to_owned()}" · "{text(&v,"kind").to_owned()}</b>" · "{coded("notice",text(&v,"reason"))}" · "{coded("notice",text(&v,"state"))}</summary>
     {parked.then(||{let (r,d)=(id.clone(),id.clone());view!{<div class="notice-row">
     <button on:click=move |_|action(format!("/journal/unprocessed/{r}/retry"),json!({}),l,status)>{t("notice_retry")}</button>
     <button on:click=move |_|action(format!("/journal/unprocessed/{d}/dismiss"),json!({}),l,status)>{t("notice_dismiss")}</button></div>}})}

@@ -3088,7 +3088,11 @@ mod tests {
         let gauge: Vec<_> = batch
             .samples
             .iter()
-            .filter(|s| s.sensor_id.as_ref().is_some_and(|i| i.as_str() == "gauge-0"))
+            .filter(|s| {
+                s.sensor_id
+                    .as_ref()
+                    .is_some_and(|i| i.as_str() == "gauge-0")
+            })
             .collect();
         assert_eq!(gauge.len(), 9, "{gauge:?}");
         let current = gauge
@@ -3096,10 +3100,7 @@ mod tests {
             .find(|s| s.kind == MeasurementKind::BatteryCurrent)
             .unwrap();
         assert!(current.value.is_some(), "{current:?}");
-        assert_eq!(
-            current.quality,
-            rhizo_mqtt_contract::payload::Quality::Ok
-        );
+        assert_eq!(current.quality, rhizo_mqtt_contract::payload::Quality::Ok);
     }
 
     /// ADR-036: the Hub fits, changes and removes a gauge by configuration,
