@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the release number. A new member of an existing workspace needs nothing here
 # if it writes `version.workspace = true`. scripts/test_release.py checks both.
 WORKSPACES = [Path(p) for p in (
-    ".", "firmware/node-app", "firmware/esp32-node", "firmware/rp2350-node",
+    ".", "firmware/node-app", "firmware/esp32-node", "firmware/rp2350-node", "firmware/rp2350-boot",
     "ui/rhizo-ui", "ui/rhizo-ui/src-tauri"
 )]
 

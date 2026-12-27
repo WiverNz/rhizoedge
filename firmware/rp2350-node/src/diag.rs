@@ -98,6 +98,9 @@ fn read_reason(note: Option<u32>) -> &'static str {
         // image (measured: the same latch). Only a timeout while this image
         // ran, with its marker still set, is a watchdog reset.
         if ours { "watchdog" } else { "software" }
+    } else if chip.had_swcore_pd() {
+        // POWMAN powered the core down and the AON timer woke it (sleep.rs).
+        "deep_sleep"
     } else if chip.had_watchdog_reset_rsm()
         || chip.had_watchdog_reset_swcore()
         || chip.had_watchdog_reset_powman()

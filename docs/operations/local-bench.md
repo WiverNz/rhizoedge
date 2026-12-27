@@ -151,7 +151,7 @@ an older record of the daily limit.
 | --- | --- | --- |
 | Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
-| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD`, same steps. A `SIGHUP` reload ended the broker once here (2026-12-27, `Unable to open pwfile`): check `docker ps` after it |
+| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, then `python3 scripts/broker-accounts.py apply --reload` in WSL ([below](#broker-accounts)); a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD` first |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
 | Telegram bot token | `local/secrets/telegram` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
 | SMTP password | `local/secrets/smtp`, same | A new password in the e-mail section ([channels](notifications.md)) |
@@ -164,3 +164,37 @@ On 2026-12-23: start with one command; a stopped Cloud while the Hub and the
 real Node went on; recovery of history and photos; the token on every Cloud
 route; the random database password; a Cloud dump restored into a scratch
 database. A full Hub restore and an image rollback were not repeated here.
+
+## Broker accounts
+
+A new Node or a changed password goes into the running broker without a
+restart. In WSL:
+
+```bash
+python3 scripts/broker-accounts.py check            # build and test, change nothing
+python3 scripts/broker-accounts.py apply            # install with a backup, no reload
+python3 scripts/broker-accounts.py apply --reload   # and reload (owner's approval)
+```
+
+The script builds the passwd from `.env` with the rules of
+`gen-mosquitto-passwd.sh`, checks every account and a wrong password on a
+throwaway broker, saves `local/backups/passwd-<time>.bak`, writes the file in
+place (same inode), checks that the container reads exactly those bytes,
+reloads with `kill -HUP 1` inside the container and logs every account in on
+the running broker with a random client id. Any failure writes the backup back
+and reloads again. It prints no secret.
+
+Why, from the 2026-12-27 failure, reproduced on throwaway brokers:
+
+- mosquitto 2.1.2 ends with exit 13 (`Unable to open pwfile`) when a reload
+  cannot open the password file. Why the bench file could not be opened at
+  that second was not reproduced: a same-inode rewrite, an atomic replace and a
+  write from Windows all reloaded fine on `/mnt/d`.
+- `docker kill -s HUP` marks the container as stopped by hand, so
+  `restart: unless-stopped` did not start it again. The same exit after a HUP
+  through `docker exec` is restarted.
+- A file replaced by a new inode is invisible to a container on a native Linux
+  filesystem; on `/mnt/d` the container followed the path. The script refuses
+  when the container does not read the file on disk.
+
+`gen-mosquitto-passwd.sh` remains for the first setup, before a broker runs.

@@ -57,7 +57,7 @@ class ReleaseTests(unittest.TestCase):
             current = root["workspace"]["package"]["version"]
             target = release.next_version(current, "minor")
             plan = release.metadata(current, target)
-            self.assertEqual(len(plan), 12)
+            self.assertEqual(len(plan), 14)
             for path, text in plan.items():
                 if path.name == "Cargo.lock":
                     expected = tomllib.loads(path.read_text(encoding="utf-8"))

@@ -2079,6 +2079,7 @@
   "diag_heap": "Свободная куча / минимум",
   "diag_rssi": "Сигнал Wi-Fi",
   "diag_mqtt": "Подключения к брокеру",
+  "diag_ip": "IP-адрес",
   "diag_clock": "Часы от Hub",
   "diag_level": "Уровень журнала",
   "diag_minutes": "Минуты",

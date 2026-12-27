@@ -2729,6 +2729,7 @@ impl Node {
             min_free_heap_bytes: Some(SIMULATED_FREE_HEAP_BYTES),
             rssi_dbm: Some(SIMULATED_RSSI_DBM),
             mqtt_connects: Some(self.ota.mqtt_connects),
+            ip_address: None,
             clock_synced: self.clock_synced(),
             log_level: self.ota.level.level(mono),
             components,

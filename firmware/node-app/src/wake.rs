@@ -87,6 +87,38 @@ impl WakeLog {
         .sealed()
     }
 
+    /// Three 32-bit words for retained registers: the counters as 16-bit
+    /// halves (saturated) and the checksum over those values.
+    #[must_use]
+    pub fn to_words(&self) -> [u32; 3] {
+        let half = |v: u32| v.min(0xffff);
+        let clamped = Self {
+            wakes: half(self.wakes),
+            failed: half(self.failed),
+            streak: half(self.streak),
+            last_failure: half(self.last_failure),
+            checksum: 0,
+        }
+        .sealed();
+        [
+            clamped.wakes | (clamped.failed << 16),
+            clamped.streak | (clamped.last_failure << 16),
+            clamped.checksum,
+        ]
+    }
+
+    /// The log from [`Self::to_words`]. [`Self::resume`] checks it.
+    #[must_use]
+    pub const fn from_words(words: [u32; 3]) -> Self {
+        Self {
+            wakes: words[0] & 0xffff,
+            failed: words[0] >> 16,
+            streak: words[1] & 0xffff,
+            last_failure: words[1] >> 16,
+            checksum: words[2],
+        }
+    }
+
     fn last_failure(&self) -> Option<WakeFailure> {
         match self.last_failure {
             0 => None,
@@ -329,5 +361,30 @@ mod tests {
         }
         let corrupt = WakeLog { wakes: 500, ..log };
         assert_eq!(corrupt.resume(WakeReason::Timer).wakes, 0);
+    }
+
+    #[test]
+    fn the_log_round_trips_through_three_words_and_saturates() {
+        let log = WakeLog::default()
+            .resume(WakeReason::Timer)
+            .finished(Some(WakeFailure::Mqtt));
+        let back = WakeLog::from_words(log.to_words());
+        assert_eq!(back, log);
+        assert_eq!(back.resume(WakeReason::Timer).wakes, log.wakes + 1);
+
+        let huge = WakeLog {
+            wakes: 70_000,
+            ..log
+        };
+        let back = WakeLog::from_words(huge.to_words());
+        assert_eq!(back.wakes, 0xffff);
+        assert_eq!(back.resume(WakeReason::Timer).wakes, 0x1_0000);
+        // A flipped bit is a lost log, never a different one.
+        let mut words = log.to_words();
+        words[0] ^= 1;
+        assert_eq!(
+            WakeLog::from_words(words).resume(WakeReason::Timer).wakes,
+            0
+        );
     }
 }

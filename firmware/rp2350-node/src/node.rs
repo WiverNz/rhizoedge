@@ -7,8 +7,9 @@
 //!
 //! * no autonomous watering while isolated - an offline policy is not applied,
 //!   so the status never claims one;
-//! * no battery mode and no deep sleep - the status always reports
-//!   `always_on`;
+//! * battery mode is the ESP image's: the shared `WakeCycle` and `WakeWork`
+//!   decide, the sleep is announced and acknowledged before the session
+//!   closes cleanly, and `sleep.rs` powers the core down (ADR-018);
 //! * readings taken while the broker is unreachable are kept in the same
 //!   bounded telemetry ring as on the ESP image.
 
@@ -24,7 +25,7 @@ use embassy_futures::select::{Either, select};
 use embassy_net::Stack;
 use embassy_net::dns::DnsQueryType;
 use embassy_net::tcp::TcpSocket;
-use embassy_time::{Duration, Timer};
+use embassy_time::{Duration, Timer, with_timeout};
 use rhizo_firmware::update::Decision;
 use rhizo_mqtt_contract::payload::{
     CalibrateCommand, CommandOrigin, CommandResult, CommandResultAck, EventAck, HubTime,
@@ -107,6 +108,21 @@ pub struct Node {
     pub free_heap: fn() -> usize,
     /// Restart, diagnostics and the log level (`command.manage`).
     pub manage: crate::manage::Manage,
+    /// The power mode and whether the Node may sleep (ADR-018).
+    pub cycle: rhizo_node_app::power::WakeCycle,
+    /// What this wake has done.
+    pub wake: rhizo_node_app::wake::WakeWork,
+    /// The IPv4 address DHCP gave, for diagnostics.
+    pub ipv4: Option<core::net::Ipv4Addr>,
+    /// The network and the broker's host, for update downloads.
+    pub net: Option<(Stack<'static>, String)>,
+}
+
+/// How a session ended without an error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionEnd {
+    /// The sleep was announced, acknowledged and the session closed cleanly.
+    Sleep,
 }
 
 type Mqtt<'n, 'b> = Client<'static, 'b, TcpSocket<'n>, AllocBuffer, 1, 4, 16, 0, 0, 0, 0>;
@@ -257,13 +273,15 @@ impl Node {
             applied_policy_versions: alloc::collections::BTreeMap::new(),
             connectivity: None,
             power: Some(Box::new(PowerStatus {
-                mode: PowerMode::AlwaysOn,
-                wake_interval_seconds: None,
+                mode: self.cycle.mode(),
+                wake_interval_seconds: (self.cycle.mode() == PowerMode::Battery)
+                    .then(|| config::wake_interval_seconds(&self.state)),
                 expected_wake_ms: None,
-                wake_reason: None,
+                wake_reason: Some(self.cycle.wake_reason()),
+                // No battery measurement on this board (no INA260 fitted).
                 battery_mv: None,
-                awake_ms: Some(now_mono),
-                cycle: None,
+                awake_ms: Some(self.cycle.awake_ms(now_mono)),
+                cycle: (self.cycle.mode() == PowerMode::Battery).then(|| self.wake.report()),
             })),
             capabilities: NodeCapabilities {
                 sensors: {
@@ -291,7 +309,8 @@ impl Node {
                     u32::try_from(hw::FLASH_SIZE).ok(),
                     u32::try_from(crate::HEAP_BYTES).ok(),
                 ],
-                None,
+                // Deep sleep through POWMAN (sleep.rs): battery mode offered.
+                Some(&self.state),
             )),
             firmware: Some(Box::new(self.manage.firmware_info())),
             commands: Some({
@@ -331,7 +350,11 @@ impl Node {
             leak: self.state.provisioning.water_inputs.leak(contacts),
             tank_percent: self.state.provisioning.water_inputs.tank_percent(contacts),
             tank_min_percent: config.map_or(15.0, |c| c.tank.min_percent),
-            pump_enabled: config.is_some_and(|c| c.pump.enabled) && ARMING.is_armed(),
+            // From the acceptance of an update to its confirmation: no
+            // watering (ADR-026 §5).
+            pump_enabled: config.is_some_and(|c| c.pump.enabled)
+                && ARMING.is_armed()
+                && !self.manage.blocks_sleep(),
             pump_faulted: self.pump.is_faulted(),
             pump_ml_per_second: config::pump_ml_per_second(&self.state),
         }
@@ -359,7 +382,28 @@ struct Inbound {
     payload: Vec<u8>,
 }
 
+/// Packet ids the broker acknowledged since the last look (a PUBACK is not
+/// delivery: only `command.result.ack` and `event.ack` are).
+static ACKED: embassy_sync::blocking_mutex::Mutex<
+    embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+    core::cell::RefCell<Vec<u16>>,
+> = embassy_sync::blocking_mutex::Mutex::new(core::cell::RefCell::new(Vec::new()));
+
+fn take_acked() -> Vec<u16> {
+    ACKED.lock(|a| core::mem::take(&mut *a.borrow_mut()))
+}
+
 fn take_publish(event: Event<'_, 0, 0>, inbox: &mut Vec<Inbound>) -> Result<(), SessionError> {
+    if let Event::PublishAcknowledged(ack) = &event {
+        let id = ack.packet_identifier.get().get();
+        ACKED.lock(|a| {
+            let mut a = a.borrow_mut();
+            if a.len() < 32 {
+                a.push(id);
+            }
+        });
+        return Ok(());
+    }
     if let Event::Publish(publish) = event {
         let topic = match &publish.topic {
             TopicReference::Name(name) | TopicReference::Mapping(name, _) => {
@@ -383,9 +427,18 @@ async fn send<T: serde::Serialize>(
     topic: &Topic,
     envelope: &Envelope<T>,
 ) -> Result<(), SessionError> {
+    send_with_id(client, topic, envelope).await.map(|_| ())
+}
+
+/// As [`send`], with the packet id of the QoS 1 publish.
+async fn send_with_id<T: serde::Serialize>(
+    client: &mut Mqtt<'_, '_>,
+    topic: &Topic,
+    envelope: &Envelope<T>,
+) -> Result<Option<u16>, SessionError> {
     let Ok(payload) = envelope.to_json() else {
         log::error!("failed to encode a {:?} payload", envelope.kind);
-        return Ok(());
+        return Ok(None);
     };
     let name = topic.as_string();
     let name = topic_name(&name).ok_or(SessionError::Mqtt)?;
@@ -396,7 +449,7 @@ async fn send<T: serde::Serialize>(
     client
         .publish(&options, Bytes::from(payload.as_bytes()))
         .await
-        .map(|_| ())
+        .map(|id| id.map(|id| id.get().get()))
         .map_err(|error| {
             log::warn!("publish to {topic:?} failed: {error:?}");
             SessionError::Mqtt
@@ -411,7 +464,8 @@ pub async fn session(
     host: &str,
     user: Option<&str>,
     pass: Option<&str>,
-) -> Result<(), SessionError> {
+) -> Result<SessionEnd, SessionError> {
+    node.net = Some((stack, rhizo_firmware::broker_host(host).into()));
     let (host, port) = host_port(host);
     let address = resolve(stack, host).await?;
     let mut rx = [0u8; 4096];
@@ -461,6 +515,8 @@ pub async fn session(
         })?;
     log::info!("mqtt session up");
     node.manage.mqtt_connects = node.manage.mqtt_connects.saturating_add(1);
+    node.wake.session_up(monotonic_ms());
+    let _ = take_acked();
 
     let mut inbox: Vec<Inbound> = Vec::new();
     for topic in Topic::node_subscriptions(&node.node_id) {
@@ -512,27 +568,53 @@ pub async fn session(
         node.lights.tick(now_mono);
         node.refresh_display(true, now_mono);
         node.manage.tick((node.free_heap)());
+        let hub_now = node.clock.now_ms_at(now_mono).map(UtcMillis);
+        match node
+            .manage
+            .update_tick(hub_now, true, node.clock.is_synced(now_mono))
+        {
+            rhizo_firmware::update::Tick::Nothing => {}
+            rhizo_firmware::update::Tick::Changed => {
+                publish_status(node, &mut client, now_mono).await?;
+            }
+            rhizo_firmware::update::Tick::Restart => {
+                publish_status(node, &mut client, now_mono).await?;
+                restart(node, "self-test failed").await;
+            }
+        }
+        keep_awake(node, now_mono);
+        for id in take_acked() {
+            node.wake.acknowledged(u32::from(id), now_mono);
+        }
 
         for message in core::mem::take(&mut inbox) {
+            node.wake.activity(now_mono);
             dispatch(node, &mut client, &message, now_mono).await?;
         }
         camera_exchange(node, &mut client, now_mono).await?;
 
         let interval = u64::from(config::telemetry_interval_seconds(&node.state)) * 1000;
-        if now_mono >= next_telemetry_ms {
+        let battery = node.cycle.mode() == PowerMode::Battery;
+        if now_mono >= next_telemetry_ms || (battery && node.wake.needs_reading()) {
             next_telemetry_ms = now_mono.saturating_add(interval);
             if let Some(batch) = node.read_batch(now_mono) {
                 node.ring.push(batch, now_mono);
             }
+            node.wake.sampled(0);
+            let mut packets = Vec::new();
             for batch in node.ring.drain(now_mono) {
                 let envelope = node.envelope(MessageKind::TelemetryBatch, now_mono, batch);
-                send(
-                    &mut client,
-                    &Topic::Telemetry(node.node_id.clone()),
-                    &envelope,
-                )
-                .await?;
+                packets.push(
+                    send_with_id(
+                        &mut client,
+                        &Topic::Telemetry(node.node_id.clone()),
+                        &envelope,
+                    )
+                    .await?
+                    .map(u32::from),
+                );
             }
+            node.wake.published(&packets, now_mono);
             telemetry_cycles = telemetry_cycles.wrapping_add(1);
             if telemetry_cycles.is_multiple_of(telemetry::STATUS_HEARTBEAT_INTERVALS) {
                 publish_status(node, &mut client, now_mono).await?;
@@ -564,7 +646,157 @@ pub async fn session(
             last_ping_ms = now_mono;
             client.ping().await.map_err(|_| SessionError::Mqtt)?;
         }
+
+        // Battery mode: announce and sleep once the reading is delivered and
+        // the Hub has had its say, or when the budget is spent without that.
+        // Never during an update (ADR-026 §5).
+        if battery && !node.cycle.must_stay_awake(now_mono) && !node.manage.blocks_sleep() {
+            let budget = config::awake_budget_seconds(&node.state);
+            let owes_hub = !node.state.pending_results.is_empty() || !node.state.buffer.is_empty();
+            let finished = node
+                .wake
+                .finished(now_mono, node.clock.is_synced(now_mono), owes_hub);
+            let spent = node.cycle.idle_budget_spent(now_mono, budget)
+                && node.cycle.reach_hub_left_ms(now_mono, budget) == Some(0);
+            if (finished || spent)
+                && announce_sleep(node, &mut client, &mut inbox, now_mono).await?
+            {
+                // A clean DISCONNECT: the broker publishes no Last Will over
+                // the announcement.
+                let _ = client
+                    .disconnect(&rust_mqtt::client::options::DisconnectOptions::new())
+                    .await;
+                return Ok(SessionEnd::Sleep);
+            }
+            let now = monotonic_ms();
+            if node.cycle.overstayed(now, budget)
+                && node.cycle.request_unannounced_sleep(now, budget).is_ok()
+            {
+                log::warn!("sleep could not be announced; sleeping unannounced");
+                let _ = client
+                    .disconnect(&rust_mqtt::client::options::DisconnectOptions::new())
+                    .await;
+                return Ok(SessionEnd::Sleep);
+            }
+        }
     }
+}
+
+/// Applies the guaranteed awake time (M14-016).
+pub fn keep_awake(node: &mut Node, now_mono: u64) {
+    let owed = rhizo_node_app::hub_limits::awake_owed_ms(
+        &node.state,
+        node.cycle.wake_reason(),
+        now_mono,
+        None,
+    );
+    node.cycle.keep_awake(now_mono, owed);
+}
+
+/// The sleep announcement (ADR-018, F-090-52): the retained `node.status`
+/// offline with `sleeping`, its PUBACK observed before anything else, then
+/// the state persisted. Returns whether the Node may now sleep.
+async fn announce_sleep(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    inbox: &mut Vec<Inbound>,
+    now_mono: u64,
+) -> Result<bool, SessionError> {
+    let mut status = node.status(now_mono);
+    status.status = NodeStatusValue::Offline;
+    status.reason = Some(String::from("sleeping"));
+    if status.announced_sleep_interval_seconds().is_none() {
+        log::warn!("sleep announcement would not open a wake window; staying awake");
+        return Ok(false);
+    }
+    let envelope = node.envelope(MessageKind::NodeStatus, now_mono, status);
+    let Some(id) = send_with_id(client, &Topic::Status(node.node_id.clone()), &envelope).await?
+    else {
+        return Ok(false);
+    };
+    log::info!("sleep announcement published packet_id={id}");
+    let deadline = monotonic_ms().saturating_add(5_000);
+    let mut acknowledged = false;
+    while monotonic_ms() < deadline && !acknowledged {
+        if let Ok(Ok(header)) = with_timeout(Duration::from_millis(200), client.poll_header()).await
+        {
+            let event = client
+                .poll_body(header)
+                .await
+                .map_err(|_| SessionError::Mqtt)?;
+            take_publish(event, inbox)?;
+        }
+        let acked = take_acked();
+        acknowledged = acked.contains(&id);
+        for other in acked.into_iter().filter(|a| *a != id) {
+            node.wake.acknowledged(u32::from(other), now_mono);
+        }
+        if !inbox.is_empty() {
+            log::info!("sleep postponed: inbound work pending");
+            return Ok(false);
+        }
+    }
+    if !acknowledged {
+        log::warn!("sleep refused: no PUBACK for packet_id={id}");
+        return Ok(false);
+    }
+    node.cycle.announcement_acknowledged();
+    node.daily_clock
+        .tick(&mut node.state, &mut node.nvs, monotonic_ms());
+    if node.nvs.store(&node.state).is_err() {
+        log::error!("sleep refused: the state could not be persisted");
+        return Ok(false);
+    }
+    match node.cycle.request_sleep() {
+        Ok(()) => Ok(true),
+        Err(refused) => {
+            log::info!("sleep refused: {refused:?}");
+            Ok(false)
+        }
+    }
+}
+
+/// The one place the core is powered down: the wake machine must authorise
+/// it. Returns only if it did not; a refusal by POWMAN restarts the chip.
+pub async fn sleep(node: &mut Node) {
+    use rhizo_node_app::ports::Pump as _;
+    let action = node.cycle.step(monotonic_ms(), 0);
+    if action != rhizo_node_app::power::WakeAction::Sleep {
+        return;
+    }
+    node.daily_clock
+        .tick(&mut node.state, &mut node.nvs, monotonic_ms());
+    if node.nvs.store(&node.state).is_err() {
+        log::error!("sleep refused: the state could not be persisted");
+        return;
+    }
+    // A Node that would not wake does not sleep (sleep.rs).
+    if let Err(refused) = crate::sleep::alarm_self_test() {
+        log::error!("sleep refused: {refused:?}; staying awake");
+        node.cycle.set_mode(PowerMode::AlwaysOn, monotonic_ms());
+        return;
+    }
+    node.lights.all_off();
+    node.pump.off();
+    let seconds = config::wake_interval_seconds(&node.state);
+    let report = node.wake.report();
+    log::info!(
+        "WAKE_END count={} awake_ms={} failure={:?}; sleeping {seconds} s",
+        report.wake_count,
+        node.cycle.awake_ms(monotonic_ms()),
+        node.wake.failure(),
+    );
+    // Time for the line to leave over USB, if a terminal is open.
+    Timer::after_millis(150).await;
+    let sealed = rhizo_node_app::power::RtcSleepState::seal(
+        crate::sleep::aon_ms(),
+        node.identity.boot_generation,
+        node.state.offline_runtime.cooldown_remaining_ms,
+    );
+    let refused = crate::sleep::enter(u64::from(seconds) * 1000, sealed, node.wake.log_at_sleep());
+    crate::diag::note(crate::diag::Restart::Software, "POWMAN refused the sleep");
+    log::error!("POWMAN refused the sleep: {refused:?}; restarting");
+    cortex_m::peripheral::SCB::sys_reset();
 }
 
 async fn publish_status(
@@ -668,6 +900,13 @@ async fn dispatch(
                     Some(&crate::resources::RESOURCES),
                     dose_open,
                 );
+                if node
+                    .cycle
+                    .set_mode(config::power_mode(&node.state), now_mono)
+                {
+                    log::info!("power mode is now {:?}", node.cycle.mode());
+                    node.wake.restart(now_mono);
+                }
                 if matches!(outcome, config::ConfigOutcome::Applied { .. }) {
                     ARMING.applied(&envelope.data);
                     node.config_rejected = None;
@@ -818,6 +1057,11 @@ async fn manage(
             Timer::after_millis(300).await;
             cortex_m::peripheral::SCB::sys_reset();
         }
+        Decision::Download(download) => {
+            if update(node, client, &download).await? {
+                restart(node, "update installed").await;
+            }
+        }
         Decision::Diagnostics => {
             let answer = node.manage.diagnostics(
                 cmd,
@@ -825,6 +1069,7 @@ async fn manage(
                 node.rssi_dbm,
                 node.identity.boot_generation,
                 (node.free_heap)(),
+                node.ipv4,
             );
             let envelope = node.envelope(MessageKind::NodeDiagnostics, now_mono, answer);
             send(client, &Topic::Diagnostics(node.node_id.clone()), &envelope).await?;
@@ -832,6 +1077,149 @@ async fn manage(
         _ => {}
     }
     Ok(())
+}
+
+/// Pump and lights off, a note for the next start, the restart.
+async fn restart(node: &mut Node, why: &str) -> ! {
+    use rhizo_node_app::ports::Pump as _;
+    node.pump.off();
+    node.lights.all_off();
+    log::warn!("restarting: {why}");
+    crate::diag::note(crate::diag::Restart::Software, why);
+    Timer::after_millis(300).await;
+    cortex_m::peripheral::SCB::sys_reset()
+}
+
+/// Downloads, checks and selects a signed release (M13-028). Returns whether
+/// the new image is selected and the Node must restart into it. The pump and
+/// lights are off for all of it; the MQTT session is kept alive in between.
+async fn update(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    d: &rhizo_mqtt_contract::payload::FirmwareDownload,
+) -> Result<bool, SessionError> {
+    use rhizo_node_app::ports::Pump as _;
+    node.pump.off();
+    node.lights.all_off();
+    publish_status(node, client, monotonic_ms()).await?;
+    let Some((stack, host)) = node.net.clone() else {
+        node.manage.fail("no_network");
+        publish_status(node, client, monotonic_ms()).await?;
+        return Ok(false);
+    };
+    let address = match resolve(stack, &host).await {
+        Ok(a) => a,
+        Err(_) => {
+            node.manage.fail("hub_unresolved");
+            publish_status(node, client, monotonic_ms()).await?;
+            return Ok(false);
+        }
+    };
+    log::info!(
+        "update: download {} ({} bytes) from port {}",
+        d.release_id,
+        d.size,
+        d.port
+    );
+    let mut rx = alloc::vec![0u8; 4096];
+    let mut tx = alloc::vec![0u8; 1024];
+
+    // The manifest, then its check: hash, signatures, board, release, epoch.
+    let manifest = match crate::download::get(
+        stack,
+        address,
+        d.port,
+        &d.manifest_path,
+        &d.token,
+        &mut rx,
+        &mut tx,
+    )
+    .await
+    {
+        Ok(mut r) => r.all(rhizo_firmware::MAX_SIGNED_BYTES).await,
+        Err(code) => Err(code),
+    };
+    let manifest = match manifest {
+        Ok(bytes) => bytes,
+        Err(code) => {
+            log::warn!("update failed: manifest download: {code}");
+            node.manage.fail(code);
+            publish_status(node, client, monotonic_ms()).await?;
+            return Ok(false);
+        }
+    };
+    let revision = crate::diag::chip_revision();
+    let started = monotonic_ms();
+    let checked = {
+        let running = node.manage.running(&revision);
+        node.manage.manifest(&manifest, &running)
+    };
+    log::info!(
+        "manifest checked in {} ms: {checked:?}",
+        monotonic_ms().saturating_sub(started)
+    );
+    publish_status(node, client, monotonic_ms()).await?;
+    if checked.is_err() {
+        return Ok(false);
+    }
+
+    // The image into DFU, with progress in the status.
+    let mut response = match crate::download::get(
+        stack,
+        address,
+        d.port,
+        &d.image_path,
+        &d.token,
+        &mut rx,
+        &mut tx,
+    )
+    .await
+    {
+        Ok(r) => r,
+        Err(code) => {
+            log::warn!("update failed: image download: {code}");
+            node.manage.fail(code);
+            publish_status(node, client, monotonic_ms()).await?;
+            return Ok(false);
+        }
+    };
+    let mut buf = alloc::vec![0u8; 2048];
+    let mut last_ping = monotonic_ms();
+    loop {
+        let n = match response.next(&mut buf).await {
+            Ok(n) => n,
+            Err(code) => {
+                log::warn!("update stopped: image download: {code}");
+                node.manage.fail(code);
+                publish_status(node, client, monotonic_ms()).await?;
+                return Ok(false);
+            }
+        };
+        if n == 0 {
+            break;
+        }
+        match node.manage.chunk(&buf[..n]) {
+            Ok(true) => publish_status(node, client, monotonic_ms()).await?,
+            Ok(false) => {}
+            Err(code) => {
+                log::warn!("update stopped: {code}");
+                publish_status(node, client, monotonic_ms()).await?;
+                return Ok(false);
+            }
+        }
+        if monotonic_ms().saturating_sub(last_ping) >= PING_MS {
+            last_ping = monotonic_ms();
+            client.ping().await.map_err(|_| SessionError::Mqtt)?;
+        }
+    }
+    drop(response);
+    let done = node.manage.image_done();
+    match done {
+        Ok(()) => log::info!("image verified and selected; restarting into it"),
+        Err(code) => log::warn!("update failed: {code}"),
+    }
+    publish_status(node, client, monotonic_ms()).await?;
+    Ok(done.is_ok())
 }
 
 /// Readings while the broker is out of reach, buffered with their age.

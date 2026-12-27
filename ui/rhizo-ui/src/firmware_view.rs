@@ -396,6 +396,8 @@ pub struct Diag {
     pub min_free_heap_bytes: Option<f64>,
     pub rssi_dbm: Option<i64>,
     pub mqtt_connects: Option<i64>,
+    #[serde(default)]
+    pub ip_address: Option<String>,
     pub clock_synced: bool,
     pub log_level: String,
     #[serde(default)]
@@ -473,6 +475,7 @@ pub fn Diagnostics(id: String, ctx: Ctx) -> impl IntoView {
                     ("diag_heap", format!("{} / {}", d.free_heap_bytes.map(bytes).unwrap_or_default(), d.min_free_heap_bytes.map(bytes).unwrap_or_default()).into_any()),
                     ("diag_rssi", or_missing(d.rssi_dbm.map(|r| format!("{r} dBm"))).into_any()),
                     ("diag_mqtt", or_missing(d.mqtt_connects.map(|n| n.to_string())).into_any()),
+                    ("diag_ip", or_missing(d.ip_address.as_deref().map(bounded)).into_any()),
                     ("diag_clock", (if d.clock_synced { t("fw_pending_yes") } else { t("fw_pending_no") }).into_any()),
                     ("diag_level", d.log_level.clone().into_any()),
                     ("diag_components", (if components.is_empty() { t("diag_components_ok").to_owned() } else { components }).into_any()),

@@ -724,6 +724,7 @@ impl Ota {
             min_free_heap_bytes: Some(unsafe { esp_idf_sys::esp_get_minimum_free_heap_size() }),
             rssi_dbm: rssi,
             mqtt_connects: Some(self.mqtt_connects),
+            ip_address: None,
             clock_synced,
             log_level: self.level.level(mono),
             components: Vec::new(),

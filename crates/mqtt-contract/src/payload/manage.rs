@@ -343,6 +343,9 @@ pub struct NodeDiagnostics {
     /// Broker connections since this start, the first included.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mqtt_connects: Option<u32>,
+    /// The IPv4 address the Node has on its network, as text, when it knows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip_address: Option<String>,
     /// Whether the clock is synchronised from the Hub.
     pub clock_synced: bool,
     /// The log level in force.

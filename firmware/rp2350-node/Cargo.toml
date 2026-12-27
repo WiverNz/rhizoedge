@@ -30,6 +30,9 @@ rhizo-node-app = { path = "../node-app", default-features = false, features = ["
 rhizo-mqtt-contract = { path = "../../crates/mqtt-contract", default-features = false }
 rhizo-policy = { path = "../../crates/policy", default-features = false }
 rhizo-firmware = { path = "../../crates/firmware", default-features = false }
+# The state partition of rp2350-boot (M13-028): swap and boot magic only.
+embassy-boot = "0.7.0"
+embedded-storage = "0.3.1"
 embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
 embassy-rp = { version = "0.10.0", features = ["rp235xa", "time-driver", "critical-section-impl", "unstable-pac"] }
 embassy-time = "0.5.2"

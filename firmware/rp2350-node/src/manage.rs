@@ -1,81 +1,34 @@
-//! `command.manage` on the Pico 2 W (protocol §5.17): restart, diagnostics
-//! and a temporary log level, decided by the shared `rhizo-firmware`
-//! `Updater`, the ESP image's own state machine.
+//! `command.manage` on the Pico 2 W (protocol §5.17): updates, rollback,
+//! restart, diagnostics and a temporary log level, decided by the shared
+//! `rhizo-firmware` `Updater`, the ESP image's own state machine.
 //!
-//! **No update over the air yet (M13-028).** The image has one slot, so this
-//! is a [`FirmwareSlot`] without a second one: every write refuses, there is
-//! nothing to roll back to, and the status reports `update: none` and no
-//! update client, which the Hub reads as "no updates for this Node". A cable
-//! (BOOTSEL) replaces the image.
-//!
-//! The update record (recent command ids, the last requested restart) lives
-//! in its own two-slot flash region, the same crash-safe store as the state.
+//! The slots are embassy-boot's ACTIVE and DFU ([`crate::ota::TwoSlot`],
+//! M13-028). The update record (trial, previous image, recent command ids,
+//! the last requested restart) lives in its own two-slot flash region, the
+//! same crash-safe store as the state.
 
-use alloc::string::{String, ToString};
+use alloc::vec;
 use alloc::vec::Vec;
 
 use rhizo_firmware::TrustStore;
 use rhizo_firmware::diag::LogLevelControl;
 use rhizo_firmware::update::{
-    Activity, Decision, FIRMWARE_RELEASE, FirmwareSlot, Image, OtaRecord, RecordStore, SlotError,
-    Updater,
+    Activity, Decision, FIRMWARE_RELEASE, FirmwareSlot, Health, Image, OtaRecord, RecordStore,
+    SlotError, Tick, Updater,
 };
 use rhizo_mqtt_contract::UtcMillis;
 use rhizo_mqtt_contract::payload::{
-    FirmwareInfo, LogLevel, ManageCommand, NodeDiagnostics, UpdateReport,
+    FirmwareInfo, LogLevel, ManageCommand, NodeDiagnostics, UpdateClient, UpdateReport,
 };
 use rhizo_node_app::flash_store::SlotStore;
 
 use crate::hw::{RegionFlash, monotonic_ms};
+use crate::ota::TwoSlot;
 
 /// Git commit of the build, when the release script sets it.
 pub const GIT_COMMIT: Option<&str> = option_env!("RHIZO_FIRMWARE_COMMIT");
 /// Build time, likewise.
 pub const BUILT_AT: Option<&str> = option_env!("RHIZO_FIRMWARE_BUILT_AT");
-/// What the slot is called in the status and diagnostics.
-pub const SLOT_NAME: &str = "flash";
-
-/// The one image slot.
-pub struct OneSlot;
-
-const NO_SLOT: SlotError = SlotError("single_slot");
-
-impl FirmwareSlot for OneSlot {
-    fn inactive_size(&self) -> u32 {
-        0
-    }
-    fn begin(&mut self, _: u32) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn write(&mut self, _: &[u8]) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn finish(&mut self) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn abort(&mut self) {}
-    fn activate(&mut self) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn confirm(&mut self) -> Result<(), SlotError> {
-        Ok(())
-    }
-    fn reject(&mut self) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn pending_verify(&self) -> bool {
-        false
-    }
-    fn other_valid(&self) -> bool {
-        false
-    }
-    fn select_other(&mut self) -> Result<(), SlotError> {
-        Err(NO_SLOT)
-    }
-    fn running_slot(&self) -> String {
-        SLOT_NAME.to_string()
-    }
-}
 
 /// The update record on flash.
 pub struct Records(pub SlotStore<RegionFlash, OtaRecord>);
@@ -91,7 +44,8 @@ impl RecordStore for Records {
     }
 }
 
-fn image() -> Image<'static> {
+/// The running image.
+pub fn image() -> Image<'static> {
     Image {
         version: rhizo_node_app::FIRMWARE_VERSION,
         release: FIRMWARE_RELEASE,
@@ -101,8 +55,10 @@ fn image() -> Image<'static> {
 /// Management state of this Node.
 pub struct Manage {
     updater: Updater,
-    slot: OneSlot,
+    slot: TwoSlot,
     records: Records,
+    /// The stored state passed its checks at this start (the self-test).
+    state_ok: bool,
     level: LogLevelControl,
     /// Broker connections since this start.
     pub mqtt_connects: u32,
@@ -112,18 +68,26 @@ pub struct Manage {
 impl Manage {
     /// Reads the record: a requested restart is complete once this start
     /// reads it.
-    pub fn boot(mut records: Records) -> Self {
-        let updater = Updater::boot(
-            &mut records,
-            &OneSlot,
-            image(),
-            TrustStore::built_in(),
-            monotonic_ms(),
+    pub fn boot(mut records: Records, slot: TwoSlot, state_ok: bool) -> Self {
+        let trust = TrustStore::built_in();
+        if !trust.is_usable() {
+            log::warn!("no complete trust store in this image: every update is refused");
+        }
+        let updater = Updater::boot(&mut records, &slot, image(), trust, monotonic_ms());
+        log::info!(
+            "firmware release {FIRMWARE_RELEASE} in {}{}",
+            slot.running_slot(),
+            if updater.on_trial() {
+                ", on trial: pump disabled until the self-test passes"
+            } else {
+                ""
+            }
         );
         Self {
             updater,
-            slot: OneSlot,
+            slot,
             records,
+            state_ok,
             level: LogLevelControl::new(LogLevel::Info),
             mqtt_connects: 0,
             min_free_heap: None,
@@ -160,26 +124,128 @@ impl Manage {
         self.min_free_heap = Some(self.min_free_heap.map_or(free_heap, |m| m.min(free_heap)));
     }
 
+    /// From acceptance to confirmation of an update: no sleep, no watering.
+    #[must_use]
+    pub const fn blocks_sleep(&self) -> bool {
+        self.updater.blocks_pump()
+    }
+
     /// The newest restart or refusal, for the status.
     #[must_use]
     pub fn report(&self) -> Option<UpdateReport> {
         self.updater.report()
     }
 
-    /// The firmware block of the status: one slot, no update client.
+    /// The firmware block of the status.
     #[must_use]
     pub fn firmware_info(&self) -> FirmwareInfo {
+        use rhizo_mqtt_contract::payload::FirmwareSlot as Slot;
         FirmwareInfo {
-            update: rhizo_mqtt_contract::payload::UpdateSupport::None,
-            active_slot: Some(SLOT_NAME.into()),
-            slots: Vec::new(),
+            update: rhizo_mqtt_contract::payload::UpdateSupport::TwoSlot,
+            active_slot: Some(self.slot.running_slot()),
+            slots: vec![
+                Slot {
+                    slot: "active".into(),
+                    size_bytes: crate::ota::ACTIVE_SIZE,
+                    has_image: true,
+                },
+                Slot {
+                    slot: "dfu".into(),
+                    size_bytes: crate::ota::ACTIVE_SIZE,
+                    has_image: self.slot.dfu_has_image(),
+                },
+            ],
             release: Some(FIRMWARE_RELEASE),
             security_epoch: Some(self.updater.security_epoch()),
             git_commit: GIT_COMMIT.map(Into::into),
             built_at: BUILT_AT.map(Into::into),
-            update_client: None,
-            pending_verify: false,
+            update_client: Some(if self.updater.client_ready() {
+                UpdateClient::SignedV1
+            } else {
+                UpdateClient::NoTrustStore
+            }),
+            pending_verify: self.slot.pending_verify(),
         }
+    }
+
+    /// What this Node is, for the install rules.
+    #[must_use]
+    pub fn running<'a>(&self, chip_revision: &'a str) -> rhizo_firmware::Running<'a> {
+        rhizo_firmware::Running {
+            board: "pico2w",
+            board_revision: None,
+            chip: "rp2350",
+            chip_revision: Some(chip_revision),
+            layout: rhizo_firmware::LAYOUT_TWO_SLOT,
+            slot_size: self.slot.inactive_size(),
+            release: FIRMWARE_RELEASE,
+            security_epoch: self.updater.security_epoch(),
+            state_schema: rhizo_firmware::update::STATE_SCHEMA,
+            hub_protocol: rhizo_mqtt_contract::PROTOCOL_VERSION,
+        }
+    }
+
+    /// The downloaded signed manifest: hash, signatures, board, release and
+    /// epoch. On success DFU is open for the image.
+    ///
+    /// # Errors
+    /// The refusal code; the report says it.
+    pub fn manifest(
+        &mut self,
+        bytes: &[u8],
+        running: &rhizo_firmware::Running<'_>,
+    ) -> Result<u32, &'static str> {
+        self.updater
+            .manifest(bytes, running, &mut self.records, &mut self.slot)
+    }
+
+    /// One part of the image. `Ok(true)`: progress worth a status.
+    ///
+    /// # Errors
+    /// The failure code.
+    pub fn chunk(&mut self, bytes: &[u8]) -> Result<bool, &'static str> {
+        self.updater.chunk(bytes, &mut self.records, &mut self.slot)
+    }
+
+    /// The whole image arrived: its size and SHA-256, then the swap magic.
+    ///
+    /// # Errors
+    /// The failure code; nothing is selected then.
+    pub fn image_done(&mut self) -> Result<(), &'static str> {
+        self.updater
+            .image_done(image(), &mut self.records, &mut self.slot)
+    }
+
+    /// A download that broke off.
+    pub fn fail(&mut self, code: &'static str) {
+        self.updater.fail(code, &mut self.records, &mut self.slot);
+    }
+
+    /// The self-test of a new image and the download limit.
+    pub fn update_tick(
+        &mut self,
+        now: Option<UtcMillis>,
+        mqtt_connected: bool,
+        hub_time: bool,
+    ) -> Tick {
+        let health = Health {
+            state_ok: self.state_ok,
+            mqtt_connected,
+            hub_time,
+        };
+        let tick = self.updater.tick(
+            now,
+            monotonic_ms(),
+            health,
+            &mut self.records,
+            &mut self.slot,
+        );
+        match tick {
+            Tick::Changed => log::info!("update state changed (confirmed or failed)"),
+            Tick::Restart => log::error!("self-test failed; returning to the previous image"),
+            Tick::Nothing => {}
+        }
+        tick
     }
 
     /// The diagnostics answer.
@@ -190,6 +256,7 @@ impl Manage {
         rssi_dbm: Option<i16>,
         boot_generation: u64,
         free_heap: usize,
+        ip_address: Option<core::net::Ipv4Addr>,
     ) -> NodeDiagnostics {
         let mono = monotonic_ms();
         let (logs, logs_dropped) = crate::diag::RING
@@ -205,7 +272,7 @@ impl Manage {
             release: FIRMWARE_RELEASE,
             git_commit: GIT_COMMIT.map(Into::into),
             built_at: BUILT_AT.map(Into::into),
-            active_slot: Some(SLOT_NAME.into()),
+            active_slot: Some(self.slot.running_slot()),
             uptime_ms: mono,
             reset_reason: Some(crate::diag::reset_reason().into()),
             last_panic: crate::diag::last_panic(),
@@ -217,6 +284,7 @@ impl Manage {
             .ok(),
             rssi_dbm,
             mqtt_connects: Some(self.mqtt_connects),
+            ip_address: ip_address.map(|a| alloc::format!("{a}")),
             clock_synced,
             log_level: self.level.level(mono),
             components: Vec::new(),

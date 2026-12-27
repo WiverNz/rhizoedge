@@ -108,21 +108,20 @@ Activation at the next bench maintenance, not for this alone:
 
 1. Check the hardware status script and that no dose is running; the pump is
    off.
-2. If Home Assistant will be used, add `HOMEASSISTANT_MQTT_PASSWORD` to `.env`
-   and run `scripts/gen-mosquitto-passwd.sh`.
-3. Reload instead of restarting, so the Node keeps its connection:
-   `docker kill -s HUP rhizo-edge-mosquitto-1`. **On this bench a reload
-   ended the broker once (2026-12-27):** after a new `passwd` was written it
-   logged `Unable to open pwfile "/mosquitto/config/passwd"` and exited with
-   code 13, and Docker did not start it again. Check `docker ps` right after
-   the reload; if it exited, `docker start rhizo-edge-mosquitto-1`.
+2. If Home Assistant will be used, add `HOMEASSISTANT_MQTT_PASSWORD` to `.env`.
+3. In WSL: `python3 scripts/broker-accounts.py apply --reload` (with the
+   owner's approval). It tests the new passwd on a throwaway broker, backs up
+   and writes the file in place, reloads with HUP inside the container, checks
+   every login and rolls back on any failure. Never `docker kill -s HUP`: it
+   turns `restart: unless-stopped` off (see
+   [local bench](local-bench.md#broker-accounts)).
 4. Confirm: the Hub stays `mqtt: subscribed` in `/health/ready`, the real Node
    keeps publishing telemetry, and the broker log shows the reload without
    errors. A copy of the throwaway check:
    `MOSQUITTO_PASSWD_FILE=<passwd with homeassistant> HOMEASSISTANT_MQTT_PASSWORD=... ./scripts/test-broker.sh ./scripts/verify-mosquitto-acls.sh`
    never touches the bench broker.
-5. If anything is wrong, restore the previous `aclfile` from Git and send HUP
-   again.
+5. If anything is wrong, restore the previous `aclfile` from Git and reload
+   again with `docker exec rhizo-edge-mosquitto-1 kill -HUP 1`.
 
 ## Home Assistant (read only)
 

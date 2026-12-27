@@ -1,12 +1,13 @@
 /* Raspberry Pi Pico 2 W: 4 MiB QSPI flash, 520 KiB SRAM.
  *
- * The last 64 KiB of flash are reserved for persistent state (two 32 KiB
- * slots, rhizo_node_app::flash_store), and the 8 KiB below them for the
- * update record (two 4 KiB slots, manage.rs). Both are outside the program
- * image, so flashing a new image erases neither the node's provisioning nor
- * its ledger. */
+ * This image runs in ACTIVE of the rp2350-boot bootloader (M13-028; the
+ * whole layout is in rp2350-boot/memory.x and src/ota.rs). The last 64 KiB of
+ * flash hold the persistent state (two 32 KiB slots,
+ * rhizo_node_app::flash_store) and the 8 KiB below them the update record
+ * (manage.rs). Both are outside every image slot, so neither a new image nor
+ * a swap erases the node's provisioning or ledger. */
 MEMORY {
-    FLASH : ORIGIN = 0x10000000, LENGTH = 4096K - 64K - 8K
+    FLASH : ORIGIN = 0x10012000, LENGTH = 1536K
     RAM   : ORIGIN = 0x20000000, LENGTH = 512K
     SRAM4 : ORIGIN = 0x20080000, LENGTH = 4K
     SRAM5 : ORIGIN = 0x20081000, LENGTH = 4K

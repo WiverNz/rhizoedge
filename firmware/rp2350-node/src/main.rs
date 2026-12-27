@@ -22,10 +22,13 @@ mod board;
 mod camera;
 mod console;
 mod diag;
+mod download;
 mod hw;
 mod manage;
 mod node;
+mod ota;
 mod resources;
+mod sleep;
 
 use alloc::boxed::Box;
 use core::mem::MaybeUninit;
@@ -82,12 +85,29 @@ async fn net_task(mut runner: embassy_net::Runner<'static, cyw43::NetDriver<'sta
     runner.run().await
 }
 
+/// Set once the radio is up: the end of the boot that has a deadline.
+static BOOTED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+/// A boot that has not brought the radio up by then is hung in an `await`,
+/// which a running executor would otherwise keep feeding.
+const BOOT_DEADLINE_MS: u64 = 45_000;
+
 /// Feeds the watchdog while the executor is running. A synchronous stall (a
-/// dose, a flash write) stops this task, and the watchdog then resets.
+/// dose, a flash write) stops this task, and the watchdog then resets; so does
+/// a boot that misses its deadline.
 #[embassy_executor::task]
 async fn watchdog_task() -> ! {
     loop {
-        hw::HwWatchdog.feed();
+        if BOOTED.load(core::sync::atomic::Ordering::Relaxed)
+            || hw::monotonic_ms() < BOOT_DEADLINE_MS
+        {
+            hw::HwWatchdog.feed();
+        } else {
+            log::error!("boot missed its deadline; the watchdog resets");
+            diag::note(diag::Restart::Software, "boot deadline missed");
+            loop {
+                Timer::after_secs(1).await;
+            }
+        }
         Timer::after_secs(1).await;
     }
 }
@@ -111,6 +131,8 @@ async fn main(spawner: Spawner) {
             HEAP.init(MEMORY.as_ptr() as usize, HEAP_BYTES);
         }
     }
+    // Before anything enables an interrupt: the RP2350 sleep fix (sleep.rs).
+    sleep::rp2350_sleep_fix();
     let p = embassy_rp::init(embassy_rp::config::Config::default());
     // Why this start happened, read before anything can leave a new note.
     diag::init();
@@ -184,21 +206,48 @@ async fn main(spawner: Spawner) {
         hw::StateFlash::new(flash.clone(), hw::STATE_BASE),
         hw::SLOT_SIZE,
     );
-    let manage = manage::Manage::boot(manage::Records(
-        rhizo_node_app::flash_store::SlotStore::new(
-            hw::RegionFlash::new(flash, hw::RECORD_BASE),
-            hw::RECORD_SLOT_SIZE,
-        ),
+    let records = manage::Records(rhizo_node_app::flash_store::SlotStore::new(
+        hw::RegionFlash::new(flash.clone(), hw::RECORD_BASE),
+        hw::RECORD_SLOT_SIZE,
     ));
+    let slots = ota::TwoSlot::new(flash);
     let mut rng = hw::HwRng(embassy_rp::trng::Trng::new(
         p.TRNG,
         Irqs,
         embassy_rp::trng::Config::default(),
     ));
+    let blank = nvs.is_blank();
     let (mut state, fresh) = rhizo_node_app::persist::PersistedState::load_or_fresh(&nvs);
     if fresh {
         log::warn!("state empty or unreadable; starting fresh and reporting nvs_reset");
     }
+    // An image that cannot read the stored state fails its self-test, and the
+    // bootloader returns to the previous one (ADR-026 §7).
+    let manage = manage::Manage::boot(records, slots, !fresh || blank);
+    // Why this start happened, and what a sleep left in the AON domain.
+    sleep::aon_start();
+    spawner.spawn(sleep::calibrate_task().unwrap_or_else(|_| unreachable!()));
+    let retained = sleep::take_retained(state.boot_generation);
+    let wake_reason = sleep::wake_reason(&retained);
+    let aon_now = sleep::aon_ms();
+    let timer_wake = wake_reason == rhizo_mqtt_contract::payload::WakeReason::Timer;
+    let slept_ms = timer_wake.then(|| aon_now.saturating_sub(retained.sleep.slept_at_ms));
+    let credited = rhizo_node_app::budget::restore_sleep_accounting(
+        &mut state,
+        wake_reason,
+        timer_wake.then_some(&retained.sleep),
+        aon_now,
+    );
+    log::info!(
+        "wake_reason {wake_reason:?}, slept_ms {slept_ms:?}, credited {} ms, lposc {} Hz, aon {} ms",
+        credited.0,
+        sleep::lposc_hz(),
+        aon_now
+    );
+    let [seq, timer, power_state, vreg] = sleep::registers();
+    log::info!(
+        "POWMAN SEQ_CFG {seq:#010x} TIMER {timer:#010x} STATE {power_state:#010x} VREG_CTRL {vreg:#010x}"
+    );
     let identity = rhizo_node_app::identity::begin_boot(&mut state, None, &mut rng);
     if let Some(result) = rhizo_node_app::recovery::report_interrupted(&mut state, &mut nvs) {
         log::warn!(
@@ -237,6 +286,8 @@ async fn main(spawner: Spawner) {
         .set_power_management(cyw43::PowerManagementMode::PowerSave)
         .await;
     let mac = control.address().await;
+    BOOTED.store(true, core::sync::atomic::Ordering::Relaxed);
+    log::info!("radio up after {} ms", hw::monotonic_ms());
     let Some(node_id) = rhizo_node_app::identity::resolve(&state, mac) else {
         log::error!("no usable Node identity; provision one over USB serial");
         halt().await
@@ -246,8 +297,14 @@ async fn main(spawner: Spawner) {
         identity.boot_generation
     );
 
-    // 4. Provisioning.
-    provision(&mut state, &mut nvs).await;
+    // 4. Provisioning. A timer wake skips the window: nobody is typing, and
+    // five seconds would double the time awake. Any reset or power-on opens
+    // it, so a sleeping Node is one replug away from its console.
+    let provisioned =
+        state.provisioning.wifi_ssid.is_some() && state.provisioning.mqtt_host.is_some();
+    if !timer_wake || !provisioned {
+        provision(&mut state, &mut nvs).await;
+    }
 
     // 5. Optional peripherals and sensors.
     let soil_config = state.provisioning.soil.clone();
@@ -366,6 +423,7 @@ async fn main(spawner: Spawner) {
         }
     }
 
+    let power_mode = rhizo_node_app::config::power_mode(&state);
     let mut node = node::Node {
         config_rejected: None,
         state,
@@ -388,7 +446,16 @@ async fn main(spawner: Spawner) {
         rssi_dbm: None,
         free_heap: || HEAP.free(),
         manage,
+        cycle: rhizo_node_app::power::WakeCycle::new(power_mode, wake_reason, 0),
+        wake: rhizo_node_app::wake::WakeWork::new(retained.log.resume(wake_reason), slept_ms),
+        ipv4: None,
+        net: None,
     };
+    log::info!(
+        "power mode {:?}, {:?}",
+        node.cycle.mode(),
+        node.wake.report()
+    );
 
     let mut attempt = 0u32;
     let mut next_sample_ms = 0u64;
@@ -402,17 +469,29 @@ async fn main(spawner: Spawner) {
         // again then fails inside the driver with IOCTL error -5, which
         // `cyw43` 0.7 turns into a panic (seen on the board): join only when
         // the link is down.
+        node::keep_awake(&mut node, hw::monotonic_ms());
         let joined = stack.is_link_up() || control.join(&ssid, options).await.is_ok();
+        let mut slept = false;
         if joined {
             if with_timeout(Duration::from_secs(20), stack.wait_config_up())
                 .await
                 .is_ok()
             {
+                node.wake.wifi_up(hw::monotonic_ms());
                 node.rssi_dbm = i16::try_from(control.get_rssi().await).ok();
-                log::info!("wifi up, rssi {:?} dBm", node.rssi_dbm);
+                node.ipv4 = stack.config_v4().map(|c| c.address.address());
+                log::info!(
+                    "wifi up, rssi {:?} dBm, address {:?}",
+                    node.rssi_dbm,
+                    node.ipv4
+                );
                 match node::session(&mut node, stack, &host, user.as_deref(), pass.as_deref()).await
                 {
-                    Ok(()) => attempt = 0,
+                    Ok(node::SessionEnd::Sleep) => {
+                        attempt = 0;
+                        node::sleep(&mut node).await;
+                        slept = true;
+                    }
                     Err(error) => log::warn!("session ended: {error:?}"),
                 }
             } else {
@@ -421,9 +500,27 @@ async fn main(spawner: Spawner) {
         } else {
             log::warn!("wifi join failed");
         }
-        // Back off, sampling into the ring meanwhile; the pump stays off.
+        // A battery Node that could not reach its Hub in its time sleeps
+        // unannounced and tries again at the next wake (ADR-018), never
+        // during an update.
+        let budget = rhizo_node_app::config::awake_budget_seconds(&node.state);
+        if !slept
+            && !node.manage.blocks_sleep()
+            && node
+                .cycle
+                .request_unannounced_sleep(hw::monotonic_ms(), budget)
+                .is_ok()
+        {
+            log::warn!("no Hub in this wake's time; sleeping unannounced");
+            node::sleep(&mut node).await;
+        }
+        // Back off, sampling into the ring meanwhile; the pump stays off. A
+        // battery wake never backs off past the time it has left.
         attempt = attempt.saturating_add(1);
-        let backoff_ms = (1_000u64 << attempt.min(6)).min(60_000);
+        let mut backoff_ms = (1_000u64 << attempt.min(6)).min(60_000);
+        if let Some(left) = node.cycle.reach_hub_left_ms(hw::monotonic_ms(), budget) {
+            backoff_ms = backoff_ms.min(left.max(250));
+        }
         let until = hw::monotonic_ms().saturating_add(backoff_ms);
         while hw::monotonic_ms() < until {
             node::sample_offline(&mut node, &mut next_sample_ms);

@@ -440,6 +440,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "embassy-boot"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73bfc955c9238df2ce9fecc6f18a64b13ecaa41a3cd42d940a09f304765d10db"
+dependencies = [
+ "digest 0.10.7",
+ "document-features",
+ "embassy-embedded-hal",
+ "embassy-sync 0.8.0",
+ "embedded-storage",
+ "embedded-storage-async",
+ "signature 2.2.0",
+]
+
+[[package]]
 name = "embassy-embedded-hal"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1570,6 +1585,7 @@ dependencies = [
  "cyw43",
  "cyw43-firmware",
  "cyw43-pio",
+ "embassy-boot",
  "embassy-executor",
  "embassy-futures",
  "embassy-net",
@@ -1579,6 +1595,7 @@ dependencies = [
  "embassy-usb",
  "embedded-alloc",
  "embedded-hal-nb",
+ "embedded-storage",
  "log",
  "rhizo-firmware",
  "rhizo-mqtt-contract",
@@ -1755,6 +1772,12 @@ dependencies = [
 
 [[package]]
 name = "signature"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
+
+[[package]]
+name = "signature"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5"
@@ -1782,7 +1805,7 @@ dependencies = [
  "rand_core 0.10.1",
  "sha2 0.11.3",
  "shake",
- "signature",
+ "signature 3.0.0",
  "typenum",
  "zerocopy",
 ]

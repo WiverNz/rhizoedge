@@ -2079,6 +2079,7 @@
   "diag_heap": "Heap libre / mínimo",
   "diag_rssi": "Señal wifi",
   "diag_mqtt": "Conexiones al broker",
+  "diag_ip": "Dirección IP",
   "diag_clock": "Reloj del Hub",
   "diag_level": "Nivel de registro",
   "diag_minutes": "Minutos",

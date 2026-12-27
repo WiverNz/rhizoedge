@@ -68,7 +68,13 @@ BOARDS = {
     'olimex-esp32c6-devkit-lipo': {'chip': 'esp32c6', 'target': 'riscv32imac-esp-espidf', 'mcu': 'esp32c6',
                                    'features': ['--no-default-features', '--features',
                                                 'board-olimex-esp32c6-devkit-lipo']},
+    # Raspberry Pi Pico 2 W (M13-028): the image is the flat binary of the
+    # rp2350-boot ACTIVE slot, linked at 0x10012000 (rp2350-node/memory.x).
+    'pico2w': {'chip': 'rp2350', 'target': 'thumbv8m.main-none-eabihf', 'family': 'rp2350',
+               'features': ['--features', 'board-pico2w']},
 }
+RP2350_ACTIVE = 0x1001_2000
+RP2350_ACTIVE_SIZE = 1536 * 1024
 # What a binary is made of: the same list as rhizo-build-info's CODE_PATHS.
 CODE_PATHS = ['Cargo.toml', 'Cargo.lock', 'crates', 'firmware', 'ui', 'migrations', 'tools']
 LAYOUT_TWO_SLOT = 2
@@ -211,9 +217,37 @@ def sign(tool, text):
     return signatures
 
 
+def rp2350_image(elf):
+    """The ACTIVE slot's bytes: every loaded segment from 0x10012000 on, gaps 0xff."""
+    import struct
+    data = elf.read_bytes()
+    if data[:4] != b'\x7fELF' or data[4] != 1:
+        fail(f'{elf}: not a 32-bit ELF')
+    phoff, = struct.unpack_from('<I', data, 28)
+    phsize, phnum = struct.unpack_from('<HH', data, 42)
+    parts = []
+    for i in range(phnum):
+        kind, offset, _vaddr, paddr, filesz, _memsz, _flags, _align = struct.unpack_from('<8I', data, phoff + i * phsize)
+        if kind == 1 and filesz and 0x1000_0000 <= paddr < 0x1100_0000:
+            if paddr < RP2350_ACTIVE:
+                fail(f'{elf}: a segment at {paddr:#x} lies below ACTIVE; build the two-slot image')
+            parts.append((paddr, data[offset:offset + filesz]))
+    if not parts:
+        fail(f'{elf}: no flash segment')
+    end = max(a + len(b) for a, b in parts)
+    image = bytearray(b'\xff' * (end - RP2350_ACTIVE))
+    for a, b in parts:
+        image[a - RP2350_ACTIVE:a - RP2350_ACTIVE + len(b)] = b
+    if len(image) > RP2350_ACTIVE_SIZE:
+        fail(f'{elf}: {len(image)} bytes do not fit ACTIVE ({RP2350_ACTIVE_SIZE})')
+    return bytes(image)
+
+
 def build(args):
     board = BOARDS.get(args.board) or fail(f'unknown board {args.board}; known: {", ".join(BOARDS)}')
     tool = openssl()
+    if board.get('family') == 'rp2350':
+        return build_rp2350(args, board, tool)
     flash = esp_flash()
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     release = int((now - EPOCH).total_seconds() // 60)
@@ -244,6 +278,11 @@ def build(args):
     if subprocess.run([sys.executable, str(ROOT / 'scripts' / 'firmware-size.py'), str(elf)]).returncode:
         sys.exit(1)
     image = app_image(elf, board['chip'])
+    return sign_and_package(args, board, tool, now, release, version, commit, image)
+
+
+def sign_and_package(args, board, tool, now, release, version, commit, image):
+    """The signed manifest over the image, and the package file."""
     manifest = {
         'schema': 1, 'product': 'rhizo-node', 'version': f'rhizo-node-{version}', 'release': release,
         'security_epoch': args.security_epoch, 'board': args.board, 'chip': board['chip'],
@@ -265,6 +304,34 @@ def build(args):
     print(f'{package.relative_to(ROOT)}: {len(image)} bytes, sha256 {manifest["sha256"]}, '
           f'commit {commit or "unknown"}')
     return package
+
+
+def build_rp2350(args, board, tool):
+    """The Pico 2 W image: the host toolchain pin, no ESP-IDF."""
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    release = int((now - EPOCH).total_seconds() // 60)
+    built = [int(f.stem.rsplit('-r', 1)[1]) for f in OUT.glob(f'{args.board}-r*.rhzfw')
+             if f.stem.rsplit('-r', 1)[1].isdigit()]
+    release = max([release, *(r + 1 for r in built)])
+    version = build_version()
+    env = dict(os.environ)
+    env['RHIZO_FIRMWARE_RELEASE'] = str(release)
+    env['RHIZO_BUILD_VERSION'] = version
+    commit = git_commit()
+    if commit:
+        env['RHIZO_FIRMWARE_COMMIT'] = commit
+    env['RHIZO_FIRMWARE_BUILT_AT'] = now.isoformat().replace('+00:00', 'Z')
+    crate = ROOT / 'firmware' / 'rp2350-node'
+    features = list(board['features'])
+    if args.features:
+        features += ['--features', ','.join(args.features)]
+    print(f'building {args.board} release {release} ({version})')
+    result = subprocess.run(['cargo', 'build', '--locked', '--release', *features, *args.cargo], cwd=crate, env=env)
+    if result.returncode:
+        sys.exit(result.returncode)
+    elf = crate / 'target' / board['target'] / 'release' / 'rp2350-node'
+    image = rp2350_image(elf)
+    return sign_and_package(args, board, tool, now, release, version, commit, image)
 
 
 def api(hub, method, path, body=None, quiet=False):

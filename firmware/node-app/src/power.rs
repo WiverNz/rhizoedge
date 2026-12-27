@@ -65,6 +65,36 @@ impl RtcSleepState {
         self.checksum == self.compute_checksum()
     }
 
+    /// Five 32-bit words, for a board that retains registers instead of RTC
+    /// RAM (the RP2350's POWMAN scratch). The boot generation keeps its low
+    /// word and the cooldown is saturated to a word; [`Self::from_words`]
+    /// takes the high word from the stored state, and the checksum still
+    /// covers the whole value, so anything that does not round-trip reads as
+    /// invalid rather than as a different sleep.
+    #[must_use]
+    pub fn to_words(&self) -> [u32; 5] {
+        let cooldown = u32::try_from(self.cooldown_remaining_ms).unwrap_or(u32::MAX);
+        [
+            self.slept_at_ms as u32,
+            (self.slept_at_ms >> 32) as u32,
+            self.boot_generation as u32,
+            cooldown,
+            self.checksum,
+        ]
+    }
+
+    /// The state from [`Self::to_words`]; `stored_boot_generation` supplies the
+    /// high word of the boot generation.
+    #[must_use]
+    pub fn from_words(words: [u32; 5], stored_boot_generation: u64) -> Self {
+        Self {
+            slept_at_ms: u64::from(words[0]) | (u64::from(words[1]) << 32),
+            boot_generation: (stored_boot_generation & !0xffff_ffff) | u64::from(words[2]),
+            cooldown_remaining_ms: u64::from(words[3]),
+            checksum: words[4],
+        }
+    }
+
     fn compute_checksum(&self) -> u32 {
         let mut bytes = [0u8; 24];
         bytes[0..8].copy_from_slice(&self.slept_at_ms.to_le_bytes());
@@ -559,5 +589,21 @@ mod tests {
         ] {
             assert!(!corrupt.checksum_valid(), "{corrupt:?}");
         }
+    }
+
+    #[test]
+    fn the_sleep_state_round_trips_through_five_words() {
+        let state = RtcSleepState::seal(0x1_2345_6789, 0x7_0000_0011, 4_000);
+        let back = RtcSleepState::from_words(state.to_words(), 0x7_0000_0010);
+        assert_eq!(back, state);
+        assert!(back.checksum_valid());
+        // Another stored generation, a corrupted word, or a cooldown that did
+        // not fit a word all read as invalid.
+        assert!(!RtcSleepState::from_words(state.to_words(), 0x8_0000_0011).checksum_valid());
+        let mut words = state.to_words();
+        words[0] ^= 1;
+        assert!(!RtcSleepState::from_words(words, 0x7_0000_0011).checksum_valid());
+        let long = RtcSleepState::seal(1, 2, u64::from(u32::MAX) + 5);
+        assert!(!RtcSleepState::from_words(long.to_words(), 2).checksum_valid());
     }
 }
