@@ -835,11 +835,8 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
     };
     let below = move |target: Route, name: &'static str| {
         let href = target.href();
-        let current = move || {
-            menu.with(|m| m.1.as_ref() == Some(&target))
-                .then_some("page")
-        };
-        view! { <a href=href aria-current=current>{t(name)}</a> }
+        let current = Signal::derive(move || menu.with(|m| m.1.as_ref() == Some(&target)));
+        view! { <crate::subnav::SubLink href current name/> }
     };
     view! {
         <header class="top">
@@ -864,7 +861,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
             <crate::manage::StopPumps/>
         </header>
         <Show when=move || menu.with(|m| m.1.is_some())>
-            <nav class="tabs sub" aria-label=t("h_devices")>
+            <crate::subnav::SubNav label="h_devices">
                 {below(Route::Hub, "h_hub")}
                 {below(Route::Nodes, "h_nodes")}
                 {below(Route::Diagrams, "d_diagram")}
@@ -874,7 +871,7 @@ fn Header(ctx: Ctx, route: RwSignal<Route>) -> impl IntoView {
                 {below(Route::Energy, "en_title")}
                 {below(Route::Catalog, "c_title")}
                 {below(Route::Firmware, "firmware")}
-            </nav>
+            </crate::subnav::SubNav>
         </Show>
     }
 }

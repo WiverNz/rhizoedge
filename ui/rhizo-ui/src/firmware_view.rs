@@ -369,32 +369,103 @@ pub fn NodeUpdate(id: String, ctx: Ctx) -> impl IntoView {
     }
 }
 
+use crate::led_table::{LED_ROWS, LedKind, period};
+
+/// One flash: a dot when short, a bar when long; the gap after it grows with
+/// the dark time, so fast and slow sequences look different too.
+fn led_flash(on_ms: u16, off_ms: u16, color: &str) -> impl IntoView {
+    let width = if on_ms >= 1000 {
+        26
+    } else if on_ms >= 400 {
+        15
+    } else {
+        9
+    };
+    let gap = if off_ms <= 100 {
+        2
+    } else if off_ms <= 300 {
+        5
+    } else {
+        9
+    };
+    // A lit LED glows; white needs a grey edge to show on a white page.
+    let style = format!(
+        "display:inline-block;width:{width}px;height:9px;border-radius:5px;background:{color};\
+         box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 4px rgba(0,0,0,.25);margin-right:{gap}px;\
+         vertical-align:middle"
+    );
+    view! { <span style=style></span> }
+}
+
+/// The period of a repeating sequence, as the table prints it.
+fn led_period(steps: &[u16]) -> String {
+    crate::i18n::message("led_every", &[&period(steps)])
+}
+
+/// The picture of one row, in `color` (`currentColor` for a one-colour LED).
+fn led_picture(kind: LedKind, color: &str) -> impl IntoView {
+    let glow = format!(
+        "display:inline-block;width:44px;height:9px;border-radius:5px;background:{color};\
+         box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 6px {color};vertical-align:middle"
+    );
+    // Dark is no light at all: a dash, not a circle like a white flash.
+    let hollow = "display:inline-block;width:14px;height:0;border-top:2px dashed currentColor;\
+                  opacity:.45;vertical-align:middle";
+    let (flashes, note) = match kind {
+        LedKind::Flashes { steps, repeat } => {
+            // A one-flash sequence that repeats within a second reads as
+            // continuous: three of it.
+            let pairs: Vec<(u16, u16)> = steps.chunks(2).map(|p| (p[0], p[1])).collect();
+            let times = if repeat && pairs.len() == 1 && pairs[0].0 + pairs[0].1 <= 1000 {
+                3
+            } else {
+                1
+            };
+            let shown = (0..times)
+                .flat_map(|_| pairs.iter().copied())
+                .map(|(on, off)| led_flash(on, off, color))
+                .collect_view();
+            let note = if repeat {
+                format!("\u{21bb} {}", led_period(steps))
+            } else {
+                t("led_once").to_owned()
+            };
+            (shown.into_any(), note)
+        }
+        LedKind::Steady => (view! { <span style=glow></span> }.into_any(), String::new()),
+        LedKind::Dark => (
+            view! { <span style=hollow></span> }.into_any(),
+            String::new(),
+        ),
+    };
+    view! {
+        <span class="led-seq" aria-hidden="true" style="white-space:nowrap">
+            {flashes}" "<small class="muted">{note}</small>
+        </span>
+    }
+}
+
 /// What the board's status LED shows (firmware/node-app/src/indicator.rs),
 /// in its priority order.
 fn led_legend() -> impl IntoView {
-    const ROWS: [(&str, &str); 12] = [
-        ("led_p_critical", "led_m_critical"),
-        ("led_p_identify", "led_m_identify"),
-        ("led_p_pump", "led_m_pump"),
-        ("led_p_cold_boot", "led_m_cold_boot"),
-        ("led_p_watchdog", "led_m_watchdog"),
-        ("led_p_ready", "led_m_ready"),
-        ("led_p_sleep", "led_m_sleep"),
-        ("led_p_wake", "led_m_wake"),
-        ("led_p_recoverable", "led_m_recoverable"),
-        ("led_p_connecting", "led_m_connecting"),
-        ("led_p_healthy", "led_m_healthy"),
-        ("led_p_dark", "led_m_dark"),
-    ];
-    let rows = ROWS
+    let rows = LED_ROWS
         .iter()
-        .map(|(p, m)| view! { <tr><td data-label=t("led_pattern")>{t(p)}</td><td data-label=t("led_meaning")>{t(m)}</td></tr> })
+        .map(|r| {
+            view! {
+                <tr>
+                    <td data-label=t("led_esp32")>{led_picture(r.kind, r.color)}</td>
+                    <td data-label=t("led_pico")>{led_picture(r.kind, "currentColor")}</td>
+                    <td data-label=t("led_pattern")>{t(r.pattern)}</td>
+                    <td data-label=t("led_meaning")>{t(r.meaning)}</td>
+                </tr>
+            }
+        })
         .collect_view();
     view! {
         <details class="led-legend"><summary>{t("led_title")}</summary>
             <p class="muted"><small>{t("led_intro")}</small></p>
             <table class="list">
-                <thead><tr><th>{t("led_pattern")}</th><th>{t("led_meaning")}</th></tr></thead>
+                <thead><tr><th>{t("led_esp32")}</th><th>{t("led_pico")}</th><th>{t("led_pattern")}</th><th>{t("led_meaning")}</th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
         </details>

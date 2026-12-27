@@ -118,12 +118,28 @@ pub fn Center(ctx: Ctx) -> impl IntoView {
     };
     let entries = Memo::new(move |_| alerts.data.get().unwrap_or_default());
     let messages = Memo::new(move |_| inbox.data.get().unwrap_or_default());
+    // The sections, under the main menu as the pages of Devices are.
+    let sections = [
+        "notice_alerts",
+        "notice_inbox",
+        "notice_journal",
+        "notice_rules",
+    ]
+    .into_iter()
+    .map(|k| {
+        let current = Signal::derive(move || tab.get() == k);
+        let select = Callback::new(move |()| {
+            filter.set(String::new());
+            tab.set(k);
+            status.set(String::new());
+        });
+        view! { <crate::subnav::SubTab current name=k select/> }
+    })
+    .collect_view();
     view! {
-    <section class="panel block">
-    <h2>{t("notice_center")}</h2>
-    <nav class="tabs">{["notice_alerts","notice_inbox","notice_journal","notice_rules"].into_iter().map(|k|view!{<button aria-pressed=move||(tab.get()==k).to_string() on:click=move |_|{filter.set(String::new());tab.set(k);status.set(String::new())}>{t(k)}</button>}).collect_view()}</nav>
-    <small role="status">{status}</small>
-    </section>
+    <crate::subnav::SubNav label="notice_center">{sections}</crate::subnav::SubNav>
+    // The page title is the main menu's (and the header's hidden h1).
+    <small role="status" class="sub-status">{status}</small>
     <Show when=move||tab.get()=="notice_alerts">
     <section class="panel block">{alerts.notice()}
     {move||{

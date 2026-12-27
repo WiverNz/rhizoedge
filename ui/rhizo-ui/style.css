@@ -356,6 +356,13 @@ a { color: var(--strong) }
 .tabs.sub { gap: 0 18px; padding: 0 2px; border-bottom: 1px solid var(--line) }
 .tabs.sub a { padding: 8px 2px 6px; border-bottom: 2px solid transparent; border-radius: 0 }
 .tabs.sub a[aria-current] { color: var(--ink); font-weight: 600; background: none; border-color: var(--strong) }
+/* The same items as buttons, for sections of one page (Notifications). */
+.tabs.sub button { margin: 0; padding: 8px 2px 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; box-shadow: none }
+.tabs.sub button:hover { background: var(--note-wash) }
+.tabs.sub button[aria-current] { font-weight: 600; border-color: var(--strong) }
+/* A section page's status line under its submenu: the gap a page title leaves. */
+.sub-status { display: block; min-height: 12px; margin: 4px 0 }
 .page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 16px 0 12px; font-size: 22px; overflow-wrap: anywhere }
 .page-title .details { margin-left: auto; font-size: 14px; font-weight: 400 }
 .details { font-size: 14px }
@@ -568,7 +575,7 @@ footer { margin-top: 18px }
   /* The name and the stop on one line, the pages below on a line that slides. */
   .top .tabs { order: 3; flex-basis: 100% }
   .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
-  .tabs a { flex: none }
+  .tabs a, .tabs button { flex: none }
   .top .tabs { justify-content: space-between; gap: 0 }
   .top .tabs a { padding: 7px 6px; font-size: 13px }
   .items { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px }
@@ -725,7 +732,6 @@ table.config td button { white-space: nowrap }
 .notice-entry, article.notice-row { border-bottom: 1px solid color-mix(in srgb,currentColor 15%,transparent); padding-block: .7rem; }
 .notice-entry summary { cursor: pointer; overflow-wrap: anywhere; }
 .notice-entry pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tabs button[aria-pressed=true] { box-shadow: inset 0 -3px currentColor; }
 
 /* Energy and autonomy (PRD 210). */
 .profiles { list-style: none; padding: 0; }

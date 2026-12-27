@@ -27,6 +27,7 @@
   "devices": [
     {
       "id": "pico",
+      "name": "D01-N02 P2 Thor",
       "type": "rp2350w",
       "x": 420,
       "y": 60,

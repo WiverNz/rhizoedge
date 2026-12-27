@@ -29,6 +29,7 @@
     },
     {
       "id": "esp",
+      "name": "D01-N01 C3 Odin",
       "type": "esp",
       "x": 101,
       "y": 316,
