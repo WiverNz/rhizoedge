@@ -151,7 +151,7 @@ an older record of the daily limit.
 | --- | --- | --- |
 | Hub-Cloud token | `local/secrets/cloud.env` | `python3 scripts/cloud_token.py --rotate`, then `$C up -d --force-recreate hub cloud-api` |
 | PostgreSQL password | `local/secrets/postgres.env` | Write a new value into both lines, run `ALTER USER rhizo PASSWORD '...'` through `docker exec -i ... psql -f -` (never on the command line), then `$C up -d --force-recreate postgres cloud-api` |
-| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB |
+| Broker passwords | `.env`, `deploy/mosquitto/passwd` | New values in `.env`, `gen-mosquitto-passwd.sh`, restart the broker; a Node needs `provision mqtt` over USB. A new Node: add its id to `NODE_IDS` and its `RHIZO_<ID>_PASSWORD`, same steps. A `SIGHUP` reload ended the broker once here (2026-12-27, `Unable to open pwfile`): check `docker ps` after it |
 | Wi-Fi and MQTT on the Node | its NVS | `provision` over USB |
 | Telegram bot token | `local/secrets/telegram` in the Hub data volume, mode 0600 | Enter a new token in Notifications, Delivery settings; it is write-only and waiting jobs are cancelled |
 | SMTP password | `local/secrets/smtp`, same | A new password in the e-mail section ([channels](notifications.md)) |

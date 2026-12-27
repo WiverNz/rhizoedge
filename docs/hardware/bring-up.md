@@ -54,7 +54,7 @@ confirms the display, and only then the step is marked.
 
 | Check | How | Expected | Where |
 | --- | --- | --- | --- |
-| Pin plan | Compare each pin of `crates/board-resources` with the header print; continuity, board unpowered, from header pin to the part's contact | Closed on every planned pair | [ESP32-C6](#esp32-c6-boards-esp32c6firebeetle-esp32c6xiao-esp32c6devkitlipo-ordered), [Pico 2 W](#raspberry-pi-pico-2-wh-rp2350w-ordered) |
+| Pin plan | Compare each pin of `crates/board-resources` with the header print; continuity, board unpowered, from header pin to the part's contact | Closed on every planned pair | [ESP32-C6](#esp32-c6-boards-esp32c6firebeetle-esp32c6xiao-esp32c6devkitlipo-ordered), [Pico 2 W](#raspberry-pi-pico-2-wh-rp2350w-one-running-since-2026-12-27) |
 | 3V3 rail, V DC, USB on | Probe 3V3 against GND | 3.2-3.4 V | board section |
 | Pump pin at reset | Scope, as for the DevKitM-1 | Stop pulses or low only | [DFR0523](#dfr0523-pump-dfr0523-owned) |
 
@@ -134,20 +134,32 @@ the board's TX (resolved: T to TX, R to RX).
 - Measure: same pulse captures as the C3 on the pump and light pins.
 - Uncertain: reset state of each chosen GPIO on the C6; confirm on the scope.
 
-### Raspberry Pi Pico 2 WH (`rp2350w`, ordered)
+### Raspberry Pi Pico 2 WH (`rp2350w`, one running since 2026-12-27)
 
 - Image: `firmware/rp2350-node`, `--features board-pico2w`
   ([firmware README](../../firmware/README.md#the-raspberry-pi-pico-2-w-image-rp2350-node)).
-  Built, never run on a board.
-- Flash: hold BOOTSEL, plug USB in, `picotool load -u -v -x -t elf <elf>`
-  (install `picotool` first), or `probe-rs` with a debug probe.
-- Console: the USB serial port; `provision wifi`, `provision mqtt`, `provision
-  node-id`, `provision commit`. Expect `boot: pump at the stop pulse first`,
-  `identity ...`, `wifi up`, `mqtt session up`, then nine `subscribed` lines.
-- Check: retained `node.status` online with `firmware_version` ending
-  `-rp2350`; the last will after pulling USB; provisioning survives a reflash.
+  Runs on one board, USB only, nothing on the headers: Node `node-86d3d4`,
+  "Pico 2 W - Node 02". Walkthrough: `docs/wiring/pico2w-first-start.json`
+  (<http://localhost:8765/diagrams/pico2w-first-start>).
+- Flash: a new board starts in BOOTSEL by itself (USB `2e8a:000f`, drive with
+  `INFO_UF2.TXT`). Later: `bootsel` on the console, or hold BOOTSEL while
+  plugging in. Then `picotool load -u -v -x -t elf <elf>` (picotool 2.3.1 from
+  `raspberrypi/pico-sdk-tools`).
+- Console: the USB serial port (`2e8a:0009`, COM8 on the development PC);
+  `provision node-id`, `provision wifi`, `provision mqtt`, `provision commit`,
+  plus `log`, `reboot`, `bootsel` and `watchdog-test`. The Node needs its own
+  broker account first (`NODE_IDS` and `RHIZO_<ID>_PASSWORD` in `.env`,
+  `gen-mosquitto-passwd.sh`, then start the broker again: see
+  [local bench](../operations/local-bench.md)).
+- Checked on the board: Hub registration as a separate Node, model and chip
+  revision (A2), configuration applied and kept across restarts and reflashes,
+  Hub restart, diagnostics and log level, broker session taken over and
+  recovered in 2 s, last will, the watchdog resets a stalled loop, reset
+  reasons. Not yet: power cut during a flash write, Wi-Fi outage, OTA
+  (M13-028), sleep.
 - Pins: pump GP15, lights GP16/GP17, contacts GP10/11/12, I2C GP4/GP5, UART0
-  GP0/GP1 (datasheet-derived; check against the board silkscreen).
+  GP0/GP1 (datasheet-derived; not yet checked against the board, nothing is
+  wired).
 - Power: USB. 3V3(OUT) under 300 mA.
 - Uncertain: whether the RP2350 pad isolation (ISO) keeps a pin's last level
   through a watchdog or brownout reset until firmware reconfigures it. The

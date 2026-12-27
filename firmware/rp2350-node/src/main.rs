@@ -21,7 +21,9 @@ extern crate alloc;
 mod board;
 mod camera;
 mod console;
+mod diag;
 mod hw;
+mod manage;
 mod node;
 mod resources;
 
@@ -44,7 +46,8 @@ use static_cell::StaticCell;
 
 #[global_allocator]
 static HEAP: LlffHeap = LlffHeap::empty();
-const HEAP_BYTES: usize = 160 * 1024;
+/// The heap, also reported as `heap_bytes`.
+pub const HEAP_BYTES: usize = 160 * 1024;
 
 /// The RP2350 boot ROM's image definition: a secure Arm executable.
 #[unsafe(link_section = ".start_block")]
@@ -58,10 +61,12 @@ bind_interrupts!(struct Irqs {
     DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<DMA_CH0>;
 });
 
-/// Drives the pump line low and resets. An allocation failure arrives here too.
+/// Drives the pump line low, leaves the message for the next start's
+/// diagnostics and resets. An allocation failure arrives here too.
 #[panic_handler]
-fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
+fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
     hw::pump_line_low(board::PUMP_GPIO);
+    diag::note(diag::Restart::Panic, diag::panic_line(info).as_str());
     cortex_m::peripheral::SCB::sys_reset()
 }
 
@@ -107,6 +112,8 @@ async fn main(spawner: Spawner) {
         }
     }
     let p = embassy_rp::init(embassy_rp::config::Config::default());
+    // Why this start happened, read before anything can leave a new note.
+    diag::init();
 
     // 1. The pump, at the stop pulse, before anything else.
     let mut board = board::take(board::Units {
@@ -130,7 +137,10 @@ async fn main(spawner: Spawner) {
     // The console, so everything after this is visible.
     console::init_log();
     let driver = embassy_rp::usb::Driver::new(p.USB, Irqs);
-    let mut usb_config = embassy_usb::Config::new(0x2e8a, 0x000f);
+    // 0x2e8a:0x0009 is the Pico SDK's USB serial id for RP2350 boards. Not
+    // 0x000f: that is the boot ROM's own BOOTSEL device, and Windows binds
+    // picotool's driver to it.
+    let mut usb_config = embassy_usb::Config::new(0x2e8a, 0x0009);
     usb_config.manufacturer = Some("Rhizo Edge");
     usb_config.product = Some("rhizo-node rp2350");
     usb_config.max_power = 100;
@@ -150,18 +160,36 @@ async fn main(spawner: Spawner) {
     spawner.spawn(console::usb_task(builder.build()).unwrap_or_else(|_| unreachable!()));
     spawner.spawn(console::serial_task(class).unwrap_or_else(|_| unreachable!()));
     log::info!(
-        "boot: pump at the stop pulse first (board profile {}), firmware {}",
+        "boot: pump at the stop pulse first (board profile {}), firmware {}, reset reason {}",
         board::PROFILE,
-        rhizo_node_app::FIRMWARE_VERSION
+        rhizo_node_app::FIRMWARE_VERSION,
+        diag::reset_reason()
     );
+    let (chip_reset, watchdog_reason) = diag::raw_latches();
+    log::info!(
+        "reset latches: CHIP_RESET {chip_reset:#010x}, WATCHDOG.REASON {watchdog_reason:#x}; chip {}",
+        diag::chip_revision()
+    );
+    if let Some(panic) = diag::last_panic() {
+        log::error!("the last start ended in a panic: {panic}");
+    }
 
     // 2. The watchdog.
     hw::start_watchdog(p.WATCHDOG);
     spawner.spawn(watchdog_task().unwrap_or_else(|_| unreachable!()));
 
     // 3. State and identity.
-    let mut nvs =
-        rhizo_node_app::flash_store::SlotStore::new(hw::StateFlash::new(p.FLASH), hw::SLOT_SIZE);
+    let flash = hw::open_flash(p.FLASH);
+    let mut nvs = rhizo_node_app::flash_store::SlotStore::new(
+        hw::StateFlash::new(flash.clone(), hw::STATE_BASE),
+        hw::SLOT_SIZE,
+    );
+    let manage = manage::Manage::boot(manage::Records(
+        rhizo_node_app::flash_store::SlotStore::new(
+            hw::RegionFlash::new(flash, hw::RECORD_BASE),
+            hw::RECORD_SLOT_SIZE,
+        ),
+    ));
     let mut rng = hw::HwRng(embassy_rp::trng::Trng::new(
         p.TRNG,
         Irqs,
@@ -359,6 +387,7 @@ async fn main(spawner: Spawner) {
         last_batch: None,
         rssi_dbm: None,
         free_heap: || HEAP.free(),
+        manage,
     };
 
     let mut attempt = 0u32;
@@ -369,7 +398,12 @@ async fn main(spawner: Spawner) {
         } else {
             JoinOptions::new(psk.as_bytes())
         };
-        if control.join(&ssid, options).await.is_ok() {
+        // A broker session can end while the radio stays associated. Joining
+        // again then fails inside the driver with IOCTL error -5, which
+        // `cyw43` 0.7 turns into a panic (seen on the board): join only when
+        // the link is down.
+        let joined = stack.is_link_up() || control.join(&ssid, options).await.is_ok();
+        if joined {
             if with_timeout(Duration::from_secs(20), stack.wait_config_up())
                 .await
                 .is_ok()
@@ -424,6 +458,7 @@ async fn provision(state: &mut rhizo_node_app::persist::PersistedState, nvs: &mu
         match console.handle_durable(&text, state, nvs) {
             Ok(ConsoleResponse::Committed) => {
                 log::info!("provisioning committed; rebooting");
+                diag::note(diag::Restart::Software, "provisioning committed");
                 Timer::after_millis(200).await;
                 cortex_m::peripheral::SCB::sys_reset();
             }

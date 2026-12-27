@@ -10,6 +10,30 @@ not run on a board: two Pico 2 WH boards are ordered (see the
 [ADR-007](007-esp32-rust-framework-and-toolchain.md) remains the only accepted
 firmware framework decision.
 
+### First run on a board (2026-12-27)
+
+One Pico 2 WH (RP2350 A2, QFN60) runs the image as Node `node-86d3d4`, USB
+only, nothing on the headers. Flashed with picotool 2.3.1 from BOOTSEL; Wi-Fi,
+DHCP, MQTT v1, the Hub clock, `node.status`, configuration and the Hub's
+hardware setup work, and provisioning and configuration survive reflashing.
+Found and fixed on the board:
+
+- The USB serial device used the boot ROM's own id `2e8a:000f`; now `2e8a:0009`.
+- Boot lines were lost before a terminal opened; output now waits for DTR,
+  and `log` replays the kept lines.
+- After a broker session ended, joining the associated radio again made
+  `cyw43` 0.7 panic (`IOCTL error -5`); the loop now joins only when the link
+  is down. A taken-over session recovers in about 2 s.
+- `CHIP_RESET.HAD_POR` stays set through later resets, and the boot ROM's
+  restart after loading an image latches the watchdog: the reset reason now
+  uses a RAM note and a watchdog scratch marker (firmware README).
+
+Added: `command.manage` restart, diagnostics and log level through the shared
+`Updater` with a one-slot image (update record in 8 KiB of flash below the
+state), and a `watchdog-test` console line, which reset the chip on the board.
+Still open before acceptance: the pin map against the board, the pre-power
+checks, a power cut during a flash write, and updates (M13-028).
+
 ### What the implementation chose (2026-12-22)
 
 - **Versions:** `embassy-rp` 0.10, `embassy-executor` 0.10, `embassy-net` 0.9,

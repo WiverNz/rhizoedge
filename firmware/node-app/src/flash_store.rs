@@ -16,10 +16,18 @@
 //!
 //! Only the slot logic is here, so it is host-tested; the board supplies the
 //! flash through [`RawFlash`].
+//!
+//! The record type is a parameter: the Node state by default, and any other
+//! small serde record a board keeps the same way (the RP2350 image keeps its
+//! update record in a second region, M13-028).
 #[allow(unused_imports)]
 use crate::prelude::*;
 
 use core::cell::RefCell;
+use core::marker::PhantomData;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::persist::{PersistedState, crc32};
 use crate::ports::{NvsError, NvsStore};
@@ -55,14 +63,15 @@ struct Header {
 }
 
 /// Two-slot record storage on a [`RawFlash`] region.
-pub struct SlotStore<F: RawFlash> {
+pub struct SlotStore<F: RawFlash, T = PersistedState> {
     flash: RefCell<F>,
     slot_size: u32,
     /// The current slot and its header.
     current: Option<(u32, Header)>,
+    record: PhantomData<fn() -> T>,
 }
 
-impl<F: RawFlash> SlotStore<F> {
+impl<F: RawFlash, T: Serialize + DeserializeOwned> SlotStore<F, T> {
     /// Opens the region: `slot_size` bytes per slot, a multiple of the erase
     /// size, so the region is `2 * slot_size` long.
     pub fn new(flash: F, slot_size: u32) -> Self {
@@ -70,6 +79,7 @@ impl<F: RawFlash> SlotStore<F> {
             flash: RefCell::new(flash),
             slot_size,
             current: None,
+            record: PhantomData,
         };
         store.current = store.newest_valid().map(|(slot, header, _)| (slot, header));
         store
@@ -110,8 +120,8 @@ impl<F: RawFlash> SlotStore<F> {
     }
 
     /// The valid slots, newest first by wrapping sequence comparison.
-    fn newest_valid(&self) -> Option<(u32, Header, PersistedState)> {
-        let mut found: Vec<(u32, Header, PersistedState)> = (0..2)
+    fn newest_valid(&self) -> Option<(u32, Header, T)> {
+        let mut found: Vec<(u32, Header, T)> = (0..2)
             .filter_map(|slot| {
                 let header = self.header(slot)?;
                 let payload = self.payload(slot, header)?;
@@ -127,16 +137,17 @@ impl<F: RawFlash> SlotStore<F> {
         }
         found.into_iter().next()
     }
-}
 
-impl<F: RawFlash> NvsStore for SlotStore<F> {
-    fn load(&self) -> Option<PersistedState> {
-        self.newest_valid().map(|(_, _, state)| state)
+    /// The newest valid record, or `None` when absent or unreadable.
+    #[must_use]
+    pub fn load_record(&self) -> Option<T> {
+        self.newest_valid().map(|(_, _, record)| record)
     }
 
     /// Erased flash reads as `0xff`. The header is written last, so a first
     /// write that was cut short still counts as blank. A read error does not.
-    fn is_blank(&self) -> bool {
+    #[must_use]
+    pub fn is_blank_region(&self) -> bool {
         (0..2).all(|slot| {
             let mut bytes = [0u8; HEADER as usize];
             self.flash
@@ -147,8 +158,13 @@ impl<F: RawFlash> NvsStore for SlotStore<F> {
         })
     }
 
-    fn store(&mut self, state: &PersistedState) -> Result<(), NvsError> {
-        let payload = serde_json::to_vec(state).map_err(|_| NvsError::WriteFailed)?;
+    /// Commits a record durably; an unchanged record is not written.
+    ///
+    /// # Errors
+    /// `OutOfSpace` when it does not fit a slot, `WriteFailed` on a flash
+    /// error or a read-back that does not match.
+    pub fn store_record(&mut self, record: &T) -> Result<(), NvsError> {
+        let payload = serde_json::to_vec(record).map_err(|_| NvsError::WriteFailed)?;
         let len = u32::try_from(payload.len()).map_err(|_| NvsError::OutOfSpace)?;
         if len > self.slot_size - HEADER {
             return Err(NvsError::OutOfSpace);
@@ -180,6 +196,20 @@ impl<F: RawFlash> NvsStore for SlotStore<F> {
         }
         self.current = Some((target, written));
         Ok(())
+    }
+}
+
+impl<F: RawFlash> NvsStore for SlotStore<F, PersistedState> {
+    fn load(&self) -> Option<PersistedState> {
+        self.load_record()
+    }
+
+    fn is_blank(&self) -> bool {
+        self.is_blank_region()
+    }
+
+    fn store(&mut self, state: &PersistedState) -> Result<(), NvsError> {
+        self.store_record(state)
     }
 }
 
@@ -348,5 +378,28 @@ mod tests {
             assert_eq!(store.store(&state(1)), Err(NvsError::OutOfSpace));
         }
         assert_eq!(nor.erases, 0);
+    }
+
+    /// Another record type uses the same slots: the RP2350 update record.
+    #[test]
+    fn a_record_of_another_type_survives_a_cut_and_a_reopen() {
+        #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+        struct Note {
+            n: u32,
+        }
+        let mut nor = Nor::new();
+        {
+            let mut store: SlotStore<&mut Nor, Note> = SlotStore::new(&mut nor, SLOT);
+            assert!(store.is_blank_region());
+            store.store_record(&Note { n: 1 }).unwrap();
+        }
+        nor.budget = Some(3);
+        {
+            let mut store: SlotStore<&mut Nor, Note> = SlotStore::new(&mut nor, SLOT);
+            assert!(store.store_record(&Note { n: 2 }).is_err());
+        }
+        nor.budget = None;
+        let store: SlotStore<&mut Nor, Note> = SlotStore::new(&mut nor, SLOT);
+        assert_eq!(store.load_record(), Some(Note { n: 1 }));
     }
 }

@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "kind": "walkthrough",
+  "title": {
+    "en": "Pico 2 W · first start: flash, provision over USB, register in the Hub",
+    "ru": "Pico 2 W · первый запуск: прошивка, provisioning по USB, регистрация в Хабе"
+  },
+  "verification": {
+    "en": "Done on 2026-12-27 with one Pico 2 WH (SC1634), USB only, nothing on the headers (owner). The pin plan of board-pico2w is not checked on the board.",
+    "ru": "Выполнено 2026-12-27 на одной Pico 2 WH (SC1634), только USB, на выводах ничего нет (со слов владельца). План выводов board-pico2w на плате не проверен."
+  },
+  "description": {
+    "en": "A second, separate Node (node-86d3d4, 'Pico 2 W - Node 02') next to ESP32-C3 board #1. Not part of the canonical bench state: the first bench is unchanged. Commands: firmware/README.md, Pico 2 W section.",
+    "ru": "Второй, отдельный Узел (node-86d3d4, 'Pico 2 W - Node 02') рядом с платой ESP32-C3 №1. Не входит в каноническое состояние стенда: первый стенд не меняется. Команды: firmware/README.md, раздел Pico 2 W."
+  },
+  "warnings": [
+    {
+      "en": "No pump, sensor, light or display on the headers during this procedure. Pump power on this board only after the ADR-022 pre-power checks.",
+      "ru": "Во время процедуры на выводах нет насоса, датчиков, света и дисплея. Питание насоса на этой плате только после проверок ADR-022 перед подачей питания."
+    },
+    {
+      "en": "Use only the RP2350 tools: picotool 2.x or the RPI-RP2 drive. Not espflash, not a Pico W (RP2040) image.",
+      "ru": "Только инструменты RP2350: picotool 2.x или диск RP2350. Не espflash и не образ для Pico W (RP2040)."
+    }
+  ],
+  "power": "on",
+  "devices": [
+    {
+      "id": "pico",
+      "type": "rp2350w",
+      "x": 420,
+      "y": 60,
+      "label": {
+        "en": "Pico 2 WH · node-86d3d4",
+        "ru": "Pico 2 WH · node-86d3d4"
+      },
+      "evidence": "observed"
+    },
+    {
+      "id": "usb-cable",
+      "type": "usb",
+      "x": 120,
+      "y": 200,
+      "label": {
+        "en": "USB A to Micro-B, PC USB port (cable not recorded)",
+        "ru": "USB A - Micro-B, порт USB ПК (кабель не записан)"
+      },
+      "usbPower": "on"
+    }
+  ],
+  "wires": [
+    {
+      "id": "pico-usb",
+      "from": "usb-cable:USB",
+      "to": "pico:USB",
+      "color": "#94a3b8",
+      "kind": "lead",
+      "label": {
+        "en": "PC USB to the Pico: power, BOOTSEL drive, console (COM port)",
+        "ru": "USB ПК к Pico: питание, диск BOOTSEL, консоль (COM-порт)"
+      },
+      "evidence": "observed"
+    }
+  ],
+  "steps": [
+    {
+      "title": {
+        "en": "Nothing on the headers",
+        "ru": "На выводах ничего нет"
+      },
+      "power": "off",
+      "instruction": {
+        "en": "Pico unplugged. No wire, module or breadboard contact on any header pin.",
+        "ru": "Pico отключена. Ни одного провода, модуля или контакта макетки на выводах."
+      },
+      "expected": {
+        "en": "Bare board.",
+        "ru": "Голая плата."
+      },
+      "stop": {
+        "en": "Anything connected: remove it first.",
+        "ru": "Что-то подключено: сначала снимите."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Plug USB in",
+        "ru": "Подключите USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "A new board starts in BOOTSEL by itself. A board with an image: hold BOOTSEL while plugging in, or send `bootsel` on its console.",
+        "ru": "Новая плата сама стартует в BOOTSEL. Плата с образом: держите BOOTSEL при подключении или отправьте `bootsel` в её консоль."
+      },
+      "expected": {
+        "en": "USB device 2e8a:000f 'RP2350 Boot' and a drive with INFO_UF2.TXT (Model: Raspberry Pi RP2350); `picotool info -a` shows RP2350 A2.",
+        "ru": "USB-устройство 2e8a:000f 'RP2350 Boot' и диск с INFO_UF2.TXT (Model: Raspberry Pi RP2350); `picotool info -a` показывает RP2350 A2."
+      },
+      "stop": {
+        "en": "RP2040 or no device: wrong board or a charge-only cable.",
+        "ru": "RP2040 или нет устройства: не та плата или кабель только для зарядки."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Flash the image",
+        "ru": "Прошейте образ"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "cargo build --release --features board-pico2w in firmware/rp2350-node, then picotool load -u -v -x -t elf <elf>.",
+        "ru": "cargo build --release --features board-pico2w в firmware/rp2350-node, затем picotool load -u -v -x -t elf <elf>."
+      },
+      "expected": {
+        "en": "Verify OK; the board restarts and shows USB serial 2e8a:0009 (a COM port).",
+        "ru": "Verify OK; плата перезапускается и появляется USB serial 2e8a:0009 (COM-порт)."
+      },
+      "stop": {
+        "en": "Verify fails: do not retry blindly; read the picotool error.",
+        "ru": "Ошибка Verify: не повторяйте вслепую, прочитайте ошибку picotool."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Provision over USB",
+        "ru": "Provisioning по USB"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "The Node's own broker account in .env (NODE_IDS and its RHIZO_<ID>_PASSWORD), broker passwd regenerated; then provision node-id, wifi, mqtt and commit on the console. Input is not echoed; nothing secret is printed.",
+        "ru": "Собственная учётная запись Узла в брокере в .env (NODE_IDS и RHIZO_<ID>_PASSWORD), passwd брокера пересоздан; затем provision node-id, wifi, mqtt и commit в консоли. Ввод не отображается, секреты не выводятся."
+      },
+      "expected": {
+        "en": "After the restart: wifi up, mqtt session up, clock synchronised from the Hub.",
+        "ru": "После перезапуска: wifi up, mqtt session up, clock synchronised from the Hub."
+      },
+      "stop": {
+        "en": "mqtt connect refused: the broker does not know the account yet.",
+        "ru": "mqtt connect refused: брокер ещё не знает учётную запись."
+      },
+      "leads": []
+    },
+    {
+      "title": {
+        "en": "Check the Hub",
+        "ru": "Проверьте Хаб"
+      },
+      "power": "on",
+      "instruction": {
+        "en": "Devices, Nodes: the new Node, Raspberry Pi Pico 2 W, rp2350 rev A2, no Components, configuration applied. Request diagnostics once.",
+        "ru": "Устройства, Узлы: новый Узел, Raspberry Pi Pico 2 W, rp2350 rev A2, без компонентов, конфигурация применена. Запросите диагностику один раз."
+      },
+      "expected": {
+        "en": "Online, no sensors claimed, update 'one slot, cable only'.",
+        "ru": "Online, датчиков не заявлено, обновление 'один слот, только кабель'."
+      },
+      "stop": {
+        "en": "A second Node with another id for the same board: stop and check the provisioning.",
+        "ru": "Второй Узел с другим id для той же платы: остановитесь и проверьте provisioning."
+      },
+      "leads": []
+    }
+  ],
+  "createdAt": "2026-12-27T00:46:39.000Z",
+  "updatedAt": "2026-12-27T00:46:39.000Z"
+}

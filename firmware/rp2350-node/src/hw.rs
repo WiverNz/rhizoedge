@@ -338,34 +338,57 @@ pub const FLASH_SIZE: usize = 4 * 1024 * 1024;
 pub const STATE_BASE: u32 = (FLASH_SIZE - 64 * 1024) as u32;
 /// Bytes per slot; the ESP store's blob limit is also 32 KiB.
 pub const SLOT_SIZE: u32 = 32 * 1024;
+/// The update record (manage.rs): 8 KiB right below the state, outside the
+/// image (memory.x).
+pub const RECORD_BASE: u32 = STATE_BASE - 8 * 1024;
+/// Bytes per record slot: one erase sector.
+pub const RECORD_SLOT_SIZE: u32 = 4 * 1024;
 
-/// The state region. Erase and program run from RAM with interrupts held off
-/// (embassy-rp), so nothing executes from flash while it is busy; the second
-/// core is not started.
-pub struct StateFlash(pub Flash<'static, FLASH, FlashBlocking, FLASH_SIZE>);
+/// The flash, shared by the regions. One executor, so a `RefCell` suffices.
+pub type SharedFlash = Rc<RefCell<Flash<'static, FLASH, FlashBlocking, FLASH_SIZE>>>;
 
-impl StateFlash {
-    /// Opens the flash.
+/// Opens the flash.
+#[must_use]
+pub fn open_flash(flash: Peri<'static, FLASH>) -> SharedFlash {
+    Rc::new(RefCell::new(Flash::new_blocking(flash)))
+}
+
+/// One reserved region. Erase and program run from RAM with interrupts held
+/// off (embassy-rp), so nothing executes from flash while it is busy; the
+/// second core is not started.
+pub struct RegionFlash {
+    flash: SharedFlash,
+    base: u32,
+}
+
+/// The state region.
+pub type StateFlash = RegionFlash;
+
+impl RegionFlash {
+    /// A region from `base`.
     #[must_use]
-    pub fn new(flash: Peri<'static, FLASH>) -> Self {
-        Self(Flash::new_blocking(flash))
+    pub fn new(flash: SharedFlash, base: u32) -> Self {
+        Self { flash, base }
     }
 }
 
-impl RawFlash for StateFlash {
+impl RawFlash for RegionFlash {
     fn read(&mut self, offset: u32, out: &mut [u8]) -> Result<(), NvsError> {
-        self.0
-            .blocking_read(STATE_BASE + offset, out)
+        self.flash
+            .borrow_mut()
+            .blocking_read(self.base + offset, out)
             .map_err(|_| NvsError::WriteFailed)
     }
     fn erase(&mut self, from: u32, to: u32) -> Result<(), NvsError> {
-        self.0
-            .blocking_erase(STATE_BASE + from, STATE_BASE + to)
+        self.flash
+            .borrow_mut()
+            .blocking_erase(self.base + from, self.base + to)
             .map_err(|_| NvsError::WriteFailed)
     }
     fn write(&mut self, offset: u32, bytes: &[u8]) -> Result<(), NvsError> {
-        self.0
-            .blocking_write(STATE_BASE + offset, bytes)
+        self.flash
+            .borrow_mut()
+            .blocking_write(self.base + offset, bytes)
             .map_err(|_| NvsError::WriteFailed)
     }
 }

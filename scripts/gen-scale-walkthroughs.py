@@ -45,8 +45,8 @@ COMBOS = [
         "loads_g": [100, 200, 500],
         "colours": t("red E+, black E-, green A+, white A- (as Adafruit wires it)",
                      "красный E+, чёрный E-, зелёный A+, белый A- (как подключает Adafruit)"),
-        "dims": t("80.0 x 12.7 x 12.7 mm, 29 g; two M4 x 0.7 holes at one end, two M5 x 0.8 at the other (Adafruit)",
-                  "80,0 x 12,7 x 12,7 мм, 29 г; с одного конца два отверстия M4 x 0,7, с другого два M5 x 0,8 (Adafruit)"),
+        "dims": t("80.0 x 12.7 x 12.7 mm, 29 g (Adafruit); holes and threads not published: measure the delivered cell",
+                  "80,0 x 12,7 x 12,7 мм, 29 г (Adafruit); отверстия и резьба не опубликованы: измерьте полученный датчик"),
     },
     {
         "slug": "scale-nau7802-4541-connect-calibrate",
@@ -57,7 +57,8 @@ COMBOS = [
         "loads_g": [500, 1000, 2000],
         "colours": t("red E+, black E-, green A+, white A- (as Adafruit wires a cell; this page does not list them)",
                      "красный E+, чёрный E-, зелёный A+, белый A- (как Adafruit подключает датчик; на странице товара не указано)"),
-        "dims": t("75.0 x 12.7 x 12.7 mm (Adafruit)", "75,0 x 12,7 x 12,7 мм (Adafruit)"),
+        "dims": t("75 x 12.7 x 12.7 mm, four M4 holes (pairs 10 mm apart, 44 mm between the inner ones), 200 mm cable (Adafruit drawing)",
+                  "75 x 12,7 x 12,7 мм, четыре отверстия M4 (пары по 10 мм, 44 мм между внутренними), кабель 200 мм (чертёж Adafruit)"),
     },
     {
         "slug": "scale-nau7802-tal220b-connect-calibrate",

@@ -209,7 +209,7 @@ accepted.
 | Cryptography and post-quantum readiness | [ADR-028](docs/adr/028-cryptography-and-post-quantum-readiness.md) | Done 2026-12-23: hybrid TLS 1.3 to the Cloud, measured in real handshakes, a switch to refuse the classical fallback, plain HTTP only on an explicitly trusted bench, token on every Cloud route, advisories fixed, `cargo audit` in CI. Firmware signatures Ed25519 + SLH-DSA with downgrade, key and performance tests in M13-025. **MQTT TLS (M14-011) is mandatory before any use outside the trusted local bench** |
 | Ask before photos leave the Hub | [M14-017](docs/issues/M14/017-ask-before-photos-leave-the-hub.md) | **Required [before any public release](#before-any-public-release-2026-12-23).** The prototype sends plant photos without asking |
 | Two firmware slots | M13-026 | Closed 2026-12-22, runs on the ESP32-C3. Each new ESP32 gets them at its first USB flash |
-| Signed updates for one Node | M13-025, M13-027, M13-028 | 2026-12-24: ESP32-C3 update over Wi-Fi **verified on board #1**: 7 consecutive updates, requested and automatic rollback (failed self-test, reset on trial), reset and cancel during the download, remote restart and diagnostics, broker and Hub outages; signature check 177 to 233 ms. Seven bugs found on the board fixed. ESP32-C6 builds (10.3 % free), not run; ESP32-S3 waits for its toolchain; RP2350 deferred. Open: pump-output measurement, Wi-Fi outage, TLS for downloads (M14-011). Still [before any public release](#before-any-public-release-2026-12-23): offline keys, rotation, permit |
+| Signed updates for one Node | M13-025, M13-027, M13-028 | 2026-12-24: ESP32-C3 update over Wi-Fi **verified on board #1**: 7 consecutive updates, requested and automatic rollback (failed self-test, reset on trial), reset and cancel during the download, remote restart and diagnostics, broker and Hub outages; signature check 177 to 233 ms. Seven bugs found on the board fixed. ESP32-C6 builds (10.3 % free), not run; ESP32-S3 waits for its toolchain; RP2350: restart, diagnostics and log level on the board (2026-12-27), updates blocked on the slot layout (M13-028). Open: pump-output measurement, Wi-Fi outage, TLS for downloads (M14-011). Still [before any public release](#before-any-public-release-2026-12-23): offline keys, rotation, permit |
 | Limits against a Node kept asleep | M14-016 | Done 2026-12-22 in code and with simulated Nodes. The ESP32-C3 runs it, sleep not tried there |
 | TLS, accounts, roles | M14-011 to M14-013 | Before any access from outside, and [before any public release](#before-any-public-release-2026-12-23) |
 | Staged rollout, Hub update, several Hubs | M13-029, M13-030, M14-015 | Later |
@@ -259,7 +259,9 @@ until bring-up evidence exists:
   (M11-004 software path).
 - SH1106 OLED status display (monitoring only) on every image.
 - `firmware/rp2350-node` for the Pico 2 WH (ADR-022, Proposed): builds on
-  Linux and Windows and in CI; never run on a board. Always-on only.
+  Linux and Windows and in CI; runs on one board since 2026-12-27 as a second,
+  separate Node (`node-86d3d4`, USB only). Hub restart, diagnostics and log
+  level; no OTA yet (M13-028). Always-on only.
 
 ### Additional boards and hardware prototyping
 
@@ -272,9 +274,13 @@ unchanged `node-app` logic:
    the breadboard, at 3.3 V signal level, with a virtual or indicator pump
    output. Done: `node-app` on `no_std` with `alloc`, and the
    `firmware/rp2350-node` image (profile `board-pico2w`), built on Linux,
-   Windows and in CI (2026-12-22). Remaining: run it on the delivered board,
-   the pre-power checks, then accept or amend the proposed
-   [ADR-022](docs/adr/022-rp2350-firmware-family.md).
+   Windows and in CI (2026-12-22); first bring-up on one delivered board
+   (2026-12-27): flashed, provisioned, registered in the Hub, configuration,
+   management and session recovery checked, four bugs found on the board fixed
+   ([ADR-022](docs/adr/022-rp2350-firmware-family.md#first-run-on-a-board-2026-12-27)).
+   Remaining: the pin map against the board, the first sensor, a power cut
+   during a flash write, the pre-power checks, OTA (M13-028), then accept or
+   amend ADR-022.
 2. **ESP32-C6 profiles:** FireBeetle 2 ESP32-C6, XIAO ESP32-C6 or Olimex
    ESP32-C6-DevKit-Lipo, as equal alternatives in whatever order they become
    available. Done: per-chip target selection and three profiles with

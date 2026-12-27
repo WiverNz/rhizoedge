@@ -111,7 +111,11 @@ Activation at the next bench maintenance, not for this alone:
 2. If Home Assistant will be used, add `HOMEASSISTANT_MQTT_PASSWORD` to `.env`
    and run `scripts/gen-mosquitto-passwd.sh`.
 3. Reload instead of restarting, so the Node keeps its connection:
-   `docker kill -s HUP rhizo-edge-mosquitto-1`.
+   `docker kill -s HUP rhizo-edge-mosquitto-1`. **On this bench a reload
+   ended the broker once (2026-12-27):** after a new `passwd` was written it
+   logged `Unable to open pwfile "/mosquitto/config/passwd"` and exited with
+   code 13, and Docker did not start it again. Check `docker ps` right after
+   the reload; if it exited, `docker start rhizo-edge-mosquitto-1`.
 4. Confirm: the Hub stays `mqtt: subscribed` in `/health/ready`, the real Node
    keeps publishing telemetry, and the broker log shows the reload without
    errors. A copy of the throwaway check:

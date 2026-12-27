@@ -50,24 +50,51 @@ cargo build --lib --no-default-features --target thumbv8m.main-none-eabihf
 
 [ADR-022](../docs/adr/022-rp2350-firmware-family.md) (Proposed). Its own
 workspace on the host toolchain pin; no nightly, no ESP-IDF. Built on Linux and
-native Windows; **not yet run on a board**.
+native Windows. **Runs on one Pico 2 WH since 2026-12-27** (Node `node-86d3d4`,
+USB only, nothing on the headers).
 
 ```bash
 cd firmware/rp2350-node
 cargo build --release --features board-pico2w
 ```
 
-The ELF is `target/thumbv8m.main-none-eabihf/release/rp2350-node`. Flash it
-with the board in BOOTSEL mode (hold BOOTSEL while plugging USB in):
+The ELF is `target/thumbv8m.main-none-eabihf/release/rp2350-node`, about
+940 KiB in flash (the radio firmware included) and 224 KiB of static RAM with
+the 160 KiB heap. Flash it with the board in BOOTSEL mode:
 `picotool load -u -v -x -t elf <elf>`, which `cargo run --release --features
-board-pico2w` also does. With a debug probe on SWD: `probe-rs run --chip RP235x
-<elf>`. Neither tool is installed on the development machine yet.
+board-pico2w` also does. `picotool` 2.3.1 for Windows comes from the
+`raspberrypi/pico-sdk-tools` releases (on the development PC in
+`~/tools/picotool/picotool/`); it reaches the boot ROM's USB interface without
+an extra driver. With a debug probe on SWD: `probe-rs run --chip RP235x <elf>`
+(not installed). Ways into BOOTSEL, all tested:
 
-The console is the USB serial port (`/dev/ttyACM*` on Linux, a COM port on
-Windows) and takes the same `provision ...` commands as the ESP image. State
-lives in the last 64 KiB of flash, so reflashing keeps provisioning.
+- a new board starts in BOOTSEL by itself (USB `2e8a:000f`, a drive with
+  `INFO_UF2.TXT`, "Model: Raspberry Pi RP2350");
+- `bootsel` on the console of a running image, then picotool, no button;
+- hold BOOTSEL while plugging USB in: the recovery when the image does not
+  start.
 
-Pins (profile `board-pico2w`, from the datasheet, not verified on a board):
+The console is the USB serial port (`2e8a:0009`, `/dev/ttyACM*` on Linux, a
+COM port on Windows; COM8 on the development PC). It takes the same
+`provision ...` commands as the ESP image during the first five seconds, and at
+any time `log` (the newest 40 lines again, with the boot lines from before a
+terminal was open), `reboot`, `bootsel` and `watchdog-test` (stalls the loop;
+the hardware watchdog must reset the chip within 8 s). Output starts when the
+terminal raises DTR. State lives in the last 64 KiB of flash and the update
+record in the 8 KiB below it, so reflashing keeps provisioning and
+configuration.
+
+From the Hub: restart, diagnostics (reset reason, last panic, heap and its low
+mark, RSSI, broker connections, log lines) and a temporary log level, through
+the shared `rhizo-firmware` `Updater`. No update over the air yet (one slot,
+no update client; M13-028): the Hub offers none. The reset reason comes from
+the RP2350 latches and a note the image leaves in RAM: `software` for a
+restart it made (a Hub request, a commit, the boot ROM after loading an
+image), `watchdog` only for a timeout while the image ran, `panic`, `brownout`,
+`external` (RUN pin) and `power_on` (the last three not yet seen on the
+board).
+
+Pins (profile `board-pico2w`, from the datasheet, not yet checked on the board):
 pump GP15, lights GP16 and GP17, reservoir minimum GP10, leak GP11, reservoir
 high GP12, I2C0 SDA GP4 and SCL GP5, RS485 UART0 TX GP0 and RX GP1. External
 pull-downs on GP15-GP17 are required (RP2350 erratum E9).

@@ -25,10 +25,11 @@ use embassy_net::Stack;
 use embassy_net::dns::DnsQueryType;
 use embassy_net::tcp::TcpSocket;
 use embassy_time::{Duration, Timer};
+use rhizo_firmware::update::Decision;
 use rhizo_mqtt_contract::payload::{
     CalibrateCommand, CommandOrigin, CommandResult, CommandResultAck, EventAck, HubTime,
-    LightCommand, NodeCapabilities, NodeConfig, NodeStatus, NodeStatusValue, PowerMode,
-    PowerStatus, TelemetryBatch, WaterCommand,
+    LightCommand, ManageCommand, NodeCapabilities, NodeConfig, NodeStatus, NodeStatusValue,
+    PowerMode, PowerStatus, TelemetryBatch, WaterCommand,
 };
 use rhizo_mqtt_contract::{Envelope, MessageKind, NodeId, Topic, UtcMillis};
 use rhizo_node_app::clock::{ClockAt, HubClock};
@@ -104,6 +105,8 @@ pub struct Node {
     pub rssi_dbm: Option<i16>,
     /// Heap still free, read by the status.
     pub free_heap: fn() -> usize,
+    /// Restart, diagnostics and the log level (`command.manage`).
+    pub manage: crate::manage::Manage,
 }
 
 type Mqtt<'n, 'b> = Client<'static, 'b, TcpSocket<'n>, AllocBuffer, 1, 4, 16, 0, 0, 0, 0>;
@@ -283,25 +286,21 @@ impl Node {
             hardware: Some(rhizo_node_app::hardware_info(
                 crate::board::PROFILE.trim_start_matches("board-"),
                 "rp2350",
-                None,
-                [None, None],
+                Some(crate::diag::chip_revision()),
+                [
+                    u32::try_from(hw::FLASH_SIZE).ok(),
+                    u32::try_from(crate::HEAP_BYTES).ok(),
+                ],
                 None,
             )),
-            firmware: Some(Box::new(rhizo_mqtt_contract::payload::FirmwareInfo {
-                update: rhizo_mqtt_contract::payload::UpdateSupport::None,
-                active_slot: None,
-                slots: Vec::new(),
-                release: None,
-                security_epoch: None,
-                git_commit: None,
-                built_at: None,
-                update_client: None,
-                pending_verify: false,
-            })),
+            firmware: Some(Box::new(self.manage.firmware_info())),
             commands: Some({
                 let mut commands = rhizo_node_app::accepted_commands(&actuators);
                 commands.push(rhizo_mqtt_contract::payload::PERIPHERALS_FEATURE.into());
                 commands.push(rhizo_mqtt_contract::payload::HARDWARE_FEATURE.into());
+                // Restart, diagnostics and log level; updates are refused
+                // (one slot, no update client: manage.rs).
+                commands.push(String::from("manage"));
                 if crate::camera::running() {
                     commands.push(alloc::string::String::from("camera"));
                 }
@@ -315,7 +314,7 @@ impl Node {
             ),
             memory: None,
             cameras: crate::camera::snapshot().map(|(_, s)| alloc::vec![s]),
-            update: None,
+            update: self.manage.report().map(Box::new),
             config_rejected: self.config_rejected.clone(),
         }
     }
@@ -461,6 +460,7 @@ pub async fn session(
             SessionError::Mqtt
         })?;
     log::info!("mqtt session up");
+    node.manage.mqtt_connects = node.manage.mqtt_connects.saturating_add(1);
 
     let mut inbox: Vec<Inbound> = Vec::new();
     for topic in Topic::node_subscriptions(&node.node_id) {
@@ -511,6 +511,7 @@ pub async fn session(
             .tick(&mut node.state, &mut node.nvs, now_mono);
         node.lights.tick(now_mono);
         node.refresh_display(true, now_mono);
+        node.manage.tick((node.free_heap)());
 
         for message in core::mem::take(&mut inbox) {
             dispatch(node, &mut client, &message, now_mono).await?;
@@ -685,6 +686,7 @@ async fn dispatch(
                     node.pump.off();
                     node.lights.all_off();
                     log::info!("hardware changed; restarting to apply it");
+                    crate::diag::note(crate::diag::Restart::Software, "hardware changed");
                     embassy_time::Timer::after_millis(300).await;
                     cortex_m::peripheral::SCB::sys_reset();
                 }
@@ -773,9 +775,11 @@ async fn dispatch(
                 crate::camera::inbound(m);
             }
         }
-        // No update client on this board yet (M13-028): it does not list
-        // `manage` in its commands, so the Hub sends none.
-        Topic::CommandManage(_) => log::info!("manage command ignored: no update client"),
+        Topic::CommandManage(_) => {
+            if let Ok(envelope) = Envelope::<ManageCommand>::from_json(payload) {
+                manage(node, client, &envelope.data, now_mono).await?;
+            }
+        }
         Topic::Telemetry(_)
         | Topic::Actuator(_)
         | Topic::Events(_)
@@ -783,6 +787,49 @@ async fn dispatch(
         | Topic::CameraCaptured(_)
         | Topic::Diagnostics(_)
         | Topic::CommandResult(_) => {}
+    }
+    Ok(())
+}
+
+/// One management command: the shared `Updater` decides, this acts.
+async fn manage(
+    node: &mut Node,
+    client: &mut Mqtt<'_, '_>,
+    cmd: &ManageCommand,
+    now_mono: u64,
+) -> Result<(), SessionError> {
+    let now = node.clock.now_ms_at(now_mono).map(UtcMillis);
+    // A dose runs synchronously, so none is running while this is handled;
+    // an open one (interrupted, unreported) still refuses a restart.
+    let activity = rhizo_firmware::update::Activity {
+        pump_on: false,
+        dose_open: node.state.in_flight_dose.is_some(),
+    };
+    let decision = node.manage.command(cmd, now, activity);
+    log::info!("manage {:?}: {decision:?}", cmd.action);
+    publish_status(node, client, now_mono).await?;
+    match decision {
+        Decision::Restart => {
+            use rhizo_node_app::ports::Pump as _;
+            node.pump.off();
+            node.lights.all_off();
+            log::warn!("restart requested by the Hub");
+            crate::diag::note(crate::diag::Restart::Requested, "requested by the Hub");
+            Timer::after_millis(300).await;
+            cortex_m::peripheral::SCB::sys_reset();
+        }
+        Decision::Diagnostics => {
+            let answer = node.manage.diagnostics(
+                cmd,
+                node.clock.is_synced(now_mono),
+                node.rssi_dbm,
+                node.identity.boot_generation,
+                (node.free_heap)(),
+            );
+            let envelope = node.envelope(MessageKind::NodeDiagnostics, now_mono, answer);
+            send(client, &Topic::Diagnostics(node.node_id.clone()), &envelope).await?;
+        }
+        _ => {}
     }
     Ok(())
 }

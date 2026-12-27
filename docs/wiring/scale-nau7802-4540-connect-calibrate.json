@@ -189,8 +189,8 @@
       },
       "power": "off",
       "instruction": {
-        "en": "Adafruit NAU7802 (4538) and the load cell Adafruit 4540, 1 kg (80.0 x 12.7 x 12.7 mm, 29 g; two M4 x 0.7 holes at one end, two M5 x 0.8 at the other (Adafruit)). Read the labels printed on the module and compare with this diagram; for a second load cell the board must be rev C with a 6-pin terminal (B+/B-).",
-        "ru": "Adafruit NAU7802 (4538) и тензодатчик Adafruit 4540, 1 kg (80,0 x 12,7 x 12,7 мм, 29 г; с одного конца два отверстия M4 x 0,7, с другого два M5 x 0,8 (Adafruit)). Прочитайте подписи на модуле и сверьте со схемой; для второго тензодатчика нужна плата rev C с 6-контактной клеммой (B+/B-)."
+        "en": "Adafruit NAU7802 (4538) and the load cell Adafruit 4540, 1 kg (80.0 x 12.7 x 12.7 mm, 29 g (Adafruit); holes and threads not published: measure the delivered cell). Read the labels printed on the module and compare with this diagram; for a second load cell the board must be rev C with a 6-pin terminal (B+/B-).",
+        "ru": "Adafruit NAU7802 (4538) и тензодатчик Adafruit 4540, 1 kg (80,0 x 12,7 x 12,7 мм, 29 г (Adafruit); отверстия и резьба не опубликованы: измерьте полученный датчик). Прочитайте подписи на модуле и сверьте со схемой; для второго тензодатчика нужна плата rev C с 6-контактной клеммой (B+/B-)."
       },
       "expected": {
         "en": "Every label found.",
@@ -421,5 +421,5 @@
   "derivedFrom": "/diagrams/current-bench-state",
   "reviewRequired": true,
   "createdAt": "2026-12-27T00:00:00.000Z",
-  "updatedAt": "2026-12-27T00:10:35.000Z"
+  "updatedAt": "2026-12-27T00:17:43.000Z"
 }

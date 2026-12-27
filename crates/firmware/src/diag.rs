@@ -62,6 +62,12 @@ impl LogRing {
         (self.lines.iter().cloned().collect(), dropped)
     }
 
+    /// The lines held, oldest first, without counting them as sent (a
+    /// local console replay).
+    pub fn lines(&self) -> impl Iterator<Item = &LogLine> {
+        self.lines.iter()
+    }
+
     /// How many lines are held.
     #[must_use]
     pub fn len(&self) -> usize {
