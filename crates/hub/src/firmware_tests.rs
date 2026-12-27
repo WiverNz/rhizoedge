@@ -19,6 +19,10 @@ fn package(board: &str, release: u32, experimental: bool) -> Vec<u8> {
 
 /// A Node that reports what an OTA-capable ESP32-C3 image reports.
 async fn node(api: &TestApi, id: &str, online: bool, release: u32) {
+    node_accepting(api, id, online, release, &["water", "manage"]).await;
+}
+
+async fn node_accepting(api: &TestApi, id: &str, online: bool, release: u32, commands: &[&str]) {
     let status = json!({
         "v": 1, "kind": "node.status", "message_id": uuid::Uuid::now_v7().to_string(), "node_id": id,
         "boot_id": uuid::Uuid::now_v7().to_string(), "sequence": 1,
@@ -29,7 +33,7 @@ async fn node(api: &TestApi, id: &str, online: bool, release: u32) {
             "firmware": {"update": "two_slot", "active_slot": "ota_0", "release": release, "security_epoch": 1,
                 "update_client": "signed_v1",
                 "slots": [{"slot": "ota_0", "size_bytes": 1966080, "has_image": true}, {"slot": "ota_1", "size_bytes": 1966080, "has_image": false}]},
-            "commands": ["water", "manage"]
+            "commands": commands
         }
     });
     let envelope: Envelope<NodeStatus> =
@@ -645,6 +649,25 @@ fn downloads_are_served_to_the_local_network_only() {
     for no in ["8.8.8.8", "2001:db8::1", "::ffff:1.1.1.1", "100.128.0.1"] {
         assert!(!local_network(no.parse().unwrap()), "{no}");
     }
+}
+
+#[tokio::test]
+async fn identify_needs_a_status_led_and_leaves_no_history() {
+    let h = hub().await;
+    node(&h.api, "node-02", true, 5).await;
+    let refused = h.send("node-02", Request::Identify).await.unwrap_err();
+    assert_eq!(refused.code, "command_unsupported");
+    assert!(h.commands().is_empty());
+    node_accepting(&h.api, "node-03", true, 5, &["water", "manage", "identify"]).await;
+    h.send("node-03", Request::Identify).await.unwrap();
+    let c = h.commands();
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].action, ManageAction::Identify);
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM firmware_updates")
+        .fetch_one(h.api.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(rows, 0, "identify is not an update");
 }
 
 #[tokio::test]

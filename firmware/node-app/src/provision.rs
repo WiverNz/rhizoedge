@@ -259,6 +259,17 @@ impl Console {
                     Err(usage) => ConsoleResponse::Unknown(usage.into()),
                 }
             }
+            // provision indicator off|quiet|normal|debug [brightness <1-255>]
+            Some("indicator") => {
+                let args: Vec<&str> = parts.collect();
+                match indicator(&args) {
+                    Ok(config) => {
+                        self.staged.indicator = Some(config);
+                        ConsoleResponse::Staged("indicator (takes effect on reboot)".into())
+                    }
+                    Err(usage) => ConsoleResponse::Unknown(usage.into()),
+                }
+            }
             // provision service-window on|off
             Some("service-window") => {
                 self.staged.no_service_window = match parts.next() {
@@ -449,6 +460,13 @@ impl Console {
         if self.staged.no_service_window {
             shown.push_str("\nservice-window off");
         }
+        if let Some(led) = self.staged.indicator {
+            shown.push_str(&format!(
+                "\nindicator {} brightness {}",
+                led.mode.as_str(),
+                led.brightness
+            ));
+        }
         shown
     }
 }
@@ -481,6 +499,25 @@ impl LineBuffer {
         }
         None
     }
+}
+
+/// `off|quiet|normal|debug [brightness <1-255>]`.
+fn indicator(args: &[&str]) -> Result<crate::indicator::IndicatorConfig, &'static str> {
+    const USAGE: &str = "indicator off|quiet|normal|debug [brightness <1-255>]";
+    let mut config = crate::indicator::IndicatorConfig::default();
+    let mut words = args.iter();
+    config.mode = words
+        .next()
+        .and_then(|w| crate::indicator::Mode::parse(w))
+        .ok_or(USAGE)?;
+    match (words.next(), words.next(), words.next()) {
+        (None, _, _) => {}
+        (Some(&"brightness"), Some(level), None) => {
+            config.brightness = level.parse::<u8>().ok().filter(|b| *b > 0).ok_or(USAGE)?;
+        }
+        _ => return Err(USAGE),
+    }
+    Ok(config)
 }
 
 /// Parses `power continuous|deep-sleep <seconds>`.
@@ -744,6 +781,33 @@ mod tests {
             buffer.push(*byte);
         }
         assert_eq!(buffer.push(b'\r').as_deref(), Some("provision show"));
+    }
+
+    #[test]
+    fn the_indicator_is_set_over_serial_and_refuses_bad_words() {
+        use crate::indicator::{IndicatorConfig, Mode};
+        let mut state = PersistedState::default();
+        let mut console = Console::open(&state);
+        for bad in [
+            "provision indicator",
+            "provision indicator loud",
+            "provision indicator normal brightness",
+            "provision indicator normal brightness 0",
+            "provision indicator normal brightness 256",
+            "provision indicator normal dim 3",
+        ] {
+            assert!(
+                matches!(console.handle(bad, &mut state), ConsoleResponse::Unknown(_)),
+                "{bad}"
+            );
+        }
+        console.handle("provision indicator quiet brightness 40", &mut state);
+        assert_eq!(state.provisioning.indicator, None, "not committed");
+        console.handle("provision commit", &mut state);
+        assert_eq!(
+            state.provisioning.indicator,
+            Some(IndicatorConfig { mode: Mode::Quiet, brightness: 40 })
+        );
     }
 
     #[test]

@@ -45,6 +45,9 @@ pub struct Provisioning {
     /// configuration, which clears it, so the last writer decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power: Option<rhizo_mqtt_contract::payload::PowerConfig>,
+    /// What the board's LED shows (indicator.rs); absent is the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub indicator: Option<crate::indicator::IndicatorConfig>,
     /// The owner switched off the guaranteed awake time (M14-016).
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub no_service_window: bool,

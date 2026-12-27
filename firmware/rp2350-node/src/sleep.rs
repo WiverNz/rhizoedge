@@ -343,6 +343,7 @@ fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
     line_low(crate::board::PUMP_GPIO);
     line_low(WL_ON_GPIO);
     quiet();
+    park_core1();
 
     for (i, w) in words.iter().enumerate() {
         // SAFETY: a scratch register; no password.
@@ -407,6 +408,27 @@ fn power_down(sleep_ms: u64, words: [u32; 8]) -> Refused {
     Refused::NoPowerDown
 }
 
+/// POWMAN powers the switched core down only once both processors sleep
+/// (RP2350 datasheet 6.2.3.1). Core 1 may run the camera, or may be wherever
+/// a restart through the boot ROM left it: reset it, so it waits in the boot
+/// ROM for a launch, asleep, as after a power-on (the Pico SDK's
+/// `multicore_reset_core1`).
+fn park_core1() {
+    let psm = pac::PSM;
+    psm.frce_off().modify(|w| w.set_proc1(true));
+    while !psm.frce_off().read().proc1() {}
+    psm.frce_off().modify(|w| w.set_proc1(false));
+    // Out of reset, core 1's boot ROM drains its mailbox and answers with a
+    // zero in ours: then it waits.
+    let fifo = pac::SIO.fifo();
+    for _ in 0..1_000_000 {
+        if fifo.st().read().vld() {
+            let _ = fifo.rd().read();
+            break;
+        }
+    }
+}
+
 const SYST_CSR: *mut u32 = 0xe000_e010 as *mut u32;
 const SYST_RVR: *mut u32 = 0xe000_e014 as *mut u32;
 const SYST_CVR: *mut u32 = 0xe000_e018 as *mut u32;
@@ -455,7 +477,9 @@ const DUMMY_IRQ: usize = 46;
 /// logic is left in a state in which a later power-down does not complete and
 /// the AON alarm never brings the core back (seen on the board three times).
 /// One WFI that a dummy interrupt ends at once puts it right. Runs from RAM
-/// with every interrupt masked, before anything else is enabled.
+/// with every interrupt masked, after the clock setup (as the SDK's runtime
+/// init orders it): run before `embassy_rp::init`, the clock and reset setup
+/// that follows undid it, and the first sleep still hung.
 pub fn rp2350_sleep_fix() {
     if pac::WATCHDOG.reason().read().0 == 0 {
         return;

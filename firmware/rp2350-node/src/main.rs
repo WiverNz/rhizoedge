@@ -131,9 +131,10 @@ async fn main(spawner: Spawner) {
             HEAP.init(MEMORY.as_ptr() as usize, HEAP_BYTES);
         }
     }
-    // Before anything enables an interrupt: the RP2350 sleep fix (sleep.rs).
-    sleep::rp2350_sleep_fix();
     let p = embassy_rp::init(embassy_rp::config::Config::default());
+    // After the clocks and resets of `init`, before the first sleep of the
+    // executor: the RP2350 sleep fix (sleep.rs).
+    sleep::rp2350_sleep_fix();
     // Why this start happened, read before anything can leave a new note.
     diag::init();
 

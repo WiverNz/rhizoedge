@@ -1079,6 +1079,41 @@ mod update_flow {
     }
 
     #[test]
+    fn identify_is_answered_once_and_a_repeat_does_nothing_again() {
+        let (mut store, mut slot) = (Store::default(), Slot::default());
+        let mut u = updater(&mut store, &slot, OLD);
+        let writes = store.writes;
+        let ask = |u: &mut Updater, store: &mut Store, slot: &mut Slot| {
+            u.command(
+                &command(7, ManageAction::Identify, &[], 0),
+                Some(NOW),
+                0,
+                IDLE,
+                OLD,
+                store,
+                slot,
+            )
+        };
+        assert_eq!(ask(&mut u, &mut store, &mut slot), Decision::Identify);
+        assert_eq!(ask(&mut u, &mut store, &mut slot), Decision::Repeat);
+        assert_eq!(store.writes, writes, "identify stores nothing");
+        // Even during a dose: it touches no actuator.
+        let d = u.command(
+            &command(8, ManageAction::Identify, &[], 0),
+            Some(NOW),
+            0,
+            Activity {
+                pump_on: true,
+                dose_open: true,
+            },
+            OLD,
+            &mut store,
+            &mut slot,
+        );
+        assert_eq!(d, Decision::Identify);
+    }
+
+    #[test]
     fn an_image_without_a_trust_store_refuses_every_update() {
         let (mut store, mut slot) = (Store::default(), Slot::default());
         let empty = TrustStore {

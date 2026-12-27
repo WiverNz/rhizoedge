@@ -618,6 +618,8 @@ pub enum Request {
     Restart,
     /// A temporary log level.
     LogLevel(LogLevelRequest),
+    /// Flash the Node's status LED, so a person finds the board.
+    Identify,
 }
 
 /// What a history row starts with: action, release, version, release number.
@@ -667,6 +669,18 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
             409,
             "command_unsupported",
             "this firmware does not accept management commands",
+        ));
+    }
+    if request == Request::Identify
+        && !status
+            .commands
+            .as_ref()
+            .is_some_and(|c| c.iter().any(|c| c == "identify"))
+    {
+        return Err(refuse(
+            409,
+            "command_unsupported",
+            "this Node has no status LED it can flash",
         ));
     }
     settle(s.db, node, now).await?;
@@ -762,6 +776,8 @@ pub async fn send(s: &Sender<'_>, node: &str, request: Request) -> Result<Value,
             command.action = ManageAction::CancelUpdate;
         }
         Request::Diagnostics => command.action = ManageAction::Diagnostics,
+        // Nothing but light: no history row, allowed during a dose or an update.
+        Request::Identify => command.action = ManageAction::Identify,
         Request::Restart => {
             if open.is_some() {
                 return Err(refuse(

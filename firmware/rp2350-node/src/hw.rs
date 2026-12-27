@@ -44,10 +44,20 @@ static WATCHDOG: Mutex<CriticalSectionRawMutex, RefCell<Option<RpWatchdog>>> =
     Mutex::new(RefCell::new(None));
 
 /// Starts the hardware watchdog. A reset it causes leaves the pump undriven.
+/// What a watchdog reset resets: everything the power-on state machine
+/// sequences (RP2350 `PSM_WDSEL_BITS`), except the two oscillators, as the
+/// Pico SDK's `watchdog_enable`.
+pub const WDSEL: u32 = 0x01ff_ffff & !((1 << 2) | (1 << 3));
+
 pub fn start_watchdog(peripheral: Peri<'static, embassy_rp::peripherals::WATCHDOG>) {
     let mut watchdog = RpWatchdog::new(peripheral);
     watchdog.pause_on_debug(true);
     watchdog.start(WATCHDOG_TIMEOUT);
+    // embassy-rp 0.10 writes the RP2040 layout of PSM.WDSEL; on the RP2350 it
+    // leaves both processors, SIO and XIP out of a watchdog reset.
+    embassy_rp::pac::PSM
+        .wdsel()
+        .write_value(embassy_rp::pac::psm::regs::Wdsel(WDSEL));
     WATCHDOG.lock(|w| *w.borrow_mut() = Some(watchdog));
 }
 

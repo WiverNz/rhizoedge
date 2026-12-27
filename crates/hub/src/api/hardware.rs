@@ -398,6 +398,10 @@ fn node_actions(status: Option<&NodeStatus>) -> Vec<Value> {
         action("battery_mode", sleep_refusal(status)),
         action("restart", manage),
         action("diagnostics", manage),
+        action(
+            "identify",
+            (!accepts(status, "identify")).then_some("no_status_led"),
+        ),
         // A bus scan needs limits on the Node itself first (M14-016).
         action("scan", Some("needs_node_limits")),
         action("update", update),

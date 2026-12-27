@@ -265,6 +265,8 @@ pub enum Decision {
     DiagnosticsLater,
     /// Change the log level for a while.
     LogLevel(LogLevelRequest),
+    /// Flash the status LED for a while (`rhizo_node_app::indicator`).
+    Identify,
 }
 
 /// What the caller does after [`Updater::tick`].
@@ -499,6 +501,10 @@ impl Updater {
                 self.last_diagnostics_ms = Some(mono_ms);
                 self.remember(cmd.command_id);
                 Decision::Diagnostics
+            }
+            ManageAction::Identify => {
+                self.remember(cmd.command_id);
+                Decision::Identify
             }
             ManageAction::LogLevel => match cmd.log_level {
                 Some(level) => {

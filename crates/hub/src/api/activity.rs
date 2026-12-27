@@ -112,6 +112,7 @@ fn request(method: &str, path: &str, body: &Value) -> (&'static str, [Option<Str
                 ["firmware", "rollback"] => "firmware_rollback",
                 ["firmware", "cancel"] => "firmware_cancel",
                 ["restart"] => "restart",
+                ["identify"] => "identify",
                 ["diagnostics"] => "diagnostics",
                 ["log-level"] => "log_level",
                 ["experimental"] => "experimental",
@@ -182,7 +183,8 @@ fn group(operation: &str) -> &'static str {
         | "ec_high" => "plants",
         "wiring" => "wiring",
         "firmware_import" | "firmware_delete" | "firmware_update" | "firmware_rollback"
-        | "firmware_cancel" | "restart" | "diagnostics" | "log_level" | "experimental" => {
+        | "firmware_cancel" | "restart" | "identify" | "diagnostics" | "log_level"
+        | "experimental" => {
             "firmware"
         }
         "online"

@@ -28,6 +28,9 @@ pub enum ManageAction {
     /// Restart now, with the pump off. Refused during a dose, an update, or
     /// within two minutes of the last requested restart.
     Restart,
+    /// Flash the board's LED for a few seconds, so a person finds it. Changes
+    /// nothing else.
+    Identify,
     /// An action this Node does not know: refused as `unsupported`.
     #[serde(other)]
     Unknown,

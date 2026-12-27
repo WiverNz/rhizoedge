@@ -111,6 +111,7 @@ pub mod flash_store;
 pub mod http;
 pub mod hub_limits;
 pub mod identity;
+pub mod indicator;
 pub mod inputs;
 pub mod isolation;
 pub mod ledger;

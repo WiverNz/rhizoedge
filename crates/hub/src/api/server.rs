@@ -138,6 +138,10 @@ pub fn router(state: ApiState, origins: Vec<String>) -> Router {
             post(firmware::restart).options(annotations::preflight),
         )
         .route(
+            "/api/v1/nodes/{id}/identify",
+            post(firmware::identify).options(annotations::preflight),
+        )
+        .route(
             "/api/v1/nodes/{id}/log-level",
             post(firmware::log_level).options(annotations::preflight),
         )
@@ -684,6 +688,8 @@ fn bounded_route(path: &str) -> &'static str {
         "/api/v1/nodes/{id}/diagnostics"
     } else if path.ends_with("/restart") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/restart"
+    } else if path.ends_with("/identify") && path.starts_with("/api/v1/nodes/") {
+        "/api/v1/nodes/{id}/identify"
     } else if path.ends_with("/log-level") && path.starts_with("/api/v1/nodes/") {
         "/api/v1/nodes/{id}/log-level"
     } else if path.ends_with("/experimental") && path.starts_with("/api/v1/nodes/") {
